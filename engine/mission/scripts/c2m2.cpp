@@ -6,6 +6,7 @@
 // 0x936 (schickt das Skript sich selbst, ohne Fall), 0x939 (Wiederbelebung nach dem Tod des Leutnants).
 #include "mission/scripts/c2m2.h"
 
+#include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/scripts.h"
 
 #include <algorithm>
@@ -52,7 +53,7 @@ void C2m2Script::on_create(ScriptHost& host) {
     }
     engineers_ = 0;
     host.units().for_each([&](const Unit& u) {
-        if (u.alive() && u.side == Side::Human && engineer(u)) ++engineers_;
+        if (u.alive() && u.side == Side::Human && c2m_engineer(u)) ++engineers_;
     });
 }
 
@@ -88,7 +89,7 @@ void C2m2Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         if (rep != kC2m2RepairNodes.end()) {
             const int slot = static_cast<int>(rep - kC2m2RepairNodes.begin());
             const Derrick& d = derricks_[static_cast<size_t>(slot)];
-            if (engineer(unit) && objective_ == 0 && !d.repaired && !d.repairing) start_repair(host, slot, unit);
+            if (c2m_engineer(unit) && objective_ == 0 && !d.repaired && !d.repairing) start_repair(host, slot, unit);
         } else if (is(note, "OILW1")) {
             if (unit.type != static_cast<TypeId>(v.worker_type) && !(bits_ & kC2m2WorkersMoving)) {
                 bits_ |= kC2m2WorkersMoving;
@@ -184,7 +185,7 @@ void C2m2Script::repaired(ScriptHost& host, int slot) {
 void C2m2Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* unit) {
     const C2m2Values& v = c2m2_values();
     if (!unit || unit->side != Side::Human) return;
-    if (derricks_left_ != 0 && engineer(*unit)) {
+    if (derricks_left_ != 0 && c2m_engineer(*unit)) {
         --engineers_;
         host.set_result_text(v.failure_engineers);
         if (engineers_ < 1 && !(bits_ & 0x80u)) {
@@ -223,7 +224,8 @@ void C2m2Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m2Script::on_retrieval_called(ScriptHost& host) {
+void C2m2Script::on_retrieval_called(ScriptHost& host, bool first) {
+    if (!first) return;
     start(host, kC2m2SeqRetIn);
     objective_ = 4;
 }
@@ -264,7 +266,7 @@ void C2m2Script::on_frame(ScriptHost& host, double seconds) {
         d.left -= dt;
         if (d.left < 0.0f) repaired(host, i);
     }
-    if (objective_ == 4 && team_outside(host) == 0) {
+    if (objective_ == 4 && team_in_field(host) == 0) {
         end_ = 6;
         timer_ = 0.0f;
         start(host, kC2m2SeqRetOut);

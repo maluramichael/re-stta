@@ -370,6 +370,14 @@ TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won) über die gemeinsa
     CHECK(r.logged("Unit entering SS2!"));
     CHECK_EQ(r.script.state(), 2);
     CHECK_EQ(r.count(kSignalBugholeMode, 3), 1);
+    // Dazu die eigene Art (13.73): Modus an die Datei-id 3.
+    int controls = 0;
+    for (const GameEvent& e : r.seen)
+        controls += e.kind == EventKind::BugholeControl && e.a == c1m2_values().alert_bughole_id &&
+                            e.b == c1m2_values().alert_mode
+                        ? 1
+                        : 0;
+    CHECK_EQ(controls, 1);
     r.landed(9998);  // eine weitere Landung setzt Zustand 2 nicht zurück
     r.seconds(10.2);
     CHECK_EQ(r.script.state(), 4);

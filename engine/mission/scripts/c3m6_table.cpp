@@ -10,13 +10,13 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr std::array<C3mDialogue, kC3m6DialogueCount> kDialogues = {{
+constexpr std::array<ChapterDialogue, kC3m6DialogueCount> kDialogues = {{
     {0x57a1f0, {0x07, 0x176, 0x385, -1, -1, 0}, 1},
     {0x57a208, {0x07, 0x177, 0x385, -1, -1, 0}, 1},
     {0x57a220, {0x0e, 0x178, 0x38c, -1, -1, 0}, 1},
 }};
 
-constexpr std::array<C3mSequence, kC3m6SequenceCount> kSequences = {{
+constexpr std::array<ChapterSequence, kC3m6SequenceCount> kSequences = {{
     {0x57a41c, "Export/SSE/c3m6/c3m6_Drop.SSE", true},
     {0x57a3fc, "Export/SSE/c3m6/c3m6_ss1.SSE", true},
     {0x57a3dc, "Export/SSE/c3m6/c3m6_ss2.SSE", true},
@@ -96,10 +96,10 @@ constexpr C3m6Values kValues = {
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m6_dialogues() {
+std::span<const ChapterDialogue> c3m6_dialogues() {
     return kDialogues;
 }
-std::span<const C3mSequence> c3m6_sequences() {
+std::span<const ChapterSequence> c3m6_sequences() {
     return kSequences;
 }
 std::span<const C3m6Soldier> c3m6_soldiers() {

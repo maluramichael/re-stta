@@ -24,7 +24,7 @@
 //   Zustand | wartet auf                          | Auslöser (GameEvent)                  | danach
 //   1       | -                                   | Create                                | Sequenz Intro, 2
 //   2       | Intro fertig                        | SequenceEnded Intro (0xc13, 0x93b)    | 3 (1 s)
-//   3       | Nova-Bombe höchstens 30 m von SS1   | ScriptSignal c3m_novabomb (0x930)      | Sprengung, Tor, 4 (1 s)
+//   3       | Nova-Bombe höchstens 30 m von SS1   | NovaBomb gezündet (0x930)             | Sprengung, Tor, 4 (1 s)
 //   4       | erstes Wanzenloch zerstört          | UnitKilled Typ 34 (0x918)             | 5 (4 s)
 //   5       | -                                   |                                       | Dialog 0, 6 (22 s)
 //   6       | Mensch betritt SgtPea               | node:SgtPea (0x913)                   | Sequenz Peatree, 7 (1 s)
@@ -40,13 +40,14 @@
 //
 // Schnittstelle (13.27): SequenceStart/SequenceEnded, SequenceMessage 0x93b, 0x93d, 0x940 (falls der Abspieler die
 // Klassen SSC3M1SS1 und SSC3M1SS2 kennt; sonst gelten die Ersatzwege am Ende der Sequenz), RetrievalZone,
-// UnitRetrieved, UnitKilled; eingehend die Marke kSignalC3mNovaBomb (keine eigene Art). Ausgehend die Marken unten.
+// UnitRetrieved, UnitKilled; eingehend NovaBomb mit b = gezündet (game/nova_bomb.h: 5 s nach dem Legen, C3M1 hat keinen
+// Fall für 0x1c13). Ausgehend BugholeControl (Loch mit Datei-id 2) und die Marken unten.
 //
 // Nicht nachgebildet: 0x935 und 0x939 (Test- bzw. Schummelnachrichten), Effektbilder (Rauch, Leuchtkörper,
 // c3m1_create_flares_4d5290), 0x161d an 0x5b7ef0 beim Beginn, HUD-Schalter in Create.
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 #include <vector>
@@ -57,11 +58,11 @@ namespace restta::mission::scripts {
 
 inline constexpr int kC3m1DialogueCount = 4;
 // 0: Zustand 5 (0x575c40), 1: "Talk" der Sequenz Peatree (0x575c58), 2: SS3 (0x575c70), 3: alle Marken (0x575c88).
-std::span<const C3mDialogue> c3m1_dialogues();
+std::span<const ChapterDialogue> c3m1_dialogues();
 
 enum C3m1SequenceId : int { kC3m1SeqIntro = 0, kC3m1SeqPeatree = 1 };
 inline constexpr int kC3m1SequenceCount = 2;
-std::span<const C3mSequence> c3m1_sequences();
+std::span<const ChapterSequence> c3m1_sequences();
 
 inline constexpr int kC3m1StateCount = 13;
 
@@ -104,8 +105,6 @@ inline constexpr std::string_view kC3m1Sergeant = "SgtPeatree";
 inline constexpr std::string_view kSignalC3m1Object = "c3m1_object";
 // Sprengung an Blast (Explosionen, Rauch; 0x637): pos.
 inline constexpr std::string_view kSignalC3m1Blast = "c3m1_blast";
-// Wanzenlöcher: a = Nachricht (0x342 bzw. 0x344), b = Modus, den 0x34e melden muss (2); nur das erste solche Loch.
-inline constexpr std::string_view kSignalC3m1Bugholes = "c3m1_bugholes";
 // Zombie geweckt (0x225, 0x228): unit.
 inline constexpr std::string_view kSignalC3m1ZombieActive = "c3m1_zombie_active";
 // Symbole: a = C3m1Marker (ab kC3m1MarkerTag je Erkennungsmarke), b = 1 zeigen, 0 entfernen, 2 hervorheben; pos.
@@ -135,7 +134,7 @@ enum C3m1Bit : uint32_t {
     kC3m1BitTeamGone = 0x80,
 };
 
-class C3m1Script final : public C3mScript {
+class C3m1Script final : public ChapterScript {
 public:
     struct Tag {
         vec3 pos;
@@ -143,9 +142,6 @@ public:
     };
 
     std::string_view name() const override { return "C3M1"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int state() const { return state_; }
@@ -157,11 +153,16 @@ public:
     bool flashing() const { return flash_on_; }
 
 private:
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m1_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m1_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
-    void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
-    void on_killed(ScriptHost& host, const game::GameEvent& e);
     void on_blast(ScriptHost& host, vec3 where);
     void on_intro_end(ScriptHost& host);
     void on_peatree_end(ScriptHost& host);

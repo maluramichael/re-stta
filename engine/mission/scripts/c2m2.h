@@ -26,7 +26,7 @@
 //        c2m2_icon    a = Turm 0..4, b = 1 zeigen, 0 entfernen, pos
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -34,7 +34,7 @@ namespace restta::mission::scripts {
 
 // 0: nach SS1 (0x571ef8, fünf Zeilen), 1 bis 5: Turm repariert bei 5, 4, 3, 2, 1 brennenden (0x571f40 ...),
 // 6: Arbeiter gefunden bzw. Zaun (0x571fb8), 7: alle Arbeiter gerettet (0x571fd0), 8: keine Arbeiter mehr (0x571fe8).
-std::span<const C2Dialogue> c2m2_dialogues();
+std::span<const ChapterDialogue> c2m2_dialogues();
 
 enum C2m2Sequence : int {
     kC2m2SeqDropShip,
@@ -45,7 +45,7 @@ enum C2m2Sequence : int {
     kC2m2SeqRetOut,
     kC2m2SeqInit,
 };
-std::span<const C2Sequence> c2m2_sequences();
+std::span<const ChapterSequence> c2m2_sequences();
 
 struct C2m2Values {
     float repair_seconds;             // 10 (0x41200000)
@@ -94,7 +94,7 @@ enum C2m2Bit : uint32_t {
     kC2m2WorkersMoving = 0x100,
 };
 
-class C2m2Script final : public C2Script {
+class C2m2Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C2M2"; }
 
@@ -114,8 +114,8 @@ private:
         game::units::UnitId engineer = game::units::kNoUnit;
     };
 
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m2_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m2_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m2_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m2_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
     void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
@@ -123,7 +123,7 @@ private:
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_dialogue_end(ScriptHost& host, int number) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     std::string state_lines() const override;
 
     void start_repair(ScriptHost& host, int slot, game::units::Unit& engineer);

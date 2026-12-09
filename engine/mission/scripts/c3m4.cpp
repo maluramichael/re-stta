@@ -3,6 +3,7 @@
 
 #include "core/files.h"
 #include "mission/scripts/scripts.h"
+#include "mission/wake.h"
 
 #include <cstdio>
 
@@ -19,7 +20,6 @@ using game::units::Unit;
 using game::units::UnitId;
 
 constexpr float kArrive = 8.0f;  // ABWEICHUNG, siehe Kopf
-constexpr float kWake = 10.0f;   // unit_order_step_41fce0
 constexpr uint32_t kAboard =
     game::units::UnitHidden | game::units::UnitAsleep | game::units::UnitNoSelect | game::units::UnitInvulnerable;
 
@@ -37,10 +37,8 @@ bool elapsed(float& t, float dt, float limit) {
 }  // namespace
 
 // Nachricht 1: Bits 0x8000 (Consort-Nachschub), Rückholzone (0, 0), Sequenzen, Cheng, Begleiter und Plasma-Bugs suchen.
-void C3m4Script::create(ScriptHost& host) {
+void C3m4Script::on_create(ScriptHost& host) {
     host.log("C3M4: Create");
-    *this = C3m4Script{};
-    begin(host);
     const C3m4Values& v = c3m4_values();
     events_ = kC3m4Respawning;
     host.log("C3M4: Set retrieval zone");
@@ -57,14 +55,17 @@ void C3m4Script::create(ScriptHost& host) {
     host.log("C3M4: Find Special Units");
     host.units().for_each([&](Unit& u) {
         if (u.side == Side::Computer && static_cast<int>(u.type) == v.plasma_type && u.alive()) ++plasma_;
-        if (u.id != cheng_ && escort(u)) u.flags |= game::units::UnitAsleep;  // 0x228 mit 0
+        if (u.id == cheng_ || !escort(u)) return;
+        u.flags |= game::units::UnitAsleep;  // 0x228 mit 0
+        // DormantActivity 1 der Datendateien: die Begleiter weckt das Skript, nicht die Nähe des Trupps.
+        host.events().push(EventKind::UnitControl, u.id, kNoUnit, kUnitControlDormantActivity, 1);
     });
     host.log("C3M4: Special unit Cheng");
-    log_line(host, "C3M4: Plasma Bugs = %d", plasma_);
-    log_line(host, "C3M4: Consorts = %d", consorts(host));
+    logf(host, "C3M4: Plasma Bugs = %d", plasma_);
+    logf(host, "C3M4: Consorts = %d", consorts(host));
 }
 
-void C3m4Script::destroy(ScriptHost& host) {
+void C3m4Script::on_destroy(ScriptHost& host) {
     host.log("C3M4: Destroy");
 }
 
@@ -76,37 +77,31 @@ int C3m4Script::consorts(ScriptHost& host) const {
     return n;
 }
 
+// 0x913: nur Cheng an SS3 in Phase 3.
+void C3m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
+    if (is(note, kC3m4NodeSs3) && phase_ == 3 && unit.id == cheng_ && !(events_ & kC3m4Ss3Said))
+        event(host, kC3m4Ss3Said);
+}
+
+void C3m4Script::on_sequence_end(ScriptHost& host, int id) {
+    if (id == kC3m4SeqDropship && !(events_ & kC3m4Clear)) event(host, kC3m4Clear);
+    if (id != kC3m4SeqChengDrop) return;
+    // 0x92c Ausstieg: Zone offen, Cheng und Begleiter frei (0x228 mit 1), dann 0xc1c und Ende der Sequenz.
+    host.log("C3M4: Col Cheng Dropship disembark");
+    zone(host, RetrievalAction::Unlock, kC3m4NodeRZone);
+    host.log("C3M4: Enable Col Cheng's DropShip");
+    if (Unit* c = host.units().find(cheng_)) c->flags &= ~(kAboard & ~static_cast<uint32_t>(game::units::UnitAsleep));
+    if (phase_ == 2) {
+        host.log("C3M4: Cheng Disembark complete");
+        events_ |= kC3m4ChengDown;
+        since_ = 0.0f;
+    }
+    host.log("C3M4: Cheng dropship finished");
+    zone(host, RetrievalAction::Deactivate, kC3m4NodeRZone);
+}
+
 void C3m4Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
-        case EventKind::ScriptSignal: {
-            const std::string_view note = c3m_node_note(e);
-            // 0x913: nur Cheng an SS3 in Phase 3.
-            if (files::iequals(note, kC3m4NodeSs3) && phase_ == 3 && e.unit == cheng_ && !(events_ & kC3m4Ss3Said))
-                event(host, kC3m4Ss3Said);
-            break;
-        }
-        case EventKind::SequenceEnded:
-            if (!sequence_ended(e)) break;
-            if (e.a == kC3m4SeqDropship && !(events_ & kC3m4Clear)) event(host, kC3m4Clear);
-            if (e.a == kC3m4SeqChengDrop) {
-                // 0x92c Ausstieg: Zone offen, Cheng und Begleiter frei (0x228 mit 1), dann 0xc1c und Ende der Sequenz.
-                host.log("C3M4: Col Cheng Dropship disembark");
-                zone(host, RetrievalAction::Unlock, kC3m4NodeRZone);
-                host.log("C3M4: Enable Col Cheng's DropShip");
-                if (Unit* c = host.units().find(cheng_))
-                    c->flags &= ~(kAboard & ~static_cast<uint32_t>(game::units::UnitAsleep));
-                if (phase_ == 2) {
-                    host.log("C3M4: Cheng Disembark complete");
-                    events_ |= kC3m4ChengDown;
-                    since_ = 0.0f;
-                }
-                host.log("C3M4: Cheng dropship finished");
-                zone(host, RetrievalAction::Deactivate, kC3m4NodeRZone);
-            }
-            break;
-        case EventKind::DialogueFinished:
-            on_dialogue_end(host, e.a);
-            break;
         case EventKind::UnitAwake:  // 0x927
             if (e.unit == cheng_ && !(events_ & kC3m4Ss5Said)) event(host, kC3m4Ss5Said);
             break;
@@ -116,15 +111,12 @@ void C3m4Script::on_event(ScriptHost& host, const GameEvent& e) {
                 events_ |= kC3m4ZoneLocked;
             }
             break;
-        case EventKind::UnitKilled:
-            on_killed(host, e);
-            break;
         default:
             break;
     }
 }
 
-void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e) {
+void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
     const C3m4Values& v = c3m4_values();
     if (cheng_ != kNoUnit && e.unit == cheng_) {
         host.log("C3M4: Cheng killed");
@@ -133,12 +125,12 @@ void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e) {
     }
     if (e.a == v.plasma_type) {
         --plasma_;
-        log_line(host, "C3M4: Plasma bug killed, %d left", plasma_);
+        logf(host, "C3M4: Plasma bug killed, %d left", plasma_);
         if (plasma_ == 0) {
             host.log("C3M4: All plasma bugs killed");
-            objective(host, phase_);
+            show_phase(host, phase_);
         } else {
-            show_count(host, v.objective_base + 1 + phase_, plasma_, v.plasma_line);
+            objective_count(host, v.objective_base + 1 + phase_, plasma_, v.plasma_line);  // 0x56e440
         }
         return;
     }
@@ -147,7 +139,7 @@ void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e) {
     const int left = consorts(host);
     if (e.unit == victor_ && victor_ != kNoUnit) victor_ = kNoUnit;
     if (!(events_ & kC3m4Battle)) return;
-    log_line(host, "C3M4: %d consorts left", left);
+    logf(host, "C3M4: %d consorts left", left);
     if (left == 0) {
         host.log("C3M4: Victorious consort killed");
         events_ |= kC3m4Failed;
@@ -165,13 +157,13 @@ void C3m4Script::on_dialogue_end(ScriptHost& host, int dialogue) {
         case kC3m4Ss1:
             host.log("C3M4: End dialog C3M4_Dialogue_SS1 (...)");
             phase_ = 1;
-            show_count(host, v.objective_base + 1 + phase_, plasma_, v.plasma_line);
+            objective_count(host, v.objective_base + 1 + phase_, plasma_, v.plasma_line);  // 0x56e440
             break;
         case kC3m4Ss2:
             host.log("C3M4: End dialog C3M4_Dialogue_SS2 (...)");
             zone(host, RetrievalAction::Activate, kC3m4NodeRZone);
             phase_ = 2;
-            objective(host, phase_);
+            show_phase(host, phase_);
             break;
         case kC3m4Ss3:
             host.log("C3M4: End dialog C3M4_Dialogue_SS3 ()");
@@ -185,7 +177,7 @@ void C3m4Script::on_dialogue_end(ScriptHost& host, int dialogue) {
         case kC3m4Ss5:
             host.log("C3M4: End dialog C3M4_Dialogue_SS5 ()");
             phase_ = 3;
-            objective(host, phase_);
+            show_phase(host, phase_);
             break;
         default:
             return;
@@ -203,19 +195,6 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
         if (2.0f < talk_time_) {
             host.log("C3M4: Dialog timer cleared");
             events_ &= ~static_cast<uint32_t>(kC3m4TalkDone | 0x1);
-        }
-    }
-    // 0x927: der Trupp weckt Cheng nach der Landung.
-    if (Unit* c = host.units().find(cheng_);
-        c && c->alive() && (events_ & kC3m4ChengDown) && c->has(game::units::UnitAsleep)) {
-        bool near = false;
-        host.units().for_each([&](const Unit& u) {
-            if (c3m_team_member(u) && !u.has(game::units::UnitHidden) && distance_xy(u.position, c->position) <= kWake)
-                near = true;
-        });
-        if (near) {
-            c->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
-            host.events().push(EventKind::UnitAwake, cheng_);
         }
     }
     update(host);
@@ -237,7 +216,7 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
                 event(host, kC3m4AtRamp);
             } else if (elapsed(resend_time_, dt, 10.0f)) {
                 resend_time_ = 0.0f;
-                order_move(host, victor_, v.ramp);
+                move(host, victor_, v.ramp);
             }
         }
     }
@@ -249,9 +228,9 @@ void C3m4Script::update(ScriptHost& host) {
     switch (phase_) {
         case 0:
             host.log("C3M4: Begin mission");
-            play_sequence(host, kC3m4SeqDropship, c3m4_sequences()[kC3m4SeqDropship]);
+            start(host, kC3m4SeqDropship);
             phase_ = 1;
-            objective(host, 1);
+            show_phase(host, 1);
             break;
         case 1:
             if (!(events_ & kC3m4Ss1Said) && (events_ & kC3m4Clear) && 5.0f < since_) event(host, kC3m4Ss1Said);
@@ -280,7 +259,7 @@ void C3m4Script::update(ScriptHost& host) {
     }
 }
 
-void C3m4Script::objective(ScriptHost& host, int phase) {
+void C3m4Script::show_phase(ScriptHost& host, int phase) {
     host.show_objective(c3m4_values().objective_base + 1 + phase);
 }
 
@@ -294,15 +273,15 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4Ss1Said:
             host.log("C3M4: Play SS1 dialogue");
-            say(host, c3m4_dialogues(), kC3m4Ss1);
+            play(host, kC3m4Ss1);
             break;
         case kC3m4Ss2Said:
             host.log("C3M4: Play SS2 dialogue");
-            say(host, c3m4_dialogues(), kC3m4Ss2);
+            play(host, kC3m4Ss2);
             break;
         case kC3m4ChengShip:
             host.log("C3M4: Play Col Cheng's dropship sequence");
-            play_sequence(host, kC3m4SeqChengDrop, c3m4_sequences()[kC3m4SeqChengDrop]);
+            start(host, kC3m4SeqChengDrop);
             break;
         case kC3m4Orders:
             host.log("C3M4: Issue disembark orders");
@@ -313,11 +292,11 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4Ss5Said:
             host.log("C3M4: Play SS5 dialogue");
-            say(host, c3m4_dialogues(), kC3m4Ss5);
+            play(host, kC3m4Ss5);
             break;
         case kC3m4Ss3Said:
             host.log("C3M4: Play SS3 dialogue");
-            say(host, c3m4_dialogues(), kC3m4Ss3);
+            play(host, kC3m4Ss3);
             start_battle(host);
             break;
         case kC3m4AtRamp:
@@ -325,11 +304,11 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             return;
         case kC3m4Ss4Said:
             host.log("C3M4: Play SS4 dialogue");
-            say(host, c3m4_dialogues(), kC3m4Ss4);
+            play(host, kC3m4Ss4);
             break;
         case kC3m4Pan:
             host.log("C3M4: Play camera pan");
-            play_sequence(host, kC3m4SeqExit, c3m4_sequences()[kC3m4SeqExit]);
+            start(host, kC3m4SeqExit);
             host.log("C3M4: Play victory music");
             host.play_music(c3m4_values().victory_music);
             break;
@@ -349,7 +328,7 @@ void C3m4Script::start_battle(ScriptHost& host) {
     const C3m4Values& v = c3m4_values();
     host.log("C3M4: Start Consort Battle");
     const int ready = consorts(host);
-    log_line(host, "C3M4: %d consorts ready for battle", ready);
+    logf(host, "C3M4: %d consorts ready for battle", ready);
     events_ |= kC3m4Battle;
     for (int i = ready; i < v.consort_target; ++i) signal(host, kSignalC3m4ConsortSpawn);
     int fighting = 0;
@@ -377,7 +356,7 @@ void C3m4Script::send_victor(ScriptHost& host) {
     victor_ = found;
     events_ |= kC3m4Victor;
     signal(host, kSignalC3m4Consort, 2, 0, victor_);
-    order_move(host, victor_, c3m4_values().ramp);
+    move(host, victor_, c3m4_values().ramp);
 }
 
 void C3m4Script::fail(ScriptHost& host, int line) {
@@ -386,7 +365,7 @@ void C3m4Script::fail(ScriptHost& host, int line) {
     phase_ = 6;
 }
 
-std::string C3m4Script::debug_state() const {
+std::string C3m4Script::state_lines() const {
     char buf[192];
     std::snprintf(buf, sizeof buf,
                   "c3m4_phase: %d\nc3m4_ereignisse: 0x%07x\nc3m4_plasma: %d\nc3m4_cheng: %u\n"

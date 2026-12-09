@@ -119,15 +119,16 @@ inline constexpr int32_t kC1m6ZoneFlags = 0x1;
 // Typ des Colonel Owen im Typkatalog (ST_UNIT_TYPE_TERRAN_MI_OWEN, legt die Sequenz s4 an; nur Test und Bericht).
 inline constexpr int kC1m6OwenType = 213;
 
+// Wanzenlöcher nach "Modus" (collect_type_22_by_34e_4e3430 und 0x93a bis 0x93c), seit Welle 10 als BugholeControl
+// (13.73, c1m26_events.h). Der Modus ist die Antwort auf 0x34e, also die Datei-id der bh-Dateien (missions/c1m6:
+// bh_2_x id = 2, bh_3_1 id = 3, bh_4_1 id = 4, alle "dormant"). 0x93a bis 0x93c: 0x344 und 0x342 an die Löcher der
+// id 2, 3 bzw. 4; id 4 dazu 0x113 an UNIMAN mit Wert 0x19, Lage des Lochs und Richtung zu +0xfc (L_4e3124; vermutet:
+// neue Einheit am Loch). 0x93b außerdem 0x35c an die Löcher der id 0 und 1.
+inline constexpr int32_t kC1m6UnitAtHoleType = 0x19;  // ST_UNIT_TYPE_BUG_TANKER (fn_43c3a0)
+inline constexpr int32_t kC1m6UnitAtHoleId = 4;
+
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text, ausgehend)
 
-// Wanzenlöcher nach Modus (collect_type_22_by_34e_4e3430 und 0x93a bis 0x93c): a = Modus (Antwort auf 0x34e: 2, 3
-// oder 4), b = 1 (0x344 und 0x342 an jedes Loch dieses Modus; Modus 4 dazu 0x113 an UNIMAN mit Wert 0x19, Lage des
-// Lochs und Richtung zu +0xfc, L_4e3124; vermutet: neue Einheit am Loch). a = 0, b = 2: 0x35c an alle Löcher mit Modus
-// 0 oder 1 (0x93b). Die Modi kennt nur das Wanzenloch-System; vermutet sind sie die Datei-id der bh-Dateien
-// (missions/c1m6: bh_2_x id = 2, bh_3_1 id = 3, bh_4_1 id = 4, alle "dormant"): also Bugholes mit id = a wecken
-// (wake) und aktivieren (set_active).
-inline constexpr std::string_view kSignalC1m6Bugholes = "c1m6_bugholes";
 // Festungsmauern (Typ 0x41, Mensch): a = 1 Flags 0x600000 setzen (flag_list_entries_41_4e3d70), 0 löschen (Create).
 inline constexpr std::string_view kSignalC1m6Fortwalls = "c1m6_fortwalls";
 // Marke auf Karte oder Welt: a = Marke (kC1m6Marker...), b = 1 anlegen, 2 erledigt (Flags 0x20 und 0x200), 0 entfernen;
@@ -141,12 +142,14 @@ enum C1m6Marker : int32_t {
 // Zugwert setzen (slot_default_b0_4b1680 nach dem Fang, slot_default_ac_4b1650 bei der Rückholung mit lebendem Owen):
 // a = Offset 0xb0 bzw. 0xac im Zug (Bedeutung vermutet: Punkte der Nachbesprechung).
 inline constexpr std::string_view kSignalC1m6Platoon = "c1m6_platoon";
-// Nachricht an eine Einheit ohne Gegenstück in mission::Command (13.27 d): unit = Empfänger, a = Nummer, b = erster
+// Nachricht an eine Einheit: seit Welle 10 EventKind::UnitControl (13.73) mit unit = Empfänger, a = Nummer, b = erster
 // Wert. Nur 0x277 (Zustand 0xf: an Owen, erster Wert 0x28, zweiter Wert Owens eigene Kennung = unit, 0x4e3aa5). Gelesen
 // im Zustandsobjekt der Terraner-KI (0x415574): ohne die Einheit des zweiten Werts Feld +0x70 = -1, sonst Zustand 0x11
 // der KI mit Dauer = erster Wert in s (vermutet: 40 s lang bei sich bleiben bzw. warten; C2M7 schickt 0x277 mit 0x14
-// und 0 für "Possess", 0x4c2a20). Weder Laufen noch Folgen noch Halten belegt.
-inline constexpr std::string_view kSignalC1m6UnitMessage = "c1m6_unit_msg";
+// und 0 für "Possess", 0x4c2a20). Weder Laufen noch Folgen noch Halten belegt; die Engine setzt die Nummer noch nicht
+// um.
+inline constexpr int32_t kC1m6OwenMessage = 0x277;
+inline constexpr int32_t kC1m6OwenMessageValue = 0x28;
 // Ton bzw. Sprache ohne Sprechkopf: a = Ton; b = 0 stoppen (sample_stop_4f4c70), 1 Sprache (sound_play_dialogue_4f4c30,
 // nach sound_stream_close_all_4f5230).
 inline constexpr std::string_view kSignalC1m6Sound = "c1m6_sound";

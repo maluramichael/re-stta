@@ -63,6 +63,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "mission/scripts/c1m26_events.h"
 #include "mission/sequence_player.h"
 
 #include <algorithm>
@@ -114,7 +115,7 @@ void C1m6Script::create(ScriptHost& host) {
     bits_ = 0;
     change_state(host, 1);
     // collect_type_22_by_34e_4e3430: Wanzenlöcher nach ihrer Antwort auf 0x34e in drei Listen (Modus 2 höchstens 5,
-    // Modus 3 höchstens 15, Modus 4 eines); hier hält sie das Wanzenloch-System (Marke kSignalC1m6Bugholes). Dazu
+    // Modus 3 höchstens 15, Modus 4 eines); hier hält sie das Wanzenloch-System (BugholeControl, c1m6.h). Dazu
     // Festungsmauern (Typ 0x41) Flags &= 0xff9fffff.
     signal(host, kSignalC1m6Fortwalls, 0);
     const auto ss3 = host.node_position("SS3");  // 0x56dd80
@@ -470,8 +471,10 @@ void C1m6Script::update(ScriptHost& host) {
         case 0xf:
             if (owen_timer_ > v.owen_wait_seconds) {
                 play(host, 4);  // ORIGINAL: send_1713_530c70 direkt, ohne Bit 0x40000
-                // 0x277 an Owen (erster Wert 0x28, zweiter Owens Kennung); kein Befehl der Engine, Marke (c1m6.h).
-                if (host.units().find(roles_[2])) signal(host, kSignalC1m6UnitMessage, 0x277, 0x28, 0.0f, roles_[2]);
+                // 0x277 an Owen (erster Wert 0x28, zweiter Owens Kennung) als UnitControl (13.73, c1m6.h).
+                if (host.units().find(roles_[2]))
+                    host.events().push(game::EventKind::UnitControl, roles_[2], kNoUnit, kC1m6OwenMessage,
+                                       kC1m6OwenMessageValue);
                 signal(host, kSignalC1m6Fortwalls, 1);
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
@@ -599,7 +602,10 @@ void C1m6Script::capture_failed(ScriptHost& host) {
 void C1m6Script::bugholes(ScriptHost& host, int mode) {
     const C1m6Values& v = c1m6_values();
     // ORIGINAL: +0xfc bis +0x104 setzt nur Create (0); Modus 4 blickt also nach (0, 0, 0).
-    signal(host, kSignalC1m6Bugholes, mode, 1);
+    send_bughole_control(host.events(), mode, kC1HoleWake);
+    send_bughole_control(host.events(), mode, kC1HoleActivate);
+    if (mode == kC1m6UnitAtHoleId)
+        send_bughole_control(host.events(), mode, kC1HoleUnitAtHole, static_cast<float>(kC1m6UnitAtHoleType));
     if (mode != 3) return;
     std::vector<UnitId> gone;
     host.units().for_each([&](const Unit& u) {
@@ -609,7 +615,7 @@ void C1m6Script::bugholes(ScriptHost& host, int mode) {
             gone.push_back(u.id);  // 0x114 an UNIMAN
     });
     for (const UnitId id : gone) host.remove(id);
-    signal(host, kSignalC1m6Bugholes, 0, 2);
+    for (const int32_t id : {0, 1}) send_bughole_control(host.events(), id, kC1HoleRetreat);
 }
 
 // unit_count_flag_filter_497ba0(Partei, 0x1004000, 0x10000000): lebende, nicht zurückgeholte Soldaten des Zugs. Hier

@@ -64,11 +64,14 @@
 // steht am Lagerfeuer); DropshipLanded der Engine (Tabellenlandung, 13.20) ist darum nie die erste Landung und wird
 // nicht ausgewertet (13.27 c). Ohne eigene Art bleiben die Marken mit Präfix "c1m3_" unten (13.27 d).
 //
-// Wecken (wake_wounded): Im Original gehört es zum Schritt jeder Einheit (unit_order_step_41fce0 0x41fce0, nach der
-// Animation unit_event_cb_4207c0): eine schlafende Einheit (+0x18 Bit 0x1000000) mit +0x28 Bit 0x80000 (das Skript
-// setzt 0x41c mit 0xc0000) meldet 0x927, sobald eine andere Einheit der eigenen Seite höchstens sqrt(0x55c318 = 100) =
-// 10 m entfernt ist. ABWEICHUNG: Die Engine hat dafür kein System der Einheiten; das Skript prüft seine sechs
-// Verwundeten selbst je Tick und schreibt UnitAwake. Ohne Animation des Aufstehens kommt die Meldung sofort.
+// Wecken: Im Original gehört es zum Schritt jeder Einheit (unit_order_step_41fce0 0x41fce0, nach der Animation
+// unit_event_cb_4207c0): eine schlafende Einheit (+0x18 Bit 0x1000000) mit +0x28 Bit 0x80000 (das Skript setzt 0x41c
+// mit 0xc0000) meldet 0x927, sobald eine andere Einheit der eigenen Seite höchstens sqrt(0x55c318 = 100) = 10 m
+// entfernt ist. Seit Welle 10 ist das die Regel mission::WakeSystem (13.75, mission/wake.h); das Skript reagiert nur
+// noch auf UnitAwake. Bis die Integration das System an den Abnahmeläufen geprüft hat, weckt wake_wounded die sechs
+// Verwundeten noch selbst, aber nur, solange kein System geweckt hat (UnitAwake mit Wecker in other); jede Meldung
+// zählt je Platz nur einmal. Die Integration entfernt wake_wounded (entfällt mit der Integration von Welle 10).
+// ABWEICHUNG: Ohne Animation des Aufstehens kommt die Meldung sofort.
 #pragma once
 
 #include "core/math.h"
@@ -295,6 +298,10 @@ private:
     bool created_ = false;
     bool finished_ = false;
     std::vector<game::units::UnitId> retrieved_;
+    // Engine (13.75): verarbeitetes Wecken je Platz (jede Meldung zählt nur einmal) und ob schon ein System der
+    // Einheiten weckt (UnitAwake mit Wecker); dann weckt das Skript nicht mehr selbst.
+    uint32_t woken_ = 0;
+    bool system_wakes_ = false;
 };
 
 }  // namespace restta::mission::scripts

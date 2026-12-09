@@ -33,7 +33,7 @@
 //        c2m5_unit      unit, b = Nachricht (0x244 Freiwilliger hält)
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -42,7 +42,7 @@ namespace restta::mission::scripts {
 // 0: Ende DropShip (0x570f90), 1: Gruppe im Trupp (0x570fa8), 2: Meldung der Sequenz (0x570fc0), 3: SS5 (0x570ff0),
 // 4: nach der Selbstzerstörung (0x571008), 5: Freiwilliger bestätigt (0x571020), 6: Abholung (0x571038), 7: Bitte um
 // einen Freiwilligen (0x571050), 8: der Leutnant (0x571068), 9: Freiwilliger verloren (0x571080).
-std::span<const C2Dialogue> c2m5_dialogues();
+std::span<const ChapterDialogue> c2m5_dialogues();
 
 enum C2m5Sequence : int {
     kC2m5SeqInit,
@@ -55,7 +55,7 @@ enum C2m5Sequence : int {
     kC2m5SeqRetIn,
     kC2m5SeqRetOut,
 };
-std::span<const C2Sequence> c2m5_sequences();
+std::span<const ChapterSequence> c2m5_sequences();
 
 struct C2m5Values {
     vec3 bishop;                                    // 0x570f70, die Gruppe steht im Abstand 2,5
@@ -91,7 +91,7 @@ inline constexpr std::string_view kSignalC2m5Countdown = "c2m5_countdown";
 inline constexpr std::string_view kSignalC2m5Hud = "c2m5_hud";
 inline constexpr std::string_view kSignalC2m5Unit = "c2m5_unit";
 
-class C2m5Script final : public C2Script {
+class C2m5Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C2M5"; }
 
@@ -104,8 +104,8 @@ public:
     game::units::UnitId warrior(int i) const { return warriors_[static_cast<size_t>(i)]; }
 
 private:
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m5_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m5_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m5_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m5_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_destroy(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
@@ -113,7 +113,7 @@ private:
     void on_landed(ScriptHost& host) override;
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 

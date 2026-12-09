@@ -1,5 +1,5 @@
 // Tests des Missionsskripts C2M6 (mission/scripts/c2m6.h). Paket w9-skripte-c2.
-#include "test_c2m_host.h"
+#include "test_chapter_host.h"
 
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
@@ -9,7 +9,7 @@
 using namespace restta;
 using namespace restta::mission;
 using namespace restta::mission::scripts;
-using namespace c2test;
+using namespace chaptertest;
 
 namespace {
 
@@ -75,6 +75,14 @@ TEST("mission: C2M6 Create: Bishop, Chaplin, Kursov, Plasma-Bugs gezählt, Trans
     s.g.landed();
     CHECK(s.g.host.units_.find(s.g.script.bishop())->has(game::units::UnitStrikeTeam));
     CHECK(!s.g.host.units_.find(s.g.script.chaplin())->has(game::units::UnitStrikeTeam));
+}
+
+TEST("mission: C2M6 meldet das Wecken der Verwundeten (0x927, UnitAwake von mission::WakeSystem)") {
+    Setup s;
+    s.g.push(EventKind::UnitAwake, s.g.trooper);
+    CHECK_EQ(s.g.count_signal(kSignalC2m6Awake), 1);
+    CHECK_EQ(s.g.signals.back().unit, s.g.trooper);
+    CHECK_EQ(s.g.count_line("C2M6: Terran awake UnitID=" + std::to_string(s.g.trooper)), 1);
 }
 
 TEST("mission: C2M6 Sieg: Plasma-Bugs, Absturzstelle, Vulkan, Chaplin, Rückholung") {

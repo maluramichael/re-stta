@@ -168,23 +168,26 @@ inline constexpr int32_t kC1m4SpecialTruck = 1;
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Ausgehend, ohne eigene Art in game/events.h (13.27 d): Die Marken _sse_attach/_sse_detach liest der Abspieler der
-// Sequenzen, die übrigen setzt die Integration um.
-// Transporter an einen benannten Eintrag der Sequenz hängen (table_entry_by_name_51bb70, Eintrag +0x90 = Objekt, Bits
-// +0x40 = 4, Nachricht 0x1c14(0, 1) an die Einheit) bzw. lösen (mitransport_reset_4b6620: +0x90 = 0). a = C1m4Sequence
-// (Transports), b = Index in c1m4_transports() (Name des Eintrags dort), unit = Transporter. Kein SequenceStart mit
-// Darstellern: das Original bindet drei Einheiten an Einträge nach Namen, nachdem die Sequenz läuft, und löst einzelne
-// wieder; SequenceStart kennt zwei Darsteller beim Start, SequenceStop bricht die ganze Sequenz ab.
+// Seit Welle 10 (13.73) mit eigener Art: SequenceAttach/SequenceDetach (c1m26_events.h) und HudSpecialMode (a =
+// kC1m4SpecialTruck, b = 1 an, 0 aus, unit = kNoUnit; HUD-Sondermodus 0x1000 mit dem Knopf "move/stop the truck",
+// owner_set_mode_f70_4ade10, beim Einschalten löscht das Original den Umschalter des HUD, Bit 0 von +0x3054, und
+// schickt 0x92b(0)). Transporter an einen benannten Eintrag der Sequenz hängen (table_entry_by_name_51bb70, Eintrag
+// +0x90 = Objekt, Bits +0x40 = 4, Nachricht 0x1c14(0, 1) an die Einheit) bzw. lösen (mitransport_reset_4b6620: +0x90 =
+// 0): a = C1m4Sequence (Transports), b = Index in c1m4_transports() (Name des Eintrags dort), unit = Transporter. Kein
+// SequenceStart mit Darstellern: das Original bindet drei Einheiten an Einträge nach Namen, nachdem die Sequenz läuft,
+// und löst einzelne wieder; SequenceStart kennt zwei Darsteller beim Start, SequenceStop bricht die ganze Sequenz ab.
+// Die alten Marken (entfallen mit der Integration von Welle 10; app/mission_systems.cpp nennt kSignalC1m4TruckMode
+// noch, gesendet wird sie nicht mehr):
 inline constexpr std::string_view kSignalC1m4SseAttach = "c1m4_sse_attach";
 inline constexpr std::string_view kSignalC1m4SseDetach = "c1m4_sse_detach";
-// HUD-Sondermodus 0x1000 mit dem Knopf "move/stop the truck" (owner_set_mode_f70_4ade10): a = 1 an, 0 aus. Beim
-// Einschalten löscht das Original den Umschalter des HUD (Bit 0 von +0x3054) und schickt 0x92b(0).
 inline constexpr std::string_view kSignalC1m4TruckMode = "c1m4_truck_mode";
+
+// Ausgehend, ohne eigene Art (13.27 d):
 // Symbol am Knoten SS1 (world_icon_add_4948e0, Liste list_entry_add_4f9b40): a = Platz (0 SS1, 1 Marke T2DOOR),
 // b = 1 zeigen, 0 entfernen, pos = Lage.
 inline constexpr std::string_view kSignalC1m4Icon = "c1m4_icon";
-// Nachricht an die Wanzenlöcher (Computer, Typ 0x22): a = Nachricht (0x358), b = Zustand, den 0x34e melden muss (2).
-inline constexpr std::string_view kSignalC1m4Bugholes = "c1m4_bugholes";
+// Wanzenlöcher: seit Welle 10 als BugholeControl (13.73, c1m26_events.h) an die Datei-id, die 0x34e meldet (hier 2).
+inline constexpr int32_t kC1m4WakeBugholeId = 2;
 
 // Bits +0xe4.
 enum C1m4Bit : uint32_t {

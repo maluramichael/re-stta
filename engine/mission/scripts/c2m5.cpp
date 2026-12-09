@@ -157,7 +157,7 @@ void C2m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
         show(host, state_);
     }
     if (e.unit == bishop()) fail(host, v.failure_bishop, 10.0f);
-    if (joined_ && state_ < 10 && team_outside(host) < 3) fail(host, v.failure_squad, 5.0f);
+    if (joined_ && state_ < 10 && team_in_field(host) < 3) fail(host, v.failure_squad, 5.0f);
 }
 
 // ---------------------------------------------------------------- Freiwilliger
@@ -262,7 +262,8 @@ void C2m5Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m5Script::on_retrieval_called(ScriptHost& host) {
+void C2m5Script::on_retrieval_called(ScriptHost& host, bool first) {
+    if (!first) return;
     start(host, kC2m5SeqRetIn);
     state_ = 0xb;
 }
@@ -312,7 +313,7 @@ void C2m5Script::on_frame(ScriptHost& host, double seconds) {
         }
     } else if ((state_ == 7 || state_ == 8) && !volunteered_) {
         request_volunteer(host);
-    } else if (state_ == 0xb && boat_ && team_outside(host) == 0) {
+    } else if (state_ == 0xb && boat_ && team_in_field(host) == 0) {
         host.log("Unit entering R Zone. Ret boat out");  // 0x56ef20
         state_ = 0xc;
         start(host, kC2m5SeqRetOut, extra_);

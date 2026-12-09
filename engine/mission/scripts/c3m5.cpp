@@ -26,10 +26,8 @@ constexpr float kArrive = 10.0f;
 }  // namespace
 
 // Nachricht 1: Rückholzone (1, 0), Sequenzen, Cheng, Consort und Plasma-Bugs suchen, Rückrufe der Löcher.
-void C3m5Script::create(ScriptHost& host) {
+void C3m5Script::on_create(ScriptHost& host) {
     host.log("C3M5: Create");
-    *this = C3m5Script{};
-    begin(host);
     const C3m5Values& v = c3m5_values();
     host.log("C3M5: Set retrieval zone");
     zone(host, RetrievalAction::Create, kC3m5NodeRZone, kRetrievalZoneCall);
@@ -62,63 +60,57 @@ void C3m5Script::create(ScriptHost& host) {
     signal(host, kSignalC3m5Stampede, 1);
 }
 
-void C3m5Script::destroy(ScriptHost& host) {
+void C3m5Script::on_destroy(ScriptHost& host) {
     host.log("C3M5: Destroy");
 }
 
-void C3m5Script::on_event(ScriptHost& host, const GameEvent& e) {
+// 0x913: nur Cheng an SS5.
+void C3m5Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
+    if (is(note, kC3m5NodeSs5) && unit.id == cheng_ && !(events_ & kC3m5Ss5Said))
+        talk(host, kC3m5Ss5Said, kC3m5Ss5, "C3M5: Play SS5 dialogue");
+}
+
+void C3m5Script::on_sequence_end(ScriptHost& host, int id) {
+    if (id == kC3m5SeqIntro) {
+        host.log("C3M5: Deployment sequence ended.");
+        if (!(events_ & kC3m5IntroDone)) talk(host, kC3m5IntroDone, kC3m5Ss1, "C3M5: Play SS1 dialogue");
+    }
+    if (id == kC3m5SeqRetIn && !(events_ & kC3m5BoatDown)) event(host, kC3m5BoatDown);
+    if (id == kC3m5SeqRetOut) host.log("C3M5: Final Retrieval sequence ended.");
+}
+
+// 0x928
+void C3m5Script::on_retrieval_called(ScriptHost& host, bool) {
+    host.log("C3M5: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");
+    if (events_ & kC3m5Called) return;
+    event(host, kC3m5Called);
+    phase_ = 3;
+}
+
+void C3m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
     const C3m5Values& v = c3m5_values();
-    switch (e.kind) {
-        case EventKind::ScriptSignal:
-            // 0x913: nur Cheng an SS5.
-            if (files::iequals(c3m_node_note(e), kC3m5NodeSs5) && e.unit == cheng_ && !(events_ & kC3m5Ss5Said))
-                talk(host, kC3m5Ss5Said, kC3m5Ss5, "C3M5: Play SS5 dialogue");
-            break;
-        case EventKind::SequenceEnded:
-            if (!sequence_ended(e)) break;
-            if (e.a == kC3m5SeqIntro) {
-                host.log("C3M5: Deployment sequence ended.");
-                if (!(events_ & kC3m5IntroDone)) talk(host, kC3m5IntroDone, kC3m5Ss1, "C3M5: Play SS1 dialogue");
-            }
-            if (e.a == kC3m5SeqRetIn && !(events_ & kC3m5BoatDown)) event(host, kC3m5BoatDown);
-            if (e.a == kC3m5SeqRetOut) host.log("C3M5: Final Retrieval sequence ended.");
-            break;
-        case EventKind::DialogueFinished:
-            on_dialogue_end(host, e.a);
-            break;
-        case EventKind::RetrievalCalled:  // 0x928
-            host.log("C3M5: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");
-            if (events_ & kC3m5Called) break;
-            event(host, kC3m5Called);
-            phase_ = 3;
-            break;
-        case EventKind::UnitKilled:
-            if (cheng_ != kNoUnit && e.unit == cheng_) {
-                host.log("C3M5: Cheng killed");
-                fail(host, v.cheng_dead_line);
-                break;
-            }
-            if (consort_ != kNoUnit && e.unit == consort_) {
-                host.log("C3M5: Consort killed");
-                if (events_ & kC3m5Ss6Said) {
-                    events_ |= kC3m5ConsortDown;
-                    since_ = 0.0f;
-                } else {
-                    events_ |= kC3m5ConsortLost;
-                    fail(host, v.consort_dead_line);
-                }
-            }
-            if (e.a == v.plasma_type) {
-                --plasma_;
-                log_line(host, "C3M5: Plasma bug killed ID=%u, %d left", e.unit, plasma_);
-                if (plasma_ == 0) {
-                    host.log("C3M5: Air services restored");
-                    signal(host, kSignalC3m5Air, 1);
-                }
-            }
-            break;
-        default:
-            break;
+    if (cheng_ != kNoUnit && e.unit == cheng_) {
+        host.log("C3M5: Cheng killed");
+        fail(host, v.cheng_dead_line);
+        return;
+    }
+    if (consort_ != kNoUnit && e.unit == consort_) {
+        host.log("C3M5: Consort killed");
+        if (events_ & kC3m5Ss6Said) {
+            events_ |= kC3m5ConsortDown;
+            since_ = 0.0f;
+        } else {
+            events_ |= kC3m5ConsortLost;
+            fail(host, v.consort_dead_line);
+        }
+    }
+    if (e.a == v.plasma_type) {
+        --plasma_;
+        logf(host, "C3M5: Plasma bug killed ID=%u, %d left", e.unit, plasma_);
+        if (plasma_ == 0) {
+            host.log("C3M5: Air services restored");
+            signal(host, kSignalC3m5Air, 1);
+        }
     }
 }
 
@@ -181,7 +173,7 @@ void C3m5Script::update(ScriptHost& host) {
             host.log("C3M5: Begin mission");
             host.log("C3M5: Dropship landed");  // 0x915 an sich selbst: Cheng wacht auf
             if (Unit* c = host.units().find(cheng_)) c->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
-            play_sequence(host, kC3m5SeqIntro, c3m5_sequences()[kC3m5SeqIntro]);
+            start(host, kC3m5SeqIntro);
             host.show_objective(v.objective_base + 1);
             phase_ = 1;
             break;
@@ -227,7 +219,7 @@ void C3m5Script::update(ScriptHost& host) {
 void C3m5Script::talk(ScriptHost& host, uint32_t bit, int dialogue, const char* line) {
     host.log(line);
     events_ |= bit;
-    say(host, c3m5_dialogues(), dialogue);
+    play(host, dialogue);
     since_ = 0.0f;
 }
 
@@ -237,7 +229,7 @@ void C3m5Script::event(ScriptHost& host, uint32_t bit) {
     switch (bit) {
         case kC3m5ConsortMoves:
             host.log("C3M5: Start consort moving.");
-            if (const Unit* lair = host.units().find(lair_)) order_move(host, consort_, lair->position);
+            if (const Unit* lair = host.units().find(lair_)) move(host, consort_, lair->position);
             return;
         case kC3m5Nova: {
             host.log("C3M5: Start Nova strike");
@@ -261,7 +253,7 @@ void C3m5Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M5: Consort attack");
             if (Unit* k = host.units().find(consort_)) {
                 k->flags &= ~static_cast<uint32_t>(game::units::UnitScripted);
-                if (const Unit* c = host.units().find(cheng_)) order_move(host, consort_, c->position);  // 0x266
+                if (const Unit* c = host.units().find(cheng_)) move(host, consort_, c->position);  // 0x266
             }
             break;
         case kC3m5Ss7Said:
@@ -275,7 +267,7 @@ void C3m5Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m5Called:
             host.log("C3M5: Start retrieval sequence");
-            play_sequence(host, kC3m5SeqRetIn, c3m5_sequences()[kC3m5SeqRetIn]);
+            start(host, kC3m5SeqRetIn);
             return;
         case kC3m5BoatDown:
             host.log("C3M5: Retrieval boat landed");
@@ -283,7 +275,7 @@ void C3m5Script::event(ScriptHost& host, uint32_t bit) {
             return;
         case kC3m5BoatOff:
             host.log("C3M5: Play retrieval out");
-            play_sequence(host, kC3m5SeqRetOut, c3m5_sequences()[kC3m5SeqRetOut]);
+            start(host, kC3m5SeqRetOut);
             host.log("C3M5: Play victory music");
             host.play_music(v.victory_music);
             break;
@@ -307,7 +299,7 @@ bool C3m5Script::perceives(ScriptHost& host) const {
             static_cast<int>(u.type) != c3m5_values().consort_type && !u.has(game::units::UnitHidden) &&
             distance_xy(u.position, c->position) <= kSight) {
             seen = true;
-            log_line(host, "C3M5: Cheng perceives stampeding bug type=%d", static_cast<int>(u.type));
+            logf(host, "C3M5: Cheng perceives stampeding bug type=%d", static_cast<int>(u.type));
         }
     });
     return seen;
@@ -319,7 +311,7 @@ void C3m5Script::fail(ScriptHost& host, int line) {
     phase_ = 4;
 }
 
-std::string C3m5Script::debug_state() const {
+std::string C3m5Script::state_lines() const {
     char buf[192];
     std::snprintf(buf, sizeof buf,
                   "c3m5_phase: %d\nc3m5_ereignisse: 0x%07x\nc3m5_plasma: %d\nc3m5_cheng: %u\n"

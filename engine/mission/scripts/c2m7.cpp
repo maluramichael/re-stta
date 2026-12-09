@@ -211,7 +211,7 @@ void C2m7Script::on_frame(ScriptHost& host, double seconds) {
             break;
         case 7:
             if (timer_ > 65.0f) {
-                signal(host, kSignalC2m7Bughole, 0x344);
+                bughole(host, 2, kBugholeWake);  // alle Löcher mit Datei-id 2 (0x34e == 2, in fn_4bffa0)
                 timer_ = 0.0f;
             }
             break;
@@ -251,7 +251,7 @@ void C2m7Script::on_frame(ScriptHost& host, double seconds) {
             if (timer_ > 10.0f) win(host);
             break;
         case 0x14:
-            if (!ret_out_ && team_outside(host) == 0) {
+            if (!ret_out_ && team_in_field(host) == 0) {
                 ret_out_ = true;
                 start(host, kC2m7SeqRetOut);
                 host.play_music(v.victory_music);
@@ -412,8 +412,8 @@ void C2m7Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m7Script::on_retrieval_called(ScriptHost& host) {
-    start(host, kC2m7SeqRetIn);
+void C2m7Script::on_retrieval_called(ScriptHost& host, bool first) {
+    if (first) start(host, kC2m7SeqRetIn);
 }
 
 std::string C2m7Script::state_lines() const {

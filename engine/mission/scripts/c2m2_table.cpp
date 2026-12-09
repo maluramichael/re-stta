@@ -6,7 +6,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr std::array<C2Dialogue, 9> kDialogues = {{
+constexpr std::array<ChapterDialogue, 9> kDialogues = {{
     {0x571ef8, {6, 181, 900, 18, 182, 912}, 5},
     {0x571f40, {6, 186, 900, -1, -1, 0}, 1},
     {0x571f58, {6, 187, 900, -1, -1, 0}, 1},
@@ -19,7 +19,7 @@ constexpr std::array<C2Dialogue, 9> kDialogues = {{
 }};
 
 // Create lädt in dieser Reihenfolge (+0x110 bis +0x128); die Boote der Arbeiter nehmen die Sequenzen von C2M4.
-constexpr std::array<C2Sequence, 7> kSequences = {{
+constexpr std::array<ChapterSequence, 7> kSequences = {{
     {0x57212c, "Export/SSE/c2m2/c2m2_DropShip.SSE", true},
     {0x571a54, "Export/SSE/c2m4/c2m4_FarmerIN.SSE", false},
     {0x571a30, "Export/SSE/c2m4/c2m4_FarmerOUT.SSE", false},
@@ -57,10 +57,10 @@ constexpr C2m2Values kValues = {
 
 }  // namespace
 
-std::span<const C2Dialogue> c2m2_dialogues() {
+std::span<const ChapterDialogue> c2m2_dialogues() {
     return kDialogues;
 }
-std::span<const C2Sequence> c2m2_sequences() {
+std::span<const ChapterSequence> c2m2_sequences() {
     return kSequences;
 }
 const C2m2Values& c2m2_values() {

@@ -26,13 +26,13 @@
 // ABWEICHUNG: Die Engine kennt keinen Kampf der Bugs untereinander. Die Zahl der Consorts sinkt nur durch Verluste, die
 // der Spieler bzw. die Systeme verursachen; bleibt genau einer, ist er der Sieger, auch wenn er nicht in der Liste der
 // kämpfenden stand. "Am Ziel" (Rückruf 0x4df2f0) heißt höchstens 8 m von der Rampe. Cheng entsteht verborgen am Knoten
-// RZone (das Original legt ihn im Landungsschiff an) und wird am Ende seiner Sequenz sichtbar; wach wird er wie in C1M3
-// bei 10 m (unit_order_step_41fce0).
+// RZone (das Original legt ihn im Landungsschiff an) und wird am Ende seiner Sequenz sichtbar. Wecken tut ihn
+// mission::WakeSystem (13.75); das Skript wartet nur auf UnitAwake.
 // Nicht nachgebildet: Patrouillen, Reparaturen und Sprünge der StrikeBase16 (0x4df690 bis 0x4df9b0), Kampfknoten der
 // Consorts, 0x92c, 0x939.
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -42,11 +42,11 @@ namespace restta::mission::scripts {
 
 enum C3m4Dialogue : int { kC3m4Ss1 = 0, kC3m4Ss2, kC3m4Ss3, kC3m4Ss4, kC3m4Ss5 };
 inline constexpr int kC3m4DialogueCount = 5;
-std::span<const C3mDialogue> c3m4_dialogues();
+std::span<const ChapterDialogue> c3m4_dialogues();
 
 enum C3m4SequenceId : int { kC3m4SeqDropship = 0, kC3m4SeqChengDrop, kC3m4SeqSs3, kC3m4SeqExit };
 inline constexpr int kC3m4SequenceCount = 4;
-std::span<const C3mSequence> c3m4_sequences();
+std::span<const ChapterSequence> c3m4_sequences();
 
 struct C3m4Values {
     vec3 ramp;                // 0x578200
@@ -75,7 +75,8 @@ inline constexpr std::string_view kC3m4NodeSs5 = "SS5";      // 0x56fc4c (Symbol
 
 // ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
 
-// Consort-Loch (Welle 5) erzeugt einen Consort (0x341).
+// Eines der höchstens drei Löcher mit Datei-id 5 (c3m4_consort_bug_holes_4dfc30), zufällig gewählt, erzeugt einen
+// Consort (0x341 mit Typ 0x12, c3m4_send_341_random_consort_4dfcd0). Kein BugholeControl: das ginge an alle drei.
 inline constexpr std::string_view kSignalC3m4ConsortSpawn = "c3m4_consort_spawn";
 // Consort kämpft (a = 1, 0x332 mit 1) bzw. ist Sieger auf dem Weg zur Rampe (a = 2); unit.
 inline constexpr std::string_view kSignalC3m4Consort = "c3m4_consort";
@@ -104,12 +105,9 @@ enum C3m4Event : uint32_t {
     kC3m4Complete = 0x2000000,
 };
 
-class C3m4Script final : public C3mScript {
+class C3m4Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M4"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int phase() const { return phase_; }
@@ -120,14 +118,21 @@ public:
     int consorts(ScriptHost& host) const;
 
 private:
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m4_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m4_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_destroy(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_dialogue_end(ScriptHost& host, int dialogue) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
-    void on_killed(ScriptHost& host, const game::GameEvent& e);
-    void on_dialogue_end(ScriptHost& host, int dialogue);
     void update(ScriptHost& host);
     void event(ScriptHost& host, uint32_t bit);
-    void objective(ScriptHost& host, int phase);
+    void show_phase(ScriptHost& host, int phase);
     void start_battle(ScriptHost& host);
     void send_victor(ScriptHost& host);
     void fail(ScriptHost& host, int line);

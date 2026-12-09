@@ -95,7 +95,7 @@ std::span<const C1m5Engineer> c1m5_engineers();
 
 // Darsteller der Sequenzen ss2 und ss4, die das Original in den Sequenzklassen an benannte Einträge hängt
 // (c1m5_ss2_on_message_502480: die drei Pioniere aus dem Feld +0x98; fn_5028d0: dazu Zivilistin und Kind aus +0xbc).
-// Index in kSignalC1m5SseAttach: 0 bis 2 "Eng01".."Eng03", 3 "Civilian01", 4 "Civilian02" (Namen beim Abspieler,
+// Index in SequenceAttach::b: 0 bis 2 "Eng01".."Eng03", 3 "Civilian01", 4 "Civilian02" (Namen beim Abspieler,
 // sequence_class_table.cpp).
 inline constexpr int kC1m5ActorCount = 5;
 
@@ -168,16 +168,16 @@ inline constexpr uint32_t kC1m5ZoneFlag80 = 0x80;
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Ausgehend, ohne eigene Art in game/events.h (13.27 d):
-//   Einheit an einen benannten Eintrag einer laufenden Sequenz hängen (a = C1m5Sequence, b = Darsteller wie bei
-//   kC1m5ActorCount, unit) bzw. lösen (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; b = Pionier; kein SequenceStop,
-//   die Sequenz läuft weiter). Beides liest der Abspieler der Sequenzen wie bei c1m4_sse_attach.
-//   Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie; b = 1 zeigen, 0 entfernen; pos) und Wanzenlöcher (Typ 0x22
-//   mit Antwort b auf 0x34e bekommen Nachricht a mit value): Integration.
+// Seit Welle 10 (13.73) mit eigener Art SequenceAttach/SequenceDetach (c1m26_events.h): Einheit an einen benannten
+// Eintrag einer laufenden Sequenz hängen (a = C1m5Sequence, b = Darsteller wie bei kC1m5ActorCount, unit) bzw. lösen
+// (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; b = Pionier; kein SequenceStop, die Sequenz läuft weiter). Die
+// alten Marken _sse_attach/_sse_detach entfallen mit der Integration von Welle 10.
+// Wanzenlöcher: seit Welle 10 als BugholeControl (c1m26_events.h) an die Datei-id, die 0x34e meldet.
+// Ausgehend, ohne eigene Art (13.27 d): Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie; b = 1 zeigen, 0
+// entfernen; pos): Integration.
 inline constexpr std::string_view kSignalC1m5SseAttach = "c1m5_sse_attach";
 inline constexpr std::string_view kSignalC1m5SseDetach = "c1m5_sse_detach";
 inline constexpr std::string_view kSignalC1m5Icon = "c1m5_icon";
-inline constexpr std::string_view kSignalC1m5Bugholes = "c1m5_bugholes";
 
 // Bits +0x94.
 enum C1m5Bit : uint32_t {

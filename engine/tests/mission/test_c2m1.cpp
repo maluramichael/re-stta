@@ -1,7 +1,7 @@
 // Tests des Missionsskripts C2M1 (mission/scripts/c2m1.h): Create, Weg zum Sieg und Niederlagen mit den Ereignissen,
 // die Spieler und Systeme erzeugen; mit RESTTA_DATA Tabellen gegen die Exe, Sequenzen unter export/sse, Knoten im
 // Wegnetz von c2m1, Zieltexte in der Locale. Paket w9-skripte-c2.
-#include "test_c2m_host.h"
+#include "test_chapter_host.h"
 
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
@@ -11,7 +11,7 @@
 using namespace restta;
 using namespace restta::mission;
 using namespace restta::mission::scripts;
-using namespace c2test;
+using namespace chaptertest;
 
 namespace {
 
@@ -81,7 +81,9 @@ TEST("mission: C2M1 Create legt Torwände, Bishop, Zone und Sequenzen an") {
     CHECK_EQ(g.starts[1].a, kC2m1SeqDropShip);
     CHECK_EQ(g.starts[1].unit, g.script.bishop());
     CHECK_EQ(g.starts[1].b, game::kSequenceCamera);
-    CHECK_EQ(g.count_signal(kSignalC2m1Bughole, -1000, 0x343), 4);
+    CHECK_EQ(g.count_hole(-1000, 0x343), 4);
+    // Je Datei-id nur ein Loch (das zuletzt angelegte), wie die Zeigertabelle des Originals.
+    for (const GameEvent& e : g.holes) CHECK_EQ(e.b & kBugholeOnlyLast, kBugholeOnlyLast);
     CHECK(g.host.objectives.empty());
 }
 
@@ -145,7 +147,7 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     CHECK_NEAR(g.script.countdown(), 180.0, 1.0);
     g.dialogue_done(2);
     CHECK_EQ(g.count_line("3rd Wave Bugs!"), 1);
-    CHECK_EQ(g.count_signal(kSignalC2m1Bughole, 12, 0x342), 1);
+    CHECK_EQ(g.count_hole(12, 0x342), 1);
     g.seconds(100.0);
     CHECK(g.script.door(0).state == C2Door::State::Closed);
     g.seconds(80.0);
@@ -161,8 +163,8 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     CHECK_EQ(g.count_line("4TH WAVE BUGS!"), 1);
     CHECK_EQ(g.host.spawns.size(), 6u);  // zwei Tanker
     // ORIGINAL: Loch 7 bekommt in der vierten Welle nichts, Loch 6 doppelt.
-    CHECK_EQ(g.count_signal(kSignalC2m1Bughole, 7), 0);
-    CHECK_EQ(g.count_signal(kSignalC2m1Bughole, 6, 0x344), 2);
+    CHECK_EQ(g.count_hole(7), 0);
+    CHECK_EQ(g.count_hole(6, 0x344), 2);
     g.call_retrieval();
     CHECK(g.running(kC2m1SeqRetIn));
     g.end_sequence(kC2m1SeqRetIn);
@@ -204,11 +206,11 @@ TEST("mission: C2M1 zweite Welle an SS11 bis SS13, Löcher nach 90 s wieder aus"
     CHECK_EQ(g.count_line("2nd Wave Bugs!"), 1);
     CHECK_EQ(g.script.state(), 1);
     CHECK_EQ(g.host.status_.objective_line, 0x2d5);
-    CHECK_EQ(g.count_signal(kSignalC2m1Bughole, 1, 0x342), 1);
+    CHECK_EQ(g.count_hole(1, 0x342), 1);
     g.node("SS11", g.lt);  // nur einmal
     CHECK_EQ(g.count_line("2nd Wave Bugs!"), 1);
     g.seconds(90.1);
-    CHECK_EQ(g.count_signal(kSignalC2m1Bughole, 1, 0x343), 2);  // Create und Ende der Welle
+    CHECK_EQ(g.count_hole(1, 0x343), 2);  // Create und Ende der Welle
 }
 
 TEST("mission: C2M1 Tanker schmelzen die Brücken, tote Tanker nicht; Sprengung nach der zweiten Uhr") {

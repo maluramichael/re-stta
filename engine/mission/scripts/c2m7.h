@@ -26,7 +26,7 @@
 //        c2m7_zombies  a = 0 Zombies ruhen (0x27d, 2), 1 wach (activate_if_type_87_8a_4c2c90)
 //        c2m7_camera   unit = Ziel der Kamera, value = Dauer s (units_flag_800000_dispatch_4f3840)
 //        c2m7_map      Taktikkarte ganz aufgedeckt (send_b27_then_b1c_4f9e80(4, 1))
-//        c2m7_bughole  a = 0x344: alle Löcher im Modus 2 neu wecken
+//        BugholeControl a = Datei-id 2, b = 0x344: alle diese Löcher neu wecken
 //        c2m7_lasers   a = 0: Laserzaun c2m7Laser01 bis 27 aus
 //        c2m7_boat     a = 1 Boot der Forscher am Platz "Drop", 0 Abflug
 //        c2m7_bridge   Brücke zerstört, Bomber explodieren (0x360), Knoten "bNode" gesperrt
@@ -34,14 +34,14 @@
 //        c2m7_storm    einmal nach 300 bis 479 s (Nachricht 0x161a)
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
 namespace restta::mission::scripts {
 
 // 0: SS1 (0x571448), 1: SS2, 2: SS3, 3: SS4, 4: SS7, 5: SS8, 6: Holland tot, 7: Forscher, 8: SCI, 9: Forscher weg.
-std::span<const C2Dialogue> c2m7_dialogues();
+std::span<const ChapterDialogue> c2m7_dialogues();
 
 enum C2m7Sequence : int {
     kC2m7SeqDropShip,
@@ -55,7 +55,7 @@ enum C2m7Sequence : int {
     kC2m7SeqDs10Out,
     kC2m7SeqSs8,
 };
-std::span<const C2Sequence> c2m7_sequences();
+std::span<const ChapterSequence> c2m7_sequences();
 
 struct C2m7Values {
     std::array<vec3, 5> bombers;     // mission_setup_computer_bishop_4c2160
@@ -84,7 +84,6 @@ inline constexpr std::string_view kSignalC2m7Icon = "c2m7_icon";
 inline constexpr std::string_view kSignalC2m7Zombies = "c2m7_zombies";
 inline constexpr std::string_view kSignalC2m7Camera = "c2m7_camera";
 inline constexpr std::string_view kSignalC2m7Map = "c2m7_map";
-inline constexpr std::string_view kSignalC2m7Bughole = "c2m7_bughole";
 inline constexpr std::string_view kSignalC2m7Lasers = "c2m7_lasers";
 inline constexpr std::string_view kSignalC2m7Boat = "c2m7_boat";
 inline constexpr std::string_view kSignalC2m7Bridge = "c2m7_bridge";
@@ -101,7 +100,7 @@ inline constexpr uint32_t kC2m7Landed = 0x1, kC2m7ZombiesDead = 0x2, kC2m7Ss3 = 
                           kC2m7Ds10 = 0x800000, kC2m7Saved = 0x1000000, kC2m7Ss8Over = 0x2000000,
                           kC2m7Chameleons = 0x4000000;
 
-class C2m7Script final : public C2Script {
+class C2m7Script final : public ChapterScript {
 public:
     static constexpr int kScientists = 5;
 
@@ -117,8 +116,8 @@ public:
     game::units::UnitId bomber(int i) const { return bombers_[static_cast<size_t>(i)]; }
 
 private:
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m7_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m7_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m7_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m7_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_destroy(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
@@ -126,7 +125,7 @@ private:
     void on_landed(ScriptHost& host) override;
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     std::string state_lines() const override;
 
     game::units::UnitId spawn_bug(ScriptHost& host, int type, vec3 at, std::string_view label, uint32_t flags);

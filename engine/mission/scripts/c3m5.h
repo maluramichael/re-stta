@@ -30,7 +30,7 @@
 // Strike-Team), 0x935, 0x939.
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 namespace restta::mission::scripts {
 
@@ -38,11 +38,11 @@ namespace restta::mission::scripts {
 
 enum C3m5Dialogue : int { kC3m5Ss1 = 0, kC3m5Ss2, kC3m5Ss3, kC3m5Ss4, kC3m5Ss5, kC3m5Ss6, kC3m5Ss7 };
 inline constexpr int kC3m5DialogueCount = 7;
-std::span<const C3mDialogue> c3m5_dialogues();
+std::span<const ChapterDialogue> c3m5_dialogues();
 
 enum C3m5SequenceId : int { kC3m5SeqIntro = 0, kC3m5SeqRetIn, kC3m5SeqRetOut };
 inline constexpr int kC3m5SequenceCount = 3;
-std::span<const C3mSequence> c3m5_sequences();
+std::span<const ChapterSequence> c3m5_sequences();
 
 struct C3m5Values {
     vec3 cheng_at;           // 0x579310
@@ -111,12 +111,9 @@ enum C3m5Event : uint32_t {
     kC3m5Complete = 0x1000000,
 };
 
-class C3m5Script final : public C3mScript {
+class C3m5Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M5"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int phase() const { return phase_; }
@@ -127,10 +124,18 @@ public:
     int plasma_left() const { return plasma_; }
 
 private:
-    void on_event(ScriptHost& host, const game::GameEvent& e) override;
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m5_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m5_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_destroy(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_dialogue_end(ScriptHost& host, int dialogue) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
-    void on_dialogue_end(ScriptHost& host, int dialogue);
     void update(ScriptHost& host);
     void event(ScriptHost& host, uint32_t bit);
     void talk(ScriptHost& host, uint32_t bit, int dialogue, const char* line);

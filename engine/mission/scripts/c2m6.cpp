@@ -282,10 +282,11 @@ void C2m6Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m6Script::on_retrieval_called(ScriptHost& host) {
+void C2m6Script::on_retrieval_called(ScriptHost& host, bool first) {
     host.log("C2M6: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");  // 0x56faa4
     logf(host, "C2M6:   SGF_C2M6_RETRIEVAL_START %s.", (bits_ & kC2m6Retrieval) ? "set" : "cleared");
     logf(host, "C2M6:   SGF_C2M6_CLEARED_FOR_RETRIEVAL %s.", (bits_ & kC2m6Cleared) ? "set" : "cleared");
+    if (!first) return;
     trigger(host, kC2m6Retrieval);
     state_ = 6;
 }
@@ -361,7 +362,7 @@ void C2m6Script::on_frame(ScriptHost& host, double seconds) {
             state_ = 6;
             break;
         case 6:
-            if ((bits_ & kC2m6Boat) && !(bits_ & kC2m6Out) && team_outside(host) == 0) trigger(host, kC2m6Out);
+            if ((bits_ & kC2m6Boat) && !(bits_ & kC2m6Out) && team_in_field(host) == 0) trigger(host, kC2m6Out);
             if ((bits_ & kC2m6Out) && !(bits_ & kC2m6Done) && timer_ > v.rout_seconds) trigger(host, kC2m6Done);
             break;
         default:

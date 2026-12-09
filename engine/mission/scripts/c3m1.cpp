@@ -2,6 +2,7 @@
 #include "mission/scripts/c3m1.h"
 
 #include "core/files.h"
+#include "game/nova_bomb.h"
 #include "mission/scripts/scripts.h"
 
 #include <cstdio>
@@ -31,11 +32,9 @@ bool terran(const Unit& u) {
 
 // Nachricht 1: Datenblock nullen, Sequenzen laden, Tongruppe 0x80000, Kanten um "Hill" sperren, "Horizontal Gate"
 // verbergen, 0x93a an sich selbst (Zustand 1), Symbole an Blast und SgtPea, Rückholzone zum Betreten (1, 1).
-void C3m1Script::create(ScriptHost& host) {
-    *this = C3m1Script{};
-    begin(host);
+void C3m1Script::on_create(ScriptHost& host) {
     const C3m1Values& v = c3m1_values();
-    block_node_links(host, kC3m1NodeHill, true);
+    block_node(host, kC3m1NodeHill, true);
     signal(host, kSignalC3m1Object, 0, 1, kNoUnit, v.gate_point);
     // Zombies sind bis zum Wecken nicht im Objektraster (Flag 0x400000 kommt erst mit 0x4d4c90): kein Ziel, tun nichts.
     // ABWEICHUNG: in der Engine als schlafend und unverwundbar (vermutet gleiche Wirkung).
@@ -52,57 +51,43 @@ void C3m1Script::create(ScriptHost& host) {
     run_states(host);
 }
 
-// Nachricht 2: Zeitgeber, Objekte und Sequenzen freigeben (Sache der Engine).
-void C3m1Script::destroy(ScriptHost& host) {
-    (void)host;
-}
-
 void C3m1Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
-        case EventKind::ScriptSignal:
-            if (const std::string_view note = c3m_node_note(e); !note.empty())
-                on_node(host, e.unit, note);
-            else if (e.text == kSignalC3mNovaBomb && e.a == kC3mNovaBombType)
-                on_blast(host, e.pos);
-            break;
-        case EventKind::SequenceEnded:
-            if (!sequence_ended(e)) break;
-            if (e.a == kC3m1SeqIntro) on_intro_end(host);
-            if (e.a == kC3m1SeqPeatree) on_peatree_end(host);
+        case EventKind::NovaBomb:  // 0x930, erst nach der Zündung
+            if (e.a == game::kNovaBombType && e.b == game::kNovaBombDetonated) on_blast(host, e.pos);
             break;
         case EventKind::SequenceMessage:
             if (e.a == 0x93b) bits_ |= kC3m1BitIntroDone;
             if (e.a == 0x940) sergeant_talks(host);
             if (e.a == 0x93d && e.unit != kNoUnit) sergeant_joins(host, e.unit);
             break;
-        case EventKind::UnitKilled:
-            on_killed(host, e);
-            break;
         default:
             break;
     }
 }
 
+void C3m1Script::on_sequence_end(ScriptHost& host, int id) {
+    if (id == kC3m1SeqIntro) on_intro_end(host);
+    if (id == kC3m1SeqPeatree) on_peatree_end(host);
+}
+
 // 0x913 (nur Einheiten mit Flag 0x10000).
-void C3m1Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
-    const Unit* u = host.units().find(unit);
-    if (!u || !terran(*u)) return;
-    if (files::iequals(note, kC3m1NodeSergeant)) {
+void C3m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
+    if (!terran(unit)) return;
+    if (is(note, kC3m1NodeSergeant)) {
         bits_ |= kC3m1BitSergeantNode;
-        trigger_ = unit;
+        trigger_ = unit.id;
     }
-    if (files::iequals(note, kC3m1NodeSs3) && !(state_bits_ & kC3m1SergeantDead) && state_ == 9 &&
-        !(state_bits_ & kC3m1Ss3Said)) {
-        say(host, c3m1_dialogues(), 2);
+    if (is(note, kC3m1NodeSs3) && !(state_bits_ & kC3m1SergeantDead) && state_ == 9 && !(state_bits_ & kC3m1Ss3Said)) {
+        play(host, 2);
         state_bits_ |= kC3m1Ss3Said;
     }
 }
 
 // 0x918 (Wanzenloch) und 0x91a (Terraner tot).
-void C3m1Script::on_killed(ScriptHost& host, const GameEvent& e) {
+void C3m1Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* u) {
     const C3m1Values& v = c3m1_values();
     if (e.a == v.bughole_type) bits_ |= kC3m1BitBughole;
-    const Unit* u = host.units().find(e.unit);
     if (u && zombie(*u)) {
         host.log("C3M1: Zombie Killed");  // 0x575cac
         const int32_t index = static_cast<int32_t>(tags_.size());
@@ -171,7 +156,7 @@ void C3m1Script::sergeant_joins(ScriptHost& host, UnitId unit) {
 // 0x940 (Befehl "Talk" der Sequenz Peatree).
 void C3m1Script::sergeant_talks(ScriptHost& host) {
     talked_ = true;
-    say(host, c3m1_dialogues(), 1);
+    play(host, 1);
 }
 
 // Nachricht 6 (Zeitgeber) und 8 (je Bild).
@@ -209,7 +194,7 @@ bool C3m1Script::step(ScriptHost& host) {
     if (state_bits_ & kC3m1Waiting) return false;
     switch (state_) {
         case 1:
-            play_sequence(host, kC3m1SeqIntro, c3m1_sequences()[kC3m1SeqIntro]);
+            start(host, kC3m1SeqIntro);
             enter(host, 2);
             return true;
         case 2:
@@ -229,7 +214,7 @@ bool C3m1Script::step(ScriptHost& host) {
             return true;
         case 5:
             host.show_objective(c3m1_values().objective_base + 1 + 5);
-            say(host, c3m1_dialogues(), 0);
+            play(host, 0);
             if (const auto p = host.node_position(kC3m1NodeSergeant))
                 signal(host, kSignalC3m1Marker, kC3m1MarkerSergeant, 2, kNoUnit, *p);
             enter(host, 6);
@@ -237,7 +222,7 @@ bool C3m1Script::step(ScriptHost& host) {
         case 6:
             if (!(bits_ & kC3m1BitSergeantNode)) return false;
             signal(host, kSignalC3m1Marker, kC3m1MarkerSergeant, 0);
-            play_sequence(host, kC3m1SeqPeatree, c3m1_sequences()[kC3m1SeqPeatree], trigger_);
+            start(host, kC3m1SeqPeatree, trigger_);
             enter(host, 7);
             return true;
         case 7:
@@ -253,7 +238,7 @@ bool C3m1Script::step(ScriptHost& host) {
                 toggle_flash(host);
             }
             if (!(bits_ & kC3m1BitTagsDone)) return false;
-            say(host, c3m1_dialogues(), 3);
+            play(host, 3);
             enter(host, 10);
             return true;
         case 10:
@@ -307,7 +292,7 @@ void C3m1Script::collect_tags(ScriptHost& host) {
             t.collected = true;
             signal(host, kSignalC3m1Marker, kC3m1MarkerTag + static_cast<int32_t>(i), 0);
             --zombies_open_;
-            show_count(host, v.tags_before_line, zombies_open_, v.tags_after_line);
+            objective_count(host, v.tags_before_line, zombies_open_, v.tags_after_line);  // "%s (%d %s)" 0x56e440
             if (zombies_open_ < 1) bits_ |= kC3m1BitTagsDone;
         }
     });
@@ -332,12 +317,13 @@ void C3m1Script::blow_up(ScriptHost& host) {
     signal(host, kSignalC3m1Blast, 0, 0, kNoUnit, blast);
     signal(host, kSignalC3m1Object, 1, 1, kNoUnit, v.gate_point);
     signal(host, kSignalC3m1Object, 0, 0, kNoUnit, v.gate_point);
-    block_node_links(host, kC3m1NodeHill, false);
-    signal(host, kSignalC3m1Bugholes, 0x342, 2);
-    signal(host, kSignalC3m1Bugholes, 0x344, 2);
+    block_node(host, kC3m1NodeHill, false);
+    // computer_spawn_markers_4d48f0: das erste Loch mit Datei-id 2 (in c3m1 das einzige).
+    bughole(host, 2, kBugholeActivate | kBugholeOnlyFirst);
+    bughole(host, 2, kBugholeWake | kBugholeOnlyFirst);
 }
 
-std::string C3m1Script::debug_state() const {
+std::string C3m1Script::state_lines() const {
     char buf[256];
     std::snprintf(buf, sizeof buf,
                   "c3m1_zustand: %d (nach %d, %.2f s)\nc3m1_bits: 0x%02x/0x%03x\nc3m1_feld: %d\n"

@@ -864,7 +864,7 @@ void C1m7Script::enable_sigma5(ScriptHost& host) {
     const auto enable = [&](UnitId id, vec3 target) {
         Unit* u = host.units().find(id);
         if (!u) return;
-        unit_message(host, id, 0x20, 4);
+        unit_message(host, id, game::kUnitControlCostClass, 4);
         u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
         move(host, id, target);
         unit_message(host, id, 0x260);
@@ -893,13 +893,22 @@ void C1m7Script::send_escorts_to_retrieval_zone(ScriptHost& host) {
 
 // c1m7_sigma5_begins_hauling_brain_4d22b0: 0x232 mit der Richtung (0, 1, 0) an die Soldaten; Ton 0x183 an Soldat 0,
 // 0x18c an Soldat 1, y von Soldat 1 nach +0xfc.
+// ABWEICHUNG: 0x232 startet im Original eine Trage-Animation, die die Soldaten in die Richtung bewegt (L_427ea6 mit
+// wounded_pow_load_42bef0; ihr Tempo ist offen). Die Engine hat sie nicht, ohne Ersatz stünden Sigma 5 und das Gehirn
+// still. Hier läuft jeder in der Richtung bis zur y-Lage des Ausgangs von Zim (0x574bf8), so langsam, dass der Weg die
+// Kamerafahrt des Bergens dauert (30 s, 0x55c3bc; vermutet). Für den Sieg ohne Bedeutung.
 void C1m7Script::sigma5_begins_hauling(ScriptHost& host) {
     const C1m7Values& v = c1m7_values();
     host.log("C1M7: Sigma5 begins hauling brain to exit");  // 0x5758e8
     for (int i = 0; i < 5; ++i) {
-        const Unit* u = host.units().find(troops_[i]);
+        Unit* u = host.units().find(troops_[i]);
         if (!u) continue;
         unit_message(host, troops_[i], 0x232, 0, 0.0f, v.haul_direction.p);
+        const float way = v.zim_exit.p.y - u->position.y;
+        if (way > 0.0f) {
+            u->max_speed = way / v.shot_end_seconds;
+            move(host, troops_[i], vec3{u->position.x, v.zim_exit.p.y, u->position.z});
+        }
         if (i == 0) host.play_effect(v.haul_sound_a, u->position);
         if (i == 1) {
             brain_y_ = u->position.y;
@@ -1001,9 +1010,11 @@ void C1m7Script::release_desilva(ScriptHost& host) {
 // c1m7_units_fade_421_4d2570 mit c1m7_light_fade_4d27d0: Zim und die Soldaten blenden am Ausgang (y 1260) über 15 m aus
 // (0x421, Deckkraft (1260 - y) / 15, unter 0 auf 0). Zim bei Deckkraft unter 0 löst 0x40000 aus, über y 1230 einmal
 // Ton 0x183. Das Gehirn folgt der y-Bewegung von Soldat 1 und schickt Zim zum Ausgang, sobald es 17 m vor y 1258 ist.
+// ABWEICHUNG: Die Engine zeichnet noch keine Deckkraft je Einheit (UnitControl 0x421 ohne Leser); bei Deckkraft 0 wird
+// die Einheit bzw. das Gehirn verborgen, damit sie nicht am Ausgang stehen bleiben.
 void C1m7Script::units_fade(ScriptHost& host) {
     const C1m7Values& v = c1m7_values();
-    if (const Unit* z = host.units().find(zim_)) {
+    if (Unit* z = host.units().find(zim_)) {
         const float f = v.exit_y - z->position.y;
         if (f < v.ss4_seconds) {  // 0x55c4e4 (15) ist hier eine Strecke
             float a = f * v.fade_scale;
@@ -1013,6 +1024,7 @@ void C1m7Script::units_fade(ScriptHost& host) {
             }
             if (a != zim_fade_) unit_message(host, zim_, 0x421, 0, a);
             zim_fade_ = a;
+            if (a <= 0.0f) z->flags |= game::units::UnitHidden;
         }
         if (!(bits_ & kC1m7BitExitSound) && z->position.y > v.exit_sound_y) {
             bits_ |= kC1m7BitExitSound;
@@ -1021,7 +1033,7 @@ void C1m7Script::units_fade(ScriptHost& host) {
     }
     float troop1_y = 0.0f;
     for (int i = 0; i < 5; ++i) {
-        const Unit* u = host.units().find(troops_[i]);
+        Unit* u = host.units().find(troops_[i]);
         if (!u) continue;
         const float f = v.exit_y - u->position.y;
         if (f < v.ss4_seconds) {
@@ -1029,6 +1041,7 @@ void C1m7Script::units_fade(ScriptHost& host) {
             if (a < 0.0f) a = 0.0f;
             if (a != fade_[i]) unit_message(host, troops_[i], 0x421, 1, a);
             fade_[i] = a;
+            if (a <= 0.0f) u->flags |= game::units::UnitHidden;
         }
         if (i == 1) troop1_y = u->position.y;
     }
@@ -1038,6 +1051,7 @@ void C1m7Script::units_fade(ScriptHost& host) {
         const float f = v.brain_exit_y - b->position.y;
         if (f < v.ss7b_seconds) {                              // 0x55c6b8 (17) als Strecke
             brain_fade_ = std::max(0.0f, f * (1.0f / 17.0f));  // 0x55c8a0
+            if (brain_fade_ <= 0.0f) b->flags |= game::units::UnitHidden;
             if (!(bits_ & kC1m7BitZimExit)) send_zim_to_exit(host);
         }
     }
@@ -1092,6 +1106,9 @@ void C1m7Script::halt_mission(ScriptHost& host) {
 // grid_zone_query_4d1f90: lebende Spucker (Typ 0x18) im Umkreis von 40 m um 0x574c68 und 0x574c78 (Raster der Welt,
 // global_5b7ff4_get mit Radius 0x42200000); Zahl nach +0xc4. 0 ohne Zim. Die Rückrufe 0x4d2040/0x4d20e0 schicken
 // Spucker nahe 0x574c88 zusätzlich zu Zufallspunkten (0x33d, rand()); das fehlt hier.
+// Verborgene zählen nicht: Ein vom Fangschiff abgeholter Bug bleibt in der Engine lebend und verborgen in der Liste
+// (ProjectileSystem::collect), im Original ist er aus der Welt (vermutet 0x114 mit der Nachricht 2 der Klasse 0xba).
+// Sonst bliebe die Zone nach einem Schuss mit dem Fanggewehr für immer besetzt.
 int C1m7Script::zone_query(ScriptHost& host) {
     if (!host.units().find(zim_)) return 0;
     const C1m7Values& v = c1m7_values();
@@ -1099,7 +1116,8 @@ int C1m7Script::zone_query(ScriptHost& host) {
     for (const vec3 c : {v.zone_a.p, v.zone_b.p}) {
         for (const UnitId id : host.units().within_xy(c, v.zone_radius, game::units::side_mask(Side::Computer))) {
             const Unit* u = host.units().find(id);
-            if (u && u->type == static_cast<game::units::TypeId>(v.spitbug_type)) ++spitters_near_;
+            if (u && !u->has(game::units::UnitHidden) && u->type == static_cast<game::units::TypeId>(v.spitbug_type))
+                ++spitters_near_;
         }
     }
     return spitters_near_ != 0 ? 1 : 0;
@@ -1167,8 +1185,7 @@ void C1m7Script::move(ScriptHost& host, UnitId unit, vec3 point) {
 void C1m7Script::unit_message(ScriptHost& host, UnitId unit, int32_t msg, int32_t value, float f, vec3 pos) {
     if (unit == kNoUnit) return;
     GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(kSignalC1m7UnitMessage);
+    e.kind = EventKind::UnitControl;
     e.unit = unit;
     e.a = msg;
     e.b = value;

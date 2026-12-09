@@ -1,5 +1,5 @@
 // Tests des Missionsskripts C2M2 (mission/scripts/c2m2.h). Paket w9-skripte-c2.
-#include "test_c2m_host.h"
+#include "test_chapter_host.h"
 
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
@@ -9,7 +9,7 @@
 using namespace restta;
 using namespace restta::mission;
 using namespace restta::mission::scripts;
-using namespace c2test;
+using namespace chaptertest;
 
 namespace {
 

@@ -1,7 +1,7 @@
 // Tests des Missionsskripts C3M2 (mission/scripts/c3m2.h): Sieg nur mit Ereignissen, die Spieler und Systeme erzeugen
 // (Sequenzende, Tod der Bugs, Ruf, Einsteigen), Tempel und Nachschub; mit RESTTA_DATA Tabellen gegen die Exe,
 // Sequenzen und Knoten. Paket w9-skripte-c3.
-#include "test_c3m_mock.h"
+#include "test_chapter_host.h"
 
 #include "mission/script_registry.h"
 #include "mission/scripts/c3m2.h"
@@ -18,7 +18,7 @@ using game::units::UnitKind;
 
 namespace {
 
-struct Run : C3mRun<C3m2Script> {
+struct Run : chaptertest::Run<C3m2Script> {
     UnitId egg = kNoUnit, warrior = kNoUnit, brain = kNoUnit, hopper = kNoUnit;
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
@@ -28,12 +28,12 @@ struct Run : C3mRun<C3m2Script> {
                       {"ISLE2", {800, 800, 60}}, {"ISL2A", {810, 810, 60}}, {"ISLE3", {200, 200, 60}},
                       {"ISL3A", {210, 210, 60}}, {"TP1", {190, 830, 60}},   {"TP2", {180, 820, 60}},
                       {"TP5", {820, 820, 60}},   {"TP8", {190, 190, 60}},   {"TP10", {500, 480, 60}}};
-        make_team({500, 500, 50});
+        make_team({500, 500, 50}, 2);
         const C3m2Values& v = c3m2_values();
-        egg = add(v.egg_type, Side::Computer, UnitKind::Structure, {210, 805, 60});
-        brain = add(v.brain_type, Side::Computer, UnitKind::Bug, {215, 805, 60});
-        warrior = add(26, Side::Computer, UnitKind::Bug, {205, 805, 60});
-        hopper = add(v.hopper_type, Side::Computer, UnitKind::Bug, {400, 400, 60});
+        egg = add(v.egg_type, {210, 805, 60}, UnitKind::Structure, Side::Computer);
+        brain = add(v.brain_type, {215, 805, 60}, UnitKind::Bug, Side::Computer);
+        warrior = add(26, {205, 805, 60}, UnitKind::Bug, Side::Computer);
+        hopper = add(v.hopper_type, {400, 400, 60}, UnitKind::Bug, Side::Computer);
         create();
     }
     void land() {
@@ -49,9 +49,9 @@ TEST("mission: C3M2 Fabrik und Create legen an, was das Original anlegt") {
     REQUIRE(made != nullptr);
     CHECK_EQ(made->name(), std::string_view("C3M2"));
     Run r;
-    CHECK_EQ(r.count("c3m2 start!"), 1);
-    CHECK_EQ(r.count("C3M2 Changed State [ST_C3M2_STATE_BEGIN]"), 1);
-    CHECK_EQ(r.count("C3M2 Changed State [ST_C3M2_STATE_WAIT_DEPLOYMENT]"), 1);
+    CHECK_EQ(r.count_line("c3m2 start!"), 1);
+    CHECK_EQ(r.count_line("C3M2 Changed State [ST_C3M2_STATE_BEGIN]"), 1);
+    CHECK_EQ(r.count_line("C3M2 Changed State [ST_C3M2_STATE_WAIT_DEPLOYMENT]"), 1);
     CHECK_EQ(r.script.state(), 1);
     REQUIRE(r.running(kC3m2SeqDropship));
     CHECK_EQ(r.started(kC3m2SeqDropship)->b, game::kSequenceCamera);
@@ -59,16 +59,16 @@ TEST("mission: C3M2 Fabrik und Create legen an, was das Original anlegt") {
     CHECK_EQ(r.zones.front().b, kRetrievalZoneCall);
     CHECK_EQ(r.script.brain(0), r.brain);
     r.script.destroy(r.host);
-    CHECK_EQ(r.count("c3m2 destroy!"), 1);
+    CHECK_EQ(r.count_line("c3m2 destroy!"), 1);
 }
 
 TEST("mission: C3M2 Sieg: Eier und Bugs vernichten, Rückholung rufen, einsteigen, Abflug") {
     Run r;
     r.land();
-    CHECK_EQ(r.host.objective_lines.back(), c3m2_values().landed_line);
+    CHECK_EQ(r.host.objectives.back(), c3m2_values().landed_line);
     CHECK_EQ(r.host.dialogues.back(), 0);
     r.killed(r.egg);
-    CHECK_EQ(r.count_signal(kSignalC3m2Bugholes, 0x343), 1);
+    CHECK_EQ(r.count_hole(0, kBugholeDeactivate), 1);  // das Loch ohne Datei-id
     r.killed(r.brain);
     CHECK_EQ(r.script.brain(0), kNoUnit);
     r.killed(r.warrior);
@@ -76,7 +76,7 @@ TEST("mission: C3M2 Sieg: Eier und Bugs vernichten, Rückholung rufen, einsteige
     // Hopper und Chamäleons halten das Ziel nicht auf.
     CHECK_EQ(r.script.state(), 6);
     CHECK_EQ(r.host.dialogues.back(), 1);
-    CHECK_EQ(r.host.objective_lines.back(), c3m2_values().retrieval_line);
+    CHECK_EQ(r.host.objectives.back(), c3m2_values().retrieval_line);
     CHECK_EQ(r.zone_count(RetrievalAction::Activate, "RZone"), 1);
     r.push(EventKind::RetrievalCalled, r.lt);
     r.push(EventKind::RetrievalCalled, r.lt);
@@ -84,7 +84,7 @@ TEST("mission: C3M2 Sieg: Eier und Bugs vernichten, Rückholung rufen, einsteige
     r.end_sequence(kC3m2SeqRetIn);
     CHECK_EQ(r.script.state(), 7);
     CHECK_EQ(r.zone_count(RetrievalAction::Unlock, "RZone"), 1);
-    r.board_team();
+    r.retrieve_team();
     CHECK_EQ(r.script.state(), 8);
     CHECK_EQ(r.host.music.back(), 8);
     REQUIRE(r.running(kC3m2SeqRetOut));
@@ -129,7 +129,7 @@ TEST("mission: C3M2 Nachschub am Teleporter, solange der Gehirnbug der Insel leb
     CHECK_EQ(r.script.queued(), 0);
     CHECK_EQ(static_cast<int>(r.host.spawns.size()), 2);
     // Ohne Gehirnbug wird die Liste nur noch abgebaut; ein Arbeiter käme als Cherrybomber.
-    const UnitId worker = r.add(c3m2_values().worker_type, Side::Computer, UnitKind::Bug, {205, 806, 60});
+    const UnitId worker = r.add(c3m2_values().worker_type, {205, 806, 60}, UnitKind::Bug, Side::Computer);
     r.killed(worker);
     r.seconds(12);
     CHECK_EQ(static_cast<int>(r.host.spawns.back().type), c3m2_values().bomber_type);
@@ -145,7 +145,7 @@ TEST("mission: C3M2 Tabellen gegen die Exe") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    c3m_check_dialogues(exe, c3m2_dialogues());
+    chaptertest::check_dialogues(exe, c3m2_dialogues());
     for (size_t i = 0; i < c3m2_state_names().size(); ++i)
         CHECK_EQ(exe.cstring(exe.u32(0x575e10 + static_cast<uint32_t>(i) * 4)), std::string(c3m2_state_names()[i]));
     for (int i = 0; i < kC3m2IslandCount; ++i) {
@@ -162,31 +162,31 @@ TEST("mission: C3M2 Tabellen gegen die Exe") {
     CHECK_EQ(exe.f32(0x55c3ec), v.spawn_scale);
     CHECK_EQ(exe.f32(0x55c30c), v.spawn_base);
     CHECK_EQ(exe.f32(0x55c4ac), v.rand_unit);
-    c3m_check_strings(exe, {{0x576040, "TEMP1"},
-                            {0x576038, "TEMP2"},
-                            {0x576030, "TEMP3"},
-                            {0x576060, "ISLE1"},
-                            {0x576058, "ISL1A"},
-                            {0x576080, "ISLE2"},
-                            {0x576078, "ISL2A"},
-                            {0x5760a0, "ISLE3"},
-                            {0x576098, "ISL3A"},
-                            {0x5760d0, "TP1"},
-                            {0x5760cc, "TP2"},
-                            {0x5760c0, "TP5"},
-                            {0x5760b4, "TP8"},
-                            {0x5760a8, "TP10"},
-                            {0x576154, "c3m2 start!\n"},
-                            {0x576164, "c3m2 destroy!\n"},
-                            {0x576174, "C3M2 Changed State [%s]\n"}});
+    chaptertest::check_strings(exe, {{0x576040, "TEMP1"},
+                                     {0x576038, "TEMP2"},
+                                     {0x576030, "TEMP3"},
+                                     {0x576060, "ISLE1"},
+                                     {0x576058, "ISL1A"},
+                                     {0x576080, "ISLE2"},
+                                     {0x576078, "ISL2A"},
+                                     {0x5760a0, "ISLE3"},
+                                     {0x576098, "ISL3A"},
+                                     {0x5760d0, "TP1"},
+                                     {0x5760cc, "TP2"},
+                                     {0x5760c0, "TP5"},
+                                     {0x5760b4, "TP8"},
+                                     {0x5760a8, "TP10"},
+                                     {0x576154, "c3m2 start!\n"},
+                                     {0x576164, "c3m2 destroy!\n"},
+                                     {0x576174, "C3M2 Changed State [%s]\n"}});
     CHECK_EQ(exe.cstring(0x576194).substr(0, 34), std::string("C3M2: Unable to generate a new bug"));
 }
 
 TEST("mission: C3M2 Sequenzen und Knoten der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    c3m_check_sequences(dir, c3m2_sequences());
-    nav::NavMesh mesh = c3m_mesh(dir, "c3m2");
+    chaptertest::check_sequences(dir, c3m2_sequences());
+    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m2");
     CHECK(mesh.find_by_note(kC3m2NodeRZone) != nav::kNoIndex);
     for (const C3m2Island& island : c3m2_islands())
         for (const std::string_view note :

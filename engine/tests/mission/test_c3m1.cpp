@@ -1,8 +1,9 @@
 // Tests des Missionsskripts C3M1 (mission/scripts/c3m1.h): Sieg und Niederlagen nur mit Ereignissen, die Spieler und
 // Systeme erzeugen (Knoten, Sequenzende, Tod von Einheiten, Nova-Bombe, Einsteigen); mit RESTTA_DATA Tabellen gegen die
 // Exe, Sequenzen und Knoten. Paket w9-skripte-c3.
-#include "test_c3m_mock.h"
+#include "test_chapter_host.h"
 
+#include "game/nova_bomb.h"
 #include "mission/script_registry.h"
 #include "mission/scripts/c3m1.h"
 #include "mission/scripts/scripts.h"
@@ -22,7 +23,7 @@ constexpr vec3 kSs1{400, 100, 10};
 constexpr vec3 kBlast{930, 80, 15};
 constexpr vec3 kSergeant{866, 750, 6};
 
-struct Run : C3mRun<C3m1Script> {
+struct Run : chaptertest::Run<C3m1Script> {
     std::vector<UnitId> zombies;
     UnitId hole = kNoUnit;
 
@@ -31,15 +32,23 @@ struct Run : C3mRun<C3m1Script> {
         host.nodes = {{"SS1", kSs1},          {"Blast", kBlast},        {"SgtPea", kSergeant},
                       {"SS3", {500, 500, 5}}, {"RZone", {100, 100, 5}}, {"Hill", {600, 600, 20}},
                       {"LZ", {50, 50, 0}}};
-        make_team({50, 50, 0});
+        make_team({50, 50, 0}, 2);
         const C3m1Values& v = c3m1_values();
         for (int i = 0; i < 3; ++i)
-            zombies.push_back(add(v.zombie_first + i, Side::Computer, UnitKind::Soldier,
-                                  {700.0f + 20.0f * static_cast<float>(i), 700, 6}));
-        hole = add(v.bughole_type, Side::Computer, UnitKind::Structure, {800, 300, 5});
+            zombies.push_back(add(v.zombie_first + i, {700.0f + 20.0f * static_cast<float>(i), 700, 6},
+                                  UnitKind::Soldier, Side::Computer));
+        hole = add(v.bughole_type, {800, 300, 5}, UnitKind::Structure, Side::Computer);
         create();
     }
-    void blast(vec3 where) { signal(kSignalC3mNovaBomb, kC3mNovaBombType, kNoUnit, where); }
+    // Zündung einer Bombe wie game::NovaBombSystem 5 s nach dem Legen.
+    void blast(vec3 where, int32_t what = game::kNovaBombDetonated) {
+        game::GameEvent e;
+        e.kind = EventKind::NovaBomb;
+        e.a = game::kNovaBombType;
+        e.b = what;
+        e.pos = where;
+        push(e);
+    }
     // Intro, Sprengung am Gebäude, erstes Wanzenloch, bis Zustand 6.
     void to_sergeant() {
         end_sequence(kC3m1SeqIntro);
@@ -77,7 +86,7 @@ TEST("mission: C3M1 Fabrik und Create legen an, was das Original anlegt") {
     CHECK_EQ(r.started(kC3m1SeqIntro)->b, game::kSequenceCamera);
     CHECK_EQ(r.zone_count(RetrievalAction::Create, "RZone"), 1);
     CHECK_EQ(r.zones.front().b, kRetrievalZoneCall | kRetrievalZoneWalkIn);
-    CHECK_EQ(r.host.objective_lines.back(), 0x332);
+    CHECK_EQ(r.host.objectives.back(), 0x332);
     CHECK_EQ(r.count_signal(kSignalC3m1Object, 0, 1), 1);  // Tor verborgen
     for (const UnitId z : r.zombies) CHECK(r.unit(z).has(game::units::UnitInvulnerable));
 }
@@ -88,7 +97,9 @@ TEST("mission: C3M1 Sieg: Gebäude sprengen, Wanzenloch, Sergeant, Marken, Rück
     CHECK_EQ(r.count_signal(kSignalC3m1Blast), 1);
     CHECK_EQ(r.count_signal(kSignalC3m1Object, 1, 1), 1);  // Gebäude weg
     CHECK_EQ(r.count_signal(kSignalC3m1Object, 0, 0), 1);  // Tor da
-    CHECK_EQ(r.count_signal(kSignalC3m1Bugholes, 0x344), 1);
+    CHECK_EQ(r.count_hole(2, kBugholeActivate), 1);
+    CHECK_EQ(r.count_hole(2, kBugholeWake), 1);
+    for (const game::GameEvent& e : r.holes) CHECK_EQ(e.b & kBugholeOnlyFirst, kBugholeOnlyFirst);
     CHECK_EQ(r.host.dialogues.back(), 0);
     CHECK_EQ(r.host.effects.back(), c3m1_values().blast_effect);
     CHECK_EQ(r.host.music.back(), c3m1_values().level_music);
@@ -96,7 +107,7 @@ TEST("mission: C3M1 Sieg: Gebäude sprengen, Wanzenloch, Sergeant, Marken, Rück
     REQUIRE(r.running(kC3m1SeqPeatree));
     CHECK_EQ(r.started(kC3m1SeqPeatree)->unit, r.lt);
     r.end_sequence(kC3m1SeqPeatree);
-    CHECK_EQ(r.count("C3M1: Activating Zombies"), 3);
+    CHECK_EQ(r.count_line("C3M1: Activating Zombies"), 3);
     CHECK_EQ(r.script.zombies_open(), 3);
     CHECK_EQ(r.host.dialogues.back(), 1);  // "Talk" ohne SequenceMessage nachgeholt
     const UnitId pea = r.script.sergeant();
@@ -106,12 +117,12 @@ TEST("mission: C3M1 Sieg: Gebäude sprengen, Wanzenloch, Sergeant, Marken, Rück
     for (const UnitId z : r.zombies) CHECK(!r.unit(z).has(game::units::UnitInvulnerable));
     r.seconds(21.5);
     CHECK_EQ(r.script.state(), 9);
-    CHECK_EQ(r.host.objective_lines.back(), 0x339);
+    CHECK_EQ(r.host.objectives.back(), 0x339);
     r.node("SS3", r.lt);
     CHECK_EQ(r.host.dialogues.back(), 2);
     for (const UnitId z : r.zombies) r.killed(z);
     CHECK_EQ(static_cast<int>(r.script.tags().size()), 3);
-    CHECK_EQ(r.count("C3M1: Zombie Killed"), 3);
+    CHECK_EQ(r.count_line("C3M1: Zombie Killed"), 3);
     CHECK(r.script.flashing() || r.count_signal(kSignalC3m1Flash, 1) > 0);
     // Der Soldat läuft die Marken ab.
     for (const auto& tag : std::vector<C3m1Script::Tag>(r.script.tags())) {
@@ -124,10 +135,10 @@ TEST("mission: C3M1 Sieg: Gebäude sprengen, Wanzenloch, Sergeant, Marken, Rück
     CHECK_EQ(r.zone_count(RetrievalAction::Activate, "RZone"), 1);
     CHECK_EQ(r.script.state(), 11);
     CHECK_EQ(r.host.outcome, MissionOutcome::Running);
-    r.board(r.lt);
-    r.board(r.trooper);
+    r.retrieve(r.lt);
+    r.retrieve(r.trooper);
     CHECK_EQ(r.host.outcome, MissionOutcome::Running);  // der Sergeant fehlt noch
-    r.board(pea);
+    r.retrieve(pea);
     r.step(3);
     CHECK_EQ(r.host.outcome, MissionOutcome::Won);
     CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
@@ -145,6 +156,10 @@ TEST("mission: C3M1 Niederlage: Sergeant Peatree stirbt") {
 }
 
 TEST("mission: C3M1 Niederlage: Nova-Bombe zu weit vom Gebäude, nahe vor dem Intro wirkt nicht") {
+    Run laid;
+    laid.end_sequence(kC3m1SeqIntro);
+    laid.blast({kSs1.x + 31, kSs1.y, kSs1.z}, game::kNovaBombLaid);  // erst die Zündung zählt
+    CHECK_EQ(laid.host.outcome, MissionOutcome::Running);
     Run early;
     early.blast(kSs1);
     CHECK_EQ(early.host.outcome, MissionOutcome::Running);
@@ -172,7 +187,7 @@ TEST("mission: C3M1 nutzt die Nachrichten der Sequenzobjekte, wenn der Abspieler
     CHECK((r.script.bits() & kC3m1BitIntroDone) != 0);
     r.message(0x940);
     CHECK_EQ(r.host.dialogues.back(), 1);
-    const UnitId pea = r.add(c3m1_values().sergeant_type, Side::Human, UnitKind::Soldier, kSergeant);
+    const UnitId pea = r.add(c3m1_values().sergeant_type, kSergeant, UnitKind::Soldier, Side::Human);
     r.message(0x93d, pea);
     CHECK_EQ(r.script.sergeant(), pea);
     CHECK((r.script.bits() & kC3m1BitSergeantHere) != 0);
@@ -183,7 +198,7 @@ TEST("mission: C3M1 Tabellen gegen die Exe") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    c3m_check_dialogues(exe, c3m1_dialogues());
+    chaptertest::check_dialogues(exe, c3m1_dialogues());
     const C3m1Values& v = c3m1_values();
     for (int i = 0; i < kC3m1StateCount; ++i) {
         CHECK_EQ(exe.i32(0x575bd4 + static_cast<uint32_t>(i) * 4), v.state_delay_ms[static_cast<size_t>(i)]);
@@ -195,22 +210,22 @@ TEST("mission: C3M1 Tabellen gegen die Exe") {
     const uint32_t level = 0x596478 + 17 * 200;
     CHECK_EQ(exe.i32(level), kScriptClassC3M1);
     CHECK_EQ(exe.i32(level + 0x74), v.level_music);
-    c3m_check_strings(exe, {{0x575ce4, kC3m1NodeHill},
-                            {0x575ccc, kC3m1NodeBlast},
-                            {0x5690b8, kC3m1NodeSs1},
-                            {0x56dd80, kC3m1NodeSs3},
-                            {0x575cc4, kC3m1NodeSergeant},
-                            {0x56ddcc, kC3m1NodeRZone},
-                            {0x575cac, "C3M1: Zombie Killed\n"},
-                            {0x575d2c, "C3M1: Activating Zombies\n"},
-                            {0x575d48, "C3M1: Flashing Zombies on Tact Map\n"}});
+    chaptertest::check_strings(exe, {{0x575ce4, kC3m1NodeHill},
+                                     {0x575ccc, kC3m1NodeBlast},
+                                     {0x5690b8, kC3m1NodeSs1},
+                                     {0x56dd80, kC3m1NodeSs3},
+                                     {0x575cc4, kC3m1NodeSergeant},
+                                     {0x56ddcc, kC3m1NodeRZone},
+                                     {0x575cac, "C3M1: Zombie Killed\n"},
+                                     {0x575d2c, "C3M1: Activating Zombies\n"},
+                                     {0x575d48, "C3M1: Flashing Zombies on Tact Map\n"}});
 }
 
 TEST("mission: C3M1 Sequenzen und Knoten der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    c3m_check_sequences(dir, c3m1_sequences());
-    nav::NavMesh mesh = c3m_mesh(dir, "c3m1");
+    chaptertest::check_sequences(dir, c3m1_sequences());
+    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m1");
     for (const std::string_view note :
          {kC3m1NodeHill, kC3m1NodeBlast, kC3m1NodeSs1, kC3m1NodeSs3, kC3m1NodeSergeant, kC3m1NodeRZone})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);

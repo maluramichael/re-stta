@@ -28,7 +28,7 @@
 // Plasma Bugs left" sind englischer Text der Exe und kommen nicht ins Repo (nur als Marke).
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -38,11 +38,11 @@ namespace restta::mission::scripts {
 
 enum C3m6Dialogue : int { kC3m6Order = 0, kC3m6Base, kC3m6Major };
 inline constexpr int kC3m6DialogueCount = 3;  // 0x57a1f0, 0x57a208, 0x57a220
-std::span<const C3mDialogue> c3m6_dialogues();
+std::span<const ChapterDialogue> c3m6_dialogues();
 
 enum C3m6SequenceId : int { kC3m6SeqDrop = 0, kC3m6SeqSs1, kC3m6SeqSs2, kC3m6SeqSs3, kC3m6SeqSs5 };
 inline constexpr int kC3m6SequenceCount = 5;
-std::span<const C3mSequence> c3m6_sequences();
+std::span<const ChapterSequence> c3m6_sequences();
 
 inline constexpr int kC3m6Soldiers = 12;
 
@@ -91,24 +91,30 @@ inline constexpr std::string_view kSignalC3m6Icon = "c3m6_icon";
 // Plasma-Bugs in den Zustand 0x360 (1).
 inline constexpr std::string_view kSignalC3m6Plasma = "c3m6_plasma";
 
-class C3m6Script final : public C3mScript {
+class C3m6Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M6"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int phase() const { return phase_; }
     int plasma_left() const { return plasma_; }
     int brains_left() const { return brains_; }
     int tankers_left() const { return tankers_; }
-    float countdown() const { return static_cast<float>(countdown_); }
     game::units::UnitId soldier(int i) const { return soldiers_[static_cast<size_t>(i)]; }
 
 private:
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m6_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m6_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_landed(ScriptHost& host) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_dialogue_end(ScriptHost& host, int dialogue) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
+    void on_countdown(ScriptHost& host) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
     void on_bug_killed(ScriptHost& host, int type);
     void report(ScriptHost& host);
@@ -118,13 +124,11 @@ private:
     int phase_ = 1;                                              // +0x1a0: 1 Jagd, 2 Basis, 3 Ende
     float time_ = 0.0f;                                          // +0x18
     float order_left_ = -1.0f;                                   // Zeitgeber +0x1b0
-    double countdown_ = -1.0;                                    // Taktikkarte, -1 aus
     int plasma_ = 0;                                             // +0x1bc
     int brains_ = 0;                                             // +0x1c4
     int tankers_ = 0;                                            // +0x1c8
     bool mustered_ = false;                                      // +0x168
     bool spoke_ = false;                                         // Dialog 2 gestartet
-    bool landed_ = false;                                        // +0x20 = 2
     std::array<game::units::UnitId, kC3m6Soldiers> soldiers_{};  // +0x1e8
 };
 

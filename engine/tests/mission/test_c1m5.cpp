@@ -16,6 +16,7 @@
 #include "mission/level_table.h"
 #include "mission/retrieval.h"
 #include "mission/script_registry.h"
+#include "mission/scripts/c1m26_events.h"
 #include "mission/scripts/c1m5.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
@@ -124,11 +125,13 @@ struct Run {
     UnitId trooper = kNoUnit;
     uint64_t tick_no = 0;
     uint64_t cursor = 0;
-    std::vector<GameEvent> signals;  // ScriptSignal
-    std::vector<GameEvent> starts;   // SequenceStart
-    std::vector<GameEvent> rates;    // SequenceRate
-    std::vector<GameEvent> zones;    // RetrievalZone
-    std::vector<int32_t> ended;      // Kennungen, deren SequenceEnded der Test geschickt hat
+    std::vector<GameEvent> signals;   // ScriptSignal
+    std::vector<GameEvent> bindings;  // SequenceAttach und SequenceDetach (13.73)
+    std::vector<GameEvent> holes;     // BugholeControl (13.73)
+    std::vector<GameEvent> starts;    // SequenceStart
+    std::vector<GameEvent> rates;     // SequenceRate
+    std::vector<GameEvent> zones;     // RetrievalZone
+    std::vector<int32_t> ended;       // Kennungen, deren SequenceEnded der Test geschickt hat
 
     // capture: Fanggerät (Typ 0xba) als Waffe 0 des Leutnants.
     explicit Run(bool capture = true, nav::NavMesh* mesh = nullptr) {
@@ -162,6 +165,13 @@ struct Run {
                 case EventKind::SequenceRate:
                     rates.push_back(e);
                     break;
+                case EventKind::SequenceAttach:
+                case EventKind::SequenceDetach:
+                    bindings.push_back(e);
+                    break;
+                case EventKind::BugholeControl:
+                    holes.push_back(e);
+                    break;
                 case EventKind::RetrievalZone:
                     zones.push_back(e);
                     break;
@@ -190,6 +200,18 @@ struct Run {
         e.a = a;
         e.b = b;
         push(e);
+    }
+    int hole_messages(int32_t id, int32_t what) const {
+        int n = 0;
+        for (const GameEvent& e : holes) n += e.a == id && e.b == what ? 1 : 0;
+        return n;
+    }
+    // SequenceAttach bzw. SequenceDetach einer Sequenz (13.73), in Reihenfolge.
+    std::vector<GameEvent> bound(EventKind kind, C1m5Sequence s) const {
+        std::vector<GameEvent> out;
+        for (const GameEvent& e : bindings)
+            if (e.kind == kind && e.a == static_cast<int32_t>(s)) out.push_back(e);
+        return out;
     }
     void signal(std::string_view text, int32_t a = 0, UnitId unit = kNoUnit) {
         GameEvent e;
@@ -321,7 +343,8 @@ void play_to_win(Run& r) {
     CHECK_EQ(r.count("[c1m5] Unit entering Fort Smith!"), 1);
     CHECK_EQ(r.script.objective(), 1);
     CHECK_EQ(r.host.objective_lines.back(), 0x2a8);
-    CHECK_EQ(r.count_signal(kSignalC1m5Bugholes, 0x344), 1);
+    CHECK_EQ(r.hole_messages(3, kC1HoleWake), 1);
+    CHECK_EQ(r.hole_messages(3, kC1HoleActivate), 1);
     r.push(EventKind::DialogueFinished, kNoUnit, 0);
     r.node("SS2", r.lt);
     REQUIRE(r.running(C1m5Sequence::Ss2));
@@ -476,7 +499,7 @@ TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen
     CHECK_EQ(r.zones[0].b, static_cast<int32_t>(kC1m5ZoneRetrieval));
     CHECK_EQ(r.zones[1].text, std::string(kC1m5NodeCDoor));
     CHECK_EQ(r.zones[1].b, static_cast<int32_t>(kC1m5ZoneFlag80));
-    CHECK_EQ(r.count_signal(kSignalC1m5Bugholes, 0x35b), 1);
+    CHECK_EQ(r.hole_messages(2, kC1HoleImmune), 1);
     CHECK_EQ(r.count_signal(kSignalC1m5Icon), 4);
     REQUIRE(r.host.effects.size() == 1u);
     CHECK_EQ(r.host.effects[0], v.ambient_effect);
@@ -537,7 +560,9 @@ TEST("mission: C1M5 Pioniere und Familie erscheinen mit ihren Sequenzen und hän
     const std::array<UnitId, kC1m5ActorCount> ids = {r.script.engineer(0), r.script.engineer(1), r.script.engineer(2),
                                                      r.script.civilian(), r.script.child()};
     // ss2: nur die drei Pioniere (Index 0 bis 2); die Familie bleibt verborgen.
+    // Eigene Art (13.73), dazu bis zur Integration von Welle 10 die alte Marke mit denselben Feldern.
     CHECK_EQ(r.count_signal(kSignalC1m5SseAttach, static_cast<int32_t>(C1m5Sequence::Ss2)), 3);
+    CHECK_EQ(r.bound(EventKind::SequenceAttach, C1m5Sequence::Ss2).size(), 3u);
     for (int i = 0; i < kC1m5ActorCount; ++i)
         CHECK_EQ(r.host.units_.find(ids[static_cast<size_t>(i)])->has(game::units::UnitHidden),
                  i >= kC1m5EngineerCount);
@@ -547,8 +572,9 @@ TEST("mission: C1M5 Pioniere und Familie erscheinen mit ihren Sequenzen und hän
     r.step();
     REQUIRE(r.script.family_found());
     CHECK_EQ(r.count_signal(kSignalC1m5SseAttach, static_cast<int32_t>(C1m5Sequence::Ss4)), kC1m5ActorCount);
-    for (const GameEvent& e : r.signals) {
-        if (e.text != kSignalC1m5SseAttach) continue;
+    const std::vector<GameEvent> ss4 = r.bound(EventKind::SequenceAttach, C1m5Sequence::Ss4);
+    REQUIRE(ss4.size() == static_cast<size_t>(kC1m5ActorCount));
+    for (const GameEvent& e : ss4) {
         REQUIRE(e.b >= 0 && e.b < kC1m5ActorCount);
         CHECK_EQ(e.unit, ids[static_cast<size_t>(e.b)]);
         CHECK(!r.host.units_.find(e.unit)->has(game::units::UnitHidden));
@@ -614,6 +640,7 @@ TEST("mission: C1M5 ohne Fanggerät endet der Tod eines Terraners sofort verlore
     CHECK(r.script.debug_state().find("c1m5_grund: 688") != std::string::npos);  // 0x2b0
     CHECK_EQ(r.host.status_.result_line, 0x2b0);
     CHECK_EQ(r.count_signal(kSignalC1m5SseDetach, static_cast<int32_t>(C1m5Sequence::Ss2)), 1);
+    CHECK_EQ(r.bound(EventKind::SequenceDetach, C1m5Sequence::Ss2).size(), 1u);
 }
 
 TEST("mission: C1M5 mit Fanggerät kein Verlust, nach dem Fang zählt es nicht mehr; Hopper kommen nach") {

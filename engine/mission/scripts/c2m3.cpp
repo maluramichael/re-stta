@@ -150,8 +150,8 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         countdown_start(host, v.countdown, kSignalC2m3Countdown);
         play(host, 8);
         objective(host, v.objective_hold);
-        signal(host, kSignalC2m3Bughole, v.hole_id, 0x344);  // handles_notify_4bd130
-        signal(host, kSignalC2m3Bughole, v.hole_id, 0x342);
+        bughole(host, v.hole_id, kBugholeWake);  // handles_notify_4bd130
+        bughole(host, v.hole_id, kBugholeActivate);
     } else if (is(note, "SS7A")) {
         if (state_ != 10 || ss7a_ || !bishop) return;
         ss7a_ = true;
@@ -230,8 +230,8 @@ void C2m3Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m3Script::on_retrieval_called(ScriptHost& host) {
-    start(host, kC2m3SeqRetIn);
+void C2m3Script::on_retrieval_called(ScriptHost& host, bool first) {
+    if (first) start(host, kC2m3SeqRetIn);
 }
 
 void C2m3Script::on_countdown(ScriptHost& host) {
@@ -292,7 +292,7 @@ void C2m3Script::on_frame(ScriptHost& host, double seconds) {
         }
     } else if (state_ == 10) {
         // ORIGINAL: Bishop zählt erst wieder mit, wenn er an SS7C ist; ohne ihn an Bord geht es auch.
-        if (team_outside(host) == 0) {
+        if (team_in_field(host) == 0) {
             start(host, kC2m3SeqRetOut);
             state_ = 0xd;
             countdown_stop(host, kSignalC2m3Countdown);

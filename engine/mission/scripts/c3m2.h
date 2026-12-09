@@ -33,11 +33,13 @@
 // Niederlage: kein eigener Zweig; Tod des Leutnants beendet die Missionssteuerung selbst.
 //
 // Schnittstelle (13.27): SequenceStart/SequenceEnded, RetrievalZone, RetrievalCalled, UnitRetrieved, UnitKilled, Knoten
-// über "node:"; ausgehend die Marken unten. Nicht nachgebildet: Überflug (Klasse 0xef alle 5 bis 20 s), 0x92c,
-// Effektbilder der Teleporter, 0x915 an sich selbst im Zustand 0 (ohne Fall im Handler).
+// über "node:"; ausgehend BugholeControl (nach jedem zerstörten Ei 0x343 an das Wanzenloch, das keine Datei-id hat,
+// also id 0; das Original hat sich das Loch bei collect_computer_units gemerkt) und die Marken unten. Nicht
+// nachgebildet: Überflug (Klasse 0xef alle 5 bis 20 s), 0x92c, Effektbilder der Teleporter, 0x915 an sich selbst im
+// Zustand 0 (ohne Fall im Handler).
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 #include <vector>
@@ -47,11 +49,11 @@ namespace restta::mission::scripts {
 // ---------------------------------------------------------------- Tabellen der Exe (c3m2_table.cpp)
 
 inline constexpr int kC3m2DialogueCount = 2;  // 0: Landung (0x575e90), 1: alle Bugs tot (0x575ea8)
-std::span<const C3mDialogue> c3m2_dialogues();
+std::span<const ChapterDialogue> c3m2_dialogues();
 
 enum C3m2SequenceId : int { kC3m2SeqDropship = 0, kC3m2SeqRetIn = 1, kC3m2SeqRetOut = 2 };
 inline constexpr int kC3m2SequenceCount = 3;
-std::span<const C3mSequence> c3m2_sequences();
+std::span<const ChapterSequence> c3m2_sequences();
 
 inline constexpr int kC3m2StateCount = 10;
 // Namen der Zustände (Zeigertabelle 0x575e10), nur für die Logzeile; Zustand 9 und 10 liegen hinter den Namen.
@@ -106,8 +108,6 @@ inline constexpr std::string_view kSignalC3m2Flames = "c3m2_flames";
 inline constexpr std::string_view kSignalC3m2Teleport = "c3m2_teleport";
 // Alle drei Gongs geschlagen (0x1c13 mit 1 an drei Teile des Teleporters); a = 0 beim Anlegen, 1 an.
 inline constexpr std::string_view kSignalC3m2Gate = "c3m2_gate";
-// Wanzenloch nach einem zerstörten Ei: a = Nachricht (0x343).
-inline constexpr std::string_view kSignalC3m2Bugholes = "c3m2_bugholes";
 
 // Bits +0x04.
 enum C3m2Bit : uint32_t {
@@ -120,12 +120,9 @@ enum C3m2Bit : uint32_t {
     kC3m2BitRetOut = 0x800,
 };
 
-class C3m2Script final : public C3mScript {
+class C3m2Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M2"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int state() const { return state_; }
@@ -135,10 +132,18 @@ public:
     game::units::UnitId brain(int i) const { return brains_[static_cast<size_t>(i)]; }
 
 private:
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m2_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m2_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_destroy(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
-    void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_temple(ScriptHost& host, int island);
     void on_teleporter(ScriptHost& host, int number, int colour);
     void on_bug_killed(ScriptHost& host, game::units::UnitId unit, int type);

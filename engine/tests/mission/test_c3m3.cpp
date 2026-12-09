@@ -1,10 +1,11 @@
 // Tests des Missionsskripts C3M3 (mission/scripts/c3m3.h): Sieg nur mit Ereignissen, die Spieler und Systeme erzeugen
 // (Knoten, Dialogende, zerstörtes Eiergelege, Sequenzende, Zonenzustand, Ruf, Einsteigen), Niederlagen und die
 // Technikerrettung; mit RESTTA_DATA Tabellen gegen die Exe, Sequenzen, Knoten und Zonen. Paket w9-skripte-c3.
-#include "test_c3m_mock.h"
+#include "test_chapter_host.h"
 
 #include "mission/scripts/c3m3.h"
 #include "mission/scripts/scripts.h"
+#include "ui/ingame/hud.h"
 
 using namespace restta;
 using namespace restta::mission;
@@ -18,7 +19,10 @@ using game::units::UnitKind;
 
 namespace {
 
-struct Run : C3mRun<C3m3Script> {
+constexpr int32_t kTruck = static_cast<int32_t>(ui::ingame::SpecialCommand::Truck);
+static_assert(kTruck == kC3m3SpecialTruck);
+
+struct Run : chaptertest::Run<C3m3Script> {
     UnitId egg = kNoUnit, rhino = kNoUnit, hole = kNoUnit;
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
@@ -28,18 +32,18 @@ struct Run : C3mRun<C3m3Script> {
                       {"RDoor", {900, 100, 20}},
                       {"SDoor", {200, 600, 35}},
                       {"TDoor", {310, 390, 32}}};
-        make_team({980, 270, 27});
+        make_team({980, 270, 27}, 2);
         const C3m3Values& v = c3m3_values();
-        egg = add(v.egg_type, Side::Computer, UnitKind::Structure, {600, 600, 30});
-        rhino = add(v.rhino_type, Side::Computer, UnitKind::Bug, {500, 500, 30});
-        hole = add(v.bughole_type, Side::Computer, UnitKind::Structure, v.student_holes[1]);
+        egg = add(v.egg_type, {600, 600, 30}, UnitKind::Structure, Side::Computer);
+        rhino = add(v.rhino_type, {500, 500, 30}, UnitKind::Bug, Side::Computer);
+        hole = add(v.bughole_type, v.student_holes[1], UnitKind::Structure, Side::Computer);
         create();
         step();
     }
     void dialogue(int n) {
         REQUIRE(!host.dialogues.empty());
         CHECK_EQ(host.dialogues.back(), n);
-        push(EventKind::DialogueFinished, kNoUnit, n);
+        dialogue_done(n);
         seconds(2.2);
     }
     void zone_state(std::string_view door, RetrievalZoneState s) {
@@ -50,6 +54,11 @@ struct Run : C3mRun<C3m3Script> {
         push(e);
     }
     UnitId ch() const { return script.cheng(); }
+    // Zahl der Ereignisse kind mit a und b (HudSpecialMode, SequenceAttach, SequenceDetach).
+    int count_other(EventKind kind, int32_t a, int32_t b) const {
+        return static_cast<int>(std::count_if(
+            others.begin(), others.end(), [&](const GameEvent& e) { return e.kind == kind && e.a == a && e.b == b; }));
+    }
     // SS1 bis zum Eisturz und SS7 (Phase 4).
     void to_academy() {
         end_sequence(kC3m3SeqDropship);
@@ -69,6 +78,13 @@ struct Run : C3mRun<C3m3Script> {
         seconds(12);
         dialogue(kC3m3Ss7);
         REQUIRE(script.phase() == 4);
+    }
+    // Letzte Rate der zweiten Truck-Sequenz (SequenceRate), wie sie der Abspieler bekommt.
+    float truck_rate() const {
+        float rate = 0.0f;
+        for (const GameEvent& e : others)
+            if (e.kind == EventKind::SequenceRate && e.a == kC3m3SeqTruckB) rate = e.value;
+        return rate;
     }
     // Akademie, Schüler mit dem Lastwagen, Schülerboot, Lastwagen in der Zone: Phase 7.
     void to_final() {
@@ -93,12 +109,25 @@ struct Run : C3mRun<C3m3Script> {
         step(3);
         CHECK_EQ(script.students_waiting(), 0);
         REQUIRE(running(kC3m3SeqTruckB));
-        CHECK_EQ(count_signal(kSignalC3m3TruckMode, 1), 1);
-        push(EventKind::SpecialCommand, kNoUnit, 1, 1);  // Knopf: fahren
+        // Der Knopf gilt für das Strike-Team (unit leer), der Lastwagen hängt an der zweiten Truck-Sequenz.
+        CHECK_EQ(count_other(EventKind::HudSpecialMode, kTruck, 1), 1);
+        CHECK_EQ(count_other(EventKind::SequenceAttach, kC3m3SeqTruckA, kC3m3TruckEntry), 1);
+        CHECK_EQ(count_other(EventKind::SequenceDetach, kC3m3SeqTruckA, kC3m3TruckEntry), 1);
+        CHECK_EQ(count_other(EventKind::SequenceAttach, kC3m3SeqTruckB, kC3m3TruckEntry), 1);
+        for (const GameEvent& e : others) {
+            if (e.kind == EventKind::HudSpecialMode) CHECK_EQ(e.unit, kNoUnit);
+            if (e.kind == EventKind::SequenceAttach) CHECK_EQ(e.unit, script.truck());
+        }
         seconds(2);
+        CHECK(truck_rate() == 0.0f);                     // ohne den Knopf fährt er nicht
+        push(EventKind::SpecialCommand, lt, kTruck, 1);  // Knopf: fahren
+        seconds(2);
+        CHECK(truck_rate() == c3m3_values().truck_top_rate);
         end_sequence(kC3m3SeqStudentsIn);
         end_sequence(kC3m3SeqTruckB);
         step();
+        CHECK_EQ(count_other(EventKind::SequenceDetach, kC3m3SeqTruckB, kC3m3TruckEntry), 1);
+        CHECK_EQ(count_other(EventKind::HudSpecialMode, kTruck, 0), 2);  // beim Losschicken und am Ziel
         REQUIRE(running(kC3m3SeqStudentsOut));
         end_sequence(kC3m3SeqStudentsOut);
         REQUIRE(script.phase() == 7);
@@ -115,7 +144,9 @@ TEST("mission: C3M3 Fabrik und Create legen an, was das Original anlegt") {
     REQUIRE(made != nullptr);
     CHECK_EQ(made->name(), std::string_view("C3M3"));
     Run r;
-    CHECK_EQ(r.count("C3M3: Create"), 1);
+    CHECK_EQ(r.count_line("C3M3: Create"), 1);
+    // Das eine Loch des Tests steht an einem Platz der Schüler: es verlässt die Datei-id 2.
+    CHECK_EQ(r.count_signal(kSignalC3m3Hole, kC3m3HoleReassign, kC3m3HoleReservedId), 1);
     CHECK_EQ(static_cast<int>(r.host.spawns.size()), 1 + kC3m3Technicians + kC3m3Students + 1);
     CHECK_EQ(r.unit(r.ch()).label, std::string("Cheng"));
     CHECK(!r.unit(r.ch()).has(game::units::UnitStrikeTeam));
@@ -126,30 +157,30 @@ TEST("mission: C3M3 Fabrik und Create legen an, was das Original anlegt") {
     CHECK_EQ(r.zones[1].b, kRetrievalZoneSilent);
     CHECK_EQ(r.script.rhinos(), 1);
     CHECK_EQ(r.script.phase(), 1);
-    CHECK_EQ(r.host.objective_lines.back(), 0x345);
+    CHECK_EQ(r.host.objectives.back(), 0x345);
     REQUIRE(r.running(kC3m3SeqDropship));
 }
 
 TEST("mission: C3M3 Sieg: Cheng, Eiergelege, Eisturz, Schüler, Rückholung vor der Nova-Bombe") {
     Run r;
     r.to_final();
-    CHECK_EQ(r.count("C3M3: All students picked up"), 1);
-    CHECK_EQ(r.count("C3M3: Egg fall impact"), 1);
+    CHECK_EQ(r.count_line("C3M3: All students picked up"), 1);
+    CHECK_EQ(r.count_line("C3M3: Egg fall impact"), 1);
     r.push(EventKind::RetrievalCalled, r.lt);
     r.seconds(9.5);
     CHECK_EQ(r.host.music.back(), c3m3_values().chase_music);
-    CHECK(r.script.nova_left() > 120.0f);
+    CHECK(r.script.countdown() > 120.0f);
     r.seconds(87);  // bis unter 40 s Restzeit
     REQUIRE(r.running(kC3m3SeqRetIn));
     r.end_sequence(kC3m3SeqRetIn);
     CHECK_EQ(r.zone_count(RetrievalAction::Unlock, "RDoor"), 1);
-    r.board_team();
+    r.retrieve_team();
     r.step();
     REQUIRE(r.running(kC3m3SeqRetOut));
     CHECK_EQ(r.host.music.back(), c3m3_values().victory_music);
     r.seconds(8.5);
     CHECK_EQ(r.host.outcome, MissionOutcome::Won);
-    CHECK_EQ(r.count("C3M3: Mission completed"), 1);
+    CHECK_EQ(r.count_line("C3M3: Mission completed"), 1);
     r.seconds(60);
     CHECK_EQ(r.host.finish_calls, 1);
 }
@@ -161,7 +192,7 @@ TEST("mission: C3M3 Niederlage: Nova-Countdown abgelaufen") {
     r.seconds(9.5 + 127);
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
     CHECK_EQ(r.host.status_.result_line, c3m3_values().time_up_line);
-    CHECK_EQ(r.count("C3M3: Mission failed - time elapsed."), 1);
+    CHECK_EQ(r.count_line("C3M3: Mission failed - time elapsed."), 1);
 }
 
 TEST("mission: C3M3 Niederlagen: Cheng, Lastwagen, alle Schüler") {
@@ -200,12 +231,13 @@ TEST("mission: C3M3 Techniker: SS11, einzeln wach, nach 80 s Zone und Boot") {
     CHECK(!r.unit(r.script.technician(0)).has(game::units::UnitAsleep));
     r.seconds(75);
     CHECK_EQ(r.zone_count(RetrievalAction::Activate, "TDoor"), 1);
-    CHECK_EQ(r.count_signal(kSignalC3m3Wave, 4), 1);
+    CHECK_EQ(r.count_hole(4, kBugholeWake), 1);
+    CHECK_EQ(r.count_hole(4, kBugholeActivate), 1);
     r.zone_state("TDoor", RetrievalZoneState::Locked);
     REQUIRE(r.running(kC3m3SeqTechIn));
     r.end_sequence(kC3m3SeqTechIn);
     CHECK_EQ(r.zone_count(RetrievalAction::Unlock, "TDoor"), 1);
-    for (int i = 0; i < kC3m3Technicians; ++i) r.board(r.script.technician(i));
+    for (int i = 0; i < kC3m3Technicians; ++i) r.retrieve(r.script.technician(i));
     r.seconds(2.5);
     REQUIRE(r.running(kC3m3SeqTechOut));
     r.end_sequence(kC3m3SeqTechOut);
@@ -218,7 +250,7 @@ TEST("mission: C3M3 Tabellen gegen die Exe") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    c3m_check_dialogues(exe, c3m3_dialogues());
+    chaptertest::check_dialogues(exe, c3m3_dialogues());
     const C3m3Values& v = c3m3_values();
     const auto check_vec = [&](uint32_t at, vec3 want) {
         CHECK_EQ(exe.f32(at), want.x);
@@ -244,20 +276,20 @@ TEST("mission: C3M3 Tabellen gegen die Exe") {
     const uint32_t level = 0x596478 + 19 * 200;
     CHECK_EQ(exe.cstring(exe.u32(level + 4)), std::string("C3M3"));
     CHECK_EQ(exe.i32(level + 0x74), v.level_music);
-    c3m_check_strings(exe, {{0x56ef7c, kC3m3DoorRetrieval},
-                            {0x577a08, kC3m3DoorStudents},
-                            {0x577a00, kC3m3DoorTech},
-                            {0x577298, "C3M3: Mission completed\n"},
-                            {0x577248, "C3M3: Begin mission\n"},
-                            {0x577640, "C3M3: Egg-cluster destroyed (SS4)\n"},
-                            {0x576d14, "C3M3: Mission failed - time elapsed.\n"}});
+    chaptertest::check_strings(exe, {{0x56ef7c, kC3m3DoorRetrieval},
+                                     {0x577a08, kC3m3DoorStudents},
+                                     {0x577a00, kC3m3DoorTech},
+                                     {0x577298, "C3M3: Mission completed\n"},
+                                     {0x577248, "C3M3: Begin mission\n"},
+                                     {0x577640, "C3M3: Egg-cluster destroyed (SS4)\n"},
+                                     {0x576d14, "C3M3: Mission failed - time elapsed.\n"}});
 }
 
 TEST("mission: C3M3 Sequenzen, Knoten und Zonen der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    c3m_check_sequences(dir, c3m3_sequences());
-    nav::NavMesh mesh = c3m_mesh(dir, "c3m3");
+    chaptertest::check_sequences(dir, c3m3_sequences());
+    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m3");
     for (const std::string_view note : {"SS1", "SS2", "SS3", "SS5", "SS6", "SS8", "SS11"})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
     for (const std::string_view door : {kC3m3DoorRetrieval, kC3m3DoorStudents, kC3m3DoorTech}) {

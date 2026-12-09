@@ -11,7 +11,7 @@
 //   0x919 Leutnant tot                 -> UnitKilled einer Einheit mit UnitLeader: Logzeile und Halt
 //   0x91a Terraner tot                 -> UnitKilled der Partei Human (Logzeilen)
 //   0x91c Bug tot (a5 = Typ)           -> UnitKilled mit Typ 0x15 (Plasma-Bug)
-//   0x927 Terraner wach                -> UnitAwake (erzeugt vom Skript selbst, wake_wounded; Kopf von c1m3.h)
+//   0x927 Terraner wach                -> UnitAwake (mission::WakeSystem bzw. wake_wounded; Kopf von c1m3.h)
 //   0x928 Rückholung gerufen           -> RetrievalCalled
 //   0x929 Uhr der Taktikkarte abgelaufen -> eigene Uhr des Skripts (ABWEICHUNG, siehe on_frame)
 //   0xc13 Sequenz zu Ende              -> SequenceEnded (a = Index in c1m3_sequences())
@@ -170,6 +170,7 @@ void C1m3Script::on_event(ScriptHost& host, const GameEvent& e) {
             retrieved_.push_back(e.unit);
             break;
         case EventKind::UnitAwake:
+            if (e.other != kNoUnit) system_wakes_ = true;  // Wecker genannt: mission::WakeSystem läuft (13.75)
             on_awake(host, e.unit);
             break;
         case EventKind::UnitKilled:
@@ -199,9 +200,12 @@ void C1m3Script::on_landed(ScriptHost& host) {
 // | 0x10e00000, 0x41e (0), Ton 0x183, ins Strike-Team (unit_slot_assign_4f1fa0), Symbol weg, Zähler +0xe8.
 void C1m3Script::on_awake(ScriptHost& host, UnitId unit) {
     const C1m3Values& v = c1m3_values();
-    log_line(host, "C1M3: Terran awake UnitID=%u", unit);  // 0x56e3e0
     const int slot = slot_of(unit);
+    // Eine zweite Meldung zum selben Verwundeten (System und Skript im selben Tick) zählt nicht.
+    if (slot >= 0 && (woken_ & (1u << slot))) return;
+    log_line(host, "C1M3: Terran awake UnitID=%u", unit);  // 0x56e3e0
     if (slot < 0) return;
+    woken_ |= 1u << slot;
     if (Unit* u = host.units().find(unit)) {
         u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
         host.play_effect(v.awake_sound, u->position);
@@ -383,13 +387,14 @@ void C1m3Script::on_frame(ScriptHost& host, double seconds) {
             bits_ &= ~static_cast<uint32_t>(kC1m3DialogBusy | kC1m3DialogEnded);
         }
     }
-    wake_wounded(host);
+    if (!system_wakes_) wake_wounded(host);  // entfällt mit der Integration von Welle 10 (13.75)
     update(host);
     if (plasma_left_ != 0) ambient(host, seconds);
 }
 
-// unit_order_step_41fce0 für die schlafenden Verwundeten. Das Ereignis liest das Skript im nächsten Tick vor diesem
-// Aufruf (on_awake löscht UnitAsleep), darum kommt es je Verwundetem nur einmal.
+// unit_order_step_41fce0 für die schlafenden Verwundeten, solange kein System weckt (Kopf von c1m3.h). Das Ereignis
+// liest das Skript im nächsten Tick vor diesem Aufruf (on_awake löscht UnitAsleep), darum kommt es je Verwundetem nur
+// einmal.
 void C1m3Script::wake_wounded(ScriptHost& host) {
     const float range_sq = c1m3_values().wake_distance_sq;
     for (int i = 0; i < trooper_count_; ++i) {

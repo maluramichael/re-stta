@@ -8,6 +8,7 @@
 // dafür das Auslöserbit der Knoten (c2m4_farm_beacon_toggle_4c89a0, c2m4_farm_trigger_toggle_4c8930).
 #include "mission/scripts/c2m4.h"
 
+#include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_mesh.h"
 
@@ -78,8 +79,8 @@ void C2m4Script::say(ScriptHost& host, int number) {
 }
 
 void C2m4Script::wave(ScriptHost& host, int id) {
-    signal(host, kSignalC2m4Bughole, id, 0x344);
-    signal(host, kSignalC2m4Bughole, id, 0x342);
+    bughole(host, id, kBugholeWake);
+    bughole(host, id, kBugholeActivate);
 }
 
 // 0x915 und 0x92c im Zustand 1: die Landestelle merken (+0x9c).
@@ -516,7 +517,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
                     complaint_ = 0.0f;
                 }
             }
-            if (!(bits_ & kC2m4Out) && (bits_ & kC2m4Boat) && team_outside(host) == 0) {
+            if (!(bits_ & kC2m4Out) && (bits_ & kC2m4Boat) && team_in_field(host) == 0) {
                 once(kC2m4Out, "C2M4: Play retrieval out");  // 0x573048
                 start(host, kC2m4SeqRetOut);
                 host.log("C2M4: Play victory music");  // 0x57302c
@@ -538,7 +539,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
 void C2m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;
     if (is(note, "SS3")) {
-        if (state_ != 3 || (bits_ & kC2m4Repairing) || !engineer(unit) || !unit.has(game::units::UnitStrikeTeam))
+        if (state_ != 3 || (bits_ & kC2m4Repairing) || !c2m_engineer(unit) || !unit.has(game::units::UnitStrikeTeam))
             return;
         engineer_ = unit.id;
         bits_ |= kC2m4Repairing;
@@ -609,12 +610,12 @@ void C2m4Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
         if (--f.count == 0) logf(host, "C2M4: All settlers killed for farm %d", i + 1);  // 0x573860
         return;
     }
-    if (!engineer(*unit)) return;
+    if (!c2m_engineer(*unit)) return;
     host.log("C2M4: Engineer killed");  // 0x572df8
     if (bits_ & kC2m4Repaired) return;
     bool left = false;
     host.units().for_each([&](const Unit& u) {
-        if (u.alive() && u.side == Side::Human && engineer(u)) left = true;
+        if (u.alive() && u.side == Side::Human && c2m_engineer(u)) left = true;
     });
     if (left) return;
     state_ = 10;
@@ -727,8 +728,7 @@ void C2m4Script::on_sequence_end(ScriptHost& host, int id) {
         host.log("C2M4: Play battle music");  // 0x573314
         host.play_music(c2m4_values().battle_music);
         host.log("C2M4: Spawn warriors");  // 0x573aa0
-        for (int i = 0; i < 2; ++i)
-            signal(host, kSignalC2m4Bughole, 5, 0x341, kNoUnit, {}, static_cast<float>(kWarriorType));
+        for (int i = 0; i < 2; ++i) bughole(host, 5, kBugholeSpawn, static_cast<float>(kWarriorType));
         timer_ = 0.0f;
     } else if (id == kC2m4SeqCrewDrop) {
         bring_crew(host);
@@ -758,11 +758,12 @@ void C2m4Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m4Script::on_retrieval_called(ScriptHost& host) {
+void C2m4Script::on_retrieval_called(ScriptHost& host, bool first) {
     host.log("C2M4: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");  // 0x572d28
     logf(host, "C2M4:   SGF_C2M4_RETRIEVAL_START %s.", (bits_ & kC2m4Retrieval) ? "set" : "cleared");
     logf(host, "C2M4:   SGF_C2M4_CLEARED_FOR_RETRIEVAL %s.", (bits_ & kC2m4Cleared) ? "set" : "cleared");
     bits_ |= kC2m4Retrieval;
+    if (!first) return;
     host.log("C2M4: Start retrieval sequence");  // 0x5730c0
     start(host, kC2m4SeqRetIn);
 }

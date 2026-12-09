@@ -12,6 +12,7 @@
 #include "mission/level_table.h"
 #include "mission/mission_files.h"
 #include "mission/retrieval.h"
+#include "mission/scripts/c1m26_events.h"
 #include "mission/scripts/c1m6.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
@@ -237,6 +238,12 @@ struct Run {
             if (e.kind == kind) out.push_back(e);
         return out;
     }
+    // BugholeControl an die Datei-id mit der Nachricht (13.73).
+    int hole_messages(int32_t id, int32_t what) const {
+        int n = 0;
+        for (const GameEvent& e : events(EventKind::BugholeControl)) n += e.a == id && e.b == what ? 1 : 0;
+        return n;
+    }
     std::vector<GameEvent> signals(std::string_view text) const {
         std::vector<GameEvent> out;
         for (const GameEvent& e : seen)
@@ -423,7 +430,8 @@ TEST("mission: C1M6 Ablauf mit Fang, Owen und Rückholung bis zum Sieg (Won)") {
     CHECK_EQ(r.script.state(), 13);
     r.seconds(0.4);
     CHECK(r.logged(r.state_line(14)));
-    CHECK_EQ(r.signals(kSignalC1m6Bugholes).back().a, 2);
+    CHECK_EQ(r.hole_messages(2, kC1HoleWake), 1);
+    CHECK_EQ(r.hole_messages(2, kC1HoleActivate), 1);
     // Owen erreicht SS3: Dialog 3, Zustand 0xf; nach 45 s Dialog 4, Hüpfer und Wagenbugs weg, Zustand 0x10.
     r.node("SS3", r.owen);
     CHECK(r.logged(r.state_line(15)));
@@ -432,11 +440,11 @@ TEST("mission: C1M6 Ablauf mit Fang, Owen und Rückholung bis zum Sieg (Won)") {
     CHECK(r.logged(r.state_line(16)));
     CHECK_EQ(r.last_dialogue(), 4);
     CHECK_EQ(r.host.removed.size(), 5u);
-    const auto um = r.signals(kSignalC1m6UnitMessage);
-    REQUIRE(!um.empty());
+    const auto um = r.events(EventKind::UnitControl);  // 0x277 an Owen (13.73)
+    REQUIRE(um.size() == 1u);
     CHECK_EQ(um.back().unit, r.owen);
-    CHECK_EQ(um.back().a, 0x277);
-    CHECK_EQ(um.back().b, 0x28);
+    CHECK_EQ(um.back().a, kC1m6OwenMessage);
+    CHECK_EQ(um.back().b, kC1m6OwenMessageValue);
     // 120 s: Dialog 5, Zone aktiv, Zustand 0x11 (Ziel 0x2c3); der Leutnant steht nicht an der Zone (Waiting).
     r.finish_dialogue(4);
     r.seconds(120.1);
@@ -452,7 +460,7 @@ TEST("mission: C1M6 Ablauf mit Fang, Owen und Rückholung bis zum Sieg (Won)") {
     seq = r.events(EventKind::SequenceStart);
     CHECK_EQ(seq.back().a, static_cast<int32_t>(kC1m6SeqRetIn));
     CHECK_EQ(seq.back().b, 0);
-    CHECK_EQ(r.signals(kSignalC1m6Bugholes).back().a, 4);
+    CHECK_EQ(r.hole_messages(4, kC1HoleActivate), 1);
     // Ende von RET_IN: Zone offen; die Rückholung holt das Strike-Team an Bord.
     REQUIRE(r.sequence_ended(kC1m6SeqRetIn));
     CHECK(r.last_zone_action() == RetrievalAction::Unlock);
@@ -534,7 +542,7 @@ TEST("mission: C1M6 Owen tot: ohne Dialog 4 und ohne Zugwert 0xac zum Sieg") {
     CHECK(r.logged(r.state_line(16)));
     CHECK_EQ(r.last_dialogue(), 3);
     CHECK_EQ(r.signals(kSignalC1m6Fortwalls).back().a, 1);
-    CHECK(r.signals(kSignalC1m6UnitMessage).empty());
+    CHECK(r.events(EventKind::UnitControl).empty());
     r.finish_dialogue(3);
     r.seconds(120.1);
     r.seconds(20.1);
@@ -585,11 +593,17 @@ TEST("mission: C1M6 Nachrichten der Sequenzen 0x935, 0x939, 0x93a bis 0x93c, 0x9
     CHECK_EQ(r.script.state(), 3);
     // 0x93a bis 0x93c: Wanzenlöcher Modus 2, 3 (mit Löschen der Hüpfer und Wagenbugs), 4.
     r.sequence_message(0x93a);
-    CHECK_EQ(r.signals(kSignalC1m6Bugholes).back().a, 2);
+    CHECK_EQ(r.hole_messages(2, kC1HoleWake), 1);
+    CHECK_EQ(r.hole_messages(2, kC1HoleActivate), 1);
     r.sequence_message(0x93b);
     CHECK_EQ(r.host.removed.size(), 5u);
+    CHECK_EQ(r.hole_messages(3, kC1HoleWake), 1);
+    CHECK_EQ(r.hole_messages(0, kC1HoleRetreat), 1);
+    CHECK_EQ(r.hole_messages(1, kC1HoleRetreat), 1);
     r.sequence_message(0x93c);
-    CHECK_EQ(r.signals(kSignalC1m6Bugholes).back().a, 4);
+    CHECK_EQ(r.hole_messages(4, kC1HoleWake), 1);
+    CHECK_EQ(r.hole_messages(4, kC1HoleUnitAtHole), 1);
+    CHECK_EQ(r.events(EventKind::BugholeControl).back().value, static_cast<float>(kC1m6UnitAtHoleType));
     // 0x935 (ORIGINAL: kein Absender in der Exe): Zone aktiv, Zustand 0x11.
     r.sequence_message(0x935);
     CHECK(r.logged(r.state_line(17)));

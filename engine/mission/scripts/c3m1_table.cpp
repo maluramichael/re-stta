@@ -13,14 +13,14 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr std::array<C3mDialogue, kC3m1DialogueCount> kDialogues = {{
+constexpr std::array<ChapterDialogue, kC3m1DialogueCount> kDialogues = {{
     {0x575c40, {0x06, 0x13f, 0x384, -1, -1, 0}, 1},
     {0x575c58, {0x13, 0x140, 0x391, -1, -1, 0}, 1},
     {0x575c70, {0x13, 0x142, 0x391, -1, -1, 0}, 1},
     {0x575c88, {0x06, 0x143, 0x384, -1, -1, 0}, 1},
 }};
 
-constexpr std::array<C3mSequence, kC3m1SequenceCount> kSequences = {{
+constexpr std::array<ChapterSequence, kC3m1SequenceCount> kSequences = {{
     {0x575d0c, "Export/SSE/C3M1/Ss_Intro.sse", true},
     {0x575cec, "Export/SSE/C3M1/ss_peatree.sse", true},
 }};
@@ -40,10 +40,10 @@ constexpr C3m1Values kValues = {
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m1_dialogues() {
+std::span<const ChapterDialogue> c3m1_dialogues() {
     return kDialogues;
 }
-std::span<const C3mSequence> c3m1_sequences() {
+std::span<const ChapterSequence> c3m1_sequences() {
     return kSequences;
 }
 const C3m1Values& c3m1_values() {

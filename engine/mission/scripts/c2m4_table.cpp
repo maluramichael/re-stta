@@ -6,7 +6,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr std::array<C2Dialogue, 10> kDialogues = {{
+constexpr std::array<ChapterDialogue, 10> kDialogues = {{
     {0x572308, {6, 219, 900, -1, -1, 0}, 1},
     {0x572320, {13, 220, 907, -1, -1, 0}, 1},
     {0x572338, {13, 221, 907, -1, -1, 0}, 1},
@@ -20,10 +20,10 @@ constexpr std::array<C2Dialogue, 10> kDialogues = {{
 }};
 
 // Create lädt FarmerIN und FarmerOUT sechsmal (+0x3c, +0x6c), hier je Hof eine Kennung.
-constexpr C2Sequence kFarmIn = {0x571a54, "Export/SSE/c2m4/c2m4_FarmerIN.SSE", false};
-constexpr C2Sequence kFarmOut = {0x571a30, "Export/SSE/c2m4/c2m4_FarmerOUT.SSE", false};
+constexpr ChapterSequence kFarmIn = {0x571a54, "Export/SSE/c2m4/c2m4_FarmerIN.SSE", false};
+constexpr ChapterSequence kFarmOut = {0x571a30, "Export/SSE/c2m4/c2m4_FarmerOUT.SSE", false};
 
-constexpr std::array<C2Sequence, 18> kSequences = {{
+constexpr std::array<ChapterSequence, 18> kSequences = {{
     {0x572f68, "Export/SSE/c2m4/c2m4_init.sse", false},
     {0x572fd0, "Export/SSE/c2m4/c2m4_DropShip.SSE", true},
     {0x572fa8, "Export/SSE/c2m4/c2m4_camcrewdrop.SSE", false},
@@ -70,10 +70,10 @@ constexpr C2m4Values kValues = {
 
 }  // namespace
 
-std::span<const C2Dialogue> c2m4_dialogues() {
+std::span<const ChapterDialogue> c2m4_dialogues() {
     return kDialogues;
 }
-std::span<const C2Sequence> c2m4_sequences() {
+std::span<const ChapterSequence> c2m4_sequences() {
     return kSequences;
 }
 const C2m4Values& c2m4_values() {

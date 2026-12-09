@@ -3,6 +3,7 @@
 
 #include "core/files.h"
 #include "mission/scripts/scripts.h"
+#include "nav/nav_mesh.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,7 +26,6 @@ constexpr float kHoleRadius = 10.0f;         // 0x55c318: Abstand² <= 100
 constexpr float kBoardRadius = 3.0f;         // ABWEICHUNG, siehe Kopf
 constexpr float kEggImpact = 1.8f * 0.985f;  // 0x576820, 0x55c858
 constexpr float kEggEnd = 6.0f;              // 0x55c4b0
-constexpr int32_t kSpecialTruck = 1;         // ui::ingame::SpecialCommand::Truck
 // Zustand der noch nicht geweckten Zivilisten (0x225 mit 1, Flags &= ~0x10600000).
 constexpr uint32_t kDormant = game::units::UnitAsleep | game::units::UnitInvulnerable;
 
@@ -46,16 +46,53 @@ bool elapsed(float& t, float dt, float limit) {
     return t > limit;
 }
 
+// Erster Nachbarknoten mit Notiz "RZone" (0x56ddcc) der Tür; kNoIndex ohne.
+nav::NodeIndex door_rzone(const nav::NavMesh& mesh, std::string_view door) {
+    const nav::NodeIndex n = mesh.find_by_note(door);
+    if (n == nav::kNoIndex) return nav::kNoIndex;
+    for (const nav::LinkIndex l : mesh.node(n).links) {
+        const nav::NodeIndex o = mesh.link(l).other(n);
+        if (o != nav::kNoIndex && files::iequals(mesh.node(o).note, "RZone")) return o;
+    }
+    return nav::kNoIndex;
+}
+
+// Zonen an einer Tür ("RDoor", "SDoor", "TDoor"): Name der Zone ist die Notiz der Tür, ihre Lage der erste
+// Nachbarknoten "RZone" (node_find_rzone_4b8230); ohne Wegnetz die Lage der Tür.
+vec3 door_position(ScriptHost& host, std::string_view door) {
+    if (const nav::NavMesh* mesh = host.nav()) {
+        const nav::NodeIndex z = door_rzone(*mesh, door);
+        if (z != nav::kNoIndex) return mesh->node(z).pos;
+    }
+    return host.node_position(door).value_or(vec3{});
+}
+
+void door_zone(ScriptHost& host, RetrievalAction action, std::string_view door, int32_t flags = 0) {
+    (void)mission::retrieval_zone(host.events(), action, door, door_position(host, door), flags);
+}
+
+// Kostenklasse der Kanten des Zonenknotens außer zur "RWall" (link_bits22_except_rwall_4c79c0).
+void door_link_class(ScriptHost& host, std::string_view door, int cost_class) {
+    nav::NavMesh* mesh = host.nav();
+    if (!mesh) return;
+    const nav::NodeIndex z = door_rzone(*mesh, door);
+    if (z == nav::kNoIndex) return;
+    const std::vector<nav::LinkIndex> links = mesh->node(z).links;
+    for (const nav::LinkIndex l : links) {
+        const nav::NodeIndex o = mesh->link(l).other(z);
+        if (o != nav::kNoIndex && files::iequals(mesh->node(o).note, "RWall")) continue;  // 0x56ed5c
+        mesh->set_link_class(l, cost_class);
+    }
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Lebenslauf
 
 // Nachricht 1: Datenblock nullen, drei Rückholzonen, Sequenzen laden, Einheiten anlegen und suchen, Symbole, Schüler
 // anhalten (0x262 mit 0), Wanzenlöcher zuordnen.
-void C3m3Script::create(ScriptHost& host) {
+void C3m3Script::on_create(ScriptHost& host) {
     host.log("C3M3: Create");
-    *this = C3m3Script{};
-    begin(host);
     const C3m3Values& v = c3m3_values();
     host.log("C3M3: Set retrieval zones");
     door_zone(host, RetrievalAction::Create, kC3m3DoorRetrieval, kRetrievalZoneCall);
@@ -70,18 +107,22 @@ void C3m3Script::create(ScriptHost& host) {
         for (size_t i = 0; i < 3; ++i) {
             if (student_holes_[i] == kNoUnit && distance(u.position, v.student_holes[i]) <= kHoleRadius) {
                 student_holes_[i] = u.id;
-                log_line(host, "C3M3: Assigned student   bug hole UnitID=%u", u.id);
+                logf(host, "C3M3: Assigned student   bug hole UnitID=%u", u.id);
                 return;
             }
         }
         for (size_t i = 0; i < 3; ++i) {
             if (retrieval_holes_[i] == kNoUnit && distance(u.position, v.retrieval_holes[i]) <= kHoleRadius) {
                 retrieval_holes_[i] = u.id;
-                log_line(host, "C3M3: Assigned retrieval bug hole UnitID=%u", u.id);
+                logf(host, "C3M3: Assigned retrieval bug hole UnitID=%u", u.id);
                 return;
             }
         }
     });
+    for (const auto* holes : {&student_holes_, &retrieval_holes_})
+        for (const UnitId id : *holes)
+            if (const Unit* u = host.units().find(id))
+                signal(host, kSignalC3m3Hole, kC3m3HoleReassign, kC3m3HoleReservedId, id, u->position);
     host.log("C3M3: Initialise Event icons");
     signal(host, kSignalC3m3Icon, 0, 1, kNoUnit, host.node_position("SS1").value_or(vec3{}));
 }
@@ -126,29 +167,25 @@ void C3m3Script::create_units(ScriptHost& host) {
     if (Unit* u = host.units().find(truck_)) u->flags |= game::units::UnitInvulnerable;
 }
 
-void C3m3Script::destroy(ScriptHost& host) {
+void C3m3Script::on_destroy(ScriptHost& host) {
     host.log("C3M3: Destroy");
 }
 
 // ---------------------------------------------------------------- Nachrichten
 
+void C3m3Script::on_landed(ScriptHost& host) {
+    logf(host, "C3M3: Dropship landed. Objective=%d", phase_);
+}
+
+// 0x928
+void C3m3Script::on_retrieval_called(ScriptHost& host, bool) {
+    host.log("C3M3: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");
+    zone_bits_ |= kC3m3Called;
+    call_time_ = 0.0f;
+}
+
 void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
-        case EventKind::ScriptSignal:
-            if (const std::string_view note = c3m_node_note(e); !note.empty()) on_node(host, e.unit, note);
-            break;
-        case EventKind::SequenceEnded:
-            if (sequence_ended(e)) on_sequence_end(host, e.a);
-            break;
-        case EventKind::DialogueFinished:
-            on_dialogue_end(host, e.a);
-            break;
-        case EventKind::UnitKilled:
-            on_killed(host, e);
-            break;
-        case EventKind::DropshipLanded:
-            log_line(host, "C3M3: Dropship landed. Objective=%d", phase_);
-            break;
         case EventKind::RetrievalState:  // 0x937 "RZone locked"
             if (e.b != static_cast<int32_t>(RetrievalZoneState::Locked)) break;
             if (files::iequals(e.text, kC3m3DoorStudents) && !(zone_bits_ & kC3m3StudentZoneLocked)) {
@@ -161,21 +198,16 @@ void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
             }
             break;
         case EventKind::UnitRetrieved:  // 0x938
-            log_line(host, "C3M3: Unit retrieved. Unit ID=%u.", e.unit);
+            logf(host, "C3M3: Unit retrieved. Unit ID=%u.", e.unit);
             if (index_of(technicians_, e.unit) >= 0) {
                 host.log("C3M3: Technician retrieved");
                 bits_ |= 0x1;
                 --technicians_left_;
             }
             break;
-        case EventKind::RetrievalCalled:  // 0x928
-            host.log("C3M3: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");
-            zone_bits_ |= kC3m3Called;
-            call_time_ = 0.0f;
-            break;
         case EventKind::SpecialCommand:  // 0x92b
-            if (e.a != kSpecialTruck) break;
-            log_line(host, "C3M3: Truck %s issued", e.b ? "move" : "stop");
+            if (e.a != kC3m3SpecialTruck) break;
+            logf(host, "C3M3: Truck %s issued", e.b ? "move" : "stop");
             if (sequence_running(kC3m3SeqTruckB)) truck_go_ = e.b == 1;
             break;
         default:
@@ -184,10 +216,9 @@ void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
 }
 
 // 0x913: nur Einheiten des Spielers.
-void C3m3Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
-    const Unit* u = host.units().find(unit);
-    if (!u || u->side != Side::Human) return;
-    if (unit == cheng_) {
+void C3m3Script::on_node(ScriptHost& host, Unit& u, std::string_view note) {
+    if (u.side != Side::Human) return;
+    if (u.id == cheng_) {
         if (files::iequals(note, "SS2")) {
             if (!(events_ & kC3m3Unmask)) event(host, kC3m3Unmask);
         } else if (files::iequals(note, "SS3")) {
@@ -211,18 +242,17 @@ void C3m3Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
         if (!(events_ & kC3m3FoundCheng)) event(host, kC3m3FoundCheng);
     } else if (files::iequals(note, "SS11")) {
         // Typ 0x6e (Zivilist) löst nicht aus.
-        if ((events_ & kC3m3Talking) || static_cast<int>(u->type) == c3m3_values().technician_types[0]) return;
+        if ((events_ & kC3m3Talking) || static_cast<int>(u.type) == c3m3_values().technician_types[0]) return;
         if (!(events_ & kC3m3Techs) && (events_ & kC3m3Rhinos)) event(host, kC3m3Techs);
     }
 }
 
 // 0x91a, 0x91b, 0x91c, 0x918, 0x919.
-void C3m3Script::on_killed(ScriptHost& host, const GameEvent& e) {
+void C3m3Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* u) {
     const C3m3Values& v = c3m3_values();
-    const Unit* u = host.units().find(e.unit);
     if (e.a == v.bughole_type) host.log("C3M3: Bug hole destroyed");
     if (e.a == v.egg_type) {
-        log_line(host, "C3M3: Feature object killed. Type=%d", e.a);
+        logf(host, "C3M3: Feature object killed. Type=%d", e.a);
         if (phase_ == 1 || phase_ == 2) {
             bits_ |= 0x4;
             since_ = 0.0f;
@@ -247,7 +277,7 @@ void C3m3Script::on_killed(ScriptHost& host, const GameEvent& e) {
             truck_bits_ |= kC3m3TruckDead;
             truck_mode(host, false);
             if (u) host.play_effect(v.truck_lost_sound, u->position);
-            signal(host, kSignalC3m3Truck, kC3m3SeqTruckB, 0, truck_);
+            truck_bind(host, kC3m3SeqTruckB, false);  // c3m3_truck_unit_reset_4dc640
         }
         line = v.students_dead_line;
     } else if (index_of(students_, e.unit) >= 0) {
@@ -309,7 +339,7 @@ void C3m3Script::on_sequence_end(ScriptHost& host, int id) {
             break;
         case kC3m3SeqTruckB:
             host.log("C3M3: Truck reached retrieval zone.");
-            signal(host, kSignalC3m3Truck, kC3m3SeqTruckB, 0, truck_);
+            truck_bind(host, kC3m3SeqTruckB, false);
             host.log("C3M3: Student truck retrieved");  // 0x4dac10
             truck_bits_ |= kC3m3TruckGone;
             if (truck_ != kNoUnit && host.units().find(truck_)) host.remove(truck_);
@@ -327,7 +357,7 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
         case kC3m3Ss1:
             host.log("C3M3: End dialog C3M3_Dialogue_SS1 (...)");
             phase_ = 2;
-            objective(host, 2);
+            show_phase(host, 2);
             break;
         case kC3m3Ss2:
             host.log("C3M3: End dialog C3M3_Dialogue_SS2 ()");
@@ -340,7 +370,7 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
         case kC3m3Ss4:
             host.log("C3M3: End dialog C3M3_Dialogue_SS4 ()");
             phase_ = 3;
-            objective(host, 3);
+            show_phase(host, 3);
             break;
         case kC3m3Ss5:
             host.log("C3M3: End dialog C3M3_Dialogue_SS5 ()");
@@ -357,7 +387,7 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             signal(host, kSignalC3m3Icon, 2, 1);
             signal(host, kSignalC3m3Icon, 3, 1);
             phase_ = 4;
-            objective(host, 4);
+            show_phase(host, 4);
             break;
         case kC3m3Ss8:
             host.log("C3M3: End dialog C3M3_Dialogue_SS8 ()");
@@ -369,7 +399,7 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             zone_bits_ |= kC3m3StudentZone;
             door_zone(host, RetrievalAction::Activate, kC3m3DoorStudents);
             signal(host, kSignalC3m3Icon, 4, 1);
-            objective(host, phase_);
+            show_phase(host, phase_);
             events_ |= kC3m3TalkDone;
             talk_time_ = 0.0f;
             return;
@@ -413,11 +443,11 @@ void C3m3Script::on_frame(ScriptHost& host, double seconds) {
         tech_step_ += dt;
         if (1.0f < tech_step_) {
             tech_step_ = 0.0f;
-            log_line(host, "C3M3: Enable technician %d", technicians_idle_);
+            logf(host, "C3M3: Enable technician %d", technicians_idle_);
             const auto i = static_cast<size_t>(--technicians_idle_);
             if (Unit* u = host.units().find(technicians_[i])) {
                 u->flags &= ~(kDormant | game::units::UnitScripted);
-                order_move(host, u->id, c3m3_values().technician_goal[i]);  // 0x266
+                move(host, u->id, c3m3_values().technician_goal[i]);  // 0x266
             }
         }
     }
@@ -425,9 +455,9 @@ void C3m3Script::on_frame(ScriptHost& host, double seconds) {
         student_step_ += dt;
         if (1.0f < student_step_) {
             student_step_ = 0.0f;
-            log_line(host, "C3M3: Send student %d to truck", students_idle_);
+            logf(host, "C3M3: Send student %d to truck", students_idle_);
             const auto i = static_cast<size_t>(--students_idle_);
-            if (host.units().find(students_[i])) order_move(host, students_[i], pickup_);
+            if (host.units().find(students_[i])) move(host, students_[i], pickup_);
         }
     }
     if (!(events_ & kC3m3Talking)) {
@@ -436,7 +466,7 @@ void C3m3Script::on_frame(ScriptHost& host, double seconds) {
     }
     board_students(host);
     if (truck_bits_ & kC3m3TruckUser) truck_ramp(host, dt);
-    nova(host, dt);
+    nova(host);
     host.status().objective = phase_;
 }
 
@@ -444,9 +474,9 @@ void C3m3Script::update(ScriptHost& host, float dt) {
     switch (phase_) {
         case 0:
             host.log("C3M3: Begin mission");  // 0x4d9510
-            play_sequence(host, kC3m3SeqDropship, c3m3_sequences()[kC3m3SeqDropship]);
+            start(host, kC3m3SeqDropship);
             phase_ = 1;
-            objective(host, 1);
+            show_phase(host, 1);
             break;
         case 2:
             if (!(events_ & kC3m3EggDown) && (bits_ & 0x4) && 6.0f < since_) event(host, kC3m3EggDown);
@@ -480,7 +510,7 @@ void C3m3Script::update(ScriptHost& host, float dt) {
                 if (!(bits_ & 0x2000) && (bits_ & 0x40) && elapsed(wave_time_, dt, 4.0f)) {
                     wave_time_ = 0.0f;
                     bits_ |= 0x2000;
-                    wave(host, 3, 5.0f);
+                    wave(host, 3);
                 }
                 if (!(bits_ & 0x80) && (bits_ & 0x2000) && elapsed(wave_time_, dt, 5.0f)) {
                     wave_time_ = 0.0f;
@@ -509,10 +539,9 @@ void C3m3Script::update(ScriptHost& host, float dt) {
                 if (!(nova_bits_ & 0x2) && 9.0f < call_time_) {  // 0x55c404
                     host.log("C3M3: Nova countdown commenced 2 minutes 5 secs..,");
                     nova_bits_ |= 0x2;
-                    nova_left_ = c3m3_values().nova_seconds;
                     host.log("C3M3: Play chase music");
                     host.play_music(c3m3_values().chase_music);
-                    signal(host, kSignalC3m3Nova, 1, 0, kNoUnit, {}, nova_left_);
+                    countdown_start(host, c3m3_values().nova_seconds, kSignalC3m3Nova);
                     call_time_ = 0.0f;
                 }
             }
@@ -547,10 +576,10 @@ void C3m3Script::update(ScriptHost& host, float dt) {
 
 void C3m3Script::talk(ScriptHost& host, int dialogue) {
     events_ |= kC3m3Talking;
-    say(host, c3m3_dialogues(), dialogue);
+    play(host, dialogue);
 }
 
-void C3m3Script::objective(ScriptHost& host, int phase) {
+void C3m3Script::show_phase(ScriptHost& host, int phase) {
     host.show_objective(c3m3_values().objective_base + 1 + phase);
 }
 
@@ -613,7 +642,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M3: Play SS7 dialogue");
             talk(host, kC3m3Ss7);
             host.log("C3M3: 2nd wave bugholes triggered");
-            wave(host, 2, 10.0f);
+            wave(host, 2);
             since_ = 0.0f;
             return;
         case kC3m3Academy:
@@ -650,7 +679,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             return;
         case kC3m3StudentBoat:
             host.log("C3M3: Start student retrieval sequence");
-            play_sequence(host, kC3m3SeqStudentsIn, c3m3_sequences()[kC3m3SeqStudentsIn]);
+            start(host, kC3m3SeqStudentsIn);
             return;
         case kC3m3StudentBoatDown:
             host.log("C3M3: Student Retrieval boat landed.");
@@ -661,11 +690,11 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
         case kC3m3StudentBoatOff:
             host.log("C3M3: Student retrieval boat take-off");
             signal(host, kSignalC3m3Icon, 4, 0);
-            play_sequence(host, kC3m3SeqStudentsOut, c3m3_sequences()[kC3m3SeqStudentsOut]);
+            start(host, kC3m3SeqStudentsOut);
             return;
         case kC3m3TechBoat:
             host.log("C3M3: Start Technician Retrieval sequence");
-            play_sequence(host, kC3m3SeqTechIn, c3m3_sequences()[kC3m3SeqTechIn]);
+            start(host, kC3m3SeqTechIn);
             return;
         case kC3m3TechBoatDown: {
             host.log("C3M3: Technician Retrieval boat landed.");
@@ -675,17 +704,17 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M3: Send technicians to retrieval zone");  // 0x4dac70
             const vec3 goal = door_position(host, kC3m3DoorTech);
             for (const UnitId id : technicians_)
-                if (host.units().find(id)) order_move(host, id, goal);
+                if (host.units().find(id)) move(host, id, goal);
             tech_time_ = 0.0f;
             return;
         }
         case kC3m3TechBoatOff:
             host.log("C3M3: Technician retrieval boat take-off");
-            play_sequence(host, kC3m3SeqTechOut, c3m3_sequences()[kC3m3SeqTechOut]);
+            start(host, kC3m3SeqTechOut);
             return;
         case kC3m3Wave4:
             host.log("C3M3: 4th wave bugholes triggered (for technicians)");
-            wave(host, 4, 5.0f);
+            wave(host, 4);
             return;
         case kC3m3Cleared:
             host.log("C3M3: Cleared for retrieval");
@@ -694,7 +723,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             return;
         case kC3m3Boat:
             host.log("C3M3: Start retrieval sequence");
-            play_sequence(host, kC3m3SeqRetIn, c3m3_sequences()[kC3m3SeqRetIn]);
+            start(host, kC3m3SeqRetIn);
             return;
         case kC3m3BoatDown:
             host.log("C3M3: Retrieval boat landed");
@@ -702,7 +731,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             return;
         case kC3m3BoatOff:
             host.log("C3M3: Play retrieval out");
-            play_sequence(host, kC3m3SeqRetOut, c3m3_sequences()[kC3m3SeqRetOut]);
+            start(host, kC3m3SeqRetOut);
             host.log("C3M3: Play victory music");
             host.play_music(v.victory_music);
             since_ = 0.0f;
@@ -733,38 +762,44 @@ void C3m3Script::truck_event(ScriptHost& host, uint32_t bit) {
     };
     if (bit == kC3m3TruckSent) {
         host.log("C3M3: Truck sent to pickup students");
-        play_sequence(host, kC3m3SeqTruckA, c3m3_sequences()[kC3m3SeqTruckA]);
+        start(host, kC3m3SeqTruckA);
         rate(kC3m3SeqTruckA, v.truck_a_rate);
-        signal(host, kSignalC3m3Truck, kC3m3SeqTruckA, 1, truck_);
+        truck_bind(host, kC3m3SeqTruckA, true);
         truck_mode(host, false);
     } else if (bit == kC3m3TruckReady) {
         host.log("C3M3: Truck ready to pickup students");
-        signal(host, kSignalC3m3Truck, kC3m3SeqTruckA, 0, truck_);
+        truck_bind(host, kC3m3SeqTruckA, false);
         host.log("C3M3: Enable truck to take passengers");
         // Einsteigepunkt: Lage - Blick · Hüllkreis (0x4dc7d0, +0x1e0).
         if (const Unit* t = host.units().find(truck_))
             pickup_ = t->position - vec3{std::cos(t->yaw), std::sin(t->yaw), 0.0f} * std::max(t->radius, 2.0f);
     } else if (bit == kC3m3TruckToZone) {
         host.log("C3M3: Truck sent to student retrieval zone");
-        play_sequence(host, kC3m3SeqTruckB, c3m3_sequences()[kC3m3SeqTruckB]);
+        start(host, kC3m3SeqTruckB);
         rate(kC3m3SeqTruckB, 0.0f);
         truck_rate_ = 0.0f;
         truck_go_ = false;
-        signal(host, kSignalC3m3Truck, kC3m3SeqTruckB, 1, truck_);
+        truck_bind(host, kC3m3SeqTruckB, true);
         truck_mode(host, true);
     }
 }
 
 // 0x4dc540: Steuerung des Lastwagens durch den Spieler.
 void C3m3Script::truck_mode(ScriptHost& host, bool on) {
-    log_line(host, "C3M3: Enable Truck (user control %s)", on ? "on" : "off");
+    logf(host, "C3M3: Enable Truck (user control %s)", on ? "on" : "off");
     if (on) {
         truck_bits_ |= kC3m3TruckUser;
         if (Unit* t = host.units().find(truck_)) t->flags &= ~static_cast<uint32_t>(game::units::UnitInvulnerable);
     } else {
         truck_bits_ &= ~static_cast<uint32_t>(kC3m3TruckUser);
     }
-    signal(host, kSignalC3m3TruckMode, on ? 1 : 0, 0, truck_);
+    // owner_set_mode_f70_4ade10: der Knopf gilt für das ganze Strike-Team, nicht für den Lastwagen.
+    host.events().push(EventKind::HudSpecialMode, kNoUnit, kNoUnit, kC3m3SpecialTruck, on ? 1 : 0);
+}
+
+void C3m3Script::truck_bind(ScriptHost& host, int sequence, bool on) {
+    host.events().push(on ? EventKind::SequenceAttach : EventKind::SequenceDetach, truck_, kNoUnit, sequence,
+                       kC3m3TruckEntry);
 }
 
 void C3m3Script::truck_ramp(ScriptHost& host, float dt) {
@@ -790,7 +825,7 @@ void C3m3Script::board_students(ScriptHost& host) {
         const UnitId id = students_[static_cast<size_t>(i)];
         const Unit* u = host.units().find(id);
         if (!u || !u->alive() || distance_xy(u->position, pickup_) > kBoardRadius) continue;
-        log_line(host, "C3M3: Passenger picked up (ID=%u) by vehicle (ID=%u).", id, truck_);
+        logf(host, "C3M3: Passenger picked up (ID=%u) by vehicle (ID=%u).", id, truck_);
         host.remove(id);
         if (--students_waiting_ == 0) {
             truck_bits_ |= kC3m3AllAboard;
@@ -801,26 +836,27 @@ void C3m3Script::board_students(ScriptHost& host) {
 
 // ---------------------------------------------------------------- Nova und Eisturz
 
-void C3m3Script::nova(ScriptHost& host, float dt) {
-    if (!(nova_bits_ & 0x2) || nova_left_ < 0.0f || phase_ == 8) return;
-    nova_left_ -= dt;
+// Ansagen und Wellen nach der Restzeit der Uhr.
+void C3m3Script::nova(ScriptHost& host) {
+    if (!(nova_bits_ & 0x2) || countdown() < 0.0f || phase_ == 8) return;
+    const float nova_left = countdown();
     const auto say_at = [&](float left, uint32_t bit, const char* minute, const char* play, int speech) {
-        if ((nova_bits_ & bit) || nova_left_ > left) return;
+        if ((nova_bits_ & bit) || nova_left > left) return;
         host.log(minute);
         nova_bits_ |= bit;
         host.log(play);
         signal(host, "c3m3_speech", speech);  // sound_play_dialogue_4f4c30 ohne Sprechkopf
     };
     say_at(120.0f, 0x4, "C3M3: 2 minutes..,", "C3M3: Play SS10B dialogue", 0x160);
-    if (!(bits_ & 0x400) && nova_left_ <= 110.0f) {
+    if (!(bits_ & 0x400) && nova_left <= 110.0f) {
         bits_ |= 0x400;
         hole_open(host, retrieval_holes_[2]);
     }
-    if (!(bits_ & 0x100) && nova_left_ <= 110.0f) {
+    if (!(bits_ & 0x100) && nova_left <= 110.0f) {
         bits_ |= 0x100;
         hole_open(host, retrieval_holes_[0]);
     }
-    if (!(bits_ & 0x800) && nova_left_ <= 105.0f) {
+    if (!(bits_ & 0x800) && nova_left <= 105.0f) {
         bits_ |= 0x800;
         hole_spawn(host, retrieval_holes_[0], 2, 0x1a);
         hole_spawn(host, retrieval_holes_[0], 2, 0x11);
@@ -829,12 +865,12 @@ void C3m3Script::nova(ScriptHost& host, float dt) {
     }
     say_at(90.0f, 0x8, "C3M3: 1 minute 30 seconds..,", "C3M3: Play SS10C dialogue", 0x161);
     say_at(60.0f, 0x10, "C3M3: 1 minute..,", "C3M3: Play SS10D dialogue", 0x162);
-    if (!(bits_ & 0x200) && nova_left_ <= 45.0f) {
+    if (!(bits_ & 0x200) && nova_left <= 45.0f) {
         bits_ |= 0x200;
         hole_open(host, retrieval_holes_[1]);
     }
-    if (!(events_ & kC3m3Boat) && nova_left_ <= 40.0f) event(host, kC3m3Boat);
-    if (!(bits_ & 0x1000) && nova_left_ <= 39.0f) {
+    if (!(events_ & kC3m3Boat) && nova_left <= 40.0f) event(host, kC3m3Boat);
+    if (!(bits_ & 0x1000) && nova_left <= 39.0f) {
         bits_ |= 0x1000;
         hole_spawn(host, retrieval_holes_[0], 2, 0x1a);
         hole_spawn(host, retrieval_holes_[0], 1, 0x11);
@@ -843,10 +879,12 @@ void C3m3Script::nova(ScriptHost& host, float dt) {
         hole_spawn(host, retrieval_holes_[2], 2, 0x1a);
     }
     say_at(30.0f, 0x20, "C3M3: 30 seconds..,", "C3M3: Play SS10E dialogue", 0x163);
-    if (nova_left_ > 0.0f) return;
-    // 0x929: Countdown abgelaufen.
+}
+
+// 0x929: Countdown abgelaufen.
+void C3m3Script::on_countdown(ScriptHost& host) {
+    if (phase_ == 8) return;
     host.log("C3M3: SGM_ST_MISSCONT_EVENT_TACTMAP_TIMER_EXPIRED.");
-    nova_left_ = -1.0f;
     // Die Explosion zeigt das Original nur nach dem Abflug (oder ohne verbleibende Wiederholungen, global_5b7e90
     // +0x77c, beim Start 2); davor folgt unmittelbar die Niederlage.
     if ((events_ & kC3m3BoatOff) && !(nova_bits_ & 0x40)) {
@@ -892,18 +930,21 @@ void C3m3Script::hole_open(ScriptHost& host, UnitId hole) const {
     if (u) signal(host, kSignalC3m3Hole, 0x342, 0, hole, u->position);
 }
 
-void C3m3Script::wave(ScriptHost& host, int number, float seconds) const {
-    signal(host, kSignalC3m3Wave, number, 0, kNoUnit, {}, seconds);
+// handles_notify_5b8374_4f1880(Datei-id): jedes Loch mit dieser id bekommt 0x344 und 0x342. Die Sekunden, die die
+// Aufrufer mitgeben, liest die Funktion nicht (handles_notify_49b700 hat nur Tabelle und Schlüssel).
+void C3m3Script::wave(ScriptHost& host, int number) const {
+    bughole(host, number, kBugholeWake);
+    bughole(host, number, kBugholeActivate);
 }
 
-std::string C3m3Script::debug_state() const {
+std::string C3m3Script::state_lines() const {
     char buf[384];
     std::snprintf(buf, sizeof buf,
                   "c3m3_phase: %d\nc3m3_ereignisse: 0x%08x\nc3m3_bits: 0x%04x nova 0x%02x lkw 0x%02x zonen 0x%02x\n"
                   "c3m3_cheng: %u\nc3m3_schüler: wartend %d tot %d\nc3m3_techniker: übrig %d tot %d\n"
-                  "c3m3_nashörner: %d\nc3m3_countdown: %.1f",
+                  "c3m3_nashörner: %d\nc3m3_lastwagen: %s",
                   phase_, events_, bits_, nova_bits_, truck_bits_, zone_bits_, cheng_, students_waiting_,
-                  students_dead_, technicians_left_, technicians_dead_, rhinos_, static_cast<double>(nova_left_));
+                  students_dead_, technicians_left_, technicians_dead_, rhinos_, truck_go_ ? "fährt" : "steht");
     return buf;
 }
 

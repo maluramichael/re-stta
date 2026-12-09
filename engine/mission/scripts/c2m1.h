@@ -34,8 +34,9 @@
 // Marken (a, b, pos, value):
 //   ein  c2m1_door_use  a = Tor 1..3 (Bedienen durch den Spieler, Nachricht 0x22f an das Tor)
 //   aus  c2m1_door      a = Tor 0..3, b = 0x23b öffnen, 0x23c schließen, 0x241 bedienbar, 0x23e zerstört, pos
-//        c2m1_bughole   a = Datei-id des Lochs (bh_*.txt), b = 0x342 aktiv, 0x343 inaktiv, 0x344 wecken, 0x345
-//                       Zeit (value ms), 0x346 Zahl (value), beide im Modus speziell
+//        BugholeControl a = Datei-id des Lochs (bh_*.txt), b = 0x342 aktiv, 0x343 inaktiv, 0x344 wecken, 0x345
+//                       Zeit (value ms), 0x346 Zahl (value), beide im Modus speziell, 0x35e Tanker nach pos; immer mit
+//                       kBugholeOnlyLast (ein Loch je Datei-id)
 //        c2m1_bugs_move pos = Ziel (0x317 an alle Bugs bzw. 0x32c im Umkreis; a = 0 alle, sonst Radius in m)
 //        c2m1_countdown a = 1 Uhr an (value s), 0 aus
 //        c2m1_turret    unit = Geschütz Twin80 bei einem geschmolzenen Hügel (0x1c1e)
@@ -45,7 +46,8 @@
 //        c2m1_unit      unit = Einheit, b = Nachricht (0x319 Tanker, 0x31b Tanker greift an, 0x27e Salut)
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/c2m_helpers.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -54,11 +56,11 @@ namespace restta::mission::scripts {
 // ---------------------------------------------------------------- Tabellen der Exe (c2m1_table.cpp)
 
 // 0: Bishop dabei (0x573f28), 1: SS2 (0x573f40), 2: Verteidigen (0x573f58), 3: Uhr 180 s abgelaufen (0x573f88).
-std::span<const C2Dialogue> c2m1_dialogues();
+std::span<const ChapterDialogue> c2m1_dialogues();
 
 enum C2m1Sequence : int { kC2m1SeqInit, kC2m1SeqDropShip, kC2m1SeqSs3, kC2m1SeqSs3b, kC2m1SeqRetIn, kC2m1SeqRetOut };
 // Alle sechs lädt Create; SS3 und SS3B startet der Handler nie.
-std::span<const C2Sequence> c2m1_sequences();
+std::span<const ChapterSequence> c2m1_sequences();
 
 struct C2m1Values {
     vec3 bishop_start;                  // 0x4ce8a0: (983.98, 103.46, 7.8), Blick (0, 1, 0)
@@ -109,7 +111,6 @@ const C2m1Values& c2m1_values();
 
 inline constexpr std::string_view kSignalC2m1DoorUse = "c2m1_door_use";
 inline constexpr std::string_view kSignalC2m1Door = "c2m1_door";
-inline constexpr std::string_view kSignalC2m1Bughole = "c2m1_bughole";
 inline constexpr std::string_view kSignalC2m1BugsMove = "c2m1_bugs_move";
 inline constexpr std::string_view kSignalC2m1Countdown = "c2m1_countdown";
 inline constexpr std::string_view kSignalC2m1Turret = "c2m1_turret";
@@ -118,7 +119,7 @@ inline constexpr std::string_view kSignalC2m1Nuke = "c2m1_nuke";
 inline constexpr std::string_view kSignalC2m1Icon = "c2m1_icon";
 inline constexpr std::string_view kSignalC2m1Unit = "c2m1_unit";
 
-class C2m1Script final : public C2Script {
+class C2m1Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C2M1"; }
 
@@ -131,8 +132,8 @@ public:
     int mounds() const { return mounds_; }
 
 private:
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m1_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m1_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m1_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m1_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_destroy(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
@@ -141,7 +142,7 @@ private:
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_dialogue_end(ScriptHost& host, int number) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_countdown(ScriptHost& host) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
@@ -157,7 +158,8 @@ private:
     void third_wave(ScriptHost& host);                // props_reset_by_variant_4cec70
     void fourth_wave(ScriptHost& host);               // spawn_two_units_set_2c8_4cefe0
     void retrieval_open(ScriptHost& host);            // Zustand 4 -> 5
-    void bughole(ScriptHost& host, int id, int message, float value = 0.0f);
+    // Nachricht an das eine Loch der Datei-id, das das Skript kennt.
+    static void one_hole(ScriptHost& host, int id, int32_t message, float value = 0.0f, vec3 pos = {});
     void bugs_move(ScriptHost& host, std::string_view note, float radius = 0.0f);
     void icon(ScriptHost& host, int slot, bool on, vec3 pos = {});
     std::string_view variant_node() const;

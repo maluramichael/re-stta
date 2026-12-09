@@ -246,7 +246,8 @@ struct Run {
     int old_signals() const {
         int n = 0;
         for (const GameEvent& e : seen)
-            for (const char* s : {"c1m7_msg", "c1m7_sse", "c1m7_rzone", "sequence_end", "unit_retrieved"})
+            for (const char* s :
+                 {"c1m7_msg", "c1m7_sse", "c1m7_rzone", "sequence_end", "unit_retrieved", "c1m7_unit_msg"})
                 if (e.kind == EventKind::ScriptSignal && e.text == s) ++n;
         return n;
     }
@@ -269,6 +270,13 @@ struct Run {
         std::vector<GameEvent> out;
         for (const GameEvent& e : seen)
             if (e.kind == EventKind::ScriptSignal && e.text == text) out.push_back(e);
+        return out;
+    }
+    // Nachrichten an Einheiten (EventKind::UnitControl, 13.73) mit Nummer msg.
+    std::vector<GameEvent> controls(int32_t msg) const {
+        std::vector<GameEvent> out;
+        for (const GameEvent& e : events(EventKind::UnitControl))
+            if (e.a == msg) out.push_back(e);
         return out;
     }
     // Kurzweg bis "Haul the brain away" (wie der Ablauf im Siegtest, ohne Prüfungen).
@@ -502,6 +510,12 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     CHECK(r.logged("C1M7: Prepare to haul brain"));
     CHECK(r.logged("C1M7: Enable Sigma5"));
     CHECK(r.logged("C1M7: Make Sigma5 non-passive"));
+    // Steuerblock 0x20 mit 4 an Zim und die fünf Soldaten als eigene Art (13.73), für den Weg aus der Grube.
+    const auto cost = r.controls(game::kUnitControlCostClass);
+    REQUIRE(cost.size() == 6u);
+    CHECK_EQ(cost[0].unit, r.zim);
+    for (size_t i = 0; i < 5; ++i) CHECK_EQ(cost[i + 1].unit, r.troops[i]);
+    for (const GameEvent& e : cost) CHECK_EQ(e.b, 4);
     r.step();
     CHECK(r.logged("C1M7: Found Zima and Sigma5 troopers"));
     CHECK(r.logged("C1M7: Zim deactivates beacon"));
@@ -678,9 +692,11 @@ TEST("mission: C1M7 Bergen: Ausblende am Ausgang, Gehirn folgt Sigma 5 und schic
     r.host.units_.find(r.zim)->place({894, 1250, 0}, 0);
     r.step();
     bool fade = false;
-    for (const GameEvent& e : r.signals(kSignalC1m7UnitMessage))
-        if (e.unit == r.zim && e.a == 0x421) fade = std::abs(e.value - 10.0f / 15.0f) < 1e-4f;
+    for (const GameEvent& e : r.controls(0x421))
+        if (e.unit == r.zim) fade = std::abs(e.value - 10.0f / 15.0f) < 1e-4f;
     CHECK(fade);
+    CHECK(r.signals(kSignalC1m7UnitMessage).empty());  // alte Marke nicht mehr gesendet
+    CHECK(!r.has_flag(r.zim, game::units::UnitHidden));
     CHECK(!r.logged("C1M7: Camera shot for hauling sequence finished"));
     // Sigma-5-Soldat 2 trägt das Gehirn 65 m nach Norden: Gehirn 12,5 m vor y 1258, Zim läuft zum Ausgang.
     CHECK(!r.logged("C1M7: Send Zim to exit"));
@@ -695,6 +711,60 @@ TEST("mission: C1M7 Bergen: Ausblende am Ausgang, Gehirn folgt Sigma 5 und schic
     r.step();
     CHECK(r.logged("C1M7: Camera shot for hauling sequence finished"));
     CHECK((r.script.bits() & kC1m7BitExitSound) != 0);
+    // Deckkraft 0: verborgen, solange die Engine keine Deckkraft zeichnet (ABWEICHUNG); das Gehirn hinter y 1258 auch.
+    CHECK(r.has_flag(r.zim, game::units::UnitHidden));
+    CHECK(!r.has_flag(r.script.brain(), game::units::UnitHidden));
+    t2 = r.host.units_.find(r.troops[1]);
+    t2->place({t2->position.x, t2->position.y + 15.0f, 0}, 0);
+    r.step();
+    CHECK(r.has_flag(r.troops[1], game::units::UnitHidden));
+    CHECK(r.has_flag(r.script.brain(), game::units::UnitHidden));
+}
+
+TEST("mission: C1M7 Bergen: Sigma 5 trägt das Gehirn Richtung Ausgang, so lange wie die Kamerafahrt") {
+    Run r;
+    r.to_haul();
+    REQUIRE((r.script.bits() & kC1m7BitHaul) != 0);
+    const C1m7Values& v = c1m7_values();
+    for (size_t i = 0; i < 5; ++i) {
+        const Unit* u = r.host.units_.find(r.troops[i]);
+        REQUIRE(u != nullptr);
+        CHECK(u->order.kind == OrderKind::Move);
+        CHECK_EQ(u->order.point.x, c1m7_sigma5_targets()[i].p.x);
+        CHECK_EQ(u->order.point.y, v.zim_exit.p.y);
+        CHECK_NEAR(u->max_speed * v.shot_end_seconds, v.zim_exit.p.y - c1m7_sigma5_targets()[i].p.y, 1e-2);
+    }
+    CHECK_EQ(r.controls(0x232).size(), 5u);
+}
+
+TEST("mission: C1M7 abgeholte (verborgene) Spucker halten die Zonen nicht besetzt") {
+    Run r;
+    r.step();
+    r.seconds(5.4);
+    r.node("SS1");
+    r.finish_dialogue(kC1m7Ss1);
+    r.node("SS2");
+    r.finish_dialogue(kC1m7Ss2);
+    r.seconds(20.2);
+    r.seconds(15.2);
+    r.finish_dialogue(kC1m7Ss4);
+    r.node("SS5");
+    r.node("SS6");
+    r.sequence_ended(kC1m7SeqSs6);
+    r.node("SS7");
+    r.finish_dialogue(kC1m7Ss7);
+    r.seconds(17.2);
+    r.finish_dialogue(kC1m7Ss7b);
+    r.node("SS8");
+    CHECK_EQ(r.script.spitters_near(), 3);
+    // Fanggewehr: das Fangschiff holt zwei Spucker ab (ProjectileSystem::collect verbirgt sie, sie leben weiter).
+    for (size_t i = 0; i < 2; ++i)
+        r.host.units_.find(r.spitters[i])->flags |= game::units::UnitHidden | game::units::UnitNoSelect;
+    r.step();
+    CHECK_EQ(r.script.spitters_near(), 1);
+    CHECK(!r.logged("C1M7: Prepare to haul brain"));
+    r.kill(r.spitters[2]);
+    CHECK(r.logged("C1M7: Prepare to haul brain"));
 }
 
 TEST("mission: C1M7 Kamerahalte blicken nach vorn") {

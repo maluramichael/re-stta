@@ -26,7 +26,7 @@
 //
 // Marken:
 //   aus  c2m3_door      a = 0 Tor A (Kraftwerk), 1 Tor B (Basis); b = 0x23b auf, 0x23c zu
-//        c2m3_bughole   a = Datei-id 2, b = 0x342 aktiv, 0x344 wecken
+//        BugholeControl a = Datei-id 2, b = 0x344 wecken, 0x342 aktiv
 //        c2m3_countdown a = 1 an (value s), 0 aus
 //        c2m3_shield    a = 0 Schildkuppel fällt (Ton 0xd1)
 //        c2m3_power     a = 1 Lichter des Kraftwerks an
@@ -36,7 +36,8 @@
 //        c2m3_icon      a = Platz (1 SS1b, 2 SS2, 3 SS3, 4 SS4, 5 SS5, 6 SS6, 7 SS7), b = 1 zeigen, 0 entfernen, pos
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/c2m_helpers.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -44,7 +45,7 @@ namespace restta::mission::scripts {
 
 // 0: nach DropShip, 1: SS1b, 2: SS1c, 3: SS2, 4: SS3, 5: SS4B, 6: SS5, 7: SS6, 8: SS7B, 9: Soldat aus SS5 tot,
 // 10: noch 10 s (0x570908 bis 0x5709f8, Abstand 0x18).
-std::span<const C2Dialogue> c2m3_dialogues();
+std::span<const ChapterDialogue> c2m3_dialogues();
 
 enum C2m3Sequence : int {
     kC2m3SeqInit,
@@ -55,7 +56,7 @@ enum C2m3Sequence : int {
     kC2m3SeqRetOut,
     kC2m3SeqRetIn,
 };
-std::span<const C2Sequence> c2m3_sequences();
+std::span<const ChapterSequence> c2m3_sequences();
 
 struct C2m3Values {
     vec3 bishop_inside;                // 0x921 Tor B offen in Zustand 8
@@ -87,7 +88,6 @@ struct C2m3Values {
 const C2m3Values& c2m3_values();
 
 inline constexpr std::string_view kSignalC2m3Door = "c2m3_door";
-inline constexpr std::string_view kSignalC2m3Bughole = "c2m3_bughole";
 inline constexpr std::string_view kSignalC2m3Countdown = "c2m3_countdown";
 inline constexpr std::string_view kSignalC2m3Shield = "c2m3_shield";
 inline constexpr std::string_view kSignalC2m3Power = "c2m3_power";
@@ -96,7 +96,7 @@ inline constexpr std::string_view kSignalC2m3Camera = "c2m3_camera";
 inline constexpr std::string_view kSignalC2m3Select = "c2m3_select";
 inline constexpr std::string_view kSignalC2m3Icon = "c2m3_icon";
 
-class C2m3Script final : public C2Script {
+class C2m3Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C2M3"; }
 
@@ -107,8 +107,8 @@ public:
     game::units::UnitId activator() const { return activator_; }
 
 private:
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m3_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m3_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m3_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m3_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
     void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
@@ -116,7 +116,7 @@ private:
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_dialogue_end(ScriptHost& host, int number) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_countdown(ScriptHost& host) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;

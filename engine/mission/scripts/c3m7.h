@@ -5,7 +5,7 @@
 //   0x4e5600 entry_1c_message_4e5600  Nachrichten 1, 2, 8, 0x73c, 0x913, 0x914, 0x916, 0x919, 0x91a, 0x91c, 0x929,
 //                                     0x930 Nova-Bombe, 0x939, 0x93a, 0x93b, 0x93c, 0xc13, 0x1c13
 //   0x4e63c0                          sechs Gehirnbugs an 0x57a520 und je drei Wanzenlöcher mit Datei-id 1 bis 6
-//   0x4e6910 count_type_c4            mitgeführte Nova-Bomben (Typ 196) der Einheiten des Spielers
+//   0x4e6910 count_type_c4            mitgeführte Nova-Bomben (Typ 196): ein Gegenstand je Bombe bei den Einheiten
 //   0x4e6360 check_units_set_state5   niemand mehr im Feld -> Sieg
 //   0x50c110 c3m7_ss1_on_message      Sequenzobjekt SSC3M7SS1: schickt am Ende 0x93a
 //
@@ -21,18 +21,25 @@
 //
 // ORIGINAL: Beim Tod eines Terraners prüft das Original "übrige Bomben < 6" statt "< offene Punkte" (0x4e5e33), nach
 // der ersten gelegten Bombe verliert also jeder Tod den Einsatz. ABWEICHUNG: hier wie beim Legen "< offene Punkte"
-// (13.5). ABWEICHUNG: Gezählt wird die Munition der Waffen Typ 196. Ist sie unbegrenzt (so rüstet die Engine heute den
-// Leutnant aus) oder führt niemand eine mit, gilt der Vorrat als unbegrenzt; sonst wäre jede Detonation eine
-// Niederlage.
+// (13.5). Es zieht dort auch schon benutzte Bomben des Toten noch einmal ab (sie bleiben in seiner Liste); hier zählen
+// nur die unbenutzten (13.5).
+//
+// Bomben: Das Original zählt Gegenstände; der Einsatz verlangt 6 (missions/c3m7/interface.txt [mandatory]), also sind
+// beim Start mindestens 6 im Trupp. ABWEICHUNG: Die Engine rüstet die Pflicht als einen Waffenplatz ohne Vorrat aus
+// (13.23, ein Gegenstand). Hat beim Create kein Bombenplatz einen Vorrat und sind es weniger als 6, bekommt der erste
+// Träger die fehlenden dazu (Marke nova_bomb_stock an game/nova_bomb). Plätze mit Vorrat gelten, wie sie sind.
 //
 // Schnittstelle (13.27): SequenceStart/SequenceEnded/SequenceMessage 0x93a, RetrievalZone, UnitRetrieved, UnitKilled,
-// DropshipDone; eingehend kSignalC3mNovaBomb. Nicht nachgebildet: Modell und Animation der Königin, Teleportereffekt,
-// 0x93b, 0x93c, 0x939, 0x73c.
+// DropshipDone; eingehend NovaBomb mit b = gelegt (game/nova_bomb.h), ausgehend die Marke nova_bomb_hold (der Handler
+// antwortet auf 0x1c13 mit 1: die Bomben zählen beim Legen und zünden nicht) und BugholeControl (die Löcher der
+// Datei-id 1 bis 6 je Gehirnbug). Nicht nachgebildet: Modell und Animation der Königin, Teleportereffekt, 0x93b, 0x93c,
+// 0x939, 0x73c.
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
+#include <map>
 
 namespace restta::mission::scripts {
 
@@ -40,11 +47,11 @@ namespace restta::mission::scripts {
 
 enum C3m7Dialogue : int { kC3m7Start = 0, kC3m7Ss2, kC3m7AllPlanted };
 inline constexpr int kC3m7DialogueCount = 3;  // 0x57a568, 0x57a580, 0x57a598
-std::span<const C3mDialogue> c3m7_dialogues();
+std::span<const ChapterDialogue> c3m7_dialogues();
 
 enum C3m7SequenceId : int { kC3m7SeqInit = 0, kC3m7SeqIntro, kC3m7SeqSs3 };
 inline constexpr int kC3m7SequenceCount = 3;
-std::span<const C3mSequence> c3m7_sequences();
+std::span<const ChapterSequence> c3m7_sequences();
 
 inline constexpr int kC3m7Points = 6;
 
@@ -79,8 +86,6 @@ inline constexpr std::string_view kC3m7NodeQueen = "QUEEN";  // 0x57a660
 
 // ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
 
-// Gehirnbug a = Nummer 1 bis 6 hat Terraner entdeckt: die Löcher mit Datei-id a bekommen 0x344 und 0x342.
-inline constexpr std::string_view kSignalC3m7Alarm = "c3m7_alarm";
 // Königin: a = 0 anlegen, 1 erwacht (Sequenz ss3).
 inline constexpr std::string_view kSignalC3m7Queen = "c3m7_queen";
 // Bugs des Computers zum Knoten QUEEN (0x317).
@@ -90,31 +95,36 @@ inline constexpr std::string_view kSignalC3m7Marker = "c3m7_marker";
 // Countdown der Taktikkarte: a = 1 läuft (value = Sekunden).
 inline constexpr std::string_view kSignalC3m7Timer = "c3m7_timer";
 
-class C3m7Script final : public C3mScript {
+class C3m7Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M7"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int state() const { return state_; }
     int section() const { return section_; }
     int points_left() const { return needed_; }
-    int bombs_left() const { return bombs_; }  // -1 unbegrenzt
-    float countdown() const { return static_cast<float>(countdown_); }
+    int bombs_left() const { return bombs_; }  // unbenutzte Bomben im Trupp (+0x2a8)
     game::units::UnitId brain(int i) const { return brains_[static_cast<size_t>(i)]; }
 
 private:
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m7_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m7_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
+    void on_countdown(ScriptHost& host) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
-    void start(ScriptHost& host);  // 0x93a
-    void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
+    void begin_hunt(ScriptHost& host);   // 0x93a
+    void count_bombs(ScriptHost& host);  // 0x4e6910
     void on_bomb(ScriptHost& host, vec3 where);
     void log_bombs(ScriptHost& host) const;
     void check_bombs(ScriptHost& host);
     void fail(ScriptHost& host, int line);
+    void show_left(ScriptHost& host) const;  // "%s %d %s" 0x56dd30
 
     int state_ = 0;             // +0x2c: 1 Beginn, 2 Jagd, 4 verloren, 5 gewonnen
     int section_ = 0;           // +0x1a8: 1 Königin, 2 Rückzug
@@ -122,15 +132,15 @@ private:
     float growl_time_ = 0.0f;   // +0x200
     float growl_wait_ = 0.0f;   // +0x1fc
     float alarm_time_ = 45.0f;  // +0x2a0
-    double countdown_ = -1.0;   // Taktikkarte (double: float liefe bei 3600 s um 12 s vor)
     int needed_ = kC3m7Points;  // +0x2a4
-    int bombs_ = -1;            // +0x2a8
+    int bombs_ = 0;             // +0x2a8
     bool started_ = false;      // 0x93a
     bool seen_ss2_ = false;     // +0x3c
     bool seen_ss3_ = false;     // +0x40
     bool seen_fake_ = false;    // +0x48
     std::array<bool, kC3m7Points> planted_{};
     std::array<game::units::UnitId, kC3m7Points> brains_{};  // +0x240
+    std::map<game::units::UnitId, int> carried_;             // unbenutzte Bomben je Träger
 };
 
 }  // namespace restta::mission::scripts

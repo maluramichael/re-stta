@@ -1,6 +1,6 @@
 // Tests des Missionsskripts C3M6 (mission/scripts/c3m6.h): Sieg und Niederlage nur mit Ereignissen, die Spieler und
 // Systeme erzeugen; mit RESTTA_DATA Tabellen gegen die Exe, Sequenzen und Knoten. Paket w9-skripte-c3.
-#include "test_c3m_mock.h"
+#include "test_chapter_host.h"
 
 #include "mission/scripts/c3m6.h"
 #include "mission/scripts/scripts.h"
@@ -18,17 +18,17 @@ using game::units::UnitKind;
 
 namespace {
 
-struct Run : C3mRun<C3m6Script> {
+struct Run : chaptertest::Run<C3m6Script> {
     std::vector<UnitId> plasma, brains;
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
         host.nodes = {
             {"B1", {1040, 110, 58}}, {"B2", {1050, 110, 58}}, {"B3", {1060, 110, 58}}, {"MAJOR", {1070, 110, 58}}};
-        make_team({100, 100, 20});
+        make_team({100, 100, 20}, 2);
         const C3m6Values& v = c3m6_values();
-        for (int i = 0; i < 3; ++i) plasma.push_back(add(v.plasma_type, Side::Computer, UnitKind::Bug, {500, 500, 20}));
-        for (int i = 0; i < 2; ++i) brains.push_back(add(v.brain_type, Side::Computer, UnitKind::Bug, {600, 600, 20}));
+        for (int i = 0; i < 3; ++i) plasma.push_back(add(v.plasma_type, {500, 500, 20}, UnitKind::Bug, Side::Computer));
+        for (int i = 0; i < 2; ++i) brains.push_back(add(v.brain_type, {600, 600, 20}, UnitKind::Bug, Side::Computer));
         create();
     }
     // Drop, 5 s, Befehl, ss1: Countdown läuft.
@@ -60,13 +60,13 @@ TEST("mission: C3M6 Sieg: Plasma- und Gehirnbugs vor Ablauf, Meldung beim Major"
     Run r;
     r.to_countdown();
     CHECK_EQ(r.host.dialogues.back(), kC3m6Order);
-    CHECK_EQ(r.host.objective_lines.back(), c3m6_values().drop_line);
+    CHECK_EQ(r.host.objectives.back(), c3m6_values().drop_line);
     r.node("B2", r.lt);  // zu früh
     CHECK_EQ(r.start_count(kC3m6SeqSs5), 0);
     for (const UnitId id : r.plasma) r.killed(id);
     for (const UnitId id : r.brains) r.killed(id);
     CHECK_EQ(r.script.phase(), 2);
-    CHECK_EQ(r.host.objective_lines.back(), c3m6_values().base_line);
+    CHECK_EQ(r.host.objectives.back(), c3m6_values().base_line);
     CHECK_EQ(r.host.dialogues.back(), kC3m6Base);
     r.seconds(700);  // Countdown aus
     CHECK_EQ(r.host.outcome, MissionOutcome::Running);
@@ -76,7 +76,7 @@ TEST("mission: C3M6 Sieg: Plasma- und Gehirnbugs vor Ablauf, Meldung beim Major"
     r.message(0x93b);
     CHECK_EQ(r.host.dialogues.back(), kC3m6Major);
     r.end_sequence(kC3m6SeqSs5);
-    r.push(EventKind::DialogueFinished, kNoUnit, kC3m6Major);
+    r.dialogue_done(kC3m6Major);
     CHECK_EQ(r.host.outcome, MissionOutcome::Won);
 }
 
@@ -94,7 +94,7 @@ TEST("mission: C3M6 Tabellen gegen die Exe") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    c3m_check_dialogues(exe, c3m6_dialogues());
+    chaptertest::check_dialogues(exe, c3m6_dialogues());
     for (uint32_t i = 0; i < kC3m6Soldiers; ++i) {
         const C3m6Soldier& s = c3m6_soldiers()[i];
         CHECK_EQ(exe.i32(0x57a190 + i * 4), s.type);
@@ -106,18 +106,18 @@ TEST("mission: C3M6 Tabellen gegen die Exe") {
         CHECK_EQ(exe.f32(0x57a100 + i * 12 + 4), s.facing.y);
     }
     CHECK_EQ(exe.f32(0x55c344), c3m6_values().wander_seconds);
-    c3m_check_strings(exe, {{0x57a394, kC3m6NodeMajor},
-                            {0x574734, kC3m6NodeB1},
-                            {0x574730, kC3m6NodeB2},
-                            {0x57a390, kC3m6NodeB3},
-                            {0x57a35c, "C3M6: SGM_ST_MISSCONT_EVENT_TACTMAP_TIMER_EXPIRED.\n"}});
+    chaptertest::check_strings(exe, {{0x57a394, kC3m6NodeMajor},
+                                     {0x574734, kC3m6NodeB1},
+                                     {0x574730, kC3m6NodeB2},
+                                     {0x57a390, kC3m6NodeB3},
+                                     {0x57a35c, "C3M6: SGM_ST_MISSCONT_EVENT_TACTMAP_TIMER_EXPIRED.\n"}});
 }
 
 TEST("mission: C3M6 Sequenzen und Knoten der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    c3m_check_sequences(dir, c3m6_sequences());
-    nav::NavMesh mesh = c3m_mesh(dir, "c3m6");
+    chaptertest::check_sequences(dir, c3m6_sequences());
+    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m6");
     for (const std::string_view note : {kC3m6NodeMajor, kC3m6NodeB1, kC3m6NodeB2, kC3m6NodeB3})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
 }

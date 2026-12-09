@@ -1,5 +1,5 @@
 // Tests des Missionsskripts C2M4 (mission/scripts/c2m4.h). Paket w9-skripte-c2.
-#include "test_c2m_host.h"
+#include "test_chapter_host.h"
 
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
@@ -9,7 +9,7 @@
 using namespace restta;
 using namespace restta::mission;
 using namespace restta::mission::scripts;
-using namespace c2test;
+using namespace chaptertest;
 
 namespace {
 
@@ -147,7 +147,7 @@ TEST("mission: C2M4 SS1 erst ohne Flugfeldloch und ohne Bugs an der Landestelle"
     s.g.step();
     s.g.landed();
     s.g.end_sequence(kC2m4SeqDropShip);
-    CHECK_EQ(s.g.count_signal(kSignalC2m4Bughole, 5, 0x341), 2);
+    CHECK_EQ(s.g.count_hole(5, 0x341), 2);
     CHECK_EQ(s.g.host.music.back(), c2m4_values().battle_music);
     s.g.seconds(6.0);
     CHECK(s.g.host.dialogues.empty());
@@ -185,7 +185,7 @@ TEST("mission: C2M4 Munroe kommt, wird geweckt, Kraftwerk, Funkstation, erster H
     s.g.dialogue_done(2);
     CHECK_EQ(s.g.script.state(), 4);
     s.g.seconds(20.1);
-    CHECK_EQ(s.g.count_signal(kSignalC2m4Bughole, 1, 0x342), 1);
+    CHECK_EQ(s.g.count_hole(1, 0x342), 1);
     s.g.dialogue_done(3);
     s.unit(s.g.script.munroe()).position = c2m4_values().comms;
     s.g.step();
@@ -208,7 +208,7 @@ TEST("mission: C2M4 Sieg: alle Höfe, Freigabe, Abholung eines Hofs, Rückholung
     for (const int i : {1, 3, 4, 5}) s.serve(i);
     CHECK_EQ(s.g.script.beacons(), 6);
     s.g.seconds(5.1);
-    CHECK_EQ(s.g.count_signal(kSignalC2m4Bughole, 3, 0x342), 1);
+    CHECK_EQ(s.g.count_hole(3, 0x342), 1);
     s.g.seconds(20.1);
     s.g.dialogue_done(8);
     CHECK_EQ(s.g.zone_count(RetrievalAction::Activate, "RDoor"), 1);

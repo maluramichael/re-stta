@@ -6,7 +6,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr std::array<C2Dialogue, 6> kDialogues = {{
+constexpr std::array<ChapterDialogue, 6> kDialogues = {{
     {0x56f130, {8, 262, 902, -1, -1, 0}, 1},
     {0x56f148, {10, 263, 904, 12, 264, 906}, 4},
     {0x56f188, {12, 267, 906, 10, 268, 904}, 3},
@@ -15,7 +15,7 @@ constexpr std::array<C2Dialogue, 6> kDialogues = {{
     {0x56f1e8, {12, 272, 906, 10, 273, 904}, 5},
 }};
 
-constexpr std::array<C2Sequence, 6> kSequences = {{
+constexpr std::array<ChapterSequence, 6> kSequences = {{
     {0x56fde0, "Export/SSE/C2M6/dropplusone.SSE", true},
     {0x56fdc4, "Export/SSE/C2M6/c2m6s3.SSE", false},
     {0x56fda8, "Export/SSE/C2M6/c2m6s4.SSE", true},
@@ -52,10 +52,10 @@ constexpr C2m6Values kValues = {
 
 }  // namespace
 
-std::span<const C2Dialogue> c2m6_dialogues() {
+std::span<const ChapterDialogue> c2m6_dialogues() {
     return kDialogues;
 }
-std::span<const C2Sequence> c2m6_sequences() {
+std::span<const ChapterSequence> c2m6_sequences() {
     return kSequences;
 }
 const C2m6Values& c2m6_values() {

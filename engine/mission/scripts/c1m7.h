@@ -25,9 +25,9 @@
 // Schnittstelle zur Engine (13.27): Sequenzen über mission::start_sequence (a = Index in c1m7_sequences()) und
 // SequenceEnded; Rückholzone über mission::retrieval_zone; Rückholboot über RetrievalBoatLanded (0x917); Einsteigen
 // über UnitRetrieved. Die Landung schickt das Skript sich selbst (0x915 in c1m7_begin_mission_4d1380) und setzt das
-// Strike-Team über launch_v ab (13.16 i); DropshipLanded liest es nicht. Was das Original an andere Objekte schickt und
-// weder eine eigene Art noch ein Befehl (mission::apply_command) bzw. ein Flag der Unit ist, bleibt ausgehende
-// ScriptSignal mit Präfix "c1m7_" (13.27 d, Marken unten; Umsetzung durch die Integration).
+// Strike-Team über launch_v ab (13.16 i); DropshipLanded liest es nicht. Nachrichten an Einheiten gehen seit Welle 10
+// als EventKind::UnitControl hinaus (13.73). Was weder eine eigene Art noch ein Befehl (mission::apply_command) bzw.
+// ein Flag der Unit ist, bleibt ausgehende ScriptSignal mit Präfix "c1m7_" (13.27 d, Marken unten).
 // Logzeilen wörtlich wie das Original (Logmarken; Dialogtexte kommen nur über STTH_DEF und Locale-Zeilen).
 #pragma once
 
@@ -198,23 +198,27 @@ inline constexpr int32_t kC1m7ZoneFlags = 0x3;
 // Landung des Strike-Teams (dispatch_133_497b60 mit "launch_v"), pos = Knoten "LZ", value = Gieren aus der Richtung
 // (0, 1, 0). Gleicher Text wie kSignalLaunch in c1m1a.h, damit die Brücke der Integration (13.16 i) sie umsetzt.
 inline constexpr std::string_view kSignalC1m7Launch = "launch_v";
-// Nachricht des Originals an eine Einheit, die weder ein Befehl (mission::apply_command) noch ein Flag der Unit ist:
-// unit, a = Nummer, b = Wert, value = Gleitwert, pos = Punkt. Gelesen in der Nachrichtenfunktion der Einheit
-// unit_message_427ad0 (Daten über +0xcc):
+// Nachrichten des Originals an eine Einheit, die weder ein Befehl (mission::apply_command) noch ein Flag der Unit
+// sind, gehen als game::EventKind::UnitControl hinaus (13.73): unit, a = Nummer, b = Wert, value = Gleitwert, pos =
+// Punkt. Gelesen im Original in der Nachrichtenfunktion der Einheit unit_message_427ad0 (Daten über +0xcc):
 //   0x41c  b 0xc0000: Feld +0x28 der Einheit |= b (L_42903d; Bedeutung der Bits offen)
-//   0x226  b 1: Feld +0x228 = b ("DormantActivity" der Platzierung, ki-missionen.md 2.4; Leser offen)
+//   0x226  b 1: Feld +0x228 = b ("DormantActivity" der Platzierung, ki-missionen.md 2.4; Leser mission/wake)
 //   0x260  Logzeile "set to non-passive"; entfernt Einträge 0x14, Feld +0x50 = 2, 0x17 an +0xc8 (L_42887e; offen)
 //   0x232  Gehirn tragen, pos = Richtung (L_427ea6, Liste +0x30)
 //   0x421  value = Deckkraft (auf 0..1 begrenzt, mal den Farben des Modells, L_4292e8): Ausblenden am Ausgang
-//   0x20   b 4 an den Beweger (+0xc8, c1m7_enable_sigma5_4d1c00); vermutet die höchste Kostenklasse der Wegsuche: die
-//          Kanten der Grube von Sigma 5 haben Klasse 3 (Test "Grube von Sigma 5"), mit der Vorgabe 1 findet die
-//          Bewegung keinen Weg, und "Haul the brain away" kommt nie. Für den Sieg nötig.
+//   0x317  an Spucker, pos = Ziel (zusätzlich zum Befehl Move)
+//   0x20   (game::kUnitControlCostClass) b 4 an den Beweger (+0xc8, c1m7_enable_sigma5_4d1c00); vermutet die höchste
+//          Kostenklasse der Wegsuche: die Kanten der Grube von Sigma 5 haben Klasse 3 (Test "Grube von Sigma 5"), mit
+//          der Vorgabe 1 findet die Bewegung keinen Weg, und "Haul the brain away" kommt nie. Für den Sieg nötig;
+//          app/mission_systems setzt sie um.
 // Direkte Schreibzugriffe des Originals auf die Flags der Einheit (keine Nachricht) als Marke kSignalC1m7UnitFlags.
-// Umgesetzt statt Marke: 0x225 SetDormant (L_427bf8: b != 0 setzt Flag 0x1000000 +0x18 und nimmt die Einheit aus dem
-// Zähler der Rückholzone) = UnitAsleep; 0x228 Visible (L_427cfa: b = 0 verbirgt das Modell, Schalter 0x240) =
+// Umgesetzt statt Nachricht: 0x225 SetDormant (L_427bf8: b != 0 setzt Flag 0x1000000 +0x18 und nimmt die Einheit aus
+// dem Zähler der Rückholzone) = UnitAsleep; 0x228 Visible (L_427cfa: b = 0 verbirgt das Modell, Schalter 0x240) =
 // UnitHidden; 0x423 (L_4294a3: b = 1 setzt Bit 0x10000 in +0x2c; vermutet: schützen) = UnitInvulnerable; 0x266
 // (KI-Zustand 0x415314: Auftrag Art 3 mit Zielpunkt, vermutet laufen) = Befehl Move; 0x317 an Bugs (vermutet: zum
 // Knoten angreifen) = Befehl Move; 0x114 an UNIMAN (löschen) = ScriptHost::remove.
+// Alte Marke derselben Nachrichten, seit Welle 10 nicht mehr gesendet. Sie bleibt, solange app/mission_systems.cpp und
+// mission/wake.cpp sie noch lesen (13.73), und entfällt dann.
 inline constexpr std::string_view kSignalC1m7UnitMessage = "c1m7_unit_msg";
 // Flags der Einheit direkt geändert (clear_unit_flags_ee7fffff_4d1bb0: +0x18 &= 0xee7fffff an Zim und Sigma 5): unit,
 // a = UND-Maske. Bit 0x1000000 (schlafen, siehe 0x225) setzt das Skript selbst als UnitAsleep zurück; die Marke trägt

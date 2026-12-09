@@ -16,6 +16,7 @@
 #include "mission/level_table.h"
 #include "mission/retrieval.h"
 #include "mission/script_registry.h"
+#include "mission/scripts/c1m26_events.h"
 #include "mission/scripts/c1m4.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
@@ -130,11 +131,14 @@ struct Run {
     UnitId trooper = kNoUnit;
     uint64_t tick_no = 0;
     uint64_t cursor = 0;
-    std::vector<GameEvent> signals;  // ScriptSignal
-    std::vector<GameEvent> starts;   // SequenceStart
-    std::vector<GameEvent> rates;    // SequenceRate
-    std::vector<GameEvent> zones;    // RetrievalZone
-    std::vector<int32_t> ended;      // Kennungen, deren SequenceEnded der Test geschickt hat
+    std::vector<GameEvent> signals;   // ScriptSignal
+    std::vector<GameEvent> bindings;  // SequenceAttach und SequenceDetach (13.73)
+    std::vector<GameEvent> modes;     // HudSpecialMode (13.73)
+    std::vector<GameEvent> holes;     // BugholeControl (13.73)
+    std::vector<GameEvent> starts;    // SequenceStart
+    std::vector<GameEvent> rates;     // SequenceRate
+    std::vector<GameEvent> zones;     // RetrievalZone
+    std::vector<int32_t> ended;       // Kennungen, deren SequenceEnded der Test geschickt hat
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
@@ -163,6 +167,16 @@ struct Run {
                     break;
                 case EventKind::SequenceRate:
                     rates.push_back(e);
+                    break;
+                case EventKind::SequenceAttach:
+                case EventKind::SequenceDetach:
+                    bindings.push_back(e);
+                    break;
+                case EventKind::HudSpecialMode:
+                    modes.push_back(e);
+                    break;
+                case EventKind::BugholeControl:
+                    holes.push_back(e);
                     break;
                 case EventKind::RetrievalZone:
                     zones.push_back(e);
@@ -260,10 +274,20 @@ struct Run {
         if (Unit* u = host.units_.find(unit)) u->flags |= game::units::UnitHidden | game::units::UnitNoSelect;
         push(EventKind::UnitRetrieved, unit, 0);
     }
+    // Letzter Stand des Truck-Knopfs am Strike-Team (HudSpecialMode), -1 ohne Meldung.
     int truck_mode_marker() const {
-        for (auto it = signals.rbegin(); it != signals.rend(); ++it)
-            if (it->text == kSignalC1m4TruckMode) return it->a;
+        for (auto it = modes.rbegin(); it != modes.rend(); ++it)
+            if (it->a == kC1m4SpecialTruck && it->unit == kNoUnit) return it->b;
         return -1;
+    }
+    int bound(EventKind kind, int32_t actor) const {
+        int n = 0;
+        for (const GameEvent& e : bindings)
+            n += e.kind == kind && e.a == static_cast<int32_t>(C1m4Sequence::Transports) && e.b == actor &&
+                         e.unit == script.truck(actor)
+                     ? 1
+                     : 0;
+        return n;
     }
     // Knopf "move/stop the truck": nur im Sondermodus, b = neuer Stand des Umschalters im HUD.
     void truck(bool drive) {
@@ -305,7 +329,16 @@ void play_to_win(Run& r) {
     CHECK_EQ(r.count("C1M4: SS1 trucks activated"), 1);
     CHECK_EQ(r.script.objective(), 1);
     REQUIRE(r.running(C1m4Sequence::Transports));
+    // Eigene Art (13.73), dazu bis zur Integration von Welle 10 die alte Marke mit denselben Feldern.
     CHECK_EQ(r.count_signal(kSignalC1m4SseAttach, static_cast<int32_t>(C1m4Sequence::Transports)), 3);
+    for (int i = 0; i < 3; ++i) CHECK_EQ(r.bound(EventKind::SequenceAttach, i), 1);
+    // Abfahrt: 0x358 (0) an die Löcher der Datei-id 2, einmal (13.73).
+    REQUIRE(r.holes.size() == 1u);
+    CHECK_EQ(r.holes[0].a, kC1m4WakeBugholeId);
+    CHECK_EQ(r.holes[0].b, kC1HoleDormant);
+    CHECK_EQ(r.holes[0].value, 0.0f);
+    // Truck-Knopf als HudSpecialMode, die Marke c1m4_truck_mode wird nicht mehr gesendet (sonst zweimal verarbeitet).
+    CHECK_EQ(r.count_signal(kSignalC1m4TruckMode), 0);
     for (int i = 0; i < 3; ++i) {  // Bit 0x400000 an: Fahrzeuge, verwundbar, weiterhin nicht wählbar
         const Unit* u = r.host.units_.find(r.script.truck(i));
         REQUIRE(u != nullptr);
@@ -508,6 +541,7 @@ TEST("mission: C1M4 Roscoe tot führt nach 5 s in die Niederlage, auch vor der A
     CHECK_EQ(r.host.status_.result_line, 0x2a5);
     CHECK_EQ(r.host.effects.back(), c1m4_values().truck_lost_effect);
     CHECK_EQ(r.count_signal(kSignalC1m4SseDetach, static_cast<int32_t>(C1m4Sequence::Transports)), 1);
+    CHECK_EQ(r.bound(EventKind::SequenceDetach, 2), 1);
     r.seconds(4.8);
     CHECK(r.host.outcome == MissionOutcome::Running);
     r.seconds(0.4);

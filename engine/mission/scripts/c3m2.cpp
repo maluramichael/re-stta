@@ -33,10 +33,8 @@ std::string teleporter_note(int number) {
 
 // Nachricht 1: Logzeile 0x576154, Datenblock nullen, Sequenzen laden, Rückholzone (1, 0), Zustand 0, Gehirnbugs und
 // Teleporter sammeln, Licht aus, erster Abstand für den Nachschub.
-void C3m2Script::create(ScriptHost& host) {
+void C3m2Script::on_create(ScriptHost& host) {
     host.log("c3m2 start!");
-    *this = C3m2Script{};
-    begin(host);
     zone(host, RetrievalAction::Create, kC3m2NodeRZone, kRetrievalZoneCall);
     change_state(host, 0);
     size_t n = 0;
@@ -48,48 +46,38 @@ void C3m2Script::create(ScriptHost& host) {
     spawn_interval_ = next_interval(host);
 }
 
-void C3m2Script::destroy(ScriptHost& host) {
-    host.log("c3m2 destroy!");
-}  // 0x576164
+void C3m2Script::on_destroy(ScriptHost& host) {
+    host.log("c3m2 destroy!");  // 0x576164
+}
+
+void C3m2Script::on_sequence_end(ScriptHost& host, int id) {
+    (void)host;
+    if (id == kC3m2SeqDropship) bits_ |= kC3m2BitDropDone;  // 0x93a an sich selbst
+    if (id == kC3m2SeqRetIn) bits_ |= kC3m2BitRetIn;
+    if (id == kC3m2SeqRetOut) bits_ |= kC3m2BitRetOut;
+}
+
+// 0x928: nur ein Rückholboot (13.27 b).
+void C3m2Script::on_retrieval_called(ScriptHost& host, bool first) {
+    if (!first) return;
+    bits_ |= kC3m2BitCalled;
+    start(host, kC3m2SeqRetIn);
+}
 
 void C3m2Script::on_event(ScriptHost& host, const GameEvent& e) {
-    const C3m2Values& v = c3m2_values();
-    switch (e.kind) {
-        case EventKind::ScriptSignal:
-            if (const std::string_view note = c3m_node_note(e); !note.empty()) on_node(host, e.unit, note);
-            break;
-        case EventKind::SequenceEnded:
-            if (!sequence_ended(e)) break;
-            if (e.a == kC3m2SeqDropship) bits_ |= kC3m2BitDropDone;  // 0x93a an sich selbst
-            if (e.a == kC3m2SeqRetIn) bits_ |= kC3m2BitRetIn;
-            if (e.a == kC3m2SeqRetOut) bits_ |= kC3m2BitRetOut;
-            break;
-        case EventKind::DropshipDone:
-            host.log("Dropship complete!");
-            break;  // 0x916, 0x56dd54
-        case EventKind::RetrievalCalled:
-            // 0x928. ABWEICHUNG: nur ein Rückholboot (Kennungen der Sequenzen sind je Einsatz eindeutig, 13.27 b).
-            if (bits_ & kC3m2BitCalled) break;
-            bits_ |= kC3m2BitCalled;
-            play_sequence(host, kC3m2SeqRetIn, c3m2_sequences()[kC3m2SeqRetIn]);
-            break;
-        case EventKind::UnitKilled: {
-            const Unit* u = host.units().find(e.unit);
-            for (UnitId& b : brains_)
-                if (b != kNoUnit && b == e.unit) b = kNoUnit;                 // 0x91c
-            if (e.a == v.egg_type) signal(host, kSignalC3m2Bugholes, 0x343);  // 0x91b
-            if (u && u->side == Side::Computer && u->kind == UnitKind::Bug) on_bug_killed(host, e.unit, e.a);
-            break;
-        }
-        default:
-            break;
-    }
+    if (e.kind == EventKind::DropshipDone) host.log("Dropship complete!");  // 0x916, 0x56dd54
+}
+
+void C3m2Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* u) {
+    for (UnitId& b : brains_)
+        if (b != kNoUnit && b == e.unit) b = kNoUnit;                         // 0x91c
+    if (e.a == c3m2_values().egg_type) bughole(host, 0, kBugholeDeactivate);  // 0x91b
+    if (u && u->side == Side::Computer && u->kind == UnitKind::Bug) on_bug_killed(host, e.unit, e.a);
 }
 
 // 0x913 (nur Einheiten mit Flag 0x10000).
-void C3m2Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
-    const Unit* u = host.units().find(unit);
-    if (!u || u->side != Side::Human) return;
+void C3m2Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
+    if (unit.side != Side::Human) return;
     for (int i = 0; i < kC3m2IslandCount; ++i) {
         if (files::iequals(note, c3m2_islands()[static_cast<size_t>(i)].temple)) {
             on_temple(host, i);
@@ -212,13 +200,13 @@ void C3m2Script::spawn_bug(ScriptHost& host, int island, int type) {
         return;
     }
     host.play_effect(v.spawn_effect, pos);
-    if (const auto p = host.node_position(goal)) order_move(host, id, *p);  // 0x317
+    if (const auto p = host.node_position(goal)) move(host, id, *p);  // 0x317
 }
 
 void C3m2Script::change_state(ScriptHost& host, int state) {
     const std::span<const std::string_view> names = c3m2_state_names();
     const std::string_view n = state < static_cast<int>(names.size()) ? names[static_cast<size_t>(state)] : "";
-    log_line(host, "C3M2 Changed State [%.*s]", static_cast<int>(n.size()), n.data());  // 0x576174
+    logf(host, "C3M2 Changed State [%.*s]", static_cast<int>(n.size()), n.data());  // 0x576174
     state_ = state;
     step(host);
 }
@@ -227,19 +215,19 @@ void C3m2Script::step(ScriptHost& host) {
     const C3m2Values& v = c3m2_values();
     switch (state_) {
         case 0:
-            play_sequence(host, kC3m2SeqDropship, c3m2_sequences()[kC3m2SeqDropship]);
+            start(host, kC3m2SeqDropship);
             change_state(host, 1);
             return;
         case 1:
             if (!(bits_ & kC3m2BitDropDone)) return;
             host.show_objective(v.landed_line);
-            say(host, c3m2_dialogues(), 0);
+            play(host, 0);
             change_state(host, 2);
             return;
         case 2:
             if (!bugs_left(host)) bits_ |= kC3m2BitBugsDead;
             if (!(bits_ & kC3m2BitBugsDead)) return;
-            say(host, c3m2_dialogues(), 1);
+            play(host, 1);
             host.show_objective(v.retrieval_line);
             zone(host, RetrievalAction::Activate, kC3m2NodeRZone);
             change_state(host, 6);
@@ -255,7 +243,7 @@ void C3m2Script::step(ScriptHost& host) {
                 host.play_music(v.victory_music);
             }
             if (!(bits_ & kC3m2BitTeamGone)) return;
-            play_sequence(host, kC3m2SeqRetOut, c3m2_sequences()[kC3m2SeqRetOut]);
+            start(host, kC3m2SeqRetOut);
             change_state(host, 8);
             return;
         case 8:
@@ -287,7 +275,7 @@ bool C3m2Script::bugs_left(ScriptHost& host) const {
     return left;
 }
 
-std::string C3m2Script::debug_state() const {
+std::string C3m2Script::state_lines() const {
     char buf[256];
     std::snprintf(buf, sizeof buf,
                   "c3m2_zustand: %d\nc3m2_bits: 0x%03x\nc3m2_insel: %d\nc3m2_nachschub: %d (%s)\n"

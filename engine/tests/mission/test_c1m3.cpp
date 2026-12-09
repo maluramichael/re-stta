@@ -283,6 +283,51 @@ TEST("mission: C1M3 Verwundete wachen auf, wenn ein Terraner auf 10 m herankommt
              "[" + std::to_string(c1m3_text(1)) + "] (4 [" + std::to_string(kC1m3TextCountSuffix) + "])");
 }
 
+TEST("mission: C1M3 weckt nicht mehr selbst, sobald ein System weckt, und zählt jedes Wecken einmal") {
+    Run r;
+    r.tick();
+    const auto troopers = r.script.troopers();
+    // Die übrigen Verwundeten weit weg, damit sie sich nicht gegenseitig wecken.
+    for (size_t i = 2; i < 6; ++i)
+        r.host.units_.find(troopers[i])->place({2000.0f + 100.0f * static_cast<float>(i), 0.0f, 0.0f}, 0);
+    r.host.units_.find(troopers[1])->place({3000.0f, 0.0f, 0.0f}, 0);
+    // mission::WakeSystem (13.75): meldet UnitAwake mit Wecker in other; hier zweimal im selben Tick.
+    r.host.events_.push(EventKind::UnitAwake, troopers[0], r.soldier);
+    r.host.events_.push(EventKind::UnitAwake, troopers[0], r.soldier);
+    r.tick();
+    CHECK_EQ(r.script.troopers_left(), 5);
+    CHECK_EQ(r.count(kSignalC1m3Join), 1);
+    CHECK(r.host.units_.find(troopers[0])->has(game::units::UnitStrikeTeam));
+    CHECK(!r.host.units_.find(troopers[0])->has(game::units::UnitAsleep));
+    // Ein Soldat neben dem nächsten Verwundeten: Das Skript meldet nichts mehr, das ist jetzt Sache des Systems.
+    r.seen.clear();
+    r.walk_to(troopers[1]);
+    r.tick(5);
+    int woken = 0;
+    for (const GameEvent& e : r.seen) woken += e.kind == EventKind::UnitAwake ? 1 : 0;
+    CHECK_EQ(woken, 0);
+    CHECK(r.host.units_.find(troopers[1])->has(game::units::UnitAsleep));
+    CHECK_EQ(r.script.troopers_left(), 5);
+    r.host.events_.push(EventKind::UnitAwake, troopers[1], r.soldier);
+    r.tick();
+    CHECK_EQ(r.script.troopers_left(), 4);
+}
+
+TEST("mission: C1M3 eigenes Wecken und eine gleichzeitige Meldung ergeben ein Wecken") {
+    Run r;
+    r.tick();
+    const auto troopers = r.script.troopers();
+    for (size_t i = 1; i < 6; ++i)
+        r.host.units_.find(troopers[i])->place({2000.0f + 100.0f * static_cast<float>(i), 0.0f, 0.0f}, 0);
+    r.walk_to(troopers[0]);  // eigenes Wecken (noch kein System)
+    CHECK_EQ(r.script.troopers_left(), 5);
+    // Eine späte zweite Meldung zum selben Verwundeten ändert nichts.
+    r.host.events_.push(EventKind::UnitAwake, troopers[0], r.soldier);
+    r.tick();
+    CHECK_EQ(r.script.troopers_left(), 5);
+    CHECK_EQ(r.count(kSignalC1m3Join), 1);
+}
+
 TEST("mission: C1M3 Create legt die Verwundeten an und findet die Plasma-Bugs") {
     Run r;
     REQUIRE(r.host.spawns.size() == 6u);

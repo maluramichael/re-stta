@@ -34,7 +34,7 @@
 //
 // Marken:
 //   aus  c2m4_icon        a = 0 SS3, 1 SS5, 2 bis 7 HPad1e bis HPad6e, 8 Kameraorte cam1 bis cam9; b = 1 zeigen
-//        c2m4_bughole     a = Datei-id der Löcher, b = Nachricht (0x344, 0x342; 0x341 mit value = Bugtyp)
+//        BugholeControl   a = Datei-id der Löcher, b = Nachricht (0x344, 0x342; 0x341 mit value = Bugtyp)
 //        c2m4_repair      unit = Pionier, b = 1 beginnt (0x272), 0 fertig
 //        c2m4_water       Wasser am Kraftwerk läuft
 //        c2m4_camera      unit = Munroe, b = 1 Kamera folgt ihm (camera_event_init_4c9f50, value = 30 s), 0 Ende
@@ -43,7 +43,7 @@
 //        c2m4_dome_attack a = Hof: alle 5 s nach Welle 3 greifen Bugs um den Schirm an (computer_units_send_266_4c9860)
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
@@ -51,7 +51,7 @@ namespace restta::mission::scripts {
 
 // 0: SS1 (0x572308), 1: SS2, 2: SS3, 3: SS4, 4: SS5, 5: SS6a, 6: SS6b, 7: SS8 (zwei Zeilen), 8: SS9, 9: SS9b
 // (0x5723f0).
-std::span<const C2Dialogue> c2m4_dialogues();
+std::span<const ChapterDialogue> c2m4_dialogues();
 
 enum C2m4Sequence : int {
     kC2m4SeqInit,
@@ -63,7 +63,7 @@ enum C2m4Sequence : int {
     kC2m4SeqFarmIn,                        // + Hof 0..5
     kC2m4SeqFarmOut = kC2m4SeqFarmIn + 6,  // + Hof 0..5
 };
-std::span<const C2Sequence> c2m4_sequences();
+std::span<const ChapterSequence> c2m4_sequences();
 
 struct C2m4Values {
     vec3 munroe;                     // 0x572550
@@ -86,7 +86,6 @@ struct C2m4Values {
 const C2m4Values& c2m4_values();
 
 inline constexpr std::string_view kSignalC2m4Icon = "c2m4_icon";
-inline constexpr std::string_view kSignalC2m4Bughole = "c2m4_bughole";
 inline constexpr std::string_view kSignalC2m4Repair = "c2m4_repair";
 inline constexpr std::string_view kSignalC2m4Water = "c2m4_water";
 inline constexpr std::string_view kSignalC2m4Camera = "c2m4_camera";
@@ -117,7 +116,7 @@ inline constexpr uint32_t kFarmEnabled = 0x1, kFarmBeacon = 0x2, kFarmMetMunroe 
                           kFarmGreeted = 0x10, kFarmShipStart = 0x20, kFarmLanded = 0x40, kFarmDoor = 0x80,
                           kFarmTakeoff = 0x100, kFarmDomeUp = 0x400, kFarmDomeDown = 0x800, kFarmDome = 0x1000;
 
-class C2m4Script final : public C2Script {
+class C2m4Script final : public ChapterScript {
 public:
     static constexpr int kFarms = 6;
     static constexpr int kSettlers = 5;
@@ -147,8 +146,8 @@ public:
     game::units::UnitId cameraman(int i) const { return cameramen_[static_cast<size_t>(i)]; }
 
 private:
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m4_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m4_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m4_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m4_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_destroy(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
@@ -157,7 +156,7 @@ private:
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_dialogue_end(ScriptHost& host, int number) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 

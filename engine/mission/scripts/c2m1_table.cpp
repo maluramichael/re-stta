@@ -7,7 +7,7 @@ namespace restta::mission::scripts {
 namespace {
 
 // Je Zeile {Kopf, Sprache, Text}; die ersten 24 Byte wie im Speicher (def), lines = Zeilen vor {-1, -1, 0}.
-constexpr std::array<C2Dialogue, 4> kDialogues = {{
+constexpr std::array<ChapterDialogue, 4> kDialogues = {{
     {0x573f28, {12, 170, 906, -1, -1, 0}, 1},
     {0x573f40, {12, 171, 906, -1, -1, 0}, 1},
     {0x573f58, {12, 172, 906, 6, 173, 900}, 3},
@@ -15,7 +15,7 @@ constexpr std::array<C2Dialogue, 4> kDialogues = {{
 }};
 
 // scripted_sequence_load_51ad50 in Create (+0x84, +0x88, +0x9c, +0xa4, +0xb0, +0xb4).
-constexpr std::array<C2Sequence, 6> kSequences = {{
+constexpr std::array<ChapterSequence, 6> kSequences = {{
     {0x574828, "Export/SSE/c2m1/c2m1_INIT.SSE", false},
     {0x574804, "Export/SSE/c2m1/c2m1_DropShip.SSE", true},
     {0x5747e4, "Export/SSE/c2m1/c2m1_SS3.SSE", false},
@@ -70,10 +70,10 @@ constexpr C2m1Values kValues = {
 
 }  // namespace
 
-std::span<const C2Dialogue> c2m1_dialogues() {
+std::span<const ChapterDialogue> c2m1_dialogues() {
     return kDialogues;
 }
-std::span<const C2Sequence> c2m1_sequences() {
+std::span<const ChapterSequence> c2m1_sequences() {
     return kSequences;
 }
 const C2m1Values& c2m1_values() {

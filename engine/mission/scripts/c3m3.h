@@ -22,16 +22,19 @@
 // abgelaufen, ohne dass das Boot abgeflogen ist; Leutnant tot beendet die Missionssteuerung selbst.
 // ORIGINAL: Stirbt der letzte noch wartende Schüler, bleibt "alle eingestiegen" aus (Zählung nur beim Einsteigen).
 //
-// Schnittstelle (13.27): SequenceStart/SequenceEnded/SequenceRate, RetrievalZone an den Türen RDoor, SDoor, TDoor,
-// RetrievalState (Locked = 0x937), UnitRetrieved (0x938), RetrievalCalled, SpecialCommand a = 1 (Lastwagen),
-// DialogueFinished. Den Nova-Countdown zählt das Skript selbst (das Original über die Taktikkarte, 0x929).
+// Schnittstelle (13.27): SequenceStart/SequenceEnded/SequenceRate, SequenceAttach/SequenceDetach (Lastwagen an den
+// Eintrag "Truck" 0x578000 der beiden Truck-Sequenzen, c3m3_truck_attach_4dc0e0), RetrievalZone an den Türen RDoor,
+// SDoor, TDoor, RetrievalState (Locked = 0x937), UnitRetrieved (0x938), RetrievalCalled, HudSpecialMode (Knopf des
+// Lastwagens, owner_set_mode_f70_4ade10 in c3m3_enable_truck_4dc540), SpecialCommand a = 1 (Lastwagen), BugholeControl
+// (Wellen: handles_notify_5b8374_4f1880 schickt 0x344 und 0x342 an alle Löcher mit Datei-id 2, 4 bzw. 3),
+// DialogueFinished. Den Nova-Countdown zählt die Uhr der Grundklasse (das Original die Taktikkarte, 0x929).
 // ABWEICHUNG: Das Einsteigen in den Lastwagen (0x92a) kennt die Engine nicht; ein Schüler gilt als eingestiegen, sobald
 // er höchstens 3 m vom Heck entfernt ist.
 // Nicht nachgebildet: Schaden und Umwerfen durch den Eisturz, Kamerafahrten (0x4dad70 bis 0x4db4c0), Kraftwerk, Kuppel,
 // Hand und Lichtpulse, 0x92c, 0x935, 0x939.
 #pragma once
 
-#include "mission/scripts/c3m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 #include <vector>
@@ -57,7 +60,7 @@ enum C3m3Dialogue : int {
     kC3m3Ss13,
 };
 inline constexpr int kC3m3DialogueCount = 13;
-std::span<const C3mDialogue> c3m3_dialogues();
+std::span<const ChapterDialogue> c3m3_dialogues();
 
 // Sequenzen in der Reihenfolge des Datenblocks (+0x1c bis +0x44).
 enum C3m3SequenceId : int {
@@ -74,7 +77,7 @@ enum C3m3SequenceId : int {
     kC3m3SeqTruckB,
 };
 inline constexpr int kC3m3SequenceCount = 11;
-std::span<const C3mSequence> c3m3_sequences();
+std::span<const ChapterSequence> c3m3_sequences();
 
 inline constexpr int kC3m3Technicians = 5;
 inline constexpr int kC3m3Students = 7;
@@ -118,22 +121,27 @@ inline constexpr std::string_view kC3m3DoorRetrieval = "RDoor";  // 0x56ef7c
 inline constexpr std::string_view kC3m3DoorStudents = "SDoor";   // 0x577a08
 inline constexpr std::string_view kC3m3DoorTech = "TDoor";       // 0x577a00
 
+// SequenceAttach::b: Index des Eintrags "Truck" (0x578000), des einzigen, an den C3M3 bindet.
+inline constexpr int32_t kC3m3TruckEntry = 0;
+// ui::ingame::SpecialCommand::Truck (HudSpecialMode::a, SpecialCommand::a); als Zahl, damit das Skript nicht an der
+// Oberfläche hängt (Test gegen die Aufzählung).
+inline constexpr int32_t kC3m3SpecialTruck = 1;
+
 // ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
 
-// Wanzenlöcher: Welle a nach value Sekunden (handles_notify_5b8374_4f1880).
-inline constexpr std::string_view kSignalC3m3Wave = "c3m3_wave";
-// Ein Loch (unit): a = Nachricht 0x341 (b Bugs vom Typ value) bzw. 0x342 (mit 0x344).
+// Ein einzelnes Loch (unit, keine Datei-id): a = Nachricht 0x341 (b Bugs vom Typ value), 0x342 (mit 0x344) bzw.
+// kC3m3HoleReassign (b = neue Datei-id).
 inline constexpr std::string_view kSignalC3m3Hole = "c3m3_hole";
+// c3m3_assign_bug_holes_4dc8b0 setzt in der Liste der Löcher (0x5b8374) die Datei-id der sechs Löcher der Schüler und
+// der Rückholung auf 5. Sie gehören in den Dateien zur id 2; die Welle 2 geht dadurch an ihnen vorbei.
+inline constexpr int32_t kC3m3HoleReassign = 0;
+inline constexpr int32_t kC3m3HoleReservedId = 5;
 // Psi-Schild bzw. Enttarnen von Cheng (unit): a = 0x25b (b = 1 an, 0 aus) bzw. 0x25a.
 inline constexpr std::string_view kSignalC3m3Psi = "c3m3_psi";
 // Eisturz: a = 0 Beginn, 1 Aufschlag (pos), 2 Ende.
 inline constexpr std::string_view kSignalC3m3Eggfall = "c3m3_eggfall";
-// Nova-Bombe: a = 1 Countdown läuft (value = Sekunden), 2 Explosion.
+// Nova-Bombe: a = 1 Countdown läuft (value = Sekunden), 0 aus, 2 Explosion.
 inline constexpr std::string_view kSignalC3m3Nova = "c3m3_nova";
-// Lastwagen an den Eintrag "Truck" der Sequenz a hängen (b = 1) bzw. lösen (b = 0); unit = Lastwagen.
-inline constexpr std::string_view kSignalC3m3Truck = "c3m3_truck_attach";
-// HUD-Sondermodus mit dem Knopf des Lastwagens: a = 1 an, 0 aus (owner_set_mode_f70_4ade10).
-inline constexpr std::string_view kSignalC3m3TruckMode = "c3m3_truck_mode";
 // Symbole: a = 0 SS1, 1 SS11, 2 SS8, 3 Karte SS8, 4 Karte Schülerzone; b = 1 zeigen, 0 aus.
 inline constexpr std::string_view kSignalC3m3Icon = "c3m3_icon";
 
@@ -188,12 +196,9 @@ enum C3m3ZoneBit : uint32_t {
     kC3m3Called = 0x10,
 };
 
-class C3m3Script final : public C3mScript {
+class C3m3Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M3"; }
-    void create(ScriptHost& host) override;
-    void destroy(ScriptHost& host) override;
-    std::string debug_state() const override;
 
     // Für Tests und Debug (nur lesen).
     int phase() const { return phase_; }
@@ -206,30 +211,38 @@ public:
     game::units::UnitId student(int i) const { return students_[static_cast<size_t>(i)]; }
     int students_waiting() const { return students_waiting_; }
     int rhinos() const { return rhinos_; }
-    float nova_left() const { return nova_left_; }
     vec3 pickup() const { return pickup_; }
 
 private:
+    std::span<const ChapterDialogue> dialogue_table() const override { return c3m3_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c3m3_sequences(); }
+    void on_create(ScriptHost& host) override;
+    void on_destroy(ScriptHost& host) override;
+    void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void on_landed(ScriptHost& host) override;
+    void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    void on_dialogue_end(ScriptHost& host, int dialogue) override;
+    void on_sequence_end(ScriptHost& host, int id) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
+    void on_countdown(ScriptHost& host) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     void on_frame(ScriptHost& host, double seconds) override;
+    std::string state_lines() const override;
 
     void create_units(ScriptHost& host);
-    void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
-    void on_killed(ScriptHost& host, const game::GameEvent& e);
-    void on_sequence_end(ScriptHost& host, int id);
-    void on_dialogue_end(ScriptHost& host, int dialogue);
     void update(ScriptHost& host, float seconds);  // 0x4d8e00
     void event(ScriptHost& host, uint32_t bit);    // 0x4d9560
     void talk(ScriptHost& host, int dialogue);     // set_flag1_send_1713_4e8340
-    void objective(ScriptHost& host, int phase);
+    void show_phase(ScriptHost& host, int phase);
     void truck_event(ScriptHost& host, uint32_t bit);  // 0x4d9fd0
     void truck_mode(ScriptHost& host, bool on);
-    void truck_ramp(ScriptHost& host, float seconds);  // 0x4dc700
-    void nova(ScriptHost& host, float seconds);
+    void truck_bind(ScriptHost& host, int sequence, bool on);  // 0x4dc0e0 bzw. 0x4dc160
+    void truck_ramp(ScriptHost& host, float seconds);          // 0x4dc700
+    void nova(ScriptHost& host);
     void eggfall(ScriptHost& host, float seconds);  // 0x4db860
     void hole_spawn(ScriptHost& host, game::units::UnitId hole, int count, int type) const;
     void hole_open(ScriptHost& host, game::units::UnitId hole) const;
-    void wave(ScriptHost& host, int number, float seconds) const;
+    void wave(ScriptHost& host, int number) const;
     void board_students(ScriptHost& host);
 
     int phase_ = 0;                                                    // +0xc4
@@ -260,7 +273,6 @@ private:
     std::array<game::units::UnitId, 3> student_holes_{};               // +0x14c
     std::array<game::units::UnitId, 3> retrieval_holes_{};             // +0x158
     vec3 pickup_;                                                      // +0x1e0
-    float nova_left_ = -1.0f;                                          // Taktikkarte
     bool egg_done_ = false;                                            // Bit 0x8000 von +0x08
     bool egg_hit_ = false;                                             // Bit 0x4 von +0x08
     bool truck_go_ = false;                                            // +0x204

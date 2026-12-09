@@ -13,7 +13,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr std::array<C3mDialogue, kC3m3DialogueCount> kDialogues = {{
+constexpr std::array<ChapterDialogue, kC3m3DialogueCount> kDialogues = {{
     {0x5761c8, {0x00, 0x153, 0x37e, -1, -1, 0}, 1},
     {0x5761e0, {0x00, 0x154, 0x37e, -1, -1, 0}, 1},
     {0x5761f8, {0x00, 0x155, 0x37e, -1, -1, 0}, 1},
@@ -29,7 +29,7 @@ constexpr std::array<C3mDialogue, kC3m3DialogueCount> kDialogues = {{
     {0x576310, {0x06, 0x166, 0x384, -1, -1, 0}, 1},
 }};
 
-constexpr std::array<C3mSequence, kC3m3SequenceCount> kSequences = {{
+constexpr std::array<ChapterSequence, kC3m3SequenceCount> kSequences = {{
     {0x5771bc, "Export/SSE/c3m3/c3m3_DropShip.SSE", true},
     {0x57719c, "Export/SSE/c3m3/c3m3init.SSE", false},
     {0x577180, "Export/SSE/c3m3/c3m3SS6.SSE", false},
@@ -68,10 +68,10 @@ constexpr C3m3Values kValues = {
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m3_dialogues() {
+std::span<const ChapterDialogue> c3m3_dialogues() {
     return kDialogues;
 }
-std::span<const C3mSequence> c3m3_sequences() {
+std::span<const ChapterSequence> c3m3_sequences() {
     return kSequences;
 }
 const C3m3Values& c3m3_values() {

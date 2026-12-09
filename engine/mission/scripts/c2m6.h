@@ -32,14 +32,14 @@
 //        c2m6_awake      unit = geweckter Terraner (0x927: Flags |= 0xc00000)
 #pragma once
 
-#include "mission/scripts/c2m_common.h"
+#include "mission/scripts/chapter_script.h"
 
 #include <array>
 
 namespace restta::mission::scripts {
 
 // 0: SS1 (0x56f130), 1: SS2 (0x56f148), 2: SS3 (0x56f188), 3: SS4A (0x56f1b8), 4: SS4B (0x56f1d0), 5: SS5 (0x56f1e8).
-std::span<const C2Dialogue> c2m6_dialogues();
+std::span<const ChapterDialogue> c2m6_dialogues();
 
 enum C2m6Sequence : int {
     kC2m6SeqDropShip,    // dropplusone
@@ -49,7 +49,7 @@ enum C2m6Sequence : int {
     kC2m6SeqRetIn,
     kC2m6SeqRetOut,
 };
-std::span<const C2Sequence> c2m6_sequences();
+std::span<const ChapterSequence> c2m6_sequences();
 
 struct C2m6Values {
     vec3 chaplin;                // 0x56f330
@@ -85,7 +85,7 @@ inline constexpr std::string_view kSignalC2m6Volcano = "c2m6_volcano";
 inline constexpr std::string_view kSignalC2m6Camera = "c2m6_camera";
 inline constexpr std::string_view kSignalC2m6Awake = "c2m6_awake";
 
-class C2m6Script final : public C2Script {
+class C2m6Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C2M6"; }
 
@@ -97,8 +97,8 @@ public:
     game::units::UnitId kursov() const { return kursov_; }
 
 private:
-    std::span<const C2Dialogue> dialogue_table() const override { return c2m6_dialogues(); }
-    std::span<const C2Sequence> sequence_table() const override { return c2m6_sequences(); }
+    std::span<const ChapterDialogue> dialogue_table() const override { return c2m6_dialogues(); }
+    std::span<const ChapterSequence> sequence_table() const override { return c2m6_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_frame(ScriptHost& host, double seconds) override;
     void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
@@ -106,7 +106,7 @@ private:
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_dialogue_end(ScriptHost& host, int number) override;
     void on_sequence_end(ScriptHost& host, int id) override;
-    void on_retrieval_called(ScriptHost& host) override;
+    void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 

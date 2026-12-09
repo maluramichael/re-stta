@@ -1,5 +1,5 @@
 // Tests des Missionsskripts C2M7 (mission/scripts/c2m7.h). Paket w9-skripte-c2.
-#include "test_c2m_host.h"
+#include "test_chapter_host.h"
 
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
@@ -9,7 +9,7 @@
 using namespace restta;
 using namespace restta::mission;
 using namespace restta::mission::scripts;
-using namespace c2test;
+using namespace chaptertest;
 
 namespace {
 
@@ -76,7 +76,7 @@ TEST("mission: C2M7 Sieg: Zombies, Forscher, Holland und Gehirn, Rückholung") {
     CHECK(s.g.objective_shown(0x329));
     CHECK_EQ(s.g.host.dialogues.back(), 1);
     s.g.seconds(65.1);
-    CHECK_EQ(s.g.count_signal(kSignalC2m7Bughole, 0x344), 1);
+    CHECK_EQ(s.g.count_hole(2, 0x344), 1);  // alle Löcher mit Datei-id 2
     s.g.node("SS3", s.g.team[1]);
     CHECK_EQ(s.g.script.state(), 8);
     s.g.seconds(25.1);

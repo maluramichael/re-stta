@@ -1,5 +1,5 @@
 // Tests des Missionsskripts C2M3 (mission/scripts/c2m3.h). Paket w9-skripte-c2.
-#include "test_c2m_host.h"
+#include "test_chapter_host.h"
 
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
@@ -9,7 +9,7 @@
 using namespace restta;
 using namespace restta::mission;
 using namespace restta::mission::scripts;
-using namespace c2test;
+using namespace chaptertest;
 
 namespace {
 
@@ -105,7 +105,7 @@ TEST("mission: C2M3 Sieg: Strom, Schild, Bishop in die Basis, Verteidigen, Rück
     CHECK_NEAR(g.host.units_.find(g.script.bishop())->order.point.y, 483.5f, 0.1);
     g.node("SS7B", g.script.bishop());
     CHECK_EQ(g.script.state(), 9);
-    CHECK_EQ(g.count_signal(kSignalC2m3Bughole, 2, 0x344), 1);
+    CHECK_EQ(g.count_hole(2, 0x344), 1);
     g.seconds(111.0);
     CHECK_EQ(g.host.dialogues.back(), 10);
     CHECK_EQ(g.zone_count(RetrievalAction::Activate, "RZone"), 0);
