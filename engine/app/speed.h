@@ -9,17 +9,62 @@
 //   - reicht ein einzelnes Bild für eine Aufnahme: Zwischenbilder, Animation und HUD hängen nur an Ticks, es gibt
 //   keinen
 //     Zustand, der erst über mehrere gezeichnete Bilder entsteht (nfsu zeichnet dafür 4 Bilder, Handbuch 29).
+//
+// Zeitquelle (Karte 3472, Entscheidung 13.76): Die Schleife besitzt die eine restta::TimeSource (app/tick_runner), ein
+// Schritt je gelaufenem Tick, auch im Zeitraffer. Der Ton läuft im Zeitraffer nicht schneller mit (das Gerät spielt in
+// echter Zeit); darum richtet ein Sprung beim Ende eines Zeitraffers alle Zuhörer neu aus. Hier stehen die Helfer, die
+// Schleife, Ton und Film dafür gemeinsam brauchen.
 #pragma once
 
 #include "core/debug_commands.h"
+#include "core/time_source.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace restta::app {
+
+// ---------------------------------------------------------------- Zeitquelle
+
+// Grund eines Sprungs als Wort für Log und Debug "time".
+std::string_view jump_reason_name(JumpReason why);
+
+// Anmeldung an der Zeitquelle mit Abmeldung beim Zerstören (wie debug::Registration). Die Zeitquelle muss länger leben
+// als die Anmeldung.
+class JumpSubscription {
+public:
+    JumpSubscription() = default;
+    JumpSubscription(TimeSource& source, TimeSource::Listener fn)
+        : source_(&source), id_(source.on_jump(std::move(fn))) {}
+    JumpSubscription(JumpSubscription&& other) noexcept
+        : source_(std::exchange(other.source_, nullptr)), id_(other.id_) {}
+    JumpSubscription& operator=(JumpSubscription&& other) noexcept {
+        if (this != &other) {
+            reset();
+            source_ = std::exchange(other.source_, nullptr);
+            id_ = other.id_;
+        }
+        return *this;
+    }
+    JumpSubscription(const JumpSubscription&) = delete;
+    JumpSubscription& operator=(const JumpSubscription&) = delete;
+    ~JumpSubscription() { reset(); }
+
+    void reset() {
+        if (source_) source_->remove_listener(id_);
+        source_ = nullptr;
+    }
+
+private:
+    TimeSource* source_ = nullptr;
+    TimeSource::ListenerId id_ = 0;
+};
+
+// ---------------------------------------------------------------- Speed-Modus
 
 // Längste Strecke, die die Schleife im Speed-Modus am Stück rechnet, bevor sie wieder Nachrichten holt (und mit Fenster
 // zeichnet).

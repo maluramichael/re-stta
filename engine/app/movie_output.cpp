@@ -20,6 +20,10 @@
 //   Ende: Am Ende des Videostroms stoppt 0x10015800 Bild und Ton; das letzte Bild bleibt in der Textur stehen, bis der
 //     Bildschirm schließt. Darum gibt tick false und stoppt die Stimme, die Textur bleibt bis stop.
 //
+// Zeit (Karte 3472, 13.76): Mit Zeitquelle gilt Filmzeit = base + seconds_since(anchor): anchor ist der Tick von
+// start(), base die Filmzeit beim letzten Sprung. Der Ton läuft im Gerät in echter Zeit ab Start der Stimme; er und das
+// Bild zählen also ab demselben Tick. Nach einem Sprung wird nur neu verankert (der Film selbst springt nicht).
+//
 // Debug-Befehl "movie" (nur lesen, Entscheidung 13.13): datei, bild, bilder, zeit, laeuft, fertig, tonframes, fehler;
 // nach dem Ende bleiben die Werte des letzten Films stehen.
 // ABWEICHUNG von der üblichen Anmeldung über debug::Registration: Die Engine hält DebugConsole hinter
@@ -27,6 +31,7 @@
 // solange debug::active() noch dasselbe Register ist (DebugConsole setzt es im Destruktor auf nullptr).
 #include "app/movie_output.h"
 
+#include "app/speed.h"
 #include "core/debug_commands.h"
 #include "core/log.h"
 #include "video/movie_player.h"
@@ -64,6 +69,18 @@ struct EngineMovieOutput::Impl {
     std::vector<int16_t> scratch;  // Puffer dafür
     bool running = false;
     int starts = 0;  // Zähler für eindeutige Texturnamen
+
+    // Zeitquelle (set_time_source): Filmzeit = base + seconds_since(anchor).
+    TimeSource* time = nullptr;
+    uint64_t anchor = 0;
+    double base = 0.0;
+    JumpSubscription jump;
+
+    void anchor_now() {
+        if (!time) return;
+        anchor = time->tick();
+        base = player ? player->time() : 0.0;
+    }
 
     // Stand für den Debug-Befehl, bleibt nach dem Ende stehen.
     struct Stats {
@@ -221,6 +238,7 @@ bool EngineMovieOutput::start(std::string_view path) {
         if (m.voice == audio::kNoVoice) log::warn("Film %s: keine Stimme frei, ohne Ton", m.path.c_str());
     }
     m.running = true;
+    m.anchor_now();
     m.discard_audio();
     m.snapshot();
     if (info.audio_rate > 0) {
@@ -236,7 +254,10 @@ bool EngineMovieOutput::start(std::string_view path) {
 bool EngineMovieOutput::tick(float seconds) {
     Impl& m = *impl_;
     if (!m.running || !m.player) return false;
-    if (m.player->advance(seconds)) m.upload();
+    // Mit Zeitquelle zählen nur die Ticks seit dem Anker, nicht die übergebene Dauer.
+    const double step =
+        m.time ? m.base + m.time->seconds_since(m.anchor) - m.player->time() : static_cast<double>(seconds);
+    if (m.player->advance(step)) m.upload();
     m.discard_audio();
     if (!m.player->finished()) {
         m.snapshot();
@@ -270,7 +291,8 @@ void EngineMovieOutput::draw(ui::Canvas& canvas) const {
 void EngineMovieOutput::stop() {
     Impl& m = *impl_;
     if (!m.player) return;
-    if (m.running) {
+    const bool aborted = m.running;
+    if (aborted) {
         m.snapshot();
         log::info("Film abgebrochen: %s bei Bild %d", m.path.c_str(), m.player->frame_index());
     }
@@ -279,6 +301,19 @@ void EngineMovieOutput::stop() {
     m.running = false;
     m.stats.running = false;
     m.player.reset();
+    // Überspringen eines laufenden Films: ein Sprung ohne Zeitversatz (13.76).
+    if (aborted && m.time) m.time->jump(m.time->tick(), JumpReason::Skip);
+}
+
+void EngineMovieOutput::set_time_source(TimeSource* time) {
+    Impl& m = *impl_;
+    m.jump.reset();
+    m.time = time;
+    if (!time) return;
+    m.jump = JumpSubscription(*time, [&m](const TimeSource&, JumpReason) {
+        if (m.running) m.anchor_now();
+    });
+    m.anchor_now();
 }
 
 bool EngineMovieOutput::playing() const {

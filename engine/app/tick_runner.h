@@ -26,18 +26,31 @@
 // Darum hängt das Ergebnis nur an Ticks und Eingaben, nie an der Uhr oder der Bildrate. Faktor N: je fälligem
 // Schritt der festen Taktung N Ticks (höchstens max_catch_up * N Rückstand); Faktor 0: Ticks, bis kSpeedSlice
 // verbraucht ist. Beides gibt spätestens nach kSpeedSlice die Kontrolle zurück (set_clock).
+//
+// Zeitquelle (Karte 3472, 13.76, core/time_source.h): Der Kern besitzt die eine TimeSource. Jeder gelaufene Tick ist
+// genau ein step() zu Beginn des Ticks (während Tick n gilt also time().tick() == n), auch bei Pause der Welt, im
+// Zeitraffer und kopflos; verworfene Ticks und die Dauer eines Ladevorgangs zählen nicht. Ton, Film und alles mit
+// eigener Position melden sich mit on_jump an. Sprünge nur über time().jump(): Laden und Szenenwechsel ruft, wer sie
+// auslöst; das Ende eines Zeitraffers (set_speed zurück auf 1) meldet der Kern selbst als Überspringen ohne
+// Zeitversatz. Verworfene Ticks lösen keinen Sprung aus: Er änderte den Ablauf der Logik je nach Rechner (13.41).
+// Jeder Sprung steht im Log; Debug "time" (register_debug) zeigt Stand, Sprünge und Zuhörer.
 #pragma once
 
 #include "app/loop.h"
+#include "app/speed.h"
 #include "core/clock.h"
+#include "core/debug_commands.h"
 #include "core/frame_clock.h"
 #include "core/interp.h"
 #include "core/tasks.h"
+#include "core/time_source.h"
 #include "core/timers.h"
 
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace restta::app {
@@ -110,6 +123,15 @@ public:
     // Ende erreicht: quit_requested, max_ticks oder max_frames.
     bool finished() const;
 
+    // Die eine Zeitquelle (siehe oben). configure() übernimmt einen anderen Takt nur, solange noch kein Tick gelaufen
+    // und niemand angemeldet ist.
+    TimeSource& time() { return time_; }
+    const TimeSource& time() const { return time_; }
+    // Zeilen "schlüssel: wert" des Debug-Befehls "time" und die Anmeldung dazu. Der Aufrufer hält die Anmeldung und
+    // gibt sie vor dem Register frei.
+    std::vector<std::string> time_lines() const;
+    [[nodiscard]] debug::Registration register_debug(debug::Registry& registry);
+
     uint64_t ticks() const { return ticks_; }
     uint64_t frames() const { return frames_; }
     uint64_t dropped_ticks() const { return dropped_; }
@@ -176,6 +198,16 @@ private:
     uint64_t ticks_ = 0;
     uint64_t frames_ = 0;
     uint64_t total_ms_ = 0;  // Summe der Spiel-Uhr beim letzten Tick (für die ms-Zeitgeber)
+
+    // Zeitquelle und der erste Zuhörer: Log und Merker für Debug "time".
+    struct LastJump {
+        uint64_t tick = 0;
+        JumpReason why = JumpReason::Load;
+    };
+    void watch_jumps();
+    TimeSource time_;
+    JumpSubscription jump_log_;
+    std::optional<LastJump> last_jump_;
 };
 
 }  // namespace restta::app

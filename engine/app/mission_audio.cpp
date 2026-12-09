@@ -75,7 +75,6 @@ constexpr RifleSounds kRifles = {
 
 constexpr int kVoiceVolume = 220;    // 0x4f3ab0: Lautstärke aller Einträge der Sprachgruppen
 constexpr int kVoicePriority = 240;  // 0x4f3ab0: Priorität der Sprachgruppen
-constexpr int kTickRateHz = 30;
 
 std::string vec_text(const vec3& v) {
     char buf[96];
@@ -120,10 +119,14 @@ MissionAudio::MissionAudio(audio::SoundSystem& sound, game::EventQueue& events, 
     speech_ = std::make_unique<audio::SoundSystemSpeech>(sound_, fs_, config_.language_ext, defs_.get());
     voice_ = std::make_unique<audio::Voice>(*speech_, config_.tick_rate);
     cursor_ = events_.next_seq();
+    seen_tick_ = now_tick();
+    if (config_.time)
+        jump_ = JumpSubscription(*config_.time, [this](const TimeSource& t, JumpReason why) { on_jump(t, why); });
     if (debug::Registry* r = debug::active()) register_debug(*r);
 }
 
 MissionAudio::~MissionAudio() {
+    jump_.reset();
     reg_.reset();
     end();
 }
@@ -131,14 +134,14 @@ MissionAudio::~MissionAudio() {
 void MissionAudio::begin() {
     listener_.reset();  // sound_init_block_4f4f40
     cursor_ = events_.next_seq();
+    seen_tick_ = now_tick();
 }
 
 void MissionAudio::end() {
     // Destroy des Skripts (c1m1a_message_4e6b20 Nachricht 2).
     if (voice_) voice_->stop();
     if (speech_) speech_->forget_all();
-    weapon_sounds_.clear();
-    unit_voices_.clear();
+    stop_effects();
     wounded_.clear();
     if (groups_ != 0) {
         sound_.free_effects(groups_);  // sample_free_by_mask_4f4590
@@ -162,12 +165,15 @@ bool MissionAudio::play_music(int track) {
     if (track < 0) return false;
     if (!sound_.music_play(track)) return false;
     music_ = track;
+    music_since_ = now_tick();
     return true;
 }
 
 void MissionAudio::play_dialogue(int number, std::string_view name, const mission::DialogueDef& def) {
     const std::vector<audio::SpeechLine> lines = speech_lines(def);
     voice_->play(number, std::string(name), lines);
+    dialogue_ = def;
+    line_started();
     game::GameEvent e;
     e.kind = game::EventKind::DialogueStarted;
     e.a = number;
@@ -286,7 +292,7 @@ void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, si
     if (cls == kLightRifleClass) {
         if (!hit) return;  // 0x462c80: Fehlschuss ohne Ton
         w.beam = true;
-        w.last_hit_tick = ticks_;
+        w.last_hit_tick = now_tick();
         if (busy) {
             ++cues_[static_cast<size_t>(Cue::Shot)].busy;
             return;
@@ -323,8 +329,7 @@ void MissionAudio::beam_tick() {
     // Nachricht 8 des Leichtgewehrs: Kanal aus, sobald seit dem letzten Treffer mehr als 0,3 s vergangen sind.
     for (auto& [key, w] : weapon_sounds_) {
         if (!w.beam || w.channel == audio::kNoChannel) continue;
-        const double since = static_cast<double>(ticks_ - w.last_hit_tick) / kTickRateHz;
-        if (since > static_cast<double>(kRifles.beam_stop_seconds)) {
+        if (seconds_since(w.last_hit_tick) > static_cast<double>(kRifles.beam_stop_seconds)) {
             sound_.stop(w.channel);
             w.channel = audio::kNoChannel;
         }
@@ -422,11 +427,49 @@ std::shared_ptr<const audio::PcmBuffer> MissionAudio::voice_pcm(int group, int e
 
 void MissionAudio::tick() {
     ++ticks_;
+    if (config_.time && now_tick() > seen_tick_ + 1) resume_after_standstill();
     std::vector<game::GameEvent> batch;
     events_.read(cursor_, [&batch](const game::GameEvent& e) { batch.push_back(e); });
     for (size_t i = 0; i < batch.size(); ++i) on_event(batch, i);
     beam_tick();
+    advance_voice();
+    // Die eigenen Meldungen nicht noch einmal lesen.
+    cursor_ = events_.next_seq();
+    last_ = current_;
+    current_ = Counts{};
+    seen_tick_ = now_tick();
+}
+
+// ------------------------------------------------------------------------------------------------ Zeit (13.76)
+
+uint64_t MissionAudio::now_tick() const {
+    return config_.time ? config_.time->tick() : ticks_;
+}
+
+double MissionAudio::seconds_since(uint64_t from) const {
+    if (config_.time) return config_.time->seconds_since(from);
+    return from >= ticks_ ? 0.0 : static_cast<double>(ticks_ - from) / config_.tick_rate;
+}
+
+std::optional<double> MissionAudio::music_seconds() const {
+    if (music_ < 0) return std::nullopt;
+    return seconds_since(music_since_);
+}
+
+std::optional<double> MissionAudio::speech_seconds() const {
+    if (!voice_->line() || line_silent_) return std::nullopt;
+    return seconds_since(line_since_);
+}
+
+void MissionAudio::line_started() {
+    line_ = voice_->line_index();
+    line_since_ = now_tick();
+    line_silent_ = false;
+}
+
+void MissionAudio::advance_voice() {
     voice_->tick();
+    if (voice_->active() && voice_->line_index() != line_) line_started();
     for (const audio::VoiceEnd& end : voice_->finished()) {
         game::GameEvent e;
         e.kind = game::EventKind::DialogueFinished;
@@ -435,10 +478,66 @@ void MissionAudio::tick() {
         e.text = end.name;
         events_.push(std::move(e));
     }
-    // Die eigenen Meldungen nicht noch einmal lesen.
-    cursor_ = events_.next_seq();
-    last_ = current_;
-    current_ = Counts{};
+}
+
+void MissionAudio::restart_dialogue() {
+    const std::string name = voice_->name();  // play() ersetzt den Namen des laufenden Ablaufs
+    voice_->play(voice_->number(), name, speech_lines(dialogue_));
+    line_started();
+}
+
+void MissionAudio::mute_line() {
+    speech_->stop_all();
+    line_silent_ = voice_->active();
+}
+
+// Die Welt stand: Ticks der Zeitquelle ohne Ton-Phase und ohne Sprung (Einblende nach dem Laden, Pause). Das Gerät hat
+// weitergespielt, eine Stimme kann weder anhalten noch spulen. Ein Ablauf, der noch keinen Tick lief, beginnt neu (das
+// ändert die Logik nicht), sonst bleibt der Rest der Zeile stumm. Die Musik hängt nicht an der Logik und läuft weiter.
+void MissionAudio::resume_after_standstill() {
+    if (!voice_->active() || line_since_ > seen_tick_) return;
+    if (voice_->elapsed_ticks() == 0)
+        restart_dialogue();
+    else
+        mute_line();
+}
+
+void MissionAudio::stop_effects() {
+    for (const auto& [key, w] : weapon_sounds_)
+        if (w.channel != audio::kNoChannel) sound_.stop(w.channel);
+    weapon_sounds_.clear();
+    for (const auto& [id, channel] : unit_voices_)
+        if (channel != audio::kNoChannel && sound_.ready()) sound_.mixer().stop(channel);
+    unit_voices_.clear();
+}
+
+void MissionAudio::on_jump(const TimeSource& time, JumpReason why) {
+    ++jumps_handled_;
+    switch (why) {
+        case JumpReason::SceneChange:
+            // Was gerade läuft, gehört zur neuen Szene (Create des Skripts vor dem Sprung): von vorn.
+            if (voice_->active()) restart_dialogue();
+            break;
+        case JumpReason::Load:
+            // Der alte Stand ist weg: kein Dialogende, keine alten Ereignisse, kein Doppler aus der alten Lage.
+            voice_->stop();
+            wounded_.clear();
+            listener_.reset();
+            cursor_ = events_.next_seq();
+            break;
+        case JumpReason::Skip:
+            // Die übersprungene Zeit ist vorbei: der Kopf läuft um die Lücke weiter, der Rest der Zeile bleibt stumm.
+            // Abstand 1 ist keine Lücke: Ein Sprung ohne Versatz (Filmabbruch, Ende eines Zeitraffers) kann mitten in
+            // einem Tick vor der Ton-Phase kommen, und der Kopf liefe sonst einen Tick zu weit (die Logik wiche ab).
+            if (time.tick() > seen_tick_ + 1)
+                for (uint64_t t = seen_tick_; t < time.tick() && voice_->active(); ++t) advance_voice();
+            mute_line();
+            break;
+    }
+    stop_effects();
+    // Das Stück läuft im Gerät weiter und kann nicht spulen: von vorn, die Stelle zählt ab jetzt.
+    if (music_ >= 0) play_music(music_);
+    seen_tick_ = time.tick();
 }
 
 std::vector<std::string> MissionAudio::debug_lines() const {
@@ -467,6 +566,12 @@ std::vector<std::string> MissionAudio::debug_lines() const {
         out.emplace_back(buf);
         std::snprintf(buf, sizeof buf, "dialog_deckkraft: %.3f", static_cast<double>(v.alpha()));
         out.emplace_back(buf);
+        if (const std::optional<double> s = speech_seconds()) {
+            std::snprintf(buf, sizeof buf, "dialog_ton_stelle_s: %.2f", *s);
+            out.emplace_back(buf);
+        } else {
+            out.emplace_back("dialog_ton_stelle_s: stumm");
+        }
     } else {
         out.emplace_back("dialog: keiner");
     }
@@ -534,6 +639,13 @@ std::vector<std::string> MissionAudio::debug_lines() const {
     } else {
         out.emplace_back("musik: keine");
     }
+    if (const std::optional<double> s = music_seconds()) {
+        std::snprintf(buf, sizeof buf, "musik_stelle_s: %.2f", *s);
+        out.emplace_back(buf);
+    }
+    std::snprintf(buf, sizeof buf, "zeitquelle: %s, sprünge %" PRIu64, config_.time ? "schleife" : "eigene takte",
+                  jumps_handled_);
+    out.emplace_back(buf);
     std::snprintf(buf, sizeof buf, "stimmen: %d", sound_.active_voices());
     out.emplace_back(buf);
     out.emplace_back(std::string("tonsystem: ") + (sound_.ready() ? "bereit" : "aus"));

@@ -26,6 +26,7 @@
 #include "core/frame_clock.h"
 #include "core/interp.h"
 #include "core/tasks.h"
+#include "core/time_source.h"
 #include "core/timers.h"
 #include "platform/platform.h"
 
@@ -98,6 +99,11 @@ public:
     // zum Ende einer Wiederholung, app/replay.h). Wirkt nach dem laufenden Tick.
     void set_speed(int factor);
     int speed() const;  // laufender Faktor (für "state", app/speed.h speed_state_text)
+
+    // Ergänzt in Welle 10 (w10-zeitquelle, Karte 3472, 13.76): die eine Zeitquelle für Logik, Bild und Ton, ein Schritt
+    // je gelaufenem Tick (app/tick_runner.h). Sprünge nur über time().jump(). Lebt so lange wie die Schleife. run()
+    // meldet den Debug-Befehl "time" an, solange es läuft.
+    TimeSource& time();
 
     uint64_t ticks() const;   // ausgeführte Ticks
     uint64_t frames() const;  // gezeichnete Bilder

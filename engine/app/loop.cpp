@@ -57,6 +57,10 @@ bool MainLoop::quit_requested() const {
     return impl_->runner.quit_requested();
 }
 
+TimeSource& MainLoop::time() {
+    return impl_->runner.time();
+}
+
 uint64_t MainLoop::ticks() const {
     return impl_->runner.ticks();
 }
@@ -81,6 +85,10 @@ int MainLoop::run(const LoopConfig& config) {
     if (r.speed_mode()) log::info("Speed-Modus: Faktor %d%s", r.speed(), r.headless() ? ", kopflos" : "");
     if (config.headless && config.max_frames > 0)
         log::warn("Kopflos zählt --frames als Ticks (ohne Bildwunsch wird nicht gezeichnet)");
+
+    // Debug "time" nur während des Laufs: das Register (app::DebugConsole) endet vor der Schleife.
+    debug::Registration time_command;
+    if (debug::Registry* registry = debug::active()) time_command = r.register_debug(*registry);
 
     const double t0 = platform::now_seconds();
     r.start(t0);

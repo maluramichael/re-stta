@@ -390,3 +390,89 @@ TEST("app: TickRunner Bild beim Laden mit alpha 1 aus einer Phase heraus") {
     CHECK_EQ(seen[4].frame, uint64_t{5});
     CHECK_EQ(rig.runner.frames(), uint64_t{5});
 }
+
+// ------------------------------------------------------------------------------------------------ Zeitquelle (13.76)
+
+TEST("app: TickRunner Zeitquelle ein Schritt je Tick, auch bei Pause, nicht bei Verworfenem und Laden") {
+    Rig rig;
+    std::vector<uint64_t> seen;
+    rig.runner.add_phase(Phase::Input, [&](const FrameTime&) { seen.push_back(rig.runner.time().tick()); });
+    rig.runner.start(0.0);
+    CHECK_EQ(rig.runner.time().tick(), uint64_t{0});
+    rig.runner.pass(0.0);
+    rig.runner.set_world_paused(true);
+    rig.runner.pass(1.1 * kStep);
+    // Während Tick n steht die Zeitquelle auf n.
+    REQUIRE(seen.size() == 2);
+    CHECK_EQ(seen[0], uint64_t{1});
+    CHECK_EQ(seen[1], uint64_t{2});
+    // Lange Hänger: höchstens max_catch_up Ticks, der Rest zählt nicht; nach settle (Laden) ebenso.
+    rig.runner.pass(2.0);
+    CHECK_EQ(rig.runner.time().tick(), rig.runner.ticks());
+    CHECK(rig.runner.dropped_ticks() > 0);
+    rig.runner.settle(10.0);
+    CHECK_EQ(rig.runner.time().tick(), rig.runner.ticks());
+    CHECK_EQ(rig.runner.time().jumps(), uint64_t{0});
+    CHECK_NEAR(rig.runner.time().seconds(), static_cast<double>(rig.runner.ticks()) * kStep, 1e-9);
+}
+
+TEST("app: TickRunner Ende eines Zeitraffers ist ein Sprung Überspringen ohne Zeitversatz") {
+    Rig rig;
+    std::vector<restta::JumpReason> why;
+    const auto id =
+        rig.runner.time().on_jump([&](const restta::TimeSource&, restta::JumpReason r) { why.push_back(r); });
+    rig.runner.start(0.0);
+    rig.runner.pass(0.0);
+    rig.runner.set_speed(8);  // Beginn: kein Sprung
+    rig.runner.set_speed(0);
+    CHECK(why.empty());
+    rig.runner.set_speed(1);
+    rig.runner.set_speed(1);  // gleicher Faktor: nichts
+    REQUIRE(why.size() == 1);
+    CHECK(why[0] == restta::JumpReason::Skip);
+    CHECK_EQ(rig.runner.time().tick(), rig.runner.ticks());
+    rig.runner.time().remove_listener(id);
+}
+
+TEST("app: TickRunner Debug time zeigt Stand, Sprünge und Zuhörer") {
+    Rig rig;
+    restta::debug::Registry registry;
+    {
+        const restta::debug::Registration reg = rig.runner.register_debug(registry);
+        rig.runner.start(0.0);
+        rig.runner.pass(0.0);
+        auto lines = [&] {
+            restta::debug::Output out;
+            const restta::debug::Handler* h = registry.find("time");
+            if (h) (void)(*h)(restta::debug::Args{}, out);
+            return out.lines();
+        };
+        std::vector<std::string> l = lines();
+        REQUIRE(l.size() == 8);
+        CHECK_EQ(l[0], std::string("tick: 1"));
+        CHECK_EQ(l[1], std::string("sekunden: 0.033"));
+        CHECK_EQ(l[2], std::string("takt_hz: 30"));
+        CHECK_EQ(l[3], std::string("sprünge: 0"));
+        CHECK_EQ(l[4], std::string("zuhörer: 1"));  // das Log der Schleife selbst
+        CHECK_EQ(l[5], std::string("letzter_sprung: -"));
+        rig.runner.time().jump(90, restta::JumpReason::SceneChange);
+        l = lines();
+        CHECK_EQ(l[0], std::string("tick: 90"));
+        CHECK_EQ(l[5], std::string("letzter_sprung: Szenenwechsel bei Tick 90"));
+        CHECK_EQ(l[6], std::string("schleife_ticks: 1"));
+    }
+    CHECK(registry.find("time") == nullptr);
+}
+
+TEST("app: TickRunner Zeitquelle übernimmt den Takt nur vor dem ersten Tick") {
+    Rig rig;
+    LoopConfig c;
+    c.tick_hz = 60.0;
+    rig.runner.configure(c);
+    CHECK_NEAR(rig.runner.time().hz(), 60.0, 1e-9);
+    rig.runner.start(0.0);
+    rig.runner.pass(0.0);
+    c.tick_hz = 50.0;
+    rig.runner.configure(c);  // Warnung im Log, Zuhörer bleiben angemeldet
+    CHECK_NEAR(rig.runner.time().hz(), 60.0, 1e-9);
+}

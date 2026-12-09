@@ -20,6 +20,20 @@
 //   DialogueFinished ab; das Skript liest es im nächsten Tick in Phase D.
 // - Ende des Einsatzes: end() (oder der Zerstörer).
 //
+// Zeit (Karte 3472, Entscheidung 13.76): Mit MissionAudioConfig::time zählt allein die Zeitquelle der Schleife; die
+// Stelle der Musik und der laufenden Sprachzeile ist der Abstand in Ticks seit ihrem Start (music_seconds,
+// speech_seconds). Bei einem Sprung richtet sich der Ton neu aus:
+//   Szenenwechsel  Musik von vorn; ein laufender Dialog beginnt von vorn (Kopf und Ton). Nichts geht verloren, auch
+//                  kein Dialog aus dem Create des Skripts.
+//   Laden          Der alte Stand ist weg: Dialog ohne Ende-Meldung ab, Töne der Waffen und Einheiten aus, alte
+//                  Ereignisse ungelesen, Hörer zurück, Musik von vorn.
+//   Überspringen   Der Sprechkopf läuft um die übersprungenen Ticks weiter (mit Ende-Meldungen). Der Rest der dann
+//                  laufenden Zeile bleibt stumm, weil eine Stimme nicht spulen kann; die nächste Zeile passt wieder.
+//                  Musik von vorn, Töne der Waffen und Einheiten aus.
+// Im Zeitraffer läuft das Gerät nicht schneller mit; sein Ende meldet die Schleife als Überspringen.
+// Steht die Welt (Ticks ohne tick(): Einblende nach dem Laden, Pause), hat das Gerät weitergespielt: ein noch nicht
+// gelaufener Dialog beginnt beim nächsten tick() neu, ein laufender lässt den Rest der Zeile stumm.
+//
 // Effekte zu Ereignissen (seit w7-hud-ton): Ohne eigene Regel gelten die Regeln des Originals aus dem Klassencode der
 // Exe (Tabellen und Belege in mission_audio.cpp): Schuss und Treffer der Smart Rifle (Klasse 0xa0) und des
 // Leichtgewehrs (0x9c), Fehlschuss der Smart Rifle, Tod je Bug-Klasse, Schrei und Verwundungsruf der Soldaten über die
@@ -29,6 +43,7 @@
 // Stimmen gibt erst SoundSystem::update frei (je Tick in app/engine.cpp). Ohne diesen Takt bliebe jeder Kanal belegt.
 #pragma once
 
+#include "app/speed.h"
 #include "audio/listener.h"
 #include "audio/sound_def.h"
 #include "audio/sound_system.h"
@@ -37,6 +52,7 @@
 #include "core/files.h"
 #include "core/math.h"
 #include "core/random.h"
+#include "core/time_source.h"
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "mission/script.h"
@@ -100,6 +116,9 @@ std::vector<audio::SpeechLine> speech_lines(const mission::DialogueDef& def);
 struct MissionAudioConfig {
     std::string language_ext = "eng";  // Endung der Locale (Sprachfassung der Töne, ton-video.md 2.5)
     int tick_rate = audio::kTickRate;
+    // Die eine Zeitquelle der Schleife (siehe Kopf); sie muss länger leben als MissionAudio. nullptr (Prüfläufe ohne
+    // Schleife): MissionAudio zählt seine Aufrufe von tick() selbst, Sprünge gibt es dann nicht.
+    TimeSource* time = nullptr;
 };
 
 class MissionAudio {
@@ -186,6 +205,12 @@ public:
     uint64_t effects_total() const { return effects_total_; }
     uint64_t ticks() const { return ticks_; }
 
+    // Stelle laut Zeitquelle in Sekunden: seit dem Start des laufenden Musikstücks bzw. der laufenden Sprachzeile.
+    // Leer ohne Musik bzw. ohne hörbare Zeile (kein Dialog oder nach einem Überspringen stumm).
+    std::optional<double> music_seconds() const;
+    std::optional<double> speech_seconds() const;
+    uint64_t jumps_handled() const { return jumps_handled_; }
+
     // Debug-Befehl "sounds" (docs/engine.md, Debug-Schnittstelle, nur lesend nach 13.13). Der Konstruktor meldet ihn
     // an, wenn debug::active() gesetzt ist; Tests rufen register_debug mit einem eigenen Register.
     void register_debug(debug::Registry& registry);
@@ -199,6 +224,16 @@ private:
     };
     void on_event(const std::vector<game::GameEvent>& batch, size_t index);
     std::optional<vec3> unit_position(game::units::UnitId id) const;
+    // Zeit: Stand der Zeitquelle (ohne Quelle die eigenen Aufrufe) und Sekunden seit einem Tick.
+    uint64_t now_tick() const;
+    double seconds_since(uint64_t from) const;
+    void on_jump(const TimeSource& time, JumpReason why);
+    void advance_voice();  // ein Tick Sprechkopf mit Ende-Meldung und Startpunkt der nächsten Zeile
+    void line_started();
+    void restart_dialogue();  // laufender Ablauf von vorn (Kopf und Ton)
+    void mute_line();         // Ton der laufenden Zeile ab, der Kopf läuft weiter
+    void resume_after_standstill();
+    void stop_effects();  // Dauertöne der Waffen und Rufe der Einheiten
     // Regeln des Originals (mission_audio.cpp).
     int pick(int base, int count);
     audio::Channel cue_effect(Cue c, int effect, std::optional<vec3> pos);
@@ -240,7 +275,16 @@ private:
     Counts current_, last_;
     uint64_t effects_total_ = 0;
     uint64_t ticks_ = 0;
+    // Zeit (13.76)
+    mission::DialogueDef dialogue_{};  // laufender Ablauf, für den Neustart beim Szenenwechsel
+    uint64_t music_since_ = 0;         // Tick, in dem das laufende Stück begann
+    uint64_t line_since_ = 0;          // Tick, in dem die laufende Sprachzeile begann
+    int line_ = -1;                    // Voice::line_index() dieser Zeile
+    bool line_silent_ = false;         // nach Überspringen oder Stillstand: Rest der Zeile ohne Ton
+    uint64_t seen_tick_ = 0;           // Stand beim letzten tick(), Beginn einer Lücke (Überspringen, Stillstand)
+    uint64_t jumps_handled_ = 0;
     debug::Registration reg_;
+    JumpSubscription jump_;  // zuletzt: meldet sich vor allem anderen ab
 };
 
 }  // namespace restta::app

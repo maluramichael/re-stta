@@ -346,3 +346,24 @@ TEST("app: Speed Stücke eines Skripts: Zeile für Zeile, Blöcke am Stück") {
     CHECK(c.block);
     CHECK_EQ(next_chunk(lines, lines.size()).lines, static_cast<size_t>(0));
 }
+
+TEST("app: speed Anmeldung an der Zeitquelle meldet sich beim Zerstören ab, Grund als Wort") {
+    restta::TimeSource time;
+    int calls = 0;
+    {
+        restta::app::JumpSubscription a(time, [&](const restta::TimeSource&, restta::JumpReason) { ++calls; });
+        restta::app::JumpSubscription b = std::move(a);  // verschoben: nur eine Anmeldung
+        CHECK_EQ(time.listener_count(), static_cast<size_t>(1));
+        time.jump(5, restta::JumpReason::Load);
+        b = restta::app::JumpSubscription(time, [&](const restta::TimeSource&, restta::JumpReason) { calls += 10; });
+        CHECK_EQ(time.listener_count(), static_cast<size_t>(1));
+        time.jump(6, restta::JumpReason::Skip);
+    }
+    CHECK_EQ(time.listener_count(), static_cast<size_t>(0));
+    CHECK_EQ(calls, 11);
+    CHECK(restta::app::jump_reason_name(restta::JumpReason::Load) == "Laden");
+    CHECK(restta::app::jump_reason_name(restta::JumpReason::Skip) == "Überspringen");
+    CHECK(restta::app::jump_reason_name(restta::JumpReason::SceneChange) == "Szenenwechsel");
+    // "time" liest nur Logik und braucht kein Bild.
+    CHECK(restta::app::picture_need("time", restta::debug::Args{}) == PictureNeed::None);
+}

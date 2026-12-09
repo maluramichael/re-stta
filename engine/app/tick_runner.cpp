@@ -1,21 +1,73 @@
 // Kern der Hauptschleife ohne Fenster (app/tick_runner.h).
 #include "app/tick_runner.h"
 
-#include "app/speed.h"
+#include "core/log.h"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace restta::app {
 
 TickRunner::TickRunner(TaskKernel& kernel, FrameTimers& frame_timers, MsTimers& ms_timers, FrameClock& game_clock)
     : kernel_(kernel), frame_timers_(frame_timers), ms_timers_(ms_timers), game_clock_(game_clock) {
+    watch_jumps();
     configure(LoopConfig{});
 }
 
 TickRunner::~TickRunner() = default;
 
+void TickRunner::watch_jumps() {
+    jump_log_ = JumpSubscription(time_, [this](const TimeSource& t, JumpReason why) {
+        last_jump_ = LastJump{t.tick(), why};
+        const std::string_view name = jump_reason_name(why);
+        log::info("Zeitquelle: Sprung %.*s bei Tick %llu (Sprung %llu, %zu Zuhörer)", static_cast<int>(name.size()),
+                  name.data(), static_cast<unsigned long long>(t.tick()), static_cast<unsigned long long>(t.jumps()),
+                  t.listener_count());
+    });
+}
+
+std::vector<std::string> TickRunner::time_lines() const {
+    std::vector<std::string> out;
+    out.push_back("tick: " + std::to_string(time_.tick()));
+    char buf[96];
+    std::snprintf(buf, sizeof buf, "sekunden: %.3f", time_.seconds());
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "takt_hz: %g", time_.hz());
+    out.emplace_back(buf);
+    out.push_back("sprünge: " + std::to_string(time_.jumps()));
+    out.push_back("zuhörer: " + std::to_string(time_.listener_count()));
+    if (last_jump_) {
+        out.push_back("letzter_sprung: " + std::string(jump_reason_name(last_jump_->why)) + " bei Tick " +
+                      std::to_string(last_jump_->tick));
+    } else {
+        out.emplace_back("letzter_sprung: -");
+    }
+    out.push_back("schleife_ticks: " + std::to_string(ticks_));
+    out.push_back("verworfen: " + std::to_string(dropped_));
+    return out;
+}
+
+debug::Registration TickRunner::register_debug(debug::Registry& registry) {
+    return debug::Registration(
+        registry, registry.add("time", "time: Zeitquelle (Tick, Sekunden, Sprünge, Zuhörer, letzter Sprung)",
+                               [this](const debug::Args&, debug::Output& out) {
+                                   for (const std::string& line : time_lines()) out.line(line);
+                                   return debug::Outcome::done();
+                               }));
+}
+
 void TickRunner::configure(const LoopConfig& config) {
     tick_hz_ = config.tick_hz > 0.0 ? config.tick_hz : 30.0;
+    if (tick_hz_ != time_.hz()) {
+        // Nur das eigene Log angemeldet und noch kein Tick: neu anlegen, sonst verlören Zuhörer ihre Anmeldung.
+        if (time_.tick() == 0 && time_.listener_count() <= 1) {
+            jump_log_.reset();
+            time_ = TimeSource(tick_hz_);
+            watch_jumps();
+        } else {
+            log::warn("Zeitquelle: Takt bleibt bei %g Hz, verlangt sind %g Hz", time_.hz(), tick_hz_);
+        }
+    }
     max_catch_up_ = config.max_catch_up > 0 ? config.max_catch_up : 1;
     fixed_ = FixedClock(1.0 / tick_hz_, max_catch_up_);
     max_ticks_ = config.max_ticks;
@@ -55,6 +107,9 @@ void TickRunner::set_speed(int factor) {
     owed_ = 0;
     speed_changed_ = true;
     if (speed_mode()) speed_used_ = true;
+    // Ende eines Zeitraffers: Der Ton lief in echter Zeit, die Logik schneller. Ein Sprung ohne Zeitversatz richtet
+    // alle Zuhörer neu aus (app/speed.h).
+    if (f == 1) time_.jump(time_.tick(), JumpReason::Skip);
 }
 
 uint32_t TickRunner::add_phase(Phase phase, PhaseFn fn) {
@@ -133,6 +188,7 @@ bool TickRunner::run_phase(Phase phase) {
 
 bool TickRunner::run_tick() {
     ++ticks_;
+    time_.step();  // die eine Zeitquelle: genau ein Schritt je Tick (13.76)
     // 1 Spiel-Uhr mit logischer Zeit (Entscheidung architektur.md 4). Das Original fragt danach "Ende?" ohne Flush.
     game_clock_.begin_tick(static_cast<double>(ticks_) / tick_hz_);
     if (quit_) return false;

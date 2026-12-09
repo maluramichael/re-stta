@@ -36,6 +36,18 @@ PictureNeed need_of_line(std::string_view command_line) {
 
 }  // namespace
 
+std::string_view jump_reason_name(JumpReason why) {
+    switch (why) {
+        case JumpReason::Load:
+            return "Laden";
+        case JumpReason::Skip:
+            return "Überspringen";
+        case JumpReason::SceneChange:
+            return "Szenenwechsel";
+    }
+    return "?";
+}
+
 std::string speed_summary(uint64_t ticks, double tick_hz, double seconds) {
     const double game = tick_hz > 0.0 ? static_cast<double>(ticks) / tick_hz : 0.0;
     char buf[160];

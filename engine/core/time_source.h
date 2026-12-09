@@ -10,9 +10,12 @@
 // keinen zweiten Weg. Anlass: in einem anderen Projekt kam der Ton nach dem Überspringen des Intros Minuten zu spät,
 // weil der Tonausgang seinen Startpunkt beim ersten Bild gemerkt hatte.
 //
-// Grundlage ist re::Timeline aus common/ (re/timeline.h). Dazu kommen hier der Grund des Sprungs und abmeldbare
-// Zuhörer, weil Einsatzsysteme kürzer leben als die Schleife. Der feste Takt von 30 Hz und der Zeitraffer bleiben in
-// app/loop (FixedClock, --speed); TimeSource zählt nur, was tatsächlich gelaufen ist.
+// Grundlage ist re::Timeline aus common/ (re/timeline.h): Zählung, Sekunden und Sprung (samt Grund) laufen dort. Eigene
+// Zuhörerliste bleibt hier, weil die der Timeline Abmelden im Rückruf nicht verträgt (Einsatzsysteme leben kürzer als
+// die Schleife und melden sich beim Sprung ab, Test "erlaubt Abmelden im eigenen Rückruf") und weil die Rückrufe die
+// TimeSource und JumpReason sehen sollen. Die Timeline-eigenen Zuhörer (on_jump, JumpSubscription) bleiben ungenutzt.
+// Der feste Takt von 30 Hz und der Zeitraffer bleiben in app/loop (FixedClock, --speed); TimeSource zählt nur, was
+// tatsächlich gelaufen ist.
 #pragma once
 
 #include "re/timeline.h"
@@ -49,7 +52,7 @@ public:
 
     // Der einzige Weg für Sprünge: neuer Stand, alle Zuhörer richten sich in Anmeldereihenfolge neu aus.
     void jump(uint64_t new_tick, JumpReason why) {
-        timeline_.jump(new_tick);
+        timeline_.jump(new_tick, to_jump(why));  // why() der Timeline bleibt stimmig
         ++jumps_;
         // Kopie: ein Zuhörer darf sich im Rückruf abmelden.
         const std::vector<Entry> now = listeners_;
@@ -72,6 +75,17 @@ public:
     size_t listener_count() const { return listeners_.size(); }
 
 private:
+    static re::Jump to_jump(JumpReason why) {
+        switch (why) {
+            case JumpReason::Load:
+                return re::Jump::Load;
+            case JumpReason::Skip:
+                return re::Jump::Skip;
+            case JumpReason::SceneChange:
+                break;
+        }
+        return re::Jump::Scene;
+    }
     struct Entry {
         ListenerId id = 0;
         Listener fn;

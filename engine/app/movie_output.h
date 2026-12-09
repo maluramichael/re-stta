@@ -6,10 +6,13 @@
 // (app/movie_output.cpp, in der Vorbereitung ein Platzhalter: start liefert false, der Bildschirm überspringt den
 // Film). Die Engine besitzt eine Instanz (app/engine.cpp) und reicht sie über FrontEndHost::movie_output an das Front
 // End. Debug-Befehl "movie" (w7-film): Datei, Bild, Bilder gesamt, Zeit, läuft/fertig, Tonframes, Fehler.
+//
+// Ergänzt in Welle 10 (w10-zeitquelle, Karte 3472, 13.76): set_time_source.
 #pragma once
 
 #include "audio/sound_system.h"
 #include "core/files.h"
+#include "core/time_source.h"
 #include "gfx/texture_registry.h"
 #include "ui/movie_screen.h"
 
@@ -31,6 +34,11 @@ public:
     void draw(ui::Canvas& canvas) const override;
     void stop() override;
     bool playing() const override;
+
+    // Zeitquelle der Schleife; sie muss länger leben als die Ausgabe, nullptr löst die Bindung. Mit ihr ist die
+    // Filmzeit der Abstand in Ticks seit start() (nicht mehr die Summe der Dauern aus tick), ein fremder Sprung
+    // verschiebt den Film nicht, und der Abbruch eines laufenden Films (stop) ist selbst ein Sprung Überspringen.
+    void set_time_source(TimeSource* time);
 
 private:
     struct Impl;
