@@ -1,0 +1,139 @@
+# Abnahmeentwurf C2M3 (w10-wanzenloecher). STAND: NICHT gewinnbar. Probeläufe: Saaten 1 und 5 kommen bis
+# c2m3_zustand 5, Saat 8 bis 6. Offen außerhalb des Skripts: Der Stromtrupp findet nach SS4 keinen Weg ("Bewegung:
+# kein Weg" im Log), c2m3_door liest niemand (das Wegnetz kennt das Tor nicht).
+# Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C2M3 --seed 8 --script .../c2m3-sieg.txt
+# Ablauf: SS2 (Stützpunkt), SS3 (Sammellager), ein Soldat an SS4 (Strom, Tor A), über D und SS4B zurück; ein anderer
+# an SS5; SS6 (Schildschalter); Bishop an SS7, durch Tor B bis SS7B; 120 s halten (Löcher der Datei-id 2 wach);
+# Rückholzone, Ruf, Boot, Sieg. Ab dem Strom bleibt der Leutnant (unit:69) am Sammellager, Bishop (unit:81) auch.
+waitfor state "einsatz: C2M3 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz
+waitfor state "eingabe_frei: ja" 9000
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-start.png
+waitfor state "eingabe_frei: ja" 9000
+select team
+order behaviour aggressive
+# SS2 (Knoten 572,633) über das Depot 4 (490, 799).
+repeat 60
+  if not cmd "team" "schwerpunkt: 5"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 500,800
+    wait 150
+  end
+end
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-depot.png
+repeat 40
+  if cmd "objectives" "c2m3_zustand: 2"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 572.1,632.9
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m3_zustand: 3" 30
+objectives
+team
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-ss2.png
+# SS3 (197,145).
+repeat 80
+  if cmd "objectives" "c2m3_zustand: 3"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 197.3,145.3
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m3_zustand: 4" 30
+objectives
+team
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-ss3.png
+# Strom: ein Soldat an SS4 (662,825).
+repeat 80
+  if cmd "objectives" "c2m3_zustand: 4"
+    waitfor state "eingabe_frei: ja" 9000
+    select unit:70,unit:71,unit:72,unit:73,unit:74,unit:75,unit:76,unit:77,unit:78,unit:79,unit:80
+    order move 661.9,824.6
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m3_zustand: 5" 30
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-ss4.png
+waitcmd "objectives" "c2m3_zustand: 6" 3000
+wait 600
+objectives
+team
+# Ein anderer Soldat als Bishop an SS5 (211,185).
+repeat 80
+  if cmd "objectives" "c2m3_zustand: 6"
+    waitfor state "eingabe_frei: ja" 9000
+    select unit:70,unit:71,unit:72,unit:73,unit:74,unit:75,unit:76,unit:77,unit:78,unit:79,unit:80
+    order move 211.4,185.4
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m3_zustand: 7" 30
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-ss5.png
+# Schildschalter SS6 (509,560).
+repeat 80
+  if cmd "objectives" "c2m3_zustand: 7"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 508.8,560.4
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m3_zustand: 8" 30
+objectives
+team
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-ss6.png
+# Bishop an SS7 (552,447).
+repeat 40
+  if cmd "objectives" "c2m3_zustand: 8"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 551.9,447.4
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m3_zustand: 9" 900
+objectives
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-halten.png
+# 120 s halten.
+waitcmd "objectives" "c2m3_zustand: 10" 6000
+objectives
+team
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-uhr.png
+# Rückholung an RZone (574,808).
+repeat 60
+  if not cmd "retrieval" "ruf_frei: ja"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 560,795
+    wait 150
+  end
+end
+waitcmd "retrieval" "ruf_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 300
+click command_14
+wait 600
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-ruf.png
+repeat 12
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 574,807.9
+    wait 150
+  end
+end
+waitfor log "Missionssteuerung: Ausgang gewonnen" 3000
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m3-sieg.png
+# <<< Befehle im Einsatz
+state
+quit 0

@@ -1,0 +1,166 @@
+# Abnahmeentwurf C2M2 (w10-wanzenloecher). STAND: noch nicht gewonnen. Probeläufe mit den Saaten 2, 3 und 4 reparieren
+# alle fünf Türme (c2m2_türme 0); danach stirbt der Leutnant auf dem Weg durch die Wanzenlöcher (Gefecht,
+# w10-gefecht-original). Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C2M2 --seed 2 --script .../c2m2-sieg.txt
+# Ablauf: Der Leutnant ist der einzige Pionier (TERRAN_COMBATENG). Fünf Bohrtürme reparieren (je 10 s) in der Folge
+# REP1, REP2, REP4, REP3, REP5; die Brandzonen FIREn töten, solange Turm n brennt, darum die Umwege. Das Team geht
+# geschlossen auf die Knoten (allein stirbt der Leutnant nach dem ersten Turm). Danach alle Wanzenlöcher zerstören,
+# Rückholzone, Ruf (command_14), Boot, Sieg. Das Nebenziel Ölarbeiter lässt der Entwurf aus.
+waitfor state "einsatz: C2M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz
+waitfor state "eingabe_frei: ja" 9000
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-start.png
+waitfor state "eingabe_frei: ja" 9000
+select team
+order behaviour aggressive
+# REP1 (Westen): Team bis ans Depot 2 (232, 709), dann mit allen auf den Knoten.
+repeat 20
+  if not cmd "team" "schwerpunkt: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 150,700
+    wait 150
+  end
+end
+repeat 30
+  if cmd "objectives" "c2m2_türme: 5"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 133.4,680.9
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m2_türme: 4" 900
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-rep1.png
+# REP2 (Nordosten): nördlich an FIRE2 vorbei.
+repeat 20
+  if not cmd "team" "schwerpunkt: 3"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 320,850
+    wait 150
+  end
+end
+repeat 30
+  if not cmd "team" "schwerpunkt: 6"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 650,850
+    wait 150
+  end
+end
+repeat 30
+  if cmd "objectives" "c2m2_türme: 4"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 774.2,821.1
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m2_türme: 3" 900
+objectives
+team
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-rep2.png
+# REP4 (Osten), von Norden: FIRE3 liegt südlich davon.
+repeat 40
+  if cmd "objectives" "c2m2_türme: 3"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 773.8,401.4
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m2_türme: 2" 900
+objectives
+team
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-rep4.png
+# REP3 (Südwesten); 24 s nach REP4 läuft die Sequenz des Atomschlags (SS1).
+repeat 60
+  if cmd "objectives" "c2m2_türme: 2"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 157.5,276.2
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m2_türme: 1" 900
+objectives
+team
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-rep3.png
+# REP5, nördlich an FIRE5 vorbei.
+repeat 20
+  if not cmd "team" "schwerpunkt: 3"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 360,255
+    wait 150
+  end
+end
+repeat 30
+  if not cmd "team" "schwerpunkt: 5"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 540,250
+    wait 150
+  end
+end
+repeat 30
+  if cmd "objectives" "c2m2_türme: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 601.7,173.5
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m2_türme: 0" 900
+objectives
+team
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-rep5.png
+# Alle Wanzenlöcher: immer das nächste angreifen.
+repeat 200
+  if cmd "objectives" "c2m2_ziel: 2"
+    if cmd "state" "ausgang: läuft"
+      waitfor state "eingabe_frei: ja" 9000
+      select team
+      order attack nearest:bughole
+      wait 150
+    end
+  end
+end
+objectives
+team
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-loecher.png
+waitcmd "objectives" "c2m2_ziel: 3" 300
+# Rückholung an RZone (375, 102).
+repeat 40
+  if not cmd "retrieval" "ruf_frei: ja"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 390,120
+    wait 150
+  end
+end
+waitcmd "retrieval" "ruf_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 300
+click command_14
+wait 600
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-ruf.png
+repeat 12
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 375,101.8
+    wait 150
+  end
+end
+waitfor log "Missionssteuerung: Ausgang gewonnen" 3000
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m2-sieg.png
+# <<< Befehle im Einsatz
+state
+quit 0

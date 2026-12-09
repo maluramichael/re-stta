@@ -4,7 +4,7 @@
 # Aufruf im Spielordner, Spielstände gehen nach <Temp>/platoons (13.14):
 #   restta.exe nomovies --background --nosound --settings <Temp>/restta.ini --seed 1 \
 #              --script <Repo>/tools/restta-scripts/kampagne-c1.txt
-# Bilder unter ~/.claude/screenshots/re-stta/3251/welle9-kampagne-*.png (dort nichts überschreiben: für weitere Läufe
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-*.png (dort nichts überschreiben: für weitere Läufe
 # die Namen in einer Kopie des Skripts ändern).
 #
 # Die Siege selbst stehen nicht hier: an jeder Stelle ">>> hier läuft cXmY-sieg.txt <<<" setzt
@@ -15,7 +15,7 @@
 # ---------------------------------------------------------------- Hauptmenü und neue Kampagne
 waitfor ui NewGame 900
 waitfor state "bildschirmblende: aus" 300
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-01-hauptmenue.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-01-hauptmenue.png
 click NewGame
 waitfor ui NP_Cancel 300
 waitfor state "bildschirmblende: aus" 300
@@ -28,19 +28,19 @@ key C
 key O
 waitfor ui NP_OK 120
 ui
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-02-neuer-zug.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-02-neuer-zug.png
 click NP_OK
 
 # ---------------------------------------------------------------- Übersicht und Besprechung C1M2
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-03-uebersicht-c1m2.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-03-uebersicht-c1m2.png
 click c5
 waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-04-besprechung-c1m2.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-04-besprechung-c1m2.png
 
 # Platoon Setup: Reserve und Soldatenblatt; ein Reservist wird auf den zweiten Platz des Strike Teams gezogen (p1 auf s2,
 # Mitten aus "ui").
@@ -48,28 +48,28 @@ click UnitDescription
 waitfor ui p1 300
 wait 5
 ui
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-05-platoon-setup.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-05-platoon-setup.png
 drag 395,40 395,366
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-06-gezogen.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-06-gezogen.png
 
 # AutoSelect: Strike Team voll, Pflichtausrüstung verteilt, LaunchTeam frei.
 click AutoSelect
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-07-autoselect.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-07-autoselect.png
 click UnitEquip
 waitfor ui SetDefaultWeapons 300
 wait 5
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-08-ausruestung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-08-ausruestung.png
 click MissionBriefing
 # Die Leiste meldet ihren Klick zwei Takte später: auf ein Element der neuen Seite warten.
 waitfor ui BriefDown 300
 waitfor ui LaunchTeam 60
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-09-start-frei.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-09-start-frei.png
 click LaunchTeam
 waitfor state "einsatz: C1M2 läuft" 1800
 waitfor log "Einsatz geladen: C1M2" 900
@@ -77,7 +77,7 @@ waitfor state "wurzelblende: aus" 300
 wait 60
 units
 objectives
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-10-c1m2-start.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-10-c1m2-start.png
 
 # >>> hier läuft c1m2-sieg.txt <<<
 
@@ -87,16 +87,16 @@ waitfor state "bildschirmblende: aus" 600
 wait 60
 campaign
 result
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-11-c1m2-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-11-c1m2-nachbesprechung.png
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-12-c1m2-nachbesprechung-ende.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-12-c1m2-nachbesprechung-ende.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-13-uebersicht-c1m3.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-13-uebersicht-c1m3.png
 click c5
 waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
@@ -105,12 +105,12 @@ click AutoSelect
 waitfor ui LaunchTeam 60
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-14-besprechung-c1m3.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-14-besprechung-c1m3.png
 click LaunchTeam
 waitfor state "einsatz: C1M3 läuft" 1800
 waitfor state "wurzelblende: aus" 600
 wait 60
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-15-c1m3-start.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-15-c1m3-start.png
 
 # >>> hier läuft c1m3-sieg.txt <<<
 
@@ -122,12 +122,12 @@ campaign
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-16-c1m3-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-16-c1m3-nachbesprechung.png
 click ExitDebrief
 waitfor ui c4 600
 waitfor state "bildschirmblende: aus" 300
 campaign
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-17-uebersicht-c1m4.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-17-uebersicht-c1m4.png
 # Speichern auf Platz 1 (Übersicht c4 -> 0x25), die Vorgabe des leeren Platzes wird durch "c1m4" ersetzt.
 click c4
 waitfor ui LS_1 300
@@ -147,7 +147,7 @@ key 1
 key M
 key 4
 waitfor ui LS_SAVE_OK 120
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-18-speichern.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-18-speichern.png
 click LS_SAVE_OK
 waitfor ui c6 600
 waitfor state "bildschirmblende: aus" 300
@@ -162,7 +162,7 @@ waitfor state "bildschirmblende: aus" 300
 click LS_1
 waitfor ui LS_LOAD_OK 120
 texts
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-19-laden.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-19-laden.png
 click LS_LOAD_OK
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
@@ -174,12 +174,12 @@ click AutoSelect
 waitfor ui LaunchTeam 60
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-20-besprechung-c1m4.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-20-besprechung-c1m4.png
 click LaunchTeam
 waitfor state "einsatz: C1M4 läuft" 1800
 waitfor state "wurzelblende: aus" 600
 wait 60
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-21-c1m4-start.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-21-c1m4-start.png
 
 # >>> hier läuft c1m4-sieg.txt <<<
 
@@ -191,7 +191,7 @@ campaign
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-22-c1m4-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-22-c1m4-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
@@ -203,12 +203,12 @@ click AutoSelect
 waitfor ui LaunchTeam 60
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-23-besprechung-c1m5.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-23-besprechung-c1m5.png
 click LaunchTeam
 waitfor state "einsatz: C1M5 läuft" 1800
 waitfor state "wurzelblende: aus" 600
 wait 60
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-24-c1m5-start.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-24-c1m5-start.png
 
 # >>> hier läuft c1m5-sieg.txt <<<
 
@@ -220,7 +220,7 @@ campaign
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-25-c1m5-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-25-c1m5-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
@@ -232,12 +232,12 @@ click AutoSelect
 waitfor ui LaunchTeam 60
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-26-besprechung-c1m6.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-26-besprechung-c1m6.png
 click LaunchTeam
 waitfor state "einsatz: C1M6 läuft" 1800
 waitfor state "wurzelblende: aus" 600
 wait 60
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-27-c1m6-start.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-27-c1m6-start.png
 
 # >>> hier läuft c1m6-sieg.txt <<<
 
@@ -249,7 +249,7 @@ campaign
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-28-c1m6-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-28-c1m6-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
@@ -261,12 +261,12 @@ click AutoSelect
 waitfor ui LaunchTeam 60
 wait 5
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-29-besprechung-c1m7.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-29-besprechung-c1m7.png
 click LaunchTeam
 waitfor state "einsatz: C1M7 läuft" 1800
 waitfor state "wurzelblende: aus" 600
 wait 60
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-30-c1m7-start.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-30-c1m7-start.png
 
 # >>> hier läuft c1m7-sieg.txt <<<
 
@@ -278,12 +278,12 @@ campaign
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-31-c1m7-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-31-c1m7-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-32-uebersicht-c2m1.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-32-uebersicht-c2m1.png
 click c5
 waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
@@ -291,5 +291,5 @@ click AutoSelect
 wait 5
 campaign
 frontend
-shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-33-besprechung-c2m1.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-33-besprechung-c2m1.png
 quit 0

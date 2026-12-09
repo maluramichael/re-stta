@@ -1,8 +1,9 @@
-# Abnahmeentwurf C1M5 (w9-c1m4, Integration Welle 9). STAND: NICHT gewonnen. Fort, Pioniere und Familie gelingen;
-# beim Fang töten die Hopper das Team (jeder getötete Hopper bringt einen neuen, 0x91c). In einem Lauf ohne die
-# Gatter vor den Befehlen gelang der Fang (Ziel 5 und 6) und das Team fiel auf dem Weg zur Rückholzone.
-# Neu in der Integration: Fanggewehr über "order weapon 2" (HUD weapon_2, 0x246), Angriff führt in Reichweite,
-# Nachschub am Depot 1 (325, 477).
+# Abnahme C1M5 (w9-c1m4, Integration Welle 9, w10-c1-skripte): Fort, Pioniere, Familie, Fang eines Hoppers mit dem
+# Fanggewehr, Rückholung, Sieg. Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+# Welle 10: Vor dem Fang stellt sich der Leutnant westlich des Depots auf (285, 485), damit der nächste Bug ein
+# Hopper ist und kein stehender Arbeiter (nearest:bug kennt keinen Typ). Zur Rückholzone gehen die Gewehre voraus,
+# dann der Leutnant, dann die Sonderwaffen. Saaten 1 bis 13: Zug der Installation 13 Siege (vorher 11),
+# Kampagnenzug 13 (vorher 11).
 #   restta.exe ... --headless --background --nosound --mission C1M5 --seed 1 --script .../c1m5-sieg.txt
 waitfor state "einsatz: C1M5 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
@@ -113,7 +114,7 @@ order move 199.5,308.8
 wait 130
 waitcmd "objectives" "ziel: 1" 900
 objectives
-shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-fort.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-fort.png
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -153,7 +154,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 213.5,810.4
 wait 596
 waitcmd "objectives" "ziel: 2" 3000
-shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-pioniere.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-pioniere.png
 waitcmd "objectives" "dropship 0 ss2 0" 3000
 # Zur Familie.
 waitfor state "eingabe_frei: ja" 9000
@@ -163,10 +164,11 @@ order move 492.4,740.6
 waitcmd "objectives" "ziel: 4" 6000
 objectives
 team
-shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-familie.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-familie.png
 # Fang (Ziel 4): Jeder getötete Hopper bringt einen neuen (0x91c, dispatch_113_computer_4b80b0). Zuerst am Depot 1
 # (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: der Angriff
-# führt ihn in Reichweite (80 m), je Befehl ein Netz; ein Angriff auf den gefangenen Bug ruft das Fangschiff.
+# führt ihn in Reichweite (80 m), je Befehl ein Netz; ein Angriff auf den gefangenen Bug ruft das Fangschiff. Vorher
+# geht er allein nach (285, 485): dort liegt ein Hopper näher als die Arbeiter im Osten.
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -188,6 +190,13 @@ waitfor state "eingabe_frei: ja" 9000
 select leader
 waitfor state "eingabe_frei: ja" 9000
 order weapon 2
+waitfor state "eingabe_frei: ja" 9000
+order move 285,485
+repeat 60
+  if not cmd "team" "in_bewegung: 0"
+    wait 15
+  end
+end
 repeat 120
   if cmd "state" "ausgang: läuft"
     if not cmd "objectives" "ziel: 5"
@@ -198,7 +207,7 @@ repeat 120
   end
 end
 sequences
-shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-fangschiff.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-fangschiff.png
 waitcmd "objectives" "ziel: 5" 3000
 waitcmd "objectives" "ziel: 6" 600
 waitfor state "eingabe_frei: ja" 9000
@@ -225,7 +234,17 @@ end
 weapons
 # Neben die Rückholzone.
 waitfor state "eingabe_frei: ja" 9000
-select team
+select rifles
+waitfor state "eingabe_frei: ja" 9000
+order move 764,478 5
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor state "eingabe_frei: ja" 9000
+order move 764,478 5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+select special
 waitfor state "eingabe_frei: ja" 9000
 order move 764,478 5
 wait 5400
@@ -236,7 +255,7 @@ waitfor ui command_14 300
 click command_14
 wait 30
 sequences
-shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-ruf.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-ruf.png
 waitcmd "objectives" "retin 0" 3000
 # Einsteigen: Befehl wiederholen, solange der Einsatz läuft (wer an einem Kameraden lehnt, beendet seinen Auftrag).
 repeat 8
@@ -257,5 +276,5 @@ state
 texts
 campaign
 result
-shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-nachbesprechung.png
 quit 0

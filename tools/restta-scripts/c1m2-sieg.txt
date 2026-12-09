@@ -4,6 +4,10 @@
 #              --seed 1 --script <Repo>/tools/restta-scripts/c1m2-sieg.txt
 # Weg und Reihenfolge der Löcher aus w9-c1m2 (43 Zufallsläufe); Integration Welle 9: auf die Autopilot-Fassung
 # umgestellt, Warten auf freie Eingabe vor jedem Befehl, "angekommen" ohne Fehler bei Zeitüberschreitung.
+# Welle 10 (w10-c1-skripte): Angriffslust statt Berserker (hält an, wenn ein Bug unter 12 m ist), Formation 7 (die
+# übrigen verlieren fast immer), nur zum letzten Loch Formation 5; Löcher in der Reihenfolge 2, 5, 3, 4, 1; vor dem Ruf
+# wird der Marsch zur Rückholzone wiederholt, bis der Ruf frei ist. Saaten 1 bis 13: Zug der Installation 13 Siege
+# (vorher 7), Kampagnenzug 13 (vorher 9).
 # Logmarken: "SUCCESS!! Hooray!!! :)" (0x584fbc), "Missionssteuerung: Ausgang gewonnen".
 waitfor state "einsatz: C1M2 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
@@ -17,7 +21,7 @@ select team
 waitfor state "eingabe_frei: ja" 9000
 order formation 7
 waitfor state "eingabe_frei: ja" 9000
-order behaviour berserk
+order behaviour aggressive
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -58,43 +62,6 @@ echo Loch 2 zerstört
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
-order move 296,376
-repeat 150
-  if not cmd "team" "in_bewegung: 0"
-    wait 30
-  end
-end
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-wait 60
-waitfor state "eingabe_frei: ja" 9000
-order attack label:3
-waitcmd "objectives" "c1m2_löcher: 3" 1800
-echo Loch 3 zerstört
-waitfor state "eingabe_frei: ja" 9000
-select team
-waitfor state "eingabe_frei: ja" 9000
 order move 266,651
 repeat 150
   if not cmd "team" "in_bewegung: 0"
@@ -127,8 +94,45 @@ order attack label:5
 wait 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-waitcmd "objectives" "c1m2_löcher: 2" 1800
+waitcmd "objectives" "c1m2_löcher: 3" 1800
 echo Loch 5 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 296,376
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+waitcmd "objectives" "c1m2_löcher: 2" 1800
+echo Loch 3 zerstört
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -169,7 +173,7 @@ echo Loch 4 zerstört
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
-order move 665,716
+order move 665,716 5
 repeat 150
   if not cmd "team" "in_bewegung: 0"
     wait 30
@@ -210,20 +214,27 @@ waitfor state "eingabe_frei: ja" 9000
 order formation 5
 waitfor state "eingabe_frei: ja" 9000
 order move 594.3,145.3
-waitfor log "Zustand 3 Ready" 6000
-wait 300
+repeat 60
+  if not cmd "retrieval" "ruf_frei: ja"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 594.3,145.3
+    wait 150
+  end
+end
+waitcmd "retrieval" "ruf_frei: ja" 600
 waitfor state "eingabe_frei: ja" 9000
 select leader
 waitfor ui command_14 900
 objectives
 team
 retrieval
-shot welle9-c1m2-ap-call-retrieval.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-call-retrieval.png
 click command_14
 waitfor log "objectives have been met! SUCCESS" 3000
 waitfor log "Missionssteuerung: Ausgang gewonnen" 60
 state
-shot welle9-c1m2-ap-sieg.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
@@ -232,21 +243,21 @@ state
 texts
 campaign
 result
-shot welle9-c1m2-ap-nachbesprechung.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-nachbesprechung.png
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot welle9-c1m2-ap-nachbesprechung-ende.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-nachbesprechung-ende.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
 texts
-shot welle9-c1m2-ap-uebersicht-c1m3.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-uebersicht-c1m3.png
 click c5
 waitfor ui LaunchTeam 600
 waitfor state "bildschirmblende: aus" 300
 frontend
 texts
-shot welle9-c1m2-ap-besprechung-c1m3.png
+shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-besprechung-c1m3.png
 quit 0

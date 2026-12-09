@@ -1,0 +1,100 @@
+# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Probelauf Saat 1: läuft ohne Absturz bis ans erste
+# Tor, 11 von 13 am Leben, c2m1_zustand 1, c2m1_hügel 0). Offen außerhalb des Skripts:
+# - Die Schneehügel stehen 7 bis 10 m über den Marken (unit:17, 14, 63 auf z 36,3, 34,2, 34,4 gegen 26,7, 25,0, 27,0):
+#   das Skript zählt sie nie (räumlicher Abstand <= 5 wie im Original, vec3_distance_53c990 mit 0x55c344), und der
+#   Flammenwerfer erreicht sie schlecht (unit:17 bleibt auf 150/150).
+# - Ein Spieler kann kein Tor bedienen: c2m1_door_use sendet niemand, c2m1_door liest niemand.
+# Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C2M1 --seed 1 --script .../c2m1-sieg.txt
+# Ablauf: Landung, Bishop kommt ins Team; Marsch nach SS2 (Zustand 1); der Leutnant schmilzt mit dem Flammenwerfer
+# (Waffe 2) die Schneehügel unit:17, unit:14 und unit:63; Tor 2 (SS12) bedienen (offen); Bishop nach SS3 und in die
+# Basis (BASE); Verteidigen (3. Welle mit dem Tanker aus Loch T_2, Datei-id 11); Rückholung an RZone.
+waitfor state "einsatz: C2M1 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz
+waitfor state "eingabe_frei: ja" 9000
+waitcmd "team" "lebend: 13" 3000
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-start.png
+waitfor state "eingabe_frei: ja" 9000
+select team
+order behaviour aggressive
+# Nach Westen über das Depot 1 (377, 494) nach SS2. Befehl wiederholen: wer unterwegs kämpft, bleibt stehen.
+repeat 40
+  if not cmd "team" "schwerpunkt: 3"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 380,490
+    wait 150
+  end
+end
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-depot.png
+objectives
+team
+repeat 60
+  if not cmd "objectives" "c2m1_zustand: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 148.8,703.4
+    wait 150
+  end
+end
+waitcmd "objectives" "c2m1_zustand: 1" 30
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-ss2.png
+# Schneehügel: Team vor die Mulde, der Leutnant mit dem Flammenwerfer.
+repeat 30
+  if not cmd "team" "schwerpunkt: 28"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 285,830
+    wait 150
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select leader
+order weapon 2
+repeat 40
+  if not cmd "objectives" "c2m1_hügel: 3"
+    waitfor state "eingabe_frei: ja" 9000
+    select leader
+    if not cmd "unit 17" "gesundheit: 0.00"
+      order attack unit:17
+    end
+    if cmd "unit 17" "gesundheit: 0.00"
+      if not cmd "unit 14" "gesundheit: 0.00"
+        order attack unit:14
+      end
+      if cmd "unit 14" "gesundheit: 0.00"
+        order attack unit:63
+      end
+    end
+    wait 90
+  end
+end
+objectives
+team
+weapons
+bugs
+unit 17
+unit 14
+unit 63
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-huegel.png
+# Tor 2 (SS12): Hier fehlt der Befehl des Spielers zum Bedienen (siehe Kopf).
+waitfor state "eingabe_frei: ja" 9000
+select team
+order weapon 1
+repeat 20
+  if cmd "state" "ausgang: läuft"
+    waitfor state "eingabe_frei: ja" 9000
+    select team
+    order move 338.6,894.8
+    wait 150
+  end
+end
+objectives
+team
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-tor.png
+# <<< Befehle im Einsatz
+state
+quit 0

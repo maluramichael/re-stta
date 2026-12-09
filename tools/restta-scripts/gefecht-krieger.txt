@@ -1,0 +1,38 @@
+# Gefechtsskript (Entscheidung 13.42, Paket w10-gefecht-original): sechs Soldaten (Einheiten 14 bis 19, mit dem
+# Leutnant) gegen die Krieger des Wanzenlochs 2 in C1M2. Weg wie c1m2-sieg.txt (Formation 7, Berserker), dann Angriff
+# auf das Loch, bis es fällt oder niemand der sechs mehr lebt. Nur Befehle eines Spielers (Autopilot, 13.46).
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --nosound --mission C1M2 --seed N \
+#              --script <Repo>/tools/restta-scripts/gefecht-krieger.txt
+# Auswertung: "simhash" vor und nach dem Kampf nennt den Tick, "team" die Toten der sechs (die übrigen sechs bleiben
+# am Landeplatz), das Log je Tod eine Zeile "Tod: Einheit ...".
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 6000
+wait 30
+waitfor state "zeile 658)" 3600
+waitfor state "eingabe_frei: ja" 9000
+select unit:14,unit:15,unit:16,unit:17,unit:18,unit:19
+order formation 7
+order behaviour berserk
+echo Kampfbeginn
+simhash
+order move 576,456
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 60
+  if cmd "state" "ausgang: läuft"
+    if not cmd "objectives" "c1m2_löcher: 4"
+      select unit:14,unit:15,unit:16,unit:17,unit:18,unit:19
+      order attack label:2
+      wait 60
+    end
+  end
+end
+echo Kampfende
+simhash
+team
+weapons
+quit 0
