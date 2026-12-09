@@ -109,8 +109,9 @@ static void display_tests() {
         CHECK(p.x == 100 && p.y == 50);
     }
 
-    // 2b. display_fullscreen_mouse (#3788): echtes Vollbild 3440x1440, Menü 640x480 mit gleichem Seitenverhältnis mittig
-    // (dgVoodoo stretched_ar): Bild 1920x1440 ab x = 760; der Cursor erreicht das ganze Menü, nicht nur 19 x 33 %.
+    // 2b. display_fullscreen_mouse (#3788): echtes Vollbild 3440x1440, Menü 640x480 mit gleichem Seitenverhältnis
+    // mittig (dgVoodoo stretched_ar): Bild 1920x1440 ab x = 760; der Cursor erreicht das ganze Menü, nicht nur 19 x 33
+    // %.
     {
         const re::ImageBox b = re::aspect_fit(3440, 1440, 640, 480);
         CHECK(b.x == 760 && b.y == 0 && b.w == 1920 && b.h == 1440);
