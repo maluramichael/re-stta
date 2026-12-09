@@ -177,7 +177,10 @@ Engine::Engine(const CommandLine& command_line)
     };
     layers.loading = [this](const DrawTime& t) { draw_loading_screen(t); };
     layers.fade = [this](const DrawTime&) { draw_fade(); };
-    layers.cursor = [this](const DrawTime&) { draw_cursor(); };
+    layers.cursor = [this](const DrawTime&) {
+        draw_cursor();
+        draw_internal_menu();
+    };
     layers.end_frame = [this](const DrawTime&) {
         if (renderer_.ready()) renderer_.end_frame();
     };
@@ -726,6 +729,10 @@ bool Engine::open_window() {
         };
     }
     display_ = std::make_unique<DisplayControl>(std::move(dl));
+    // Internes Menü (Handbuch 37): nie im Hintergrund, mit Skript, Aufzeichnung oder Wiederholung (Handbuch 18, 30).
+    menu_ = std::make_unique<InternalMenu>(settings_, command_line_.dev,
+                                           !background_ && !command_line_.debug_interface() &&
+                                               command_line_.record_path.empty() && command_line_.replay_path.empty());
     display_->apply_start(settings_.display, command_line_);
     display_->attach_display(renderer_.display());  // Skalierung und Ränder dieses Laufs
     // "display shot PFAD": das Fenster samt Rändern (shot liest nur die logische Fläche).
@@ -850,11 +857,53 @@ void Engine::on_event(const platform::Event& e) {
     log_event("Ereignis ", e);
     // Anzeige zuerst (Vorbereitung Welle 9): Alt+Enter verbraucht sie, Klicks schärfen den Mausfang.
     if (display_ && display_->on_event(e)) return;
+    if (menu_event(e)) return;
     input_.on_event(e);
     // Esc beendet nur, solange kein Empfänger die Eingabe bekommt (ohne Front End); sonst gehört Esc den Menüs.
     if (e.type == platform::EventType::KeyDown && e.key == platform::Key::Escape && !input_receiver_ &&
         front_end_.input_count() == 0)
         loop_.request_quit();
+}
+
+// F10 öffnet und schließt das interne Menü; solange es offen ist, steht der Einsatz und das Menü bekommt Tasten und
+// Mausklicks (ein Klick darf nicht in das Spiel dahinter gehen). Geänderte Einstellungen gehen sofort in restta.ini.
+bool Engine::menu_event(const platform::Event& e) {
+    if (!menu_) return false;
+    const bool was_open = menu_->is_open();
+    bool used = false;
+    if (e.type == platform::EventType::KeyDown) {
+        if (e.repeat && e.key == platform::Key::F10) return true;
+        used = menu_->on_key(e.key);
+    } else if (was_open && (e.type == platform::EventType::MouseDown || e.type == platform::EventType::MouseUp ||
+                            e.type == platform::EventType::MouseWheel)) {
+        used = true;
+    } else if (was_open && e.type == platform::EventType::KeyUp) {
+        used = true;
+    }
+    if (menu_->is_open() != was_open) {
+        if (menu_->is_open()) {
+            menu_paused_before_ = loop_.world_paused();
+            loop_.set_world_paused(true);
+        } else {
+            loop_.set_world_paused(menu_paused_before_);
+        }
+    }
+    if (const auto next = menu_->take_changes(settings_)) {
+        settings_ = *next;
+        if (!settings_location_.file.empty()) {
+            files::FileSystem dir(settings_location_.dir);
+            if (!config::save_settings(dir, settings_location_.file, settings_))
+                log::warn("Einstellungen: %s nicht geschrieben", settings_location_.path().c_str());
+        }
+    }
+    return used;
+}
+
+void Engine::draw_internal_menu() {
+    if (!menu_ || !menu_->is_open() || !renderer_.ready() || !fonts_.loaded()) return;
+    const render::Display& d = renderer_.display();
+    menu_->draw(canvas_, fonts_, d.logical_width(), d.logical_height());
+    renderer_.flush_hud();
 }
 
 void Engine::on_input(const FrameTime& t) {

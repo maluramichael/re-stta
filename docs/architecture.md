@@ -63,7 +63,7 @@ Folder name equals namespace (`restta::<module>`; `core` types are directly in `
 | `ai` | bug AI, formations | `core`, `nav`, `game`, `world` |
 | `mission` | level table, mission task, mission files, movement, bug holes, commands, sequences, retrieval, controller, mission scripts, autopilot, state hash | `core`, `input`, `game_data`, `game`, `nav`, `ai`, `world` |
 | `ui` | widgets, screens, front end (`ui/frontend`), HUD and gestures (`ui/ingame`), cursor, loading and movie screens | `core`, `assets`, `input`, `render/types.h`, `game_data`, `game`, `mission`, `video` |
-| `app` | command line, startup, main loop, wiring of all services, debug console, speed mode, replay, display control | everything |
+| `app` | command line, startup, main loop, wiring of all services, debug console, speed mode, replay, display control, internal menu (F10, `app/internal_menu.*` on `common/include/re/menu.h`: one row per setting of `config::setting_keys()`, never open in background, script, record or replay runs) | everything |
 
 Programs and CMake targets (`engine/CMakeLists.txt`):
 

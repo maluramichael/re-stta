@@ -80,6 +80,7 @@
 #include "app/display_control.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
+#include "app/internal_menu.h"
 #include "app/loop.h"
 #include "app/mission_host.h"
 #include "app/mission_scene.h"
@@ -217,6 +218,8 @@ private:
     void draw_loading_screen(const DrawTime& t);
     void draw_fade();
     void draw_cursor();
+    void draw_internal_menu();
+    bool menu_event(const platform::Event& e);
     void take_shot(uint64_t frame);
     void take_shot_tick(uint64_t tick);  // --shot-tick: restta_shot_t<TICK>.png neben die Exe
     // --sweep im Startschritt CommandLine: Durchlauf anlegen, ersten Level wählen. false bei Fehler (Exit-Code 1).
@@ -297,7 +300,10 @@ private:
     // Fenster angelegt, vor ihm abgebaut (close_graphics).
     ReplayControl replay_;
     std::unique_ptr<DisplayControl> display_;
-    uint64_t last_shot_tick_ = 0;  // --shot-tick: zuletzt aufgenommener Tick
+    // Internes Menü (Handbuch 37, app/internal_menu.h): F10, nur in einem Lauf mit Fenster und ohne Automatik.
+    std::unique_ptr<InternalMenu> menu_;
+    bool menu_paused_before_ = false;  // Zustand von loop_.world_paused() beim Öffnen
+    uint64_t last_shot_tick_ = 0;      // --shot-tick: zuletzt aufgenommener Tick
 };
 
 }  // namespace restta::app
