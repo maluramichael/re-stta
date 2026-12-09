@@ -6,6 +6,7 @@
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/c1m4.h"
+#include "mission/scripts/c1m6.h"
 #include "mission/scripts/c1m7.h"
 #include "nav/nav_file.h"
 #include "render/projection.h"
@@ -839,6 +840,13 @@ void MissionSystems::make_sequences_and_retrieval() {
     sh.ground = [this](float x, float y) { return scene_.ground_height(x, y); };
     // Kamera der Sequenz (kSequenceCamera, 13.28): seit der Integration von Welle 9 verbunden (sequence_camera).
     sh.camera = [this](std::optional<mission::CameraLook> look) { sequence_camera(look); };
+    // Einsturz einer Wand (C1M7 SS5, c1m7_ss5_message_509c80 Fall 0): das Kartenobjekt der Struktur (entry_eb_message_
+    // 494d30) wird umgeschaltet. Ohne diese Verbindung blieb die Felswand stehen, Soldaten liefen auf ihr.
+    sh.map_structure = [this](units::UnitId id, mission::MapStructureState state) -> std::optional<vec3> {
+        const units::Unit* u = rt_.units.find(id);
+        if (!u) return std::nullopt;
+        return mission::set_map_structure(scene_.world(), *u, state);
+    };
     sequences_ = std::make_unique<mission::SequencePlayer>(
         rt_.units, rt_.events,
         [fs](std::string_view path) -> Result<world::SseFile> {
@@ -899,6 +907,16 @@ void MissionSystems::apply_unit_control(units::UnitId unit, int32_t block, int32
         // erreicht die Grube in C1M7 mit Kanten der Klasse 3 nur so).
         if (movement_ && value > 0) movement_->set_max_cost_class(unit, static_cast<uint32_t>(value));
         log::info("Steuerblock 0x20: Einheit %u Kostenklasse %d", unit, value);
+        return;
+    }
+    if (block == mission::scripts::kC1m6OwenMessage) {
+        // 0x277 (L_415574 in entry_c8_message_413930): In den KI-Zuständen 8 und 9 (tot) und bei Zustand 1 der Funktion
+        // field3c_in_10_14 geschieht nichts; sonst beginnt der KI-Zustand 0xf mit der Dauer value in Sekunden (ein
+        // laufender Zustand 0xf bekommt nur die neue Dauer in +0x70). Was dieser Zustand tut, ist nicht belegt; die
+        // Engine kennt für Soldaten keine KI-Zustände, darum bleibt es bei der Meldung.
+        const units::Unit* u = rt_.units.find(unit);
+        if (u && u->alive())
+            log::info("Steuerblock 0x277: Einheit %u KI-Zustand 0xf für %d s (Wirkung nicht belegt)", unit, value);
         return;
     }
     log::debug("Steuerblock 0x%x (Wert %d) an Einheit %u ohne Umsetzung", static_cast<unsigned>(block), value, unit);

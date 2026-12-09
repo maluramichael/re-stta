@@ -213,6 +213,39 @@ TEST("app: Gefecht C1M2 am Loch 2 über die Saaten 1 bis 13") {
     std::printf("    C1M2 Loch 2: mit %d von %u Saaten zerstört, %.1f s\n", destroyed, kSeeds, seconds_since(t0));
 }
 
+TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die Sonderwaffen") {
+    const files::FileSystem fs = game_files();
+    const test_app::QuietLog quiet;
+    std::vector<std::string> commands = script_commands("c1m7-sieg.txt", "(pSSTask=00000001)");
+    REQUIRE(commands.size() > 100);
+    commands.emplace_back("0 team");
+    commands.emplace_back("0 abort");  // bis zum Ende von SS5; der Rest des Wegs zählt hier nicht
+    app::FightSetup setup;
+    setup.level = "C1M7";
+    setup.seed = 1;
+    setup.ticks = 20000;
+    setup.commands = commands;
+    const auto r = app::run_fight(fs, setup);
+    if (!r) test::fail(__FILE__, __LINE__, r.error());
+    REQUIRE(r);
+    // Das Kartenobjekt der Wand (Hook map_structure der Sequenz, in MissionSystems verbunden), nicht nur die
+    // Hilfseinheit der Sequenz: Vorher blieb die Felswand stehen ("Einsturz ohne Kartenobjekt").
+    CHECK(has_line(r->log, "Wand stürzt ein: Export/Pows/collapsing_wall.pow"));
+    CHECK(!has_line(r->log, "Einsturz ohne Kartenobjekt"));
+    // Der Tanker (Typ 25, Panzerung 200) fällt, nachdem die Raketen und Granaten, die der Spieler Schuss für Schuss
+    // befiehlt, die Panzerung abgetragen haben ("Tod: Einheit N (Typ 25) durch Typ ..." ohne die Zeile, in der er
+    // tötet).
+    bool tanker_dead = false;
+    for (const std::string& l : r->log)
+        tanker_dead =
+            tanker_dead || (l.starts_with("Tod: Einheit ") && l.find("(Typ 25) durch Typ") != std::string::npos &&
+                            l.find("(Typ 25) durch Typ") < l.find(" von Einheit "));
+    CHECK(tanker_dead);
+    CHECK(!r->lost);
+    CHECK(r->soldiers_alive >= 6);
+    if (r->lost || !tanker_dead) dump_tail(r->log);
+}
+
 namespace {
 
 // Zeile des Einsatzergebnisses und Hash aus dem Log eines Laufs (Abbruch der Befehle bzw. Ergebniszeile, simhash zum
