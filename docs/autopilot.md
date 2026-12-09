@@ -152,10 +152,10 @@ Es gibt eine brauchbare Komplettlösung: das Walkthrough-PDF der Fan-Seite night
 
 Aufwand: S = unter einem halben Tag eines Agenten, M = bis zwei Tage, L = mehrere Tage oder mehrere Pakete.
 
-1. **ERLEDIGT (715759e, Abschnitt 9)** Routenformat und Leser (`tests/playthrough/NN_name.route`, nur Spielerverben, Test ohne Spieldaten, `gap`-Zeilen, `PLAY_FROM`/`PLAY_TO`, Stand nach jedem Abschnitt speichern und laden). Grundlage für alles Weitere. M.
+1. **ERLEDIGT (d235dc1, Abschnitt 9)** Routenformat und Leser (`tests/playthrough/NN_name.route`, nur Spielerverben, Test ohne Spieldaten, `gap`-Zeilen, `PLAY_FROM`/`PLAY_TO`, Stand nach jedem Abschnitt speichern und laden). Grundlage für alles Weitere. M.
 2. **Informationshilfen ersetzen und zählen:** `waitfor state ...` durch sichtbare Texte und Widgets, Löcher und Ziele per `click world:X,Y` statt `label:N`, Zählstand aus dem Zieltext statt `waitcmd "objectives"`; der Leser zählt, was er nicht ersetzen kann, in den Hilfenzähler. M.
 3. **Wellen-10-Stand integrieren und neu messen** (C1 mit mindestens drei Saaten, C1M7, Gefechtstest `run_fight`): Voraussetzung für Routen jenseits C1M6, läuft bei einem anderen Agenten. L (nicht hier).
-4. **ERLEDIGT (4b84aa2, a974c0b, Abschnitt 10)** Saat-Messung: `-autopilot-seed` (Engine, `tools/autopilot.ps1`, Launcher-Feld), Messwerkzeug für Siege und Hilfen über mehrere Saaten (Handbuch 30). S bis M.
+4. **ERLEDIGT (8f6c146, b093cdd, Abschnitt 10)** Saat-Messung: `-autopilot-seed` (Engine, `tools/autopilot.ps1`, Launcher-Feld), Messwerkzeug für Siege und Hilfen über mehrere Saaten (Handbuch 30). S bis M.
 5. **Kette vom Programmstart:** Test, der den Launcher mit `-play` die Engine starten lässt, dann Hauptmenü, neue Kampagne (Feld `0x19` durch sichtbares Eingabefeld ersetzen), Zug anlegen mit eigener Ausrüstungswahl. M.
 6. **Verben für Spezialaktionen** (Benutzen und Besetzen, Heilen, Minen und Reparatur, Air Strike, Nuke und Nova-Bombe, MISt-Snipe und Tarnung, Beacons, Transportstein, Aufnehmen) als Spielerbefehle in `mission/commands.h` und im Autopiloten, jeweils mit der Taste oder dem HUD-Knopf des Spielers. L.
 7. **Ausrüstungsseite prüfen:** `AutoSelect` und Pflichtausrüstung je Einsatz (Fanggewehr C1M5, Flammenwerfer C2M1, Nova-Bomben und MISt in Kapitel 3) gegen die Besprechungen aller Einsätze. M.
