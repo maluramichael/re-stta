@@ -179,6 +179,14 @@ int main(void) {
         check(ui_scale_pick(1024, 768, 0, list, 4) == 1, "auto 1024x768 -> 1");
         check(ui_scale_pick(2560, 1440, 1, list, 4) == 1, "fest 1");
         check(ui_scale_pick(3840, 2160, 2, list, 4) == 2, "fest 2 (1920x1080)");
+        /* #3787: 3440x1440 (21:9) hat nur 16:9-Modi; 2x und 3x ergaben früher 1 (1720x720 nicht gelistet). */
+        check(ui_game_mode(3440, 1440, 2, list, 4) == (1280u << 16 | 720), "3440x1440 fest 2 -> 1280x720");
+        check(ui_game_mode(3440, 1440, 0, list, 4) == (1280u << 16 | 720), "3440x1440 auto -> 1280x720");
+        check(ui_game_mode(3440, 1440, 1, list, 4) == (3440u << 16 | 1440), "3440x1440 fest 1 -> Fenstergröße");
+        check(ui_game_mode(3440, 1440, 3, list, 4) == (1280u << 16 | 720), "3440x1440 fest 3 -> 1280x720 (nächster Modus)");
+        check(ui_game_mode(2560, 1440, 2, list, 4) == (1280u << 16 | 720), "2560x1440 fest 2 unverändert");
+        check(ui_game_mode(3840, 2160, 3, list, 4) == (1280u << 16 | 720), "3840x2160 fest 3 unverändert");
+        check(ui_game_mode(1024, 768, 0, list, 4) == (1024u << 16 | 768), "1024x768 auto -> Fenstergröße");
     }
 
     { /* Zusatztexte (#3355): locale_extract auf einer kleinen PE-Datei, Abschnitt RVA 0x1000 ab Rohoffset 0x200 */

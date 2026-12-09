@@ -967,13 +967,13 @@ static int launcher_save(HWND dlg) {
     DWORD uiscale = (DWORD)SendDlgItemMessageW(dlg, IDC_UISCALE, CB_GETCURSEL, 0, 0);
     DWORD borders = SendDlgItemMessageW(dlg, IDC_BORDERS, CB_GETCURSEL, 0, 0) == 1;
     /* im echten Vollbild Faktor 1: sonst schaltete der Monitor auf die kleinere Spielauflösung um */
-    DWORD scale = dispmode == 2 ? 1 : ui_scale_pick(m >> 16, m & 0xffff, uiscale <= 3 ? uiscale : 0, modes, n_modes);
+    DWORD game = dispmode == 2 ? m : ui_game_mode(m >> 16, m & 0xffff, uiscale <= 3 ? uiscale : 0, modes, n_modes);
     struct bts_value v[16];
     wchar_t s[80];
     HKEY k;
     int n = 0;
-    bts_add(v, &n, BTS_PREFS, L"Width", (m >> 16) / scale, NULL);
-    bts_add(v, &n, BTS_PREFS, L"Height", (m & 0xffff) / scale, NULL);
+    bts_add(v, &n, BTS_PREFS, L"Width", game >> 16, NULL);
+    bts_add(v, &n, BTS_PREFS, L"Height", game & 0xffff, NULL);
     bts_add(v, &n, BTS_PREFS, L"BPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"TBPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"Full Screen", dispmode == 2, NULL);
