@@ -20,6 +20,13 @@ using restta::platform::Key;
 
 namespace {
 
+// Benannte Wahrheitswerte an den Aufrufen (code/03).
+constexpr bool kSilent = false;      // showcase_input: ohne Ton
+constexpr bool kSound = true;        // showcase_input: mit Ton
+constexpr bool kHeld = true;         // text: gehaltene Taste (Wiederholung)
+constexpr bool kForeground = false;  // start_window_*: kein Hintergrundmodus
+constexpr bool kBackground = true;   // start_window_*: Hintergrundmodus
+
 CommandLine parse(std::vector<std::string_view> args) {
     return restta::app::parse_command_line(std::span<const std::string_view>(args));
 }
@@ -101,40 +108,40 @@ TEST("app: Schaufenster, Pause ab dem Ende des Zeichnens") {
 
 TEST("app: Schaufenster, echte Eingaben ändern den Lauf nicht") {
     // Esc und Schließen beenden; Fokus und Größe gehen durch, sonst stimmt die Anzeige nicht.
-    CHECK(restta::app::showcase_input(key_down(Key::Escape), false) == ShowcaseInput::Quit);
-    CHECK(restta::app::showcase_input(key_down(Key::Escape), true) == ShowcaseInput::Quit);
+    CHECK(restta::app::showcase_input(key_down(Key::Escape), kSilent) == ShowcaseInput::Quit);
+    CHECK(restta::app::showcase_input(key_down(Key::Escape), kSound) == ShowcaseInput::Quit);
     Event quit;
     quit.type = EventType::Quit;
-    CHECK(restta::app::showcase_input(quit, false) == ShowcaseInput::Pass);
+    CHECK(restta::app::showcase_input(quit, kSilent) == ShowcaseInput::Pass);
     for (const EventType t : {EventType::FocusGained, EventType::FocusLost, EventType::Resized}) {
         Event e;
         e.type = t;
-        CHECK(restta::app::showcase_input(e, false) == ShowcaseInput::Pass);
+        CHECK(restta::app::showcase_input(e, kSilent) == ShowcaseInput::Pass);
     }
     // Maus, Rad, Rohbewegung, Alt+Enter, andere Tasten und Text fallen weg.
     for (const EventType t : {EventType::MouseMove, EventType::MouseDown, EventType::MouseUp, EventType::MouseWheel,
                               EventType::MouseDelta, EventType::DisplayToggle, EventType::KeyUp}) {
         Event e;
         e.type = t;
-        CHECK(restta::app::showcase_input(e, false) == ShowcaseInput::Drop);
+        CHECK(restta::app::showcase_input(e, kSilent) == ShowcaseInput::Drop);
     }
     for (const Key k : {Key::Enter, Key::Space, Key::F10, Key::A, Key::D1})
-        CHECK(restta::app::showcase_input(key_down(k), false) == ShowcaseInput::Drop);
-    CHECK(restta::app::showcase_input(text('x'), false) == ShowcaseInput::Drop);
+        CHECK(restta::app::showcase_input(key_down(k), kSilent) == ShowcaseInput::Drop);
+    CHECK(restta::app::showcase_input(text('x'), kSilent) == ShowcaseInput::Drop);
 }
 
 TEST("app: Schaufenster, Tempotasten zählen den Druck, nicht die Wiederholung, und nicht mit Ton") {
     using restta::app::showcase_input;
-    CHECK(showcase_input(text('+'), false) == ShowcaseInput::Faster);
-    CHECK(showcase_input(text('-'), false) == ShowcaseInput::Slower);
-    CHECK(showcase_input(text('+', true), false) == ShowcaseInput::Drop);  // gehaltene Taste springt nicht
-    CHECK(showcase_input(text('-', true), false) == ShowcaseInput::Drop);
-    CHECK(showcase_input(text('+'), true) == ShowcaseInput::Drop);  // mit Ton keine Tempotasten
-    CHECK(showcase_input(text('-'), true) == ShowcaseInput::Drop);
+    CHECK(showcase_input(text('+'), kSilent) == ShowcaseInput::Faster);
+    CHECK(showcase_input(text('-'), kSilent) == ShowcaseInput::Slower);
+    CHECK(showcase_input(text('+', kHeld), kSilent) == ShowcaseInput::Drop);  // gehaltene Taste springt nicht
+    CHECK(showcase_input(text('-', kHeld), kSilent) == ShowcaseInput::Drop);
+    CHECK(showcase_input(text('+'), kSound) == ShowcaseInput::Drop);  // mit Ton keine Tempotasten
+    CHECK(showcase_input(text('-'), kSound) == ShowcaseInput::Drop);
     // Ziffernblock und Hauptblock schicken dasselbe Zeichen, die Tasten selbst bleiben ohne Wirkung (sonst zählte ein
     // Druck doppelt).
     for (const Key k : {Key::KpPlus, Key::KpMinus, Key::Minus, Key::Equals})
-        CHECK(showcase_input(key_down(k), false) == ShowcaseInput::Drop);
+        CHECK(showcase_input(key_down(k), kSilent) == ShowcaseInput::Drop);
 
     Showcase sc({.sound = false, .hold = false, .speed = 4});
     CHECK_EQ(sc.on_input(ShowcaseInput::Faster).value_or(-1), 8);
@@ -234,7 +241,7 @@ TEST("app: Schaufenster, Fenster genau auf der Kachel, ohne Fokus, nie Vollbild"
     const restta::config::DisplaySettings d;
     const CommandLine cl =
         parse({"--showcase", "--showcase-window", "-1920,40,960,540", "--fullscreen", "--mode", "fullscreen"});
-    const restta::platform::WindowConfig wc = start_window_config(d, cl, false);
+    const restta::platform::WindowConfig wc = start_window_config(d, cl, kForeground);
     CHECK(wc.placed);
     CHECK_EQ(wc.x, -1920);
     CHECK_EQ(wc.y, 40);
@@ -243,16 +250,16 @@ TEST("app: Schaufenster, Fenster genau auf der Kachel, ohne Fokus, nie Vollbild"
     CHECK(!wc.activate);  // nimmt keinen Fokus; damit sind Alt+Enter und jeder Wechsel in den Vollbildmodus aus
     CHECK(wc.visible);
     CHECK(!wc.fullscreen);
-    CHECK(start_window_mode(d, cl, false) == restta::platform::WindowMode::Windowed);  // auch mit --fullscreen
+    CHECK(start_window_mode(d, cl, kForeground) == restta::platform::WindowMode::Windowed);  // auch mit --fullscreen
     // Ohne Kachel gilt die Vorgabe, ohne -showcase bleibt alles beim Alten (kein Platz, Aktivierung wie bisher).
-    const restta::platform::WindowConfig fallback = start_window_config(d, parse({"-showcase"}), false);
+    const restta::platform::WindowConfig fallback = start_window_config(d, parse({"-showcase"}), kForeground);
     CHECK(fallback.placed);
     CHECK_EQ(fallback.outer_width, restta::app::kDefaultShowcaseWindow.width);
-    const restta::platform::WindowConfig plain = start_window_config(d, parse({}), false);
+    const restta::platform::WindowConfig plain = start_window_config(d, parse({}), kForeground);
     CHECK(!plain.placed);
     CHECK(plain.activate);
     // Der Hintergrundmodus (Testläufe) geht vor: hinten, ohne Kachel.
-    const restta::platform::WindowConfig bg = start_window_config(d, cl, true);
+    const restta::platform::WindowConfig bg = start_window_config(d, cl, kBackground);
     CHECK(!bg.placed);
     CHECK(!bg.activate);
     // -showcase zusammen mit --headless ist ein Fehler, jeder Schalter allein nicht.
