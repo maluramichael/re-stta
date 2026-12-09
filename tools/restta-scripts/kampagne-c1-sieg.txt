@@ -1443,130 +1443,886 @@ wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 524.0,57.0
-wait 148
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 524.0,57.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 516.0,77.0
-wait 137
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 516.0,77.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 498.0,94.0
-wait 153
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 498.0,94.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 484.0,120.5
-wait 179
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 15
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 484.0,120.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 492.0,139.0
-wait 130
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 492.0,139.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 497.0,155.0
-wait 113
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 497.0,155.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 506.5,170.0
-wait 118
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 506.5,170.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 503.0,201.5
-wait 188
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 503.0,201.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 490.0,218.0
-wait 135
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 490.0,218.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 470.0,229.0
-wait 144
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 470.0,229.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 455.5,220.5
-wait 114
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 455.5,220.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 425.0,217.0
-wait 183
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 425.0,217.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 409.0,222.0
-wait 113
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 409.0,222.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 385.0,218.5
-wait 151
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 385.0,218.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 361.0,215.0
-wait 151
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 361.0,215.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 334.0,200.0
-wait 184
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 334.0,200.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 307.0,185.0
-wait 184
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 307.0,185.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 286.3,172.0
-wait 152
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 286.3,172.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 265.7,159.0
-wait 152
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 265.7,159.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 245.0,146.0
-wait 152
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 245.0,146.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 227.5,125.5
-wait 164
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 227.5,125.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 210.0,105.0
-wait 164
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 210.0,105.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 194.0,107.5
-wait 110
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 194.0,107.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 178.0,110.0
-wait 110
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 178.0,110.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 162.5,120.0
-wait 122
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 162.5,120.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 147.0,130.0
-wait 122
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 147.0,130.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 135.0,146.5
-wait 132
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 135.0,146.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 123.0,163.0
-wait 132
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 123.0,163.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor log "C1M7: Play SS1 dialogue" 3000
 team
 shot welle9-c1m7-ss1.png
@@ -1574,52 +2330,376 @@ shot welle9-c1m7-ss1.png
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 113.5,187.0
-wait 159
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 113.5,187.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 104.0,211.0
-wait 159
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 104.0,211.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 118.0,231.0
-wait 152
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 118.0,231.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 132.0,251.0
-wait 152
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 132.0,251.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 145.0,269.0
-wait 141
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 145.0,269.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 158.0,287.0
-wait 141
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 158.0,287.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 168.0,311.5
-wait 162
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 168.0,311.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 178.0,336.0
-wait 162
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 178.0,336.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 190.0,354.0
-wait 138
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 190.0,354.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 202.0,372.0
-wait 138
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 202.0,372.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 212.5,392.0
-wait 142
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 212.5,392.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 223.0,412.0
-wait 142
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 223.0,412.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor log "End dialog C1M7_Dialogue_SS2" 3000
 objectives
 shot welle9-c1m7-ss2.png
@@ -1630,107 +2710,740 @@ wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 223.0,428.5
-wait 112
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 223.0,428.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 236.0,457.0
-wait 186
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 236.0,457.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 244.0,479.0
-wait 147
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 244.0,479.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 255.0,505.0
-wait 171
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 15
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 255.0,505.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 263.0,520.5
-wait 117
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 263.0,520.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 271.0,536.0
-wait 117
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 271.0,536.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 290.5,550.5
-wait 151
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 290.5,550.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 310.0,565.0
-wait 151
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 310.0,565.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 331.0,564.0
-wait 135
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 331.0,564.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 352.0,563.0
-wait 135
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 352.0,563.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 375.0,549.5
-wait 163
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 375.0,549.5
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 398.0,536.0
-wait 163
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 14
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 398.0,536.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 414.5,526.0
-wait 126
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 414.5,526.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 431.0,516.0
-wait 126
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 12
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 431.0,516.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 452.0,506.0
-wait 146
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 452.0,506.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 469.0,481.0
-wait 181
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 469.0,481.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 wait 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 490.0,492.0
-wait 148
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 13
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 490.0,492.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 505.5,501.0
-wait 119
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 505.5,501.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 521.0,510.0
-wait 119
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 11
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 521.0,510.0
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor log "Tanker triggered" 3000
 team
 shot welle9-c1m7-ss5.png
+# Der Tanker (Typ 25, Panzerung 200) fällt nur durch die Raketenwerfer und den Granatwerfer (Sonderwaffen): sie
+# feuern bei Soldaten nur auf Befehl und nur einen Schuss je Befehl (unit_command_update_424f70), der Spieler klickt
+# den Tanker also immer wieder an, bis er fällt.
+repeat 25
+  if cmd "nearest bug 90" "typ: 25"
+    select special
+    order attack nearest:fighter
+    wait 40
+  else
+    wait 1
+  end
+end
 
 waitfor log "(pSSTask=00000001)" 3000
 # SS6: Ensign DeSilva befreien.
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 565,542
-wait 263
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 565,542
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 592,473
-wait 347
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 27
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 592,473
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 656,433
-wait 354
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 27
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 656,433
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 727,392
-wait 383
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 29
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select team
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select team
+      order attack nearest:bughole
+      wait 20
+    else
+      select team
+      order move 727,392
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor log "Rescue DeSilva triggered" 3000
 waitfor log "(pSSTask=00000002)" 3000
 team
@@ -1740,91 +3453,685 @@ shot welle9-c1m7-desilva.png
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 725,323
-wait 398
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 30
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 725,323
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 767,296
-wait 243
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 20
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 767,296
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 770,244
-wait 253
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 20
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 770,244
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 801,206
-wait 240
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 19
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 801,206
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 869,197
-wait 323
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 25
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 869,197
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 916,221
-wait 256
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 916,221
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 981,246
-wait 328
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 25
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 981,246
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1038,308
-wait 409
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 31
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1038,308
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1102,353
-wait 365
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 28
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1102,353
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1043,403
-wait 361
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 28
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1043,403
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1009,484
-wait 407
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 31
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1009,484
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 983,538
-wait 287
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 23
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 983,538
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 987,600
-wait 296
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 23
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 987,600
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 990,639
-wait 197
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 17
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 990,639
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 974,722
-wait 392
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 30
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 974,722
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 924,763
-wait 308
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 24
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 924,763
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 902,786
-wait 166
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 15
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 902,786
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 869,856
-wait 361
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 28
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 869,856
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 916,908
-wait 330
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 25
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 916,908
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 892,954
-wait 252
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 20
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 892,954
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 880,1000
-wait 233
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 19
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 880,1000
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 875,1053
-wait 258
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 875,1053
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor log "Spitters attacking Sigma5 triggered" 3000
 objectives
 team
@@ -1833,87 +4140,654 @@ shot welle9-c1m7-ss8.png
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 869,856
-wait 874
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 62
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 869,856
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 796,889
-wait 373
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 28
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 796,889
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 746,903
-wait 252
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 20
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 746,903
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 706,922
-wait 219
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 18
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 706,922
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 672,955
-wait 233
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 19
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 672,955
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 693,1007
-wait 270
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 693,1007
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 681,1042
-wait 188
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 681,1042
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 651,1086
-wait 258
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 651,1086
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 686,1129
-wait 267
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 686,1129
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 736,1171
-wait 309
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 24
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 736,1171
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 794,1216
-wait 350
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 27
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 794,1216
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 829,1227
-wait 187
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 16
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 829,1227
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 829,1225
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 829,1225
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 856,1220
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 856,1220
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 806,1210
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 806,1210
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 835,1203
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 835,1203
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 829,1227
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 829,1227
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 931,1242
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 931,1242
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 948,1236
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 948,1236
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 929,1251
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 929,1251
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 960,1228
-wait 600
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 960,1228
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 team
 objectives
 nearest bug 829,1224
@@ -1928,51 +4802,375 @@ retrieval
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 996,1218
-wait 326
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 25
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 996,1218
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1050,1199
-wait 275
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 22
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1050,1199
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1059,1155
-wait 222
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 18
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1059,1155
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1067,1095
-wait 289
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 23
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1067,1095
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1060,1053
-wait 212
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 18
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1060,1053
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1045,983
-wait 336
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 26
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1045,983
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1001,936
-wait 305
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 24
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1001,936
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1033,899
-wait 239
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 19
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1033,899
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1076,863
-wait 270
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 21
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1076,863
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1149,808
-wait 421
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 32
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1149,808
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1210,827
-wait 303
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 24
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1210,827
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 1271,849
-wait 308
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 24
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+      order move 1271,849
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:85
 order move 1271,849
@@ -2013,43 +5211,313 @@ order move 1271,849
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 801,206
-wait 947
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 67
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 801,206
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 916,221
-wait 587
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 916,221
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1038,308
-wait 732
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 52
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 1038,308
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1102,353
-wait 425
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 32
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 1102,353
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1023,457
-wait 649
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 47
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 1023,457
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 990,639
-wait 882
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 62
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 990,639
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 948,747
-wait 586
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 43
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 948,747
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1033,899
-wait 836
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 59
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 1033,899
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1149,808
-wait 721
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 52
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 1149,808
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1271,849
-wait 641
+repeat 2
+  if cmd "nearest fighter 60" "innerhalb: ja"
+    select special
+    order attack nearest:fighter
+  end
+  wait 15
+end
+repeat 46
+  if cmd "nearest fighter 28" "innerhalb: ja"
+    select unit:97
+    order attack nearest:fighter
+    wait 20
+  else
+    if cmd "nearest bughole 45" "innerhalb: ja"
+      select unit:97
+      order attack nearest:bughole
+      wait 20
+    else
+      select unit:97
+      order move 1271,849
+      if cmd "nearest fighter 60" "innerhalb: ja"
+        select special
+        order attack nearest:fighter
+      end
+      wait 15
+    end
+  end
+end
 team
 retrieval
 objectives
