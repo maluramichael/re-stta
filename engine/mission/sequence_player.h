@@ -108,7 +108,11 @@ public:
     };
 
     // units und events müssen länger leben als der Abspieler. Ohne debug::active() keine Anmeldung von "sequences".
-    SequencePlayer(game::units::UnitList& units, game::EventQueue& events, Loader loader, Hooks hooks = {});
+    SequencePlayer(game::units::UnitList& units, game::EventQueue& events, Loader loader, Hooks hooks);
+    // Ohne Hooks (Vorgabe als eigener Konstruktor: ein Standardargument {} braucht die Vorgaben von Hooks::rng schon
+    // innerhalb der Klasse, das erlaubt der Standard nicht).
+    SequencePlayer(game::units::UnitList& units, game::EventQueue& events, Loader loader)
+        : SequencePlayer(units, events, std::move(loader), Hooks{}) {}
     ~SequencePlayer();
     SequencePlayer(const SequencePlayer&) = delete;
     SequencePlayer& operator=(const SequencePlayer&) = delete;

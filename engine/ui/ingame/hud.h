@@ -199,7 +199,7 @@ struct HudContext {
 // Locale-Text einer Zeile (Engine: game_data::LocaleTable::line), leer ohne.
 using LocaleText = std::function<std::string(int line)>;
 
-class Hud {
+class Hud {  // NOLINT(clang-analyzer-optin.performance.Padding): Gruppen nach Aufgabe statt nach Größe
 public:
     // Blinkdauer der Zielzeile nach 0x72b mit b = 1 (+0x3050 = 1.0 s), in Ticks zu 30 Hz.
     static constexpr int kObjectiveBlinkTicks = 30;

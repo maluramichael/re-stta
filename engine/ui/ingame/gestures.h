@@ -87,7 +87,7 @@ private:
     void right_click(int x, int y, game::units::UnitList& units, mission::CommandSink& commands,
                      game::EventQueue& events);
     void box_select(const RectF& r, bool add, game::units::UnitList& units, game::EventQueue& events);
-    void command(mission::Command cmd, game::units::UnitList& units, mission::CommandSink& commands,
+    void command(const mission::Command& cmd, game::units::UnitList& units, mission::CommandSink& commands,
                  game::EventQueue& events, const char* how);
 
     WorldPicker& picker_;

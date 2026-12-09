@@ -153,7 +153,8 @@ int preset_leader_slot(const PlatoonSoldiers& soldiers) {
         const auto& s = soldiers[static_cast<size_t>(i)];
         if (!s) continue;
         // ORIGINAL: der erste belegte Platz ohne Prüfung auf Rang 6 (0x4affd0: "!best ||").
-        if (best < 0 || (s->rank > soldiers[static_cast<size_t>(best)]->rank && s->rank <= 6)) best = i;
+        const auto& leader = best < 0 ? s : soldiers[static_cast<size_t>(best)];
+        if (best < 0 || (leader && s->rank > leader->rank && s->rank <= 6)) best = i;
     }
     return best;
 }

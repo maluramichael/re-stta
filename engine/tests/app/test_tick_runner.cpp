@@ -51,7 +51,7 @@ struct Rig {
     explicit Rig(double clock_start = 0.0) : clock(clock_start), runner(kernel, frame_timers, ms_timers, clock) {}
 
     // Legt einen Recorder an; Nachrichten landen in log.
-    TaskId recorder(std::function<void(Msg)> on_msg = {}) {
+    TaskId recorder(const std::function<void(Msg)>& on_msg = {}) {
         kernel.register_class(
             0x50,
             [this, on_msg] {

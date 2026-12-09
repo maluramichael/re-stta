@@ -117,7 +117,7 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
     }
 }
 
-void MissionGestures::command(mission::Command cmd, units::UnitList& list, mission::CommandSink& commands,
+void MissionGestures::command(const mission::Command& cmd, units::UnitList& list, mission::CommandSink& commands,
                               game::EventQueue& events, const char* how) {
     if (hud_) {
         HudContext ctx{list, commands, events};

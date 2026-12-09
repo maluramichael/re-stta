@@ -281,8 +281,10 @@ void EngineMovieOutput::draw(ui::Canvas& canvas) const {
     const float w = static_cast<float>(info.width);
     const float h = static_cast<float>(info.height);
     // Mittig im Rahmen, ganzzahlig wie das Rechteck der Kopie (0x10014cb0).
-    const float x = static_cast<float>((static_cast<int>(kScreenW) - info.width) / 2);
-    const float y = static_cast<float>((static_cast<int>(kScreenH) - info.height) / 2);
+    const int left = (static_cast<int>(kScreenW) - info.width) / 2;
+    const int top = (static_cast<int>(kScreenH) - info.height) / 2;
+    const float x = static_cast<float>(left);
+    const float y = static_cast<float>(top);
     canvas.push_clip(ui::RectF::xywh(0, 0, kScreenW, kScreenH));
     canvas.quad(m.texture, ui::RectF::xywh(x, y, w, h), ui::RectF{0, 0, m.u_max, m.v_max}, kWhite);
     canvas.pop_clip();
