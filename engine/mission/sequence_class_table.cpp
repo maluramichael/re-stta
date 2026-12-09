@@ -93,7 +93,7 @@ constexpr std::array<SequenceCommandEntry, 16> kDropShipM = {{
     {"DropShipSetName", 12, A::CreateObject},
     {"DropShipSetNotDestroy", 13, A::NotDestroy},
     {"DropShipSoundOff", 14, A::None},
-    {"DropShipEndGameCreate", 15, A::Unsupported},
+    {"DropShipEndGameCreate", 15, A::CreateObject, -1, 0, "Export/Pows/DropshipEndSeq.pow"},  // 0x584b74
 }};
 
 // Rückholboot, Paartabelle 0x58a810 (14 Einträge). Fälle in entry_72_message_518d70 (Sprungtabelle 0x5195a4):
@@ -254,7 +254,7 @@ constexpr std::array<SequenceCommandEntry, 5> kEndTacF = {{
     {"ETacFCreate", 1, A::CreateModel, -1, 0, "Export/Pows/TacfighterEndSeq.pow"},  // 0x584bb0
     {"ETacFCreateBig", 2, A::CreateModel, -1, 0, kModelTacfighter},
     {"ETacFCreateRV", 3, A::CreateModel, -1, 0, "Export/Pows/CaptureBoat.pow"},  // 0x584b94
-    {"ETacFFade", 4, A::Unsupported},
+    {"ETacFFade", 4, A::Message, -1, 0x1616},  // 0x1616 an das HUD (0x5b7ef0); das Skript ENDGAME blendet aus
 }};
 
 // ---------------------------------------------------------------- Effekte

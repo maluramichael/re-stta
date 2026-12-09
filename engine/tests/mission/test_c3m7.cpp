@@ -188,7 +188,7 @@ TEST("mission: C3M7 Tabellen gegen die Exe") {
     const uint32_t level = 0x596478 + 23 * 200;
     CHECK_EQ(exe.cstring(exe.u32(level + 4)), std::string("C3M7"));
     CHECK_EQ(exe.i32(level + 0x74), v.level_music);
-    // ENDGAME (Klasse 29) ist im Original registriert, nur nicht in tables_register_all_4ed8e0:
+    // ENDGAME (Klasse 29) ist über tables_register_all_51aa30 registriert (nicht in tables_register_all_4ed8e0):
     // tables_register_all_51aa30 ruft table_entry_init_id1d_4ecbf0 mit dem Handler 0x4ecc50 (Endsequenz und Abspann).
     const uint32_t endgame = 0x596478 + 24 * 200;
     CHECK_EQ(exe.cstring(exe.u32(endgame + 4)), std::string("ENDGAME"));

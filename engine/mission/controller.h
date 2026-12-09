@@ -92,6 +92,8 @@ public:
         std::function<std::string(int line)> locale_text;
         // Ergänzung der Vorbereitung von Welle 8 (additiv): Blick der Kamera für ScriptHost::camera_look; leer: ohne.
         std::function<std::optional<CameraLook>()> camera_look;
+        // Ergänzung (#3547, ENDGAME): Pose halten ohne Sperre (ScriptHost::camera_hold); leer: camera_move ohne Dauer.
+        std::function<void(vec3 target, vec3 eye)> camera_hold;
     };
 
     // level, units, events und rng müssen länger leben als die Steuerung (Szene des Einsatzes, architektur.md 6).
@@ -151,6 +153,12 @@ public:
     void play_effect(int effect, std::optional<vec3> position = std::nullopt) override;
     void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) override;
     void camera_release() override;
+    void camera_hold(vec3 target, vec3 eye) override {
+        if (links_.camera_hold)
+            links_.camera_hold(target, eye);
+        else
+            camera_move(target, eye, target, eye, 0.0f);
+    }
     void set_hud_enabled(uint32_t buttons) override;
     void log(std::string_view line) override;
     void finish(MissionOutcome outcome, std::string_view reason) override;

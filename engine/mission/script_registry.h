@@ -43,7 +43,8 @@ inline constexpr int kScriptClassC3M4 = 25;  // table_entry_set_19_4dcc90: Handl
 inline constexpr int kScriptClassC3M5 = 26;  // table_entry_init_id1a_4e05e0: Handler 0x4e0640, 0xac Byte
 inline constexpr int kScriptClassC3M6 = 27;  // table_entry_init_id1b_4e3e80: Handler 0x4e3ee0, 0x2a8 Byte
 inline constexpr int kScriptClassC3M7 = 28;  // table_entry_init_id1c_4e55a0: Handler 0x4e5600, 0x2d4 Byte
-// ENDGAME (Klasse 29) ist im Original nicht registriert (mission/scripts/scripts.h, Kopf).
+// ENDGAME: registriert über tables_register_all_51aa30 (table_entry_init_id1d_4ecbf0: Handler 0x4ecc50, 0x48 Byte).
+inline constexpr int kScriptClassEndgame = 29;
 
 // Neues Skript der Klasse; nullptr, wenn die Klasse nicht registriert ist oder ihre Fabrik (noch) kein Skript liefert
 // (dann eine eigene Logzeile, siehe .cpp; der Einsatz läuft ohne Ziele).

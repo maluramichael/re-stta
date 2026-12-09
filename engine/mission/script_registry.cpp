@@ -42,6 +42,7 @@ constexpr Entry kEntries[] = {
     {kScriptClassC3M5, "C3M5", &scripts::make_c3m5},
     {kScriptClassC3M6, "C3M6", &scripts::make_c3m6},
     {kScriptClassC3M7, "C3M7", &scripts::make_c3m7},
+    {kScriptClassEndgame, "ENDGAME", &scripts::make_endgame},
 };
 // clang-format on
 

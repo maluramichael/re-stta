@@ -67,6 +67,25 @@ inline constexpr std::string_view kSignalCamera = "camera";
 // text = kSignalNodePrefix + Notiz des Knotens ("node:SS4"), a = Kennung des Knotens, pos = Lage des Knotens.
 inline constexpr std::string_view kSignalNodePrefix = "node:";
 
+// Eingehende Marke (ScriptSignal) für Esc im Einsatz: 0x934 an die Mission (Eingabe-Aktion SkipSequence,
+// input/bindings.cpp). Nur das Skript ENDGAME wertet sie aus (Handler 0x4ecc50 Fall 0x934: Abspann abbrechen).
+inline constexpr std::string_view kSignalSkip = "skip";
+
+// Ansicht der Endsequenz (Klasse 0x1d, mission/scripts/endgame.h), die das HUD zeichnet: Blende des Skripts,
+// Namensliste und Schlusstext. Im Original zeichnet der Handler 0x4ecc50 beides in seiner Zeichennachricht (0x10, Art
+// 1) selbst (name_list_draw_4ed240) und blendet über die Blende der Wurzel; hier trägt MissionStatus die Zahlen.
+struct EndView {
+    bool active = false;      // das Skript ENDGAME läuft
+    bool hud_hidden = false;  // HUD aus (send_714 mit 1 je Bild)
+    float fade = 1.0f;        // 1 = Bild voll sichtbar, 0 = schwarz (Blende des Skripts, game/fade.h)
+    bool credits = false;     // Namensliste zeichnen (Schalter 0x10)
+    bool final_text = false;  // Schlusstext (Locale-Zeile 1001) zeichnen (Schalter 0x40)
+    float text_alpha = 0.0f;  // Deckkraft des Schlusstextes 0 bis 1 (+0x24, wächst in 1 s)
+    int group = -1;           // Gruppe der Liste (+0x20)
+    int line = -1;            // oberste Zeile der Gruppe, -1 = Überschrift (+0x28)
+    float scroll = 0.0f;      // Lage der obersten Zeile in Pixeln (+0x40)
+};
+
 // Neue Einheit oder neues Objekt für ein Skript.
 struct SpawnRequest {
     game::units::TypeId type = game::units::kNoType;  // Typkatalog; kNoType mit model: reines Objekt
@@ -102,6 +121,8 @@ struct MissionStatus {
     // Locale-Zeile des Ergebnistexts für die Nachbesprechung (C1M1B 0x276, C1M1C 0x282 und 0x2b0, C1M4 0x2a5, C1M5
     // 0x2b0; im Original send_72b an das HUD bzw. Feld des Zugs), -1 ohne. Gesetzt über ScriptHost::set_result_text.
     int result_line = -1;
+    // Ergänzung (#3547, ENDGAME): Blende, Namensliste und Schlusstext der Endsequenz.
+    EndView end_view;
 };
 
 // Blick der Kamera für Skripte (Ergänzung der Vorbereitung von Welle 8, Wunsch w7-skripte-c1m2: Explosionen und
@@ -143,6 +164,9 @@ public:
     // GameEvent ScriptSignal mit text "camera".
     virtual void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) = 0;
     virtual void camera_release() = 0;  // camera_control_end_4f1bc0
+    // Pose der Kamera halten, ohne die Eingabe zu sperren und ohne Kinobalken (ENDGAME: orbit_camera_update_4ed6e0
+    // setzt die Pose des Kameraknotens je Bild direkt; Esc bleibt frei). Vorgabe: Skriptfahrt ohne Dauer.
+    virtual void camera_hold(vec3 target, vec3 eye) { camera_move(target, eye, target, eye, 0.0f); }
     virtual void set_hud_enabled(uint32_t buttons) = 0;
 
     // ---------------------------------------------------------------- Ablauf

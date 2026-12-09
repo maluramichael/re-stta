@@ -125,8 +125,10 @@ constexpr std::array<StartPlacement, 25> kStarts = {{
     // Push bei 0x50c243. Punkt: "CAM TARG" P0. Blick vermutet (16 a), das Original dreht (0, 1, 0) mit der Drehung von
     // "CAM TARG" (quat_rotate_vec3_53d050).
     {"C3M7", StartKind::ScriptLanding, "", {1109.67f, 1252.96f, 94.23f}, kUp, "launch_v", 0x50c243},
-    // 24 ENDGAME: vermutet. Klasse 0x1d ist nicht registriert (tables_register_all_4ed8e0 endet bei 0x1c), fn_4edb00
-    // legt kein Skript an; es gibt keine Platzierung und keine Skriptsequenz mit Landung. Das Wegnetz hat sieben
+    // 24 ENDGAME: vermutet. Klasse 0x1d (Handler 0x4ecc50, Abspann) steht in tables_register_all_51aa30, nicht in
+    // tables_register_all_4ed8e0; ihre Sequenz endseq.SSE hat keine Landung des Teams, es gibt keine Platzierung und
+    // keinen Beleg für einen Startplatz (das Skript hält das Team an, mission/scripts/endgame.h). Das Wegnetz hat
+    // sieben
     // Knoten (einer Typ 9 mit Notiz "H_1" in 321 m Höhe, sechs Typ 0xe) und keine Region; das Team steht darum
     // nirgends "im Wegnetz". Knoten H_1 (z vom Boden, 18,5 m), damit das Team auf der Karte steht.
     {"ENDGAME", StartKind::NavNode, "H_1", {}, kUp, "launch_v", 0},

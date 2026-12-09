@@ -32,7 +32,8 @@ namespace restta::mission {
 enum class SequenceAction : uint8_t {
     None,             // in der Engine ohne Wirkung (Triebwerke, Spuren, Sprites, Kopfmodus, Debugtext)
     Unsupported,      // im Original mit Wirkung, in der Engine nicht umgesetzt (einmal ins Log)
-    CreateObject,     // Modell der Klasse anlegen bzw. vorhandenes Objekt mit dem Namen aus dem Argument nehmen (0xc19)
+    CreateObject,     // Modell der Klasse (Eintrag text: anderes Modell) anlegen bzw. Objekt mit dem Namen aus dem
+                      // Argument nehmen (0xc19)
     DestroyObject,    // Objekt mit dem Namen aus dem Argument entfernen
     Die,              // Objekt endet (Nachricht 2 an sich selbst)
     NotDestroy,       // Modell am Ende nicht entfernen

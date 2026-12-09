@@ -91,11 +91,13 @@ TEST("mission: Registrierung der Skripte, Klasse 5 ist C1M1A") {
     const auto s = make_script(5);
     REQUIRE(s != nullptr);
     CHECK_EQ(s->name(), std::string_view("C1M1A"));
-    // Klasse ohne Skript (ENDGAME = 29, in Welle 7 nicht geplant): kein Skript, Einsatz ohne Ziele. Die Klassen 6 bis
-    // 14 sind seit der Vorbereitung von Welle 7 eingetragen; ihre Fabriken liefern nullptr, bis das Skript da ist.
-    CHECK(!script_registered(29));
-    CHECK(make_script(29) == nullptr);
-    CHECK(script_name(29).empty());
+    // Klasse ohne Skript (30 ist in tables_register_all_51aa30 und 4ed8e0 nicht eingetragen): kein Skript, Einsatz ohne
+    // Ziele. ENDGAME (29, Handler 0x4ecc50) hat seit #3547 eins.
+    CHECK(!script_registered(30));
+    CHECK(make_script(30) == nullptr);
+    CHECK(script_name(30).empty());
+    CHECK(script_registered(kScriptClassEndgame));
+    CHECK_EQ(script_name(29), std::string_view("ENDGAME"));
 }
 
 TEST("mission: Steuerung lädt das Skript nach der Klasse des Levels") {
@@ -104,8 +106,8 @@ TEST("mission: Steuerung lädt das Skript nach der Klasse des Levels") {
     CHECK(c.load_script());
     CHECK_EQ(c.status().script, std::string("C1M1A"));
     CHECK_EQ(c.status().level, std::string("C1M1A"));
-    // Seit Welle 7 hat C1M1D (Klasse 8) ein Skript; ENDGAME (Klasse 29) hat keins.
-    LevelEntry other{29, "ENDGAME"};
+    // Eine Klasse ohne Skript (30): Einsatz ohne Ziele.
+    LevelEntry other{30, "NOSCRIPT"};
     MissionController d(other, f.units, f.events, f.rng, f.links());
     CHECK(!d.load_script());
     CHECK(d.script() == nullptr);

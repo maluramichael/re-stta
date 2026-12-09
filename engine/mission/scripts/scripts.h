@@ -13,10 +13,11 @@
 // mission/scripts/c2m1.cpp bis c3m7.cpp:
 //   make_c2m1 bis make_c2m7   mission/scripts/c2m*.cpp   w9-skripte-c2
 //   make_c3m1 bis make_c3m7   mission/scripts/c3m*.cpp   w9-skripte-c3
-// ENDGAME (Leveltabelle +0x00 = 29 = 0x1d) hat im Original kein Skript: tables_register_all_4ed8e0 trägt nach Klasse 4
-// und drei Klassen der Oberfläche (register_entry_34_52b990, table_entry_register_35_530d20, register_entry_33_52ca20)
-// nur die Skriptklassen 5 bis 0x1c ein (letzte table_entry_init_id1c_4e55a0); fn_4edb00 findet Klasse 0x1d nicht und
-// schickt 0x926 mit 1 (Befund der Vorbereitung von Welle 9, architektur.md 16).
+// ENDGAME (Leveltabelle +0x00 = 29 = 0x1d) ist über tables_register_all_51aa30 (nicht tables_register_all_4ed8e0)
+// registriert (table_entry_init_id1d_4ecbf0, Handler 0x4ecc50): die Endsequenz und der Abspann,
+// mission/scripts/endgame.h
+// (#3547). Die frühere Annahme "nicht registriert, fn_4edb00 schickt 0x926" war falsch: fn_4edb00 sucht die Klasse in
+// derselben 500er-Tabelle und findet sie.
 #pragma once
 
 #include "mission/script.h"
@@ -48,5 +49,6 @@ std::unique_ptr<MissionScript> make_c3m4();
 std::unique_ptr<MissionScript> make_c3m5();
 std::unique_ptr<MissionScript> make_c3m6();
 std::unique_ptr<MissionScript> make_c3m7();
+std::unique_ptr<MissionScript> make_endgame();  // Klasse 29, endgame.h
 
 }  // namespace restta::mission::scripts

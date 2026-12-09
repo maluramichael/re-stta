@@ -857,14 +857,14 @@ struct SequencePlayer::Impl {
     }
 
     // 0xc19 der Schiffsklassen: Objekt mit dem Namen suchen oder das Modell der Klasse anlegen.
-    void create_model(Seq& s, size_t ci, Object& o, const std::string& name) {
+    void create_model(Seq& s, size_t ci, Object& o, const std::string& name, std::string_view model = {}) {
         if (name.empty()) return;
         if (const units::Unit* u = units.find_label(name)) {
             o.unit = u->id;
             return;
         }
         SpawnRequest req;
-        req.model = std::string(o.cls->model);
+        req.model = std::string(model.empty() ? o.cls->model : model);  // model: Eintrag der Tabelle (EndGameCreate)
         req.side = units::Side::Computer;
         req.position = s.comps[ci].pos;
         req.yaw = component_yaw(s, ci);
@@ -897,7 +897,7 @@ struct SequencePlayer::Impl {
                      "Sequenz: " + o.cls_name + " " + cmd_name + " nicht umgesetzt");
                 break;
             case SequenceAction::CreateObject:
-                create_model(s, ci, o, first_word(value));
+                create_model(s, ci, o, first_word(value), e.text);
                 break;
             case SequenceAction::DestroyObject: {
                 const units::UnitId id = find_model(s, first_word(value));
