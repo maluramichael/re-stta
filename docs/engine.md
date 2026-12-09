@@ -1443,6 +1443,44 @@ Die übrigen Funde liegen in Paketen: Anhalten ohne Sichtprüfung und `kSightBod
 - `restta --frames 60 --background --nosound`: Exit 0, keine Fehlerzeile. Abnahmeskripte siehe Probelauf.
 - Trockenbau aller 11 `RESTTA_ONLY`-Ausdrücke aus `work/welle10.json` (je `build/probe-<paket>`, danach gelöscht; `w10-gefecht-test` baut aus dem Abzug wie der volle Build): 11 von 11 ohne Warnung, `restta_tests` ohne und mit Daten grün. Dabei ergänzt: `w10-c1-skripte` baut `mission/bugholes.cpp` und `ai/bug_ai.cpp` mit (`test_c1m2` nutzt die Wanzenlöcher), `w10-hud` und `w10-zeitquelle` bauen `game/units/preset_table.cpp` mit (Gesichtertabelle; gehört `w10-frontend`), `w10-hud` dazu `ui/debug_ui.cpp` und `mission/scripts/c1m1a_table.cpp`, `w10-sequenzen` die Soldatenteile von `game/units`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft außer diesen Ausnahmen eine Datei eines anderen Pakets, jeder trifft eigene Dateien.
 
+## Welle 10 Integration (9.12.)
+
+Der abgebrochene Stand `engine-welle10-wip` (Spitzen-Diff, 186 Dateien, ohne gemeinsamen Vorfahren mit `master`) ist paketweise auf `master` übernommen, je Paket gebaut, getestet und als eigener Commit. Branch `w10-integration`. Der Zweig selbst wird nie gemergt. Dabei Karte #3472 (Zeitquelle, Handbuch 28) abgeschlossen.
+
+| Paket (WIP) | Inhalt | Stand |
+|---|---|---|
+| `w10-zeitquelle` | `TickRunner` besitzt die `TimeSource`, `MissionAudio` und `EngineMovieOutput` richten sich bei Sprüngen neu aus, Debug `time`, Sprung am Ende des Zeitraffers | übernommen und in der Engine verbunden (Film, Ton des Einsatzes, Szenenwechsel beim Anlegen der Einsatzszene) |
+| `w10-gefecht-original` | Angriffstakt der Bugs, Spucke, Niederschlag und Zucken, Sichtlinie gegen Modelldreiecke (`hit_volume`), Anhalten mit freier Sicht | übernommen; `WeaponSystem::set_bodies` im WIP-Stand nirgends gerufen, jetzt in `MissionSystems` verbunden |
+| `w10-kapitel23` (Nova-Bombe) | `game/nova_bomb`, Ereignis `NovaBomb` | übernommen, Leser in den Skripten (C3M1, C3M7) wie im WIP |
+| Wegnetz, Wecken, Wanzenlöcher | Hinderniskugeln, Bodenhöhe nach Objekten, `WakeSystem`, Wanzenlöcher nach Datei-id | übernommen |
+| `w10-hud-zug`, `w10-frontend` | Leiste für geweckte und angeschlossene Einheiten, Gesichter, Namen der Reservisten, Skalierung | übernommen (Konflikt in `preset_table.h` war nur der von clang-format umbrochene Kommentar) |
+| `w10-sequenzen-rest` | Wandeinsturz, Klassentabelle, Spieler | übernommen |
+| Kapitelskripte | `chapter_script` statt `c2m_common` und `c3m_common`, Ereignisse statt Marken, C3M3 und C3M7 | übernommen |
+| `w10-gefecht-test` | `app::run_fight`: Einsatz mit allen Systemen ohne Fenster in `restta_tests` | übernommen |
+| Abnahmeskripte | Gefechte (Hopper, Krieger, Spucker), C2M1 bis C2M3, Anpassungen C1M2 bis C1M5, Kampagne C1 | übernommen, `c1m6-sieg.txt` bleibt auf dem Stand von `master` (siehe unten) |
+
+Nicht im WIP-Stand und darum offen: `w10-c1m7` (Spucker um Sigma 5, Gehirn bergen), Leser der Ereignisse `SequenceAttach`, `SequenceDetach`, `UnitControl` 0x277 für Owen (C1M6) und der Ersatz der alten Marken (Abspieler und Wanzenlöcher lesen noch beide Wege), echtes Wecken (`w10-wecken`, `WakeSystem` mit Regeln).
+
+### Zeitquelle und Handbuch 28 (Karte #3472)
+
+- Eine Zeitquelle: `restta::TimeSource` (`core/time_source.h`) auf `re::Timeline` aus `common/`. Doppelter Code ist vermieden: Zählung, Sekunden und Sprung samt Grund laufen in `re::Timeline` (`TimeSource::jump` reicht den Grund als `re::Jump` weiter). Eine eigene Zuhörerliste und `app::JumpSubscription` bleiben, weil die Liste der Timeline kein Abmelden im Rückruf verträgt (Test "erlaubt Abmelden im eigenen Rückruf") und die Rückrufe `TimeSource` und `JumpReason` brauchen; die Zuhörer der Timeline bleiben ungenutzt.
+- Eine Stelle für Sprünge: Szenenwechsel (Anlegen der Einsatzszene in `Engine`), Abbruch eines Films und Ende des Zeitraffers rufen `TimeSource::jump`. Wer eine Position führt (Musik und Sprechkopf in `MissionAudio`, Film in `EngineMovieOutput`), meldet sich an. Ein Laden von Spielständen gibt es in der Engine noch nicht; der Test (b) ruft den Sprung `Load` direkt.
+- Pflichttests in `engine/tests/app/test_time_sync.cpp` (ohne Spieldaten, ohne Fenster, mit Ton-Doppel, das in echter Zeit spielt; der Sample-Wert ist die Nummer des Frames, die Tests zählen ihre echten Vergleiche): (a) nach dem Überspringen, (b) nach dem Laden, (c) nach dem Szenenwechsel, (d) im Spieltakt über 10 Minuten Spielzeit ohne Drift, (e) im Zeitraffer (`--speed 8` und 0). Dazu: Überspringen mitten im Tick ändert die Logik nicht, bei stehender Welt läuft die Sprache nicht davon, Filmzeit folgt den Ticks. Der Takt des Spiels ist fest 30 Hz; 50 und 60 Hz sind im Playbook für `re::Timeline` getestet.
+
+### Prüfung
+
+- Bau (Ninja, Release, Win32, `/W4 /WX`, alle Ziele): 0 Warnungen, 0 Fehler. `restta_tests` ohne Spieldaten 1593 ok, 266 übersprungen; mit `RESTTA_DATA` 1858 ok, 1 übersprungen, 0 Fehler (vor der Integration auf `master` 1481 ohne Daten). Die fünf Pflichttests der Zeitquelle stehen im Lauf und sind grün (dazu weitere Fälle in `test_time_sync.cpp`, `test_tick_runner.cpp` und `test_speed.cpp` für Mitten-im-Tick, Stillstand, Film, Schleife und Zeitraffer).
+- `tools/check.ps1`: Format ok, `restta_tests` unter ASan ohne Spieldaten ok (1593 ok). clang-tidy: die Funde der Welle-10-Dateien sind behoben; es bleiben zwei Funde in Dateien, die nicht zu dieser Integration gehören und beim Anfassen von `engine.cpp` mitgeprüft werden: Padding von `Engine` (`app/engine.h`) und `unchecked optional` in `app/internal_menu.h:36`.
+- `tools/sauber.py --gate`: **rot**, 137 Regeln schlechter als `.sauber-basis.json` (Sauber-Basis nicht angefasst). Der WIP-Stand hält die Regeln nicht ein: 18 Trennlinien (`sauber-banner`), 14 Dateien mit bool-Literalen am Aufruf (überwiegend Tests, `test_obstacles`, `test_preset_table`), 28 zu lange Funktionen, 13 `const`, 10 Methoden zu `static`, 9 Sonderfunktionen, 9 Zeiten als `float` (`weapon_table.h`, `chapter_script.h`, `c2m_helpers.*`), 8 zu lange Dateien, 7 Doppelungen und Kleinkram. Der Pre-Push-Hook lässt `w10-integration` erst nach dem Abbau durch (Liste je Datei und Regel mit `uv run --no-project python -I tools/sauber.py --gate`). Auch drei Dateien des Internen Menüs (`internal_menu.*`, `test_internal_menu.cpp`) liegen über der Basis, sie gehören nicht zu dieser Integration.
+- Abnahmeskripte kopflos (`--headless --nosound`, Saat 1): `c1m2-sieg`, `c1m3-sieg`, `c1m4-sieg`, `c1m5-sieg`, `c1m6-sieg` (Stand von `master`), `gefecht-hopper`, `gefecht-krieger` Exit 0; `kampagne-c1-sieg` (Saat 5) bis C1M6.
+
+### Befunde der Integration
+
+- `c1m6-sieg.txt` aus dem WIP-Stand (`order behaviour aggressive` von Anfang an) scheitert in dieser Integration beim Warten auf `C1M6 Changed State [17]` (Halten bei SS3, 9000 Bilder), das Skript von `master` gewinnt C1M6 (Saat 1). Ursache nicht geklärt (ohne die Körper aus den Modellen ebenso); das alte Skript bleibt.
+- C1M7: `c1m7-sieg.txt` gewinnt weder auf `master` (Zeile 499, `Haul the brain away`) noch hier. Mit dem Gefecht nach dem Original (`895d7c9`) bricht es früher ab (Zeile 404, `Spitters attacking Sigma5 triggered`), mit Wegnetz und Wecken noch früher (Zeile 388, `eingabe_frei` kommt nicht). Das Skript ist auf das schwächere Gefecht von Welle 9 geschrieben, `w10-c1m7` fehlt im WIP. Kampagne C1 mit Saat 5: C1M2 bis C1M6 gewonnen, Speichern und Laden nach C1M3, C1M7 offen.
+- `c2m1-sieg.txt` bis `c2m3-sieg.txt` laufen nicht durch (C2M3: Befehl `team` unbekannt, C2M1: `lebend: 13` nie erreicht, C2M2: Ziel 3). Sie sind im WIP ungeprüft.
+- Gefechtsskripte `gefecht-hopper.txt` (C1M5) und `gefecht-krieger.txt` (C1M2) laufen durch; `gefecht-spucker.txt` scheitert in C1M7 wie `c1m7-sieg.txt`.
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -1468,6 +1506,7 @@ Die übrigen Funde liegen in Paketen: Anhalten ohne Sichtprüfung und `kSightBod
 - 6.12.: Vorbereitung Welle 9 (Abschnitt oben): Ziel Meilenstein 7 und Stufe 8 "C1 durchspielbar", Speed-Modus (Zeitraffer, kopflos, Bild an Tick, fester Trupp, Schnappschuss als Wiederholung, Autopilot, `simhash`), Anzeige und Hintergrundmodus nach dem Playbook, Launcher, `common/` aus dem Playbook, Skriptklassen 15 bis 28, Schadensmeldung und aktive Waffe an der Einheit; Header eingefroren und mit Platzhaltern in der Engine verbunden, Entscheidungen 13.41 bis 13.50 entschieden (Delegation 06.12.2026), Befunde aus Welle 8 in architektur.md 16, Aufträge `work/welle9.json` (17 Pakete). Nächster Schritt: Welle 9.
 - 7.12.: Welle 9 integriert: alle 17 Pakete verbunden (Abschnitt Welle 9), Gefecht im Lauf repariert (Anhalten mit Drehen, Anmarsch beim Angriff, Munitionsdepot, Strukturen halten nicht an), Waffenwahl, Bodenhöhe unter der Decke, Kostenklasse 0x20, Saat auch für die neue Kampagne. **Meilenstein 7 erreicht**: C1M2 per `--script` ohne Cheats gewonnen (Logmarke, `shot`, `inplay.plt`, Besprechung C1M3), Durchlauf 25 von 25, Meilenstein 5 und 6 erneut. Stufe 8 bis C1M6: vom Hauptmenü neue Kampagne, C1M2 bis C1M6 nacheinander gewonnen, Speichern und Laden nach C1M3; C1M7 offen (Spucker um Sigma 5, Munition). Voller Build ohne Warnung, `restta_tests` 1711 ok mit `RESTTA_DATA` (1473 ok, 238 übersprungen ohne), `check_xp.py` XP ok für 16 Exes, `check-names` ok. Entscheidungen 13.59 bis 13.67 entschieden (Delegation 06.12.2026). Nächster Schritt: Architektur-Schritt und Welle 10 (Vorschlag oben).
 - 7.12.: Vorbereitung Welle 10 (Abschnitt oben): Ziel Stufe 8 vollständig (C1M7) mit einem Gefecht nahe am Original, alle Funde des Code-Audits nach Welle 9, sichtbare Fehler, Zeitquelle (Karte 3472). Use-after-free beim Abbau behoben, Besitz der Ansicht (`mission/view_lock.h`) für Sequenz- und Skriptkamera, eigene Ereignisarten statt Marken je Level (`UnitControl` und `HudSpecialMode` schon verbunden), `WakeSystem` und `run_fight` als Platzhalter verbunden, `TimeSource` eingefroren; Entscheidungen 13.73 bis 13.80 entschieden (Delegation 06.12.2026), Befunde aus Welle 9 in architektur.md 16, Aufträge `work/welle10.json` (12 Pakete). Nächster Schritt: Welle 10.
+- 9.12.: Welle 10 integriert (Abschnitt Welle 10 Integration, Branch `w10-integration`): Zeitquelle in Schleife, Ton und Film (Karte #3472, fünf Pflichttests), Gefecht nach dem Original, Nova-Bombe, Wegnetz und Wecken, Zugleiste, Sequenzen, Kapitelskripte, `run_fight`; C1M7 und C2 offen, Sauber-Gate rot.
 
 ## Internes Menü (#3799, Handbuch 37)
 
