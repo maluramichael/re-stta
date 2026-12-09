@@ -676,10 +676,20 @@ TEST("mission: alle 25 Einsätze legen ihre Einheiten an, Zahl je Typ (Daten)") 
         }
         CHECK_EQ(static_cast<int>(list.size()), sum);
         CHECK_EQ(r.total(), sum);
-        // Jede Einheit liegt auf dem Boden, wo es einen gibt, und lebt (auch Twin50/80 und Spezialisten, units.cpp).
+        // Bauwerke der Platzierung stehen auf der Höhe der Zeile (Schneehügel von C2M1, Brüstungen auf Objekten).
+        std::map<units::UnitId, float> placed_z;
+        for (const auto& [index, id] : r.placement_units) {
+            const float z = m.files->placement->units[index].position.z;
+            if (z != 0.0f) placed_z[id] = z;
+        }
+        // Jede übrige Einheit liegt auf dem Boden, wo es einen gibt, und lebt (auch Twin50/80 und Spezialisten).
         list.for_each([&](const units::Unit& u) {
             const std::optional<float> g = field.height_at(u.position.x, u.position.y);
-            if (g) CHECK_NEAR(u.position.z, *g, 1e-4);
+            const auto fixed = placed_z.find(u.id);
+            if (fixed != placed_z.end() && u.kind == units::UnitKind::Structure)
+                CHECK_NEAR(u.position.z, fixed->second, 1e-4);
+            else if (g)
+                CHECK_NEAR(u.position.z, *g, 1e-4);
             if (!(u.health > 0.0f))
                 CHECK_EQ(name + " ohne Gesundheit: " + std::string(catalog().name_of(u.type)), std::string());
         });

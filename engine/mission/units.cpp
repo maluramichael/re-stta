@@ -226,6 +226,10 @@ int spawn_placement(UnitList& units, const SpawnContext& ctx, SpawnReport* repor
         const TypeId type = static_cast<TypeId>(pu.type);
         Unit u = make_unit(type, side_from_mask(pu.owner_mask), pu.position,
                            yaw_from_direction(placement_facing(pu.facing)), ctx);
+        // Bauwerke behalten die Höhe der Platzierung (der Editor setzt sie auf den Boden an ihrer Stelle): Die
+        // Bodenhöhe mit Kartenobjekten läge bei einem Schneehügel auf dem Hügel selbst, 7 bis 10 m über der Marke,
+        // die C2M1 im Abstand von 5 m erwartet (0x573bb8, vec3_distance_53c990). Ohne Höhe (0) gilt der Boden.
+        if (u.kind == UnitKind::Structure && pu.position.z != 0.0f) u.place(pu.position, u.yaw);
         if (const MissionDataFile* df = data_file_of(files, pu)) {
             const UnitData& d = df->unit;
             if (d.label) u.label = *d.label;
