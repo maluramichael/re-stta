@@ -26,6 +26,9 @@ namespace {
 namespace units = game::units;
 namespace ingame = ui::ingame;
 
+constexpr bool kIntegerScale = true;  // Maßstab nur in ganzen Stufen
+constexpr bool kFreeScale = false;    // beliebiger Maßstab
+
 constexpr std::string_view kHudB2d =
     "; Blue Tongue 2D file\r\n"
     "[T0]\r\nF=\".\\a.ppm\"\r\nUId=1\r\n"
@@ -151,8 +154,8 @@ TEST("ui: ingame HUD Maßstab: re::fit gegen 1024x768, nie unter 1, nichts abges
         CHECK_NEAR(f.width * f.factor, s.w, 1e-2);
         CHECK_NEAR(f.height * f.factor, s.h, 1e-2);
     }
-    CHECK_NEAR(ingame::hud_scale(2560, 1440, false).factor, 1.875f, 1e-5);
-    CHECK_NEAR(ingame::hud_scale(3840, 2160, true, 2.0f).factor, 2.0f, 1e-5);
+    CHECK_NEAR(ingame::hud_scale(2560, 1440, kFreeScale).factor, 1.875f, 1e-5);
+    CHECK_NEAR(ingame::hud_scale(3840, 2160, kIntegerScale, 2.0f).factor, 2.0f, 1e-5);
     CHECK_NEAR(ingame::hud_scale(0, 0).factor, 1.0f, 1e-6);
 }
 
@@ -259,12 +262,12 @@ TEST("ui: ingame Gesten bei 2560x1440: Klickschwelle und Rahmenstrich wachsen mi
 TEST("ui: ingame HUD MaxScale und IntegerScale der Anzeige setzen den Maßstab neu") {
     Built b(2560, 1440);
     CHECK_NEAR(b.hud.scale().factor, 2.0, 1e-6);
-    b.hud.set_scale_options(false, 0.0f);
+    b.hud.set_scale_options(kFreeScale, 0.0f);
     CHECK_NEAR(b.hud.scale().factor, 1.875, 1e-5);
     const ui::RectF slot = b.hud.button(ingame::kSlotButtonFirst)->screen_rect();
     CHECK_NEAR(slot.width(), 60.0, 1e-3);
     CHECK_NEAR(slot.x0, 2560.0 - 267.0 * 1.875, 1e-2);
-    b.hud.set_scale_options(true, 1.0f);
+    b.hud.set_scale_options(kIntegerScale, 1.0f);
     CHECK_NEAR(b.hud.scale().factor, 1.0, 1e-6);
     CHECK_NEAR(b.hud.button(ingame::kSlotButtonFirst)->screen_rect().width(), 32.0, 1e-4);
 }

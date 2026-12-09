@@ -43,7 +43,7 @@
 
 namespace restta::ui::frontend {
 
-// ---------------------------------------------------------------- Locale-Zeilen (locale_get_string)
+// Locale-Zeilen (locale_get_string)
 inline constexpr int kLineWelcome = 0x1d5;          // Hauptmenü ohne Zug (level_select_screen_draw_52a000)
 inline constexpr int kLineWelcomeBack = 0x1d6;      // Hauptmenü mit Zug, "%s" = Name des Leutnants (+0x50)
 inline constexpr int kLineTrainingLabel1 = 0x1d8;   // TR_1 bis TR_4: 0x1d8 bis 0x1db (fn_52a770)
@@ -66,7 +66,7 @@ inline constexpr int kLineSaveListEntry = 0x42e;     // platoon_files_list_5264f
 inline constexpr int kLineSaveEmpty = 0x42c;         // leerer Platz beim Speichern (Text)
 inline constexpr int kLineSaveEmptyInfo = 0x42d;     // leerer Platz beim Speichern (Tooltip)
 
-// ---------------------------------------------------------------- Ton (Index der Effekttabelle 0x597c78 bzw. der
+// Ton (Index der Effekttabelle 0x597c78 bzw. der
 // Musiktabelle 0x59e218, wie FrontEndHost::play_effect und play_music)
 inline constexpr int kEffectHover = 0x37;          // Sound/Effects/FrontEnd/Beep2.wav, call_4f4870_37_52b500
 inline constexpr int kEffectPress = 0x38;          // Beep7.wav, call_4f4870_38_52b510
@@ -74,7 +74,7 @@ inline constexpr int kEffectCampaignPress = 0x34;  // Click 1.wav, zusätzlich b
 inline constexpr int kMusicMainMenu = 6;           // Genric theme.wav, sound_stream_play_4f5260(6) in 0x529c00
 inline constexpr int kMusicCampaignFirst = 3;      // Übersicht 0x529420: Kampagne 0, 1, 2 spielt Stück 3, 4, 5
 
-// ---------------------------------------------------------------- Kampagnenzustand
+// Kampagnenzustand
 // Was das Original in Globals und im Block des Front Ends hält: 0x5bb1a4 (Training), Block +0x18 (der Zug aus der
 // Datei 0x5bb1a8), Block +0x20 (Vorlage des neuen Zugs aus 0x5266f0). Die Mission ist immer der Name +0xd8 des Zugs
 // ("CurrentLevel"); keine Seite wählt sie, 0x28 bestätigt sie mit LaunchTeam.
@@ -138,7 +138,7 @@ public:
     const assets::B2dDocument* tacmaps_doc();
     const assets::B2dDocument* common_doc();
 
-    // ---------------------------------------------------------------- Züge
+    // Züge
     // Dateiname des laufenden Zugs ohne Ordner wie FrontEndHost::write_platoon ihn erwartet: "training.plt" im
     // Training, sonst "inplay.plt" (0x58cab0 bzw. 0x58b8ec ohne "platoons/").
     std::string_view platoon_file_name() const;
@@ -155,7 +155,7 @@ public:
     // Dasselbe unter einem anderen Namen (Speichern 0x25: "sg<n>.plt").
     bool write_platoon_as(std::string_view file_name, const game_data::PlatoonFile& p);
 
-    // ---------------------------------------------------------------- Kampagne (seit Welle 7)
+    // Kampagne (seit Welle 7)
     // Tabellen für game/campaign (dieselben wie für neue Züge, beim ersten Bedarf geladen); Namen der Rekruten aus
     // recruit_names. Vorgabe: die Namensdatei der Installation (Entscheidung 13.10: die Namenstabellen 0x592098 bis
     // 0x5923cc stehen nicht im Repo; ohne Datei "Name").
@@ -163,7 +163,7 @@ public:
     game::RecruitNameSource recruit_names;
     // restta-names.txt (game::units::NameFile), beim Anlegen gelesen; ohne Datei leer.
     const game::units::NameFile& names() const { return names_; }
-    // ---------------------------------------------------------------- Porträts (Gesichtertabelle 0x592488)
+    // Porträts (Gesichtertabelle 0x592488)
     // Textur zum Porträt (game::units::face_image); kNoTexture ohne Bild oder ohne ImageSource am Host.
     TextureId face_texture(int face, bool lit) const;
     // Für die Debug-Befehle: "<Gesicht> <Pfad> (Textur|ohne Textur)" bzw. "<Gesicht> ohne Bild".
@@ -173,7 +173,7 @@ public:
     // ohne Eintrag.
     std::string next_level_name() const;
 
-    // ---------------------------------------------------------------- Debug-Schnittstelle (docs/engine.md)
+    // Debug-Schnittstelle (docs/engine.md)
     // Befehl "frontend" (nur lesen, Entscheidung 13.13): Zeilen "schlüssel: wert" zu Level, Zug, geschriebenen Zügen
     // und, solange eine Seite page_info setzt, deren Zustand (Kampagnenseite: Seite, Rollen, Karte, Strike Team).
     // Der Konstruktor meldet ihn am aktiven Register an (debug::active()); Tests rufen register_debug selbst.
@@ -235,6 +235,13 @@ public:
 
 protected:
     enum class Anchor { TopLeft, BottomRight, BottomLeft, TopRight, Center };
+    // Mit den Knöpfen des Rahmens (PB der Datei) oder nur als Bild.
+    enum class Buttons : uint8_t { With, Without };
+    // Rahmen frame der Datei b2d_path.
+    struct FrameSource {
+        std::string_view b2d_path;
+        std::string_view frame;
+    };
 
     virtual void on_click(int id) { (void)id; }
     virtual void on_hover(int id) { (void)id; }
@@ -246,10 +253,12 @@ protected:
     // 0x55c964), BottomLeft (0, 480 - h), TopRight (640 - w, 0), Center (320 - w/2, 240 - h/2; 0x55c70c, 0x55c708).
     // Verschoben wird nur der Ursprung des Rahmen-Widgets, seine Größe bleibt, wie die Verwaltung sie angelegt hat.
     FrameRefs add_frame(int frame_index, Anchor anchor = Anchor::TopLeft, Widget* parent = nullptr,
-                        bool buttons = true);
-    FrameRefs add_frame_from(std::string_view b2d_path, std::string_view frame, Anchor anchor, Widget* parent,
-                             bool buttons);
+                        Buttons buttons = Buttons::With);
+    // Wie add_frame für einen Rahmen frame aus einer beliebigen Datei.
+    FrameRefs add_frame_from(const FrameSource& source, Anchor anchor, Widget* parent, Buttons buttons);
     static void set_enabled(const FrameRefs& refs, int id, bool enabled);
+    static void enable(const FrameRefs& refs, int id) { set_enabled(refs, id, true); }
+    static void disable(const FrameRefs& refs, int id) { set_enabled(refs, id, false); }
     static RectF frame_rect(const FrameRefs& refs);
 
     // Schließen mit Ergebnis (Ausblende und Art 2 mit der Kennung); weitere Klicks danach ohne Wirkung.

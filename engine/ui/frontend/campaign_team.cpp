@@ -175,7 +175,7 @@ void CampaignScreen::apply_strike_team() {
                     s && (none || game::next_specialist(*s, 1, team->ctx) != u::kNoType));
     }
     // s19 bis s21 an, dann 3 - Level +0x94 mal den höchsten freien Führerplatz aus (Schleife am Ende von 0x5215c0).
-    for (int k = 0; k < 3; ++k) set_enabled(strike_team_, kStrikeSlot19 + k, true);
+    for (int k = 0; k < 3; ++k) enable(strike_team_, kStrikeSlot19 + k);
     const LevelTeamLimit* lim = level_team_limit(ctx_.campaign.level);
     int left = 3 - (lim ? lim->leader_94 : 0);
     int s = 3;
@@ -186,7 +186,7 @@ void CampaignScreen::apply_strike_team() {
                 if (s == 0) break;
             }
         }
-        if (s >= 0) set_enabled(strike_team_, kStrikeSlot19 + s, false);
+        if (s >= 0) disable(strike_team_, kStrikeSlot19 + s);
         --left;
     }
 }
@@ -443,7 +443,7 @@ void CampaignScreen::update_launch() {
     required_.clear();
     const std::unique_ptr<Team> team = make_team();
     if (!team) {
-        set_enabled(panel_, kLaunchTeam, true);
+        enable(panel_, kLaunchTeam);
         return;
     }
     launch_ =

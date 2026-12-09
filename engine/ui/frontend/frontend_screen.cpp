@@ -343,20 +343,19 @@ void FrontEndScreen::on_widget(const WidgetEvent& e) {
     }
 }
 
-FrameRefs FrontEndScreen::add_frame(int frame_index, Anchor anchor, Widget* parent, bool buttons) {
+FrameRefs FrontEndScreen::add_frame(int frame_index, Anchor anchor, Widget* parent, Buttons buttons) {
     const auto list = frame_list();
     if (frame_index < 0 || frame_index >= static_cast<int>(list.size())) return {};
-    return add_frame_from(kInterfaceB2d, list[static_cast<size_t>(frame_index)].name, anchor, parent, buttons);
+    return add_frame_from({kInterfaceB2d, list[static_cast<size_t>(frame_index)].name}, anchor, parent, buttons);
 }
 
-FrameRefs FrontEndScreen::add_frame_from(std::string_view b2d_path, std::string_view frame, Anchor anchor,
-                                         Widget* parent, bool buttons) {
+FrameRefs FrontEndScreen::add_frame_from(const FrameSource& source, Anchor anchor, Widget* parent, Buttons buttons) {
     if (!host()) return {};
     FrameSpec spec;
-    spec.b2d_path = b2d_path;
-    spec.frame = frame;
+    spec.b2d_path = source.b2d_path;
+    spec.frame = source.frame;
     spec.names = button_names();
-    spec.buttons = buttons;
+    spec.buttons = buttons == Buttons::With;
     FrameRefs refs = host()->build_frame(parent ? *parent : ui().widgets(), spec);
     if (!refs) return refs;
     const float w = refs.width, h = refs.height;

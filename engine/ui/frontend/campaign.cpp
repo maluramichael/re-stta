@@ -64,9 +64,9 @@ NewPlatoonScreen::~NewPlatoonScreen() {
 
 void NewPlatoonScreen::on_open() {
     // panel_draw_strings_526d40: FederalNetwork bei (0, 0), darüber NewPlatoon in der Mitte.
-    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, false);
+    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, Buttons::Without);
     frame_ = add_frame(kFrameNewPlatoon, Anchor::Center);
-    insignia_icons_ = add_frame_from(kCommonB2d, kInsigniaIcons, Anchor::TopLeft, nullptr, false);
+    insignia_icons_ = add_frame_from({kCommonB2d, kInsigniaIcons}, Anchor::TopLeft, nullptr, Buttons::Without);
     if (insignia_icons_) insignia_icons_.root->set_visible(false);
     if (!frame_) return;
     // Lage aus den Bildern 3 und 4 des Rahmens (child_node_add_47a1d0 mit x, y, w, h des Bildes).
@@ -176,7 +176,8 @@ std::string LoadSaveScreen::slot_file_name(int slot) {
 }
 
 void LoadSaveScreen::on_open() {
-    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, false);  // widget_draw_5263a0 zeichnet es zuerst
+    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr,
+              Buttons::Without);  // widget_draw_5263a0 zeichnet es zuerst
     frame_ = add_frame(kFrameLoadSave, Anchor::TopLeft);
     for (int id : {kLoadOk, kLoadCancel, kSaveOk, kSaveCancel})
         if (Button* b = frame_.button(id)) b->set_visible(false);
@@ -189,8 +190,8 @@ void LoadSaveScreen::on_open() {
         name_->set_visible(save_);
     }
     read_list();
-    set_enabled(frame_, kLoadOk, false);
-    set_enabled(frame_, kSaveOk, false);
+    disable(frame_, kLoadOk);
+    disable(frame_, kSaveOk);
 }
 
 void LoadSaveScreen::read_list() {
@@ -314,11 +315,11 @@ void LoadSaveScreen::draw(Canvas& canvas) const {
 OverviewScreen::OverviewScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
 
 void OverviewScreen::on_open() {
-    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, false);
-    add_frame(kFrameCampaignGame, Anchor::TopLeft, nullptr, false);
+    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, Buttons::Without);
+    add_frame(kFrameCampaignGame, Anchor::TopLeft, nullptr, Buttons::Without);
     const mission::LevelEntry* level = ctx_.level_entry();
     if (level) {
-        planet_ = add_frame_from(kPlanetsB2d, level->world, Anchor::TopLeft, nullptr, false);
+        planet_ = add_frame_from({kPlanetsB2d, level->world}, Anchor::TopLeft, nullptr, Buttons::Without);
         if (const assets::B2dDocument* doc = ctx_.planets_doc())
             if (const assets::B2dFrame* f = doc->find_frame(level->world)) story_box_ = f->find_id(1);
     } else {
@@ -326,7 +327,7 @@ void OverviewScreen::on_open() {
         log::error("Front End: Level %s fehlt in der Leveltabelle", ctx_.campaign.level.c_str());
     }
     panel_ = add_frame(kFrameTerranSpacePanel, Anchor::BottomRight);
-    if (ctx_.campaign.training) set_enabled(panel_, kOverviewSave, false);
+    if (ctx_.campaign.training) disable(panel_, kOverviewSave);
     text_ = load_text(ctx_);
     if (level && level->campaign >= 0 && level->campaign <= 2) ctx_.play_music(kMusicCampaignFirst + level->campaign);
     ctx_.campaign_info.page = "Übersicht";
@@ -558,14 +559,14 @@ std::string_view CampaignScreen::skip_lines(const TextRenderer& text, FontId fon
 }
 
 FrameRefs CampaignScreen::hidden_frame(std::string_view b2d, std::string_view frame, Widget* parent) {
-    FrameRefs refs = add_frame_from(b2d, frame, Anchor::TopLeft, parent, false);
+    FrameRefs refs = add_frame_from({b2d, frame}, Anchor::TopLeft, parent, Buttons::Without);
     if (refs) refs.root->set_visible(false);
     return refs;
 }
 
 void CampaignScreen::on_open() {
     // Hintergrund vermutet (Zeichner der Seiten 0x29 bis 0x2e zeichnen ihn nicht selbst).
-    add_frame(kFrameCampaignGame, Anchor::TopLeft, nullptr, false);
+    add_frame(kFrameCampaignGame, Anchor::TopLeft, nullptr, Buttons::Without);
     // Ebene der Seiten vor dem Strike Team: Seiten zeichnen ihre Rahmen mit z 2.0 (0x51d370, 0x51d900), das Strike
     // Team mit 1.5 (list_set_obj_48_405670 in 0x520b60), es liegt also davor (Überlappung bei MissionBrief).
     pages_layer_ = &ui().emplace<Group>(RectF::xywh(0, 0, 640, 480));
@@ -575,9 +576,9 @@ void CampaignScreen::on_open() {
     if (debrief_panel_) debrief_panel_.root->set_visible(false);
     const mission::LevelEntry* e = ctx_.level_entry();
     if (restricted_level(e ? e->name : std::string_view(ctx_.campaign.level))) {
-        set_enabled(panel_, kMissionBriefing, false);
-        set_enabled(panel_, kUnitDescription, false);
-        set_enabled(panel_, kUnitEquip, false);
+        disable(panel_, kMissionBriefing);
+        disable(panel_, kUnitDescription);
+        disable(panel_, kUnitEquip);
     }
     text_ = load_text(ctx_);
     // Symbole des Strike Teams aus common/common.b2d (icon_tables_load_4ae7e0), versteckt.
@@ -692,7 +693,7 @@ void CampaignScreen::set_page(int page) {
         }
         case kPageDebriefing: {  // 0x2a (entry_2a_message_51e550)
             page_frame_ = add_frame(kFrameMissionDebrief, Anchor::TopLeft, page_root_);
-            results_frame_ = add_frame(kFrameMissionResults, Anchor::TopRight, page_root_, false);
+            results_frame_ = add_frame(kFrameMissionResults, Anchor::TopRight, page_root_, Buttons::Without);
             upgrades_frame_ = add_frame(kFrameUpgrades, Anchor::TopRight, page_root_);  // mit UG0 bis UG13
             if (upgrades_frame_) upgrades_frame_.root->set_visible(false);
             upgrades_shown_ = false;
@@ -988,7 +989,7 @@ void CampaignScreen::start_debriefing() {
               debrief_->score, debrief_->after.upgrade_points, debrief_->fallen, debrief_->recruits);
     // ExitDebrief erst im Zustand 2 (0x51fd40); vorher die Soldaten nacheinander (game::DebriefTally). Neustarts
     // (0x5cee08) zählt die Engine nicht: 0.
-    set_enabled(debrief_panel_, kExitDebrief, false);
+    disable(debrief_panel_, kExitDebrief);
     if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(false);
     tally_.start(*debrief_, cr.level, cr.retries);
     log::info("Front End: Nachbesprechung: Zählung beginnt, Aufrüstungen %s", tally_.upgrades() ? "erlaubt" : "aus");
@@ -1014,7 +1015,7 @@ void CampaignScreen::show_upgrades() {
     if (results_frame_) results_frame_.root->set_visible(false);
     if (upgrades_frame_) upgrades_frame_.root->set_visible(true);
     if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(true);
-    set_enabled(debrief_panel_, kExitDebrief, true);
+    enable(debrief_panel_, kExitDebrief);
     update_upgrade_buttons();
     log::info("Front End: Nachbesprechung: Zählung fertig, ExitDebrief frei");
 }

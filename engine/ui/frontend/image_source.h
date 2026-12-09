@@ -14,6 +14,12 @@ namespace restta::ui::frontend {
 
 class ImageSource {
 public:
+    ImageSource() = default;
+    ImageSource(const ImageSource&) = delete;
+    ImageSource& operator=(const ImageSource&) = delete;
+    ImageSource(ImageSource&&) = delete;
+    ImageSource& operator=(ImageSource&&) = delete;
+
     // Texturkennung zum Spielpfad (z.B. "Common/ProfileIcons/Male/PIML_0.ppm"), kNoTexture, wenn die Datei fehlt.
     // Der Aufrufer fragt je Bild neu; die Umsetzung merkt sich die Texturen selbst (gfx::TextureRegistry::get_id).
     virtual TextureId image(std::string_view game_path) = 0;

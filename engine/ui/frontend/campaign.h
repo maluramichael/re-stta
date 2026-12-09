@@ -58,6 +58,10 @@ public:
 
     explicit NewPlatoonScreen(FrontEndContext& ctx);
     ~NewPlatoonScreen() override;
+    NewPlatoonScreen(const NewPlatoonScreen&) = delete;
+    NewPlatoonScreen& operator=(const NewPlatoonScreen&) = delete;
+    NewPlatoonScreen(NewPlatoonScreen&&) = delete;
+    NewPlatoonScreen& operator=(NewPlatoonScreen&&) = delete;
     void on_open() override;
     void tick(const input::InputFrame& in, float tick_seconds) override;
     // Die Eingabefelder zeichnen noch nichts (ui/editbox.h): ihr Text links oben im Feld in 0xffcfe1ff (0x8aa beim
@@ -328,6 +332,10 @@ public:
     // page: erste Seite (0x13 von 0x22), b: Ergebnisdaten des Einsatzes bei Seite 2 (Modus 1, weitergereicht).
     CampaignScreen(FrontEndContext& ctx, int page, int64_t b = 0);
     ~CampaignScreen() override;
+    CampaignScreen(const CampaignScreen&) = delete;
+    CampaignScreen& operator=(const CampaignScreen&) = delete;
+    CampaignScreen(CampaignScreen&&) = delete;
+    CampaignScreen& operator=(CampaignScreen&&) = delete;
     void on_open() override;
     void tick(const input::InputFrame& in, float tick_seconds) override;
     // Zeilen für den Befehl frontend (FrontEndContext::page_info): seite, rollen, kartenmodus, karte, marken,

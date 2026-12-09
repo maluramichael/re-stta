@@ -7,8 +7,8 @@ MainMenuScreen::MainMenuScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx
 
 void MainMenuScreen::on_open() {
     // Zeichenreihenfolge wie 0x52a000 (Widgets: zuerst angelegt, zuerst gezeichnet).
-    add_frame(kFrameBackground, Anchor::TopLeft, nullptr, false);
-    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, false);
+    add_frame(kFrameBackground, Anchor::TopLeft, nullptr, Buttons::Without);
+    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, Buttons::Without);
     select_ = add_frame(kFrameSelectOption, Anchor::BottomRight);
 
     ctx_.campaign = CampaignState{};  // 0x5bb1a4 = 0, Zug freigegeben
@@ -16,7 +16,7 @@ void MainMenuScreen::on_open() {
     auto p = game_data::load_platoon(ctx_.host.files(), game_data::kSlotInPlay);
     if (p) inplay_ = p.take();
     set_enabled(select_, kContinueGame, inplay_.has_value());
-    set_enabled(select_, kNewGame, true);  // 0x5d2230 ist immer 1 (Wurzel 0x4025f0)
+    enable(select_, kNewGame);  // 0x5d2230 ist immer 1 (Wurzel 0x4025f0)
 
     ctx_.play_music(kMusicMainMenu);
 }

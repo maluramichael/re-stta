@@ -49,7 +49,18 @@ namespace fe = restta::ui::frontend;
 
 namespace {
 
-// ---------------------------------------------------------------- erfundene Interface.b2d (eigene Lagen)
+// Macht das Register für die Dauer eines Tests zum aktiven (Befehle der Bildschirme melden sich dort an).
+class ActiveRegistry {
+public:
+    explicit ActiveRegistry(debug::Registry& registry) { debug::set_active(&registry); }
+    ~ActiveRegistry() { debug::set_active(nullptr); }
+    ActiveRegistry(const ActiveRegistry&) = delete;
+    ActiveRegistry& operator=(const ActiveRegistry&) = delete;
+    ActiveRegistry(ActiveRegistry&&) = delete;
+    ActiveRegistry& operator=(ActiveRegistry&&) = delete;
+};
+
+// erfundene Interface.b2d (eigene Lagen)
 constexpr std::string_view kFakeInterface =
     "[F0]\n"
     "D=\"FederalNetwork\" 400 90\n"
@@ -234,7 +245,7 @@ constexpr std::string_view kFakeMissionText =
     "line3=Zeile 4\n"
     "line4=Zeile 5\n";
 
-// ---------------------------------------------------------------- Attrappe TextRenderer
+// Attrappe TextRenderer
 struct DrawnText {
     std::string text;
     float x = 0, y = 0;
@@ -279,7 +290,7 @@ public:
     }
 };
 
-// ---------------------------------------------------------------- Attrappe ScreenHost (Stapel ohne Blende)
+// Attrappe ScreenHost (Stapel ohne Blende)
 constexpr int kTextureBase = 1000;  // Texturkennung der Attrappe: kTextureBase + UId
 
 class StackScreens final : public ui::ScreenHost {
@@ -408,7 +419,7 @@ private:
     uint32_t ticks_ = 0;
 };
 
-// ---------------------------------------------------------------- Attrappe FrontEndHost
+// Attrappe FrontEndHost
 constexpr std::array<mission::LevelEntry, 7> kFakeLevels = {{
     {5, "C1M1A", -1, 0, "", "training"},
     {6, "C1M1D", -1, 0, "", "training"},
@@ -1083,7 +1094,7 @@ TEST("ui: frontend ohne Bildschirmverwaltung endet sofort") {
     CHECK_EQ(ended[0].result, game::kFrontEndQuit);
     CHECK_EQ(host.added, 0);
 }
-// ================================================================ Welle 6 (w6-oberflaeche)
+// Welle 6 (w6-oberflaeche)
 
 namespace {
 
@@ -1459,10 +1470,7 @@ TEST("ui: frontend draw_text_rotated dreht jede Glyphe um den Startpunkt (0x5385
 }
 TEST("ui: frontend Debug-Befehl frontend zeigt Zug, geschriebene Züge und Kampagnenseite") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_debug", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
@@ -1504,7 +1512,7 @@ TEST("ui: frontend Übersicht zeichnet die Geschichte mit Schrift 1 (fn_5298f0, 
     CHECK_EQ(blocks, 1);
 }
 
-// ================================================================ Kampagne (seit Welle 7, w7-kampagne)
+// Kampagne (seit Welle 7, w7-kampagne)
 
 namespace {
 
@@ -1569,10 +1577,7 @@ std::string debug_text(debug::Registry& reg, const char* name) {
 
 TEST("ui: frontend Nachbesprechung schreibt inplay.plt mit dem nächsten Level (Modus 1, Sieg C1M2)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_debrief", &data);
     if (!data) REQUIRE(put_platoon(root, game_data::kSlotInPlay, campaign_platoon("c1m2")));
@@ -1657,10 +1662,7 @@ TEST("ui: frontend Nachbesprechung schreibt inplay.plt mit dem nächsten Level (
 
 TEST("ui: frontend Niederlage und Abbruch führen ins Hauptmenü und schreiben nichts (Tabelle 3.7)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_debrief_lost", &data);
     if (!data) REQUIRE(put_platoon(root, game_data::kSlotInPlay, campaign_platoon("C1M2")));
@@ -1846,7 +1848,7 @@ TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
     CHECK_EQ(c.retries, 0);
 }
 
-// ================================================================ Seit Welle 8 (w8-nachbesprechung)
+// Seit Welle 8 (w8-nachbesprechung)
 
 namespace {
 
@@ -1876,10 +1878,7 @@ bool pick_weapon(Rig& r, fe::CampaignScreen& camp, int type) {
 
 TEST("ui: frontend Sieg C1M2: Leertaste, ExitDebrief, inplay.plt mit C1M3, c5, Besprechung C1M3 (Abnahmeweg)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_debrief_space", &data);
     if (!data) REQUIRE(put_platoon(root, game_data::kSlotInPlay, campaign_platoon("C1M2")));
@@ -1943,10 +1942,7 @@ TEST("ui: frontend Sieg C1M2: Leertaste, ExitDebrief, inplay.plt mit C1M3, c5, B
 
 TEST("ui: frontend Ausrüstung C1M1C: ohne Pflichtwaffe kein Start, Fanggewehr steht danach im Zug") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_equip_c1m1c", &data);
     if (!data) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, interface.txt)");
@@ -2098,7 +2094,7 @@ TEST("ui: frontend Nachbesprechung zeichnet Medaille, Beförderung und Aufrüstu
     }
 }
 
-// ================================================================ Seit Welle 9 (w9-kampagne)
+// Seit Welle 9 (w9-kampagne)
 
 namespace {
 
@@ -2138,10 +2134,7 @@ bool launch_from_overview(Rig& r, std::string_view level) {
 
 TEST("ui: frontend Platoon Setup: Reserve, Soldatenblatt, Ziehen, AutoSelect, ExitCampaign verwirft (Daten)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_setup", &data);
     if (!data) SKIP("RESTTA_DATA fehlt (Interface.b2d, common.b2d, interface.txt)");
@@ -2215,10 +2208,7 @@ TEST("ui: frontend Platoon Setup: Reserve, Soldatenblatt, Ziehen, AutoSelect, Ex
 
 TEST("ui: frontend Kampagne von vorn: C1M2 bis C1M7 und C2M1, Speichern und Laden nach C1M3 (Daten)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_chain", &data);
     if (!data) SKIP("RESTTA_DATA fehlt (Interface.b2d, interface.txt, Missionstexte)");
@@ -2285,7 +2275,7 @@ TEST("ui: frontend Kampagne von vorn: C1M2 bis C1M7 und C2M1, Speichern und Lade
     CHECK(files::iequals(sg1->current_level, "C1M4"));
 }
 
-// ================================================================ Seit Welle 10 (w10-frontend)
+// Seit Welle 10 (w10-frontend)
 
 namespace {
 
@@ -2333,10 +2323,7 @@ std::string fake_name_file() {
 
 TEST("ui: frontend Gesicht des Leutnants: Bild 2, NP_NameLeft/Right im Kreis 2..0x13 (0x526d40)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_face_new", &data);
     Rig r(root, data);
@@ -2371,10 +2358,7 @@ TEST("ui: frontend Gesicht des Leutnants: Bild 2, NP_NameLeft/Right im Kreis 2..
 
 TEST("ui: frontend Soldatenblatt zeigt das Gesicht an Bild 401, mit Anzug hervorgehoben (Daten)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_face_sheet", &data);
     if (!data) SKIP("RESTTA_DATA fehlt (Rahmen UnitDescription)");
@@ -2404,10 +2388,7 @@ TEST("ui: frontend Soldatenblatt zeigt das Gesicht an Bild 401, mit Anzug hervor
 
 TEST("ui: frontend Nachbesprechung zeigt das Gesicht des gezählten Soldaten an Bild 20 (0x51f080)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_face_debrief", &data);
     const std::string saves = test::temp_dir("frontend_face_debrief_saves");
@@ -2431,10 +2412,7 @@ TEST("ui: frontend Nachbesprechung zeigt das Gesicht des gezählten Soldaten an 
 
 TEST("ui: frontend Reservisten und Rekruten heißen wie in der Namensdatei (13.10)") {
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     bool data = false;
     const std::string root = game_root("frontend_names", &data);
     const std::string saves = test::temp_dir("frontend_names_saves");
@@ -2512,10 +2490,7 @@ TEST("ui: frontend Speichern ändert den laufenden Zug nicht, der Zugname bleibt
     }
     // Laden: inplay.plt ist der Stand samt seinem Namen, der Zug heißt weiter "Alpha".
     debug::Registry reg;
-    debug::set_active(&reg);
-    struct ResetActive {
-        ~ResetActive() { debug::set_active(nullptr); }
-    } reset_active;
+    const ActiveRegistry active(reg);
     Rig r(root, data, saves);
     r.host.level_span = mission::level_table();
     r.start(game::kFrontEndMainMenu);

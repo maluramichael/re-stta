@@ -6,10 +6,10 @@ namespace restta::ui::frontend {
 TrainingSelectScreen::TrainingSelectScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
 
 void TrainingSelectScreen::on_open() {
-    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, false);
+    add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, Buttons::Without);
     select_ = add_frame(kFrameTrainingSelect, Anchor::Center);
     // Die Bildtafel zeichnet draw() selbst, je Symbol beschnitten; der Baum zeichnet sie nicht.
-    icons_ = add_frame(kFrameTrainingSelectIcons, Anchor::TopLeft, nullptr, false);
+    icons_ = add_frame(kFrameTrainingSelectIcons, Anchor::TopLeft, nullptr, Buttons::Without);
     if (icons_) icons_.root->set_visible(false);
     selection_ = -1;
 }
