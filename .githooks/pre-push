@@ -76,7 +76,16 @@ if [ -f tools/sync-common.ps1 ]; then
 fi
 
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
-  pwsh -NoProfile -File tools/check.ps1 >&2 || fail "tools/check.ps1 fehlgeschlagen"
+  # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum läuft nicht zweimal. Inhalt
+  # vergleichen, nicht den Status (siehe oben). Mit uncommitteten Änderungen wird geprüft und nichts gemerkt.
+  tree=""
+  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$(git rev-parse 'HEAD^{tree}')
+  if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
+    echo "pre-push: dieser Stand ist schon geprüft" >&2
+  else
+    pwsh -NoProfile -File tools/check.ps1 >&2 < /dev/null || fail "tools/check.ps1 fehlgeschlagen"
+    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
+  fi
 fi
 global=$(git config --global --path core.hooksPath)
 if [ -n "$global" ] && [ -x "$global/pre-push" ]; then

@@ -11,7 +11,7 @@ on:
   push:
     branches: [master]
     tags: ["v*"]
-    paths-ignore: ["docs/**", "**.md", "progress/**", "symbols/**"]
+    paths-ignore: ["docs/**", "**.md", "progress/**", "symbols/**", "LICENSE", "NOTICE"]
   pull_request:
   workflow_dispatch:
 
@@ -103,5 +103,6 @@ jobs:
           if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
           # Dateiname mit Version wie bei den Releases 0.1.0 und 0.2.0
           Copy-Item $env:SETUP "restta-setup-$version.exe"
-          gh release create $env:GITHUB_REF_NAME "restta-setup-$version.exe" --title "$env:PROJECT $version" @noteArgs
+          # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe.
+          gh release create $env:GITHUB_REF_NAME "restta-setup-$version.exe" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }

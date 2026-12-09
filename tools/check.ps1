@@ -20,11 +20,10 @@ $TestArgs = @()                        # eigener Testrahmen: ein Argument wäre 
 $BackgroundEnv = "RESTTA_BACKGROUND"   # Abschnitt 18
 $CmakeArgs = @()
 $DataEnv = "RESTTA_DATA"               # so bekommen die Tests den Spielordner
-# Ohne Spielordner (CI) bleibt die Variable weg: mit -Full stünde sie sonst auf einem Ordner, den es nicht gibt, und
-# die Daten-Fälle scheiterten statt "übersprungen" zu melden.
-if (-not (Test-Path $DataDir)) { $DataEnv = ""; Remove-Item env:RESTTA_DATA -ErrorAction SilentlyContinue }
 $BuildTarget = "restta_tests"          # das Setup ohne C-Laufzeit unter src/ verträgt kein ASan
 # Kleine Quarantäne, damit der Lauf mit Spieldaten unter 1 GB bleibt (der Rechner wird nebenher benutzt).
+$TestEnv = @{}                         # weitere Variablen für den Testlauf
+$BuildLock = ""                        # kein tools/build.ps1 mit eigener Sperre
 $AsanOptions = "quarantine_size_mb=32"
 # Die Nachbauten selbst (Entscheidung 13.69): sie rechnen wie das Original, auch mit unbelegten Werten; ein
 # "behobener" Fund änderte ihr Verhalten. Für sie bleiben /W4 /WX und der Vergleich im Spiel.
@@ -70,17 +69,44 @@ function Initialize-Build([string]$mode) {
 function Invoke-Tests([string]$mode) {
 	$dir = Initialize-Build $mode
 	# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
+	# Nie unbegrenzt warten: wer eine Sperre nie freigibt, hinge sonst den Hook für immer.
+	$mutex = $null; $locked = $false
+	if ($BuildLock) {
+		# Hat ein erhöhter Prozess (Build aus einer SSH-Sitzung) die Sperre angelegt, darf ein normaler sie nicht öffnen
+		# ("Access to the path ... is denied"): warten, bis sie weg ist, im selben 5-min-Rahmen (re-sacredgold).
+		$until = (Get-Date).AddMinutes(5)
+		while (-not $mutex) {
+			try { $mutex = [System.Threading.Mutex]::new($false, $BuildLock) }
+			catch [System.UnauthorizedAccessException] {
+				if ((Get-Date) -gt $until) { throw "Build-Sperre $BuildLock gehört seit 5 min einem erhöhten Prozess (Build aus SSH?): später erneut" }
+				Start-Sleep -Seconds 5
+			}
+		}
+		$left = [int][Math]::Max(0, ($until - (Get-Date)).TotalMilliseconds)
+		try { $locked = $mutex.WaitOne($left) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
+		if (-not $locked) { $mutex.Dispose(); throw "Build-Sperre $BuildLock nach 5 min noch belegt: später erneut, nicht an der Grenze vorbei bauen" }
+	}
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
-	$null = $gate.WaitOne()
+	$gated = $gate.WaitOne(1800000)
+	if (-not $gated) {
+		$gate.Dispose(); if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
+		throw "nach 30 min noch zwei andere Builds: später erneut"
+	}
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	$target = if ($BuildTarget) { @("--target", $BuildTarget) } else { @() }
+	$targets = @($BuildTarget | Where-Object { $_ })   # auch "" aus einem älteren Projektblock heißt: alles
+	$target = if ($targets.Count) { @("--target") + $targets } else { @() }
 	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
-	finally { $null = $gate.Release(); $gate.Dispose() }
+	finally {
+		$null = $gate.Release(); $gate.Dispose()
+		if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
+	}
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
 	# Ohne -Full (Pre-Push) ein leerer Ordner: die Daten-Fälle unter ASan wären bei jedem Push zu viel Last.
 	$data = $DataDir
 	if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
+	foreach ($name in $TestEnv.Keys) { Set-Item "env:$name" $TestEnv[$name] }
+	foreach ($exe in @($TestExe)) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
 	Remove-Item env:ASAN_OPTIONS -ErrorAction SilentlyContinue
@@ -88,9 +114,9 @@ function Invoke-Tests([string]$mode) {
 	# Ohne -Full fehlt die Variable ganz: so werden Daten-Fälle übersprungen statt an einem leeren Ordner zu scheitern.
 	if ($DataEnv) {
 		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
-		if ($Full) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+		if ($Full -and (Test-Path $DataDir)) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
 	}
-	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
+	& (Join-Path $repo ($exe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
@@ -99,6 +125,7 @@ function Invoke-Tests([string]$mode) {
 		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
 		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
 		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
+	}
 	}
 }
 
@@ -115,6 +142,16 @@ foreach ($step in $steps) {
 				if ($LASTEXITCODE -ne 0) { $bad = $true }
 			}
 			if ($bad) { throw "Format weicht ab: pwsh -File tools/check.ps1 -Fix" }
+			# Konvention für öffentliche Nachbauten (Abschnitt 15): gültige .recomp.json.
+			if ((Test-Path "$PSScriptRoot/check-recomp.ps1") -and -not $Fix) {
+				pwsh -NoProfile -File "$PSScriptRoot/check-recomp.ps1" | Out-Host
+				if ($LASTEXITCODE -ne 0) { throw ".recomp.json fehlt oder ist ungültig" }
+			}
+			# Eingecheckte Hooks ohne Benutzerpfad: "graphify hook install" schreibt einen hinein (Abschnitt 32).
+			if (-not $Fix) {
+				$private = git grep -nIE '[A-Za-z]:[\/]+Users[\/]' -- .githooks .claude/settings.json
+				if ($private) { $private | Write-Host; throw "Benutzerpfad eingecheckt: in den Hooks _PINNED='' setzen" }
+			}
 			# Gemeinsamer Code (Abschnitt 27) darf im Projekt nicht abweichen.
 			if ((Test-Path common/MANIFEST) -and -not $Fix) {
 				pwsh -NoProfile -File "$PSScriptRoot/sync-common.ps1" -Check | Out-Host
