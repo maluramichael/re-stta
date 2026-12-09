@@ -14,7 +14,8 @@ OUT = pathlib.Path(__file__).resolve().parent / "restta-scripts" / "c1m7-sieg.tx
 SQUAD = "select " + ",".join(f"unit:{i}" for i in range(85, 97))
 NEAR = 28  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
 HOLE = 45  # m: ein Wanzenloch so nah beim Team wird zerstört (es bringt immer neue Bugs)
-FAR = 60  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis SS8 statt 10)
+MARCH = 2  # Runden zu 15 Ticks Marsch am Anfang jeder Strecke
+FAR = 90  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13)
 
 # Eintrag: eine Zeile des Skripts (str) oder eine Strecke (Auswahl, Ziel, Wartezeit in Ticks der alten Route).
 ROUTE = [
@@ -302,9 +303,10 @@ def leg(sel: str, point: str, ticks: int) -> list[str]:
         'waitfor state "eingabe_frei: ja" 9000',
         choose,
         f"order move {point}",
-        # Jede Strecke beginnt mit zwei Runden Marsch (nur die Sonderwaffen feuern), damit ein Gegner, der nie
-        # angreift und nicht zu erreichen ist, das Team nicht für immer festhält.
-        "repeat 2",
+        # Jede Strecke beginnt mit zwei Runden Marsch (nur die Sonderwaffen feuern), damit ein Gegner, der nie angreift
+        # und nicht zu erreichen ist, das Team nicht für immer festhält. Fünf Runden reinen Marschs waren schlechter:
+        # die Träger der Sonderwaffen, die zurückbleiben und schießen, überleben, wer vorausgeht, fällt.
+        f"repeat {MARCH}",
         f'  if cmd "nearest fighter {FAR}" "innerhalb: ja"',
         "    select special",
         "    order attack nearest:fighter",
