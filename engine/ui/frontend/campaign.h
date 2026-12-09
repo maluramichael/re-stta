@@ -297,7 +297,8 @@ private:
 //   (sonst +0x8c = -1). SetDefaultWeapons 0x7f, SetDefaultTech 0x80. Symbole der Typen aus UnitTypeIcons wie im Strike
 //   Team. ABWEICHUNG: Das Original legt per Ziehen ab (Nachrichten ab 0x824, +0x1810 = 2 bzw. 3, Ablegen auf eqi1 bis
 //   eqi4); hier wählt ein Klick auf eqw/eqt den Gegenstand, ein Klick auf eqi legt ihn ab (auch per Debug-Befehl
-//   click). Anzüge eqs1 bis eqs7 (seit der Ausrüstungsarbeit #3251: game::suit_choices, Klick = unit_slot_assign_4aeec0, Klickziel item:NAME). Nicht nachgebaut: das 3D-Modell des Soldaten (hsetup),
+//   click). Anzüge eqs1 bis eqs7 (seit der Ausrüstungsarbeit #3251: game::suit_choices, Klick =
+//   unit_slot_assign_4aeec0, Klickziel item:NAME). Nicht nachgebaut: das 3D-Modell des Soldaten (hsetup),
 //   Tooltips der Gegenstände (Locale-Zeile des Typs).
 class CampaignScreen final : public FrontEndScreen {
 public:
