@@ -317,4 +317,59 @@ TEST("ui: ingame Gesten Klicks auf das HUD gehen an das HUD") {
     CHECK_EQ(s.sink.issued.size(), size_t{1});
 }
 
+TEST("ui: ingame Gesten Sonderbefehl: der Linksklick nach der Taste gibt das Ziel, der Rechtsklick bricht ab") {
+    Scene s;
+    const std::string doc_text = std::string(kHudB2d).replace(std::string(kHudB2d).find("PB1=\"command_3\""), 0,
+                                                              "PB2=\"command_14\" \"my_button\" 0 12 259 32 32\r\n"
+                                                              "PB3=\"command_15\" \"my_button\" 0 47 259 32 32\r\n");
+    auto doc = assets::parse_b2d(doc_text);
+    REQUIRE(doc.ok());
+    doc->path = "hud/hud.b2d";
+    ingame::Hud hud;
+    REQUIRE(hud.build(*doc, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
+    hud.set_special_commands([](const units::Unit&) -> uint32_t {
+        return ingame::special_bit(ingame::SpecialCommand::Heal) |
+               ingame::special_bit(ingame::SpecialCommand::LayMines);
+    });
+    s.gestures.set_hud(&hud);
+    mission::MissionStatus status;
+    Feed f;
+    s.click(f, 100, 100);  // a wählen
+    hud.update(s.list, status);
+    ingame::HudContext ctx{s.list, s.sink, s.events};
+    input::ActionEvent heal;
+    heal.action = input::Action::HudCommand;  // Taste H: 0x727(0, 0)
+    REQUIRE(hud.on_action(heal, ctx));
+    CHECK(hud.pending() == ingame::PendingCommand::Special);
+    // Linksklick auf b: Ereignis mit Ziel b, kein Move-Befehl.
+    s.picker.spots[s.b] = {400, 300};  // außerhalb der HUD-Rahmen (UnitInfo deckt links oben ab)
+    s.click(f, 400, 300);
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+    CHECK(s.sink.issued.empty());
+    int found = 0;
+    for (const game::GameEvent& e : s.events.events())
+        if (e.kind == game::EventKind::SpecialCommand && e.a == static_cast<int32_t>(ingame::SpecialCommand::Heal) &&
+            e.other == s.b)
+            ++found;
+    CHECK_EQ(found, 1);
+    CHECK_EQ(s.list.selected().size(), size_t{1});  // der Klick wählte b nicht
+    // Heal ohne Einheit unter dem Zeiger: der Klick ist verbraucht, der Modus bleibt, es gibt keinen Move.
+    REQUIRE(hud.on_action(heal, ctx));
+    s.click(f, 500, 200);
+    CHECK(hud.pending() == ingame::PendingCommand::Special);
+    CHECK(s.sink.issued.empty());
+    // Rechtsklick bricht ab, ohne Befehl.
+    s.click(f, 500, 200, platform::MouseRight);
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+    CHECK(s.sink.issued.empty());
+    // LayMines (Index 6) nimmt den Boden.
+    input::ActionEvent mines;
+    mines.action = input::Action::HudCommand;
+    mines.b = 6;
+    REQUIRE(hud.on_action(mines, ctx));
+    s.click(f, 500, 200);
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+    CHECK(s.sink.issued.empty());
+}
+
 }  // namespace restta

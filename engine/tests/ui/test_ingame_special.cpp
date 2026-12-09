@@ -125,6 +125,7 @@ struct World {
     bool retrieval = false;
     bool truck = false;
     bool ext = false;
+    uint32_t extra = 0;  // weitere Sonderbefehle (Bits wie special_bit)
 
     World() {
         units::Unit u;
@@ -148,7 +149,7 @@ struct World {
             if (ext)
                 bits |= ingame::special_bit(ingame::SpecialCommand::Bounce) |
                         ingame::special_bit(ingame::SpecialCommand::BugPickup);
-            return bits;
+            return bits | extra;
         };
     }
     int count(game::EventKind k) const {
@@ -647,6 +648,96 @@ TEST("ui: ingame HUD Belege der Sonderbefehle gegen die Exe (RESTTA_DATA)") {
     CHECK_EQ(exe.u32(0x4a8882), 0x3060u);
     CHECK_EQ(exe.u32(0x4a7ac7) & 0xffffffu, 0x074f8du);
     CHECK_EQ(exe.cstring(0x56c8b0), std::string("Group %d stored\n"));
+}
+
+TEST("ui: ingame HUD Sonderbefehle der Spieler: Taste wählt den Zeigermodus, der Klick gibt das Ziel") {
+    debug::Registry reg;
+    Built b;
+    World w;
+    w.extra = ingame::special_bit(ingame::SpecialCommand::Heal) | ingame::special_bit(ingame::SpecialCommand::Cloak);
+    b.hud.set_special_commands(w.source());
+    w.list.select(w.leader);
+    b.hud.update(w.list, w.status);
+    // Index im Original: Heal 0 (Taste H), Cloak 10 (Taste J), Airstrike 13, Artillery 16.
+    CHECK_EQ(ingame::original_special_index(ingame::SpecialCommand::Heal), 0);
+    CHECK_EQ(ingame::original_special_index(ingame::SpecialCommand::Cloak), 10);
+    CHECK_EQ(ingame::original_special_index(ingame::SpecialCommand::Airstrike), 13);
+    CHECK_EQ(ingame::original_special_index(ingame::SpecialCommand::Artillery), 16);
+    CHECK_EQ(ingame::original_special_index(ingame::SpecialCommand::CallRetrieval), 12);
+    // Taste H: 0x727(0, 0) findet den Sonderbefehl 0, der Knopf liegt in command_14 (Index aufsteigend).
+    CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::Heal), ingame::kSpecialButtonFirst);
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 0));
+    CHECK(b.hud.pending() == ingame::PendingCommand::Special);
+    CHECK(b.hud.pending_special() == ingame::SpecialCommand::Heal);
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);  // noch kein Ziel
+    {
+        ingame::HudContext ctx = w.ctx();
+        // Heal nimmt eine Einheit: ein Bodenpunkt allein passt nicht, der Modus bleibt.
+        CHECK(!b.hud.give_special_target(units::kNoUnit, vec3{1, 2, 3}, ctx));
+        CHECK(b.hud.pending() == ingame::PendingCommand::Special);
+        CHECK(b.hud.give_special_target(w.trooper, std::nullopt, ctx));
+    }
+    CHECK(b.hud.pending() == ingame::PendingCommand::None);
+    const auto healed = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(healed.size() == 1);
+    CHECK_EQ(healed[0].a, static_cast<int32_t>(ingame::SpecialCommand::Heal));
+    CHECK_EQ(healed[0].unit, w.leader);
+    CHECK_EQ(healed[0].other, w.trooper);
+    CHECK_EQ(healed[0].b, 1);
+    // Abbrechen (Leertaste, Esc) verwirft den Modus ohne Ereignis.
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 0));
+    CHECK(b.hud.pending() == ingame::PendingCommand::Special);
+    CHECK(act(b.hud, w, input::Action::CancelCommand, 0));
+    CHECK(b.hud.pending() == ingame::PendingCommand::None);
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
+    // Ein Befehl ohne Ziel (Cloak, Taste J: 0x727(0, 10)) wirkt sofort.
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 10));
+    CHECK(b.hud.pending() == ingame::PendingCommand::None);
+    const auto cloak = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(cloak.size() == 2);
+    CHECK_EQ(cloak[1].a, static_cast<int32_t>(ingame::SpecialCommand::Cloak));
+    // Ein Sonderbefehl, den die Einheit nicht hat (Repair, Taste H sendet auch 0x727(0, 1)): nichts.
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 1));
+    CHECK(b.hud.pending() == ingame::PendingCommand::None);
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 2);
+}
+
+TEST("ui: ingame HUD Sonderbefehle mit Punkt oder Einheit als Ziel") {
+    debug::Registry reg;
+    Built b;
+    World w;
+    w.extra =
+        ingame::special_bit(ingame::SpecialCommand::LayMines) | ingame::special_bit(ingame::SpecialCommand::Airstrike);
+    b.hud.set_special_commands(w.source());
+    w.list.select(w.trooper);  // der Leutnant hätte zusätzlich den gesperrten Ruf in der Leiste
+    b.hud.update(w.list, w.status);
+    ingame::HudContext ctx = w.ctx();
+    // LayMines (6) will einen Punkt der Karte: eine Einheit allein genügt nicht.
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 6));
+    CHECK(b.hud.pending_special() == ingame::SpecialCommand::LayMines);
+    CHECK(!b.hud.give_special_target(w.trooper, std::nullopt, ctx));
+    CHECK(b.hud.give_special_target(w.trooper, vec3{10, 20, 1}, ctx));  // Punkt unter dem Zeiger
+    auto events = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(events.size() == 1);
+    CHECK_EQ(events[0].other, units::kNoUnit);
+    CHECK_NEAR(events[0].pos.x, 10, 1e-6);
+    // Airstrike (13): Einheit oder Punkt, die Einheit geht vor.
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 13));
+    CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::Airstrike), ingame::kSpecialButtonFirst + 1);
+    CHECK(usable(b.hud, ingame::kSpecialButtonFirst + 1));
+    CHECK(b.hud.pending() == ingame::PendingCommand::Special);
+    CHECK(b.hud.give_special_target(w.trooper, vec3{10, 20, 1}, ctx));
+    events = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(events.size() == 2);
+    CHECK_EQ(events[1].other, w.trooper);
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 13));
+    CHECK(b.hud.give_special_target(units::kNoUnit, vec3{30, 40, 2}, ctx));
+    events = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(events.size() == 3);
+    CHECK_EQ(events[2].other, units::kNoUnit);
+    CHECK_NEAR(events[2].pos.y, 40, 1e-6);
+    // Ohne Modus nimmt die Funktion nichts an.
+    CHECK(!b.hud.give_special_target(w.trooper, vec3{1, 1, 1}, ctx));
 }
 
 }  // namespace restta

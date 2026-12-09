@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <iterator>
 #include <utility>
 
 namespace restta::ui::ingame {
@@ -173,12 +174,46 @@ std::string_view special_command_name(SpecialCommand c) {
             return "bounce";
         case SpecialCommand::BugPickup:
             return "bug_pickup";
+        default:
+            break;
     }
-    return "?";
+    static constexpr std::string_view kUnique[] = {
+        "heal",      "repair",  "sense_bug",    "control_mind",   "force_shield", "psychic_shadow",
+        "lay_mines", "medevac", "snipe",        "detonate_mines", "cloak",        "power_shield",
+        "airstrike", "spy_cam", "micro_rocket", "artillery",
+    };
+    const int k = static_cast<int>(c) - static_cast<int>(SpecialCommand::Heal);
+    return k >= 0 && k < static_cast<int>(std::size(kUnique)) ? kUnique[static_cast<size_t>(k)] : "?";
 }
 
 int original_special_index(SpecialCommand c) {
-    return c == SpecialCommand::CallRetrieval ? kSpecialCallRetrieval : -1;
+    if (c == SpecialCommand::CallRetrieval) return kSpecialCallRetrieval;
+    // Index = Schlüssel der Box in commands_unique (hud.b2d): Heal 0, Repair 1, SenseBug 2, ControlMind 3, ForceShield
+    // 4, PsychicShadow 5, LayMines 6, Medevac 7, Snipe 8, DetonateMines 9, Cloak 10, PowerShield 11, (12 ist
+    // CallRetrieval), Airstrike 13, SpyCam 14, MicroRocket 15, Artillery 16.
+    const int k = static_cast<int>(c) - static_cast<int>(SpecialCommand::Heal);
+    if (k < 0) return -1;
+    return k < kSpecialCallRetrieval ? k : k + 1;
+}
+
+SpecialAim special_aim(SpecialCommand c) {
+    switch (c) {
+        case SpecialCommand::Heal:
+        case SpecialCommand::Repair:
+        case SpecialCommand::Medevac:
+        case SpecialCommand::ControlMind:
+        case SpecialCommand::Snipe:
+            return SpecialAim::Unit;
+        case SpecialCommand::LayMines:
+        case SpecialCommand::SpyCam:
+            return SpecialAim::Ground;
+        case SpecialCommand::Airstrike:
+        case SpecialCommand::Artillery:
+        case SpecialCommand::MicroRocket:
+            return SpecialAim::Either;
+        default:
+            return SpecialAim::None;
+    }
 }
 
 int special_std_bit(SpecialCommand c) {
@@ -242,6 +277,8 @@ std::string_view pending_name(PendingCommand p) {
             return "attack";
         case PendingCommand::Guard:
             return "guard";
+        case PendingCommand::Special:
+            return "special";
     }
     return "?";
 }
@@ -457,6 +494,7 @@ const FrameBox* Hud::box(int frame, int id) const {
 
 void Hud::clear_pending() {
     pending_ = PendingCommand::None;
+    pending_special_ = SpecialCommand::CallRetrieval;
     pressed_command_ = -1;
 }
 
@@ -686,6 +724,16 @@ void Hud::press_special(int slot, HudContext& ctx) {
         last_command_ = format("call_retrieval an %u", static_cast<unsigned>(current_));
         return;
     }
+    if (special_aim(c) != SpecialAim::None) {
+        // Sonderbefehle der Spieler mit Ziel (Aufgabe 6): der Knopf wählt den Zeigermodus, der nächste Linksklick gibt
+        // das Ziel (give_special_target); Rechtsklick und Abbrechen verwerfen ihn wie bei Move.
+        pending_ = PendingCommand::Special;
+        pending_special_ = c;
+        pressed_command_ = kStdCommandCount + slot;
+        log::info("HUD: SP Com pressed: %s, Ziel per Klick", std::string(special_command_name(c)).c_str());
+        last_command_ = format("%s gewählt, Ziel per Klick", std::string(special_command_name(c)).c_str());
+        return;
+    }
     game::GameEvent e;
     e.kind = game::EventKind::SpecialCommand;
     e.unit = current_;
@@ -694,6 +742,30 @@ void Hud::press_special(int slot, HudContext& ctx) {
     ctx.events.push(std::move(e));
     log::info("HUD: SP Com pressed: %s", std::string(special_command_name(c)).c_str());
     last_command_ = format("%s an %u", std::string(special_command_name(c)).c_str(), static_cast<unsigned>(current_));
+}
+
+bool Hud::give_special_target(units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx) {
+    if (pending_ != PendingCommand::Special) return false;
+    const SpecialAim aim = special_aim(pending_special_);
+    const units::Unit* t = ctx.units.find(target);
+    const bool unit = t && t->alive();
+    const bool use_unit = unit && aim != SpecialAim::Ground;
+    if (!use_unit && (!ground || aim == SpecialAim::Unit)) return false;
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.unit = current_;
+    e.other = use_unit ? target : units::kNoUnit;
+    e.pos = use_unit ? t->position : *ground;
+    e.a = static_cast<int32_t>(pending_special_);
+    e.b = 1;
+    last_command_ = format("%s an %u Ziel %u", std::string(special_command_name(pending_special_)).c_str(),
+                           static_cast<unsigned>(current_), static_cast<unsigned>(e.other));
+    log::info("HUD: Sonderbefehl %s, Ziel %u bei %.1f,%.1f,%.1f",
+              std::string(special_command_name(pending_special_)).c_str(), static_cast<unsigned>(e.other),
+              static_cast<double>(e.pos.x), static_cast<double>(e.pos.y), static_cast<double>(e.pos.z));
+    ctx.events.push(std::move(e));
+    clear_pending();
+    return true;
 }
 
 void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {

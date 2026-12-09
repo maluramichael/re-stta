@@ -133,6 +133,13 @@ void MissionGestures::left_click(int x, int y, bool add, units::UnitList& list, 
     const units::UnitId id = picker_.unit_at(x, y);
     const units::Unit* u = list.find(id);
     const PendingCommand pending = hud_ ? hud_->pending() : PendingCommand::None;
+    if (pending == PendingCommand::Special) {
+        // Sonderbefehl mit Ziel (Taste oder Knopf, Aufgabe 6): der Klick gibt das Ziel; passt es nicht, bleibt der
+        // Modus.
+        HudContext ctx{list, commands, events};
+        if (hud_->give_special_target(id, picker_.ground_at(x, y), ctx)) last_ = "linksklick (Sonderbefehl)";
+        return;
+    }
     if (pending != PendingCommand::None) {
         // Zeigermodus aus dem HUD (COM1, COM3, COM5): der Klick gibt den gewählten Befehl.
         mission::Command cmd;

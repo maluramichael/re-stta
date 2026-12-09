@@ -152,8 +152,37 @@ enum class SpecialCommand : uint8_t {
     Truck = 1,          // C1M4 "move/stop the truck" 0x56ca30 (Ext COM3, StdCommand::TruckControl)
     Bounce = 2,         // Ext COM1 bounce 0x56caa0
     BugPickup = 3,      // Ext COM2 pick up bug 0x56ca80
+    // Seit Aufgabe 6 (docs/autopilot.md 14): die übrigen Boxen von commands_unique (hud/hud.b2d), Bild und Index im
+    // Original siehe original_special_index. Das Original bietet sie je Einheit über die Maske +0xdc4 an; welche
+    // Einheit welchen hat, ist nicht belegt, darum bietet sie bisher nur ein Skript an (HudSpecialMode).
+    Heal = 4,
+    Repair,
+    SenseBug,
+    ControlMind,
+    ForceShield,
+    PsychicShadow,
+    LayMines,
+    Medevac,
+    Snipe,
+    DetonateMines,
+    Cloak,
+    PowerShield,
+    Airstrike,
+    SpyCam,
+    MicroRocket,
+    Artillery,
 };
-inline constexpr int kSpecialCommandCount = 4;
+inline constexpr int kSpecialCommandCount = 20;
+// Was der Klick nach dem Sonderbefehl treffen muss. ABGELEITET aus den Zeigerbildern (sprites/cursor: heal, repair,
+// airstrike, artillery, microrockets, medivac, mind_control, lay_mine, docs/engine/eingabe.md 2.2); der Zeigermodus
+// des Originals (mode_select_47e220) ist nicht je Befehl gelesen. Snipe und SpyCam sind vermutet.
+enum class SpecialAim : uint8_t {
+    None,    // wirkt sofort (Cloak, DetonateMines, die Schilde, SenseBug, PsychicShadow)
+    Unit,    // eine Einheit (Heal, Repair, Medevac, ControlMind, Snipe)
+    Ground,  // ein Punkt der Karte (LayMines, SpyCam)
+    Either,  // Einheit oder Punkt (Airstrike, Artillery, MicroRocket)
+};
+SpecialAim special_aim(SpecialCommand c);
 constexpr uint32_t special_bit(SpecialCommand c) {
     return 1u << static_cast<int>(c);
 }
@@ -186,7 +215,7 @@ game::units::Behaviour behaviour_from_level(int level);
 int level_from_behaviour(game::units::Behaviour b);
 
 // Was ein Klick auf die Karte als nächstes tun soll (Zeigermodus des Originals, st_UserInput +0x50/+0x68).
-enum class PendingCommand : uint8_t { None, Move, Attack, Guard };
+enum class PendingCommand : uint8_t { None, Move, Attack, Guard, Special };
 std::string_view pending_name(PendingCommand p);
 
 // Zustand, den Knöpfe und Tasten ändern dürfen (je Tick übergeben).
@@ -312,6 +341,13 @@ public:
     // ---------------------------------------------------------------- Zeigermodus (für die Gesten)
     PendingCommand pending() const { return pending_; }
     void clear_pending();
+    // Der Sonderbefehl, dessen Ziel der nächste Linksklick gibt (nur bei pending() == Special).
+    SpecialCommand pending_special() const { return pending_special_; }
+    // Klick auf das Ziel des gewählten Sonderbefehls (Aufgabe 6): GameEvent SpecialCommand mit unit = aktuelle Einheit,
+    // other = Ziel (kNoUnit ohne), pos = Punkt, a = Befehl, b = 1, danach ist der Zeigermodus beendet. false: kein
+    // Modus oder das Ziel passt nicht (special_aim), der Modus bleibt. target: Einheit unter dem Zeiger (kNoUnit ohne),
+    // ground: Bodenpunkt unter dem Zeiger.
+    bool give_special_target(game::units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx);
     // Formationsvorlage für Move (0..7, -1 ohne).
     int formation() const { return formation_; }
     // Befehl über die Gesten (Klick auf die Karte): an den CommandSink, merkt sich den letzten Befehl für Debug.
@@ -444,6 +480,7 @@ private:
     bool formation_panel_ = false;
     int formation_ = -1;
     PendingCommand pending_ = PendingCommand::None;
+    SpecialCommand pending_special_ = SpecialCommand::CallRetrieval;  // gültig bei pending_ == Special
     int pressed_command_ = -1;  // +0x2e3c: zuletzt gedrückter Befehlsknopf (Bit), rot hinterlegt
     int objective_line_ = -1;
     std::string objective_text_;
