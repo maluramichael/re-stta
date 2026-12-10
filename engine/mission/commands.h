@@ -48,6 +48,17 @@ public:
     virtual void issue(const Command& cmd) = 0;
 };
 
+// Use: Kein Auftrag an Einheiten. Das Ziel bekommt die Nachricht 0x22f (UnitUsed), einmal, nur wenn es bedienbar ist;
+// Benutzer ist die erste der Einheiten ids. Rückgabe 1 mit Nachricht, sonst 0.
+inline int use_target(game::units::UnitList& units, game::units::UnitId target,
+                      const std::vector<game::units::UnitId>& ids, game::EventQueue* events) {
+    using namespace game::units;
+    const Unit* t = units.find(target);
+    if (!t || !t->alive() || !t->has(UnitUsable)) return 0;
+    if (events) events->push(game::EventKind::UnitUsed, t->id, ids.empty() ? kNoUnit : ids.front());
+    return 1;
+}
+
 // Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
 // oder vom Skript gelenkte Einheiten. serial zählt je Aufruf eins weiter (Wert im Auftrag). events: je Einheit
 // OrderIssued bzw. bei Behaviour ModeChanged (nullptr: keine). Rückgabe: Zahl der Einheiten, die den Befehl bekamen.
@@ -56,14 +67,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
     using namespace game::units;
     const std::vector<UnitId> ids = cmd.units.empty() ? units.selected() : cmd.units;
     ++serial;
-    if (cmd.kind == CommandKind::Use) {
-        // Kein Auftrag an Einheiten: Das Ziel bekommt die Nachricht 0x22f (UnitUsed), einmal, nur wenn es bedienbar
-        // ist.
-        const Unit* t = units.find(cmd.target);
-        if (!t || !t->alive() || !t->has(UnitUsable)) return 0;
-        if (events) events->push(game::EventKind::UnitUsed, t->id, ids.empty() ? kNoUnit : ids.front());
-        return 1;
-    }
+    if (cmd.kind == CommandKind::Use) return use_target(units, cmd.target, ids, events);
     int n = 0;
     for (const UnitId id : ids) {
         Unit* u = units.find(id);
