@@ -82,6 +82,10 @@ if [ -f tests/test_mod_interface.py ]; then
   uv run --no-project python -I tests/test_mod_interface.py >&2 < /dev/null || fail "Mod-Schnittstellen gebrochen (docs/modding.md)"
 fi
 
+if [ -f tests/test_script_marks.py ]; then
+  uv run --no-project python -I tests/test_script_marks.py >&2 < /dev/null || fail "Skriptmarke ohne Leser (tests/script_marks_unread.txt)"
+fi
+
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum läuft nicht zweimal. Inhalt
   # vergleichen, nicht den Status (siehe oben). Mit uncommitteten Änderungen wird geprüft und nichts gemerkt.
