@@ -90,7 +90,10 @@ public:
     std::optional<float> ground_below(float x, float y, float z_from) const;
     // Nächster Treffer gegen Terrain und Kartenobjekte, deren Klassenwert class_mask schneidet (Vorgabe Strahlmaske
     // 0x40); dir muss nicht normiert sein.
-    std::optional<WorldHit> raycast(const Ray& ray, float max_t, uint32_t class_mask = kClassRayTest) const;
+    // skip_instance: Instanz, die der Strahl übergeht (-1: keine); fn_4a6340 lässt das Kartenobjekt des Ziels zu
+    // (Knoten +0xc8 = Ziel).
+    std::optional<WorldHit> raycast(const Ray& ray, float max_t, uint32_t class_mask = kClassRayTest,
+                                    int32_t skip_instance = -1) const;
 
     // ---------------------------------------------------------------- Instanzen
     uint32_t instance_flags(uint32_t instance) const;

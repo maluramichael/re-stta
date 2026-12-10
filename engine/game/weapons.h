@@ -115,6 +115,8 @@ public:
     WeaponSystem& operator=(const WeaponSystem&) = delete;
 
     void set_ray_test(RayTest ray) { ray_ = std::move(ray); }
+    // Sichtlinie auf Strukturen ohne eigenes Modell (Schneehügel): das Kartenobjekt des Ziels versperrt nicht.
+    void set_own_ray_test(OwnRayTest ray) { own_ray_ = std::move(ray); }
     // Seit Welle 10: Körper der Einheiten aus den Modellen (Engine: units::ModelBodies mit UnitDrawer::model_path) für
     // Sichtlinie und Längen des Niederschlags. Ohne: Rumpfzylinder und die Längen aus game/weapon_table.h.
     void set_bodies(std::shared_ptr<units::UnitBodies> bodies) { bodies_ = std::move(bodies); }
@@ -262,6 +264,7 @@ private:
     MsvcRand& rng_;
     ProjectileSystem& projectiles_;
     RayTest ray_;
+    OwnRayTest own_ray_;
     std::shared_ptr<units::UnitBodies> bodies_;
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;

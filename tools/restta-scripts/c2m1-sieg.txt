@@ -1,13 +1,13 @@
-# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Probelauf Saat 1, #3251 Tore und Hügel: läuft ohne
-# Absturz bis an die Tore, 12 von 13 am Leben, c2m1_zustand 1, c2m1_hügel 0). Behoben seit dem ersten Entwurf:
+# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Probelauf Saat 1, #3251: läuft ohne Absturz bis ans
+# Tor, 12 von 13 am Leben, c2m1_zustand 2, c2m1_hügel 3). Behoben seit dem ersten Entwurf:
 # - Die Schneehügel stehen jetzt auf der Höhe der Marken (Bauwerke der Platzierung behalten ihre z, units.cpp), der
 #   räumliche Abstand <= 5 (vec3_distance_53c990 mit 0x55c344) kann sie zählen.
 # - Tore bedienen: "order use label:DoorPoint2" klickt wie der Spieler (CommandKind::Use, UnitUsed, c2m1.cpp use_door).
-# Offen (Befund, Saat 1): Der Leutnant schmilzt mit dem Flammenwerfer nicht einmal einen Hügel. Der Strahl nimmt je
-# Tick 4 von 500 Munition (nach 125 Ticks leer) und schlägt je Sekunde etwa 15 Gesundheit ab: unit:17 steht danach auf
-# 92,5/150, unit:14 und unit:63 auf 150/150, c2m1_hügel bleibt 0. Zu prüfen gegen das Original: AMMO der Flamme je
-# Sekunde (weapons.cpp, FireKind::Beam: dt mal AMMO), Nachschub am Depot, Schaden gegen Bauwerke (compute_hit). Granate
-# (Waffe 1) und Rakete des Zugs feuern auf die Hügel gar nicht (Befehl "order attack" ohne Schuss, nicht untersucht).
+# - Flammenwerfer: Waffenklasse 0xa2 (4 Munition je Sekunde, kein Takt) und die Sicht auf den Hügel (sein Kartenobjekt
+#   versperrt nicht, fn_4a6340): alle drei Hügel schmelzen. Siehe docs/engine.md, "Flammenwerfer und Sichtlinie".
+# Offen (vermutet): Das Skript endet am Tor; Bishop nach SS3 und in die Basis, Verteidigen und Rückholung fehlen, und
+# das Team (Einheiten 92 bis 100) folgt dem Leutnant nicht bis zum Tor. Granate (Waffe 1) und Rakete des Zugs feuern
+# auf die Hügel gar nicht (Befehl "order attack" ohne Schuss, nicht untersucht).
 # Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
 #   restta.exe ... --headless --background --nosound --mission C2M1 --seed 1 --script .../c2m1-sieg.txt
 # Ablauf: Landung, Bishop kommt ins Team; Marsch nach SS2 (Zustand 1); der Leutnant schmilzt mit dem Flammenwerfer

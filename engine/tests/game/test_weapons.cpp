@@ -67,6 +67,18 @@ AttrTable make_attr() {
     AttrRecord& cell = row(t, 0);
     cell.flags = kFlagAmmo;
     cell.stats.ammo = 75;
+    AttrRecord& flame = row(t, 158);  // Flammenwerfer, Klasse 0xa2 (Werte wie st_db_attr.txt)
+    flame.flags = kFlagPlayerItem | kFlagWeapon;
+    flame.stats.hp = -15;
+    flame.stats.arm = -5;
+    flame.stats.range = 20;
+    flame.stats.spd = 0;
+    flame.stats.ammo = -4;
+    flame.num_clips = 5;
+    flame.links = {1};
+    AttrRecord& tank = row(t, 1);
+    tank.flags = kFlagAmmo;
+    tank.stats.ammo = 100;
     AttrRecord& warrior = row(t, 26);
     warrior.flags = kFlagArachnid;
     warrior.stats.hp = 35;
@@ -292,6 +304,28 @@ TEST("game: Waffen Strahl des Leichtgewehrs mit Dauerschaden") {
     CHECK(f.proj.visuals().back().kind == ShotVisualKind::Beam);
 }
 
+TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 1,5") {
+    Fixture f;
+    const UnitId s = add_soldier(f, {0, 0, 0}, 158);
+    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    CHECK_EQ(f.at(s).weapons[0].ammo, 500);
+    CHECK_NEAR(f.at(s).weapons[0].min_range, 1.5f, 0.0f);  // 0x3fc00000 bei 0x45fbb0
+    CHECK_NEAR(f.weapons.runtime(s, 0)->interval, 0.0f, 0.0f);
+    f.step(30);
+    // Jeder Tick ein Schuss; AMMO -4 je Sekunde mal Bildzeit (0x45f7a0: frame_seconds_avg), nicht 4 je Schuss.
+    CHECK_EQ(f.at(s).weapons[0].shots, 30u);
+    CHECK_EQ(f.at(s).weapons[0].ammo, 496);
+    const float dt = static_cast<float>(1.0 / 30.0);
+    CHECK_NEAR(f.at(b).health, 1000.0f - 30 * 15.0f * dt, 1e-3f);
+    // Zu nah (Abstand unter 1,5 m): kein Schuss.
+    f.at(b).place({1.0f, 0, 0.2f}, 0.0f);
+    f.at(b).height = 2.0f;
+    const uint64_t shots = f.at(s).weapons[0].shots;
+    f.step(5);
+    CHECK_EQ(f.at(s).weapons[0].shots, shots);
+    CHECK((f.weapons.runtime(s, 0)->last_check & FireTooClose) != 0);
+}
+
 TEST("game: Waffen außer Reichweite und zu nah kein Schuss") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});
@@ -334,6 +368,27 @@ TEST("game: Waffen Sichtlinie über den Strahltest") {
     g.add(122, UnitKind::Soldier, Side::Human, {5, 0, 0});
     g.step(3);
     CHECK_EQ(g.count(EventKind::WeaponFired), 0);
+}
+
+TEST("game: Waffen Sichtlinie auf den Schneehügel: sein Kartenobjekt versperrt nicht (fn_4a6340)") {
+    Fixture f;
+    // Die Welt (Kartenobjekt des Hügels) versperrt bei x = 5; der Hügel (Typ 30, Klasse 0xeb) übergeht sein eigenes.
+    f.weapons.set_ray_test([](vec3 a, vec3 b) -> std::optional<float> {
+        if ((a.x - 5.0f) * (b.x - 5.0f) > 0.0f) return std::nullopt;
+        return length(b - a) * (5.0f - a.x) / (b.x - a.x);
+    });
+    f.weapons.set_own_ray_test([](vec3, vec3, std::string_view cls, vec3) -> std::optional<float> {
+        CHECK(cls == "Snow Mound");
+        return std::nullopt;
+    });
+    const UnitId s = add_soldier(f, {0, 0, 0}, 158);  // nur die Flammenwerfer 0x9e/0x9f dürfen auf Typ 0x1e feuern
+    const UnitId m = f.add(30, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f);
+    f.at(s).order.kind = OrderKind::Attack;
+    f.at(s).order.target = m;
+    f.step(5);
+    CHECK_EQ(f.at(s).target, m);
+    CHECK((f.weapons.runtime(s, 0)->last_check & FireNoSight) == 0);
+    CHECK(f.count(EventKind::WeaponFired) > 0);
 }
 
 TEST("game: Waffen Fehlschuss setzt die Abklingzeit nicht zurück (ORIGINAL)") {
@@ -649,6 +704,8 @@ TEST("game: Waffenklassen und Einzelwerte gegen die Exe") {
     CHECK_EQ(cat.entry(190)->class_id, 0xa0);
     CHECK_EQ(cat.entry(160)->class_id, 0x9b);
     CHECK_EQ(cat.entry(148)->class_id, 0xa6);
+    CHECK_EQ(cat.entry(158)->class_id, 0xa2);
+    CHECK_EQ(cat.entry(159)->class_id, 0xa2);
     for (int t = 42; t <= 44; ++t) CHECK_EQ(cat.entry(t)->class_id, kPopTargetClass);
     for (const WeaponConstant& c : weapon_constants()) {
         switch (c.kind) {

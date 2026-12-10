@@ -28,6 +28,9 @@ enum class FireKind : uint8_t {
               // Angriffsanimation schickt 0x23c und legt eine Plasmakugel (Typ 0x4c, Klasse 0xad) ohne Schaden an
     Spit,     // Spucke (Klasse 0xab, entry_ab_message_45d1f0, seit Welle 10): 0x23b legt ein Geschoss (Typ 0x4e,
               // Klasse 0xb2) an, das im Bogen mit Vorhalt fliegt und am Aufschlag im Umkreis Schaden macht
+    Flame,    // Flammenwerfer (Klasse 0xa2, entry_a2_message_45f7a0, #3251): Dauerstrahl wie Beam, aber ohne Takt
+              // (Argumente 10 und 11 von attack_check_flags_42d650 fest 1.0 und 0), und ein Fehlwurf (Ergebnis 0x80)
+              // verbraucht nichts (nur Ergebnis 0 führt in den Zweig mit Munition und Flammenteilchen)
 };
 
 // Abklingzeit der Klasse: Wert, mit dem attack_check_flags_42d650 die Zeit seit dem letzten Schuss vergleicht.
@@ -35,6 +38,7 @@ enum class CooldownRule : uint8_t {
     Spd,         // Takt = SPD der Waffe (0x462c80 übergibt Waffe +0x90 unverändert; SPD 0: jeder Tick)
     InverseSpd,  // Takt = 1 / SPD (0x468f70, 0x4601e0: g_volume_max 1.0 / Waffe +0x90)
     None,        // keine Abklingzeit im Waffencode (Klaue: Takt kommt im Original vom Angreifer)
+    Never,  // Waffencode übergibt feste Werte, die nie eine Abklingzeit ergeben (Flamme 0x45f7a0: 1.0 < 0 ist falsch)
 };
 
 struct WeaponClassEntry {
@@ -68,6 +72,8 @@ inline constexpr int32_t kPopTargetClass = 0xf7;
 inline constexpr int kHitChanceBase = 40;
 // Kegel der Ausrichtung aller drei Gewehrklassen: 0x3f7c1c82 = 0.98481 (cos 10 Grad).
 inline constexpr float kAimConeCos = std::bit_cast<float>(0x3f7c1c82u);
+// Kegel des Flammenwerfers (Klasse 0xa2): cos 60 Grad = 0x3f000000 (MOV EDI bei 0x45f8b0, Klasse +0x60).
+inline constexpr float kFlameConeCos = 0.5f;
 // Verhaltensmodi (dispatch_by_mode64_429e90 bzw. near_check_42a1b0): Tarnung feuert unterwegs nur bis zu diesem
 // Abstand im Quadrat (0x55c46c = 56.25, also 7.5 m), Angriffslust bis 0x55c468 = 144 (12 m).
 inline constexpr float kStealthEngageSq = 56.25f;

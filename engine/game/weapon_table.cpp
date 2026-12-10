@@ -22,6 +22,14 @@
 //     Treffsicherheit 100 (push bei 0x46c682, Kegel push bei 0x46c688), jedes Ergebnis ungleich 0 kehrt zurück;
 //     Mindestabstand je Typ in +0x10 beim Anlegen: 30 (MOV bei 0x46c52b), Typen 172 und 173 50 (MOV bei 0x46c537).
 //     Legt die Rakete an (Klasse 0xae) und schickt ihr 0x23b mit dem Ziel.
+//   Klasse 0xa2 (Flammenwerfer, Typen 158/159), Rückruf 0x45f7a0, Nachricht 0x23b (und 0x23c ohne Zielunit): wie 0x9c
+//     ein Dauerstrahl, aber attack_check_flags_42d650 bekommt fest Zeit seit Schuss 1.0 und Takt 0 (push bei 0x45fbb8
+//     und 0x45fbb6, also nie Abklingzeit), Mindestabstand 0x3fc00000 = 1.5 (push bei 0x45fbb0), Kegel 0.5 aus der
+//     Klasse +0x60 (MOV EDI bei 0x45f8b0). Nur Ergebnis 0 verbraucht: Munition des Magazins +0x98 += Bildzeit * Waffe
+//     +0x98 (AMMO, negativ, je Sekunde), Magazin <= 0 wird entfernt; dann generic_flame_emit_48f550 (Flammenteilchen).
+//     Ein Fehlwurf (0x80) bucht nichts (anders als bei 0x462c80). Den Schaden machen die Teilchen: je Nachricht 0x213
+//     prüft grid_cell_segment_hit_4900f0 jede Einheit im Strahl (Abstand zum Strahl < Radius 0x3fa66666 = 1.3, Klasse
+//     +0x68) und ruft fn_4a5280 (SPD 0: Schaden mal Bildzeit, also HP je Sekunde).
 //   Klasse 0xa6 (Bug-Klauen, Typen 144 bis 148), Rückruf 0x45b800: Nachricht 0x23f prüft Reichweite
 //     (SIZE der Klaue +0xa4 + RANGE der Klaue +0x88 + SIZE des Ziels +0xa4) und Kegel gegen den double 0x55c690
 //     (0.98481, FCOMP bei 0x45b9b1; nicht bei Rhino 0x16 und Ziel 0x41); 0x23b ruft fn_4a5280 ohne weitere Prüfung.
@@ -44,7 +52,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 8> kClasses = {{
+constexpr std::array<WeaponClassEntry, 9> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -53,6 +61,10 @@ constexpr std::array<WeaponClassEntry, 8> kClasses = {{
     {0x9c, 0x462c80, FireKind::Beam, CooldownRule::Spd, 1.25f, 0x46314d, kAimConeCos, 0x463152, false, false, -1.0f, 0},
     {0xa0, 0x468f70, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x4693a5, kAimConeCos, 0x4693aa, false, false,
      -1.0f, 0},
+    // Flammenwerfer (#3251, 0x45f7a0): Mindestabstand 1.5 (push bei 0x45fbb0), Kegel cos 0.5 (MOV EDI bei 0x45f8b0, in
+    // der Klasse +0x60 und Argument 12), kein Takt, ACC des Trägers.
+    {0xa2, 0x45f7a0, FireKind::Flame, CooldownRule::Never, 1.5f, 0x45fbb1, kFlameConeCos, 0x45f8b1, false, false, -1.0f,
+     0},
     {0xa6, 0x45b800, FireKind::Melee, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
     // Spucke (seit Welle 10): 0x23f prüft RANGE und den Kegel der Klaue (FCOMP double 0x55c690), kein Wurf.
     {0xab, 0x45d1f0, FireKind::Spit, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
@@ -63,7 +75,7 @@ constexpr std::array<WeaponClassEntry, 8> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Kettenkanone, Flammenwerfer, Bug-Spucke ...) sind nicht gelesen.
+// ABWEICHUNG: Die übrigen Waffenklassen (Kettenkanone, Sniper, Flamme des Tankers ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};

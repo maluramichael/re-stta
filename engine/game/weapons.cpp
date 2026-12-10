@@ -16,6 +16,7 @@
 #include "game/weapons.h"
 
 #include "core/log.h"
+#include "game/units/unit_anim_table.h"
 
 #include <algorithm>
 #include <cmath>
@@ -164,6 +165,9 @@ WeaponRuntime WeaponSystem::make_runtime(TypeId weapon, bool harness) const {
             // 0x468f70: g_volume_max / Waffe +0x90. ABWEICHUNG: SPD 0 ergäbe Division durch 0 (Takt unendlich, die
             // Waffe schösse nie); hier dann jeder Tick.
             rt.interval = r.stats.spd > 0.0f ? 1.0f / r.stats.spd : 0.0f;
+            break;
+        case CooldownRule::Never:
+            rt.interval = 0.0f;
             break;
         case CooldownRule::None: {
             const BugTiming* t = bug_timing(weapon);
@@ -442,13 +446,18 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
     const UnitId target = line.target;
     const float len = length(to - from);
     const Unit* aim = units.find(target);
-    if (ray_) {
+    // fn_4a6340: Das Kartenobjekt eines Ziels ohne eigenes Modell (Schneehügel) gehört zum Ziel (Knoten +0xc8 = Ziel)
+    // und versperrt nicht; ohne diese Regel stand der Hügel selbst in der Sicht (C2M1: Flamme auf Hügel 14).
+    const units::StructureWithoutModel* own = aim && own_ray_ ? units::structure_without_model(aim->type) : nullptr;
+    if (own && (own->reason != units::NoModelReason::MapObject || own->map_object.empty())) own = nullptr;
+    if (ray_ || own) {
         // 13.40 b (bleibt): Ein Treffer der Welt innerhalb des Radius des Ziels versperrt nicht. fn_4a6340 gibt
         // "sichtbar" zurück, wenn der erste Treffer im Kugelbaum das Ziel selbst ist (Knoten +0xc8 = Ziel); der Rand
         // eines Wanzenlochs (Radius 5 m) gehört hier zur Karte statt zur Einheit (Lauf C1M2: Loch 4 von keinem Platz
         // sichtbar).
         const float slack = std::max(0.05f, aim ? aim->radius : 0.0f);
-        if (auto d = ray_(from, to); d && *d < len - slack) return true;  // ray_vs_bounds_54a280 / Kartenobjekte
+        const auto d = own ? own_ray_(from, to, own->map_object, aim->position) : ray_(from, to);
+        if (d && *d < len - slack) return true;  // ray_vs_bounds_54a280 / Kartenobjekte
     }
     // fn_4a6340: trifft der Strahl im Kugelbaum (Maske 0x5ad720 = alle) zuerst ein Objekt, das nicht das Ziel ist, ist
     // die Sicht versperrt; Einheiten mit den Dreiecken ihres Modells (fn_548fb0).
@@ -789,12 +798,14 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     if (c.cone_ignored) flags &= ~static_cast<uint32_t>(FireNotAimed);
     rt.last_check = flags;
 
-    if (flags != 0 && flags != FireMissed) return;          // nicht gefeuert
-    if (c.kind == FireKind::Capture && flags != 0) return;  // 0x46b9d0 kehrt bei jedem Ergebnis ungleich 0 zurück
+    if (flags != 0 && flags != FireMissed) return;  // nicht gefeuert
+    // 0x46b9d0 kehrt bei jedem Ergebnis ungleich 0 zurück, die Flamme (0x45f7a0, #3251) ebenso (auch bei 0x80).
+    if ((c.kind == FireKind::Capture || c.kind == FireKind::Flame) && flags != 0) return;
     const bool hit = flags == 0;
-    // Munition: Strahl je Sekunde (Bildzeit mal AMMO), sonst je Schuss AMMO; auch beim Fehlschuss.
+    // Munition: Strahl und Flamme je Sekunde (Bildzeit mal AMMO), sonst je Schuss AMMO; auch beim Fehlschuss.
     if (rt.ammo >= 0.0f) {
-        const float use = c.kind == FireKind::Beam ? dt * rt.ammo_per_shot : rt.ammo_per_shot;
+        const bool continuous = c.kind == FireKind::Beam || c.kind == FireKind::Flame;
+        const float use = continuous ? dt * rt.ammo_per_shot : rt.ammo_per_shot;
         rt.ammo = std::max(0.0f, rt.ammo + use);
     }
     ++w.shots;
@@ -829,6 +840,13 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             projectiles_.add_visual({ShotVisualKind::Beam, from, end, tick, 1});
             break;
         }
+        case FireKind::Flame:
+            // Im Original machen die Flammenteilchen den Schaden (grid_cell_segment_hit_4900f0 ruft fn_4a5280 je Bild
+            // und Ziel im Strahl, SPD 0: HP je Sekunde). ABWEICHUNG: Treffer auf das Ziel selbst, ohne Teilchen und
+            // ohne Streuung der Richtung; Darstellung als Strahl.
+            projectiles_.apply_damage(units, events, w.type, u.id, from, target, 0.0f, to, dir, dt, tick);
+            projectiles_.add_visual({ShotVisualKind::Beam, from, to, tick, 1});
+            break;
         case FireKind::Bullet:
             projectiles_.apply_damage(units, events, w.type, u.id, from, target, 0.0f, to, dir, dt, tick);
             projectiles_.add_visual({ShotVisualKind::Tracer, from, to, tick, 1});

@@ -310,6 +310,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     projectiles_->set_texture_lookup([t = services_.textures](std::string_view p) { return t->get_id(p); });
     weapons_ =
         std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_, game::ray_test_for(w));
+    weapons_->set_own_ray_test(game::own_ray_test_for(w));
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     movement_->set_attack_range_source(

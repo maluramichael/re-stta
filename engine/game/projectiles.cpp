@@ -1,6 +1,7 @@
 // Geschosse, Schussbilder und Schaden (Kopf in game/projectiles.h).
 #include "game/projectiles.h"
 
+#include "core/files.h"
 #include "game/units/hit_volume.h"
 #include "game/weapon_table.h"
 
@@ -106,6 +107,30 @@ RayTest ray_test_for(const world::World& world) {
         const float len = length(d);
         if (len < kTinyLength) return std::nullopt;
         auto hit = world.raycast(world::Ray{from, d}, 1.0f);
+        if (!hit) return std::nullopt;
+        return hit->t * len;
+    };
+}
+
+OwnRayTest own_ray_test_for(const world::World& world) {
+    return [&world](vec3 from, vec3 to, std::string_view own_class, vec3 own_at) -> std::optional<float> {
+        const vec3 d = to - from;
+        const float len = length(d);
+        if (len < kTinyLength) return std::nullopt;
+        int32_t own = -1;
+        float best = 0.0f;
+        const auto& instances = world.map().instances;
+        for (size_t i = 0; i < instances.size(); ++i) {
+            const world::Instance& inst = instances[i];
+            if (!files::iequals(inst.class_name, own_class)) continue;
+            const vec3 o = vec3{inst.to_world.m[12], inst.to_world.m[13], inst.to_world.m[14]} - own_at;
+            const float d2 = dot(o, o);
+            if (own < 0 || d2 < best) {
+                own = static_cast<int32_t>(i);
+                best = d2;
+            }
+        }
+        auto hit = world.raycast(world::Ray{from, d}, 1.0f, world::kClassRayTest, own);
         if (!hit) return std::nullopt;
         return hit->t * len;
     };

@@ -70,12 +70,13 @@ struct World::Impl {
     std::vector<render::TextureId> textures;  // je Material
 
     // Strahl (dir normiert, Länge len) gegen die Kartenobjekte wie ray_sphere_tree_trace_549420.
-    std::optional<ObjectHit> ray_objects(const Ray& ray, float len, uint32_t mask) const {
+    std::optional<ObjectHit> ray_objects(const Ray& ray, float len, uint32_t mask, int32_t skip = -1) const {
         float best = len * len;
         std::optional<ObjectHit> out;
         tree.visit_ray(ray, len, mask, [&](uint32_t leaf, float cur) {
             const uint32_t i = leaves.instances[leaf];
             if (flags[i] & kInstanceNoRayTest) return cur;  // fn_548fb0: obj+0x20 & 4
+            if (static_cast<int32_t>(i) == skip) return cur;
             const Instance& inst = map.instances[i];
             const auto h = raycast_instance(map.models[inst.model], inst, ray, best);
             if (!h) return cur;
@@ -185,7 +186,7 @@ std::optional<float> World::ground_below(float x, float y, float z_from) const {
     return grid;
 }
 
-std::optional<WorldHit> World::raycast(const Ray& ray, float max_t, uint32_t class_mask) const {
+std::optional<WorldHit> World::raycast(const Ray& ray, float max_t, uint32_t class_mask, int32_t skip_instance) const {
     const Impl& m = *impl_;
     if (!m.loaded) return std::nullopt;
     const float len = length(ray.dir);
@@ -200,7 +201,7 @@ std::optional<WorldHit> World::raycast(const Ray& ray, float max_t, uint32_t cla
         out = h;
     }
     const Ray unit{ray.origin, ray.dir / len};
-    if (const auto oh = m.ray_objects(unit, max_t * len, class_mask)) {
+    if (const auto oh = m.ray_objects(unit, max_t * len, class_mask, skip_instance)) {
         const float t = std::sqrt(oh->hit.dist_sq) / len;
         if (!out || t < out->t) {
             const Instance& inst = m.map.instances[oh->instance];

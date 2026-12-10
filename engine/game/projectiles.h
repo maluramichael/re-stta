@@ -76,6 +76,10 @@ CombatValues combat_values_from_attr(const units::AttrRecord& r);
 using RayTest = std::function<std::optional<float>(vec3 from, vec3 to)>;
 // Strahltest über World::raycast (Terrain und Kartenobjekte mit Strahlmaske 0x40).
 RayTest ray_test_for(const world::World& world);
+// Wie RayTest, übergeht aber die nächste Karteninstanz der Klasse own_class zur Lage own_at: das Kartenobjekt einer
+// Struktur ohne eigenes Modell (Schneehügel, Klasse 0xeb), das zum Ziel gehört (fn_4a6340: Knoten +0xc8 = Ziel).
+using OwnRayTest = std::function<std::optional<float>(vec3 from, vec3 to, std::string_view own_class, vec3 own_at)>;
+OwnRayTest own_ray_test_for(const world::World& world);
 
 // Wie ein Geschoss fliegt (seit Welle 8).
 enum class ProjectileFlight : uint8_t {

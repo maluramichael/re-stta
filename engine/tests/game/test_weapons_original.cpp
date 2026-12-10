@@ -590,3 +590,46 @@ TEST("game: Original Magazine ohne Angabe, Anzüge und Pioniere mit Geschirr") {
     f.weapons.equip(f.at(marauder), list);
     CHECK_EQ(f.at(marauder).weapons[0].ammo, 10 * 150);
 }
+
+// (9) Flammenwerfer (Klasse 0xa2, #3251)
+
+TEST("game: Original Flammenwerfer verbraucht 4 Munition je Sekunde und schlägt 15 Gesundheit je Sekunde ab") {
+    auto [attr, mods] = load_installed_weapon_data();
+    const AttrTable& a = attr.value();
+    // Werte aus st_db_attr.txt: Typ 158 HP -15, ARM -5, RANGE 20, SPD 0, AMMO -4, 5 Magazine zu 100 (Munition Typ 1).
+    constexpr TypeId kFlame = 158;
+    CHECK_NEAR(a[kFlame].stats.hp, -15.0f, 0.0f);
+    CHECK_NEAR(a[kFlame].stats.spd, 0.0f, 0.0f);
+    CHECK_NEAR(a[kFlame].stats.ammo, -4.0f, 0.0f);
+    CHECK_NEAR(a[kFlame].stats.range, 20.0f, 0.0f);
+    Fight f(a, mods.value());
+    const UnitId s = f.add({kSoldier, UnitKind::Soldier, Side::Human, {0, 0, 0}, 50.0f, kBodyRadius});
+    const TypeId list[] = {kFlame};
+    f.weapons.equip(f.at(s), list);
+    CHECK_EQ(f.at(s).weapons[0].ammo, 500);
+    CHECK_NEAR(f.at(s).weapons[0].min_range, 1.5f, 0.0f);
+    const WeaponRuntime* rt = f.weapons.runtime(s, 0);
+    REQUIRE(rt != nullptr);
+    CHECK_NEAR(rt->interval, 0.0f, 0.0f);  // kein Takt (Argumente 10 und 11 fest 1.0 und 0)
+    const UnitId bug = f.add({kWarrior, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f, 1.4f});
+    f.at(s).yaw = 0.0f;
+    f.step(90);  // 3 s
+    // Treffsicherheit des Soldaten aus der Datei: ein Fehlwurf (0x80) bucht beim Flammenwerfer nichts (0x45f7a0 nimmt
+    // nur Ergebnis 0), also verbrauchen nur die Treffer: 4 je Sekunde (Bildzeit mal AMMO), nicht 4 je Schuss.
+    const uint64_t n = f.at(s).weapons[0].shots;
+    CHECK(n > 30u && n <= 90u);
+    const float dt = 1.0f / 30.0f;
+    CHECK_NEAR(f.weapons.runtime(s, 0)->ammo, 500.0f - static_cast<float>(n) * 4.0f * dt, 1e-2f);
+    // Krieger (Typ 26): Panzerung 30 trägt die Treffer (ARM -5 mal Faktor je Sekunde), die Gesundheit bleibt.
+    const float m = mods.value().lookup(kFlame, kWarrior);
+    const Vitals v = f.proj.vitals(f.at(bug));
+    REQUIRE(30.0f - static_cast<float>(n) * 5.0f * m * dt > 0.0f);
+    CHECK_NEAR(v.armor, 30.0f - static_cast<float>(n) * 5.0f * m * dt, 1e-2f);
+    CHECK_NEAR(v.health, 1000.0f, 1e-3f);
+    // Schneehügel (Typ 30, 150 Gesundheit, Panzerung 0): ein Treffer je Bild schlägt HP mal Faktor durch Bildzeit ab,
+    // also 10 s Feuer (40 Munition) für einen Hügel statt der 125 Schuss zu 4 des Fallbacks.
+    const UnitId mound = f.add({30, UnitKind::Structure, Side::Computer, {10, 6, 0}, 150.0f, 4.0f});
+    f.hit(s, kFlame, mound);
+    const float m30 = mods.value().lookup(kFlame, 30);
+    CHECK_NEAR(150.0f - f.at(mound).health, 15.0f * m30 / 30.0f, 1e-3f);
+}
