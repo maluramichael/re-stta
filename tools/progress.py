@@ -155,10 +155,6 @@ def main() -> int:
     sym = REPO / "symbols" / f"{args.stand}-StarshipTroopers-code.txt"
     sym.write_text("".join(f"{n.name} 0x{n.addr:08x} {n.kind}\n" for n in names), encoding="utf-8", newline="\n")
 
-    rows = "\n".join(
-        f"| `0x{n.addr:06x}` | `{n.name}` | {n.status} | {funcs[n.addr]['bytes'] if n.addr in funcs else '-'} | `{n.file}` |"
-        for n in names
-    )
     with open(REPO / "progress" / f"{args.stand}-D3D-functions.csv", encoding="utf-8") as f:
         d3d_funcs = {int(r["adresse"], 16) for r in csv.DictReader(f)}
     d3d_total = len(d3d_funcs)
@@ -191,11 +187,8 @@ Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.s
 
 `D3D.dll` ({d3d_total} Funktionen laut Ghidra): eigene DLL (`src/d3d`), {len(d3d_own)} von {d3d_exports} Exporten nachgebaut ({", ".join(f"`{n}`" for n in d3d_own)}), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`). Innerhalb der Original-DLL per `D3D_HOOK` ersetzt: {len(d3d_hooked)} von {d3d_total} Funktionen ({pct(len(d3d_hooked), d3d_total)}, `src/d3d/game`, `src/d3d/hook.h`), dazu {len(d3d_gap)} Stücke Code ohne Ghidra-Funktion.
 
-## Namen aus dem Code
-
-| Adresse | Name | Status | Byte | Datei |
-|---|---|---|---:|---|
-{rows}
+Namen aus dem Code (Adresse, Name, Art): `symbols/{args.stand}-StarshipTroopers-code.txt`. Wo eine Funktion nachgebaut ist,
+zeigt ihr Marker `STTA 0x...` in `src/re/game`.
 """
     (REPO / "docs" / "fortschritt.md").write_text(doc, encoding="utf-8", newline="\n")
     write_status(len(done), total_n, done_b, total_b, len(d3d_own), d3d_exports)
