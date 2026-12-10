@@ -6,7 +6,7 @@
 #include "platform/process.h"
 
 #include <cstdint>
-#include <cstdio>
+#include <fstream>
 #include <span>
 #include <string>
 #include <vector>
@@ -23,20 +23,22 @@ inline constexpr int kRecordAudioRate = 48000;
 std::vector<std::string> record_video_command(int width, int height, int fps, const std::string& video);
 std::vector<std::string> record_mux_command(const std::string& video, const std::string& audio, const std::string& out);
 
+// Das ganze Fenster nach dem Zeichnen von tick.
+struct RecordFrame {
+    uint64_t tick = 0;
+    int width = 0, height = 0;
+    std::span<const uint8_t> rgb;
+};
+
 class Recorder {
 public:
     // path: Zieldatei (UTF-8). Daneben entstehen path.video.mp4, path.audio.s16le und path.ffmpeg.log.
     Recorder(std::string path, int fps) : path_(std::move(path)), fps_(fps) {}
-    ~Recorder();
-    Recorder(const Recorder&) = delete;
-    Recorder& operator=(const Recorder&) = delete;
-    Recorder(Recorder&&) = delete;
-    Recorder& operator=(Recorder&&) = delete;
 
     bool due(uint64_t tick) const { return !failed_ && tick > last_tick_; }
-    // Nach dem Zeichnen von tick, rgb ist das ganze Fenster. Seit dem letzten Aufruf übersprungene Ticks wiederholen
+    // Seit dem letzten Aufruf übersprungene Ticks wiederholen
     // das Bild, damit der Ton nicht wegläuft. mixer == nullptr: Stille. false: Aufnahme abgebrochen (Meldung im Log).
-    bool capture(uint64_t tick, int width, int height, std::span<const uint8_t> rgb, audio::Mixer* mixer);
+    bool capture(const RecordFrame& frame, audio::Mixer* mixer);
     // Dateien schließen, zusammenführen, Zwischendateien löschen. false, wenn keine fertige MP4 entstanden ist.
     bool finish();
 
@@ -50,7 +52,7 @@ private:
     uint64_t last_tick_ = 0, frames_ = 0;
     bool failed_ = false, done_ = false;
     platform::ChildPipe video_;
-    std::FILE* audio_ = nullptr;
+    std::ofstream audio_;
     std::vector<int16_t> samples_;
 };
 

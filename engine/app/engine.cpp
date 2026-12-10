@@ -205,7 +205,7 @@ Engine::Engine(const CommandLine& command_line)
             int w = 0, h = 0;
             const std::vector<uint8_t> rgb = renderer_.read_window_rgb(w, h);
             audio::Mixer* mixer = sound_live_ ? &sound_.mixer() : nullptr;
-            if (!recorder_->capture(t.tick, w, h, rgb, mixer)) loop_.request_quit();
+            if (!recorder_->capture({t.tick, w, h, rgb}, mixer)) loop_.request_quit();
         }
         // Anzeige je Bild (Mausfang, app/display_control.h): nur im laufenden Einsatz mit freier Eingabe.
         if (display_) {

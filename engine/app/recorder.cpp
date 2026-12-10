@@ -46,10 +46,6 @@ std::vector<std::string> record_mux_command(const std::string& video, const std:
             "-movflags", "+faststart", out};
 }
 
-Recorder::~Recorder() {
-    if (audio_) std::fclose(audio_);
-}
-
 bool Recorder::fail(const char* what) {
     log::error("Aufnahme: %s (%s, Meldungen von ffmpeg in %s.ffmpeg.log)", what, path_.c_str(), path_.c_str());
     failed_ = true;
@@ -59,7 +55,7 @@ bool Recorder::fail(const char* what) {
 bool Recorder::open(int width, int height) {
     width_ = width;
     height_ = height;
-    audio_ = std::fopen((path_ + ".audio.s16le").c_str(), "wb");
+    audio_.open(path_ + ".audio.s16le", std::ios::binary);
     if (!audio_) return fail("Tondatei nicht anlegbar");
     if (!video_.start(record_video_command(width, height, fps_, path_ + ".video.mp4"), path_ + ".ffmpeg.log"))
         return fail("ffmpeg nicht gestartet (im PATH?)");
@@ -67,7 +63,8 @@ bool Recorder::open(int width, int height) {
     return true;
 }
 
-bool Recorder::capture(uint64_t tick, int width, int height, std::span<const uint8_t> rgb, audio::Mixer* mixer) {
+bool Recorder::capture(const RecordFrame& frame, audio::Mixer* mixer) {
+    const auto& [tick, width, height, rgb] = frame;
     if (!due(tick)) return !failed_;
     if (rgb.size() != static_cast<size_t>(width) * height * 3 || rgb.empty()) return fail("Bild ohne Inhalt");
     if (frames_ == 0 && !open(width, height)) return false;
@@ -78,8 +75,10 @@ bool Recorder::capture(uint64_t tick, int width, int height, std::span<const uin
     samples_.assign(static_cast<size_t>(per_frame) * 2, 0);
     for (uint64_t i = 0; i < steps; ++i, ++frames_) {
         if (mixer) mixer->render(samples_.data(), per_frame);
-        if (std::fwrite(samples_.data(), sizeof(int16_t), samples_.size(), audio_) != samples_.size())
-            return fail("Ton nicht schreibbar");
+        const std::span<const std::byte> sound = std::as_bytes(std::span(samples_));
+        audio_.write(static_cast<const char*>(static_cast<const void*>(sound.data())),
+                     static_cast<std::streamsize>(sound.size()));
+        if (!audio_) return fail("Ton nicht schreibbar");
         if (!video_.write(rgb.data(), rgb.size())) return fail("ffmpeg nimmt keine Bilder mehr an");
     }
     return true;
@@ -88,8 +87,7 @@ bool Recorder::capture(uint64_t tick, int width, int height, std::span<const uin
 bool Recorder::finish() {
     if (done_) return !failed_;
     done_ = true;
-    if (audio_) std::fclose(audio_);
-    audio_ = nullptr;
+    audio_.close();
     if (frames_ == 0) return fail("kein Bild aufgenommen");
     if (video_.finish() != 0) return fail("ffmpeg (Bild) ist gescheitert");
     const std::string video = path_ + ".video.mp4", audio = path_ + ".audio.s16le";
