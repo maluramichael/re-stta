@@ -37,11 +37,13 @@ std::vector<std::string> record_video_command(int width, int height, int fps, co
             video};
 }
 
-std::vector<std::string> record_mux_command(const std::string& video, const std::string& audio, const std::string& out) {
-    return {"ffmpeg",   "-y",   "-loglevel", "error", "-i",   video,  "-f",        "s16le",
-            "-ar",      std::to_string(kRecordAudioRate),    "-ac",  "2",         "-i",
-            audio,      "-c:v", "copy",      "-c:a",  "aac",  "-b:a", "192k",      "-movflags",
-            "+faststart", out};
+std::vector<std::string> record_mux_command(const std::string& video, const std::string& audio,
+                                            const std::string& out) {
+    return {"ffmpeg",    "-y",         "-loglevel", "error", "-i",
+            video,       "-f",         "s16le",     "-ar",   std::to_string(kRecordAudioRate),
+            "-ac",       "2",          "-i",        audio,   "-c:v",
+            "copy",      "-c:a",       "aac",       "-b:a",  "192k",
+            "-movflags", "+faststart", out};
 }
 
 Recorder::~Recorder() {

@@ -1,7 +1,7 @@
 #include "platform/process.h"
 
-#include <cstdio>
 #include <sys/wait.h>
+#include <cstdio>
 
 namespace restta::platform {
 

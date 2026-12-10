@@ -535,7 +535,8 @@ std::vector<uint8_t> Renderer::read_window_rgb(int& width, int& height) const {
     // Mit Zeigern statt insert je Pixel: bei 1920x1080 sonst 30 ms je Bild (-showcase-record).
     out.resize(rgba.size() / 4 * 3);
     uint8_t* to = out.data();
-    for (const uint8_t* from = rgba.data(); from != rgba.data() + rgba.size(); from += 4, to += 3) std::copy_n(from, 3, to);
+    for (const uint8_t* from = rgba.data(); from != rgba.data() + rgba.size(); from += 4, to += 3)
+        std::copy_n(from, 3, to);
     width = w;
     height = h;
     return out;

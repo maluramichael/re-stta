@@ -132,7 +132,8 @@ Engine::Engine(const CommandLine& command_line)
     if (command_line_.showcase)
         showcase_ = std::make_unique<Showcase>(
             Showcase::Options{command_line_.showcase_sound, command_line_.showcase_hold, command_line_.speed_factor()});
-    if (!command_line_.record_video_path.empty()) recorder_ = std::make_unique<Recorder>(command_line_.record_video_path, 30);
+    if (!command_line_.record_video_path.empty())
+        recorder_ = std::make_unique<Recorder>(command_line_.record_video_path, 30);
     // ---------------------------------------------------------------- FlowHost
     FlowLinks& fl = flow_host_.links();
     fl.profiler = &profiler_;

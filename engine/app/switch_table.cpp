@@ -60,7 +60,12 @@ constexpr SwitchInfo kSwitches[] = {
     {"-showcase-speed", SwitchArg::Choice, "1|2|4|8|16|32|64|128|max", "4", kDev, "Showcase speed"},
     {"-showcase-sound", SwitchArg::None, {}, {}, kDev, "Showcase with sound (otherwise silent)"},
     {"-showcase-hold", SwitchArg::None, {}, {}, kDev, "Showcase: keep the window open at the end"},
-    {"-showcase-record", SwitchArg::Text, {}, "run.mp4", kDev, "Record the run as MP4 (hidden, with sound, needs ffmpeg)"},
+    {"-showcase-record",
+     SwitchArg::Text,
+     {},
+     "run.mp4",
+     kDev,
+     "Record the run as MP4 (hidden, with sound, needs ffmpeg)"},
 };
 
 }  // namespace

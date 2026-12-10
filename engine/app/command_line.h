@@ -90,7 +90,7 @@
 //   --headless        kopflos: Fenster unsichtbar (nur GL-Kontext), kein Ton, gezeichnet wird nur für --shot-tick und
 //                     den Skriptbefehl shot; setzt den Hintergrundmodus und, ohne --speed, --speed 0 (13.42)
 //   --shot-tick T[,T...]  Bild nach Logik-Tick T als restta_shot_t<T>.png neben die Exe (auch kopflos)
-//   --dev             Entwicklerbefehle der Debug-Schnittstelle an (teleport, god); nie in Abnahmeläufen, im Log vermerkt (13.46)
+//   --dev             Entwicklerbefehle der Debug-Schnittstelle an (teleport, god); nie in Abnahmeläufen (13.46)
 //   --record DATEI    Eingaben des Einsatzes je Tick aufzeichnen (app/replay.h), mit Level, Saat und Zug im Kopf
 //   --replay DATEI    Einsatz aus der Aufzeichnung starten (Level, Saat, Zug aus dem Kopf) und bis zu ihrem Ende im
 //                     Zeitraffer wiederholen, danach normal weiter: Schnappschuss mitten im Einsatz (13.43)
