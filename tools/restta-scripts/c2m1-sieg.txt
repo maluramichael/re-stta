@@ -1,7 +1,7 @@
-# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Saat 1, #3251): der Lauf kommt bis zur Rückholung
-# (c2m1_zustand 5); auf dem Rückweg über SS12 und SS2 stirbt der Leutnant zwischen (435, 503) und (385, 335) (Tanker
-# Typ 25, Säure 193). Siehe docs/engine.md, "Haupttor, Wandtest mit Kostenklasse, Marsch und Rückweg". Ruf und
-# Einschiffen am Ende sind darum ungeprüft.
+# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Saat 1, #3251): Rückweg über Tor 2 im Gefecht, der
+# Leutnant lebt (26 von 139), 91 und 92 sind tot, der Zug hängt bei (370, 347) an der Brücke B2 am Tanker 172, der
+# Leutnant ist Soldat 90 nach (507, 250) gefolgt. Ruf nicht frei, das Skript endet dort mit "waitfor ui command_14".
+# Siehe docs/engine.md, "Haupttor, Wandtest mit Kostenklasse, Marsch und Rückweg".
 # Marschbefehle immer mit Formation (0) und warten, bis keiner mehr läuft: ohne Formation behält jeder seinen Abstand
 # zum Leutnant, wer zurückliegt, bleibt dann stehen.
 # Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
@@ -136,70 +136,233 @@ if cmd "state" "ausgang: läuft"
   team
 end
 shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-verteidigt.png
-# Rückweg über SS12, SS2 und die Brücke B2 (der kürzere Weg über Tor 1 und B1 endete vor dem Wandtest-Fix auch tödlich).
-if cmd "state" "ausgang: läuft"
-  waitfor state "eingabe_frei: ja" 9000
-  select team
-  order move 338.6,894.8 0
-  wait 30
-end
-repeat 400
+# Rückweg über SS12, SS2 und die Brücke B2 im Gefecht: Raketen auf den Tanker (Typ 25) ab 110 m, der Leutnant
+# nur mit dem Flammenwerfer (die eigene Granate traf ihn selbst), Gegner unter 30 m greift der Zug an, sonst Marsch; der Leutnant folgt hinten.
+select leader
+order weapon 2
+repeat 40
   if cmd "state" "ausgang: läuft"
-    if not cmd "team" "in_bewegung: 0"
-      wait 30
+    if cmd "nearest type:25 110" "innerhalb: ja"
+      select special
+      order attack nearest:type:25
     end
+    if cmd "nearest type:25 65" "innerhalb: ja"
+      select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+      order attack nearest:type:25
+    end
+    if not cmd "nearest type:25 65" "innerhalb: ja"
+      if cmd "nearest fighter 30" "innerhalb: ja"
+        select rifles
+        order attack nearest:fighter
+      end
+      if not cmd "nearest fighter 30" "innerhalb: ja"
+        select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+        order move 338.6,894.8 0
+        select leader
+        order follow unit:104
+        select leader
+        order follow unit:100
+        select leader
+        order follow unit:99
+        select leader
+        order follow unit:98
+        select leader
+        order follow unit:97
+        select leader
+        order follow unit:96
+        select leader
+        order follow unit:95
+        select leader
+        order follow unit:94
+        select leader
+        order follow unit:93
+        select leader
+        order follow unit:92
+        select leader
+        order follow unit:90
+      end
+    end
+    wait 30
   end
 end
-if cmd "state" "ausgang: läuft"
-  waitfor state "eingabe_frei: ja" 9000
-  select team
-  order move 148.8,703.4 0
-  wait 30
-end
-repeat 400
+repeat 45
   if cmd "state" "ausgang: läuft"
-    if not cmd "team" "in_bewegung: 0"
-      wait 30
+    if cmd "nearest type:25 110" "innerhalb: ja"
+      select special
+      order attack nearest:type:25
     end
+    if cmd "nearest type:25 65" "innerhalb: ja"
+      select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+      order attack nearest:type:25
+    end
+    if not cmd "nearest type:25 65" "innerhalb: ja"
+      if cmd "nearest fighter 30" "innerhalb: ja"
+        select rifles
+        order attack nearest:fighter
+      end
+      if not cmd "nearest fighter 30" "innerhalb: ja"
+        select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+        order move 148.8,703.4 0
+        select leader
+        order follow unit:104
+        select leader
+        order follow unit:100
+        select leader
+        order follow unit:99
+        select leader
+        order follow unit:98
+        select leader
+        order follow unit:97
+        select leader
+        order follow unit:96
+        select leader
+        order follow unit:95
+        select leader
+        order follow unit:94
+        select leader
+        order follow unit:93
+        select leader
+        order follow unit:92
+        select leader
+        order follow unit:90
+      end
+    end
+    wait 30
   end
 end
-if cmd "state" "ausgang: läuft"
-  waitfor state "eingabe_frei: ja" 9000
-  select team
-  order move 435,503 0
-  wait 30
-end
-repeat 400
+repeat 55
   if cmd "state" "ausgang: läuft"
-    if not cmd "team" "in_bewegung: 0"
-      wait 30
+    if cmd "nearest type:25 110" "innerhalb: ja"
+      select special
+      order attack nearest:type:25
     end
+    if cmd "nearest type:25 65" "innerhalb: ja"
+      select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+      order attack nearest:type:25
+    end
+    if not cmd "nearest type:25 65" "innerhalb: ja"
+      if cmd "nearest fighter 30" "innerhalb: ja"
+        select rifles
+        order attack nearest:fighter
+      end
+      if not cmd "nearest fighter 30" "innerhalb: ja"
+        select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+        order move 435,503 0
+        select leader
+        order follow unit:104
+        select leader
+        order follow unit:100
+        select leader
+        order follow unit:99
+        select leader
+        order follow unit:98
+        select leader
+        order follow unit:97
+        select leader
+        order follow unit:96
+        select leader
+        order follow unit:95
+        select leader
+        order follow unit:94
+        select leader
+        order follow unit:93
+        select leader
+        order follow unit:92
+        select leader
+        order follow unit:90
+      end
+    end
+    wait 30
   end
 end
-if cmd "state" "ausgang: läuft"
-  waitfor state "eingabe_frei: ja" 9000
-  select team
-  order move 385,335 0
-  wait 30
-end
-repeat 400
+repeat 35
   if cmd "state" "ausgang: läuft"
-    if not cmd "team" "in_bewegung: 0"
-      wait 30
+    if cmd "nearest type:25 110" "innerhalb: ja"
+      select special
+      order attack nearest:type:25
     end
+    if cmd "nearest type:25 65" "innerhalb: ja"
+      select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+      order attack nearest:type:25
+    end
+    if not cmd "nearest type:25 65" "innerhalb: ja"
+      if cmd "nearest fighter 30" "innerhalb: ja"
+        select rifles
+        order attack nearest:fighter
+      end
+      if not cmd "nearest fighter 30" "innerhalb: ja"
+        select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+        order move 385,335 0
+        select leader
+        order follow unit:104
+        select leader
+        order follow unit:100
+        select leader
+        order follow unit:99
+        select leader
+        order follow unit:98
+        select leader
+        order follow unit:97
+        select leader
+        order follow unit:96
+        select leader
+        order follow unit:95
+        select leader
+        order follow unit:94
+        select leader
+        order follow unit:93
+        select leader
+        order follow unit:92
+        select leader
+        order follow unit:90
+      end
+    end
+    wait 30
   end
 end
-if cmd "state" "ausgang: läuft"
-  waitfor state "eingabe_frei: ja" 9000
-  select team
-  order move 282.4,131.3 0
-  wait 30
-end
-repeat 400
+repeat 100
   if cmd "state" "ausgang: läuft"
-    if not cmd "team" "in_bewegung: 0"
-      wait 30
+    if cmd "nearest type:25 110" "innerhalb: ja"
+      select special
+      order attack nearest:type:25
     end
+    if cmd "nearest type:25 65" "innerhalb: ja"
+      select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+      order attack nearest:type:25
+    end
+    if not cmd "nearest type:25 65" "innerhalb: ja"
+      if cmd "nearest fighter 30" "innerhalb: ja"
+        select rifles
+        order attack nearest:fighter
+      end
+      if not cmd "nearest fighter 30" "innerhalb: ja"
+        select unit:90,unit:92,unit:93,unit:94,unit:95,unit:96,unit:97,unit:98,unit:99,unit:100,unit:104
+        order move 312,147 0
+        select leader
+        order follow unit:104
+        select leader
+        order follow unit:100
+        select leader
+        order follow unit:99
+        select leader
+        order follow unit:98
+        select leader
+        order follow unit:97
+        select leader
+        order follow unit:96
+        select leader
+        order follow unit:95
+        select leader
+        order follow unit:94
+        select leader
+        order follow unit:93
+        select leader
+        order follow unit:92
+        select leader
+        order follow unit:90
+      end
+    end
+    wait 30
   end
 end
 if cmd "state" "ausgang: läuft"
