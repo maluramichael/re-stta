@@ -1837,6 +1837,9 @@ TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
     a.platoon_slot = 36;
     a.alive = false;
     a.kills = 3;
+    a.bugholes = 1;
+    a.captured = 2;
+    a.experience = 55;
     mission::SoldierResult b;
     b.platoon_slot = 2;  // Zählung von game/units/unit.h
     b.kills = 5;
@@ -1845,6 +1848,9 @@ TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
     CHECK(c.won);
     CHECK(c.dead[0]);
     CHECK_EQ(c.stats[0].kills, 3);
+    CHECK_EQ(c.stats[0].bugholes, 1);
+    CHECK_EQ(c.stats[0].captured, 2);
+    CHECK_EQ(c.stats[0].experience, 55);
     CHECK(!c.dead[2]);
     CHECK_EQ(c.stats[2].kills, 5);
     CHECK_EQ(c.retries, 0);

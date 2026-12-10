@@ -1138,7 +1138,7 @@ int32_t WeaponSystem::request_pickup(UnitList& units, EventQueue& events, UnitId
     e.unit = bug;
     e.pos = u->position;
     events.push(std::move(e));
-    projectiles_.mark_pickup(bug, seq);
+    projectiles_.mark_pickup(units, bug, seq);
     pending_[seq] = bug;
     ++counters_.pickups;
     return seq;

@@ -156,7 +156,6 @@ struct MapLight {
 
 // Zustand eines Wanzenlochs (Typ 0x22) für das Zeichnen; leer: kein Modell.
 using BugholeStateFn = std::function<std::optional<BugholeDraw>(const Unit& unit)>;
-inline constexpr TypeId kBugholeType = 0x22;  // ST_UNIT_TYPE_PE_BUGHOLE
 
 // Zustand einer Einheit im Zeichner (Debug, Tests).
 struct UnitDrawInfo {

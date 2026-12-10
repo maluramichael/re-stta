@@ -145,6 +145,7 @@ TEST("game: Kampagne Sieg C1M2 -> C1M3 mit Punkten, ohne Nachschub") {
     r.stats[0].kills = 5;
     r.stats[0].bugholes = 1;
     r.stats[1].kills = 3;
+    r.stats[1].experience = 5;  // aus dem Einsatz, zusätzlich zu den 100 je Einsatz
     r.stats[2].kills = 2;
     MsvcRand rng(1);
     const game::Debriefing d = game::begin_debriefing(p, r, t.view(), rng);
@@ -156,7 +157,7 @@ TEST("game: Kampagne Sieg C1M2 -> C1M3 mit Punkten, ohne Nachschub") {
     CHECK_EQ(d.fallen, 0);
     CHECK_EQ(d.stats[0].experience, 100);
     const game_data::SavedUnit& b = at(d.after, 37);
-    CHECK_EQ(b.ints_a[kExp], 100);
+    CHECK_EQ(b.ints_a[kExp], 105);
     CHECK_EQ(b.ints_a[kKills], 1 + 3);
     CHECK_EQ(b.ints_a[kMissions], 3);
     CHECK_EQ(b.ints_a[kRank], 0);
@@ -611,6 +612,68 @@ TEST("game: Kampagne Start nach entry_limits_ok_529300 (Pflicht, Technik, Plätz
     // Plätze über den Grenzen des Levels.
     CHECK(!game::check_launch(s, it, t.attr, 1, 1).ok);
     CHECK(!game::check_launch(s, it, t.attr, 18, 0).ok);
+}
+
+TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände, alle interface.txt)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto attr = u::load_db_attr(fs);
+    auto promote = u::load_promote(fs);
+    REQUIRE(attr.ok());
+    REQUIRE(promote.ok());
+    const u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
+    const u::TypeCatalog types{u::type_table()};
+    const u::PresetContext pc{*attr, *promote, catalog, types, {}};
+    auto table_of = [&](std::string_view level) {
+        auto mi = game_data::load_mission_interface(fs, level);
+        return mi ? game_data::resolve_mission_interface(*mi, types) : game_data::InterfaceTable{};
+    };
+    // Grenzen +0x90 und +0x94 der Leveltabelle 0x596478 aus der Exe.
+    test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("keine Nvidia-Exe");
+    auto limits_of = [&](std::string_view level) {
+        for (uint32_t i = 0; i < 25; ++i) {
+            const uint32_t e = 0x596478 + i * 0xc8;
+            if (files::iequals(exe.cstring(exe.u32(e + 4)), level))
+                return std::pair<int, int>{exe.i32(e + 0x90), exe.i32(e + 0x94)};
+        }
+        return std::pair<int, int>{0, 0};
+    };
+    auto check = [&](const game_data::PlatoonFile& p, std::string_view level) {
+        const auto [max_units, max_leaders] = limits_of(level);
+        const u::PlatoonSoldiers s = u::soldiers_from_platoon(p, types);
+        const game::LaunchCheck c = game::check_launch(s, table_of(level), *attr, max_units, max_leaders);
+        std::string missing;
+        for (const int t : c.missing) missing += " " + std::string(types.name_of(t));
+        for (const int t : c.too_many) missing += " zu viel " + std::string(types.name_of(t));
+        std::printf("  %s: %s (Plätze %d/%d, Führer %d/%d)%s\n", std::string(level).c_str(), c.ok ? "frei" : "gesperrt",
+                    c.strike, c.max_units, c.leaders, c.max_leaders, missing.c_str());
+        return c;
+    };
+    // Trainingsvorlagen 0..3 auf ihrem Level: der Weg TR_1 bis TR_4 muss starten können (C1M1B und C1M1D sind
+    // gesperrte Level ohne Ausrüstung, C1M1A ist Meilenstein 6).
+    for (int preset = 0; preset < 4; ++preset) {
+        MsvcRand rng(1);
+        const std::tm now{};
+        auto p = u::new_platoon_from_preset(preset, pc, rng, now);
+        REQUIRE(p.ok());
+        const game::LaunchCheck c = check(*p, p->current_level);
+        // C1M1C (Vorlage 2) verlangt das Fanggewehr; der Ausrüstungsbildschirm ist dort frei (0x528870).
+        if (!files::iequals(p->current_level, "c1m1c")) CHECK(c.ok);
+    }
+    // Spielstände der Installation auf ihrem Level (inplay.plt: C1M2, Weg der Abnahme von Meilenstein 7).
+    for (const int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
+        auto p = game_data::load_platoon(fs, slot);
+        if (!p) continue;
+        check(*p, p->current_level);
+    }
+    // Neuer Kampagnenzug (C1M2).
+    MsvcRand rng(1);
+    const std::tm now{};
+    const game_data::PlatoonFile fresh =
+        u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, pc, rng, now);
+    check(fresh, fresh.current_level);
 }
 
 TEST("game: Kampagne Zeiten und Töne der Zählung gegen die Exe") {

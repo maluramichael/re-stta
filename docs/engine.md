@@ -1627,3 +1627,12 @@ Belegt (Disassembly, Aufrufer geprüft) und vermutet getrennt.
 ## Pflichtausrüstung beim Einsatzstart (#3251)
 
 Das Original ergänzt beim Einsatzstart nichts: `entry_limits_ok_529300` hat nur den Aufrufer `entry_28_message_528870` (sperrt LaunchTeam im Platoon Setup), `autoselect_squad_521ae0` nur `entry_2b_message_520b60` (Knopf AutoSelect). `game::complete_mandatory` läuft darum nur, wenn etwas fehlt (Läufe ohne Menü), und benutzt die Pflichtschritte von AutoSelect: Stückzahl wird erfüllt, Spezialisten kommen aus dem Zug, Träger werden bei Bedarf vorher aufgefüllt. ABWEICHUNG: Eine Nova-Bombe aus dem Technikplatz steht in der Einheit in einem Waffenplatz (`game::runtime_weapons`), weil Laufzeiteinheiten keine Technikplätze haben.
+
+## Gutschrift für die Nachbesprechung (#3251)
+
+Das Original führt je Einheit einen Block aus 8 Zählern (+0x158), den die Nachricht 0x235 füllt und `unit_copy_block_158_4f2640` am Einsatzende nach 0x5b7bdc kopiert. Die Engine führt Wanzenlöcher, Fänge und Erfahrung in `Unit::credit` und reicht sie mit den Abschüssen über `MissionResult` weiter.
+
+- Abschuss (`send_235_42df10`): Erfahrung ist die Spalte "Experience Value" des Opfers, abgeschnitten. Ein Wanzenloch (Typ 0x22) zählt als Loch, nicht als Abschuss. Scharfschützengewehr gegen Brain Bug fest 250, Zwillingsgeschütze 0xc6 und 0xc7 ein Zehntel.
+- Fang (`entry_d9_message_4526a0`, Nachricht 0x428, gesendet bei der Anforderung der Rückholung): ein Gefangener und 40 oder 20 Erfahrung nach `id_value_453770`, einmal je Netz.
+- ABWEICHUNG: Gutschrift nur für Opfer der Partei Computer, wie die Zählung der Abschüsse.
+- Nicht nachgebaut: die festen Erfahrungsbeträge über `send_235_field_cc_4f0c50` (Aufrufer 0x4c45f0: 100, 0x45ee40: 25, 0x418ed0), weitere Sender (0x450da0, 0x4a98f0) und die Übergabe des Blocks beim Ersetzen einer Einheit (0x4201d0). Auch die Umleitung eines Schützen vom Typ 0xc2 auf dessen Besitzer (0x42df10) fehlt.

@@ -30,7 +30,10 @@ struct SoldierResult {
     bool leader = false;  // UnitLeader (Leutnant)
     float health = 1.0f;  // Unit::health am Ende
     float max_health = 1.0f;
-    int kills = 0;       // Einheiten der Gegenseite mit Unit::killer == unit
+    int kills = 0;     // Einheiten der Gegenseite mit Unit::killer == unit, ohne Wanzenlöcher
+    int bugholes = 0;  // bugholes, captured, experience: Unit::credit
+    int captured = 0;
+    int experience = 0;
     uint32_t shots = 0;  // Summe WeaponState::shots
 };
 
@@ -67,12 +70,17 @@ inline MissionResult make_mission_result(const game::units::UnitList& units, con
         s.health = unit.health;
         s.max_health = unit.max_health;
         for (const u::WeaponState& w : unit.weapons) s.shots += w.shots;
+        s.bugholes = unit.credit.bugholes;
+        s.captured = unit.credit.captured;
+        s.experience = unit.credit.experience;
         if (!s.alive) ++r.soldiers_killed;
         r.soldiers.push_back(s);
     });
     for (SoldierResult& s : r.soldiers) {
         units.for_each([&](const u::Unit& victim) {
-            if (!victim.alive() && victim.killer == s.unit && victim.side == u::Side::Computer) ++s.kills;
+            if (!victim.alive() && victim.killer == s.unit && victim.side == u::Side::Computer &&
+                victim.type != u::kBugholeType)
+                ++s.kills;
         });
     }
     return r;

@@ -242,10 +242,14 @@ TEST("game: Fang Abholen über die Sequenz des Fangschiffs (CaptureCollected)") 
     REQUIRE(f.step_until_captured(30));
     // Ohne Fang keine Anforderung.
     CHECK_EQ(f.weapons.request_pickup(f.units, f.events, s), 0);
+    CHECK_EQ(f.at(s).credit.captured, 0);  // der Netztreffer allein zählt nicht
     // Anforderung wie entry_e1_message_493700 auf 0xf13: SequenceStart mit dem Bug als Darsteller.
     const int32_t seq = f.weapons.request_pickup(f.units, f.events, h);
     CHECK_EQ(seq, WeaponSystem::kCaptureSequenceBase + static_cast<int32_t>(h));
     CHECK_EQ(f.weapons.request_pickup(f.units, f.events, h), 0);  // schon angefordert
+    // Mit der Anforderung ein Gefangener und 40 Erfahrung für den Hopper (0x453770).
+    CHECK_EQ(f.at(s).credit.captured, 1);
+    CHECK_EQ(f.at(s).credit.experience, 40);
     f.step(1);
     const GameEvent* st = f.first(EventKind::SequenceStart);
     REQUIRE(st != nullptr);
@@ -272,6 +276,7 @@ TEST("game: Fang Abholen über die Sequenz des Fangschiffs (CaptureCollected)") 
     CHECK_EQ(col->unit, h);
     CHECK_EQ(col->a, kHopper);
     CHECK_EQ(col->b, 1);
+    CHECK_EQ(f.at(s).credit.captured, 1);  // einmal je Netz
     CHECK(f.at(h).has(UnitHidden));
     CHECK(!f.weapons.captured(h));
     CHECK(f.proj.capture_of(h)->collected);

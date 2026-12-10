@@ -1,6 +1,8 @@
 // Geschosse, Schussbilder und Schaden (Kopf in game/projectiles.h).
 #include "game/projectiles.h"
 
+#include "game/credit.h"
+
 #include "core/files.h"
 #include "game/units/hit_volume.h"
 #include "game/weapon_table.h"
@@ -211,6 +213,9 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     if (target.health <= 0.0f) {
         target.flags |= UnitDead;
         target.killer = shooter;
+        // Wie die Abschüsse nur für Opfer der Partei Computer (das Original prüft die Partei hier nicht).
+        if (Unit* by = units.find(shooter); by && target.side == units::Side::Computer)
+            credit_kill(*by, target.type, source_type, attr_);
         target.state = UnitState::Dying;
         target.velocity = {};
         target.set_anim(UnitAnim::Die, tick);
@@ -661,6 +666,7 @@ bool ProjectileSystem::collect(UnitList& units, EventQueue& events, UnitId bug, 
     if (!c || c->collected || !c->net_alive) return false;
     Unit* u = units.find(bug);
     if (!u) return false;
+    credit_capture(units, *c);  // Weg ohne Anforderung (Skript)
     c->collected = true;
     c->net_alive = false;
     // Netz weg: 0x50de30 Befehl 3 schickt 0x426 und 0x429 an das Netz, das Schiff trägt den Bug (Bit 1 in +0x1c).
@@ -679,8 +685,10 @@ bool ProjectileSystem::collect(UnitList& units, EventQueue& events, UnitId bug, 
     return true;
 }
 
-void ProjectileSystem::mark_pickup(UnitId bug, int32_t sequence) {
+// Angefordert: Hier schickt das Original 0x428 (entry_e1_message_493700), nicht schon beim Netztreffer.
+void ProjectileSystem::mark_pickup(UnitList& units, UnitId bug, int32_t sequence) {
     if (CaptureState* c = capture_mut(bug)) {
+        credit_capture(units, *c);
         c->pickup_requested = true;
         c->sequence = sequence;
     }

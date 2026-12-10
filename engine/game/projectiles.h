@@ -144,6 +144,7 @@ struct CaptureState {
     bool pickup_requested = false;  // Sequenz des Fangschiffs angefordert (0xf13)
     int32_t sequence = 0;           // Kennung der angeforderten Sequenz (SequenceStart a)
     uint64_t captured_tick = 0;
+    bool credited = false;  // Gutschrift an den Schützen steht (0x428, einmal je Netz)
 };
 
 // Schussbild ohne Geschoss (Strahl, Leuchtspur, Mündungsfeuer), lebt life_ticks Ticks ab created_tick.
@@ -234,7 +235,7 @@ public:
     // seinem Ende). false ohne Fang, schon abgeholt oder ohne Netz (Original: 0x91e an den Bug, 0x91f mit 0).
     bool collect(units::UnitList& units, EventQueue& events, units::UnitId bug, uint64_t tick);
     // Merker der angeforderten Sequenz (WeaponSystem::request_pickup).
-    void mark_pickup(units::UnitId bug, int32_t sequence);
+    void mark_pickup(units::UnitList& units, units::UnitId bug, int32_t sequence);
     void clear_pickup(units::UnitId bug);
     // Sterbende werden nach so vielen Ticks Dead (ABWEICHUNG: im Original über das Ende der Todesanimation).
     static constexpr uint32_t kDyingTicks = 60;

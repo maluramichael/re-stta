@@ -9,6 +9,7 @@
 #include "game/units/type_catalog.h"
 #include "game/units/weapon_mods.h"
 #include "game/weapons.h"
+#include "mission/mission_result.h"
 #include "render/scene_sink.h"
 #include "world/camera.h"
 
@@ -372,4 +373,44 @@ TEST("game: gleiche Saat ergibt gleiche Treffer") {
     }
     CHECK(hits > 0);
     CHECK(misses > 0);
+}
+
+TEST("game: Gutschrift je Abschuss: Erfahrung nach Opfertyp, Wanzenloch eigens, Sonderwaffen (0x42df10)") {
+    Fixture f;
+    constexpr TypeId kBrain = 0xd;
+    row(f.attr, kBug).stats.arm = 0;
+    row(f.attr, kBug).experience_value = 40;
+    row(f.attr, kBrain).experience_value = 90;
+    row(f.attr, kBugholeType).experience_value = 7;
+    for (const TypeId weapon : {TypeId{0xc0}, TypeId{0xc6}}) {
+        AttrRecord& w = row(f.attr, weapon);
+        w.flags = kFlagPlayerItem | kFlagWeapon;
+        w.stats.hp = -100;
+        w.stats.spd = 1;
+    }
+    const UnitId shooter = f.add(kSoldier, Side::Human, {0, 0, 0});
+    f.at(shooter).platoon_slot = 36;
+    auto kill = [&](TypeId source, TypeId victim, Side side = Side::Computer) {
+        const UnitId v = f.add(victim, side, {5, 0, 0}, 0.1f);
+        const DamageResult r = f.proj.apply_damage(f.units, f.events, source, shooter, {0, 0, 1}, f.at(v), 0.0f,
+                                                   f.at(v).position, {1, 0, 0}, 1.0f, f.tick);
+        CHECK(r.killed);
+    };
+    kill(kShell, kBug);
+    CHECK_EQ(f.at(shooter).credit.experience, 40);
+    kill(kShell, kBugholeType);
+    CHECK_EQ(f.at(shooter).credit.bugholes, 1);
+    CHECK_EQ(f.at(shooter).credit.experience, 47);
+    kill(0xc0, kBrain);  // fest 250
+    CHECK_EQ(f.at(shooter).credit.experience, 297);
+    kill(0xc6, kBug);  // ein Zehntel
+    CHECK_EQ(f.at(shooter).credit.experience, 301);
+    kill(kShell, kBug, Side::Human);
+    CHECK_EQ(f.at(shooter).credit.experience, 301);
+    constexpr bool kTraining = false;
+    const mission::MissionResult r = mission::make_mission_result(f.units, {}, kTraining);
+    REQUIRE(r.soldiers.size() == 1u);
+    CHECK_EQ(r.soldiers[0].kills, 3);  // das Wanzenloch ist kein Abschuss
+    CHECK_EQ(r.soldiers[0].bugholes, 1);
+    CHECK_EQ(r.soldiers[0].experience, 301);
 }

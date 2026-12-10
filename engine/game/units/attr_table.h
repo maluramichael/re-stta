@@ -74,7 +74,7 @@ struct AttrRecord {
     int operator_kind = 0;      // Spalte 2 Operator, +0x14: 1, 2 oder 4, Bedeutung offen
     int rank = 0;               // Spalte 3 RANK, +0x18: Ausbaustufe 0/1 (pow_path_numbered_49b7f0)
     int grade_needed = 0;       // Spalte 4 Grade Needed, +0x1c: Mindeststufe zum Ausrüsten (row_check_4b1050)
-    int experience_value = 0;   // Spalte 5 Experience Value, +0x24, Verwendung offen
+    int experience_value = 0;   // Spalte 5 Experience Value, +0x24: je Abschuss (0x42df10)
     int num_clips = 0;          // Spalte 6 NumClips, +0x28 (vermutet Magazine)
     int num_harness_clips = 0;  // Spalte 7 NumHarnessClips, +0x2c (vermutet Magazine mit Kampfgeschirr)
     float context_value = 0;    // Spalte 8 ContextSensitiveValue, +0x30: Munition: Preis (0x46d0d0)

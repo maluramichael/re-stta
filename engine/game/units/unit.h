@@ -121,6 +121,16 @@ inline Heading interpolate(const Heading& a, const Heading& b, float t) {
     return {interpolate_angle(a.rad, b.rad, t)};
 }
 
+inline constexpr TypeId kBugholeType = 0x22;  // ST_UNIT_TYPE_PE_BUGHOLE
+
+// Gutschrift für die Nachbesprechung (#3251): Zählerblock +0x158 des Originals, den die Nachricht 0x235 füllt. Die
+// Abschüsse zählt weiter Unit::killer.
+struct MissionCredit {
+    int32_t bugholes = 0;    // +0x08
+    int32_t captured = 0;    // +0x0c
+    int32_t experience = 0;  // +0x14
+};
+
 struct Unit {
     UnitId id = kNoUnit;
     TypeId type = kNoType;
@@ -151,6 +161,7 @@ struct Unit {
     UnitOrder order;
     UnitId target = kNoUnit;  // aktuelles Ziel von Waffen bzw. KI
     UnitId killer = kNoUnit;  // wer den tödlichen Treffer setzte
+    MissionCredit credit{};
     // Schadensmeldung an das Opfer (seit der Vorbereitung von Welle 9; im Original Nachricht 0x219 an das getroffene
     // Objekt, Grundlage der Vergeltung). Gesetzt bei jedem Treffer mit Schaden von game::ProjectileSystem zugleich mit
     // dem Ereignis UnitDamaged (other = Schütze); Waffen und Bug-KI lesen es für die Zielwahl. kNoUnit bzw. 0 ohne.
