@@ -574,7 +574,7 @@ Welt `klendathu`, Sektor 116, Skriptklasse 25 (`missions/c3m4/missiontext.eng`).
 
 **Spezialaktionen.** MIST-Snipe (N) und Psychic stehen frei, sind aber ohne Wirkung (#3857); die Brain Bugs sind keine Bedingung.
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c3m4.cpp:95-135`), gewinnbar im echten Lauf nur durch gezieltes Abschießen: **die Consorts kämpfen nicht gegeneinander** (#3856, `c3m4.h:26-30`), das Auto-Feuer der Soldaten trifft Consorts (`engine/game/weapons.h:11-15`). Dazu #3858 (Sprung der Royal Warriors), #3859 (`c3m4_consort`, `c3m4_escort` ohne Leser). **Nicht belegt:** wie Cheng im echten Lauf geweckt wird und zur Rampe gelangt; ob die Consorts erreichbar sind.
+**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c3m4.cpp:95-135`), Die Consorts kämpfen gegeneinander (#3856, `docs/engine.md` "C3M4: Kampf der Consorts"), im echten Lauf noch nicht geprüft. Dazu #3858 (Sprung der Royal Warriors), #3859 (`c3m4_escort` ohne Leser). **Nicht belegt:** wie Cheng im echten Lauf geweckt wird und zur Rampe gelangt; ob die Consorts erreichbar sind.
 
 ### C3M5 "Xenocide II"
 

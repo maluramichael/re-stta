@@ -2,7 +2,8 @@
 //
 // Stand: StarshipTroopers.exe Nvidia-Stand, Basis 0x400000. Datentest: tests/mission/test_c3m4.cpp gegen die Exe.
 // Dialoge 0x578130 bis 0x578190; Sequenzpfade 0x57872c, 0x578708, 0x5786e8, 0x5786c8; Rampe 0x578200; Wellen 0x57820c;
-// Konstanten 0x55c3b8, 0x55c310; Sofortwerte im Code; Leveltabelle 0x596478 Eintrag 20 +0x74.
+// Konstanten 0x55c3b8, 0x55c310; Arena 0x5781c0, 0x55c8d8, 0x55c3ec, 0x55c358; Sofortwerte im Code; Leveltabelle
+// 0x596478 Eintrag 20 +0x74.
 #include "mission/scripts/c3m4.h"
 
 namespace restta::mission::scripts {
@@ -42,6 +43,10 @@ constexpr C3m4Values kValues = {
     0x35f,
     26,
     8,
+    {620.0f, 628.6f, 0.0f},
+    2500.0f,
+    10.0,
+    2.0,
 };
 
 }  // namespace

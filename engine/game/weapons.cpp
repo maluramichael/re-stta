@@ -412,9 +412,9 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
 }
 
 bool WeaponSystem::valid_target(const Unit& a, const Unit& b, bool explicit_order) const {
-    if (a.id == b.id || !b.alive() || b.has(UnitHidden)) return false;
+    if (!b.alive() || b.has(UnitHidden)) return false;
     // Vermutet: Gegner sind die Einheiten der anderen Partei (Maske aus Nachricht 0x123 gegen Objekt +0x14).
-    if (a.side == b.side) return false;
+    if (!units::hostile(a, b)) return false;
     if (b.kind == UnitKind::Object) return false;                // Objekte ohne Typ (Käfig) sind keine Ziele
     if (is_pop_target(b) && !target_raised(b.id)) return false;  // abgeklappt: ohne Flag 0x400000 (vermutet)
     // cmd_allowed_for_type_429d40 (seit Welle 8): erste Waffe gegen Typ des Ziels, gefangene Bugs nie. Im Original nur

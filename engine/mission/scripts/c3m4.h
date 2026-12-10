@@ -23,18 +23,25 @@
 // Niederlage: Cheng tot (Grund 0x35e), alle Consorts tot nach Kampfbeginn (Grund 0x35f); Leutnant tot beendet die
 // Missionssteuerung selbst.
 //
-// ABWEICHUNG: Die Engine kennt keinen Kampf der Bugs untereinander. Die Zahl der Consorts sinkt nur durch Verluste, die
-// der Spieler bzw. die Systeme verursachen; bleibt genau einer, ist er der Sieger, auch wenn er nicht in der Liste der
-// kämpfenden stand. "Am Ziel" (Rückruf 0x4df2f0) heißt höchstens 8 m von der Rampe. Cheng entsteht verborgen am Knoten
-// RZone (das Original legt ihn im Landungsschiff an) und wird am Ende seiner Sequenz sichtbar. Wecken tut ihn
-// mission::WakeSystem (13.75); das Skript wartet nur auf UnitAwake.
-// Nicht nachgebildet: Patrouillen, Reparaturen und Sprünge der StrikeBase16 (0x4df690 bis 0x4df9b0), Kampfknoten der
-// Consorts, 0x92c, 0x939.
+// Consort-Kampf (0x4df120, 0x4dea70, Nachricht 8): Die Consorts kämpfen gegeneinander, der Trupp sieht zu (Ziel 0x35d:
+// nicht töten). Wellen von 3, 3, 4 Kämpfern (höchstens vier zugleich) laufen zu den Knoten "Battle" und nehmen dort
+// auch andere Consorts als Ziel (0x332, units::hostile). Alle 10 s bekommen sie einen zufälligen Knoten (0x4ded30), ab
+// 2 s danach kämpfen nur die höchstens 50 m von der Mitte der Arena (0x4dedd0). Stirbt ein Kämpfer, rückt die nächste
+// Welle nach. Das Auto-Feuer des Trupps hat im Original keine Ausnahme für Consorts (target_find_nearest_423260
+// 0x423260).
+//
+// ABWEICHUNG: Bleibt genau ein Consort und kämpfte er nicht, ist er trotzdem der Sieger (das Original fände keinen).
+// "Am Ziel" (Rückruf 0x4df2f0) heißt höchstens 8 m von der Rampe. Cheng entsteht verborgen am Knoten RZone (das
+// Original legt ihn im Landungsschiff an) und wird am Ende seiner Sequenz sichtbar. Wecken tut ihn mission::WakeSystem
+// (13.75); das Skript wartet nur auf UnitAwake.
+// Nicht nachgebildet: Patrouillen, Reparaturen und Sprünge der StrikeBase16 (0x4df690 bis 0x4df9b0), die Werte des
+// Siegers (dreifaches Leben, halbe Sicht, 0x4dee50), 0x92c, 0x939.
 #pragma once
 
 #include "mission/scripts/chapter_script.h"
 
 #include <array>
+#include <vector>
 
 namespace restta::mission::scripts {
 
@@ -66,20 +73,23 @@ struct C3m4Values {
     int consorts_dead_line;   // 0x35f
     int level_music;          // Leveltabelle Eintrag 20 +0x74
     int victory_music;        // 8
+    vec3 arena;               // 0x5781c0: Mitte der Arena
+    float arena_radius_sq;    // 0x55c8d8 2500 (3D): nur darin kämpft ein Consort
+    double node_seconds;      // 0x55c3ec 10 s: neuer Kampfknoten
+    double arena_seconds;     // 0x55c358 2 s nach dem Knotenwechsel gilt der Abstand zur Mitte
 };
 const C3m4Values& c3m4_values();
 
-inline constexpr std::string_view kC3m4NodeRZone = "RZone";  // 0x56ddcc
-inline constexpr std::string_view kC3m4NodeSs3 = "SS3";      // 0x56dd80
-inline constexpr std::string_view kC3m4NodeSs5 = "SS5";      // 0x56fc4c (Symbol)
+inline constexpr std::string_view kC3m4NodeRZone = "RZone";    // 0x56ddcc
+inline constexpr std::string_view kC3m4NodeSs3 = "SS3";        // 0x56dd80
+inline constexpr std::string_view kC3m4NodeSs5 = "SS5";        // 0x56fc4c (Symbol)
+inline constexpr std::string_view kC3m4NodeBattle = "Battle";  // 0x578bac
 
 // ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
 
 // Eines der höchstens drei Löcher mit Datei-id 5 (c3m4_consort_bug_holes_4dfc30), zufällig gewählt, erzeugt einen
 // Consort (0x341 mit Typ 0x12, c3m4_send_341_random_consort_4dfcd0). Kein BugholeControl: das ginge an alle drei.
 inline constexpr std::string_view kSignalC3m4ConsortSpawn = "c3m4_consort_spawn";
-// Consort kämpft (a = 1, 0x332 mit 1) bzw. ist Sieger auf dem Weg zur Rampe (a = 2); unit.
-inline constexpr std::string_view kSignalC3m4Consort = "c3m4_consort";
 // Befehle an Chengs Begleiter (0x226, 0x41c): a = 1.
 inline constexpr std::string_view kSignalC3m4Escort = "c3m4_escort";
 
@@ -115,7 +125,7 @@ public:
     game::units::UnitId cheng() const { return cheng_; }
     game::units::UnitId victor() const { return victor_; }
     int plasma_left() const { return plasma_; }
-    int consorts(ScriptHost& host) const;
+    int consorts(ScriptHost& host) const { return static_cast<int>(living_consorts(host).size()); }
 
 private:
     std::span<const ChapterDialogue> dialogue_table() const override { return c3m4_dialogues(); }
@@ -135,6 +145,13 @@ private:
     void show_phase(ScriptHost& host, int phase);
     void start_battle(ScriptHost& host);
     void send_victor(ScriptHost& host);
+    std::vector<game::units::UnitId> living_consorts(ScriptHost& host) const;
+    void find_battle_nodes(ScriptHost& host);
+    vec3 random_battle_node(ScriptHost& host) const;
+    int fighting_count() const;
+    void join_battle(ScriptHost& host, game::units::UnitId id, vec3 node);
+    void refill_battle(ScriptHost& host, int left);
+    void run_battle(ScriptHost& host, double seconds);
     void fail(ScriptHost& host, int line);
 
     int phase_ = 0;                                      // +0x84
@@ -146,6 +163,10 @@ private:
     game::units::UnitId cheng_ = game::units::kNoUnit;   // +0x140
     game::units::UnitId victor_ = game::units::kNoUnit;  // +0x1c4
     int plasma_ = 0;                                     // +0x1b4
+    std::vector<vec3> battle_nodes_;                     // +0x208, Anzahl +0x300
+    std::array<game::units::UnitId, 4> fighting_{};      // +0x1c8, Anzahl +0x1bc; kNoUnit = frei
+    size_t wave_ = 0;                                    // +0x1c0
+    double node_time_ = 0.0;                             // +0x70
 };
 
 }  // namespace restta::mission::scripts

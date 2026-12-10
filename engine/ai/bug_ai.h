@@ -116,7 +116,7 @@ inline constexpr game::units::TypeId kWorkerBugType = 0x1b;
 
 using LineOfSight = std::function<bool(const game::units::Unit& from, const game::units::Unit& to)>;
 
-// Zielwahl wie target_find_nearest_423260 für self: nächste lebende, sichtbare Einheit einer anderen Partei mit
+// Zielwahl wie target_find_nearest_423260 für self: nächste lebende, sichtbare gegnerische Einheit (hostile) mit
 // erlaubtem Typ, Abstand (3D) im Quadrat unter range². keep_current: current bleibt, sobald es als Kandidat in
 // Reichweite vorkommt. los (leer: immer frei) prüft die Sichtlinie. out_dist_sq: Abstand im Quadrat, 1e17 ohne Ziel.
 std::optional<game::units::UnitId> find_target(const game::units::UnitList& units, const game::units::Unit& self,

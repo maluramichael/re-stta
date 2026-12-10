@@ -242,6 +242,19 @@ TEST("ai: ausgeschlossene Zieltypen wie target_find_nearest_423260") {
     CHECK_NEAR(d2, 1e17, 1e10);
 }
 
+TEST("ai: ein Consort der Arena nimmt den eigenen Consort als Ziel, sonst keiner") {
+    UnitList units;
+    const UnitId a = add_bug(units, {0, 0, 0}, restta::game::units::kConsortType);
+    const UnitId b = add_bug(units, {10, 0, 0}, restta::game::units::kConsortType);
+    add_bug(units, {1, 0, 0});  // gleiche Partei, kein Consort
+    float d2 = 0;
+    CHECK(!restta::ai::find_target(units, *units.find(a), 15.0f, kNoUnit, false, {}, &d2).has_value());
+    units.find(a)->targets_consorts = true;
+    const auto t = restta::ai::find_target(units, *units.find(a), 15.0f, kNoUnit, false, {}, &d2);
+    REQUIRE(t.has_value());
+    CHECK_EQ(*t, b);
+}
+
 TEST("ai: schlafende und Skript-Bugs bleiben stehen") {
     UnitList units;
     MsvcRand rand(5);

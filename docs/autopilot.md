@@ -355,7 +355,7 @@ Jedes Verb löst dieselbe Eingabe aus wie der Spieler: die Taste des Sonderbefeh
 - Air Strike, Minen, MISt-Snipe, Tarnung, Schild und Medevac haben keine Wirkung; Bounce und "Bug aufnehmen" sind nur HUD-Ereignisse. Der Combat Engineer hat laut Prüfung keine Waffe in `type_catalog_table.cpp`. Diese Befehle bietet keine Einheit an.
 - Dog Tags in C2M7 und Medevac: nichts setzt das Flag 8 am Gefallenen.
 - Nova-Bombe: `NovaBombSystem` nicht verdrahtet (Grep `NovaBomb` in `engine/app`: keine Treffer).
-- C3M4: Consorts kämpfen nicht gegeneinander; gewinnbar nur, wenn der Spieler alle bis auf einen erschießt (Prüfung; Verb dafür ist `attack`).
+- C3M4: Die Consorts kämpfen gegeneinander (docs/engine.md); der Trupp sieht vom Rand zu, bis einer übrig ist. Im Spiel noch nicht gelaufen.
 
 ## 15. Ausrüstung als Spielerbefehl (#3251, #3547)
 

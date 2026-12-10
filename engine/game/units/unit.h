@@ -128,6 +128,8 @@ struct WeaponState {
     uint32_t shots = 0;  // abgegebene Schüsse (Zählung für Log und Debug)
 };
 inline constexpr int kWeaponSlots = 4;
+// ST_UNIT_TYPE_BUG_CONSORT.
+inline constexpr TypeId kConsortType = 0x12;
 
 enum UnitFlag : uint32_t {
     UnitSelected = 0x1,       // vom Spieler gewählt (HUD)
@@ -191,6 +193,8 @@ struct Unit {
     UnitOrder order;
     UnitId target = kNoUnit;  // aktuelles Ziel von Waffen bzw. KI
     UnitId killer = kNoUnit;  // wer den tödlichen Treffer setzte
+    // Consorts sind Ziele, auch die der eigenen Partei (Bug-KI +0x5c Bit 4, Nachricht 0x332); setzt nur C3M4.
+    bool targets_consorts = false;
     MissionCredit credit{};
     // Schadensmeldung an das Opfer (seit der Vorbereitung von Welle 9; im Original Nachricht 0x219 an das getroffene
     // Objekt, Grundlage der Vergeltung). Gesetzt bei jedem Treffer mit Schaden von game::ProjectileSystem zugleich mit
@@ -226,6 +230,12 @@ struct Unit {
         draw_yaw.reset(Heading{new_yaw});
     }
 };
+
+// Gegner für Zielwahl und Waffen (candidate_valid_43e5d0 STTA 0x43e5d0): die andere Partei, für einen Kämpfer der
+// Arena dazu jeder andere Consort.
+inline bool hostile(const Unit& a, const Unit& b) {
+    return a.id != b.id && (a.side != b.side || (a.targets_consorts && b.type == kConsortType));
+}
 
 // Abstand in der Ebene (x, y); Bewegung, Treffer der Gesten und Nähe nutzen ihn, Höhen zählen nicht.
 inline float distance_xy(vec3 a, vec3 b) {

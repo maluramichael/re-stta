@@ -4,7 +4,9 @@
 #include "core/files.h"
 #include "mission/scripts/scripts.h"
 #include "mission/wake.h"
+#include "nav/nav_mesh.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace restta::mission::scripts {
@@ -63,18 +65,82 @@ void C3m4Script::on_create(ScriptHost& host) {
     host.log("C3M4: Special unit Cheng");
     logf(host, "C3M4: Plasma Bugs = %d", plasma_);
     logf(host, "C3M4: Consorts = %d", consorts(host));
+    find_battle_nodes(host);
 }
 
 void C3m4Script::on_destroy(ScriptHost& host) {
     host.log("C3M4: Destroy");
 }
 
-int C3m4Script::consorts(ScriptHost& host) const {
-    int n = 0;
+std::vector<UnitId> C3m4Script::living_consorts(ScriptHost& host) const {
+    std::vector<UnitId> ids;
     host.units().for_each([&](const Unit& u) {
-        if (u.side == Side::Computer && static_cast<int>(u.type) == c3m4_values().consort_type && u.alive()) ++n;
+        if (u.side == Side::Computer && static_cast<int>(u.type) == c3m4_values().consort_type && u.alive())
+            ids.push_back(u.id);
     });
-    return n;
+    return ids;
+}
+
+// c3m4_collect_by_name_4de8c0: bis zu acht Knoten "Battle"; ohne Wegnetz die Mitte der Arena.
+void C3m4Script::find_battle_nodes(ScriptHost& host) {
+    battle_nodes_.clear();
+    if (const nav::NavMesh* mesh = host.nav()) {
+        mesh->for_each_by_note(kC3m4NodeBattle, [&](nav::NodeIndex n) {
+            battle_nodes_.push_back(mesh->node(n).pos);
+            return battle_nodes_.size() < 8;
+        });
+    }
+    if (battle_nodes_.empty()) battle_nodes_.push_back(c3m4_values().arena);
+}
+
+vec3 C3m4Script::random_battle_node(ScriptHost& host) const {
+    return battle_nodes_[static_cast<size_t>(host.rng().next()) % battle_nodes_.size()];
+}
+
+int C3m4Script::fighting_count() const {
+    return static_cast<int>(std::count_if(fighting_.begin(), fighting_.end(), [](UnitId id) { return id != kNoUnit; }));
+}
+
+// 0x317 (Knoten) und 0x332 mit 1.
+void C3m4Script::join_battle(ScriptHost& host, UnitId id, vec3 node) {
+    Unit* u = host.units().find(id);
+    const auto slot = std::find(fighting_.begin(), fighting_.end(), kNoUnit);
+    if (!u || slot == fighting_.end()) return;
+    *slot = id;
+    u->targets_consorts = true;
+    u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
+    move(host, id, node);
+}
+
+// c3m4_consort_killed_4dea70: Nach dem Tod eines Kämpfers füllt die nächste Welle aus den Zuschauern auf.
+void C3m4Script::refill_battle(ScriptHost& host, int left) {
+    int wanted = std::min(left, c3m4_values().wave[wave_]) - fighting_count();
+    for (const UnitId id : living_consorts(host)) {
+        if (wanted <= 0) break;
+        if (std::find(fighting_.begin(), fighting_.end(), id) != fighting_.end()) continue;
+        join_battle(host, id, random_battle_node(host));
+        --wanted;
+    }
+    wave_ = (wave_ + 1) % c3m4_values().wave.size();
+}
+
+// Nachricht 8 im Kampf: neue Knoten (c3m4_update_battle_nodes_4ded30), sonst Abstand zur Mitte
+// (send_332_by_distance_4dedd0).
+void C3m4Script::run_battle(ScriptHost& host, double seconds) {
+    const C3m4Values& v = c3m4_values();
+    node_time_ += seconds;
+    const bool relocate = v.node_seconds < node_time_;
+    if (relocate) node_time_ = 0.0;
+    for (const UnitId id : fighting_) {
+        Unit* u = host.units().find(id);
+        if (!u || !u->alive()) continue;
+        if (relocate) {
+            move(host, id, random_battle_node(host));
+        } else if (v.arena_seconds < node_time_) {
+            const vec3 d = u->position - v.arena;
+            u->targets_consorts = dot(d, d) <= v.arena_radius_sq;
+        }
+    }
 }
 
 // 0x913: nur Cheng an SS3 in Phase 3.
@@ -138,6 +204,9 @@ void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
     host.log("C3M4: Consort killed");
     const int left = consorts(host);
     if (e.unit == victor_ && victor_ != kNoUnit) victor_ = kNoUnit;
+    const auto slot = std::find(fighting_.begin(), fighting_.end(), e.unit);
+    const bool fought = e.unit != kNoUnit && slot != fighting_.end();
+    if (fought) *slot = kNoUnit;
     if (!(events_ & kC3m4Battle)) return;
     logf(host, "C3M4: %d consorts left", left);
     if (left == 0) {
@@ -148,6 +217,8 @@ void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
         host.log("C3M4: End Consort Battle");
         send_victor(host);
         host.show_objective(v.ramp_line);
+    } else if (fought && !(events_ & kC3m4Victor)) {
+        refill_battle(host, left);
     }
 }
 
@@ -198,6 +269,7 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
         }
     }
     update(host);
+    if ((events_ & kC3m4Battle) && !(events_ & kC3m4Victor)) run_battle(host, seconds);
     if (events_ & kC3m4Respawning) {
         if (consorts(host) < v.consort_max) {
             respawn_time_ += dt;
@@ -331,31 +403,35 @@ void C3m4Script::start_battle(ScriptHost& host) {
     logf(host, "C3M4: %d consorts ready for battle", ready);
     events_ |= kC3m4Battle;
     for (int i = ready; i < v.consort_target; ++i) signal(host, kSignalC3m4ConsortSpawn);
-    int fighting = 0;
-    host.units().for_each([&](const Unit& u) {
-        if (fighting >= v.wave[0] || u.side != Side::Computer || static_cast<int>(u.type) != v.consort_type ||
-            !u.alive())
-            return;
-        ++fighting;
-        signal(host, kSignalC3m4Consort, {1, 0, u.id});
-    });
+    size_t node = 0;
+    for (const UnitId id : living_consorts(host)) {
+        if (fighting_count() >= v.wave[wave_]) break;
+        join_battle(host, id, battle_nodes_[node++ % battle_nodes_.size()]);
+    }
+    if (fighting_count() >= v.wave[wave_]) wave_ = (wave_ + 1) % v.wave.size();
     // ABWEICHUNG: Ist beim Beginn schon nur noch einer da, ist er der Sieger (sonst käme kein Tod mehr).
     if (ready == 1) send_victor(host);
 }
 
+// c3m4_send_victor_consort_4dee50: der erste Kämpfer, der noch lebt; der Kampf endet.
 void C3m4Script::send_victor(ScriptHost& host) {
-    UnitId found = kNoUnit;
-    host.units().for_each([&](const Unit& u) {
-        if (found == kNoUnit && u.side == Side::Computer && static_cast<int>(u.type) == c3m4_values().consort_type &&
-            u.alive())
-            found = u.id;
-    });
-    if (found == kNoUnit) return;
+    const std::vector<UnitId> alive = living_consorts(host);
+    if (alive.empty()) return;
+    UnitId found = alive.front();
+    for (const UnitId id : fighting_) {
+        if (std::find(alive.begin(), alive.end(), id) != alive.end()) {
+            found = id;
+            break;
+        }
+    }
+    for (const UnitId id : alive) {
+        if (Unit* u = host.units().find(id)) u->targets_consorts = false;
+    }
+    fighting_.fill(kNoUnit);
     host.log("C3M4: Found victorious consort");
     host.log("C3M4: Send consort to ramp");
     victor_ = found;
     events_ |= kC3m4Victor;
-    signal(host, kSignalC3m4Consort, {2, 0, victor_});
     move(host, victor_, c3m4_values().ramp);
 }
 

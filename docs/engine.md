@@ -1650,3 +1650,12 @@ Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest
 C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skript, sobald der Engineer den Knoten betritt (`0x913`, dann `0x272`; `c2m2.cpp`, `c2m4.cpp`), nicht über den Befehl Repair.
 
 Nicht gebaut: Medevac und Minen (nicht angeboten), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
+
+## C3M4: Kampf der Consorts (#3251)
+
+Nvidia-Stand. Belegt: Die Consorts kämpfen gegeneinander, der Trupp sieht zu. Das Ziel des Kampfs heißt "Watch the Consort battle (Avoid killing Consorts)" (Zeile 861 = `0x35d`); sterben alle, ist der Einsatz verloren (`0x35f`).
+
+- Nachricht `0x332` setzt am Bug Bit 4 in `+0x5c`; damit nimmt `candidate_valid_43e5d0` (`0x43e5d0`) jeden anderen Consort als Ziel, auch den der eigenen Partei. Engine: `Unit::targets_consorts` und `units::hostile`, gelesen von Bug-KI und Waffen.
+- Wellen (`0x4df120`, `0x4dea70`, Größen `0x57820c` = 3, 3, 4, höchstens vier Kämpfer): Sie laufen zu den vier Knoten `Battle` (`0x578bac`), alle 10 s zu einem zufälligen (`0x4ded30`). Ab 2 s danach gilt das Bit nur bis 50 m um (620, 628.6, 0) (`0x4dedd0`). Stirbt ein Kämpfer, rückt die nächste Welle nach.
+- Auto-Feuer: Die Zielwahl des Trupps (`target_find_nearest_423260`) hat keine Ausnahme für Consorts, daran ist nichts geändert. Die Knoten `SS3`, an denen der Kampf beginnt, liegen am Rand, rund 190 bis 390 m von der Arena. Zuschauer-Consorts in Reichweite des Trupps trifft sein Feuer (**vermutet** auch im Original).
+- Offen: im Spiel nicht gelaufen. Die Werte des Siegers (dreifaches Leben, halbe Sicht, `0x4dee50`) fehlen. Die Engine gibt Bugs 15 m Sicht, Kämpfer an verschiedenen Knoten finden sich darum oft erst beim Wechsel.

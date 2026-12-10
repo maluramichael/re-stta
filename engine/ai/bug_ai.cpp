@@ -81,8 +81,9 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, float
     const float r2 = range * range;
     units.for_each([&](const Unit& o) {
         if (kept) return;
-        if (o.id == self.id || !o.alive() || o.has(game::units::UnitHidden)) return;
-        if (o.side == self.side) return;         // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123)
+        if (!o.alive() || o.has(game::units::UnitHidden)) return;
+        // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123), für Kämpfer der Arena dazu die Consorts.
+        if (!game::units::hostile(self, o)) return;
         if (o.kind == UnitKind::Object) return;  // ohne Typ: kein Objekt der Spielerlisten
         if (excluded_target_type(o.type, true)) return;
         const float d2 = dist_sq(self.position, o.position);
@@ -154,7 +155,7 @@ void BugAi::retaliate(const UnitList& units, const Unit& u, BugBrain& b) {
     if (u.last_hit_tick == b.seen_hit_tick) return;
     b.seen_hit_tick = u.last_hit_tick;
     const Unit* a = units.find(u.last_attacker);
-    if (!a || !a->alive() || a->side == u.side || a->has(game::units::UnitHidden)) return;
+    if (!a || !a->alive() || !game::units::hostile(u, *a) || a->has(game::units::UnitHidden)) return;
     alarm(b, a->id);
     // 0x335 an die Gruppe (+0xb8 = letzter Gruppenschlüssel): Mitglieder ohne Ziel gehen mit.
     if (b.settings.groups.empty()) return;
@@ -162,7 +163,7 @@ void BugAi::retaliate(const UnitList& units, const Unit& u, BugBrain& b) {
     for (auto& [id, other] : brains_) {
         if (id == u.id || other.settings.groups.empty() || other.settings.groups.back() != group) continue;
         const Unit* o = units.find(id);
-        if (o && o->alive() && o->type != kWorkerBugType) alarm(other, a->id);
+        if (o && o->alive() && o->type != kWorkerBugType && game::units::hostile(*o, *a)) alarm(other, a->id);
     }
 }
 
@@ -196,7 +197,7 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer.
     if (!t && b.alarm != kNoUnit) {
         const Unit* a = units.find(b.alarm);
-        if (a && a->alive() && !a->has(game::units::UnitHidden) &&
+        if (a && a->alive() && !a->has(game::units::UnitHidden) && game::units::hostile(u, *a) &&
             dist_sq(u.position, a->position) < params_.alarm_range * params_.alarm_range) {
             t = a->id;
             d2 = dist_sq(u.position, a->position);
@@ -220,7 +221,8 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
 }
 
 void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
-    if (!params_.wander) {
+    // Ein Kämpfer der Arena bleibt, wohin ihn das Skript geschickt hat.
+    if (!params_.wander || u.targets_consorts) {
         b.state = BugAiState::Idle;
         return;
     }

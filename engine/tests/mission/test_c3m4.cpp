@@ -41,6 +41,12 @@ struct Run : chaptertest::Run<C3m4Script> {
         CHECK_EQ(host.dialogues.back(), n);
         dialogue_done(n);
     }
+    int fighters() {
+        int n = 0;
+        for (const UnitId c : consort)
+            if (unit(c).alive() && unit(c).targets_consorts) ++n;
+        return n;
+    }
     // Bis Phase 3: Abwurf, SS1, Plasma-Bugs, SS2, Chengs Schiff, Cheng wecken, SS5.
     void to_cheng() {
         end_sequence(kC3m4SeqDropship);
@@ -99,7 +105,7 @@ TEST("mission: C3M4 Sieg: Plasma-Bugs, Cheng, Consort-Kampf, Sieger zur Rampe") 
     CHECK(!r.unit(r.guard).has(game::units::UnitAsleep));
     r.node("SS3", r.script.cheng());
     CHECK_EQ(r.count_line("C3M4: Start Consort Battle"), 1);
-    CHECK_EQ(r.count_signal(kSignalC3m4Consort, 1), c3m4_values().wave[0]);
+    CHECK_EQ(r.fighters(), c3m4_values().wave[0]);
     r.dialogue(kC3m4Ss3);
     for (size_t i = 0; i + 1 < r.consort.size(); ++i) r.killed(r.consort[i]);
     const UnitId victor = r.script.victor();
@@ -117,6 +123,48 @@ TEST("mission: C3M4 Sieg: Plasma-Bugs, Cheng, Consort-Kampf, Sieger zur Rampe") 
     r.seconds(8.5);
     CHECK_EQ(r.host.outcome, MissionOutcome::Won);
     CHECK_EQ(r.count_line("C3M4: Mission completed"), 1);
+}
+
+TEST("mission: C3M4 Consort-Kampf: Wellen, Arena, Ziele, Sieger ist ein Kämpfer") {
+    const C3m4Values& v = c3m4_values();
+    Run r;
+    r.to_cheng();
+    r.node("SS3", r.script.cheng());
+    // Die ersten drei kämpfen und laufen zur Arena (ohne Wegnetz zu ihrer Mitte).
+    CHECK_EQ(r.fighters(), 3);
+    for (size_t i = 0; i < 3; ++i) {
+        CHECK(r.unit(r.consort[i]).order.kind == game::units::OrderKind::Move);
+        CHECK_EQ(r.unit(r.consort[i]).order.point.x, v.arena.x);
+    }
+    CHECK(game::units::hostile(r.unit(r.consort[0]), r.unit(r.consort[1])));
+    CHECK(game::units::hostile(r.unit(r.consort[0]), r.unit(r.consort[7])));
+    CHECK(!game::units::hostile(r.unit(r.consort[7]), r.unit(r.consort[0])));
+    CHECK(!game::units::hostile(r.unit(r.consort[0]), r.unit(r.consort[0])));
+    CHECK(!game::units::hostile(r.unit(r.consort[0]), r.unit(r.plasma[0])));
+    // Ab 2 s nach dem Knotenwechsel kämpft nur, wer höchstens 50 m von der Mitte steht.
+    r.unit(r.consort[0]).position = {v.arena.x + 40, v.arena.y, 2};
+    r.seconds(2.5);
+    CHECK(r.unit(r.consort[0]).targets_consorts);
+    CHECK(!r.unit(r.consort[1]).targets_consorts);
+    // Alle in die Arena, sonst nimmt die Abstandsregel einem Nachrücker unterwegs die Consort-Ziele wieder.
+    for (const UnitId c : r.consort) r.unit(c).position = {v.arena.x, v.arena.y, 2};
+    r.step();
+    CHECK_EQ(r.fighters(), 3);
+    // Ein toter Zuschauer löst nichts aus, ein toter Kämpfer die nächste Welle (3, dann 4).
+    r.killed(r.consort[7]);
+    CHECK_EQ(r.fighters(), 3);
+    r.killed(r.consort[0]);
+    CHECK_EQ(r.fighters(), 3);
+    r.killed(r.consort[1]);
+    CHECK_EQ(r.fighters(), 4);
+    r.killed(r.consort[2]);
+    CHECK_EQ(r.fighters(), 3);
+    r.killed(r.consort[3]);
+    r.killed(r.consort[4]);
+    CHECK_EQ(r.script.victor(), kNoUnit);
+    r.killed(r.consort[5]);
+    CHECK_EQ(r.script.victor(), r.consort[6]);
+    CHECK_EQ(r.fighters(), 0);
 }
 
 TEST("mission: C3M4 Niederlagen: Cheng tot bzw. alle Consorts tot") {
@@ -146,6 +194,12 @@ TEST("mission: C3M4 Tabellen gegen die Exe") {
     CHECK_EQ(exe.f32(0x578208), v.ramp.z);
     for (uint32_t i = 0; i < 3; ++i) CHECK_EQ(exe.i32(0x57820c + i * 4), v.wave[i]);
     CHECK_EQ(exe.f32(0x55c3b8), v.ramp_distance);
+    CHECK_EQ(exe.f32(0x5781c0), v.arena.x);
+    CHECK_EQ(exe.f32(0x5781c4), v.arena.y);
+    CHECK_EQ(exe.f32(0x5781c8), v.arena.z);
+    CHECK_EQ(exe.f32(0x55c8d8), v.arena_radius_sq);
+    CHECK_EQ(exe.f32(0x55c3ec), v.node_seconds);
+    CHECK_EQ(exe.f32(0x55c358), v.arena_seconds);
     CHECK_EQ(exe.f32(0x55c310), v.consort_seconds);
     const uint32_t level = 0x596478 + 20 * 200;
     CHECK_EQ(exe.cstring(exe.u32(level + 4)), std::string("C3M4"));
@@ -155,6 +209,7 @@ TEST("mission: C3M4 Tabellen gegen die Exe") {
                                      {0x56fc4c, kC3m4NodeSs5},
                                      {0x578a3c, "ChengDS"},
                                      {0x578a00, "SB16"},
+                                     {0x578bac, kC3m4NodeBattle},
                                      {0x578770, "C3M4: Begin mission\n"},
                                      {0x5787bc, "C3M4: Mission completed\n"}});
 }
@@ -166,4 +221,12 @@ TEST("mission: C3M4 Sequenzen und Knoten der Installation") {
     nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m4");
     for (const std::string_view note : {kC3m4NodeRZone, kC3m4NodeSs3, kC3m4NodeSs5})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
+    int battle = 0;
+    mesh.for_each_by_note(kC3m4NodeBattle, [&](nav::NodeIndex n) {
+        const vec3 d = mesh.node(n).pos - c3m4_values().arena;
+        CHECK(dot(d, d) <= c3m4_values().arena_radius_sq);
+        ++battle;
+        return true;
+    });
+    CHECK_EQ(battle, 4);
 }
