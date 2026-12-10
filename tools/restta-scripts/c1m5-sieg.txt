@@ -8,6 +8,7 @@
 waitfor state "einsatz: C1M5 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+step Clear the way to the fort
 waitfor state "eingabe_frei: ja" 6000
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -115,6 +116,7 @@ wait 130
 waitcmd "objectives" "ziel: 1" 900
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-fort.png
+step Find the engineers
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -156,6 +158,7 @@ wait 596
 waitcmd "objectives" "ziel: 2" 3000
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-pioniere.png
 waitcmd "objectives" "dropship 0 ss2 0" 3000
+step Find the family
 # Zur Familie.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -165,6 +168,7 @@ waitcmd "objectives" "ziel: 4" 6000
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-familie.png
+step Capture a live bug
 # Fang (Ziel 4): Jeder getötete Hopper bringt einen neuen (0x91c, dispatch_113_computer_4b80b0). Zuerst am Depot 1
 # (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: der Angriff
 # führt ihn in Reichweite (80 m), je Befehl ein Netz; ein Angriff auf den gefangenen Bug ruft das Fangschiff. Vorher
@@ -214,6 +218,7 @@ waitfor state "eingabe_frei: ja" 9000
 select leader
 waitfor state "eingabe_frei: ja" 9000
 order weapon 1
+step Resupply
 # Nachschub am Depot 1 vor dem Marsch zur Rückholzone.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -232,6 +237,7 @@ repeat 4
   wait 100
 end
 weapons
+step Call retrieval
 # Neben die Rückholzone.
 waitfor state "eingabe_frei: ja" 9000
 select rifles
@@ -257,6 +263,7 @@ wait 30
 sequences
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-ruf.png
 waitcmd "objectives" "retin 0" 3000
+step Board the dropship
 # Einsteigen: Befehl wiederholen, solange der Einsatz läuft (wer an einem Kameraden lehnt, beendet seinen Auftrag).
 repeat 8
   if cmd "state" "ausgang: läuft"

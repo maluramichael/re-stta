@@ -20,3 +20,7 @@ uv run --no-project python -I tools/video.py --data <Spielordner> --out <Videoor
 ```
 
 Stand 10.12.2026: gewonnen werden C1M2 bis C1M6, C1M7 bleibt am Warten auf "Spitters attacking Sigma5 triggered" hängen. Die Routen unter `tests/playthrough/` reichen nur bis C1M2.
+
+Die Aufnahme blendet oben rechts Einsatz und Schritt ein (`step`-Zeilen der Routen, `tools/video.py` setzt Nummer und
+Anzahl davor). `step`-Zeilen kosten keine Ticks (gleicher Lauf, 152298 Ticks mit und ohne). Einsätze laufen nativ in
+1920x1080; die Menüs sind originale 640x480-Bilder und stehen mit weichgezeichnetem Rand in der Mitte.

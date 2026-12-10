@@ -30,6 +30,8 @@ public:
     ~Recorder();
     Recorder(const Recorder&) = delete;
     Recorder& operator=(const Recorder&) = delete;
+    Recorder(Recorder&&) = delete;
+    Recorder& operator=(Recorder&&) = delete;
 
     bool due(uint64_t tick) const { return !failed_ && tick > last_tick_; }
     // Nach dem Zeichnen von tick, rgb ist das ganze Fenster. Seit dem letzten Aufruf übersprungene Ticks wiederholen das

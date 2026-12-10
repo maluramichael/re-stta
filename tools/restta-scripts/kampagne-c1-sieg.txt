@@ -17,6 +17,7 @@
 # bis zum Start von C1M2 und bricht dort am ersten 'waitfor state "einsatz: nein"' ab (Exit-Code 3).
 
 # ---------------------------------------------------------------- Hauptmenü und neue Kampagne
+step New campaign
 waitfor ui NewGame 900
 waitfor state "bildschirmblende: aus" 300
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-01-hauptmenue.png
@@ -36,6 +37,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-02-neuer-zug
 click NP_OK
 
 # ---------------------------------------------------------------- Übersicht und Besprechung C1M2
+step Overview and briefing C1M2
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
@@ -46,6 +48,7 @@ waitfor state "bildschirmblende: aus" 300
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-04-besprechung-c1m2.png
 
+step Platoon setup
 # Platoon Setup: Reserve und Soldatenblatt; ein Reservist wird auf den zweiten Platz des Strike Teams gezogen (p1 auf s2,
 # Mitten aus "ui").
 click UnitDescription
@@ -84,6 +87,7 @@ objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-10-c1m2-start.png
 
 # ---------------------------------------------------------------- Befehle C1M2
+step Destroy bug hole 1 of 5
 waitfor state "eingabe_frei: ja" 6000
 wait 30
 waitfor state "zeile 658)" 3600
@@ -131,6 +135,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:2
 waitcmd "objectives" "c1m2_löcher: 4" 1800
 echo Loch 2 zerstört
+step Destroy bug hole 2 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -168,6 +173,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:5
 waitcmd "objectives" "c1m2_löcher: 3" 1800
 echo Loch 5 zerstört
+step Destroy bug hole 3 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -205,6 +211,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:3
 waitcmd "objectives" "c1m2_löcher: 2" 1800
 echo Loch 3 zerstört
+step Destroy bug hole 4 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -242,6 +249,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:4
 waitcmd "objectives" "c1m2_löcher: 1" 1800
 echo Loch 4 zerstört
+step Destroy bug hole 5 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -279,6 +287,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:1
 waitcmd "objectives" "c1m2_löcher: 0" 1800
 echo Loch 1 zerstört
+step Call retrieval and board
 waitfor state "dialog: -" 3600
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -309,6 +318,7 @@ state
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M2: Nachbesprechung, C1M3
+step Debriefing and briefing C1M3
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -346,6 +356,7 @@ waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order formation 2
+step Plasma Bug 1 of 3
 # Plasma-Bug 5 im Nordwesten: Raketen und Granaten aus rund 60 m (außerhalb der Gewehre, 30 m), dann Gewehre aus der Nähe.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -405,6 +416,7 @@ waitcmd "objectives" "c1m3_plasma_bugs: 2" 3600
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-plasma5.png
+step Revive the wounded
 # Verwundete wecken (ab 10 m).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -463,6 +475,7 @@ end
 waitfor log "Found all wounded troopers" 600
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-verwundete.png
+step Resupply
 # Nachschub am Munitionsdepot 3 (691, 370).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -475,6 +488,7 @@ repeat 600
 end
 wait 60
 weapons
+step Plasma Bug 2 of 3
 # Plasma-Bug 6 im Nordosten aus rund 60 m.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -536,6 +550,7 @@ waitcmd "objectives" "c1m3_plasma_bugs: 1" 3600
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-plasma6.png
+step Resupply, then Plasma Bug 3 of 3
 # Zurück zum Depot 3, dann Plasma-Bug 7 im Norden aus rund 60 m.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -608,6 +623,7 @@ team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-plasma7.png
 waitfor log "Cleared for retrieval" 3600
 retrieval
+step March to the retrieval zone
 # Rückholung: über Depot 2 (235, 475) zur Zone (170, 555).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -644,6 +660,7 @@ sequences
 waitfor log "C1M3: Retrieval boat landed" 3600
 retrieval
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-boot.png
+step Board the dropship
 # Einsteigen: wer neben der Zone an einem Kameraden lehnt, bekommt den Befehl erneut (bis alle an Bord sind).
 repeat 12
   if cmd "state" "ausgang: läuft"
@@ -659,6 +676,7 @@ state
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M3: Nachbesprechung, Speichern und Laden
+step Debriefing C1M3
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -672,6 +690,7 @@ waitfor ui c4 600
 waitfor state "bildschirmblende: aus" 300
 campaign
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-17-uebersicht-c1m4.png
+step Save the campaign
 # Speichern auf Platz 1 (Übersicht c4 -> 0x25), die Vorgabe des leeren Platzes wird durch "c1m4" ersetzt.
 click c4
 waitfor ui LS_1 300
@@ -696,6 +715,7 @@ click LS_SAVE_OK
 waitfor ui c6 600
 waitfor state "bildschirmblende: aus" 300
 campaign
+step Load the saved campaign
 # Zurück ins Hauptmenü und Platz 1 laden.
 click c6
 waitfor ui LoadGame 600
@@ -726,6 +746,7 @@ wait 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-21-c1m4-start.png
 
 # ---------------------------------------------------------------- Befehle C1M4
+step March to the depot
 waitfor state "eingabe_frei: ja" 6000
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -736,6 +757,7 @@ order move 752.4,910.3 7
 waitcmd "objectives" "c1m4_bits: 0x10" 9000
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-abfahrt.png
+step Start the transports
 # Transporter fahren lassen.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -746,6 +768,7 @@ wait 900
 units
 sequences
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-konvoi.png
+step Move ahead to the retrieval zone
 # Voraus zur Rückholzone, dabei die Landezonen T1/T2 meiden.
 waitfor state "eingabe_frei: ja" 9000
 order move 383,126 7
@@ -753,6 +776,7 @@ waitcmd "objectives" "ziel: 2" 9000
 objectives
 waitcmd "objectives" "ziel: 3" 9000
 objectives
+step Call retrieval
 # Neben die RZone (Kreis), damit sie frei ist, der Leutnant aber höchstens 40 m entfernt.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -771,6 +795,7 @@ sequences
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-ruf.png
 waitcmd "objectives" "ziel: 4" 6000
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-boot.png
+step Board the dropship
 # Einsteigen: Wer außerhalb der Zone steht, bekommt den Befehl noch einmal. Sind alle an Bord, führt das Rückholboot die
 # Kamera bis zum Ende des Einsatzes und die Eingabe bleibt gesperrt: darum Befehle nur, solange jemand draußen und die
 # Eingabe frei ist, ohne auf sie zu warten (w10-c1-skripte; vorher brach der Direktstart dort mit Exit 3 ab).
@@ -799,6 +824,7 @@ waitfor log "Missionssteuerung: Ausgang gewonnen" 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M4: C1M5
+step Debriefing and briefing C1M5
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -826,6 +852,7 @@ wait 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-24-c1m5-start.png
 
 # ---------------------------------------------------------------- Befehle C1M5
+step Clear the way to the fort
 waitfor state "eingabe_frei: ja" 6000
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -933,6 +960,7 @@ wait 130
 waitcmd "objectives" "ziel: 1" 900
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-fort.png
+step Find the engineers
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -974,6 +1002,7 @@ wait 596
 waitcmd "objectives" "ziel: 2" 3000
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-pioniere.png
 waitcmd "objectives" "dropship 0 ss2 0" 3000
+step Find the family
 # Zur Familie.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -983,6 +1012,7 @@ waitcmd "objectives" "ziel: 4" 6000
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-familie.png
+step Capture a live bug
 # Fang (Ziel 4): Jeder getötete Hopper bringt einen neuen (0x91c, dispatch_113_computer_4b80b0). Zuerst am Depot 1
 # (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: der Angriff
 # führt ihn in Reichweite (80 m), je Befehl ein Netz; ein Angriff auf den gefangenen Bug ruft das Fangschiff. Vorher
@@ -1032,6 +1062,7 @@ waitfor state "eingabe_frei: ja" 9000
 select leader
 waitfor state "eingabe_frei: ja" 9000
 order weapon 1
+step Resupply
 # Nachschub am Depot 1 vor dem Marsch zur Rückholzone.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -1050,6 +1081,7 @@ repeat 4
   wait 100
 end
 weapons
+step Call retrieval
 # Neben die Rückholzone.
 waitfor state "eingabe_frei: ja" 9000
 select rifles
@@ -1075,6 +1107,7 @@ wait 30
 sequences
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-ruf.png
 waitcmd "objectives" "retin 0" 3000
+step Board the dropship
 # Einsteigen: Befehl wiederholen, solange der Einsatz läuft (wer an einem Kameraden lehnt, beendet seinen Auftrag).
 repeat 8
   if cmd "state" "ausgang: läuft"
@@ -1088,6 +1121,7 @@ waitfor log "Missionssteuerung: Ausgang gewonnen" 60
 state
 
 # ---------------------------------------------------------------- Sieg C1M5: C1M6
+step Debriefing and briefing C1M6
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -1115,6 +1149,7 @@ wait 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-27-c1m6-start.png
 
 # ---------------------------------------------------------------- Befehle C1M6
+step Regroup the strike team
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "C1M6 Changed State [3]" 3000
 waitfor state "eingabe_frei: ja" 900
@@ -1126,6 +1161,7 @@ shot welle9-c1m6-start.png
 wait 30
 waitfor state "eingabe_frei: ja" 9000
 select team
+step First waypoint
 # SS1: Dialog 1, danach 15 s.
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -1136,6 +1172,7 @@ wait 162
 waitfor log "C1M6 Changed State [5]" 3000
 objectives
 shot welle9-c1m6-klick-ss1.png
+step March to the station
 # Weg Richtung Station (erste rund 900 m).
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -1345,6 +1382,7 @@ team
 objectives
 shot welle9-c1m6-klick-weg.png
 
+step Outside the station
 # SS3 vor der Station: Sequenz s3.
 waitfor state "eingabe_frei: ja" 900
 waitfor state "eingabe_frei: ja" 9000
@@ -1356,6 +1394,7 @@ sequences
 team
 shot welle9-c1m6-ss3-sequenz.png
 waitfor log "C1M6 Changed State [11]" 3000
+step Enter the station: Colonel Owen
 # SS4 in der Station: Sequenz s4, Colonel Owen.
 waitfor state "eingabe_frei: ja" 900
 waitfor state "eingabe_frei: ja" 9000
@@ -1367,6 +1406,7 @@ wait 90
 sequences
 shot welle9-c1m6-ss4-owen.png
 waitfor log "C1M6 Changed State [14]" 3000
+step Escort Colonel Owen out
 # Owen (select team wählt ihn mit) zurück nach SS3.
 waitfor state "eingabe_frei: ja" 900
 objectives
@@ -1377,6 +1417,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 645.0,1089.8
 waitfor log "C1M6 Changed State [15]" 3000
 shot welle9-c1m6-owen-am-ss3.png
+step Hold until retrieval
 # 45 s und 120 s halten, dann Rückholzone aktiv und Boot, sobald die Zone frei ist.
 waitfor log "C1M6 Changed State [17]" 9000
 objectives
@@ -1385,6 +1426,7 @@ waitfor log "C1M6 Changed State [18]" 3000
 sequences
 shot welle9-c1m6-rueckholboot.png
 waitfor log "c1m6RET_IN.SSE (Kennung 4)" 3000
+step Board the dropship
 # Einzeln in die Zone: wer sie betritt, ist an Bord (verborgen, nicht mehr wählbar). Integration Welle 9: die ganze
 # Auswahl samt Owen mit Formation 0 auf den Punkt, wiederholt, solange der Einsatz läuft (Kennungen hängen am Zug).
 repeat 8
@@ -1403,6 +1445,7 @@ state
 shot welle9-c1m6-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M6: C1M7
+step Debriefing and briefing C1M7
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -1424,6 +1467,7 @@ wait 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-29-besprechung-c1m7.png
 
+step Equip armour suits and heavy weapons
 # Ausrüstung C1M7 wie ein Spieler (Platoon Setup, Seite UnitEquip; docs/autopilot.md 15): die ersten sechs Soldaten im
 # Strike Team (nach AutoSelect nach Rang sortiert; der Rang entscheidet, welche Anzüge die Liste bietet, und hängt von
 # den Beförderungen der Saat ab) anklicken, den besten angebotenen Anzug anlegen (Kapitel 1: nur Klasse 2; Scout 2 vor
@@ -1675,6 +1719,7 @@ wait 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-30-c1m7-start.png
 
 # ---------------------------------------------------------------- Befehle C1M7
+step Move out
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "Make Strike team non-passive" 3000
 wait 200
@@ -1683,6 +1728,7 @@ shot welle9-c1m7-start.png
 wait 60
 waitfor state "eingabe_frei: ja" 9000
 select team
+step Fight through the first tunnel
 # Weg zum ersten Tunnel (SS1).
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -2627,6 +2673,7 @@ end
 waitfor log "C1M7: Play SS1 dialogue" 3000
 team
 shot welle9-c1m7-ss1.png
+step Captain Barrie's report
 # SS2: Bericht von Captain Barrie.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -3028,8 +3075,10 @@ end
 waitfor log "End dialog C1M7_Dialogue_SS2" 3000
 objectives
 shot welle9-c1m7-ss2.png
+step Distress call from Ensign DeSilva
 # 20 s Absturz, 15 s Notruf von Ensign DeSilva.
 waitfor log "End dialog C1M7_Dialogue_SS4" 3000
+step Rock wall and Tanker bug
 # SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -3685,6 +3734,7 @@ repeat 25
 end
 
 waitfor log "(pSSTask=00000001)" 3000
+step Rescue Ensign DeSilva
 # SS6: Ensign DeSilva befreien.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -3822,6 +3872,7 @@ waitfor log "Rescue DeSilva triggered" 3000
 waitfor log "(pSSTask=00000002)" 3000
 team
 shot welle9-c1m7-desilva.png
+step Deeper into the tunnels
 # DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
 # gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
 waitfor state "eingabe_frei: ja" 9000
@@ -4818,6 +4869,7 @@ waitfor log "Spitters attacking Sigma5 triggered" 3000
 objectives
 team
 shot welle9-c1m7-ss8.png
+step Clear the spitters
 # Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5769,11 +5821,13 @@ objectives
 nearest bug 829,1224
 nearest bug 948,1236
 shot welle9-c1m7-spucker.png
+step Recover the brain
 # Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
 waitfor log "Haul the brain away" 6000
 shot welle9-c1m7-bergen.png
 waitfor log "End dialog C1M7_Dialogue_SS8" 3000
 retrieval
+step Back to the retrieval zone
 # Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6693,6 +6747,7 @@ shot welle9-c1m7-sieg.png
 # Ende von Kapitel 1: Nachbesprechung C1M7, Übersicht (Bericht zu Kapitel 2), Besprechung C2M1.
 
 # ---------------------------------------------------------------- Sieg C1M7: Ende von Kapitel 1, Besprechung C2M1
+step Debriefing and briefing C2M1
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60

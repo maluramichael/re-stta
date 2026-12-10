@@ -16,6 +16,8 @@ public:
     ~ChildPipe();  // wie finish()
     ChildPipe(const ChildPipe&) = delete;
     ChildPipe& operator=(const ChildPipe&) = delete;
+    ChildPipe(ChildPipe&&) = delete;
+    ChildPipe& operator=(ChildPipe&&) = delete;
 
     // args[0] ist das Programm (Suche über PATH), Argumente ohne Anführungszeichen. Ausgaben des Kindes gehen nach
     // log_path (UTF-8). Läuft mit niedrigerer Priorität als die Engine. false, wenn der Start scheitert.

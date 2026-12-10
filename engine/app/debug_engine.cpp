@@ -403,9 +403,10 @@ void Engine::register_debug_commands() {
     // Schaufenster und Hilfen (app/showcase.h, app/help_counter.h): "step" beschriftet den Weg in der Einblendung (ohne
     // Schaufenster ohne Wirkung, damit dieselbe Route überall läuft; nur ASCII, die Schrift liest cp1252), "helps"
     // nennt die Hilfen dieses Laufs.
-    r.add("step", "step TEXT: Schritt des Wegs in der Einblendung des Schaufensters (ohne -showcase ohne Wirkung)",
+    r.add("step", "step TEXT: Schritt des Wegs in der Einblendung des Schaufensters und der Videoaufnahme",
           [this](const debug::Args& a, debug::Output& out) {
               if (showcase_) showcase_->set_step(a.join(0));
+              video_step_ = a.join(0);
               out.line("schritt: " + a.join(0));
               return debug::Outcome::done();
           });

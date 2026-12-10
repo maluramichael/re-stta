@@ -10,6 +10,10 @@ class VideoTest(unittest.TestCase):
                            Path("S"))
         self.assertEqual(text, "click NewGame\nshot S/a-kampagne-besprechung.png\nwait 240\nshot S/a-c1m2-sieg.png\n")
 
+    def test_paced_nummeriert_die_schritte(self):
+        self.assertEqual(video.paced("step Move out\nstep Board\n", Path("S")),
+                         "step Step 1/2: Move out\nstep Step 2/2: Board\n")
+
     def test_paced_kuerzt_die_haengerstelle(self):
         text = video.paced('waitfor log "A" 3000\nwaitfor log "B" 3000\n', Path("S"), "B")
         self.assertEqual(text, 'waitfor log "A" 3000\nwaitfor log "B" 600\n')

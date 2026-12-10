@@ -122,6 +122,7 @@ private:
 struct ShowcaseArea {
     int width = 0;
     int height = 0;
+    bool top_right = false;  // Videoaufnahme: oben rechts und mit der Fläche vergrößert
 };
 
 // Einblendung unten links über dem Zeiger (Ebene 940, die des internen Menüs liegt mit 950 darüber). Zeichnet nichts

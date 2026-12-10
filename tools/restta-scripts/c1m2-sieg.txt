@@ -12,6 +12,7 @@
 waitfor state "einsatz: C1M2 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+step Destroy bug hole 1 of 5
 waitfor state "eingabe_frei: ja" 6000
 wait 30
 waitfor state "zeile 658)" 3600
@@ -59,6 +60,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:2
 waitcmd "objectives" "c1m2_löcher: 4" 1800
 echo Loch 2 zerstört
+step Destroy bug hole 2 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -96,6 +98,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:5
 waitcmd "objectives" "c1m2_löcher: 3" 1800
 echo Loch 5 zerstört
+step Destroy bug hole 3 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -133,6 +136,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:3
 waitcmd "objectives" "c1m2_löcher: 2" 1800
 echo Loch 3 zerstört
+step Destroy bug hole 4 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -170,6 +174,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:4
 waitcmd "objectives" "c1m2_löcher: 1" 1800
 echo Loch 4 zerstört
+step Destroy bug hole 5 of 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -207,6 +212,7 @@ waitfor state "eingabe_frei: ja" 9000
 order attack label:1
 waitcmd "objectives" "c1m2_löcher: 0" 1800
 echo Loch 1 zerstört
+step Call retrieval and board
 waitfor state "dialog: -" 3600
 waitfor state "eingabe_frei: ja" 9000
 select team

@@ -1,7 +1,7 @@
 """Autopilot-Video (1920x1080 mit Ton): nimmt ein Kampagnenskript mit `restta.exe -showcase-record` auf.
 
 Die Videofassung des Skripts hält auf den Menübildschirmen an (nach jedem `shot ...kampagne-...`), damit man sie
-lesen kann. Mit --cut TEXT wartet es auf die bekannte Hängerstelle `waitfor log "TEXT"` nur 20 s. Die Befehle an das Spiel bleiben dieselben. Ergebnis:
+lesen kann. Die `step`-Zeilen (Einblendung oben rechts) bekommen Nummer und Anzahl. Mit --cut TEXT wartet es auf die bekannte Hängerstelle `waitfor log "TEXT"` nur 20 s. Die Befehle an das Spiel bleiben dieselben. Ergebnis:
 <out>/<JJJJMMTT>-re-stta-<commit>.mp4 und daneben .txt (Commit, Dauer, Endpunkt, Hilfen).
 
     uv run --no-project python -I tools/video.py --data <Spielordner> --out <Videoordner>
@@ -22,7 +22,12 @@ FORBIDDEN = ("teleport", "god", "give", "set")
 def paced(script: str, shots: Path, cut: str = "") -> str:
     """Videofassung: Pausen auf den Menüs, Bilder nach `shots`, das Warten auf `cut` auf 600 Ticks gekürzt."""
     out = []
+    total = sum(line.startswith("step ") for line in script.splitlines())
+    number = 0
     for line in script.splitlines():
+        if line.startswith("step "):
+            number += 1
+            line = f"step Step {number}/{total}: {line[5:]}"
         words = line.split()
         if words and words[0] in FORBIDDEN:
             raise ValueError(f"Entwicklerbefehl im Skript: {line}")

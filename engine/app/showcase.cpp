@@ -118,13 +118,14 @@ void draw_showcase_lines(ui::Canvas& canvas, const ui::TextRenderer& text, std::
     constexpr ui::FontId kFont = ui::FontId::TextBlocks;
     const int scale = std::max(1, height / 480);
     const int pad = 4 * scale;
-    const int line_h = text.line_height(kFont);
+    const int zoom = area.top_right ? scale : 1;  // im Video sonst unlesbar klein
+    const int line_h = text.line_height(kFont) * zoom;
     int widest = 0;
-    for (const std::string& l : lines) widest = std::max(widest, text.width(kFont, l));
+    for (const std::string& l : lines) widest = std::max(widest, text.width(kFont, l) * zoom);
     const int box_w = std::min(widest + 2 * pad, width);
     const int box_h = static_cast<int>(lines.size()) * line_h + 2 * pad;
-    const int x = pad;
-    const int y = std::max(0, height - box_h - pad);
+    const int x = area.top_right ? std::max(0, width - box_w - pad) : pad;
+    const int y = area.top_right ? pad : std::max(0, height - box_h - pad);
     canvas.set_layer(940);  // über dem Zeiger (900), unter dem internen Menü (950)
     canvas.quad(ui::kNoTexture,
                 ui::RectF::xywh(static_cast<float>(x), static_cast<float>(y), static_cast<float>(box_w),
@@ -133,6 +134,7 @@ void draw_showcase_lines(ui::Canvas& canvas, const ui::TextRenderer& text, std::
     ui::TextStyle style;
     style.font = kFont;
     style.colour = 0xffffffff;
+    style.scale = static_cast<float>(zoom);
     float ty = static_cast<float>(y + pad);
     for (const std::string& l : lines) {
         text.draw(canvas, l, static_cast<float>(x + pad), ty, style);

@@ -13,6 +13,7 @@
 # bis zum Start von C1M2 und bricht dort am ersten 'waitfor state "einsatz: nein"' ab (Exit-Code 3).
 
 # ---------------------------------------------------------------- Hauptmenü und neue Kampagne
+step New campaign
 waitfor ui NewGame 900
 waitfor state "bildschirmblende: aus" 300
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-01-hauptmenue.png
@@ -32,6 +33,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-02-neuer-zug
 click NP_OK
 
 # ---------------------------------------------------------------- Übersicht und Besprechung C1M2
+step Overview and briefing C1M2
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
@@ -42,6 +44,7 @@ waitfor state "bildschirmblende: aus" 300
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-04-besprechung-c1m2.png
 
+step Platoon setup
 # Platoon Setup: Reserve und Soldatenblatt; ein Reservist wird auf den zweiten Platz des Strike Teams gezogen (p1 auf s2,
 # Mitten aus "ui").
 click UnitDescription
@@ -82,6 +85,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-10-c1m2-star
 # >>> hier läuft c1m2-sieg.txt <<<
 
 # ---------------------------------------------------------------- Sieg C1M2: Nachbesprechung, C1M3
+step Debriefing and briefing C1M3
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -115,6 +119,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-15-c1m3-star
 # >>> hier läuft c1m3-sieg.txt <<<
 
 # ---------------------------------------------------------------- Sieg C1M3: Nachbesprechung, Speichern und Laden
+step Debriefing C1M3
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -128,6 +133,7 @@ waitfor ui c4 600
 waitfor state "bildschirmblende: aus" 300
 campaign
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-17-uebersicht-c1m4.png
+step Save the campaign
 # Speichern auf Platz 1 (Übersicht c4 -> 0x25), die Vorgabe des leeren Platzes wird durch "c1m4" ersetzt.
 click c4
 waitfor ui LS_1 300
@@ -152,6 +158,7 @@ click LS_SAVE_OK
 waitfor ui c6 600
 waitfor state "bildschirmblende: aus" 300
 campaign
+step Load the saved campaign
 # Zurück ins Hauptmenü und Platz 1 laden.
 click c6
 waitfor ui LoadGame 600
@@ -184,6 +191,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-21-c1m4-star
 # >>> hier läuft c1m4-sieg.txt <<<
 
 # ---------------------------------------------------------------- Sieg C1M4: C1M5
+step Debriefing and briefing C1M5
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -213,6 +221,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-24-c1m5-star
 # >>> hier läuft c1m5-sieg.txt <<<
 
 # ---------------------------------------------------------------- Sieg C1M5: C1M6
+step Debriefing and briefing C1M6
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -242,6 +251,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-27-c1m6-star
 # >>> hier läuft c1m6-sieg.txt <<<
 
 # ---------------------------------------------------------------- Sieg C1M6: C1M7
+step Debriefing and briefing C1M7
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -263,6 +273,7 @@ wait 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-29-besprechung-c1m7.png
 
+step Equip armour suits and heavy weapons
 # Ausrüstung C1M7 wie ein Spieler (Platoon Setup, Seite UnitEquip; docs/autopilot.md 15): die ersten sechs Soldaten im
 # Strike Team (nach AutoSelect nach Rang sortiert; der Rang entscheidet, welche Anzüge die Liste bietet, und hängt von
 # den Beförderungen der Saat ab) anklicken, den besten angebotenen Anzug anlegen (Kapitel 1: nur Klasse 2; Scout 2 vor
@@ -516,6 +527,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-30-c1m7-star
 # >>> hier läuft c1m7-sieg.txt <<<
 
 # ---------------------------------------------------------------- Sieg C1M7: Ende von Kapitel 1, Besprechung C2M1
+step Debriefing and briefing C2M1
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60

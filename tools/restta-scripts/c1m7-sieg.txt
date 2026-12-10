@@ -4,6 +4,7 @@
 waitfor state "einsatz: C1M7 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+step Move out
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "Make Strike team non-passive" 3000
 wait 200
@@ -12,6 +13,7 @@ shot welle9-c1m7-start.png
 wait 60
 waitfor state "eingabe_frei: ja" 9000
 select team
+step Fight through the first tunnel
 # Weg zum ersten Tunnel (SS1).
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -956,6 +958,7 @@ end
 waitfor log "C1M7: Play SS1 dialogue" 3000
 team
 shot welle9-c1m7-ss1.png
+step Captain Barrie's report
 # SS2: Bericht von Captain Barrie.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -1357,8 +1360,10 @@ end
 waitfor log "End dialog C1M7_Dialogue_SS2" 3000
 objectives
 shot welle9-c1m7-ss2.png
+step Distress call from Ensign DeSilva
 # 20 s Absturz, 15 s Notruf von Ensign DeSilva.
 waitfor log "End dialog C1M7_Dialogue_SS4" 3000
+step Rock wall and Tanker bug
 # SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -2014,6 +2019,7 @@ repeat 25
 end
 
 waitfor log "(pSSTask=00000001)" 3000
+step Rescue Ensign DeSilva
 # SS6: Ensign DeSilva befreien.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -2151,6 +2157,7 @@ waitfor log "Rescue DeSilva triggered" 3000
 waitfor log "(pSSTask=00000002)" 3000
 team
 shot welle9-c1m7-desilva.png
+step Deeper into the tunnels
 # DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
 # gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
 waitfor state "eingabe_frei: ja" 9000
@@ -3147,6 +3154,7 @@ waitfor log "Spitters attacking Sigma5 triggered" 3000
 objectives
 team
 shot welle9-c1m7-ss8.png
+step Clear the spitters
 # Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4098,11 +4106,13 @@ objectives
 nearest bug 829,1224
 nearest bug 948,1236
 shot welle9-c1m7-spucker.png
+step Recover the brain
 # Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
 waitfor log "Haul the brain away" 6000
 shot welle9-c1m7-bergen.png
 waitfor log "End dialog C1M7_Dialogue_SS8" 3000
 retrieval
+step Back to the retrieval zone
 # Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96

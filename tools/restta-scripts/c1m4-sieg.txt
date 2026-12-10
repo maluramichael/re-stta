@@ -4,6 +4,7 @@
 waitfor state "einsatz: C1M4 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+step March to the depot
 waitfor state "eingabe_frei: ja" 6000
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -14,6 +15,7 @@ order move 752.4,910.3 7
 waitcmd "objectives" "c1m4_bits: 0x10" 9000
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-abfahrt.png
+step Start the transports
 # Transporter fahren lassen.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -24,6 +26,7 @@ wait 900
 units
 sequences
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-konvoi.png
+step Move ahead to the retrieval zone
 # Voraus zur Rückholzone, dabei die Landezonen T1/T2 meiden.
 waitfor state "eingabe_frei: ja" 9000
 order move 383,126 7
@@ -31,6 +34,7 @@ waitcmd "objectives" "ziel: 2" 9000
 objectives
 waitcmd "objectives" "ziel: 3" 9000
 objectives
+step Call retrieval
 # Neben die RZone (Kreis), damit sie frei ist, der Leutnant aber höchstens 40 m entfernt.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -49,6 +53,7 @@ sequences
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-ruf.png
 waitcmd "objectives" "ziel: 4" 6000
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m4-boot.png
+step Board the dropship
 # Einsteigen: Wer außerhalb der Zone steht, bekommt den Befehl noch einmal. Sind alle an Bord, führt das Rückholboot die
 # Kamera bis zum Ende des Einsatzes und die Eingabe bleibt gesperrt: darum Befehle nur, solange jemand draußen und die
 # Eingabe frei ist, ohne auf sie zu warten (w10-c1-skripte; vorher brach der Direktstart dort mit Exit 3 ab).

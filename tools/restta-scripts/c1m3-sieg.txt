@@ -20,6 +20,7 @@ waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order formation 2
+step Plasma Bug 1 of 3
 # Plasma-Bug 5 im Nordwesten: Raketen und Granaten aus rund 60 m (außerhalb der Gewehre, 30 m), dann Gewehre aus der Nähe.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -79,6 +80,7 @@ waitcmd "objectives" "c1m3_plasma_bugs: 2" 3600
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-plasma5.png
+step Revive the wounded
 # Verwundete wecken (ab 10 m).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -137,6 +139,7 @@ end
 waitfor log "Found all wounded troopers" 600
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-verwundete.png
+step Resupply
 # Nachschub am Munitionsdepot 3 (691, 370).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -149,6 +152,7 @@ repeat 600
 end
 wait 60
 weapons
+step Plasma Bug 2 of 3
 # Plasma-Bug 6 im Nordosten aus rund 60 m.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -210,6 +214,7 @@ waitcmd "objectives" "c1m3_plasma_bugs: 1" 3600
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-plasma6.png
+step Resupply, then Plasma Bug 3 of 3
 # Zurück zum Depot 3, dann Plasma-Bug 7 im Norden aus rund 60 m.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -282,6 +287,7 @@ team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-plasma7.png
 waitfor log "Cleared for retrieval" 3600
 retrieval
+step March to the retrieval zone
 # Rückholung: über Depot 2 (235, 475) zur Zone (170, 555).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -318,6 +324,7 @@ sequences
 waitfor log "C1M3: Retrieval boat landed" 3600
 retrieval
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-boot.png
+step Board the dropship
 # Einsteigen: wer neben der Zone an einem Kameraden lehnt, bekommt den Befehl erneut (bis alle an Bord sind).
 repeat 12
   if cmd "state" "ausgang: läuft"

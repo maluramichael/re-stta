@@ -320,7 +320,8 @@ private:
     // Hilfen des Laufs (app/help_counter.h) und Schaufenster (app/showcase.h, nur mit -showcase).
     HelpCounter helps_;
     std::unique_ptr<Showcase> showcase_;
-    std::unique_ptr<Recorder> recorder_;  // nur mit -showcase-record (app/recorder.h)
+    std::unique_ptr<Recorder> recorder_;
+    std::string video_step_;  // Befehl "step": Einblendung der Aufnahme  // nur mit -showcase-record (app/recorder.h)
 };
 
 }  // namespace restta::app

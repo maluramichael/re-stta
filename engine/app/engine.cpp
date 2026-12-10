@@ -1032,7 +1032,18 @@ void Engine::sync_cheats() {
 }
 
 void Engine::draw_showcase_overlay() {
-    if (!showcase_ || !renderer_.ready() || !fonts_.loaded()) return;
+    if (!renderer_.ready() || !fonts_.loaded()) return;
+    if (recorder_ && !video_step_.empty()) {
+        const std::string place =
+            active_scene_ ? "Mission " + std::string(active_scene_->level().name) : std::string("Menu");
+        const std::vector<std::string> lines{place, video_step_};
+        if (debug_) fonts_.set_observer({});
+        const render::Display& d = renderer_.display();
+        draw_showcase_lines(canvas_, fonts_, lines, {d.logical_width(), d.logical_height(), true});
+        if (debug_) fonts_.set_observer([this](const ui::DrawnText& t) { debug_->record_text(t); });
+        renderer_.flush_hud();
+    }
+    if (!showcase_) return;
     if (showcase_->quit_due(platform::now_seconds())) {
         log::info("Schaufenster: Ende nach 10 s");
         loop_.request_quit();
