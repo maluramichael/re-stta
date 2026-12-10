@@ -166,7 +166,7 @@ std::string_view showcase_switch(std::string_view a) {
     if (!a.starts_with("-")) return {};
     const std::string_view name = a.starts_with("--") ? a.substr(2) : a.substr(1);
     if (name == "showcase" || name == "showcase-window" || name == "showcase-speed" || name == "showcase-sound" ||
-        name == "showcase-hold")
+        name == "showcase-hold" || name == "showcase-record")
         return name;
     return {};
 }
@@ -201,6 +201,16 @@ void apply_autopilot_seed(CommandLine& cl) {
     }
 }
 
+// -showcase-record: Aufnahme heißt unsichtbar, ein Bild je Tick und 1920x1080 (YouTube), wenn --res nichts sagt.
+void apply_record_video(CommandLine& cl) {
+    if (cl.record_video_path.empty()) return;
+    cl.headless = true;
+    if (!cl.res_width) {
+        cl.res_width = 1920;
+        cl.res_height = 1080;
+    }
+}
+
 void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
     const std::string_view a = args[i];
     const std::string_view name = showcase_switch(a);
@@ -210,6 +220,8 @@ void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> ar
         cl.showcase_sound = true;
     } else if (name == "showcase-hold") {
         cl.showcase_hold = true;
+    } else if (name == "showcase-record") {
+        if (const auto s = next_value(args, i, cl)) cl.record_video_path = std::string(*s);
     } else if (name == "showcase-window") {
         if (const auto s = next_value(args, i, cl)) {
             cl.showcase_window = parse_showcase_window(*s);
@@ -339,6 +351,7 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
         }
     }
     apply_autopilot_seed(cl);
+    apply_record_video(cl);
     return cl;
 }
 

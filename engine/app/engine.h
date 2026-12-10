@@ -87,6 +87,7 @@
 #include "app/mission_scene.h"
 #include "app/mission_systems.h"
 #include "app/movie_output.h"
+#include "app/recorder.h"
 #include "app/replay.h"
 #include "app/showcase.h"
 #include "app/startup.h"
@@ -215,6 +216,8 @@ private:
     void load_locale();
     bool open_window();
     void open_audio();
+    // Tonsystem auf rate und channels einstellen (nach dem Gerät, bei der Aufnahme ohne Gerät).
+    void start_sound(int rate, int channels);
     void close_audio();
     void close_graphics();
     void on_event(const platform::Event& e);
@@ -317,6 +320,7 @@ private:
     // Hilfen des Laufs (app/help_counter.h) und Schaufenster (app/showcase.h, nur mit -showcase).
     HelpCounter helps_;
     std::unique_ptr<Showcase> showcase_;
+    std::unique_ptr<Recorder> recorder_;  // nur mit -showcase-record (app/recorder.h)
 };
 
 }  // namespace restta::app

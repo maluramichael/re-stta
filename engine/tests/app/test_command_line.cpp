@@ -572,3 +572,16 @@ TEST("app: -autopilot-seed zusammen mit --seed: --seed geht vor, verschiedene We
         CHECK(diff.warnings[0].find("überstimmt") != std::string::npos);
     }
 }
+
+TEST("app: -showcase-record nimmt unsichtbar in 1920x1080 auf, --res geht vor") {
+    const CommandLine a = parse({"-showcase-record", "lauf.mp4"});
+    CHECK(a.warnings.empty());
+    CHECK_EQ(a.record_video_path, std::string("lauf.mp4"));
+    CHECK(a.headless);
+    CHECK_EQ(a.res_width.value_or(0), 1920);
+    CHECK_EQ(a.res_height.value_or(0), 1080);
+    const CommandLine b = parse({"--showcase-record", "lauf.mp4", "--res", "1280x720"});
+    CHECK_EQ(b.res_width.value_or(0), 1280);
+    CHECK_EQ(b.res_height.value_or(0), 720);
+    CHECK(!parse({}).headless);
+}

@@ -132,6 +132,7 @@ Engine::Engine(const CommandLine& command_line)
     if (command_line_.showcase)
         showcase_ = std::make_unique<Showcase>(
             Showcase::Options{command_line_.showcase_sound, command_line_.showcase_hold, command_line_.speed_factor()});
+    if (!command_line_.record_video_path.empty()) recorder_ = std::make_unique<Recorder>(command_line_.record_video_path, 30);
     // ---------------------------------------------------------------- FlowHost
     FlowLinks& fl = flow_host_.links();
     fl.profiler = &profiler_;
@@ -197,6 +198,13 @@ Engine::Engine(const CommandLine& command_line)
         if (t.tick != last_shot_tick_ && wants_shot_tick(command_line_, t.tick)) {
             last_shot_tick_ = t.tick;
             take_shot_tick(t.tick);
+        }
+        // -showcase-record: das ganze Fenster samt Rändern, je Tick einmal.
+        if (recorder_ && recorder_->due(t.tick) && renderer_.ready()) {
+            int w = 0, h = 0;
+            const std::vector<uint8_t> rgb = renderer_.read_window_rgb(w, h);
+            audio::Mixer* mixer = sound_live_ ? &sound_.mixer() : nullptr;
+            if (!recorder_->capture(t.tick, w, h, rgb, mixer)) loop_.request_quit();
         }
         // Anzeige je Bild (Mausfang, app/display_control.h): nur im laufenden Einsatz mit freier Eingabe.
         if (display_) {
@@ -563,7 +571,7 @@ LoopConfig Engine::loop_config() const {
     // der unsichtbare, Handbuch 31) und kann das Tempo mit den Tasten ändern, darum gelten die Rückrufe von Anfang an.
     if (command_line_.speed_mode() || showcase_) {
         c.draw_wanted = [this](uint64_t tick) {
-            return wants_shot_tick(command_line_, tick) || (debug_ && debug_->wants_draw());
+            return recorder_ || wants_shot_tick(command_line_, tick) || (debug_ && debug_->wants_draw());
         };
         c.after_tick = [this](uint64_t tick) {
             if (debug_) debug_->after_tick(tick);
@@ -575,6 +583,7 @@ LoopConfig Engine::loop_config() const {
 
 int Engine::run() {
     int code = loop_.run(loop_config());
+    const bool recorded = !recorder_ || recorder_->finish();
     if (sweep_) {
         // --sweep: nach der Schleife keine Meldungen mehr (Abbau beim Herunterfahren); Exit-Code des Durchlaufs.
         sweep_->halt();
@@ -586,7 +595,8 @@ int Engine::run() {
         log::info("%s", helps_.summary().c_str());
     }
     // Debug-Schnittstelle: quit CODE, Fehler im Skript (3) oder Skript nicht fertig (4) bestimmen den Exit-Code.
-    return debug_ ? debug_->finish(code) : code;
+    if (debug_) code = debug_->finish(code);
+    return code == 0 && !recorded ? 1 : code;
 }
 
 void Engine::stop() {
@@ -818,6 +828,11 @@ bool Engine::open_window() {
 }
 
 void Engine::open_audio() {
+    // Aufnahme: kein Gerät, den Mischer liest app/recorder.h je Tick. --nosound und --headless gelten dafür nicht.
+    if (recorder_) {
+        start_sound(kRecordAudioRate, 2);
+        return;
+    }
     // Ton-Gerät immer öffnen (Stille), Sinuston nur mit --tone. Kein Gerät ist kein Fehler: das Spiel läuft ohne Ton.
     // Beide Backends liefern Rate und Kanalzahl wie verlangt, nur die Puffergröße kann abweichen.
     // Schaufenster ohne -showcase-sound: wie kopflos ohne Gerät, damit der sichtbare Lauf dieselben Takte hat wie der
@@ -857,14 +872,19 @@ void Engine::open_audio() {
     if (command_line_.tone) tone_frames_ = want.rate / 2;
 
     const platform::AudioSpec spec = audio_.spec();
+    start_sound(spec.rate, spec.channels);
+}
+
+void Engine::start_sound(int rate, int channels) {
     audio::SoundConfig sc;
     sc.language_ext = std::string(game_data::language_ext(language_));
     sc.master = settings_.options.value_28;
     sc.sfx = settings_.options.volume_effects;
     sc.music = settings_.options.volume_music;
     sc.dialogue = settings_.options.volume_speech;
+    if (recorder_) sc.master /= 2;  // Aufnahme: bei voller Lautstärke übersteuert der Mix (Musik plus Waffen)
     Diagnostics diag;
-    const Status st = sound_.init(files_, sc, spec.rate, spec.channels, &diag);
+    const Status st = sound_.init(files_, sc, rate, channels, &diag);
     for (const Diagnostic& d : diag) log::warn("Ton, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
     if (!st) {
         // Original: game_init scheitert ohne sounddef.txt. ABWEICHUNG: weiter ohne Tonsystem (Gerät bleibt still).
@@ -875,7 +895,7 @@ void Engine::open_audio() {
     // Die Effekte des Front Ends (Ladegruppe 8) lädt seit Welle 6 der Front-End-Task selbst beim Anlegen von 0x22 und
     // gibt sie beim Beenden frei (w6-oberflaeche, sound_table_597c80_by_mask_4f4550(8), 0x52aef9); das Vorladen hier
     // entfällt (Integration Welle 6: sonst zweimal geladen und nach dem Freigeben des Front Ends nicht mehr gezählt).
-    log::info("Tonsystem: %d Hz, %d Kanäle, gestartet", spec.rate, spec.channels);
+    log::info("Tonsystem: %d Hz, %d Kanäle, gestartet", rate, channels);
 }
 
 void Engine::close_audio() {

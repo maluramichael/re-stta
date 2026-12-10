@@ -90,8 +90,7 @@
 //   --headless        kopflos: Fenster unsichtbar (nur GL-Kontext), kein Ton, gezeichnet wird nur für --shot-tick und
 //                     den Skriptbefehl shot; setzt den Hintergrundmodus und, ohne --speed, --speed 0 (13.42)
 //   --shot-tick T[,T...]  Bild nach Logik-Tick T als restta_shot_t<T>.png neben die Exe (auch kopflos)
-//   --dev             Entwicklerbefehle der Debug-Schnittstelle an (teleport, god); nie in Abnahmeläufen,
-//                     Logzeile "Entwicklerbefehle an" beim Start und je Benutzung (13.46)
+//   --dev             Entwicklerbefehle der Debug-Schnittstelle an (teleport, god); nie in Abnahmeläufen, im Log vermerkt (13.46)
 //   --record DATEI    Eingaben des Einsatzes je Tick aufzeichnen (app/replay.h), mit Level, Saat und Zug im Kopf
 //   --replay DATEI    Einsatz aus der Aufzeichnung starten (Level, Saat, Zug aus dem Kopf) und bis zu ihrem Ende im
 //                     Zeitraffer wiederholen, danach normal weiter: Schnappschuss mitten im Einsatz (13.43)
@@ -100,12 +99,12 @@
 // Schaufenster (Handbuch 31, Karte #3547, app/showcase.h): sichtbarer Lauf in einer Kachel, nur wenn der Projektinhaber
 // ihn startet. Die Namen sind in allen Spielen gleich; showcase.ps1 schickt "-" oder "--" (Eintrag "dash"), die Engine
 // nimmt beide. Kein Hintergrundmodus: das Fenster nimmt keinen Fokus, liegt aber vorn.
-//   -showcase                  Schaufenster an (restta.ini wird weder gelesen noch geschrieben, nie Vollbild, kein
-//                              Mausfang, Spielstände in einen eigenen Ordner, Echteingaben ändern den Lauf nicht)
+//   -showcase                  Schaufenster an an (kein restta.ini, Vollbild oder Mausfang, eigene Spielstände)
 //   -showcase-window x,y,b,h   Außenmaß des Fensters in echten Pixeln (Rahmen eingerechnet), x und y auch negativ
 //   -showcase-speed n          Zeitraffer 1 bis 128 oder max (ungebremst); --speed geht vor
 //   -showcase-sound            Ton an (sonst läuft der Lauf ohne Ton wie --headless)
 //   -showcase-hold             Fenster am Ende offen lassen (sonst beendet sich das Spiel 10 s nach "fertig")
+//   -showcase-record DATEI     unsichtbarer Lauf als MP4 in 1920x1080 mit Ton (app/recorder.h), ffmpeg im PATH
 #pragma once
 
 #include "app/showcase.h"
@@ -194,6 +193,7 @@ struct CommandLine {
     int showcase_speed = 1;                         // -showcase-speed (0 = max)
     bool showcase_sound = false;                    // -showcase-sound
     bool showcase_hold = false;                     // -showcase-hold
+    std::string record_video_path;                  // -showcase-record DATEI
 
     // Debug-Schnittstelle an (--script oder --debug-dir).
     bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }

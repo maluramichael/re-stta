@@ -8,3 +8,15 @@ Stand der Analyse: `master` bei `7975c38` (Engine, Wellen 1 bis 9 und Vorbereitu
 
 - [Lückenanalyse (Abschnitte 1 bis 8)](autopilot/analyse.md): 1. Was heute vorhanden ist; 2. Die Kette vom Programmstart bis zum Abspann; 3. Einsatz für Einsatz; 4. Was an den heutigen Routen gegen Handbuch 30 verstößt oder fehlt; 5. Hilfenzähler; 6. Schaufenster (Handbuch 31); 7. Quellen für den Weg; 8. Aufgabenliste für die nächste Welle (priorisiert)
 - [Umsetzung: Routen, Saaten, Verben (Abschnitte 9 bis 15)](autopilot/umsetzung.md): 9. Routenformat und Leser (Aufgabe 1); 10. Saat-Messung (Aufgabe 4); 11. C1M2 ohne Informationshilfen (Aufgabe 2); 12. Kette vom Programmstart (Aufgabe 5); 13. Training (Aufgabe 11); 14. Verben für Spezialaktionen (Aufgabe 6); 15. Ausrüstung als Spielerbefehl (#3251, #3547)
+
+## Video (#3890)
+
+`restta.exe -showcase-record DATEI.mp4` (auch im Launcher unter Developer) nimmt den Lauf auf: unsichtbar wie `--headless`, ohne Tongerät, ein Bild je Logiktick (30 Bilder/s, ohne `--res` 1920x1080), 48 kHz Ton aus dem Software-Mischer, Kodierung durch `ffmpeg` aus dem PATH (`engine/app/recorder.h`, `engine/platform/process.h`). Das Video läuft in Spielgeschwindigkeit, egal wie schnell gerechnet wird.
+
+`tools/video.py` baut daraus das Autopilot-Video: Videofassung von `tools/restta-scripts/kampagne-c1-sieg.txt` mit Pausen auf den Menüs, Zeitlimit, `.txt` mit Commit, Dauer, Endpunkt und Hilfen.
+
+```sh
+uv run --no-project python -I tools/video.py --data <Spielordner> --out <Videoordner> --cut "Spitters attacking Sigma5 triggered"
+```
+
+Stand 10.12.2026: gewonnen werden C1M2 bis C1M6, C1M7 bleibt am Warten auf "Spitters attacking Sigma5 triggered" hängen. Die Routen unter `tests/playthrough/` reichen nur bis C1M2.
