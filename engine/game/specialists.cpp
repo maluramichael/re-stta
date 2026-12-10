@@ -72,7 +72,7 @@ int SpecialistSystem::command(units::UnitList& units, OrderKind kind, const std:
     return n;
 }
 
-void SpecialistSystem::tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick) {
+void SpecialistSystem::take_commands(units::UnitList& units, const EventQueue& events) {
     events.read(cursor_, [&](const GameEvent& e) {
         if (e.kind != EventKind::SpecialCommand || e.b == 0) return;
         if (e.a != kSpecialHeal && e.a != kSpecialRepair) return;
@@ -85,38 +85,46 @@ void SpecialistSystem::tick(units::UnitList& units, const EventQueue& events, do
         log::info("%s auf Einheit %u: %d Einheiten", kind == OrderKind::Heal ? "Heilen" : "Reparatur",
                   static_cast<unsigned>(e.other), n);
     });
-
-    units.for_each([&](Unit& u) {
-        const auto it = queues_.find(u.id);
-        if (it == queues_.end()) return;
-        std::vector<UnitId>& queue = it->second;
-        const OrderKind kind = u.order.kind;
-        if (!u.alive() || treatment_of(u.type) != kind) {  // ein anderer Befehl oder Tod beendet die Behandlung
-            end_pose(u, tick);
-            queues_.erase(it);
-            return;
-        }
-        Unit* t = nullptr;
-        while (!queue.empty()) {
-            t = units.find(queue.front());
-            if (t && needs(u, *t, kind)) break;
-            queue.erase(queue.begin());
-        }
-        if (queue.empty()) {
-            u.order = units::UnitOrder{};
-            end_pose(u, tick);
-            queues_.erase(it);
-            return;
-        }
-        u.order.target = t->id;
-        if (units::distance_xy(u.position, t->position) < kTreatRange)
-            treat(u, *t, kind, seconds, tick);
-        else
-            end_pose(u, tick);
-    });
 }
 
-void SpecialistSystem::treat(Unit& u, Unit& t, OrderKind kind, double seconds, uint64_t tick) {
+void SpecialistSystem::tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick) {
+    take_commands(units, events);
+    units.for_each([&](Unit& u) { advance(units, u, {seconds, tick}); });
+}
+
+void SpecialistSystem::advance(units::UnitList& units, Unit& u, const Step& step) {
+    const uint64_t tick = step.tick;
+    const auto it = queues_.find(u.id);
+    if (it == queues_.end()) return;
+    std::vector<UnitId>& queue = it->second;
+    const OrderKind kind = u.order.kind;
+    if (!u.alive() || treatment_of(u.type) != kind) {  // ein anderer Befehl oder Tod beendet die Behandlung
+        end_pose(u, tick);
+        queues_.erase(it);
+        return;
+    }
+    Unit* t = nullptr;
+    while (!queue.empty()) {
+        t = units.find(queue.front());
+        if (t && needs(u, *t, kind)) break;
+        queue.erase(queue.begin());
+    }
+    if (queue.empty()) {
+        u.order = units::UnitOrder{};
+        end_pose(u, tick);
+        queues_.erase(it);
+        return;
+    }
+    u.order.target = t->id;
+    if (units::distance_xy(u.position, t->position) < kTreatRange)
+        treat(u, *t, kind, step);
+    else
+        end_pose(u, tick);
+}
+
+void SpecialistSystem::treat(Unit& u, Unit& t, OrderKind kind, const Step& step) {
+    const double seconds = step.seconds;
+    const uint64_t tick = step.tick;
     if (kind == OrderKind::Heal) {
         t.health = std::min(t.health + static_cast<float>(seconds * kHealPerSecond), t.max_health);
     } else {

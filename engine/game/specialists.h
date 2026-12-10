@@ -37,6 +37,11 @@ std::optional<units::OrderKind> treatment_of(units::TypeId type);
 
 class SpecialistSystem {
 public:
+    struct Step {
+        double seconds = 0.0;
+        uint64_t tick = 0;
+    };
+
     // Die Panzerung führt game::ProjectileSystem; die Engine reicht Lesen und Setzen herein.
     struct Armor {
         std::function<units::Vitals(const units::Unit&)> vitals;
@@ -54,8 +59,10 @@ public:
     void tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick);
 
 private:
+    void take_commands(units::UnitList& units, const EventQueue& events);
+    void advance(units::UnitList& units, units::Unit& u, const Step& step);
     bool needs(const units::Unit& healer, const units::Unit& target, units::OrderKind kind) const;
-    void treat(units::Unit& healer, units::Unit& target, units::OrderKind kind, double seconds, uint64_t tick);
+    void treat(units::Unit& u, units::Unit& t, units::OrderKind kind, const Step& step);
 
     Armor armor_;
     // Zielliste je Behandler (+0x1f0 des Originals), vorn das laufende Ziel.
