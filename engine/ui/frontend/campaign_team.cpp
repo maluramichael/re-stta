@@ -62,6 +62,12 @@ struct CampaignScreen::Team {
           ctx{loadout, it, upgrades, max_units, max_leaders} {}
     Team(const Team&) = delete;
     Team& operator=(const Team&) = delete;
+
+    // Soldat auf dem Platz slot; nullptr ohne Platz (slot < 0) oder ohne Soldat.
+    const u::Soldier* soldier_at(int slot) const {
+        if (slot < 0 || !soldiers[static_cast<size_t>(slot)]) return nullptr;
+        return &*soldiers[static_cast<size_t>(slot)];
+    }
 };
 
 std::unique_ptr<CampaignScreen::Team> CampaignScreen::make_team() const {
@@ -520,9 +526,7 @@ void CampaignScreen::refresh_equipment() {
     tech_shown_ = {-1, -1, -1};
     suit_shown_ = {-1, -1, -1, -1, -1, -1, -1};
     const std::unique_ptr<Team> team = make_team();
-    const u::Soldier* s = nullptr;
-    if (team && selected_slot_ >= 0 && team->soldiers[static_cast<size_t>(selected_slot_)])
-        s = &*team->soldiers[static_cast<size_t>(selected_slot_)];
+    const u::Soldier* s = team ? team->soldier_at(selected_slot_) : nullptr;
     std::vector<game::EquipChoice> weapons, tech;
     int weapon_slots = 0;
     if (s) {

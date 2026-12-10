@@ -1293,7 +1293,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     const float w = scale_.width, h = scale_.height;
     // Endsequenz (ENDGAME): das Skript hält das HUD aus (send_714 je Bild), gezeichnet wird nur die Liste mit Blende.
     if (end_view_.active && end_view_.hud_hidden) {
-        draw_end_view(canvas, text, end_view_, locale_, w, h);
+        draw_end_view(canvas, text, end_view_, {locale_, w, h});
         return;
     }
     canvas.set_layer(kLayerFrames);

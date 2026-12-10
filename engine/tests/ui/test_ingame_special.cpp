@@ -256,7 +256,7 @@ TEST("ui: ingame HUD Sonderbefehl call retrieval am Leutnant") {
     // Bild: commands_unique Box 12 auf command_14.
     {
         ui::RecordingCanvas canvas;
-        NoText text;
+        const NoText text;
         b.hud.draw(canvas, text);
         const std::vector<ui::DrawCall> quads = canvas.quads();  // Kopie halten, icon zeigt hinein
         const ui::DrawCall* icon = find_quad(quads, 0.45f, 0.55f, 0xffffffffu);
@@ -298,7 +298,7 @@ TEST("ui: ingame HUD ohne Bit oder ohne Quelle kein Sonderbefehl") {
     CHECK(!usable(b.hud, ingame::kSpecialButtonFirst));
     CHECK(has_line(b.hud.debug_lines(), "sonderbefehle: -"));
     CHECK(!has_line(b.hud.debug_lines(), "sonderbefehl: "));
-    NoText text;
+    const NoText text;
     {
         ui::RecordingCanvas canvas;
         b.hud.draw(canvas, text);
@@ -516,7 +516,7 @@ TEST("ui: ingame HUD Munitionsbalken, aktive Waffe und Leer-Symbol") {
     CHECK(has_line(b.hud.debug_lines(), "munition_2: 0/10 leer"));
 
     ui::RecordingCanvas canvas;
-    NoText text;
+    const NoText text;
     b.hud.draw(canvas, text);
     const auto quads = canvas.quads();
     // Balken: Mitte von Box 1000 (42 + 20, 47 + 3) minus halbe Bildgröße, Breite 40 · 0,25, u gekürzt.
@@ -651,7 +651,7 @@ TEST("ui: ingame HUD Belege der Sonderbefehle gegen die Exe (RESTTA_DATA)") {
 }
 
 TEST("ui: ingame HUD Sonderbefehle der Spieler: Taste wählt den Zeigermodus, der Klick gibt das Ziel") {
-    debug::Registry reg;
+    const debug::Registry reg;
     Built b;
     World w;
     w.extra = ingame::special_bit(ingame::SpecialCommand::Heal) | ingame::special_bit(ingame::SpecialCommand::Cloak);
@@ -703,7 +703,7 @@ TEST("ui: ingame HUD Sonderbefehle der Spieler: Taste wählt den Zeigermodus, de
 }
 
 TEST("ui: ingame HUD Sonderbefehle mit Punkt oder Einheit als Ziel") {
-    debug::Registry reg;
+    const debug::Registry reg;
     Built b;
     World w;
     w.extra =

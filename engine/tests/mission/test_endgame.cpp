@@ -253,7 +253,7 @@ TEST("mission: ENDGAME Esc in der Liste und im Schlusstext bricht ab (0x934, Sie
 
 TEST("mission: ENDGAME ETacFFade blendet kurz aus und wieder ein, Destroy gibt die Kamera frei") {
     Run r;
-    GameEvent e = chaptertest::event_of(EventKind::SequenceMessage, game::units::kNoUnit, kEndgameMessageFade);
+    const GameEvent e = chaptertest::event_of(EventKind::SequenceMessage, game::units::kNoUnit, kEndgameMessageFade);
     r.push(e);
     CHECK(r.script.fade() < 1.0f);
     REQUIRE(r.until([&] { return r.script.fade() == 0.0f; }, 3.0));

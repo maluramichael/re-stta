@@ -24,14 +24,14 @@ TextStyle list_style(Argb colour) {
     return st;
 }
 
-void draw_credits(Canvas& canvas, const TextRenderer& text, const mission::EndView& v,
-                  const std::function<std::string(int line)>& locale, float width, float height) {
+void draw_credits(Canvas& canvas, const TextRenderer& text, const mission::EndView& v, const EndViewTarget& target) {
     const std::span<const mission::scripts::EndgameCreditGroup> groups = mission::scripts::endgame_credit_groups();
     for (const mission::scripts::EndgameCreditRow& row :
-         mission::scripts::endgame_credit_rows(v.group, v.line, v.scroll, height)) {
+         mission::scripts::endgame_credit_rows(v.group, v.line, v.scroll, target.height)) {
         if (row.line >= 0) continue;  // Namen: nur in der Exe (Kopf)
-        const std::string title = locale ? locale(groups[static_cast<size_t>(row.group)].title_line) : std::string();
-        if (!title.empty()) text.draw(canvas, title, width * 0.5f, row.y, list_style(kEndTitleColour));
+        const std::string title =
+            target.locale ? target.locale(groups[static_cast<size_t>(row.group)].title_line) : std::string();
+        if (!title.empty()) text.draw(canvas, title, target.width * 0.5f, row.y, list_style(kEndTitleColour));
     }
 }
 
@@ -43,9 +43,10 @@ uint8_t end_fade_alpha(float fade) {
 }
 
 void draw_end_view(Canvas& canvas, const TextRenderer& text, const mission::EndView& view,
-                   const std::function<std::string(int line)>& locale, float width, float height) {
+                   const EndViewTarget& target) {
+    const auto& [locale, width, height] = target;
     canvas.set_layer(kEndLayerText);
-    if (view.credits) draw_credits(canvas, text, view, locale, width, height);
+    if (view.credits) draw_credits(canvas, text, view, target);
     if (view.final_text && locale) {
         const std::string line = locale(kEndgameFinalTextLine);
         const auto alpha = static_cast<uint32_t>(std::clamp(view.text_alpha, 0.0f, 1.0f) * 255.0f);

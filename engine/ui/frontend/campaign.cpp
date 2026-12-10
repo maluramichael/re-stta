@@ -382,7 +382,7 @@ CampaignScreen::CampaignScreen(FrontEndContext& ctx, int page, int64_t b)
 
 CampaignScreen::~CampaignScreen() {
     ctx_.page_info = nullptr;
-    ctx_.item_target = nullptr;
+    ctx_.set_item_target(nullptr);
     ctx_.campaign_info.page.clear();
     ctx_.campaign_info.next_click.clear();
 }
@@ -601,7 +601,7 @@ void CampaignScreen::on_open() {
     apply_strike_team();
     set_page(first_page_);
     ctx_.page_info = [this](debug::Output& out) { debug_lines(out); };
-    ctx_.item_target = [this](std::string_view name, std::string& error) { return item_point(name, error); };
+    ctx_.set_item_target([this](std::string_view name, std::string& error) { return item_point(name, error); });
 }
 
 void CampaignScreen::set_map_mode(int mode) {

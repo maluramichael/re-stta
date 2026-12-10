@@ -852,12 +852,18 @@ struct SequencePlayer::Impl {
         s.objects.push_back(std::move(o));
         Object& obj = s.objects.back();
         if (!obj.cls) return;
-        if (!obj.cls->init_object.empty()) create_model(s, ci, obj, std::string(obj.cls->init_object));
+        if (!obj.cls->init_object.empty()) create_model(s, ci, obj, {obj.cls->init_object, {}});
         for (const SequenceStep& st : obj.cls->init) run_step(s, obj, st, false);
     }
 
     // 0xc19 der Schiffsklassen: Objekt mit dem Namen suchen oder das Modell der Klasse anlegen.
-    void create_model(Seq& s, size_t ci, Object& o, const std::string& name, std::string_view model = {}) {
+    struct ModelSpec {
+        std::string_view name;   // Name des Objekts
+        std::string_view model;  // Eintrag der Tabelle (EndGameCreate), leer: das Modell der Klasse
+    };
+    void create_model(Seq& s, size_t ci, Object& o, const ModelSpec& spec) {
+        const std::string name(spec.name);
+        const std::string_view model = spec.model;
         if (name.empty()) return;
         if (const units::Unit* u = units.find_label(name)) {
             o.unit = u->id;
@@ -897,7 +903,7 @@ struct SequencePlayer::Impl {
                      "Sequenz: " + o.cls_name + " " + cmd_name + " nicht umgesetzt");
                 break;
             case SequenceAction::CreateObject:
-                create_model(s, ci, o, first_word(value), e.text);
+                create_model(s, ci, o, {first_word(value), e.text});
                 break;
             case SequenceAction::DestroyObject: {
                 const units::UnitId id = find_model(s, first_word(value));

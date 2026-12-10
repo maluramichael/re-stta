@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-using restta::app::KeyCombo;
 using restta::app::TimedKeyEvent;
 using restta::platform::EventType;
 using restta::platform::Key;
@@ -29,7 +28,7 @@ struct Hud {
 // Spielt die Ereignisse tickweise gegen die Belegung des Einsatzes und sammelt alle HudCommand-Aktionen.
 std::vector<Hud> hud_commands(const std::vector<TimedKeyEvent>& events, int ticks) {
     input::InputSampler sampler;
-    input::BindingEvaluator evaluator;
+    const input::BindingEvaluator evaluator;
     std::vector<Hud> out;
     for (int tick = 0; tick < ticks; ++tick) {
         for (const TimedKeyEvent& e : events)
@@ -145,7 +144,7 @@ TEST("app: Tastenkombination, Alt+Ziffer speichert einen Trupp, Strg+Ziffer füg
     const auto combo = restta::app::key_combo_from_name("Alt+3");
     REQUIRE(combo);
     input::InputSampler sampler;
-    input::BindingEvaluator evaluator;
+    const input::BindingEvaluator evaluator;
     std::vector<input::ActionEvent> all;
     const std::vector<TimedKeyEvent> ev = restta::app::key_combo_events(*combo, 1);
     for (int tick = 0; tick < 4; ++tick) {

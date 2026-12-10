@@ -20,9 +20,15 @@ inline constexpr render::Argb kEndTextColour = 0x00ff3030;  // ohne Deckkraft, s
 inline constexpr int kEndLayerText = 330;
 inline constexpr int kEndLayerFade = 340;
 
-// Zeichnet die Ansicht in einer Fläche width x height (logische Pixel). locale liefert die Zeile (cp1252), leer ohne.
-void draw_end_view(Canvas& canvas, const TextRenderer& text, const mission::EndView& view,
-                   const std::function<std::string(int line)>& locale, float width, float height);
+// Fläche width x height (logische Pixel) und Textquelle der Ansicht. locale liefert die Zeile (cp1252), leer ohne.
+struct EndViewTarget {
+    const std::function<std::string(int line)>& locale;
+    float width;
+    float height;
+};
+
+// Zeichnet die Ansicht in die Fläche des Ziels.
+void draw_end_view(Canvas& canvas, const TextRenderer& text, const mission::EndView& view, const EndViewTarget& target);
 
 // Deckkraft des schwarzen Bildes aus der Blende (1 = sichtbar -> 0, 0 = schwarz -> 255).
 uint8_t end_fade_alpha(float fade);

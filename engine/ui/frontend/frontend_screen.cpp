@@ -112,13 +112,7 @@ void FrontEndContext::register_debug(debug::Registry& registry) {
         registry.add_target("item",
                             "item:NAME Gegenstand der Ausrüstungsseite (Anzug, Waffe, Technik) nach dem Namen seines "
                             "Symbols, z.B. SUIT_SCOUT_2 oder WEAPON_MISSILE_0; blättert die Listen",
-                            [this](std::string_view spec, std::string& error) -> std::optional<debug::Point> {
-                                if (!item_target) {
-                                    error = "keine Ausrüstungsseite offen";
-                                    return std::nullopt;
-                                }
-                                return item_target(spec, error);
-                            }));
+                            [this](std::string_view spec, std::string& error) { return item_point(spec, error); }));
     campaign_reg_ = debug::Registration(
         registry, registry.add("campaign",
                                "campaign: Kampagne (Zug, Level, nächster Level, Punkte, Plätze, letzter Einsatz, "
@@ -127,6 +121,14 @@ void FrontEndContext::register_debug(debug::Registry& registry) {
                                    campaign_lines(out);
                                    return debug::Outcome::done();
                                }));
+}
+
+std::optional<debug::Point> FrontEndContext::item_point(std::string_view spec, std::string& error) const {
+    if (!item_target_) {
+        error = "keine Ausrüstungsseite offen";
+        return std::nullopt;
+    }
+    return item_target_(spec, error);
 }
 
 void FrontEndContext::campaign_lines(debug::Output& out) const {

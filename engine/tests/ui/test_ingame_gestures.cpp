@@ -302,7 +302,7 @@ TEST("ui: ingame Gesten Klicks auf das HUD gehen an das HUD") {
     ingame::Hud hud;
     REQUIRE(hud.build(*doc, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
     s.gestures.set_hud(&hud);
-    mission::MissionStatus status;
+    const mission::MissionStatus status;
     Feed f;
     s.click(f, 100, 100);  // a wählen
     hud.update(s.list, status);
@@ -360,7 +360,7 @@ TEST("ui: ingame Gesten Sonderbefehl: der Linksklick nach der Taste gibt das Zie
                ingame::special_bit(ingame::SpecialCommand::LayMines);
     });
     s.gestures.set_hud(&hud);
-    mission::MissionStatus status;
+    const mission::MissionStatus status;
     Feed f;
     s.click(f, 100, 100);  // a wählen
     hud.update(s.list, status);

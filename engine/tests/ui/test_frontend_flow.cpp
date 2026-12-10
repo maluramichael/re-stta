@@ -2051,6 +2051,8 @@ TEST("ui: frontend Ausrüstung C1M2: Granatwerfer ablegen gibt den Start frei, d
     CHECK(u->type_names[3] == "ST_UNIT_TYPE_WEAPON_GRENADE_0" || u->type_names[3] == "ST_UNIT_TYPE_WEAPON_GRENADE_1");
 }
 
+namespace {
+
 // Hauptmenü, Weiter, Übersicht, Besprechung: der Bildschirm der Kampagne (nullptr, wenn einer der Schritte scheitert).
 fe::CampaignScreen* continue_to_briefing(Rig& r) {
     r.host.level_span = mission::level_table();
@@ -2059,6 +2061,29 @@ fe::CampaignScreen* continue_to_briefing(Rig& r) {
         return nullptr;
     return static_cast<fe::CampaignScreen*>(r.top());
 }
+
+// Klickziel item:NAME (Route): der Knopf mit dem Symbol; Waffen blättert die Liste ins Bild.
+void check_item_targets(const debug::Registry& reg, Rig& r, const fe::CampaignScreen* camp) {
+    std::string err;
+    bool known = false;
+    const auto scout = reg.resolve_target("item:SUIT_SCOUT_2", err, known);
+    CHECK(known);
+    REQUIRE(scout.has_value());
+    const auto* eqs2 = static_cast<const ui::Widget*>(r.widget(fe::kEquipSuit1 + 1));
+    REQUIRE(eqs2 != nullptr);
+    const ui::RectF box = eqs2->screen_rect();
+    CHECK_EQ(scout->x, static_cast<int>((box.x0 + box.x1) * 0.5f));
+    CHECK_EQ(scout->y, static_cast<int>((box.y0 + box.y1) * 0.5f));
+    CHECK(reg.resolve_target("item:SUIT_MARAUDER_2", err, known).has_value());
+    const int missile = type_of("ST_UNIT_TYPE_WEAPON_MISSILE_0");
+    const auto where = reg.resolve_target("item:WEAPON_MISSILE_0", err, known);
+    REQUIRE(where.has_value());
+    CHECK(camp->weapon_list()[0] == missile || camp->weapon_list()[1] == missile || camp->weapon_list()[2] == missile);
+    CHECK(!reg.resolve_target("item:SUIT_COMMAND_2", err, known).has_value());  // Rang 2 trägt ihn nicht
+    CHECK(err.find("steht in keiner Liste") != std::string::npos);
+}
+
+}  // namespace
 
 TEST("ui: frontend Ausrüstung C1M7: Anzüge nach Rang, Geschlecht und Kapitel, Klick auf eqs legt den Anzug an") {
     debug::Registry reg;
@@ -2102,24 +2127,7 @@ TEST("ui: frontend Ausrüstung C1M7: Anzüge nach Rang, Geschlecht und Kapitel, 
     REQUIRE(r.click(fe::kStrikeSlot1 + 1));
     REQUIRE(r.click(fe::kEquipSuit1 + 1));
     CHECK(debug_has(reg, "frontend", "anzug: ST_UNIT_TYPE_SUIT_SCOUT_2 (Rang 2)"));
-    // Klickziel item:NAME (Route): der Knopf mit dem Symbol; Waffen blättert die Liste ins Bild.
-    std::string err;
-    bool known = false;
-    const auto scout = reg.resolve_target("item:SUIT_SCOUT_2", err, known);
-    CHECK(known);
-    REQUIRE(scout.has_value());
-    const auto* eqs2 = static_cast<const ui::Widget*>(r.widget(fe::kEquipSuit1 + 1));
-    REQUIRE(eqs2 != nullptr);
-    const ui::RectF box = eqs2->screen_rect();
-    CHECK_EQ(scout->x, static_cast<int>((box.x0 + box.x1) * 0.5f));
-    CHECK_EQ(scout->y, static_cast<int>((box.y0 + box.y1) * 0.5f));
-    CHECK(reg.resolve_target("item:SUIT_MARAUDER_2", err, known).has_value());
-    const int missile = type_of("ST_UNIT_TYPE_WEAPON_MISSILE_0");
-    const auto where = reg.resolve_target("item:WEAPON_MISSILE_0", err, known);
-    REQUIRE(where.has_value());
-    CHECK(camp->weapon_list()[0] == missile || camp->weapon_list()[1] == missile || camp->weapon_list()[2] == missile);
-    CHECK(!reg.resolve_target("item:SUIT_COMMAND_2", err, known).has_value());  // Rang 2 trägt ihn nicht
-    CHECK(err.find("steht in keiner Liste") != std::string::npos);
+    check_item_targets(reg, r, camp);
     // Ein Klick auf einen Knopf ohne Anzug ändert nichts.
     REQUIRE(r.click(fe::kEquipSuit1 + 4) || true);
     CHECK(debug_has(reg, "frontend", "anzug: ST_UNIT_TYPE_SUIT_SCOUT_2 (Rang 2)"));
