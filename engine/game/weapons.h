@@ -253,6 +253,8 @@ private:
     vec3 muzzle_of(const units::Unit& u) const;
     vec3 aim_point(const units::Unit& u) const;
     bool sight_blocked(const units::UnitList& units, const Sightline& line) const;
+    // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.
+    bool world_blocks(const vec3& from, const vec3& to, const units::Unit* aim, float len) const;
     void debug_weapons(std::vector<std::string>& out, int& armed) const;
     void debug_pop_targets(std::vector<std::string>& out) const;
     void debug_captures(std::vector<std::string>& out, int& held, int& collected) const;

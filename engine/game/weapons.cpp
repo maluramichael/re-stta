@@ -439,13 +439,7 @@ vec3 WeaponSystem::aim_point(const Unit& u) const {
     return u.position + vec3{0.0f, 0.0f, u.height * 0.5f};
 }
 
-bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) const {
-    const vec3 from = line.from;
-    const vec3 to = line.to;
-    const UnitId shooter = line.shooter;
-    const UnitId target = line.target;
-    const float len = length(to - from);
-    const Unit* aim = units.find(target);
+bool WeaponSystem::world_blocks(const vec3& from, const vec3& to, const Unit* aim, float len) const {
     // fn_4a6340: Das Kartenobjekt eines Ziels ohne eigenes Modell (Schneehügel) gehört zum Ziel (Knoten +0xc8 = Ziel)
     // und versperrt nicht; ohne diese Regel stand der Hügel selbst in der Sicht (C2M1: Flamme auf Hügel 14).
     const units::StructureWithoutModel* own = aim && own_ray_ ? units::structure_without_model(aim->type) : nullptr;
@@ -457,8 +451,19 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
         // sichtbar).
         const float slack = std::max(0.05f, aim ? aim->radius : 0.0f);
         const auto d = own ? own_ray_(from, to, own->map_object, aim->position) : ray_(from, to);
-        if (d && *d < len - slack) return true;  // ray_vs_bounds_54a280 / Kartenobjekte
+        return d && *d < len - slack;  // ray_vs_bounds_54a280 / Kartenobjekte
     }
+    return false;
+}
+
+bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) const {
+    const vec3 from = line.from;
+    const vec3 to = line.to;
+    const UnitId shooter = line.shooter;
+    const UnitId target = line.target;
+    const float len = length(to - from);
+    const Unit* aim = units.find(target);
+    if (world_blocks(from, to, aim, len)) return true;
     // fn_4a6340: trifft der Strahl im Kugelbaum (Maske 0x5ad720 = alle) zuerst ein Objekt, das nicht das Ziel ist, ist
     // die Sicht versperrt; Einheiten mit den Dreiecken ihres Modells (fn_548fb0).
     bool blocked = false;
