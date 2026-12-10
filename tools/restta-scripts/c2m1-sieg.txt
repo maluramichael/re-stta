@@ -136,7 +136,7 @@ if cmd "state" "ausgang: läuft"
   team
 end
 shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-verteidigt.png
-# Rückweg über SS12, SS2 und die Brücke B2 (der kürzere Weg über Tor 1 und B1 endet auch tödlich).
+# Rückweg über SS12, SS2 und die Brücke B2 (der kürzere Weg über Tor 1 und B1 endete vor dem Wandtest-Fix auch tödlich).
 if cmd "state" "ausgang: läuft"
   waitfor state "eingabe_frei: ja" 9000
   select team
