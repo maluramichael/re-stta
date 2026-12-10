@@ -76,8 +76,7 @@ bool Recorder::capture(const RecordFrame& frame, audio::Mixer* mixer) {
     for (uint64_t i = 0; i < steps; ++i, ++frames_) {
         if (mixer) mixer->render(samples_.data(), per_frame);
         const std::span<const std::byte> sound = std::as_bytes(std::span(samples_));
-        audio_.write(reinterpret_cast<const char*>(sound.data()),
-                     static_cast<std::streamsize>(sound.size()));
+        audio_.write(reinterpret_cast<const char*>(sound.data()), static_cast<std::streamsize>(sound.size()));
         if (!audio_) return fail("Ton nicht schreibbar");
         if (!video_.write(rgb.data(), rgb.size())) return fail("ffmpeg nimmt keine Bilder mehr an");
     }
