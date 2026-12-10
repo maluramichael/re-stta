@@ -29,8 +29,8 @@ inline constexpr int32_t kSpecialHeal = 4;
 inline constexpr int32_t kSpecialRepair = 5;
 
 inline constexpr float kTreatRange = 5.0f;       // Befehl +0x30 = 0x40a00000
-inline constexpr float kHealPerSecond = 10.0f;   // 0x55c3ec
-inline constexpr float kRepairPerSecond = 5.0f;  // 0x55c344
+inline constexpr double kHealPerSecond = 10.0;   // 0x55c3ec
+inline constexpr double kRepairPerSecond = 5.0;  // 0x55c344
 
 // Was dieser Typ behandeln kann: OrderKind::Heal (120, 121), OrderKind::Repair (116, 117), sonst nichts.
 std::optional<units::OrderKind> treatment_of(units::TypeId type);
@@ -51,11 +51,11 @@ public:
 
     // Je Tick: neue Ereignisse SpecialCommand (Heal, Repair; HUD und Autopilot) an die Auswahl bzw. e.unit geben,
     // danach die laufenden Behandlungen fortsetzen. Das Herangehen macht mission::MovementSystem.
-    void tick(units::UnitList& units, const EventQueue& events, float seconds, uint64_t tick);
+    void tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick);
 
 private:
     bool needs(const units::Unit& healer, const units::Unit& target, units::OrderKind kind) const;
-    void treat(units::Unit& healer, units::Unit& target, units::OrderKind kind, float seconds, uint64_t tick);
+    void treat(units::Unit& healer, units::Unit& target, units::OrderKind kind, double seconds, uint64_t tick);
 
     Armor armor_;
     // Zielliste je Behandler (+0x1f0 des Originals), vorn das laufende Ziel.

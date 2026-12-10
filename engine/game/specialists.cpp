@@ -72,7 +72,7 @@ int SpecialistSystem::command(units::UnitList& units, OrderKind kind, const std:
     return n;
 }
 
-void SpecialistSystem::tick(units::UnitList& units, const EventQueue& events, float seconds, uint64_t tick) {
+void SpecialistSystem::tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick) {
     events.read(cursor_, [&](const GameEvent& e) {
         if (e.kind != EventKind::SpecialCommand || e.b == 0) return;
         if (e.a != kSpecialHeal && e.a != kSpecialRepair) return;
@@ -116,12 +116,12 @@ void SpecialistSystem::tick(units::UnitList& units, const EventQueue& events, fl
     });
 }
 
-void SpecialistSystem::treat(Unit& u, Unit& t, OrderKind kind, float seconds, uint64_t tick) {
+void SpecialistSystem::treat(Unit& u, Unit& t, OrderKind kind, double seconds, uint64_t tick) {
     if (kind == OrderKind::Heal) {
-        t.health = std::min(t.health + seconds * kHealPerSecond, t.max_health);
+        t.health = std::min(t.health + static_cast<float>(seconds * kHealPerSecond), t.max_health);
     } else {
         const units::Vitals v = armor_.vitals(t);
-        armor_.set(t, std::min(v.armor + seconds * kRepairPerSecond, v.armor_max));
+        armor_.set(t, std::min(v.armor + static_cast<float>(seconds * kRepairPerSecond), v.armor_max));
     }
     // Nachricht 0x1f: zum Ziel drehen; Zustände 0x13 und 0x12 zeigen Animation 37 "medicheal" (0x4213a0).
     const float dx = t.position.x - u.position.x, dy = t.position.y - u.position.y;
