@@ -1043,3 +1043,25 @@ TEST("mission: orders zeigt den Abstand zum nächsten Nachbarn") {
     CHECK(out.lines()[0].find("nachbar 2 3.00 m (radien 1.00)") != std::string::npos);
     std::printf("             %s\n", out.lines()[0].c_str());
 }
+
+TEST("mission: eine Kante über der Kostenklasse ist Wand, auch für den Schub eines Nachbarn (fn_49ed70)") {
+    // B (y bis 10) und C (ab 10) hängen über eine Verbindung der Klasse 2 zusammen.
+    nav::NavMesh mesh = l_mesh();
+    const nav::LinkIndex l = mesh.link_between(mesh.find_id(101), mesh.find_id(102));
+    REQUIRE(l != nav::kNoIndex);
+    mesh.set_link_class(l, 2);
+    for (const uint32_t cls : {1u, 4u}) {
+        MovementSystem ms(&mesh, {});
+        Sim sim;
+        Unit pushed = soldier({15.0f, 9.8f, 0.0f});
+        pushed.radius = 1.0f;
+        Unit pusher = soldier({15.0f, 9.0f, 0.0f});
+        pusher.radius = 1.0f;
+        const UnitId id = sim.units.add(pushed);
+        sim.units.add(pusher);
+        ms.set_max_cost_class(id, cls);
+        for (int i = 0; i < 20; ++i) sim.step(ms);
+        const float y = sim.units.find(id)->position.y;
+        CHECK(cls < 2 ? y <= 10.0f : y > 10.0f);
+    }
+}

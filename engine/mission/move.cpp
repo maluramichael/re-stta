@@ -823,6 +823,32 @@ vec3 MovementSystem::drive_step(Unit& u, const UnitMove& m, vec3 step) const {
     return vec3{};
 }
 
+// Wandtest fn_49fc60 STTA 0x49fc60 mit fn_49ed70 STTA 0x49ed70: eine Ringkante ist auch dann Wand, wenn die
+// Kostenklasse ihrer Verbindung (Bits 22..25 des Flagworts, link_set_bits22_488330) über der der Einheit liegt (route
+// +0x38). Ohne das schiebt ein Nachbar die Einheit in eine Region, aus der ihre Suche keinen Weg mehr findet.
+void MovementSystem::keep_cost_class(Unit& u, const UnitMove& m, vec3 before) const {
+    if (!mesh_ || m.region == nav::kNoIndex) return;
+    const nav::RegionIndex now = region_under(m, u.position);
+    if (now == m.region) return;
+    const nav::NavRegion& r = mesh_->region(m.region);
+    for (size_t i = 0; i < r.edges.size(); ++i) {
+        const nav::RegionEdge& e = r.edges[i];
+        if (!e.portal() || e.link == nav::kNoIndex || mesh_->node(e.neighbor).region != now) continue;
+        if (static_cast<uint32_t>(mesh_->link(e.link).cost_class) <= m.params.max_cost_class) return;
+        // Entlang der Kante gleiten, sonst stehen bleiben.
+        const vec3 a = mesh_->node(r.corners[(i + r.corners.size() - 1) % r.corners.size()]).pos;
+        const vec3 b = mesh_->node(r.corners[i]).pos;
+        const vec3 d = normalize_plane(vec3{b.x - a.x, b.y - a.y, 0.0f});
+        const float along = (u.position.x - before.x) * d.x + (u.position.y - before.y) * d.y;
+        u.position.x = before.x + d.x * along;
+        u.position.y = before.y + d.y * along;
+        if (region_under(m, u.position) == m.region) return;
+        u.position.x = before.x;
+        u.position.y = before.y;
+        return;
+    }
+}
+
 nav::RegionIndex MovementSystem::region_under(const UnitMove& m, vec3 pos) const {
     if (!mesh_) return nav::kNoIndex;
     if (m.region != nav::kNoIndex) {
@@ -968,6 +994,7 @@ void MovementSystem::step_unit(const Body& self, game::EventQueue& events, float
     Unit& u = *self.unit;
     UnitMove& m = *self.move;
     m.region = region_under(m, u.position);
+    const vec3 before = u.position;
     if (m.active && m.kind == OrderKind::Move && hold_fn_ && hold_fn_(u)) {
         // zum Kämpfen angehalten (dispatch_by_mode64_429e90): ausrollen, Auftrag bleibt
         decay_velocity(m.mover, m.params, dt);
@@ -1045,6 +1072,7 @@ void MovementSystem::step_unit(const Body& self, game::EventQueue& events, float
         u.position.y += step.y;
     }
     separate(self, dt);
+    keep_cost_class(u, m, before);
     m.region = region_under(m, u.position);
     // object_heading_from_velocity_49c650: Ausrichtung aus der Geschwindigkeit, wenn sie nicht 0 ist.
     const vec3 h = normalize_plane(m.mover.velocity);

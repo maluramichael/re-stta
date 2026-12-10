@@ -238,6 +238,7 @@ private:
     vec3 shift(game::units::Unit& u, const UnitMove& m, vec3 step) const;
     // Wie shift für den eigenen Fahrschritt: klemmt er in einer Ecke, zur Seite ausweichen.
     vec3 drive_step(game::units::Unit& u, const UnitMove& m, vec3 step) const;
+    void keep_cost_class(game::units::Unit& u, const UnitMove& m, vec3 before) const;
     // Region unter der Einheit (Kopf oben); kNoIndex ohne Netz oder ohne je eine Region.
     nav::RegionIndex region_under(const UnitMove& m, vec3 pos) const;
     void settle_ground(game::units::Unit& u, const UnitMove& m) const;

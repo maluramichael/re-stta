@@ -1,15 +1,12 @@
-# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Probelauf Saat 1, #3251: läuft ohne Absturz bis ans
-# Tor, 12 von 13 am Leben, c2m1_zustand 2, c2m1_hügel 3). Behoben seit dem ersten Entwurf:
-# - Die Schneehügel stehen jetzt auf der Höhe der Marken (Bauwerke der Platzierung behalten ihre z, units.cpp), der
-#   räumliche Abstand <= 5 (vec3_distance_53c990 mit 0x55c344) kann sie zählen.
-# - Tore bedienen: "order use label:DoorPoint2" klickt wie der Spieler (CommandKind::Use, UnitUsed, c2m1.cpp use_door).
-# - Flammenwerfer: Waffenklasse 0xa2 (4 Munition je Sekunde, kein Takt) und die Sicht auf den Hügel (sein Kartenobjekt
-#   versperrt nicht, fn_4a6340): alle drei Hügel schmelzen. Siehe docs/engine.md, "Flammenwerfer und Sichtlinie".
-# Offen (vermutet): Das Skript endet am Tor; Bishop nach SS3 und in die Basis, Verteidigen und Rückholung fehlen, und
-# das Team (Einheiten 92 bis 100) folgt dem Leutnant nicht bis zum Tor. Granate (Waffe 1) und Rakete des Zugs feuern
-# auf die Hügel gar nicht (Befehl "order attack" ohne Schuss, nicht untersucht).
+# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Saat 1, #3251): der Lauf kommt bis zur Rückholung
+# (c2m1_zustand 5); auf dem Rückweg über SS12 und SS2 stirbt der Leutnant zwischen (435, 503) und (385, 335) (Tanker
+# Typ 25, Säure 193). Siehe docs/engine.md, "Haupttor, Wandtest mit Kostenklasse, Marsch und Rückweg". Ruf und
+# Einschiffen am Ende sind darum ungeprüft.
+# Marschbefehle immer mit Formation (0) und warten, bis keiner mehr läuft: ohne Formation behält jeder seinen Abstand
+# zum Leutnant, wer zurückliegt, bleibt dann stehen.
 # Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
-#   restta.exe ... --headless --background --nosound --mission C2M1 --seed 1 --script .../c2m1-sieg.txt
+#   restta.exe ... --headless --background --nosound --mission C2M1 --seed 1 --speed 0 --ticks 120000
+#       --script .../c2m1-sieg.txt
 # Ablauf: Landung, Bishop kommt ins Team; Marsch nach SS2 (Zustand 1); der Leutnant schmilzt mit dem Flammenwerfer
 # (Waffe 2) die Schneehügel unit:17, unit:14 und unit:63; Tor 2 (SS12) bedienen (offen); Bishop nach SS3 und in die
 # Basis (BASE); Verteidigen (3. Welle mit dem Tanker aus Loch T_2, Datei-id 11); Rückholung an RZone.
@@ -46,12 +43,17 @@ waitcmd "objectives" "c2m1_zustand: 1" 30
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-ss2.png
 # Schneehügel: Team vor die Mulde, der Leutnant mit dem Flammenwerfer.
-repeat 30
-  if not cmd "team" "schwerpunkt: 28"
-    waitfor state "eingabe_frei: ja" 9000
-    select team
-    order move 285,830
-    wait 150
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 285,830 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -86,21 +88,148 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-huegel.png
 # Tor 2 (SS12): bedienen wie ein Klick (bedienbar erst nach dem Schmelzen des Hügels, sonst "nicht bedienbar").
 waitfor state "eingabe_frei: ja" 9000
 order use label:DoorPoint2
-waitfor state "eingabe_frei: ja" 9000
+waitcmd "objectives" "c2m1_tore: 0 0 2" 600
 select team
 order weapon 1
+# Zu SS3: Bishop geht durchs Haupttor in die Basis (Zustand 3), 180 s verteidigen, Bishop zurück, Zustand 5.
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 205.7,1050 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
+  end
+end
+# Bishop selbst nach SS3 (Knoten 205.7, 1065), falls sein Formationsplatz daneben liegt.
 repeat 20
+  if cmd "state" "ausgang: läuft"
+    if not cmd "objectives" "c2m1_zustand: 3"
+      if cmd "unit 104" "striketeam"
+        waitfor state "eingabe_frei: ja" 9000
+        select label:Bishop
+        order move 205.7,1065
+      end
+      wait 150
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  objectives
+  team
+  unit 104
+end
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-tor.png
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "objectives" "c2m1_zustand: 5"
+      wait 60
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  objectives
+  team
+end
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-verteidigt.png
+# Rückweg über SS12, SS2 und die Brücke B2 (der kürzere Weg über Tor 1 und B1 endet auch tödlich).
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 338.6,894.8 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 148.8,703.4 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 435,503 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 385,335 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  order move 282.4,131.3 0
+  wait 30
+end
+repeat 400
+  if cmd "state" "ausgang: läuft"
+    if not cmd "team" "in_bewegung: 0"
+      wait 30
+    end
+  end
+end
+if cmd "state" "ausgang: läuft"
+  objectives
+  team
+  retrieval
+end
+shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-rueckweg.png
+# Ruf (Leutnant an RZone), dann alle in die Zone. Ungeprüft: der Lauf kommt noch nicht bis hierher.
+if cmd "state" "ausgang: läuft"
+  waitfor state "eingabe_frei: ja" 9000
+  select leader
+  waitfor ui command_14 900
+  click command_14
+  repeat 200
+    if cmd "state" "ausgang: läuft"
+      if not cmd "retrieval" "zustand=Open"
+        wait 60
+      end
+    end
+  end
+end
+repeat 30
   if cmd "state" "ausgang: läuft"
     waitfor state "eingabe_frei: ja" 9000
     select team
-    order move 338.6,894.8
+    order move 282.4,131.3 0
     wait 150
   end
 end
-objectives
-team
-bugs
-shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-tor.png
 # <<< Befehle im Einsatz
 state
 quit 0
