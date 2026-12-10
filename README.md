@@ -95,7 +95,7 @@ How the engine is put together: [`docs/architecture.md`](docs/architecture.md).
 - `ghidra/`: scripts that rebuild the Ghidra project reproducibly and import and export symbols.
 - `symbols/`: symbol lists (`Name 0xADDRESS f|l`) per game version and module.
 - `progress/`: function lists from Ghidra, the feature list of the engine and the progress histories, the basis for the numbers above.
-- `docs/`: notes per subsystem, every claim with address and evidence (German).
+- `docs/`: notes per subsystem, every claim with address and evidence (German), see the [index](docs/README.md).
 - `tests/`, `tools/`: unit tests of the rebuild, test runner for the game, progress and screenshot scripts.
 
 Building and testing the rebuild: `CLAUDE.md` (German).

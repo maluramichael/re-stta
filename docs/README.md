@@ -1,0 +1,50 @@
+# Doku-Index
+
+Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Index-Datei und Teile in einem Unterordner gleichen Namens. Abgeschlossene Protokolle liegen in `archiv/`.
+
+## Einstieg und Stand
+
+- [architektur.md](architektur.md): Weg und Regeln des Nachbaus (DLL mit Hooks, eigenes Image)
+- [architecture.md](architecture.md): Architektur der eigenen Engine, englisch (Schichten, Module, Datenfluss)
+- [methodik.md](methodik.md): vom Reverse Engineering über den Nachbau zur Engine, Lehren, Anleitung
+- [start.md](start.md): Startpunkt des Reverse: was benannt war und was fehlte
+- [fortschritt.md](fortschritt.md): Stand des Nachbaus in Zahlen (erzeugt von `tools/progress.py`)
+- [engine-progress.md](engine-progress.md): Stand der Engine je Funktionsbereich (erzeugt)
+
+## Nachbau der Original-Exe (Subsysteme, Nvidia-Stand)
+
+- [start-und-schleife.md](start-und-schleife.md): Start und Hauptschleife
+- [frame.md](frame.md): die Phasen von `game_frame`
+- [grundbibliothek.md](grundbibliothek.md): Logger, Pool-Allokator, INI-Leser
+- [eingabe.md](eingabe.md): Eingabe BTINPUT
+- [objekte.md](objekte.md): Objekte
+- [renderer.md](renderer.md): Schnittstelle der Exe zu `D3D.dll`
+- [locale.md](locale.md): Lokalisierung und fehlende Menütexte
+- [formate.md](formate.md): Dateien und Formate
+- [anzeige.md](anzeige.md): Fenster, randlos, Vollbild
+- [installer.md](installer.md): Setup und Launcher für Spieler
+- [modding.md](modding.md): stabile Schnittstellen für Mods (englisch)
+
+## Eigene Engine
+
+- [engine.md](engine.md): Regeln, Meilensteine, Stand; Index zu Grundlage, Debug-Schnittstelle, Speed-Modus, Spielmechanik und den Wellenprotokollen
+- [engine/grundlage.md](engine/grundlage.md): Module, Plattformschicht, Bauen und testen
+- [engine/debug-speed-menue.md](engine/debug-speed-menue.md): Debug-Schnittstelle, Speed-Modus, internes Menü
+- [engine/spielmechanik.md](engine/spielmechanik.md): Abspann, Tore, Schneehügel, Ausrüstung, Heilen, Consorts
+- [engine/architektur.md](engine/architektur.md): Module, Header, Entscheidungen 13.x, Wellenpläne
+- [engine/dateien-formate.md](engine/dateien-formate.md): Dateischicht und Datenformate
+- [engine/eingabe.md](engine/eingabe.md): Maus, Tastatur, Tastenbelegung, Kamerasteuerung
+- [engine/grafik-assets.md](engine/grafik-assets.md): Bilder, Texturen, B2D, Schriften, Materialien, Modelle
+- [engine/ki-missionen.md](engine/ki-missionen.md): KI, Wegfindung, Missionen
+- [engine/oberflaeche.md](engine/oberflaeche.md): Menüs, Bildschirme, Dialoge, HUD
+- [engine/objekte-einheiten.md](engine/objekte-einheiten.md): Trooper, Bugs, Waffen, Beförderung, Schaden, Animation
+- [engine/renderer.md](engine/renderer.md): SPPD-Schnittstelle auf OpenGL 2.1
+- [engine/start-schleife.md](engine/start-schleife.md): Start, Hauptschleife, Spielzustände, Zeit
+- [engine/ton-video.md](engine/ton-video.md): Ton, Musik, Sprache, Videos
+- [engine/welt-terrain.md](engine/welt-terrain.md): Terrain, Kartenobjekte, Kamera, Sichtbarkeit, Kollision
+
+## Durchspielen
+
+- [loesungsweg.md](loesungsweg.md): Lösung der Kampagne je Einsatz mit Stand in der Engine
+- [autopilot.md](autopilot.md): Autopilot vom Start bis zum Abspann, Routen, Saaten, Verben
+- [anleitung-abgleich.md](anleitung-abgleich.md): Befunde aus dem Abgleich mit einer veröffentlichten Komplettlösung

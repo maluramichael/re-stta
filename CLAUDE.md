@@ -89,6 +89,7 @@ Befund beim ersten Export: Die sechs Projekte des Community-Patches enthalten ke
 - Nie einchecken: Spieldateien, Exes, DLLs, Speicherabbilder, Ghidra-Projektordner (`*.gpr`, `*.rep`), Zugangsdaten. `.gitignore` deckt das ab, vor jedem Commit `git status` prüfen.
 - Fremden Code nur lesen, nichts kopieren. Belegt und vermutet immer trennen; nur Belegtes kommt in `symbols/`.
 - Andere Repos nur lesen. In `stta-community-patch` arbeiten andere Sessions: dort nichts ändern, die Ghidra-Projekte in `work/ghidra/` nur mit `-readOnly` öffnen.
+- Doku: Index `docs/README.md` (neue Datei dort eintragen), ein Thema je Datei, höchstens etwa 300 Zeilen (sonst Index-Datei plus Teile im gleichnamigen Unterordner), abgeschlossene Protokolle nach `docs/archiv/`.
 - Ergebnisse je Subsystem als Markdown in `docs/` (Deutsch, echte Umlaute, keine Em-Dashes), jede Aussage mit Adresse und Beleg.
 - Python nur über `uv run --no-project python -I`.
 
