@@ -1,0 +1,260 @@
+# KI, Wegfindung und Missionen (Spezifikation für den Neubau): Umsetzung, Tests, Pakete (4 bis 7)
+
+Teil von [docs/engine/ki-missionen.md](../ki-missionen.md).
+
+## 4. Vorschlag für die Umsetzung
+
+### 4.1 Grundsätze
+
+- Keine numerischen Nachrichten, keine Offsets: Einheiten, Wanzenlöcher und Skripte sind C++-Typen, Kommunikation über typisierte Ereignisse und Dienste.
+- Parser sind reine Funktionen `Text → Struktur + Diagnosen`. Die Diagnosen tragen die Logtexte des Originals sinngemäß (gleiche Kennung in eckigen Klammern), damit `restta.log` gegen `btlog.log` verglichen werden kann.
+- Eigenheiten des Originals (Präfixvergleich, ignorierte Schlüssel, `sscanf`-Fehlschläge) werden bewusst nachgebildet und mit `// ORIGINAL:` im Code und je einem Test markiert. Ein Schalter `strict_original` (Standard an) erlaubt später Korrekturen.
+- Deterministisch: eigener Zufallsgenerator mit demselben LCG wie die CRT (Saat setzbar), eine Instanz je Spiel, KI und Skripte ziehen nur daraus.
+- Kein Plattformcode: Dateien nur über `core/files.h`, Zeit nur über die Spieluhr der Engine. Kein OpenGL in diesem Subsystem; Debugzeichnen des Netzes geht über eine Linienschnittstelle der Grafik.
+
+### 4.2 Module und Header
+
+```
+engine/mission/level_table.h       Leveleintrag, Kampagnenreihenfolge
+engine/mission/mission_files.h     Parser: placement, interface, missiontext, Einheiten- und Bugdaten, bh_*.txt
+engine/nav/nav_file.h              Parser bstarnetwork.txt (roh, verlustfrei, auch Schreiben für Rundlauf)
+engine/nav/nav_mesh.h              Netz zur Laufzeit: Knoten, Kanten, Regionen, Kugelbäume, Abfragen
+engine/nav/nav_search.h            Wegsuche wie fn_48b3c0, Route
+engine/ai/bughole.h                Wanzenloch-Logik
+engine/ai/unit_brain.h             Zielwahl und Zustandsautomaten je Einheitenart
+engine/ai/formation.h              formations.txt und Formation anwenden
+engine/mission/controller.h        MISSCONT-Dienste
+engine/mission/script.h            Schnittstelle Missionsskript, Registrierung je Level
+engine/mission/scripts/c1m1a.cpp   ... ein Skript je Level
+engine/mission/campaign.h          Fortschritt, Debriefing-Punkte
+engine/core/rng.h                  LCG wie MSVC-rand (gehört zur Grundlage, hier nur genutzt)
+```
+
+### 4.3 Kernschnittstellen (Skizze, keine Implementierung)
+
+```cpp
+// engine/mission/mission_files.h
+namespace restta::mission {
+
+struct Diagnostic { int line; std::string text; };  // Text wie die Logzeile des Originals
+
+struct PlacementPlayer { std::string name; int id, a, b, c; };          // C-Zeile
+struct PlacementUnit {
+    std::string type_name;   // ST_UNIT_TYPE_...
+    int owner_mask;          // 1 Mensch, 2 Computer
+    Vec3 position, facing;
+    std::string data_file;   // F-Zeile, normalisierter Pfad, leer ohne
+};
+struct Placement { int info[3]; std::vector<PlacementPlayer> players; std::vector<PlacementUnit> units; };
+Placement parse_placement(std::string_view text, std::vector<Diagnostic>& diag);
+
+struct UnitDataCommand { enum class Key { User, Rank, AddWeapon, /* ... */ HPScale } key; std::string value; };
+std::vector<UnitDataCommand> parse_unit_data(std::string_view text, std::vector<Diagnostic>& diag);
+
+struct BugData { int state = 0, group = 0; float group_dist_sq = 0; int aggression = 0, psi_level = 0, brain_group = -1; };
+BugData parse_bug_data(std::string_view text, std::vector<Diagnostic>& diag);
+
+enum class BugKind : uint8_t { BrainLevel0, Holland, Chameleon, Chariot, Cherrybomber, Consorts, Hopper, Larval,
+                               Plasma, Rhino, RoyalWarrior, Spitbug, Tanker, Warrior, PsychoWorker };
+struct BugholeMode { int count = 0; int time_ms = 0; };
+struct BugholeConfig {
+    BugholeMode passive, alert, special;
+    std::vector<std::pair<BugKind, int>> types;   // leer = Warrior 100
+    bool activated = true; int id = 0; int start_mode = 0;
+    bool spawning_point = false, tanker = false, dormant = false, egg_cluster = false, erupted = false, wall = false;
+    enum class Cage { None, Cage, Hopper, Training, Queen } cage = Cage::None;
+    std::optional<float> threshold; std::optional<int> num_workers, centre_bugs, total_bugs;
+};
+BugholeConfig parse_bughole(std::string_view text, std::vector<Diagnostic>& diag);
+
+struct MissionText { std::vector<std::string> objectives, briefing, debriefing, story, time; };
+MissionText parse_mission_text(std::string_view ini);
+
+struct LoadoutRule { bool bug = false, tech = false, mandatory = false, excluded = false, visitor = false; int tech_max = 0, mandatory_count = 0; };
+std::map<std::string, LoadoutRule> parse_interface(std::string_view ini, std::vector<Diagnostic>& diag);
+}
+
+// engine/nav/nav_file.h
+namespace restta::nav {
+struct FileNode { uint32_t id; uint32_t flags; Vec3 pos; float radius; std::vector<std::string> objects;
+                  std::optional<uint32_t> binding; std::string note; };
+struct FileLink { uint32_t from, to, flags; float weight; uint32_t cost_class; };
+struct NavFile { std::vector<FileNode> nodes; std::vector<FileLink> links; struct { int nodes, links, fconn; } footer; };
+NavFile parse_nav_file(std::string_view text, std::vector<mission::Diagnostic>& diag);
+std::string write_nav_file(const NavFile&);   // Format wie 0x48c5d0, für Rundlauftests
+inline uint8_t node_type(uint32_t flags) { return (flags >> 16) & 0xff; }
+}
+
+// engine/nav/nav_mesh.h, nav_search.h
+namespace restta::nav {
+using NodeId = uint32_t; using RegionId = uint32_t;
+class NavMesh {
+public:
+    static std::unique_ptr<NavMesh> build(const NavFile&, const WorldObjects& objects, std::vector<mission::Diagnostic>&);
+    std::optional<RegionId> region_at(Vec2 p) const;               // wie 0x488dc0
+    std::optional<NodeId> find_by_note(std::string_view note) const;
+    void for_each_node_of_type(uint8_t type, const std::function<void(NodeId)>&) const;
+    void set_link_blocked(NodeId a, NodeId b, bool blocked);        // Kantenbit 2
+    void set_node_flag31(std::string_view note, bool on);
+    NodeId add_dynamic_object(Vec3 pos, float radius, std::string_view name);  // wie net_object_add_489930
+    Vec3 closest_point_on_portal(RegionId from, RegionId to, Vec3 p, float shrink) const;
+};
+struct PathQuery { Vec3 from, to; RegionId start, goal; uint32_t max_cost_class; float min_width; };
+struct Path { std::vector<RegionId> regions; };
+std::optional<Path> find_path(const NavMesh&, const PathQuery&);   // Ablauf wie fn_48b3c0, Manhattan-h
+
+class RouteFollower {   // wie 0x49d030 / 0x49d180, liefert nur Steuerziele
+public:
+    struct Params { float waypoint_radius, arrive_radius, brake_distance; int look_ahead; };
+    struct Step { Vec3 steer_target; bool arrived; };
+    Step update(const NavMesh&, const Path&, Vec3 position, const LineOfSight& los);
+};
+}
+
+// engine/ai/bughole.h
+namespace restta::ai {
+class Bughole {
+public:
+    Bughole(const BugholeConfig&, const mission::LevelEntry&, nav::NodeId node, Vec3 pos);
+    void on_player_near(bool near);                     // Auslöser für Moduswechsel (Regeln offen, 3.3)
+    void tick(GameTime now, Rng&, SpawnSink& out);      // SpawnSink: Bug-Typ und Position an das Einheitensystem
+    void destroy();
+};
+}
+
+// engine/ai/unit_brain.h
+namespace restta::ai {
+struct Perception { std::span<const UnitRef> visible; };
+class UnitBrain {          // eine Ableitung je Verhalten: Trooper, Bug, Gehirn, Hopper, ...
+public:
+    virtual ~UnitBrain() = default;
+    virtual void think(UnitView self, const Perception&, AiContext& ctx, CommandSink& cmds) = 0;
+};
+UnitRef pick_target(UnitView self, const Perception&, const TargetRules&);   // wie 0x423260
+}
+
+// engine/mission/script.h, controller.h
+namespace restta::mission {
+enum class Outcome { Running, Success, Failure };
+class MissionController {   // Dienste für Skripte, ersetzt MISSCONT
+public:
+    UnitRef find_unit_by_label(std::string_view label);
+    std::vector<UnitRef> units_of_type(UnitTypeId type, Owner owner);
+    UnitRef spawn(UnitTypeId type, Owner owner, Vec3 pos, Vec3 facing);
+    void set_objective(int index); int objective() const;
+    void lock_retrieval_zone(std::string_view note); void unlock_retrieval_zone(std::string_view note);
+    int count_strike_team_in_zone(std::string_view note) const;
+    TimerId start_timer(int ms); void cancel_timer(TimerId);
+    void play_dialogue(DialogueId); void start_sequence(SequenceId); void show_event_icon(Vec3 pos, IconKind);
+    nav::NavMesh& nav();
+    void finish(Outcome);
+};
+struct MissionEvent { enum class Kind { UnitKilled, BugholeDestroyed, TimerExpired, DialogueFinished, SequenceEnded,
+                                        LieutenantCallsRetrieval, TacticalTimerExpired, UnitEnteredZone, PlayerInput } kind;
+                      UnitRef unit; int value; };
+class MissionScript {
+public:
+    virtual ~MissionScript() = default;
+    virtual void create(MissionController&) {}
+    virtual void begin(MissionController&) {}
+    virtual void on_event(MissionController&, const MissionEvent&) {}
+    virtual void tick(MissionController&, GameTime dt) {}
+    virtual void halt(MissionController&) {}
+};
+using ScriptFactory = std::unique_ptr<MissionScript> (*)();
+void register_script(int level_class_id, ScriptFactory);    // Kennung = LevelEntry::class_id
+}
+
+// engine/mission/campaign.h
+namespace restta::mission {
+const LevelEntry* level_by_name(std::string_view name);   // ohne Groß-/Kleinschreibung, wie 0x4f0380
+const LevelEntry* next_level(const LevelEntry&);          // nullptr nach ENDGAME (Original prüft nicht)
+int debriefing_points(const StrikeTeamResult&);           // wie 0x4b18f0
+}
+```
+
+### 4.4 Datenfluss beim Missionsstart
+
+1. Spielstand (`.plt`, Nachbar) liefert `CurrentLevel` → `campaign::level_by_name` → `LevelEntry` (aus der Leveltabelle, siehe offene Frage 1).
+2. `nav_file` liest `missions/<m>/bstarnetwork.txt` → `NavMesh::build` mit den Weltobjekten (für `F`-Zeilen braucht es die geladene Welt, Nachbar Welt).
+3. `parse_placement` → Einheitensystem legt Einheiten an; Datendateien → `parse_unit_data` (Trooper) oder `parse_bug_data` (Bugs) → Einheitenwerte bzw. `UnitBrain`-Parameter.
+4. Typ-9-Knoten → `Bughole` mit `parse_bughole(bh_<Notiz>.txt)`; Uber-Löcher nach Notiz `"%d %d %d"` mit dem Spiel-Rng.
+5. `MissionController` legt Strike-Team aus dem Zug an, prüft RZone/RWall, registriert Features.
+6. `register_script`-Tabelle → Skript der Level-Klasse → `create`, `begin`.
+7. Je Spieltakt: Wahrnehmung → `UnitBrain::think` → Befehle an das Einheitensystem; `Bughole::tick`; Skript `tick` und Ereignisse; bei `finish` Übergang ins Debriefing (Oberfläche) mit `campaign`.
+
+### 4.5 Abhängigkeiten
+
+| Benötigt von | Was |
+|---|---|
+| Grundlage | `core/files.h` (Pfadnormalisierung 2.1), Log, Mathematik (`Vec2/Vec3`, Quaternion), Rng, Spieluhr |
+| Locale | Sprachendung für `missiontext`, Texte der Ziele |
+| Einheiten | Typtabelle `ST_UNIT_TYPE_*` (214 Typen, Index wie `0x49b890`), Einheit anlegen, Befehle, Tod, Sicht |
+| Welt | Weltobjekte nach Namen (`F`-Zeilen), Geländehöhe, Strahltests (`LineOfSight`) |
+| Oberfläche, Ton, Sequenzen | Dialoge, Ereignissymbole, Briefing/Debriefing-Bildschirme |
+
+OpenGL 2.1 und XP betreffen das Subsystem nur indirekt: keine Threads nötig, kein C++-Feature, das die XP-Laufzeit nicht hat (`std::filesystem` meiden, Dateien über die Engine-Schicht), Speicherbedarf gering (größtes Netz 2509 Knoten).
+
+## 5. Testideen
+
+### 5.1 Ohne Spiel (Tests in `engine/tests/`, Daten aus `RESTTA_DATA`, sonst übersprungen)
+
+- Wegnetz: alle 25 Dateien parsen; Anzahl `N`-, `L`- und `F`-Zeilen stimmt je Datei mit der Fußzeile `Nodes/Links/FConnections` überein (Summen 30 808 / 77 780 / 1 482, am 30.11. mit Textwerkzeugen geprüft); jede Kante steht unter beiden Knoten; Typverteilung wie in 2.2. Rundlauf: `write_nav_file(parse(x))` ergibt dieselben Werte (Gleitkommatext mit `%f`).
+- Netzaufbau: jede Region hat höchstens 40 Ecken, keine Fehlerzeilen `N%x,L(...)`/`GEx` (oder genau die, die das Original loggt, siehe 5.3); jede Kante ist in beiden Richtungen vorhanden.
+- Wegsuche: kleine Netze von Hand (Gitter, gesperrte Kante, zu schmaler Knoten, Kostenklasse) mit erwartetem Pfad; Eigenheit Manhattan-h als eigener Test (Fall, in dem der Pfad nicht kürzest ist).
+- Platzierung: 23 Dateien, 977 `P`-Zeilen, 112 `F`-Zeilen, alle Typnamen in der Typtabelle; `A`-Zeile ergibt Fehler; übergangene Typen werden gemeldet.
+- Datendateien: alle 69 übrigen `.txt` parsen, kein `Invalid command`; `label=` klein geschrieben wird erkannt; `AddWeapon` ohne Wirkung.
+- Wanzenlöcher: alle 238 `bh_*.txt`; Tests für `startmode 2` ohne `=` (keine Wirkung), `bug_type = larva` (übergangen), Datei ohne `bug_type` (Warrior 100), `bh_sample.txt` (nur Logzeilen).
+- Bugdaten: `group_dist = 10` ergibt `group = 10` (Original-Eigenheit).
+- `missiontext`: 25 `.eng`, 24 `.ger`, je fünf Abschnitte; `interface.txt`: 24 Dateien, jeder Typname bekannt.
+- Leveltabelle: 25 Einträge, Reihenfolge, jede Klassen-ID 5..29 genau einmal (Training 5, 8, 6, 7), `next_level` von `C1M1C` ist `C1M2`, von `ENDGAME` nullptr.
+- Formationen: 9 Abschnitte, `Count` gleich Anzahl der `Offset`-Indizes, Indizes lückenlos.
+- Rng: erste Werte nach `srand(1)` gleich MSVC-`rand` (41, 18467, 6334, ...).
+- C1M1A-Zielfolge als reine Tabelle (`next_objective`, `failed_objective`) testen.
+
+### 5.2 Nur im Spiel
+
+- Training C1M1A bis C1M1C komplett, Zielwechsel und Fehlversuche.
+- Wanzenloch-Modi, Spawnzeiten, Höchstzahlen; Bugs laufen um Hindernisse und durch Portale; gesperrte Brücken (C2M6, C1M7).
+- Rückholung: Zone sperren/öffnen, Zählen der Trooper in der Zone, Sieg.
+
+### 5.3 Vergleich mit dem Original
+
+- Das Original loggt viel nach `btlog.log` (`[BUGHOLE] ...`, `MISSCONT: Creating Unit ...`, `C1M3: Plasma bug killed ID=%d (%d left)`, `Opening mission text file`). Der Neubau schreibt dieselben Ereignisse als eigene Zeilen gleicher Kennung; ein Werkzeug vergleicht beide Logs nach Ereignisart und Reihenfolge, nicht nach Zeitstempel.
+- Saat festsetzen: Im Hook-Nachbau (Haupt-Checkout, `STTA_RE_*`-Schalter) `srand` auf einen festen Wert setzen, im Neubau dieselbe Saat. Ohne das sind Spawnorte und Uber-Löcher nicht vergleichbar.
+- Wegsuche gegen das Original: Im Hook-Nachbau Start, Ziel und Ergebnis von `fn_48b3c0` loggen (nur dort, nicht im Neubau) und dieselben Anfragen offline gegen `find_path` laufen lassen. Unterschiede durch 24-Bit-x87 mit Toleranz bewerten.
+- Grenzen: Millisekunden-Zeitgeber gegen Bildtakt (Zeitpunkte verschieben sich um bis zu ein Bild), x87-Genauigkeit, Saat.
+
+## 6. Arbeitspakete für parallele Bau-Agents
+
+Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine anderen Pakete außer der Grundlage (Dateischicht, Log, Mathematik, Rng). Skripte (P10ff.) brauchen P8.
+
+| Nr | Titel | Umfang | Größe | Abnahme |
+|---|---|---|---|---|
+| P1 | Wegnetz-Datei | `nav_file.h/.cpp`: Parser und Schreiber, Zeilenarten 2.2, Diagnosen | M | Alle 25 Dateien: Zähler gleich Fußzeile, Summe 30 808 Knoten, Rundlauf ohne Wertunterschied, Tests grün |
+| P2 | Navigationsnetz | `nav_mesh.h/.cpp`: Regionen (Randverfolgung wie `0x48a830`), Portale (`0x48a240`), Kugelbäume, `region_at`, Notizsuche, Kanten sperren, dynamische Objekte. Vorher `0x48a240` und `0x48a830` im Nachbau lesen | L | Für alle 25 Netze: Bau ohne Absturz, Fehlerzeilen gezählt und gemeldet, jeder Typ-0-Knoten liegt in genau einer Region, Testnetze von Hand grün |
+| P3 | Wegsuche und Route | `nav_search.h/.cpp`: `find_path` wie `fn_48b3c0` (Kosten, Manhattan-h, Filter, Suchzähler), `RouteFollower` wie `0x49d030`/`0x49d180` | M | Handnetze inkl. Manhattan-Eigenheit, Pfade auf allen 25 Netzen zwischen zufälligen Regionen (feste Saat) ohne Endlosschleife unter 5 ms je Suche auf dem Build-Rechner |
+| P4 | Missionsdateien | `mission_files.h/.cpp`: placement, Einheitendaten (PLParser), Bugdaten, missiontext, interface; Eigenheiten aus 2.4, 2.5, 2.7, 2.8 | M | Alle Dateien der Installation ohne unerwartete Diagnose, Eigenheiten je ein Test, Zählungen aus 2.1/2.3 |
+| P5 | Wanzenloch-Datei und -Logik | `parse_bughole` (2.6) und `Bughole` (3.3); vorher `entry_b5_message_439d20` und `0x43c3a0` lesen und die Modusregeln hier nachtragen | L | 238 Dateien geparst, Eigenheiten getestet; simulierte Spawnfolge mit fester Saat deterministisch; Modusregeln mit Adressen in dieser Doku ergänzt |
+| P6 | Leveltabelle und Kampagne | `level_table.h`, `campaign.h`: 25 Einträge (Felder 2.9), Suche, `next_level`, Debriefing-Punkte (`0x4b18f0`, Schwellen `0x56d3c0`) | M | Tests aus 5.1; Punkteformel gegen 3 handgerechnete Fälle aus dem Nachbau |
+| P7 | Formationen | Parser `formations.txt`, `formation_apply` wie `0x492390` (Sortierung, Drehung, 24 Plätze) | S | 9 Formationen geladen, Zielpunkte für 5 Trooper und eine Blickrichtung gleich handgerechnetem Ergebnis |
+| P8 | Missionssteuerung | `controller.h/.cpp`, `script.h`, Registrierung je Klassen-ID, Ereignisse, Zeitgeber, Rückholzonen (RZone/RWall/RDoor, `0x4f29c0`, `0x4f3180`, `0x4f3290`, `0x4f3470`), Uber-Löcher (`0x4f1330`), Strike-Team-Plätze | L | Testskript mit Attrappen-Einheiten: Zone sperren/öffnen, Zählung, Zeitgeber, `finish(Success)`; Uber-Loch-Notizen aller Netze geparst |
+| P9 | Einheiten-KI Grundgerüst | `unit_brain.h`, `pick_target` wie `0x423260`, Bug-Automat (`0x4361e0`, `0x438e40`), Wegpunkte, Patrouille, Hinterhalt; vorher die Automaten im Nachbau lesen | XL | Simulation ohne Grafik: Bug findet Trooper in Reichweite, läuft über `RouteFollower` hin, greift an; Hinterhalt startet spätestens nach 20 s |
+| P10 | Skript C1M1A | Training Physical Fitness (Klasse 5): Zielfolge (3.5), Käfig, Worker-Respawn, Fehlversuche; Handler `0x4e6b20` und Hilfen `0x4e7ab0` bis `0x4e8d70` lesen | L | Mit Controller-Attrappe und vorgegebener Ereignisfolge: Zielfolge und Logzeilen gleich einem aufgezeichneten `btlog.log` des Originals (Trainingslauf). Spielbarkeit (Meilenstein 6) erst bei der Integration |
+| P11 | Skript C1M1D | Formations Drill (Klasse 8, Handler `0x4eb210`, `c1m1d_*`) | L | wie P10 mit eigener Aufzeichnung |
+| P12 | Skript C1M1B | Weapon Proficiency (Klasse 6, Handler `0x4e8df0`) | L | wie P10 |
+| P13 | Skript C1M1C | Simulate Combat (Klasse 7, Handler `0x4e9b10`) | L | wie P10 |
+| P14 bis P34 | je ein Skript: C1M2 bis C1M7, C2M1 bis C2M7, C3M1 bis C3M7, ENDGAME (21 Pakete) | je Level: naked asm im Nachbau lesen (`text_w24_*`, `text_4b` bis `text_4e`), Ablauf in `MissionScript` übertragen | L bis XL je Skript | Mit Controller-Attrappe: Sieg- und mindestens ein Niederlagepfad laufen durch, alle `C?M?:`-Logereignisse des Originals für diese Mission werden erzeugt; Spielbarkeit bei der Integration |
+
+## 7. Offene Fragen
+
+1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.
+2. Bedeutung der Knotentypen 5, 6, 8, 10..14, 32 und der Schalterbits 25..27; Kantenbit 8 (Wert 256).
+3. Moduswechsel der Wanzenlöcher (passiv, alarmiert, speziell) und Zählung `totalbugs`/`centrebugs`: Regeln stehen nur im naked asm von `entry_b5_message_439d20`.
+4. Wie werden die Missionsklassen 9..0xc, 0xe..0x19 registriert (nicht über das geprüfte `table_entry_init`-Muster)? Wo und wann schaltet das normale Spiel Level frei (die Debug-Auswahl prüft nur die Registrierung)?
+5. Bedingung `table_58cd38_entry(...)+4 == 0` vor dem Anlegen des Skripts: Spielmodus oder etwas anderes?
+6. Original-Eigenheiten (`group_dist` → `group`, `larva`, `startmode` ohne `=`): im Spiel bestätigen, dann entscheiden, ob der Neubau sie dauerhaft behält.
+7. `missiontext`: Bedeutung von `^n` und der Zeile `.`; Verhalten ohne `.ger` (ENDGAME im deutschen Spiel).
+8. Saat für Vergleichsläufe: Darf der Hook-Nachbau im Haupt-Checkout einen Schalter für eine feste `srand`-Saat bekommen?
+9. `F`-Zeilen der Platzierung nennen Dateien mit anderer Schreibung als auf der Platte; gibt es Verweise auf fehlende Dateien (dann Logzeile `Could not open placed unit`)? Prüfung gehört in P4.
+10. Felder `+0x18` bis `+0xa8` der Leveltabelle gehören zur Welt; welches Subsystem besitzt den `LevelEntry` (hier oder Welt)?

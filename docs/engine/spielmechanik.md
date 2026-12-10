@@ -1,0 +1,112 @@
+# Eigene STTA-Engine (Branch `engine`, #3251): Abspann, C2M1, Ausrüstung, Gutschrift, Heilen, C3M4
+
+Teil von [docs/engine.md](../engine.md).
+
+## ENDGAME und Abspann (#3251, #3547)
+
+Aufgabe 10 aus `docs/autopilot.md` Abschnitt 8. Stand: Skript, Anzeige, Tests und Route sind da; der Lauf mit echtem Ton und echtem Bild ist offen (siehe unten).
+
+**Befund (belegt, Nvidia-Stand, Basis `0x400000`)**
+
+- Klasse `0x1d` (ENDGAME, Leveltabelle `+0x00` = 29) ist registriert: `tables_register_all_51aa30` (`0x51aa30`) ruft `table_entry_init_id1d_4ecbf0` (`0x4ecbf0`, Handler `0x4ecc50`, Daten 0x48 Byte). `fn_4edb00` sucht die Klasse des Levels in derselben 500er-Tabelle (`table_500_find_by_key_5382c0` `0x5382c0`) und findet sie. Die Annahme "nicht registriert, kein Skript" (`architektur.md` 16, Zeile Skriptklassen, und `mission/scripts/scripts.h`) war falsch und ist berichtigt.
+- Der Abspann ist **kein Film**. Die Exe enthält genau drei Pfade mit ".avi" (`0x58cf10`, `0x58cf2c`, `0x58cf44`, die Intro-Filme der Videotabelle `0x58cf04`), `fmv/` der Installation hat nur diese drei. Kein Indeo-Dekoder nötig; die Annahme "Abspann ist ein Film" in `autopilot.md` ist berichtigt.
+- Der Handler `0x4ecc50` (nachgebaut in `src/re/game/text_w24_8.cpp`) ist die ganze Endsequenz: Create lädt `Export/Pows/TacfighterEndSeq.pow`, `Tacfighter.pow`, `CaptureBoat.pow`, `DropshipEndSeq.pow`, `Dropship.pow`, `DS10.pow`, startet `Export/SSE/theend/endseq.SSE` (`0x584b54`, 398400 Einheiten bei 4800 je Sekunde = 83 s; Dropship01, SmallDropship01 bis 11, SmallTacFighter01 bis 04, ResearchVessel, Ds10, Tacfighter01 bis 05, Befehle `DropShipEndGameCreate`, `ETacFCreate*`, `ETacFFade`), fünf Effekte `0x2e2` an `0x57ca80` und gibt die Eingabe frei. Die Musik ist die Stufenmusik (Leveltabelle `+0x70` = 9, `Sound/Music/endgame.wav`).
+- Nach der Sequenz (`0xc13`): Blende auf Schwarz in 3 s, dann Blende ein in 3 s und die Namensliste (`name_list_draw_4ed240` `0x4ed240`, Schrift 3) über einer Kreisfahrt der Kamera (`orbit_camera_update_4ed6e0` `0x4ed6e0`, Mitte `(698, 547, 1,7)`, Höhe 76, Halbmesser 76 bis 170, `0.05` rad/s). Die Liste hat 80 Gruppen zu je 97 Wörtern ab `0x57cc38` (Überschrift = Locale-Zeile 921 bis 1000, danach Nummern der 95 Namen in `g_names_57cabc` `0x57cabc`), 141 Namenszeilen. Sie scrollt mit 32 Pixeln je Sekunde, Zeilenabstand 32, Überschrift +16, Gruppenabstand +102,4; ab der Überschrift 954 wächst die Geschwindigkeit je Sekunde um 1 bis auf 3. Bei 480 Pixeln Höhe sind das rund 334 s. Danach Blende aus (1 s), Blende ein (1 s) mit dem Schlusstext (Locale-Zeile 1001, Deckkraft in 1 s auf 1), 5 s Halten, Blende aus (1 s) und `0x924` mit 1 (Sieg). Der ganze Lauf nach der Sequenz dauert rund 350 s.
+- Esc (`0x934`, `input/bindings.cpp` Aktion `SkipSequence`) zählt nur in der Liste und im Schlusstext (Handler: Phase 4 und 5): Blende aus in 1 s, Liste und Text aus, `0x924` mit 1. Während der Sequenz hat Esc keine Wirkung.
+- Davor und danach: Die Übersicht der Kampagne zeigt für ENDGAME die Abschnitte "Story" und "Time" von `missions/endgame/missiontext.eng` (der Text "THE END", `ui/frontend/campaign.cpp`) und startet den Einsatz ohne Besprechung (`entry_22_message_52abf0` bei `0x52b1c2` vergleicht den Namen mit `0x58caa8`, `ui/frontend/front_end.cpp`). Nach dem Sieg geht die Wurzel im Eintrag 0x18 (letzter der Leveltabelle) ins Hauptmenü (`game/flow.cpp`, `kLastCampaignLevel`). Der Weg C3M7, Nachbesprechung, Übersicht, ENDGAME, Hauptmenü war damit schon vollständig; es fehlte nur das Skript.
+
+**Entscheidung (Abspann ohne Dekoder):** Der Abspann wird nachgebaut, nicht ersetzt: Endsequenz über den vorhandenen Sequenzabspieler (Kamera geführt), Liste und Schlusstext vom HUD gezeichnet (`ui/ingame/end_view.*`), Blenden im Skript (`game/fade.h`). "Abspann erreicht" heißt hier: die Endsequenz läuft, die Liste läuft durch, der Schlusstext steht, der Einsatz endet mit Sieg und das Hauptmenü erscheint.
+
+**Umsetzung**
+
+- `mission/scripts/endgame.h/.cpp`, `endgame_table.cpp`: Phasen 0, 4, 5, 6 und Schalter wie im Handler; `EndgameScroll` (Lage der Liste), `endgame_credit_rows` (sichtbare Zeilen wie `0x4ed240`), `endgame_credits_seconds` (Dauer für Läufe und Tests). Registriert als Klasse 29 (`mission/script_registry.*`).
+- `mission::EndView` in `MissionStatus` (Blende, Liste, Schlusstext); das HUD zeichnet sie und hält sich sonst zurück (`ui/ingame/hud.cpp`, `end_view.cpp`). Neu am Schnittstellenrand: `ScriptHost::camera_hold` (Pose halten ohne Sperre der Eingabe und ohne Kinobalken, damit Esc frei bleibt), ScriptSignal `kSignalSkip` (Esc, vom HUD aus der Aktion `SkipSequence`), `sequence_class_table`: `DropShipEndGameCreate` legt `DropshipEndSeq.pow` an, `ETacFFade` meldet `0x1616`.
+- **Abweichungen:** (1) Die Namen der Mitwirkenden stehen nur in der Exe und nicht im Repo (13.1, öffentliches Repo); die Liste zeigt die Überschriften, die Namenszeilen bleiben leer, Timing und Dauer wie im Original. (2) Nicht umgesetzt: die fünf Effekte `0x2e2` (Partikel), der Ton `0x87` an der Mitte (Eintrag 135 der Effekttabelle ist ein C1M3-Ton, die Tabelle dieses Rufs ist nicht geklärt), `ships_set_flag4` (`0x4ed6b0`) und das Verbergen der Einheiten (`0x4ed860`). Das Strike-Team steht (`UnitScripted`). (3) `ETacFFade` (Befehl 4 des Jägers, in `endseq.SSE` bei 23,5 s, 1,3 s vor dem Schnitt der Kamera bei 24,8 s) schickt `0x1616` an das HUD (`0x5b7ef0`, Zustand `0x47f8`); die Engine blendet kurz nach Schwarz und wieder auf (1,2 s und 1,0 s, vermutet, die Dauern des HUD sind nicht gelesen). (4) Zeiten mit der Tickdauer statt `frame_seconds_avg`.
+- Offen: Namenszeilen (bräuchten eine Quelle außerhalb des Repos), Effekte und Ton des Abspanns, die Deutung von `0x1616`, Bild und Ton im echten Lauf prüfen.
+
+**Prüfung:** `tests/mission/test_endgame.cpp` (Ablauf aller Phasen, Esc, Dauer, Tabelle gegen die Exe, `endseq.SSE` 83 s), `test_controller.cpp` (Registrierung), der Weg im Kampagnenablauf über `test_flow.cpp` und `test_frontend_flow.cpp`. Route: `tests/playthrough/22_ende.route` (als `gap`, bis C3M7 gespielt wird).
+
+## C2M1: Tore bedienen, Schneehügel zählen (#3251)
+
+Belegt (Disassembly, Aufrufer geprüft) und vermutet getrennt.
+
+### Tore
+
+- Belegt: Die Torklasse 0xc1 (`fn_46f6c0`) antwortet auf 0x24f mit 9 für die Tortypen 3, 5 und 6 (BaseDoor und die Tore von C2M3, nicht bedienbar), sonst mit 4 (bedienbar) oder 1. 0x241 setzt "bedienbar". 0x22f kehrt um: geschlossen öffnet es (0x23b), offen sendet es 0x922 und schließt (0x23c). Der Klick läuft über `rect_click_apply_47f4d0` (Modus 5 sendet 0x22d, Modus 3 oder 4 sendet 0x22f an das Ziel, ohne Auswahl); `hover_target_update_47dce0` fragt das Ziel mit 0x24f.
+- Neu in der Engine: Flag `UnitUsable` (0x400), `CommandKind::Use` (geht ans Ziel, nicht an die Auswahl, nur bei lebendem bedienbarem Ziel), Ereignis `UnitUsed` (unit = Ziel, other = erste gewählte Einheit), Linksklick in `MissionGestures::left_click` und `order use ZIEL` im Autopiloten (gleicher Weg wie der Klick).
+- C2M1 (`c2m1.cpp`): `UnitUsed` auf DoorPoint1 bis 3 und das Signal `c2m1_door_use` rufen `use_door`. Tore sind erst nach dem Schmelzen des zugehörigen Hügels bedienbar (`mound_destroyed` setzt `UnitUsable`, wie 0x241). Öffnen und Schließen setzen die Torfigur (Animation Special oder Idle) und über `block_node` die Kanten der Wegknoten Door1 bis Door3 (Öffnen gibt sie nach der Laufzeit des Tores frei, Schließen sperrt sofort, 0x921 und 0x922). Ein zerstörtes Tor verliert `UnitUsable` und wird versteckt (0x23e).
+- Vermutet: die Torlaufzeit von 3 s (`kC2DoorSeconds`). C2M3 hat denselben Torweg im Skript, aber keinen Spielerklick: seine Tore sind Typ 3, 5 und 6 und melden 9 (nicht bedienbar), dort ändert sich nichts.
+- Prüfung: Tests in `test_c2m1.cpp` (Klick vor und nach dem Hügel, Zerstörung, Kanten im echten Wegnetz von c2m1), `test_ingame_gestures.cpp`, `test_autopilot.cpp`.
+
+### Schneehügel
+
+- Befund: Die Marken des Skripts (`0x573bb8`, `0x573bc4`, `0x573bd0`) stimmen mit den Platzierungszeilen überein (z 26,7, 25,0, 27,0); der Skriptabstand ist räumlich (`vec3_distance_53c990`, Grenze 5 m). Die Engine setzte jede platzierte Einheit auf `world.ground_height`; das ist das Maximum aus Höhenfeld und Strahl gegen alle Kartenobjekte und enthält das Netz des Hügels selbst: die Einheit landete 7 bis 10 m über der Marke und wurde nie gezählt.
+- Behoben in `spawn_placement` (`units.cpp`): Bauwerke mit z ungleich 0 in der Platzierungszeile behalten diese Höhe (der Editor setzt sie auf den Boden an ihrer Stelle). Test: `test_units.cpp` (Zeile mit und ohne Höhe, Bug bleibt beim Boden) und der Datentest über alle 25 Einsätze (Höhe der Zeile für Bauwerke).
+- Belegt im Lauf (Saat 1): Die Hügel stehen jetzt auf z 26,74, 25,40 und 27,29.
+
+### Abnahmelauf und nächste Ursache
+
+- `tools/restta-scripts/c2m1-sieg.txt` gewinnt C2M1 noch nicht (Saat 1, 16960 Ticks, ohne Absturz, 12 von 13 am Leben, `c2m1_hügel: 0`). Der Befehl `order use label:DoorPoint2` erreicht das Tor (Ziel 107) und meldet "nicht bedienbar", solange kein Hügel geschmolzen ist.
+- Überholt: Die damals hier stehende Ursache (Flamme nimmt 4 Munition je Tick) ist behoben, siehe den Abschnitt "Flammenwerfer und Sichtlinie auf Schneehügel" darunter.
+
+### Flammenwerfer und Sichtlinie auf Schneehügel
+
+- Belegt (Exe nvidia): Die Flamme des Leutnants (Waffen 158 und 159) hat die Waffenklasse 0xa2 (`entry_a2_message_45f7a0`), die `kClasses` nicht kannte; es galt der Ersatz FireKind::Bullet (4 Munition je Schuss, Schuss jeden Tick). Die Klasse 0xa2 hat nie eine Abklingzeit (Zeit 1,0 und Takt 0 fest, Pushes bei `0x45fbb8` und `0x45fbb6`), Mindestabstand 1,5 (`0x45fbb1`), Kegel cos 0,5 (`0x45f8b1`), und nur Ergebnis 0 der Prüfung (`attack_check_flags_42d650`) verbraucht Munition: `frame_seconds_avg * AMMO` je Sekunde und ruft `generic_flame_emit_48f550`. Ein Fehlwurf bucht nichts. Gelesen mit `ghidra/dump.py callees:0x45f7a0`.
+- Belegt (Daten): Waffe 158 hat AMMO -4, HP -15, RANGE 20, SPD 0, 5 Magazine zu 100 (500 Munition); der Schneehügel (Typ 30) HP 150, ARM 0. Das Munitionsdepot (`unit_refill_in_range_46d0d0`, Klasse 0xbe) füllt wie `tick_ammo_dumps`; es war nicht die Ursache.
+- Behoben: `weapon_table.cpp` Klasse 0xa2 (`FireKind::Flame`, `CooldownRule::Never`, `kFlameConeCos`), `weapons.cpp` (Verbrauch je Sekunde, Feuern nur ohne Sperrbit). Tests: `test_weapons.cpp` (Flammenwerfer ohne Takt, Munition 500 auf 496 nach 30 Ticks, 1,5 m Mindestabstand; Klassenbytes gegen die Exe) und `test_weapons_original.cpp` (echte Daten: 4 Munition und 15 Gesundheit je Sekunde, Rüstung zuerst).
+- ABWEICHUNG: Im Original schlagen die Flammenteilchen ab (`grid_cell_segment_hit_4900f0` je Nachricht 0x213, `fn_4a5280`); die Engine trifft das Ziel selbst (`apply_damage`, mit Bildzeit, daher 15 HP/s mal Faktor aus `ST_WeaponMods`) und zeichnet einen Strahl.
+- Belegt (Lauf Saat 1, `--headless --ticks 17000 --speed 0`): Nach dem ersten Fix schmilzt Hügel 17 (318 Schüsse, Munition 458, also 4 je Sekunde), Hügel 14 und 63 blieben auf 150/150, der Leutnant stand bei (298,2, 854,4) mit `ziel 14`, aber `last_check` meldete `FireNoSight` (0x8) bei 15,58 m. Ursache: Der Strahl der Welt trifft das Kartenobjekt des Hügels selbst (Instanz "IceBlock3-01", Klasse "Snow Mound") bei 9,89 m, also 5,7 m vor dem Zielpunkt, und der Rest `slack` war nur der Einheitenradius (4 m).
+- Belegt (Original): `fn_4a6340` meldet "sichtbar", wenn der erste Treffer im Kugelbaum ein Objekt ist, dessen Eigner (Knoten +0xc8) das Ziel ist; `entry_eb_message_494d30` (Nachricht 1) setzt `+0xc8` der Karteninstanz des Hügels (Name aus `0x58d190`) auf die Einheit. Das eigene Kartenobjekt versperrt dem Ziel also nie.
+- Behoben: `World::raycast(..., skip_instance)` übergeht eine Instanz; `own_ray_test_for` (`projectiles.cpp`) übergeht die nächste Instanz der Klasse `StructureWithoutModel::map_object` zur Lage des Ziels; `WeaponSystem::sight_blocked` nimmt sie für Ziele mit Grund `MapObject` (Hügel, Fass, Ei). Test: `test_weapons.cpp` "Sichtlinie auf den Schneehügel". Aufrufer: `sight_blocked` aus `fire()` und der Zielwahl, `World::raycast` aus `ray_test_for` und dem Kameraklick (Standardwert -1, unverändert).
+- Ergebnis Lauf Saat 1: `c2m1_hügel: 3` (alle drei geschmolzen), `c2m1_zustand: 2`, `c2m1_welle: 3`, `c2m1_tore: 0 0 2 0 (bedienbar 1 1 1)`, 12 von 13 am Leben.
+- Überholt: Die damals hier vermutete Ursache (Wegnetz oder Formation) ist geklärt, siehe den nächsten Abschnitt.
+
+### Haupttor, Wandtest mit Kostenklasse, Marsch und Rückweg
+
+- Belegt (Skriptfehler): `order move` ohne Formation behält den Abstand jedes Soldaten zum Leutnant (wie `Prog_0` im Original). Das Skript wiederholte den Befehl, solange der Schwerpunkt noch nicht stimmte; Nachzügler bekamen so ihren eigenen Platz als Ziel. Jetzt Formation 0 und Warten auf `team` mit `in_bewegung: 0`.
+- Belegt (Haupttor): Die Kante SS3 (Knoten 1048) nach "D" (1564) ist in der Datei gesperrt. `SSC2M1INIT` (`0x509190`) gibt sie dem Tor per Nachricht `0x23d` mit (`0x5031b0`), `0x46f500` gibt sie am Ende des Öffnens frei, `0x46f3c0` sperrt sie beim Schließen. Behoben in `c2m1.cpp` (`block_main_link`).
+- Belegt (Haupttor): Die Verbindungen durch das Tor haben Kostenklasse 4. Das Original setzt Bishop in Zustand 2 auf Klasse 4 (`0x4cc63a`) und bei der Rückkehr auf 1 (`0x4cc88d`). Behoben in `c2m1.cpp` (`cost_class`).
+- Belegt (Engine): Bishop und fünf Soldaten blieben auf dem Marsch zum Tor bei (471, 1067) stehen. Ein Nachbar schob sie über eine Kante der Klasse 2 in die Region von Knoten 1435, deren Verbindungen alle Klasse 2 haben; die Neusuche mit Klasse 1 findet von dort keinen Weg und löscht den Auftrag. Im Original geht jeder Schritt durch den Wandtest `fn_49fc60` (`0x49fc60`) mit der Kostenklasse der Route (+0x38); `fn_49ed70` (`0x49ed70`) behandelt eine Kante als Wand, wenn Bits 22..25 ihres Flagworts darüber liegen. Diese Bits sind die Klasse der Verbindung: beim Laden schreibt `0x48a240` den Wert `Kante+8 << 22` ins Flagwort, zur Laufzeit `link_set_bits22_488330` (`0x488330`). Der Schub der Nachbarn wird im Original vor dem Wandtest addiert (Kopf von `move.cpp`), er läuft also mit hindurch.
+- Behoben: `MovementSystem::keep_cost_class` (`move.cpp`) hält die Einheit nach Fahrt und Schub an solchen Kanten zurück (Gleiten entlang der Kante). Test: `test_move.cpp`, "eine Kante über der Kostenklasse ist Wand".
+- ABWEICHUNG: Die Engine prüft nur die Kante zur direkten Nachbarregion, nicht den ganzen Wandtest mit Radius; die Wahl der Formationsplätze (`fit_slots`) kennt die Kostenklasse weiter nicht.
+- Belegt (Lauf `c2m1-sieg.txt`, Saat 1, `--speed 0 --ticks 120000`): Das Team erreicht das Tor, Bishop geht in die Basis (`c2m1_zustand: 3`), beide Wellen und Countdowns laufen, Bishop kehrt zurück, `c2m1_zustand: 5`, die Rückholzone RZone ist aktiv und mit `order move 282.4,131.3` im Wegnetz erreichbar.
+- Belegt (Rückweg im Gefecht, Saat 1): Das Skript kämpft jetzt (Raketen auf den Tanker, Typ 25, ab 110 m, alle ab 65 m; Gegner unter 30 m greift der Zug an; der Leutnant folgt hinten mit dem Flammenwerfer). Am Ende lebt der Leutnant (26 von 139), tot sind 91 und 92, der Zug steht bei (370, 347) an der Brücke B2 und greift den Tanker 172 an, der Leutnant ist Soldat 90 nach (507, 250) gefolgt, `ruf_frei: nein`. Mit eigener Granate auf nahe Tanker tötet sich der Leutnant selbst (Schaden Typ 80, 13,4 m).
+- Belegt (Zeitgrenze): Ab Zustand 5 zählt je Brücke eine Uhr, solange ihr Tanker lebt; B1 sperrt bei 193 s (Tanker `tankers_[1]`, Start (716, 573)), B2 bei 253 s (`tankers_[0]`, Start (394, 329)), `c2m1.cpp` und `c2m1_table.cpp`. Ein Lauf mit Tankerfokus erst ab 45 m und ohne Folgen von Soldat 90 endet mit lebendem Leutnant (91 von 139) und "kein Weg von Knoten 832 (B2) nach 1735". Der kürzere Weg über das zerstörte Tor 1 und B1 kostet am Tor sieben Soldaten (Typ 26 und 17) und kommt nicht weiter.
+- Vermutet (nächste Ursache): Skriptführung (ein Engine-Fehler ist nicht belegt). Einheit 172 ist der Tanker an B2, und B2 war gesperrt, weil er über 253 s lebte. Er muss also früh sterben, und der Leutnant darf keinem folgen, der vom Weg abbiegt. Die Tankerwerte (Waffe 193, Reichweite 50) sind nicht gegen das Original geprüft; Ruf und Einschiffen bleiben ungeprüft.
+- Belegt (Probe 10.12., Saat 1, nicht im Skript übernommen): Schickt man ab Zustand 5 nur die Soldaten 90 und 92 bis 100 mit `order attack unit:172` los und lässt den Leutnant (89) hinten, stirbt der Tanker durch eine Rakete (Verluste 92 und 97). Auf dem anschließenden Rückweg stirbt der Leutnant an Plasma-Bugs (Typ 17, Einheit 144). Nächster Schritt: vor dem Marsch die Plasma-Bugs am Weg gezielt ausschalten.
+
+## Pflichtausrüstung beim Einsatzstart (#3251)
+
+Das Original ergänzt beim Einsatzstart nichts: `entry_limits_ok_529300` hat nur den Aufrufer `entry_28_message_528870` (sperrt LaunchTeam im Platoon Setup), `autoselect_squad_521ae0` nur `entry_2b_message_520b60` (Knopf AutoSelect). `game::complete_mandatory` läuft darum nur, wenn etwas fehlt (Läufe ohne Menü), und benutzt die Pflichtschritte von AutoSelect: Stückzahl wird erfüllt, Spezialisten kommen aus dem Zug, Träger werden bei Bedarf vorher aufgefüllt. ABWEICHUNG: Eine Nova-Bombe aus dem Technikplatz steht in der Einheit in einem Waffenplatz (`game::runtime_weapons`), weil Laufzeiteinheiten keine Technikplätze haben.
+
+## Gutschrift für die Nachbesprechung (#3251)
+
+Das Original führt je Einheit einen Block aus 8 Zählern (+0x158), den die Nachricht 0x235 füllt und `unit_copy_block_158_4f2640` am Einsatzende nach 0x5b7bdc kopiert. Die Engine führt Wanzenlöcher, Fänge und Erfahrung in `Unit::credit` und reicht sie mit den Abschüssen über `MissionResult` weiter.
+
+- Abschuss (`send_235_42df10`): Erfahrung ist die Spalte "Experience Value" des Opfers, abgeschnitten. Ein Wanzenloch (Typ 0x22) zählt als Loch, nicht als Abschuss. Scharfschützengewehr gegen Brain Bug fest 250, Zwillingsgeschütze 0xc6 und 0xc7 ein Zehntel.
+- Fang (`entry_d9_message_4526a0`, Nachricht 0x428, gesendet bei der Anforderung der Rückholung): ein Gefangener und 40 oder 20 Erfahrung nach `id_value_453770`, einmal je Netz.
+- ABWEICHUNG: Gutschrift nur für Opfer der Partei Computer, wie die Zählung der Abschüsse.
+- Nicht nachgebaut: die festen Erfahrungsbeträge über `send_235_field_cc_4f0c50` (Aufrufer 0x4c45f0: 100, 0x45ee40: 25, 0x418ed0), weitere Sender (0x450da0, 0x4a98f0) und die Übergabe des Blocks beim Ersetzen einer Einheit (0x4201d0). Auch die Umleitung eines Schützen vom Typ 0xc2 auf dessen Besitzer (0x42df10) fehlt.
+
+## Heilen und Reparatur (#3251)
+
+Nvidia-Stand. Belegt:
+
+- Angebot: `slot_flags_collect_4acf70` bildet je Typ die Maske +0xdc4 (Bit = Index des Sonderbefehls). Sanitäter (Typ 120/121) `0x81` (Heal, Medevac), Combat Engineer (116/117) `0x242` (Repair, LayMines, DetonateMines).
+- Befehl: Klick im Zeigermodus 9 bzw. 10 schickt `0x270` bzw. `0x271` (`rect_click_apply_47f4d0`). `entry_c8_message_413930` (Klasse 200, nur Typ 120/121) legt den Auftrag `0xe` an, `entry_d5_message_40b930` (Klasse 213) den Auftrag `0xf`, beide mit Reichweite 5.0. Ziele ohne Bedarf nimmt `list_1f0_add_if_42c9c0` nicht an; weitere Ziele hängen sich während der Behandlung an die Liste +0x1f0.
+- Wirkung (`unit_command_update_424f70`): bis auf unter 5 m in der Ebene (`0x4230e0`) herangehen, zum Ziel drehen, Gesundheit +0x84 um 10 je Sekunde (`0x55c3ec`, `0x4231c0`) bzw. Panzerung +0x80 um 5 je Sekunde (`0x55c344`, `0x423120`) bis zum Höchstwert, dann das nächste Ziel. Verbraucht wird nichts. Beide Zustände (`0x13`, `0x12`) zeigen Animation 37 `medicheal` (`unit_anim_state_update_4213a0`).
+
+Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest `SpecialCommand` mit Heal oder Repair und gibt den Auftrag an die passenden Einheiten der Auswahl (dass `send_125_49ab80` an die ganze Auswahl geht, ist **vermutet**). Das Herangehen macht `MovementSystem`, während der Behandlung schießt die Einheit nicht. HUD-Angebot je Typ in `MissionSystems`, ohne Route `order heal ZIEL` und `order repair ZIEL`. Nur eigene Soldaten und Fahrzeuge sind Ziele (**vermutet**, Zeiger `healno`).
+
+C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skript, sobald der Engineer den Knoten betritt (`0x913`, dann `0x272`; `c2m2.cpp`, `c2m4.cpp`), nicht über den Befehl Repair.
+
+Nicht gebaut: Medevac und Minen (nicht angeboten), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
+
+## C3M4: Kampf der Consorts (#3251)
+
+Nvidia-Stand. Belegt: Die Consorts kämpfen gegeneinander, der Trupp sieht zu. Das Ziel des Kampfs heißt "Watch the Consort battle (Avoid killing Consorts)" (Zeile 861 = `0x35d`); sterben alle, ist der Einsatz verloren (`0x35f`).
+
+- Nachricht `0x332` setzt am Bug Bit 4 in `+0x5c`; damit nimmt `candidate_valid_43e5d0` (`0x43e5d0`) jeden anderen Consort als Ziel, auch den der eigenen Partei. Engine: `Unit::targets_consorts` und `units::hostile`, gelesen von Bug-KI und Waffen.
+- Wellen (`0x4df120`, `0x4dea70`, Größen `0x57820c` = 3, 3, 4, höchstens vier Kämpfer): Sie laufen zu den vier Knoten `Battle` (`0x578bac`), alle 10 s zu einem zufälligen (`0x4ded30`). Ab 2 s danach gilt das Bit nur bis 50 m um (620, 628.6, 0) (`0x4dedd0`). Stirbt ein Kämpfer, rückt die nächste Welle nach.
+- Auto-Feuer: Die Zielwahl des Trupps (`target_find_nearest_423260`) hat keine Ausnahme für Consorts, daran ist nichts geändert. Die Knoten `SS3`, an denen der Kampf beginnt, liegen am Rand, rund 190 bis 390 m von der Arena. Zuschauer-Consorts in Reichweite des Trupps trifft sein Feuer (**vermutet** auch im Original).
+- Offen: im Spiel nicht gelaufen. Die Werte des Siegers (dreifaches Leben, halbe Sicht, `0x4dee50`) fehlen. Die Engine gibt Bugs 15 m Sicht, Kämpfer an verschiedenen Knoten finden sich darum oft erst beim Wechsel.
