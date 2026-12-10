@@ -176,6 +176,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     });
     rt_.add(MissionStage::C, [this](const FrameTime& t) {
         if (weapons_) weapons_->tick(rt_.units, rt_.events, t, t.tick);
+        if (specialists_) specialists_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
     });
     rt_.add(MissionStage::D, [this](const FrameTime& t) {
         if (controller_) {
@@ -315,6 +316,10 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     weapons_ =
         std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_, game::ray_test_for(w));
     weapons_->set_own_ray_test(game::own_ray_test_for(w));
+    // Heilen und Reparatur (Phase C nach den Waffen).
+    specialists_ = std::make_unique<game::SpecialistSystem>(game::SpecialistSystem::Armor{
+        [this](const units::Unit& u) { return projectiles_->vitals(u); },
+        [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     movement_->set_attack_range_source(
@@ -861,6 +866,12 @@ void MissionSystems::make_sequences_and_retrieval() {
             uint32_t bits = 0;
             // Vorbereitung Welle 10 (13.73): angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit).
             if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
+            // Maske +0xdc4 je Typ (slot_flags_collect_4acf70): Sanitäter Heal, Combat Engineer Repair.
+            if (u.alive() && u.side == units::Side::Human)
+                if (const auto kind = game::treatment_of(u.type))
+                    bits |=
+                        ui::ingame::special_bit(*kind == units::OrderKind::Heal ? ui::ingame::SpecialCommand::Heal
+                                                                                : ui::ingame::SpecialCommand::Repair);
             for (const auto& [id, b] : special_unit_bits_)
                 if (id == u.id) bits |= b;
             if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
@@ -887,6 +898,9 @@ void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& l
         log::info("Sequenz gibt die Kamera frei, %s", freed ? "Eingabe frei" : "Skriptfahrt behält die Sperre");
     }
 }
+
+static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialCommand::Heal));
+static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
 
 void MissionSystems::set_view_locked(bool locked) {
     if (services_.set_input_enabled) (void)services_.set_input_enabled(!locked);

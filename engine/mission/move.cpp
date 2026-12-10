@@ -57,6 +57,7 @@
 
 #include "core/log.h"
 #include "core/text.h"
+#include "game/specialists.h"
 #include "nav/obstacles.h"
 #include "world/ground_height.h"
 
@@ -134,24 +135,6 @@ Neighbour nearest_neighbour(const game::units::UnitList& units, const Unit& u) {
         if (!best.unit || d < best.distance) best = {&o, d};
     });
     return best;
-}
-
-const char* order_name(OrderKind k) {
-    switch (k) {
-        case OrderKind::None:
-            return "None";
-        case OrderKind::Move:
-            return "Move";
-        case OrderKind::Attack:
-            return "Attack";
-        case OrderKind::Stop:
-            return "Stop";
-        case OrderKind::Hold:
-            return "Hold";
-        case OrderKind::Follow:
-            return "Follow";
-    }
-    return "?";
 }
 
 const char* steer_name(nav::Steer s) {
@@ -468,17 +451,21 @@ void MovementSystem::start_move(Unit& u, UnitMove& m, vec3 target, vec3 facing) 
 
 bool MovementSystem::approaches(const Unit& u) const {
     return range_fn_ && u.kind == UnitKind::Soldier && u.side == game::units::Side::Human &&
-           u.order.kind == OrderKind::Attack && u.order.target != game::units::kNoUnit;
+           (u.order.kind == OrderKind::Attack || game::units::is_treatment(u.order.kind)) &&
+           u.order.target != game::units::kNoUnit;
 }
 
 void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick) {
     const Unit* t = units.find(u.order.target);
-    const float range = range_fn_(u);
+    const bool treat = game::units::is_treatment(u.order.kind);
+    const float range = treat ? game::kTreatRange : range_fn_(u);
     if (!t || !t->alive() || !(range > 0.0f)) {
         m.active = false;  // die Waffen verwerfen den Auftrag
         return;
     }
-    if (plane_dist_sq(t->position, u.position) <= range * range) {
+    // Behandeln verlangt wie dist2_less_4230e0 weniger als die Reichweite, Angreifen höchstens sie.
+    const float d2 = plane_dist_sq(t->position, u.position);
+    if (treat ? d2 < range * range : d2 <= range * range) {
         if (m.active) {
             m.active = false;  // in Reichweite: ausrollen, Auftrag bleibt (die Waffen feuern)
             m.route = nav::Route{};
@@ -544,7 +531,7 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             }
             return;
         }
-        if (!changed && m.kind == OrderKind::Attack && approaches(u)) {
+        if (!changed && (m.kind == OrderKind::Attack || game::units::is_treatment(m.kind)) && approaches(u)) {
             approach_target(u, m, units, tick);
             return;
         }
@@ -578,6 +565,8 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
                 }
                 break;
             }
+            case OrderKind::Heal:
+            case OrderKind::Repair:
             case OrderKind::Attack:
                 if (approaches(u)) {
                     m.active = false;
@@ -1171,7 +1160,7 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         ++shown;
         char buf[512];
         int len = std::snprintf(buf, sizeof buf, "einheit %u \"%s\": auftrag %s #%u", u.id, u.label.c_str(),
-                                order_name(u.order.kind), u.order.serial);
+                                game::units::order_kind_name(u.order.kind), u.order.serial);
         const auto add = [&](const char* fmt, auto... v) {
             if (len >= 0 && static_cast<size_t>(len) < sizeof buf)
                 len += std::snprintf(buf + len, sizeof buf - static_cast<size_t>(len), fmt, v...);

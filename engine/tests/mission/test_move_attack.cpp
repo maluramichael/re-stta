@@ -141,3 +141,19 @@ TEST("mission: Befehl Waffe wechseln setzt die Waffe in der Hand, nur auf belegt
     CHECK_EQ(apply_command(units, c, serial), 0);
     CHECK_EQ(units.find(id)->active_weapon, 1);
 }
+
+TEST("mission: Heilen führt den Sanitäter auf weniger als 5 m an das Ziel") {
+    World w;
+    const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));
+    const UnitId t = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {30.0f, 0.0f, 0.0f}));
+    w.ms.set_attack_range_source([](const Unit&) { return 28.0f; });
+    Unit& u = *w.units.find(s);
+    u.order.kind = OrderKind::Heal;
+    u.order.target = t;
+    u.order.serial = 1;
+    w.step(30 * 12);
+    const float d = game::units::distance_xy(w.units.find(s)->position, w.units.find(t)->position);
+    CHECK(d < 5.0f);
+    CHECK(d > 2.0f);  // bleibt davor stehen
+    CHECK(w.units.find(s)->order.kind == OrderKind::Heal);
+}

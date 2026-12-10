@@ -83,6 +83,7 @@ enum SoldierAnimSlot : int {
     kSlotRelaxedLookAround = 0x1a,  // relaxedlkarnd, zweiter Ersatz (0x423010: Gruppe + 26)
     kSlotCelebrate = 0x21,          // celebrate (CELEBRATE)
     kSlotCommunicate = 0x24,        // communicate (COMMUNICATE)
+    kSlotMedicHeal = 0x25,          // medicheal (Zustände 0x12, 0x13 in 0x4213a0)
 };
 
 // Die 210 Namen der Liste 0x561884 in Reihenfolge (Index = Gruppe · 70 + Versatz).

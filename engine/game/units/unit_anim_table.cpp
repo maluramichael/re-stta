@@ -409,6 +409,9 @@ AnimChoice soldier_anim(UnitAnim anim, Behaviour behaviour, int group, float spe
         case UnitAnim::Special:
             slot = kSlotCommunicate;  // COMMUNICATE (0x421a3f), vermutet als Sonderanimation
             break;
+        case UnitAnim::Treat:
+            slot = kSlotMedicHeal;  // Zustände 0x12 (Reparatur) und 0x13 (Heilen) in 0x4213a0
+            break;
     }
     int index = group * kSoldierAnimsPerGroup + slot;
     if (has && !has(kSoldierNames[static_cast<size_t>(index)])) {
@@ -471,6 +474,7 @@ AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
             c.mode = anim::EndMode::Hold;  // Kanalflags 9 (Warrior 0x45062f, Arbeiter 0x45177d)
             c.start_at_end = anim == UnitAnim::Dead;
             break;
+        case UnitAnim::Treat:  // nur Soldaten
         case UnitAnim::Special:
             slot = first_of(names, {"communicate", "erupt"});
             c.mode = anim::EndMode::Hold;
@@ -538,6 +542,8 @@ std::string_view unit_anim_name(UnitAnim anim) {
             return "Dead";
         case UnitAnim::Special:
             return "Special";
+        case UnitAnim::Treat:
+            return "Treat";
     }
     return "?";
 }

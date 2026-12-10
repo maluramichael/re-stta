@@ -71,7 +71,37 @@ enum class OrderKind : uint8_t {
     Stop,    // anhalten, Befehl verwerfen ("Stop pressed", C1M1A)
     Hold,    // stehen bleiben, nur zurückschießen
     Follow,  // target folgen
+    Heal,    // target heilen (Sanitäter, game/specialists.h)
+    Repair,  // Panzerung von target reparieren (Combat Engineer)
 };
+
+// Befehle, bei denen die Einheit an target herangeht und es behandelt.
+constexpr bool is_treatment(OrderKind k) {
+    return k == OrderKind::Heal || k == OrderKind::Repair;
+}
+
+// Name für Log-Zeilen.
+constexpr const char* order_kind_name(OrderKind k) {
+    switch (k) {
+        case OrderKind::None:
+            return "None";
+        case OrderKind::Move:
+            return "Move";
+        case OrderKind::Attack:
+            return "Attack";
+        case OrderKind::Stop:
+            return "Stop";
+        case OrderKind::Hold:
+            return "Hold";
+        case OrderKind::Follow:
+            return "Follow";
+        case OrderKind::Heal:
+            return "Heal";
+        case OrderKind::Repair:
+            return "Repair";
+    }
+    return "?";
+}
 
 struct UnitOrder {
     OrderKind kind = OrderKind::None;
@@ -83,7 +113,7 @@ struct UnitOrder {
 };
 
 // Was die Logik zeigen will; das Zeichnen wählt dazu die Animation des Modells (game/units/unit_draw).
-enum class UnitAnim : uint8_t { Idle, Walk, Run, Fire, Hit, Die, Dead, Special };
+enum class UnitAnim : uint8_t { Idle, Walk, Run, Fire, Hit, Die, Dead, Special, Treat };
 
 // Waffenplatz. Die Waffenwerte setzt game::WeaponSystem beim Ausrüsten (Paket w6-waffen); KI und HUD lesen nur.
 struct WeaponState {

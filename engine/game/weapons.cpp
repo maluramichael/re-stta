@@ -656,6 +656,8 @@ void WeaponSystem::tick_pop_targets(UnitList& units, EventQueue& events, float d
 // Zielwahl und Feuern
 
 std::optional<UnitId> WeaponSystem::fixed_target(UnitList& units, Unit& u) const {
+    // Heilen und Reparatur ersetzen die Zielsuche (Befehle 0xe und 0xf in unit_command_update_424f70).
+    if (game::units::is_treatment(u.order.kind)) return kNoUnit;
     if (u.order.kind == OrderKind::Attack) {
         if (u.order.target == kNoUnit) return kNoUnit;  // ABWEICHUNG: Angriff auf den Boden ist nicht umgesetzt
         Unit* t = units.find(u.order.target);

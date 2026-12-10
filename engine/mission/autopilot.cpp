@@ -7,6 +7,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/specialists.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
 #include "mission/units.h"
@@ -134,7 +135,7 @@ std::optional<int> formation_number(const debug::Args& args, size_t i) {
 constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
-    "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL";
+    "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL";
 
 }  // namespace
 
@@ -430,10 +431,43 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         out.print("befehl: waffe %d", *n);
     } else if (files::iequals(verb, "use")) {
         return use(args, out);
+    } else if (files::iequals(verb, "heal") || files::iequals(verb, "repair")) {
+        return treat(args, out);
     } else {
         return usage();
     }
     issue(cmd, out);
+    return debug::Outcome::done();
+}
+
+// Sonderbefehl Heilen bzw. Reparatur wie Taste H und Klick auf die Figur: dasselbe Ereignis wie vom HUD, die
+// Wirkung entscheidet game::SpecialistSystem.
+debug::Outcome Autopilot::treat(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 2) return debug::Outcome::failed(kOrderUsage);
+    const bool heal = files::iequals(args[0], "heal");
+    const units::OrderKind kind = heal ? units::OrderKind::Heal : units::OrderKind::Repair;
+    std::string why;
+    const Result<UnitId> id = target(args[1], why);
+    if (!id) return debug::Outcome::failed("order " + args[0] + ": " + id.error());
+    if (locked(out)) return debug::Outcome::done();
+    int n = 0;
+    for (const UnitId s : units_.selected()) {
+        const Unit* u = units_.find(s);
+        if (u && u->alive() && u->side == units::Side::Human && !u->has(units::UnitScripted) &&
+            game::treatment_of(u->type) == kind)
+            ++n;
+    }
+    if (n > 0 && *id != units::kNoUnit) {
+        game::GameEvent e;
+        e.kind = game::EventKind::SpecialCommand;
+        e.other = *id;
+        e.a = heal ? game::kSpecialHeal : game::kSpecialRepair;
+        e.b = 1;
+        events_.push(std::move(e));
+    }
+    out.line(heal ? "befehl: heilen" : "befehl: reparieren");
+    out.line("ziel: " + (*id == units::kNoUnit ? "- (" + why + ")" : std::to_string(*id)));
+    out.print("einheiten: %d", *id == units::kNoUnit ? 0 : n);
     return debug::Outcome::done();
 }
 

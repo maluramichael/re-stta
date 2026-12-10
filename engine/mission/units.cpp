@@ -596,6 +596,10 @@ std::string_view order_name(game::units::OrderKind kind) {
             return "halten";
         case game::units::OrderKind::Follow:
             return "folgen";
+        case game::units::OrderKind::Heal:
+            return "heilen";
+        case game::units::OrderKind::Repair:
+            return "reparieren";
     }
     return "?";
 }
@@ -675,6 +679,8 @@ std::string_view anim_name(game::units::UnitAnim a) {
             return "dead";
         case game::units::UnitAnim::Special:
             return "special";
+        case game::units::UnitAnim::Treat:
+            return "treat";
     }
     return "?";
 }

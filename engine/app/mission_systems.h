@@ -36,6 +36,7 @@
 #include "core/debug_commands.h"
 #include "core/files.h"
 #include "game/projectiles.h"
+#include "game/specialists.h"
 #include "game/units/attr_table.h"
 #include "game/units/soldier.h"
 #include "game/units/type_catalog.h"
@@ -164,6 +165,7 @@ private:
     std::unique_ptr<mission::MovementSystem> movement_;
     std::unique_ptr<game::ProjectileSystem> projectiles_;
     std::unique_ptr<game::WeaponSystem> weapons_;
+    std::unique_ptr<game::SpecialistSystem> specialists_;
     std::unique_ptr<ai::BugAi> bug_ai_;
     std::unique_ptr<mission::Bugholes> bugholes_;
     std::unique_ptr<mission::MissionController> controller_;

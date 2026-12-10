@@ -1636,3 +1636,15 @@ Das Original führt je Einheit einen Block aus 8 Zählern (+0x158), den die Nach
 - Fang (`entry_d9_message_4526a0`, Nachricht 0x428, gesendet bei der Anforderung der Rückholung): ein Gefangener und 40 oder 20 Erfahrung nach `id_value_453770`, einmal je Netz.
 - ABWEICHUNG: Gutschrift nur für Opfer der Partei Computer, wie die Zählung der Abschüsse.
 - Nicht nachgebaut: die festen Erfahrungsbeträge über `send_235_field_cc_4f0c50` (Aufrufer 0x4c45f0: 100, 0x45ee40: 25, 0x418ed0), weitere Sender (0x450da0, 0x4a98f0) und die Übergabe des Blocks beim Ersetzen einer Einheit (0x4201d0). Auch die Umleitung eines Schützen vom Typ 0xc2 auf dessen Besitzer (0x42df10) fehlt.
+
+## Heilen und Reparatur (#3251)
+
+Nvidia-Stand. Belegt:
+
+- Angebot: `slot_flags_collect_4acf70` bildet je Typ die Maske +0xdc4 (Bit = Index des Sonderbefehls). Sanitäter (Typ 120/121) `0x81` (Heal, Medevac), Combat Engineer (116/117) `0x242` (Repair, LayMines, DetonateMines).
+- Befehl: Klick im Zeigermodus 9 bzw. 10 schickt `0x270` bzw. `0x271` (`rect_click_apply_47f4d0`). `entry_c8_message_413930` (Klasse 200, nur Typ 120/121) legt den Auftrag `0xe` an, `entry_d5_message_40b930` (Klasse 213) den Auftrag `0xf`, beide mit Reichweite 5.0. Ziele ohne Bedarf nimmt `list_1f0_add_if_42c9c0` nicht an; weitere Ziele hängen sich während der Behandlung an die Liste +0x1f0.
+- Wirkung (`unit_command_update_424f70`): bis auf unter 5 m in der Ebene (`0x4230e0`) herangehen, zum Ziel drehen, Gesundheit +0x84 um 10 je Sekunde (`0x55c3ec`, `0x4231c0`) bzw. Panzerung +0x80 um 5 je Sekunde (`0x55c344`, `0x423120`) bis zum Höchstwert, dann das nächste Ziel. Verbraucht wird nichts. Beide Zustände (`0x13`, `0x12`) zeigen Animation 37 `medicheal` (`unit_anim_state_update_4213a0`).
+
+Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest `SpecialCommand` mit Heal oder Repair und gibt den Auftrag an die passenden Einheiten der Auswahl (dass `send_125_49ab80` an die ganze Auswahl geht, ist **vermutet**). Das Herangehen macht `MovementSystem`, während der Behandlung schießt die Einheit nicht. HUD-Angebot je Typ in `MissionSystems`, ohne Route `order heal ZIEL` und `order repair ZIEL`. Nur eigene Soldaten und Fahrzeuge sind Ziele (**vermutet**, Zeiger `healno`).
+
+Nicht gebaut: Medevac und Minen (nicht angeboten), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).

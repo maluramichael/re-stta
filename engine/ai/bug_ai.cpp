@@ -40,24 +40,6 @@ bool countdown(uint32_t& left, uint32_t elapsed, uint32_t period) {
     return true;
 }
 
-const char* order_name(OrderKind k) {
-    switch (k) {
-        case OrderKind::None:
-            return "None";
-        case OrderKind::Move:
-            return "Move";
-        case OrderKind::Attack:
-            return "Attack";
-        case OrderKind::Stop:
-            return "Stop";
-        case OrderKind::Hold:
-            return "Hold";
-        case OrderKind::Follow:
-            return "Follow";
-    }
-    return "?";
-}
-
 }  // namespace
 
 const char* bug_ai_state_name(BugAiState s) {
@@ -373,7 +355,7 @@ void BugAi::debug_lines(debug::Output& out) const {
             line, sizeof line, "bug: id=%u typ=%d ki=%s ziel=%u abstand=%.2f halten=%.2f auftrag=%s aufträge=%u",
             static_cast<unsigned>(id), u ? static_cast<int>(u->type) : -1, bug_ai_state_name(b.state),
             static_cast<unsigned>(b.target), static_cast<double>(b.target_dist), static_cast<double>(b.retain),
-            u ? order_name(u->order.kind) : "-", static_cast<unsigned>(b.orders));
+            u ? game::units::order_kind_name(u->order.kind) : "-", static_cast<unsigned>(b.orders));
         std::string s = line;
         if (b.alarm != kNoUnit) s += " vergeltung=" + std::to_string(b.alarm);
         if (b.configured) {

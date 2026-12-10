@@ -162,6 +162,11 @@ Vitals ProjectileSystem::vitals(const Unit& u) const {
     return v;
 }
 
+void ProjectileSystem::set_armor(const Unit& u, float armor) {
+    const float max = vitals(u).armor_max;  // legt den Eintrag an
+    armor_[u.id] = std::min(armor, max);
+}
+
 DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events, TypeId source_type, UnitId shooter,
                                             vec3 source_position, Unit& target, float distance, vec3 at, vec3 dir,
                                             float frame_seconds, uint64_t tick) {

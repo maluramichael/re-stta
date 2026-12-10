@@ -478,3 +478,16 @@ TEST("mission: autopilot waitcmd wartet auf die Ausgabe und läuft ab") {
     CHECK(never.step(err) == debug::Runner::State::Failed);
     CHECK(debug::any_line_contains(err.lines(), "Zeitüberschreitung"));
 }
+
+TEST("mission: autopilot heal und repair melden SpecialCommand für den passenden Spezialisten") {
+    World w;
+    w.unit(2).type = 120;  // Sanitäter
+    CHECK(w.call("select unit:2"));
+    CHECK(w.call("order heal unit:1"));
+    CHECK(w.said("einheiten: 1"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
+    CHECK(w.call("order repair unit:1"));  // kein Combat Engineer in der Auswahl
+    CHECK(w.said("einheiten: 0"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
+    CHECK(!w.call("order heal"));
+}

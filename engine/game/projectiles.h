@@ -197,6 +197,8 @@ public:
     CombatValues values_of(const units::Unit& u) const;
     // Panzerung und Gesundheit (Panzerung aus der eigenen Tabelle, beim ersten Zugriff aus values_of).
     units::Vitals vitals(const units::Unit& u) const;
+    // Panzerung setzen (Reparatur, game/specialists.h), höchstens der Wert beim Anlegen.
+    void set_armor(const units::Unit& u, float armor);
 
     // Schaden eines Treffers von Quelle src (Waffe oder Geschoss, Attributsatz) mit Abstand distance zum
     // Explosionszentrum (Sofortschüsse 0) auf target. shooter ist der Träger (Ereignisse, killer). frame_seconds wie
