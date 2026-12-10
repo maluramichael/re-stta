@@ -1,4 +1,4 @@
-# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Saat 1, #3251): Rückweg über Tor 2 im Gefecht, der
+# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Saat 1, #3251): Rückweg über SS12, SS2 und B2 im Gefecht, der
 # Leutnant lebt (26 von 139), 91 und 92 sind tot, der Zug hängt bei (370, 347) an der Brücke B2 am Tanker 172, der
 # Leutnant ist Soldat 90 nach (507, 250) gefolgt. Ruf nicht frei, das Skript endet dort mit "waitfor ui command_14".
 # Siehe docs/engine.md, "Haupttor, Wandtest mit Kostenklasse, Marsch und Rückweg".
