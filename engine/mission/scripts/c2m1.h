@@ -154,6 +154,8 @@ private:
     void door_done(ScriptHost& host, int i, bool open);            // 0x921
     void door_destroyed(ScriptHost& host, int i);                  // 0x23e
     void set_wall(ScriptHost& host, int i, bool target);           // Flag 0x400000 der Torwand
+    static void block_main_link(ScriptHost& host, bool blocked);   // Kante des Haupttors (0x23d)
+    static void cost_class(ScriptHost& host, game::units::UnitId unit, int32_t cls);  // Nachricht 0x20
     void mound_destroyed(ScriptHost& host, int index, vec3 pos);
     void enter_ss3_state(ScriptHost& host);           // Zustand 2
     void second_wave(ScriptHost& host, int variant);  // c2_computer_setup_4ceb50

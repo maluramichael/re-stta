@@ -134,6 +134,14 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     CHECK(g.script.door(0).state == C2Door::State::Closed);
     g.node("SS3", g.script.bishop());
     CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitScripted));
+    const auto cost = [&](int cls) {
+        return std::count_if(g.others.begin(), g.others.end(), [&](const GameEvent& e) {
+            return e.kind == EventKind::UnitControl && e.unit == g.script.bishop() &&
+                   e.a == game::kUnitControlCostClass && e.b == cls;
+        });
+    };
+    g.collect();
+    CHECK_EQ(cost(4), 1);  // Kanten durchs Haupttor haben Klasse 4
     CHECK(g.host.units().find(g.script.wall(0))->has(game::units::UnitHidden));
     CHECK(!g.host.units().find(g.script.wall(1))->has(game::units::UnitHidden));
     g.seconds(kC2DoorSeconds);
@@ -356,7 +364,7 @@ TEST("mission: C2M1 Knoten im Wegnetz von c2m1, Auslöser an den Sprechpunkten")
     for (const nav::LinkIndex l : mesh.node(d1).links) CHECK(mesh.link(l).blocked());
 }
 
-TEST("mission: C2M1 Tor 1 öffnet und sperrt die Kanten im Wegnetz von c2m1") {
+TEST("mission: C2M1 Tor 1 und Haupttor geben die Kanten im Wegnetz von c2m1 frei und sperren sie") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     nav::NavMesh mesh = load_mesh(dir, "c2m1");
@@ -380,4 +388,13 @@ TEST("mission: C2M1 Tor 1 öffnet und sperrt die Kanten im Wegnetz von c2m1") {
     CHECK(all_blocked(false));
     g.signal(kSignalC2m1DoorUse, 1);  // schließen sperrt sofort (0x922)
     CHECK(all_blocked(true));
+    // Haupttor: Kante SS3-D, frei erst am Ende des Öffnens, das Schließen an BASE sperrt sofort.
+    const nav::LinkIndex main = mesh.link_between(mesh.find_by_note("SS3"), mesh.find_by_note("D"));
+    REQUIRE(main != nav::kNoIndex);
+    g.node("SS3", g.script.bishop());
+    CHECK(mesh.link(main).blocked());
+    g.seconds(kC2DoorSeconds);
+    CHECK(!mesh.link(main).blocked());
+    g.node("BASE", g.script.bishop());
+    CHECK(mesh.link(main).blocked());
 }

@@ -13,6 +13,7 @@
 
 #include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/scripts.h"
+#include "nav/nav_mesh.h"
 
 #include <cstdio>
 
@@ -157,6 +158,8 @@ void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
                 u->flags |= kBishopOutOfTeam;
             }
             halt(host, bishop_);
+            // 0x4cc63a: Steuerblock 0x20 mit 4 an den Beweger, die Kanten durch das Haupttor haben Klasse 4.
+            cost_class(host, bishop_, 4);
             door_command(host, 0, true);
             for (int i = 0; i < 3; ++i) {
                 const C2Door::State s = doors_[static_cast<size_t>(i + 1)].state;
@@ -170,6 +173,7 @@ void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
                 u->flags |= game::units::UnitStrikeTeam;
             }
             halt(host, bishop_);
+            cost_class(host, bishop_, 1);  // 0x4cc88d
         }
     } else if (is(note, "BASE")) {
         if (!bishop || base_) return;
@@ -183,6 +187,16 @@ void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         signal(host, kSignalC2m1Unit, {0, 0x31b, tankers_[one ? 1 : 0]});
         bugs_move(host, "SS3", 300.0f);  // grid_visit_radius300_4cfe60 (0x32c)
     }
+}
+
+// Höchste Kostenklasse der Wegsuche für eine Einheit (UnitControl wie c1m7).
+void C2m1Script::cost_class(ScriptHost& host, UnitId unit, int32_t cls) {
+    GameEvent e;
+    e.kind = game::EventKind::UnitControl;
+    e.unit = unit;
+    e.a = game::kUnitControlCostClass;
+    e.b = cls;
+    host.events().push(std::move(e));
 }
 
 // ---------------------------------------------------------------- Türen
@@ -199,13 +213,29 @@ void C2m1Script::door_command(ScriptHost& host, int i, bool open) {
     if (Unit* u = door_unit(host, i)) u->set_anim(open ? UnitAnim::Special : UnitAnim::Idle, host.events().tick());
     const vec3 pos = i == 0 ? c2m1_values().main_door : c2m1_values().doors[static_cast<size_t>(i - 1)];
     signal(host, kSignalC2m1Door, {i, open ? 0x23b : 0x23c, kNoUnit, pos});
-    if (!open && i > 0)  // 0x922 beim Beginn des Schließens
+    if (open) return;  // Schließen sperrt sofort (0x46f3c0, 0x922), Öffnen erst am Ende der Animation
+    if (i == 0)
+        block_main_link(host, !open);
+    else
         for (const std::string_view n : kDoorNodes[static_cast<size_t>(i - 1)]) block_node(host, n, true);
+}
+
+// SSC2M1INIT (0x509190) gibt dem Haupttor per 0x23d die Kante zwischen den Knoten "SS3" und "D"
+// (door_d_dispatch_14_5031b0); in der Datei ist sie gesperrt, das Ende des Öffnens gibt sie frei (0x46f500).
+void C2m1Script::block_main_link(ScriptHost& host, bool blocked) {
+    nav::NavMesh* mesh = host.nav();
+    if (!mesh) return;
+    const nav::NodeIndex a = mesh->find_by_note("SS3");
+    const nav::NodeIndex b = mesh->find_by_note("D");
+    if (a == nav::kNoIndex || b == nav::kNoIndex) return;
+    const nav::LinkIndex l = mesh->link_between(a, b);
+    if (l != nav::kNoIndex) mesh->set_link_blocked(l, blocked);
 }
 
 // 0x921: Die Animation des Tors ist zu Ende (event_door_921_46f500).
 void C2m1Script::door_done(ScriptHost& host, int i, bool open) {
     if (i == 0) {
+        block_main_link(host, !open);
         if (!open && state_ == 4) main_closed_ = true;
         if (open && state_ == 4) move(host, bishop_, node(host, "SS3"));
         if (!open && state_ == 2) {
