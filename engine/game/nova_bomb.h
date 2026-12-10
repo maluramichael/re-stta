@@ -32,6 +32,7 @@
 #include "core/debug_commands.h"
 #include "core/math.h"
 #include "game/events.h"
+#include "game/units/soldier.h"
 #include "game/units/unit.h"
 
 #include <cstdint>
@@ -69,6 +70,17 @@ inline int nova_bombs_carried(const units::Unit& u) {
 inline bool nova_bomb_in_hand(const units::Unit& u) {
     return u.active_weapon >= 0 && u.active_weapon < units::kWeaponSlots &&
            u.weapons[static_cast<size_t>(u.active_weapon)].type == kNovaBombType;
+}
+
+// Waffenplätze der Laufzeiteinheit eines Soldaten: Plätze 0 und 1 seiner Ausrüstung. Die Einheit hat keine
+// Technikplätze, darum kommt eine Nova-Bombe aus Platz 2 oder 3 in einen Waffenplatz, den leeren ersten, sonst den
+// zweiten (ABWEICHUNG: im Original bleiben beide Waffen). Zwei Bomben eines Soldaten werden ein Platz; die fehlenden
+// ergänzt C3M7 beim Create.
+inline std::array<units::TypeId, 2> runtime_weapons(const units::Soldier& s) {
+    std::array<units::TypeId, 2> w{s.equipment[0], s.equipment[1]};
+    if (s.equipment[2] == kNovaBombType || s.equipment[3] == kNovaBombType)
+        w[w[0] == units::kNoType ? 0 : 1] = kNovaBombType;
+    return w;
 }
 
 // Ein Treffer der Explosion, Argumente für fn_4a5280.

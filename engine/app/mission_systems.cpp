@@ -3,6 +3,9 @@
 
 #include "app/debug_console.h"
 #include "core/log.h"
+#include "game/campaign.h"
+#include "game/nova_bomb.h"
+#include "game/units/platoon_presets.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/c1m4.h"
@@ -11,6 +14,7 @@
 #include "nav/nav_file.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
+#include "ui/frontend/frontend_table.h"
 #include "ui/ingame/hud_table.h"
 #include "world/sse_file.h"
 
@@ -461,13 +465,13 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     mission::SpawnContext& ctx = *spawn_ctx_;
     if (const auto& p = scene_.platoon()) {
         soldiers_ = units::soldiers_from_platoon(p->file, catalog_, diag);
+        equip_mandatory(p->file, diag);
         ctx.platoon = soldiers_;
     }
     ctx.diag = diag;
     const int team = mission::spawn_strike_team(rt_.units, ctx, &report_);
     ctx.diag = nullptr;
     rt_.units.for_each([&](units::Unit& u) { equip(u); });
-    equip_mandatory();
     log::info("Strike-Team %s: %d Einheiten, Einheiten gesamt %zu", scene_.map_name().c_str(), team, rt_.units.size());
     // Debug "start" (w7-einsatzstart); das Absetzen folgt nach Create (load_script).
     start_dbg_ = std::make_unique<mission::StartDebug>(rt_.units, nav_ ? &*nav_ : nullptr, scene_.map_name());
@@ -636,43 +640,23 @@ void MissionSystems::after_landing(const mission::StartLanding& landing, const c
     if (world::GameCamera* cam = scene_.camera()) cam->set_members(mission::camera_members(rt_.units));
 }
 
-// Pflichtausrüstung (missions/<level>/interface.txt [mandatory], briefing_read_mandatory_52b7a0). Im Original wählt der
-// Spieler sie im Ausrüstungsbildschirm; der Einsatz C1M1C endet sonst im ersten Bild (Typ 186/187 auf den Plätzen 0
-// bis 5, Bericht w7-skripte-training). ABWEICHUNG (Entscheidung 13.23, vom Orchestrator gesetzt, Bestätigung
-// offen): Trägt kein Mitglied des Strike-Teams eine Pflichtwaffe, legt die Engine sie beim Einsatzstart an, je Typ
-// einem Soldaten der Reihe nach in den zweiten Waffenplatz, reichen die Soldaten nicht, in den ersten.
-void MissionSystems::equip_mandatory() {
-    if (!weapons_ || !services_.files) return;
+// Pflicht aus missions/<level>/interface.txt [mandatory] (briefing_read_mandatory_52b7a0). In der Kampagne stellt das
+// Platoon Setup sie sicher (LaunchTeam), dann ändert sich hier nichts; nur Direktstarts mit Vorlage ergänzen sie nach
+// den Regeln von AutoSelect (game::complete_mandatory). C1M1C endete sonst im ersten Bild.
+void MissionSystems::equip_mandatory(const game_data::PlatoonFile& platoon, Diagnostics* diag) {
+    if (!attr_ || !services_.files) return;
     auto mi = game_data::load_mission_interface(*services_.files, scene_.map_name());
     if (!mi || mi->mandatory.empty()) return;
-    std::vector<units::Unit*> team;
-    rt_.units.for_each([&](units::Unit& u) {
-        if (u.alive() && u.has(units::UnitStrikeTeam)) team.push_back(&u);
-    });
-    std::sort(team.begin(), team.end(),
-              [](const units::Unit* a, const units::Unit* b) { return a->platoon_slot < b->platoon_slot; });
-    if (team.empty()) return;
-    size_t next = 0;
-    // Gefangene Bugs zählen für das Ziel, darum zuerst die Fanggeräte (Typen der letzten Zeilen zuerst).
-    for (auto it = mi->mandatory.rbegin(); it != mi->mandatory.rend(); ++it) {
-        const auto type = catalog_.index_of(it->type);
-        if (!type) continue;
-        const auto t = static_cast<units::TypeId>(*type);
-        bool carried = false;
-        for (const units::Unit* u : team)
-            for (const auto& w : u->weapons)
-                if (w.type == t) carried = true;
-        if (carried) continue;
-        const size_t round = next / team.size();
-        if (round >= 2) break;
-        units::Unit& u = *team[next % team.size()];
-        ++next;
-        std::array<units::TypeId, 2> pair{u.weapons[0].type, u.weapons[1].type};
-        pair[round == 0 ? 1 : 0] = t;
-        const int n = weapons_->equip(u, std::span<const units::TypeId>(pair.data(), 2));
-        log::info("Pflichtausrüstung %s: %s an Einheit %u (Platz %d, Waffenplatz %d), %d Waffen",
-                  scene_.map_name().c_str(), it->type.c_str(), u.id, u.platoon_slot, round == 0 ? 1 : 0, n);
-    }
+    const game_data::InterfaceTable it = game_data::resolve_mission_interface(*mi, catalog_);
+    const units::LoadoutCatalog items = units::loadout_catalog(units::type_table());
+    const units::LoadoutContext loadout{*attr_, items, {}};
+    const units::PlatoonUpgrades upgrades = game::platoon_upgrades(platoon, catalog_);
+    const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit(scene_.map_name());
+    const game::TeamContext team{loadout, it, upgrades, lim ? lim->max_units : game::kStrikeRankSlots,
+                                 lim ? lim->leader_94 : game::kStrikeLeaderSlots};
+    if (game::complete_mandatory(soldiers_, team, diag))
+        log::info("Pflichtausrüstung %s: ohne Platoon Setup nach den Regeln von AutoSelect ergänzt",
+                  scene_.map_name().c_str());
 }
 
 void MissionSystems::connect_presentation() {
@@ -724,7 +708,8 @@ void MissionSystems::equip(units::Unit& u) {
         // (Typ 203) in der Ausrüstung: NumHarnessClips (vermutet, w6-waffen).
         const units::Soldier& s = *soldiers_[u.platoon_slot];
         const bool harness = std::find(s.equipment.begin(), s.equipment.end(), units::TypeId{203}) != s.equipment.end();
-        if (weapons_->equip(u, std::span<const units::TypeId>(s.equipment.data(), 2), harness) > 0) return;
+        const std::array<units::TypeId, 2> carried = game::runtime_weapons(s);
+        if (weapons_->equip(u, std::span<const units::TypeId>(carried), harness) > 0) return;
     }
     (void)weapons_->equip(u);
 }

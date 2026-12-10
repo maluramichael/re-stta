@@ -25,9 +25,10 @@
 // nur die unbenutzten (13.5).
 //
 // Bomben: Das Original zählt Gegenstände; der Einsatz verlangt 6 (missions/c3m7/interface.txt [mandatory]), also sind
-// beim Start mindestens 6 im Trupp. ABWEICHUNG: Die Engine rüstet die Pflicht als einen Waffenplatz ohne Vorrat aus
-// (13.23, ein Gegenstand). Hat beim Create kein Bombenplatz einen Vorrat und sind es weniger als 6, bekommt der erste
-// Träger die fehlenden dazu (Marke nova_bomb_stock an game/nova_bomb). Plätze mit Vorrat gelten, wie sie sind.
+// beim Start mindestens 6 im Trupp. ABWEICHUNG: Die Laufzeiteinheit hat nur Waffenplätze, ein Träger führt dort
+// höchstens eine Bombe (game::runtime_weapons). Hat beim Create kein Bombenplatz einen Vorrat und sind es weniger als
+// 6, bekommt der erste Träger die fehlenden dazu (Marke nova_bomb_stock an game/nova_bomb). Plätze mit Vorrat gelten,
+// wie sie sind.
 //
 // Schnittstelle (13.27): SequenceStart/SequenceEnded/SequenceMessage 0x93a, RetrievalZone, UnitRetrieved, UnitKilled,
 // DropshipDone; eingehend NovaBomb mit b = gelegt (game/nova_bomb.h), ausgehend die Marke nova_bomb_hold (der Handler

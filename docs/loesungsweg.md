@@ -111,7 +111,7 @@ Jeder Einsatz trägt eine von drei Stufen, damit ein Unit-Test-Sieg nicht als sp
 
 Die Karten: #3851 Tore C2M1 und C2M3, #3852 Schneehügel C2M1, #3853 Transportsteine C3M2, #3854 Pflichtausrüstung, #3855 Erfahrungsübergabe, #3856 Consorts C3M4, #3857 Spezialistenbefehle, #3858 Waffenklassen, #3859 Konventionstest Skriptmarken. Zu ihnen `docs/anleitung-abgleich.md` Abschnitt 2.
 
-Zur Pflichtausrüstung (#3854): Im Original wählt der Spieler die Gegenstände aus der Liste `[mandatory]` im Ausrüstungsbildschirm. Die Engine legt sie beim Einsatzstart selbst an: je Zeile der Reihe nach auf den zweiten Waffenplatz der Plätze 36, 37, ... (bei nur einer Zeile immer auf den Leutnant), die Stückzahl wird ignoriert (`engine/app/mission_systems.cpp:632-668`). Wo das einen Einsatz ändert, steht es beim Einsatz.
+Zur Pflichtausrüstung (#3854): Im Original wählt der Spieler die Gegenstände aus der Liste `[mandatory]` im Ausrüstungsbildschirm. Die Engine ergänzt beim Einsatzstart nur, was dem Zug fehlt, mit den Regeln von AutoSelect (Stückzahl, Spezialisten, bei zu wenigen Trägern vorher auffüllen; `game::complete_mandatory`, `docs/engine.md`). Wo das einen Einsatz ändert, steht es beim Einsatz.
 
 ## 2. Training (optional)
 
@@ -152,7 +152,7 @@ Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe f�
 
 **Verluste.** Berührt ein Bug (näher als 3 m) die Spielfigur: verloren; ebenso, wenn kein Soldat der Zugplätze 0 bis 5 mehr ein Fanggewehr trägt, solange noch nichts abgeholt ist (`c1m1c.cpp:316-326`, `:435-443`). Andere berührte Soldaten scheiden nur aus (`:455-480`).
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c1m1c.cpp:303`, `:477`, `:495`), kein Lauf. #3854 trifft zu (das Fanggewehr verteilt `equip_mandatory`). **Nicht belegt:** wer die Rückholung von außen (0x935) auslöst.
+**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c1m1c.cpp:303`, `:477`, `:495`), kein Lauf. #3854 trifft zu (fehlt das Fanggewehr, ergänzt es die Engine). **Nicht belegt:** wer die Rückholung von außen (0x935) auslöst.
 
 ### C1M1D "Formations Drill"
 
@@ -339,7 +339,7 @@ Welt `mars`, Sektor 438, Skriptklasse 16.
 
 **Ziel.** Alle Ölbrände mit einem Combat Engineer löschen, Zivilisten retten, keine Nukes ("Summary of Objectives" 1 bis 3).
 
-**Pflichtausrüstung und Zug.** Pflicht: ein Combat Engineer (`TERRAN_COMBATENG 1`). Ausgeschlossen: Nuke, Plasma, Nova, MIST, Psychic. Team bis 12. Gegner: Chariot, Rhino, Tanker, Krieger, Arbeiter. Kartenhinweis: Die Engine zählt als Pionier jede Einheit vom Typ Combat Engineer oder mit einem solchen Typ in einem Waffenplatz (`engine/mission/scripts/c2m_helpers.cpp:39-43`); die Pflichtzeile landet in der Engine beim Leutnant (#3854), der dadurch der einzige Pionier ist (`tools/restta-scripts/c2m2-sieg.txt:5-6`).
+**Pflichtausrüstung und Zug.** Pflicht: ein Combat Engineer (`TERRAN_COMBATENG 1`). Ausgeschlossen: Nuke, Plasma, Nova, MIST, Psychic. Team bis 12. Gegner: Chariot, Rhino, Tanker, Krieger, Arbeiter. Kartenhinweis: Die Engine zählt als Pionier jede Einheit vom Typ Combat Engineer oder mit einem solchen Typ in einem Waffenplatz (`engine/mission/scripts/c2m_helpers.cpp:39-43`); den Pionier der Pflichtzeile stellt ein Soldat des Teams, nicht der Leutnant (`tools/restta-scripts/c2m2-sieg.txt`).
 
 **Weg** (Teilbericht, `engine/mission/scripts/c2m2.cpp`).
 1. Fünf Bohrtürme `REP1, REP2, REP4, REP3, REP5` reparieren: der Pionier am Knoten startet eine Reparatur von 10 s; eine Reihenfolge erzwingt das Skript nicht (`c2m2.cpp:92`, `:145-159`).
@@ -353,7 +353,7 @@ Welt `mars`, Sektor 438, Skriptklasse 16.
 
 **Spezialaktionen.** Reparatur: der Pionier am Knoten (keine Taste, die Engine setzt es selbst um); Rückholung Strg+R.
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m2.cpp:91`); der Probelauf repariert alle fünf Türme (Saaten 2, 3, 4), danach stirbt der Leutnant auf dem Weg durch die Löcher (`c2m2-sieg.txt:1-3`). Karten: #3854, #3859 (die Brandmarke hat keinen Leser). **Nicht belegt:** Schaden der Brandzone im Original.
+**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m2.cpp:91`); der Probelauf mit dem Leutnant als Pionier reparierte alle fünf Türme (Saaten 2, 3, 4) und verlor danach den Leutnant; mit eigenem Pionier ist nur der erste Turm nachgeprüft (Saat 2). Karten: #3859 (die Brandmarke hat keinen Leser). **Nicht belegt:** Schaden der Brandzone im Original.
 
 ### C2M3 "Hydra"
 
@@ -625,7 +625,7 @@ Welt `klendathu`, Sektor 231, Skriptklasse 28.
 
 **Pflichtausrüstung und Zug.**
 - Pflicht: **sechs Nova-Bomben** (bis 18 in `[tech]`); **keine Nuke** (beide Typen ausgeschlossen), kein Fanggewehr Typ 1. Zielsystem und Fernglas bis 6. Team bis 18 (bis 3 Spezialistenplätze, vermutet).
-- Ohne Reserve verliert jede Bombe, die weiter als 7,07 m vom Punkt gelegt wird, den Einsatz; mehr als sechs mitzunehmen ist möglich (Höchstzahl 18; ob die Ausrüstung das zulässt, ist nicht geprüft). Die Pflichtzeile verteilt die Engine dem Leutnant (#3854).
+- Ohne Reserve verliert jede Bombe, die weiter als 7,07 m vom Punkt gelegt wird, den Einsatz; mehr als sechs mitzunehmen ist möglich (Höchstzahl 18; ob die Ausrüstung das zulässt, ist nicht geprüft). Fehlende Pflichtstücke ergänzt die Engine beim Einsatzstart.
 - Gegner: 6 Brain Bugs, 25 Chamäleons, 6 Consorts, 27 Larven, 17 Royal Warriors, 5 Rhinos, 11 Zombies, 26 Löcher (`placement.txt`, `bh_*.txt`); sechs Depots.
 
 **Weg.**

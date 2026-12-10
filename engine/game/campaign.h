@@ -461,4 +461,11 @@ bool move_soldier(units::PlatoonSoldiers& soldiers, int from, int to, const Team
 inline constexpr std::string_view kCampaignDiagAutoSelect = "campaign.autoselect";
 void auto_select(units::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag = nullptr);
 
+// Für Einsätze, die ohne Platoon Setup beginnen. Das Original ergänzt beim Einsatzstart nichts: entry_limits_ok_529300
+// sperrt nur LaunchTeam (einziger Aufrufer entry_28_message_528870), autoselect_squad_521ae0 hängt nur am Knopf
+// AutoSelect (entry_2b_message_520b60). Fehlt dem Zug nichts aus [mandatory], bleibt er unverändert (false). Sonst
+// (ABWEICHUNG 13.23) die Schritte 3 bis 5 von auto_select ohne [tech]-Kürzung und Umsortieren; aufgefüllt (Schritt 1)
+// wird nur, wenn die Pflicht sonst nicht auf die Soldaten im Team passt.
+bool complete_mandatory(units::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag = nullptr);
+
 }  // namespace restta::game

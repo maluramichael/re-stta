@@ -135,7 +135,7 @@ private:
     // für Kamera, HUD, Ton und Zeichner.
     void land_from_table(const char* why);
     void after_landing(const mission::StartLanding& landing, const char* source);
-    void equip_mandatory();
+    void equip_mandatory(const game_data::PlatoonFile& platoon, Diagnostics* diag);
     void connect_presentation();
 
     EngineMissionScene& scene_;

@@ -1024,6 +1024,16 @@ void auto_mandatory_weapons(u::PlatoonSoldiers& soldiers, const TeamContext& ctx
     }
 }
 
+// Schritte 3 bis 5: nur die Pflicht aus [mandatory]; Flag 2 dient als Merker und wird je Schritt gelöscht.
+void auto_mandatory(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
+    auto_specialists(soldiers, ctx, diag);
+    clear_marks(soldiers);
+    auto_mandatory_tech(soldiers, ctx, diag);
+    clear_marks(soldiers);
+    auto_mandatory_weapons(soldiers, ctx, diag);
+    clear_marks(soldiers);
+}
+
 }  // namespace
 
 int worst_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
@@ -1102,13 +1112,24 @@ bool move_soldier(u::PlatoonSoldiers& soldiers, int from, int to, const TeamCont
 void auto_select(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
     auto_fill(soldiers, ctx);
     auto_trim_tech(soldiers, ctx);
-    auto_specialists(soldiers, ctx, diag);
-    clear_marks(soldiers);
-    auto_mandatory_tech(soldiers, ctx, diag);
-    clear_marks(soldiers);
-    auto_mandatory_weapons(soldiers, ctx, diag);
-    clear_marks(soldiers);
+    auto_mandatory(soldiers, ctx, diag);
     swap_best(soldiers);
+}
+
+bool complete_mandatory(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
+    const auto lacks = [&](const u::PlatoonSoldiers& s) {
+        return !check_launch(s, ctx.it, ctx.loadout.attr, ctx.max_units, ctx.max_leaders).missing.empty();
+    };
+    if (!lacks(soldiers)) return false;
+    u::PlatoonSoldiers team = soldiers;
+    auto_mandatory(team, ctx, nullptr);
+    if (lacks(team)) {  // zu wenige Träger im Team: erst auffüllen (Schritt 1)
+        team = soldiers;
+        auto_fill(team, ctx);
+        auto_mandatory(team, ctx, diag);
+    }
+    soldiers = team;
+    return true;
 }
 
 }  // namespace restta::game
