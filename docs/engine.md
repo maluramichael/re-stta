@@ -1647,4 +1647,6 @@ Nvidia-Stand. Belegt:
 
 Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest `SpecialCommand` mit Heal oder Repair und gibt den Auftrag an die passenden Einheiten der Auswahl (dass `send_125_49ab80` an die ganze Auswahl geht, ist **vermutet**). Das Herangehen macht `MovementSystem`, während der Behandlung schießt die Einheit nicht. HUD-Angebot je Typ in `MissionSystems`, ohne Route `order heal ZIEL` und `order repair ZIEL`. Nur eigene Soldaten und Fahrzeuge sind Ziele (**vermutet**, Zeiger `healno`).
 
+C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skript, sobald der Engineer den Knoten betritt (`0x913`, dann `0x272`; `c2m2.cpp`, `c2m4.cpp`), nicht über den Befehl Repair.
+
 Nicht gebaut: Medevac und Minen (nicht angeboten), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
