@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 
 namespace restta::app {
 
@@ -21,6 +22,14 @@ int step_for(const SettingKey& k) {
     const double span = k.max - k.min;
     if (span <= 100) return 1;
     return span <= 1000 ? 10 : 100;
+}
+
+// Grenzen der Tabelle sind double und reichen bis 4294967295 (unknown_38): ungekürzt gecastet wird daraus INT_MIN,
+// die Obergrenze läge dann unter der Untergrenze.
+int to_int(double v) {
+    constexpr double kLow = std::numeric_limits<int>::min();
+    constexpr double kHigh = std::numeric_limits<int>::max();
+    return static_cast<int>(std::clamp(v, kLow, kHigh));
 }
 
 std::optional<Nav> nav_for(platform::Key key) {
@@ -99,8 +108,8 @@ void InternalMenu::build_entries() {
                 break;
             case SettingKind::Int:
                 e.kind = Kind::Number;
-                e.min = static_cast<int>(k->min);
-                e.max = static_cast<int>(k->max);
+                e.min = to_int(k->min);
+                e.max = to_int(k->max);
                 e.step = step_for(*k);
                 e.def = std::clamp(std::atoi(std::string(k->def).c_str()), e.min, e.max);
                 break;

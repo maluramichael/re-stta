@@ -79,6 +79,8 @@ TEST("app: internes Menü hat nur bedienbare Einstellungen, Developer nur mit --
     CHECK_EQ(plain.entry_count(), dev.entry_count());
     plain.on_key(Key::F10);
     dev.on_key(Key::F10);
+    for (std::size_t t = 0; t < dev.menu().tabs().size(); ++t, dev.on_key(Key::Tab))
+        for (const menu::Entry* e : dev.menu().rows()) CHECK(e->min <= e->max);
     const auto plain_tabs = plain.menu().tabs();
     const auto dev_tabs = dev.menu().tabs();
     CHECK(std::find(plain_tabs.begin(), plain_tabs.end(), "Developer") == plain_tabs.end());
