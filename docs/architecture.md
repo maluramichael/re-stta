@@ -63,7 +63,7 @@ Folder name equals namespace (`restta::<module>`; `core` types are directly in `
 | `ai` | bug AI, formations | `core`, `nav`, `game`, `world` |
 | `mission` | level table, mission task, mission files, movement, bug holes, commands, sequences, retrieval, controller, mission scripts, autopilot, state hash | `core`, `input`, `game_data`, `game`, `nav`, `ai`, `world` |
 | `ui` | widgets, screens, front end (`ui/frontend`), HUD and gestures (`ui/ingame`), cursor, loading and movie screens | `core`, `assets`, `input`, `render/types.h`, `game_data`, `game`, `mission`, `video` |
-| `app` | command line, startup, main loop, wiring of all services, debug console, speed mode, replay, display control, internal menu (F10, `app/internal_menu.*` on `common/include/re/menu.h`: one row per setting of `config::setting_keys()`, never open in background, script, record or replay runs) | everything |
+| `app` | command line, startup, main loop, wiring of all services, debug console, speed mode, replay, display control, internal menu (F10, `app/internal_menu.*` on `re/menu.h` from anvil: one row per setting of `config::setting_keys()`, never open in background, script, record or replay runs) | everything |
 
 Programs and CMake targets (`engine/CMakeLists.txt`):
 
@@ -149,8 +149,9 @@ focus, for test runs on a machine in use.
 
 ## Shared code
 
-`common/` is an embedded copy of the headers shared by all reconstruction projects (integer scaling, background mode,
-memory limit for tests). It is updated with `tools/sync-common.ps1` and never edited here.
+The headers shared by all reconstruction projects (integer scaling, background mode, memory limit for tests, menu)
+come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
+Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest`; changes belong into anvil.
 
 ## Build and test
 

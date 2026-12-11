@@ -5,7 +5,7 @@ Status 09.12.2026 (card #3806). This page lists what existing mods rely on, so w
 ## What exists today
 
 - **Federation War** by Dottorpelli, <https://github.com/Dottorpelli/federation-war>: the first community mod (more soldiers and bugs, extended ranks and medals, HUD scale, four device slots). It targets the **hook runtime of re-stta 0.3.1** (`stta.exe`, `stta-re.dll`, `D3D.dll`), not the engine rewrite (`restta.exe`). Thanks to Dottorpelli for building on this project and for documenting the mod's own files so well.
-- The engine rewrite (`engine/`) has no mod interface yet. The shared Lua host in `common/` (`re_lua_host`) is not linked into it. Everything below is about the 0.3.1 runtime.
+- The engine rewrite (`engine/`) has no mod interface yet. The shared Lua host of anvil (`anvil::lua`) is not linked into it. Everything below is about the 0.3.1 runtime.
 
 ## How Federation War works (read from its public source, 09.12.2026)
 
@@ -58,4 +58,4 @@ The folder `FederationWar/` belongs to the mod. Neither the setup nor the uninst
 
 The supported way is the one Federation War uses: fork or pin this repository at a release commit, change `src/re/game/` and `src/d3d/game/`, build with the steps in `CLAUDE.md` (`cmake`, Win32), and ship the two DLLs plus your own folder. Ship nothing of the game, and keep your files out of the list above. Test with `re_tests` (no game data needed) and a run in a copy of an installation (`tools/run.ps1`).
 
-There is no data-driven mod loader yet. A Lua based one for the engine is prepared in the shared code (`common/include/re/lua_host.h`) and will be documented here once the engine uses it.
+There is no data-driven mod loader yet. A Lua based one for the engine is prepared in the shared code (`re/lua_host.h` of anvil) and will be documented here once the engine uses it.

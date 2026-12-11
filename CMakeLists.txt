@@ -3,7 +3,7 @@ project(re_stta LANGUAGES C CXX)
 
 # Außerhalb von Windows gibt es nur die eigene Engine (docs/engine.md, Abschnitt Grundlage); alles Weitere hier ist Win32.
 if(NOT WIN32)
-  add_subdirectory(engine)
+  add_subdirectory(engine) # anvil holt engine/ selbst (cmake/anvil.cmake)
   return()
 endif()
 
@@ -15,8 +15,7 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-# Warnungen sind Fehler (Handbuch 1 und 26, Entscheidung 13.68): jedes Ziel, auch der Nachbau, ohne Schalter.
-add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8;/W4;/WX>" "$<$<COMPILE_LANGUAGE:CXX>:/permissive->")
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>")
 # Ohne threadsichere Initialisierung lokaler Statics (#3248): die braucht implizites TLS, und das richtet Windows XP
 # für per LoadLibrary geladene DLLs nicht ein (stta-re.dll; D3D.dll im Image-Betrieb).
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/Zc:threadSafeInit->")
@@ -24,6 +23,10 @@ add_compile_definitions(NOMINMAX)
 # Prüf-Builds für tools/check.ps1 (RE_CHECK=asan|leak, Handbuch 26): nach den eigenen Einstellungen, vor allen Zielen.
 # Der Wächter oben (32 Bit) lässt sie durch, check.ps1 baut mit vcvarsall x86.
 include(cmake/ReCheck.cmake)
+# Nach den eigenen Einstellungen, vor /W4 /WX: anvil setzt seine Warnungen selbst.
+include(cmake/anvil.cmake)
+# Warnungen sind Fehler (Handbuch 1 und 26, Entscheidung 13.68): jedes Ziel, auch der Nachbau, ohne Schalter.
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/WX>" "$<$<COMPILE_LANGUAGE:CXX>:/permissive->")
 
 # Windows XP (#3248): Thunks für die Vista-Importe der VS-2022-Laufzeit, in stta.exe, stta-re.dll und D3D.dll.
 # Subsystem 5.01 setzt jedes Ziel selbst; tools/check_xp.py prüft das Ergebnis.
@@ -57,9 +60,8 @@ target_link_options(stta PRIVATE /SUBSYSTEM:WINDOWS,5.01 /BASE:0x20000000 /DYNAM
                     /MANIFEST:NO)
 
 add_executable(re_tests tests/tests.cpp)
-target_link_libraries(re_tests PRIVATE re_core)
-# tests.cpp nutzt die Speichergrenze der Engine-Tests, die auf common/include/re/mem_limit.h weiterleitet.
-target_include_directories(re_tests PRIVATE common/include)
+# anvil::core: tests.cpp nutzt die Speichergrenze der Engine-Tests (re/mem_limit.h) und re/leak_check.h.
+target_link_libraries(re_tests PRIVATE re_core anvil::core)
 enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
 

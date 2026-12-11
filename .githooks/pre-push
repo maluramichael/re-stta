@@ -1,16 +1,16 @@
 #!/bin/sh
-# 0. common/hooks/re-history (Handbuch 33): keine Merge-Commits, nichts Privates in Texten und Dateien. Liest die
+# 0. .githooks/re-history (Handbuch 33): keine Merge-Commits, nichts Privates in Texten und Dateien. Liest die
 #    Refs von stdin, prüft sie und startet den Hook mit denselben Refs neu, damit die folgenden Schritte sie lesen können.
 if [ -z "$RE_HISTORY_DONE" ]; then
-  rules="$(cd "$(dirname "$0")" && pwd)/../common/hooks/re-history"
-  if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
+  rules="$(cd "$(dirname "$0")" && pwd)/re-history"
+  if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
   refs=$(cat)
   printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
   printf '%s\n' "$refs" | RE_HISTORY_DONE=1 sh "$0" "$@"
   exit $?
 fi
 # Jeder Push trägt den aktuellen Fortschritt von Nachbau und Engine, eine passende Galerie und geprüften Code
-# (HANDBUCH.md Abschnitte 16, 21, 26 und 27). Einschalten je Klon: git config core.hooksPath .githooks
+# (HANDBUCH.md Abschnitte 16, 21 und 26). Einschalten je Klon: git config core.hooksPath .githooks
 #
 # 1. tools/check-names.ps1: keine doppelten Typnamen.
 # 2. Nachbau: tools/progress.py schreibt README-Block, docs/fortschritt.*, Verlauf und Symbole neu.
@@ -20,12 +20,11 @@ fi
 #    Hat sich bei 2 oder 3 etwas geändert, hält der Hook den Push an: committen und erneut pushen.
 # 4. tools/shots.ps1 -Check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Neu aufnehmen
 #    (pwsh -File tools/shots.ps1, braucht Spieldaten) gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
-# 5. tools/sync-common.ps1 -Check: common/ passt zum Stand aus dem Playbook.
-# 6. tools/check.ps1: Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
+# 5. tools/check.ps1: Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
-# 7. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
+# 6. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
 #    .sauber-basis.json, neue Dateien sauber. RE_CHECK_SKIP=1 überspringt auch das, die CI holt es nicht nach.
-# 8. tests/test_mod_interface.py: die Schnittstellen, auf die sich Mods stützen (docs/modding.md).
+# 7. tests/test_mod_interface.py: die Schnittstellen, auf die sich Mods stützen (docs/modding.md).
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
@@ -72,10 +71,6 @@ fi
 
 if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
   pwsh -NoProfile -File tools/shots.ps1 -Check >&2 || fail "Galerie veraltet (pwsh -File tools/shots.ps1)"
-fi
-
-if [ -f tools/sync-common.ps1 ]; then
-  pwsh -NoProfile -File tools/sync-common.ps1 -Check >&2 || fail "common/ weicht ab (pwsh -File tools/sync-common.ps1)"
 fi
 
 if [ -f tests/test_mod_interface.py ]; then

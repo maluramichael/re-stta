@@ -39,7 +39,7 @@ LAYERS: list[str] = [
     "platform", "core", "data", "assets", "gfx", "render|audio", "video|input|game_data|config", "world", "game",
     "nav", "ai", "mission", "ui", "app",
 ]  # docs/architecture.md, Abschnitt Layers
-SKIP = r"^common/|third_party|^src/(re|d3d)/game/"  # ohne Prüfung; common/ prüft das Playbook, src/*/game/ sind 1:1-Nachbauten (wie $TidySkip)
+SKIP = r"third_party|^src/(re|d3d)/game/"  # ohne Prüfung; src/*/game/ sind 1:1-Nachbauten (wie $TidySkip)
 MAX_LINES_CPP = 800  # code/02-aufbau.md
 MAX_LINES_HEADER = 300
 DUP_LINES = 8  # so viele gleiche Zeilen am Stück gelten als doppelter Code

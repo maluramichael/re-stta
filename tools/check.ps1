@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Arch = "x86"                          # Spiel und Engine sind 32 Bit (XP bis 11)
-$Folders = "engine|src|tests|common"   # eigener Code
+$Folders = "engine|src|tests"   # eigener Code
 $Extensions = "c|cpp|h"
 $TestExe = ".local/bin-{0}/restta_tests.exe"   # {0} = asan oder leak (ReCheck.cmake)
 $DataDir = if ($env:RESTTA_DATA) { $env:RESTTA_DATA } else { "D:/Games/stta/restta" }  # nur mit -Full
@@ -121,7 +121,7 @@ function Invoke-Tests([string]$mode) {
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
 	if ($mode -eq "leak") {
-		# Die Zeile kommt aus re::leaked_bytes (common/include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
+		# Die Zeile kommt aus re::leaked_bytes (anvil include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
 		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
 		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
 		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
@@ -151,11 +151,6 @@ foreach ($step in $steps) {
 			if (-not $Fix) {
 				$private = git grep -nIE '[A-Za-z]:[\/]+Users[\/]' -- .githooks .claude/settings.json
 				if ($private) { $private | Write-Host; throw "Benutzerpfad eingecheckt: in den Hooks _PINNED='' setzen" }
-			}
-			# Gemeinsamer Code (Abschnitt 27) darf im Projekt nicht abweichen.
-			if ((Test-Path common/MANIFEST) -and -not $Fix) {
-				pwsh -NoProfile -File "$PSScriptRoot/sync-common.ps1" -Check | Out-Host
-				if ($LASTEXITCODE -ne 0) { throw "common/ weicht vom Playbook ab: pwsh -File tools/sync-common.ps1" }
 			}
 		}
 		"tidy" {

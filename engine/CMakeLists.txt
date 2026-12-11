@@ -19,6 +19,8 @@ endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/anvil.cmake)
+
 # Warnungen sind Fehler (Handbuch 26, Entscheidungen 13.48 und 13.68), immer und ohne Schalter, für alle Ziele dieses
 # Ordners: restta, restta_core, restta_gl, restta_platform, restta_tests, die Werkzeuge und restta-launcher. Auch beim
 # Bau nur der Engine (cmake -S engine) mit MSVC. Nur MSVC: andere Compiler sind noch ungeprüft, dort bleibt es bei
@@ -97,10 +99,10 @@ endif()
 restta_keep(_p ${_p})
 list(APPEND _restta_core_src ${_p})
 add_library(restta_core STATIC ${_restta_core_src})
-# Seit der Vorbereitung von Welle 9: gemeinsamer Code des Playbooks (common/, eingebettete Kopie, Handbuch 27; holen
-# mit tools/sync-common.ps1, nie im Projekt ändern). Nur die plattformfreien Header re/scale.h und re/background.h
+# Gemeinsamer Code der Nachbauten (anvil, cmake/anvil.cmake, Handbuch 27). Nur die plattformfreien Header re/scale.h und re/background.h
 # gehören in Engine-Code außerhalb von engine/platform; re/mem_limit.h nur in Tests unter _WIN32.
-target_include_directories(restta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../common/include)
+target_include_directories(restta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(restta_core PUBLIC anvil::core)
 if(MSVC)
   target_compile_definitions(restta_core PUBLIC _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN NOMINMAX)
   target_compile_options(restta_core PUBLIC /utf-8)

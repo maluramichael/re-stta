@@ -38,8 +38,8 @@ jobs:
         with:
           fetch-depth: 0  # check.ps1 vergleicht mit dem Stand vor dem Push
 
-      # Fortschritt (Nachbau und Engine), Galerie und gemeinsamer Code müssen zum eingecheckten Stand passen
-      # (pre-push-Hook, HANDBUCH.md Abschnitte 16, 21 und 27). Braucht keine Spieldaten.
+      # Fortschritt (Nachbau und Engine) und Galerie müssen zum eingecheckten Stand passen
+      # (pre-push-Hook, HANDBUCH.md Abschnitte 16 und 21). Braucht keine Spieldaten.
       - name: Fortschritt prüfen
         shell: pwsh
         run: |
@@ -48,13 +48,11 @@ jobs:
           python -I tools/engine_progress.py --check
           if ($LASTEXITCODE -ne 0) { throw "Fortschritt der Engine veraltet" }
 
-      - name: Galerie und gemeinsamen Code prüfen
+      - name: Galerie prüfen
         shell: pwsh
         run: |
           pwsh -NoProfile -File tools/shots.ps1 -Check
           if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
-          pwsh -NoProfile -File tools/sync-common.ps1 -Check
-          if ($LASTEXITCODE -ne 0) { throw "common/ weicht vom Playbook ab" }
 
       # Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
       # Ohne Spieldaten werden die Datenfälle übersprungen.

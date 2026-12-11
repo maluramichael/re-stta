@@ -87,7 +87,7 @@ build/Release/restta.exe --data <game folder>
 
 How the engine is put together: [`docs/architecture.md`](docs/architecture.md).
 
-- `engine/`: the engine rewrite (`restta`), its tests and tools. `common/`: code shared with other game rebuilds.
+- `engine/`: the engine rewrite (`restta`), its tests and tools. Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 - `src/launcher`: `stta.exe`, starts the game and injects the rebuild.
 - `src/setup`: `restta-setup.exe`, setup and launcher for players (`docs/installer.md`).
 - `src/re`: `stta-re.dll`, the rebuilt functions (`src/re/game/<subsystem>.cpp`), each marked with its original address.
