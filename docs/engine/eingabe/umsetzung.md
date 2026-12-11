@@ -10,7 +10,7 @@ Teil von [docs/engine/eingabe.md](../eingabe.md).
 - Takt statt Frame: Die Engine tickt fest mit 30 Hz (`engine/main.cpp`). Die Eingabe sammelt alle Ereignisse zwischen zwei Takten und bildet daraus genau eine Momentaufnahme `InputFrame`. Kanten gehen dabei nicht verloren: Drücken und Loslassen im selben Takt ergeben beide Kanten (Abweichung zum Original, bewusst; die Logik "erst los, dann Befehl" bleibt gleich).
 - Codes bleiben DIK-Positionen (`platform::Key`, bereits so in `platform.h`). Die Belegung wird als Tabelle im Code geführt (Abschnitt 3.8), nicht als verstreute `if`-Kette; Reihenfolge und "erster Treffer gewinnt" bleiben.
 - Kamerasteuerung als reine Rechnung (Winkel, Abstand, Modi), ohne OpenGL. Die Welt wendet das Ergebnis an.
-- XP und OpenGL 2.1 berühren die Eingabe nur über die Plattform: Rohbewegung per Raw Input (`RegisterRawInputDevices`, `WM_INPUT`, ab XP vorhanden; `check_xp.py` prüft die Importe), unter SDL2 relative Mausbewegung.
+- XP und OpenGL 2.1 berühren die Eingabe nur über die Plattform: Rohbewegung per Raw Input (`RegisterRawInputDevices`, `WM_INPUT`, ab XP vorhanden; `xp_check.py` prüft die Importe), unter SDL2 relative Mausbewegung.
 
 ### 4.2 Plattform: benötigte Ergänzungen (Wunsch an den Plattform-Agenten)
 

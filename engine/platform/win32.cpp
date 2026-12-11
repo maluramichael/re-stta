@@ -4,7 +4,7 @@
 // Hintergrundfenster (WindowConfig::activate = false): ohne Aktivierung hinter allen anderen, nie Vollbild, kein
 // DisplayToggle. Unsichtbare Fenster (visible = false) bleiben in jedem Modus unsichtbar und stellen den Bildschirm
 // nie um (exklusiv wird nur mit CDS_TEST geprüft).
-// Nur Funktionen, die es unter XP SP3 gibt (tools/check_xp.py prüft die Importe gegen die DLLs vom XP-Testrechner).
+// Nur Funktionen, die es unter XP SP3 gibt (tools/xp_check.py prüft die Importe gegen die Exporte von XP SP3).
 #include "platform/platform.h"
 
 #include "core/log.h"

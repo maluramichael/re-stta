@@ -38,6 +38,20 @@ The engine rewrite running with the assets of a retail installation. All picture
 | ![Strike team in formation with talking head and objective](docs/images/radio.jpg)<br>Strike team in formation with talking head and objective | ![HUD with the whole strike team selected](docs/images/selection.jpg)<br>HUD with the whole strike team selected |
 <!-- gallery:end -->
 
+## Requirements
+
+To play:
+
+- Windows XP SP3 or newer, up to Windows 11. On XP the setup, the launcher and the rebuilt files load; a full game run there is not confirmed yet.
+- Your own installation of the game: English CD 1.0, patch 1.1 or the Nvidia patch.
+- On Windows 7 and newer the setup also installs the dgVoodoo2 wrapper, which draws through Direct3D 11. On XP and Vista it is not installed.
+
+To build (not possible on XP itself):
+
+- Windows 10 or 11 with Visual Studio 2022 (desktop C++ with MASM), CMake 3.24 or newer, PowerShell 7, Git and Python 3.
+- `pwsh -File tools/build-setup.ps1` builds everything and `restta-setup.exe`. CMake fetches [anvil](https://github.com/maluramichael/anvil); the script takes the community patch deltas and dgVoodoo2 from their releases.
+- `python -I tools/xp_check.py --skip DDraw.dll,D3DImm.dll build/src/setup/Release/restta-setup.exe` checks that every program in the setup loads on XP SP3.
+
 ## Install
 
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-stta).
@@ -50,7 +64,7 @@ This installs the rebuild.
 
 The CD is not needed to play. On Windows 7 and newer the setup also installs [dgVoodoo2](http://dege.fw.hu/dgVoodoo2/) by Dege (`DDraw.dll`, `D3DImm.dll` and a ready `dgVoodoo.conf` in the game folder), which the game needs on current Windows. Nothing to configure: the launcher offers window, borderless window and full screen, a UI scale that renders the game at a lower resolution and scales it up so the interface grows with the window, and blurred or black borders. Alt+Enter switches between window and borderless while playing. Wrapper files you already had in the game folder are backed up and come back on uninstall.
 
-Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt files load, a full game run there is not confirmed yet). The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
+The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
 
 ## Troubleshooting
 
@@ -60,7 +74,7 @@ Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt fil
 ## Engine rewrite
 
 <!-- engine:start -->
-With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine) (developed in the `engine` branch): modern C++20, OpenGL 2.1 with a Windows XP target, one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
+With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine): modern C++20, OpenGL 2.1 with a Windows XP target, one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
 
 **Where it stands (after wave 9):** milestone 7 of 9.
 

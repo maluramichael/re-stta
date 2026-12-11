@@ -1,7 +1,7 @@
 /* Windows XP für stta.exe, stta-re.dll und D3D.dll (#3248, docs/installer.md, Abschnitt Windows XP).
  *
  * Die statische C-Laufzeit von VS 2022 importiert zehn Funktionen, die es erst ab Vista gibt (gemessen mit
- * tools/check_xp.py gegen die DLLs vom XP-Testrechner, XP SP3). xp_imp.asm legt für jede den Importzeiger
+ * tools/xp_check.py gegen die Exporte von XP SP3). xp_imp.asm legt für jede den Importzeiger
  * __imp__<Name>@<n> selbst an und zeigt auf die Funktion hier: Gibt es die echte Funktion in kernel32, wird sie
  * gerufen, sonst ein XP-Ersatz. Die Objekte stehen beim Linken vor kernel32.lib, darum gewinnen diese Zeiger.
  *

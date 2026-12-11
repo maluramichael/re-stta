@@ -163,7 +163,7 @@ build/Release/restta_tests.exe
 
 Tests that need game files read the folder named by `RESTTA_DATA` and are skipped without it. The test program has a
 hard memory limit. `tools/check.ps1` checks format, lint and a sanitizer run, `tools/check-names.ps1` duplicate type
-names, `tools/check_xp.py` that the programs load on Windows XP.
+names, `tools/xp_check.py` that the programs load on Windows XP.
 
 ## Where things are
 

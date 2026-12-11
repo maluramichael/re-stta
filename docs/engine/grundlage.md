@@ -42,7 +42,8 @@ Backends: `win32_system.cpp` (Zeit, Dateien) bzw. `posix.cpp` gehören zu `restt
 cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
 cmake --build build --config Release --target restta restta_tests
 RESTTA_DATA=D:/Games/stta/restta build/Release/restta_tests.exe     # ohne RESTTA_DATA werden die Datentests übersprungen
-uv run --no-project python -I tools/check_xp.py ../re-stta/work/xp build/Release/restta.exe build/Release/restta_tests.exe
+uv run --no-project python -I tools/xp_check.py build/Release/restta.exe
+uv run --no-project python -I tools/xp_check.py build/Release/restta_tests.exe
 cp build/Release/restta.exe D:/Games/stta/restta/ && D:/Games/stta/restta/restta.exe --frames 60 --background
 
 # Linux (WSL Ubuntu-24.04): außerhalb von Windows bindet die Wurzel-CMakeLists nur engine/ ein
@@ -67,6 +68,6 @@ Befund beim Testen: `units/st_db_attr.txt` enthält Werte wie `2684420160`, die 
 
 - Vollbild auf dem Build-Rechner und XP-Testrechner nicht ausprobiert (Moduswechsel am Arbeitsplatz vermieden).
 - `--tone` nicht angehört; belegt ist der Ton-Weg bis zum geöffneten Gerät, die Erzeugung durch den Test `tone: Sinus mit richtiger Frequenz`.
-- Lauf auf dem XP-Testrechner mit der neuen Grundlage steht aus (Win32-Teile nur mit XP-API, `check_xp.py` passt).
+- Lauf auf dem XP-Testrechner mit der neuen Grundlage steht aus (Win32-Teile nur mit XP-API, `xp_check.py` passt).
 - Je Subsystem eine Spezifikation liegt in `docs/engine/` (zehn Dateien), die gemeinsamen Schnittstellen-Header und der Wellenplan in `docs/engine/architektur.md`.
 - Spielcursor: Das Fenster zeigt den Windows-Pfeil; das Original versteckt ihn (`main_wndproc` `0x4021b0`, `SetCursor(nullptr)`) und zeichnet einen eigenen. Gehört zur Oberfläche (Meilenstein 3).

@@ -26,6 +26,7 @@ env:
   # Projekt
   PROJECT: re-stta
   SETUP: build/src/setup/Release/restta-setup.exe
+  XP_SKIP: DDraw.dll,D3DImm.dll  # dgVoodoo, Subsystem 6.0: das Setup legt sie erst ab Windows 7 ab (setup.c is_win7)
 
 jobs:
   build:
@@ -80,6 +81,13 @@ jobs:
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
           pwsh -File tools/build-setup.ps1 -Version $version
           if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
+
+      # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
+      - name: XP-Prüfung des Setups
+        shell: pwsh
+        run: |
+          python -I tools/xp_check.py --skip "$env:XP_SKIP" "$env:SETUP"
+          if ($LASTEXITCODE -ne 0) { throw "Setup läuft nicht auf XP" }
 
       - uses: actions/upload-artifact@v7
         with:

@@ -21,7 +21,7 @@ Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Lin
 
 ## Regeln
 
-- Code in `engine/`, CMake-Ziele `restta` (Spiel), `restta_core` (Kern und systemnaher Plattformteil) und `restta_tests` (`engine/CMakeLists.txt`). Unter Windows: Win32, Laufzeit statisch, Subsystem 5.01 mit `xp_thunks` wie die übrigen Ziele; `tools/check_xp.py work/xp build/Release/restta.exe` muss passen (XP-DLLs in `work/xp` des Haupt-Checkouts, `opengl32.dll` vom XP-Testrechner geholt).
+- Code in `engine/`, CMake-Ziele `restta` (Spiel), `restta_core` (Kern und systemnaher Plattformteil) und `restta_tests` (`engine/CMakeLists.txt`). Unter Windows: Win32, Laufzeit statisch, Subsystem 5.01 mit `xp_thunks` wie die übrigen Ziele; `uv run --no-project python -I tools/xp_check.py build/Release/restta.exe` muss passen (Exportliste XP SP3 in `tools/xp_exports.txt`).
 - Plattformcode (Fenster, Eingabe, Ton, Zeit, Dateien) nur in `engine/platform/`, damit Linux später nur dort etwas braucht.
 - Spieldateien nie ins Repo. Tests mit Spieldateien lesen aus einem Ordner, den `RESTTA_DATA` angibt, und überspringen sich ohne ihn.
 - Reine Logik (Parser, Mathematik, Regeln) bekommt Tests in `engine/tests/`.

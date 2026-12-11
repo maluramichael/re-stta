@@ -29,7 +29,7 @@ include(cmake/anvil.cmake)
 add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/WX>" "$<$<COMPILE_LANGUAGE:CXX>:/permissive->")
 
 # Windows XP (#3248): Thunks für die Vista-Importe der VS-2022-Laufzeit, in stta.exe, stta-re.dll und D3D.dll.
-# Subsystem 5.01 setzt jedes Ziel selbst; tools/check_xp.py prüft das Ergebnis.
+# Subsystem 5.01 setzt jedes Ziel selbst; tools/xp_check.py prüft das Ergebnis.
 enable_language(ASM_MASM)
 add_library(xp_thunks OBJECT src/xp/xp_thunks.c src/xp/xp_imp.asm)
 set_source_files_properties(src/xp/xp_imp.asm PROPERTIES COMPILE_OPTIONS /safeseh)

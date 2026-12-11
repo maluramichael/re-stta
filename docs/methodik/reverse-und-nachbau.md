@@ -190,7 +190,7 @@ Eine eigene `D3D.dll` mit allen 74 Exporten des Originals, gleiche Namen und Ord
 
 ### 4.9 Auslieferung
 
-Ein Setup (`src/setup`, `docs/installer.md`) bringt eine CD-Installation auf den Nvidia-Stand, sichert jede ersetzte Datei, legt die Images an und stellt bei der Deinstallation alle Originaldateien wieder her. Alle Dateien laden unter Windows XP SP3: Zehn Funktionen der statischen C-Laufzeit gibt es erst ab Vista, eigene Thunks ersetzen sie dort; `tools/check_xp.py` vergleicht jeden Import mit den Exporten echter XP-DLLs (`docs/installer.md`, "Windows XP"). Laut `docs/renderer.md` (Abschnitte "Nachbauten in der Original-DLL" und "Menü ohne Strecken") erreichte das Spiel auf dem XP-Testrechner im Image-Betrieb den Einsatz und endete sauber; `docs/installer.md` und `docs/architektur.md` Schritt 4 führen den vollen XP-Lauf noch als offen.
+Ein Setup (`src/setup`, `docs/installer.md`) bringt eine CD-Installation auf den Nvidia-Stand, sichert jede ersetzte Datei, legt die Images an und stellt bei der Deinstallation alle Originaldateien wieder her. Alle Dateien laden unter Windows XP SP3: Zehn Funktionen der statischen C-Laufzeit gibt es erst ab Vista, eigene Thunks ersetzen sie dort; `tools/xp_check.py` vergleicht jeden Import mit den Exporten von XP SP3 (`docs/installer.md`, "Windows XP"). Laut `docs/renderer.md` (Abschnitte "Nachbauten in der Original-DLL" und "Menü ohne Strecken") erreichte das Spiel auf dem XP-Testrechner im Image-Betrieb den Einsatz und endete sauber; `docs/installer.md` und `docs/architektur.md` Schritt 4 führen den vollen XP-Lauf noch als offen.
 
 ### 4.10 Warum der Nachbau nicht das Ende ist
 

@@ -1,5 +1,5 @@
 # restta-setup.exe: Setup und Launcher (docs/installer.md). C ohne C-Laufzeit wie im Community-Patch 0.2.0,
-# damit das Setup auch unter XP startet und dort sauber ablehnt (die re-stta-Dateien brauchen Vista).
+# damit das Setup unter XP startet (die re-stta-Dateien laufen dort seit #3248, tools/xp_check.py prüft das).
 set(RESTTA_VERSION "dev" CACHE STRING "Versionsnummer in Setup, Launcher und Apps-Eintrag")
 set(RESTTA_SETUP_DELTAS "D:/development/projects/re/stta-community-patch/build/package/data" CACHE PATH
     "Deltas (*.dlt) des Community-Patches für 1.0 und 1.1 auf den Nvidia-Stand (tools/build.ps1 dort), nur lesen")
