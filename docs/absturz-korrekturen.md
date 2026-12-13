@@ -1,6 +1,6 @@
 # Absturz-Korrekturen für große Horden
 
-Stand 13.12.2026 (#3989). Quelle der Funde: Federation War v0.1.11 von Dottorpelli (Apache-2.0, `NOTICE`). Jeder Punkt ist am Code und, wo er vom Original kommt, an der Disassembly belegt. Alle Stellen sind mit `ABWEICHUNG (#3989)` markiert, das Verhalten ohne volle Listen ist unverändert.
+Stand 13.12.2026 (#3989). Quelle der Funde: Federation War v0.1.11 von Dottorpelli (Apache-2.0, `NOTICE`). Jeder Punkt ist am Code und, wo er vom Original kommt, an der Disassembly belegt. Die Fehler des Originals sind im Code mit `ABWEICHUNG (#3989)` markiert (unser eigener Fehler nicht), das Verhalten ohne volle Listen ist unverändert.
 
 | Stelle | Fehler | Woher | Lösung |
 |---|---|---|---|
