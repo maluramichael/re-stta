@@ -1,0 +1,3 @@
+src/re/game/text_w23_2.cpp|__declspec(naked) int __cdecl grid_collect_in_range_497ac0(
+=ds:[0x5b4634]|[g_filter_on]
+=ds:[0x5b4638]|[g_filter_mask]

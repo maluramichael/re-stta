@@ -1,11 +1,23 @@
 # Schneidet echte Funktionen aus dem Quelltext in einen Header, damit ein Test sie mit Attrappen ausführt (#3989).
-# PARTS: eine Zeile "Datei|Anfang der Signatur"; kopiert wird bis zur ersten Zeile "}" danach.
+# PARTS: eine Zeile "Datei|Anfang der Signatur"; kopiert wird bis zur ersten Zeile "}" danach. Eine Zeile "=alt|neu"
+# ersetzt danach Text im Ergebnis (feste Originaladressen durch Variablen des Tests).
 #   cmake -DSRC=<repo> -DPARTS=<datei.parts> -DOUT=<header> -P extract.cmake
 file(STRINGS "${PARTS}" lines)
 set(out "// Erzeugt aus dem Quelltext, nicht ändern.\n")
 foreach(line IN LISTS lines)
     string(FIND "${line}" "|" bar)
     string(SUBSTRING "${line}" 0 ${bar} rel)
+    if(rel MATCHES "^=")
+        string(SUBSTRING "${rel}" 1 -1 old)
+        math(EXPR after "${bar} + 1")
+        string(SUBSTRING "${line}" ${after} -1 new)
+        string(FIND "${out}" "${old}" hit)
+        if(hit EQUAL -1)
+            message(FATAL_ERROR "Ersetzung trifft nicht: ${old}")
+        endif()
+        string(REPLACE "${old}" "${new}" out "${out}")
+        continue()
+    endif()
     math(EXPR after "${bar} + 1")
     string(SUBSTRING "${line}" ${after} -1 needle)
     file(READ "${SRC}/${rel}" code)

@@ -157,14 +157,14 @@ __declspec(naked) int __cdecl grid_collect_in_range_497ac0(void* /*a*/, void* /*
         mov dword ptr [ecx + 0x40], eax
         mov eax, dword ptr [esp + 0x10]
         mov edx, dword ptr [eax + 0xc]
+        // ABWEICHUNG (#3989): Das Original (0x497b31) schreibt vor der Prüfung, bei voller Liste hinter das Fenster.
+        mov esi, dword ptr [eax + 0x8]
+        cmp edx, dword ptr [esi]
+        jae L_497b57
         mov esi, dword ptr [eax + 0x4]
         mov dword ptr [esi + edx*4], ecx
-        mov edx, dword ptr [eax + 0x8]
-        mov ecx, dword ptr [eax + 0xc]
-        cmp ecx, dword ptr [edx]
-        jz L_497b57
-        inc ecx
-        mov dword ptr [eax + 0xc], ecx
+        inc edx
+        mov dword ptr [eax + 0xc], edx
     L_497b57:
         mov eax, 0x1
         pop esi
