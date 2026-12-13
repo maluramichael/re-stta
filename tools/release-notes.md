@@ -1,5 +1,14 @@
 Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (1.0, 1.1 or Nvidia patch). Running it again over an existing install updates it.
 
+Fixed in 0.3.2:
+
+- Crash fixes for missions with very large numbers of soldiers and bugs, as they happen with mods: full neighbour lists, a path search that ran out of nodes, more polygon corners than a vertex batch had room for, a full squad that froze the game in an endless loop, and a vertex buffer that could not be locked. Most of these were already bugs of the original game.
+- Fixed a memory overwrite of our own rebuild when a bug hole spawns a new bug.
+
+The crash fixes follow findings and patches by Dottorpelli in [Federation War](https://github.com/Dottorpelli/federation-war). Thank you!
+
+If you play Federation War: installing 0.3.2 replaces its two DLLs. Keep 0.3.1 until the mod has an update for 0.3.2.
+
 Fixed in 0.3.1:
 
 - The game no longer crashes when a campaign mission starts.
