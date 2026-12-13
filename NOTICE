@@ -4,5 +4,8 @@ Copyright 2026 Michael Malura (https://malura.de)
 This product includes software developed by Michael Malura.
 If you use or redistribute this code, keep this notice and credit Michael Malura.
 
+The crash fixes for large numbers of soldiers and bugs follow findings and patches by Dottorpelli in Federation War
+(https://github.com/Dottorpelli/federation-war, Apache License 2.0), used with permission.
+
 Starship Troopers: Terran Ascendancy, its game data and its trademarks belong to their
 respective owners and are not covered by this license.

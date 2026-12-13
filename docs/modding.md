@@ -1,17 +1,18 @@
 # Modding and stable interfaces
 
-Status 09.12.2026 (card #3806). This page lists what existing mods rely on, so we do not break it by accident. It describes only what is verified in this repository and in the public source of the mod.
+Status 13.12.2026 (cards #3806, #3989). This page lists what existing mods rely on, so we do not break it by accident. It describes only what is verified in this repository and in the public source of the mod.
 
 ## What exists today
 
 - **Federation War** by Dottorpelli, <https://github.com/Dottorpelli/federation-war>: the first community mod (more soldiers and bugs, extended ranks and medals, HUD scale, four device slots). It targets the **hook runtime of re-stta 0.3.1** (`stta.exe`, `stta-re.dll`, `D3D.dll`), not the engine rewrite (`restta.exe`). Thanks to Dottorpelli for building on this project and for documenting the mod's own files so well.
 - The engine rewrite (`engine/`) has no mod interface yet. The shared Lua host of anvil (`anvil::lua`) is not linked into it. Everything below is about the 0.3.1 runtime.
 
-## How Federation War works (read from its public source, 09.12.2026)
+## How Federation War works (read from its public source, 09.12.2026, updated for v0.1.11)
 
 1. Its build fetches **this repository at commit `86b09fb` (tag `v0.3.1`)**, checks that exact commit and a clean tree, applies a guarded overlay of text replacements (`overlay/apply*.py`) to `src/re/game/*.cpp`, `src/d3d/game/*.cpp` and the tests, and builds `stta-re.dll` and `D3D.dll` from that.
 2. Its updater copies **both DLLs together** into an existing 0.3.1 installation (with backup) and adds its own folder `FederationWar/` (INI files and artwork).
-3. It never ships the game, `StarshipTroopers.exe`, `D3D_orig.dll`, `stta-d3d-image.bin`, a launcher or data archives. It needs them from the installed re-stta.
+3. Since v0.1.11 (Operation Clear Horizon) the package also carries an x64 Direct3D 11 renderer under `FederationWar/Renderer/` (`FW-Renderer.exe`, `nvngx_dlss.dll`, its licence and notice), on by default on x64 Windows, and the standalone **FW Updater 3.2.0** installs it together with the two DLLs in one transaction. Settings live in `FederationWar/visuals.ini`. All of it stays inside the mod's folder.
+4. It never ships the game, `StarshipTroopers.exe`, `D3D_orig.dll`, `stta-d3d-image.bin`, a launcher or data archives. It needs them from the installed re-stta.
 
 Consequence: changes to our source after `v0.3.1` cannot break the mod's build, because the overlay is pinned to that commit. What can break it is anything that changes **how an installed 0.3.1 folder works with a replaced pair of DLLs**, and the files it checks or leaves alone. That is the stable interface below.
 
