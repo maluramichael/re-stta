@@ -412,7 +412,7 @@ void __cdecl spawn_pos_random_439940(void* p, void* e, float* out) {
     float pos[3];
     pos[0] = static_cast<float>(static_cast<double>(dx) * dist + base[0]);
     pos[1] = static_cast<float>(static_cast<double>(dy) * dist + base[1]);
-    copy3(&pos[2], &base[2]);
+    pos[2] = base[2];  // ein Wort wie im Original (00439A54/69), kein copy3 auf ein Element mit Index > 0
     const int ground = at<int>(p, 0x70);
     if (ground != 0) {
         int scratch = 0;  // [esp+0x10]

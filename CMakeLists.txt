@@ -64,6 +64,7 @@ add_executable(re_tests tests/tests.cpp)
 target_link_libraries(re_tests PRIVATE re_core anvil::core)
 enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
+add_subdirectory(tests/crowd)
 
 # Eigene Engine (Branch engine, #3251, docs/engine.md): restta.exe, restta_tests, Plattformcode nur in engine/platform.
 add_subdirectory(engine)

@@ -1,0 +1,23 @@
+# Schneidet echte Funktionen aus dem Quelltext in einen Header, damit ein Test sie mit Attrappen ausführt (#3989).
+# PARTS: eine Zeile "Datei|Anfang der Signatur"; kopiert wird bis zur ersten Zeile "}" danach.
+#   cmake -DSRC=<repo> -DPARTS=<datei.parts> -DOUT=<header> -P extract.cmake
+file(STRINGS "${PARTS}" lines)
+set(out "// Erzeugt aus dem Quelltext, nicht ändern.\n")
+foreach(line IN LISTS lines)
+    string(FIND "${line}" "|" bar)
+    string(SUBSTRING "${line}" 0 ${bar} rel)
+    math(EXPR after "${bar} + 1")
+    string(SUBSTRING "${line}" ${after} -1 needle)
+    file(READ "${SRC}/${rel}" code)
+    string(FIND "${code}" "\n${needle}" begin)
+    string(FIND "${code}" "\n${needle}" last REVERSE)
+    if(begin EQUAL -1 OR NOT begin EQUAL last)
+        message(FATAL_ERROR "${rel}: Anfang fehlt oder ist mehrfach: ${needle}")
+    endif()
+    string(SUBSTRING "${code}" ${begin} -1 rest)
+    string(FIND "${rest}" "\n}\n" end)
+    math(EXPR end "${end} + 3")
+    string(SUBSTRING "${rest}" 0 ${end} function)
+    string(APPEND out "${function}")
+endforeach()
+file(WRITE "${OUT}" "${out}")

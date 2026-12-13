@@ -27,7 +27,7 @@ $BuildLock = ""                        # kein tools/build.ps1 mit eigener Sperre
 $AsanOptions = "quarantine_size_mb=32"
 # Die Nachbauten selbst (Entscheidung 13.69): sie rechnen wie das Original, auch mit unbelegten Werten; ein
 # "behobener" Fund änderte ihr Verhalten. Für sie bleiben /W4 /WX und der Vergleich im Spiel.
-$TidySkip = "^src/(re|d3d)/game/"
+$TidySkip = "^src/(re|d3d)/game/|^tests/crowd/"
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
