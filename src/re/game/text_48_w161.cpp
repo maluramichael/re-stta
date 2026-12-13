@@ -296,6 +296,11 @@ int __cdecl fn_48b3c0(int /*unused*/, void* ctx, void* start, void* goal, void* 
     x7_g_5b313c = goal;
     x7_g_5b3140 = nullptr;
     void* const n0 = list_pop_first_28_48b190(ctx);
+    if (!n0) {  // ABWEICHUNG (#3989): Original prüft nicht (0x48b3dd); leerer Vorrat ist "kein Weg"
+        lists_merge_bump_48af10(ctx);
+        x7_g_5b313c = nullptr;
+        return 0;
+    }
     at<int>(n0, 0x18) = 0;
     const double h0 = track_nearest_manhattan_48b320(start);
     at<float>(n0, 0x1c) = static_cast<float>(h0);
@@ -347,6 +352,12 @@ int __cdecl fn_48b3c0(int /*unused*/, void* ctx, void* start, void* goal, void* 
             const float g = static_cast<float>(cost + at<float>(cur, 0x18));
             if (at<uint32_t>(other, 0x20) < at<uint32_t>(ctx, 0x10)) {
                 void* const m = list_pop_first_28_48b190(ctx);
+                if (!m) {  // ABWEICHUNG (#3989): wie oben (0x48b61d); cur vorher zurückgeben
+                    list_push_front_at28_48b2f0(ctx, cur);
+                    lists_merge_bump_48af10(ctx);
+                    x7_g_5b313c = nullptr;
+                    return 0;
+                }
                 at<void*>(m, 0x14) = cur;
                 at<void*>(m, 8) = e;
                 at<void*>(m, 0x10) = other;

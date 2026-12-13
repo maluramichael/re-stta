@@ -27,3 +27,4 @@ endfunction()
 
 add_crowd_test(crowd_spawn)
 add_crowd_test(crowd_neighbour)
+add_crowd_test(crowd_path)
