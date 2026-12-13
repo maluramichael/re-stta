@@ -1012,7 +1012,11 @@ void __cdecl follow_node_437790(void* p, void* node, void* t) {
                     }
                     at<uint32_t>(p, 0x58) &= 0xffffffc3u;
                     at<int>(p, 0x70) = 0;
-                    targets_notify_43f190(t, e);
+                    // ABWEICHUNG (#3989): Bleiben Ziele übrig (Gruppe voll), bleibt der Befehl in Stufe 4 stehen.
+                    if (targets_notify_43f190(t, e) != 0) {
+                        at<int>(p, 0xf8) = 4;  // ein angenommenes 0x337 kann sie auf 1 zurückgesetzt haben
+                        return;
+                    }
                     list_delete_wrapped_4392a0(node);
                     return;
                 }

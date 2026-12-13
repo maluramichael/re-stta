@@ -1468,12 +1468,16 @@ int __cdecl targets_notify_43f190(void* p, void* q) {
         } while (n);
     }
     while (at<int>(p, 0x98) > 0) {
+        const int before = at<int>(p, 0x98);
         void* t = send_11a_49ad60(at<int>(p, 0x48));
         if (t && at<int>(t, 0xcc)) {
             input_dispatch(at<int>(t, 0xcc), 0x337, q, nullptr);
         } else {
             array_remove_43ee40(p, at<int>(p, 0x44 + at<int>(p, 0x98) * 4));
         }
+        // ABWEICHUNG (#3989): Das Original (0x43f212) dreht sich endlos, wenn die Zielgruppe mit 20 Plätzen voll ist
+        // und 0x337 ablehnt. Ohne Fortschritt aufhören, der Befehl kommt im nächsten Takt wieder (0x437790).
+        if (at<int>(p, 0x98) >= before) break;
     }
     return at<int>(p, 0x98);
 }

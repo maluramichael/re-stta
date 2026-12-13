@@ -1,0 +1,2 @@
+src/re/game/text_43.cpp|int __cdecl targets_notify_43f190(void* p, void* q) {
+src/re/game/text_43_w151.cpp|void __cdecl follow_node_437790(void* p, void* node, void* t) {
