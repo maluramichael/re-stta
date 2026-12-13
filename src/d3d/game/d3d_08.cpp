@@ -1403,19 +1403,24 @@ D3D_HOOK(0x10009870, feature_create_10009870, "53 56 57 8b 7c 24 10");
 // Liefert den Batch oder 0.
 // FUNCTION: D3D 0x10009950
 uint8_t* __cdecl node_acquire_vertex_batch_10009950(uint8_t* node, uint32_t count, uint32_t n) {
+    // ABWEICHUNG (#3989): Das Original (0x10009995, 0x100099e3) ignoriert, dass sich der frische Puffer nicht sperren
+    // ließ, und schreibt hinein. Batch freigeben, 0: batch_with_room leert dann und versucht es noch einmal.
+    auto locked = [](uint8_t* fresh) -> uint8_t* {
+        if (!fresh || vertex_buffer_lock_10009280(fresh, 1) != 0) return fresh;
+        vertex_buffer_release_10009160(at<void*>(fresh, 0x28));
+        object_free_with_buffer2c_100088f0(0, fresh);
+        return nullptr;
+    };
     uint8_t* b;
     if (list_is_empty_10015ff0()(p32(u32(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c)) + 0x120)) == 0) {
         uint32_t* free_list = p32(u32(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c)) + 0x120);
         b = reinterpret_cast<uint8_t*>(p32(list_first_10015fd0()(free_list)));
         list_unlink_10015f00()(reinterpret_cast<uint32_t*>(b));
         if (vertex_buffer_lock_10009280(b, 0) == 0) {
-            b = vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n);
-            vertex_buffer_lock_10009280(b, 1);
+            b = locked(vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n));
         }
     } else {
-        b = vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n);
-        if (!b) return nullptr;
-        vertex_buffer_lock_10009280(b, 1);
+        b = locked(vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n));
     }
     if (!b) return nullptr;
     uint32_t old = at<uint32_t>(node, 0x10);

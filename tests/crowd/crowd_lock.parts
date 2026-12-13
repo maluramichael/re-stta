@@ -1,0 +1,1 @@
+src/d3d/game/d3d_08.cpp|uint8_t* __cdecl node_acquire_vertex_batch_10009950(uint8_t* node, uint32_t count, uint32_t n) {
