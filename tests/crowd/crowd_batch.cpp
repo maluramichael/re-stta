@@ -24,8 +24,7 @@ void* __cdecl no_batch(void*, int, int) {
 }
 void __cdecl no_flush(void*) {}
 uint32_t va_10001b40, va_10009950, va_10009eb0, va_100231b0, va_100231c0, va_10039fb4, va_100b9fe4, va_100b9fec,
-    va_100b9ff0, va_100b9ff4, va_100b9ff8, va_100baa94, va_100baa98, va_100baa9c, va_100baaa0, va_100baae4,
-    va_100baae8;
+    va_100b9ff0, va_100b9ff4, va_100b9ff8, va_100baa94, va_100baa98, va_100baa9c, va_100baaa0, va_100baae4, va_100baae8;
 
 #include "extract.h"
 
@@ -41,7 +40,7 @@ int main() {
     at<uint32_t>(batch, 0x1c) = 4;   // und 4 Indizes
     at<void*>(bucket, 0x14) = bucket;
 
-    CHECK(batch_with_room(bucket, batch, 3) == batch && g_acquired == 0);  // 3 Ecken, 3 Indizes
+    CHECK(batch_with_room(bucket, batch, 3) == batch && g_acquired == 0);    // 3 Ecken, 3 Indizes
     CHECK(batch_with_room(bucket, batch, 4) == nullptr && g_acquired == 2);  // 4 Ecken, 6 Indizes: neuer Batch
 
     static uint8_t device[0x200], types[0x40], buckets[0x20], tri[0x40], out_vertices[0x400];

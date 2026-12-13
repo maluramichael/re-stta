@@ -1362,7 +1362,7 @@ __declspec(naked) uint32_t __cdecl asm_1000c410(uint8_t* /*tri*/, uint32_t /*pla
         mov eax, dword ptr [esi + 0x1c]
         mov edx, dword ptr [esi + 0x20]
         sub eax, edx
-        // ABWEICHUNG (#3989): Platz für alle 3*(ecx-2) Indizes des Fächers (ecx >= 3), das Original prüft nur ecx.
+             // ABWEICHUNG (#3989): Platz für alle 3*(ecx-2) Indizes des Fächers (ecx >= 3), das Original prüft nur ecx.
         lea edx, [ecx + ecx * 2 - 6]
         cmp edx, eax
         jbe l_1000c514

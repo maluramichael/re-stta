@@ -1885,8 +1885,8 @@ __declspec(naked) void __cdecl x87_physical_vertex(const float* /*t*/, const flo
 }
 
 // Batch für n Vertices im Fach bucket: b (vorher aus [bucket+0x10] gelesen), wenn vorhanden und Platz für n Vertices
-// (+0xc - +0x10) und die Fächer-Indizes (+0x1c - +0x20) ist, sonst neu über 0x10009950(bucket, 1000, 3000); misslingt das,
-// erst 0x10009eb0 auf dem Gerät [[bucket+0x14]+0x3c], dann noch einmal. 0, wenn keiner.
+// (+0xc - +0x10) und die Fächer-Indizes (+0x1c - +0x20) ist, sonst neu über 0x10009950(bucket, 1000, 3000); misslingt
+// das, erst 0x10009eb0 auf dem Gerät [[bucket+0x14]+0x3c], dann noch einmal. 0, wenn keiner.
 uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
     // ABWEICHUNG (#3989): ein Fächer (fan_indices) braucht 3*(n-2) Indizes, das Original prüft nur n.
     const uint32_t indices = n >= 3 ? 3 * (n - 2) : n;
