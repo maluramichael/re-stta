@@ -1,5 +1,6 @@
 // Lokalisierung: Sprachtabelle und Texte aus Locale/LocaleData.<endung> (Nvidia-Stand).
 // Beleg: Disassembly per ghidra/dump.py, Ablauf beschrieben in docs/locale.md.
+#include "locale_own.h"
 #include "re.h"
 
 #include <windows.h>
@@ -96,6 +97,7 @@ const char* __cdecl locale_get_string(int line) {
         static const std::vector<std::string> extra = load_extra_lines();
         const size_t i = static_cast<size_t>(line - kExtraFirst);
         if (i < extra.size() && !extra[i].empty()) return extra[i].c_str();
+        if (const char* own = re::own_locale(line)) return own;  // #4031: eigene Texte, wenn keine Datei da ist
     }
     return s;
 }

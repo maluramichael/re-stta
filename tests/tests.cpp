@@ -12,6 +12,7 @@
 #include "../src/re/game/heap.h"
 #include "../src/re/game/keys.h"
 #include "../src/re/game/list.h"
+#include "../src/re/game/locale_own.h"
 #include "../src/re/game/motion.h"
 #include "../src/re/game/mouse_scale.h"
 #include "../src/re/game/tsc.h"
@@ -25,6 +26,7 @@
 #endif
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 static int g_fail = 0;
 #define CHECK(c)                                                       \
@@ -358,6 +360,31 @@ static void run_all() {
         prev[re::keys::kTab] = 0x80;
         re::keys::sanitize(cur, prev, false);
         CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein bleibt eine Kante
+    }
+
+    // #4031: eigene Menütexte statt der Texte des Spiels (src/re/game/locale_own.h): jede Zeile 1004 bis 1077 gefüllt,
+    // Platzhalter nur dort, wo das Spiel sie füllt (Reihenfolge in der Zeile: s = %s, d = %d).
+    {
+        auto holes = [](const char* t) {
+            std::string r;
+            for (; *t; ++t)
+                if (*t == '%' && (t[1] == 's' || t[1] == 'd')) r += t[1];
+            return r;
+        };
+        CHECK(re::own_locale(1003) == nullptr && re::own_locale(1078) == nullptr);
+        bool all = true;
+        for (int l = re::kOwnLocaleFirst; l < re::kOwnLocaleFirst + re::kOwnLocaleCount; ++l) {
+            const char* t = re::own_locale(l);
+            all = all && t && *t;
+            const char* want = l == 1005 || l == 1007 || l == 1028 ? "s"
+                               : l == 1006                         ? "ds"
+                               : l == 1011                         ? "d"
+                               : l == 1070                         ? "sss"
+                                                                   : "";
+            std::string got = t ? holes(t) : "?";
+            CHECK(got == want);
+        }
+        CHECK(all);
     }
 
     // #4022: UI-Skalierung im Einsatz (src/re/game/ui_scale.h): gültige Faktoren und Reihenfolge des Esc-Eintrags.

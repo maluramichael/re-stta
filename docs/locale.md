@@ -35,6 +35,8 @@ Genutzte, noch originale Funktionen: `bt_log` `0x531e00` (schreibt nur, wenn `0x
 
 ## Text-Fix (ABWEICHUNG, #3096)
 
+**Seit #4031 (Branch `entwurf-4031-ohne-deltas`):** Die 74 Zeilen kommen aus eigenen Formulierungen (`src/re/game/locale_own.h`), nicht mehr aus den Exes und nicht mehr aus dem Secret `RESTTA_LOCALE_B64`; `stta-re-locale.txt` bleibt als Überschreibung für Entwickler. Der Rest dieses Abschnitts beschreibt den Stand bis 0.3.2.
+
 Die englische CD-Datei endet bei `line1001`, die Nvidia-Exe hat 1104 Zeilen fest eingebaut und fragt Texte bis 1103 ab. Ohne Fix bleibt unter anderem das Optionsmenü unbeschriftet. Ursache und Herleitung der Texte: `stta-community-patch/docs/fix-menuetexte.md` (gelesen, nichts übernommen außer der Methode).
 
 - Die fehlenden Texte stehen als Literale in den älteren Exes: alle 74 in 1.0, 26 davon auch in 1.1, keiner nur in 1.1 (Suche mit `--map`, 05.12.2026). Im Repo steht nur die Zuordnung Zeile → (Stand, Adresse des Literals) in `tools/locale_extra_map.txt`, je Zeile eine Adresse für jede Exe mit dem Literal (100 Zeilen), keine Spieltexte.

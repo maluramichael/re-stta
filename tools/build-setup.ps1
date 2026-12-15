@@ -5,11 +5,11 @@
 # Vorlage: re-playbook/templates/tools/build-setup.ps1 (HANDBUCH.md Abschnitt 13). Angepasst: CMake direkt statt
 # tools/build.ps1, Toolset v143 (der Hook-Weg braucht kein v141_xp, die XP-Thunks stecken in src/xp), Tests per ctest.
 #
-# Fremde Teile des Setups (docs/installer.md): die Deltas des Community-Patches auf den Nvidia-Stand und DDraw.dll und
-# D3DImm.dll aus dgVoodoo 2.87.6. Lokal aus den Ordnern der Community-Patch-Arbeit (nur lesen), sonst (GitHub) aus den
-# Releases geladen und per SHA256 geprüft; beide Zips sind byte-gleich mit den lokalen Dateien (geprüft 05.12.2026).
+# Fremder Teil des Setups (docs/installer.md): DDraw.dll und D3DImm.dll aus dgVoodoo 2.87.6. Lokal aus dem Ordner der
+# Community-Patch-Arbeit (nur lesen), sonst (GitHub) aus dem Release geladen und per SHA256 geprüft. Deltas und Spieltexte
+# stecken seit #4031 nicht mehr im Setup: es nimmt nur den Nvidia-Stand des Spielers (docs/setup-inhalt.md).
 # Spieldaten: re_tests und test_patchcore brauchen keine, die Engine-Tests überspringen ihre Datenfälle ohne
-# RESTTA_DATA. Die Zusatztexte liest das Setup beim Installieren aus der Exe des Spielers (setup.c locale_file).
+# RESTTA_DATA.
 # Ohne -Version bleibt die zuletzt gesetzte Versionsnummer im CMake-Cache stehen.
 param([string]$Version = "")
 $ErrorActionPreference = "Stop"
@@ -18,9 +18,6 @@ $ErrorActionPreference = "Stop"
 $Setup = "build/src/setup/Release/restta-setup.exe"
 $BackgroundEnv = "STTA_RE_BACKGROUND"
 $Deps = @(
-	@{ Var = "RESTTA_SETUP_DELTAS"; Local = "D:/development/projects/re/stta-community-patch/build/package/data"; Probe = "11-StarshipTroopers.exe.dlt"
-	   Url = "https://github.com/maluramichael/stta-community-patch/releases/download/v0.2.0/sttafix-0.2.0.zip"
-	   Sha = "463eff2b55f546dbf2b5055910731075cf50a6a8fa3073671f411d1762e01dd5"; Sub = "data" },
 	@{ Var = "RESTTA_SETUP_DGVOODOO"; Local = "D:/development/projects/re/stta-community-patch/work/dgvoodoo/zip/MS/x86"; Probe = "DDraw.dll"
 	   Url = "https://github.com/dege-diosg/dgVoodoo2/releases/download/2.87.6/dgVoodoo2_87_6.zip"
 	   Sha = "9afa493396feec7108f42a2d97661eef96bbaac5addf0dfb5cfbc3001cd76a0a"; Sub = "MS/x86" }
@@ -46,14 +43,6 @@ try {
 			if (-not (Test-Path (Join-Path $dir $d.Probe))) { throw "$($d.Probe) fehlt in $zip ($($d.Sub))" }
 		}
 		$cfg += "-D$($d.Var)=$($dir -replace '\\', '/')"
-	}
-	# Zusatztexte (docs/locale.md): auf GitHub aus dem Secret RESTTA_LOCALE_B64 (Base64 von stta-re-locale.txt, nicht
-	# im Repo, Entscheidung 05.12.2026), lokal aus dem Spielordner (Standard von RESTTA_SETUP_LOCALE).
-	if ($env:RESTTA_LOCALE_B64) {
-		$locale = Join-Path $repo ".local/stta-re-locale.txt"
-		New-Item -ItemType Directory -Force (Split-Path $locale) | Out-Null
-		[IO.File]::WriteAllBytes($locale, [Convert]::FromBase64String($env:RESTTA_LOCALE_B64))
-		$cfg += "-DRESTTA_SETUP_LOCALE=$($locale -replace '\\', '/')"
 	}
 	cmake @cfg
 	if ($LASTEXITCODE -ne 0) { throw "cmake (Konfiguration) fehlgeschlagen" }

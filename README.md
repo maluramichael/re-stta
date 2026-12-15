@@ -43,13 +43,13 @@ The engine rewrite running with the assets of a retail installation. All picture
 To play:
 
 - Windows XP SP3 or newer, up to Windows 11. On XP the setup, the launcher and the rebuilt files load; a full game run there is not confirmed yet.
-- Your own installation of the game: English CD 1.0, patch 1.1 or the Nvidia patch.
+- Your own installation of the game with the Nvidia patch (29 Oct 2001) applied. The setup does not contain or rebuild any game files; it only reads yours.
 - On Windows 7 and newer the setup also installs the dgVoodoo2 wrapper, which draws through Direct3D 11. On XP and Vista it is not installed.
 
 To build (not possible on XP itself):
 
 - Windows 10 or 11 with Visual Studio 2022 (desktop C++ with MASM), CMake 3.24 or newer, PowerShell 7, Git and Python 3.
-- `pwsh -File tools/build-setup.ps1` builds everything and `restta-setup.exe`. CMake fetches [anvil](https://github.com/maluramichael/anvil); the script takes the community patch deltas and dgVoodoo2 from their releases.
+- `pwsh -File tools/build-setup.ps1` builds everything and `restta-setup.exe`. CMake fetches [anvil](https://github.com/maluramichael/anvil); the script takes dgVoodoo2 from its release.
 - `python -I tools/xp_check.py --skip DDraw.dll,D3DImm.dll build/src/setup/Release/restta-setup.exe` checks that every program in the setup loads on XP SP3.
 
 ## Install
@@ -58,8 +58,8 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 
 This installs the rebuild.
 
-1. Install the game from CD as usual (1.0, patch 1.1 or the Nvidia patch).
-2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, brings it to the Nvidia patch, backs up every file it replaces and adds a launcher with display settings.
+1. Install the game from CD as usual, then install the official Nvidia patch (29 Oct 2001) over it.
+2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, backs up every file it replaces and adds a launcher with display settings.
 3. Start the game from the launcher or the desktop shortcut. Uninstall from the launcher or from "Apps" restores the original files.
 
 The CD is not needed to play. On Windows 7 and newer the setup also installs [dgVoodoo2](http://dege.fw.hu/dgVoodoo2/) by Dege (`DDraw.dll`, `D3DImm.dll` and a ready `dgVoodoo.conf` in the game folder), which the game needs on current Windows. Nothing to configure: the launcher offers window, borderless window and full screen, a UI scale that renders the game at a lower resolution and scales it up so the interface grows with the window, and blurred or black borders. Alt+Enter switches between window and borderless while playing. Wrapper files you already had in the game folder are backed up and come back on uninstall.
@@ -68,7 +68,7 @@ The setup replaces an installed [STTA Community Patch](https://github.com/malura
 
 ## Troubleshooting
 
-- **"This game version is not supported yet"**: the setup knows the files of the English 1.0 CD, patch 1.1 and the Nvidia patch. Other pressings or languages have a different `StarshipTroopers.exe`. Install the official patch 1.1 over the game, it replaces `StarshipTroopers.exe` and `D3D.dll` completely, then run the setup again. If that does not help, open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta-setup.log` from your Temp folder (`%TEMP%`): it lists the checksums the setup found.
+- **"This game version is not supported yet"**: the setup only knows the files of the Nvidia patch (29 Oct 2001). Install that patch over your game (it replaces `StarshipTroopers.exe` and `D3D.dll` completely), then run the setup again. If that does not help, open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta-setup.log` from your Temp folder (`%TEMP%`): it lists the checksums the setup found.
 - **The game closes right after start**: please attach `stta-re.log` and `stta-d3d.log` from the game folder to an issue. If the game is installed under `C:\Program Files`, Windows keeps them in `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\...` instead.
 
 ## Engine rewrite

@@ -293,7 +293,11 @@ static int core_detect(const wchar_t* game, const struct patch_version** out) {
         if (lstrcmpA(exe_hex, patch_versions[i].exe_sha) == 0) v = &patch_versions[i];
     if (!v) {
         say(L"Unknown StarshipTroopers.exe (SHA256 %S, D3D.dll %S).", exe_hex, d3d_hex);
+#ifdef RESTTA_WITH_DELTAS
         say(L"Supported: unmodified 1.0 (CD), patch 1.1 or Nvidia patch.");
+#else
+        say(L"Supported: the Nvidia patch (29.10.2001). Install it over your game first, then run this setup again.");
+#endif
         return 2;
     }
     if (lstrcmpA(d3d_hex, v->d3d_sha) != 0) {

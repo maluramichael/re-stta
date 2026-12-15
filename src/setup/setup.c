@@ -430,6 +430,13 @@ static void make_image(const wchar_t* dir) {
 
 /* stta-re-locale.txt aus der Exe des Spielers (1.0: alle Zusatztexte, 1.1: ein Teil, Nvidia: keine; docs/locale.md).
    Die Zuordnung tools/locale_extra_map.txt steckt als RCDATA 1999 im Setup. 1 = *t gefüllt, 0 = keine Texte. */
+#ifndef RESTTA_WITH_DELTAS
+static int locale_file(const wchar_t* dir, struct todo* t) {
+    (void)dir;
+    (void)t;
+    return 0; /* ohne Deltas gibt es nur den Nvidia-Stand: keine Zusatztexte in der Exe des Spielers */
+}
+#else
 static int locale_file(const wchar_t* dir, struct todo* t) {
     wchar_t path[MAX_PATH];
     unsigned char* exe;
@@ -457,6 +464,7 @@ static int locale_file(const wchar_t* dir, struct todo* t) {
         HeapFree(GetProcessHeap(), 0, t->data);
     return t->len != 0;
 }
+#endif /* RESTTA_WITH_DELTAS */
 
 static int do_install(const wchar_t* dir, int shortcut) {
     struct todo extra[MAX_TODO];
@@ -641,12 +649,14 @@ static void setup_refresh(HWND dlg) {
             logbuf[0] = 0;
             say(L"Checked %s:", dir);
             core_detect(dir, &v);
-            say(L"Fix: install the official patch 1.1 for Starship Troopers over this installation, then run this "
+            say(L"Fix: install the official Nvidia patch (29.10.2001) for Starship Troopers over this installation, "
+                L"then run this "
                 L"setup again. "
                 L"It replaces StarshipTroopers.exe and D3D.dll with known files. Help: " HELP_URL);
             write_log();
             lstrcpyW(status,
-                     L"This game version is not supported yet. Install the official patch 1.1, then run this setup "
+                     L"This game version is not supported. Install the official Nvidia patch (29.10.2001), then run "
+                     L"this setup "
                      L"again. Details below.");
         } else {
             wsprintfW(status,

@@ -1,5 +1,7 @@
 # Setup und Launcher für Spieler (Stand 3.12.2026, #3243)
 
+**Stand 15.12.2026 (#4031, Branch `entwurf-4031-ohne-deltas`):** Das Setup soll keine Deltas und keine Spieltexte mehr enthalten, nur den Nvidia-Stand des Spielers aufsetzen. Die Tabellen und Abschnitte unten zu 1.0/1.1 beschreiben den Stand bis 0.3.2. Belege und Umbau: `docs/setup-inhalt.md`.
+
 Ziel (#3243): Der Spieler installiert das Spiel normal von CD, legt mit unserem Setup re-stta darüber, die Original-Exe wird gesichert, an ihrer Stelle steht unsere Exe. Gespielt wird über einen Launcher mit Einstellungen. Deinstallieren holt alle Originaldateien zurück.
 
 Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-patch/src/patcher`, MIT, eigenes Repo, Doku dort in `docs/installer.md`). Übernommen nach `src/setup` und angepasst. Bauweise unverändert: C ohne C-Laufzeit, Subsystem 5.01, das Setup startet auch unter XP SP3.

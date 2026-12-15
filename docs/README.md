@@ -24,6 +24,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [formate.md](formate.md): Dateien und Formate
 - [anzeige.md](anzeige.md): Fenster, randlos, Vollbild
 - [installer.md](installer.md): Setup und Launcher für Spieler
+- [setup-inhalt.md](setup-inhalt.md): was im Setup steckt (Deltas, Texte), Umbau auf nur die Dateien des Spielers (#4031)
 - [modding.md](modding.md): stabile Schnittstellen für Mods (englisch)
 - [absturz-korrekturen.md](absturz-korrekturen.md): Abstürze bei großen Horden (#3989)
 

@@ -17,6 +17,7 @@ struct patch_version {
     int n_steps;
 };
 
+#ifdef RESTTA_WITH_DELTAS
 static const struct patch_step steps_10[] = {
     {L"StarshipTroopers.exe", L"StarshipTroopers.exe",
      "b4edfd881b480689a8eb35f584d8f925fed08f3336acc78a2be9f8faae5523b2", L"10-StarshipTroopers.exe.dlt",
@@ -43,11 +44,15 @@ static const struct patch_step steps_11[] = {
      "47da49497be2f0c0688411e01936e530beefc0e3284002c22ed639b109168faa"},
 };
 
+#endif /* RESTTA_WITH_DELTAS */
+
 static const struct patch_version patch_versions[] = {
+#ifdef RESTTA_WITH_DELTAS
     {L"1.0 (CD)", "b4edfd881b480689a8eb35f584d8f925fed08f3336acc78a2be9f8faae5523b2",
      "1a48209613ce9ab5c0ab1f6412433031b32b00dcc75027f3d56a67817117d44d", steps_10, 6},
     {L"Patch 1.1", "9681f2041499859391fdac0d40a11c4ff7ed85f4d5b584b487e833cb0976889e",
      "f426e14e4fe1709f8ba2b0f20695bc0dc0d1852d4357f511cf2f6d1a20e1e5c3", steps_11, 2},
+#endif
     {L"Nvidia patch", "e0a4c8ad40ab6b36024c711c39f16ddb7f3534f70324f4f25ecf74b35dc9c74e",
      "47da49497be2f0c0688411e01936e530beefc0e3284002c22ed639b109168faa", 0, 0},
 };
