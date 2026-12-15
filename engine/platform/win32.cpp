@@ -803,6 +803,10 @@ CursorMode Window::cursor_mode() const {
 // mehrfach (Ausrichtung, Skalierung, Ausgabeart); doppelte fallen weg. Sortiert nach Breite, Höhe, Farbtiefe, Hz wie
 // in platform.h festgelegt. Das Original sortiert seine Liste für den Auswahldialog anders: Tiefe, Breite, Höhe
 // (display_mode_compare_10006670 in der D3D.dll); wer diese Reihenfolge braucht, sortiert selbst um.
+int fitting_scale(int, int) {
+    return 1;  // Startfenster wie eingestellt (platform.h)
+}
+
 std::vector<DisplayMode> display_modes() {
     std::vector<DisplayMode> out;
     for (DWORD i = 0;; ++i) {

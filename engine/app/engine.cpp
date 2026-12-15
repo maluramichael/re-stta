@@ -639,6 +639,16 @@ bool Engine::load_settings() {
     }
     // Anwenden (options_apply 0x402fe0): Benutzerauflösung für den Wechsel ins Spiel, Detailstufe der Texturen
     // (fn_4edb00 wie gfx::detail_flags). Ton und Lautstärken wendet das Tonsystem der Integration an.
+    // Startfenster ohne eigene Wahl: größtes ganzes Vielfaches von 640x480 (nur dieser Lauf, gespeichert wird nichts).
+    if (!background_ && !command_line_.headless && !command_line_.showcase && !command_line_.res_width &&
+        settings_.display.width == config::kMinWidth && settings_.display.height == config::kMinHeight) {
+        const int scale = platform::fitting_scale(config::kMinWidth, config::kMinHeight);
+        if (const auto size = auto_start_size(settings_.display, command_line_, background_, scale)) {
+            command_line_.res_width = size->first;
+            command_line_.res_height = size->second;
+            log::info("Anzeige: Startfenster ohne eigene Größe, Faktor %d (%dx%d)", scale, size->first, size->second);
+        }
+    }
     const config::DisplaySettings shown = effective_display(settings_.display, command_line_);  // mit --res
     flow_host_.links().game_width = shown.width;
     flow_host_.links().game_height = shown.height;

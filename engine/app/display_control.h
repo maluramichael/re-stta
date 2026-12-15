@@ -25,6 +25,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace restta::app {
 
@@ -47,6 +48,20 @@ inline config::DisplaySettings effective_display(const config::DisplaySettings& 
     if (cl.borders) e.borders = *cl.borders;
     if (cl.mouse_capture) e.mouse_capture = *cl.mouse_capture;
     return e;
+}
+
+// Größe des Startfensters ohne eigene Wahl (Handbuch 4): Weder --res noch eine andere Größe als die Vorgabe 640x480 in
+// restta.ini, dann das größte ganze Vielfache davon, das auf den Bildschirm passt (scale aus platform::fitting_scale).
+// Nie im Hintergrund, kopflos, im Schaufenster, mit Skript, Aufzeichnung oder Wiederholung (Läufe bleiben gleich).
+// Eine ausdrückliche Größe 640x480 steht nur über --res; restta.ini kennt den Unterschied zur Vorgabe nicht.
+inline std::optional<std::pair<int, int>> auto_start_size(const config::DisplaySettings& d, const CommandLine& cl,
+                                                          bool background, int scale) {
+    if (background || cl.headless || cl.showcase || cl.debug_interface() || !cl.record_path.empty() ||
+        !cl.replay_path.empty())
+        return std::nullopt;
+    if (cl.res_width || cl.res_height) return std::nullopt;
+    if (d.width != config::kMinWidth || d.height != config::kMinHeight || scale <= 1) return std::nullopt;
+    return std::make_pair(config::kMinWidth * scale, config::kMinHeight * scale);
 }
 
 inline platform::WindowMode window_mode_of(config::ScreenMode m) {

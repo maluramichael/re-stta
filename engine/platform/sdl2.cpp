@@ -7,6 +7,7 @@
 #include "core/log.h"
 #include "platform/gl.h"
 #include "re/sdl/audio_output.h"
+#include "re/sdl/window.h"
 
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -560,6 +561,10 @@ std::vector<DisplayMode> display_modes() {
 
 void* gl_proc(const char* name) {
     return SDL_GL_GetProcAddress(name);
+}
+
+int fitting_scale(int src_w, int src_h) {
+    return re::sdl::Window::fitting_scale(src_w, src_h, "RESTTA_BACKGROUND");
 }
 
 // ---------------------------------------------------------------- Ton

@@ -324,6 +324,11 @@ private:
 // w2-plattform; bis dahin nur deklariert.
 std::vector<DisplayMode> display_modes();
 
+// Größtes ganzes Vielfaches (mindestens 1), mit dem ein Fenster von src_w x src_h samt Rahmen auf die Arbeitsfläche des
+// Hauptbildschirms passt (Handbuch 4, Startfenster). SDL2-Backend: re::sdl::Window::fitting_scale aus anvil; Win32
+// liefert 1 (Startfenster bleibt dort wie eingestellt, DPI-Rechnung offen).
+int fitting_scale(int src_w, int src_h);
+
 // Adresse einer OpenGL-Funktion (für alles über 1.1 nötig). Erst nach Window::open gültig. nullptr, wenn es sie nicht
 // gibt.
 void* gl_proc(const char* name);

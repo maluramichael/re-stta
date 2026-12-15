@@ -14,6 +14,7 @@ cd ~/Games/stta && ./restta
 - Ohne Signatur: Der Build läuft aus dem Terminal. App-Bundle in `/Applications` und Icons sind ein zweiter Schritt (eigene Karte).
 - Nützliche Schalter (alle: `engine/app/switch_table.cpp`): `-skipintro`, `--mission C1M1A`, `--res 1280x720 --mode window`, `--background` (unsichtbar, ohne Ton, ohne Fokus), `--nosound`, `--script DATEI`, `--shot BILD`, `--speed 0`.
 - Log: `restta.log` neben der Exe.
+- Startfenster (15.12.2026): Ohne `--res` und mit der Vorgabe 640x480 in `restta.ini` startet das Fenster im größten ganzen Vielfachen von 640x480, das samt Rahmen auf die Arbeitsfläche passt (`platform::fitting_scale`, auf dem Mac `re::sdl::Window::fitting_scale` aus anvil; auf dem Test-Mac Faktor 2, 1280x960 Punkte). `--res` und jede andere Größe in `restta.ini` gewinnen; eine ausdrückliche Größe 640x480 geht nur über `--res 640x480`. Nur dieser Lauf, gespeichert wird nichts. Nicht im Hintergrund, kopflos, im Schaufenster, mit Skript, Aufzeichnung oder Wiederholung. Windows: `fitting_scale` liefert dort 1, das Fenster bleibt wie eingestellt (DPI-Rechnung offen). Logik und Test: `auto_start_size` in `engine/app/display_control.h`. Die Oberfläche im Einsatz skaliert bei größerem Fenster noch nicht mit (Funktion "Interface scales with the window" offen, `docs/engine-progress.md`).
 
 ## Plattformschicht
 
