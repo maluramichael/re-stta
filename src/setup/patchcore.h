@@ -46,35 +46,19 @@ struct todo {
 };
 
 /* out = dir + "\" + rel, 0 wenn zu lang */
-/* UI-Skalierung (#3313, #3787, Entscheidung 05.12.2026): Das Spiel rendert in Fenstergröße / Faktor und unsere D3D.dll
-   skaliert ganzzahlig hoch, so wachsen HUD und Welt mit. setting 0 = automatisch (Höhe / 720 gerundet, mindestens 1),
-   sonst der gewünschte Faktor. Die Spielauflösung muss in der Modusliste stehen (list: Breite << 16 | Höhe), das
-   Original legt sonst auch im Fenster kein Gerät an (display_mode_select_10004b30). Rückgabe ist die Spielauflösung
-   (Breite << 16 | Höhe): zuerst Fenstergröße / Faktor, wenn es glatt aufgeht und gelistet ist; sonst der größte
-   gelistete Modus, der in Größe / Faktor passt und mindestens 90 % der Zielhöhe hat (3440x1440 mit 2x: 1720x720 ist
-   nicht gelistet, es wird 1280x720, `fit` setzt es ganzzahlig mal 2 mit seitlichen Rändern ein und das HUD wächst);
-   zuletzt ein kleinerer Faktor, bei 1 die Fenstergröße selbst. */
+/* UI-Skalierung (#3313, #3787, #4022): Das Spiel rendert in Fenstergröße / Faktor, unsere D3D.dll legt den Rückpuffer
+   mal Faktor an (Welt in voller Fensterauflösung, nur das Bild wächst) und ergänzt im Fenster die Modi
+   Fenster / 2 bis 4 selbst (d3d::add_scaled_modes, gleiche Rechnung und Grenzen). setting 0 = automatisch (Höhe / 720
+   abgerundet), sonst der gewünschte Faktor, höchstens 4. Rückgabe ist die Spielauflösung (Breite << 16 | Höhe):
+   Fenstergröße / Faktor (abgerundet) ab 640x480, sonst ein kleinerer Faktor, bei 1 die Fenstergröße selbst. list und n
+   bleiben für die Aufrufer; die Modi aus der Liste braucht es nicht mehr. */
 static DWORD ui_game_mode(DWORD w, DWORD h, DWORD setting, const DWORD* list, int n) {
-    DWORD s = setting ? setting : (h + 360) / 720;
-    DWORD best = 0, best_area = 0, tw = 0, th = 0;
-    int i = 0;
-    if (s < 1) s = 1;
-    for (; s > 1; s--) {
-        DWORD exact = ((w / s) << 16) | (h / s);
-        if (!(w % s) && !(h % s))
-            for (i = 0; i < n; i++)
-                if (list[i] == exact) return exact;
-        tw = w / s;
-        th = h / s;
-        for (i = 0; i < n; i++) {
-            DWORD mw = list[i] >> 16, mh = list[i] & 0xffff;
-            if (mw <= tw && mh <= th && mh * 10 >= th * 9 && mw * mh > best_area) {
-                best = list[i];
-                best_area = mw * mh;
-            }
-        }
-        if (best) return best;
-    }
+    DWORD s = setting ? setting : h / 720;
+    (void)list;
+    (void)n;
+    if (s > 4) s = 4;
+    for (; s > 1; s--)
+        if (w / s >= 640 && h / s >= 480) return ((w / s) << 16) | (h / s);
     return (w << 16) | h;
 }
 

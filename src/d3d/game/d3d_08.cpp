@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "../hook.h"
+#include "../letterbox.h"
 
 namespace {
 
@@ -2255,6 +2256,12 @@ uint32_t __cdecl render_fvf_polygon_physical_1000a450(uint8_t* dev, uint8_t* ver
         at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
         x87_physical_vertex(reinterpret_cast<const float*>(v + 8), &g_float_one_100231b4(), &g_100231c4(), g_100baa94(),
                             reinterpret_cast<float*>(out));
+        if (const int f = d3d::super_factor(); f > 1) {  // ABWEICHUNG (#4022): Bildschirmpixel mal Überabtastfaktor
+            float* xy = reinterpret_cast<float*>(out);
+            const float bias = g_100231c4();
+            xy[0] = (xy[0] + bias) * static_cast<float>(f) - bias;
+            xy[1] = (xy[1] + bias) * static_cast<float>(f) - bias;
+        }
         at<uint32_t>(out, 0x14) = 0xff000000u;
         at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
         at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);

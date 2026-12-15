@@ -481,6 +481,14 @@ static void run_all() {
 
     // Menü 4:3 mit Rand auf breiterem Bildschirm (d3d::letterbox)
     {
+        // Überabtastfaktor (#4022): ganzzahlig Client / Modus, ab 2, höchstens 4
+        CHECK(d3d::super_factor_for(3440, 1440, 1146, 480) == 3);
+        CHECK(d3d::super_factor_for(3440, 1440, 1720, 720) == 2);
+        CHECK(d3d::super_factor_for(3440, 1440, 1280, 720) == 2);
+        CHECK(d3d::super_factor_for(1920, 1080, 1920, 1080) == 1);
+        CHECK(d3d::super_factor_for(1920, 1080, 1280, 720) == 1);
+        CHECK(d3d::super_factor_for(3840, 2160, 640, 480) == 4);
+        CHECK(d3d::super_factor_for(0, 1080, 640, 480) == 1);
         auto lb = d3d::letterbox(1920, 1080, 640, 480);
         CHECK(lb.x == 240 && lb.y == 0 && lb.w == 1440 && lb.h == 1080);
         lb = d3d::letterbox(1280, 1024, 640, 480);  // 5:4: volle Breite, Rand oben und unten

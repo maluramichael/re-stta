@@ -56,6 +56,20 @@ inline void bars(int w, int h, const Box& view, Rect out[4]) {
     out[3] = {r, t, w, b};
 }
 
+// UI-Skalierung (#4022): Faktor, mit dem der Rückpuffer größer angelegt wird als der Spielmodus mode_w x mode_h, damit
+// die Welt in voller Fensterauflösung rastert und nur das Bild (HUD wie Welt, beides ist hier Bildschirmgröße des
+// Spiels) mal Faktor wächst. Ganzzahl der Client-Größe durch den Modus, ab 2 und höchstens 4, sonst 1.
+inline int super_factor_for(int client_w, int client_h, int mode_w, int mode_h) {
+    if (client_w <= 0 || client_h <= 0 || mode_w <= 0 || mode_h <= 0) return 1;
+    const int f = std::min(client_w / mode_w, client_h / mode_h);
+    return f < 2 ? 1 : std::min(f, 4);
+}
+
+// In der DLL (d3d_04.cpp): aktueller Überabtastfaktor (1 im Vollbild, mit Rand und im Menü ohne Fenster) und die
+// zusätzlichen Fenstermodi Fenster / 2 bis 4 in der Modusliste von ctx.
+int super_factor();
+void add_scaled_modes(void* ctx);
+
 // In der DLL (d3d_04.cpp): true, wenn der Display-Kontext ctx im Vollbild einen kleineren Modus mit anderem
 // Seitenverhältnis als der Desktop verlangt; dann Bildschirmgröße des Desktops nach screen_w/screen_h.
 bool letterbox_screen(void* ctx, int* screen_w, int* screen_h);

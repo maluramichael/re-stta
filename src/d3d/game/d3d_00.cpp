@@ -1660,6 +1660,17 @@ int __cdecl set_render_state_10003810(void* obj, const uint32_t* state) {
     for (int k = 0; k < 8; ++k) {
         if (state[0] & (1u << k)) rs[1 + k] = state[1 + k];
     }
+    // ABWEICHUNG (#4022): Maßstab und Mitte der Projektion (rs[5..8], in Spielmodusgröße) mal Überabtastfaktor, der
+    // Rückpuffer ist so viel größer.
+    if (const int f = d3d::super_factor(); f > 1) {
+        for (int k = 4; k < 8; ++k) {
+            if (!(state[0] & (1u << k))) continue;
+            float v;
+            std::memcpy(&v, &rs[1 + k], 4);
+            v *= static_cast<float>(f);
+            std::memcpy(&rs[1 + k], &v, 4);
+        }
+    }
     if (state[0] & 0x200) {
         if (state[0xc]) {
             mem_copy_backward_10016360()(reinterpret_cast<uint8_t*>(rs + kRsPlaneNormalsIn),
