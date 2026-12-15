@@ -68,32 +68,36 @@ TEST("app: Anzeige: Startschalter gehen für den Lauf vor restta.ini") {
           (render::DisplayOptions{true, 0.0f, render::Borders::Blur}));
 }
 
+// Hintergrundbetrieb als benannte Werte statt bool-Literal am Aufruf (tools/sauber.py)
+static constexpr bool kVisible = false;
+static constexpr bool kBackground = true;
+
 TEST("app: Startfenster ohne eigene Größe: größtes Vielfaches von 640x480, --res und eigene Größe gewinnen") {
     config::DisplaySettings d;  // Vorgabe 640x480
     app::CommandLine cl;
-    const auto size = app::auto_start_size(d, cl, false, 2);
+    const auto size = app::auto_start_size(d, cl, kVisible, 2);
     REQUIRE(size.has_value());
     CHECK_EQ(size->first, 1280);
     CHECK_EQ(size->second, 960);
-    CHECK(!app::auto_start_size(d, cl, false, 1).has_value());  // passt nur einfach: wie eingestellt
-    CHECK(!app::auto_start_size(d, cl, true, 2).has_value());   // Hintergrund
+    CHECK(!app::auto_start_size(d, cl, kVisible, 1).has_value());     // passt nur einfach: wie eingestellt
+    CHECK(!app::auto_start_size(d, cl, kBackground, 2).has_value());  // Hintergrund
     cl.res_width = 640;
     cl.res_height = 480;
-    CHECK(!app::auto_start_size(d, cl, false, 2).has_value());  // --res gewinnt, auch 640x480
+    CHECK(!app::auto_start_size(d, cl, kVisible, 2).has_value());  // --res gewinnt, auch 640x480
     cl.res_width.reset();
     cl.res_height.reset();
     d.width = 800;
     d.height = 600;
-    CHECK(!app::auto_start_size(d, cl, false, 2).has_value());  // eigene Größe in restta.ini
+    CHECK(!app::auto_start_size(d, cl, kVisible, 2).has_value());  // eigene Größe in restta.ini
     d = config::DisplaySettings{};
     cl.headless = true;
-    CHECK(!app::auto_start_size(d, cl, false, 2).has_value());
+    CHECK(!app::auto_start_size(d, cl, kVisible, 2).has_value());
     cl.headless = false;
     cl.showcase = true;
-    CHECK(!app::auto_start_size(d, cl, false, 2).has_value());
+    CHECK(!app::auto_start_size(d, cl, kVisible, 2).has_value());
     cl.showcase = false;
     cl.record_path = "x.rinp";
-    CHECK(!app::auto_start_size(d, cl, false, 2).has_value());  // Aufzeichnungen bleiben gleich
+    CHECK(!app::auto_start_size(d, cl, kVisible, 2).has_value());  // Aufzeichnungen bleiben gleich
 }
 
 TEST("app: Fenstermodus beim Start: --mode vor --fullscreen vor Mode, im Hintergrund immer Fenster") {
