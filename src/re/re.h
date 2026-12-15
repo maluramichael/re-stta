@@ -85,6 +85,19 @@ inline bool background_mode() {
     return on;
 }
 
+// UI-Skalierung im Einsatz (src/re/game/ui_scale.cpp, #4022): Faktor wechseln, Testschalter STTA_RE_SCALE.
+bool ui_scale_apply(int factor);
+// Bildschirmgroße Ansichtsknoten von alt auf neu umsetzen, Anzahl der geänderten.
+int view_nodes_resize(void* display, float old_w, float old_h, float new_w, float new_h);
+void ui_scale_test_tick();
+// Esc-Menü (text_52.cpp): Zeile "UI Scale" mit Wert; Klick wechselt zum nächsten Faktor. Beschriftung nach buf.
+const char* ui_scale_label(char* buf, size_t size);
+void ui_scale_cycle();
+bool input_mouse_state(int* x, int* y, bool* pressed, int* area_w, int* area_h);
+void input_set_mouse_area(int w, int h);
+// Taste dik in delay_reads Lesevorgängen der Tastatur für count Lesevorgänge drücken.
+void input_inject_key(int dik, int delay_reads, int count);
+
 }  // namespace re
 
 #define RE_CAT2(a, b) a##b

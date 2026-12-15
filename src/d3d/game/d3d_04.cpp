@@ -747,6 +747,7 @@ namespace {
 bool g_window_done = false;  // Fenster einmal angelegt
 bool g_view_active = false;  // present zeigt im Fenster mit fit, g_view gilt
 int g_super = 1;             // Überabtastfaktor des Rückpuffers (#4022), gesetzt in create_surfaces
+int g_back_w = 0, g_back_h = 0;  // Größe des Rückpuffers im Fenster (restta_set_mode darf sie nicht überschreiten)
 d3d::Box g_view{};           // Bildrechteck im Client
 
 DWORD own_setting(const char* name, DWORD fallback) {
@@ -765,6 +766,15 @@ DWORD own_setting(const char* name, DWORD fallback) {
 int d3d::super_factor() {
     return g_super;
 }
+
+namespace {
+// Größe einer Fläche (Rückpuffer, Z-Puffer) im Fenster: Spielmodus mal Überabtastfaktor, bei Überabtastung mindestens die
+// Client-Größe, damit ein Wechsel des Faktors im Einsatz (restta_set_mode) keine neue Fläche braucht (#4022).
+uint32_t surface_size(void* ctx, int mode_field, int client_field) {
+    const uint32_t s = at<uint32_t>(ctx, mode_field) * static_cast<uint32_t>(g_super);
+    return g_super > 1 ? std::max(s, at<uint32_t>(ctx, client_field)) : s;
+}
+}  // namespace
 
 // ABWEICHUNG (#4022): Im Fenster kommen zur Modusliste die Modi Fenster / 2 bis 4 (aus WindowWidth/WindowHeight des
 // Launchers, ab 640x480) in 16 und 32 Bit. Das Spiel rendert dann in dieser Größe, create_surfaces legt den
@@ -911,6 +921,31 @@ extern "C" __declspec(dllexport) int __cdecl restta_view(RECT* r) {
     return 1;
 }
 
+int __cdecl prefs_save_100059d0(void* ctx);
+
+// Spielmodus im laufenden Einsatz auf w x h setzen (UI-Skalierung wechseln, #4022), ohne Treiber, Flächen und Texturen
+// neu anzulegen (SPPD_Modify wirft alle Texturen weg, das Bild bleibt danach weiß): Modus im Kontext und in der
+// Registry (wie SPPD_Modify), Fließkommagrößen des Anzeigeobjekts obj, Überabtastfaktor. Nur im Fenster mit
+// Überabtastung. 1 bei Erfolg.
+extern "C" __declspec(dllexport) int __cdecl restta_set_mode(void* obj, int w, int h) {
+    uint8_t* ctx = display_of(obj);
+    if (!ctx || at(ctx, 0x1a0) != 0 || g_box_active || w < 1 || h < 1) return 0;
+    const int f = d3d::super_factor_for(at(ctx, 0x3a4), at(ctx, 0x3a8), w, h);
+    if (f < 1 || w * f > g_back_w || h * f > g_back_h) return 0;
+    at<uint32_t>(ctx, 0x1c4) = w;
+    at<uint32_t>(ctx, 0x1c8) = h;
+    at<uint32_t>(ctx, 0x3ac) = w;
+    at<uint32_t>(ctx, 0x3b0) = h;
+    prefs_save_100059d0(ctx);
+    at<float>(obj, 0x10) = static_cast<float>(w);
+    at<float>(obj, 0x14) = static_cast<float>(h);
+    at<float>(obj, 0x18) = 1.0f / static_cast<float>(w);
+    at<float>(obj, 0x1c) = 1.0f / static_cast<float>(h);
+    g_super = f;
+    d3d::log("Spielmodus im Einsatz: %dx%d, Faktor %d\n", w, h, f);
+    return 1;
+}
+
 // Rechteck des Spielbilds auf dem Bildschirm, solange das Menü mit Rand läuft: 1 und *r, sonst 0.
 extern "C" __declspec(dllexport) int __cdecl restta_letterbox(RECT* r) {
     if (!g_box_active || !r) return 0;
@@ -940,9 +975,8 @@ int __cdecl present_10004110(void* ctx) {
     } else if (at(ctx, 0x1a0) != 0) {
         hr = g_last_result() = vcall(at<void*>(ctx, 0x364), 0x2c, at<void*>(ctx, 0x368), 8u);
     } else {
-        uint8_t* mode = at<uint8_t*>(ctx, 0x38c);
-        RECT src;
-        SetRect(&src, 0, 0, at(mode, 4) * g_super, at(mode, 8) * g_super);  // Rückpuffer mal Überabtastfaktor (#4022)
+        RECT src;  // Größe aus dem Kontext (+0x1c4/+0x1c8), nicht aus dem Moduseintrag +0x38c: restta_set_mode (#4022)
+        SetRect(&src, 0, 0, at(ctx, 0x1c4) * g_super, at(ctx, 0x1c8) * g_super);  // Rückpuffer mal Überabtastfaktor (#4022)
         RECT client;
         GetClientRect(at<HWND>(ctx, 0x370), &client);
         POINT origin;
@@ -1083,8 +1117,10 @@ int __cdecl create_surfaces_10005040(void* ctx) {
         hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, front, static_cast<void*>(nullptr));
         // "CreateSurface for window front b...", "There was not enough video memor..."
         if (hr < 0) return create_surface_failure(hr, 0x10027764, 0x1002768c);
-        desc[2] = at<uint32_t>(ctx, 0x1c8) * g_super;
-        desc[3] = at<uint32_t>(ctx, 0x1c4) * g_super;
+        desc[2] = surface_size(ctx, 0x1c8, 0x3a8);
+        desc[3] = surface_size(ctx, 0x1c4, 0x3a4);
+        g_back_w = static_cast<int>(desc[3]);
+        g_back_h = static_cast<int>(desc[2]);
         desc[1] = 7;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
         desc[0x1a] = 0x2040;
         hr = g_last_result() =
@@ -1116,8 +1152,8 @@ int __cdecl create_zbuffer_100054c0(void* ctx) {
     uint8_t* format = at<uint8_t*>(ctx, 0x39c);
     if (at(device, 0x114) == 0 || !format) return 1;
     uint32_t desc[0x1f] = {};
-    desc[2] = at<uint32_t>(ctx, 0x1c8) * g_super;  // wie der Rückpuffer (#4022)
-    desc[3] = at<uint32_t>(ctx, 0x1c4) * g_super;
+    desc[2] = surface_size(ctx, 0x1c8, 0x3a8);  // wie der Rückpuffer (#4022)
+    desc[3] = surface_size(ctx, 0x1c4, 0x3a4);
     desc[0] = 0x7c;
     desc[1] = 0x1007;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT
     desc[0x1a] = 0x24000;

@@ -3444,6 +3444,36 @@ void* __cdecl view_node_create_535ce0(int a1, int a2, const int* r4, const int* 
 }
 RE_HOOK(0x535ce0, view_node_create_535ce0, "53 55 8b 6c 24 24 33 c0 56 57");
 
+namespace {
+// Knoten, dessen Rechteck +-alt/2 und Versatz alt/2 ist (bildschirmgroß), auf neu/2 setzen; Kinder folgen.
+void view_nodes_resize_walk(void* list, float ow, float oh, float nw, float nh, int* changed) {
+    auto is_close = [](float a, float b) { return a - b < 0.01f && b - a < 0.01f; };
+    for (void* it = list_first(list); it; it = list_next(list, it)) {
+        uint8_t* n = static_cast<uint8_t*>(it);
+        if (is_close(at<float>(n, 0x10), -ow * 0.5f) && is_close(at<float>(n, 0x14), -oh * 0.5f) &&
+            is_close(at<float>(n, 0x18), ow * 0.5f) && is_close(at<float>(n, 0x1c), oh * 0.5f) &&
+            is_close(at<float>(n, 0x20), ow * 0.5f) && is_close(at<float>(n, 0x24), oh * 0.5f)) {
+            at<float>(n, 0x10) = -nw * 0.5f;
+            at<float>(n, 0x14) = -nh * 0.5f;
+            at<float>(n, 0x18) = nw * 0.5f;
+            at<float>(n, 0x1c) = nh * 0.5f;
+            at<float>(n, 0x20) = nw * 0.5f;
+            at<float>(n, 0x24) = nh * 0.5f;
+            ++*changed;
+        }
+        view_nodes_resize_walk(n + 0x40, ow, oh, nw, nh, changed);
+    }
+}
+}  // namespace
+
+// ABWEICHUNG (#4022): Ansichtsknoten (Weltkamera, Zeiger, Bildschirmebenen) halten Größe und Mitte vom Anlegen an.
+// Nach einem Moduswechsel im Einsatz alle bildschirmgroßen Knoten des Anzeigeobjekts auf die neue Größe setzen.
+int re::view_nodes_resize(void* display, float ow, float oh, float nw, float nh) {
+    int changed = 0;
+    view_nodes_resize_walk(static_cast<uint8_t*>(display) + 0x48, ow, oh, nw, nh, &changed);
+    return changed;
+}
+
 // Gibt eine Ansicht samt Unteransichten frei: Zählerblöcke +0x30 und +0x54 senken (bei 0 freigeben), Liste +0x38
 // (Einträge mit Zählerblock +0x14) leeren, Unteransichten der Liste +0x40 rekursiv freigeben, dann den Knoten löschen.
 // Gibt immer 0 zurück.

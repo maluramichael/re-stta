@@ -77,7 +77,7 @@ $env:STTA_RE_POISON = if ($Poison) { (Resolve-Path $Poison).Path } else { '' }
 # Klickfolge Hauptmenü > Training > Physical Fitness > Besprechung > Start > Laufbefehl (docs/eingabe.md): Einsatz ab etwa 60 s, Trooper läuft ab etwa 72 s
 $env:STTA_RE_KEYS = $Keys
 $env:STTA_RE_MOUSE = $Mouse
-if ($Mission) { $env:STTA_RE_CLICK ='380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' }
+if ($Mission) { $env:STTA_RE_CLICK = if ($env:STTA_RE_CLICK_MISSION) { $env:STTA_RE_CLICK_MISSION } else { '380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' } }
 # Standard: Hintergrund-Modus (Fenster ohne Aktivierung, Spiel gilt als aktiv), damit kein Fokus gestohlen wird
 $env:STTA_RE_BACKGROUND = if ($Focus) { '' } else { '1' }
 Remove-Item "$Dir\stta-re.log", "$Dir\btlog.log" -ErrorAction SilentlyContinue

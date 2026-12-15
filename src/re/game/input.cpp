@@ -228,6 +228,32 @@ void apply_test_click() {
 
 }  // namespace
 
+namespace re {
+// ABWEICHUNG (#4022): erste Maus lesen (Lage relativ zum Cursorbereich, linke Taste neu gedrückt, Bereichsgröße).
+bool input_mouse_state(int* x, int* y, bool* pressed, int* area_w, int* area_h) {
+    for (int i = 0; i < g_device_count; ++i) {
+        auto* dev = static_cast<int*>(g_devices[i]);
+        if (!dev || dev[kType] != 1) continue;
+        *x = dev[kMouseX] - dev[kMouseMinX];
+        *y = dev[kMouseY] - dev[kMouseMinY];
+        *pressed = (dev[0xa0] & 1) != 0;
+        *area_w = dev[kMouseW];
+        *area_h = dev[kMouseH];
+        return true;
+    }
+    return false;
+}
+// Cursorbereich der Maus auf die neue Spielmodusgröße setzen (nach einem Moduswechsel im Einsatz).
+void input_set_mouse_area(int w, int h) {
+    for (int i = 0; i < g_device_count; ++i) {
+        auto* dev = static_cast<int*>(g_devices[i]);
+        if (!dev || dev[kType] != 1) continue;
+        dev[kMouseW] = w;
+        dev[kMouseH] = h;
+    }
+}
+}  // namespace re
+
 // FUNCTION: STTA 0x5337f0
 int __cdecl input_device_count() {
     return g_device_count;
@@ -420,6 +446,21 @@ bool apply_test_keys(uint8_t* cur, bool read) {
     return true;
 }
 
+// ABWEICHUNG (#4022): Tastendruck von innen einspielen (Esc-Menü nach dem Faktorwechsel schließen und neu öffnen, damit
+// es in der neuen Spielmodusgröße aufgebaut wird). Gezählt in Lesevorgängen der Tastatur.
+struct Injected {
+    int dik, from, count;
+};
+std::vector<Injected> g_injected;
+int g_key_reads = 0;
+
+void apply_injected_keys(uint8_t* cur) {
+    ++g_key_reads;
+    for (const Injected& k : g_injected)
+        if (g_key_reads >= k.from && g_key_reads < k.from + k.count) cur[k.dik] = 0x80;
+    std::erase_if(g_injected, [](const Injected& k) { return g_key_reads >= k.from + k.count; });
+}
+
 bool g_key_resync = false;  // nächstes Lesen der Tastatur kommt nach einer Pause ohne Fokus (input_read_devices)
 
 // Tastatur: zwei 256-Byte-Puffer im Wechsel, damit Empfänger aktuellen und vorigen Stand vergleichen können.
@@ -436,6 +477,7 @@ void read_keyboard(uint8_t* dev, void* di) {
         re::keys::sanitize(cur, prev, g_key_resync);
         g_key_resync = false;
     }
+    apply_injected_keys(cur);
     if (auto* after = at<void(__cdecl*)(void*)>(dev, 0x488)) after(dev);
     if (hr) {
         if (di) bt_log("BTINPUT: (ERROR) failed to read keyboard! - [%s]\n", dierr_string(hr));
@@ -617,6 +659,7 @@ void __cdecl input_poll() {
         }
     }
     apply_test_click();
+    re::ui_scale_test_tick();
     for (uint8_t* l = list_first(&g_input_listeners); l; l = list_next(&g_input_listeners, l)) {
         for (int i = 0; i < input_device_count(); ++i) {
             auto* dev = static_cast<uint32_t*>(input_device_at(i));
@@ -626,3 +669,9 @@ void __cdecl input_poll() {
     if (app_is_active() == 1 && get_main_window()) SetCursor(nullptr);
 }
 RE_HOOK(0x533660, input_poll, "83 ec 10 56 e8 c7 f7 ff ff");
+
+namespace re {
+void input_inject_key(int dik, int delay_reads, int count) {
+    g_injected.push_back({dik, g_key_reads + delay_reads, count});
+}
+}  // namespace re

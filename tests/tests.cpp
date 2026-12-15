@@ -15,6 +15,7 @@
 #include "../src/re/game/motion.h"
 #include "../src/re/game/mouse_scale.h"
 #include "../src/re/game/tsc.h"
+#include "../src/re/game/ui_scale.h"
 #include "image.h"
 #include "re.h"
 #include "re/leak_check.h"
@@ -357,6 +358,20 @@ static void run_all() {
         prev[re::keys::kTab] = 0x80;
         re::keys::sanitize(cur, prev, false);
         CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein bleibt eine Kante
+    }
+
+    // #4022: UI-Skalierung im Einsatz (src/re/game/ui_scale.h): gültige Faktoren und Reihenfolge des Esc-Eintrags.
+    {
+        CHECK(re::ui_scale_valid(3, 2560, 1440));
+        CHECK(!re::ui_scale_valid(4, 2560, 1440));  // 1440 / 4 = 360 < 480
+        CHECK(re::ui_scale_next(1, 2560, 1440) == 2);
+        CHECK(re::ui_scale_next(2, 2560, 1440) == 3);
+        CHECK(re::ui_scale_next(3, 2560, 1440) == 1);  // 4 geht nicht, zurück auf Fenster
+        CHECK(re::ui_scale_next(3, 3840, 2160) == 4);
+        CHECK(re::ui_scale_next(4, 3840, 2160) == 1);
+        CHECK(re::ui_scale_next(1, 800, 600) == 1);  // zu klein für jeden Faktor
+        CHECK(re::ui_scale_current_factor(2560, 853) == 3);
+        CHECK(re::ui_scale_current_factor(2560, 2560) == 1);
     }
 
     // #3316: Rohbewegung skalieren, Rest geht nicht verloren (src/re/game/mouse_scale.h).

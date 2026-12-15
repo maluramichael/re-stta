@@ -1848,6 +1848,32 @@ int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
         string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()), value, x, y,
                                                      1.5f, 0xffcfe1ff);
     }
+    // ABWEICHUNG (#4022): Zeile "UI Scale" unter den Lautstärken. Ein Klick wechselt den Faktor (Fenster, 2x bis 4x),
+    // der Wechsel läuft im nächsten input_poll (re::ui_scale_cycle), die Zeile hat kein eigenes Listenelement.
+    {
+        auto rect = [&](int key, float* r) {
+            uint8_t* const e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(list, 0, key));
+            r[0] = x87_int_add_52(at(e, 0xc), at<float>(s, 0x1c));
+            r[1] = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
+            r[2] = static_cast<float>(at(e, 0x14));
+            r[3] = static_cast<float>(at(e, 0x18));
+        };
+        float a[4], b[4], c[4];
+        rect(12, a);
+        rect(14, b);
+        rect(15, c);
+        const float y = b[1] + (b[1] - a[1]) + 18.0f;  // unter dem Rahmen des Menüs
+        const float x0 = b[0], x1 = c[0] + c[2];
+        char label[48];
+        re::ui_scale_label(label, sizeof label);
+        string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()), label,
+                                                     (x0 + x1) * 0.5f, y, 1.5f, 0xffcfe1ff);
+        int mx, my, aw, ah;
+        bool pressed;
+        if (re::input_mouse_state(&mx, &my, &pressed, &aw, &ah) && pressed && mx >= x0 && mx < x1 &&
+            my >= y - 8 && my < y + 8)  // Text ist auf y zentriert
+            re::ui_scale_cycle();
+    }
     return 1;
 }
 RE_HOOK(0x52bf70, options_sound_draw_52bf70, "53 55 56 57 8b 7c 24 1c");

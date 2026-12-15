@@ -53,3 +53,14 @@ Funktionen mit ihren Testfällen: `progress/features.txt`.
 - Hintergrund-Modus (`STTA_RE_BACKGROUND=1`): nie randlos oder Vollbild, Alt+Enter wirkungslos, Einstellungen im Speicher statt in der Registry (`prefs_save_100059d0`/`prefs_load_10005cc0`), damit Testläufe die Einstellungen des Spielers nicht ändern.
 - Geprüft am 05.12.2026 im Hintergrund: Fenster mit Client 2560x1440, Menü dreifach mit schwarzen Balken (`3311-fenster-20s.png`), Einsatz im ganzen Client (`3311-fenster-hud-125s.png`), nach Verkleinern auf 1594x883 Menü doppelt, oben und unten je 38 Pixel beschnitten (`3311-resize-20s.png`).
 - Nicht im Hintergrund prüfbar, offen für den Auftraggeber: randloses Fenster, Alt+Enter, die neue Auswahl im Launcher.
+
+## UI-Skalierung im Einsatz wechseln (#4022)
+
+Im Esc-Menü steht unter dem Rahmen die Zeile "UI Scale: Window / 2x / 3x" (`options_sound_draw_52bf70`, `src/re/game/text_52.cpp`, Klick wechselt zum nächsten gültigen Faktor, `ui_scale_next` in `src/re/game/ui_scale.h`, Test in `tests/tests.cpp`).
+
+- Ein Klick merkt den Faktor nur vor (`ui_scale_cycle`) und schließt das Menü per eingespielter Esc-Taste (`input_inject_key`, `input.cpp`). Gesetzt wird beim übernächsten `input_poll` (`ui_scale_test_tick`), nie mitten im Zeichnen; danach öffnet eine zweite eingespielte Esc-Taste das Menü neu, weil es seine Größe nur beim Öffnen aus dem Spielmodus bildet.
+- `ui_scale_apply` (`src/re/game/ui_scale.cpp`): Spielmodus = Client / Faktor (mindestens 640x480), D3D-Export `restta_set_mode` (`d3d_04.cpp`: Kontext, Registry, Gleitkommagrößen des Anzeigeobjekts, `g_super`; der Rückpuffer ist im Fenster mit Überabtastung schon Client-groß und bleibt), Mausbereich (`input_set_mouse_area`), Ansichtsknoten (`view_nodes_resize` in `text_53.cpp`) und Nachricht 0xe13 wie nach dem Moduswechsel des Originals.
+- Warum nicht `SPPD_Modify`: wirft alle Texturen weg, das Bild bleibt im Einsatz weiß.
+- Ursache der Fehlversätze: die Ansichtsknoten (0x68 Byte, `view_node_create_535ce0`) behalten Größe und Mitte vom Einsatzstart (Rechteck +0x10..+0x1c, Versatz +0x20/+0x24); die Welt-Kamera (`view_driver_call_74_534d80`) nimmt die Mitte aus dem Knoten, den Maßstab live aus dem Anzeigeobjekt. `view_nodes_resize` setzt alle Knoten, die noch die alte Größe haben, auf die neue.
+- Testschalter: `STTA_RE_SCALE="frame:faktor"` (Frame = `input_poll`-Zählung), `STTA_RE_CLICK_MISSION` überschreibt in `tools/run.ps1 -Mission` die Klickliste.
+- Offen: Nach dem Wechsel per Esc-Menü bleiben die Symbole der Leisten (Befehle, Einheitenfeld, Waffenfeld) leer, wenn vorher das Esc-Menü offen war; Wechsel ohne vorheriges Esc (Testschalter) laden sie neu. Ursache nicht geklärt (0xe13 lädt die Symboltabelle `icon_tables_load_4ae7e0` neu). Der Klick auf die Einheit trifft trotzdem.
