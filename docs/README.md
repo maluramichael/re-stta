@@ -31,6 +31,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 
 - [engine.md](engine.md): Regeln, Meilensteine, Stand; Index zu Grundlage, Debug-Schnittstelle, Speed-Modus, Spielmechanik und den Wellenprotokollen
 - [engine/grundlage.md](engine/grundlage.md): Module, Plattformschicht, Bauen und testen
+- [macos.md](macos.md): nativer Build auf macOS (Apple Silicon), Installation, gefundene Fehler
 - [engine/debug-speed-menue.md](engine/debug-speed-menue.md): Debug-Schnittstelle, Speed-Modus, internes Menü
 - [engine/spielmechanik.md](engine/spielmechanik.md): Abspann, Tore, Schneehügel, Ausrüstung, Heilen, Consorts
 - [engine/architektur.md](engine/architektur.md): Module, Header, Entscheidungen 13.x, Wellenpläne
