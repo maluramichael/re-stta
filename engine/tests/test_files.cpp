@@ -95,7 +95,8 @@ TEST("files: Stream") {
     CHECK(s.skip(-1000));
     CHECK_EQ(s.tell(), static_cast<int64_t>(4000));
     files::Stream moved = std::move(s);
-    CHECK(!s.is_open());  // NOLINT(bugprone-use-after-move): geprüft wird der Zustand nach dem Verschieben
+    CHECK(!s.is_open());  // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move): geprüft wird der Zustand
+                          // nach dem Verschieben
     CHECK(moved.is_open());
     CHECK(!fs.open("fehlt.bin").is_open());
     CHECK(!fs.read_all("fehlt.bin").has_value());
