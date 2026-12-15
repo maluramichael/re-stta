@@ -1870,8 +1870,8 @@ int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
                                                      (x0 + x1) * 0.5f, y, 1.5f, 0xffcfe1ff);
         int mx, my, aw, ah;
         bool pressed;
-        if (re::input_mouse_state(&mx, &my, &pressed, &aw, &ah) && pressed && mx >= x0 && mx < x1 &&
-            my >= y - 8 && my < y + 8)  // Text ist auf y zentriert
+        if (re::input_mouse_state(&mx, &my, &pressed, &aw, &ah) && pressed && mx >= x0 && mx < x1 && my >= y - 8 &&
+            my < y + 8)  // Text ist auf y zentriert
             re::ui_scale_cycle();
     }
     return 1;

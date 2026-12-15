@@ -744,11 +744,11 @@ bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
 // (Seitenverhältnis, ganzzahlig nach der 10-%-Regel) mittig in den Client ein und füllt den Rest schwarz. Der Mausfix
 // holt das Bildrechteck über restta_view.
 namespace {
-bool g_window_done = false;  // Fenster einmal angelegt
-bool g_view_active = false;  // present zeigt im Fenster mit fit, g_view gilt
-int g_super = 1;             // Überabtastfaktor des Rückpuffers (#4022), gesetzt in create_surfaces
+bool g_window_done = false;      // Fenster einmal angelegt
+bool g_view_active = false;      // present zeigt im Fenster mit fit, g_view gilt
+int g_super = 1;                 // Überabtastfaktor des Rückpuffers (#4022), gesetzt in create_surfaces
 int g_back_w = 0, g_back_h = 0;  // Größe des Rückpuffers im Fenster (restta_set_mode darf sie nicht überschreiten)
-d3d::Box g_view{};           // Bildrechteck im Client
+d3d::Box g_view{};               // Bildrechteck im Client
 
 DWORD own_setting(const char* name, DWORD fallback) {
     DWORD v = fallback, size = sizeof v;
@@ -768,8 +768,8 @@ int d3d::super_factor() {
 }
 
 namespace {
-// Größe einer Fläche (Rückpuffer, Z-Puffer) im Fenster: Spielmodus mal Überabtastfaktor, bei Überabtastung mindestens die
-// Client-Größe, damit ein Wechsel des Faktors im Einsatz (restta_set_mode) keine neue Fläche braucht (#4022).
+// Größe einer Fläche (Rückpuffer, Z-Puffer) im Fenster: Spielmodus mal Überabtastfaktor, bei Überabtastung mindestens
+// die Client-Größe, damit ein Wechsel des Faktors im Einsatz (restta_set_mode) keine neue Fläche braucht (#4022).
 uint32_t surface_size(void* ctx, int mode_field, int client_field) {
     const uint32_t s = at<uint32_t>(ctx, mode_field) * static_cast<uint32_t>(g_super);
     return g_super > 1 ? std::max(s, at<uint32_t>(ctx, client_field)) : s;
@@ -976,7 +976,8 @@ int __cdecl present_10004110(void* ctx) {
         hr = g_last_result() = vcall(at<void*>(ctx, 0x364), 0x2c, at<void*>(ctx, 0x368), 8u);
     } else {
         RECT src;  // Größe aus dem Kontext (+0x1c4/+0x1c8), nicht aus dem Moduseintrag +0x38c: restta_set_mode (#4022)
-        SetRect(&src, 0, 0, at(ctx, 0x1c4) * g_super, at(ctx, 0x1c8) * g_super);  // Rückpuffer mal Überabtastfaktor (#4022)
+        SetRect(&src, 0, 0, at(ctx, 0x1c4) * g_super,
+                at(ctx, 0x1c8) * g_super);  // Rückpuffer mal Überabtastfaktor (#4022)
         RECT client;
         GetClientRect(at<HWND>(ctx, 0x370), &client);
         POINT origin;
