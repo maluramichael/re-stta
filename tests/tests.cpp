@@ -327,7 +327,8 @@ static void run_all() {
         const uint32_t up = up_v;
         const float old_a = static_cast<float>(static_cast<double>(up + 16) * static_cast<double>(0.001f)) -
                             static_cast<float>(static_cast<double>(up) * static_cast<double>(0.001f));
-        CHECK(old_a == 0.0f || old_a == 0.25f);  // der Fehler: nie 0.016
+        const bool quantised = old_a == 0.0f || old_a == 0.25f;
+        CHECK(quantised);  // der Fehler: nie 0.016
         CHECK(display_test::close_to(re::frame_seconds(up, up + 16) * 1000.0f, 16.0f));
         CHECK(display_test::close_to(re::frame_seconds(up, up + 17) * 1000.0f, 17.0f));
         CHECK(re::frame_seconds(up, up) == 0.001f);         // gleiche ms: Untergrenze
