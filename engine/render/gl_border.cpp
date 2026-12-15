@@ -20,6 +20,23 @@ void clamp_to_edge(GLint min_filter) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
+#ifdef __APPLE__
+constexpr bool kMipAfterCopy = true;
+#else
+constexpr bool kMipAfterCopy = false;
+#endif
+
+// glGenerateMipmap (GL 3.0 bzw. GL_EXT_framebuffer_object) über platform::gl_proc.
+void generate_mipmaps() {
+    using Fn = void(RESTTA_GL_CALL*)(GLenum);
+    static const Fn fn = [] {
+        void* p = platform::gl_proc("glGenerateMipmap");
+        if (!p) p = platform::gl_proc("glGenerateMipmapEXT");
+        return reinterpret_cast<Fn>(p);
+    }();
+    if (fn) fn(GL_TEXTURE_2D);
+}
+
 }  // namespace
 
 void GlBorderBlur::shutdown() {
@@ -75,13 +92,16 @@ void GlBorderBlur::draw(GlBackend& backend, const Display& display) {
         glBindTexture(GL_TEXTURE_2D, copy_);
         if (resized) {
             clamp_to_edge(GL_LINEAR_MIPMAP_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+            // Apples OpenGL 2.1 stürzt in glCopyTexSubImage2D ab, wenn die Textur GL_GENERATE_MIPMAP trägt (gemessen
+            // auf macOS 26, Apple M5): dort entstehen die Mip-Stufen nach dem Kopieren mit glGenerateMipmap.
+            if (!kMipAfterCopy) glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
             copy_w_ = w;
             copy_h_ = h;
             grid_valid_ = false;
         }
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, x0, wh - (y0 + h), w, h);
+        if (kMipAfterCopy) generate_mipmaps();
         pending_ = true;
         if (!grid_valid_) read_grid();
         age_ = 0;

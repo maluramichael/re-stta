@@ -22,3 +22,4 @@ CLAUDE.local.md
 
 # Abzüge der Testskripte (shot mit relativem Pfad)
 tools/restta-scripts/*.png
+build-*/

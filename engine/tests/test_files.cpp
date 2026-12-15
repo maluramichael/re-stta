@@ -41,7 +41,8 @@ TEST("files: Suche ohne Groß-/Kleinschreibung") {
     const auto found = fs.find("UNITS/St_Promote.TXT");
     REQUIRE(found.has_value());
     CHECK(pf::path_kind(*found) == pf::PathKind::File);
-#ifndef _WIN32
+// Windows und macOS (APFS) trennen die Schreibung nicht: der direkte Treffer behält die Schreibung der Anfrage.
+#if !defined(_WIN32) && !defined(__APPLE__)
     CHECK(found->find("units/st_promote.txt") != std::string::npos);  // Schreibung wie auf der Platte
 #endif
 

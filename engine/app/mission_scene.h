@@ -186,7 +186,11 @@ private:
         for (auto& list : hooks_) {
             size_t w = 0;
             for (size_t r = 0; r < list.size(); ++r)
-                if (list[r].alive) list[w++] = std::move(list[r]);
+                if (list[r].alive) {
+                    // Nicht auf sich selbst verschieben: ein std::function nach Selbstzuweisung ist in libc++ leer.
+                    if (w != r) list[w] = std::move(list[r]);
+                    ++w;
+                }
             list.resize(w);
         }
     }
