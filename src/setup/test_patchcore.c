@@ -164,6 +164,21 @@ int main(void) {
     check(gone(game, BACKUP_DIR), "Sicherung entfernt");
     check(core_undo(game, NULL) == 2, "zweites Undo meldet: nicht installiert");
 
+    /* Community-Patch auf 1.0/1.1 (#4031): gesicherte Exe oder D3D.dll nicht im Nvidia-Stand: nichts anfassen */
+    check(core_undo_leads_to_nvidia(game), "keine Sicherung: Entfernen geht");
+    put(game, L"sttafix-backup\\StarshipTroopers.exe", "1.1 exe");
+    check(!core_undo_leads_to_nvidia(game), "Sicherung der Exe ist 1.1: abgelehnt");
+    put(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe");
+    check(core_undo_leads_to_nvidia(game), "Sicherung der Exe ist Nvidia: Entfernen geht");
+    put(game, L"sttafix-backup\\D3D.dll", "1.0 d3d");
+    check(!core_undo_leads_to_nvidia(game), "Sicherung der D3D.dll ist 1.0: abgelehnt");
+    join(p, game, L"sttafix-backup\\D3D.dll");
+    DeleteFileW(p);
+    join(p, game, L"sttafix-backup\\StarshipTroopers.exe");
+    DeleteFileW(p);
+    join(p, game, BACKUP_DIR);
+    RemoveDirectoryW(p);
+
     /* core_check_steps: Quelle eines Deltas fehlt, ist verändert, ist richtig, oder das Ziel ist schon erreicht */
     {
         static char src_sha[65], dst_sha[65];

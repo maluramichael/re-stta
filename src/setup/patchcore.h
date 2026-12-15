@@ -543,6 +543,42 @@ static int core_update(const wchar_t* game, const struct todo* extra, int n_extr
     return 0;
 }
 
+/*
+ * Community-Patch (oder anderes Manifest ohne .orig) vor dem Entfernen: Gesicherte Exe oder D3D.dll, die nicht die
+ * Nvidia-Dateien sind (1.0/1.1), kämen durch core_undo zurück, und das Setup könnte ohne Deltas nichts mehr aufsetzen.
+ * Dann nichts anfassen. 1 = Entfernen und frisch installieren geht, 0 = abgelehnt (Meldung per say).
+ */
+static int core_undo_leads_to_nvidia(const wchar_t* game) {
+    static const wchar_t* const names[2] = {L"StarshipTroopers.exe", L"D3D.dll"};
+    wchar_t path[MAX_PATH];
+    const struct patch_version* nv = NULL;
+    int i;
+    for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
+        if (!patch_versions[i].n_steps) nv = &patch_versions[i];
+    if (!nv) return 0;
+    for (i = 0; i < 2; i++) {
+        unsigned char* d;
+        DWORD len;
+        int ok;
+        wchar_t sub[MAX_PATH];
+        lstrcpyW(sub, BACKUP_DIR L"\\");
+        lstrcatW(sub, names[i]);
+        join(path, game, sub);
+        if (!file_exists(path)) continue; /* nicht gesichert: die Datei im Ordner bleibt, wie sie ist */
+        d = read_file(path, &len);
+        ok = d && same_hash(d, len, i ? nv->d3d_sha : nv->exe_sha);
+        if (d) HeapFree(GetProcessHeap(), 0, d);
+        if (!ok) {
+            say(L"The installed patch was put over an original %s that is not the Nvidia patch version. Removing it "
+                L"would bring that file back. Nothing was changed. Install the official Nvidia patch (29.10.2001) "
+                L"over the game, uninstall the other patch there, then run this setup again.",
+                names[i]);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* leere Ordner von path aufwärts bis stop entfernen */
 static void remove_empty_dirs(const wchar_t* path, int stop_len) {
     wchar_t dir[MAX_PATH];

@@ -494,11 +494,13 @@ static int do_install(const wchar_t* dir, int shortcut) {
         say(L"Removing the installed re-stta or community patch first.");
         if (core_undo(dir, NULL)) return 2;
 #else
-        /* ohne Deltas lässt sich der Nvidia-Stand nicht neu erzeugen: eine re-stta-Installation (sie hat die Original-Exe
-           als .orig) wird an Ort und Stelle aktualisiert, nur der Community-Patch wird wie bisher zuerst entfernt */
+        /* ohne Deltas lässt sich der Nvidia-Stand nicht neu erzeugen: eine re-stta-Installation (sie hat die
+           Original-Exe als .orig) wird an Ort und Stelle aktualisiert, nur der Community-Patch wird wie bisher zuerst
+           entfernt */
         wchar_t orig[MAX_PATH];
         update = join(orig, dir, ORIG_EXE) && file_exists(orig);
         if (!update) {
+            if (!core_undo_leads_to_nvidia(dir)) return 2;
             say(L"Removing the installed community patch first.");
             if (core_undo(dir, NULL)) return 2;
         }
