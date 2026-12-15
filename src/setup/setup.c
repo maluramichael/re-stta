@@ -807,6 +807,7 @@ struct bts_value {
     const wchar_t *sub, *name;
     DWORD type, dword;
     const wchar_t* str;
+    int fill; /* nur schreiben, wo der Wert in diesem Speicher fehlt (Vorgabe für Werte des Konfigurationsprogramms) */
 };
 
 static void bts_add(struct bts_value* v, int* n, const wchar_t* sub, const wchar_t* name, DWORD dword,
@@ -816,15 +817,37 @@ static void bts_add(struct bts_value* v, int* n, const wchar_t* sub, const wchar
     v[*n].type = str ? REG_SZ : REG_DWORD;
     v[*n].dword = dword;
     v[*n].str = str;
+    v[*n].fill = 0;
     (*n)++;
 }
 
-/* an beide Stellen schreiben, 1 wenn mindestens eine ganz geklappt hat */
+/* wie bts_add, aber nur als Vorgabe: ein vorhandener Wert im jeweiligen Speicher bleibt */
+static void bts_fill(struct bts_value* v, int* n, const wchar_t* sub, const wchar_t* name, DWORD dword,
+                     const wchar_t* str) {
+    bts_add(v, n, sub, name, dword, str);
+    v[*n - 1].fill = 1;
+}
+
+/* 1, wenn der Wert in genau diesem Speicher (0 VirtualStore, 1 HKLM) steht */
+static int bts_has(int i, const wchar_t* sub, const wchar_t* name) {
+    HKEY k;
+    DWORD size = 0;
+    int ok;
+    if (!bts_open(i, sub, 0, &k)) return 0;
+    ok = RegQueryValueExW(k, name, NULL, NULL, NULL, &size) == ERROR_SUCCESS;
+    RegCloseKey(k);
+    return ok;
+}
+
+/* an beide Stellen schreiben, 1 wenn mindestens eine ganz geklappt hat. Die Vorgaben (fill) gehen in jeden Speicher,
+   dem sie fehlen: Legt das Spiel einen Zweig im VirtualStore an, sieht es dort nur noch dessen Werte und nicht mehr
+   die aus HKLM (#4024). */
 static int bts_write(const struct bts_value* v, int n) {
     HKEY k;
     int i, j, ok = 0;
     for (i = 0; i < 2; i++) {
         for (j = 0; j < n; j++) {
+            if (v[j].fill && bts_has(i, v[j].sub, v[j].name)) continue;
             if (!bts_open(i, v[j].sub, 1, &k)) break;
             if (v[j].type == REG_DWORD)
                 reg_set_dword(k, v[j].name, v[j].dword);
@@ -969,7 +992,6 @@ static int launcher_save(HWND dlg) {
     /* im echten Vollbild Faktor 1: sonst schaltete der Monitor auf die kleinere Spielauflösung um */
     DWORD game = dispmode == 2 ? m : ui_game_mode(m >> 16, m & 0xffff, uiscale <= 3 ? uiscale : 0, modes, n_modes);
     struct bts_value v[16];
-    wchar_t s[80];
     HKEY k;
     int n = 0;
     bts_add(v, &n, BTS_PREFS, L"Width", game >> 16, NULL);
@@ -980,19 +1002,16 @@ static int launcher_save(HWND dlg) {
     if (l >= 0)
         bts_add(v, &n, L"Locale", L"CurrentLocale", 0,
                 lang_code[SendDlgItemMessageW(dlg, IDC_LANG, CB_GETITEMDATA, l, 0)]);
-    /* Werte, die sonst nur das Konfigurationsprogramm des Spiels anlegt. Fehlen sie, meldet das Spiel
-       "Reinstall Required" (docs/testaufbau.md). Vorhandene Werte bleiben, wie sie sind. */
-    if (!bts_read(BTS_GENERAL, L"Driver", s, sizeof s))
-        bts_add(v, &n, BTS_GENERAL, L"Driver", 0, L"{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}");
-    if (!bts_read(BTS_PREFS, L"DirectDraw", s, sizeof s))
-        bts_add(v, &n, BTS_PREFS, L"DirectDraw", 0, L"{246C510F-1813-11D3-A1CE-000001219738}");
-    if (!bts_read(BTS_PREFS, L"D3D Driver", s, sizeof s))
-        bts_add(v, &n, BTS_PREFS, L"D3D Driver", 0, L"{84E63DE0-46AA-11CF-816F-0000C020156E}");
-    if (!bts_read(BTS_PREFS, L"Z Depth", s, sizeof s)) {
-        bts_add(v, &n, BTS_PREFS, L"Z Depth", 16, NULL);
-        bts_add(v, &n, BTS_PREFS, L"Palette", 0, NULL);
-        bts_add(v, &n, BTS_PREFS, L"AutoMipMap", 1, NULL);
-    }
+    /* Werte, die sonst nur das Konfigurationsprogramm des Spiels anlegt (#4024). Fehlen sie, startet das Spiel das
+       Original-Setup (Video-Konfigurator, Setup.exe) und danach nicht. Als Vorgabe in jeden Speicher, dem sie fehlen:
+       Auch bei vorhandener Original-Installation in HKLM legt das Spiel den Zweig "General" im VirtualStore selbst
+       leer an, wenn er dort fehlt. Vorhandene Werte bleiben, wie sie sind. */
+    bts_fill(v, &n, BTS_GENERAL, L"Driver", 0, L"{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}");
+    bts_fill(v, &n, BTS_PREFS, L"DirectDraw", 0, L"{246C510F-1813-11D3-A1CE-000001219738}");
+    bts_fill(v, &n, BTS_PREFS, L"D3D Driver", 0, L"{84E63DE0-46AA-11CF-816F-0000C020156E}");
+    bts_fill(v, &n, BTS_PREFS, L"Z Depth", 16, NULL);
+    bts_fill(v, &n, BTS_PREFS, L"Palette", 0, NULL);
+    bts_fill(v, &n, BTS_PREFS, L"AutoMipMap", 1, NULL);
     if (RegCreateKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) {
         reg_set_dword(k, L"NoMovies", nomovies);
         reg_set_dword(k, L"DisplayMode", dispmode <= 2 ? dispmode : 0);
