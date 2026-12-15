@@ -15,6 +15,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 
 - [start-und-schleife.md](start-und-schleife.md): Start und Hauptschleife
 - [frame.md](frame.md): die Phasen von `game_frame`
+- [kamera-gruppentasten.md](kamera-gruppentasten.md): Kamera-Nachziehen und Gruppentasten 1/2/3, Nachbau gegen Original gemessen (#4023)
 - [grundbibliothek.md](grundbibliothek.md): Logger, Pool-Allokator, INI-Leser
 - [eingabe.md](eingabe.md): Eingabe BTINPUT
 - [objekte.md](objekte.md): Objekte
