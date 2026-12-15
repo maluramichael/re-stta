@@ -62,6 +62,17 @@ static DWORD ui_game_mode(DWORD w, DWORD h, DWORD setting, const DWORD* list, in
     return (w << 16) | h;
 }
 
+/* Im Spiel gewählter Modus (Optionen, Liste mit Fenster / k, #4022): Passt die gespeicherte Spielauflösung game zu
+   Fenster / k (k 1 bis 3, win = Breite << 16 | Höhe), aber nicht zur Einstellung ui, übernimmt der Launcher dieses k,
+   statt die Wahl beim nächsten Speichern zu überschreiben. Rückgabe: Einstellung 0 (automatisch) bis 3. */
+static DWORD ui_scale_from_game(DWORD win, DWORD game, DWORD ui) {
+    DWORD k;
+    if (ui_game_mode(win >> 16, win & 0xffff, ui, NULL, 0) == game) return ui;
+    for (k = 1; k <= 3; k++)
+        if (ui_game_mode(win >> 16, win & 0xffff, k, NULL, 0) == game) return k;
+    return ui;
+}
+
 static int join(wchar_t* out, const wchar_t* dir, const wchar_t* rel) {
     int n = lstrlenW(dir);
     if (n + 1 + lstrlenW(rel) >= MAX_PATH) return 0;

@@ -785,8 +785,18 @@ void d3d::add_scaled_modes(void* ctx) {
             node[2] = h;
             node[3] = bpp;
             node[4] = 0;
-            node[0] = at<uint32_t>(ctx, 0x388);
-            at<uint32_t*>(ctx, 0x388) = node;
+            // Die Kette ist absteigend nach (Tiefe, Breite, Höhe) sortiert (Aufzählung vorn eingehängt, der Filter
+            // dreht sie um): sortiert einfügen, damit der Eintrag in der Optionsliste an seiner Stelle steht, nicht am
+            // Ende.
+            const auto key = [](uint32_t b, uint32_t x, uint32_t y) {
+                return (static_cast<uint64_t>(b) << 40) | (static_cast<uint64_t>(x) << 20) | y;
+            };
+            uint32_t** link = &at<uint32_t*>(ctx, 0x388);
+            while (*link && key((*link)[3], (*link)[1], (*link)[2]) > key(bpp, w, h))
+                link = reinterpret_cast<uint32_t**>(*link);
+            node[0] = reinterpret_cast<uint32_t>(*link);
+            *link = node;
+            d3d::log("Fenstermodus %ux%u (%u Bit) ergänzt (Fenster / %d)\n", w, h, bpp, k);
         }
     }
 }

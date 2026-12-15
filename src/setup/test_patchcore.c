@@ -190,6 +190,16 @@ int main(void) {
         check(ui_game_mode(1280, 720, 2, list, 4) == (1280u << 16 | 720), "1280x720 fest 2: 640x360 zu klein -> 1x");
         check(ui_game_mode(2560, 1440, 2, list, 4) == (1280u << 16 | 720), "2560x1440 fest 2 unverändert");
         check(ui_game_mode(3840, 2160, 3, list, 4) == (1280u << 16 | 720), "3840x2160 fest 3 unverändert");
+        /* #4022: im Spiel gewählter Modus Fenster / k bleibt im Launcher erhalten */
+        check(ui_scale_from_game(3440u << 16 | 1440, 1146u << 16 | 480, 2) == 3,
+              "im Spiel 1146x480 gewählt -> 3x statt 2x");
+        check(ui_scale_from_game(3440u << 16 | 1440, 1720u << 16 | 720, 3) == 2,
+              "im Spiel 1720x720 gewählt -> 2x statt 3x");
+        check(ui_scale_from_game(3440u << 16 | 1440, 3440u << 16 | 1440, 0) == 1,
+              "im Spiel Fenstergröße gewählt -> 1x statt Auto");
+        check(ui_scale_from_game(3440u << 16 | 1440, 1720u << 16 | 720, 0) == 0, "passt schon zu Auto: bleibt Auto");
+        check(ui_scale_from_game(3440u << 16 | 1440, 1000u << 16 | 700, 2) == 2,
+              "kein Faktor passt: Einstellung bleibt");
     }
 
     { /* Zusatztexte (#3355): locale_extract auf einer kleinen PE-Datei, Abschnitt RVA 0x1000 ab Rohoffset 0x200 */

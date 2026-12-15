@@ -906,6 +906,7 @@ static void launcher_init(HWND dlg) {
 
     /* #3313: gewählt ist die Fenstergröße (WindowWidth/WindowHeight), das Spiel rendert in Width/Height = Fenster /
      * UI-Faktor */
+    const DWORD prefs_mode = w << 16 | h;
     w = own_dword(L"WindowWidth", w);
     h = own_dword(L"WindowHeight", h);
     want = w << 16 | h;
@@ -942,8 +943,10 @@ static void launcher_init(HWND dlg) {
     SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"1x");
     SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"2x");
     SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"3x");
-    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_SETCURSEL, own_dword(L"UiScale", 0) <= 3 ? own_dword(L"UiScale", 0) : 0,
-                        0);
+    DWORD ui = own_dword(L"UiScale", 0) <= 3 ? own_dword(L"UiScale", 0) : 0;
+    /* In den Spieloptionen gewählter Fenster-Modus (#4022) behält seinen Faktor, solange kein Vollbild gilt */
+    if (!bts_dword(BTS_PREFS, L"Full Screen", 1)) ui = ui_scale_from_game(w << 16 | h, prefs_mode, ui);
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_SETCURSEL, ui, 0);
     SendDlgItemMessageW(dlg, IDC_BORDERS, CB_ADDSTRING, 0, (LPARAM)L"Blurred");
     SendDlgItemMessageW(dlg, IDC_BORDERS, CB_ADDSTRING, 0, (LPARAM)L"Black");
     SendDlgItemMessageW(dlg, IDC_BORDERS, CB_SETCURSEL, own_dword(L"Borders", 0) == 1 ? 1 : 0, 0);
