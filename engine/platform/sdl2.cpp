@@ -569,8 +569,9 @@ int fitting_scale(int src_w, int src_h) {
 
 // ---------------------------------------------------------------- Ton
 
-// Ausgabe über anvil::sdl (re::sdl::AudioOutput, Handbuch 27): fester Takt ohne SDL-Umwandlung, Stereo. Ohne Gerät und im
-// Hintergrundmodus (RESTTA_BACKGROUND) rendert ein Thread im Takt der Uhr weiter, der Mischer läuft also wie mit Ausgabe.
+// Ausgabe über anvil::sdl (re::sdl::AudioOutput, Handbuch 27): fester Takt ohne SDL-Umwandlung, Stereo. Ohne Gerät und
+// im Hintergrundmodus (RESTTA_BACKGROUND) rendert ein Thread im Takt der Uhr weiter, der Mischer läuft also wie mit
+// Ausgabe.
 struct AudioDevice::Impl {
     std::unique_ptr<re::sdl::AudioOutput> output;
     AudioSpec spec;
