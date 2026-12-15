@@ -3,19 +3,13 @@
 set(RESTTA_VERSION "dev" CACHE STRING "Versionsnummer in Setup, Launcher und Apps-Eintrag")
 # Entwurf #4031: Standard AUS. Das Setup enthält dann keine Deltas und keine Spieltexte, es nimmt nur den Nvidia-Stand des
 # Spielers (die Dateien des Spielers werden nie nachgebaut, nur gelesen). AN: wie 0.3.2 (1.0 und 1.1 über Deltas).
-option(RESTTA_SETUP_WITH_DELTAS "Deltas des Community-Patches und Zusatztexte ins Setup legen (1.0 und 1.1 -> Nvidia-Stand)" OFF)
+option(RESTTA_SETUP_WITH_DELTAS "Deltas des Community-Patches ins Setup legen (1.0 und 1.1 -> Nvidia-Stand)" OFF)
 set(RESTTA_SETUP_DELTAS "D:/development/projects/re/stta-community-patch/build/package/data" CACHE PATH
     "Deltas (*.dlt) des Community-Patches für 1.0 und 1.1 auf den Nvidia-Stand (tools/build.ps1 dort), nur lesen")
-set(RESTTA_SETUP_LOCALE "${STTA_GAME_DIR}/stta-re-locale.txt" CACHE FILEPATH
-    "stta-re-locale.txt von tools/gen_locale_extra.py (nicht im Repo: Spieltexte); fehlt sie, liest das Setup die Texte aus der Exe des Spielers")
 
 # Payload als RCDATA ab ID 2000. Name = Dateiname im Spielordner, *.dlt sind Deltas. payload.h ordnet Namen zu.
-# RCDATA 1999: Zuordnung der Zusatztexte, das Setup liest die Texte damit aus der Exe des Spielers (setup.c locale_file).
 set(payload_h "/* Erzeugt von src/setup/CMakeLists.txt */\nstatic const struct { const wchar_t *name; int id; } payload[] = {\n")
 set(payload_rc "")
-if(RESTTA_SETUP_WITH_DELTAS)
-    set(payload_rc "1999 RCDATA \"${PROJECT_SOURCE_DIR}/tools/locale_extra_map.txt\"\n")
-endif()
 set(id 2000)
 macro(payload_add name src)
     string(APPEND payload_h "    { L\"${name}\", ${id} },\n")
@@ -28,11 +22,6 @@ payload_add("D3D.dll" "$<TARGET_FILE:d3d>")
 # Lizenz und NOTICE liegen jedem Installationsordner bei (Apache-2.0, Abschnitt 4).
 payload_add("re-stta-LICENSE.txt" "${PROJECT_SOURCE_DIR}/LICENSE")
 payload_add("re-stta-NOTICE.txt" "${PROJECT_SOURCE_DIR}/NOTICE")
-if(RESTTA_SETUP_WITH_DELTAS AND EXISTS "${RESTTA_SETUP_LOCALE}")
-    payload_add("stta-re-locale.txt" "${RESTTA_SETUP_LOCALE}")
-elseif(RESTTA_SETUP_WITH_DELTAS)
-    message(STATUS "${RESTTA_SETUP_LOCALE} fehlt: das Setup liest die Zusatztexte aus der Exe des Spielers (1.0 alle, 1.1 ein Teil)")
-endif()
 if(RESTTA_SETUP_WITH_DELTAS)
     file(GLOB deltas "${RESTTA_SETUP_DELTAS}/*.dlt")
 else()

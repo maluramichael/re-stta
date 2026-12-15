@@ -320,6 +320,44 @@ static void display_tests() {
     }
 }
 
+// #4031: eigene Menütexte statt der Texte des Spiels (src/re/game/locale_own.h): jede Zeile 1004 bis 1077 gefüllt,
+// Platzhalter nur dort, wo das Spiel sie füllt (Reihenfolge in der Zeile: s = %s, d = %d).
+static std::string placeholders(const char* t) {
+    std::string r;
+    for (; *t; ++t)
+        if (*t == '%' && (t[1] == 's' || t[1] == 'd')) r += t[1];
+    return r;
+}
+
+static const char* placeholders_wanted(int line) {
+    switch (line) {
+        case 1005:
+        case 1007:
+        case 1028:
+            return "s";
+        case 1006:
+            return "ds";
+        case 1011:
+            return "d";
+        case 1070:
+            return "sss";
+        default:
+            return "";
+    }
+}
+
+static void own_locale_tests() {
+    CHECK(re::own_locale(1003) == nullptr);
+    CHECK(re::own_locale(1078) == nullptr);
+    for (int l = re::kOwnLocaleFirst; l < re::kOwnLocaleFirst + re::kOwnLocaleCount; ++l) {
+        const char* t = re::own_locale(l);
+        CHECK(t != nullptr);
+        if (t == nullptr) continue;
+        CHECK(*t != 0);
+        CHECK(placeholders(t) == placeholders_wanted(l));
+    }
+}
+
 // Alle Prüfungen am Stück. Wiederholbar, weil re::leaked_bytes sie im Debug-Build zweimal laufen lässt.
 static void run_all() {
     display_tests();
@@ -362,30 +400,7 @@ static void run_all() {
         CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein bleibt eine Kante
     }
 
-    // #4031: eigene Menütexte statt der Texte des Spiels (src/re/game/locale_own.h): jede Zeile 1004 bis 1077 gefüllt,
-    // Platzhalter nur dort, wo das Spiel sie füllt (Reihenfolge in der Zeile: s = %s, d = %d).
-    {
-        auto holes = [](const char* t) {
-            std::string r;
-            for (; *t; ++t)
-                if (*t == '%' && (t[1] == 's' || t[1] == 'd')) r += t[1];
-            return r;
-        };
-        CHECK(re::own_locale(1003) == nullptr && re::own_locale(1078) == nullptr);
-        bool all = true;
-        for (int l = re::kOwnLocaleFirst; l < re::kOwnLocaleFirst + re::kOwnLocaleCount; ++l) {
-            const char* t = re::own_locale(l);
-            all = all && t && *t;
-            const char* want = l == 1005 || l == 1007 || l == 1028 ? "s"
-                               : l == 1006                         ? "ds"
-                               : l == 1011                         ? "d"
-                               : l == 1070                         ? "sss"
-                                                                   : "";
-            std::string got = t ? holes(t) : "?";
-            CHECK(got == want);
-        }
-        CHECK(all);
-    }
+    own_locale_tests();
 
     // #4022: UI-Skalierung im Einsatz (src/re/game/ui_scale.h): gültige Faktoren und Reihenfolge des Esc-Eintrags.
     {

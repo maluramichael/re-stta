@@ -148,74 +148,6 @@ static int same_hash(const unsigned char* data, DWORD len, const char* expect) {
     return lstrcmpA(hex, expect) == 0;
 }
 
-static DWORD le32(const unsigned char* p) {
-    return p[0] | p[1] << 8 | p[2] << 16 | (DWORD)p[3] << 24;
-}
-
-/*
- * Zusatztexte für stta-re-locale.txt (docs/locale.md): die englische localedata endet bei line1001, die fehlenden
- * Texte stehen als Literale in den Exes 1.0 und 1.1. map ist tools/locale_extra_map.txt, Zeilen "n stand 0xva";
- * für jede Zeile mit stand (z.B. "v1.0") liest die Funktion den C-String an va aus der PE-Datei exe und schreibt
- * "line<n>=<Text>\r\n" nach out. Liefert die geschriebene Länge, 0 bei fremder Datei, Fehler oder ohne Treffer.
- */
-static DWORD locale_extract(const unsigned char* exe, DWORD len, const char* map, DWORD map_len, const char* stand,
-                            char* out, DWORD cap) {
-    DWORD pe, base, sec, n_sec, pos = 0, i = 0;
-    int stand_len = lstrlenA(stand);
-    if (len < 0x40 || exe[0] != 'M' || exe[1] != 'Z') return 0;
-    pe = le32(exe + 0x3c);
-    if (pe > len - 24 - 32 || le32(exe + pe) != 0x4550) return 0; /* "PE\0\0" */
-    base = le32(exe + pe + 24 + 28);
-    n_sec = exe[pe + 6] | exe[pe + 7] << 8;
-    sec = pe + 24 + (exe[pe + 20] | exe[pe + 21] << 8);
-    if (sec > len || n_sec > (len - sec) / 40) return 0;
-    while (i < map_len) {
-        DWORD start = i, num = i, va = 0, s, line_len;
-        const unsigned char* text = NULL;
-        while (i < map_len && map[i] != '\n') i++;
-        line_len = i++ - start;
-        /* "n stand 0xva": Nummer, dann Stand, dann Adresse */
-        while (num < start + line_len && map[num] >= '0' && map[num] <= '9') num++;
-        if (num == start || num + 1 + stand_len + 3 > start + line_len || map[num] != ' ') continue;
-        for (s = 0; s < (DWORD)stand_len && map[num + 1 + s] == stand[s]; s++) {
-        }
-        if (s < (DWORD)stand_len || map[num + 1 + s] != ' ' || map[num + 2 + s] != '0') continue;
-        for (s = num + 4 + stand_len; s < start + line_len; s++) {
-            char c = map[s];
-            int d = c >= '0' && c <= '9'   ? c - '0'
-                    : c >= 'a' && c <= 'f' ? c - 'a' + 10
-                    : c >= 'A' && c <= 'F' ? c - 'A' + 10
-                                           : -1;
-            if (d < 0) break;
-            va = va << 4 | (DWORD)d;
-        }
-        for (s = 0; s < n_sec; s++) {
-            const unsigned char* h = exe + sec + 40 * s;
-            DWORD rva = le32(h + 12), raw_size = le32(h + 16), raw = le32(h + 20), off, end;
-            if (va - base < rva || va - base >= rva + raw_size || raw > len) continue;
-            off = va - base - rva + raw;
-            end = raw + raw_size < len ? raw + raw_size : len;
-            text = exe + off;
-            while (off < end && exe[off] && exe[off] != '\r' && exe[off] != '\n') off++;
-            if (off >= end || exe[off] || exe + off == text)
-                text = NULL; /* ohne Ende im Abschnitt oder leer */
-            else {
-                DWORD tlen = (DWORD)(exe + off - text), nlen = num - start;
-                if (pos + 4 + nlen + 1 + tlen + 2 > cap) return 0;
-                CopyMemory(out + pos, "line", 4);
-                CopyMemory(out + pos + 4, map + start, nlen);
-                out[pos + 4 + nlen] = '=';
-                CopyMemory(out + pos + 5 + nlen, text, tlen);
-                pos += 5 + nlen + tlen;
-                out[pos++] = '\r';
-                out[pos++] = '\n';
-            }
-            break;
-        }
-    }
-    return pos;
-}
-
 /* Zeile "B <pfad>" bzw. "N <pfad>" an den Manifest-Puffer hängen (Pfade sind ASCII) */
 static void manifest_add(char* buf, int* pos, int size, char kind, const wchar_t* rel) {
     int i;
@@ -445,9 +377,9 @@ static int core_install(const wchar_t* game, const struct todo* extra, int n_ext
 static int manifest_has(const unsigned char* m, DWORD len, const wchar_t* rel) {
     DWORD i = 0;
     while (i < len) {
-        int k = 0, same;
+        int k = 0;
+        int same = 1;
         i += 2; /* Art und Leerzeichen */
-        same = 1;
         while (i < len && m[i] != '\r' && m[i] != '\n') {
             if (!rel[k] || (wchar_t)m[i] != rel[k]) same = 0;
             i++;
@@ -469,9 +401,14 @@ static int manifest_has(const unsigned char* m, DWORD len, const wchar_t* rel) {
 static int core_update(const wchar_t* game, const struct todo* extra, int n_extra) {
     wchar_t path[MAX_PATH], dst[MAX_PATH], backup[MAX_PATH];
     char manifest[8192];
-    unsigned char *m, *d;
-    DWORD mlen, dlen;
-    int i, j, mpos, ok;
+    unsigned char* m = NULL;
+    unsigned char* d = NULL;
+    DWORD mlen = 0;
+    DWORD dlen = 0;
+    int i = 0;
+    int j = 0;
+    int mpos = 0;
+    int ok = 0;
     const struct patch_version* nv = NULL;
 
     for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
@@ -552,14 +489,14 @@ static int core_undo_leads_to_nvidia(const wchar_t* game) {
     static const wchar_t* const names[2] = {L"StarshipTroopers.exe", L"D3D.dll"};
     wchar_t path[MAX_PATH];
     const struct patch_version* nv = NULL;
-    int i;
+    int i = 0;
     for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
         if (!patch_versions[i].n_steps) nv = &patch_versions[i];
     if (!nv) return 0;
     for (i = 0; i < 2; i++) {
-        unsigned char* d;
-        DWORD len;
-        int ok;
+        unsigned char* d = NULL;
+        DWORD len = 0;
+        int ok = 0;
         wchar_t sub[MAX_PATH];
         lstrcpyW(sub, BACKUP_DIR L"\\");
         lstrcatW(sub, names[i]);

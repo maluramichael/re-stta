@@ -429,43 +429,23 @@ static void make_image(const wchar_t* dir) {
         say(L"Prepared %s.", D3D_IMAGE_FILE);
 }
 
-/* stta-re-locale.txt aus der Exe des Spielers (1.0: alle Zusatztexte, 1.1: ein Teil, Nvidia: keine; docs/locale.md).
-   Die Zuordnung tools/locale_extra_map.txt steckt als RCDATA 1999 im Setup. 1 = *t gefüllt, 0 = keine Texte. */
-#ifndef RESTTA_WITH_DELTAS
-static int locale_file(const wchar_t* dir, struct todo* t) {
-    (void)dir;
-    (void)t;
-    return 0; /* ohne Deltas gibt es nur den Nvidia-Stand: keine Zusatztexte in der Exe des Spielers */
-}
+/* Es liegt schon ein Manifest im Ordner (re-stta oder Community-Patch). 0 = weiter (*update: re-stta an Ort und Stelle
+   aktualisieren), 2 = abgelehnt. Ohne Deltas lässt sich der Nvidia-Stand nicht neu erzeugen: eine re-stta-Installation
+   (sie hat die Original-Exe als .orig) wird aktualisiert, nur der Community-Patch wird wie bisher zuerst entfernt. */
+static int prepare_existing(const wchar_t* dir, int* update) {
+#ifdef RESTTA_WITH_DELTAS
+    (void)update;
+    say(L"Removing the installed re-stta or community patch first.");
+    return core_undo(dir, NULL);
 #else
-static int locale_file(const wchar_t* dir, struct todo* t) {
-    wchar_t path[MAX_PATH];
-    unsigned char* exe;
-    DWORD len, map_len, cap = 64 * 1024;
-    char hex[65];
-    const char* stand = NULL;
-    HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(1999), (LPCWSTR)RT_RCDATA);
-    HGLOBAL g = r ? LoadResource(NULL, r) : NULL;
-    if (!g || !join(path, dir, L"StarshipTroopers.exe")) return 0;
-    exe = read_file(path, &len);
-    if (!exe) return 0;
-    map_len = SizeofResource(NULL, r);
-    sha256_hex(exe, len, hex);
-    if (!lstrcmpA(hex, patch_versions[0].exe_sha))
-        stand = "v1.0";
-    else if (!lstrcmpA(hex, patch_versions[1].exe_sha))
-        stand = "v1.1";
-    t->rel = L"stta-re-locale.txt";
-    t->data = stand ? HeapAlloc(GetProcessHeap(), 0, cap) : NULL;
-    t->len = t->data ? locale_extract(exe, len, LockResource(g), map_len, stand, (char*)t->data, cap) : 0;
-    HeapFree(GetProcessHeap(), 0, exe);
-    if (t->len)
-        say(L"Read the missing menu texts from StarshipTroopers.exe %S.", stand + 1);
-    else if (t->data)
-        HeapFree(GetProcessHeap(), 0, t->data);
-    return t->len != 0;
+    wchar_t orig[MAX_PATH];
+    *update = join(orig, dir, ORIG_EXE) && file_exists(orig);
+    if (*update) return 0;
+    if (!core_undo_leads_to_nvidia(dir)) return 2;
+    say(L"Removing the installed community patch first.");
+    return core_undo(dir, NULL);
+#endif
 }
-#endif /* RESTTA_WITH_DELTAS */
 
 static int do_install(const wchar_t* dir, int shortcut) {
     struct todo extra[MAX_TODO];
@@ -489,26 +469,7 @@ static int do_install(const wchar_t* dir, int shortcut) {
         say(L"Cannot read %s.", self_path);
         return 2;
     }
-    if (core_is_installed(dir)) {
-#ifdef RESTTA_WITH_DELTAS
-        say(L"Removing the installed re-stta or community patch first.");
-        if (core_undo(dir, NULL)) return 2;
-#else
-        /* ohne Deltas lässt sich der Nvidia-Stand nicht neu erzeugen: eine re-stta-Installation (sie hat die
-           Original-Exe als .orig) wird an Ort und Stelle aktualisiert, nur der Community-Patch wird wie bisher zuerst
-           entfernt */
-        wchar_t orig[MAX_PATH];
-        update = join(orig, dir, ORIG_EXE) && file_exists(orig);
-        if (!update) {
-            if (!core_undo_leads_to_nvidia(dir)) return 2;
-            say(L"Removing the installed community patch first.");
-            if (core_undo(dir, NULL)) return 2;
-        }
-#endif
-    }
-    for (i = 0; i < n && lstrcmpiW(extra[i].rel, L"stta-re-locale.txt"); i++) {
-    }
-    if (i == n && n < MAX_TODO) n += locale_file(dir, &extra[n]); /* Setup ohne die Datei (GitHub) */
+    if (core_is_installed(dir) && prepare_existing(dir, &update)) return 2;
     rc = update ? core_update(dir, extra, n) : core_install(dir, extra, n, NULL);
     if (rc) return rc;
     copy_icon(dir);
