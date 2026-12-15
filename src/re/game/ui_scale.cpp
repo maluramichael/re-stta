@@ -16,6 +16,10 @@ auto* const display_get = re::orig<void* __cdecl()>(0x402450);
 // Nachricht an alle Empfänger unter 0x5b1b24 (wie change_resolution_640x480_402e80 nach dem Moduswechsel).
 auto* const message_deliver_recursive_nodata_538250 = re::orig<int __cdecl(void*, int, int, int)>(0x538250);
 
+// Sendet 0x723 an das HUD-Objekt (global 0x5b7f08): rects_update_screen_4ad1f0 rechnet die Listenversätze der Leisten aus
+// der Anzeigegröße neu (Befehle, Einheitenfeld, Waffenfeld). Nur beim Aufbau und bei 0x723 gesetzt.
+auto* const dispatch_723_if_marked_4a7270 = re::orig<int __cdecl()>(0x4a7270);
+
 struct Size {
     int width, height;
 };
@@ -48,6 +52,7 @@ bool ui_scale_apply(int f) {
         const int n = re::view_nodes_resize(display, ow, oh, static_cast<float>(size.width), static_cast<float>(size.height));
         re::log("UI-Skalierung: %d Ansichtsknoten umgesetzt\n", n);
         message_deliver_recursive_nodata_538250(re::global<void*>(0x5b1b24), 0xe13, 0, 0);
+        dispatch_723_if_marked_4a7270();
     }
     re::log("UI-Skalierung: Moduswechsel %s\n", ok == 1 ? "ok" : "fehlgeschlagen");
     return ok == 1;
