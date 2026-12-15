@@ -1,17 +1,19 @@
 // SDL2-Backend für Linux und macOS: Fenster, OpenGL-2.1-Kontext, Eingabe-Ereignisse, Rohbewegung, Cursormodus,
 // Fenstermodi, Alt+Enter, Mausfang, Bildschirmmodi, Ton, Einstieg main. Regeln wie win32.cpp (Handbuch 7, 8, 18);
-// bisher nur übersetzt, nicht laufend geprüft.
+// geprüft auf macOS (Apple Silicon, arm64, #3329); Linux nur übersetzt.
 // Wird nur außerhalb von Windows gebaut (engine/CMakeLists.txt). Zeit und Dateien kommen aus posix.cpp.
 #include "platform/platform.h"
 
 #include "core/log.h"
 #include "platform/gl.h"
+#include "re/sdl/audio_output.h"
 
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
 #include <algorithm>
 #include <deque>
+#include <memory>
 #include <tuple>
 
 namespace restta::platform {
@@ -562,20 +564,11 @@ void* gl_proc(const char* name) {
 
 // ---------------------------------------------------------------- Ton
 
+// Ausgabe über anvil::sdl (re::sdl::AudioOutput, Handbuch 27): fester Takt ohne SDL-Umwandlung, Stereo. Ohne Gerät und im
+// Hintergrundmodus (RESTTA_BACKGROUND) rendert ein Thread im Takt der Uhr weiter, der Mischer läuft also wie mit Ausgabe.
 struct AudioDevice::Impl {
-    SDL_AudioDeviceID device = 0;
+    std::unique_ptr<re::sdl::AudioOutput> output;
     AudioSpec spec;
-    AudioCallback callback;
-
-    static void SDLCALL fill(void* user, Uint8* stream, int len) {
-        auto* self = static_cast<Impl*>(user);
-        const int frames = len / (2 * self->spec.channels);
-        if (self->callback) {
-            self->callback(reinterpret_cast<int16_t*>(stream), frames);
-        } else {
-            SDL_memset(stream, 0, static_cast<size_t>(len));
-        }
-    }
 };
 
 AudioDevice::AudioDevice() : impl_(std::make_unique<Impl>()) {}
@@ -586,50 +579,35 @@ AudioDevice::~AudioDevice() {
 bool AudioDevice::open(const AudioSpec& wanted, AudioCallback callback) {
     close();
     Impl& a = *impl_;
-    if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
-        log::warn("Ton: SDL_Init(AUDIO): %s, weiter ohne Ton", SDL_GetError());
+    if (wanted.channels != 2) {
+        log::warn("Ton: nur Stereo (verlangt %d Kanäle), weiter ohne Ton", wanted.channels);
         return false;
     }
-    a.callback = std::move(callback);
-    SDL_AudioSpec want = {};
-    want.freq = wanted.rate;
-    want.format = AUDIO_S16SYS;
-    want.channels = static_cast<Uint8>(wanted.channels == 1 ? 1 : 2);
-    want.samples = static_cast<Uint16>(wanted.buffer_frames < 64 ? 64 : wanted.buffer_frames);
-    want.callback = &Impl::fill;
-    want.userdata = &a;
-    SDL_AudioSpec have = {};
-    // Format und Kanalzahl erzwingen (SDL wandelt selbst), nur die Puffergröße darf abweichen.
-    a.device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, SDL_AUDIO_ALLOW_SAMPLES_CHANGE);
-    if (!a.device) {
-        log::warn("Ton: SDL_OpenAudioDevice: %s, weiter ohne Ton", SDL_GetError());
-        a.callback = nullptr;
-        return false;
-    }
-    a.spec.rate = have.freq;
-    a.spec.channels = have.channels;
-    a.spec.buffer_frames = have.samples;
-    SDL_PauseAudioDevice(a.device, 0);
-    log::info("Ton: SDL %d Hz, %d Kanäle, %d Frames je Puffer", a.spec.rate, a.spec.channels, a.spec.buffer_frames);
+    if (!callback) return false;
+    // Hören tut nur das Gerät; die Engine stellt den Rückruf im Hintergrundmodus selbst stumm.
+    a.output = std::make_unique<re::sdl::AudioOutput>(
+        static_cast<uint32_t>(wanted.rate),
+        [cb = std::move(callback)](int16_t* out, size_t frames) { cb(out, static_cast<int>(frames)); },
+        "RESTTA_BACKGROUND");
+    a.spec.rate = wanted.rate;
+    a.spec.channels = 2;
+    a.spec.buffer_frames = 1024;
+    log::info("Ton: SDL %d Hz, %d Kanäle, %d Frames je Puffer%s", a.spec.rate, a.spec.channels, a.spec.buffer_frames,
+              a.output->has_output() ? "" : " (ohne Gerät, stumm im Takt der Uhr)");
     return true;
 }
 
 void AudioDevice::close() {
-    Impl& a = *impl_;
-    if (a.device) SDL_CloseAudioDevice(a.device);
-    a.device = 0;
-    a.callback = nullptr;
+    impl_->output.reset();
 }
 
 bool AudioDevice::is_open() const {
-    return impl_->device != 0;
+    return impl_->output != nullptr;
 }
 AudioSpec AudioDevice::spec() const {
     return impl_->spec;
 }
-void AudioDevice::set_paused(bool paused) {
-    if (impl_->device) SDL_PauseAudioDevice(impl_->device, paused ? 1 : 0);
-}
+void AudioDevice::set_paused(bool) {}  // ungenutzt; AudioOutput hat keine Pause
 
 }  // namespace restta::platform
 
