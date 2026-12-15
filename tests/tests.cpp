@@ -8,6 +8,7 @@
 #include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/display_window.h"
+#include "../src/re/game/frame_time.h"
 #include "../src/re/game/heap.h"
 #include "../src/re/game/keys.h"
 #include "../src/re/game/list.h"
@@ -319,6 +320,21 @@ static void display_tests() {
 // Alle Prüfungen am Stück. Wiederholbar, weil re::leaked_bytes sie im Debug-Build zweimal laufen lässt.
 static void run_all() {
     display_tests();
+    // #4020: Frame-Dauer bei langer Laufzeit. 2,475,366,989 ms (28,6 Tage) wie in der Meldung: Das Original rechnet mit
+    // float-Sekunden seit Systemstart und kommt auf 0 oder 0.25, die ms-Differenz auf die echten 16 ms.
+    {
+        const volatile uint32_t up_v = 2475366989u;  // volatile: sonst faltet der Compiler die Bedingung weg (C4127)
+        const uint32_t up = up_v;
+        const float old_a = static_cast<float>(static_cast<double>(up + 16) * static_cast<double>(0.001f)) -
+                            static_cast<float>(static_cast<double>(up) * static_cast<double>(0.001f));
+        CHECK(old_a == 0.0f || old_a == 0.25f);  // der Fehler: nie 0.016
+        CHECK(display_test::close_to(re::frame_seconds(up, up + 16) * 1000.0f, 16.0f));
+        CHECK(display_test::close_to(re::frame_seconds(up, up + 17) * 1000.0f, 17.0f));
+        CHECK(re::frame_seconds(up, up) == 0.001f);         // gleiche ms: Untergrenze
+        CHECK(re::frame_seconds(up, up + 1500) == 0.001f);  // Pause über 1 s: Obergrenze
+        CHECK(
+            display_test::close_to(re::frame_seconds(0xffffffffu - 4, 11) * 1000.0f, 16.0f));  // Umlauf von timeGetTime
+    }
     // #3315: keine Tab-Kante aus Alt+Tab oder nach der Rückkehr ins Fenster (src/re/game/keys.h).
     {
         uint8_t cur[256] = {}, prev[256] = {};

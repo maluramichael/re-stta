@@ -1,6 +1,7 @@
 // Bausteine von game_frame: Objektphasen, Zeit, FPU-Steuerwort, Profiler-Klammern.
 // Beleg: ghidra/dump.py 0x536ad0 0x537040 0x536d20 0x536a50 0x536b70 0x536630 0x533f30 0x533f80 0x533fd0
 // 0x537790 0x534a80 0x534ab0 0x533fe0 0x533d10 0x5361e0, Beschreibung in docs/frame.md.
+#include "frame_time.h"
 #include "list.h"
 #include "re.h"
 
@@ -46,6 +47,8 @@ int& g_fps_frames = re::global<int>(0x5bca58);             // Frames seit Beginn
 int& g_fps_frames_last = re::global<int>(0x5bc82c);
 float& g_fps_period_start = re::global<float>(0x5bca50);
 float& g_fps_period_len = re::global<float>(0x5bc828);
+uint32_t g_fps_period_start_ms =
+    0;  // eigener Stand (#4020): Periodenbeginn in ms, der float darüber ist nur noch Altlast
 int& g_fps_periods = re::global<int>(0x5bca5c);
 float& g_fps = re::global<float>(0x5bc830);
 float& g_fps_min = re::global<float>(0x5bc824);  // erst ab der vierten Periode
@@ -259,28 +262,32 @@ RE_HOOK(0x534ab0, profile_end, "8b 44 24 08 8b 54 24 04");
 // Genauigkeit: Das Original rechnet auf der x87-FPU, die D3D7 auf 24 Bit Mantisse stellt (Steuerwort 0x007f, per
 // Trace im Spiel gemessen). Jede Operation rundet also auf float; das bildet hier float-Arithmetik nach. Bei
 // Sekundenwerten um 30000 ist ein float-Schritt etwa 2 ms, schnelle Frames ergeben 0 und werden auf 0.001 geklemmt.
-// Einzige Abweichung: Das Produkt
+// Abweichung 1: Das Produkt
 // Zeit * 0.001 wird über double gerundet statt direkt auf float (doppelte Rundung, nur bei exakten Halbwerten).
+// ABWEICHUNG 2 (#4020, Fehler des Originals): Frame-Dauer und FPS-Periode kommen aus der ms-Differenz (frame_time.h).
+// Das Original zieht zwei float-Sekundenwerte seit Systemstart ab, bei langer Laufzeit rastet die Dauer auf den
+// float-Schritt der absoluten Zeit (28,6 Tage: 0,25 s, ab 36 h 15 ms): Zeitfaktor und Kamera ruckeln.
 // FUNCTION: STTA 0x533d10
 void __cdecl frame_stats_update() {
     profile_frame_end(system_get(0));
     profile_frame_begin(system_get(0));
     g_fps_frames_last = ++g_fps_frames;
+    const uint32_t prev_ms = g_frame_start_ms;
     g_frame_start_ms = timeGetTime();
-    const float now = static_cast<float>(static_cast<double>(g_frame_start_ms) * static_cast<double>(0.001f));
-    g_frame_seconds = now - g_frame_start_sec;
-    if (g_frame_seconds < 0.001f || g_frame_seconds > 1.0f) g_frame_seconds = 0.001f;
-    g_frame_start_sec = now;
+    const float now = re::ms_to_seconds(g_frame_start_ms);
+    g_frame_seconds = re::frame_seconds(prev_ms, g_frame_start_ms);
+    g_frame_start_sec = now;  // nur noch für Leser im Original
     g_frame_hist[g_frame_hist_pos] = g_frame_seconds;
     g_frame_hist_pos = (g_frame_hist_pos + 1) % 3;
     float sum = 0.0f;
     for (float f : g_frame_hist) sum += f;
     g_frame_seconds_avg = sum * (1.0f / 3.0f);
-    g_fps_period_len = now - g_fps_period_start;
+    g_fps_period_len = re::ms_to_seconds(g_frame_start_ms - g_fps_period_start_ms);
     if (!(g_fps_period_len > 1.0f)) return;
     const int periods = g_fps_periods++;
     g_fps = static_cast<float>(static_cast<uint32_t>(g_fps_frames)) / g_fps_period_len;
     g_fps_period_start = now;
+    g_fps_period_start_ms = g_frame_start_ms;
     if (periods > 2 && g_fps_min >= g_fps) g_fps_min = g_fps;
     if (!(g_fps_max > g_fps)) g_fps_max = g_fps;
     g_fps_frames = 0;
