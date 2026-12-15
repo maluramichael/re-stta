@@ -441,6 +441,108 @@ static int core_install(const wchar_t* game, const struct todo* extra, int n_ext
     return 0;
 }
 
+/* Manifest-Zeile "<K> <rel>" vorhanden? */
+static int manifest_has(const unsigned char* m, DWORD len, const wchar_t* rel) {
+    DWORD i = 0;
+    while (i < len) {
+        int k = 0, same;
+        i += 2; /* Art und Leerzeichen */
+        same = 1;
+        while (i < len && m[i] != '\r' && m[i] != '\n') {
+            if (!rel[k] || (wchar_t)m[i] != rel[k]) same = 0;
+            i++;
+            k++;
+        }
+        if (same && !rel[k]) return 1;
+        while (i < len && (m[i] == '\r' || m[i] == '\n')) i++;
+    }
+    return 0;
+}
+
+/*
+ * Update einer bestehenden re-stta-Installation an Ort und Stelle (#4031): Das Setup enthält keine Deltas mehr und
+ * kann darum nicht, wie bisher, erst die Originale zurückholen und dann neu aufsetzen. Die Sicherung der Originale
+ * und das Manifest bleiben, die Dateien des Setups werden überschrieben, neue kommen ins Manifest.
+ * Voraussetzung: StarshipTroopers.orig.exe und D3D_orig.dll liegen da und sind die Dateien des Nvidia-Stands.
+ * 0 ok, 2 Fehler (vor dem Schreiben, es ist nichts geändert).
+ */
+static int core_update(const wchar_t* game, const struct todo* extra, int n_extra) {
+    wchar_t path[MAX_PATH], dst[MAX_PATH], backup[MAX_PATH];
+    char manifest[8192];
+    unsigned char *m, *d;
+    DWORD mlen, dlen;
+    int i, j, mpos, ok;
+    const struct patch_version* nv = NULL;
+
+    for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
+        if (!patch_versions[i].n_steps) nv = &patch_versions[i];
+    join(path, game, MANIFEST);
+    m = read_file(path, &mlen);
+    if (!nv || !m || mlen > 4096 || n_extra > MAX_TODO) {
+        say(L"Cannot read the manifest of the installed re-stta.");
+        return 2;
+    }
+    for (i = 0; i < 2; i++) {
+        join(path, game, i ? ORIG_D3D : ORIG_EXE);
+        d = read_file(path, &dlen);
+        ok = d && same_hash(d, dlen, i ? nv->d3d_sha : nv->exe_sha);
+        if (d) HeapFree(GetProcessHeap(), 0, d);
+        if (!ok) {
+            say(L"%s is missing or not the file of the Nvidia patch. Uninstall first, install the official Nvidia "
+                L"patch (29.10.2001) over the game and run this setup again.",
+                i ? ORIG_D3D : ORIG_EXE);
+            HeapFree(GetProcessHeap(), 0, m);
+            return 2;
+        }
+    }
+    for (i = 0; i < n_extra; i++)
+        for (j = i + 1; j < n_extra; j++)
+            if (!lstrcmpiW(extra[i].rel, extra[j].rel)) {
+                say(L"%s is twice in the package.", extra[i].rel);
+                HeapFree(GetProcessHeap(), 0, m);
+                return 2;
+            }
+    memcpy(manifest, m, mlen);
+    mpos = (int)mlen;
+    join(backup, game, BACKUP_DIR);
+    CreateDirectoryW(backup, NULL);
+    say(L"Files to write:");
+    for (i = 0; i < n_extra; i++) {
+        say(L"  %s", extra[i].rel);
+        if (manifest_has(m, mlen, extra[i].rel)) continue; /* schon im Manifest: Sicherung bleibt */
+        join(path, game, extra[i].rel);
+        if (file_exists(path)) {
+            join(dst, backup, extra[i].rel);
+            make_parent_dirs(dst);
+            if (!CopyFileW(path, dst, FALSE)) {
+                say(L"Backup of %s failed (error %lu). Nothing was changed.", extra[i].rel, GetLastError());
+                HeapFree(GetProcessHeap(), 0, m);
+                return 2;
+            }
+            manifest_add(manifest, &mpos, sizeof manifest, 'B', extra[i].rel);
+        } else {
+            manifest_add(manifest, &mpos, sizeof manifest, 'N', extra[i].rel);
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, m);
+    join(path, game, MANIFEST);
+    if (!write_file(path, (unsigned char*)manifest, (DWORD)mpos)) {
+        say(L"Cannot write %s (error %lu). Nothing was changed.", MANIFEST, GetLastError());
+        return 2;
+    }
+    for (i = 0; i < n_extra; i++) {
+        join(path, game, extra[i].rel);
+        SetFileAttributesW(path, FILE_ATTRIBUTE_NORMAL);
+        if (!write_file(path, extra[i].data, extra[i].len)) {
+            say(L"Writing %s failed (error %lu). Uninstall re-stta to restore the originals.", extra[i].rel,
+                GetLastError());
+            return 2;
+        }
+    }
+    say(L"Done. re-stta was updated, the backup of the original files is unchanged.");
+    return 0;
+}
+
 /* leere Ordner von path aufwärts bis stop entfernen */
 static void remove_empty_dirs(const wchar_t* path, int stop_len) {
     wchar_t dir[MAX_PATH];

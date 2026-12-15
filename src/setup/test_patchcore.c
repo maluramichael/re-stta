@@ -113,6 +113,30 @@ int main(void) {
           "Manifest: B nur für Exe und D3D.dll");
     check(has(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe"), "Sicherung der Exe");
 
+    /* Update über eine bestehende Installation (#4031): Dateien neu, Sicherung und Manifest bleiben, Neues kommt dazu
+     */
+    extra[1] = file(L"stta-re.dll", "re v2");
+    extra[2] = file(L"neu.txt", "neu");
+    check(core_update(game, extra, 3) == 0, "core_update meldet Erfolg");
+    check(has(game, L"stta-re.dll", "re v2") && has(game, L"neu.txt", "neu") &&
+              has(game, L"StarshipTroopers.exe", "starter"),
+          "Update: Dateien ersetzt, neue angelegt");
+    check(has(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe") && has(game, ORIG_EXE, "nv exe"),
+          "Update: Sicherung und Original unverändert");
+    check(has(game, MANIFEST,
+              "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
+              "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\nN neu.txt\r\n"),
+          "Update: Manifest um die neue Datei ergänzt, sonst gleich");
+    check(core_update(game, extra, 3) == 0 &&
+              has(game, MANIFEST,
+                  "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
+                  "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\nN neu.txt\r\n"),
+          "Update zweimal: Manifest bleibt gleich");
+    put(game, ORIG_EXE, "fremd");
+    check(core_update(game, extra, 3) == 2 && has(game, L"stta-re.dll", "re v2"),
+          "Update: Original-Exe nicht im Nvidia-Stand, abgelehnt");
+    put(game, ORIG_EXE, "nv exe");
+
     /* Deinstallation (Launcher läuft gerade) und Protokolle des Spiels */
     put(game, L"stta-re.log", "log");
     put(game, L"stta-d3d.log", "log");

@@ -64,7 +64,7 @@ This installs the rebuild.
 
 The CD is not needed to play. On Windows 7 and newer the setup also installs [dgVoodoo2](http://dege.fw.hu/dgVoodoo2/) by Dege (`DDraw.dll`, `D3DImm.dll` and a ready `dgVoodoo.conf` in the game folder), which the game needs on current Windows. Nothing to configure: the launcher offers window, borderless window and full screen, a UI scale that renders the game at a lower resolution and scales it up so the interface grows with the window, and blurred or black borders. Alt+Enter switches between window and borderless while playing. Wrapper files you already had in the game folder are backed up and come back on uninstall.
 
-The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
+The setup removes an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch) first, its fixes are part of the rebuild. The Nvidia patch is the base: the setup refuses other game versions and does not contain any game files.
 
 ## Troubleshooting
 

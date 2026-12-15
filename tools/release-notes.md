@@ -1,7 +1,8 @@
-Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (1.0, 1.1 or Nvidia patch). Running it again over an existing install updates it. Uninstalling restores your original files.
+Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (the game with the Nvidia patch installed). Running it again over an existing install updates it. Uninstalling restores your original files.
 
 ## What's new in 0.3.3
 
+- **The setup needs the Nvidia patch.** The setup no longer contains any game data. It works on a game folder where you have installed the official Nvidia patch (29 Oct 2001) and refuses the original 1.0 and patch 1.1 files with a message, without changing anything. Install the Nvidia patch first, then run the setup. Updating an existing re-stta install works as before. The menu texts that were missing in the Nvidia version are now our own wording, so a few option labels read differently from the original.
 - **First start from the launcher works.** On a fresh install the original video configurator could pop up and the game then refused to start. The launcher now stores all video settings itself before the first start, so the game goes straight to the main menu. You never need the original configurator.
 - **UI scale can be changed while you play.** The Esc menu has a new "UI Scale" line under the frame. Click it to cycle through the sizes that fit your window (Window, 2x, 3x). The mission keeps running, and clicks hit the right spot at every size. The same setting is in the options list, and the launcher keeps the size you pick in the game.
 - **Sharp at 2x and 3x.** The 3D view and the HUD are drawn at the window size and scaled together, so a large screen no longer gets a tiny low-resolution picture. At 3x the picture fills the screen.

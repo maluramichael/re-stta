@@ -400,8 +400,9 @@ static void make_image(const wchar_t* dir) {
     CopyMemory(out, m, len);
     HeapFree(GetProcessHeap(), 0, m);
     pos = (int)len;
-    manifest_add((char*)out, &pos, (int)len + 64, 'N', IMAGE_FILE);
-    manifest_add((char*)out, &pos, (int)len + 64, 'N', D3D_IMAGE_FILE);
+    /* beim Update steht sie schon drin */
+    if (!manifest_has(out, len, IMAGE_FILE)) manifest_add((char*)out, &pos, (int)len + 64, 'N', IMAGE_FILE);
+    if (!manifest_has(out, len, D3D_IMAGE_FILE)) manifest_add((char*)out, &pos, (int)len + 64, 'N', D3D_IMAGE_FILE);
     if (!write_file(path, out, (DWORD)pos)) {
         HeapFree(GetProcessHeap(), 0, out);
         return;
@@ -469,7 +470,7 @@ static int locale_file(const wchar_t* dir, struct todo* t) {
 static int do_install(const wchar_t* dir, int shortcut) {
     struct todo extra[MAX_TODO];
     wchar_t lnk[MAX_PATH];
-    int rc, i, n = 0;
+    int rc, i, n = 0, update = 0;
     /* Payload: alles außer den Deltas kommt unter seinem Namen in den Spielordner */
     for (i = 0; i < (int)(sizeof payload / sizeof payload[0]) && n < MAX_TODO - 1; i++) {
         int len = lstrlenW(payload[i].name);
@@ -489,13 +490,24 @@ static int do_install(const wchar_t* dir, int shortcut) {
         return 2;
     }
     if (core_is_installed(dir)) {
+#ifdef RESTTA_WITH_DELTAS
         say(L"Removing the installed re-stta or community patch first.");
         if (core_undo(dir, NULL)) return 2;
+#else
+        /* ohne Deltas lässt sich der Nvidia-Stand nicht neu erzeugen: eine re-stta-Installation (sie hat die Original-Exe
+           als .orig) wird an Ort und Stelle aktualisiert, nur der Community-Patch wird wie bisher zuerst entfernt */
+        wchar_t orig[MAX_PATH];
+        update = join(orig, dir, ORIG_EXE) && file_exists(orig);
+        if (!update) {
+            say(L"Removing the installed community patch first.");
+            if (core_undo(dir, NULL)) return 2;
+        }
+#endif
     }
     for (i = 0; i < n && lstrcmpiW(extra[i].rel, L"stta-re-locale.txt"); i++) {
     }
     if (i == n && n < MAX_TODO) n += locale_file(dir, &extra[n]); /* Setup ohne die Datei (GitHub) */
-    rc = core_install(dir, extra, n, NULL);
+    rc = update ? core_update(dir, extra, n) : core_install(dir, extra, n, NULL);
     if (rc) return rc;
     copy_icon(dir);
     make_image(dir);
