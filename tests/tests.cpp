@@ -385,13 +385,15 @@ static void run_all() {
         const float a = re::stamp_seconds(base, base);
         const float b = re::stamp_seconds(base + 16, base);
         CHECK(a == 3600.0f);
-        const float step_ms = (b - a) * 1000.0f;  // das Original: 0 oder 250 ms; float-Schritt bei 3600 s: 0,24 ms
-        CHECK(step_ms > 15.5f);
-        CHECK(step_ms < 16.5f);
+        const double step_ms =
+            static_cast<double>(b - a) * 1000.0;  // das Original: 0 oder 250 ms; float-Schritt bei 3600 s: 0,24 ms
+        CHECK(step_ms > 15.5);
+        CHECK(step_ms < 16.5);
         CHECK(a - 0.0f > 3000.0f);  // ein nie gesetzter Zeitstempel 0 ist über eine Stunde her
-        const float wrap_ms = (re::stamp_seconds(11, 0xffffffffu - 4) - a) * 1000.0f;  // Umlauf von timeGetTime
-        CHECK(wrap_ms > 15.5f);
-        CHECK(wrap_ms < 16.5f);
+        const double wrap_ms =
+            static_cast<double>(re::stamp_seconds(11, 0xffffffffu - 4) - a) * 1000.0;  // Umlauf von timeGetTime
+        CHECK(wrap_ms > 15.5);
+        CHECK(wrap_ms < 16.5);
     }
     // #3315: keine Tab-Kante aus Alt+Tab oder nach der Rückkehr ins Fenster (src/re/game/keys.h).
     {
