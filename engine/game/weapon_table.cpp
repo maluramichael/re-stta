@@ -75,12 +75,14 @@ constexpr std::array<WeaponClassEntry, 14> kClasses = {{
     // Verzögerung des Schusses (Rückgabe 0x100) sind nicht nachgebaut.
     {0x9d, 0x461ef0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x462440, kAimConeCos, 0x4623e0, false, false,
      -1.0f, 0},
-    // Plasmakanone (#3858, 0x4651c0, Typen 176/177): derselbe Aufruf wie bei der Leichtkanone: Takt 1 / SPD, Mindestabstand
+    // Plasmakanone (#3858, 0x4651c0, Typen 176/177): derselbe Aufruf wie bei der Leichtkanone: Takt 1 / SPD,
+    // Mindestabstand
     // 1.5 (push bei 0x465830), Kegel cos 10 Grad (MOV bei 0x46580f, cos 30 Grad bei Typ 0xc2), ACC des Trägers, AMMO je
     // Schuss. Rohrwechsel und verzögerter Schuss nicht nachgebaut.
     {0x9f, 0x4651c0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x465831, kAimConeCos, 0x465813, false, false,
      -1.0f, 0},
-    // Plasmagewehr (#3858, 0x465cd0, Typen 178/179): wie die Plasmakanone, Mindestabstand 1.5 (push bei 0x466337), Kegel
+    // Plasmagewehr (#3858, 0x465cd0, Typen 178/179): wie die Plasmakanone, Mindestabstand 1.5 (push bei 0x466337),
+    // Kegel
     // cos 10 Grad (push bei 0x46633c, kein Sonderfall für Typ 0xc2), ACC des Trägers, AMMO je Schuss.
     {0xda, 0x465cd0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x466338, kAimConeCos, 0x46633d, false, false,
      -1.0f, 0},
