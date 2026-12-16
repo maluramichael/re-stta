@@ -326,6 +326,13 @@ TEST("game: Waffen Plasmakanone: Mindestabstand 1,5 wie die Smart Rifle (#3858)"
     }
 }
 
+TEST("game: Waffen Plasmagewehr: Mindestabstand 1,5 wie die Smart Rifle (#3858)") {
+    Fixture f;
+    for (const TypeId t : std::initializer_list<TypeId>{178, 179}) {  // PLASMAGUN_0/1 (Klasse 0xda)
+        CHECK_NEAR(f.weapons.make_weapon(t).min_range, 1.5f, 0.0f);   // 0x3fc00000 bei 0x466338
+    }
+}
+
 TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 1,5") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0}, 158);
@@ -732,6 +739,8 @@ TEST("game: Waffenklassen und Einzelwerte gegen die Exe") {
     CHECK_EQ(cat.entry(166)->class_id, 0x9d);
     CHECK_EQ(cat.entry(176)->class_id, 0x9f);
     CHECK_EQ(cat.entry(177)->class_id, 0x9f);
+    CHECK_EQ(cat.entry(178)->class_id, 0xda);
+    CHECK_EQ(cat.entry(179)->class_id, 0xda);
     CHECK_EQ(cat.entry(188)->class_id, 0xed);
     CHECK_EQ(cat.entry(189)->class_id, 0xed);
     CHECK_EQ(cat.entry(158)->class_id, 0xa2);
