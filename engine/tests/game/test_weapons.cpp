@@ -79,6 +79,16 @@ AttrTable make_attr() {
     AttrRecord& tank = row(t, 1);
     tank.flags = kFlagAmmo;
     tank.stats.ammo = 100;
+    AttrRecord& tanker =
+        row(t, 25);  // Tanker (Typ 25, Klasse 0x97) mit seiner Flamme 193, Klasse 0xa4 (Werte wie st_db_attr.txt)
+    tanker.flags = kFlagArachnid;
+    tanker.stats.range = 50;
+    tanker.links = {193};
+    AttrRecord& breath = row(t, 193);
+    breath.flags = kFlagWeapon;
+    breath.stats.hp = -17.5f;
+    breath.stats.arm = -15;
+    breath.stats.range = 50;
     AttrRecord& warrior = row(t, 26);
     warrior.flags = kFlagArachnid;
     warrior.stats.hp = 35;
@@ -353,6 +363,26 @@ TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 
     f.step(5);
     CHECK_EQ(f.at(s).weapons[0].shots, shots);
     CHECK((f.weapons.runtime(s, 0)->last_check & FireTooClose) != 0);
+}
+
+TEST("game: Waffen Flamme des Tankers: bis RANGE mal 0,5, ohne Wurf, Kegel und Mindestabstand (#3858)") {
+    Fixture f;
+    const UnitId t = f.add(25, UnitKind::Bug, Side::Computer, {0, 0, 0});
+    CHECK_EQ(f.weapons.equip(f.at(t)), 1);
+    CHECK_NEAR(f.at(t).weapons[0].range, 25.0f, 0.0f);  // 50 * 0x55c308
+    CHECK_NEAR(f.at(t).weapons[0].min_range, 0.0f, 0.0f);
+    const UnitId s = f.add(122, UnitKind::Soldier, Side::Human, {30, 0, 0}, 1000.0f);
+    f.at(t).order.kind = OrderKind::Attack;  // Bugs wählen ihr Ziel sonst in der KI (ai/bug_ai)
+    f.at(t).order.target = s;
+    f.step(30);
+    CHECK_EQ(f.at(t).weapons[0].shots, 0u);
+    CHECK_EQ(f.at(s).health, 1000.0f);
+    // Unter 25 m: jeder Tick ein Treffer, HP -17.5 je Sekunde; auch aus nächster Nähe.
+    f.at(s).place({1.0f, 0, 0}, 0.0f);
+    f.step(30);
+    CHECK_EQ(f.at(t).weapons[0].shots, 30u);
+    const float dt = static_cast<float>(1.0 / 30.0);
+    CHECK_NEAR(f.at(s).health, 1000.0f - 30 * 17.5f * dt, 1e-3f);
 }
 
 TEST("game: Waffen außer Reichweite und zu nah kein Schuss") {

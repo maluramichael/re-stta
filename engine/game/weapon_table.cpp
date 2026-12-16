@@ -52,7 +52,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 14> kClasses = {{
+constexpr std::array<WeaponClassEntry, 15> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -92,6 +92,13 @@ constexpr std::array<WeaponClassEntry, 14> kClasses = {{
     // der Klasse +0x60 und Argument 12), kein Takt, ACC des Trägers.
     {0xa2, 0x45f7a0, FireKind::Flame, CooldownRule::Never, 1.5f, 0x45fbb1, kFlameConeCos, 0x45f8b1, false, false, -1.0f,
      0},
+    // Flamme des Tankers (#3858, 0x46c1e0, Typ 193): kein Aufruf von attack_check_flags_42d650, also kein Wurf (100 =
+    // trifft immer), kein Kegel, kein Mindestabstand, kein Takt. 0x23f prüft nur die Reichweite
+    // (kTankerFlameRangeFactor), 0x23c stößt die Teilchen aus (generic_flame_emit_48f550). Der Tanker (Klasse 0x97,
+    // entry_97_message_44dd00) sendet 0x23c über 0x21b in jedem Bild, solange sein Feld +0x18c gesetzt ist (Animation
+    // "attack2" nach "headup"). ABWEICHUNG: ohne "headup"-Vorlauf und ohne Schwenk; Schaden wie beim Flammenwerfer nur
+    // am Ziel (im Original trifft jeder Gegner im Radius 3 um den Strahl, Länge RANGE).
+    {kTankerFlameClass, 0x46c1e0, FireKind::Flame, CooldownRule::Never, 0.0f, 0, -2.0f, 0, false, true, 100.0f, 0},
     {0xa6, 0x45b800, FireKind::Melee, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
     // Spucke (seit Welle 10): 0x23f prüft RANGE und den Kegel der Klaue (FCOMP double 0x55c690), kein Wurf.
     {0xab, 0x45d1f0, FireKind::Spit, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
@@ -102,15 +109,15 @@ constexpr std::array<WeaponClassEntry, 14> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Revolver 0xa1, Flamme des Tankers 0xa4,
-// Sniper 0xec ...) sind nicht gelesen.
+// ABWEICHUNG: Die übrigen Waffenklassen (Revolver 0xa1, Sniper 0xec ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 
-constexpr std::array<WeaponConstant, 36> kConstants = {{
-    {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},  // ADD EAX,0x28 bei 0x42d750
-    {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},       // push 0x3f7c1c82
+constexpr std::array<WeaponConstant, 37> kConstants = {{
+    {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},                     // ADD EAX,0x28 bei 0x42d750
+    {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},                          // push 0x3f7c1c82
+    {"kTankerFlameRangeFactor", 0x55c308, ConstantKind::F32, kTankerFlameRangeFactor},  // FMUL bei 0x46c31c
     {"kStealthEngageSq", 0x55c46c, ConstantKind::F32, kStealthEngageSq},
     {"kAggressiveEngageSq", 0x55c468, ConstantKind::F32, kAggressiveEngageSq},
     {"kStealthSightFactor", 0x414a6d, ConstantKind::F32, kStealthSightFactor},  // MOV [ESI+0x68],0x3f000000
@@ -176,7 +183,7 @@ constexpr std::array<BugTiming, 10> kBugTimings = {{
     {155, ticks(4160) / 1.3f, 14.0f / 26.0f, 0.0f, 1, ticks(4000), ticks(3360), ticks(2560) / 1.3f},
     // Larve (0x99): "attack" Bild 16 von 30.
     {163, ticks(4800), 16.0f / 30.0f, 0.0f, 1, ticks(5600), ticks(4960)},
-    // Tanker (0x97): Flamme ohne gelesenen Takt (Waffe feuert wie bisher), nur die Reaktion.
+    // Tanker (0x97): Dauerflamme ohne Takt (Klasse 0xa4, kClasses), hier nur die Reaktion.
     {193, -1.0f, 0.0f, 0.0f, 1, ticks(10080), 0.0f},
 }};
 

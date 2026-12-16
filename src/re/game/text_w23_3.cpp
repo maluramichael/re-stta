@@ -2430,7 +2430,7 @@ __declspec(naked) int __cdecl grid_cb_send_235_repeat_455860(void* /*unused*/, v
 RE_HOOK(0x455860, grid_cb_send_235_repeat_455860, "83 ec 18 53 55 56");
 
 // Nachrichtenfunktion von Tabelleneintrag 0xa4 (Flammenwerfer-Einheit): ohne Zustand weiter an 0x538140; 1 Zustand
-// füllen (Sounds 0x256..0x258, Werte, table_5bb148_int(0xf)); 0x23c Flamme über 0x48f550 (Rückgabe 1 oder 2); 0x23f
+// füllen (Sounds 0x256..0x258, Werte, table_5bb148_int(0xf)); 0x23c Flamme über 0x48f550 (Rückgabe 1 oder 0x100); 0x23f
 // Abstandstest gegen das Ziel (1 oder 4); 0x216/0x241: 0; sonst weiter an generic_flame_on_message_48f8b0.
 // FUNCTION: STTA 0x46c1e0
 __declspec(naked) int __cdecl flame_unit_on_message_46c1e0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,

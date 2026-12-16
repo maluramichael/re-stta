@@ -142,6 +142,7 @@ WeaponState WeaponSystem::make_weapon(TypeId weapon, bool harness) const {
     // Klaue: Reichweite ab dem Träger SIZE + RANGE der Klaue (0x45b800 Nachricht 0x23f, dazu SIZE des Ziels); die
     // Bug-KI rechnet damit, wo sie anhält (approach_target_435c10 fragt die Klaue).
     w.range = c.kind == FireKind::Melee ? r.stats.size + r.stats.range : r.stats.range;
+    if (c.class_id == kTankerFlameClass) w.range = r.stats.range * kTankerFlameRangeFactor;
     w.min_range = is_heavy_rocket_launcher(weapon) ? kHeavyRocketMinRange : c.min_range;
     const WeaponRuntime rt = make_runtime(weapon, harness);
     w.ammo = rt.ammo < 0.0f ? -1 : static_cast<int32_t>(std::ceil(rt.ammo));

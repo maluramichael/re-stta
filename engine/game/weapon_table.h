@@ -74,6 +74,10 @@ inline constexpr int kHitChanceBase = 40;
 inline constexpr float kAimConeCos = std::bit_cast<float>(0x3f7c1c82u);
 // Kegel des Flammenwerfers (Klasse 0xa2): cos 60 Grad = 0x3f000000 (MOV EDI bei 0x45f8b0, Klasse +0x60).
 inline constexpr float kFlameConeCos = 0.5f;
+// Flamme des Tankers (Klasse 0xa4, flame_unit_on_message_46c1e0, Typ 193): Nachricht 0x23f meldet "in Reichweite" nur
+// bis RANGE der Waffe mal 0x55c308 = 0.5 (FMUL bei 0x46c31c), gemessen zwischen den Lagen von Träger und Ziel.
+inline constexpr int32_t kTankerFlameClass = 0xa4;
+inline constexpr float kTankerFlameRangeFactor = 0.5f;
 // Verhaltensmodi (dispatch_by_mode64_429e90 bzw. near_check_42a1b0): Tarnung feuert unterwegs nur bis zu diesem
 // Abstand im Quadrat (0x55c46c = 56.25, also 7.5 m), Angriffslust bis 0x55c468 = 144 (12 m).
 inline constexpr float kStealthEngageSq = 56.25f;
