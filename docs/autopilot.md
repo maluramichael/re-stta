@@ -24,3 +24,7 @@ Stand 10.12.2026: gewonnen werden C1M2 bis C1M6, C1M7 bleibt am Warten auf "Spit
 Die Aufnahme blendet oben rechts Einsatz und Schritt ein (`step`-Zeilen der Routen, `tools/video.py` setzt Nummer und
 Anzahl davor). `step`-Zeilen kosten keine Ticks (gleicher Lauf, 152298 Ticks mit und ohne). Einsätze laufen nativ in
 1920x1080; die Menüs sind originale 640x480-Bilder und stehen mit weichgezeichnetem Rand in der Mitte.
+
+## Gezielt anspielen (#3753)
+
+`pwsh -File tools/try.ps1 <stelle>` startet die Engine direkt an einer Stelle (Einsatz per `--mission`, Kampagnenskript), ohne Argument kommt die Liste. Mit `-Shot N` läuft sie im Hintergrund ohne Fokus und legt das Bild nach N Bildern unter `work/try/<stelle>.png` ab, `alle` geht jede Stelle durch, `-Seed` setzt die Saat. Pro neuem Merkmal eine Zeile in der Tabelle am Anfang des Skripts.
