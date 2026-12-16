@@ -9,6 +9,7 @@
 
 #include "core/log.h"
 #include "platform/gl.h"
+#include "re/background.h"
 
 #include <mmsystem.h>
 #include <windowsx.h>
@@ -50,6 +51,7 @@ struct Window::Impl {
     // Rohbewegung und Cursormodus
     bool raw_input = false;    // Maus für WM_INPUT registriert
     bool has_focus = false;    // Tastaturfokus (WM_SETFOCUS/WM_KILLFOCUS)
+    bool away = false;         // Hintergrundmodus: Fenster außerhalb aller Bildschirme, bis jemand es holt (#3753)
     bool clipped = false;      // ClipCursor von uns gesetzt
     bool abs_valid = false;    // abs_x/abs_y gültig (Geräte mit absoluten Koordinaten)
     int abs_x = 0, abs_y = 0;  // letzte absolute Position in Bildschirmpixeln
@@ -301,6 +303,47 @@ void push_type(Window::Impl& w, EventType type) {
     w.push(e);
 }
 
+// Zentrieren (Window::center) und Holen eines Hintergrundfensters (reveal) teilen sich diese Rechnung.
+bool center_window(Window::Impl& w) {
+    if (!w.hwnd || w.mode != WindowMode::Windowed || w.config.placed) return false;  // Kachel bleibt, wo sie ist
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
+        log::warn("Fenster zentrieren: GetMonitorInfoA Fehler %lu", GetLastError());
+        return false;
+    }
+    RECT win = {};
+    GetWindowRect(w.hwnd, &win);
+    const RECT& area = mi.rcWork;
+    // Ein Fenster größer als der Arbeitsbereich beginnt oben links, damit die Titelleiste erreichbar bleibt.
+    const int x = area.left + std::max(0, static_cast<int>((area.right - area.left) - (win.right - win.left))) / 2;
+    const int y = area.top + std::max(0, static_cast<int>((area.bottom - area.top) - (win.bottom - win.top))) / 2;
+    if (!SetWindowPos(w.hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)) {
+        log::warn("Fenster zentrieren: SetWindowPos Fehler %lu", GetLastError());
+        return false;
+    }
+    log::info("Fenster zentriert: %d,%d (%ldx%ld) im Arbeitsbereich %ld,%ld bis %ld,%ld", x, y, win.right - win.left,
+              win.bottom - win.top, area.left, area.top, area.right, area.bottom);
+    return true;
+}
+
+// Hintergrundmodus (Handbuch 18, #3753): Das Fenster liegt außerhalb aller Bildschirme, die Taskleiste zeigt es aber.
+// Ein Klick darauf (WM_ACTIVATE, SC_RESTORE, SC_MINIMIZE) holt es auf den Hauptbildschirm, ohne den Fokus zu nehmen.
+// Von selbst kommt es nie hervor.
+void reveal(Window::Impl& w) {
+    if (!w.away) return;
+    w.away = false;
+    if (!center_window(w)) w.away = true;
+}
+
+// WM_CLOSE auf ein geholtes Hintergrundfenster schickt es wieder weg, der Lauf geht weiter.
+bool hide_again(Window::Impl& w) {
+    if (w.away || w.config.activate || w.config.placed || !w.config.visible || !w.hwnd) return false;
+    SetWindowPos(w.hwnd, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    w.away = true;
+    return true;
+}
+
 LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (msg == WM_GETMINMAXINFO) {  // kommt schon vor WM_NCCREATE
         auto* mm = reinterpret_cast<MINMAXINFO*>(lparam);
@@ -316,6 +359,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 
     switch (msg) {
         case WM_CLOSE: {
+            if (hide_again(*w)) return 0;  // geholtes Hintergrundfenster: wieder wegschicken, der Lauf geht weiter
             Event e;
             e.type = EventType::Quit;
             w->push(e);
@@ -446,8 +490,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             return 0;
         }
         case WM_ACTIVATE:
-            if (LOWORD(wparam) == WA_INACTIVE) release_mouse_clip(*w);
-            break;  // DefWindowProc setzt beim Aktivieren den Fokus
+            if (LOWORD(wparam) == WA_INACTIVE)
+                release_mouse_clip(*w);
+            else
+                reveal(*w);  // Klick auf das Symbol in der Taskleiste
+            break;           // DefWindowProc setzt beim Aktivieren den Fokus
         case WM_ENTERSIZEMOVE:
             // Fenster ziehen oder Größe ändern: Fang lösen und über FocusLost entschärfen (platform.h).
             w->in_size_move = true;
@@ -499,6 +546,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             return 0;
         case WM_SYSCOMMAND:
             if ((wparam & 0xFFF0) == SC_KEYMENU) return 0;  // Alt öffnet kein Menü (sonst hält das Spiel an)
+            if ((wparam & 0xFFF0) == SC_RESTORE || (wparam & 0xFFF0) == SC_MINIMIZE) reveal(*w);
             if (w->mode != WindowMode::Windowed &&
                 ((wparam & 0xFFF0) == SC_SCREENSAVE || (wparam & 0xFFF0) == SC_MONITORPOWER))
                 return 0;
@@ -609,8 +657,13 @@ bool Window::open(const WindowConfig& config) {
             SetWindowPos(hwnd, HWND_TOP, pos_x, pos_y, outer_w, outer_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         else if (config.activate)
             ShowWindow(hwnd, SW_SHOW);
-        else
-            SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        else {
+            // Außerhalb aller Bildschirme: "hinten" allein lässt das Fenster auf freiem Desktop oder zweitem Monitor
+            // voll sichtbar (Handbuch 18). Die Taskleiste zeigt es weiter, ein Klick darauf holt es (reveal).
+            SetWindowPos(hwnd, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0,
+                         SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            w.away = true;
+        }
     }
     w.has_focus = GetFocus() == hwnd;
     w.raw_input = register_raw_mouse(hwnd);  // ohne Raw Input läuft alles andere weiter, nur MouseDelta fehlt
@@ -757,26 +810,8 @@ void Window::size(int& width, int& height) const {
 // --background). Nur XP-Funktionen (MonitorFromWindow, GetMonitorInfoA, SetWindowPos).
 bool Window::center() {
     Impl& w = *impl_;
-    if (!w.hwnd || w.mode != WindowMode::Windowed || w.config.placed) return false;  // Kachel bleibt, wo sie ist
-    MONITORINFO mi = {};
-    mi.cbSize = sizeof mi;
-    if (!GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
-        log::warn("Fenster zentrieren: GetMonitorInfoA Fehler %lu", GetLastError());
-        return false;
-    }
-    RECT win = {};
-    GetWindowRect(w.hwnd, &win);
-    const RECT& area = mi.rcWork;
-    // Ein Fenster größer als der Arbeitsbereich beginnt oben links, damit die Titelleiste erreichbar bleibt.
-    const int x = area.left + std::max(0, static_cast<int>((area.right - area.left) - (win.right - win.left))) / 2;
-    const int y = area.top + std::max(0, static_cast<int>((area.bottom - area.top) - (win.bottom - win.top))) / 2;
-    if (!SetWindowPos(w.hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)) {
-        log::warn("Fenster zentrieren: SetWindowPos Fehler %lu", GetLastError());
-        return false;
-    }
-    log::info("Fenster zentriert: %d,%d (%ldx%ld) im Arbeitsbereich %ld,%ld bis %ld,%ld", x, y, win.right - win.left,
-              win.bottom - win.top, area.left, area.top, area.right, area.bottom);
-    return true;
+    if (w.away) return false;  // Hintergrundfenster bleibt außerhalb, bis es per Taskleiste geholt wird
+    return center_window(w);
 }
 
 GlInfo Window::gl_info() const {

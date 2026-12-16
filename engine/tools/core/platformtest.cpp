@@ -548,6 +548,21 @@ void check_background_window() {
     }
     check(!ours, "Hintergrundfenster: Vordergrund gehört nie dem Testprozess");
     check(IsWindowVisible(own_window()) != 0, "Hintergrundfenster: sichtbar angelegt (ganz hinten)");
+    // Handbuch 18 (#3753): außerhalb aller Bildschirme, ein Klick auf die Taskleiste (SC_RESTORE) holt es, WM_CLOSE
+    // schickt es wieder weg (kein Quit), erst das nächste WM_CLOSE auf das unsichtbare Fenster beendet den Lauf.
+    const HWND h = own_window();
+    const auto on_screen = [h] { return MonitorFromWindow(h, MONITOR_DEFAULTTONULL) != nullptr; };
+    check(!on_screen(), "Hintergrundfenster: außerhalb aller Bildschirme");
+    SendMessageW(h, WM_SYSCOMMAND, SC_RESTORE, 0);
+    check(on_screen(), "Hintergrundfenster: Klick auf die Taskleiste holt es auf den Bildschirm");
+    SendMessageW(h, WM_CLOSE, 0, 0);
+    w.pump();
+    check(!on_screen() && count(drain(w), pf::EventType::Quit) == 0,
+          "Hintergrundfenster: WM_CLOSE schickt es wieder weg");
+    SendMessageW(h, WM_CLOSE, 0, 0);
+    w.pump();
+    check(count(drain(w), pf::EventType::Quit) == 1,
+          "Hintergrundfenster: WM_CLOSE auf das unsichtbare Fenster beendet");
 }
 
 #endif  // _WIN32
