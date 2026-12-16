@@ -4,7 +4,7 @@
 // geprüft (Code neu übersetzt, Adressen verschieden; Werte vermutet gleich).
 //
 // Keine zusammenhängende Tabelle: Die Werte stehen als Direktoperanden der Aufrufe von attack_check_flags_42d650 in den
-// Nachrichtenfunktionen der Waffenklassen bzw. als float/double in .rdata. Je Klasse ein Eintrag (6 Einträge), je
+// Nachrichtenfunktionen der Waffenklassen bzw. als float/double in .rdata. Je Klasse ein Eintrag (kClasses), je
 // Einzelwert eine Zeile in kConstants (28 Einträge). Gelesen aus den Disassemblies (Ghidra-Projekt nvidia, read-only):
 //
 //   Klasse 0x9c (Leichtgewehr, Typen 167/168), Rückruf 0x462c80, Nachricht 0x23b:
@@ -52,7 +52,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 11> kClasses = {{
+constexpr std::array<WeaponClassEntry, 12> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -67,6 +67,13 @@ constexpr std::array<WeaponClassEntry, 11> kClasses = {{
     // 0xc2 ist (CMP [Waffe+0xf8 -> +0x1c],0xc2 bei 0x45e087); sie führt diesen Typ nicht, das Zweigziel bleibt nur
     // Beleg. Hochdrehen und Rohrwechsel der Kettenkanone (Ton, Spuren) sind nicht nachgebaut.
     {0x9e, 0x45dcf0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x45e0f7, kAimConeCos, 0x45e094, false, false,
+     -1.0f, 0},
+    // Leichtkanone (#3858, 0x461ef0, Typen 165/166): zwei Rohre mit je eigener Zeit (Feld je Rohr in der Nachricht),
+    // aber derselbe Aufruf von attack_check_flags_42d650 wie die Smart Rifle: Takt 1 / SPD (FDIV bei 0x462435),
+    // Mindestabstand 1.5 (push bei 0x46243f), Kegel cos 10 Grad (MOV bei 0x4623dc; cos 30 Grad bei Typ 0xc2 wie 0x9e),
+    // ACC des Trägers; Ergebnis 0 bucht AMMO je Schuss und entfernt das leere Magazin. Das Wechseln der Rohre und die
+    // Verzögerung des Schusses (Rückgabe 0x100) sind nicht nachgebaut.
+    {0x9d, 0x461ef0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x462440, kAimConeCos, 0x4623e0, false, false,
      -1.0f, 0},
     {0xed, 0x468020, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x46845f, kAimConeCos, 0x468464, false, false,
      -1.0f, 0},
@@ -84,7 +91,7 @@ constexpr std::array<WeaponClassEntry, 11> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Leichtkanone 0x9d, Plasmakanone 0x9f, Revolver 0xa1, Flamme des Tankers 0xa4,
+// ABWEICHUNG: Die übrigen Waffenklassen (Plasmakanone 0x9f, Revolver 0xa1, Flamme des Tankers 0xa4,
 // Plasmagewehr 0xda, Sniper 0xec ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {

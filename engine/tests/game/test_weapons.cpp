@@ -312,6 +312,13 @@ TEST("game: Waffen Kettenkanone und Schrotflinte: Mindestabstand 1,5 wie die Sma
     }
 }
 
+TEST("game: Waffen Leichtkanone: Mindestabstand 1,5 wie die Smart Rifle (#3858)") {
+    Fixture f;
+    for (const TypeId t : std::initializer_list<TypeId>{165, 166}) {  // LIGHTCANNON_0/1 (Klasse 0x9d)
+        CHECK_NEAR(f.weapons.make_weapon(t).min_range, 1.5f, 0.0f);   // 0x3fc00000 bei 0x462440
+    }
+}
+
 TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 1,5") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0}, 158);
@@ -714,6 +721,8 @@ TEST("game: Waffenklassen und Einzelwerte gegen die Exe") {
     CHECK_EQ(cat.entry(148)->class_id, 0xa6);
     CHECK_EQ(cat.entry(156)->class_id, 0x9e);
     CHECK_EQ(cat.entry(157)->class_id, 0x9e);
+    CHECK_EQ(cat.entry(165)->class_id, 0x9d);
+    CHECK_EQ(cat.entry(166)->class_id, 0x9d);
     CHECK_EQ(cat.entry(188)->class_id, 0xed);
     CHECK_EQ(cat.entry(189)->class_id, 0xed);
     CHECK_EQ(cat.entry(158)->class_id, 0xa2);
