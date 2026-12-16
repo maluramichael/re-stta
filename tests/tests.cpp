@@ -388,7 +388,7 @@ static void run_all() {
         const float step_ms = (b - a) * 1000.0f;  // das Original: 0 oder 250 ms; float-Schritt bei 3600 s: 0,24 ms
         CHECK(step_ms > 15.5f);
         CHECK(step_ms < 16.5f);
-        CHECK(a - 0.0f > 3000.0f);                                // ein nie gesetzter Zeitstempel 0 ist über eine Stunde her
+        CHECK(a - 0.0f > 3000.0f);  // ein nie gesetzter Zeitstempel 0 ist über eine Stunde her
         const float wrap_ms = (re::stamp_seconds(11, 0xffffffffu - 4) - a) * 1000.0f;  // Umlauf von timeGetTime
         CHECK(wrap_ms > 15.5f);
         CHECK(wrap_ms < 16.5f);

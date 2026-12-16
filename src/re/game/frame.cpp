@@ -324,8 +324,8 @@ void __cdecl views_render() {
 }
 RE_HOOK(0x5361e0, views_render, "83 ec 18 a1 50 9f 86 00 53 55");
 
-// Frame-Anfang in Sekunden (Zeitstempel für die Eingabegeräte), float wie die FPU unter D3D7; Bezugspunkt der erste Frame
-// statt Systemstart (#4021, ABWEICHUNG vom Original, frame_time.h).
+// Frame-Anfang in Sekunden (Zeitstempel für die Eingabegeräte), float wie die FPU unter D3D7; Bezugspunkt der erste
+// Frame statt Systemstart (#4021, ABWEICHUNG vom Original, frame_time.h).
 // FUNCTION: STTA 0x533ec0
 float __cdecl frame_start_seconds() {
     static uint32_t base_ms = 0;
