@@ -52,7 +52,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 12> kClasses = {{
+constexpr std::array<WeaponClassEntry, 13> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -75,6 +75,11 @@ constexpr std::array<WeaponClassEntry, 12> kClasses = {{
     // Verzögerung des Schusses (Rückgabe 0x100) sind nicht nachgebaut.
     {0x9d, 0x461ef0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x462440, kAimConeCos, 0x4623e0, false, false,
      -1.0f, 0},
+    // Plasmakanone (#3858, 0x4651c0, Typen 176/177): derselbe Aufruf wie bei der Leichtkanone: Takt 1 / SPD, Mindestabstand
+    // 1.5 (push bei 0x465830), Kegel cos 10 Grad (MOV bei 0x46580f, cos 30 Grad bei Typ 0xc2), ACC des Trägers, AMMO je
+    // Schuss. Rohrwechsel und verzögerter Schuss nicht nachgebaut.
+    {0x9f, 0x4651c0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x465831, kAimConeCos, 0x465813, false, false,
+     -1.0f, 0},
     {0xed, 0x468020, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x46845f, kAimConeCos, 0x468464, false, false,
      -1.0f, 0},
     // Flammenwerfer (#3251, 0x45f7a0): Mindestabstand 1.5 (push bei 0x45fbb0), Kegel cos 0.5 (MOV EDI bei 0x45f8b0, in
@@ -91,7 +96,7 @@ constexpr std::array<WeaponClassEntry, 12> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Plasmakanone 0x9f, Revolver 0xa1, Flamme des Tankers 0xa4,
+// ABWEICHUNG: Die übrigen Waffenklassen (Revolver 0xa1, Flamme des Tankers 0xa4,
 // Plasmagewehr 0xda, Sniper 0xec ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {
