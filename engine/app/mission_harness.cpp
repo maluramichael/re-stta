@@ -356,7 +356,7 @@ void Fight::register_basic_commands() {
         return debug::Outcome::done();
     });
     // Bilder gibt es hier nicht; angenommen, damit die Abschnitte der Abnahmeskripte unverändert laufen.
-    for (const char* name : {"shot", "texts"})
+    for (const char* name : {"shot", "texts", "step"})
         registry_.add(name, "ohne Wirkung (kein Bild)", [](const debug::Args&, debug::Output& out) {
             out.line("ohne Bild");
             return debug::Outcome::done();
