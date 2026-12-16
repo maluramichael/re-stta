@@ -324,10 +324,17 @@ void __cdecl views_render() {
 }
 RE_HOOK(0x5361e0, views_render, "83 ec 18 a1 50 9f 86 00 53 55");
 
-// Frame-Anfang in Sekunden (Zeitstempel für die Eingabegeräte), float wie die FPU unter D3D7.
+// Frame-Anfang in Sekunden (Zeitstempel für die Eingabegeräte), float wie die FPU unter D3D7; Bezugspunkt der erste Frame
+// statt Systemstart (#4021, ABWEICHUNG vom Original, frame_time.h).
 // FUNCTION: STTA 0x533ec0
 float __cdecl frame_start_seconds() {
-    return static_cast<float>(static_cast<double>(g_frame_start_ms) * static_cast<double>(0.001f));
+    static uint32_t base_ms = 0;
+    static bool have_base = false;
+    if (!have_base) {  // erster Aufruf = erster Frame des Laufs (#4021, frame_time.h stamp_seconds)
+        base_ms = g_frame_start_ms;
+        have_base = true;
+    }
+    return re::stamp_seconds(g_frame_start_ms, base_ms);
 }
 RE_HOOK(0x533ec0, frame_start_seconds, "83 ec 08 a1 10 c3 5b 00");
 
