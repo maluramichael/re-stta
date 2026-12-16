@@ -308,7 +308,7 @@ TEST("game: Waffen Kettenkanone und Schrotflinte: Mindestabstand 1,5 wie die Sma
     Fixture f;
     for (const TypeId t : std::initializer_list<TypeId>{
              156, 157, 188, 189}) {  // CHAINCANNON_0/1 (Klasse 0x9e), SHOTGUN_0/1 (Klasse 0xed)
-        CHECK_NEAR(f.weapons.make_weapon(t, false).min_range, 1.5f, 0.0f);  // 0x3fc00000 bei 0x45e0f7 bzw. 0x46845f
+        CHECK_NEAR(f.weapons.make_weapon(t).min_range, 1.5f, 0.0f);  // 0x3fc00000 bei 0x45e0f7 bzw. 0x46845f
     }
 }
 
