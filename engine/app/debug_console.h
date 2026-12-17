@@ -161,7 +161,8 @@ public:
     bool wants_draw() const { return wants_draw_; }
     uint64_t frame() const { return frame_; }
     // Pfad eines Befehls (shot): "~/" am Anfang ist der Benutzerordner; relative Pfade gelten beim Skript ab dessen
-    // Ordner, beim Live-Kanal ab ORDNER.
+    // Ordner, beim Live-Kanal ab ORDNER. Ziele unter ~/.claude/screenshots bekommen einen Unterordner je Prozess
+    // (lauf-<Zeit>/) und überschreiben nichts.
     std::string resolve_path(std::string_view path) const;
     // Nach dem Ende der Hauptschleife: unfertiges Skript und offene Live-Anfrage abschließen. Rückgabe: Exit-Code der
     // Engine (quit CODE, Fehlercodes oben oder loop_code).

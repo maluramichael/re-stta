@@ -65,6 +65,8 @@ public static class W {
 }
 '@
 [void][W]::SetProcessDPIAware()  # sonst misst das Skript bei 150 % nur 2/3 des (DPI-bewussten) Spielfensters
+# Bilder sind Belege: jeder Lauf schreibt in einen neuen Unterordner und überschreibt nichts.
+$OutDir = Join-Path $OutDir ("lauf-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 if (($Original -or $Off) -and -not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 

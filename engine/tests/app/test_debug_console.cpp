@@ -7,6 +7,8 @@
 #include "core/log.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -195,4 +197,33 @@ TEST("app: DebugConsole Suche im Log merkt sich Treffer und sucht neue Zeilen na
     CHECK(f.console->log_contains("zeitraffer-marke"));
     CHECK(f.console->log_contains("andere"));
     CHECK(!f.console->log_contains("fehlt ganz"));
+}
+
+TEST("app: Bilder unter ~/.claude/screenshots landen je Lauf in einem eigenen Ordner und überschreiben nichts") {
+    Fake f("app_debug_beleg", "");
+    const std::string home = test::temp_dir("app_debug_home");
+    const char* old = std::getenv("USERPROFILE");
+    const std::string saved = old ? old : "";
+    const auto set_home = [](const std::string& v) {
+#ifdef _WIN32
+        _putenv_s("USERPROFILE", v.c_str());
+#else
+        setenv("USERPROFILE", v.c_str(), 1);
+#endif
+    };
+    set_home(home);
+    const char* shot = "~/.claude/screenshots/p/1/bild.png";
+    const std::string first = f.console->resolve_path(shot);
+    std::filesystem::create_directories(std::filesystem::path(first).parent_path());
+    if (std::FILE* file = std::fopen(first.c_str(), "wb")) std::fclose(file);
+    const std::string second = f.console->resolve_path(shot);
+    const std::string other = f.console->resolve_path("~/anderes/bild.png");
+    set_home(saved);
+
+    const size_t run = first.find(".claude/screenshots/p/1/lauf-");
+    CHECK(run != std::string::npos);
+    CHECK(first.ends_with("/bild.png"));
+    CHECK_EQ(second, first.substr(0, first.size() - 4) + "-2.png");
+    CHECK(other.ends_with("anderes/bild.png"));
+    CHECK(other.find("lauf-") == std::string::npos);
 }

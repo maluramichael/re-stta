@@ -8,9 +8,12 @@
 #include "render/projection.h"
 #include "render/scene_state.h"
 
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <span>
 #include <thread>
 
@@ -307,6 +310,33 @@ void DebugConsole::write_line(std::string_view line, bool error, std::string* re
     }
 }
 
+namespace {
+
+// Bilder unter ~/.claude/screenshots sind Belege: jeder Prozess schreibt dort in einen eigenen Unterordner mit
+// Zeitstempel, ein zweites Bild gleichen Namens bekommt -2, -3. So überschreibt kein Lauf ein vorhandenes Bild.
+std::string keep_evidence(std::string file) {
+    static const std::string run = [] {
+        const auto now = std::chrono::system_clock::now();
+        const std::time_t t = std::chrono::system_clock::to_time_t(now);
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
+        char stamp[32] = "";
+        if (const std::tm* lt = std::localtime(&t)) std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", lt);
+        return "lauf-" + std::string(stamp) + "-" + std::to_string(ms) + "/";
+    }();
+    file.insert(file.rfind('/') + 1, run);
+    const size_t dot = std::min(file.rfind('.'), file.size());
+    const std::string stem = file.substr(0, dot);
+    const std::string ext = file.substr(dot);
+    for (int n = 2;; ++n) {
+        std::FILE* there = std::fopen(file.c_str(), "rb");
+        if (!there) return file;
+        std::fclose(there);
+        file = stem + "-" + std::to_string(n) + ext;
+    }
+}
+
+}  // namespace
+
 std::string DebugConsole::resolve_path(std::string_view path) const {
     // "~/" am Anfang: Benutzerordner (USERPROFILE unter Windows, sonst HOME), damit Skripte im Repo keinen
     // Benutzernamen enthalten.
@@ -315,9 +345,10 @@ std::string DebugConsole::resolve_path(std::string_view path) const {
         if (!home || !*home) home = std::getenv("HOME");
         if (home && *home) {
             std::string h = with_sep(home);
-            for (char& c : h)
+            std::string full = h + std::string(path.substr(2));
+            for (char& c : full)
                 if (c == '\\') c = '/';
-            return h + std::string(path.substr(2));
+            return full.find("/.claude/screenshots/") == std::string::npos ? full : keep_evidence(std::move(full));
         }
     }
     if (path.empty() || is_absolute(path) || base_dir_.empty()) return std::string(path);
