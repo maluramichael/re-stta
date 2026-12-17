@@ -29,6 +29,9 @@ fi
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# In einem verlinkten Worktree setzt git dem Hook GIT_DIR. Kind-Prozesse mit eigenem Repo (FetchContent von anvil in
+# check.ps1) arbeiten dann in diesem Repo, verstellen HEAD und brechen ab.
+unset $(git rev-parse --local-env-vars)
 
 fail() {
   echo "pre-push: $1" >&2
