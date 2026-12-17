@@ -273,6 +273,9 @@ order move 645.0,1089.8
 waitfor log "C1M6 Changed State [15]" 3000
 shot welle9-c1m6-owen-am-ss3.png
 step Hold until retrieval
+# Angriffslustig halten: Krieger an der Zone sind sonst beim Einsteigen noch da und töten Owen (#4071).
+select team
+order behaviour aggressive
 # 45 s und 120 s halten, dann Rückholzone aktiv und Boot, sobald die Zone frei ist.
 waitfor log "C1M6 Changed State [17]" 9000
 objectives
