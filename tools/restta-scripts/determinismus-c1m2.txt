@@ -17,51 +17,51 @@
 #   Ansicht, die ohne Speed-Modus zwischen zwei Ticks überblendet ist.
 # Befehle ändern den Zustand nur wie ein Spieler (drag, key, click). Weg und Kameradrehungen wie in c1m2-sieg.txt.
 
-# Start: Landung über die Tabelle, Trupp um (466, 716). Herauszoomen, Rahmen um den Trupp, Formation Extended Line.
-waitfor state "tick: 60 " 100000
+# Start: Die Landesequenz sperrt die Eingabe bis vor Tick 1200 (#4072); danach steht der Trupp um (466, 716). Herauszoomen, Rahmen um den Trupp, Formation Extended Line.
+waitfor state "tick: 1200 " 100000
 simhash
 key KpMinus
 key KpMinus
 key KpMinus
-waitfor state "tick: 90 " 100000
+waitfor state "tick: 1230 " 100000
 drag world:455,724 world:478,708 left 10
-waitfor state "tick: 120 " 100000
+waitfor state "tick: 1260 " 100000
 state
 key F3
-waitfor state "tick: 130 " 100000
+waitfor state "tick: 1270 " 100000
 drag 250,240 431,240 right 10
-waitfor state "tick: 160 " 100000
+waitfor state "tick: 1300 " 100000
 click world:511.0,703.2 right
-waitfor state "tick: 200 " 100000
+waitfor state "tick: 1340 " 100000
 simhash
-waitfor state "tick: 600 " 100000
+waitfor state "tick: 1740 " 100000
 simhash
 click world:546.7,700.5 right
-waitfor state "tick: 700 " 100000
+waitfor state "tick: 1840 " 100000
 simhash
 # DropShip mit Dialog ab etwa Tick 1029.
-waitfor state "tick: 1000 " 100000
+waitfor state "tick: 2140 " 100000
 drag 375,240 306,240 right 10
-waitfor state "tick: 1030 " 100000
+waitfor state "tick: 2170 " 100000
 click world:579.2,715.0 right
-waitfor state "tick: 1100 " 100000
+waitfor state "tick: 2240 " 100000
 simhash
-waitfor state "tick: 1450 " 100000
+waitfor state "tick: 2590 " 100000
 drag 312,240 368,240 right 10
-waitfor state "tick: 1500 " 100000
+waitfor state "tick: 2640 " 100000
 simhash
 click world:623.8,709.3 right
-waitfor state "tick: 1900 " 100000
+waitfor state "tick: 3040 " 100000
 simhash
 drag 359,240 322,240 right 10
-waitfor state "tick: 1940 " 100000
+waitfor state "tick: 3080 " 100000
 click world:665.0,716.0 right
 # Am ersten Wanzenloch: Kampf mit Zufall (Waffen, Bugs).
-waitfor state "tick: 2300 " 100000
+waitfor state "tick: 3440 " 100000
 simhash
-waitfor state "tick: 2600 " 100000
+waitfor state "tick: 3740 " 100000
 simhash
-waitfor state "tick: 3000 " 100000
+waitfor state "tick: 4140 " 100000
 simhash
 objectives
 units
