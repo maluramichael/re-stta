@@ -65,6 +65,8 @@ const WeaponClassEntry& weapon_class(int32_t class_id);
 // Klasse der Klappziele (POPTARGET, Rückruf 0x473b10, eingetragen von table_entry_f7_poptarget_473aa0); Typen 42
 // bis 44.
 inline constexpr int32_t kPopTargetClass = 0xf7;
+// Revolver (Typ 185): bucht keine Munition.
+inline constexpr int32_t kRevolverClass = 0xa1;
 
 // Einzelwerte mit Adresse
 // Treffer: rand() % 100 + 1 <= trunc(Treffsicherheit) + 40 (attack_check_flags_42d650: ADD EAX,0x28 bei 0x42d750,

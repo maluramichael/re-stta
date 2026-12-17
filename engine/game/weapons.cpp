@@ -181,7 +181,7 @@ WeaponRuntime WeaponSystem::make_runtime(TypeId weapon, bool harness) const {
     rt.since_shot = rt.interval;  // beim Anlegen (Nachricht 1) steht +0x08 auf dem Takt: sofort bereit
     rt.ammo_per_shot = r.stats.ammo;
     rt.ammo = -1.0f;
-    if (c.kind != FireKind::Melee && c.kind != FireKind::Spit) {
+    if (c.kind != FireKind::Melee && c.kind != FireKind::Spit && rt.class_id != kRevolverClass) {
         // Munition als Kind der Waffe (Verweis mit Flag 0x40, uniman_create_unit_497420); Inhalt je Magazin = AMMO der
         // Munition (+0x98 des Munitionsobjekts), Zahl der Magazine NumClips bzw. NumHarnessClips der Waffe (vermutet:
         // entry_consume_dispatch_113_42e050 legt bei leerem Magazin das nächste an).

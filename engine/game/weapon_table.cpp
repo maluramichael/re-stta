@@ -52,7 +52,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 15> kClasses = {{
+constexpr std::array<WeaponClassEntry, 16> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -61,6 +61,11 @@ constexpr std::array<WeaponClassEntry, 15> kClasses = {{
     {0x9c, 0x462c80, FireKind::Beam, CooldownRule::Spd, 1.25f, 0x46314d, kAimConeCos, 0x463152, false, false, -1.0f, 0},
     {0xa0, 0x468f70, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x4693a5, kAimConeCos, 0x4693aa, false, false,
      -1.0f, 0},
+    // Revolver (#3858, 0x467470, Typ 185): Takt 1 / SPD, Mindestabstand 1.0 (push bei 0x467867), Kegel cos 10 Grad
+    // (push bei 0x46786c), ACC des Trägers, Sofortschuss mit Strahl wie 0x9c. Das Ergebnisbit 0x10 "keine Munition"
+    // wird verworfen (AND 0xffffffef bei 0x4678a5) und nichts gebucht: die Munition ist unbegrenzt.
+    {kRevolverClass, 0x467470, FireKind::Beam, CooldownRule::InverseSpd, 1.0f, 0x467868, kAimConeCos, 0x46786d, false,
+     false, -1.0f, 0},
     // Kettenkanone (#3858, 0x45dcf0, Typen 156/157) und Schrotflinte (0x468020, Typen 188/189): dieselbe Form wie die
     // Smart Rifle (Takt 1 / SPD, Mindestabstand 1.5, Kegel cos 10 Grad, ACC des Trägers, nur Ergebnis 0 schießt und
     // bucht AMMO je Schuss). Die Kettenkanone nimmt den Kegel cos 30 Grad (0x3f5ddd6e), wenn der Typ der Waffe
@@ -111,7 +116,7 @@ constexpr std::array<WeaponClassEntry, 15> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Revolver 0xa1, Sniper 0xec ...) sind nicht gelesen.
+// ABWEICHUNG: Die übrigen Waffenklassen (Sniper 0xec ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};

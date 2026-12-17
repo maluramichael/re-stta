@@ -64,6 +64,14 @@ AttrTable make_attr() {
     lr.stats.ammo = -5;
     lr.num_clips = 5;
     lr.links = {0};
+    AttrRecord& revolver = row(t, 185);  // Revolver, Klasse 0xa1, mit Magazin wie das Leichtgewehr
+    revolver.flags = kFlagPlayerItem | kFlagWeapon;
+    revolver.stats.hp = -10;
+    revolver.stats.range = 20;
+    revolver.stats.spd = 1;
+    revolver.stats.ammo = -1;
+    revolver.num_clips = 1;
+    revolver.links = {0};
     AttrRecord& cell = row(t, 0);
     cell.flags = kFlagAmmo;
     cell.stats.ammo = 75;
@@ -341,6 +349,23 @@ TEST("game: Waffen Plasmagewehr: Mindestabstand 1,5 wie die Smart Rifle (#3858)"
     for (const TypeId t : std::initializer_list<TypeId>{178, 179}) {  // PLASMAGUN_0/1 (Klasse 0xda)
         CHECK_NEAR(f.weapons.make_weapon(t).min_range, 1.5f, 0.0f);   // 0x3fc00000 bei 0x466338
     }
+}
+
+TEST("game: Waffen Revolver ohne Munitionsverbrauch, Mindestabstand 1,0 (#3858)") {
+    Fixture f;
+    const UnitId s = add_soldier(f, {0, 0, 0}, 185);
+    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    CHECK_EQ(f.at(s).weapons[0].ammo, -1);
+    CHECK_NEAR(f.at(s).weapons[0].min_range, 1.0f, 0.0f);
+    f.step(90);
+    CHECK(f.at(s).weapons[0].shots > 0u);
+    CHECK_EQ(f.at(s).weapons[0].ammo, -1);
+    f.at(b).place({0.8f, 0, 0.2f}, 0.0f);
+    f.at(b).height = 2.0f;
+    const uint64_t shots = f.at(s).weapons[0].shots;
+    f.step(60);
+    CHECK_EQ(f.at(s).weapons[0].shots, shots);
+    CHECK((f.weapons.runtime(s, 0)->last_check & FireTooClose) != 0);
 }
 
 TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 1,5") {
