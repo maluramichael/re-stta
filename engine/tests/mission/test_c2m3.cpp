@@ -197,3 +197,41 @@ TEST("mission: C2M3 Knoten im Wegnetz von c2m3 mit Auslösern") {
         if (!trigger && std::string_view(n) != "SS4A") test::fail(__FILE__, __LINE__, n);
     }
 }
+
+TEST("mission: C2M3 Tor A und B sperren die Kante zu \"D\" im Wegnetz von c2m3, bis das Öffnen fertig ist") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    nav::NavMesh mesh = load_mesh(dir, "c2m3");
+    Game g;
+    g.host.mesh = &mesh;
+    prepare(g);
+    // Kanten der Tore: SS4 und SS7 mit ihrem Nachbarn "D" (door_d_dispatch_20_504610 und _18_504680).
+    const auto door_links = [&](const char* node) {
+        std::vector<nav::LinkIndex> out;
+        const nav::NodeIndex n = mesh.find_by_note(node);
+        if (n == nav::kNoIndex) return out;
+        for (const nav::LinkIndex l : mesh.node(n).links)
+            if (mesh.node(mesh.link(l).other(n)).note == "D") out.push_back(l);
+        return out;
+    };
+    const auto all_blocked = [&](const std::vector<nav::LinkIndex>& ls, bool blocked) {
+        for (const nav::LinkIndex l : ls)
+            if (mesh.link(l).blocked() != blocked) return false;
+        return !ls.empty();
+    };
+    const std::vector<nav::LinkIndex> a = door_links("SS4");
+    const std::vector<nav::LinkIndex> b = door_links("SS7");
+    REQUIRE(!a.empty());
+    REQUIRE(!b.empty());
+    CHECK(all_blocked(a, true));  // beide Tore starten zu
+    CHECK(all_blocked(b, true));
+    g.node("SS2", g.lt);
+    g.node("SS3", g.lt);
+    g.node("SS4", g.team[1]);  // Tor A fährt auf, die Kante bleibt zu bis 0x921
+    CHECK(all_blocked(a, true));
+    g.seconds(kC2DoorSeconds);
+    CHECK(all_blocked(a, false));
+    CHECK(all_blocked(b, true));  // Tor B bleibt davon unberührt
+    g.node("D", g.team[1]);       // Schließen sperrt sofort
+    CHECK(all_blocked(a, true));
+}

@@ -122,7 +122,8 @@ private:
     std::string state_lines() const override;
 
     void door_command(ScriptHost& host, int door, bool open);
-    void door_done(ScriptHost& host, int door, bool open);  // 0x921
+    void door_done(ScriptHost& host, int door, bool open);                  // 0x921
+    static void block_door_link(ScriptHost& host, int door, bool blocked);  // Kante des Tors (0x23d)
     static void icon(ScriptHost& host, int slot, bool on, std::string_view note = {}, float lift = 0.0f);
     void busy(ScriptHost& host, game::units::UnitId unit, bool on);
 
