@@ -78,6 +78,10 @@ inline constexpr float kFlameConeCos = 0.5f;
 // bis RANGE der Waffe mal 0x55c308 = 0.5 (FMUL bei 0x46c31c), gemessen zwischen den Lagen von Träger und Ziel.
 inline constexpr int32_t kTankerFlameClass = 0xa4;
 inline constexpr float kTankerFlameRangeFactor = 0.5f;
+// Kopf des Tankers (Klasse 0x97): "headup" (5760 Ticks, Tempo 4.0 bei 0x44e199) und "headDown" (6560, Tempo 1.5 bei
+// 0x44de69) aus export/pows/tanker.pdo, Ticks zu 1/4800 s.
+inline constexpr float kTankerHeadUpSeconds = 5760.0f / 4800.0f / 4.0f;
+inline constexpr float kTankerHeadDownSeconds = 6560.0f / 4800.0f / 1.5f;
 // Verhaltensmodi (dispatch_by_mode64_429e90 bzw. near_check_42a1b0): Tarnung feuert unterwegs nur bis zu diesem
 // Abstand im Quadrat (0x55c46c = 56.25, also 7.5 m), Angriffslust bis 0x55c468 = 144 (12 m).
 inline constexpr float kStealthEngageSq = 56.25f;

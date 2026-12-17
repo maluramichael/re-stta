@@ -379,10 +379,29 @@ TEST("game: Waffen Flamme des Tankers: bis RANGE mal 0,5, ohne Wurf, Kegel und M
     CHECK_EQ(f.at(s).health, 1000.0f);
     // Unter 25 m: jeder Tick ein Treffer, HP -17.5 je Sekunde; auch aus nächster Nähe.
     f.at(s).place({1.0f, 0, 0}, 0.0f);
-    f.step(30);
-    CHECK_EQ(f.at(t).weapons[0].shots, 30u);
+    // Erst hebt er 0,3 s den Kopf (9 Ticks).
+    f.step(9);
+    CHECK_EQ(f.at(t).weapons[0].shots, 0u);
+    f.step(21);
+    CHECK_EQ(f.at(t).weapons[0].shots, 21u);
     const float dt = static_cast<float>(1.0 / 30.0);
-    CHECK_NEAR(f.at(s).health, 1000.0f - 30 * 17.5f * dt, 1e-3f);
+    CHECK_NEAR(f.at(s).health, 1000.0f - 21 * 17.5f * dt, 1e-3f);
+    // Außer Reichweite senkt er den Kopf und steht so lange; ist das Ziel vorher zurück, flammt er sofort.
+    f.at(s).place({30.0f, 0, 0}, 0.0f);
+    f.step(10);
+    CHECK(f.weapons.halted(t));
+    f.at(s).place({1.0f, 0, 0}, 0.0f);
+    f.step(1);
+    CHECK_EQ(f.at(t).weapons[0].shots, 22u);
+    // Nach 0,91 s ist der Kopf unten: wieder 0,3 s Vorlauf.
+    f.at(s).place({30.0f, 0, 0}, 0.0f);
+    f.step(30);
+    CHECK(!f.weapons.halted(t));
+    f.at(s).place({1.0f, 0, 0}, 0.0f);
+    f.step(9);
+    CHECK_EQ(f.at(t).weapons[0].shots, 22u);
+    f.step(1);
+    CHECK_EQ(f.at(t).weapons[0].shots, 23u);
 }
 
 TEST("game: Waffen außer Reichweite und zu nah kein Schuss") {

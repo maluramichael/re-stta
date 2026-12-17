@@ -255,7 +255,8 @@ bool WeaponSystem::halted(UnitId id) const {
     auto it = units_.find(id);
     if (it == units_.end()) return false;
     const UnitSlots& s = it->second;
-    return s.halted || s.down_left > 0.0f || s.swing.active || s.flinch_left > 0.0f;
+    return s.halted || s.down_left > 0.0f || s.swing.active || s.flinch_left > 0.0f || s.head == TankerHead::Lowering ||
+           s.head == TankerHead::Aborting;
 }
 
 bool WeaponSystem::down(UnitId id) const {
@@ -410,6 +411,32 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
         u.state = UnitState::Moving;
     }
     s.halted = halt;
+}
+
+// Die Flamme des Tankers läuft nur mit erhobenem Kopf (+0x194 == 2). Laufen senkt ihn (Nachricht 0x215 in den
+// Zuständen 1, 2 und 6, 0x44de05), so lange steht der Tanker; kommt in dieser Zeit wieder ein Angriff, flammt er
+// sofort. ABWEICHUNG: Ein abgebrochenes Heben senkt die volle Zeit (Original: ab der erreichten Haltung).
+void WeaponSystem::update_head(const Unit& u, UnitSlots& s, const Unit* target, float dt) {
+    if (s.head_left > 0.0f) {
+        s.head_left -= dt;
+        if (s.head_left <= 1e-4f) {
+            s.head_left = 0.0f;
+            s.head = s.head == TankerHead::Raising ? TankerHead::Up : TankerHead::Down;
+        }
+    }
+    const float range = u.weapons[static_cast<size_t>(active_slot(u))].range;
+    const bool attack = target && length(aim_point(*target) - muzzle_of(u)) <= range;
+    const bool walk = target ? !attack : moving_order(u);
+    if (attack && s.head == TankerHead::Down) {
+        s.head = TankerHead::Raising;
+        s.head_left = kTankerHeadUpSeconds;
+    } else if (attack && s.head == TankerHead::Lowering) {
+        s.head = TankerHead::Up;
+        s.head_left = 0.0f;
+    } else if (walk && (s.head == TankerHead::Up || s.head == TankerHead::Raising)) {
+        s.head = s.head == TankerHead::Up ? TankerHead::Lowering : TankerHead::Aborting;
+        s.head_left = kTankerHeadDownSeconds;
+    }
 }
 
 bool WeaponSystem::valid_target(const Unit& a, const Unit& b, bool explicit_order) const {
@@ -805,6 +832,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     if (static_cast<int>(acc) + kHitChanceBase < roll) flags |= FireMissed;
     if (c.cone_ignored) flags &= ~static_cast<uint32_t>(FireNotAimed);
     rt.last_check = flags;
+    if (rt.class_id == kTankerFlameClass && units_[u.id].head != TankerHead::Up) return;
 
     if (flags != 0 && flags != FireMissed) return;  // nicht gefeuert
     // 0x46b9d0 kehrt bei jedem Ergebnis ungleich 0 zurück, die Flamme (0x45f7a0, #3251) ebenso (auch bei 0x80).
@@ -1193,6 +1221,7 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     const int slot = active_slot(u);
     Unit* t = tid != kNoUnit ? units.find(tid) : nullptr;
     update_halt(units, u, s, t);
+    if (s.slots[static_cast<size_t>(slot)].class_id == kTankerFlameClass) update_head(u, s, t, step.dt);
     // Sonderwaffen feuern bei Soldaten nur auf einen Befehl (cmd_target_step_4241d0).
     const bool held = u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
                       is_special_weapon(u.weapons[static_cast<size_t>(slot)].type);

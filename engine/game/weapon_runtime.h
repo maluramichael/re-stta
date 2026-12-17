@@ -57,6 +57,9 @@ struct Swing {
     units::UnitId target = units::kNoUnit;
 };
 
+// Kopf des Tankers (+0x194 und die Animation dazu). Aborting: Senken nach abgebrochenem Heben.
+enum class TankerHead : uint8_t { Down, Raising, Up, Lowering, Aborting };
+
 // Was WeaponSystem je Einheit führt: Waffenplätze, Zielhaltezeit, Niederschlag, Zucken, laufender Angriff.
 struct UnitSlots {
     std::array<WeaponRuntime, units::kWeaponSlots> slots{};
@@ -76,6 +79,8 @@ struct UnitSlots {
     float wound_now = 0.0f;    // Schaden im laufenden Fenster (+0x78)
     float wound_last = 0.0f;   // Schaden im letzten Fenster (+0x7c)
     float wound_clock = 0.0f;  // s im laufenden Fenster
+    TankerHead head = TankerHead::Down;
+    float head_left = 0.0f;  // s, Heben oder Senken läuft
 };
 
 }  // namespace restta::game

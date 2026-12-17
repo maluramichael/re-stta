@@ -237,6 +237,7 @@ private:
     void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
     // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
     void update_halt(const units::UnitList& units, units::Unit& u, UnitSlots& s, const units::Unit* target);
+    void update_head(const units::Unit& u, UnitSlots& s, const units::Unit* target, float dt);  // Tanker
     // Vorgemerkte Treffer (Nachricht 0x219) in Niederschlag und Zucken umsetzen.
     void apply_reactions(units::UnitList& units, uint64_t tick);
     // Liegen, Zucken und der laufende Angriff eines Bugs; false: die Einheit handelt in diesem Tick nicht.
