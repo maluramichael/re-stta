@@ -70,7 +70,8 @@ constexpr std::array<WeaponClassEntry, 16> kClasses = {{
     // Smart Rifle (Takt 1 / SPD, Mindestabstand 1.5, Kegel cos 10 Grad, ACC des Trägers, nur Ergebnis 0 schießt und
     // bucht AMMO je Schuss). Die Kettenkanone nimmt den Kegel cos 30 Grad (0x3f5ddd6e), wenn der Typ der Waffe
     // 0xc2 ist (CMP [Waffe+0xf8 -> +0x1c],0xc2 bei 0x45e087); sie führt diesen Typ nicht, das Zweigziel bleibt nur
-    // Beleg. Hochdrehen und Rohrwechsel der Kettenkanone (Ton, Spuren) sind nicht nachgebaut.
+    // Beleg. Hochdrehen und Rohrwechsel gibt es im Schusshandler der Kettenkanone nicht (0x23b); der Zufallsversatz
+    // rand()%4 verschiebt nur den Endpunkt der Spur, nicht den Treffer.
     {0x9e, 0x45dcf0, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x45e0f7, kAimConeCos, 0x45e094, false, false,
      -1.0f, 0},
     // Leichtkanone (#3858, 0x461ef0, Typen 165/166): zwei Rohre mit je eigener Zeit (Feld je Rohr in der Nachricht),
