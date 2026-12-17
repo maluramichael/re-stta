@@ -55,6 +55,7 @@
 #include "mission/sequence_player.h"
 #include "mission/sim_hash.h"
 #include "mission/start_positions.h"
+#include "mission/teleporter.h"
 #include "mission/units.h"
 #include "mission/view_lock.h"
 #include "mission/wake.h"
@@ -184,7 +185,8 @@ private:
     bool landing_fallback_ = false;  // Skript soll im ersten Tick landen; sonst danach nach der Tabelle
     // Vorbereitung Welle 10 (13.74): Besitzer von Kamera, Eingabesperre und Kinobalken (Sequenz, Skriptfahrt).
     mission::ViewLock view_lock_;
-    mission::WakeSystem wake_;  // Vorbereitung Welle 10 (13.75, Umsetzung w10-wecken)
+    mission::WakeSystem wake_;               // Vorbereitung Welle 10 (13.75, Umsetzung w10-wecken)
+    mission::TeleporterSystem teleporters_;  // Transportsteine (mission/teleporter.h)
     // Vorbereitung Welle 10 (13.73, HudSpecialMode): Sonderbefehle, die ein Skript anbietet (Bits wie
     // ui::ingame::special_bit), für das ganze Strike-Team bzw. je Einheit. Seit Welle 9 Truck in C1M4, jetzt auch C3M3.
     uint32_t special_team_bits_ = 0;

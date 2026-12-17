@@ -1,0 +1,25 @@
+# simtests: --mission C3M2 --seed 1
+# Transportsteine C3M2 (#3853): Der Trupp landet auf Insel 1 und kommt nur über die Steine weiter.
+# Ablauf: Marsch in Formation F6 auf die Plattform TP2, Stein "ic3m5IsleStat08" bedienen: nach 0,9 s steht der Trupp auf der
+# Plattform in der Mitte (Schwerpunkt um (503, 550)); von dort Stein "ic3m5IsleStat09" (Ziel TP5, Insel 2, Schwerpunkt um (804, 567)).
+# Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C3M2 --seed 1 --speed 0 --ticks 20000 --script .../c3m2-steine.txt
+waitfor state "einsatz: C3M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 9000
+select team
+order formation 5
+order move 340,725
+wait 900
+team
+select team
+order formation 5
+order move 340,725
+wait 600
+team
+order use label:ic3m5IsleStat08
+waitcmd "team" "schwerpunkt: 503" 200
+# Die Mitte: Stein 1 (ic3m5IsleStat09) führt nach TP5 auf Insel 2.
+order use label:ic3m5IsleStat09
+waitcmd "team" "schwerpunkt: 804" 200
+quit 0

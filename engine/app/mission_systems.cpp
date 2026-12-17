@@ -168,6 +168,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (movement_) movement_->tick(rt_.units, rt_.events, t, t.tick);
         // Vorbereitung Welle 10 (13.75): Wecken schlafender Einheiten für alle Einsätze (Platzhalter bis w10-wecken).
         (void)wake_.update(rt_.units, rt_.events, t.tick);
+        teleporters_.tick(rt_.units, rt_.events, t, ground());  // Transportsteine (C3M2, C3M7)
         if (projectiles_) projectiles_->tick(rt_.units, rt_.events, t, t.tick);
     });
     rt_.add(MissionStage::B, [this](const FrameTime& t) {
@@ -393,6 +394,10 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
     const int placed = mission::spawn_placement(rt_.units, ctx, &report_);
     const int feat = mission::spawn_features(rt_.units, ctx, &report_);
     const int holes = mission::spawn_nav_objects(rt_.units, ctx, &report_);
+    if (nav_) {
+        const int stones = teleporters_.build(*nav_, features_, rt_.units);
+        if (stones > 0) log::info("Transportsteine %s: %d", scene_.map_name().c_str(), stones);
+    }
     log::info("Einheiten %s: %d aus der Platzierung, %d an Kartenobjekten, %d an Knoten", scene_.map_name().c_str(),
               placed, feat, holes);
     // Bug-Daten der Platzierung an die Bug-KI (w7-einsatzstart, ki-missionen.md 2.5; parse_state_lines_43e670).

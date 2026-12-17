@@ -6,6 +6,8 @@
 #include "mission/script_registry.h"
 #include "mission/scripts/c3m2.h"
 #include "mission/scripts/scripts.h"
+#include "mission/teleporter.h"
+#include "world/terrain_file.h"
 
 using namespace restta;
 using namespace restta::mission;
@@ -200,4 +202,95 @@ TEST("mission: C3M2 Sequenzen und Knoten der Installation") {
     // ORIGINAL: Der Code sucht TP10 (Ton nach dem Gong) und DZ (0x915), beide gibt es in c3m2 nicht.
     CHECK(mesh.find_by_note("TP10") == nav::kNoIndex);
     CHECK(mesh.find_by_note(kC3m2NodeDz) == nav::kNoIndex);
+}
+
+// ---- Transportsteine (mission/teleporter.h) ---------------------------------------------------------------------
+
+namespace {
+
+// Komponente je Knoten (Kanten ohne Rücksicht auf Sperren).
+std::vector<int> components(const nav::NavMesh& mesh) {
+    std::vector<int> comp(mesh.nodes().size(), -1);
+    int next = 0;
+    for (nav::NodeIndex s = 0; s < comp.size(); ++s) {
+        if (comp[s] >= 0) continue;
+        std::vector<nav::NodeIndex> todo{s};
+        comp[s] = next;
+        while (!todo.empty()) {
+            const nav::NodeIndex n = todo.back();
+            todo.pop_back();
+            for (const nav::LinkIndex l : mesh.node(n).links) {
+                const nav::NodeIndex o = mesh.link(l).other(n);
+                if (o != nav::kNoIndex && comp[o] < 0) comp[o] = next, todo.push_back(o);
+            }
+        }
+        ++next;
+    }
+    return comp;
+}
+
+}  // namespace
+
+TEST("mission: C3M2 Wegnetz trennt die drei Inseln und die Mitte, zwölf Steine verbinden sie (Daten)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m2");
+    const std::vector<int> comp = components(mesh);
+    const auto of = [&](const char* note) { return comp[mesh.find_by_note(note)]; };
+    CHECK(of("TP1") != of("TP4"));
+    CHECK(of("TP1") != of("TP7"));
+    CHECK(of("TP4") != of("TP7"));
+    CHECK_EQ(of("TP1"), of("TP2"));  // Insel 1: TP1 bis TP3
+    CHECK_EQ(of("TP1"), of("TP3"));
+    CHECK_EQ(of("TP4"), of("TP6"));  // Insel 2
+    CHECK_EQ(of("TP7"), of("TP9"));  // Insel 3
+    const std::vector<mission::TeleportStone> stones = mission::find_teleport_stones(mesh);
+    CHECK_EQ(stones.size(), size_t{12});
+    for (const mission::TeleportStone& s : stones) CHECK(comp[s.pad] != comp[s.dest]);  // jeder Stein überbrückt
+}
+
+TEST("mission: C3M2 Klick auf den Stein von TP2 setzt den Trupp nach 0,9 s in die Mitte, nach 1,8 s ist Ruhe (Daten)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m2");
+    auto map = world::load_map_file(fs, "c3m2");
+    REQUIRE(map.ok());
+    const std::vector<mission::MapFeature> features = mission::map_features(*map);
+    game::units::UnitList units;
+    mission::TeleporterSystem tele;
+    CHECK_EQ(tele.build(mesh, features, units), 12);
+    const game::units::Unit* stone = units.find_label("ic3m5IsleStat08");  // Stein '4' auf TP2, Ziel die Mitte
+    REQUIRE(stone);
+    CHECK(stone->has(game::units::UnitUsable));
+
+    const nav::NavNode& tp2 = mesh.node(mesh.find_by_note("TP2"));
+    game::units::Unit soldier;
+    soldier.place(tp2.pos + vec3{1.0f, 0.5f, 0.0f}, 0.0f);
+    soldier.order.kind = game::units::OrderKind::Move;
+    const UnitId id = units.add(soldier);
+    const auto node_of = [&](UnitId u) { return mesh.region(*mesh.region_at(units.find(u)->position)).node; };
+    REQUIRE(mesh.region_at(units.find(id)->position).has_value());
+    CHECK_EQ(node_of(id), mesh.find_by_note("TP2"));
+
+    game::EventQueue events;
+    FrameTime t;
+    t.seconds = 0.1;
+    events.push(EventKind::UnitUsed, stone->id, id);
+    tele.tick(units, events, t, {});
+    CHECK(units.find(id)->order.kind == game::units::OrderKind::None);  // 0x17: Halt
+    CHECK(tele.busy());
+    for (int i = 0; i < 8; ++i) tele.tick(units, events, t, {});  // 0,9 s: noch nicht über der Schwelle
+    CHECK_EQ(node_of(id), mesh.find_by_note("TP2"));
+    tele.tick(units, events, t, {});
+    tele.tick(units, events, t, {});
+    constexpr uint32_t kCentre = 0x2f8;
+    CHECK_EQ(node_of(id), mesh.find_id(kCentre));
+    CHECK(tele.busy());
+    for (int i = 0; i < 12; ++i) tele.tick(units, events, t, {});
+    CHECK(!tele.busy());
+    // Ein zweiter Klick ohne Soldaten auf der Plattform setzt niemanden.
+    events.push(EventKind::UnitUsed, stone->id, id);
+    tele.tick(units, events, t, {});
+    CHECK_EQ(node_of(id), mesh.find_id(kCentre));
 }
