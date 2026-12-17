@@ -96,8 +96,10 @@ constexpr std::array<WeaponClassEntry, 15> kClasses = {{
     // trifft immer), kein Kegel, kein Mindestabstand, kein Takt. 0x23f prüft nur die Reichweite
     // (kTankerFlameRangeFactor), 0x23c stößt die Teilchen aus (generic_flame_emit_48f550). Der Tanker (Klasse 0x97,
     // entry_97_message_44dd00) sendet 0x23c über 0x21b in jedem Bild, solange sein Feld +0x18c gesetzt ist (Animation
-    // "attack2" nach "headup"). ABWEICHUNG: ohne "headup"-Vorlauf und ohne Schwenk; Schaden wie beim Flammenwerfer nur
-    // am Ziel (im Original trifft jeder Gegner im Radius 3 um den Strahl, Länge RANGE).
+    // "attack2" nach "headup", update_head). Schaden wie beim Flammenwerfer im Radius um den Strahl
+    // (kTankerFlameRadius).
+    // ABWEICHUNG: ohne Schwenk; die Engine prüft die Sicht zum Ziel (auch Einheiten im Weg sperren), das Original ruft
+    // attack_check_flags_42d650 nicht.
     {kTankerFlameClass, 0x46c1e0, FireKind::Flame, CooldownRule::Never, 0.0f, 0, -2.0f, 0, false, true, 100.0f, 0},
     {0xa6, 0x45b800, FireKind::Melee, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
     // Spucke (seit Welle 10): 0x23f prüft RANGE und den Kegel der Klaue (FCOMP double 0x55c690), kein Wurf.

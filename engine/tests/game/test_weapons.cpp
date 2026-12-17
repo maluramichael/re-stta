@@ -404,6 +404,23 @@ TEST("game: Waffen Flamme des Tankers: bis RANGE mal 0,5, ohne Wurf, Kegel und M
     CHECK_EQ(f.at(t).weapons[0].shots, 23u);
 }
 
+TEST("game: Waffen Flamme trifft alle Gegner am Strahl, keinen Kameraden (#3858)") {
+    Fixture f;
+    const UnitId t = f.add(25, UnitKind::Bug, Side::Computer, {0, 0, 0});
+    CHECK_EQ(f.weapons.equip(f.at(t)), 1);
+    const UnitId aim = f.add(122, UnitKind::Soldier, Side::Human, {10, 0, 0}, 1000.0f);
+    const UnitId beside = f.add(122, UnitKind::Soldier, Side::Human, {6, 2.5f, 0}, 1000.0f);  // neben dem Strahl
+    const UnitId wide = f.add(122, UnitKind::Soldier, Side::Human, {10, 4.0f, 0}, 1000.0f);   // außerhalb von Radius 3
+    const UnitId bug = f.add(25, UnitKind::Bug, Side::Computer, {5, 2.0f, 0}, 1000.0f);
+    f.at(t).order.kind = OrderKind::Attack;
+    f.at(t).order.target = aim;
+    f.step(10);
+    CHECK(f.at(aim).health < 1000.0f);
+    CHECK_EQ(f.at(beside).health, f.at(aim).health);
+    CHECK_EQ(f.at(wide).health, 1000.0f);
+    CHECK_EQ(f.at(bug).health, 1000.0f);
+}
+
 TEST("game: Waffen außer Reichweite und zu nah kein Schuss") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});

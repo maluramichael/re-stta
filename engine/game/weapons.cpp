@@ -876,13 +876,25 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             projectiles_.add_visual({ShotVisualKind::Beam, from, end, tick, 1});
             break;
         }
-        case FireKind::Flame:
-            // Im Original machen die Flammenteilchen den Schaden (grid_cell_segment_hit_4900f0 ruft fn_4a5280 je Bild
-            // und Ziel im Strahl, SPD 0: HP je Sekunde). ABWEICHUNG: Treffer auf das Ziel selbst, ohne Teilchen und
-            // ohne Streuung der Richtung; Darstellung als Strahl.
-            projectiles_.apply_damage(units, events, w.type, u.id, from, target, 0.0f, to, dir, dt, tick);
+        case FireKind::Flame: {
+            // Jeder Gegner näher als der Radius am Strahl nimmt je Bild Schaden, die eigene Partei nie
+            // (grid_cell_segment_hit_4900f0, SPD 0: HP je Sekunde). ABWEICHUNG: eine gerade Strecke von der Mündung bis
+            // zum Ziel statt der Teilchen. Im Original fliegen sie bis RANGE und enden am ersten getroffenen Objekt
+            // (ray_cast_bounds_4a5c00 bei 0x48f550; vermutlich auch an Einheiten, 0x549500 überspringt dort den Träger
+            // über +0xc8). Gemessen wird zum Zielpunkt der Einheit statt zu ihrer Lage.
+            const float radius = rt.class_id == kTankerFlameClass ? kTankerFlameRadius : kFlameRadius;
+            const vec3 line = to - from;
+            units.for_each([&](Unit& v) {
+                if (!v.alive() || v.has(UnitHidden) || !units::hostile(u, v)) return;
+                const vec3 p = aim_point(v);
+                const float along = std::clamp(dot(p - from, line) / std::max(dot(line, line), 1e-6f), 0.0f, 1.0f);
+                const vec3 off = p - (from + line * along);
+                if (dot(off, off) < radius * radius)
+                    projectiles_.apply_damage(units, events, w.type, u.id, from, v, 0.0f, p, dir, dt, tick);
+            });
             projectiles_.add_visual({ShotVisualKind::Beam, from, to, tick, 1});
             break;
+        }
         case FireKind::Bullet:
             projectiles_.apply_damage(units, events, w.type, u.id, from, target, 0.0f, to, dir, dt, tick);
             projectiles_.add_visual({ShotVisualKind::Tracer, from, to, tick, 1});

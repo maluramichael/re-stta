@@ -78,6 +78,9 @@ inline constexpr float kFlameConeCos = 0.5f;
 // bis RANGE der Waffe mal 0x55c308 = 0.5 (FMUL bei 0x46c31c), gemessen zwischen den Lagen von Träger und Ziel.
 inline constexpr int32_t kTankerFlameClass = 0xa4;
 inline constexpr float kTankerFlameRangeFactor = 0.5f;
+// Radius der Flammenteilchen um den Strahl (Klasse +0x68: 0x3fa66666 Flammenwerfer, 0x40400000 Tanker).
+inline constexpr float kFlameRadius = 1.3f;
+inline constexpr float kTankerFlameRadius = 3.0f;
 // Kopf des Tankers (Klasse 0x97): "headup" (5760 Ticks, Tempo 4.0 bei 0x44e199) und "headDown" (6560, Tempo 1.5 bei
 // 0x44de69) aus export/pows/tanker.pdo, Ticks zu 1/4800 s.
 inline constexpr float kTankerHeadUpSeconds = 5760.0f / 4800.0f / 4.0f;

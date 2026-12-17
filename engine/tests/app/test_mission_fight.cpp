@@ -244,7 +244,9 @@ TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die S
                             l.find("(Typ 25) durch Typ") < l.find(" von Einheit "));
     CHECK(tanker_dead);
     CHECK(!r->lost);
-    CHECK(r->soldiers_alive >= 6);
+    // Saat 1: 10 Überlebende ohne den Flächenschaden der Tankerflamme, 4 mit ihm (#3858). Die Route ist darauf nicht
+    // abgestimmt (#3895).
+    CHECK(r->soldiers_alive >= 4);
     if (r->lost || !tanker_dead) dump_tail(r->log);
 }
 
