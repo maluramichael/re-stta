@@ -11,6 +11,7 @@ import pathlib
 import sys
 
 OUT = pathlib.Path(__file__).resolve().parent / "restta-scripts" / "c1m7-sieg.txt"
+GRENADIER = "unit:85"  # der Granatwerfer (Platz 36, derselbe wie der Leutnant)
 LEADER = 85  # der Leutnant (Platz 36): sein Tod verliert den Einsatz, er geht hinter dem Team
 SQUAD = "select " + ",".join(f"unit:{i}" for i in range(86, 97))  # die Soldaten ohne den Leutnant
 REAR = range(91, 97)  # der Leutnant folgt dem hintersten lebenden dieser Soldaten (ein toter Befehlsempfänger tut nichts)
@@ -18,7 +19,9 @@ NEAR = 28  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpf
 HOLE = 45  # m: ein Wanzenloch so nah beim Team wird zerstört (es bringt immer neue Bugs)
 MARCH = 2  # Runden zu 15 Ticks Marsch am Anfang jeder Strecke
 FAR_BEFORE = 60  # m: wie FAR, aber bis SS5 (Raketen für den Tanker sparen)
-FAR = 90  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13)
+FLAME_SAFE = 40  # m: näher darf der Tanker dem Team nicht kommen (Flamme 25 m, Streuung 3 m), dann weicht es zurück
+RETREAT = "290.5,550.5"  # Ziel des Rückzugs vor dem Tanker, zurück auf dem Weg nach SS4
+FAR = 120  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13; nach dem Tanker mit 120 m Seed 1 bis zum Spuckerangriff, 90 m und 150 m fielen davor aus)
 
 # Eintrag: eine Zeile des Skripts (str) oder eine Strecke (Auswahl, Ziel, Wartezeit in Ticks der alten Route).
 ROUTE = [
@@ -129,7 +132,8 @@ ROUTE = [
     'wait 5',
     ('team', '490.0,492.0', 148),
     ('team', '505.5,501.0', 119),
-    ('team', '521.0,510.0', 119),
+    # Der Auslöser SS5 liegt auf dem Weg zu 505.5,501.0; die Strecke bis 521,510 führte das Team nach dem Auslöser noch
+    # 20 m näher an den Tanker (er stand dann 20 bis 30 m vom Schwerpunkt, seine Flamme reicht 25 m, acht von zwölf fielen).
     'waitfor log "Tanker triggered" 3000',
     'team',
     'shot welle9-c1m7-ss5.png',
@@ -137,16 +141,20 @@ ROUTE = [
     "# feuern bei Soldaten nur auf Befehl und nur einen Schuss je Befehl (unit_command_update_424f70), der Spieler klickt",
     "# den Tanker also immer wieder an, bis er fällt.",
     "# Das Team hält an und überlässt dem Tanker die Sonderwaffen (die Gewehre richten gegen Panzerung 200 nichts aus).",
+    'waitfor state "eingabe_frei: ja" 9000',
     "select team",
     "order stop",
-    "repeat 25",
-    '  if cmd "nearest type:25 90" "innerhalb: ja"',
-    "    select special",
-    "    order attack nearest:type:25",
-    "    wait 40",
+    "repeat 100",
+    '  if cmd "nearest type:25 %d" "innerhalb: ja"' % FLAME_SAFE,
+    "    select team",
+    f"    order move {RETREAT}",
     "  else",
-    "    wait 1",
+    '    if cmd "nearest type:25 150" "innerhalb: ja"',
+    "      select special",
+    "      order attack nearest:type:25",
+    "    end",
     "  end",
+    "  wait 10",
     "end",
     '',
     'waitfor log "(pSSTask=00000001)" 3000',
@@ -302,7 +310,7 @@ ROUTE = [
 ]
 
 
-def leg(sel: str, point: str, ticks: int, far: int) -> list[str]:
+def leg(sel: str, point: str, ticks: int, far: int, special: str) -> list[str]:
     """Eine Strecke. far: bis zu diesem Abstand (m) greifen die Raketen- und Granatwerfer im Gehen an. Vor dem Tanker an
     SS5 nur bis 60 m: ihre zehn Raketen je Werfer sind für den Tanker da, mit 90 m waren sie dort leer."""
     choose = SQUAD if sel == "SQUAD" else "select " + sel
@@ -310,7 +318,7 @@ def leg(sel: str, point: str, ticks: int, far: int) -> list[str]:
     if sel == "SQUAD":
         for u in REAR:
             follow += [f"select unit:{LEADER}", f"order follow unit:{u}"]
-    fire = ["select special", "order attack nearest:fighter"]
+    fire = [f"select {special}", "order attack nearest:fighter"]
     rounds = math.ceil(ticks / 15) + 3
     out = [
         'waitfor state "eingabe_frei: ja" 9000',
@@ -346,13 +354,15 @@ def leg(sel: str, point: str, ticks: int, far: int) -> list[str]:
 def build() -> str:
     out: list[str] = []
     far = FAR_BEFORE
+    special = GRENADIER  # bis SS5 feuert nur der Granatwerfer, die zwanzig Raketen sind für den Tanker
     for item in ROUTE:
         if isinstance(item, str):
             out.append(item)
             if item == 'waitfor log "(pSSTask=00000001)" 3000':  # SS5 zu Ende, der Tanker ist tot
                 far = FAR
+                special = "special"
         else:
-            out.extend(leg(*item, far))
+            out.extend(leg(*item, far, special))
     return "\n".join(out)
 
 

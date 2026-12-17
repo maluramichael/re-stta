@@ -4,7 +4,6 @@
 waitfor state "einsatz: C1M7 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
-step Move out
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "Make Strike team non-passive" 3000
 wait 200
@@ -13,7 +12,6 @@ shot welle9-c1m7-start.png
 wait 60
 waitfor state "eingabe_frei: ja" 9000
 select team
-step Fight through the first tunnel
 # Weg zum ersten Tunnel (SS1).
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -21,7 +19,7 @@ select team
 order move 524.0,57.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -30,7 +28,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -42,7 +40,7 @@ repeat 13
       select team
       order move 524.0,57.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -54,7 +52,7 @@ select team
 order move 516.0,77.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -63,7 +61,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -75,7 +73,7 @@ repeat 13
       select team
       order move 516.0,77.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -88,7 +86,7 @@ select team
 order move 498.0,94.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -97,7 +95,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -109,7 +107,7 @@ repeat 14
       select team
       order move 498.0,94.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -122,7 +120,7 @@ select team
 order move 484.0,120.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -131,7 +129,7 @@ repeat 15
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -143,7 +141,7 @@ repeat 15
       select team
       order move 484.0,120.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -156,7 +154,7 @@ select team
 order move 492.0,139.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -165,7 +163,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -177,7 +175,7 @@ repeat 12
       select team
       order move 492.0,139.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -189,7 +187,7 @@ select team
 order move 497.0,155.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -198,7 +196,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -210,7 +208,7 @@ repeat 11
       select team
       order move 497.0,155.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -222,7 +220,7 @@ select team
 order move 506.5,170.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -231,7 +229,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -243,7 +241,7 @@ repeat 11
       select team
       order move 506.5,170.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -256,7 +254,7 @@ select team
 order move 503.0,201.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -265,7 +263,7 @@ repeat 16
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -277,7 +275,7 @@ repeat 16
       select team
       order move 503.0,201.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -290,7 +288,7 @@ select team
 order move 490.0,218.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -299,7 +297,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -311,7 +309,7 @@ repeat 12
       select team
       order move 490.0,218.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -324,7 +322,7 @@ select team
 order move 470.0,229.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -333,7 +331,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -345,7 +343,7 @@ repeat 13
       select team
       order move 470.0,229.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -358,7 +356,7 @@ select team
 order move 455.5,220.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -367,7 +365,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -379,7 +377,7 @@ repeat 11
       select team
       order move 455.5,220.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -392,7 +390,7 @@ select team
 order move 425.0,217.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -401,7 +399,7 @@ repeat 16
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -413,7 +411,7 @@ repeat 16
       select team
       order move 425.0,217.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -426,7 +424,7 @@ select team
 order move 409.0,222.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -435,7 +433,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -447,7 +445,7 @@ repeat 11
       select team
       order move 409.0,222.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -460,7 +458,7 @@ select team
 order move 385.0,218.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -469,7 +467,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -481,7 +479,7 @@ repeat 14
       select team
       order move 385.0,218.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -493,7 +491,7 @@ select team
 order move 361.0,215.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -502,7 +500,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -514,7 +512,7 @@ repeat 14
       select team
       order move 361.0,215.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -527,7 +525,7 @@ select team
 order move 334.0,200.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -536,7 +534,7 @@ repeat 16
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -548,7 +546,7 @@ repeat 16
       select team
       order move 334.0,200.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -560,7 +558,7 @@ select team
 order move 307.0,185.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -569,7 +567,7 @@ repeat 16
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -581,7 +579,7 @@ repeat 16
       select team
       order move 307.0,185.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -593,7 +591,7 @@ select team
 order move 286.3,172.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -602,7 +600,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -614,7 +612,7 @@ repeat 14
       select team
       order move 286.3,172.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -626,7 +624,7 @@ select team
 order move 265.7,159.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -635,7 +633,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -647,7 +645,7 @@ repeat 14
       select team
       order move 265.7,159.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -659,7 +657,7 @@ select team
 order move 245.0,146.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -668,7 +666,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -680,7 +678,7 @@ repeat 14
       select team
       order move 245.0,146.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -693,7 +691,7 @@ select team
 order move 227.5,125.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -702,7 +700,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -714,7 +712,7 @@ repeat 14
       select team
       order move 227.5,125.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -726,7 +724,7 @@ select team
 order move 210.0,105.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -735,7 +733,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -747,7 +745,7 @@ repeat 14
       select team
       order move 210.0,105.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -760,7 +758,7 @@ select team
 order move 194.0,107.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -769,7 +767,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -781,7 +779,7 @@ repeat 11
       select team
       order move 194.0,107.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -793,7 +791,7 @@ select team
 order move 178.0,110.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -802,7 +800,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -814,7 +812,7 @@ repeat 11
       select team
       order move 178.0,110.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -827,7 +825,7 @@ select team
 order move 162.5,120.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -836,7 +834,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -848,7 +846,7 @@ repeat 12
       select team
       order move 162.5,120.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -860,7 +858,7 @@ select team
 order move 147.0,130.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -869,7 +867,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -881,7 +879,7 @@ repeat 12
       select team
       order move 147.0,130.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -894,7 +892,7 @@ select team
 order move 135.0,146.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -903,7 +901,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -915,7 +913,7 @@ repeat 12
       select team
       order move 135.0,146.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -927,7 +925,7 @@ select team
 order move 123.0,163.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -936,7 +934,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -948,7 +946,7 @@ repeat 12
       select team
       order move 123.0,163.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -958,14 +956,13 @@ end
 waitfor log "C1M7: Play SS1 dialogue" 3000
 team
 shot welle9-c1m7-ss1.png
-step Captain Barrie's report
 # SS2: Bericht von Captain Barrie.
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 113.5,187.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -974,7 +971,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -986,7 +983,7 @@ repeat 14
       select team
       order move 113.5,187.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -998,7 +995,7 @@ select team
 order move 104.0,211.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1007,7 +1004,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1019,7 +1016,7 @@ repeat 14
       select team
       order move 104.0,211.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1032,7 +1029,7 @@ select team
 order move 118.0,231.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1041,7 +1038,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1053,7 +1050,7 @@ repeat 14
       select team
       order move 118.0,231.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1065,7 +1062,7 @@ select team
 order move 132.0,251.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1074,7 +1071,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1086,7 +1083,7 @@ repeat 14
       select team
       order move 132.0,251.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1098,7 +1095,7 @@ select team
 order move 145.0,269.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1107,7 +1104,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1119,7 +1116,7 @@ repeat 13
       select team
       order move 145.0,269.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1131,7 +1128,7 @@ select team
 order move 158.0,287.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1140,7 +1137,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1152,7 +1149,7 @@ repeat 13
       select team
       order move 158.0,287.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1164,7 +1161,7 @@ select team
 order move 168.0,311.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1173,7 +1170,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1185,7 +1182,7 @@ repeat 14
       select team
       order move 168.0,311.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1197,7 +1194,7 @@ select team
 order move 178.0,336.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1206,7 +1203,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1218,7 +1215,7 @@ repeat 14
       select team
       order move 178.0,336.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1230,7 +1227,7 @@ select team
 order move 190.0,354.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1239,7 +1236,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1251,7 +1248,7 @@ repeat 13
       select team
       order move 190.0,354.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1263,7 +1260,7 @@ select team
 order move 202.0,372.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1272,7 +1269,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1284,7 +1281,7 @@ repeat 13
       select team
       order move 202.0,372.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1296,7 +1293,7 @@ select team
 order move 212.5,392.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1305,7 +1302,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1317,7 +1314,7 @@ repeat 13
       select team
       order move 212.5,392.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1329,7 +1326,7 @@ select team
 order move 223.0,412.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1338,7 +1335,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1350,7 +1347,7 @@ repeat 13
       select team
       order move 223.0,412.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1360,10 +1357,8 @@ end
 waitfor log "End dialog C1M7_Dialogue_SS2" 3000
 objectives
 shot welle9-c1m7-ss2.png
-step Distress call from Ensign DeSilva
 # 20 s Absturz, 15 s Notruf von Ensign DeSilva.
 waitfor log "End dialog C1M7_Dialogue_SS4" 3000
-step Rock wall and Tanker bug
 # SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -1371,7 +1366,7 @@ select team
 order move 223.0,428.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1380,7 +1375,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1392,7 +1387,7 @@ repeat 11
       select team
       order move 223.0,428.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1405,7 +1400,7 @@ select team
 order move 236.0,457.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1414,7 +1409,7 @@ repeat 16
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1426,7 +1421,7 @@ repeat 16
       select team
       order move 236.0,457.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1438,7 +1433,7 @@ select team
 order move 244.0,479.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1447,7 +1442,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1459,7 +1454,7 @@ repeat 13
       select team
       order move 244.0,479.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1471,7 +1466,7 @@ select team
 order move 255.0,505.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1480,7 +1475,7 @@ repeat 15
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1492,7 +1487,7 @@ repeat 15
       select team
       order move 255.0,505.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1504,7 +1499,7 @@ select team
 order move 263.0,520.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1513,7 +1508,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1525,7 +1520,7 @@ repeat 11
       select team
       order move 263.0,520.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1537,7 +1532,7 @@ select team
 order move 271.0,536.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1546,7 +1541,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1558,7 +1553,7 @@ repeat 11
       select team
       order move 271.0,536.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1571,7 +1566,7 @@ select team
 order move 290.5,550.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1580,7 +1575,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1592,7 +1587,7 @@ repeat 14
       select team
       order move 290.5,550.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1604,7 +1599,7 @@ select team
 order move 310.0,565.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1613,7 +1608,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1625,7 +1620,7 @@ repeat 14
       select team
       order move 310.0,565.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1638,7 +1633,7 @@ select team
 order move 331.0,564.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1647,7 +1642,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1659,7 +1654,7 @@ repeat 12
       select team
       order move 331.0,564.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1671,7 +1666,7 @@ select team
 order move 352.0,563.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1680,7 +1675,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1692,7 +1687,7 @@ repeat 12
       select team
       order move 352.0,563.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1705,7 +1700,7 @@ select team
 order move 375.0,549.5
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1714,7 +1709,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1726,7 +1721,7 @@ repeat 14
       select team
       order move 375.0,549.5
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1738,7 +1733,7 @@ select team
 order move 398.0,536.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1747,7 +1742,7 @@ repeat 14
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1759,7 +1754,7 @@ repeat 14
       select team
       order move 398.0,536.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1771,7 +1766,7 @@ select team
 order move 414.5,526.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1780,7 +1775,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1792,7 +1787,7 @@ repeat 12
       select team
       order move 414.5,526.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1804,7 +1799,7 @@ select team
 order move 431.0,516.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1813,7 +1808,7 @@ repeat 12
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1825,7 +1820,7 @@ repeat 12
       select team
       order move 431.0,516.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1837,7 +1832,7 @@ select team
 order move 452.0,506.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1846,7 +1841,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1858,7 +1853,7 @@ repeat 13
       select team
       order move 452.0,506.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1871,7 +1866,7 @@ select team
 order move 469.0,481.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1880,7 +1875,7 @@ repeat 16
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1892,7 +1887,7 @@ repeat 16
       select team
       order move 469.0,481.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1905,7 +1900,7 @@ select team
 order move 490.0,492.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1914,7 +1909,7 @@ repeat 13
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1926,7 +1921,7 @@ repeat 13
       select team
       order move 490.0,492.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -1938,7 +1933,7 @@ select team
 order move 505.5,501.0
 repeat 2
   if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
+    select unit:85
     order attack nearest:fighter
   end
   wait 15
@@ -1947,7 +1942,7 @@ repeat 11
   if cmd "nearest fighter 28" "innerhalb: ja"
     select team
     order attack nearest:fighter
-    select special
+    select unit:85
     order attack nearest:fighter
     wait 20
   else
@@ -1959,40 +1954,7 @@ repeat 11
       select team
       order move 505.5,501.0
       if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
-        order attack nearest:fighter
-      end
-      wait 15
-    end
-  end
-end
-waitfor state "eingabe_frei: ja" 9000
-select team
-order move 521.0,510.0
-repeat 2
-  if cmd "nearest fighter 60" "innerhalb: ja"
-    select special
-    order attack nearest:fighter
-  end
-  wait 15
-end
-repeat 11
-  if cmd "nearest fighter 28" "innerhalb: ja"
-    select team
-    order attack nearest:fighter
-    select special
-    order attack nearest:fighter
-    wait 20
-  else
-    if cmd "nearest bughole 45" "innerhalb: ja"
-      select team
-      order attack nearest:bughole
-      wait 20
-    else
-      select team
-      order move 521.0,510.0
-      if cmd "nearest fighter 60" "innerhalb: ja"
-        select special
+        select unit:85
         order attack nearest:fighter
       end
       wait 15
@@ -2006,26 +1968,29 @@ shot welle9-c1m7-ss5.png
 # feuern bei Soldaten nur auf Befehl und nur einen Schuss je Befehl (unit_command_update_424f70), der Spieler klickt
 # den Tanker also immer wieder an, bis er fällt.
 # Das Team hält an und überlässt dem Tanker die Sonderwaffen (die Gewehre richten gegen Panzerung 200 nichts aus).
+waitfor state "eingabe_frei: ja" 9000
 select team
 order stop
-repeat 25
-  if cmd "nearest type:25 90" "innerhalb: ja"
-    select special
-    order attack nearest:type:25
-    wait 40
+repeat 100
+  if cmd "nearest type:25 40" "innerhalb: ja"
+    select team
+    order move 290.5,550.5
   else
-    wait 1
+    if cmd "nearest type:25 150" "innerhalb: ja"
+      select special
+      order attack nearest:type:25
+    end
   end
+  wait 10
 end
 
 waitfor log "(pSSTask=00000001)" 3000
-step Rescue Ensign DeSilva
 # SS6: Ensign DeSilva befreien.
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 565,542
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2046,7 +2011,7 @@ repeat 21
     else
       select team
       order move 565,542
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2058,7 +2023,7 @@ waitfor state "eingabe_frei: ja" 9000
 select team
 order move 592,473
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2079,7 +2044,7 @@ repeat 27
     else
       select team
       order move 592,473
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2091,7 +2056,7 @@ waitfor state "eingabe_frei: ja" 9000
 select team
 order move 656,433
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2112,7 +2077,7 @@ repeat 27
     else
       select team
       order move 656,433
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2124,7 +2089,7 @@ waitfor state "eingabe_frei: ja" 9000
 select team
 order move 727,392
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2145,7 +2110,7 @@ repeat 29
     else
       select team
       order move 727,392
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2157,7 +2122,6 @@ waitfor log "Rescue DeSilva triggered" 3000
 waitfor log "(pSSTask=00000002)" 3000
 team
 shot welle9-c1m7-desilva.png
-step Deeper into the tunnels
 # DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
 # gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
 waitfor state "eingabe_frei: ja" 9000
@@ -2176,7 +2140,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2197,7 +2161,7 @@ repeat 30
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 725,323
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2221,7 +2185,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2242,7 +2206,7 @@ repeat 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 767,296
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2266,7 +2230,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2287,7 +2251,7 @@ repeat 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 770,244
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2311,7 +2275,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2332,7 +2296,7 @@ repeat 19
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 801,206
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2356,7 +2320,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2377,7 +2341,7 @@ repeat 25
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 869,197
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2401,7 +2365,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2422,7 +2386,7 @@ repeat 21
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 916,221
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2446,7 +2410,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2467,7 +2431,7 @@ repeat 25
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 981,246
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2491,7 +2455,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2512,7 +2476,7 @@ repeat 31
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1038,308
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2536,7 +2500,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2557,7 +2521,7 @@ repeat 28
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1102,353
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2581,7 +2545,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2602,7 +2566,7 @@ repeat 28
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1043,403
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2626,7 +2590,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2647,7 +2611,7 @@ repeat 31
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1009,484
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2671,7 +2635,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2692,7 +2656,7 @@ repeat 23
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 983,538
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2716,7 +2680,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2737,7 +2701,7 @@ repeat 23
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 987,600
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2761,7 +2725,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2782,7 +2746,7 @@ repeat 17
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 990,639
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2806,7 +2770,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2827,7 +2791,7 @@ repeat 30
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 974,722
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2851,7 +2815,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2872,7 +2836,7 @@ repeat 24
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 924,763
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2896,7 +2860,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2917,7 +2881,7 @@ repeat 15
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 902,786
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2941,7 +2905,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -2962,7 +2926,7 @@ repeat 28
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 869,856
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -2986,7 +2950,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3007,7 +2971,7 @@ repeat 25
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 916,908
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3031,7 +2995,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3052,7 +3016,7 @@ repeat 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 892,954
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3076,7 +3040,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3097,7 +3061,7 @@ repeat 19
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 880,1000
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3121,7 +3085,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3142,7 +3106,7 @@ repeat 21
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 875,1053
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3154,7 +3118,6 @@ waitfor log "Spitters attacking Sigma5 triggered" 3000
 objectives
 team
 shot welle9-c1m7-ss8.png
-step Clear the spitters
 # Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3172,7 +3135,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3193,7 +3156,7 @@ repeat 62
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 869,856
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3217,7 +3180,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3238,7 +3201,7 @@ repeat 28
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 796,889
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3262,7 +3225,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3283,7 +3246,7 @@ repeat 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 746,903
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3307,7 +3270,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3328,7 +3291,7 @@ repeat 18
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 706,922
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3352,7 +3315,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3373,7 +3336,7 @@ repeat 19
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 672,955
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3397,7 +3360,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3418,7 +3381,7 @@ repeat 21
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 693,1007
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3442,7 +3405,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3463,7 +3426,7 @@ repeat 16
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 681,1042
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3487,7 +3450,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3508,7 +3471,7 @@ repeat 21
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 651,1086
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3532,7 +3495,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3553,7 +3516,7 @@ repeat 21
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 686,1129
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3577,7 +3540,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3598,7 +3561,7 @@ repeat 24
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 736,1171
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3622,7 +3585,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3643,7 +3606,7 @@ repeat 27
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 794,1216
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3667,7 +3630,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3688,7 +3651,7 @@ repeat 16
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 829,1227
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3712,7 +3675,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3733,7 +3696,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 829,1225
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3757,7 +3720,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3778,7 +3741,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 856,1220
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3802,7 +3765,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3823,7 +3786,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 806,1210
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3847,7 +3810,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3868,7 +3831,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 835,1203
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3892,7 +3855,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3913,7 +3876,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 829,1227
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3937,7 +3900,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -3958,7 +3921,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 931,1242
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -3982,7 +3945,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4003,7 +3966,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 948,1236
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4027,7 +3990,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4048,7 +4011,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 929,1251
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4072,7 +4035,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4093,7 +4056,7 @@ repeat 43
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 960,1228
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4106,13 +4069,11 @@ objectives
 nearest bug 829,1224
 nearest bug 948,1236
 shot welle9-c1m7-spucker.png
-step Recover the brain
 # Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
 waitfor log "Haul the brain away" 6000
 shot welle9-c1m7-bergen.png
 waitfor log "End dialog C1M7_Dialogue_SS8" 3000
 retrieval
-step Back to the retrieval zone
 # Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4130,7 +4091,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4151,7 +4112,7 @@ repeat 25
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 996,1218
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4175,7 +4136,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4196,7 +4157,7 @@ repeat 22
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1050,1199
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4220,7 +4181,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4241,7 +4202,7 @@ repeat 18
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1059,1155
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4265,7 +4226,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4286,7 +4247,7 @@ repeat 23
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1067,1095
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4310,7 +4271,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4331,7 +4292,7 @@ repeat 18
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1060,1053
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4355,7 +4316,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4376,7 +4337,7 @@ repeat 26
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1045,983
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4400,7 +4361,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4421,7 +4382,7 @@ repeat 24
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1001,936
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4445,7 +4406,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4466,7 +4427,7 @@ repeat 19
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1033,899
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4490,7 +4451,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4511,7 +4472,7 @@ repeat 21
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1076,863
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4535,7 +4496,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4556,7 +4517,7 @@ repeat 32
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1149,808
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4580,7 +4541,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4601,7 +4562,7 @@ repeat 24
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1210,827
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4625,7 +4586,7 @@ order follow unit:95
 select unit:85
 order follow unit:96
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4646,7 +4607,7 @@ repeat 24
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1271,849
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4695,7 +4656,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 801,206
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4716,7 +4677,7 @@ repeat 67
     else
       select unit:97
       order move 801,206
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4728,7 +4689,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 916,221
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4749,7 +4710,7 @@ repeat 43
     else
       select unit:97
       order move 916,221
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4761,7 +4722,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1038,308
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4782,7 +4743,7 @@ repeat 52
     else
       select unit:97
       order move 1038,308
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4794,7 +4755,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1102,353
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4815,7 +4776,7 @@ repeat 32
     else
       select unit:97
       order move 1102,353
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4827,7 +4788,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1023,457
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4848,7 +4809,7 @@ repeat 47
     else
       select unit:97
       order move 1023,457
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4860,7 +4821,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 990,639
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4881,7 +4842,7 @@ repeat 62
     else
       select unit:97
       order move 990,639
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4893,7 +4854,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 948,747
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4914,7 +4875,7 @@ repeat 43
     else
       select unit:97
       order move 948,747
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4926,7 +4887,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1033,899
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4947,7 +4908,7 @@ repeat 59
     else
       select unit:97
       order move 1033,899
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4959,7 +4920,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1149,808
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -4980,7 +4941,7 @@ repeat 52
     else
       select unit:97
       order move 1149,808
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
@@ -4992,7 +4953,7 @@ waitfor state "eingabe_frei: ja" 9000
 select unit:97
 order move 1271,849
 repeat 2
-  if cmd "nearest fighter 90" "innerhalb: ja"
+  if cmd "nearest fighter 120" "innerhalb: ja"
     select special
     order attack nearest:fighter
   end
@@ -5013,7 +4974,7 @@ repeat 46
     else
       select unit:97
       order move 1271,849
-      if cmd "nearest fighter 90" "innerhalb: ja"
+      if cmd "nearest fighter 120" "innerhalb: ja"
         select special
         order attack nearest:fighter
       end
