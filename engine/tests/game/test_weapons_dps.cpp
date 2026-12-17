@@ -19,13 +19,13 @@ constexpr TypeId kSpit = 78;         // Speichel des Spuckers, HP -16, ARM -16, 
 constexpr TypeId kSpitbug = 24;
 constexpr TypeId kSoldier = 122;
 
-DamageHit hit_of(const AttrTable& a, const WeaponMods& mods, TypeId source, TypeId target, float frame_seconds) {
+DamageHit hit_of(const AttrTable& a, const WeaponMods& mods, TypeId source, TypeId target) {
     DamageTarget dst;
     dst.type = target;
     dst.flags = a[target].flags;
     DamageHit hit;
     REQUIRE(compute_hit(DamageSource::from_attr(a[source], {}), dst, 0.0f, nullptr, nullptr, nullptr, mods,
-                        frame_seconds, {}, hit));
+                        1.0f / 30.0f, {}, hit));
     return hit;
 }
 
@@ -40,11 +40,11 @@ TEST("game: Original Gewehrschaden ist HP je Sekunde, Speichel trifft mit vollem
     CHECK((a[kSpit].flags & 0x100u) != 0u);
     const float m_rifle = mods.value().lookup(kSmartRifle, kSpitbug);
     // Ein Schuss des Gewehrs: 6 * Faktor / 10; bei 10 Schuss je Sekunde (Takt 1 / SPD) also 6 * Faktor je Sekunde.
-    const DamageHit rifle = hit_of(a, mods.value(), kSmartRifle, kSpitbug, 1.0f / 30.0f);
+    const DamageHit rifle = hit_of(a, mods.value(), kSmartRifle, kSpitbug);
     CHECK_NEAR(rifle.d_health, -6.0f * m_rifle / 10.0f, 1e-4f);
     CHECK_NEAR(rifle.d_armor, -6.0f * m_rifle / 10.0f, 1e-4f);
     // Speichel gegen einen Soldaten: Sofortschaden, ohne Teiler.
     const float m_spit = mods.value().lookup(kSpit, kSoldier);
-    const DamageHit spit = hit_of(a, mods.value(), kSpit, kSoldier, 1.0f / 30.0f);
+    const DamageHit spit = hit_of(a, mods.value(), kSpit, kSoldier);
     CHECK_NEAR(spit.d_health, -16.0f * m_spit, 1e-4f);
 }
