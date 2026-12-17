@@ -34,7 +34,7 @@ void C2m3Script::on_create(ScriptHost& host) {
     start(host, kC2m3SeqInit);
     start(host, kC2m3SeqDropShip);
     for (const std::string_view g : kShieldGates) block_node(host, g, true);
-    for (int i = 0; i < 2; ++i) block_door_link(host, i, true);  // beide Tore starten zu (0x23c nach 0x93c)
+    for (int i = 0; i < 2; ++i) set_door_link(host, i, DoorLink::Blocked);  // beide Tore starten zu (0x23c nach 0x93c)
 }
 
 // 0x92c: Bishop steigt als Erster aus. ABWEICHUNG: Er wird neben den Leutnant gestellt (das Original legt ihn bei
@@ -174,26 +174,28 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
 void C2m3Script::door_command(ScriptHost& host, int i, bool open) {
     if (!doors_[static_cast<size_t>(i)].command(open, kC2DoorSeconds)) return;
     signal(host, kSignalC2m3Door, {i, open ? 0x23b : 0x23c});
-    if (!open) block_door_link(host, i, true);  // Schließen sperrt sofort (0x46f3c0), Öffnen erst am Ende (0x921)
+    if (!open)
+        set_door_link(host, i, DoorLink::Blocked);  // Schließen sperrt sofort (0x46f3c0), Öffnen erst am Ende (0x921)
 }
 
 // SSC2M3INIT (0x5040a0) gibt dem Kraftwerkstor (PowerStationDoor_1) per 0x23d die Kante zwischen "SS4" und dem
 // Nachbarn "D", GenericDoor_2 die zwischen "SS7" und "D" (door_d_dispatch_20_504610 und _18_504680 über
 // list_foreach_others_48d950); die Kante steht im Wegnetz offen, das Tor sperrt sie bei 0x23c.
-void C2m3Script::block_door_link(ScriptHost& host, int i, bool blocked) {
+void C2m3Script::set_door_link(ScriptHost& host, int i, DoorLink link) {
     nav::NavMesh* mesh = host.nav();
     if (!mesh) return;
     const nav::NodeIndex n = mesh->find_by_note(i == 0 ? "SS4" : "SS7");
     if (n == nav::kNoIndex) return;
     for (const nav::LinkIndex l : std::vector<nav::LinkIndex>(mesh->node(n).links)) {
         const nav::NodeIndex other = mesh->link(l).other(n);
-        if (other != nav::kNoIndex && mesh->node(other).note == "D") mesh->set_link_blocked(l, blocked);
+        if (other != nav::kNoIndex && mesh->node(other).note == "D")
+            mesh->set_link_blocked(l, link == DoorLink::Blocked);
     }
 }
 
 // 0x921
 void C2m3Script::door_done(ScriptHost& host, int i, bool open) {
-    block_door_link(host, i, !open);
+    set_door_link(host, i, open ? DoorLink::Free : DoorLink::Blocked);
     if (i == 1) {
         if (open && state_ == 8) move(host, bishop_, c2m3_values().bishop_inside);
         return;

@@ -78,6 +78,9 @@ private:
     };
 
     std::vector<game::units::UnitId> on_pad(const game::units::UnitList& units, nav::NodeIndex pad) const;
+    void halt(game::units::UnitList& units, nav::NodeIndex pad) const;
+    void on_use(game::units::UnitList& units, game::units::UnitId stone_unit);
+    void move_pad_units(game::units::UnitList& units, const TeleportStone& st, const GroundFn& ground);
 
     const nav::NavMesh* net_ = nullptr;
     std::vector<Gate> stones_;

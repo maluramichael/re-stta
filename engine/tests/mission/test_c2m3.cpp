@@ -1,6 +1,8 @@
 // Tests des Missionsskripts C2M3 (mission/scripts/c2m3.h). Paket w9-skripte-c2.
 #include "test_chapter_host.h"
 
+#include <algorithm>
+
 #include "game_data/locale.h"
 #include "mission/script_registry.h"
 #include "mission/scripts/c2m3.h"
@@ -214,24 +216,26 @@ TEST("mission: C2M3 Tor A und B sperren die Kante zu \"D\" im Wegnetz von c2m3, 
             if (mesh.node(mesh.link(l).other(n)).note == "D") out.push_back(l);
         return out;
     };
-    const auto all_blocked = [&](const std::vector<nav::LinkIndex>& ls, bool blocked) {
-        for (const nav::LinkIndex l : ls)
-            if (mesh.link(l).blocked() != blocked) return false;
-        return !ls.empty();
+    const auto blocked_count = [&](const std::vector<nav::LinkIndex>& ls) {
+        return std::count_if(ls.begin(), ls.end(), [&](nav::LinkIndex l) { return mesh.link(l).blocked(); });
     };
+    const auto all_blocked = [&](const std::vector<nav::LinkIndex>& ls) {
+        return !ls.empty() && blocked_count(ls) == static_cast<std::ptrdiff_t>(ls.size());
+    };
+    const auto all_free = [&](const std::vector<nav::LinkIndex>& ls) { return !ls.empty() && blocked_count(ls) == 0; };
     const std::vector<nav::LinkIndex> a = door_links("SS4");
     const std::vector<nav::LinkIndex> b = door_links("SS7");
     REQUIRE(!a.empty());
     REQUIRE(!b.empty());
-    CHECK(all_blocked(a, true));  // beide Tore starten zu
-    CHECK(all_blocked(b, true));
+    CHECK(all_blocked(a));  // beide Tore starten zu
+    CHECK(all_blocked(b));
     g.node("SS2", g.lt);
     g.node("SS3", g.lt);
     g.node("SS4", g.team[1]);  // Tor A fährt auf, die Kante bleibt zu bis 0x921
-    CHECK(all_blocked(a, true));
+    CHECK(all_blocked(a));
     g.seconds(kC2DoorSeconds);
-    CHECK(all_blocked(a, false));
-    CHECK(all_blocked(b, true));  // Tor B bleibt davon unberührt
-    g.node("D", g.team[1]);       // Schließen sperrt sofort
-    CHECK(all_blocked(a, true));
+    CHECK(all_free(a));
+    CHECK(all_blocked(b));   // Tor B bleibt davon unberührt
+    g.node("D", g.team[1]);  // Schließen sperrt sofort
+    CHECK(all_blocked(a));
 }

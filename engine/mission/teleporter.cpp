@@ -84,32 +84,53 @@ std::vector<UnitId> TeleporterSystem::on_pad(const game::units::UnitList& units,
     return out;
 }
 
+void TeleporterSystem::halt(game::units::UnitList& units, nav::NodeIndex pad) const {
+    for (const UnitId id : on_pad(units, pad))
+        if (Unit* u = units.find(id)) u->order = game::units::UnitOrder{};  // 0x17
+}
+
+// 0x22d: Klick auf einen Stein.
+void TeleporterSystem::on_use(game::units::UnitList& units, UnitId stone_unit) {
+    const auto g = std::find_if(stones_.begin(), stones_.end(), [&](const Gate& s) { return s.unit == stone_unit; });
+    if (g == stones_.end()) return;
+    const nav::NodeIndex node = g->stone.pad;
+    auto p = std::find_if(pads_.begin(), pads_.end(), [&](const Pad& q) { return q.node == node; });
+    if (p == pads_.end()) {
+        pads_.push_back(Pad{node});
+        p = pads_.end() - 1;
+    }
+    if (p->state != 0) return;  // läuft schon
+    p->state = 1;
+    p->timer = 0.0;
+    p->gate = static_cast<size_t>(g - stones_.begin());
+    halt(units, node);
+    log::info("Teleporter: Stein %s (%s) benutzt", g->stone.name.c_str(), g->stone.note.c_str());
+}
+
+// list_8c_process: jede Einheit auf der Plattform kommt zum Ziel plus ihrer Verschiebung gegen die Plattformmitte.
+void TeleporterSystem::move_pad_units(game::units::UnitList& units, const TeleportStone& st, const GroundFn& ground) {
+    const nav::NavNode& from = net_->node(st.pad);
+    const nav::NavNode& to = net_->node(st.dest);
+    int moved = 0;
+    for (const UnitId id : on_pad(units, st.pad)) {
+        Unit* u = units.find(id);
+        if (!u) continue;
+        vec3 pos = to.pos + (u->position - from.pos);
+        const std::optional<float> z = ground ? ground(pos.x, pos.y) : std::nullopt;
+        pos.z = z ? *z : to.pos.z;  // Boden am Ziel, nicht die Höhe der Plattform
+        u->place(pos, u->yaw);
+        u->order = game::units::UnitOrder{};
+        ++moved;
+    }
+    log::info("Teleporter: %d Einheiten von %s nach %s versetzt", moved, st.note.c_str(),
+              to.note.empty() ? "Ziel" : to.note.c_str());
+}
+
 void TeleporterSystem::tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& t,
                             const GroundFn& ground) {
     if (!net_ || stones_.empty()) return;
-    const auto halt = [&](nav::NodeIndex pad) {
-        for (const UnitId id : on_pad(units, pad))
-            if (Unit* u = units.find(id)) u->order = game::units::UnitOrder{};  // 0x17
-    };
     events.read(cursor_, [&](const game::GameEvent& e) {
-        if (e.kind != game::EventKind::UnitUsed) return;
-        for (size_t i = 0; i < stones_.size(); ++i) {
-            if (stones_[i].unit != e.unit) continue;
-            const nav::NodeIndex node = stones_[i].stone.pad;
-            auto p = std::find_if(pads_.begin(), pads_.end(), [&](const Pad& q) { return q.node == node; });
-            if (p == pads_.end()) {
-                pads_.push_back(Pad{node});
-                p = pads_.end() - 1;
-            }
-            if (p->state != 0) return;  // läuft schon
-            p->state = 1;
-            p->timer = 0.0;
-            p->gate = i;
-            halt(node);
-            log::info("Teleporter: Stein %s (%s) benutzt", stones_[i].stone.name.c_str(),
-                      stones_[i].stone.note.c_str());
-            return;
-        }
+        if (e.kind == game::EventKind::UnitUsed) on_use(units, e.unit);
     });
     for (Pad& p : pads_) {
         if (p.state == 0) continue;
@@ -120,22 +141,7 @@ void TeleporterSystem::tick(game::units::UnitList& units, game::EventQueue& even
             p.state = 0;  // tele_reset_gate: Beschäftigt-Merker weg
             continue;
         }
-        const TeleportStone& st = stones_[p.gate].stone;  // list_8c_process: Ziel plus Verschiebung gegen die Mitte
-        const nav::NavNode& from = net_->node(st.pad);
-        const nav::NavNode& to = net_->node(st.dest);
-        int moved = 0;
-        for (const UnitId id : on_pad(units, st.pad)) {
-            Unit* u = units.find(id);
-            if (!u) continue;
-            vec3 pos = to.pos + (u->position - from.pos);
-            const std::optional<float> z = ground ? ground(pos.x, pos.y) : std::nullopt;
-            pos.z = z ? *z : to.pos.z;  // Boden am Ziel, nicht die Höhe der Plattform
-            u->place(pos, u->yaw);
-            u->order = game::units::UnitOrder{};
-            ++moved;
-        }
-        log::info("Teleporter: %d Einheiten von %s nach %s versetzt", moved, st.note.c_str(),
-                  to.note.empty() ? "Ziel" : to.note.c_str());
+        move_pad_units(units, stones_[p.gate].stone, ground);
         p.state = 2;
     }
 }
