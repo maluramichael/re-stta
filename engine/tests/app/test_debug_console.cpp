@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -200,7 +201,7 @@ TEST("app: DebugConsole Suche im Log merkt sich Treffer und sucht neue Zeilen na
 }
 
 TEST("app: Bilder unter ~/.claude/screenshots landen je Lauf in einem eigenen Ordner und überschreiben nichts") {
-    Fake f("app_debug_beleg", "");
+    const Fake f("app_debug_beleg", "");
     const std::string home = test::temp_dir("app_debug_home");
     const char* old = std::getenv("USERPROFILE");
     const std::string saved = old ? old : "";
@@ -215,7 +216,7 @@ TEST("app: Bilder unter ~/.claude/screenshots landen je Lauf in einem eigenen Or
     const char* shot = "~/.claude/screenshots/p/1/bild.png";
     const std::string first = f.console->resolve_path(shot);
     std::filesystem::create_directories(std::filesystem::path(first).parent_path());
-    if (std::FILE* file = std::fopen(first.c_str(), "wb")) std::fclose(file);
+    std::ofstream{first}.close();
     const std::string second = f.console->resolve_path(shot);
     const std::string other = f.console->resolve_path("~/anderes/bild.png");
     set_home(saved);

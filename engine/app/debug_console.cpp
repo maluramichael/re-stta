@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <span>
 #include <thread>
 
@@ -328,9 +329,8 @@ std::string keep_evidence(std::string file) {
     const std::string stem = file.substr(0, dot);
     const std::string ext = file.substr(dot);
     for (int n = 2;; ++n) {
-        std::FILE* there = std::fopen(file.c_str(), "rb");
-        if (!there) return file;
-        std::fclose(there);
+        std::error_code ec;
+        if (!std::filesystem::exists(file, ec)) return file;
         file = stem + "-" + std::to_string(n) + ext;
     }
 }
@@ -344,7 +344,7 @@ std::string DebugConsole::resolve_path(std::string_view path) const {
         const char* home = std::getenv("USERPROFILE");
         if (!home || !*home) home = std::getenv("HOME");
         if (home && *home) {
-            std::string h = with_sep(home);
+            const std::string h = with_sep(home);
             std::string full = h + std::string(path.substr(2));
             for (char& c : full)
                 if (c == '\\') c = '/';
