@@ -116,8 +116,10 @@ constexpr std::array<WeaponClassEntry, 16> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Sniper 0xec ...) sind nicht gelesen.
-// Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
+// Sniper (0xec, Typ 192, Rückruf 0x469b30) hat keinen Fall für 0x23b/0x23f, schießt im Original also nie von selbst: nur
+// aus der Zielfernrohr-Ansicht (0x426 an/aus, 0x254 Zoom 1,0 bis 3,8, 0x427 Schuss ab 1 / SPD mit Munition).
+// ABWEICHUNG: Solange es die Ansicht nicht gibt, feuert er wie die übrigen nicht gelesenen Klassen als Sofortschuss mit
+// Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 

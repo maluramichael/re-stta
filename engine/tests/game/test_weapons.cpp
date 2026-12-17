@@ -821,6 +821,7 @@ TEST("game: Waffenklassen und Einzelwerte gegen die Exe") {
     // Typkatalog: Klassen der Waffen und Klappziele, wie weapon_class sie erwartet.
     const TypeCatalog cat(type_table());
     CHECK_EQ(cat.entry(167)->class_id, 0x9c);
+    CHECK_EQ(cat.entry(185)->class_id, 0xa1);
     CHECK_EQ(cat.entry(190)->class_id, 0xa0);
     CHECK_EQ(cat.entry(160)->class_id, 0x9b);
     CHECK_EQ(cat.entry(148)->class_id, 0xa6);
