@@ -628,7 +628,8 @@ void __cdecl input_poll() {
         } else if (!(GetWindowLongA(window, GWL_STYLE) & WS_CAPTION)) {
             // ABWEICHUNG (#3788): echtes Vollbild (dgVoodoo oder Moduswechsel), kein eigenes Einpassen. Der Spielmodus
             // liegt mit gleichem Seitenverhältnis mittig auf dem Monitor, GetCursorPos bleibt in Bildschirmkoordinaten
-            // und GetClientRect des Fensters ist nicht der Bildschirm: Cursor relativ zu diesem Rechteck.
+            // und GetClientRect des Fensters ist nicht der Bildschirm: Cursor relativ zu diesem Rechteck. Setzt
+            // FreeMouse = true in der dgVoodoo.conf voraus, sonst hält dgVoodoo die Maus auf Spielmodusgröße fest.
             MONITORINFO mi{sizeof mi};
             if (GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi)) {
                 POINT sp;
