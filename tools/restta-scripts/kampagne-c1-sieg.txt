@@ -1086,6 +1086,10 @@ step Call retrieval
 waitfor state "eingabe_frei: ja" 9000
 select rifles
 waitfor state "eingabe_frei: ja" 9000
+# Haltung normal: in Angriffslust hält ein Gewehr an jedem Gegner unter 12 m an, auch mit leerem Magazin, und kommt
+# nie ins Boot (#4068).
+order behaviour normal
+waitfor state "eingabe_frei: ja" 9000
 order move 764,478 5
 wait 150
 waitfor state "eingabe_frei: ja" 9000
