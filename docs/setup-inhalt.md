@@ -1,6 +1,6 @@
 # Was im Setup steckt, und der Umbau auf "nur die Dateien des Spielers" (#4031)
 
-Anlass: Issue re-stta#4. Ein Katalog für Decomps und Ports listet nur Projekte, die kein urheberrechtlich geschütztes Spielmaterial ausliefern, und bemängelt die Deltas im Setup (Release v0.3.2). Dieser Text belegt, was die Setups enthalten (Stand 15.12.2026), und beschreibt den Umbau auf dem Branch `entwurf-4031-ohne-deltas`.
+Anlass: Issue re-stta#4. Ein Katalog für Decomps und Ports listet nur Projekte, die kein urheberrechtlich geschütztes Spielmaterial ausliefern, und bemängelt die Deltas im Setup (Release v0.3.2). Dieser Text belegt, was die Setups bis 0.3.2 enthielten (Stand 15.12.2026), und beschreibt den Umbau, seit 0.3.3 auf `master` und veröffentlicht.
 
 ## Bestand: Release-Setups bis 0.3.2
 
@@ -40,7 +40,7 @@ Keine Spieldatei und kein Delta im Baum oder in der History (Dateinamen `*.dlt *
 
 Entscheidung des Projektinhabers (15.12.2026): kein Original-Material im Setup, damit das Projekt gelistet wird. Das Setup nimmt nur noch den Nvidia-Stand des Spielers.
 
-- **Deltas raus.** `RESTTA_SETUP_WITH_DELTAS` (CMake, Standard AUS): ohne sie fehlen die Deltas, die Zeilenzuordnung (RCDATA 1999) und die Zusatztexte im Setup, `RESTTA_WITH_DELTAS` ist nicht definiert und `patch_table.h` kennt nur den Nvidia-Stand (`src/setup/patch_table.h`, `setup.c`, `patchcore.h`). `build-setup.ps1` und `build.yml` laden keine Deltas mehr und brauchen das Secret nicht. Das Setup schrumpft von 8,56 MB auf 3,83 MB. Mit `-DRESTTA_SETUP_WITH_DELTAS=ON` baut man den alten Stand (nur für lokale Vergleiche, nicht zum Veröffentlichen).
+- **Deltas raus.** Seit 0.3.3 enthält das Setup weder Deltas noch Zeilenzuordnung (RCDATA 1999) noch Zusatztexte. Seit dem 18.12.2026 ist auch der Code dafür gelöscht (`delta.h`, `patch_table.h`, der CMake-Schalter `RESTTA_SETUP_WITH_DELTAS`), `patchcore.h` kennt nur die zwei Hashes des Nvidia-Stands. `build-setup.ps1` und `build.yml` laden keine Deltas und brauchen kein Secret. Das Setup schrumpfte von 8,56 MB auf 3,83 MB.
 - **Auslesen der Texte raus.** `locale_extract` (las die Zusatztexte aus der Exe des Spielers) und die Zuordnung (RCDATA 1999) sind gelöscht; das Setup liest nichts mehr aus Spieltexten.
 - **Menütexte raus.** Die 74 Zeilen sind in `src/re/game/locale_own.h` eigene Formulierungen (Platzhalter stehen an den Stellen des Spiels, getestet in `tests/tests.cpp`, Mutationsprobe: Platzhalter einer Zeile entfernt, Test schlägt an). `locale_get_string` (`0x401730`) nimmt Text aus `LocaleData`, sonst eine vorhandene `stta-re-locale.txt` (nur für Entwickler), sonst den eigenen Text. Ohne diese Texte wäre das Optionsmenü unbeschriftet. Das ist Übersetzungsarbeit: die Wortwahl weicht vom Original ab, Spielstände und Dateien sind unberührt.
 - **1.0 und 1.1.** Das Setup lehnt sie mit Rückgabe 2 ab, ohne etwas zu ändern. Meldung: "Install the official Nvidia patch (29.10.2001), then run this setup again." Der Spieler installiert den Nvidia-Patch selbst (bei 1.0 inklusive Schriften). Wo der Patch heute herunterzuladen ist, ist hier nicht geprüft und steht nicht im Setup.
@@ -59,6 +59,6 @@ Entscheidung des Projektinhabers (15.12.2026): kein Original-Material im Setup, 
 ## Folgen
 
 - **Spieler mit 1.0 oder 1.1** müssen den Nvidia-Patch vorher selbst einspielen. Das ist die größte Einbuße. Alle Adressen des Nachbaus gelten nur im Nvidia-Stand, ein Setup für 1.0/1.1 ohne Deltas gibt es nicht.
-- **Alte Release-Dateien** (0.1.0 bis 0.3.2) enthalten die Deltas und das Secret-Textfile weiter. Löschen oder Ändern von Release-Dateien ist Entscheidung des Projektinhabers und nicht geschehen. Der Katalog verlangt "repo and release assets": ohne Austausch der alten Setups ist die Bedingung nicht erfüllt.
-- **0.3.3** kann das Setup ohne Deltas bekommen. Dann liegt der Branch vor dem Tag auf master.
-- **Federation War:** Mods ersetzen nur `stta-re.dll` und `D3D.dll`; die Dateinamen und Exporte bleiben (`tests/test_mod_interface.py` läuft auf dem Branch grün zu halten, Prüfung beim Zusammenführen).
+- **Alte Release-Dateien:** An den Releases 0.1.0 bis 0.3.2 hängt kein Setup mehr (geprüft 18.12.2026 über die GitHub-API).
+- **CI-Artefakte:** Die Actions-Läufe vor `d37dee7` haben Setups mit Deltas als Artefakt `re-stta-setup` hochgeladen; GitHub hält sie 90 Tage, angemeldete Nutzer können sie laden.
+- **Federation War:** Mods ersetzen nur `stta-re.dll` und `D3D.dll`; die Dateinamen und Exporte bleiben (`tests/test_mod_interface.py`).

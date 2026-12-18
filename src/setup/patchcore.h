@@ -1,5 +1,5 @@
 /*
- * Kern des re-stta-Setups: Fassung erkennen, Dateien im Speicher erzeugen und prüfen, Originale sichern,
+ * Kern des re-stta-Setups: Nvidia-Stand erkennen, Dateien im Speicher laden und prüfen, Originale sichern,
  * ersetzen, zurückholen. Übernommen aus stta-community-patch 0.2.0 (src/patcher/patchcore.h, MIT, eigenes
  * Repo), angepasst für re-stta:
  *   - Exe und D3D.dll des Nvidia-Stands landen als StarshipTroopers.orig.exe und D3D_orig.dll im Spielordner
@@ -11,8 +11,6 @@
  *
  * Wer diese Datei einbindet, definiert vorher:
  *   static void say(const wchar_t *fmt, ...);                         Meldung (Konsole bzw. Fenster)
- *   static unsigned char *pkg_load(const wchar_t *name, DWORD *len);  Paketdatei (data\<name> bzw. Ressource),
- *                                                                     Freigabe mit HeapFree
  *
  * Format von sttafix-backup\files.txt (seit 0.1.0, nicht ändern: sttapatch 0.1.0 und dieser Kern müssen
  * gegenseitig deinstallieren können): eine Zeile pro Datei, "B <pfad>" gesichert, "N <pfad>" neu angelegt,
@@ -22,9 +20,14 @@
 #define PATCHCORE_H
 
 #include <windows.h>
-#include "delta.h"
-#include "patch_table.h"
 #include "sha256.h"
+
+/* SHA256 der beiden Dateien des Nvidia-Patches (29.10.2001), auf dem der Nachbau aufsetzt. Der Test setzt vorher die
+   Hashes seiner Testdateien. */
+#ifndef NV_EXE_SHA
+#define NV_EXE_SHA "e0a4c8ad40ab6b36024c711c39f16ddb7f3534f70324f4f25ecf74b35dc9c74e"
+#define NV_D3D_SHA "47da49497be2f0c0688411e01936e530beefc0e3284002c22ed639b109168faa"
+#endif
 
 #define BACKUP_DIR L"sttafix-backup"
 #define MANIFEST L"sttafix-backup\\files.txt"
@@ -37,7 +40,6 @@
 #define UNINSTALL_KEY_COMMUNITY L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\STTACommunityPatch"
 
 static void say(const wchar_t* fmt, ...);
-static unsigned char* pkg_load(const wchar_t* name, DWORD* len);
 
 struct todo {
     const wchar_t* rel;
@@ -164,48 +166,12 @@ static int core_is_installed(const wchar_t* game) {
     return join(path, game, MANIFEST) && file_exists(path);
 }
 
-/* Quelldateien der Deltas einer Fassung vorhanden und unverändert (oder Ziel schon im Nvidia-Stand)? Prüft vorab,
-   was core_install sonst erst beim Schreiben bemerkt (1.0: Schriften), damit das Setup-Fenster es gleich meldet.
-   1 = ok, 0 = Meldung per say. */
-static int core_check_steps(const wchar_t* game, const struct patch_version* v) {
-    wchar_t path[MAX_PATH];
-    unsigned char* d;
-    DWORD len;
-    char hex[65];
-    int i, ok;
-    for (i = 0; i < v->n_steps; i++) {
-        const struct patch_step* s = &v->steps[i];
-        join(path, game, s->dst);
-        d = read_file(path, &len);
-        if (d != NULL) {
-            ok = same_hash(d, len, s->dst_sha);
-            HeapFree(GetProcessHeap(), 0, d);
-            if (ok) continue;
-        }
-        join(path, game, s->src);
-        d = read_file(path, &len);
-        if (!d) {
-            say(L"%s is missing. Expected the original file of %s.", s->src, v->name);
-            return 0;
-        }
-        sha256_hex(d, len, hex);
-        HeapFree(GetProcessHeap(), 0, d);
-        if (lstrcmpA(hex, s->src_sha) != 0) {
-            say(L"%s is modified (SHA256 %S). Expected the original file of %s.", s->src, hex, v->name);
-            return 0;
-        }
-    }
-    return 1;
-}
-
-/* Fassung erkennen. 0 = bekannt (*out gesetzt), 2 = Fehler (Meldung per say). */
-static int core_detect(const wchar_t* game, const struct patch_version** out) {
+/* Liegt im Ordner der Nvidia-Stand? 0 = ja, 2 = Fehler (Meldung per say). */
+static int core_detect(const wchar_t* game) {
     wchar_t path[MAX_PATH];
     unsigned char *exe, *d3d;
     DWORD exe_len, d3d_len;
     char exe_hex[65], d3d_hex[65];
-    const struct patch_version* v = NULL;
-    int i;
 
     join(path, game, L"StarshipTroopers.exe");
     exe = read_file(path, &exe_len);
@@ -221,24 +187,16 @@ static int core_detect(const wchar_t* game, const struct patch_version** out) {
     sha256_hex(d3d, d3d_len, d3d_hex);
     HeapFree(GetProcessHeap(), 0, exe);
     HeapFree(GetProcessHeap(), 0, d3d);
-    for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
-        if (lstrcmpA(exe_hex, patch_versions[i].exe_sha) == 0) v = &patch_versions[i];
-    if (!v) {
+    if (lstrcmpA(exe_hex, NV_EXE_SHA) != 0) {
         say(L"Unknown StarshipTroopers.exe (SHA256 %S, D3D.dll %S).", exe_hex, d3d_hex);
-#ifdef RESTTA_WITH_DELTAS
-        say(L"Supported: unmodified 1.0 (CD), patch 1.1 or Nvidia patch.");
-#else
         say(L"Supported: the Nvidia patch (29.10.2001). Install it over your game first, then run this setup again.");
-#endif
         return 2;
     }
-    if (lstrcmpA(d3d_hex, v->d3d_sha) != 0) {
-        say(L"StarshipTroopers.exe is %s, but D3D.dll does not belong to it (SHA256 %S).", v->name, d3d_hex);
+    if (lstrcmpA(d3d_hex, NV_D3D_SHA) != 0) {
+        say(L"StarshipTroopers.exe is the Nvidia patch, but D3D.dll does not belong to it (SHA256 %S).", d3d_hex);
         say(L"Restore the original D3D.dll of that version and try again.");
         return 2;
     }
-    if (!core_check_steps(game, v)) return 2;
-    *out = v;
     return 0;
 }
 
@@ -249,12 +207,9 @@ static const wchar_t* orig_name(const wchar_t* rel) {
     return rel;
 }
 
-/* Exe bzw. D3D.dll liegt schon im Nvidia-Stand im Spielordner: unverändert als .orig übernehmen */
+/* Datei des Nvidia-Stands aus dem Spielordner unverändert als .orig übernehmen */
 static int add_current(struct todo* todo, int* n_todo, const wchar_t* game, const wchar_t* rel, const char* sha) {
     wchar_t path[MAX_PATH];
-    int i;
-    for (i = 0; i < *n_todo; i++)
-        if (!lstrcmpiW(todo[i].rel, orig_name(rel))) return 1; /* schon aus einem Delta erzeugt */
     join(path, game, rel);
     todo[*n_todo].data = read_file(path, &todo[*n_todo].len);
     if (!todo[*n_todo].data || !same_hash(todo[*n_todo].data, todo[*n_todo].len, sha)) {
@@ -273,51 +228,15 @@ static int add_current(struct todo* todo, int* n_todo, const wchar_t* game, cons
 static int core_install(const wchar_t* game, const struct todo* extra, int n_extra, int (*confirm)(void)) {
     wchar_t path[MAX_PATH], src_path[MAX_PATH], backup[MAX_PATH];
     char manifest[4096];
-    const struct patch_version *v, *nv = NULL;
     struct todo todo[MAX_TODO];
-    int n_todo = 0, i, j, mpos = 0, ok;
+    int n_todo = 0, i, j, mpos = 0;
 
-    for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
-        if (!patch_versions[i].n_steps) nv = &patch_versions[i]; /* Zielstand: der ohne Schritte */
+    if (core_detect(game)) return 2;
+    say(L"Found: Starship Troopers Nvidia patch in %s", game);
 
-    if (core_detect(game, &v)) return 2;
-    say(L"Found: Starship Troopers %s in %s", v->name, game);
-
-    /* alles im Speicher erzeugen und prüfen, bevor etwas geschrieben wird */
-    for (i = 0; i < v->n_steps; i++) {
-        const struct patch_step* s = &v->steps[i];
-        unsigned char *old, *delta, *out;
-        DWORD old_len, delta_len, out_len, cur_len;
-        join(path, game, s->dst);
-        out = read_file(path, &cur_len);
-        if (out != NULL) {
-            ok = same_hash(out, cur_len, s->dst_sha);
-            HeapFree(GetProcessHeap(), 0, out);
-            if (ok) continue; /* schon im Zielstand */
-        }
-        join(src_path, game, s->src);
-        old = read_file(src_path, &old_len);
-        if (!old || !same_hash(old, old_len, s->src_sha)) {
-            say(L"%s is missing or modified. Expected the original file of %s.", s->src, v->name);
-            return 2;
-        }
-        delta = pkg_load(s->delta, &delta_len);
-        out_len = delta ? delta_new_size(delta, delta_len) : 0;
-        out = out_len ? HeapAlloc(GetProcessHeap(), 0, out_len) : NULL;
-        if (!out || !delta_apply(old, old_len, delta, delta_len, out, out_len) ||
-            !same_hash(out, out_len, s->dst_sha)) {
-            say(L"Patch data %s is missing or damaged. Download the package again.", s->delta);
-            return 2;
-        }
-        HeapFree(GetProcessHeap(), 0, old);
-        HeapFree(GetProcessHeap(), 0, delta);
-        todo[n_todo].rel = orig_name(s->dst);
-        todo[n_todo].data = out;
-        todo[n_todo].len = out_len;
-        n_todo++;
-    }
-    if (!nv || !add_current(todo, &n_todo, game, L"StarshipTroopers.exe", nv->exe_sha) ||
-        !add_current(todo, &n_todo, game, L"D3D.dll", nv->d3d_sha))
+    /* alles im Speicher laden und prüfen, bevor etwas geschrieben wird */
+    if (!add_current(todo, &n_todo, game, L"StarshipTroopers.exe", NV_EXE_SHA) ||
+        !add_current(todo, &n_todo, game, L"D3D.dll", NV_D3D_SHA))
         return 2;
     for (i = 0; i < n_extra; i++) {
         if (n_todo == MAX_TODO) {
@@ -392,9 +311,9 @@ static int manifest_has(const unsigned char* m, DWORD len, const wchar_t* rel) {
 }
 
 /*
- * Update einer bestehenden re-stta-Installation an Ort und Stelle (#4031): Das Setup enthält keine Deltas mehr und
- * kann darum nicht, wie bisher, erst die Originale zurückholen und dann neu aufsetzen. Die Sicherung der Originale
- * und das Manifest bleiben, die Dateien des Setups werden überschrieben, neue kommen ins Manifest.
+ * Update einer bestehenden re-stta-Installation an Ort und Stelle (#4031): Originale zurückholen und neu aufsetzen
+ * ginge bei einer Installation über 1.0/1.1 (Setups bis 0.3.2) nicht. Die Sicherung der Originale und das Manifest
+ * bleiben, die Dateien des Setups werden überschrieben, neue kommen ins Manifest.
  * Voraussetzung: StarshipTroopers.orig.exe und D3D_orig.dll liegen da und sind die Dateien des Nvidia-Stands.
  * 0 ok, 2 Fehler (vor dem Schreiben, es ist nichts geändert).
  */
@@ -409,20 +328,17 @@ static int core_update(const wchar_t* game, const struct todo* extra, int n_extr
     int j = 0;
     int mpos = 0;
     int ok = 0;
-    const struct patch_version* nv = NULL;
 
-    for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
-        if (!patch_versions[i].n_steps) nv = &patch_versions[i];
     join(path, game, MANIFEST);
     m = read_file(path, &mlen);
-    if (!nv || !m || mlen > 4096 || n_extra > MAX_TODO) {
+    if (!m || mlen > 4096 || n_extra > MAX_TODO) {
         say(L"Cannot read the manifest of the installed re-stta.");
         return 2;
     }
     for (i = 0; i < 2; i++) {
         join(path, game, i ? ORIG_D3D : ORIG_EXE);
         d = read_file(path, &dlen);
-        ok = d && same_hash(d, dlen, i ? nv->d3d_sha : nv->exe_sha);
+        ok = d && same_hash(d, dlen, i ? NV_D3D_SHA : NV_EXE_SHA);
         if (d) HeapFree(GetProcessHeap(), 0, d);
         if (!ok) {
             say(L"%s is missing or not the file of the Nvidia patch. Uninstall first, install the official Nvidia "
@@ -482,17 +398,13 @@ static int core_update(const wchar_t* game, const struct todo* extra, int n_extr
 
 /*
  * Community-Patch (oder anderes Manifest ohne .orig) vor dem Entfernen: Gesicherte Exe oder D3D.dll, die nicht die
- * Nvidia-Dateien sind (1.0/1.1), kämen durch core_undo zurück, und das Setup könnte ohne Deltas nichts mehr aufsetzen.
+ * Nvidia-Dateien sind (1.0/1.1), kämen durch core_undo zurück, und darauf setzt das Setup nichts auf.
  * Dann nichts anfassen. 1 = Entfernen und frisch installieren geht, 0 = abgelehnt (Meldung per say).
  */
 static int core_undo_leads_to_nvidia(const wchar_t* game) {
     static const wchar_t* const names[2] = {L"StarshipTroopers.exe", L"D3D.dll"};
     wchar_t path[MAX_PATH];
-    const struct patch_version* nv = NULL;
     int i = 0;
-    for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
-        if (!patch_versions[i].n_steps) nv = &patch_versions[i];
-    if (!nv) return 0;
     for (i = 0; i < 2; i++) {
         unsigned char* d = NULL;
         DWORD len = 0;
@@ -503,7 +415,7 @@ static int core_undo_leads_to_nvidia(const wchar_t* game) {
         join(path, game, sub);
         if (!file_exists(path)) continue; /* nicht gesichert: die Datei im Ordner bleibt, wie sie ist */
         d = read_file(path, &len);
-        ok = d && same_hash(d, len, i ? nv->d3d_sha : nv->exe_sha);
+        ok = d && same_hash(d, len, i ? NV_D3D_SHA : NV_EXE_SHA);
         if (d) HeapFree(GetProcessHeap(), 0, d);
         if (!ok) {
             say(L"The installed patch was put over an original %s that is not the Nvidia patch version. Removing it "

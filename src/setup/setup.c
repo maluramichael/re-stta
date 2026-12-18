@@ -15,9 +15,8 @@
  * Verknüpfungen auf StarshipTroopers.exe starten damit re-stta. Icons kommen aus StarshipTroopers.orig.exe.
  * Zum Schluss erzeugt der Starter stta-image.bin (make_image), damit startet das Spiel im eigenen Image (#3175).
  *
- * Payload: Deltas (Daten des Nvidia-Stands aus dem Community-Patch) und die re-stta-Dateien stecken als RCDATA
- * in der Exe (payload.h und payload-<config>.rc erzeugt CMake). Jede Payload-Datei außer *.dlt landet unter
- * ihrem Namen im Spielordner.
+ * Payload: Die re-stta-Dateien stecken als RCDATA in der Exe (payload.h und payload-<config>.rc erzeugt CMake) und
+ * landen unter ihrem Namen im Spielordner. Spieldaten enthält das Setup nicht (#4031).
  *
  * Setup und re-stta-Dateien laufen ab XP SP3 (#3248: stta.exe, stta-re.dll und D3D.dll bringen eigene Thunks
  * für die Vista-Importe der VS-2022-Laufzeit mit, src/xp).
@@ -430,31 +429,23 @@ static void make_image(const wchar_t* dir) {
 }
 
 /* Es liegt schon ein Manifest im Ordner (re-stta oder Community-Patch). 0 = weiter (*update: re-stta an Ort und Stelle
-   aktualisieren), 2 = abgelehnt. Ohne Deltas lässt sich der Nvidia-Stand nicht neu erzeugen: eine re-stta-Installation
-   (sie hat die Original-Exe als .orig) wird aktualisiert, nur der Community-Patch wird wie bisher zuerst entfernt. */
+   aktualisieren), 2 = abgelehnt. Eine re-stta-Installation (sie hat die Original-Exe als .orig) wird aktualisiert, nur
+   der Community-Patch wird zuerst entfernt. */
 static int prepare_existing(const wchar_t* dir, int* update) {
-#ifdef RESTTA_WITH_DELTAS
-    (void)update;
-    say(L"Removing the installed re-stta or community patch first.");
-    return core_undo(dir, NULL);
-#else
     wchar_t orig[MAX_PATH];
     *update = join(orig, dir, ORIG_EXE) && file_exists(orig);
     if (*update) return 0;
     if (!core_undo_leads_to_nvidia(dir)) return 2;
     say(L"Removing the installed community patch first.");
     return core_undo(dir, NULL);
-#endif
 }
 
 static int do_install(const wchar_t* dir, int shortcut) {
     struct todo extra[MAX_TODO];
     wchar_t lnk[MAX_PATH];
     int rc, i, n = 0, update = 0;
-    /* Payload: alles außer den Deltas kommt unter seinem Namen in den Spielordner */
+    /* Payload: alles kommt unter seinem Namen in den Spielordner */
     for (i = 0; i < (int)(sizeof payload / sizeof payload[0]) && n < MAX_TODO - 1; i++) {
-        int len = lstrlenW(payload[i].name);
-        if (len > 4 && !lstrcmpiW(payload[i].name + len - 4, L".dlt")) continue;
         if (is_wrapper_file(payload[i].name) && !is_win7()) continue;
         extra[n].rel = payload[i].name;
         extra[n].data = pkg_load(payload[i].name, &extra[n].len);
@@ -603,7 +594,6 @@ struct setup_args {
 
 static void setup_refresh(HWND dlg) {
     wchar_t dir[MAX_PATH], status[1400];
-    const struct patch_version* v;
     int can = 0, installed = 0;
     GetDlgItemTextW(dlg, IDC_DIR, dir, MAX_PATH);
     trim_dir(dir);
@@ -617,13 +607,13 @@ static void setup_refresh(HWND dlg) {
         can = installed = 1;
     } else {
         mute = 1;
-        if (core_detect(dir, &v)) {
+        if (core_detect(dir)) {
             /* Details (Hashes) ins Protokollfeld und nach %TEMP%\restta-setup.log, damit der Spieler sie melden kann */
             mute = 0;
             loglen = 0;
             logbuf[0] = 0;
             say(L"Checked %s:", dir);
-            core_detect(dir, &v);
+            core_detect(dir);
             say(L"Fix: install the official Nvidia patch (29.10.2001) for Starship Troopers over this installation, "
                 L"then run this "
                 L"setup again. "
@@ -634,10 +624,9 @@ static void setup_refresh(HWND dlg) {
                      L"this setup "
                      L"again. Details below.");
         } else {
-            wsprintfW(status,
-                      L"Found Starship Troopers %s. Setup installs re-stta (based on the Nvidia patch) and keeps a "
-                      L"backup of the original files.",
-                      v->name);
+            lstrcpyW(status,
+                     L"Found Starship Troopers with the Nvidia patch. Setup installs re-stta and keeps a backup of the "
+                     L"original files.");
             can = 1;
         }
         mute = 0;

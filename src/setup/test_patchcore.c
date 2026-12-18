@@ -1,37 +1,18 @@
 /* Test für patchcore.h (re-stta): core_install auf einem Spielordner im Nvidia-Stand legt Exe und D3D.dll als
    .orig ab, setzt die Setup-Dateien darüber und schreibt das Manifest; core_undo stellt den Ordner byte-gleich
    wieder her. Dazu: doppelte Zieldatei wird abgelehnt, ohne etwas zu schreiben. ctest oder direkt starten.
-   Statt patch_table.h eine Tabelle mit den Hashes der Testdateien. */
+   Statt der Hashes des Nvidia-Stands die der Testdateien. */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
 #include "sha256.h"
 
-#define PATCH_TABLE_H
-struct patch_step {
-    const wchar_t* dst;
-    const wchar_t* src;
-    const char* src_sha;
-    const wchar_t* delta;
-    const char* dst_sha;
-};
-struct patch_version {
-    const wchar_t* name;
-    const char* exe_sha;
-    const char* d3d_sha;
-    const struct patch_step* steps;
-    int n_steps;
-};
 static char nv_exe_sha[65], nv_d3d_sha[65];
-static struct patch_version patch_versions[] = {{L"Nvidia patch", nv_exe_sha, nv_d3d_sha, 0, 0}};
+#define NV_EXE_SHA nv_exe_sha
+#define NV_D3D_SHA nv_d3d_sha
 
 static void say(const wchar_t* fmt, ...) {
     (void)fmt;
-}
-static unsigned char* pkg_load(const wchar_t* name, DWORD* len) {
-    (void)name;
-    (void)len;
-    return NULL;
 }
 #include "patchcore.h"
 
@@ -179,28 +160,13 @@ int main(void) {
     join(p, game, BACKUP_DIR);
     RemoveDirectoryW(p);
 
-    /* core_check_steps: Quelle eines Deltas fehlt, ist verändert, ist richtig, oder das Ziel ist schon erreicht */
-    {
-        static char src_sha[65], dst_sha[65];
-        static struct patch_step steps[] = {{L"FONTS\\new.b2d", L"fonts\\font.b2d", src_sha, L"x.dlt", dst_sha}};
-        struct patch_version v10 = {L"1.0 (CD)", "", "", steps, 1};
-        sha256_hex((const unsigned char*)"font", 4, src_sha);
-        sha256_hex((const unsigned char*)"new font", 8, dst_sha);
-        check(!core_check_steps(game, &v10), "Schrift fehlt: abgelehnt");
-        put(game, L"fonts\\font.b2d", "other font");
-        check(!core_check_steps(game, &v10), "Schrift verändert: abgelehnt");
-        put(game, L"fonts\\font.b2d", "font");
-        check(core_check_steps(game, &v10), "Schrift original: ok");
-        put(game, L"fonts\\font.b2d", "other font");
-        put(game, L"FONTS\\new.b2d", "new font");
-        check(core_check_steps(game, &v10), "Ziel schon im Nvidia-Stand: ok");
-        join(p, game, L"fonts\\font.b2d");
-        DeleteFileW(p);
-        join(p, game, L"FONTS\\new.b2d");
-        DeleteFileW(p);
-        join(p, game, L"fonts");
-        RemoveDirectoryW(p);
-    }
+    /* core_detect: nur der Nvidia-Stand */
+    check(core_detect(game) == 0, "Nvidia-Stand erkannt");
+    put(game, L"D3D.dll", "fremd");
+    check(core_detect(game) == 2, "fremde D3D.dll abgelehnt");
+    put(game, L"D3D.dll", "nv d3d");
+    put(game, L"StarshipTroopers.exe", "1.1 exe");
+    check(core_detect(game) == 2, "Exe 1.1 abgelehnt");
 
     join(p, game, L"StarshipTroopers.exe");
     DeleteFileW(p);

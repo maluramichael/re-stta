@@ -1,6 +1,6 @@
 # Setup und Launcher für Spieler (Stand 3.12.2026, #3243)
 
-**Stand 15.12.2026 (#4031, Branch `entwurf-4031-ohne-deltas`):** Das Setup soll keine Deltas und keine Spieltexte mehr enthalten, nur den Nvidia-Stand des Spielers aufsetzen. Die Tabellen und Abschnitte unten zu 1.0/1.1 beschreiben den Stand bis 0.3.2. Belege und Umbau: `docs/setup-inhalt.md`.
+**Stand 18.12.2026 (#4031):** Das Setup enthält keine Spieldaten, keine Deltas und keine Spieltexte. Es setzt nur auf dem Nvidia-Stand (29.10.2001) des Spielers auf; 1.0 und 1.1 lehnt es ab (seit 0.3.3). Die Testtabellen unten vom 30.11. und 3.12.2026 stammen von den Setups 0.1.0 und 0.2.0, die 1.0 und 1.1 noch annahmen. Belege: `docs/setup-inhalt.md`.
 
 Ziel (#3243): Der Spieler installiert das Spiel normal von CD, legt mit unserem Setup re-stta darüber, die Original-Exe wird gesichert, an ihrer Stelle steht unsere Exe. Gespielt wird über einen Launcher mit Einstellungen. Deinstallieren holt alle Originaldateien zurück.
 
@@ -11,14 +11,13 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 | Datei | Herkunft | Manifest |
 |---|---|---|
 | `StarshipTroopers.exe` | unser Starter `stta.exe` (`src/launcher`) | `B` (Original gesichert) |
-| `StarshipTroopers.orig.exe` | Exe des Nvidia-Stands: bei 1.0 und 1.1 per Delta des Community-Patches erzeugt, bei Nvidia die vorhandene | `N` |
+| `StarshipTroopers.orig.exe` | die Exe des Nvidia-Stands aus dem Spielordner, unverändert | `N` |
 | `D3D.dll` | eigene D3D.dll (`src/d3d`) | `B` |
-| `D3D_orig.dll` | D3D.dll des Nvidia-Stands, wie oben | `N` |
-| `stta-re.dll`, `stta-re-locale.txt` | Nachbau und Zusatztexte | `N` |
+| `D3D_orig.dll` | D3D.dll des Nvidia-Stands, unverändert | `N` |
+| `stta-re.dll` | Nachbau | `N` |
 | `restta-launcher.exe` | Kopie des Setups, ist im Spielordner der Launcher | `N` |
 | `stta-image.bin` | zum Schluss vom installierten Starter erzeugt (`--make-image`): Nvidia-Exe mit gelöschten Rümpfen, damit läuft das Spiel im eigenen Image (#3175, `docs/architektur.md`) | `N` (vor dem Erzeugen eingetragen) |
 | `stta-d3d-image.bin` | ebenso aus `D3D_orig.dll` (`d3d_make_image` unserer `D3D.dll`), damit lädt das Spiel `D3D_orig.dll` nicht mehr | `N` (vor dem Erzeugen eingetragen) |
-| `FONTS\...` (nur 1.0) | Schriften des Nvidia-Stands per Delta | `B` bzw. `N` |
 | `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf` (ab Windows 7) | dgVoodoo 2.87.6 (siehe unten) | `N`, eigene Wrapper-Dateien des Spielers `B` |
 
 - Alte Verknüpfungen auf `StarshipTroopers.exe` (Startmenü der CD-Installation) starten damit re-stta.
@@ -36,7 +35,7 @@ Anlass: Rückmeldung eines Spielers zu 0.1.0 auf GitHub (2.12.2026, Windows 11, 
 - **Wrapper:** Ohne `DDraw.dll` im Spielordner erscheint unter Windows 11 kein Spielfenster, der Prozess hängt (geprüft 3.12. mit dem eigenen Stand, wie in `stta-community-patch/docs/testaufbau.md` für das Original). Das Setup liefert darum ab Windows 7 (`is_win7`, dgVoodoo braucht Direct3D 11) `DDraw.dll` und `D3DImm.dll` aus `MS/x86` von `dgVoodoo2_87_6.zip` mit (SHA256 `f68cd82b...` und `85aa1d15...`, unverändert) und eine eigene knappe `src/setup/dgVoodoo.conf` (`OutputAPI = bestavailable`, `FullScreenMode = true`, `ScalingMode = stretched_ar`, `FreeMouse = true`, siehe `docs/anzeige.md`, kein Wasserzeichen). Unter XP und Vista bleiben die drei Dateien weg. Erlaubnis: Readme von dgVoodoo 2.87.6, Abschnitt "Redistribution rights": Spiele und Mods dürfen einzelne, unveränderte Komponenten mitliefern. Die DLLs liegen nicht im Repo, CMake nimmt sie aus `RESTTA_SETUP_DGVOODOO`.
 - **Vollbild:** Mit `FullScreenMode = true` entscheidet das Spiel selbst (Registry-Wert "Full Screen", seit #3314 aus der Launcher-Auswahl "Mode": nur Full screen schreibt 1; geprüft: 0 ergibt ein Fenster). Fenster und randlos skaliert unsere D3D.dll selbst, darum `KeepWindowAspectRatio = false` (sonst hält dgVoodoo beim Ziehen das Seitenverhältnis fest, `docs/anzeige.md`). Der Launcher fasst die `dgVoodoo.conf` darum nicht an. Das könnte er unter Program Files ohne Adminrechte auch nicht (geprüft: Datei bleibt unverändert).
 - **Rand im Menü:** Die eigene D3D.dll bleibt im Vollbild bei kleinerem Modus in der Desktop-Auflösung und setzt einen Rand (#3248). Kommt `ddraw.dll` aus dem Spielordner (Wrapper), ist das aus (`ddraw_wrapper` in `src/d3d/game/d3d_04.cpp`), sonst skalierte dgVoodoo das schon gerahmte Bild noch einmal (Menü gestaucht in einem kleinen Kasten, Launcher mit Vollbild, Desktop 2056x1169). Ohne eigenen Rand: 4:3 mit Rand links und rechts von dgVoodoo.
-- **Unbekannte Fassung:** `core_detect` prüft jetzt auch die Quelldateien der Deltas (`core_check_steps`, bei 1.0 die Schriften), sonst fiel das erst beim Schreiben auf. Das Setup-Fenster zeigt im Protokollfeld die gefundenen SHA256 von Exe und `D3D.dll` und den Hinweis auf Patch 1.1, das Protokoll steht immer in `%TEMP%\restta-setup.log` (bisher nur mit `/quiet`). Die README hat dazu den Abschnitt "Troubleshooting". Die Fassung des Spielers kennen wir nicht, ohne seinen Hash lässt sie sich nicht aufnehmen.
+- **Unbekannte Fassung:** `core_detect` nimmt nur Exe und `D3D.dll` des Nvidia-Stands (SHA256, `src/setup/patchcore.h`). Das Setup-Fenster zeigt im Protokollfeld die gefundenen Hashes und den Hinweis auf den Nvidia-Patch, das Protokoll steht immer in `%TEMP%\restta-setup.log`. Die README hat dazu den Abschnitt "Troubleshooting". Die Fassung des Spielers kennen wir nicht, ohne seinen Hash lässt sie sich nicht aufnehmen.
 - **VirtualStore:** Unter Program Files schreibt das Spiel (ohne Manifest) seine Logs nach `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\...`. Die Deinstallation entfernt die re-stta-Logs auch dort.
 - **Erster Start, Video-Konfigurator (#4024):** Das Spiel liest die Treiber-GUID in `0x5318b0` über `RegCreateKeyEx` auf `HKLM\software\BTS\SPPD\v1.00.000\Display\General` (ohne Adminrechte virtualisiert). Fehlt der Zweig im VirtualStore, legt es ihn leer an (Disposition 1) und der Wert `Driver` fehlt: `0x5318b0` gibt -1, `driver_open` scheitert, `game_init` ruft `0x401e50` und das startet `Setup.exe` (der Video-Konfigurator des Originals, `_spawn` mit `Setup.exe` aus `0x560554`); danach läuft das Spiel nicht. Ein vorhandener leerer Zweig im VirtualStore verdeckt die Werte aus HKLM vollständig. Gemessen mit einer 32-Bit-Sonde, die dieselben drei Aufrufe macht: Zweig fehlt: Disposition 1, kein `Driver`; Zweig leer: Disposition 2, kein `Driver`; Zweig mit `Driver`: gelesen. Alt: `launcher_save` schrieb `Driver`, `DirectDraw`, `D3D Driver` und `Z Depth` nur, wenn `bts_read` sie nirgends fand, und `bts_read` fällt auf HKLM zurück. Mit einer Original-Installation in HKLM blieb der VirtualStore deshalb ohne `General` und mit unvollständigen `Preferences`. Neu: `bts_fill` schreibt diese Vorgaben in jeden Speicher, dem sie fehlen (`bts_write` prüft je Speicher mit `bts_has`), vorhandene Werte bleiben. Der Launcher ruft das Original-Setup damit nie mehr auf. Test: `pwsh -File tools/test_launcher_registry.ps1 -Dir <installierte Testkopie>` (Launcher per `IDCANCEL` speichern lassen, Werte prüfen; die Fassung vor der Änderung fällt durch).
 
@@ -64,9 +63,9 @@ pwsh -File tools/build-setup.ps1 [-Version 0.3.0]   # build/src/setup/Release/re
 pwsh -File tools/release.ps1 -Version 0.3.0         # Tag v0.3.0 setzen und pushen, GitHub baut und legt das Release an
 ```
 
-GitHub (`.github/workflows/build.yml`, Vorlage re-playbook HANDBUCH.md Abschnitt 13, #3355): Jeder Push nach `master` (außer reiner Doku) baut auf `windows-2022` mit `tools/build-setup.ps1` und hängt das Setup als Artefakt an, ein Tag `v*` legt ein Release mit `restta-setup-<version>.exe` an. Kein Nachinstallieren von `v141_xp`: der Hook-Weg baut mit v143, XP über die Thunks in `src/xp`. Die Zusatztexte kommen dort aus dem Secret `RESTTA_LOCALE_B64` (`docs/locale.md`). Spieldaten gibt es dort nicht: `re_tests` und `test_patchcore` brauchen keine, die Engine-Tests überspringen ihre Datenfälle ohne `RESTTA_DATA`.
+GitHub (`.github/workflows/build.yml`, Vorlage re-playbook HANDBUCH.md Abschnitt 13, #3355): Jeder Push nach `master` (außer reiner Doku) baut auf `windows-2022` mit `tools/build-setup.ps1` und hängt das Setup als Artefakt an, ein Tag `v*` legt ein Release mit `restta-setup-<version>.exe` an. Kein Nachinstallieren von `v141_xp`: der Hook-Weg baut mit v143, XP über die Thunks in `src/xp`. Spieldaten gibt es dort nicht: `re_tests` und `test_patchcore` brauchen keine, die Engine-Tests überspringen ihre Datenfälle ohne `RESTTA_DATA`.
 
-Payload (`src/setup/CMakeLists.txt`, CMake erzeugt `payload.h` und `payload-<config>.rc`): `stta.exe` als `StarshipTroopers.exe`, `stta-re.dll`, `D3D.dll`, `stta-re-locale.txt` aus `RESTTA_SETUP_LOCALE`, wenn vorhanden (Standard: Spielordner, von `tools/gen_locale_extra.py`; fehlt sie, liest das Setup die Texte aus der Exe des Spielers, `docs/locale.md`), als RCDATA 1999 die Zuordnung `tools/locale_extra_map.txt` und die Deltas aus `RESTTA_SETUP_DELTAS`. Lokal kommen Deltas und dgVoodoo aus den Ordnern der Community-Patch-Arbeit (nur lesen), auf GitHub lädt `tools/build-setup.ps1` sie aus den Releases `sttafix-0.2.0.zip` (`data/*.dlt`) und `dgVoodoo2_87_6.zip` (`MS/x86`) und prüft die SHA256 der Zips; beide Zips enthalten byte-gleich dieselben Dateien wie die lokalen Ordner (geprüft 05.12.2026). `patch_table.h` (Hashes der Fassungen) ist eine Kopie aus dem Community-Patch und muss zu diesen Deltas passen. Versionsnummer: `-DRESTTA_VERSION=...`.
+Payload (`src/setup/CMakeLists.txt`, CMake erzeugt `payload.h` und `payload-<config>.rc`): `stta.exe` als `StarshipTroopers.exe`, `stta-re.dll`, `D3D.dll`, `LICENSE`, `NOTICE` und dgVoodoo aus `RESTTA_SETUP_DGVOODOO`. Lokal kommt dgVoodoo aus dem Ordner der Community-Patch-Arbeit (nur lesen), auf GitHub lädt `tools/build-setup.ps1` `dgVoodoo2_87_6.zip` (`MS/x86`) und prüft die SHA256. Versionsnummer: `-DRESTTA_VERSION=...`.
 
 ## Tests am 30.11.2026 (Build-Rechner, Windows 11)
 
@@ -112,5 +111,5 @@ Bilder: `~/.claude/screenshots/re-stta/issue1-*.png`.
 
 **Grenzen:**
 
-- Fassungen außer der englischen 1.0-CD, 1.1 und Nvidia erkennt das Setup nicht. Abhilfe für den Spieler: Patch 1.1 einspielen (ersetzt Exe und `D3D.dll` ganz).
+- Andere Fassungen als den Nvidia-Stand erkennt das Setup nicht. Abhilfe für den Spieler: den Nvidia-Patch einspielen (ersetzt Exe und `D3D.dll` ganz).
 - Fehlermeldungen von `stta.exe` sind deutsch.
