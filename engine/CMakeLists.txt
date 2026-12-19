@@ -1,4 +1,4 @@
-# Eigene Engine (Branch engine, docs/engine.md, docs/engine/architektur.md): restta, restta_core, restta_tests.
+# Own engine on master (docs/engine.md, docs/engine/architektur.md): restta, restta_core, restta_tests.
 # Windows: aus der Wurzel-CMakeLists eingebunden (Win32, xp_thunks, Subsystem 5.01).
 # Linux/macOS: ebenfalls über die Wurzel (die übrigen Ziele dort sind Win32-only) oder direkt: cmake -S engine.
 #

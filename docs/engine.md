@@ -1,6 +1,8 @@
-# Eigene STTA-Engine (Branch `engine`, #3251)
+# Eigene STTA-Engine (`engine/`, #3251)
 
-Entscheidungen (30.11.2026): Neubau von Grund auf in modernem C++, eigener Worktree-Branch `engine`, am Ende Merge auf `master`. Ergebnis: eine saubere Engine und eine einzige Exe, die man in den Ordner einer vorhandenen Installation legt und die das Spiel mit deren Dateien spielt. OpenGL, läuft auch unter Windows XP (XP-Testrechner), kein Image, keine Hooks, kein Code aus Original-Exe oder -DLL, kein Rückfallweg.
+**Stand 19.12.2026 (#5462):** Die Engine liegt auf `master` in `engine/`, einen Branch `engine` gibt es nicht mehr. Sie soll das Produkt werden, das das Setup installiert; der Nachbau (`src/re`, `src/d3d`) bleibt Referenz und Orakel für die Tests, nicht Produkt. Bis das Setup umgestellt ist, liefert es noch den Nachbau mit dgVoodoo (`docs/installer.md`).
+
+Entscheidungen (30.11.2026): Neubau von Grund auf in modernem C++, damals eigener Worktree-Branch `engine`, seit 4.12.2026 auf `master`. Ergebnis: eine saubere Engine und eine einzige Exe, die man in den Ordner einer vorhandenen Installation legt und die das Spiel mit deren Dateien spielt. OpenGL, läuft auch unter Windows XP (XP-Testrechner), kein Image, keine Hooks, kein Code aus Original-Exe oder -DLL, kein Rückfallweg.
 
 Der bisherige Nachbau (`src/re`, `src/d3d`) und die Docs in `docs/` sind die Referenz für Verhalten und Formate. In die Engine wird daraus nichts kopiert, was an Adressen hängt: keine `at<T>(p, offset)`, kein naked asm, kein `re::orig`/`re::global`. Jede Struktur bekommt Namen und `static_assert` auf Größe, wo ein Dateiformat sie vorgibt.
 
@@ -25,7 +27,7 @@ Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Lin
 - Plattformcode (Fenster, Eingabe, Ton, Zeit, Dateien) nur in `engine/platform/`, damit Linux später nur dort etwas braucht.
 - Spieldateien nie ins Repo. Tests mit Spieldateien lesen aus einem Ordner, den `RESTTA_DATA` angibt, und überspringen sich ohne ihn.
 - Reine Logik (Parser, Mathematik, Regeln) bekommt Tests in `engine/tests/`.
-- Jeder Meilenstein: Build, Tests, Lauf auf dem Build-Rechner im Testordner, bei Grafik oder Start auch auf dem XP-Testrechner (xpctl-Lock, keine Eingabe-Automatik), Commit und Push des Branches.
+- Jeder Meilenstein: Build, Tests, Lauf auf dem Build-Rechner im Testordner, bei Grafik oder Start auch auf dem XP-Testrechner (xpctl-Lock, keine Eingabe-Automatik), Commit und Push auf `master`.
 
 ## Meilensteine
 

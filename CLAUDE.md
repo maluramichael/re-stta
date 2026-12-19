@@ -2,6 +2,8 @@
 
 Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
 
+Produkt wird die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup liefert bis zur Umstellung noch den Nachbau.
+
 ## Stände
 
 | Stand | Exe-Basis | DLL-Basis | Rolle |

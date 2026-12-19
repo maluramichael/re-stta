@@ -66,7 +66,7 @@ enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
 add_subdirectory(tests/crowd)
 
-# Eigene Engine (Branch engine, #3251, docs/engine.md): restta.exe, restta_tests, Plattformcode nur in engine/platform.
+# Own engine on master (#3251, docs/engine.md): restta.exe, restta_tests, Plattformcode nur in engine/platform.
 add_subdirectory(engine)
 
 # Probe für SPPD_Configure (ruft das Spiel nie): Aufruf mit dem Spielordner, siehe Kopf der Datei.
