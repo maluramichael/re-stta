@@ -4,6 +4,8 @@ Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue 
 
 Produkt wird die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup liefert bis zur Umstellung noch den Nachbau.
 
+**Release-Sperre (RST-5469):** Sobald das Setup auf `master` die Engine liefert (RST-5470), gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Teilt sich RST-5472 (Spiellücken) weiter auf, wartet RST-5473 zuerst auf dessen Teilkarten (`kombinat warten`).
+
 ## Stände
 
 | Stand | Exe-Basis | DLL-Basis | Rolle |
