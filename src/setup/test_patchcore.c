@@ -272,6 +272,38 @@ static void test_virtual_store(const wchar_t* game, const wchar_t* vs_root) {
     wipe(vs_root);
 }
 
+/* Zwei Installationen, ein Eintrag unter "Apps" (eigener Testschlüssel): Die Deinstallation löscht die Verknüpfung
+   nur, wenn sie zum Ordner im Eintrag gehört (RST-5265) */
+static void register_at(const wchar_t* key, const wchar_t* game, const wchar_t* lnk) {
+    HKEY k;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, key, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, NULL) != ERROR_SUCCESS) {
+        check(0, "Testschlüssel anlegen");
+        return;
+    }
+    record_install(k, game, lnk);
+    RegCloseKey(k);
+}
+
+static void test_shortcut(const wchar_t* desk) {
+    wchar_t key[64], lnk[MAX_PATH];
+    wsprintfW(key, L"Software\\restta-test-%lu", GetCurrentProcessId());
+    join(lnk, desk, L"game.lnk");
+
+    put(desk, L"game.lnk", "shortcut of A");
+    register_at(key, L"C:\\games\\A", lnk);
+    register_at(key, L"C:\\games\\B", NULL);
+    remove_setup_trace(L"C:\\games\\B", key);
+    check(has(desk, L"game.lnk", "shortcut of A"), "B ohne Verknüpfung entfernt: Verknüpfung von A bleibt");
+
+    register_at(key, L"C:\\games\\A", lnk);
+    register_at(key, L"c:\\games\\a", NULL);
+    remove_setup_trace(L"C:\\games\\A", key);
+    check(gone(desk, L"game.lnk"), "Update von A ohne Verknüpfung, dann entfernt: Verknüpfung weg");
+
+    RegDeleteKeyW(HKEY_CURRENT_USER, key);
+    wipe(desk);
+}
+
 int main(void) {
     wchar_t tmp[MAX_PATH], game[MAX_PATH], vs_root[MAX_PATH];
     failures = 0;
@@ -285,6 +317,7 @@ int main(void) {
     test_update_from_hooks(game);
     test_over_community_patch(game);
     test_virtual_store(game, vs_root);
+    test_shortcut(vs_root);
 
     if (failures) return 1;
     printf("patchcore ok\n");

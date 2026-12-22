@@ -172,16 +172,33 @@ static void remove_empty_dirs(const wchar_t* path, int stop_len) {
     }
 }
 
+/* Gehört der Eintrag unter "Apps" zum Setup dieses Spielordners? */
+static int is_install_location(HKEY k, const wchar_t* game) {
+    wchar_t loc[MAX_PATH];
+    DWORD size = sizeof loc, type;
+    return RegQueryValueExW(k, L"InstallLocation", NULL, &type, (BYTE*)loc, &size) == ERROR_SUCCESS && type == REG_SZ &&
+           size < sizeof loc && (loc[size / sizeof(wchar_t)] = 0, !lstrcmpiW(loc, game));
+}
+
+/* Spielordner und Desktop-Verknüpfung (NULL = keine neue) im Eintrag festhalten. k braucht KEY_READ | KEY_WRITE.
+   Der Wert Shortcut gehört zum Ordner in InstallLocation: Ohne neue Verknüpfung bleibt er nur beim Update desselben
+   Ordners, sonst löschte die Deinstallation die Verknüpfung einer anderen Installation (RST-5265). */
+static void record_install(HKEY k, const wchar_t* game, const wchar_t* lnk) {
+    if (lnk)
+        RegSetValueExW(k, L"Shortcut", 0, REG_SZ, (const BYTE*)lnk, (lstrlenW(lnk) + 1) * sizeof(wchar_t));
+    else if (!is_install_location(k, game))
+        RegDeleteValueW(k, L"Shortcut");
+    RegSetValueExW(k, L"InstallLocation", 0, REG_SZ, (const BYTE*)game, (lstrlenW(game) + 1) * sizeof(wchar_t));
+}
+
 /* Eintrag in "Apps" und Desktop-Verknüpfung eines Setups entfernen, falls sie zu diesem Spielordner gehören */
 static void remove_setup_trace(const wchar_t* game, const wchar_t* key) {
     HKEY k;
-    wchar_t loc[MAX_PATH], lnk[MAX_PATH];
-    DWORD size = sizeof loc, type;
+    wchar_t lnk[MAX_PATH];
+    DWORD size = sizeof lnk, type;
     int mine;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return;
-    mine = RegQueryValueExW(k, L"InstallLocation", NULL, &type, (BYTE*)loc, &size) == ERROR_SUCCESS && type == REG_SZ &&
-           size < sizeof loc && (loc[size / sizeof(wchar_t)] = 0, !lstrcmpiW(loc, game));
-    size = sizeof lnk;
+    mine = is_install_location(k, game);
     if (mine && RegQueryValueExW(k, L"Shortcut", NULL, &type, (BYTE*)lnk, &size) == ERROR_SUCCESS && type == REG_SZ &&
         size < sizeof lnk) {
         lnk[size / sizeof(wchar_t)] = 0;
