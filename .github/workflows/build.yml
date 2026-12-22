@@ -54,6 +54,13 @@ jobs:
           pwsh -NoProfile -File tools/shots.ps1 -Check
           if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
 
+      # The pre-push hook runs this on Windows only (RST-5734), pushes from a Mac are checked here.
+      - name: Typnamen prüfen
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/check-names.ps1
+          if ($LASTEXITCODE -ne 0) { throw "tools/check-names.ps1: doppelte Typnamen" }
+
       # Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
       # Ohne Spieldaten werden die Datenfälle übersprungen.
       - name: Code prüfen

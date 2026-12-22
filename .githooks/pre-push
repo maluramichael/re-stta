@@ -20,7 +20,8 @@ fi
 #    Hat sich bei 2 oder 3 etwas geändert, hält der Hook den Push an: committen und erneut pushen.
 # 4. tools/shots.ps1 -Check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Neu aufnehmen
 #    (pwsh -File tools/shots.ps1, braucht Spieldaten) gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
-# 5. tools/check.ps1: Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
+#    Steps 1 and 4 run on Windows only, the CI checks them for pushes from a Mac.
+# 5. tools/check.ps1 (tools/check.sh on macOS and Linux): Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
 # 6. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
 #    .sauber-basis.json, neue Dateien sauber. RE_CHECK_SKIP=1 überspringt auch das, die CI holt es nicht nach.
@@ -29,10 +30,11 @@ fi
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 1
-# check.ps1, shots.ps1 and clang-tidy need pwsh and Visual Studio. Elsewhere (macOS, Linux) those steps are skipped,
-# everything else still stops the push: history, removed code, progress, text rules of sauber.py (PLY-5689).
+# check.ps1, check-names.ps1 and shots.ps1 need pwsh and Visual Studio. Elsewhere (macOS, Linux) tools/check.sh takes
+# the place of check.ps1 (format, engine tests with AddressSanitizer), sauber.py --gate runs in full, and the CI does
+# the rest: lint, leak check, type names, gallery, 32-bit build (PLY-5689, RST-5734).
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
-[ $windows = 1 ] || echo "pre-push: not Windows, skipping the steps that need pwsh and Visual Studio (check.ps1, shots.ps1)" >&2
+[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks type names and gallery" >&2
 # In einem verlinkten Worktree setzt git dem Hook GIT_DIR. Kind-Prozesse mit eigenem Repo (FetchContent von anvil in
 # check.ps1) arbeiten dann in diesem Repo, verstellen HEAD und brechen ab.
 unset $(git rev-parse --local-env-vars)
@@ -88,11 +90,7 @@ if [ -f tests/test_script_marks.py ]; then
   uv run --no-project python -I tests/test_script_marks.py >&2 < /dev/null || fail "Skriptmarke ohne Leser (tests/script_marks_unread.txt)"
 fi
 
-if [ $windows = 0 ]; then
-  if [ -f tools/sauber.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
-    uv run --no-project python -I tools/sauber.py --gate --only text < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate --only text: fix the findings above" >&2; exit 1; }
-  fi
-elif [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum läuft nicht zweimal. Inhalt
   # vergleichen, nicht den Status (siehe oben). Mit uncommitteten Änderungen wird geprüft und nichts gemerkt.
   tree=""
@@ -100,7 +98,11 @@ elif [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
-    pwsh -NoProfile -File tools/check.ps1 >&2 < /dev/null || fail "tools/check.ps1 fehlgeschlagen"
+    if [ $windows = 1 ]; then
+      pwsh -NoProfile -File tools/check.ps1 >&2 < /dev/null || fail "tools/check.ps1 fehlgeschlagen"
+    else
+      sh tools/check.sh >&2 < /dev/null || fail "tools/check.sh failed"
+    fi
     if [ -f tools/sauber.py ]; then
       uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || fail "tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md im Playbook)"
     fi
