@@ -5,6 +5,7 @@ Status 13.12.2026 (cards #3806, #3989). This page lists what existing mods rely 
 ## What exists today
 
 - **Federation War** by Dottorpelli, <https://github.com/Dottorpelli/federation-war>: the first community mod (more soldiers and bugs, extended ranks and medals, HUD scale, four device slots). It targets the **hook runtime of re-stta 0.3.1** (`stta.exe`, `stta-re.dll`, `D3D.dll`), not the engine rewrite (`restta.exe`). Thanks to Dottorpelli for building on this project and for documenting the mod's own files so well.
+- Since 22.12.2026 the setup built from `master` installs the engine instead of the hook rebuild and takes a mod's two DLLs out of the folder (card RST-5470). No release ships that yet; the release notes and a note to the mod author come with the release.
 - The engine rewrite (`engine/`) has no mod interface yet. The shared Lua host of anvil (`anvil::lua`) is not linked into it. Everything below is about the 0.3.1 runtime.
 
 ## How Federation War works (read from its public source, 09.12.2026, updated for v0.1.11)

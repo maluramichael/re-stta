@@ -1,15 +1,9 @@
-/* Test für patchcore.h (re-stta): core_install auf einem Spielordner im Nvidia-Stand legt Exe und D3D.dll als
-   .orig ab, setzt die Setup-Dateien darüber und schreibt das Manifest; core_undo stellt den Ordner byte-gleich
-   wieder her. Dazu: doppelte Zieldatei wird abgelehnt, ohne etwas zu schreiben. ctest oder direkt starten.
-   Statt der Hashes des Nvidia-Stands die der Testdateien. */
+/* Test für patchcore.h (re-stta): frische Installation, Update über einen Hook-Nachbau (Setups bis 0.3.4) und über
+   den Community-Patch, Deinstallation. Nach jeder Deinstallation ist der Ordner byte-gleich mit vorher (Vergleich über
+   alle Dateien und Ordner). Läuft als ctest "patchcore" und in restta_tests (engine/tests/app/test_installer.cpp). */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
-#include "sha256.h"
-
-static char nv_exe_sha[65], nv_d3d_sha[65];
-#define NV_EXE_SHA nv_exe_sha
-#define NV_D3D_SHA nv_d3d_sha
 
 static void say(const wchar_t* fmt, ...) {
     (void)fmt;
@@ -33,9 +27,9 @@ static void put(const wchar_t* dir, const wchar_t* rel, const char* text) {
 
 static int has(const wchar_t* dir, const wchar_t* rel, const char* text) {
     wchar_t p[MAX_PATH];
-    DWORD len;
-    unsigned char* d;
-    int ok;
+    DWORD len = 0;
+    unsigned char* d = NULL;
+    int ok = 0;
     join(p, dir, rel);
     d = read_file(p, &len);
     if (!d) return 0;
@@ -50,162 +44,243 @@ static int gone(const wchar_t* dir, const wchar_t* rel) {
     return GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
 }
 
-static struct todo file(const wchar_t* rel, const char* text) {
-    struct todo t;
-    t.rel = rel;
-    t.len = (DWORD)strlen(text);
-    t.data = HeapAlloc(GetProcessHeap(), 0, t.len);
-    memcpy(t.data, text, t.len);
-    return t;
+static void walk(const wchar_t* dir, char* out, int size, int wipe);
+
+static void walk_file(const wchar_t* p, char* out, int size, int wipe) {
+    DWORD len = 0;
+    unsigned char* d = NULL;
+    int n = 0;
+    if (wipe) {
+        SetFileAttributesW(p, FILE_ATTRIBUTE_NORMAL);
+        DeleteFileW(p);
+        return;
+    }
+    d = read_file(p, &len);
+    n = (int)strlen(out);
+    _snprintf_s(out + n, (size_t)(size - n), _TRUNCATE, "%.*s;", (int)len, d ? (const char*)d : "");
+    if (d) HeapFree(GetProcessHeap(), 0, d);
+}
+
+static void walk_dir(const wchar_t* p, char* out, int size, int wipe) {
+    if (out) strcat_s(out, (size_t)size, "[");
+    walk(p, out, size, wipe);
+    if (out) strcat_s(out, (size_t)size, "]");
+    if (wipe) RemoveDirectoryW(p);
+}
+
+/* Ordnerinhalt als Text: je Eintrag Pfad und Inhalt (die Testdateien sind Text). wipe: stattdessen löschen. */
+static void walk(const wchar_t* dir, char* out, int size, int wipe) {
+    wchar_t pattern[MAX_PATH], p[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE h = INVALID_HANDLE_VALUE;
+    join(pattern, dir, L"*");
+    h = FindFirstFileW(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!lstrcmpW(fd.cFileName, L".") || !lstrcmpW(fd.cFileName, L"..")) continue;
+        join(p, dir, fd.cFileName);
+        if (out) {
+            const int n = (int)strlen(out);
+            _snprintf_s(out + n, (size_t)(size - n), _TRUNCATE, "%ls=", fd.cFileName);
+        }
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            walk_dir(p, out, size, wipe);
+        else
+            walk_file(p, out, size, wipe);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+
+static char before[16384], after[16384];
+
+static int same_as_before(const wchar_t* game) {
+    after[0] = 0;
+    walk(game, after, sizeof after, 0);
+    if (!strcmp(before, after)) return 1;
+    printf("vorher:  %s\nnachher: %s\n", before, after);
+    return 0;
+}
+
+static void snapshot(const wchar_t* game) {
+    before[0] = 0;
+    walk(game, before, sizeof before, 0);
+}
+
+static void wipe(const wchar_t* dir) {
+    walk(dir, NULL, 0, 1);
+    RemoveDirectoryW(dir);
+}
+
+/* Installation des Spiels, wie sie das Setup vorfindet */
+static void make_game(const wchar_t* game) {
+    put(game, L"StarshipTroopers.exe", "game exe");
+    put(game, L"D3D.dll", "game d3d");
+    put(game, L"fmod.dll", "fmod");
+    put(game, L"Locale\\localedata.eng", "text");
+    put(game, L"units\\st_db_attr.txt", "units");
+    put(game, L"missions\\c1m1a.txt", "mission");
+    put(game, L"Fonts\\Fonts_eng.b2d", "font");
+}
+
+/* Dateien des Setups */
+static struct todo package[5];
+
+static void make_package(void) {
+    static const wchar_t* const names[5] = {L"restta.exe", L"StarshipTroopers.exe", L"restta-launcher.exe",
+                                            L"re-stta-LICENSE.txt", L"restta-uninstall.exe"};
+    static char data[5][16] = {"engine", "engine", "launcher", "license", "setup"};
+    int i = 0;
+    for (i = 0; i < 5; i++) {
+        package[i].rel = names[i];
+        package[i].data = (unsigned char*)data[i];
+        package[i].len = (DWORD)strlen(data[i]);
+    }
+}
+
+static int installed(const wchar_t* game) {
+    return has(game, L"restta.exe", "engine") && has(game, L"StarshipTroopers.exe", "engine") &&
+           has(game, L"restta-launcher.exe", "launcher") && has(game, L"restta-uninstall.exe", "setup") &&
+           has(game, L"sttafix-backup\\StarshipTroopers.exe", "game exe") && has(game, L"D3D.dll", "game d3d");
+}
+
+#define MANIFEST_NEW                                                                               \
+    "N restta.exe\r\nB StarshipTroopers.exe\r\nN restta-launcher.exe\r\nN re-stta-LICENSE.txt\r\n" \
+    "N restta-uninstall.exe\r\n"
+
+static void test_fresh(const wchar_t* game) {
+    make_game(game);
+    snapshot(game);
+    package[1].rel = L"RESTTA.EXE";
+    check(core_install(game, package, 5) == 2 && same_as_before(game), "doppelte Datei abgelehnt, nichts geschrieben");
+    make_package();
+
+    check(core_install(game, package, 5) == 0, "frisch: core_install meldet Erfolg");
+    check(installed(game), "frisch: Engine, Launcher, Sicherung, D3D.dll unberührt");
+    check(has(game, MANIFEST, MANIFEST_NEW), "frisch: Manifest");
+    check(core_install(game, package, 5) == 0 && installed(game) && has(game, MANIFEST, MANIFEST_NEW),
+          "zweite Installation: Sicherung und Manifest bleiben");
+
+    /* gespielt: Protokolle weg, Einstellungen und fremde Dateien bleiben */
+    put(game, L"restta.log", "log");
+    put(game, L"restta-launcher.log", "log");
+    check(core_undo(game, L"restta-uninstall.exe") == 0, "frisch: core_undo meldet Erfolg");
+    check(same_as_before(game), "frisch: Ordner byte-gleich");
+    check(core_undo(game, NULL) == 2, "zweites Undo meldet: nicht installiert");
+    wipe(game);
+}
+
+/* 1.0 von CD ohne FONTS-Ordner: die Engine hätte keine Schrift */
+static void test_missing_data(const wchar_t* game) {
+    wchar_t p[MAX_PATH];
+    make_game(game);
+    join(p, game, L"Fonts\\Fonts_eng.b2d");
+    DeleteFileW(p);
+    snapshot(game);
+    check(core_detect(game) == 2, "ohne Fonts_eng.b2d erkannt");
+    check(core_install(game, package, 5) == 2 && same_as_before(game), "ohne Schrift: abgelehnt, nichts geändert");
+    wipe(game);
+}
+
+/* Stand, den die Setups bis 0.3.4 hinterlassen: Starter, eigene D3D.dll, Nachbau, dgVoodoo über eigene Wrapper-Datei
+   des Spielers, dazu eine Schrift aus einem Delta-Setup (bleibt, die Engine braucht sie) */
+static void test_update_from_hooks(const wchar_t* game) {
+    make_game(game);
+    put(game, L"DDraw.dll", "player ddraw");
+    snapshot(game);
+
+    put(game, L"sttafix-backup\\StarshipTroopers.exe", "game exe");
+    put(game, L"sttafix-backup\\D3D.dll", "game d3d");
+    put(game, L"sttafix-backup\\DDraw.dll", "player ddraw");
+    put(game, L"StarshipTroopers.exe", "starter");
+    put(game, L"D3D.dll", "our d3d");
+    put(game, L"DDraw.dll", "our ddraw");
+    put(game, L"StarshipTroopers.orig.exe", "game exe");
+    put(game, L"D3D_orig.dll", "game d3d");
+    put(game, L"stta-re.dll", "re");
+    put(game, L"stta-image.bin", "image");
+    put(game, L"stta-d3d-image.bin", "image");
+    put(game, L"stta-re-locale.txt", "line1=x");
+    put(game, L"D3DImm.dll", "our d3dimm");
+    put(game, L"dgVoodoo.conf", "conf");
+    put(game, L"restta-launcher.exe", "old setup");
+    put(game, L"re-stta-LICENSE.txt", "old license");
+    put(game, L"Fonts\\Fonts_ger.b2d", "delta font");
+    put(game, MANIFEST,
+        "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\nN stta-re.dll\r\n"
+        "B D3D.dll\r\nN Fonts\\Fonts_ger.b2d\r\nN re-stta-LICENSE.txt\r\nN stta-re-locale.txt\r\nB DDraw.dll\r\n"
+        "N D3DImm.dll\r\nN dgVoodoo.conf\r\nN restta-launcher.exe\r\nN stta-image.bin\r\nN stta-d3d-image.bin\r\n");
+
+    check(core_install(game, package, 5) == 0, "Update: core_install meldet Erfolg");
+    check(installed(game), "Update: Engine und Launcher, D3D.dll wieder die des Spiels");
+    check(has(game, L"DDraw.dll", "player ddraw"), "Update: Wrapper-Datei des Spielers zurück");
+    check(gone(game, L"StarshipTroopers.orig.exe") && gone(game, L"D3D_orig.dll") && gone(game, L"stta-re.dll") &&
+              gone(game, L"stta-image.bin") && gone(game, L"stta-d3d-image.bin") && gone(game, L"stta-re-locale.txt") &&
+              gone(game, L"D3DImm.dll") && gone(game, L"dgVoodoo.conf"),
+          "Update: Dateien des Hook-Nachbaus entfernt");
+    check(gone(game, L"sttafix-backup\\D3D.dll") && gone(game, L"sttafix-backup\\DDraw.dll"),
+          "Update: zurückgeholte Sicherungen weg");
+    check(has(game, L"Fonts\\Fonts_ger.b2d", "delta font"), "Update: Schrift bleibt");
+    check(has(game, MANIFEST,
+              "B StarshipTroopers.exe\r\nN Fonts\\Fonts_ger.b2d\r\nN re-stta-LICENSE.txt\r\n"
+              "N restta-launcher.exe\r\nN restta.exe\r\nN restta-uninstall.exe\r\n"),
+          "Update: Manifest ohne die alten Zeilen");
+    check(core_undo(game, NULL) == 0 && same_as_before(game), "Update, dann Deinstallation: Ordner byte-gleich");
+    wipe(game);
+}
+
+/* Community-Patch: gleiches Manifest, eigene dinput.dll und eigener Launcher; dazu Dateien, die in keinem Manifest
+   stehen (Mod-Ordner) */
+static void test_over_community_patch(const wchar_t* game) {
+    make_game(game);
+    put(game, L"FederationWar\\mod.ini", "mod");
+    put(game, L"sttafix.log", "old log"); /* nicht von uns: bleibt */
+    snapshot(game);
+
+    put(game, L"sttafix-backup\\StarshipTroopers.exe", "game exe");
+    put(game, L"sttafix-backup\\D3D.dll", "game d3d");
+    put(game, L"StarshipTroopers.exe", "patched exe");
+    put(game, L"D3D.dll", "patched d3d");
+    put(game, L"dinput.dll", "dinput");
+    put(game, L"sttalauncher.exe", "launcher");
+    put(game, MANIFEST, "B StarshipTroopers.exe\r\nB D3D.dll\r\nN dinput.dll\r\nN sttalauncher.exe\r\n");
+
+    check(core_install(game, package, 5) == 0 && installed(game), "Community-Patch: Engine darüber");
+    check(gone(game, L"dinput.dll") && gone(game, L"sttalauncher.exe"), "Community-Patch: seine Dateien entfernt");
+    check(core_undo(game, NULL) == 0 && same_as_before(game), "Community-Patch: Deinstallation byte-gleich");
+    wipe(game);
+}
+
+/* Protokolle im VirtualStore (Spielordner unter Program Files) */
+static void test_virtual_store(const wchar_t* game, const wchar_t* vs_root) {
+    wchar_t vs_game[MAX_PATH], old[MAX_PATH];
+    DWORD n = 0;
+    n = GetEnvironmentVariableW(L"LOCALAPPDATA", old, MAX_PATH);
+    SetEnvironmentVariableW(L"LOCALAPPDATA", vs_root);
+    wsprintfW(vs_game, L"%s\\VirtualStore\\%s", vs_root, game + 3);
+    make_game(game);
+    put(vs_game, L"stta-re.log", "log");
+    put(vs_game, L"btlog.log", "game");
+    check(core_install(game, package, 5) == 0 && core_undo(game, NULL) == 0, "VirtualStore: hin und zurück");
+    check(gone(vs_game, L"stta-re.log") && has(vs_game, L"btlog.log", "game"),
+          "Protokoll im VirtualStore entfernt, Datei des Spiels bleibt");
+    SetEnvironmentVariableW(L"LOCALAPPDATA", n && n < MAX_PATH ? old : NULL);
+    wipe(game);
+    wipe(vs_root);
 }
 
 int main(void) {
-    wchar_t tmp[MAX_PATH], game[MAX_PATH], p[MAX_PATH], vs_root[MAX_PATH], vs_game[MAX_PATH];
-    struct todo extra[5];
+    wchar_t tmp[MAX_PATH], game[MAX_PATH], vs_root[MAX_PATH];
+    failures = 0;
     GetTempPathW(MAX_PATH, tmp);
     wsprintfW(game, L"%srestta-test-%lu", tmp, GetCurrentProcessId());
-    sha256_hex((const unsigned char*)"nv exe", 6, nv_exe_sha);
-    sha256_hex((const unsigned char*)"nv d3d", 6, nv_d3d_sha);
-    put(game, L"StarshipTroopers.exe", "nv exe");
-    put(game, L"D3D.dll", "nv d3d");
-    put(game, L"fmod.dll", "fmod");
-
-    /* doppelte Zieldatei: abgelehnt, nichts geschrieben */
-    extra[0] = file(L"StarshipTroopers.exe", "starter");
-    extra[1] = file(L"stta-re.dll", "re");
-    extra[2] = file(L"STTA-RE.DLL", "re2");
-    check(core_install(game, extra, 3, NULL) == 2, "doppelte Datei abgelehnt");
-    check(!core_is_installed(game) && gone(game, BACKUP_DIR) && has(game, L"StarshipTroopers.exe", "nv exe"),
-          "nach Ablehnung nichts geschrieben");
-
-    /* Installation wie vom Setup */
-    extra[2] = file(L"D3D.dll", "our d3d");
-    extra[3] = file(L"stta-re-locale.txt", "line1=x");
-    extra[4] = file(L"restta-launcher.exe", "launcher");
-    check(core_install(game, extra, 5, NULL) == 0, "core_install meldet Erfolg");
-    check(has(game, ORIG_EXE, "nv exe"), "Original-Exe als StarshipTroopers.orig.exe");
-    check(has(game, ORIG_D3D, "nv d3d"), "Original-D3D als D3D_orig.dll");
-    check(has(game, L"StarshipTroopers.exe", "starter"), "Starter unter StarshipTroopers.exe");
-    check(has(game, L"D3D.dll", "our d3d"), "eigene D3D.dll");
-    check(has(game, L"stta-re.dll", "re"), "stta-re.dll");
-    check(has(game, MANIFEST,
-              "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
-              "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\n"),
-          "Manifest: B nur für Exe und D3D.dll");
-    check(has(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe"), "Sicherung der Exe");
-
-    /* Update über eine bestehende Installation (#4031): Dateien neu, Sicherung und Manifest bleiben, Neues kommt dazu
-     */
-    extra[1] = file(L"stta-re.dll", "re v2");
-    extra[2] = file(L"neu.txt", "neu");
-    check(core_update(game, extra, 3) == 0, "core_update meldet Erfolg");
-    check(has(game, L"stta-re.dll", "re v2") && has(game, L"neu.txt", "neu") &&
-              has(game, L"StarshipTroopers.exe", "starter"),
-          "Update: Dateien ersetzt, neue angelegt");
-    check(has(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe") && has(game, ORIG_EXE, "nv exe"),
-          "Update: Sicherung und Original unverändert");
-    check(has(game, MANIFEST,
-              "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
-              "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\nN neu.txt\r\n"),
-          "Update: Manifest um die neue Datei ergänzt, sonst gleich");
-    check(core_update(game, extra, 3) == 0 &&
-              has(game, MANIFEST,
-                  "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
-                  "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\nN neu.txt\r\n"),
-          "Update zweimal: Manifest bleibt gleich");
-    put(game, ORIG_EXE, "fremd");
-    check(core_update(game, extra, 3) == 2 && has(game, L"stta-re.dll", "re v2"),
-          "Update: Original-Exe nicht im Nvidia-Stand, abgelehnt");
-    put(game, ORIG_EXE, "nv exe");
-
-    /* Deinstallation (Launcher läuft gerade) und Protokolle des Spiels */
-    put(game, L"stta-re.log", "log");
-    put(game, L"stta-d3d.log", "log");
-    /* VirtualStore-Kopie der Protokolle (Spielordner unter Program Files): LOCALAPPDATA auf einen Testordner */
     wsprintfW(vs_root, L"%srestta-test-vs-%lu", tmp, GetCurrentProcessId());
-    SetEnvironmentVariableW(L"LOCALAPPDATA", vs_root);
-    wsprintfW(vs_game, L"%s\\VirtualStore\\%s", vs_root, game + 3);
-    put(vs_game, L"stta-re.log", "log");
-    put(vs_game, L"btlog.log", "game");
-    check(core_undo(game, L"restta-launcher.exe") == 0, "core_undo meldet Erfolg");
-    check(gone(vs_game, L"stta-re.log") && has(vs_game, L"btlog.log", "game"),
-          "Protokoll im VirtualStore entfernt, Datei des Spiels bleibt");
-    join(p, vs_game, L"btlog.log");
-    DeleteFileW(p);
-    join(p, vs_game, L"x");
-    remove_empty_dirs(p, lstrlenW(tmp) - 1);
-    check(GetFileAttributesW(vs_root) == INVALID_FILE_ATTRIBUTES, "Test-VirtualStore aufgeräumt");
-    check(has(game, L"StarshipTroopers.exe", "nv exe") && has(game, L"D3D.dll", "nv d3d") &&
-              has(game, L"fmod.dll", "fmod"),
-          "Originale zurück");
-    check(gone(game, ORIG_EXE) && gone(game, ORIG_D3D) && gone(game, L"stta-re.dll") &&
-              gone(game, L"stta-re-locale.txt") && gone(game, L"restta-launcher.exe"),
-          "neue Dateien entfernt");
-    check(gone(game, L"stta-re.log") && gone(game, L"stta-d3d.log"), "Protokolle entfernt");
-    check(gone(game, BACKUP_DIR), "Sicherung entfernt");
-    check(core_undo(game, NULL) == 2, "zweites Undo meldet: nicht installiert");
+    make_package();
 
-    /* Community-Patch auf 1.0/1.1 (#4031): gesicherte Exe oder D3D.dll nicht im Nvidia-Stand: nichts anfassen */
-    check(core_undo_leads_to_nvidia(game), "keine Sicherung: Entfernen geht");
-    put(game, L"sttafix-backup\\StarshipTroopers.exe", "1.1 exe");
-    check(!core_undo_leads_to_nvidia(game), "Sicherung der Exe ist 1.1: abgelehnt");
-    put(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe");
-    check(core_undo_leads_to_nvidia(game), "Sicherung der Exe ist Nvidia: Entfernen geht");
-    put(game, L"sttafix-backup\\D3D.dll", "1.0 d3d");
-    check(!core_undo_leads_to_nvidia(game), "Sicherung der D3D.dll ist 1.0: abgelehnt");
-    join(p, game, L"sttafix-backup\\D3D.dll");
-    DeleteFileW(p);
-    join(p, game, L"sttafix-backup\\StarshipTroopers.exe");
-    DeleteFileW(p);
-    join(p, game, BACKUP_DIR);
-    RemoveDirectoryW(p);
-
-    /* core_detect: nur der Nvidia-Stand */
-    check(core_detect(game) == 0, "Nvidia-Stand erkannt");
-    put(game, L"D3D.dll", "fremd");
-    check(core_detect(game) == 2, "fremde D3D.dll abgelehnt");
-    put(game, L"D3D.dll", "nv d3d");
-    put(game, L"StarshipTroopers.exe", "1.1 exe");
-    check(core_detect(game) == 2, "Exe 1.1 abgelehnt");
-
-    join(p, game, L"StarshipTroopers.exe");
-    DeleteFileW(p);
-    join(p, game, L"D3D.dll");
-    DeleteFileW(p);
-    join(p, game, L"fmod.dll");
-    DeleteFileW(p);
-    RemoveDirectoryW(game);
-
-    { /* UI-Skalierung (#3313): ui_game_mode */
-        static const DWORD list[] = {1280u << 16 | 720, 1920u << 16 | 1080, 2560u << 16 | 1440, 3840u << 16 | 2160};
-        check(ui_game_mode(2560, 1440, 0, list, 4) == (1280u << 16 | 720), "auto 2560x1440 -> 1280x720 (2x)");
-        check(ui_game_mode(3840, 2160, 0, list, 4) == (1280u << 16 | 720), "auto 3840x2160 -> 1280x720 (3x)");
-        check(ui_game_mode(1920, 1080, 0, list, 4) == (1920u << 16 | 1080), "auto 1920x1080 -> 1x");
-        check(ui_game_mode(1024, 768, 0, list, 4) == (1024u << 16 | 768), "auto 1024x768 -> Fenstergröße");
-        check(ui_game_mode(2560, 1440, 1, list, 4) == (2560u << 16 | 1440), "fest 1");
-        check(ui_game_mode(3840, 2160, 2, list, 4) == (1920u << 16 | 1080), "fest 2 (1920x1080)");
-        /* #3787, #4022: 3440x1440 (21:9): der Modus Fenster / Faktor selbst, die Modusliste des Monitors zählt nicht */
-        check(ui_game_mode(3440, 1440, 2, list, 4) == (1720u << 16 | 720), "3440x1440 fest 2 -> 1720x720");
-        check(ui_game_mode(3440, 1440, 0, list, 4) == (1720u << 16 | 720), "3440x1440 auto -> 1720x720");
-        check(ui_game_mode(3440, 1440, 1, list, 4) == (3440u << 16 | 1440), "3440x1440 fest 1 -> Fenstergröße");
-        check(ui_game_mode(3440, 1440, 3, list, 4) == (1146u << 16 | 480),
-              "3440x1440 fest 3 -> 1146x480 (füllt, kein 3:2)");
-        check(ui_game_mode(1920, 1080, 2, list, 4) == (960u << 16 | 540), "1920x1080 fest 2 -> 960x540");
-        check(ui_game_mode(1920, 1080, 3, list, 4) == (960u << 16 | 540), "1920x1080 fest 3: 640x360 zu klein -> 2x");
-        check(ui_game_mode(1280, 720, 2, list, 4) == (1280u << 16 | 720), "1280x720 fest 2: 640x360 zu klein -> 1x");
-        check(ui_game_mode(2560, 1440, 2, list, 4) == (1280u << 16 | 720), "2560x1440 fest 2 unverändert");
-        check(ui_game_mode(3840, 2160, 3, list, 4) == (1280u << 16 | 720), "3840x2160 fest 3 unverändert");
-        /* #4022: im Spiel gewählter Modus Fenster / k bleibt im Launcher erhalten */
-        check(ui_scale_from_game(3440u << 16 | 1440, 1146u << 16 | 480, 2) == 3,
-              "im Spiel 1146x480 gewählt -> 3x statt 2x");
-        check(ui_scale_from_game(3440u << 16 | 1440, 1720u << 16 | 720, 3) == 2,
-              "im Spiel 1720x720 gewählt -> 2x statt 3x");
-        check(ui_scale_from_game(3440u << 16 | 1440, 3440u << 16 | 1440, 0) == 1,
-              "im Spiel Fenstergröße gewählt -> 1x statt Auto");
-        check(ui_scale_from_game(3440u << 16 | 1440, 1720u << 16 | 720, 0) == 0, "passt schon zu Auto: bleibt Auto");
-        check(ui_scale_from_game(3440u << 16 | 1440, 1000u << 16 | 700, 2) == 2,
-              "kein Faktor passt: Einstellung bleibt");
-    }
+    test_fresh(game);
+    test_missing_data(game);
+    test_update_from_hooks(game);
+    test_over_community_patch(game);
+    test_virtual_store(game, vs_root);
 
     if (failures) return 1;
     printf("patchcore ok\n");

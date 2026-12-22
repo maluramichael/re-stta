@@ -112,6 +112,13 @@ endif()
 
 # Tests: eigener Runner, keine externen Pakete.
 add_executable(restta_tests ${_restta_test_src})
+# Installer der Engine (#5470): src/setup/test_patchcore.c läuft auch als Fall von restta_tests
+# (tests/app/test_installer.cpp), damit progress/features.txt ihn zählt.
+if(WIN32)
+  target_sources(restta_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/setup/test_patchcore.c)
+  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../src/setup/test_patchcore.c
+    PROPERTIES COMPILE_DEFINITIONS "main=patchcore_selftest")
+endif()
 target_include_directories(restta_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_link_libraries(restta_tests PRIVATE restta_core)
 if(WIN32)

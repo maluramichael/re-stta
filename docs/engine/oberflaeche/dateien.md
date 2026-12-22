@@ -42,7 +42,7 @@ Nachbarn (eigene Spezifikationen, hier nur Schnittstelle):
 | Welt, Kamera, Einheiten | HUD-Daten (Auswahl, Befehle, Gesundheit), Weltkoordinaten zu Bildschirm | `command_buttons_update_4a98f0`, `screen_ray_dir_481330` |
 | Objekt- und Nachrichtensystem | wird im Neubau nicht nachgebildet, die Oberfläche bekommt eigene Ereignisse | `docs/frame.md` |
 
-Nicht übernommen wird `interface/textures/tcache/*.txf` und die übrigen `tcache`-Ordner: Das Spiel legt sie selbst an (`docs/installer.md`: nach Deinstallation bleiben nur `btlog.log` und `tcache\*.txf` zurück). Die Engine liest nur die `.ppm`.
+Nicht übernommen wird `interface/textures/tcache/*.txf` und die übrigen `tcache`-Ordner: Das Spiel legt sie selbst an (`docs/archiv/installer-hook-nachbau.md`: nach Deinstallation bleiben nur `btlog.log` und `tcache\*.txf` zurück). Die Engine liest nur die `.ppm`.
 
 ## 2. Dateien der Installation und Formate
 

@@ -5,7 +5,7 @@
 param(
     [Parameter(Mandatory)] [string] $Name,
     [string] $Dir = 'D:\Games\stta\restta',
-    [string] $Launcher = 'stta.exe',  # nach dem Setup (docs/installer.md): StarshipTroopers.exe, das Spiel läuft dann als StarshipTroopers.orig.exe
+    [string] $Launcher = 'stta.exe',  # nach dem Setup (docs/archiv/installer-hook-nachbau.md): StarshipTroopers.exe, das Spiel läuft dann als StarshipTroopers.orig.exe
     [string] $Shots = '10',
     [string] $GameArgs = 'nomovies',
     [string] $Off = '',

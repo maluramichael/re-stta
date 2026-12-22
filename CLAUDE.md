@@ -2,9 +2,9 @@
 
 Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
 
-Produkt wird die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup liefert bis zur Umstellung noch den Nachbau.
+Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup auf `master` installiert die Engine (RST-5470); veröffentlicht sind bisher nur Setups mit dem Nachbau (bis 0.3.4).
 
-**Release-Sperre (RST-5469):** Sobald das Setup auf `master` die Engine liefert (RST-5470), gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Teilt sich RST-5472 (Spiellücken) weiter auf, wartet RST-5473 zuerst auf dessen Teilkarten (`kombinat warten`).
+**Release-Sperre (RST-5469):** Das Setup auf `master` liefert die Engine, darum gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Teilt sich RST-5472 (Spiellücken) weiter auf, wartet RST-5473 zuerst auf dessen Teilkarten (`kombinat warten`).
 
 ## Stände
 
@@ -55,7 +55,7 @@ pwsh tools/run.ps1 -Name <name> -Focus ...                # nur für Klicktests 
 pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nachbauten aus
 ```
 
-Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, Payload und Tests in `docs/installer.md`). Nur an Kopien testen (`D:/Games/stta/restta-inst11`), nie an `fresh10`/`fresh11` oder Ordnern der Community-Patch-Arbeit.
+Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, installiert die Engine; Payload und Tests in `docs/installer.md`). Nur an Kopien testen (`D:/Games/stta/restta-inst11`), nie an `fresh10`/`fresh11` oder Ordnern der Community-Patch-Arbeit.
 
 - Testordner `D:/Games/stta/restta`: Kopie von `nvidia-dgv` (Nvidia-Stand mit dgVoodoo im Fenster) ohne die `dinput.dll` des Community-Patches. Andere Ordner unter `D:/Games/stta` gehören der Community-Patch-Arbeit, nicht anfassen.
 - ISO nur für die Gegenprobe (`-Off`, `-Original`) nötig, der Nachbau startet seit #3247 ohne CD (CD-Prüfung `0x4012b0`): `Mount-DiskImage D:/development/projects/re/stta-community-patch/work/src/troopers.iso`. Registry-Werte sind gesetzt (stta-community-patch/tools/set-registry.ps1, nur lesen und nutzen).

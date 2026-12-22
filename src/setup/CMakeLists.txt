@@ -1,6 +1,6 @@
-# restta-setup.exe: Setup und Launcher (docs/installer.md). C ohne C-Laufzeit wie im Community-Patch 0.2.0,
-# damit das Setup unter XP startet (die re-stta-Dateien laufen dort seit #3248, tools/xp_check.py prüft das).
-set(RESTTA_VERSION "dev" CACHE STRING "Versionsnummer in Setup, Launcher und Apps-Eintrag")
+# restta-setup.exe: Setup und Deinstallation (docs/installer.md). C ohne C-Laufzeit wie im Community-Patch 0.2.0,
+# damit das Setup unter XP startet (die Engine läuft dort auch, tools/xp_check.py prüft das).
+set(RESTTA_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag")
 # Payload als RCDATA ab ID 2000. Name = Dateiname im Spielordner, payload.h ordnet Namen zu.
 set(payload_h "/* Erzeugt von src/setup/CMakeLists.txt */\nstatic const struct { const wchar_t *name; int id; } payload[] = {\n")
 set(payload_rc "")
@@ -10,24 +10,15 @@ macro(payload_add name src)
     string(APPEND payload_rc "${id} RCDATA \"${src}\"\n")
     math(EXPR id "${id} + 1")
 endmacro()
-payload_add("StarshipTroopers.exe" "$<TARGET_FILE:stta>")
-payload_add("stta-re.dll" "$<TARGET_FILE:stta_re>")
-payload_add("D3D.dll" "$<TARGET_FILE:d3d>")
+# Die Engine liegt zweimal im Spielordner, aber nur einmal im Setup: restta.exe (die startet der Launcher) und
+# StarshipTroopers.exe (alte Verknüpfungen der CD-Installation starten damit die Engine).
+payload_add("restta.exe" "$<TARGET_FILE:restta>")
+math(EXPR engine_id "${id} - 1")
+string(APPEND payload_h "    { L\"StarshipTroopers.exe\", ${engine_id} },\n")
+payload_add("restta-launcher.exe" "$<TARGET_FILE:restta-launcher>")
 # Lizenz und NOTICE liegen jedem Installationsordner bei (Apache-2.0, Abschnitt 4).
 payload_add("re-stta-LICENSE.txt" "${PROJECT_SOURCE_DIR}/LICENSE")
 payload_add("re-stta-NOTICE.txt" "${PROJECT_SOURCE_DIR}/NOTICE")
-# dgVoodoo2 für Windows 7 und neuer (setup.c: is_win7). Laut Readme von dgVoodoo 2.87.6 ("Redistribution rights")
-# darf ein Spiel oder Mod einzelne, unveränderte Komponenten mitliefern: DDraw.dll und D3DImm.dll aus MS/x86 des
-# Original-Zips, dazu unsere eigene dgVoodoo.conf. Die DLLs liegen nicht im Repo.
-set(RESTTA_SETUP_DGVOODOO "D:/development/projects/re/stta-community-patch/work/dgvoodoo/zip/MS/x86" CACHE PATH
-    "MS/x86 aus dgVoodoo2_87_6.zip (DDraw.dll, D3DImm.dll, unverändert), nur lesen")
-if(EXISTS "${RESTTA_SETUP_DGVOODOO}/DDraw.dll" AND EXISTS "${RESTTA_SETUP_DGVOODOO}/D3DImm.dll")
-    payload_add("DDraw.dll" "${RESTTA_SETUP_DGVOODOO}/DDraw.dll")
-    payload_add("D3DImm.dll" "${RESTTA_SETUP_DGVOODOO}/D3DImm.dll")
-    payload_add("dgVoodoo.conf" "${CMAKE_CURRENT_SOURCE_DIR}/dgVoodoo.conf")
-else()
-    message(WARNING "dgVoodoo fehlt in ${RESTTA_SETUP_DGVOODOO}: Setup ohne Wrapper, unter Windows 10/11 startet das Spiel dann nicht")
-endif()
 string(APPEND payload_h "};\n")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/payload.h" "${payload_h}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc" CONTENT "${payload_rc}")
@@ -41,7 +32,7 @@ function(restta_xp target entry subsystem)
 endfunction()
 
 add_executable(restta_setup WIN32 setup.c setup.rc "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
-add_dependencies(restta_setup stta stta_re d3d)
+add_dependencies(restta_setup restta restta-launcher)
 set_target_properties(restta_setup PROPERTIES OUTPUT_NAME restta-setup)
 target_include_directories(restta_setup PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(restta_setup PRIVATE RESTTA_VERSION="${RESTTA_VERSION}")

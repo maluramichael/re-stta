@@ -46,6 +46,12 @@ struct SaveRoot {
 SaveRoot choose_save_root(const std::string& game_dir, const std::string& user_dir, const std::string& settings_dir,
                           const std::function<bool(const std::string&)>& writable);
 const char* save_place_name(SavePlace place);
+// Spielstände des Hook-Nachbaus (#5470): Unter Program Files schrieb er sie in den VirtualStore
+// (local_app_data + "/VirtualStore/" + Spielordner ohne Laufwerk), den die Engine mit ihrem Manifest nicht sieht.
+// Kopiert dessen platoons/ einmalig nach user_dir, nur solange dort kein platoons/ liegt (Gelöschtes kommt so nicht
+// wieder). Rückgabe: Zahl der kopierten Dateien.
+int take_virtual_store_saves(const std::string& game_dir, const std::string& local_app_data,
+                             const std::string& user_dir);
 // Dateiname für write_platoon: ein Name ohne Ordner ("training.plt", "sg3.plt"), keine Trenner, kein "..", nicht leer.
 bool valid_platoon_file_name(std::string_view name);
 

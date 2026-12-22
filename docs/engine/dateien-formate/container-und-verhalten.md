@@ -66,7 +66,7 @@ Aufrufer übergeben `Export/Pows/<name>.pow`; der Lader zerlegt den Pfad (`_spli
 | `BTS\SPPD\v1.00.000\Display\General` | `Driver` | REG_SZ (GUID) | `registry_driver_guid_read_5318b0` | `text_53.cpp`, Strings `0x5ac450`, `0x5ac474`, `0x5ac46c` |
 | `BTS\SPPD\v1.00.000\Display\<Treiber-GUID>\Preferences` | `Full Screen`, `Width`, `Height`, `BPP`, `TBPP`, `Z Depth`, `Palette`, `AutoMipMap` (DWORD), `DirectDraw`, `D3D Driver` (GUID-Text) | | D3D.dll, `src/d3d/game/d3d_04.cpp` (Strings `0x10027c5c` ...) | |
 
-Alle Schlüssel werden mit `RegCreateKeyExA` und Zugriff `0x2001f` (Lesen und Schreiben) geöffnet, also angelegt, falls sie fehlen. Unter Windows ab Vista landen die Werte eines Spielers ohne Adminrechte im VirtualStore (`HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE\[WOW6432Node\]BTS\...`, so liest sie auch `bts_read` in `src/setup/setup.c`). Der Starter des Nachbaus speichert eigene Werte unter `HKCU\Software\re-stta` (`NoMovies`, `docs/installer.md`).
+Alle Schlüssel werden mit `RegCreateKeyExA` und Zugriff `0x2001f` (Lesen und Schreiben) geöffnet, also angelegt, falls sie fehlen. Unter Windows ab Vista landen die Werte eines Spielers ohne Adminrechte im VirtualStore (`HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE\[WOW6432Node\]BTS\...`, so liest sie auch `bts_read` in `src/setup/setup.c`). Der Starter des Nachbaus speichert eigene Werte unter `HKCU\Software\re-stta` (`NoMovies`, `docs/archiv/installer-hook-nachbau.md`).
 
 #### Optionsstruktur (0x3c Byte, Global `0x5b18b0`, `options_get` `0x402fd0`)
 

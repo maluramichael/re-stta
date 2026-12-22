@@ -1,10 +1,10 @@
-// Dialoge von restta-setup.exe (Setup und Launcher, aus stta-community-patch 0.2.0). Payload kommt aus payload.rc,
+// Dialog von restta-setup.exe (aus stta-community-patch 0.2.0). Payload kommt aus payload.rc,
 // das CMake erzeugt.
 #include <windows.h>
 #include "setup_ids.h"
 
 1 RT_MANIFEST "setup.manifest"
-// Eigenes Icon (#3310, tools/make-icon.ps1): Launcher, Setup, Verknuepfung und Apps-Eintrag
+// Eigenes Icon (#3310, tools/make-icon.ps1): Setup und Deinstallation
 1 ICON "restta.ico"
 
 IDD_SETUP DIALOGEX 0, 0, 300, 206
@@ -21,29 +21,4 @@ BEGIN
     PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 12, 184, 64, 16
     DEFPUSHBUTTON   "Install", IDOK, 160, 184, 64, 16
     PUSHBUTTON      "Close", IDCANCEL, 228, 184, 60, 16
-END
-
-IDD_LAUNCHER DIALOGEX 0, 0, 300, 216
-STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
-CAPTION "Starship Troopers Launcher"
-FONT 9, "Segoe UI", 400, 0, 1
-BEGIN
-    GROUPBOX        "Display", -1, 12, 52, 276, 78
-    LTEXT           "Resolution", -1, 22, 68, 60, 10
-    COMBOBOX        IDC_RES, 90, 66, 90, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Colors", -1, 190, 68, 30, 10
-    COMBOBOX        IDC_BPP, 222, 66, 56, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "Mode", -1, 22, 90, 60, 10
-    COMBOBOX        IDC_DISPMODE, 90, 88, 90, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "UI scale", -1, 190, 90, 30, 10
-    COMBOBOX        IDC_UISCALE, 222, 88, 56, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "Borders", -1, 22, 110, 60, 10
-    COMBOBOX        IDC_BORDERS, 90, 108, 90, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    GROUPBOX        "Game", -1, 12, 136, 276, 50
-    LTEXT           "Language", -1, 22, 152, 60, 10
-    COMBOBOX        IDC_LANG, 90, 150, 90, 80, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Skip intro movies", IDC_NOMOVIES, 22, 170, 200, 12
-    PUSHBUTTON      "Uninstall re-stta...", IDC_UNINSTALL, 12, 194, 72, 16
-    DEFPUSHBUTTON   "Play", IDOK, 160, 192, 72, 20
-    PUSHBUTTON      "Exit", IDCANCEL, 236, 194, 52, 16
 END

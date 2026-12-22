@@ -1,4 +1,5 @@
-/* Windows XP für stta.exe, stta-re.dll und D3D.dll (#3248, docs/installer.md, Abschnitt Windows XP).
+/* Windows XP für stta.exe, stta-re.dll und D3D.dll (#3248).
+ * Beschrieben in docs/archiv/installer-hook-nachbau.md, Abschnitt Windows XP.
  *
  * Die statische C-Laufzeit von VS 2022 importiert zehn Funktionen, die es erst ab Vista gibt (gemessen mit
  * tools/xp_check.py gegen die Exporte von XP SP3). xp_imp.asm legt für jede den Importzeiger

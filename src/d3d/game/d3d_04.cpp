@@ -672,10 +672,10 @@ bool mode_listed(void* ctx, uint32_t width, uint32_t height, uint32_t bpp) {
     return false;
 }
 
-// DirectDraw-Wrapper im Spielordner (dgVoodoo2, vom Setup ab Windows 7 mitgeliefert, docs/installer.md)? Dann skaliert
-// der Wrapper das Bild selbst (ScalingMode stretched_ar). Der eigene Rand käme dazu: dgVoodoo sähe einen Modus in
-// Desktop-Größe und stauchte das schon gerahmte Bild noch einmal (Build-Rechner, 3.12.2026, Launcher mit "Full
-// screen").
+// DirectDraw-Wrapper im Spielordner (dgVoodoo2, vom Setup ab Windows 7 mitgeliefert,
+// docs/archiv/installer-hook-nachbau.md)? Dann skaliert der Wrapper das Bild selbst (ScalingMode stretched_ar). Der
+// eigene Rand käme dazu: dgVoodoo sähe einen Modus in Desktop-Größe und stauchte das schon gerahmte Bild noch einmal
+// (Build-Rechner, 3.12.2026, Launcher mit "Full screen").
 bool ddraw_wrapper() {
     static int wrapper = -1;
     if (wrapper < 0) {

@@ -86,7 +86,7 @@ install(CODE "if(NOT EXISTS \"${STTA_GAME_DIR}/D3D_orig.dll\")
 endif()")
 install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")
 
-# Setup und Launcher für Spieler (docs/installer.md), bettet stta.exe, stta-re.dll und D3D.dll ein.
+# Setup für Spieler (docs/installer.md), bettet Engine und Launcher ein.
 add_subdirectory(src/setup)
 # Optionaler lokaler Schritt nach jeder Installation (nicht eingecheckt), etwa eine eigene Spielfassung nachziehen.
 if(EXISTS "${CMAKE_SOURCE_DIR}/.local/update-play.ps1")

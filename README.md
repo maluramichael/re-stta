@@ -49,8 +49,8 @@ To play:
 To build (not possible on XP itself):
 
 - Windows 10 or 11 with Visual Studio 2022 (desktop C++ with MASM), CMake 3.24 or newer, PowerShell 7, Git and Python 3.
-- `pwsh -File tools/build-setup.ps1` builds everything and `restta-setup.exe`. CMake fetches [anvil](https://github.com/maluramichael/anvil); the script takes dgVoodoo2 from its release.
-- `python -I tools/xp_check.py --skip DDraw.dll,D3DImm.dll build/src/setup/Release/restta-setup.exe` checks that every program in the setup loads on XP SP3.
+- `pwsh -File tools/build-setup.ps1` builds everything and `restta-setup.exe`. CMake fetches [anvil](https://github.com/maluramichael/anvil). The setup built from `master` installs the own engine; the released 0.3.x setups described here install the hook rebuild.
+- `python -I tools/xp_check.py build/src/setup/Release/restta-setup.exe` checks that every program in the setup loads on XP SP3.
 
 ## Install
 
@@ -104,7 +104,7 @@ How the engine is put together: [`docs/architecture.md`](docs/architecture.md).
 
 - `engine/`: the engine rewrite (`restta`), its tests and tools. Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 - `src/launcher`: `stta.exe`, starts the game and injects the rebuild.
-- `src/setup`: `restta-setup.exe`, setup and launcher for players (`docs/installer.md`).
+- `src/setup`: `restta-setup.exe`, setup and uninstaller for players (`docs/installer.md`).
 - `src/re`: `stta-re.dll`, the rebuilt functions (`src/re/game/<subsystem>.cpp`), each marked with its original address.
 - `src/d3d`: own `D3D.dll`, forwards to the original renderer until its exports are rebuilt.
 - `ghidra/`: scripts that rebuild the Ghidra project reproducibly and import and export symbols.

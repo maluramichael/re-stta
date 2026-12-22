@@ -673,6 +673,11 @@ void Engine::set_save_root() {
     }
     const SaveRoot root = choose_save_root(game_dir_, platform::user_config_dir(), settings_dir, config::dir_writable);
     front_end_.set_save_root(root);
+    if (root.place == SavePlace::UserDir) {
+        const char* local = std::getenv("LOCALAPPDATA");
+        const int n = take_virtual_store_saves(game_dir_, local ? local : "", root.dir);
+        if (n > 0) log::info("Spielstände: %d aus dem VirtualStore übernommen", n);
+    }
     if (root.place != SavePlace::GameDir) {
         files_ = files::FileSystem(root.dir);
         files_.add_root(game_dir_);

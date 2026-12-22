@@ -3,6 +3,7 @@
 
 #include "app/flow_host.h"
 #include "core/log.h"
+#include "platform/platform.h"
 
 #include <algorithm>
 
@@ -174,6 +175,23 @@ const char* save_place_name(SavePlace place) {
             return "Benutzerordner";
     }
     return "?";
+}
+
+int take_virtual_store_saves(const std::string& game_dir, const std::string& local_app_data,
+                             const std::string& user_dir) {
+    if (local_app_data.empty() || user_dir.empty() || game_dir.size() < 4 || game_dir[1] != ':') return 0;
+    const files::FileSystem from(local_app_data + "/VirtualStore/" + game_dir.substr(3));
+    files::FileSystem to(user_dir);
+    if (to.is_dir("platoons")) return 0;
+    const std::vector<std::string> names = from.list("platoons");
+    if (names.empty() || !platform::make_dir(user_dir)) return 0;
+    int copied = 0;
+    for (const std::string& name : names) {
+        const std::string path = "platoons/" + name;
+        const auto bytes = from.read_all(path);
+        if (bytes && to.write_all(path, *bytes)) ++copied;
+    }
+    return copied;
 }
 
 bool valid_platoon_file_name(std::string_view name) {
