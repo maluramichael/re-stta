@@ -5,6 +5,7 @@
 #include "video/avi.h"
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -461,7 +462,7 @@ TEST("video: AVI kaputt liefert Fehlertexte") {
     for (const char* name : {"avih", "strh", "movi", "hdrl"}) {
         auto bytes = good;
         for (size_t i = 0; i + 4 <= bytes.size(); ++i) {
-            if (bytes[i] == name[0] && bytes[i + 1] == name[1] && bytes[i + 2] == name[2] && bytes[i + 3] == name[3]) {
+            if (std::memcmp(&bytes[i], name, 4) == 0) {
                 bytes[i] = 'x';
             }
         }

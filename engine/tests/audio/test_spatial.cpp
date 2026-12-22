@@ -24,7 +24,8 @@ TEST("audio: Rolloff 4 halbiert bei 1,25 mal Mindestabstand (Annahme bis T12)") 
     CHECK_NEAR(distance_gain(12.5f, 10.0f), 0.5, 1e-6);
     CHECK_NEAR(distance_gain(20.0f, 10.0f), 10.0 / 50.0, 1e-6);
     float last = 1.0f;
-    for (float d = 10.0f; d < 3000.0f; d += 7.0f) {
+    for (int step = 10; step < 3000; step += 7) {
+        const float d = static_cast<float>(step);
         const float g = distance_gain(d, 10.0f);
         CHECK(g <= last);
         CHECK(g > 0.0f);

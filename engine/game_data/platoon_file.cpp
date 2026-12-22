@@ -182,7 +182,7 @@ std::optional<std::array<uint8_t, 16>> parse_uuid(std::string_view text) {
     // Form wie UuidFromStringA (rpcrt4): 8-4-4-4-12 Hexziffern, genau 36 Zeichen, ohne Klammern (Differenztest unter
     // Windows in tests/game_data/test_platoon_file.cpp).
     if (text.size() != 36) return std::nullopt;
-    uint8_t nibbles[32];
+    uint8_t nibbles[32]{};
     int n = 0;
     for (size_t i = 0; i < text.size(); ++i) {
         if (i == 8 || i == 13 || i == 18 || i == 23) {

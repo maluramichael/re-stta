@@ -40,7 +40,7 @@ namespace restta::audio {
 #pragma warning(disable : 4324)
 #endif
 template <typename T, uint32_t N>
-class SpscQueue {
+class SpscQueue {  // NOLINT(clang-analyzer-optin.performance.Padding): Schreiber und Leser in eigenen Cache-Zeilen
     static_assert(N >= 2 && (N & (N - 1)) == 0, "N muss eine Zweierpotenz sein");
     static_assert(std::atomic<uint32_t>::is_always_lock_free, "Ringpuffer braucht sperrfreie Atomics");
 

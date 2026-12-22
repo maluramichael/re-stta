@@ -101,6 +101,7 @@ Instance make_instance(uint32_t model, vec3 at, float yaw = 0.0f, float scale = 
 void add_colours(Instance& inst, const Model& m, uint32_t base) {
     for (const ModelPart& p : m.parts) {
         std::vector<uint32_t> c;
+        c.reserve(p.vertices.size());
         for (size_t i = 0; i < p.vertices.size(); ++i) c.push_back(base + static_cast<uint32_t>(i));
         inst.colours.push_back(c);
     }

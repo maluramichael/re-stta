@@ -77,7 +77,7 @@ enum class StopStep : uint8_t {
 };
 inline constexpr int kStopStepCount = 4;
 
-struct StartStepInfo {
+struct StartStepInfo {  // NOLINT(clang-analyzer-optin.performance.Padding): Reihenfolge wie die Tabelle
     StartStep step;
     const char* name;     // für das Log
     const char* marker;   // Logmarke nach dem Schritt (start-schleife.md 3.2), nullptr = keine

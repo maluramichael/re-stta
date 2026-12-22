@@ -1,6 +1,7 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace restta::audio {
@@ -17,7 +18,7 @@ float unit(float v) {  // 0..1, NaN wird 0 (wie die Lautstärke-Setzer des Origi
 }
 
 int32_t to_q15(float g) {
-    return static_cast<int32_t>(unit(g) * static_cast<float>(kGainOne) + 0.5f);
+    return static_cast<int32_t>(std::lround(unit(g) * static_cast<float>(kGainOne)));
 }
 
 // Lineare Interpolation in Ganzzahlen: w ist der Bruchteil in Q15 (0..32767). (b - a) * w passt in int32

@@ -352,7 +352,7 @@ TEST("audio: Mischer positionierte Stimme und Mono-Ausgabe") {
 }
 
 TEST("audio: Mischer ist deterministisch") {
-    auto run = [](std::vector<int> blocks) {
+    auto run = [](const std::vector<int>& blocks) {
         Mixer m;
         VoiceStart s;
         s.pcm = make_pcm(22050, 1, sine(5000, 300.0, 22050.0, 9000.0));

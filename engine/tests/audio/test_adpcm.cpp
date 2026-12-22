@@ -64,6 +64,7 @@ std::vector<uint8_t> encode_block(const int16_t* x, int frames, int channels, in
                                   std::vector<int16_t>& recon) {
     std::vector<uint8_t> b;
     EncState st[2];
+    b.reserve(static_cast<size_t>(channels) * 8);
     for (int ch = 0; ch < channels; ++ch) b.push_back(static_cast<uint8_t>(pred));
     for (int ch = 0; ch < channels; ++ch) put16(b, delta0);
     for (int ch = 0; ch < channels; ++ch) put16(b, x[channels + ch]);  // Sample 1 = Frame 1
