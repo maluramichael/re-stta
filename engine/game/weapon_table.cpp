@@ -41,6 +41,7 @@
 //   Klasse 0xac (Plasma-Bug-Waffe, Typ 153), Rückruf 0x45c490: kein Fall für 0x23b (geht an den Grundhandler
 //     0x538140), also kein Schaden und kein attack_check_flags_42d650; 0x23c (aus 0x21b des Bugs, Animationsereignis 4
 //     auf der Spur "attack", entry_98_message_448e60) legt Typ 0x4c an der Stelle "w" mit deren Richtung an.
+//   Seit #3858 die Waffen der Bugs 0xa5, 0xa9, 0xaa und 0xdb: siehe die Einträge in kClasses.
 //
 // Felder ohne Eintrag in einer Klasse (Melee: kein Mindestabstand) sind 0.
 #include "game/weapon_table.h"
@@ -52,7 +53,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 16> kClasses = {{
+constexpr std::array<WeaponClassEntry, 20> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -113,6 +114,17 @@ constexpr std::array<WeaponClassEntry, 16> kClasses = {{
     // Plasma: eine Kugel je Angriffsanimation (bug_timing). Kein Kegel, kein Wurf. Mindestabstand nicht aus der Waffe,
     // sondern aus der Bug-Klasse (0x448e60 Nachricht 0x31c, 0x55c3ec = 10).
     {0xac, 0x45c490, FireKind::Plasma, CooldownRule::None, kPlasmaMinRange, 0x55c3ec, -2.0f, 0, false, true, -1.0f, 0},
+    // Seit #3858 die übrigen Waffen der Bugs. Keine ruft attack_check_flags_42d650: kein Wurf (100 = trifft immer).
+    // Larve (Typ 163): 0x23f prüft RANGE und den Kegel (FCOMP double 0x55c690), 0x23b spuckt (kPhlegmFlightSeconds).
+    {0xa5, 0x461110, FireKind::Phlegm, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
+    // Cherrybomber (Typ 152): Gaswolke, siehe kBugGasClass.
+    {kBugGasClass, 0x45c2c0, FireKind::Flame, CooldownRule::Never, 0.0f, 0, -2.0f, 0, false, true, 100.0f, 0},
+    // Consort (Typ 154): 0x23f prüft RANGE und den Kegel (FCOMP double 0x55c690), der Blitz steht während der
+    // Angriffsanimation. ABWEICHUNG: hier ohne Animationstakt, solange das Ziel in Reichweite ist.
+    {0xaa, 0x45cdd0, FireKind::Spark, CooldownRule::Never, 0.0f, 0, 0.98481f, 0x55c690, true, false, 100.0f, 0},
+    // Brain Bug (Typ 182): 0x23f prüft nur den Abstand, 0x23b ruft fn_4a5280 einmal (Richtung mit z = 0.3). Den Takt
+    // gibt im Original der Energievorrat des Brain Bugs (+0x200), nicht gelesen. ABWEICHUNG: 1 / SPD.
+    {0xdb, 0x466ef0, FireKind::Psychic, CooldownRule::InverseSpd, 0.0f, 0, -2.0f, 0, false, true, 100.0f, 0},
     {0xd8, 0x46b9d0, FireKind::Capture, CooldownRule::InverseSpd, 3.0f, 0x46bcf0, kAimConeCos, 0x46bcf5, false, false,
      100.0f, 0x46bceb},
 }};
@@ -124,7 +136,7 @@ constexpr std::array<WeaponClassEntry, 16> kClasses = {{
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 
-constexpr std::array<WeaponConstant, 37> kConstants = {{
+constexpr std::array<WeaponConstant, 40> kConstants = {{
     {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},                     // ADD EAX,0x28 bei 0x42d750
     {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},                          // push 0x3f7c1c82
     {"kTankerFlameRangeFactor", 0x55c308, ConstantKind::F32, kTankerFlameRangeFactor},  // FMUL bei 0x46c31c
@@ -146,6 +158,9 @@ constexpr std::array<WeaponConstant, 37> kConstants = {{
     {"kBlastHeightOffset", 0x55c358, ConstantKind::F32, kBlastHeightOffset},               // 0x453ec0 Nachricht 0x213
     {"kNetArriveSq", 0x55c404, ConstantKind::F32, kNetArriveSq},                           // FCOMP bei 0x452cca
     {"kNetDecayFactor", 0x55c31c, ConstantKind::F32, kNetDecayFactor},                     // FMUL bei 0x452814
+    {"kBugGasRangeFactor", 0x55c3f4, ConstantKind::F32, kBugGasRangeFactor},               // FMUL bei 0x45c44f
+    {"kSparkSegment", 0x55c340, ConstantKind::F32, kSparkSegment},                         // line_subdivide_45c7b0
+    {"phlegm_rate", 0x55c6b0, ConstantKind::F32, 56.0},                                    // 0x460cb0
     {"kPlasmaMinRange", 0x55c3ec, ConstantKind::F32, kPlasmaMinRange},                     // 0x448e60 Nachricht 0x31c
     {"kPlasmaMaxRange", 0x55c4e4, ConstantKind::F32, kPlasmaMaxRange},                     // 0x448e60 Nachricht 0x31c
     {"kPlasmaCeiling", 0x55c484, ConstantKind::F32, kPlasmaCeiling},                       // FCOMP bei 0x456999

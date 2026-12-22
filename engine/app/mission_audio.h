@@ -100,6 +100,9 @@ struct RifleSounds {
 };
 const RifleSounds& rifle_sounds();
 inline constexpr int32_t kSmartRifleClass = 0xa0;
+// Explosion des Cherrybombers (Klasse 0xa8, entry_a8_message_45bb50): Ton 0x27f beim Anlegen.
+inline constexpr int32_t kExplosionClass = 0xa8;
+inline constexpr int kExplosionSound = 0x27f;
 inline constexpr int32_t kLightRifleClass = 0x9c;
 // Rufe der Soldaten (unit_voice_event_42c190 über sound_say_for_unit_4f53c0): Eintrag der Sprachgruppe des Gesichts.
 inline constexpr int kScreamEntry = 0x30;  // Fall 0x8000: 0x30 + rand() % 10 (Mscream1..10 bzw. Fscream)

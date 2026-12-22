@@ -143,6 +143,7 @@ WeaponState WeaponSystem::make_weapon(TypeId weapon, bool harness) const {
     // Bug-KI rechnet damit, wo sie anhält (approach_target_435c10 fragt die Klaue).
     w.range = c.kind == FireKind::Melee ? r.stats.size + r.stats.range : r.stats.range;
     if (c.class_id == kTankerFlameClass) w.range = r.stats.range * kTankerFlameRangeFactor;
+    if (c.class_id == kBugGasClass) w.range = r.stats.range * kBugGasRangeFactor;
     w.min_range = is_heavy_rocket_launcher(weapon) ? kHeavyRocketMinRange : c.min_range;
     const WeaponRuntime rt = make_runtime(weapon, harness);
     w.ammo = rt.ammo < 0.0f ? -1 : static_cast<int32_t>(std::ceil(rt.ammo));
@@ -181,7 +182,8 @@ WeaponRuntime WeaponSystem::make_runtime(TypeId weapon, bool harness) const {
     rt.since_shot = rt.interval;  // beim Anlegen (Nachricht 1) steht +0x08 auf dem Takt: sofort bereit
     rt.ammo_per_shot = r.stats.ammo;
     rt.ammo = -1.0f;
-    if (c.kind != FireKind::Melee && c.kind != FireKind::Spit && rt.class_id != kRevolverClass) {
+    if (c.kind != FireKind::Melee && c.kind != FireKind::Spit && c.kind != FireKind::Phlegm &&
+        rt.class_id != kRevolverClass) {
         // Munition als Kind der Waffe (Verweis mit Flag 0x40, uniman_create_unit_497420); Inhalt je Magazin = AMMO der
         // Munition (+0x98 des Munitionsobjekts), Zahl der Magazine NumClips bzw. NumHarnessClips der Waffe (vermutet:
         // entry_consume_dispatch_113_42e050 legt bei leerem Magazin das nächste an).
@@ -619,6 +621,41 @@ void WeaponSystem::on_pop_target_hit(EventQueue& events, Unit& target, UnitId sh
     }
 }
 
+void WeaponSystem::tick_bursts(UnitList& units, EventQueue& events, float dt, uint64_t tick) {
+    std::vector<UnitId> due;
+    std::erase_if(bursts_, [&](Burst& b) {
+        b.left -= dt;
+        if (b.left > 0.0f) return false;
+        due.push_back(b.bomber);
+        return true;
+    });
+    for (const UnitId id : due) {
+        Unit* bomber = units.find(id);
+        if (!bomber) continue;
+        const vec3 at = bomber->position;
+        bomber->flags |= UnitHidden;  // 0x360 ersetzt ihn durch die Explosion (0x114)
+        const float radius = attr_[static_cast<TypeId>(kBugExplosionType)].stats.range;
+        GameEvent e;
+        e.kind = EventKind::WeaponFired;
+        e.unit = id;
+        e.b = kBugExplosionType;
+        e.pos = at;
+        events.push(std::move(e));
+        projectiles_.add_visual({ShotVisualKind::Blast, at, {radius, 0.0f, 0.0f}, tick, kBlastTicks});
+        std::vector<UnitId> victims;
+        units.for_each([&](const Unit& v) {
+            if (v.alive() && !v.has(UnitHidden) && length(v.position - at) <= radius) victims.push_back(v.id);
+        });
+        for (const UnitId victim : victims) {
+            Unit* v = units.find(victim);
+            const float d = length(v->position - at);
+            const vec3 dir = d > 1e-6f ? (v->position - at) / d : vec3{0.0f, 0.0f, 1.0f};
+            projectiles_.apply_damage(units, events, static_cast<TypeId>(kBugExplosionType), id, at, *v, d, v->position,
+                                      dir, dt, tick);
+        }
+    }
+}
+
 void WeaponSystem::tick_pop_targets(UnitList& units, EventQueue& events, float dt, uint64_t tick) {
     events.read(event_cursor_, [&](const GameEvent& e) {
         if (e.kind == EventKind::ScriptSignal) {
@@ -641,6 +678,12 @@ void WeaponSystem::tick_pop_targets(UnitList& units, EventQueue& events, float d
                 projectiles_.clear_pickup(it->second);
                 pending_.erase(it);
             }
+            return;
+        }
+        if (e.kind == EventKind::UnitKilled && e.a == kCherrybomberType) {
+            if (rng_.next() % kBurstRoll < kBurstFrom) return;
+            if (const Unit* b = units.find(e.unit))
+                bursts_.push_back({b->id, clip_length(*b, "attack2", kBurstSeconds)});
             return;
         }
         if (e.kind != EventKind::UnitDamaged) return;
@@ -779,7 +822,8 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
         }
     }
 
-    if (c.kind == FireKind::Melee || c.kind == FireKind::Spit || c.kind == FireKind::Plasma) {
+    if (c.kind == FireKind::Melee || c.kind == FireKind::Spit || c.kind == FireKind::Plasma ||
+        c.kind == FireKind::Phlegm) {
         // 0x23f an die Waffe (approach_target_435c10), erst dann beginnt der Angriff; kein Wurf, keine Sichtprobe.
         // Klaue (0x45b800): SIZE der Klaue + RANGE der Klaue + SIZE des Ziels (Abstand der Lagen), Kegel gegen die
         // Richtung des Angreifers (nicht bei Rhino 0x16 und Ziel 0x41). Spucke (0x45d1f0): RANGE der Waffe, Kegel in
@@ -794,7 +838,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             const float reach = r.stats.size + r.stats.range + projectiles_.values_of(target).size;
             if (reach * reach < dot(d, d)) flags |= FireOutOfRange;
             if (u.type != 0x16 && target.type != 0x41 && dot(dir, facing) < c.cone_cos) flags |= FireNotAimed;
-        } else if (c.kind == FireKind::Spit) {
+        } else if (c.kind == FireKind::Spit || c.kind == FireKind::Phlegm) {
             if (r.stats.range * r.stats.range < dot(d, d)) flags |= FireOutOfRange;
             if (dir.x * facing.x + dir.y * facing.y < c.cone_cos) flags |= FireNotAimed;
         } else {
@@ -825,7 +869,8 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     flat = flat_len > 1e-6f ? flat / flat_len : vec3{};
     if (dot(flat, facing_of(u)) < c.cone_cos) flags |= FireNotAimed;
     if (rt.since_shot < rt.interval) flags |= FireCooldown;
-    if (sight_blocked(units, {from, to, u.id, target.id})) flags |= FireNoSight;
+    // Die Psychokinese prüft nur den Abstand (0x466ef0 Nachricht 0x23f), sie wirkt durch Wände.
+    if (c.kind != FireKind::Psychic && sight_blocked(units, {from, to, u.id, target.id})) flags |= FireNoSight;
     // Wurf in jedem Versuch: rand() % 100 + 1 > trunc(ACC) + 40 heißt verfehlt (ACC: Träger +0x78 oder fest).
     const float acc = c.fixed_accuracy >= 0.0f ? c.fixed_accuracy : projectiles_.values_of(u).accuracy;
     const int roll = rng_.next() % 100 + 1;
@@ -840,7 +885,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     const bool hit = flags == 0;
     // Munition: Strahl und Flamme je Sekunde (Bildzeit mal AMMO), sonst je Schuss AMMO; auch beim Fehlschuss.
     if (rt.ammo >= 0.0f) {
-        const bool continuous = c.kind == FireKind::Beam || c.kind == FireKind::Flame;
+        const bool continuous = c.kind == FireKind::Beam || c.kind == FireKind::Flame || c.kind == FireKind::Spark;
         const float use = continuous ? dt * rt.ammo_per_shot : rt.ammo_per_shot;
         rt.ammo = std::max(0.0f, rt.ammo + use);
     }
@@ -882,7 +927,10 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             // zum Ziel statt der Teilchen. Im Original fliegen sie bis RANGE und enden am ersten getroffenen Objekt
             // (ray_cast_bounds_4a5c00 bei 0x48f550; vermutlich auch an Einheiten, 0x549500 überspringt dort den Träger
             // über +0xc8). Gemessen wird zum Zielpunkt der Einheit statt zu ihrer Lage.
-            const float radius = rt.class_id == kTankerFlameClass ? kTankerFlameRadius : kFlameRadius;
+            // Die Gaswolke des Cherrybombers (kBugGasClass) ist dieselbe Teilchenart.
+            const float radius = rt.class_id == kTankerFlameClass ? kTankerFlameRadius
+                                 : rt.class_id == kBugGasClass    ? kBugGasRadius
+                                                                  : kFlameRadius;
             const vec3 line = to - from;
             units.for_each([&](Unit& v) {
                 if (!v.alive() || v.has(UnitHidden) || !units::hostile(u, v)) return;
@@ -893,6 +941,39 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
                     projectiles_.apply_damage(units, events, w.type, u.id, from, v, 0.0f, p, dir, dt, tick);
             });
             projectiles_.add_visual({ShotVisualKind::Beam, from, to, tick, 1});
+            break;
+        }
+        case FireKind::Spark: {
+            // Vereinfacht: das Ziel und bis zu drei weitere Einheiten, die dem ersten Knick des Blitzes am nächsten
+            // sind (nearest_unit_cb_45c700, jede Partei). ABWEICHUNG: ohne die weitere Verzweigung je Stück.
+            const vec3 knee = from + dir * std::min(kSparkSegment, dist);
+            const float reach = w.range - kSparkSegment;
+            std::vector<std::pair<float, UnitId>> near;
+            units.for_each([&](const Unit& v) {
+                if (v.id == u.id || v.id == target.id || !v.alive() || v.has(UnitHidden)) return;
+                const float d = length(aim_point(v) - knee);
+                if (d <= reach) near.emplace_back(d, v.id);
+            });
+            std::sort(near.begin(), near.end());
+            near.resize(std::min(near.size(), static_cast<size_t>(kSparkForks)));
+            near.insert(near.begin(), {0.0f, target.id});
+            for (const auto& [gap, id] : near) {
+                Unit* v = units.find(id);
+                const vec3 p = aim_point(*v);
+                projectiles_.apply_damage(units, events, w.type, u.id, from, *v, 0.0f, p, dir, dt, tick);
+                projectiles_.add_visual({ShotVisualKind::Beam, id == target.id ? from : knee, p, tick, 1});
+            }
+            break;
+        }
+        case FireKind::Psychic: {
+            // 0x466ef0 Nachricht 0x23b: Richtung waagerecht normiert, z = 0.3, Effekt am Ziel.
+            vec3 push{d.x, d.y, 0.0f};
+            const float len = length(push);
+            if (len > 1e-6f) push = push / len;
+            push.z = 0.3f;
+            projectiles_.apply_damage(units, events, w.type, u.id, from, target, 0.0f, to, push / length(push), dt,
+                                      tick);
+            projectiles_.add_visual({ShotVisualKind::Impact, to, to, tick, 15});
             break;
         }
         case FireKind::Bullet:
@@ -953,6 +1034,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
         case FireKind::Melee:
         case FireKind::Plasma:
         case FireKind::Spit:
+        case FireKind::Phlegm:
             break;
     }
 }
@@ -1002,6 +1084,11 @@ void WeaponSystem::start_swing(const Step& step, Unit& u, int slot, Unit& target
                 while (rng_.next() % kHopRollModulus != 1);
             }
         }
+    }
+    // Schleim der Larve: Der Treffer kommt erst nach dem Flug; bis dahin spuckt sie nicht neu.
+    if (weapon_class(rt.class_id).kind == FireKind::Phlegm) {
+        sw.next_hit += kPhlegmFlightSeconds;
+        sw.length = std::max(sw.length, sw.next_hit);
     }
     rt.interval = sw.length;
     rt.since_shot = 0.0f;
@@ -1078,6 +1165,15 @@ void WeaponSystem::swing_hit(const Step& step, Unit& u, int slot, Unit& target) 
         return;
     }
     ++counters_.hits;
+    if (c.kind == FireKind::Phlegm) {
+        const vec3 from = muzzle_of(u), to = aim_point(target);
+        const vec3 line = to - from;
+        const float far = length(line);
+        projectiles_.apply_damage(step.units, events, w.type, u.id, from, target, 0.0f, to,
+                                  far > 1e-6f ? line / far : vec3{}, step.dt, tick);
+        projectiles_.add_visual({ShotVisualKind::Tracer, from, to, tick, 6});
+        return;
+    }
     ++counters_.melee;
     const vec3 d = target.position - u.position;
     const float len = length(d);
@@ -1265,6 +1361,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     last_units_ = &units;
     last_tick_ = tick;
     const float dt = static_cast<float>(time.seconds_avg);
+    tick_bursts(units, events, dt, tick);
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units);
@@ -1378,6 +1475,7 @@ std::optional<float> WeaponSystem::dump_stock(UnitId id) const {
 void WeaponSystem::forget(UnitId id) {
     units_.erase(id);
     pops_.erase(id);
+    std::erase_if(bursts_, [id](const Burst& b) { return b.bomber == id; });
     dumps_.erase(id);
     projectiles_.forget(id);
     for (auto it = pending_.begin(); it != pending_.end();) it = it->second == id ? pending_.erase(it) : std::next(it);

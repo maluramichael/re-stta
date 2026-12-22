@@ -272,6 +272,10 @@ void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, si
     const auto types = game::units::type_table();
     if (e.b < 0 || e.b >= static_cast<int>(types.size())) return;
     const int32_t cls = types[static_cast<size_t>(e.b)].class_id;
+    if (cls == kExplosionClass) {
+        (void)cue_effect(Cue::Shot, kExplosionSound, e.pos);
+        return;
+    }
     if (cls != kSmartRifleClass && cls != kLightRifleClass) return;
     // Treffer: UnitDamaged desselben Schützen im selben Tick (Sofortschuss, game/weapons.cpp), vor seinem nächsten
     // Schuss.

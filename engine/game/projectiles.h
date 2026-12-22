@@ -148,7 +148,10 @@ struct CaptureState {
 };
 
 // Schussbild ohne Geschoss (Strahl, Leuchtspur, Mündungsfeuer), lebt life_ticks Ticks ab created_tick.
-enum class ShotVisualKind : uint8_t { Beam, Tracer, MuzzleFlash, Impact };
+// Blast: Explosion des Cherrybombers, to.x = Radius. ABWEICHUNG: Original Modell Export/Pows/cherry_exp.pow mit Spur
+// KABOOM, Effekt CherryBomberExpl und rotem Lichtpunkt (entry_a8_message_45bb50).
+enum class ShotVisualKind : uint8_t { Beam, Tracer, MuzzleFlash, Impact, Blast };
+inline constexpr uint32_t kBlastTicks = 24;
 struct ShotVisual {
     ShotVisualKind kind = ShotVisualKind::Tracer;
     vec3 from;
