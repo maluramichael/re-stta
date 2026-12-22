@@ -61,6 +61,23 @@ void billboard(render::SceneSink& sink, vec3 p_view, float size, render::Argb co
     sink.submit_polygon(render::PolyKind::Additive, v, tex);
 }
 
+// Weicher Feuerball um p im Sichtraum, innen hell, zum Rand hin nichts; t läuft von 0 bis 1.
+void fireball(render::SceneSink& sink, vec3 p_view, float radius, float t) {
+    constexpr int kSides = 16;
+    const float size = radius * (0.3f + 0.7f * t);
+    const auto k = static_cast<uint32_t>(255.0f * (1.0f - t));
+    const render::Argb core = 0xff000000u | (k << 16) | ((k / 2) << 8) | (k / 8);
+    const auto rim = [&](int i) {
+        const float angle = -6.2831853f * static_cast<float>(i) / kSides;
+        const vec3 at{p_view.x + std::cos(angle) * size, p_view.y + std::sin(angle) * size, p_view.z};
+        return render::PolyVertex{at, 0xff000000u, 0.0f, 0.0f};
+    };
+    for (int i = 0; i < kSides; ++i) {
+        const std::array<render::PolyVertex, 3> v = {{{p_view, core, 0.0f, 0.0f}, rim(i), rim(i + 1)}};
+        sink.submit_polygon(render::PolyKind::Additive, v, render::kNoTexture);
+    }
+}
+
 // Streifen von a nach b im Sichtraum, quer zur Blickrichtung.
 void strip(render::SceneSink& sink, vec3 a, vec3 b, float width, render::Argb colour, render::TextureId tex) {
     const vec3 d = b - a;
@@ -744,13 +761,11 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
             case ShotVisualKind::Impact:
                 billboard(sink, a, kImpactSize, kImpactColour, render::kNoTexture);
                 break;
-            case ShotVisualKind::Blast: {
+            case ShotVisualKind::Blast:
                 // Wächst bis zum Radius und verblasst.
-                const float t = static_cast<float>(time.tick - v.created_tick + 1) / static_cast<float>(v.life_ticks);
-                const render::Argb fade = static_cast<render::Argb>(220.0f * (1.0f - t)) << 24;
-                billboard(sink, a, v.to.x * (0.3f + 0.7f * t), fade | 0x00ff5020u, flash_tex);
+                fireball(sink, a, v.to.x,
+                         static_cast<float>(time.tick - v.created_tick + 1) / static_cast<float>(v.life_ticks));
                 break;
-            }
         }
     }
 }
