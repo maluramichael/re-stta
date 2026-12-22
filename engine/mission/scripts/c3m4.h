@@ -125,7 +125,7 @@ public:
     game::units::UnitId cheng() const { return cheng_; }
     game::units::UnitId victor() const { return victor_; }
     int plasma_left() const { return plasma_; }
-    int consorts(ScriptHost& host) const { return static_cast<int>(living_consorts(host).size()); }
+    static int consorts(ScriptHost& host) { return static_cast<int>(living_consorts(host).size()); }
 
 private:
     std::span<const ChapterDialogue> dialogue_table() const override { return c3m4_dialogues(); }
