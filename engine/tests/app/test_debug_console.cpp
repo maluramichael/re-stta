@@ -157,6 +157,23 @@ TEST("app: DebugConsole im Speed-Modus: waitfor zeichnet nur alle paar Ticks, da
     CHECK(f.quit);
 }
 
+TEST("app: DebugConsole in speed mode: a mission restarts the picture grid of a running waitfor") {
+    // Same pictures after the start of the mission, however long the waiting before it took (RST-3984).
+    for (const int before : {2, 3, 7}) {
+        Fake f("dbg_watch", "waitfor text x\n");
+        REQUIRE(f.opened);
+        f.console->after_tick(0);
+        for (int i = 0; i < before; ++i) f.speed_tick();
+        f.console->restart_watch();
+        const uint64_t start = f.tick;
+        f.pictures.clear();
+        for (int i = 0; i < 11; ++i) f.speed_tick();
+        REQUIRE(f.pictures.size() == 2);
+        CHECK_EQ(f.pictures[0], start + 5);
+        CHECK_EQ(f.pictures[1], start + 10);
+    }
+}
+
 TEST("app: DebugConsole im Speed-Modus: Zeitüberschreitung zählt Ticks") {
     Fake f("dbg_zeit", "waitfor text x\n");
     REQUIRE(f.opened);

@@ -149,6 +149,29 @@ TEST("core: FrameClock Gesamtzeit und Tick-Zähler") {
     CHECK_EQ(d.time().total_ms, uint64_t{100000});
 }
 
+TEST("core: FrameClock begin_step: after settle_steps every value repeats, however long the program has run") {
+    FrameClock fresh;
+    FrameClock old;
+    for (int i = 0; i < 62024; ++i) old.begin_step(1.0 / 30.0);
+    fresh.settle_steps();
+    old.settle_steps();
+    const uint64_t fresh_ms = fresh.time().total_ms;
+    const uint64_t old_ms = old.time().total_ms;
+    CHECK_EQ(old_ms, uint64_t{2067467});
+    int different = 0;
+    for (int i = 0; i < 3000; ++i) {
+        fresh.begin_step(1.0 / 30.0);
+        old.begin_step(1.0 / 30.0);
+        const restta::FrameTime& a = fresh.time();
+        const restta::FrameTime& b = old.time();
+        const bool same = a.seconds == b.seconds && a.seconds_avg == b.seconds_avg && a.ms == b.ms &&
+                          a.ticks_in_period == b.ticks_in_period && a.total_ms - fresh_ms == b.total_ms - old_ms;
+        if (!same) ++different;
+    }
+    CHECK_EQ(different, 0);
+    CHECK_EQ(fresh.time().total_ms, uint64_t{100000});  // no drift
+}
+
 namespace {
 
 std::vector<double> steps(SubStepper& s, double t) {

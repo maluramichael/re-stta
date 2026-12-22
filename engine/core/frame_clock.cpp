@@ -20,12 +20,41 @@ constexpr double kFpsPeriod = 1.0;  // FPS-Periode: erst bei mehr als 1 s ausgew
 
 FrameClock::FrameClock(double start_seconds) : last_(start_seconds), period_start_(start_seconds) {}
 
-void FrameClock::begin_tick(double now) {
+void FrameClock::count_tick() {
     // Zähler wie 0x533d10: frames += 1, time_now liefert den Stand nach dem Hochzählen (0x5bc82c).
     ++frames_;
     time_.ticks_in_period = frames_;
     ++time_.tick;
+}
 
+void FrameClock::set_duration(double d) {
+    // ORIGINAL: Unter 0.001 s UND über 1.0 s gilt 0.001 s (0x533d10: "dauer < 0.001 oder dauer > 1.0: dauer = 0.001"),
+    // ein langer Hänger ergibt also einen winzigen Tick statt eines Sprungs. Test "core: FrameClock Klemme".
+    if (d < kMinTick || d > kMaxTick) d = kMinTick;
+    time_.seconds = d;
+    time_.ms = d * 1000.0;  // ABWEICHUNG: frame_time_ms 0x533f30 schneidet auf ganze ms ab
+    history_[history_pos_] = d;
+    history_pos_ = (history_pos_ + 1) % 3;
+    time_.seconds_avg = (history_[0] + history_[1] + history_[2]) / 3.0;
+}
+
+void FrameClock::close_period(double period) {
+    const double fps = static_cast<double>(frames_) / period;
+    fps_.fps = fps;
+    // fps_min erst, wenn vorher schon mehr als zwei Perioden liefen, also ab der vierten (0x533d10, Start FLT_MAX).
+    if (periods_ > 2) {
+        if (!fps_min_set_ || fps <= fps_.fps_min) fps_.fps_min = fps;
+        fps_min_set_ = true;
+    }
+    if (!(fps_.fps_max > fps)) fps_.fps_max = fps;
+    ++periods_;
+    // ORIGINAL: Nur der interne Zähler fällt auf 0; ticks_in_period behält in diesem Tick den Stand der
+    // abgeschlossenen Periode und zeigt im nächsten Tick 1 (time_now 0x533ef0 liefert 0x5bc82c).
+    frames_ = 0;
+}
+
+void FrameClock::begin_tick(double now) {
+    count_tick();
     double d = now - last_;
     // Rückwärts laufende Zeit zählt als 0 (ältere Mehrkern-Rechner); die Klemme macht daraus kMinTick.
     if (d < 0.0) d = 0.0;
@@ -33,35 +62,25 @@ void FrameClock::begin_tick(double now) {
     // Tick nicht durch Abschneiden je Tick wegdriftet.
     total_seconds_ += d;
     time_.total_ms = static_cast<uint64_t>(std::llround(total_seconds_ * 1000.0));
-
-    // ORIGINAL: Unter 0.001 s UND über 1.0 s gilt 0.001 s (0x533d10: "dauer < 0.001 oder dauer > 1.0: dauer = 0.001"),
-    // ein langer Hänger ergibt also einen winzigen Tick statt eines Sprungs. Test "core: FrameClock Klemme".
-    if (d < kMinTick || d > kMaxTick) d = kMinTick;
     last_ = now;
-
-    time_.seconds = d;
-    time_.ms = d * 1000.0;  // ABWEICHUNG: frame_time_ms 0x533f30 schneidet auf ganze ms ab
-    history_[history_pos_] = d;
-    history_pos_ = (history_pos_ + 1) % 3;
-    time_.seconds_avg = (history_[0] + history_[1] + history_[2]) / 3.0;
+    set_duration(d);
 
     // FPS je Periode von mehr als 1 s.
     const double period = now - period_start_;
     if (period > kFpsPeriod) {
-        const double fps = static_cast<double>(frames_) / period;
-        fps_.fps = fps;
-        // fps_min erst, wenn vorher schon mehr als zwei Perioden liefen, also ab der vierten (0x533d10, Start FLT_MAX).
-        if (periods_ > 2) {
-            if (!fps_min_set_ || fps <= fps_.fps_min) fps_.fps_min = fps;
-            fps_min_set_ = true;
-        }
-        if (!(fps_.fps_max > fps)) fps_.fps_max = fps;
+        close_period(period);
         period_start_ = now;
-        ++periods_;
-        // ORIGINAL: Nur der interne Zähler fällt auf 0; ticks_in_period behält in diesem Tick den Stand der
-        // abgeschlossenen Periode und zeigt im nächsten Tick 1 (time_now 0x533ef0 liefert 0x5bc82c).
-        frames_ = 0;
     }
+}
+
+void FrameClock::begin_step(double seconds) {
+    count_tick();
+    ++steps_;
+    time_.total_ms =
+        steps_base_ms_ + static_cast<uint64_t>(std::llround(static_cast<double>(steps_) * seconds * 1000.0));
+    set_duration(seconds);
+    const double period = static_cast<double>(frames_) * seconds;
+    if (period > kFpsPeriod) close_period(period);
 }
 
 void FrameClock::commit_scale() {
@@ -78,15 +97,25 @@ void FrameClock::settle(double now) {
         d;  // Ladezeit zählt wie im Original in die Gesamtzeit (time_update addiert sie beim nächsten Mal)
     time_.total_ms = static_cast<uint64_t>(std::llround(total_seconds_ * 1000.0));
     last_ = now;
+    fill_history();
+    // ABWEICHUNG: Die FPS-Periode beginnt neu, ohne die unterbrochene auszuwerten. Im Original schließen die hundert
+    // Aufrufe nach einer langen Ladezeit eine Periode mit winziger Bildrate ab und verfälschen fps_min; außerdem zählen
+    // sie hundert Bilder mit. Der Tick-Zähler bleibt stehen (settle ist kein Tick).
+    period_start_ = now;
+}
+
+void FrameClock::settle_steps() {
+    steps_ = 0;
+    steps_base_ms_ = time_.total_ms;
+    fill_history();
+}
+
+void FrameClock::fill_history() {
     for (double& h : history_) h = kMinTick;
     history_pos_ = 0;
     time_.seconds = kMinTick;
     time_.seconds_avg = kMinTick;
     time_.ms = kMinTick * 1000.0;
-    // ABWEICHUNG: Die FPS-Periode beginnt neu, ohne die unterbrochene auszuwerten. Im Original schließen die hundert
-    // Aufrufe nach einer langen Ladezeit eine Periode mit winziger Bildrate ab und verfälschen fps_min; außerdem zählen
-    // sie hundert Bilder mit. Der Tick-Zähler bleibt stehen (settle ist kein Tick).
-    period_start_ = now;
     frames_ = 0;
     time_.ticks_in_period = 0;
 }

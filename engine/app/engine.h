@@ -89,6 +89,7 @@
 #include "app/movie_output.h"
 #include "app/recorder.h"
 #include "app/replay.h"
+#include "app/route_states.h"
 #include "app/showcase.h"
 #include "app/startup.h"
 #include "app/sweep.h"
@@ -310,6 +311,7 @@ private:
     std::unique_ptr<Sweep> sweep_;
     LogErrorCounter log_errors_;
     bool own_log_sink_ = false;
+    std::unique_ptr<RouteStates> route_states_;  // autopilot, created with the first route_state
     std::unique_ptr<DebugConsole> debug_;
     // Vorbereitung Welle 9: Wiederholung vor dem Fenster (liest --replay im Startschritt CommandLine), Anzeige nach dem
     // Fenster angelegt, vor ihm abgebaut (close_graphics).

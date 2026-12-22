@@ -573,6 +573,14 @@ TEST("app: -autopilot-seed zusammen mit --seed: --seed geht vor, verschiedene We
     }
 }
 
+TEST("app: -autopilot-from and -autopilot-to choose sections of a route") {
+    const CommandLine a = parse({"--script", "tests/playthrough", "-autopilot-from", "04", "--autopilot-to", "c1m5"});
+    CHECK(a.warnings.empty());
+    CHECK_EQ(a.autopilot_from, std::string("04"));
+    CHECK_EQ(a.autopilot_to, std::string("c1m5"));
+    CHECK_EQ(parse({"--script", "x", "-autopilot-to"}).warnings.size(), size_t{1});
+}
+
 TEST("app: -showcase-record nimmt unsichtbar in 1920x1080 auf, --res geht vor") {
     const CommandLine a = parse({"-showcase-record", "lauf.mp4"});
     CHECK(a.warnings.empty());

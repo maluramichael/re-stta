@@ -72,6 +72,13 @@ route::Options route_options_from_environment() {
     return o;
 }
 
+route::Options route_options(const CommandLine& command_line) {
+    route::Options o = route_options_from_environment();
+    if (!command_line.autopilot_from.empty()) o.from = command_line.autopilot_from;
+    if (!command_line.autopilot_to.empty()) o.to = command_line.autopilot_to;
+    return o;
+}
+
 route::Plan load_route(const std::string& path, const route::Options& options) {
     std::vector<route::Source> sources;
     std::vector<route::Error> errors;

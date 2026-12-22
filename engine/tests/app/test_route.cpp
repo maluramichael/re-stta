@@ -267,8 +267,9 @@ TEST("app: Route, gap beendet den Lauf mit eigenem Code, Zeilen dahinter gelten 
     REQUIRE(p.ok());
     CHECK((p.sections == Strings{"01_a", "02_b"}));
     CHECK_EQ(p.gap, std::string("02_b: Marsch: Ankunft nur über Zustand erkennbar"));
-    CHECK((body_of(p, "02_b") ==
-           Strings{"click B", "echo \"route: gap 02_b: Marsch: Ankunft nur über Zustand erkennbar\"", "quit 20"}));
+    CHECK((body_of(p, "02_b") == Strings{"click B",
+                                         "echo \"route: gap 02_b: Marsch: Ankunft nur über Zustand erkennbar\"",
+                                         "route_state keep", "quit 20"}));
     CHECK(p.script.back() == "quit 20");
     CHECK(!contains(p.script, "click C"));
     CHECK(!contains(p.script, "click D"));
@@ -387,7 +388,7 @@ TEST("app: Route, der Einstieg lädt den Spielstand des Vorgängers und zählt a
     CHECK((p.sections == Strings{"03_c"}));
     CHECK_EQ(p.helps.count(HelpKind::DirectStart), 1);
     CHECK(p.helps.items()[0].what.find("03_c") != std::string::npos);
-    CHECK(p.helps.items()[0].what.find("RESTTA_PLAY_FROM") != std::string::npos);
+    CHECK(p.helps.items()[0].what.find("-autopilot-from") != std::string::npos);
     // Hauptmenü, Laden von Platz 2 (Vorgänger 02), Übersicht, dann der Abschnitt.
     const auto at = [&](const std::string& l) {
         return std::find(p.script.begin(), p.script.end(), l) - p.script.begin();
@@ -402,6 +403,33 @@ TEST("app: Route, der Einstieg lädt den Spielstand des Vorgängers und zählt a
     route::Options first;
     first.from = "01_a";
     CHECK_EQ(plan_of(src, first).helps.count(), 0);
+}
+
+TEST("app: Route, a green run from the start keeps the states, an entry loads one and keeps none") {
+    const std::vector<route::Source> src = {
+        {"01_a", "click A\n"}, {"02_b", "click B\n"}, {"12_c", "click C\n"}, {"13_d", "gap Weg fehlt\n"}};
+    const auto at = [](const Strings& s, const std::string& l) { return std::find(s.begin(), s.end(), l) - s.begin(); };
+    const Strings full = plan_of(src).script;
+    // Slot 2 twice (02 and 12): the state of 02 is stored before 12 overwrites the slot.
+    CHECK(at(full, "route_state store 02_b 2") < at(full, "route_state store 12_c 2"));
+    CHECK(at(full, "click LS_SAVE_OK") < at(full, "route_state store 01_a 1"));
+    CHECK_EQ(count_of(full, "route_state keep"), 1);
+    CHECK(at(full, "route_state keep") == static_cast<std::ptrdiff_t>(full.size()) - 2);  // last before quit 20
+    CHECK_EQ(full.back(), std::string("quit 20"));
+    route::Options o;
+    o.from = "12";
+    const Strings part = plan_of(src, o).script;
+    CHECK(at(part, "route_state load 02_b 2") < at(part, "click LoadGame"));
+    CHECK_EQ(count_of(part, "route_state keep"), 0);
+    // A closed gap is red: nothing is kept.
+    route::Options probe;
+    probe.probe_gaps = true;
+    CHECK_EQ(count_of(plan_of({{"01_a", "gap x\nclick A\n"}}, probe).script, "route_state keep"), 0);
+    // Without a save of the section before there is no entry.
+    CHECK(!plan_of({{"01_a", "save off\n"}, {"02_b", "click B\n"}}, o).ok());
+    o.from = "02";
+    CHECK(!plan_of({{"01_a", "save off\n"}, {"02_b", "click B\n"}}, o).ok());
+    check_rejected("route_state keep");
 }
 
 TEST("app: Route, falsche Angaben für PLAY_FROM und PLAY_TO und leere Strecke") {

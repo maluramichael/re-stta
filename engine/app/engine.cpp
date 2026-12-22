@@ -2,6 +2,7 @@
 #include "app/engine.h"
 
 #include "app/background.h"
+#include "app/route_host.h"
 #include "app/screenshot.h"
 #include "assets/b2d.h"
 #include "audio/sound_tables.h"
@@ -476,6 +477,7 @@ void Engine::link_services() {
         };
         // Szenenwechsel Front End <-> Einsatz: die eine Stelle für Sprünge (Karte 3472, Handbuch 28).
         loop_.time().jump(loop_.time().tick(), JumpReason::SceneChange);
+        if (debug_) debug_->restart_watch();
         auto scene = std::make_unique<EngineMissionScene>(s, level, &active_scene_);
         // Tooltip des Front Ends ("Launch Team!") nicht in den Einsatz mitnehmen (Bruch Integration Welle 6: der Knopf
         // meldet beim Abbau kein Verlassen, der Text blieb am Zeiger stehen).
@@ -668,9 +670,13 @@ void Engine::set_save_root() {
     std::string settings_dir = command_line_.settings_path.empty() ? std::string() : settings_location_.dir;
     // Schaufenster ohne --settings: eigener Ordner im Benutzerordner. Der Lauf speichert Platz 1 und schreibt
     // inplay.plt; im Spielordner überschriebe er den Zug der Kampagne, die der Projektinhaber spielt.
-    if (showcase_ && settings_dir.empty() && !platform::user_config_dir().empty()) {
+    // An autopilot route without --settings (started from the launcher) writes every slot: own folder as well.
+    const bool route = !command_line_.script_path.empty() && is_route_path(command_line_.script_path);
+    if (!route && !(command_line_.autopilot_from.empty() && command_line_.autopilot_to.empty()))
+        log::warn("-autopilot-from und -autopilot-to wirken nur mit einer Route (--script tests/playthrough)");
+    if ((showcase_ || route) && settings_dir.empty() && !platform::user_config_dir().empty()) {
         platform::make_dir(platform::user_config_dir());  // ein Ordner je Aufruf: erst restta, dann showcase
-        settings_dir = platform::user_config_dir() + "showcase/";
+        settings_dir = platform::user_config_dir() + (showcase_ ? "showcase/" : "autopilot/");
         platform::make_dir(settings_dir);
     }
     const SaveRoot root = choose_save_root(game_dir_, platform::user_config_dir(), settings_dir, config::dir_writable);

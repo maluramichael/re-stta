@@ -385,6 +385,23 @@ TEST("app: Launcher, Schaufenster hat Haken und Felder unter Developer (Handbuch
     CHECK(o.engine_args == (std::vector<std::string>{"-showcase", "-showcase-speed", "4"}));
 }
 
+TEST("app: Launcher, -autopilot-from and -autopilot-to have fields under Developer") {
+    for (const char* name : {"-autopilot-from", "-autopilot-to"}) {
+        LauncherModel model;
+        const LauncherControl* c = model.find(name);
+        REQUIRE(c != nullptr);
+        CHECK(c->tab == LauncherTab::Developer);
+        CHECK(c->kind == LauncherControlKind::Field);
+        CHECK(model.arguments().empty());
+        model.set(name, "04_c1m4");
+        CHECK(model.arguments() == (std::vector<std::string>{name, "04_c1m4"}));
+        LauncherModel filled;
+        const std::vector<std::string> args = {"-" + std::string(name), "04"};  // two dashes
+        CHECK(filled.prefill(args).empty());
+        CHECK_EQ(filled.find(name)->value, std::string("04"));
+    }
+}
+
 TEST("app: Launcher, Autopilot-Saat hat ein Feld unter Developer (Handbuch 11 und 30)") {
     LauncherModel model;
     const LauncherControl* c = model.find("-autopilot-seed");

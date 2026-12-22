@@ -7,7 +7,7 @@
 //   Window::pump, poll_event -> Event-Sink (die Eingabe sammelt bis zum nächsten Tick)
 //   je fälligem Tick (FixedClock, höchstens max_catch_up, Rest verworfen), nach jedem Schritt mit (F) kernel.flush()
 //   und Abbruch bei Ende:
-//     1 Spiel-Uhr FrameClock.begin_tick(logische Zeit) (1 frame_stats_update)
+//     1 Spiel-Uhr FrameClock.begin_step(1 / tick_hz) (1 frame_stats_update)
 //     2 MsTimers.update                      (2, 3 time_update, timers_ms_update)  (F)
 //     3 Phase::Input                         (4 input_poll)                         (F)
 //     4 FrameTimers.update                   (5 timers_update)                      (F)

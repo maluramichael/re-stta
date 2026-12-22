@@ -48,7 +48,7 @@ struct Recorder : restta::Task {
 };
 
 struct Rig {
-    explicit Rig(double clock_start = 0.0) : clock(clock_start), runner(kernel, frame_timers, ms_timers, clock) {}
+    Rig() : runner(kernel, frame_timers, ms_timers, clock) {}
 
     // Legt einen Recorder an; Nachrichten landen in log.
     TaskId recorder(const std::function<void(Msg)>& on_msg = {}) {
@@ -169,9 +169,13 @@ TEST("app: TickRunner holt höchstens 5 Ticks nach und verwirft den Rest") {
 }
 
 TEST("app: TickRunner Pause der Welt: keine Welt-Phasen, kein commit_scale") {
-    // Spiel-Uhr mit Startzeit -0,1: der erste Tick dauert für sie 0,1333 s, ein commit_scale gäbe also 4,444 statt
-    // des Startwerts 1,111. So ist sichtbar, ob commit_scale lief.
-    Rig paused(-0.1);
+    // The scale starts at 4.444 (a step of 0.1333 s before the first tick), a commit_scale turns it into 1.111.
+    const auto detune = [](Rig& rig) {
+        rig.clock.begin_step(4.0 / 30.0);
+        rig.clock.commit_scale();
+    };
+    Rig paused;
+    detune(paused);
     const TaskId id = paused.recorder();
     paused.frame_timers.add(id, 1, restta::TimerRepeat);
     paused.mark(Phase::Input, "Input");
@@ -184,15 +188,16 @@ TEST("app: TickRunner Pause der Welt: keine Welt-Phasen, kein commit_scale") {
     const std::vector<std::string> want = {"Input", "frame"};  // Eingabe und Zeitgeber laufen weiter
     CHECK_EQ(paused.log.size(), want.size());
     for (size_t i = 0; i < want.size() && i < paused.log.size(); ++i) CHECK_EQ(paused.log[i], want[i]);
-    CHECK_NEAR(paused.clock.time().ms, 133.3333, 1e-3);
-    CHECK_NEAR(paused.clock.time().scale, 1000.0 / 900.0, 1e-9);
+    CHECK_NEAR(paused.clock.time().ms, 1000.0 / 30.0, 1e-9);
+    CHECK_NEAR(paused.clock.time().scale, 40.0 / 9.0, 1e-9);
 
-    Rig running(-0.1);
+    Rig running;
+    detune(running);
     running.mark(Phase::WorldA, "A");
     running.runner.start(0.0);
     running.runner.pass(0.0);
     CHECK_EQ(running.log.size(), size_t{1});
-    CHECK_NEAR(running.clock.time().scale, 133.3333 / 30.0, 1e-4);
+    CHECK_NEAR(running.clock.time().scale, 1000.0 / 900.0, 1e-9);
 
     // Pause aufheben: ab dem nächsten Tick laufen die Welt-Phasen wieder.
     paused.runner.set_world_paused(false);

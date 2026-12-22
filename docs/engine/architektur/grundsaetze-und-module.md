@@ -50,7 +50,7 @@ Feste Logik-Taktung, gezeichnet wird so oft wie der Bildschirm (Begründung in A
 ```
 platform::Window::pump/poll_event --> MainLoop event sink --> input::InputSampler (sammelt bis zum nächsten Tick)
 je fälligem Tick (0 bis 5):
-  1 Spiel-Uhr FrameClock::begin_tick(logische Zeit)              (frame_stats_update 0x533d10)
+  1 Spiel-Uhr FrameClock::begin_step(1 / 30 s)                   (frame_stats_update 0x533d10)
   2 MsTimers::update  -> Msg::MsTimer an Tasks ; flush            (time_update 0x537790, timers_ms_update 0x5377d0)
   3 Phase::Input: InputSampler::end_tick -> InputFrame
        -> Eingabe-Empfänger (Bildschirm oder Einsatz) ; flush     (input_poll 0x533660)

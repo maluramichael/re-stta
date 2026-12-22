@@ -190,7 +190,7 @@ bool TickRunner::run_tick() {
     ++ticks_;
     time_.step();  // die eine Zeitquelle: genau ein Schritt je Tick (13.76)
     // 1 Spiel-Uhr mit logischer Zeit (Entscheidung architektur.md 4). Das Original fragt danach "Ende?" ohne Flush.
-    game_clock_.begin_tick(static_cast<double>(ticks_) / tick_hz_);
+    game_clock_.begin_step(1.0 / tick_hz_);
     if (quit_) return false;
     const FrameTime& t = game_clock_.time();
 
@@ -343,7 +343,7 @@ void TickRunner::settle(double now) {
     // frame_stats_warmup 0x533f50 füllt die Historie der Uhr. Die Spiel-Uhr bleibt bei ihrer logischen Zeit (kein
     // Zeitsprung), die Mess-Uhr bekommt jetzt. Dazu der Tick-Plan auf jetzt: ohne das holte die feste Taktung nach
     // jedem Laden max_catch_up Ticks nach (start-schleife.md 4.3, Kommentar zu settle_clock).
-    game_clock_.settle(static_cast<double>(ticks_) / tick_hz_);
+    game_clock_.settle_steps();
     measure_.settle(now);
     fixed_.reset(now);
     owed_ = 0;

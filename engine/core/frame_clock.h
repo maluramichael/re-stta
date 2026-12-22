@@ -6,8 +6,8 @@
 // docs/engine/architektur.md). FrameClock beschreibt, WIE LANG ein Tick für die Spiellogik dauert und liefert die
 // Größen, die das Original je Frame bereitstellt.
 //
-// Zwei Instanzen in der Schleife (app/loop.h): Die Spiel-Uhr bekommt in begin_tick die logische Zeit
-// (n * 1/30 s); ihre FrameTime nutzen Spiellogik und Zeitgeber, ihr scale ist damit fest 1,111. Die Mess-Uhr bekommt
+// Zwei Instanzen in der Schleife (app/loop.h): Die Spiel-Uhr bekommt in begin_step feste Schritte
+// (1/30 s); ihre FrameTime nutzen Spiellogik und Zeitgeber, ihr scale ist damit fest 1,111. Die Mess-Uhr bekommt
 // je gezeichnetem Bild die echte Zeit (platform::now_seconds); nur ihre FpsStats zählen (Log, Debug-Anzeige).
 //
 // Reine Logik, ruft keine Uhr. Umsetzung: Paket w2-kern (frame_clock.cpp).
@@ -37,15 +37,26 @@ public:
 
     // Neuer Tick zum Zeitpunkt now (Sekunden, monoton). Rückwärts laufende Zeit zählt als 0.
     void begin_tick(double now);
+    // Neuer Tick mit fester Dauer (Spiel-Uhr, RST-3984). Every value depends only on the steps since the last
+    // settle_steps: differences of absolute times carry rounding noise that grows with the uptime of the program, so
+    // the same mission ran differently after an hour than right after the start.
+    void begin_step(double seconds);
     // Zeitfaktor aus der zuletzt gemessenen Dauer übernehmen (Original: nach den Objektphasen, nur ohne Pause).
     void commit_scale();
     // Historie mit kleinen Werten füllen, damit nach dem Laden kein Zeitsprung kommt (frame_stats_warmup 0x533f50).
     void settle(double now);
+    // The same for a clock driven by begin_step: no time passes, total_ms continues from its whole millisecond.
+    void settle_steps();
 
     const FrameTime& time() const { return time_; }
     const FpsStats& fps() const { return fps_; }
 
 private:
+    void count_tick();
+    void set_duration(double d);
+    void close_period(double period);
+    void fill_history();
+
     FrameTime time_;
     FpsStats fps_;
     double last_ = 0.0;
@@ -56,6 +67,8 @@ private:
     uint32_t periods_ = 0;
     bool fps_min_set_ = false;    // Original: fps_min startet mit FLT_MAX
     double total_seconds_ = 0.0;  // Summe der Tick-Dauern ohne Klemme, Quelle von total_ms
+    uint64_t steps_ = 0;          // begin_step since the last settle_steps
+    uint64_t steps_base_ms_ = 0;  // total_ms at the last settle_steps
 };
 
 // Zeitfaktor der Welt aus der Tick-Dauer in ms (set_time_scale 0x536630): ms / 30, höchstens 10; bei ms <= 0 bleibt

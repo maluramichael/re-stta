@@ -54,10 +54,13 @@ public:
     explicit FrameClock(double start_seconds);
     // Neuer Tick zum Zeitpunkt now (Sekunden, monoton). Rückwärts laufende Zeit zählt als 0.
     void begin_tick(double now);
+    // Game clock: a tick of fixed length, independent of how long the program has been running (RST-3984).
+    void begin_step(double seconds);
     // Zeitfaktor aus der zuletzt gemessenen Dauer übernehmen (Original: nach den Objektphasen, nur ohne Pause).
     void commit_scale();
     // Historie mit kleinen Werten füllen, damit nach Laden kein Zeitsprung kommt (frame_stats_warmup 0x533f50).
     void settle(double now);
+    void settle_steps();  // the same for begin_step
     const FrameTime& time() const;
     const FpsStats& fps() const;
 };
@@ -257,7 +260,7 @@ uint8_t fade_overlay_alpha(const FadeState& s);
 
 ```
 platform::Window::poll_event --> Eingabe-Nachbar (InputState)
-FrameClock.begin_tick(now)
+FrameClock.begin_step(1 / tick_hz)
 MsTimers.update(total_ms) --> Msg 6 --> Tasks ; kernel.flush
 Phase Input (Eingabe-Nachbar) --> Nachrichten an Tasks ; flush
 FrameTimers.update(tick) --> Msg 8 (Wurzel, Blende, Übergang, Bildschirme) ; flush

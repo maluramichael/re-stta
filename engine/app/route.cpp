@@ -125,15 +125,20 @@ Range select_range(const std::vector<Section>& sections, const Options& o, std::
     r.last = sections.size() - 1;
     if (!o.from.empty()) {
         r.first = find_section(sections, o.from);
-        if (r.first == kNone) errors.push_back({"route", "RESTTA_PLAY_FROM: kein Abschnitt '" + o.from + "'"});
+        if (r.first == kNone) errors.push_back({"route", "-autopilot-from: kein Abschnitt '" + o.from + "'"});
     }
     if (!o.to.empty()) {
         r.last = find_section(sections, o.to);
-        if (r.last == kNone) errors.push_back({"route", "RESTTA_PLAY_TO: kein Abschnitt '" + o.to + "'"});
+        if (r.last == kNone) errors.push_back({"route", "-autopilot-to: kein Abschnitt '" + o.to + "'"});
     }
     if (r.first == kNone || r.last == kNone) return r;
     if (r.first > r.last) {
-        errors.push_back({"route", "RESTTA_PLAY_FROM liegt hinter RESTTA_PLAY_TO"});
+        errors.push_back({"route", "-autopilot-from liegt hinter -autopilot-to"});
+        return r;
+    }
+    if (r.first > 0 && !sections[r.first - 1].save) {
+        errors.push_back(
+            {"route", "-autopilot-from: " + sections[r.first - 1].name + " legt keinen Stand ab (save off)"});
         return r;
     }
     r.ok = true;
@@ -170,6 +175,11 @@ void save_block(std::vector<std::string>& out, const Section& s) {
     load_block(out, slot);
 }
 
+// Kept state of a section (app/route_states.h).
+std::string state_command(const char* verb, const Section& s) {
+    return std::string("route_state ") + verb + " " + s.name + " " + std::to_string(save_slot(s.number));
+}
+
 class Builder {
 public:
     Builder(Plan& plan, const std::vector<Section>& sections, const Options& options, Range range)
@@ -186,17 +196,24 @@ public:
             if (!play(sections_[i], i + 1 < sections_.size())) return;
         }
         echo("route: fertig");
-        line("quit 0");
+        finish_green(0);
     }
 
 private:
+    // Only a run from the very start replaces the kept states: after an entry they would build on older ones.
+    void finish_green(int code) {
+        if (range_.first == 0) line("route_state keep");
+        line("quit " + std::to_string(code));
+    }
+
     void line(std::string text) { plan_.script.push_back(std::move(text)); }
     void echo(const std::string& text) { line("echo " + quote_word(text)); }
 
     // Einstieg mitten in der Strecke: Spielstand des Vorgängers laden (eine Abkürzung, also eine Hilfe).
     void entry(const Section& before) {
-        plan_.helps.add(HelpKind::DirectStart, "Einstieg ab " + sections_[range_.first].name + " (RESTTA_PLAY_FROM)");
+        plan_.helps.add(HelpKind::DirectStart, "Einstieg ab " + sections_[range_.first].name + " (-autopilot-from)");
         echo("route: einstieg über " + before.name);
+        line(state_command("load", before));
         load_block(plan_.script, save_slot(before.number));
     }
 
@@ -215,7 +232,10 @@ private:
         if (!s.has_gap()) {
             play_items(s, 0, s.items.size());
             echo("route: ende " + s.name);
-            if (s.save && more_follow) save_block(plan_.script, s);
+            if (s.save && more_follow) {
+                save_block(plan_.script, s);
+                line(state_command("store", s));
+            }
             return true;
         }
         play_items(s, 0, s.gap_at);
@@ -224,7 +244,7 @@ private:
         if (!probe) {
             plan_.gap = s.name + ": " + s.gap_text;
             echo("route: gap " + plan_.gap);
-            line("quit " + std::to_string(kExitGap));
+            finish_green(kExitGap);
             return false;
         }
         echo("route: probe " + s.name + ": " + s.gap_text);

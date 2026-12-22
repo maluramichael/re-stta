@@ -429,6 +429,11 @@ void DebugConsole::after_tick(uint64_t tick) {
     wants_draw_ = needs_picture(script_, script_feed_, tick) || needs_picture(live_, live_feed_, tick);
 }
 
+void DebugConsole::restart_watch() {
+    script_feed_.since = ticks();
+    live_feed_.since = ticks();
+}
+
 bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) const {
     if (runner.state() == debug::Runner::State::Failed || runner.state() == debug::Runner::State::Quit) return false;
     if (feed.in_frame) return true;

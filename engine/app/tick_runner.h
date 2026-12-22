@@ -3,7 +3,7 @@
 //
 // Ein Tick in der Reihenfolge von game_frame 0x402240 (start-schleife.md 3.4, architektur.md 3); "Ende?" heißt: ist
 // quit_requested(), kehrt der Tick sofort zurück und es folgt kein weiterer Tick und kein Bild:
-//   1 Spiel-Uhr begin_tick(n / tick_hz)                       (frame_stats_update 0x533d10)        Ende?
+//   1 Spiel-Uhr begin_step(1 / tick_hz)                       (frame_stats_update 0x533d10)        Ende?
 //   2 MsTimers.update(Tick-ms, Summe-ms)                      (time_update 0x537790, 0x5377d0)    flush, Ende?
 //   3 Phase::Input                                            (input_poll 0x533660)               flush, Ende?
 //   4 FrameTimers.update(ticks_in_period)                     (timers_update 0x5376d0)            flush, Ende?
@@ -13,7 +13,7 @@
 // 0x5361e0 und Flush danach).
 //
 // Zeit (Entscheidung architektur.md 4 und 13.2): FixedClock bestimmt die fälligen Ticks (höchstens max_catch_up je
-// Durchlauf, Rest verworfen). Die Spiel-Uhr bekommt die logische Zeit n / tick_hz (n = Nummer des Ticks), also bei
+// Durchlauf, Rest verworfen). Die Spiel-Uhr bekommt feste Schritte von 1 / tick_hz, also bei
 // 30 Hz immer 33,33 ms je Tick und Zeitfaktor 1,111; Zeitgeber und Logik hängen nur an Ticks. Die Mess-Uhr bekommt je
 // Bild die echte Zeit und liefert nur Statistik (FPS) und DrawTime::seconds.
 //
