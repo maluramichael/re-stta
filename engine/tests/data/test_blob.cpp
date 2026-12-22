@@ -77,7 +77,7 @@ TEST("data: model_name_for nimmt den Dateinamen ohne Endung") {
 TEST("data: Längenwort aller Dateien der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     int sized = 0, pdo = 0;
     for (const char* name : {"tset.dat", "qtset.dat", "materials.dat"}) {
         const auto f = fs.read_all(std::string("export/pows/") + name);

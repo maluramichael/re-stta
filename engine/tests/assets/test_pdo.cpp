@@ -58,8 +58,8 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.u32(1);
     w.u32(0);
     w.u32(0);
-    w.f32(2.0f);                                  // Radius
-    for (float v : {1.0f, 2.0f, 3.0f}) w.f32(v);  // Ausdehnung
+    w.f32(2.0f);                                        // Radius
+    for (const float v : {1.0f, 2.0f, 3.0f}) w.f32(v);  // Ausdehnung
     REQUIRE(w.here() == kPdoHeaderBytes);
 
     w.name("idle", kPdoAnimationNameBytes);
@@ -101,7 +101,7 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
         for (int k = 0; k < 10; ++k) w.u32(0x100 + static_cast<uint32_t>(k));  // +0x3c..+0x60 offen
         w.u32(0);                                                              // +0x64 Offset Eckpunkte
         w.u32(0);                                                              // +0x68 Offset Dreiecke
-        for (float v : {0.5f, 0.5f, 0.0f, 4.0f}) w.f32(v);
+        for (const float v : {0.5f, 0.5f, 0.0f, 4.0f}) w.f32(v);
     }
     l.node1 = nodes + kPdoNodeBytes;
     REQUIRE(w.here() == nodes + 2 * kPdoNodeBytes);
@@ -109,8 +109,8 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.set(l.node1 + 0x64, static_cast<uint32_t>(w.here()));
     const float verts[3][2] = {{0, 0}, {1, 0}, {0, 1}};
     for (auto& v : verts) {
-        for (float p : {v[0], v[1], 0.5f}) w.f32(p);
-        for (float p : {0.0f, 0.0f, 1.0f}) w.f32(p);
+        for (const float p : {v[0], v[1], 0.5f}) w.f32(p);
+        for (const float p : {0.0f, 0.0f, 1.0f}) w.f32(p);
         w.u32(0x00ffffff);
         w.f32(v[0]);
         w.f32(v[1]);
@@ -118,7 +118,7 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.set(l.node1 + 0x68, static_cast<uint32_t>(w.here()));
     l.triangle = w.here();
     w.u32(17);  // Material
-    for (float p : {0.0f, 0.0f, 1.0f}) w.f32(p);
+    for (const float p : {0.0f, 0.0f, 1.0f}) w.f32(p);
     w.u32(kTriDoubleSided);
     w.u32(0);
     w.u32(1);
@@ -248,7 +248,7 @@ TEST("assets: pdo Fehlerdateien") {
 TEST("assets: alle pdo der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     auto pools = load_key_pools(fs);
     REQUIRE(pools.ok());
     auto mats = load_materials(fs);

@@ -162,7 +162,7 @@ TEST("ui: ingame Sprechkopf zeichnet Gesicht und Beschriftung nur während eines
     // Kein Dialog: weder Rahmen noch Gesicht noch Text.
     f.hud.update(f.list, f.status);
     ui::RecordingCanvas c0;
-    RecordingText t0;
+    const RecordingText t0;
     f.hud.draw(c0, t0);
     CHECK(quads_with(c0, icons).empty());
     CHECK(t0.drawn.empty());
@@ -200,7 +200,7 @@ TEST("ui: ingame Sprechkopf zeichnet Gesicht und Beschriftung nur während eines
     f.status.dialogue_number = -1;
     f.hud.update(f.list, f.status);
     ui::RecordingCanvas c2;
-    RecordingText t2;
+    const RecordingText t2;
     f.hud.draw(c2, t2);
     CHECK(quads_with(c2, icons).empty());
     CHECK(quads_with(c2, panel).empty());
@@ -241,7 +241,7 @@ TEST("ui: ingame Leiste zeichnet Gesicht und Rang je Platz") {
     f.list.select(f.a);
     f.hud.update(f.list, f.status);
     ui::RecordingCanvas c;
-    RecordingText t;
+    const RecordingText t;
     f.hud.draw(c, t);
     const auto faces = units::face_table();
     const ui::TextureId face_a = f.tex.of(faces[2].icon);
@@ -350,7 +350,7 @@ TEST("ui: ingame Sprechköpfe von C1M1A mit Gesicht und Beschriftung (RESTTA_DAT
     REQUIRE(hud.build(*hud_doc, tex.lookup(), 1040, 827, &*panel, &*common));
     const game_data::LocaleTable& loc = *locale;
     hud.set_locale([&loc](int line) { return std::string(loc.line(line)); });
-    units::UnitList list;
+    const units::UnitList list;
     mission::MissionStatus st;
     for (const auto& d : dialogues) {
         st.dialogue_number = d.number;

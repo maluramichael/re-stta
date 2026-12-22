@@ -371,7 +371,7 @@ Status TerrainRenderer::upload(const TerrainBatch& batch) {
         if (static_cast<uint64_t>(t.first_vertex) + t.vertex_count > batch.vertices.size()) {
             return Error{"TerrainRenderer::upload: Ecken der Kachel " + std::to_string(i) + " außerhalb der Liste"};
         }
-        if (std::string e = check_draw(batch, t, t.base, i, "Stapel 1"); !e.empty()) {
+        if (const std::string e = check_draw(batch, t, t.base, i, "Stapel 1"); !e.empty()) {
             return Error{"TerrainRenderer::upload: " + e};
         }
         Tile out;
@@ -379,7 +379,7 @@ Status TerrainRenderer::upload(const TerrainBatch& batch) {
         out.base = TileDraw{t.base.texture, t.base.first_index, t.base.index_count};
         out.detail.reserve(t.detail.size());
         for (const TerrainDraw& d : t.detail) {
-            if (std::string e = check_draw(batch, t, d, i, "Stapel 2"); !e.empty()) {
+            if (const std::string e = check_draw(batch, t, d, i, "Stapel 2"); !e.empty()) {
                 return Error{"TerrainRenderer::upload: " + e};
             }
             out.detail.push_back(TileDraw{d.texture, d.first_index, d.index_count});

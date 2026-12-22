@@ -289,7 +289,7 @@ TEST("mission: C3M3 Sequenzen, Knoten und Zonen der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     chaptertest::check_sequences(dir, c3m3_sequences());
-    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m3");
+    const nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m3");
     for (const std::string_view note : {"SS1", "SS2", "SS3", "SS5", "SS6", "SS8", "SS11"})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
     for (const std::string_view door : {kC3m3DoorRetrieval, kC3m3DoorStudents, kC3m3DoorTech}) {

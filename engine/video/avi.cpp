@@ -21,7 +21,7 @@ bool fourcc_eq(const FourCC& a, const FourCC& b) {
 // Kennungen bestehen aus druckbaren ASCII-Zeichen (auch Leerzeichen, "rec ", "AVI "). Grundlage der Prüfung, ob an
 // einer Stelle ein Chunk-Kopf steht (fehlendes Füllbyte, Index gegen movi).
 bool plausible_id(const FourCC& f) {
-    for (char c : f) {
+    for (const char c : f) {
         const auto u = static_cast<unsigned char>(c);
         if (u < 0x20 || u > 0x7e) return false;
     }
@@ -501,7 +501,7 @@ Result<AviFile> AviFile::open(files::Stream stream) {
     AviFile f;
     f.stream_ = std::move(stream);
     AviParser p(f);
-    if (Status st = p.run(); !st) return Error{st.error()};
+    if (const Status st = p.run(); !st) return Error{st.error()};
     return f;
 }
 
@@ -556,7 +556,7 @@ Result<std::vector<uint8_t>> AviFile::read_chunk(int stream, size_t n) {
     const AviChunk* c = chunk(stream, n);
     if (!c) return Error{"AVI: Strom " + num(stream) + " hat keinen Chunk " + num(static_cast<int64_t>(n))};
     std::vector<uint8_t> out;
-    if (Status st = read_chunk(*c, out); !st) return Error{st.error()};
+    if (const Status st = read_chunk(*c, out); !st) return Error{st.error()};
     return out;
 }
 

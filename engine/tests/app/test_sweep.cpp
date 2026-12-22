@@ -244,8 +244,8 @@ TEST("app: Durchlauf: Ladefehler beendet mit Logzeile und Exit-Code ungleich 0")
     Sweep s(three_levels(), 10, p.hooks());
     REQUIRE(s.start());
     s.mission_created("C1M1A");
-    u::UnitList units;
-    game::EventQueue events;
+    const u::UnitList units;
+    const game::EventQueue events;
     for (int t = 0; t < 10; ++t) s.tick(units, events, mission::MissionOutcome::Running, {});
     s.scene_closed(true);
     s.mission_created("C1M2");
@@ -275,8 +275,8 @@ TEST("app: Durchlauf: Ausgang des Skripts vor N Ticks endet ebenfalls mit Neusta
     Sweep s(three_levels(), 300, p.hooks());
     REQUIRE(s.start());
     s.mission_created("C1M1A");
-    u::UnitList units;
-    game::EventQueue events;
+    const u::UnitList units;
+    const game::EventQueue events;
     for (int t = 0; t < 41; ++t) CHECK(!s.tick(units, events, mission::MissionOutcome::Running, {}));
     // Die Steuerung meldet einen Sieg im 42. Tick (Phase D): der Durchlauf verlangt im selben Tick den Neustart, bevor
     // der Einsatz-Task den Sieg sieht (sonst ginge die Wurzel ins Front End und der Durchlauf stünde).
@@ -303,8 +303,8 @@ TEST("app: Durchlauf: Programmende vor dem letzten Level ergibt Exit-Code 6, End
         Sweep s(three_levels(), 10, p.hooks());
         REQUIRE(s.start());
         s.mission_created("C1M1A");
-        u::UnitList units;
-        game::EventQueue events;
+        const u::UnitList units;
+        const game::EventQueue events;
         s.tick(units, events, mission::MissionOutcome::Running, {});
         s.halt();  // --frames oder Fenster zu: Schleife zu Ende
         CHECK(p.has("Durchlauf: abgebrochen nach 0 von 3 Einsätzen (Programmende)"));
@@ -317,8 +317,8 @@ TEST("app: Durchlauf: Programmende vor dem letzten Level ergibt Exit-Code 6, End
         Sweep s(three_levels(), 10, p.hooks());
         REQUIRE(s.start());
         s.mission_created("C1M1A");
-        u::UnitList units;
-        game::EventQueue events;
+        const u::UnitList units;
+        const game::EventQueue events;
         s.tick(units, events, mission::MissionOutcome::Running, {});
         s.scene_closed(true);  // der Einsatz endete ohne das Ende des Durchlaufs
         CHECK(s.state() == Sweep::State::Failed);
@@ -333,7 +333,7 @@ TEST("app: Durchlauf: Debug-Befehl sweep (nur lesen)") {
     CHECK(app::register_sweep_debug(reg, [&] { return current; }) != 0);
     const debug::Handler* cmd = reg.find("sweep");
     REQUIRE(cmd != nullptr);
-    debug::Args args;
+    const debug::Args args;
     debug::Output none;
     CHECK((*cmd)(args, none).kind() == debug::Outcome::Kind::Done);
     REQUIRE(!none.lines().empty());
@@ -344,7 +344,7 @@ TEST("app: Durchlauf: Debug-Befehl sweep (nur lesen)") {
     current = &run;
     REQUIRE(run.start());
     run.mission_created("C1M1A");
-    u::UnitList units;
+    const u::UnitList units;
     game::EventQueue events;
     for (int t = 0; t < 300; ++t) run.tick(units, events, mission::MissionOutcome::Running, {});
     run.scene_closed(true);

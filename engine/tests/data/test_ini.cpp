@@ -244,7 +244,7 @@ TEST("data: Ini for_each_line wie ini_read_section 0x403820") {
 
 TEST("data: Ini leer und nach dem Verschieben") {
     Ini a = Ini::parse("[S]\r\nk=1\r\n");
-    Ini b = std::move(a);
+    const Ini b = std::move(a);
     CHECK_EQ(str(b.get("S", "k")), std::string("1"));
     CHECK(!a.get("S", "k"));  // NOLINT: verschobenes Objekt bleibt benutzbar
     CHECK(a.sections().empty());
@@ -399,7 +399,7 @@ void report(DiffStats& st, const std::string& file, const std::string& what, con
     if (++st.mismatches <= 30) {
         auto show = [](const std::string& s) {
             std::string r;
-            for (unsigned char c : s.substr(0, 80)) {
+            for (const unsigned char c : s.substr(0, 80)) {
                 char b[8];
                 if (c < 32 || c >= 127) {
                     std::snprintf(b, sizeof b, "\\x%02x", c);
@@ -517,7 +517,7 @@ std::vector<std::string> synthetic_cases() {
         "ak=0B11\r\nal=-0\r\nam=00x5\r\nao='-0x1f'\r\nap=0xABCdef\r\naq=0b\r\nar=0o\r\n");
     {
         std::string t = "[S]\r\n";
-        for (int c0 : {0, 1, 2, 8, 9, 0x0b, 0x0c, 0x0e, 0x10, 0x1a, 0x1b, 0x1f, 0x20, 0x7f, 0x85, 0xa0, 0xff}) {
+        for (const int c0 : {0, 1, 2, 8, 9, 0x0b, 0x0c, 0x0e, 0x10, 0x1a, 0x1b, 0x1f, 0x20, 0x7f, 0x85, 0xa0, 0xff}) {
             char k[8];
             std::snprintf(k, sizeof k, "k%02x", c0);
             const char ch = static_cast<char>(c0);
@@ -527,9 +527,9 @@ std::vector<std::string> synthetic_cases() {
     }
     {
         std::string t = "[S]\r\n";
-        for (int len : {28, 29, 30, 254, 255, 256, 257, 1000, 1024, 5000})
+        for (const int len : {28, 29, 30, 254, 255, 256, 257, 1000, 1024, 5000})
             t += "z" + std::to_string(len) + "=" + std::string(static_cast<size_t>(len - 1), '0') + "7\r\n";
-        for (int len : {999, 1000, 1023, 1024, 1025, 4000, 40000}) {
+        for (const int len : {999, 1000, 1023, 1024, 1025, 4000, 40000}) {
             std::string v;
             for (int i = 0; i < len; ++i) v += static_cast<char>('a' + i % 26);
             t += "v" + std::to_string(len) + "=" + v + "\r\n";

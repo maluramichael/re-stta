@@ -87,7 +87,7 @@ gfx::BackendHandle GlTextureBackend::create(const assets::Image& base, std::span
     glGenTextures(1, &tex);
     if (!tex) return 0;
     {
-        BindingGuard bind(tex);
+        const BindingGuard bind(tex);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(mips.size()));
         apply_params(!mips.empty());
@@ -133,7 +133,7 @@ gfx::StreamingTexture GlTextureBackend::create_streaming(int width, int height) 
     glGenTextures(1, &tex);
     if (!tex) return out;
     {
-        BindingGuard bind(tex);
+        const BindingGuard bind(tex);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
         // Rand außerhalb des Bildes schwarz, damit lineares Filtern an u_max/v_max nichts Zufälliges einmischt.
@@ -172,7 +172,7 @@ bool GlTextureBackend::update_rgba(gfx::BackendHandle handle, std::span<const ui
     if (rgba.size() != static_cast<size_t>(info.image_width) * static_cast<size_t>(info.image_height) * 4u)
         return false;
     {
-        BindingGuard bind(it->first);
+        const BindingGuard bind(it->first);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, info.image_width, info.image_height, GL_RGBA, GL_UNSIGNED_BYTE,
                         rgba.data());

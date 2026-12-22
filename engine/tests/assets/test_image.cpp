@@ -279,7 +279,7 @@ TEST("assets: build_mips mit original_mip_count an 256x256") {
     CHECK_EQ(mips.back().pixels.size(), size_t{4 * 4 * 4});
     for (const auto& m : mips) {
         bool same = true;
-        for (uint8_t v : m.pixels) same = same && v == 77;
+        for (const uint8_t v : m.pixels) same = same && v == 77;
         CHECK(same);
     }
 }

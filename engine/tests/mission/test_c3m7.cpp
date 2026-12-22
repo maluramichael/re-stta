@@ -212,7 +212,7 @@ TEST("mission: C3M7 Sequenzen und Knoten der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     chaptertest::check_sequences(dir, c3m7_sequences());
-    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m7");
+    const nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m7");
     for (const std::string_view note : {kC3m7NodeRZone, kC3m7NodeSs2, kC3m7NodeSs3, kC3m7NodeFake, kC3m7NodeQueen})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
 }

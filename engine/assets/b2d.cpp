@@ -39,7 +39,7 @@ int index_of(std::string_view name, std::string_view prefix) {
     const std::string_view digits = name.substr(prefix.size());
     if (digits.size() > 9 || (digits.size() > 1 && digits[0] == '0')) return -1;
     int n = 0;
-    for (char c : digits) {
+    for (const char c : digits) {
         if (c < '0' || c > '9') return -1;
         n = n * 10 + (c - '0');
     }
@@ -115,7 +115,7 @@ private:
     // Abschnitte bzw. Schlüssel mit höherem Index als dem, an dem die Folge endete: das Original liest sie nicht.
     void report_skipped(const std::vector<std::string_view>& names, std::string_view prefix, int stop,
                         const std::string& where) {
-        for (std::string_view n : names) {
+        for (const std::string_view n : names) {
             const int i = index_of(n, prefix);
             if (i <= stop) continue;
             const int line = lines_ ? (where.empty() ? lines_->section(n) : lines_->key(where, n)) : 0;

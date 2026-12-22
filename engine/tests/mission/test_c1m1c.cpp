@@ -648,7 +648,7 @@ TEST("mission: C1M1C Zieltexte, Knoten im Wegnetz und Psycho-Arbeiter in der Pla
     REQUIRE(file.ok());
     auto built = nav::NavMesh::build(*file);
     REQUIRE(built.ok());
-    nav::NavMesh mesh = built.take();
+    const nav::NavMesh mesh = built.take();
     // Knoten, die das Skript sucht; START und RZone lösen Meldungen aus (Bit 25).
     for (const std::string_view note : {kC1m1cNodeStart, kC1m1cNodeLz, std::string_view("RZone")})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);

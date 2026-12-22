@@ -173,7 +173,7 @@ void FrontEndContext::campaign_lines(debug::Output& out) const {
 }
 
 game::CampaignTables FrontEndContext::campaign_tables() {
-    UnitData& u = unit_data();
+    const UnitData& u = unit_data();
     return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names};
 }
 
@@ -220,7 +220,7 @@ std::string_view FrontEndContext::platoon_file_name() const {
 }
 
 std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int preset) {
-    UnitData& u = unit_data();
+    const UnitData& u = unit_data();
     const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
                                         game::units::installation_name_source(names_, host.locale())};
     Diagnostics diag;
@@ -234,7 +234,7 @@ std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int 
 }
 
 game_data::PlatoonFile FrontEndContext::new_campaign_platoon() {
-    UnitData& u = unit_data();
+    const UnitData& u = unit_data();
     const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
                                         game::units::installation_name_source(names_, host.locale())};
     game::units::PlatoonTemplate block;
@@ -455,7 +455,7 @@ bool draw_text_rotated(const TextRenderer& text, Canvas& canvas, std::string_vie
     if (!fonts) return false;
     const assets::Font& f = fonts->font(font);
     float pen = 0;
-    for (char ch : s) {
+    for (const char ch : s) {
         if (ch == '\0') break;  // strlen wie string_draw_5386a0
         const uint8_t c = static_cast<uint8_t>(ch);
         const assets::Glyph& g = f.glyphs[c];

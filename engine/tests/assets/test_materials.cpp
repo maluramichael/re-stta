@@ -55,7 +55,7 @@ TEST("assets: materials aus eigenen Bytes") {
 TEST("assets: materials.dat der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     auto m = load_materials(fs);
     REQUIRE(m.ok());
     CHECK_EQ(m->paths.size(), size_t{407});

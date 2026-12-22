@@ -205,7 +205,7 @@ struct Retrieval::Impl {
         size_t best = cand.front();
         if (!is_zero(e.pos)) {
             float bd = dist_sq(zones[best].position, e.pos);
-            for (size_t i : cand) {
+            for (const size_t i : cand) {
                 const float d = dist_sq(zones[i].position, e.pos);
                 if (d < bd) {
                     bd = d;
@@ -214,7 +214,7 @@ struct Retrieval::Impl {
             }
         }
         std::vector<size_t> out;
-        for (size_t i : cand)
+        for (const size_t i : cand)
             if (zones[i].position.x == zones[best].position.x && zones[i].position.y == zones[best].position.y &&
                 zones[i].position.z == zones[best].position.z)
                 out.push_back(i);
@@ -320,7 +320,7 @@ struct Retrieval::Impl {
                 log::info("[MISSCONT]: stMISSCONT_UnlockRZoneDoor() Zone %d %s, Terraner in der Zone %d",
                           zones[first].index, zones[first].note.c_str(), en.count);
                 sweep(first);
-                for (size_t i : group) entries[i].bits |= kBitOpen;
+                for (const size_t i : group) entries[i].bits |= kBitOpen;
                 break;
             }
             default:
@@ -405,7 +405,7 @@ struct Retrieval::Impl {
             const bool acts =
                 (en.bits & kBitActive) && ((en.bits & kBitOpen) || ((en.bits & kBitWalkIn) && en.state == 1));
             if (acts) {
-                for (UnitId id : now) {
+                for (const UnitId id : now) {
                     if (std::find(en.humans_inside.begin(), en.humans_inside.end(), id) != en.humans_inside.end())
                         continue;
                     Unit* u = units.find(id);

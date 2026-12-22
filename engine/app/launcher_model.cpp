@@ -235,7 +235,7 @@ config::Settings LauncherModel::apply(const config::Settings& base, std::vector<
             if (const auto v = checked_setting(k, c.value)) {
                 value = *v;
             } else {
-                std::string want = k.kind == SettingKind::Choice ? std::string(k.choices) : range_text(k);
+                const std::string want = k.kind == SettingKind::Choice ? std::string(k.choices) : range_text(k);
                 report(errors, std::string(k.label) + ": " + quoted(c.value) + " is not valid (" + want + ")");
             }
         }

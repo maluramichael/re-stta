@@ -139,19 +139,20 @@ TEST("world: map_objects Detailstufe nach Tiefe wie level_by_threshold_535860") 
 TEST("world: map_objects Himmel einpassen wie vertex_array_recenter_scale_4efa50") {
     // Kuppel: Ring z = 2 (Radius 10) um (5, 6), Pol bei z = 8, dazu eine Fläche ohne den Pol, deren Ecken alle die
     // UV des Pols haben.
-    std::vector<vec3> pos = {{5, 6, 8},  {15, 6, 2}, {5, 16, 2}, {-5, 6, 2},
-                             {5, -4, 2}, {6, 7, 3},  {7, 7, 3},  {6, 8, 3}};
+    const std::vector<vec3> pos = {{5, 6, 8},  {15, 6, 2}, {5, 16, 2}, {-5, 6, 2},
+                                   {5, -4, 2}, {6, 7, 3},  {7, 7, 3},  {6, 8, 3}};
     ModelPart p = make_part(pos, {{{0, 1, 2}}, {{0, 2, 3}}, {{0, 3, 4}}, {{0, 4, 1}}, {{5, 6, 7}}});
     const vec2 pole_uv{0.7f, 0.3f};
     p.vertices[0].uv = pole_uv;
-    for (uint32_t i : {5u, 6u, 7u}) p.vertices[i].uv = pole_uv;
+    for (const uint32_t i : {5u, 6u, 7u}) p.vertices[i].uv = pole_uv;
     p.vertices[1].uv = pole_uv;  // Ecke einer Polfläche mit Pol-UV, aber die Fläche trifft nicht (Pol schon gesetzt)
     p.bounds.center = {5, 6, 4};
     fit_sky(p, 499.0f);
     CHECK_EQ(p.vertices[0].uv.x, kSkyPoleUv);
     CHECK_EQ(p.vertices[0].uv.y, kSkyPoleUv);
-    for (uint32_t i : {5u, 6u, 7u}) CHECK_EQ(p.vertices[i].uv.x, kSkyPoleUv);  // ORIGINAL: ganze Fläche mit Pol-UV
-    CHECK_EQ(p.vertices[1].uv.x, pole_uv.x);  // ORIGINAL: Polfläche trifft nach dem Setzen nicht mehr
+    for (const uint32_t i : {5u, 6u, 7u})
+        CHECK_EQ(p.vertices[i].uv.x, kSkyPoleUv);  // ORIGINAL: ganze Fläche mit Pol-UV
+    CHECK_EQ(p.vertices[1].uv.x, pole_uv.x);       // ORIGINAL: Polfläche trifft nach dem Setzen nicht mehr
     // Mitte (5, 6, 2), weitester Punkt 10 m (Ring), Faktor 49,9; z' = (z - 2) · f + 2.
     const float f = 499.0f / 10.0f;
     CHECK_NEAR(p.vertices[1].pos.x, 10.0f * f, 1e-3);

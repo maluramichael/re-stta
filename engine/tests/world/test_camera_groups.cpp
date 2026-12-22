@@ -54,7 +54,7 @@ TEST("world: Kameragruppen ohne Quelle wie Welle 5") {
     vec3 dir;
     CHECK(!cam.group_direction(0, dir));
     // Mit Quelle ohne Mitglieder: eine neue Gruppe (L_47ae26), danach bleibt sie.
-    std::vector<GameCamera::Member> none;
+    const std::vector<GameCamera::Member> none;
     cam.set_members(source(&none));
     CHECK_EQ(cam.next_group(-1, created), 0);
     CHECK(created);
@@ -70,7 +70,7 @@ TEST("world: Kameragruppen bilden wie cluster_groups_47a930") {
     // A bei 100; B 15 m von A (dazu); C 30 m von A, aber nur 15 von B: beginnt eine neue Gruppe (Abstand zum ersten
     // Mitglied zählt); D genau 20 m von A (400 ist nicht kleiner als 400: neue Häufung, beginnt aber erst nach C);
     // E 19,9 m von A (dazu).
-    std::vector<GameCamera::Member> list = {
+    const std::vector<GameCamera::Member> list = {
         member(1, {100.0f, 100.0f, 0.0f}), member(2, {115.0f, 100.0f, 0.0f}), member(3, {130.0f, 100.0f, 0.0f}),
         member(4, {100.0f, 120.0f, 0.0f}), member(5, {100.0f, 80.1f, 0.0f}),
     };
@@ -149,8 +149,8 @@ TEST("world: dynamischer Abstand der Gruppe wie list_max_dist_47c670") {
 TEST("world: Richtung der Gruppe und Gieren aus der Gruppe") {
     const Heightfield f = flat_field(30, 0.0f);
     GameCamera cam(f);
-    std::vector<GameCamera::Member> list = {member(1, {300.0f, 300.0f, 0.0f}, {1.0f, 0.0f, 0.0f}),
-                                            member(2, {302.0f, 300.0f, 0.0f}, {0.0f, 1.0f, 0.0f})};
+    const std::vector<GameCamera::Member> list = {member(1, {300.0f, 300.0f, 0.0f}, {1.0f, 0.0f, 0.0f}),
+                                                  member(2, {302.0f, 300.0f, 0.0f}, {0.0f, 1.0f, 0.0f})};
     cam.set_members(source(&list));
     vec3 dir;
     REQUIRE(cam.group_direction(0, dir));
@@ -170,7 +170,7 @@ TEST("world: Richtung der Gruppe und Gieren aus der Gruppe") {
 TEST("world: Gruppenwechsel per center_next_group") {
     const Heightfield f = flat_field(30, 0.0f);
     GameCamera cam(f);
-    std::vector<GameCamera::Member> list = {member(1, {100.0f, 100.0f, 0.0f}), member(2, {400.0f, 400.0f, 0.0f})};
+    const std::vector<GameCamera::Member> list = {member(1, {100.0f, 100.0f, 0.0f}), member(2, {400.0f, 400.0f, 0.0f})};
     cam.set_members(source(&list));
     input::CameraControl control;
     control.tick(1.0 / 30.0, cam);

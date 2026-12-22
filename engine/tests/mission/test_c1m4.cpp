@@ -416,7 +416,7 @@ void play_to_win(Run& r) {
 }  // namespace
 
 TEST("mission: C1M4 Fabrik und Create legen Transporter, Sequenzen, Zonen und Symbol an") {
-    std::unique_ptr<MissionScript> s = make_c1m4();
+    const std::unique_ptr<MissionScript> s = make_c1m4();
     REQUIRE(s != nullptr);
     CHECK(s->name() == "C1M4");
     Run r;
@@ -643,10 +643,10 @@ TEST("mission: C1M4 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     };
     // mov dword ptr [esi + 0x70], imm32
     std::vector<uint8_t> delay{0xc7, 0x46, 0x70};
-    for (uint8_t b : le(f2u(v.trucks_delay_seconds))) delay.push_back(b);
+    for (const uint8_t b : le(f2u(v.trucks_delay_seconds))) delay.push_back(b);
     CHECK(has(delay));
     std::vector<uint8_t> lost{0xc7, 0x46, 0x70};
-    for (uint8_t b : le(f2u(v.lost_truck_seconds))) lost.push_back(b);
+    for (const uint8_t b : le(f2u(v.lost_truck_seconds))) lost.push_back(b);
     CHECK(has(lost));
     CHECK(has(push(static_cast<uint32_t>(v.objective_base))));
     CHECK(has(push(static_cast<uint32_t>(v.failure_line))));
@@ -657,19 +657,19 @@ TEST("mission: C1M4 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(has(push(f2u(v.cruise_rate))));
     // mov dword ptr [esp + 0x28], 0xc9 (Typ der Transporter), mov ebp, 0x22 (Wanzenloch)
     std::vector<uint8_t> type{0xc7, 0x44, 0x24, 0x28};
-    for (uint8_t b : le(static_cast<uint32_t>(v.transport_type))) type.push_back(b);
+    for (const uint8_t b : le(static_cast<uint32_t>(v.transport_type))) type.push_back(b);
     CHECK(has(type));
     std::vector<uint8_t> hole{0xbd};
-    for (uint8_t b : le(static_cast<uint32_t>(v.bughole_type))) hole.push_back(b);
+    for (const uint8_t b : le(static_cast<uint32_t>(v.bughole_type))) hole.push_back(b);
     CHECK(has(hole));
     // mov dword ptr [esi + 0x8c], 3
     std::vector<uint8_t> trucks{0xc7, 0x86, 0x8c, 0x00, 0x00, 0x00};
-    for (uint8_t b : le(static_cast<uint32_t>(v.trucks))) trucks.push_back(b);
+    for (const uint8_t b : le(static_cast<uint32_t>(v.trucks))) trucks.push_back(b);
     CHECK(has(trucks));
     // Fallprüfungen der Nachrichten: cmp eax, 0x928 (Ruf), 0x93a bis 0x93d stehen im Handler der Sequenz
     // ssc1m4ss1_message_5013d0 (push 0x93a ... 0x93d).
     std::vector<uint8_t> call{0x3d};
-    for (uint8_t b : le(0x928u)) call.push_back(b);
+    for (const uint8_t b : le(0x928u)) call.push_back(b);
     CHECK(has(call));
     const auto ss1 = exe.bytes(0x5013d0, 439);
     REQUIRE(ss1.size() == 439u);

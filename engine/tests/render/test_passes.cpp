@@ -64,7 +64,7 @@ TEST("render: nur AlphaSorted ist sortiert, Flag 0x1000000 nur bei 0 und 5") {
 }
 
 TEST("render: Blendfaktoren in den Flags bei Mischart 6") {
-    for (Pass p : {Pass::World, Pass::AlphaSorted}) {
+    for (const Pass p : {Pass::World, Pass::AlphaSorted}) {
         CHECK_EQ(int(pass_src_blend(pass_desc(p))), int(kD3dBlendSrcAlpha));
         CHECK_EQ(int(pass_dst_blend(pass_desc(p))), int(kD3dBlendInvSrcAlpha));
     }

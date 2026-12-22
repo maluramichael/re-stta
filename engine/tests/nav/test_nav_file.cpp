@@ -262,7 +262,7 @@ TEST("nav: Zusammenhang der Kanten") {
 TEST("nav: alle 25 Wegnetze der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     int files_found = 0;
     long nodes = 0, links = 0, objects = 0;
     int text_diff_lines = 0;
@@ -336,7 +336,7 @@ TEST("nav: Wegnetz ohne lesbare N-Zeile ist ein Fehler, load_nav_file") {
     CHECK(parse_nav_file("N 1 0 (0,0,0) 1\n").ok());
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     const auto f = load_nav_file(fs, "c1m1a");
     REQUIRE(f.ok());
     CHECK(f->count_nodes() > 0);

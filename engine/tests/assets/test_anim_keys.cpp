@@ -37,7 +37,7 @@ TEST("assets: pos_index wie das Original") {
     // Alle Werte der Bits 13..31 (nur die gehen in die Rechnung des Originals ein) mit verschiedenen unteren Bits.
     int bad = 0;
     for (uint32_t hi = 0; hi < (1u << 19); ++hi) {
-        for (uint32_t lo : {0u, 0x1fffu, 0x1234u}) {
+        for (const uint32_t lo : {0u, 0x1fffu, 0x1234u}) {
             const uint32_t p = (hi << 13) | lo;
             if (pos_index(p) != ((p >> 13) & 0x7fff8u) / 8) ++bad;
             if (pos_index(p) * kPosKeyBytes != original_pos_offset(p)) ++bad;
@@ -61,7 +61,7 @@ TEST("assets: pos_index wie das Original") {
 TEST("assets: tset und qtset aus eigenen Bytes") {
     std::vector<uint8_t> t;
     put32(t, 4 + 2 * 12);
-    for (float v : {1.0f, 2.0f, 3.0f, -1.0f, -2.0f, -3.5f}) putf(t, v);
+    for (const float v : {1.0f, 2.0f, 3.0f, -1.0f, -2.0f, -3.5f}) putf(t, v);
     auto pos = parse_pos_keys(t);
     REQUIRE(pos.ok());
     REQUIRE(pos->size() == 2);
@@ -69,7 +69,7 @@ TEST("assets: tset und qtset aus eigenen Bytes") {
 
     std::vector<uint8_t> q;
     put32(q, 4 + 2 * 24);
-    for (float v : {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 2.0f, 0.0f}) putf(q, v);
+    for (const float v : {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 2.0f, 0.0f}) putf(q, v);
     auto rot = parse_rot_keys(q);
     REQUIRE(rot.ok());
     REQUIRE(rot->size() == 2);
@@ -93,7 +93,7 @@ TEST("assets: tset und qtset aus eigenen Bytes") {
 TEST("assets: Schlüsselpools der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     auto pools = load_key_pools(fs);
     REQUIRE(pools.ok());
     CHECK_EQ(pools->pos.size(), size_t{6913});

@@ -83,7 +83,7 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
 
     const size_t hdrl = r.begin_list("hdrl");
     const size_t avih = r.begin("avih");
-    for (uint32_t v : {40000u, 0u, 0u, kAvifHasIndex, 3u, 0u, 2u, 4096u, 32u, 16u, 0u, 0u, 0u, 0u}) r.u32(v);
+    for (const uint32_t v : {40000u, 0u, 0u, kAvifHasIndex, 3u, 0u, 2u, 4096u, 32u, 16u, 0u, 0u, 0u, 0u}) r.u32(v);
     r.end(avih);
 
     // Strom 0: Video, strh mit 64 Byte (rcFrame als 4 x int32, wie die Videos der Installation)
@@ -91,11 +91,11 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
     size_t strh = r.begin("strh");
     r.id("vids");
     r.id("IV50");
-    for (uint32_t v : {0u}) r.u32(v);  // flags
-    r.u16(0);                          // priority
-    r.u16(0);                          // language
-    for (uint32_t v : {0u, 1u, 25u, 0u, 3u, 4096u, 10000u, 0u}) r.u32(v);
-    for (uint32_t v : {0u, 0u, 32u, 16u}) r.u32(v);
+    for (const uint32_t v : {0u}) r.u32(v);  // flags
+    r.u16(0);                                // priority
+    r.u16(0);                                // language
+    for (const uint32_t v : {0u, 1u, 25u, 0u, 3u, 4096u, 10000u, 0u}) r.u32(v);
+    for (const uint32_t v : {0u, 0u, 32u, 16u}) r.u32(v);
     r.end(strh);
     size_t strf = r.begin("strf");
     r.u32(40);
@@ -104,7 +104,7 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
     r.u16(1);
     r.u16(24);
     r.id("IV50");
-    for (uint32_t v : {1536u, 0u, 0u, 0u, 0u}) r.u32(v);
+    for (const uint32_t v : {1536u, 0u, 0u, 0u, 0u}) r.u32(v);
     r.end(strf);
     r.chunk("strn", {'v', 'i', 'd', 0});
     r.end(strl);
@@ -117,7 +117,7 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
     r.u32(0);
     r.u16(0);
     r.u16(0);
-    for (uint32_t v : {1u, 2048u, 44359u, 0u, 2u, 2048u, 10000u, 2048u}) r.u32(v);
+    for (const uint32_t v : {1u, 2048u, 44359u, 0u, 2u, 2048u, 10000u, 2048u}) r.u32(v);
     for (int i = 0; i < 4; ++i) r.u16(0);
     r.end(strh);
     strf = r.begin("strf");
@@ -292,7 +292,7 @@ TEST("video: AVI synthetisch, idx1 ab Dateianfang") {
 }
 
 TEST("video: AVI ohne idx1, Durchlauf durch movi mit LIST rec") {
-    for (bool rec : {false, true}) {
+    for (const bool rec : {false, true}) {
         auto r = open_bytes(make_avi({IndexMode::None, true, rec}));
         REQUIRE(r.ok());
         CHECK(r->diagnostics().empty());
@@ -470,7 +470,7 @@ TEST("video: AVI kaputt liefert Fehlertexte") {
         CHECK(r.error().find(name) != std::string::npos);
     }
     CHECK(!AviFile::open(files::Stream{}).ok());
-    files::FileSystem fs(test::temp_dir("video_avi_none"));
+    const files::FileSystem fs(test::temp_dir("video_avi_none"));
     auto missing = AviFile::open(fs, "fmv/fehlt.avi");
     REQUIRE(!missing.ok());
     CHECK(missing.error().find("fehlt") != std::string::npos);
@@ -495,7 +495,7 @@ TEST("video: AVI Kürzungen und verdorbene Felder ohne Absturz") {
     };
     for (size_t n = 0; n < good.size(); n += 3) exercise(std::vector<uint8_t>(good.begin(), good.begin() + n));
     for (size_t i = 0; i + 4 <= good.size(); i += 2) {
-        for (uint32_t v : {0u, 1u, 0x7fffffffu, 0xffffffffu}) {
+        for (const uint32_t v : {0u, 1u, 0x7fffffffu, 0xffffffffu}) {
             auto bytes = good;
             store_le32(&bytes[i], v);
             exercise(bytes);
@@ -508,7 +508,7 @@ TEST("video: AVI Kürzungen und verdorbene Felder ohne Absturz") {
 TEST("video: AVI der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
 
     struct Expect {
         const char* path;
@@ -578,8 +578,8 @@ TEST("video: AVI der Installation") {
         }
 
         // Erster und letzter Chunk je Strom lesbar; Ton-Chunks des ADPCM-Tons sind ganze Blöcke.
-        for (int s : {vi, ai}) {
-            for (size_t n : {size_t{0}, f.chunk_count(s) - 1}) {
+        for (const int s : {vi, ai}) {
+            for (const size_t n : {size_t{0}, f.chunk_count(s) - 1}) {
                 auto c = f.read_chunk(s, n);
                 if (!c.ok()) test::fail(__FILE__, __LINE__, c.error());
                 REQUIRE(c.ok());

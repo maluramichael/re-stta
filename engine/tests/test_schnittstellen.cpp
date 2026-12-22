@@ -122,7 +122,7 @@ TEST("schnittstellen: Typen und Konstanten") {
     CHECK_EQ(restta::app::LoopConfig{}.tick_hz, 30.0);
     CHECK_EQ(restta::game::units::kTypeCount, restta::game_data::kUnitTypeCount);
     CHECK(!restta::game::units::valid_type(restta::game::units::kNoType));
-    restta::Interpolated<float> x(1.0f);
+    const restta::Interpolated<float> x(1.0f);
     CHECK_EQ(x.at(restta::DrawTime{}), 1.0f);
 }
 
@@ -233,7 +233,7 @@ TEST("schnittstellen: Header der Welle 6 übersetzen, Vorgaben") {
     CHECK(!host.begin_end_fade(1.0f));
     CHECK(host.end_fade_done());
 
-    game::units::Unit u;
+    const game::units::Unit u;
     CHECK_EQ(u.id, game::units::kNoUnit);
     CHECK(u.alive());
     CHECK_EQ(game::units::kWeaponSlots, 4);

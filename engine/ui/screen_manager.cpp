@@ -110,7 +110,7 @@ Screen& ScreenManager::set_root(std::unique_ptr<Screen> root) {
     // Ende des äußeren Aufrufs freigegeben.
     kill_all();
     collect_garbage();
-    Busy busy(busy_);
+    const Busy busy(busy_);
     Screen& ref = *root;
     root->attach(this, nullptr);
     screens_.push_back(Entry{std::move(root)});
@@ -131,7 +131,7 @@ Screen& ScreenManager::open(Screen& parent, std::unique_ptr<Screen> child) {
                    static_cast<unsigned>(child->kind()));
         p = nullptr;
     }
-    Busy busy(busy_);
+    const Busy busy(busy_);
     // Wie 0x52c400 bei Nachricht 1 (message_deliver_814_404300(1)): ein gefangener Zeiger des bisher obersten
     // Bildschirms wird mit Zwang freigegeben, sonst bliebe sein Knopf gedrückt, während er keine Eingabe mehr bekommt.
     if (Screen* old_top = top()) old_top->ui().release_focus(true);
@@ -216,7 +216,7 @@ void ScreenManager::process_due() {
 
 void ScreenManager::update(const input::InputFrame& in, float tick_seconds) {
     {
-        Busy busy(busy_);
+        const Busy busy(busy_);
         tick_all(in, tick_seconds);
     }
     collect_garbage();

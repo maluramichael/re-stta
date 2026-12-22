@@ -159,7 +159,7 @@ TEST("ui: frontend_table Seit Welle 6: Karten und Symbole der Kampagnenseiten in
     }
     const auto common = assets::load_b2d(fs, fe::kCommonB2d);
     REQUIRE(common.ok());
-    for (std::string_view name : {fe::kUnitTypeIcons, fe::kRankIcons, fe::kMiscIcons})
+    for (const std::string_view name : {fe::kUnitTypeIcons, fe::kRankIcons, fe::kMiscIcons})
         CHECK(common->find_frame(name) != nullptr);
 }
 

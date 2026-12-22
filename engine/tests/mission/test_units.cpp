@@ -372,7 +372,7 @@ TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
     REQUIRE(reg.find("unit") != nullptr);
 
     debug::Output out;
-    debug::Args none;
+    const debug::Args none;
     CHECK((*reg.find("units"))(none, out).kind() == debug::Outcome::Kind::Done);
     REQUIRE(out.lines().size() == 5u);
     CHECK(out.lines()[0].find("1 label=- name=Johnny typ=TERRAN_MI_0 art=soldat partei=mensch lage=100.00,100.00") ==
@@ -413,7 +413,7 @@ TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
         d.heights.assign(121u * 121u, 0.0f);
         REQUIRE(field.build(d).ok());
     }
-    world::GameCamera cam(field);
+    const world::GameCamera cam(field);
     const input::CameraPose pose = cam.start_pose({100.0f, 100.0f});
     const world::CameraView view = world::make_camera_view(pose, 640, 480);
     dbg.set_view_source([&view]() -> std::optional<world::CameraView> { return view; });
@@ -573,7 +573,7 @@ TEST("mission: C1M1A legt Strike-Team, Klappziele und keine Sonderfigur Reid an 
     const units::LoadoutCatalog loadout = units::loadout_catalog(units::type_table());
     const units::PresetContext pctx{*attr, *promote, loadout, catalog(), {}};
     MsvcRand rng(1);
-    std::tm now{};
+    const std::tm now{};
     auto preset = units::new_platoon_from_preset(0, pctx, rng, now);
     REQUIRE(preset.ok());
     CHECK_EQ(std::string(preset->current_level), std::string("C1M1A"));

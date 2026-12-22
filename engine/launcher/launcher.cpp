@@ -640,8 +640,8 @@ int run(HINSTANCE instance, const std::vector<std::string>& args) {
         l.model.set("--data", dir);
     }
 
-    INITCOMMONCONTROLSEX controls = {sizeof controls,
-                                     ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_WIN95_CLASSES | ICC_STANDARD_CLASSES};
+    const INITCOMMONCONTROLSEX controls = {
+        sizeof controls, ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_WIN95_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&controls);
     const HRESULT com = CoInitialize(nullptr);  // für den Ordnerdialog
 

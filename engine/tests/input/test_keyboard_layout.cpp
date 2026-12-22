@@ -153,7 +153,7 @@ TEST("input: Unicode auf cp1252") {
 TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    restta::files::FileSystem fs(dir);
+    const restta::files::FileSystem fs(dir);
     const std::optional<std::vector<uint8_t>> exe = fs.read_all("StarshipTroopers.exe");
     if (!exe) SKIP("StarshipTroopers.exe fehlt");
     const std::vector<uint8_t>& d = *exe;

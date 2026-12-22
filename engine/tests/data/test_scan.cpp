@@ -425,7 +425,7 @@ TEST("data: scan_i32_wrap gegen sscanf %d (msvcrt.dll, UCRT)") {
         if (!same && ++mismatches <= 10)
             test::fail(__FILE__, __LINE__, "msvcrt %d '" + s + "': r=" + std::to_string(r) + " v=" + std::to_string(v));
         // UCRT: gleich, solange der Betrag unter 2^63 bleibt (darüber sättigt sie, gemessen: 19 Ziffern ab 9.3e18).
-        size_t first = s.find_first_of("123456789");
+        const size_t first = s.find_first_of("123456789");
         size_t run = 0;
         while (first != std::string::npos && first + run < s.size() && s[first + run] >= '0' && s[first + run] <= '9')
             ++run;
@@ -555,10 +555,10 @@ TEST("data: scan_float gegen sscanf %f der UCRT ohne Gleichstände") {
     int compared = 0;
     for (int i = 0; i < 100000; ++i) {
         const int n = 1 + rnd.next() % 7;
-        std::string d = random_digits(rnd, n);
+        const std::string d = random_digits(rnd, n);
         const int dot = rnd.next() % (n + 1);
-        std::string s = (rnd.next() % 2 ? "-" : "") + d.substr(0, static_cast<size_t>(dot)) + "." +
-                        d.substr(static_cast<size_t>(dot));
+        const std::string s = (rnd.next() % 2 ? "-" : "") + d.substr(0, static_cast<size_t>(dot)) + "." +
+                              d.substr(static_cast<size_t>(dot));
         float f = -999.0f;
         int un = -1;
         const int r = std::sscanf(s.c_str(), "%f%n", &f, &un);

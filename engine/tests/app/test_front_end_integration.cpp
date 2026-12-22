@@ -181,7 +181,7 @@ TEST("app: Welle 4 zusammen: Hauptmenü bis Trainingseinsatz mit echter Bildschi
     CHECK_EQ(s.host.input_count(), size_t{0});
     CHECK_EQ(s.host.draw_count(), size_t{0});
     bool pressed = false;
-    for (int e : s.effects) pressed = pressed || e == kEffectPress;
+    for (const int e : s.effects) pressed = pressed || e == kEffectPress;
     CHECK(pressed);
 }
 

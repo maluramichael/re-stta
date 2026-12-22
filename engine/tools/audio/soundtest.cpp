@@ -110,7 +110,7 @@ int restta_main(int argc, char** argv) {
     }
 
     restta::Diagnostics diag;
-    audio::SoundConfig config;
+    const audio::SoundConfig config;
     const restta::Status st = sound.init(fs, config, spec.rate, spec.channels, &diag);
     for (const restta::Diagnostic& d : diag)
         rlog::warn("sounddef.txt Zeile %d: %s %s", d.line, d.code.c_str(), d.text.c_str());

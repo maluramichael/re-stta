@@ -178,7 +178,7 @@ TEST("ui: Treffertest halboffen und am Elter beschnitten (ORIGINAL)") {
     CHECK(root.hit_test(150, 120) == nullptr);  // rechte Kante des Elters
     CHECK(root.hit_test(149.9f, 120) == &p);
     Probe& z = root.add(probe(log, "z", 300, 300, 0, 10));
-    Probe& zc = z.add(probe(log, "zc", 0, 0, 10, 10));  // Elter ohne Breite verbirgt seine Kinder
+    const Probe& zc = z.add(probe(log, "zc", 0, 0, 10, 10));  // Elter ohne Breite verbirgt seine Kinder
     CHECK(root.hit_test(305, 305) == nullptr);
     (void)zc;
     Probe& edge = root.add(probe(log, "edge", 620, 460, 40, 40));  // ragt über die Anzeige hinaus

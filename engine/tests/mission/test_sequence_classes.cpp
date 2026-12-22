@@ -46,7 +46,7 @@ std::vector<std::string> all_sequences(const files::FileSystem& fs) {
 std::vector<std::string> split(const std::string& s) {
     std::vector<std::string> out;
     std::string w;
-    for (char c : s + " ") {
+    for (const char c : s + " ") {
         if (c != ' ' && c != '\t') {
             w += c;
         } else if (!w.empty()) {
@@ -249,7 +249,7 @@ TEST("mission: Sequenz alle 135 .sse: jede Klasse bekannt, Befehle und Einträge
     const auto has_all = [&](const char* path, std::initializer_list<std::string_view> names) {
         auto f = world::load_sse(fs, path);
         REQUIRE(f.ok());
-        for (std::string_view n : names) CHECK(f->find(n) != nullptr);
+        for (const std::string_view n : names) CHECK(f->find(n) != nullptr);
     };
     has_all("export/sse/c1m4/c1m4_transports.sse", {"MITransport12", "MITransport13", "MITransport15"});
     has_all("export/sse/c1m5/ss2.sse", {"Eng01", "Eng02", "Eng03"});

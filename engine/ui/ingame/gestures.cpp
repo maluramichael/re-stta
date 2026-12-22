@@ -235,12 +235,12 @@ void MissionGestures::right_click(int x, int y, units::UnitList& list, mission::
 
 void MissionGestures::box_select(const RectF& r, bool add, units::UnitList& list, game::EventQueue& events) {
     std::vector<units::UnitId> ids;
-    for (units::UnitId id : picker_.units_in_rect(r)) {
+    for (const units::UnitId id : picker_.units_in_rect(r)) {
         const units::Unit* u = list.find(id);
         if (u && selectable(*u) && static_cast<int>(ids.size()) < kMaxBoxUnits) ids.push_back(id);
     }
     if (!add) list.clear_selection();
-    for (units::UnitId id : ids) list.select(id);
+    for (const units::UnitId id : ids) list.select(id);
     selection_changed(list, events);
     char buf[96];
     std::snprintf(buf, sizeof buf, "rahmen %d,%d-%d,%d: %zu", static_cast<int>(r.x0), static_cast<int>(r.y0),

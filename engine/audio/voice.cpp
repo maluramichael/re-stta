@@ -260,7 +260,7 @@ Channel SoundSystemSpeech::start(int effect) {
     if (!sound_.ready()) return kNoChannel;  // Ton aus: wie g_sound_enabled == 0, Kanal -1
     const EffectDef* def = effect_def(effect);
     if (!def) return kNoChannel;
-    Entry& e = entry(effect, true);
+    const Entry& e = entry(effect, true);
     if (!e.pcm) return kNoChannel;
     const SoundDefTable* t = defs();
     const EffectParams* p = t ? &t->at(effect) : nullptr;

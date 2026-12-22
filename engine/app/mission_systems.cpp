@@ -505,7 +505,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         log::warn("Missionsdateien %s: %s", scene_.map_name().c_str(), mf.error().c_str());
     }
 
-    world::World& w = scene_.world();
+    const world::World& w = scene_.world();
     const nav::NavMesh* mesh = nav_ ? &*nav_ : nullptr;
 
     // Bewegung (Phase A, w6-bewegung): Werte aus st_db_attr (ohne Tabelle liefen alle Einheiten mit den
@@ -522,7 +522,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     // Abstände zum Schwerpunkt (standen alle auf einem Punkt, blieben sie dort).
     {
         std::vector<std::string> names;
-        for (std::string_view t : ui::ingame::formation_templates()) names.emplace_back(t);
+        for (const std::string_view t : ui::ingame::formation_templates()) names.emplace_back(t);
         movement_->set_formation_names(std::move(names));
     }
     movement_->set_units(&rt_.units);

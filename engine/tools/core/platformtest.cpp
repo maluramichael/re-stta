@@ -444,8 +444,8 @@ void check_display_control() {
         app::DisplayControl control(links);
         dbg::Registry reg;
         control.register_debug(reg);
-        cfg::DisplaySettings settings;
-        app::CommandLine cl;
+        const cfg::DisplaySettings settings;
+        const app::CommandLine cl;
         control.apply_start(settings, cl);
         render::Display display;
         display.set_window_size(800, 600);

@@ -206,7 +206,7 @@ bool parse_args(int argc, char** argv, Options& o) {
 
 std::string default_name(const std::string& frame) {
     std::string n = "b2d_";
-    for (char c : frame) n += (std::isalnum(static_cast<unsigned char>(c)) ? c : '_');
+    for (const char c : frame) n += (std::isalnum(static_cast<unsigned char>(c)) ? c : '_');
     return n + ".png";
 }
 
@@ -328,7 +328,7 @@ int run(int argc, char** argv) {
     }
     if (with_text) {
         int pen = o.text_x;
-        for (char ch8 : o.positional[2]) {
+        for (const char ch8 : o.positional[2]) {
             const Glyph& g = font->glyphs[static_cast<uint8_t>(ch8)];
             if (g.present) {
                 const B2dTexture* t = font_doc->find_texture(g.texture_uid);

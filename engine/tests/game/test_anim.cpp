@@ -152,7 +152,7 @@ TEST("game: anim Ende der Spur und ein Schlüssel") {
     const auto keys =
         b.track({{0.0f, {0, 0, 0}, rot_z(0)}, {100.0f, {1, 0, 0}, rot_z(0.5f)}, {200.0f, {5, 0, 0}, rot_z(1)}});
     // Ab der Zeit des letzten Schlüssels gilt er unverändert.
-    for (float t : {200.0f, 250.0f, 1e6f}) {
+    for (const float t : {200.0f, 250.0f, 1e6f}) {
         const NodeTransform e = sample_track(keys, b.pools, t, 1.0f, {});
         CHECK(near(e.pos, {5, 0, 0}));
         CHECK(e.rot == rot_z(1));
@@ -164,7 +164,7 @@ TEST("game: anim Ende der Spur und ein Schlüssel") {
     // Ein Schlüssel ergibt Stillstand.
     Builder c;
     const auto one = c.track({{0.0f, {7, 8, 9}, rot_z(0.3f)}});
-    for (float t : {0.0f, 160.0f, 4799.0f, 1e5f}) {
+    for (const float t : {0.0f, 160.0f, 4799.0f, 1e5f}) {
         const NodeTransform e = sample_track(one, c.pools, t, 1.0f, {});
         CHECK(near(e.pos, {7, 8, 9}));
         CHECK(e.rot == rot_z(0.3f));
@@ -375,7 +375,7 @@ TEST("game: anim Zeitbasis 4800 in der Exe") {
 TEST("game: anim alle Animationen der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     auto pools = assets::load_key_pools(fs);
     REQUIRE(pools.ok());
 
@@ -437,7 +437,7 @@ TEST("game: anim alle Animationen der Installation") {
                     for (size_t j = 0; j < pose.nodes.size(); ++j) {
                         const mat4& x = pose.nodes[j];
                         bool finite = true;
-                        for (float v : x.m) finite = finite && std::isfinite(v);
+                        for (const float v : x.m) finite = finite && std::isfinite(v);
                         if (!finite) {
                             ++nan;
                             continue;

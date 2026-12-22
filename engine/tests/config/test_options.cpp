@@ -72,7 +72,7 @@ TEST("config: Optionsblob rund") {
 }
 
 TEST("config: falsche Kennung ergibt Standardwerte und Diagnose") {
-    for (size_t i : {size_t{0}, size_t{7}, size_t{15}}) {
+    for (const size_t i : {size_t{0}, size_t{7}, size_t{15}}) {
         auto blob = sample().to_blob();
         blob[i] ^= 0x01;
         CHECK(!GameOptions::from_blob(blob).has_value());
@@ -91,7 +91,7 @@ TEST("config: falsche Kennung ergibt Standardwerte und Diagnose") {
 
 TEST("config: Optionsblob mit falscher Länge ergibt Standardwerte und Diagnose") {
     const auto full = sample().to_blob();
-    for (size_t n : {size_t{0}, size_t{16}, kOptionsBlobSize - 1, kOptionsBlobSize + 1}) {
+    for (const size_t n : {size_t{0}, size_t{16}, kOptionsBlobSize - 1, kOptionsBlobSize + 1}) {
         std::vector<uint8_t> blob(full.begin(), full.end());
         blob.resize(n, 0);
         restta::Diagnostics diag;

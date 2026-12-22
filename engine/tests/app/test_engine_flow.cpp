@@ -165,7 +165,7 @@ const std::vector<std::string> kRootMarkers = {"ROOT: Sound Init",
 }  // namespace
 
 TEST("app: Wurzel aus der Ablaufsteuerung im Startablauf, Marken und Filme genau einmal") {
-    LogCapture cap;
+    const LogCapture cap;
     Rig rig;
     rig.display.set_logical_size(800, 600);  // der Display-Schritt stellt 640x480 ein
     bool registrar_ran = false;
@@ -208,7 +208,7 @@ TEST("app: Wurzel aus der Ablaufsteuerung im Startablauf, Marken und Filme genau
 }
 
 TEST("app: Wurzel mit nomovies schreibt keine Filmzeilen") {
-    LogCapture cap;
+    const LogCapture cap;
     Rig rig;
     rig.options.play_movies = false;
     REQUIRE(rig.start());
@@ -218,11 +218,11 @@ TEST("app: Wurzel mit nomovies schreibt keine Filmzeilen") {
 }
 
 TEST("app: ohne Ablaufsteuerung scheitert der Start") {
-    LogCapture cap;
+    const LogCapture cap;
     Profiler prof;
     TaskKernel kernel;
     Startup startup(prof);
-    std::vector<ClassRegistrar> none;
+    const std::vector<ClassRegistrar> none;
     app::connect_root(startup, kernel, [] { return static_cast<game::Flow*>(nullptr); }, none);
     StartupOptions o;
     o.root_from_flow = true;
@@ -231,7 +231,7 @@ TEST("app: ohne Ablaufsteuerung scheitert der Start") {
 }
 
 TEST("app: Wurzel im Tick: Zeitgeber, Bild der Blende, Ende") {
-    LogCapture cap;
+    const LogCapture cap;
     Rig rig;
     REQUIRE(rig.start());
     app::TickRunner runner(rig.kernel, rig.frame_timers, rig.ms_timers, rig.clock);
@@ -258,7 +258,7 @@ TEST("app: Wurzel im Tick: Zeitgeber, Bild der Blende, Ende") {
 }
 
 TEST("app: Front End startet einen Einsatz: Anzeige wechselt auf die Benutzerauflösung") {
-    LogCapture cap;
+    const LogCapture cap;
     Rig rig;
     TaskId fe;
     int64_t mode = -1;
@@ -281,7 +281,7 @@ TEST("app: Front End startet einen Einsatz: Anzeige wechselt auf die Benutzerauf
 }
 
 TEST("app: FlowHost der Engine ohne Einhänger") {
-    LogCapture cap;
+    const LogCapture cap;
     EngineFlowHost host;
     CHECK(!host.set_display_front_end());
     CHECK(!host.set_display_game());
@@ -314,7 +314,7 @@ TEST("app: FlowHost der Engine ohne Einhänger") {
 }
 
 TEST("app: Kampagnenstufe aus platoons/inplay.plt über die Leveltabelle der Integration") {
-    LogCapture cap;
+    const LogCapture cap;
     const std::string dir = test::temp_dir("app_inplay");
     files::FileSystem fs(dir);
     game_data::PlatoonFile p;
@@ -336,7 +336,7 @@ TEST("app: Kampagnenstufe aus platoons/inplay.plt über die Leveltabelle der Int
     CHECK_EQ(asked, std::string("C2M3"));
 
     const std::string empty = test::temp_dir("app_inplay_leer");
-    files::FileSystem none(empty);
+    const files::FileSystem none(empty);
     host.links().files = &none;
     CHECK_EQ(host.campaign_level_index(), -1);  // kein Spielstand: Warnung, -1
 }
@@ -378,9 +378,9 @@ TEST("app: Viereck der Blende vollflächig über fadeblank.ppm") {
 }
 
 TEST("app: FrontEndHost der Engine ohne Einhänger der Integration") {
-    LogCapture cap;
+    const LogCapture cap;
     const files::FileSystem fs;
-    game_data::LocaleTable locale;
+    const game_data::LocaleTable locale;
     EngineFrontEndHost host(fs, locale);
     host.set_language(game_data::Language::German);
     CHECK(&host.files() == &fs);
@@ -407,7 +407,7 @@ TEST("app: FrontEndHost der Engine ohne Einhänger der Integration") {
 
 TEST("app: FrontEndHost verwaltet Eingabe-Empfänger und Zeichner") {
     const files::FileSystem fs;
-    game_data::LocaleTable locale;
+    const game_data::LocaleTable locale;
     EngineFrontEndHost host(fs, locale);
     std::vector<std::string> trace;
     uint32_t second = 0;
@@ -426,7 +426,7 @@ TEST("app: FrontEndHost verwaltet Eingabe-Empfänger und Zeichner") {
     CHECK_EQ(host.input_count(), size_t{2});
     CHECK_EQ(host.draw_count(), size_t{1});
 
-    input::InputFrame in;
+    const input::InputFrame in;
     host.deliver_input(in, 1.0f / 30.0f);
     REQUIRE(trace.size() == 1);  // b abgemeldet, "neu" erst im nächsten Tick
     CHECK_EQ(trace[0], std::string("a"));
@@ -519,7 +519,7 @@ struct TrainingRig {
 }  // namespace
 
 TEST("app: Sieg im Training führt in die Trainingsauswahl (Modus 3), in der Kampagne in die Kampagne (Modus 1)") {
-    LogCapture cap;
+    const LogCapture cap;
     TrainingRig t;
     t.rig.options.play_movies = false;
     REQUIRE(t.rig.start());
@@ -538,7 +538,7 @@ TEST("app: Sieg im Training führt in die Trainingsauswahl (Modus 3), in der Kam
 }
 
 TEST("app: --mission und --sweep zeigen keine Filme, auch ohne nomovies (start_mission)") {
-    LogCapture cap;
+    const LogCapture cap;
     Rig rig;
     TaskId fe;
     int64_t mode = -1;

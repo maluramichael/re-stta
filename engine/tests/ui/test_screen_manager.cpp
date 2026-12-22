@@ -137,7 +137,7 @@ TEST("ui: ScreenManager Blende in Ticks wie fade_step") {
     CHECK_EQ(reference_ticks(1.0f, 0.0f, 0.4f), 14);
 
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     CHECK_EQ(m.fade_seconds(), 0.4f);
     m.set_root(std::make_unique<Probe>(0x22, j, "R"));
@@ -163,7 +163,7 @@ TEST("ui: ScreenManager Blende in Ticks wie fade_step") {
 
 TEST("ui: ScreenManager open und close mit Ergebnis an den Elter genau einmal nach der Ausblende") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     CHECK(j.has("R:open"));
@@ -208,7 +208,7 @@ TEST("ui: ScreenManager open und close mit Ergebnis an den Elter genau einmal na
 
 TEST("ui: ScreenManager zweites close ohne Wirkung") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     Probe& c = static_cast<Probe&>(*r.open(std::make_unique<Probe>(0x31, j, "C")));
@@ -226,7 +226,7 @@ TEST("ui: ScreenManager zweites close ohne Wirkung") {
 TEST("ui: ScreenManager open während einer Ausblende verliert die Schließung nicht") {
     // ABWEICHUNG (Kopf von update): Im Original ginge FadeDone an den neuen Bildschirm, C bliebe offen.
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     Probe& c = static_cast<Probe&>(*r.open(std::make_unique<Probe>(0x31, j, "C")));
@@ -256,7 +256,7 @@ TEST("ui: ScreenManager open während einer Ausblende verliert die Schließung n
 
 TEST("ui: ScreenManager close während update wirkt erst am Tick-Ende") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup(), 0.0f);  // Dauer 0: Ausblende in einem Tick, Ziel im nächsten
     auto& r = static_cast<Probe&>(m.set_root(std::make_unique<Probe>(0x22, j, "R")));
     run(m, 2);
@@ -291,7 +291,7 @@ TEST("ui: ScreenManager close während update wirkt erst am Tick-Ende") {
 
 TEST("ui: ScreenManager offene Kinder schließen mit") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     Probe& a = static_cast<Probe&>(*r.open(std::make_unique<Probe>(0x28, j, "A")));
@@ -326,7 +326,7 @@ TEST("ui: ScreenManager offene Kinder schließen mit") {
 
 TEST("ui: ScreenManager nur der oberste Bildschirm bekommt Eingabe") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     auto parent = std::make_unique<Probe>(0x23, j, "P");
     parent->with_button = true;
@@ -377,7 +377,7 @@ TEST("ui: ScreenManager nur der oberste Bildschirm bekommt Eingabe") {
 
 TEST("ui: ScreenManager neuer Bildschirm tickt ab dem nächsten Tick") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     Probe* child = nullptr;
@@ -394,7 +394,7 @@ TEST("ui: ScreenManager neuer Bildschirm tickt ab dem nächsten Tick") {
 
 TEST("ui: ScreenManager set_root ersetzt ohne Meldung") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     Probe& c = static_cast<Probe&>(*r.open(std::make_unique<Probe>(0x31, j, "C")));
@@ -419,7 +419,7 @@ TEST("ui: ScreenManager set_root ersetzt ohne Meldung") {
 
 TEST("ui: ScreenManager set_root aus einem Rückruf") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     Probe& r = open_root(m, j);
     r.on_tick = [&](Probe&) { m.set_root(std::make_unique<Probe>(0x22, j, "N")); };
@@ -431,7 +431,7 @@ TEST("ui: ScreenManager set_root aus einem Rückruf") {
 
 TEST("ui: ScreenManager Wurzel schließen, leer zeichnen und ticken") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     CHECK(m.empty());
     CHECK(m.top() == nullptr);
@@ -454,7 +454,7 @@ TEST("ui: ScreenManager Wurzel schließen, leer zeichnen und ticken") {
 
 TEST("ui: ScreenManager zeichnet Bildschirme, dann die Blende") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     auto root = std::make_unique<Probe>(0x23, j, "R");
     root->with_button = true;
@@ -496,7 +496,7 @@ TEST("ui: ScreenManager zeichnet Bildschirme, dann die Blende") {
 
 TEST("ui: ScreenManager Lautstärke folgt der Blende, nicht im Tick des Ziels") {
     Journal j;
-    files::FileSystem fs;
+    const files::FileSystem fs;
     ui::ScreenManager m(fs, fade_lookup());
     std::vector<float> volumes;
     m.set_volume_sink([&](float v) { volumes.push_back(v); });

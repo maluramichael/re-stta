@@ -66,7 +66,7 @@ std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& ma
     const size_t keys_at = w.here();
     w.u32(0);
     if (!keys.empty()) w.set(keys_at, static_cast<uint32_t>(w.here()));
-    for (uint32_t k : keys) w.u32(k);
+    for (const uint32_t k : keys) w.u32(k);
     w.u32(2);
     w.u32(1);
     w.u32(0);
@@ -103,7 +103,7 @@ std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& ma
         w.f32(v[1]);
     }
     if (!materials.empty()) w.set(rec[1] + 0x68, static_cast<uint32_t>(w.here()));
-    for (uint32_t m : materials) {
+    for (const uint32_t m : materials) {
         w.u32(m);
         w.f32(0.0f);
         w.f32(0.0f);
@@ -172,7 +172,8 @@ TEST("gfx: Modellname wie _strnicmp über 0x14 Zeichen") {
 }
 
 TEST("gfx: Modell laden mit Pfad .pow, Maßstab und Materialtexturen") {
-    files::FileSystem fs = probe_dir("modellbib_laden", {{"export/pows/probe.pdo", build_pdo("probe", {3, 1, 3, 4})}});
+    const files::FileSystem fs =
+        probe_dir("modellbib_laden", {{"export/pows/probe.pdo", build_pdo("probe", {3, 1, 3, 4})}});
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
     lib.set_shared(fake_pools(4, 4), fake_materials(5));
@@ -204,7 +205,7 @@ TEST("gfx: Modell laden mit Pfad .pow, Maßstab und Materialtexturen") {
 }
 
 TEST("gfx: Modell Zwischenspeicher liefert dieselbe Instanz") {
-    files::FileSystem fs = probe_dir("modellbib_cache", {{"export/pows/probe.pdo", build_pdo("probe", {0})}});
+    const files::FileSystem fs = probe_dir("modellbib_cache", {{"export/pows/probe.pdo", build_pdo("probe", {0})}});
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
     lib.set_shared(fake_pools(1, 1), fake_materials(1));
@@ -225,8 +226,8 @@ TEST("gfx: Modell Zwischenspeicher liefert dieselbe Instanz") {
 }
 
 TEST("gfx: Modell Freigabe einzeln und je Einsatz") {
-    files::FileSystem fs = probe_dir("modellbib_frei", {{"export/pows/one.pdo", build_pdo("one", {0})},
-                                                        {"export/pows/two.pdo", build_pdo("two", {0})}});
+    const files::FileSystem fs = probe_dir("modellbib_frei", {{"export/pows/one.pdo", build_pdo("one", {0})},
+                                                              {"export/pows/two.pdo", build_pdo("two", {0})}});
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
     lib.set_shared(fake_pools(1, 1), fake_materials(1));
@@ -250,7 +251,7 @@ TEST("gfx: Modell Freigabe einzeln und je Einsatz") {
 }
 
 TEST("gfx: Modell fehlt oder verweist außerhalb") {
-    files::FileSystem fs =
+    const files::FileSystem fs =
         probe_dir("modellbib_fehler",
                   {{"export/pows/mat.pdo", build_pdo("mat", {0, 7})},
                    {"export/pows/key.pdo", build_pdo("key", {0}, {assets::pack_key(0, 0), assets::pack_key(2, 0)})},
@@ -269,7 +270,7 @@ TEST("gfx: Modell fehlt oder verweist außerhalb") {
 }
 
 TEST("gfx: Modelltexturen in geringer Auflösung") {
-    files::FileSystem fs = probe_dir(
+    const files::FileSystem fs = probe_dir(
         "modellbib_lowres", {{"export/pows/a.pdo", build_pdo("a", {0})}, {"export/pows/b.pdo", build_pdo("b", {1})}});
     // Ohne Schalter: Name mit "_l" vor der Endung.
     FakeTextures tex;
@@ -303,7 +304,7 @@ TEST("gfx: Modelltexturen in geringer Auflösung") {
 }
 
 TEST("gfx: Modell gemeinsame Daten einmal laden") {
-    files::FileSystem fs =
+    const files::FileSystem fs =
         probe_dir("modellbib_shared", {{"export/pows/probe.pdo", build_pdo("probe", {2})},
                                        {"EXPORT/Pows/tset.dat", sized_file(3, assets::kPosKeyBytes)},
                                        {"EXPORT/Pows/qtset.dat", sized_file(5, assets::kRotKeyBytes)},
@@ -318,7 +319,7 @@ TEST("gfx: Modell gemeinsame Daten einmal laden") {
     CHECK_EQ(lib.materials().paths.size(), 4u);
     CHECK(lib.load_shared().ok());
 
-    files::FileSystem empty(test::temp_dir("modellbib_ohne"));
+    const files::FileSystem empty(test::temp_dir("modellbib_ohne"));
     ModelLibrary none(empty, tex.fn());
     CHECK(!none.load_shared().ok());
     CHECK(!none.load("export/pows/probe.pow").ok());
@@ -327,7 +328,7 @@ TEST("gfx: Modell gemeinsame Daten einmal laden") {
 TEST("gfx: alle Modelle der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     FakeTextures tex;
     tex.files = &fs;  // eine Textur nur, wenn die Datei des Materials da ist
     ModelLibrary lib(fs, tex.fn());
@@ -369,7 +370,7 @@ TEST("gfx: alle Modelle der Installation") {
         // Alle Schlüsselindizes in den Pools.
         for (const assets::PdoAnimation& a : m->model.animations) {
             for (const assets::PdoTrack& tr : a.tracks) {
-                for (uint32_t k : tr.keys) {
+                for (const uint32_t k : tr.keys) {
                     max_pos = std::max<size_t>(max_pos, assets::pos_index(k));
                     max_rot = std::max<size_t>(max_rot, assets::rot_index(k));
                 }

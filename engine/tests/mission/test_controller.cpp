@@ -107,7 +107,7 @@ TEST("mission: Steuerung lädt das Skript nach der Klasse des Levels") {
     CHECK_EQ(c.status().script, std::string("C1M1A"));
     CHECK_EQ(c.status().level, std::string("C1M1A"));
     // Eine Klasse ohne Skript (30): Einsatz ohne Ziele.
-    LevelEntry other{30, "NOSCRIPT"};
+    const LevelEntry other{30, "NOSCRIPT"};
     MissionController d(other, f.units, f.events, f.rng, f.links());
     CHECK(!d.load_script());
     CHECK(d.script() == nullptr);

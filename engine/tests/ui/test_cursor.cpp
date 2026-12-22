@@ -399,7 +399,7 @@ TEST("ui: cursor Tooltip-Text verschwindet bei Bewegung") {
 TEST("ui: cursor Tooltip bleibt im Bild") {
     Feed feed;
     Lookup look;
-    FakeText text;
+    const FakeText text;
     ui::MouseCursor c;
     c.load_tooltip_frame(tooltip_doc(), look.fn());
     feed.move(630, 470);
@@ -450,7 +450,7 @@ TEST("ui: cursor Tooltip-Rahmen aus common/common.b2d der Installation") {
     }
 
     Feed feed;
-    FakeText text;
+    const FakeText text;
     feed.move(200, 100);
     for (int i = 0; i < 8; ++i) {
         c.set_tooltip("abc");

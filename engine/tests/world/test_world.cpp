@@ -261,7 +261,7 @@ TEST("world: World nearest_object nimmt die nächste kleine Instanz, nie den Him
     REQUIRE(tie.has_value());
     CHECK_NEAR(tie->x, a.center.x, 1e-4);
     CHECK(!w.nearest_object({20.0f, 20.0f}, a.radius * 0.5f).has_value());
-    World empty;
+    const World empty;
     CHECK(!empty.nearest_object({0.0f, 0.0f}, 1000.0f).has_value());
 }
 
@@ -413,7 +413,7 @@ TEST("world: World draw zeichnet nur sichtbare, nicht versteckte Instanzen, ohne
         w.set_instance_flags(1, 0, flag);
     }
     // Ungeladen: nichts.
-    World empty;
+    const World empty;
     render::RecordingSceneSink se;
     empty.draw(se, vb, &st);
     CHECK(se.calls.empty());

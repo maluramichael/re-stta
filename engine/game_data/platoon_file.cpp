@@ -463,7 +463,7 @@ std::string ctime_text(const std::tm& t) {
     static constexpr std::string_view kMonths[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     auto two = [](int v) {
-        std::string s = int_text(v);
+        const std::string s = int_text(v);
         return s.size() < 2 ? "0" + s : s;
     };
     const std::string_view day = t.tm_wday >= 0 && t.tm_wday < 7 ? kDays[t.tm_wday] : "???";

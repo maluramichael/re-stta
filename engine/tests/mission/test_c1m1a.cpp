@@ -861,7 +861,7 @@ TEST("mission: C1M1A Zieltexte stehen in der Locale") {
     // locale_get_string_offset(0x261, n) für die Ziele 1 bis 9 (Zeile 0x261 + 1 + n).
     for (int n = 1; n <= 9; ++n) CHECK(!loc->line(0x261, n).empty());
     // Mit Locale schreibt die Steuerung die Texte in die Logzeilen (Text nur zur Laufzeit, nicht im Repo).
-    LevelEntry level{5, "C1M1A"};
+    const LevelEntry level{5, "C1M1A"};
     game::units::UnitList units;
     game::EventQueue events;
     MsvcRand rng;
@@ -869,7 +869,7 @@ TEST("mission: C1M1A Zieltexte stehen in der Locale") {
     MissionController::Links l;
     l.log = [&](std::string_view s) { lines.emplace_back(s); };
     l.locale_text = [&](int line) { return std::string(loc->line(line)); };
-    MissionController c(level, units, events, rng, std::move(l));
+    const MissionController c(level, units, events, rng, std::move(l));
     CHECK_EQ(c.locale_text(0x263), std::string(loc->line(0x261, 1)));
 }
 
@@ -897,7 +897,7 @@ TEST("mission: C1M1A Knotenauslöser im Wegnetz von c1m1a") {
     // Mauern und RZone tragen kein Bit 25.
     CHECK((mesh.node(mesh.find_by_note("Wall4")).flags & MissionController::kTriggerNodeFlag) == 0);
     // Steuerung mit dem echten Netz: Einheit läuft von SS1 nach SS2 und löst "node:SS2" aus.
-    LevelEntry level{5, "C1M1A"};
+    const LevelEntry level{5, "C1M1A"};
     game::units::UnitList units;
     game::EventQueue events;
     MsvcRand rng;

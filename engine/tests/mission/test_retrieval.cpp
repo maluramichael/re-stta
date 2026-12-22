@@ -598,7 +598,7 @@ TEST("mission: Rückholung, Zonen der Skripte im Wegnetz von C1M1C und C1M2 bis 
             // Ausdehnung der Region und der angrenzenden RWall in der Ebene (für den Ersatzradius ohne Wegnetz).
             float reach = 0.0f;
             int walls = 0;
-            for (NodeIndex k : mesh->region(node.region).corners)
+            for (const NodeIndex k : mesh->region(node.region).corners)
                 reach = std::max(reach, restta::game::units::distance_xy(mesh->node(k).pos, node.pos));
             float wall_reach = 0.0f;
             for (const auto l : node.links) {
@@ -607,7 +607,7 @@ TEST("mission: Rückholung, Zonen der Skripte im Wegnetz von C1M1C und C1M2 bis 
                 ++walls;
                 CHECK(restta::mission::retrieval_zone_contains(*mesh, n, mesh->node(o).pos));
                 if (mesh->node(o).region == restta::nav::kNoIndex) continue;
-                for (NodeIndex k : mesh->region(mesh->node(o).region).corners)
+                for (const NodeIndex k : mesh->region(mesh->node(o).region).corners)
                     wall_reach = std::max(wall_reach, restta::game::units::distance_xy(mesh->node(k).pos, node.pos));
             }
             std::printf("    %s %s: Knoten %d (%.2f, %.2f, %.2f), Region bis %.1f m, %d RWall bis %.1f m\n", c.mission,

@@ -43,7 +43,7 @@ struct Fake {
     u::TypeId engineer = type_named("ST_UNIT_TYPE_TERRAN_COMBATENG");
 
     Fake() {
-        for (u::TypeId t : {medic, engineer}) {
+        for (const u::TypeId t : {medic, engineer}) {
             set(t, 0x11);
             set(static_cast<u::TypeId>(t + 1), 0x13);
         }
@@ -81,7 +81,7 @@ const u::Soldier& at(const u::PlatoonSoldiers& p, int slot) {
 }  // namespace
 
 TEST("game: Team Umsetzen zwischen Reserve und Strike Team (0x826), Grenze der Plätze") {
-    Fake f;
+    const Fake f;
     u::PlatoonSoldiers p{};
     put(p, 0, named("R"));
     put(p, 36, named("A"));
@@ -141,7 +141,7 @@ TEST("game: Team Truppführerplätze vergeben und nehmen die Ausbildung (0x826, 
 }
 
 TEST("game: Team AutoSelect füllt das Strike Team bis zur Grenze mit den Besten (0x521ae0 Schritt 1)") {
-    Fake f;
+    const Fake f;
     u::PlatoonSoldiers p{};
     put(p, 36, named("Lt", 5));
     for (int i = 0; i < 8; ++i) put(p, i, named("R" + std::to_string(i), i == 6 ? 3 : 0));

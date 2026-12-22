@@ -212,7 +212,7 @@ bool TickRunner::run_tick() {
     // fünfte Phase des Originals (engine_noop 0x53f5c0 zwischen d und e) entfällt.
     if (!paused_) {
         static constexpr Phase kWorld[] = {Phase::WorldA, Phase::WorldB, Phase::WorldC, Phase::WorldD, Phase::WorldE};
-        for (Phase p : kWorld)
+        for (const Phase p : kWorld)
             if (!run_phase(p)) return false;
         game_clock_.commit_scale();
     }

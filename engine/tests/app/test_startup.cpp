@@ -87,7 +87,7 @@ TEST("app: Profiler-Marke im Format von profile_checkpoint 0x534c10") {
 }
 
 TEST("app: Startablauf mit Logmarken in der Reihenfolge von start-schleife.md 3.2") {
-    LogCapture cap;
+    const LogCapture cap;
     restta::Profiler prof;
     Startup s(prof);
     std::vector<StartStep> order;
@@ -156,7 +156,7 @@ TEST("app: Startablauf überspringt die Intro-Filme der Videotabelle (Entscheidu
 }
 
 TEST("app: Startablauf mit Wurzel aus der Ablaufsteuerung: ROOT-Marken kommen von dort") {
-    LogCapture cap;
+    const LogCapture cap;
     restta::Profiler prof;
     Startup s(prof);
     bool root_spawned = false;
@@ -177,7 +177,7 @@ TEST("app: Startablauf mit Wurzel aus der Ablaufsteuerung: ROOT-Marken kommen vo
 }
 
 TEST("app: Startablauf bricht beim gescheiterten Schritt ab, Herunterfahren in Reihenfolge") {
-    LogCapture cap;
+    const LogCapture cap;
     restta::Profiler prof;
     Startup s(prof);
     std::vector<std::string> trace;

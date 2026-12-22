@@ -272,7 +272,7 @@ TEST("app: TickRunner DrawTime: alpha zwischen den Ticks, ein Bild je Durchlauf"
 
     // Mehrere Bilder ohne Tick: alpha steigt von 0 auf 1, tick bleibt.
     const double fracs[] = {0.25, 0.5, 0.99};
-    for (double f : fracs) {
+    for (const double f : fracs) {
         CHECK_EQ(pass(f * kStep).ticks, 0);
         CHECK_EQ(seen.back().tick, uint64_t{1});
         CHECK_NEAR(seen.back().alpha, f, 1e-5);

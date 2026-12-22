@@ -137,7 +137,7 @@ TEST("ui: Filmbildschirm spielt bis zum Ende und schließt mit seiner Nummer") {
 }
 
 TEST("ui: Filmbildschirm bricht mit Escape und Leertaste ab") {
-    for (input::Key k : {input::Key::Escape, input::Key::Space}) {
+    for (const input::Key k : {input::Key::Escape, input::Key::Space}) {
         FakeOutput out;
         out.ticks_until_end = 100;
         FakeHost host;

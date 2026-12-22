@@ -22,7 +22,7 @@ Display display_for(int window_w, int window_h, DisplayOptions options = {}) {
 }  // namespace
 
 TEST("render: Anzeige beginnt mit 640x480 wie das Front End") {
-    Display d;
+    const Display d;
     CHECK_EQ(d.logical_width(), 640);
     CHECK_EQ(d.logical_height(), 480);
     CHECK_EQ(d.inv_logical_width(), 1.0f / 640.0f);

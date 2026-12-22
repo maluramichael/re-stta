@@ -103,7 +103,7 @@ void expect_error(std::vector<uint8_t> bytes, const char* what) {
 }  // namespace
 
 TEST("data: pow gültige synthetische Datei") {
-    Syn s = sample();
+    const Syn s = sample();
     const size_t n = s.bytes.size();
     auto r = PowFile::parse(s.bytes);
     REQUIRE(r.ok());
@@ -247,7 +247,7 @@ TEST("data: pow Positionen außerhalb") {
 TEST("data: pow alle terrain.ter") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     const auto maps = fs.list("export/terrain");
     size_t files_read = 0;
     for (const auto& m : maps) {

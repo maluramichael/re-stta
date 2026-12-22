@@ -317,7 +317,7 @@ int index_in(std::span<const std::string_view> names, std::string_view n) {
 
 // Erster Name aus candidates, den die Liste hat; -1 ohne.
 int first_of(std::span<const std::string_view> names, std::initializer_list<std::string_view> candidates) {
-    for (std::string_view c : candidates) {
+    for (const std::string_view c : candidates) {
         const int i = index_in(names, c);
         if (i >= 0) return i;
     }
@@ -345,7 +345,7 @@ std::string_view soldier_anim_name(int group, int slot) {
 }
 
 int soldier_anim_group(TypeId holder, const TypeEntry* weapon) {
-    for (TypeId t : kGroupZeroTypes)
+    for (const TypeId t : kGroupZeroTypes)
         if (holder == t) return 0;
     if (!weapon || weapon->mount_bits == 0) return 0;
     int bit = 0;
@@ -716,7 +716,7 @@ bool iequal(std::string_view a, std::string_view b) {
 // Dateiname ohne Ordner und Endung.
 std::string_view key_of(std::string_view path) {
     const size_t slash = path.find_last_of("/\\");
-    std::string_view n = slash == std::string_view::npos ? path : path.substr(slash + 1);
+    const std::string_view n = slash == std::string_view::npos ? path : path.substr(slash + 1);
     const size_t dot = n.rfind('.');
     return dot == std::string_view::npos ? n : n.substr(0, dot);
 }

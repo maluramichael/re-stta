@@ -107,13 +107,13 @@ std::vector<uint8_t> tzfd(uint32_t count = kPointsX * kPointsY) {
 std::vector<uint8_t> tsur(const std::vector<uint32_t>& cells = {0u | (1u << 29), 1u}) {
     W w;
     w.zeros(0x14).u32(static_cast<uint32_t>(cells.size()));
-    for (uint32_t c : cells) w.u32(c);
+    for (const uint32_t c : cells) w.u32(c);
     return w.b;
 }
 std::vector<uint8_t> mats(uint32_t id, std::string_view name, std::string_view tex, uint32_t refs = 1) {
     W w;
     w.u32(id).chars(name, 64);
-    for (uint32_t v : {0x7f7f7fu, 0x070707u, 0xffffffu, 1u, 2u, 3u}) w.u32(v);
+    for (const uint32_t v : {0x7f7f7fu, 0x070707u, 0xffffffu, 1u, 2u, 3u}) w.u32(v);
     w.u32(refs);
     // Verweis in der Datei: i32 Art, char[256] Pfad (0x104 Byte).
     for (uint32_t i = 0; i < refs; ++i) w.i32(i == 0 ? 1 : 0).chars(i == 0 ? tex : "tsource/zweit.ppm", 256);
@@ -183,7 +183,7 @@ std::vector<uint8_t> fobi(std::string_view name, std::string_view cls, uint32_t 
     // Datei: dieselben 16 Werte, Verschiebung in cm (matrix_from_file stellt nur die Einheit um).
     for (int i = 0; i < 16; ++i) w.f32(i >= 12 && i <= 14 ? to_world.m[i] * 100.0f : to_world.m[i]);
     for (int i = 0; i < 16; ++i) w.f32(i >= 12 && i <= 14 ? inv.m[i] * 100.0f : inv.m[i]);
-    for (uint32_t c : colours) w.u32(c);
+    for (const uint32_t c : colours) w.u32(c);
     return w.b;
 }
 
@@ -488,7 +488,7 @@ TEST("world: Modelle über Blöcke zusammengeführt, höchstens 500") {
     // list_e4_find_slot_546140: gleiches Paar (Name, Klasse) in zwei Blöcken ist ein Modell; gleicher Name mit
     // anderer Klasse ein neues.
     {
-        std::vector<SynBlock> blocks = {
+        const std::vector<SynBlock> blocks = {
             {"TERR", {{"TERI", teri()}, {"TZFD", tzfd()}, {"TSUR", tsur()}}},
             {"FOBF", {{"FOBJ", fobj("M", "Tree", 2, 0, kQuad)}}},
             {"FOBF",

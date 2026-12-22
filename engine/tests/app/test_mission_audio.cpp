@@ -118,7 +118,7 @@ TEST("app: MissionAudio Ereignisse zu Effekten") {
     audio::SoundSystem snd;
     REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
     game::EventQueue q;
-    game::units::UnitList units;
+    const game::units::UnitList units;
     app::MissionAudio audio(snd, q, fs);
     audio.set_units(&units);
     std::vector<int> weapon_types;
@@ -348,7 +348,7 @@ TEST("app: MissionAudio Dialoge von C1M1A (Daten)") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     audio::SoundSystem snd;
     REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());  // Mischer ohne Gerät
     game::EventQueue q;
@@ -413,7 +413,7 @@ struct RuleRig {
                                 (id >= 622 && id <= 680) || (id >= 718 && id <= 760);
             if (wanted && !fs.read_all(d->path)) REQUIRE(fs.write_all(d->path, pcm_wav(4410, 44100)));
         }
-        for (int e : {0xe, 0xf, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39}) {
+        for (const int e : {0xe, 0xf, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39}) {
             const std::string_view p = audio::voice_path(0, e);
             if (!p.empty() && !fs.read_all(p)) REQUIRE(fs.write_all(p, pcm_wav(4410, 44100)));
         }

@@ -53,7 +53,7 @@ std::string normalize(std::string_view path) {
         }
         cur.clear();
     };
-    for (char c : path) {
+    for (const char c : path) {
         if (c == '/' || c == '\\')
             flush();
         else

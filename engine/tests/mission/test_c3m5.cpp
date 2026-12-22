@@ -163,7 +163,7 @@ TEST("mission: C3M5 Sequenzen, Knoten und der Bau der Königin") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     chaptertest::check_sequences(dir, c3m5_sequences());
-    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m5");
+    const nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m5");
     for (const std::string_view note : {kC3m5NodeRZone, kC3m5NodeRDoor, kC3m5NodeSs5, kC3m5Lair})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
     const files::FileSystem fs(dir);

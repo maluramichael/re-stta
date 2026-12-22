@@ -319,7 +319,7 @@ int ppm_width(const files::FileSystem& fs, const std::string& path) {
 TEST("assets: B2D alle 14 Dateien der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     size_t sum_t = 0, sum_f = 0, sum_b = 0, sum_pb = 0;
     size_t paths = 0, missing_paths = 0, uv_checked = 0, uv_bad = 0;
     size_t invisible = 0, visible = 0, bad_refs = 0, max_name = 0, unknown_uid = 0;

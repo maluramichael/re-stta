@@ -139,7 +139,7 @@ struct Run {
     // Auswahl wie das HUD (Klick auf Soldaten bzw. Trupp): genau die genannten Plätze.
     void select_slots(const std::vector<int>& want) {
         host.units_.clear_selection();
-        for (int s : want) host.units_.select(slots[static_cast<size_t>(s)]);
+        for (const int s : want) host.units_.select(slots[static_cast<size_t>(s)]);
         step();
     }
     void select_squad(int squad) {

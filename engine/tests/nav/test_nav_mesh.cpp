@@ -301,7 +301,7 @@ TEST("nav: Ring mit 39 Ecken gilt, mit 40 nicht (0x48a240)") {
     for (const int corners : {39, 40}) {
         Net n;
         n.node(1000, kSeed, 0.3f, 0.2f);
-        std::vector<int32_t> ids;
+        const std::vector<int32_t> ids;
         for (int k = 0; k < corners; ++k) {
             const double a = 2.0 * 3.14159265358979 * k / corners;
             n.node(k + 1, kCorner, static_cast<float>(50 * std::cos(a)), static_cast<float>(50 * std::sin(a)));
@@ -528,7 +528,7 @@ TEST("nav: F-Zeilen über NavWorld binden") {
 TEST("nav: alle Netze der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     int nets = 0;
     long seeds = 0, regions = 0, region_errors = 0, portal_errors = 0, conflicts = 0, placeholders = 0;
     long own = 0, not_own = 0, multi_2d = 0, max_corners = 0;

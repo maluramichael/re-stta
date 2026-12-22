@@ -163,7 +163,7 @@ TEST("ai: Formation vorbereiten wie nach dem Laden") {
 TEST("ai: formations.txt der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     const auto text = fs.read_text("formations.txt");
     REQUIRE(text.has_value());
     Diagnostics diag;
@@ -196,7 +196,7 @@ TEST("ai: Formationen ohne Abschnitt sind ein Fehler, load_formation_file") {
     CHECK(!parse_formation_file("Count = 3\n").ok());
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     const auto f = load_formation_file(fs);
     REQUIRE(f.ok());
     CHECK_EQ(f->formations.size(), size_t{9});

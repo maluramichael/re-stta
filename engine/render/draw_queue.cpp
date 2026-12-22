@@ -35,7 +35,7 @@ float sort_value(std::span<const float> view_z, SortParams p) {
     // Summe von -z, durch die Eckenzahl, minus near, mal k (render_fvf_polygon_alpha_1000b970,
     // render_tri_sorted_1000c0d0); alles float wie die Renderphase des Originals.
     float sum = 0.0f;
-    for (float z : view_z) sum += -z;
+    for (const float z : view_z) sum += -z;
     const float mean = sum / static_cast<float>(view_z.size());
     return (mean - p.near_z) * p.scale;
 }
@@ -83,7 +83,7 @@ DrawBatch DrawQueue::batch_header(Pass p, TextureId t) const {
 
 void DrawQueue::emit_node(Pass p, const Node& node, DrawList& out) {
     const PassQueue& q = passes_[pass_slot(p)];
-    for (uint32_t bi : node.batches) {
+    for (const uint32_t bi : node.batches) {
         const Batch& b = q.pool[bi];
         if (b.vertices.empty() || b.indices.empty()) continue;
         DrawBatch h = batch_header(p, node.texture);
@@ -131,7 +131,7 @@ DrawQueue::Batch& DrawQueue::batch_for(Pass p, TextureId t, uint32_t nv, uint32_
         // Test "render: Flag 0x1000000 zeichnet volle Batches sofort".
         if (pass_desc(p).release_draws) {
             if (q.enabled) emit_node(p, node, early_);
-            for (uint32_t bi : node.batches) {
+            for (const uint32_t bi : node.batches) {
                 q.pool[bi].vertices.clear();
                 q.pool[bi].indices.clear();
                 q.free.push_back(bi);
@@ -185,7 +185,7 @@ bool DrawQueue::submit_triangles(Pass p, TextureId t, std::span<const ScreenVert
     if (pass_desc(p).sorted) return false;
     if (vertices.empty() || vertices.size() > kMaxBatchVertices) return false;
     if (indices.empty() || indices.size() % 3 != 0) return false;
-    for (uint16_t i : indices) {
+    for (const uint16_t i : indices) {
         if (i >= vertices.size()) return false;
     }
     // ABWEICHUNG: geprüft wird der wirkliche Bedarf; das Terrain des Originals reserviert je Feld fest 0x22
@@ -193,7 +193,7 @@ bool DrawQueue::submit_triangles(Pass p, TextureId t, std::span<const ScreenVert
     Batch& b = batch_for(p, t, static_cast<uint32_t>(vertices.size()), static_cast<uint32_t>(indices.size()), limits);
     const uint32_t base = static_cast<uint32_t>(b.vertices.size());
     b.vertices.insert(b.vertices.end(), vertices.begin(), vertices.end());
-    for (uint16_t i : indices) b.indices.push_back(static_cast<uint16_t>(base + i));
+    for (const uint16_t i : indices) b.indices.push_back(static_cast<uint16_t>(base + i));
     return true;
 }
 
@@ -278,7 +278,7 @@ void DrawQueue::flush(FlushKind kind, DrawList& out) {
     // Listen nach Schlüssel wie dev+0x118 (features_flush_opaque_10009eb0, features_flush_no_hud_10009f00,
     // feature_flush_hud_10009f50, features_flush_sorted_10009f70).
     auto unsorted = [&](bool with_hud) {
-        for (Pass p : submit_order()) {
+        for (const Pass p : submit_order()) {
             if (pass_desc(p).sorted) continue;
             if (!with_hud && p == Pass::Hud) continue;
             flush_unsorted(p, out);
@@ -314,7 +314,7 @@ void DrawQueue::clear() {
         on[i] = passes_[i].enabled;
         passes_[i].enabled = false;
     }
-    for (Pass p : submit_order()) {
+    for (const Pass p : submit_order()) {
         if (pass_desc(p).sorted) {
             flush_sorted(sink);
         } else {
@@ -330,7 +330,7 @@ uint32_t DrawQueue::pending_vertices(Pass p) const {
     const PassQueue& q = passes_[pass_slot(p)];
     uint32_t n = 0;
     for (uint32_t i = 0; i < q.node_count; ++i) {
-        for (uint32_t bi : q.nodes[i].batches) n += static_cast<uint32_t>(q.pool[bi].vertices.size());
+        for (const uint32_t bi : q.nodes[i].batches) n += static_cast<uint32_t>(q.pool[bi].vertices.size());
     }
     return n;
 }

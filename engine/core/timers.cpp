@@ -133,7 +133,7 @@ void FrameTimers::set_paused(uint32_t handle, bool paused) {
 
 void FrameTimers::update(TaskKernel& k, uint32_t ticks_in_period) {
     TimerList& l = impl_->list;
-    Pass pass(l);
+    const Pass pass(l);
     // Index statt Iterator: Rückrufe dürfen Zeitgeber anlegen (Vektor wächst) und löschen (nur markiert).
     for (size_t i = 0; i < l.timers.size(); ++i) {
         Timer& t = l.timers[i];
@@ -185,7 +185,7 @@ void MsTimers::set_paused(uint32_t handle, bool paused) {
 
 void MsTimers::update(TaskKernel& k, uint32_t elapsed_ms, uint64_t total_ms) {
     TimerList& l = impl_->list;
-    Pass pass(l);
+    const Pass pass(l);
     for (size_t i = 0; i < l.timers.size(); ++i) {
         Timer& t = l.timers[i];
         if (t.handle == 0) continue;

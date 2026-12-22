@@ -24,7 +24,7 @@ Listener listener_from_camera(const vec3& eye, const vec3& forward, const vec3& 
     if (!(fl > 0.0f)) return l;
     const vec3 f = forward / fl;
     // Oben senkrecht zur Blickrichtung (Gram-Schmidt); die Matrix des Originals ist schon orthonormal.
-    vec3 u = up - f * dot(up, f);
+    const vec3 u = up - f * dot(up, f);
     const float ul = length(u);
     if (!(ul > 0.0f)) return l;
     l.forward = f;

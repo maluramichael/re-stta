@@ -215,7 +215,7 @@ public:
 }  // namespace
 
 TEST("ui: ingame HUD baut die Leisten an der Lage des Originals") {
-    Built b(640, 480);
+    const Built b(640, 480);
     const ingame::Hud& hud = b.hud;
     CHECK(hud.built());
     // rects_update_screen_4ad1f0: StrikeTeam rechts unten, Command links unten, UnitInfo oben links.

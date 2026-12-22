@@ -388,7 +388,7 @@ TEST("game: Fang Debug-Befehl weapons zeigt den Fangzustand") {
     REQUIRE(hd != nullptr);
     auto lines = [&]() {
         debug::Output out;
-        debug::Args args;
+        const debug::Args args;
         (*hd)(args, out);
         return out.lines();
     };
@@ -423,7 +423,7 @@ TEST("game: Fang mit den Werten der Installation") {
     WeaponSystem ws(catalog, attr.value(), mods.value(), rng, proj);
     UnitList units;
     EventQueue events;
-    FrameTime time;
+    const FrameTime time;
     Unit s;
     s.type = 122;
     s.side = Side::Human;

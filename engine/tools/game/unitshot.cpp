@@ -450,11 +450,11 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     hide_all(false);
     units::UnitDrawStats st_down, st_up, st_closed, st_open, st_dead;
     // 1. Klappziele ab (Special wie WeaponSystem::set_raised).
-    for (size_t t : kTargets) set_anim(t, units::UnitAnim::Special);
+    for (const size_t t : kTargets) set_anim(t, units::UnitAnim::Special);
     const std::vector<uint8_t> img_down = run(view_a, &st_down);
     log_debug(debug_registry, "Klappziele ab");
     // 2. Klappziele auf (Idle).
-    for (size_t t : kTargets) set_anim(t, units::UnitAnim::Idle);
+    for (const size_t t : kTargets) set_anim(t, units::UnitAnim::Idle);
     const std::vector<uint8_t> img_up = run(view_a, &st_up);
     log_debug(debug_registry, "Klappziele auf");
     // 3. Käfig zu, dann offen (Marke cage_open: Special).
@@ -463,7 +463,7 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     const std::vector<uint8_t> img_open = run(view_b, &st_open);
     log_debug(debug_registry, "Käfig offen");
     // 4. Klappziele zerstört (Die, Fassung mitarg*damaged).
-    for (size_t t : kTargets) {
+    for (const size_t t : kTargets) {
         units::Unit& u = *list.find(ids[t]);
         u.flags |= units::UnitDead;
         u.health = 0.0f;
@@ -492,7 +492,7 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
         return lm ? sphere_rect(view, restta::transform_point(to_world, lm->model.extent), lm->model.radius * factor)
                   : Rect{};
     };
-    for (size_t t : kTargets) {
+    for (const size_t t : kTargets) {
         // Klappziele steigen beim Aufklappen aus dem Sockel: Rechteck mit doppeltem Radius.
         const Rect r = rect_of(t, view_a, 2.0f);
         const int seen = changed_pixels(bg_a, img_up, r), flips = changed_pixels(img_down, img_up, r),
@@ -501,7 +501,7 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
                     "%s: aufgeklappt sichtbar %d Pixel, ab/auf %d Pixel verschieden, auf/zerstört %d", picks[t].label,
                     seen, flips, dead);
     }
-    for (size_t i : {size_t(4), size_t(5), size_t(6)}) {
+    for (const size_t i : {size_t(4), size_t(5), size_t(6)}) {
         const Rect r = rect_of(i, view_a, 1.0f);
         const int seen = changed_pixels(bg_a, img_up, r);
         check.check(seen >= 200, "%s sichtbar: %d Pixel gegen den Hintergrund", picks[i].label, seen);

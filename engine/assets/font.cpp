@@ -7,7 +7,7 @@ namespace restta::assets {
 
 int Font::text_width(std::string_view s) const {
     int sum = 0;
-    for (char c : s) {
+    for (const char c : s) {
         if (c == '\0') break;
         sum += glyphs[static_cast<uint8_t>(c)].w;
     }

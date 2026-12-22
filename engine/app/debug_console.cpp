@@ -251,7 +251,7 @@ void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
     // Seit Welle 7 (w7-ablauf): Fehlerzeilen der Engine zählen (--sweep, Spalte "Fehler"); die eigenen Zeilen "dbg| "
     // zählen nicht.
     if (level == log::Level::Error) self->log_errors_.fetch_add(1, std::memory_order_relaxed);
-    SpinGuard g(self->log_lock_);
+    const SpinGuard g(self->log_lock_);
     if (self->log_lines_.size() >= kLogLinesMax) {
         self->log_lines_.erase(self->log_lines_.begin());
         ++self->log_first_;
@@ -260,7 +260,7 @@ void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
 }
 
 bool DebugConsole::log_contains(std::string_view needle) const {
-    SpinGuard g(log_lock_);
+    const SpinGuard g(log_lock_);
     LogSearch* search = nullptr;
     for (LogSearch& s : log_searches_)
         if (s.needle == needle) search = &s;

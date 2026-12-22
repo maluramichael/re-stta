@@ -98,7 +98,7 @@ struct Ini::Impl {
     }
 
     void parse() {
-        std::string_view all(text);
+        const std::string_view all(text);
         Section* current = nullptr;
         size_t pos = 0;
         int line_no = 0;

@@ -902,7 +902,7 @@ TEST("mission: C1M2 Kartenobjekte in der Karte von c1m2, Create verbirgt sie") {
     const auto damret = named(kC1m2DamRetName, false);
     REQUIRE(asthetic.size() == 2u);
     REQUIRE(damret.size() == 1u);
-    Run r;  // ohne Welt: Marken
+    const Run r;  // ohne Welt: Marken
     C1m2Host host;
     host.world_ = &w;
     host.nodes = r.host.nodes;

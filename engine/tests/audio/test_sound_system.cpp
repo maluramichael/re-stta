@@ -104,7 +104,7 @@ int render(audio::SoundSystem& snd, int frames) {
 }  // namespace
 
 TEST("audio: SoundSystem ohne sounddef.txt scheitert") {
-    files::FileSystem fs(test::temp_dir("audio_snd_nodef"));
+    const files::FileSystem fs(test::temp_dir("audio_snd_nodef"));
     audio::SoundSystem snd;
     CHECK(!snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
     CHECK(!snd.ready());

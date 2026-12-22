@@ -147,7 +147,7 @@ TEST("render: Canvas-Ebenen aus der Tabelle 0x560990, größerer Schlüssel weit
 
 TEST("render: Canvas-Tiefe über pos.z trifft die Tiefe von hud_vertex") {
     const ProjectionTerms t = derive_terms(ViewParams{});
-    for (float depth : {0.0f, 0.001f, 0.08f, 0.125f, 0.5f, 0.9999f}) {
+    for (const float depth : {0.0f, 0.001f, 0.08f, 0.125f, 0.5f, 0.9999f}) {
         const float z = depth_to_screen_z(t, depth);
         CHECK(z > 0);
         const ScreenVertex s = hud_vertex(t, PolyVertex{vec3{10, 20, z}, 0xffffffff, 0, 0});
@@ -160,6 +160,6 @@ TEST("render: Canvas-Tiefe über pos.z trifft die Tiefe von hud_vertex") {
     CHECK(near(depth_to_screen_z(t7, 0.08f), 1.0f, 1e-4f));
     CHECK(near(depth_to_screen_z(t7, 0.19f), 2.0f, 1e-3f));
     // Unbrauchbare Terme: 1.0.
-    ProjectionTerms bad;
+    const ProjectionTerms bad;
     CHECK(depth_to_screen_z(bad, 0.5f) == 1.0f);
 }

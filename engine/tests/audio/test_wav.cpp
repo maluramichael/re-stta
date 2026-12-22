@@ -103,7 +103,7 @@ bool has_code(const Diagnostics& d, const char* code) {
 
 TEST("audio: WAV PCM 16 Bit mono") {
     std::vector<uint8_t> data;
-    for (int v : {0, 1, -1, 32767, -32768}) put16(data, v);
+    for (const int v : {0, 1, -1, 32767, -32768}) put16(data, v);
     auto file = WavBuilder().chunk("fmt ", fmt_pcm(1, 22050, 16)).chunk("data", data).done();
     Diagnostics diag;
     auto info = parse_wav(file, &diag);
@@ -358,7 +358,7 @@ void collect_wavs(const files::FileSystem& fs, const std::string& dir, std::vect
 TEST("audio: alle WAV der Installation dekodiert, Frames gleich fact (oder fact - 1)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     std::vector<std::string> wavs;
     collect_wavs(fs, "sound", wavs);
     CHECK_EQ(wavs.size(), size_t{1050});  // ton-video.md 2.1/2.2

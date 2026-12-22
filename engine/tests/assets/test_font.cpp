@@ -88,13 +88,13 @@ TEST("assets: Schrift Fehler bei fehlendem Rahmen") {
 TEST("assets: Schrift alle vier Rahmen eng und ger") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     for (const char* ext : {"eng", "ger"}) {
         Diagnostics d;
         auto doc = load_b2d(fs, font_file_path(ext), &d);
         REQUIRE(doc.ok());
         CHECK(d.empty());
-        for (std::string_view name : kFontFrames) {
+        for (const std::string_view name : kFontFrames) {
             auto r = build_font(*doc, name);
             if (!r.ok()) {
                 test::fail(__FILE__, __LINE__, std::string(ext) + ": " + r.error());

@@ -67,7 +67,7 @@ Soldier soldier(int level = 10) {
 }  // namespace
 
 TEST("game: Ausrüstung, alle sechs Tragfähigkeitszeilen wie 0x4b0ff0 und 0x4b1050") {
-    World w;
+    const World w;
     const auto ctx = w.ctx();
     struct Case {
         const char* what;
@@ -145,11 +145,11 @@ TEST("game: Ausrüstung, TooMany kommt mit den Tabellen der Exe nie vor") {
     // Befund: In allen sechs Zeilen 0x56d288..0x56d317 ist kein Platzwert größer als die Höchstzahl [0];
     // row_check_4b1050 liefert 2 darum mit den Daten des Originals nie.
     for (const CarryRow& r : carry_rows())
-        for (int32_t v : r.slots) CHECK(v <= r.max_slots);
+        for (const int32_t v : r.slots) CHECK(v <= r.max_slots);
 }
 
 TEST("game: Ausrüstung eintragen wie row_slot_set_4b1180") {
-    World w;
+    const World w;
     const auto ctx = w.ctx();
     // Zeilenwert 2 mit Zeile [5] = 1 (Anzug Class 0, Bit 3): beide Waffenplätze gleich.
     Soldier a = soldier();
@@ -199,7 +199,7 @@ TEST("game: Ausrüstung, Vorgaben aus dem Katalog wie 0x4b0420 und 0x4b0490") {
 }
 
 TEST("game: Typ zuweisen wie unit_slot_assign_4aeec0") {
-    World w;
+    const World w;
     Soldier s = soldier();
     CHECK_EQ(assign_type(s, kSuit1, false, w.ctx(), nullptr), kBase);
     CHECK_EQ(s.suit, kSuit1);

@@ -24,7 +24,7 @@ int32_t row_value(const CarryRow& row, int bit) {
 }
 
 bool has_item(const Soldier& s, TypeId t) {
-    for (TypeId e : s.equipment)
+    for (const TypeId e : s.equipment)
         if (e == t) return true;
     return false;
 }

@@ -246,7 +246,7 @@ int Bugholes::create(const nav::NavMesh& nav, std::span<const MissionBughole> bh
         Unit* hole_unit = nullptr;
         units.for_each([&](Unit& u) {
             if (hole_unit || u.kind != UnitKind::Structure || u.type != kBugholeUnitType) return;
-            for (UnitId a : adopted)
+            for (const UnitId a : adopted)
                 if (a == u.id) return;
             if (game::units::distance_xy(u.position, n.pos) < 0.5f) hole_unit = &u;
         });
@@ -336,7 +336,7 @@ Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFi
     // bughole_init_43ca20: Richtung zum Richtungsknoten in der Ebene, normiert; ohne ihn Hopper-Loch.
     if (site.direction_node) {
         h.direction_node = *site.direction_node;
-        vec3 d{site.direction_node->x - h.position.x, site.direction_node->y - h.position.y, 0.0f};
+        const vec3 d{site.direction_node->x - h.position.x, site.direction_node->y - h.position.y, 0.0f};
         const float len = std::sqrt(d.x * d.x + d.y * d.y);
         // ABWEICHUNG: Richtungsknoten genau auf dem Loch ergäbe im Original eine Division durch 0
         // (vec3_normalize_53ca50).
@@ -423,7 +423,7 @@ void Bugholes::apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) {
         if (t.kind < 0 || t.kind >= 15) continue;
         h.weights[static_cast<size_t>(t.kind)] = t.percent;
         int32_t sum = 0;
-        for (int32_t w : h.weights) sum += w;
+        for (const int32_t w : h.weights) sum += w;
         h.weight_sum = sum;
     }
     if (f.activated) {

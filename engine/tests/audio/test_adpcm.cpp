@@ -335,8 +335,8 @@ TEST("audio: ADPCM bitgleich zum ACM (selbst kodiert)") {
         auto* dst = reinterpret_cast<LPWAVEFORMATEX>(adpcm_fmt.data());
         dst->wFormatTag = WAVE_FORMAT_ADPCM;
         std::vector<uint8_t> pf = pcm_fmt;
-        MMRESULT mr = acmFormatSuggest(nullptr, reinterpret_cast<LPWAVEFORMATEX>(pf.data()), dst, max_fmt,
-                                       ACM_FORMATSUGGESTF_WFORMATTAG);
+        const MMRESULT mr = acmFormatSuggest(nullptr, reinterpret_cast<LPWAVEFORMATEX>(pf.data()), dst, max_fmt,
+                                             ACM_FORMATSUGGESTF_WFORMATTAG);
         if (mr != 0) SKIP("kein MS-ADPCM-Codec im ACM");
         adpcm_fmt.resize(sizeof(WAVEFORMATEX) + dst->cbSize);
 
@@ -404,7 +404,7 @@ void collect_wavs(const files::FileSystem& fs, const std::string& dir, std::vect
 TEST("audio: ADPCM bitgleich zum ACM (Spieldateien)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     std::vector<std::string> wavs;
     collect_wavs(fs, "sound", wavs);
     REQUIRE(!wavs.empty());
@@ -431,7 +431,7 @@ TEST("audio: ADPCM bitgleich zum ACM (Spieldateien)") {
             pos += 8 + sz + (sz & 1);
         }
         REQUIRE(fmt != nullptr);
-        std::vector<uint8_t> src_fmt(fmt, fmt + fmt_size);
+        const std::vector<uint8_t> src_fmt(fmt, fmt + fmt_size);
         std::string why;
         auto dec = acm_convert(src_fmt, pcm16_format(info->channels, info->rate), bytes->data() + info->data_offset,
                                info->data_size, why);
