@@ -33,7 +33,11 @@ private:
         std::vector<mat4> pose;
     };
     static Model load(gfx::ModelLibrary& models, const char* path, float scale);
-    void draw_model(const Model& m, vec3 at, float yaw, render::SceneSink& sink, const world::CameraView& view) const;
+    struct Scene {
+        render::SceneSink& sink;
+        const world::CameraView& view;
+    };
+    void draw_model(const Model& m, vec3 at, float yaw, const Scene& scene) const;
 
     Model fighter_;
     Model bomb_;

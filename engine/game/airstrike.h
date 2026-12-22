@@ -102,7 +102,7 @@ public:
         vec3 direction;      // horizontal, normalised
         float floor = 0.0f;  // lowest flight height, shared by the five and only rising
         float elapsed = 0.0f;
-        float drop_timer = 0.0f;
+        double drop_timer = 0.0;
         int drops = 0;  // rounds, one bomb per fighter each
         bool flying = true;
         std::vector<Fighter> fighters;
@@ -142,12 +142,19 @@ public:
     void register_debug(debug::Registry& registry);
 
 private:
+    struct Step {
+        units::UnitList& units;
+        EventQueue& events;
+        float dt;
+        uint64_t tick;
+    };
+
     void take_commands(const units::UnitList& units, EventQueue& events);
-    void fly(Strike& s, float dt, uint64_t tick);
+    void fly(Strike& s, float dt, uint64_t tick) const;
     void drop(Strike& s, float dt);
-    void fall(units::UnitList& units, EventQueue& events, Strike& s, float dt, uint64_t tick);
-    void explode(units::UnitList& units, EventQueue& events, units::UnitId caller, vec3 at, uint64_t tick);
-    void end_flight(Strike& s);
+    void fall(const Step& step, Strike& s);
+    void explode(const Step& step, units::UnitId caller, vec3 at);
+    void end_flight(Strike& s) const;
     float floor_below(vec3 from) const;
 
     MsvcRand& rng_;

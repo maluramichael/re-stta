@@ -60,9 +60,9 @@ AirstrikeDrawer::AirstrikeDrawer(gfx::ModelLibrary& models, render::MeshLighting
       lighting_(lighting),
       texture_alpha_(std::move(texture_alpha)) {}
 
-void AirstrikeDrawer::draw_model(const Model& m, vec3 at, float yaw, render::SceneSink& sink,
-                                 const world::CameraView& view) const {
+void AirstrikeDrawer::draw_model(const Model& m, vec3 at, float yaw, const Scene& scene) const {
     if (!m.loaded) return;
+    const world::CameraView& view = scene.view;
     render::MeshDrawParams params;
     params.world_to_view = view.world_to_view;
     params.terms = render::derive_terms(view.view);
@@ -73,11 +73,12 @@ void AirstrikeDrawer::draw_model(const Model& m, vec3 at, float yaw, render::Sce
     const assets::PdoModel& model = m.loaded->model;
     if (!view.frustum.test_sphere({transform_point(params.model_to_world, model.extent), model.radius}, mask)) return;
     params.clip_mask = mask;
-    (void)render::draw_mesh(sink, model.levels[0], m.pose, m.loaded->material_textures, params);
+    (void)render::draw_mesh(scene.sink, model.levels[0], m.pose, m.loaded->material_textures, params);
 }
 
 void AirstrikeDrawer::draw(const std::vector<AirstrikeSystem::Strike>& strikes, render::SceneSink& sink,
                            const world::CameraView& view, const DrawTime& time) const {
+    const Scene scene{sink, view};
     const float wing = fighter_.loaded ? fighter_.loaded->model.radius * kWingShare : 0.0f;
     for (const AirstrikeSystem::Strike& s : strikes) {
         const float yaw = std::atan2(s.direction.y, s.direction.x);
@@ -85,13 +86,13 @@ void AirstrikeDrawer::draw(const std::vector<AirstrikeSystem::Strike>& strikes, 
         for (const AirstrikeSystem::Fighter& f : s.fighters) {
             if (!s.flying) break;
             const vec3 at = f.draw_position.at(time);
-            draw_model(fighter_, at, yaw, sink, view);
+            draw_model(fighter_, at, yaw, scene);
             for (const float side : {-wing, wing}) {
                 const vec3 tip = at + right * side + vec3{0.0f, 0.0f, kTrailLift};
                 trail(sink, view, tip, tip - s.direction * kTrailLength);
             }
         }
-        for (const AirstrikeSystem::Bomb& b : s.bombs) draw_model(bomb_, b.draw_position.at(time), yaw, sink, view);
+        for (const AirstrikeSystem::Bomb& b : s.bombs) draw_model(bomb_, b.draw_position.at(time), yaw, scene);
     }
 }
 

@@ -85,7 +85,7 @@ void AirstrikeSystem::take_commands(const UnitList& units, EventQueue& events) {
     });
 }
 
-void AirstrikeSystem::fly(Strike& s, float dt, uint64_t tick) {
+void AirstrikeSystem::fly(Strike& s, float dt, uint64_t tick) const {
     for (Fighter& f : s.fighters) {
         const vec3 ahead = f.position + s.direction * kAirstrikeLookAhead;
         const std::optional<float> ground = hooks_.ground ? hooks_.ground(ahead.x, ahead.y) : std::nullopt;
@@ -100,7 +100,7 @@ void AirstrikeSystem::fly(Strike& s, float dt, uint64_t tick) {
     }
 }
 
-void AirstrikeSystem::end_flight(Strike& s) {
+void AirstrikeSystem::end_flight(Strike& s) const {
     s.flying = false;
     for (Fighter& f : s.fighters)
         if (hooks_.engine_sound) f.channel = hooks_.engine_sound(f.channel, f.sound, std::nullopt);
@@ -117,9 +117,9 @@ float AirstrikeSystem::floor_below(vec3 from) const {
 
 void AirstrikeSystem::drop(Strike& s, float dt) {
     if (s.elapsed <= kAirstrikeApproach || s.drops >= kAirstrikeBombsPerFighter) return;
-    s.drop_timer += dt;
-    if (s.drop_timer <= kAirstrikeDropInterval) return;
-    s.drop_timer = 0.0f;
+    s.drop_timer += static_cast<double>(dt);
+    if (s.drop_timer <= static_cast<double>(kAirstrikeDropInterval)) return;
+    s.drop_timer = 0.0;
     ++s.drops;
     for (const Fighter& f : s.fighters) {
         Bomb b;
@@ -131,23 +131,23 @@ void AirstrikeSystem::drop(Strike& s, float dt) {
     }
 }
 
-void AirstrikeSystem::fall(UnitList& units, EventQueue& events, Strike& s, float dt, uint64_t tick) {
+void AirstrikeSystem::fall(const Step& step, Strike& s) {
     std::vector<vec3> hits;
     std::erase_if(s.bombs, [&](Bomb& b) {
-        b.speed -= kAirstrikeGravity * dt;
-        b.position.z += b.speed * dt;
-        b.draw_position.store(tick, b.position);
+        b.speed -= kAirstrikeGravity * step.dt;
+        b.position.z += b.speed * step.dt;
+        b.draw_position.store(step.tick, b.position);
         if (b.position.z >= b.floor) return false;
         hits.push_back({b.position.x, b.position.y, b.floor});
         return true;
     });
-    for (const vec3& at : hits) explode(units, events, s.caller, at, tick);
+    for (const vec3& at : hits) explode(step, s.caller, at);
 }
 
-void AirstrikeSystem::explode(UnitList& units, EventQueue& events, UnitId caller, vec3 at, uint64_t tick) {
+void AirstrikeSystem::explode(const Step& step, UnitId caller, vec3 at) {
     ++impacts_;
     std::vector<AirstrikeHit> hits;
-    units.for_each([&](const Unit& u) {
+    step.units.for_each([&](const Unit& u) {
         if (!u.alive() || u.has(units::UnitHidden) || (hooks_.targetable && !hooks_.targetable(u))) return;
         const vec3 d = u.position + vec3{0.0f, 0.0f, kAirstrikeTargetHeight} - at;
         AirstrikeHit h;
@@ -161,20 +161,21 @@ void AirstrikeSystem::explode(UnitList& units, EventQueue& events, UnitId caller
     });
     // Collected first: the damage may change the list of units.
     if (hooks_.damage)
-        for (const AirstrikeHit& h : hits) hooks_.damage(units, events, h, tick);
+        for (const AirstrikeHit& h : hits) hooks_.damage(step.units, step.events, h, step.tick);
     const size_t pick = static_cast<size_t>(rng_.next()) % kAirstrikeImpactSounds.size();
     if (hooks_.sound) hooks_.sound(kAirstrikeImpactSounds[pick], at);
     const float size = kAirstrikeBlastSize * (1.0f + static_cast<float>(rng_.next() % 100) * 0.01f);
     const float lift = 2.0f * (1.0f + static_cast<float>(rng_.next() % 100) * 0.01f);
-    if (hooks_.explosion) hooks_.explosion(at + vec3{0.0f, 0.0f, lift}, size, tick);
+    if (hooks_.explosion) hooks_.explosion(at + vec3{0.0f, 0.0f, lift}, size, step.tick);
 }
 
 void AirstrikeSystem::tick(UnitList& units, EventQueue& events, float dt, uint64_t tick) {
     take_commands(units, events);
+    const Step step{units, events, dt, tick};
     for (Strike& s : strikes_) {
         s.elapsed += dt;
         if (s.flying) fly(s, dt, tick);
-        fall(units, events, s, dt, tick);
+        fall(step, s);
         if (s.flying) drop(s, dt);
         if (s.flying && s.elapsed > kAirstrikeFlight) end_flight(s);
     }

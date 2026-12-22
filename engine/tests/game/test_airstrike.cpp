@@ -29,9 +29,9 @@ struct Field {
     std::vector<int> sounds;
     std::vector<vec3> blasts;
     int loops = 0;  // running engine sounds
-    UnitId leader = units::kNoUnit;
+    UnitId leader;
 
-    explicit Field(int limit = 2) : sys(rng, limit, 20.0f) {
+    explicit Field(int limit = 2) : sys(rng, limit, 20.0f), leader(add({0, 0, 5}, units::Side::Human)) {
         AirstrikeSystem::Hooks h;
         h.ground = [](float, float) { return std::optional<float>(5.0f); };
         h.targetable = [](const Unit& u) { return u.type != 1; };
@@ -44,7 +44,6 @@ struct Field {
         };
         h.explosion = [this](vec3 at, float, uint64_t) { blasts.push_back(at); };
         sys.set_hooks(std::move(h));
-        leader = add({0, 0, 5}, units::Side::Human);
         list.find(leader)->flags |= units::UnitLeader;
     }
     UnitId add(vec3 at, units::Side side = units::Side::Computer, units::TypeId type = 13) {
@@ -55,8 +54,8 @@ struct Field {
         u.place(at, 0.0f);
         return list.add(u);
     }
-    void run(float seconds) {
-        for (int i = static_cast<int>(std::lround(seconds / kDt)); i > 0; --i) {
+    void run(double seconds) {
+        for (int i = static_cast<int>(std::lround(seconds / static_cast<double>(kDt))); i > 0; --i) {
             events.begin_tick(++tick);
             sys.tick(list, events, kDt, tick);
         }
@@ -86,7 +85,7 @@ TEST("airstrike: five fighters drop 25 bombs that hit units around the target, o
     const UnitId far_away = f.add({200, 400, 5});
     const UnitId untouchable = f.add({300, 400, 5}, units::Side::Computer, 1);
     f.command({300, 400, 5}, f.leader);
-    f.run(0.1f);
+    f.run(0.1);
     REQUIRE(f.sys.strikes().size() == 1);
     // Direction from the map origin to the target, start 13.75 s * 160 m/s before it, 40 m above it.
     const AirstrikeSystem::Strike& s = f.sys.strikes()[0];
@@ -97,10 +96,10 @@ TEST("airstrike: five fighters drop 25 bombs that hit units around the target, o
     CHECK_EQ(f.sounds.front(), game::kAirstrikeCallSound);
     CHECK_EQ(f.loops, 5);
     // Nothing falls before the fighters are there.
-    f.run(13.6f);
+    f.run(13.6);
     CHECK(f.sys.strikes()[0].bombs.empty());
     CHECK(f.hits.empty());
-    f.run(10.0f);
+    f.run(10.0);
     CHECK_EQ(f.sys.impacts(), 25);
     CHECK_EQ(f.blasts.size(), size_t{25});
     CHECK_EQ(f.sounds.size(), size_t{26});
@@ -128,11 +127,11 @@ TEST("airstrike: only the living lieutenant calls it, up to the limit of the lev
     // Order without a unit: the selected lieutenant; the target unit gives the point.
     const UnitId bug = f.add({100, 50, 5});
     f.command({}, units::kNoUnit, bug);
-    f.run(0.1f);
+    f.run(0.1);
     CHECK_EQ(f.sys.used(), 0);  // nobody selected
     f.list.select(f.leader);
     f.command({}, units::kNoUnit, bug);
-    f.run(0.1f);
+    f.run(0.1);
     REQUIRE(f.sys.strikes().size() == 1);
     CHECK_NEAR(f.sys.strikes()[0].target.x, 100.0f, 1e-4);
     // Used up: still shown, but not ready.
@@ -157,14 +156,14 @@ TEST("airstrike: the fighters climb over rising ground") {
     h.ground = [](float x, float) { return std::optional<float>(x > -1000.0f ? 30.0f : 0.0f); };
     f.sys.set_hooks(std::move(h));
     REQUIRE(f.sys.order(f.list, f.leader, {1000, 0, 0}));
-    f.run(1.0f);
+    f.run(1.0);
     CHECK_NEAR(f.sys.strikes()[0].fighters[0].position.z, 40.0f, 1e-3);
-    f.run(2.0f);
+    f.run(2.0);
     CHECK_NEAR(f.sys.strikes()[0].floor, 70.0f, 1e-3);
     CHECK(f.sys.strikes()[0].fighters[0].climb > 0.0f);
     CHECK(f.sys.strikes()[0].fighters[0].position.z > 40.0f);
     // At the height it levels off.
-    f.run(5.0f);
+    f.run(5.0);
     CHECK(f.sys.strikes()[0].fighters[0].position.z >= 70.0f);
     CHECK_NEAR(f.sys.strikes()[0].fighters[0].climb, 0.0f, 1e-6);
 }
