@@ -154,8 +154,9 @@ enum class SpecialCommand : uint8_t {
     BugPickup = 3,      // Ext COM2 pick up bug 0x56ca80
     // Seit Aufgabe 6 (docs/autopilot.md 14): die übrigen Boxen von commands_unique (hud/hud.b2d), Bild und Index im
     // Original siehe original_special_index. Das Original bietet sie je Einheit über die Maske +0xdc4 an
-    // (slot_flags_collect_4acf70); die Engine bietet Heal und Repair je Typ an (game/specialists.h), Airstrike dem
-    // Leutnant (game/airstrike.h), die übrigen nur ein Skript (HudSpecialMode).
+    // (slot_flags_collect_4acf70); die Engine bietet Heal und Repair je Typ an (game/specialists.h), LayMines und
+    // DetonateMines dem Combat Engineer (game/mines.h), Airstrike dem Leutnant (game/airstrike.h), die übrigen nur
+    // ein Skript (HudSpecialMode).
     Heal = 4,
     Repair,
     SenseBug,

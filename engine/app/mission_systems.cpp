@@ -203,6 +203,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (weapons_) weapons_->tick(rt_.units, rt_.events, t, t.tick);
         if (specialists_) specialists_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
         if (airstrikes_) airstrikes_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
+        if (mines_) mines_->tick({rt_.units, rt_.events, t.seconds, t.tick});
     });
     rt_.add(MissionStage::D, [this](const FrameTime& t) {
         if (controller_) {
@@ -243,6 +244,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (drawer_) drawer_->draw(rt_.units, sink, view, t);
         if (projectiles_) projectiles_->draw(sink, view, t);
         if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
+        if (mines_ && mine_drawer_) mine_drawer_->draw(*mines_, sink, view, t);
     });
 
     register_nodes_command();
@@ -288,6 +290,30 @@ void MissionSystems::make_airstrikes() {
         projectiles_->add_visual({game::ShotVisualKind::Blast, at, {size, 0.0f, 0.0f}, tick, game::kBlastTicks});
     };
     airstrikes_->set_hooks(std::move(h));
+}
+
+// Mines of the Combat Engineer (phase C): values from the attribute table, hits through the damage of the projectiles.
+void MissionSystems::make_mines() {
+    const units::AttrRecord& layer = (*attr_)[game::kMineLayerType];
+    game::MineSpecs specs;
+    specs.throw_range = layer.stats.range;
+    if (layer.stats.spd > 0.0f) specs.interval = 1.0f / layer.stats.spd;
+    if (layer.stats.ammo <= -1.0f) specs.per_throw = static_cast<int>(-layer.stats.ammo);
+    specs.supply = layer.num_harness_clips * static_cast<int>((*attr_)[game::kMineAmmoType].stats.ammo);
+    specs.range = (*attr_)[game::kMineType].stats.range;
+    mines_ = std::make_unique<game::MineSystem>(rt_.rng, specs);
+    game::MineSystem::Hooks h;
+    h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
+    h.targetable = [this](const units::Unit& u) { return ((*attr_)[u.type].flags & game::kMineTargetFlags) != 0; };
+    h.damage = [this](units::UnitList& list, game::EventQueue& events, const game::MineHit& hit, uint64_t tick) {
+        if (units::Unit* u = list.find(hit.target))
+            (void)projectiles_->apply_damage(list, events, game::kMineType, hit.owner, hit.center, *u, hit.distance,
+                                             u->position, hit.direction, 0.0f, tick);
+    };
+    h.sound = [this](int effect, vec3 at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    };
+    mines_->set_hooks(std::move(h));
 }
 
 mission::GroundFn MissionSystems::ground() const {
@@ -377,10 +403,13 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         [this](const units::Unit& u) { return projectiles_->vitals(u); },
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     make_airstrikes();
+    make_mines();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     // Without sight the reach is almost nothing: the soldier walks on until he sees (WeaponSystem::no_sight).
-    movement_->set_attack_range_source([this](const units::Unit& u) {
+    const float mine_reach = game::mine_throw_reach((*attr_)[game::kMineLayerType].stats.range);
+    movement_->set_attack_range_source([this, mine_reach](const units::Unit& u) {
+        if (u.order.kind == units::OrderKind::LayMines) return mine_reach;
         if (!weapons_) return 0.0f;
         return weapons_->no_sight(u) ? 0.1f : weapons_->attack_range(u);
     });
@@ -425,6 +454,10 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     }
     airstrike_drawer_ = std::make_unique<game::AirstrikeDrawer>(
         *models_, lighting, [reg](render::TextureId id) { return reg->is_alpha(id); });
+    mine_drawer_ = std::make_unique<game::MineDrawer>(
+        *models_, game::MineDrawer::Look{lighting, (*attr_)[game::kMineType].stats.size,
+                                         [reg](render::TextureId id) { return reg->is_alpha(id); },
+                                         reg->get_id(game::kMineBlastTexture), reg->get_id(game::kMineBlinkTexture)});
     return Ok{};
 }
 
@@ -926,32 +959,46 @@ void MissionSystems::make_sequences_and_retrieval() {
     // (rwall_check_4f3620, find_rzone_4f2c90). nav_ ist vor retrieval_ deklariert und lebt länger.
     if (nav_) rh.inside = mission::retrieval_nav_inside(*nav_);
     retrieval_ = std::make_unique<mission::Retrieval>(rt_.units, rt_.events, std::move(rh));
-    // "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
-    if (hud_) {
-        // Integration Welle 9 (w9-c1m4): Truck am Strike-Team, solange C1M4 den Modus setzt.
-        hud_->set_special_commands([this](const units::Unit& u) -> uint32_t {
-            uint32_t bits = 0;
-            // Vorbereitung Welle 10 (13.73): angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit).
-            if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
-            // Maske +0xdc4 je Typ (slot_flags_collect_4acf70): Sanitäter Heal, Combat Engineer Repair.
-            if (u.alive() && u.side == units::Side::Human)
-                if (const auto kind = game::treatment_of(u.type))
-                    bits |=
-                        ui::ingame::special_bit(*kind == units::OrderKind::Heal ? ui::ingame::SpecialCommand::Heal
-                                                                                : ui::ingame::SpecialCommand::Repair);
-            for (const auto& [id, b] : special_unit_bits_)
-                if (id == u.id) bits |= b;
-            if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
-                bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
-            if (airstrikes_ && airstrikes_->ready(u))
-                bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
-            return bits;
-        });
-        hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
-            if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return 0;
-            return ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
-        });
-    }
+    if (hud_) offer_special_commands();
+}
+
+namespace {
+
+// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal, Combat Engineer Repair and the mines.
+uint32_t special_bits_of_type(const units::Unit& u) {
+    using ui::ingame::special_bit;
+    using ui::ingame::SpecialCommand;
+    if (!u.alive() || u.side != units::Side::Human) return 0;
+    uint32_t bits = 0;
+    if (const auto kind = game::treatment_of(u.type))
+        bits |= special_bit(*kind == units::OrderKind::Heal ? SpecialCommand::Heal : SpecialCommand::Repair);
+    if (game::lays_mines(u.type))
+        bits |= special_bit(SpecialCommand::LayMines) | special_bit(SpecialCommand::DetonateMines);
+    return bits;
+}
+
+}  // namespace
+
+// "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
+void MissionSystems::offer_special_commands() {
+    // Integration Welle 9 (w9-c1m4): Truck am Strike-Team, solange C1M4 den Modus setzt.
+    hud_->set_special_commands([this](const units::Unit& u) -> uint32_t {
+        uint32_t bits = 0;
+        // Vorbereitung Welle 10 (13.73): angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit).
+        if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
+        bits |= special_bits_of_type(u);
+        for (const auto& [id, b] : special_unit_bits_)
+            if (id == u.id) bits |= b;
+        if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
+            bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
+        if (airstrikes_ && airstrikes_->ready(u))
+            bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
+        return bits;
+    });
+    hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
+        if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return 0;
+        return ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
+    });
 }
 
 void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& look) {
@@ -974,6 +1021,8 @@ void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& l
 
 static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialCommand::Heal));
 static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
+static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::SpecialCommand::LayMines));
+static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
 static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));
 
 void MissionSystems::set_view_locked(bool locked) {

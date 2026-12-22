@@ -507,3 +507,19 @@ TEST("mission: autopilot airstrike meldet SpecialCommand nur für den gewählten
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 2);
     CHECK(!w.call("order airstrike"));
 }
+
+TEST("mission: autopilot mines and detonate only for a selected Combat Engineer") {
+    World w;
+    CHECK(w.call("select unit:2"));
+    CHECK(w.call("order mines 20,30"));
+    CHECK(w.said("einheiten: 0"));
+    CHECK(w.call("order detonate"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
+    w.unit(2).type = 116;
+    CHECK(w.call("order mines 20,30"));
+    CHECK(w.said("einheiten: 1"));
+    CHECK(w.call("order detonate"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 2);
+    CHECK(!w.call("order mines"));
+    CHECK(!w.call("order detonate 1,2"));
+}

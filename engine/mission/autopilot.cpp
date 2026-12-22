@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "game/airstrike.h"
+#include "game/mines.h"
 #include "game/specialists.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
@@ -137,7 +138,7 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y";
+    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate";
 
 }  // namespace
 
@@ -437,6 +438,8 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         return treat(args, out);
     } else if (files::iequals(verb, "airstrike")) {
         return airstrike(args, out);
+    } else if (files::iequals(verb, "mines") || files::iequals(verb, "detonate")) {
+        return mines(args, out);
     } else {
         return usage();
     }
@@ -503,6 +506,34 @@ debug::Outcome Autopilot::airstrike(const debug::Args& args, debug::Output& out)
     out.line("befehl: luftschlag");
     out.print("einheiten: %d", e.unit == units::kNoUnit ? 0 : 1);
     if (e.unit != units::kNoUnit) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// Mines like key L and a click on the ground, or key D: the event of the HUD for the selected Combat Engineers,
+// game::MineSystem does the rest.
+debug::Outcome Autopilot::mines(const debug::Args& args, debug::Output& out) {
+    const bool lay = files::iequals(args[0], "mines");
+    if (args.size() != (lay ? 2u : 1u)) return debug::Outcome::failed(kOrderUsage);
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = lay ? game::kSpecialLayMines : game::kSpecialDetonateMines;
+    e.b = 1;
+    if (lay) {
+        const Result<vec3> p = ground_point(args[1]);
+        if (!p) return debug::Outcome::failed("order mines: " + p.error());
+        e.pos = *p;
+    }
+    if (locked(out)) return debug::Outcome::done();
+    int n = 0;
+    for (const UnitId s : units_.selected()) {
+        const Unit* u = units_.find(s);
+        if (!u || !u->alive() || u->has(units::UnitScripted) || !game::lays_mines(u->type)) continue;
+        e.unit = s;
+        ++n;
+    }
+    out.line(lay ? "befehl: minen legen" : "befehl: minen zünden");
+    out.print("einheiten: %d", n);
+    if (n > 0) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 

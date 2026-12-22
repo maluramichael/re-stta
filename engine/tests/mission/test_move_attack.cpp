@@ -88,6 +88,19 @@ TEST("mission: Angriff führt den Soldaten in Reichweite und hält ihn dort") {
     CHECK_NEAR(game::units::distance_xy(before, w.units.find(s)->position), 0.0f, 0.05f);
 }
 
+TEST("mission: an order to lay mines leads into range of the point") {
+    World w;
+    const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));
+    w.ms.set_attack_range_source([](const Unit&) { return 28.0f; });
+    Unit& u = *w.units.find(s);
+    u.order.kind = OrderKind::LayMines;
+    u.order.point = {60.0f, 0.0f, 0.0f};
+    u.order.serial = 7;
+    w.step(30 * 12);
+    CHECK(u.position.x >= 31.5f);
+    CHECK(u.position.x < 40.0f);
+}
+
 TEST("mission: Angriff ohne Reichweitenquelle oder auf Bugs bewegt nicht") {
     World w;
     const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));

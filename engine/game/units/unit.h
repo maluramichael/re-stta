@@ -66,13 +66,14 @@ enum class Behaviour : uint8_t { Normal, Stealth, Aggressive, Berserk };
 
 enum class OrderKind : uint8_t {
     None,
-    Move,    // zum Punkt point (Formation formation, Blick facing)
-    Attack,  // auf target (oder den Boden bei point, wenn target kNoUnit)
-    Stop,    // anhalten, Befehl verwerfen ("Stop pressed", C1M1A)
-    Hold,    // stehen bleiben, nur zurückschießen
-    Follow,  // target folgen
-    Heal,    // target heilen (Sanitäter, game/specialists.h)
-    Repair,  // Panzerung von target reparieren (Combat Engineer)
+    Move,      // zum Punkt point (Formation formation, Blick facing)
+    Attack,    // auf target (oder den Boden bei point, wenn target kNoUnit)
+    Stop,      // anhalten, Befehl verwerfen ("Stop pressed", C1M1A)
+    Hold,      // stehen bleiben, nur zurückschießen
+    Follow,    // target folgen
+    Heal,      // target heilen (Sanitäter, game/specialists.h)
+    Repair,    // Panzerung von target reparieren (Combat Engineer)
+    LayMines,  // throw mines at point (Combat Engineer, game/mines.h)
 };
 
 // Befehle, bei denen die Einheit an target herangeht und es behandelt.
@@ -99,6 +100,8 @@ constexpr const char* order_kind_name(OrderKind k) {
             return "Heal";
         case OrderKind::Repair:
             return "Repair";
+        case OrderKind::LayMines:
+            return "LayMines";
     }
     return "?";
 }

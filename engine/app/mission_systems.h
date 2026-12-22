@@ -37,6 +37,8 @@
 #include "core/files.h"
 #include "game/airstrike.h"
 #include "game/airstrike_draw.h"
+#include "game/mines.h"
+#include "game/mines_draw.h"
 #include "game/projectiles.h"
 #include "game/specialists.h"
 #include "game/units/attr_table.h"
@@ -126,6 +128,7 @@ private:
     // Seit Welle 8 sprechen C1M1B bis C1M7 nur die gemeinsamen Ereignisse (13.27); die Übergangsbrücke der Marken je
     // Level ist entfallen (Integration Welle 8).
     void make_sequences_and_retrieval();
+    void offer_special_commands();  // HUD: special commands each unit offers
     // Integration Welle 9 (w9-sequenzen, 13.28): Kamera einer Sequenz führen bzw. freigeben (nullopt). Gibt nur frei,
     // was die Sequenz selbst genommen hat: der Abspieler ruft nullopt auch ohne vorherige Pose, das darf keine
     // Skriptfahrt der Mission beenden.
@@ -138,6 +141,7 @@ private:
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
     void make_airstrikes();
+    void make_mines();
     void register_nodes_command();
     void start_mod_scripts();  // nach Create des Skripts
     // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
@@ -176,6 +180,8 @@ private:
     std::unique_ptr<game::SpecialistSystem> specialists_;
     std::unique_ptr<game::AirstrikeSystem> airstrikes_;
     std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
+    std::unique_ptr<game::MineSystem> mines_;
+    std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<ai::BugAi> bug_ai_;
     std::unique_ptr<mission::Bugholes> bugholes_;
     std::unique_ptr<mission::MissionController> controller_;

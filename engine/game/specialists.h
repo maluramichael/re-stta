@@ -2,8 +2,8 @@
 // Reparatur".
 //
 // Angebot: slot_flags_collect_4acf70 bildet je Typ die Maske +0xdc4 (Bit = Index des Sonderbefehls): Typ 120/121 hat
-// 0x81 (Heal, Medevac), Typ 116/117 hat 0x242 (Repair, LayMines, DetonateMines). Die Engine bietet nur die Befehle mit
-// Wirkung an (Heal, Repair).
+// 0x81 (Heal, Medevac), Typ 116/117 hat 0x242 (Repair, LayMines, DetonateMines). Hier
+// stehen Heal und Repair, die Minen in game/mines.h; Medevac hat noch keine Wirkung und fehlt im Angebot.
 // Wirkung: Nachricht 0x270 (Klasse 200, 0x413930, nur Typ 120/121) bzw. 0x271 (Klasse 213, 0x40b930) legt den Befehl
 // 0xe bzw. 0xf mit der Reichweite 5 an; unit_command_update_424f70 geht bis auf 5 m (Ebene, 0x4230e0) heran und
 // füllt Gesundheit (+0x84, 0x4231c0) um 10 je Sekunde bzw. Panzerung (+0x80, 0x423120) um 5 je Sekunde bis zum
