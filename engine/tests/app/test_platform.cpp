@@ -5,8 +5,8 @@
 #include "platform/process.h"
 #include "test.h"
 
-#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 
 namespace {
@@ -28,10 +28,9 @@ void reach_mission() {
     const std::string shot = dir + "mission.png";
     restta::platform::remove_file(shot);
     const auto put = [&dir](const char* name, const char* text) {
-        std::FILE* f = std::fopen((dir + name).c_str(), "wb");
-        REQUIRE(f != nullptr);
-        std::fputs(text, f);
-        std::fclose(f);
+        std::ofstream f(dir + name, std::ios::binary);
+        f << text;
+        REQUIRE(f.good());
     };
     put("restta.ini", "[Display]\nWidth=640\nHeight=480\nMaxFps=60\n");  // waitfor counts frames
     put("run.txt",
