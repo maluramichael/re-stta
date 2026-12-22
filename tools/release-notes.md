@@ -1,18 +1,16 @@
 Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (the game with the Nvidia patch installed). Running it again over an existing install updates it. Uninstalling restores your original files.
 
-## What's new in 0.3.3
+## What's new in 0.3.4
 
-- **The setup needs the Nvidia patch.** The setup no longer contains any game data. It works on a game folder where you have installed the official Nvidia patch (29 Oct 2001) and refuses the original 1.0 and patch 1.1 files with a message, without changing anything. Install the Nvidia patch first, then run the setup. Updating an existing re-stta install works as before. The menu texts that were missing in the Nvidia version are now our own wording, so a few option labels read differently from the original.
-- **First start from the launcher works.** On a fresh install the original video configurator could pop up and the game then refused to start. The launcher now stores all video settings itself before the first start, so the game goes straight to the main menu. You never need the original configurator.
-- **UI scale can be changed while you play.** The Esc menu has a new "UI Scale" line under the frame. Click it to cycle through the sizes that fit your window (Window, 2x, 3x). The mission keeps running, and clicks hit the right spot at every size. The same setting is in the options list, and the launcher keeps the size you pick in the game.
-- **Sharp at 2x and 3x.** The 3D view and the HUD are drawn at the window size and scaled together, so a large screen no longer gets a tiny low-resolution picture. At 3x the picture fills the screen.
-- **Smoother and more even movement after long uptime.** The original game measured frame time from the seconds since Windows booted. After a day or two of uptime that value gets too coarse (about 8 ms after 18 hours, 16 ms after 36 hours, a quarter second after four weeks), so units and camera could move in uneven steps. The frame time now comes from an exact millisecond clock.
+- **The game no longer crashes on start when the Nvidia patch was applied by copying only the exe and `D3D.dll`.** The patch readme names just these two files, but the patched game also looks for font files from the `FONTS` folder, and without them it closed right after clicking Play. re-stta now uses the fonts from your CD install in that case. If 0.3.3 closed on you like this, run the 0.3.4 setup over your install.
+- **Full screen on wide monitors:** the mouse is no longer limited to a small part of the menu when the picture is scaled.
+- **Mouse and timers after long uptime:** input time stamps now count from the start of the game instead of from the start of Windows, so they stay precise when the computer has been running for days.
 
-About the camera and the squad keys (1, 2, 3): two players reported that the camera trails behind marching squads and that the troops reshuffle when a squad key is pressed repeatedly. We compared the game with the original in the same mission, measuring every frame. The camera follows the squad exactly in both, marching speed matches (5.9 against 5.9 world units per second), and re-forming when a squad is selected is how the original behaves. If you still see a lag, the frame time fix above may help. Please tell us your frame rate and how long Windows has been running.
-
-If you play Federation War: installing 0.3.3 replaces its two DLLs, as 0.3.2 did. Keep the previous version until the mod has been tested with 0.3.3.
+If you play Federation War: installing 0.3.4 replaces its two DLLs, as 0.3.2 and 0.3.3 did. Keep the previous version until the mod has been tested with 0.3.4.
 
 ## Earlier versions
+
+The setup needs the Nvidia patch (0.3.3): it contains no game data and works on a game folder with the official Nvidia patch (29 Oct 2001). The menu texts missing in that version are our own wording. In 0.3.3 also: the first start from the launcher no longer opens the original video configurator, the UI scale can be changed from the Esc menu while you play, 2x and 3x are sharp, and movement stays even after long uptime.
 
 Stability:
 

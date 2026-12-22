@@ -1707,6 +1707,9 @@ RE_HOOK(0x401e50, setup_exe_check_401e50, "6a 00 68 54 05 56 00 68 54 05 56 00")
 int __cdecl fonts_load_402dc0(void* p) {
     free_ptrs_1c_402e40(p);
     const char* path = va_format(str_at(0x5608f0), at<int>(locale_current(), 0));
+    // The Nvidia patch readme names only the exe and D3D.dll, so a 1.0 install patched that way has no
+    // Fonts/Fonts_<lang>.b2d and the start crashed (GitHub #5). The CD's fonts/font.b2d holds the same four frames.
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) path = "fonts/font.b2d";
     at<int>(p, 0x1c) = font_frames_copy_5383e0(path, str_at(0x5608e4), display_get());
     at<int>(p, 0x20) = font_frames_copy_5383e0(path, str_at(0x5608d8), display_get());
     at<int>(p, 0x24) = font_frames_copy_5383e0(path, str_at(0x5608c8), display_get());
