@@ -18,6 +18,7 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
 
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest test-results.json (schreibt restta_tests bei
 einem Lauf ohne Filter neben sich) und übernimmt es nur, wenn kein Fall übersprungen wurde.
+A run older than the last line of engine-verlauf.csv is not taken either.
   {"failures": 0, "cases": {"name": true, ...}, "skipped": [...], "progress": {}}
 
 Aufruf:
@@ -236,6 +237,13 @@ def render(features: Features, results: dict, rows: list[dict]) -> dict[Path, st
 def record(features: Features, rows: list[dict], source: Path) -> tuple[dict, list[dict]] | None:
     if not source.exists():
         print(f"keine {source}: erst {TEST_EXE} ohne Filter mit {DATA_ENV} laufen lassen (oder --run)")
+        return None
+    # A run from before the last recorded state is a leftover of an older build, for example build/Release of a checkout
+    # that has not been built for days. Taking it would replace newer results with older ones, and the pre-push hook
+    # records on every push.
+    if rows and source.stat().st_mtime < datetime.fromisoformat(rows[-1]["zeit"]).timestamp():
+        print(f"{source} is older than the last recorded state ({rows[-1]['zeit']}), not taken: "
+              "build and run the tests again (or --run)")
         return None
     raw = json.loads(source.read_text(encoding="utf-8"))
     if raw.get("skipped"):
