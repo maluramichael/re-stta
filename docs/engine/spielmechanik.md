@@ -102,6 +102,45 @@ C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skrip
 
 Nicht gebaut: Medevac und Minen (nicht angeboten), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
 
+## Sonderbefehle: Angebot und Auslöser (RST-3857)
+
+Nvidia-Stand, gelesen im Nachbau (`src/re/game/text_4a.cpp`, `text_4a_w201.cpp`, `text_47_w181.cpp`), nicht im Spiel gefahren. Belegt:
+
+**Angebot** (`slot_flags_collect_4acf70`, Maske +0xdc4, Typ aus `engine/game/units/type_catalog_table.cpp`):
+
+| Typ | Einheit | Befehle |
+|---|---|---|
+| 92 bis 95 | Kommandoanzug Stufe 0 und 1 | PowerShield |
+| 98 bis 101 | Marauder Stufe 0 und 1 | MicroRocket |
+| 104 bis 107 | Scout Stufe 0 und 1 | SpyCam |
+| 116, 117 | Combat Engineer | Repair, LayMines, DetonateMines |
+| 120, 121 | Sanitäter | Heal, Medevac |
+| 124, 125 | MISt | Snipe, Cloak |
+| 126, 127, 132 | Psychic, Colonel Cheng | SenseBug, ControlMind, ForceShield, PsychicShadow |
+
+Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintrags +0x1f4 im Objekt aus `global_5b7e90_field_94_4f0290`, und +0x28 ohne 0x800; **vermutet** der Leutnant) und Artillery für Waffen, deren Wert +0x30 gleich 1.0 ist.
+
+**Auslöser** (`command_buttons_update_4a98f0`, je Zweig mit eigenem Logtext; Modus = +0x68, Zustand = +0x50):
+
+| Befehl | Zustand, Modus | Nachricht |
+|---|---|---|
+| heal, repair | 1, 9 bzw. 0xa | Klick aufs Ziel: `0x270` bzw. `0x271` |
+| medevac | 1, 0x11 | Vorrat begrenzt ("medevac: only %d left", sonst Stimme 0x3d); Zeiger auf Sanitäter gemerkt |
+| Lay mines | 4, offen | Klick auf den Boden |
+| detonate mines | 0, 0x13 | sofort: `0x427` und `0x52` je Combat Engineer mit Flag 0x800000 |
+| snipe | 0xf, 0x12 | **kein Zielklick**: `0x11f` (Kamera) und `0x275(1, 0)` öffnen die Zielfernrohr-Ansicht; dort Zoom `0x254`, Linksklick schießt, Rechtsklick beendet (`docs/engine/eingabe/dateien-und-verhalten.md`) |
+| cloak | 0, 0x14 | `0x25d`, dann `0x25c` an die Auswahl |
+| psychic shadow | 0, 0xe | `0x25c`, dann `0x25d` |
+| power shield | 0, 0x15 | `0x242`, dann `0x25b` |
+| force shield | 0, 0xd | `0x25b`, dann `0x242` |
+| sense bug | 0, 0xb | `0x25a` |
+| control mind | 3, 0xc | Klick auf eine Einheit |
+| airstrike | 4, 0x1c | Klick; nur solange `counter_below_field_9c_4f22a0` wahr ist und +0x28 ohne 0x800 |
+| spy cam | 0x1e | `0x11f`, `0x256` (Ansicht wie Snipe) |
+| Micro Rocket, Artillery | 2, 0x1f bzw. 0x20 | Klick aufs Ziel; bei bestimmtem Besitzerflag stattdessen `0x283` |
+
+Nachrichtenpaare (Tarnung/Schatten, die beiden Schilde): **vermutet** schaltet die erste den Befehl um und die zweite den Gegenpart aus. Die Handler sind nicht gelesen.
+
 ## C3M4: Kampf der Consorts (#3251)
 
 Nvidia-Stand. Belegt: Die Consorts kämpfen gegeneinander, der Trupp sieht zu. Das Ziel des Kampfs heißt "Watch the Consort battle (Avoid killing Consorts)" (Zeile 861 = `0x35d`); sterben alle, ist der Einsatz verloren (`0x35f`).
