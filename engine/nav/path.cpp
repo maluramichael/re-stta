@@ -106,7 +106,7 @@ double cross2(double ax, double ay, double bx, double by) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Suche
+// Suche
 
 bool path_link_allowed(const NavMesh& mesh, LinkIndex link, NodeIndex other, const PathQuery& q) {
     const NavLink& e = mesh.link(link);
@@ -340,7 +340,7 @@ PathResult find_path(const NavMesh& mesh, const PathQuery& q) {
     return s.find(mesh, q);
 }
 
-// ---------------------------------------------------------------- Portale und Strecken
+// Portale und Strecken
 
 int orient(vec3 a, vec3 b, vec3 c) {
     const float ux = b.x - a.x;
@@ -428,7 +428,7 @@ LineOfSight mesh_line_of_sight(const NavMesh& mesh) {
     };
 }
 
-// ---------------------------------------------------------------- Route
+// Route
 
 uint32_t Route::index_of(NodeIndex n) const {
     for (size_t i = 0; i < nodes.size(); ++i) {

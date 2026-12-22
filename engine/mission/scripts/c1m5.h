@@ -58,7 +58,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m5_table.cpp)
+// Tabellen der Exe (c1m5_table.cpp)
 
 // Sprechkopf-Dialog (STTH_DEF: Zeilen {Kopf, Sprache, Text}, Ende {-1, -1, 0}); Nummer = Index in der Tabelle.
 struct C1m5Dialogue {
@@ -152,7 +152,7 @@ inline constexpr std::string_view kC1m5NodeRDoor = "RDoor";  // 0x56ef7c
 inline constexpr std::string_view kC1m5NodeCDoor = "CDoor";  // 0x56ef74
 inline constexpr std::string_view kC1m5Flare = "Flare01";    // 0x56ee9c (Eintrag der Sequenz ss3)
 
-// ---------------------------------------------------------------- Nachrichten der Sequenzen
+// Nachrichten der Sequenzen
 
 // SequenceMessage a (Nummer des Originals) und text (Befehl der .sse): ss2 EngineerTalk (c1m5_ss2_on_message_502480 ->
 // 0x93a), ss4 CivsShipLand (fn_5028d0 -> 0x93b).
@@ -166,7 +166,7 @@ inline constexpr std::string_view kC1m5CmdCivsShipLand = "CivsShipLand";
 inline constexpr uint32_t kC1m5ZoneRetrieval = 0x1;
 inline constexpr uint32_t kC1m5ZoneFlag80 = 0x80;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// Marken für ScriptSignal (Text)
 
 // Seit Welle 10 (13.73) mit eigener Art SequenceAttach/SequenceDetach (c1m26_events.h): Einheit an einen benannten
 // Eintrag einer laufenden Sequenz hängen (a = C1m5Sequence, b = Darsteller wie bei kC1m5ActorCount, unit) bzw. lösen

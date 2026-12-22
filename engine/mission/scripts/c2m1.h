@@ -53,7 +53,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c2m1_table.cpp)
+// Tabellen der Exe (c2m1_table.cpp)
 
 // 0: Bishop dabei (0x573f28), 1: SS2 (0x573f40), 2: Verteidigen (0x573f58), 3: Uhr 180 s abgelaufen (0x573f88).
 std::span<const ChapterDialogue> c2m1_dialogues();
@@ -107,7 +107,7 @@ struct C2m1Values {
 };
 const C2m1Values& c2m1_values();
 
-// ---------------------------------------------------------------- Marken
+// Marken
 
 inline constexpr std::string_view kSignalC2m1DoorUse = "c2m1_door_use";
 inline constexpr std::string_view kSignalC2m1Door = "c2m1_door";

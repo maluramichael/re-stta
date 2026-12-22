@@ -42,7 +42,7 @@ Image make(int w, int h, PixelFormat f, std::vector<uint8_t> pixels) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Kopf
+// Kopf
 
 TEST("assets: PPM-Kopf P6 und P7") {
     const auto a = ppm("P6\n4 2\n255\n");
@@ -135,7 +135,7 @@ TEST("assets: PPM-Kopf Fehlerfälle") {
     CHECK(!e.error().empty());
 }
 
-// ---------------------------------------------------------------- Dekoder
+// Dekoder
 
 TEST("assets: PPM P6 dekodieren, Zeilen in Dateireihenfolge") {
     const auto px = ramp(2 * 2 * 3, 1);
@@ -194,7 +194,7 @@ TEST("assets: to_rgba") {
     CHECK(b.pixels == rgba.pixels);
 }
 
-// ---------------------------------------------------------------- Mips
+// Mips
 
 TEST("assets: original_mip_count wie 0x100105c0") {
     CHECK_EQ(original_mip_count(256), 6);
@@ -284,7 +284,7 @@ TEST("assets: build_mips mit original_mip_count an 256x256") {
     }
 }
 
-// ---------------------------------------------------------------- Installation
+// Installation
 
 namespace {
 

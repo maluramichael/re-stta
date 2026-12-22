@@ -34,7 +34,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m1a_table.cpp)
+// Tabellen der Exe (c1m1a_table.cpp)
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x57a728 (13 Einträge zu 24 Byte, SS6 fehlt) mit der SS-Nummer der Logzeilen.
 struct C1m1aDialogue {
@@ -110,7 +110,7 @@ inline constexpr std::string_view kC1m1aWall4 = "Wall4";                        
 inline constexpr std::string_view kC1m1aWall5 = "Wall5";                            // 0x57a914 -> 0x57a9c0
 inline constexpr std::string_view kC1m1aWall7 = "Wall7";                            // 0x57a918 -> 0x57a9b8
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// Marken für ScriptSignal (Text)
 
 // Klappziele: Nachricht des Originals an alle Computer-Einheiten eines Typs (send_23b_to_computer_type_4e8ae0,
 // send_241_to_computer_type_4e8b50, send_242_to_computer_type_4e8bc0). a = Typ (0x2a, 0x2c), b = Wert, value =
@@ -131,7 +131,7 @@ inline constexpr std::string_view kSignalLaunch = "launch_v";
 // Ereignissymbol am Knoten SS1 (world_icon_add_4948e0 Art 0, c1m1a_init_event_icons_4e82f0), pos = Lage.
 inline constexpr std::string_view kSignalEventIcon = "event_icon";
 
-// ---------------------------------------------------------------- Bits des Datenblocks
+// Bits des Datenblocks
 
 // +0x00 (Ereignisse und Zustand). Namen nach der Wirkung im Original.
 enum C1m1aBit : uint32_t {

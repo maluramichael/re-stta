@@ -167,7 +167,7 @@ TEST("game: st_db_attr ohne Datensatz ist ein Fehler") {
     CHECK(!parse_db_attr("\n" + row(1)).ok());  // erste Zeile leer: sofort Ende
 }
 
-// ---------------------------------------------------------------- mit Spieldateien (RESTTA_DATA)
+// mit Spieldateien (RESTTA_DATA)
 
 TEST("game: st_db_attr der Installation") {
     const std::string dir = test::data_dir();

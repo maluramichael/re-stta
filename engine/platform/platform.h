@@ -21,14 +21,14 @@ int restta_main(int argc, char** argv);
 
 namespace restta::platform {
 
-// ---------------------------------------------------------------- Zeit
+// Zeit
 
 // Monotone Zeit in Sekunden seit einem beliebigen festen Punkt.
 double now_seconds();
 // Schläft mindestens ms Millisekunden (Win32: Zeitgeber auf 1 ms gestellt, solange ein Fenster offen ist).
 void sleep_ms(int ms);
 
-// ---------------------------------------------------------------- Dateisystem (native Pfade)
+// Dateisystem (native Pfade)
 // Spielcode nutzt core/files.h (Spielordner als Wurzel, Suche ohne Groß-/Kleinschreibung), nicht diese Funktionen.
 
 enum class PathKind { None, File, Dir };
@@ -67,7 +67,7 @@ constexpr char kPathSep =
     '/';
 #endif
 
-// ---------------------------------------------------------------- Eingabe
+// Eingabe
 
 // Tastencodes: Werte wie die PC-Scancodes Satz 1 mit 0x80 für erweiterte Tasten, also wie DirectInput DIK_*.
 // Grund: Das Original liest die Tastatur als 256-Byte-Zustand nach diesen Codes (docs/eingabe.md,
@@ -227,7 +227,7 @@ struct InputState {
 // Pflegt InputState aus Ereignissen (gemeinsam für alle Backends, in core/input_state.cpp).
 void apply_event(InputState& state, const Event& e);
 
-// ---------------------------------------------------------------- Fenster und OpenGL
+// Fenster und OpenGL
 
 struct WindowConfig {
     int width = 640;  // Front End des Originals: 640x480 (docs/start-und-schleife.md, game_init 0x401e70)
@@ -333,7 +333,7 @@ int fitting_scale(int src_w, int src_h);
 // gibt.
 void* gl_proc(const char* name);
 
-// ---------------------------------------------------------------- Ton
+// Ton
 
 struct AudioSpec {
     int rate = 22050;          // Abtastrate in Hz

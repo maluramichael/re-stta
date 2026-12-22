@@ -162,7 +162,7 @@ std::optional<vec3> parse_vec(std::string_view s) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Werte
+// Werte
 
 MoveParams move_params_from_attr(const game::units::AttrRecord& rec, float spd) {
     const game::units::AttrStats& s = rec.stats;
@@ -200,7 +200,7 @@ MoveParams default_move_params(const Unit& u) {
     return p;
 }
 
-// ---------------------------------------------------------------- Trennen
+// Trennen
 
 vec3 separation_push(const Disc& a, const Disc& b, uint32_t tie) {
     const vec3 d{b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z};
@@ -230,7 +230,7 @@ bool yields_to(const Unit& a, float mass_a, const Unit& b, float mass_b) {
     return mass_b >= mass_a;
 }
 
-// ---------------------------------------------------------------- Steuern
+// Steuern
 
 vec3 rotate_toward(vec3 a, vec3 b, float angle) {
     // 0x53c3e0: Winkel auf -pi..pi begrenzt; reicht er bis b (cos(Winkel) <= a·b), wird b übernommen.
@@ -318,7 +318,7 @@ void steer_around(Mover& m, vec3 pos, int count, vec3 push, vec3 centre, const M
     m.velocity = vec3{speed * heading.x, speed * heading.y, 0.0f};
 }
 
-// ---------------------------------------------------------------- System
+// System
 
 MovementSystem::MovementSystem(const nav::NavMesh* mesh, GroundFn ground, const ai::FormationFile* formations)
     : mesh_(mesh), ground_(std::move(ground)) {
@@ -1142,7 +1142,7 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
     }
 }
 
-// ---------------------------------------------------------------- Debug
+// Debug
 
 debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Output& out) const {
     const bool all = !args.empty() && args[0] == "all";

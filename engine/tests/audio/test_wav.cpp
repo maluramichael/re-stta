@@ -338,7 +338,7 @@ TEST("audio: WAV jede gekürzte und verfälschte Fassung ohne Absturz") {
     }
 }
 
-// ---------------------------------------------------------------- Installation
+// Installation
 
 namespace {
 

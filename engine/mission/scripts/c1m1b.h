@@ -79,7 +79,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m1b_table.cpp)
+// Tabellen der Exe (c1m1b_table.cpp)
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x57b4a0 (13 Einträge zu 24 Byte, SS1 bis SS13 in Reihenfolge der Logzeilen
 // "C1M1B: End dialog C1M1B_Dialogue_SSn ()" 0x57b818 bis 0x57b608).
@@ -118,7 +118,7 @@ inline constexpr std::string_view kC1m1bNodeLz = "LZ";      // 0x5753e0 (Landung
 inline constexpr std::string_view kC1m1bNodeSs13 = "SS13";  // 0x574718
 inline constexpr std::string_view kC1m1bNodeSs2 = "SS2";    // 0x56ddb8 (wird erkannt und übergangen)
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// Marken für ScriptSignal (Text)
 
 // Ausgehend: Zeitgeber der Taktikkarte gestartet (set_view_params_4f9ce0, send_b28_then_b1e_4f9eb0(1),
 // send_b1d_via_5b7efc_4f9d90, send_b23_then_b1f_1_4f9e00), value = Sekunden.
@@ -129,7 +129,7 @@ inline constexpr std::string_view kSignalC1m1bIcon = "c1m1b_icon";
 // Eingehend: Nachricht des Originals ohne Engine-Ereignis, a = Nummer (0x939 Resurrect).
 inline constexpr std::string_view kSignalC1m1bMessage = "c1m1b_message";
 
-// ---------------------------------------------------------------- Bits des Datenblocks (+0x00)
+// Bits des Datenblocks (+0x00)
 
 enum C1m1bBit : uint32_t {
     kC1m1bBitDialog = 0x1,      // set_flag1_send_1713_4e9980 (wird nie gelöscht)

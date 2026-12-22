@@ -5,7 +5,7 @@
 
 namespace restta::ui {
 
-// ---------------------------------------------------------------- Widget
+// Widget
 
 Widget::~Widget() {
     // Wer ohne UiRoot::destroy verschwindet (Abbau des ganzen Baums), hinterlässt keine Zeiger auf sich.
@@ -73,7 +73,7 @@ bool Group::hit(float, float) const {
     return false;
 }
 
-// ---------------------------------------------------------------- UiRoot
+// UiRoot
 
 UiRoot::UiRoot(const RectF& bounds) {
     base_.rect = bounds;

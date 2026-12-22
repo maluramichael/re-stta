@@ -514,7 +514,7 @@ TEST("game: Flow Logzeilen und Marken wie die Exe") {
     CHECK_EQ(exe.cstring(0x560904), std::string("Changing to user defined resolution of %dx%d for the game."));
 }
 
-// ---------------------------------------------------------------- Welle 6: Startschalter --mission
+// Welle 6: Startschalter --mission
 
 TEST("game: Flow --mission: Start ohne Front End direkt in den Einsatz wie nach LaunchTeam") {
     FlowOptions o;

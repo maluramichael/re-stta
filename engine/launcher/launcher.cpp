@@ -274,7 +274,7 @@ bool play(Launcher& l) {
     return true;
 }
 
-// ---------------------------------------------------------------- Aufbau
+// Aufbau
 
 RECT units(HWND window, int x, int y, int w, int h) {
     RECT r = {x, y, x + w, y + h};
@@ -515,7 +515,7 @@ INT_PTR CALLBACK launcher_proc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) 
     }
 }
 
-// ---------------------------------------------------------------- Bild des Dialogs (-shot)
+// Bild des Dialogs (-shot)
 
 // Sichtbarer Rahmen ohne die unsichtbaren Ränder ab Windows Vista (dwmapi, dort wo es sie gibt).
 RECT visible_frame(HWND window, const RECT& full) {
@@ -582,7 +582,7 @@ bool shot(HWND window, const std::string& path) {
     return ok;
 }
 
-// ---------------------------------------------------------------- Ablauf
+// Ablauf
 
 // Schalter -set, -select, -shot, -save, -play in dieser Reihenfolge.
 void run_actions(Launcher& l) {

@@ -33,7 +33,7 @@
 
 namespace restta::world {
 
-// ---------------------------------------------------------------- Größen der Rohsätze in der Datei
+// Größen der Rohsätze in der Datei
 
 inline constexpr size_t kTeriSize = 0x30;             // TERI
 inline constexpr size_t kTsurHeaderSize = 0x18;       // TSUR, danach je Zelle ein u32
@@ -47,7 +47,7 @@ inline constexpr size_t kFobiHeaderSize = 0xb4;       // FOBI bis zu den Eckpunk
 inline constexpr uint32_t kMaxModels = 500;                   // fn_546480: idx >= 0x1f4 bricht ab
 inline constexpr uint32_t kMissingPointColour = 0xff000000u;  // Punkt ohne Bilddaten (Puffer mit Nullen)
 
-// ---------------------------------------------------------------- Terrain (TERR, dobjsample.dat)
+// Terrain (TERR, dobjsample.dat)
 
 struct TerrainFile {
     uint32_t level = 0;              // TERI+0x10, Unterteilungsstufe (in allen Karten 2)
@@ -84,7 +84,7 @@ Result<PointSamples> parse_point_samples(std::span<const uint8_t> bytes, Diagnos
 // min(y, Höhe-1)), Bildpunkte ohne Daten sind schwarz (kMissingPointColour).
 std::vector<uint32_t> point_colours(const PointSamples& s, uint32_t points_x, uint32_t points_y);
 
-// ---------------------------------------------------------------- Materialien (MATF, MATS)
+// Materialien (MATF, MATS)
 
 struct Material {
     uint32_t id = 0;                   // +0x00, Materialnummer
@@ -101,7 +101,7 @@ struct Material {
     bool has_texture() const { return texture_count > 0; }
 };
 
-// ---------------------------------------------------------------- Kartenobjekte (FOBF: FOBJ, FOBI)
+// Kartenobjekte (FOBF: FOBJ, FOBI)
 
 struct ModelVertex {
     vec3 pos;  // m
@@ -163,7 +163,7 @@ struct MapFile {
     std::vector<Instance> instances;  // in Dateireihenfolge
 };
 
-// ---------------------------------------------------------------- Lesen
+// Lesen
 
 // Pfad einer Datei im Kartenordner, wie der Code ihn baut ("Export/Terrain/%s/terrain.ter", 0x585480).
 std::string map_path(std::string_view map, std::string_view file);
@@ -179,7 +179,7 @@ Result<MapFile> parse_terrain_ter(std::span<const uint8_t> bytes, Diagnostics* d
 // Farben leer, Heightfield nimmt dann kDefaultPointColour wie fn_544720).
 Result<MapFile> load_map_file(const files::FileSystem& fs, std::string_view map, Diagnostics* diag = nullptr);
 
-// ---------------------------------------------------------------- Umwandlung für Welle-2-Module
+// Umwandlung für Welle-2-Module
 
 // Eingabe für Heightfield::build.
 HeightfieldDesc heightfield_desc(const TerrainFile& t);

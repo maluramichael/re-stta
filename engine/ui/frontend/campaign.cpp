@@ -54,7 +54,7 @@ const char* outcome_name(mission::MissionOutcome o) {
     return "?";
 }
 
-// ================================================================ 0x24 neuer Zug
+// 0x24 neuer Zug
 
 NewPlatoonScreen::NewPlatoonScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
 
@@ -165,7 +165,7 @@ void NewPlatoonScreen::on_click(int id) {
     }
 }
 
-// ================================================================ 0x25 Laden und Speichern
+// 0x25 Laden und Speichern
 
 LoadSaveScreen::LoadSaveScreen(FrontEndContext& ctx, bool save) : FrontEndScreen(kKind, ctx), save_(save) {}
 
@@ -310,7 +310,7 @@ void LoadSaveScreen::draw(Canvas& canvas) const {
     }
 }
 
-// ================================================================ 0x27 Übersicht
+// 0x27 Übersicht
 
 OverviewScreen::OverviewScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
 
@@ -361,7 +361,7 @@ void OverviewScreen::draw(Canvas& canvas) const {
     }
 }
 
-// ================================================================ 0x28 Kampagne
+// 0x28 Kampagne
 
 namespace {
 
@@ -939,7 +939,7 @@ void CampaignScreen::draw(Canvas& canvas) const {
     (void)b_;
 }
 
-// ---------------------------------------------------------------- Nachbesprechung
+// Nachbesprechung
 
 game::CampaignResult CampaignScreen::campaign_result(const mission::MissionResult& r) {
     game::CampaignResult c;
@@ -1222,7 +1222,7 @@ void CampaignScreen::draw_upgrades(Canvas& canvas) const {
     right(103, std::to_string(static_cast<int>(tally_.points_shown())), kTextColour);
 }
 
-// ================================================================ 0x36 Optionen
+// 0x36 Optionen
 
 OptionsScreen::OptionsScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
 

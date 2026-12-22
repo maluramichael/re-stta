@@ -66,7 +66,7 @@ float add_time(float t, double seconds) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1, 0x56e5e8): Datenblock nullen, Rückholzone, Zeit der Explosionen (rand), Tongruppe 0x80 (Engine:
 // mission_sound_group), Sequenzen laden, Modelle vorladen (Engine), Kampfmusik, Verwundete, Sonderfiguren,
@@ -152,7 +152,7 @@ void C1m3Script::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m3Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -630,7 +630,7 @@ void C1m3Script::ambient(ScriptHost& host, double seconds) {
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
 }
 
-// ---------------------------------------------------------------- Hilfen
+// Hilfen
 
 // unit_count_flag_filter_497ba0(…, 0x1004000, 0x10000000): Plätze des Strike-Teams, lebend, mit Bit 0x10000000 und
 // ohne 0x1004000. Engine: lebende Einheiten mit UnitStrikeTeam, die nicht an Bord gemeldet sind (UnitRetrieved) und

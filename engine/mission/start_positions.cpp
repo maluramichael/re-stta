@@ -110,7 +110,6 @@ StartLanding land_at_start(game::units::UnitList& units, const StartPlacement& s
     return out;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Debug "start"
 
 StartDebug::StartDebug(const game::units::UnitList& units, const nav::NavMesh* nav, std::string_view level)

@@ -421,7 +421,7 @@ Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, L
     return s;
 }
 
-// ---------------------------------------------------------------- Ort der Datei
+// Ort der Datei
 
 namespace {
 

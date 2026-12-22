@@ -71,7 +71,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m1d_table.cpp)
+// Tabellen der Exe (c1m1d_table.cpp)
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x57bf10 (17 Einträge zu 24 Byte, SS1 bis SS17 in Reihenfolge der Logzeilen
 // "C1M1D: Play SSn dialogue").
@@ -113,12 +113,12 @@ struct C1m1dValues {
 };
 const C1m1dValues& c1m1d_values();
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// Marken für ScriptSignal (Text)
 
 // Eingehend: Nachricht des Originals ohne eigene Art (13.27 d), a = Nummer (0x939 Resurrect).
 inline constexpr std::string_view kSignalC1m1dMessage = "c1m1d_message";
 
-// ---------------------------------------------------------------- Bits des Datenblocks (+0x00)
+// Bits des Datenblocks (+0x00)
 
 enum C1m1dBit : uint32_t {
     kC1m1dBitDialogBusy = 0x1,

@@ -91,7 +91,7 @@ class FileSystem;
 
 namespace restta::ui::ingame {
 
-// ------------------------------------------------------------------------------------------------ Bits von hud_enabled
+// Bits von hud_enabled
 // MissionStatus::hud_enabled: Bit b (0..16) gibt command_(b + 1) frei, wie das Befehlsbit von 0x727 (mission/script.h).
 // Für die übrigen Knopfgruppen hat das Original keine Bits in diesem Sinn (es sperrt über die Schalter +0x28 des HUD,
 // 0x737 bis 0x73b); hier vom Paket gesetzt, Bestätigung durch die Missionssteuerung offen:
@@ -249,7 +249,7 @@ public:
     Hud(const Hud&) = delete;
     Hud& operator=(const Hud&) = delete;
 
-    // ---------------------------------------------------------------- Aufbau
+    // Aufbau
     // Rahmen und Knöpfe aus doc (hud.b2d) für eine logische Fläche width x height, dazu der Sprechkopf aus talking_head
     // (Common/TalkingHead.b2d, nullptr: ohne). false, wenn ein Rahmen der Liste fehlt, den das HUD braucht (StrikeTeam,
     // Command, UnitInfo, formation_panel); der Rest bleibt dann leer.
@@ -276,7 +276,7 @@ public:
     // Gieren der Kamera für den Kompass (Bogenmaß); von der Integration je Tick gesetzt.
     void set_compass(float yaw) { compass_yaw_ = yaw; }
 
-    // ---------------------------------------------------------------- Ergänzung w7-hud-ton
+    // Ergänzung w7-hud-ton
     // Sprechkopf, wie ihn der Ton gerade zeigt (audio::Voice: Zeile und Deckkraft, fn_530700 +0x30, +0x44, +0x38).
     // head = Bild in TalkingHeadIcons, caption_line = Locale-Zeile unter dem Kopf, alpha 0..1. Leer: kein Sprechkopf.
     // Ohne Quelle nimmt update() MissionStatus::dialogue_def und blendet selbst in 0,25 s ein und aus (13.11).
@@ -329,7 +329,7 @@ public:
     int active_weapon() const { return active_weapon_; }
     bool weapon_empty(int k) const { return k >= 0 && k < 2 && weapon_empty_[static_cast<size_t>(k)]; }
 
-    // ---------------------------------------------------------------- je Tick
+    // je Tick
     // Phase Input: Zeigerereignisse an die Knöpfe (UiRoot::update); gedrückte Knöpfe wirken sofort (0x81f).
     void tick_input(const input::InputFrame& in, HudContext& ctx);
     // Belegung (st_user_input_47ca70, input/bindings.h): HudCommand, SquadSelect, SquadAssign, SquadAlt, Formation,
@@ -342,7 +342,7 @@ public:
     // gehen an das HUD, nicht an die Karte.
     bool over_hud(int x, int y) const;
 
-    // ---------------------------------------------------------------- Zeigermodus (für die Gesten)
+    // Zeigermodus (für die Gesten)
     PendingCommand pending() const { return pending_; }
     void clear_pending();
     // Der Sonderbefehl, dessen Ziel der nächste Linksklick gibt (nur bei pending() == Special).
@@ -357,10 +357,10 @@ public:
     // Befehl über die Gesten (Klick auf die Karte): an den CommandSink, merkt sich den letzten Befehl für Debug.
     void issue(const mission::Command& cmd, HudContext& ctx, std::string_view how);
 
-    // ---------------------------------------------------------------- Zeichnen
+    // Zeichnen
     void draw(Canvas& screen, const TextRenderer& text) const;
 
-    // ---------------------------------------------------------------- Abfragen, Debug
+    // Abfragen, Debug
     const UiRoot& ui() const { return ui_; }
     Button* button(int id) const;
     bool shown() const { return shown_; }

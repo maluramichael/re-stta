@@ -74,7 +74,7 @@
 
 namespace restta::app {
 
-// ---------------------------------------------------------------- Laufzeitzustand (ohne GL, inline)
+// Laufzeitzustand (ohne GL, inline)
 
 // Phasen eines Ticks im Einsatz (architektur.md 3): Input, dann die Welt-Phasen A bis E (app::Phase::WorldA..E).
 enum class MissionStage : uint8_t { Input, A, B, C, D, E };
@@ -222,7 +222,7 @@ inline std::optional<vec3> strike_team_centre(const game::units::UnitList& units
     return vec3{sum.x * k, sum.y * k, sum.z * k};
 }
 
-// ---------------------------------------------------------------- Szene der Engine (Renderer, nicht in Tests)
+// Szene der Engine (Renderer, nicht in Tests)
 
 // Ladeschritte (Abschnitte von fn_4edb00, Kopf dieser Datei).
 enum class MissionLoadStep : uint8_t {
@@ -316,7 +316,7 @@ public:
     void draw(const DrawTime& t) override;
     mission::MissionOutcome outcome() const override { return runtime_.outcome(); }
 
-    // ---------------------------------------------------------------- Einhängestellen der Integration
+    // Einhängestellen der Integration
     // Eingabe des Ticks (Phase Input) nach den Einhängern der Phase Input und vor der Kamera (HUD, Gesten).
     using InputHook = std::function<void(const input::InputFrame& in, const FrameTime& t)>;
     void add_load_hook(MissionLoadStep step, LoadHook hook);
@@ -347,7 +347,7 @@ public:
     input::CameraControl& camera_control() { return control_; }
     const std::optional<MissionPlatoon>& platoon() const { return platoon_; }
 
-    // ---------------------------------------------------------------- Abfragen (Log, Debug-Schnittstelle)
+    // Abfragen (Log, Debug-Schnittstelle)
     const MissionSceneStats& stats() const { return stats_; }
     const std::string& map_name() const { return map_; }
     bool started() const { return started_; }

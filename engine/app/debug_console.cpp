@@ -20,7 +20,7 @@
 
 namespace restta::app {
 
-// ---------------------------------------------------------------- Klickziele
+// Klickziele
 
 TargetPoint resolve_target_point(const debug::Registry& registry, std::string_view word, int width, int height) {
     TargetPoint r;
@@ -220,7 +220,7 @@ bool DebugConsole::open() {
     return true;
 }
 
-// ---------------------------------------------------------------- Zeichenschicht
+// Zeichenschicht
 
 void DebugConsole::record_text(const ui::DrawnText& t) {
     RecordedText r;
@@ -243,7 +243,7 @@ bool DebugConsole::text_visible(std::string_view needle) const {
     return false;
 }
 
-// ---------------------------------------------------------------- Log
+// Log
 
 void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
     auto* self = static_cast<DebugConsole*>(user);
@@ -276,7 +276,7 @@ bool DebugConsole::log_contains(std::string_view needle) const {
     return search->found;
 }
 
-// ---------------------------------------------------------------- Eingaben
+// Eingaben
 
 void DebugConsole::inject(const platform::Event& e) {
     if (hooks_.inject) hooks_.inject(e);
@@ -293,7 +293,7 @@ std::vector<ui::DebugLayer> DebugConsole::layers() const {
     return out;
 }
 
-// ---------------------------------------------------------------- Ausgabe
+// Ausgabe
 
 void DebugConsole::write_line(std::string_view line, bool error, std::string* response) {
     if (error)
@@ -358,7 +358,7 @@ void DebugConsole::quit_with(int code) {
     if (hooks_.request_quit) hooks_.request_quit();
 }
 
-// ---------------------------------------------------------------- Ablauf
+// Ablauf
 
 void DebugConsole::Feed::assign(std::string_view text) {
     *this = Feed{};

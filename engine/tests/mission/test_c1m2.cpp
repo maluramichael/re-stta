@@ -582,7 +582,7 @@ TEST("mission: C1M2 Zufall in Zustand 4: Überflug, Explosion oder Leuchtkörper
     CHECK(other >= 4);
 }
 
-// ---------------------------------------------------------------- Daten
+// Daten
 
 TEST("mission: C1M2 Tabellen und Logmarken gegen die Exe") {
     const std::string dir = test::data_dir();

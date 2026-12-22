@@ -18,7 +18,7 @@
 
 namespace restta::render {
 
-// ---------------------------------------------------------------- Bits in Feld 0
+// Bits in Feld 0
 
 inline constexpr uint32_t kViewNear = 0x01;             // Feld 1
 inline constexpr uint32_t kViewFar = 0x02;              // Feld 2
@@ -123,7 +123,7 @@ void apply_update(ViewParams& v, const ViewUpdate& u);
 // Matrixzeiger zeigen in v (gültig, solange v lebt); Ebenenzeiger bleiben 0 (Ebenen bleiben beim Übernehmen).
 ViewUpdate view_block(const ViewParams& v);
 
-// ---------------------------------------------------------------- Tiefenebenen der Bildschirmansichten
+// Tiefenebenen der Bildschirmansichten
 
 // Eintrag der Tabelle 0x560990 (10 Einträge zu 20 Byte, Zugriff table_560990_entry STTA 0x403600).
 struct DepthLayer {
@@ -140,7 +140,7 @@ const DepthLayer& depth_layer(int index);
 // aus der Tabelle, Maßstab 1.0/1.0, Mitte aus der Ansicht (+0x14/+0x18), keine Ebenen, Einheitsmatrizen, Rest 0.
 ViewUpdate depth_layer_update(int index, float center_x, float center_y);
 
-// ---------------------------------------------------------------- abgeleitete Terme
+// abgeleitete Terme
 
 // Terme der Projektion (rs[5..8], rs[1..2] und fog_terms_x87: rs[24..26]).
 // depth = depth_offset - depth_scale · w mit w = -1/z (Sichtraum) bzw. 1/Entfernung.

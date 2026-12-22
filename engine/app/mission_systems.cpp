@@ -67,7 +67,7 @@ uint32_t mission_sound_group(std::string_view level) {
     return 0;
 }
 
-// ---------------------------------------------------------------- Weltabfragen unter dem Zeiger (ui/ingame/gestures.h)
+// Weltabfragen unter dem Zeiger (ui/ingame/gestures.h)
 
 // Umsetzung von WorldPicker über die zuletzt gezeichnete Ansicht der Szene: Einheiten über ihre Bildschirmlage (Mitte
 // in halber Höhe wie das Klickziel unit:), Boden über einen Strahl aus dem Augpunkt gegen World::raycast.
@@ -136,7 +136,7 @@ private:
     const units::UnitList& units_;
 };
 
-// ---------------------------------------------------------------- Aufbau
+// Aufbau
 
 namespace {
 
@@ -321,7 +321,7 @@ mission::GroundFn MissionSystems::ground() const {
     return [s](float x, float y) { return s->ground_height(x, y); };
 }
 
-// ---------------------------------------------------------------- Ladeschritte
+// Ladeschritte
 
 Status MissionSystems::load_nav(Diagnostics* diag) {
     // net_construct_48da00: Wegnetz der Karte (missions/<Level>/bstarnetwork.txt).
@@ -804,7 +804,7 @@ void MissionSystems::connect_presentation() {
     }
 }
 
-// ---------------------------------------------------------------- Einheiten
+// Einheiten
 
 void MissionSystems::equip(units::Unit& u) {
     if (!weapons_) return;
@@ -857,7 +857,7 @@ bool MissionSystems::remove(units::UnitId id) {
     return true;
 }
 
-// ---------------------------------------------------------------- Brücke der Skriptmarken
+// Brücke der Skriptmarken
 
 // Marken der Skripte, die kein Paket selbst umsetzt (Bericht w6-missionsskript, "Jemand muss ... umsetzen"):
 //   launch_v        Landung des Strike-Teams an pos (c1m1a_message_4e6b20 L_4e71ef -> dispatch_133_497b60 -> UNIMAN
@@ -924,7 +924,7 @@ void MissionSystems::bridge_signals(uint64_t tick) {
     });
 }
 
-// ---------------------------------------------------------------- Sequenzen und Rückholung (Vorbereitung Welle 8)
+// Sequenzen und Rückholung (Vorbereitung Welle 8)
 
 void MissionSystems::make_sequences_and_retrieval() {
     const files::FileSystem* fs = services_.files;
@@ -1073,7 +1073,7 @@ void MissionSystems::set_special_mode(int32_t command, units::UnitId unit, bool 
               unit == units::kNoUnit ? "Strike-Team" : "Einheit");
 }
 
-// ---------------------------------------------------------------- Oberfläche und Debug
+// Oberfläche und Debug
 
 void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) {
     if (hud_ && hud_->built()) hud_->draw(canvas, text);

@@ -56,7 +56,7 @@ public:
     ScreenManager(const ScreenManager&) = delete;
     ScreenManager& operator=(const ScreenManager&) = delete;
 
-    // ---------------------------------------------------------------- ScreenHost
+    // ScreenHost
     Screen& open(Screen& parent, std::unique_ptr<Screen> child) override;
     void close(Screen& screen, int64_t result) override;
     FrameRefs build_frame(Widget& parent, const FrameSpec& spec) override;
@@ -68,7 +68,7 @@ public:
     bool empty() const override { return screens_.empty(); }
     const game::FadeState& fade() const override { return fade_; }
 
-    // ---------------------------------------------------------------- Ergänzungen (Integration, Tests)
+    // Ergänzungen (Integration, Tests)
     // Offene Bildschirme von unten nach oben (Reihenfolge des Öffnens).
     size_t size() const { return screens_.size(); }
     Screen* screen(size_t index) const;

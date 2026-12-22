@@ -222,7 +222,7 @@ UnitId add_attacker(Fixture& f, TypeId type, UnitId target) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- C1M1B: Geschosstyp an den Klappzielen
+// C1M1B: Geschosstyp an den Klappzielen
 
 TEST("game: Klappziel zählt den Geschosstyp, nicht die erste Waffe des Schützen") {
     Fixture f;
@@ -266,7 +266,7 @@ TEST("game: Klappziel zählt den Geschosstyp, nicht die erste Waffe des Schütze
     CHECK(!f.at(green).alive());
 }
 
-// ---------------------------------------------------------------- C3M4: Granate im Bogen
+// C3M4: Granate im Bogen
 
 TEST("game: Granate fliegt im Bogen zum Zielpunkt und trifft die eigenen Leute nicht (C3M4)") {
     // Lage wie im Durchlauf C3M4 (Welle 7): Führer mit Granatwerfer vorn, elf Soldaten in Keilform dahinter, Ziel ein
@@ -369,7 +369,7 @@ TEST("game: Granate explodiert an der Welt und trifft Einheiten im Umkreis samt 
     CHECK(g.at(s2).health < 50.0f);
 }
 
-// ---------------------------------------------------------------- Plasma-Bug
+// Plasma-Bug
 
 TEST("game: Plasma-Bug schießt ohne Schaden, nur zwischen 10 und 15 m") {
     struct Case {
@@ -414,7 +414,7 @@ TEST("game: Plasma-Bug schießt ohne Schaden, nur zwischen 10 und 15 m") {
     CHECK_EQ(f.proj.projectiles().size(), 0u);
 }
 
-// ---------------------------------------------------------------- Strukturen
+// Strukturen
 
 TEST("game: Wanzenloch ist Ziel ohne Befehl (target_find_nearest_423260)") {
     Fixture f;
@@ -443,7 +443,7 @@ TEST("game: Wanzenloch ist Ziel ohne Befehl (target_find_nearest_423260)") {
     CHECK_EQ(c.at(cs).target, car);
 }
 
-// ---------------------------------------------------------------- Datentests
+// Datentests
 
 TEST("game: Plasma-Bug und Granate mit den Werten der Installation") {
     auto [attr, mods] = load_installed_weapon_data();
@@ -491,7 +491,7 @@ TEST("game: Plasma-Bug und Granate mit den Werten der Installation") {
     }
 }
 
-// ---------------------------------------------------------------- Zielwahl und Sicht im Gefecht
+// Zielwahl und Sicht im Gefecht
 
 TEST("game: Arbeiter auf dem Wanzenloch versperren die Sicht auf das Loch nicht") {
     // 13.40 a, seit Welle 9 nur noch an Strukturen: Das Loch hat keinen Beweger, Arbeiter stehen darauf.

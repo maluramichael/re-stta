@@ -74,7 +74,7 @@ std::string overlay_key(std::string_view path) {
     return key;
 }
 
-// ---------------------------------------------------------------- Stream
+// Stream
 
 Stream::Stream(const std::string& native_path) {
     file_ = std::fopen(native_path.c_str(), "rb");
@@ -131,7 +131,7 @@ int64_t Stream::tell() const {
     return file_ ? std::ftell(file_) : 0;
 }
 
-// ---------------------------------------------------------------- FileSystem
+// FileSystem
 
 void FileSystem::add_root(std::string dir) {
     roots_.push_back(with_sep(std::move(dir)));

@@ -155,7 +155,7 @@ bool EngineFrontEndHost::write_platoon(std::string_view file_name, std::span<con
     return ok;
 }
 
-// ---------------------------------------------------------------- Spielstände (13.14)
+// Spielstände (13.14)
 
 SaveRoot choose_save_root(const std::string& game_dir, const std::string& user_dir, const std::string& settings_dir,
                           const std::function<bool(const std::string&)>& writable) {

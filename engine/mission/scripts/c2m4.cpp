@@ -101,7 +101,7 @@ void C2m4Script::begin(ScriptHost& host) {
     show(host, 1);
 }
 
-// ---------------------------------------------------------------- Höfe
+// Höfe
 
 void C2m4Script::create_settlers(ScriptHost& host, int i) {
     const C2m4Values& v = c2m4_values();
@@ -308,7 +308,7 @@ void C2m4Script::farm_arrivals(ScriptHost& host, int i) {
     }
 }
 
-// ---------------------------------------------------------------- je Bild
+// je Bild
 
 void C2m4Script::on_frame(ScriptHost& host, double seconds) {
     const float dt = static_cast<float>(seconds);
@@ -534,7 +534,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Ereignisse
+// Ereignisse
 
 void C2m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;

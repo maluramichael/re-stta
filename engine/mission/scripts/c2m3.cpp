@@ -63,7 +63,7 @@ void C2m3Script::busy(ScriptHost& host, UnitId unit, bool on) {
     }
 }
 
-// ---------------------------------------------------------------- Knoten (0x913)
+// Knoten (0x913)
 
 void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;
@@ -169,7 +169,7 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     }
 }
 
-// ---------------------------------------------------------------- Tore
+// Tore
 
 void C2m3Script::door_command(ScriptHost& host, int i, bool open) {
     if (!doors_[static_cast<size_t>(i)].command(open, kC2DoorSeconds)) return;
@@ -210,7 +210,7 @@ void C2m3Script::door_done(ScriptHost& host, int i, bool open) {
     }
 }
 
-// ---------------------------------------------------------------- Tote
+// Tote
 
 void C2m3Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* unit) {
     const C2m3Values& v = c2m3_values();
@@ -230,7 +230,7 @@ void C2m3Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
     if (unit && unit->has(game::units::UnitLeader)) state_ = 0xe;  // 0x919
 }
 
-// ---------------------------------------------------------------- Dialoge, Sequenzen, Ruf, Uhr
+// Dialoge, Sequenzen, Ruf, Uhr
 
 void C2m3Script::on_dialogue_end(ScriptHost& host, int number) {
     log_dialogue_end(host, number);
@@ -282,7 +282,7 @@ void C2m3Script::on_event(ScriptHost& host, const GameEvent& e) {
     if (e.b == v.power_effects[4]) host.play_effect(v.power_effects[5], node(host, "SS4A"));
 }
 
-// ---------------------------------------------------------------- Je Bild
+// Je Bild
 
 void C2m3Script::on_frame(ScriptHost& host, double seconds) {
     const C2m3Values& v = c2m3_values();

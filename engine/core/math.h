@@ -27,7 +27,7 @@ inline bool near_equal(float a, float b, float eps = 1e-5f) {
     return std::fabs(a - b) <= eps;
 }
 
-// ---------------------------------------------------------------- vec2
+// vec2
 
 struct vec2 {
     float x = 0, y = 0;
@@ -69,7 +69,7 @@ constexpr float dot(vec2 a, vec2 b) {
     return a.x * b.x + a.y * b.y;
 }
 
-// ---------------------------------------------------------------- vec3
+// vec3
 
 struct vec3 {
     float x = 0, y = 0, z = 0;
@@ -114,7 +114,7 @@ constexpr vec3 cross(vec3 a, vec3 b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
-// ---------------------------------------------------------------- vec4
+// vec4
 
 struct vec4 {
     float x = 0, y = 0, z = 0, w = 0;
@@ -151,7 +151,7 @@ constexpr float dot(vec4 a, vec4 b) {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 }
 
-// ---------------------------------------------------------------- gemeinsame Hilfen
+// gemeinsame Hilfen
 
 template <typename V>
 inline float length(V a) {
@@ -170,7 +170,7 @@ inline float distance(vec3 a, vec3 b) {
     return length(a - b);
 }
 
-// ---------------------------------------------------------------- mat4 (spaltenweise)
+// mat4 (spaltenweise)
 
 struct mat4 {
     float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};  // Einheitsmatrix

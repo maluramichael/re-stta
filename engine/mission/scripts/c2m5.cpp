@@ -90,7 +90,7 @@ void C2m5Script::bishop_back(ScriptHost& host, UnitId bishop) {
     join_team(host, bishop);
 }
 
-// ---------------------------------------------------------------- Knoten
+// Knoten
 
 void C2m5Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;
@@ -133,7 +133,7 @@ void C2m5Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     }
 }
 
-// ---------------------------------------------------------------- Tote
+// Tote
 
 void C2m5Script::fail(ScriptHost& host, int line, float elapsed) {
     failure_line_ = line;
@@ -165,7 +165,7 @@ void C2m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
     if (joined_ && state_ < 10 && team_in_field(host) < 3) fail(host, v.failure_squad, 5.0f);
 }
 
-// ---------------------------------------------------------------- Freiwilliger
+// Freiwilliger
 
 void C2m5Script::request_volunteer(ScriptHost& host) {
     std::vector<UnitId> chosen;
@@ -217,7 +217,7 @@ void C2m5Script::accept_volunteer(ScriptHost& host) {
     if (Unit* b = host.units().find(bishop())) b->flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam);
 }
 
-// ---------------------------------------------------------------- Welle, Sequenzen, Ruf
+// Welle, Sequenzen, Ruf
 
 void C2m5Script::spawn_wave(ScriptHost& host) {
     const C2m5Values& v = c2m5_values();
@@ -279,7 +279,7 @@ void C2m5Script::on_event(ScriptHost& host, const GameEvent& e) {
     if (e.a == 0x93e) host.play_effect(0x102);
 }
 
-// ---------------------------------------------------------------- Je Bild
+// Je Bild
 
 void C2m5Script::on_frame(ScriptHost& host, double seconds) {
     const C2m5Values& v = c2m5_values();

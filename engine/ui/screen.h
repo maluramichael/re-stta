@@ -71,7 +71,7 @@ class ScreenHost {
 public:
     virtual ~ScreenHost() = default;
 
-    // ---------------------------------------------------------------- für Bildschirme
+    // für Bildschirme
     // Legt child über parent an (parent muss offen sein): Screen::attach, dann on_open, dann Einblende. child bekommt
     // ab dem nächsten Tick die Eingabe. Rückgabe: der eingehängte Bildschirm.
     virtual Screen& open(Screen& parent, std::unique_ptr<Screen> child) = 0;
@@ -86,7 +86,7 @@ public:
     // Ausgeführte Ticks der Verwaltung (Zeitbasis für Bildschirme).
     virtual uint32_t ticks() const = 0;
 
-    // ---------------------------------------------------------------- für den Besitzer
+    // für den Besitzer
     // Wurzel setzen (on_open, Einblende); eine vorhandene Wurzel samt Kindern wird vorher ohne Meldung zerstört.
     virtual Screen& set_root(std::unique_ptr<Screen> root) = 0;
     // Ein Tick: nur der oberste Bildschirm bekommt die Eingabe (ui().update(in)), dann tick aller offenen Bildschirme

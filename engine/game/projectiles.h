@@ -229,7 +229,7 @@ public:
     const std::vector<ShotVisual>& visuals() const { return visuals_; }
     const CombatCounters& counters() const { return counters_; }
 
-    // ---------------------------------------------------------------- Fang (seit Welle 8)
+    // Fang (seit Welle 8)
     // Fangzustand eines Bugs oder nullptr (auch abgeholte bleiben verzeichnet).
     const CaptureState* capture_of(units::UnitId bug) const;
     // Gefangen und nicht abgeholt (Antwort auf 0x24c ungleich 0; Zielwahl, Waffen und KI lassen ihn aus).

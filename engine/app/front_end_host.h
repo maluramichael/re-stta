@@ -101,7 +101,7 @@ public:
     Links& links() { return links_; }
     void set_language(game_data::Language language) { language_ = language; }
 
-    // ---------------------------------------------------------------- FrontEndHost
+    // FrontEndHost
     const files::FileSystem& files() const override { return files_; }
     const game_data::LocaleTable& locale() const override { return locale_; }
     game_data::Language language() const override { return language_; }
@@ -135,7 +135,7 @@ public:
     // (valid_platoon_file_name), leeren Bytes oder Schreibfehler; Logzeile in jedem Fall.
     bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) override;
 
-    // ---------------------------------------------------------------- Spielstände (13.14)
+    // Spielstände (13.14)
     void set_save_root(const SaveRoot& root);
     const std::optional<SaveRoot>& save_root() const { return save_root_; }
     // Startschalter --mission bzw. --sweep: Wahl ohne Front End (wie mission_selected samt 0x5bb1a4, Logzeile mit
@@ -143,7 +143,7 @@ public:
     void preselect_mission(std::string_view level_name, bool training,
                            std::string_view origin = "Startschalter --mission");
 
-    // ---------------------------------------------------------------- für die Engine
+    // für die Engine
     // Phase::Input: InputFrame des Ticks an alle angemeldeten Eingabe-Empfänger.
     void deliver_input(const input::InputFrame& in, float tick_seconds);
     // Oberflächen-Ebene: Canvas aus links().canvas holen und alle Zeichner darauf rufen. false ohne Canvas (dann wird

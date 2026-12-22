@@ -34,7 +34,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m6_table.cpp)
+// Tabellen der Exe (c3m6_table.cpp)
 
 enum C3m6Dialogue : int { kC3m6Order = 0, kC3m6Base, kC3m6Major };
 inline constexpr int kC3m6DialogueCount = 3;  // 0x57a1f0, 0x57a208, 0x57a220
@@ -78,7 +78,7 @@ inline constexpr std::string_view kC3m6NodeB1 = "B1";        // 0x574734
 inline constexpr std::string_view kC3m6NodeB2 = "B2";        // 0x574730
 inline constexpr std::string_view kC3m6NodeB3 = "B3";        // 0x57a390
 
-// ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
+// Marken (ScriptSignal, ausgehend)
 
 // Kuppel über der Basis: a = 1 anlegen, 0 fällt.
 inline constexpr std::string_view kSignalC3m6Dome = "c3m6_dome";

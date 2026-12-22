@@ -553,7 +553,7 @@ int fitting_scale(int src_w, int src_h) {
     return re::sdl::Window::fitting_scale(src_w, src_h, kBackgroundEnv);
 }
 
-// ---------------------------------------------------------------- Ton
+// Ton
 
 // Ausgabe über anvil::sdl (re::sdl::AudioOutput, Handbuch 27): fester Takt ohne SDL-Umwandlung, Stereo. Ohne Gerät und
 // im Hintergrundmodus (RESTTA_BACKGROUND) rendert ein Thread im Takt der Uhr weiter, der Mischer läuft also wie mit

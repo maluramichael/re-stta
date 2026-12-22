@@ -12,7 +12,7 @@ namespace {
 
 using Frame = input::InputFrameData;
 
-// ---------------------------------------------------------------- Zufällige Takte
+// Zufällige Takte
 
 bool chance(MsvcRand& r, int percent) {
     return r.next() % 100 < percent;
@@ -103,7 +103,7 @@ void check_same(const app::InputLog& a, const app::InputLog& b) {
     }
 }
 
-// ---------------------------------------------------------------- Umgebung der Steuerung
+// Umgebung der Steuerung
 
 struct Disk {
     std::map<std::string, std::string> files;
@@ -170,7 +170,7 @@ bool has_line(const Command& c, const std::string& line) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Datei
+// Datei
 
 TEST("app: Eingabeaufzeichnung verlustfrei für zufällige Takte") {
     for (uint32_t seed = 1; seed <= 200; ++seed) {
@@ -272,7 +272,7 @@ TEST("app: held_frame nimmt Kanten weg und behält Gehaltenes") {
     CHECK(app::same_frame(h, app::held_frame(h)));
 }
 
-// ---------------------------------------------------------------- Aufzeichnung
+// Aufzeichnung
 
 TEST("app: Aufzeichnung zählt die Takte des Einsatzes und schreibt beim Ende") {
     Disk disk;
@@ -356,7 +356,7 @@ TEST("app: Einsatz ohne Takt schreibt keine Aufzeichnung") {
     CHECK(disk.files.empty());
 }
 
-// ---------------------------------------------------------------- Wiederholung
+// Wiederholung
 
 TEST("app: --replay ohne lesbare Datei scheitert") {
     Disk disk;
@@ -514,7 +514,7 @@ TEST("app: Aufzeichnen und Wiederholen ergibt dieselben Takte") {
     CHECK_EQ(disk.files["b.rinp"], disk.files["a.rinp"]);
 }
 
-// ---------------------------------------------------------------- Debug-Befehle
+// Debug-Befehle
 
 TEST("app: Debug replay und snapshot save") {
     debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab

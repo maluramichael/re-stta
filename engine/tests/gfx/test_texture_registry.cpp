@@ -410,7 +410,7 @@ TEST("gfx: detail_flags wie Tabelle 3.4 (fn_4edb00)") {
     CHECK(!detail_flags(-1).applies);
 }
 
-// ---------------------------------------------------------------- Installation
+// Installation
 
 TEST("gfx: Installation, Effekte mit _l, nur terrain_c3m4 fällt auf die volle Datei") {
     const std::string dir = test::data_dir();

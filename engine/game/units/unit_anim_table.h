@@ -62,7 +62,7 @@ enum class AnimClass : uint8_t {
     Object,   // Fahrzeuge, Kulisse, Objekte: Animation 0
 };
 
-// ---------------------------------------------------------------- Soldaten
+// Soldaten
 
 inline constexpr uint32_t kSoldierAnimNamesAddress = 0x561884;
 inline constexpr int kSoldierAnimsPerGroup = 0x46;  // 70, +0xa0 = 0, 0x46, 0x8c (0x422f10)
@@ -101,7 +101,7 @@ std::string_view soldier_anim_name(int group, int slot);
 // (0x9d Lichtkanone, 0x9f Plasmakanone, 0xda Plasmagewehr) ist das vermutet; Bits über 2 zählen als 2 (vermutet).
 int soldier_anim_group(TypeId holder, const TypeEntry* weapon);
 
-// ---------------------------------------------------------------- Bugs
+// Bugs
 
 struct BugAnimTable {
     int32_t class_id = 0;        // Typkatalog +0x04
@@ -123,7 +123,7 @@ const BugAnimTable* bug_anim_table(int32_t class_id);
 // Modellpfad (".pow" wie im Original) für einen Bug-Typ der Klasse; leer, wenn die Klasse keine Tabelle hat.
 std::string_view bug_model_path(const BugAnimTable& table, TypeId type);
 
-// ---------------------------------------------------------------- Wahl
+// Wahl
 
 // Was zu einem UnitAnim gezeichnet wird.
 struct AnimChoice {
@@ -152,7 +152,7 @@ AnimClass anim_class(UnitKind kind);
 // Name eines UnitAnim für Log und Debug ("Idle", "Walk", ...).
 std::string_view unit_anim_name(UnitAnim anim);
 
-// ---------------------------------------------------------------- Strukturen und feste Modelle (Paket w7-strukturen)
+// Strukturen und feste Modelle (Paket w7-strukturen)
 //
 // Modelle der Einheiten ohne Modellkürzel im Typkatalog: Der Klassencode des Typs lädt einen festen Pfad über
 // file_load_dispatch_wrapper_545d20 und legt das Objekt mit dynamic_object_create_5400b0 an. Belege je Eintrag in
@@ -280,7 +280,7 @@ ModelRef figure_model(TypeId type);
 // noch nicht (Wunsch an game/units/unit.h); gezeichnet wird das Modell darum nicht.
 ModelRef wounded_model(TypeId type);
 
-// ---------------------------------------------------------------- Licht der Karte (object_sample_rgb_4970c0)
+// Licht der Karte (object_sample_rgb_4970c0)
 // Versatz der Farbe je Level: Leveltabelle 0x596478 + i · 0xc8, Felder +0x28, +0x2c, +0x30 (float, Skala 0..255),
 // beim Start nach 0x5b7f28 kopiert; object_sample_rgb_4970c0 und obj_fade_497250 addieren ihn zur Bodenfarbe.
 struct LevelLight {

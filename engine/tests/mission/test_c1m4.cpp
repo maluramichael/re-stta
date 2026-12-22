@@ -224,7 +224,7 @@ struct Run {
         if (Unit* m = host.units_.find(unit)) m->flags |= game::units::UnitDead;
         push(EventKind::UnitKilled, unit, type);
     }
-    // ---------------------------------------------------------------- Sequenzen (Abspieler)
+    // Sequenzen (Abspieler)
     const GameEvent* started(C1m4Sequence s) const {
         for (auto it = starts.rbegin(); it != starts.rend(); ++it)
             if (it->a == static_cast<int32_t>(s)) return &*it;
@@ -257,7 +257,7 @@ struct Run {
         e.text = std::string(command);
         push(e);
     }
-    // ---------------------------------------------------------------- Rückholung und HUD
+    // Rückholung und HUD
     int zone_count(RetrievalAction a, std::string_view note) const {
         int n = 0;
         for (const GameEvent& e : zones) n += e.a == static_cast<int32_t>(a) && files::iequals(e.text, note) ? 1 : 0;

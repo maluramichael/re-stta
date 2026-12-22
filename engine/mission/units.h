@@ -213,7 +213,6 @@ int land_strike_team(game::units::UnitList& units, vec3 position, vec3 facing, c
 // Schwerpunkt (x, y) der lebenden Einheiten mit UnitStrikeTeam, leer ohne (Startpose der Kamera, Entscheidung 13.9).
 std::optional<vec2> strike_team_centre(const game::units::UnitList& units);
 
-// ---------------------------------------------------------------------------------------------------------------
 // Seit w7-einsatzstart (additiv)
 
 // Bug-Daten der Platzierung an die angelegten Bugs (ki-missionen.md 2.5; im Original liest parse_state_lines_43e670

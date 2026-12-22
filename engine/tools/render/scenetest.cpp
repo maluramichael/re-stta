@@ -83,7 +83,7 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-// ---------------------------------------------------------------- Farben
+// Farben
 
 int ch(Argb c, int i) {
     switch (i) {
@@ -133,7 +133,7 @@ Argb squared(Argb fog) {
     return make(sq(ch(fog, 0)), sq(ch(fog, 1)), sq(ch(fog, 2)));
 }
 
-// ---------------------------------------------------------------- Prüfungen
+// Prüfungen
 
 struct Checker {
     int ok = 0;
@@ -163,7 +163,7 @@ struct Checker {
     }
 };
 
-// ---------------------------------------------------------------- Szene
+// Szene
 
 // Quad im Sichtraum in der Entfernung d, das auf dem Bildschirm das Rechteck x0..x1, y0..y1 deckt.
 std::vector<PolyVertex> view_quad(float x0, float y0, float x1, float y1, float d, Argb c) {

@@ -458,7 +458,7 @@ TEST("app: Ladebildschirm mit den Rahmen der Installation (load_1, load_bar)") {
     CHECK(!layer.active());
 }
 
-// ---------------------------------------------------------------- Welle 6 (w6-zusammenbau)
+// Welle 6 (w6-zusammenbau)
 
 namespace {
 

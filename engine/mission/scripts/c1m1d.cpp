@@ -76,7 +76,7 @@ UnitId slot_unit(const ScriptHost& host, int slot) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1, "C1M1D: Create" 0x57c6f4): Datenblock nullen (0x1d Dwords), RZone, Quaternion normieren,
 // Musik, Sonderfigur Reid, Ereignissymbole.
@@ -114,7 +114,7 @@ void C1m1dScript::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m1dScript::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -242,7 +242,7 @@ void C1m1dScript::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Zustände (0x4eb8a0)
+// Zustände (0x4eb8a0)
 
 void C1m1dScript::condition(bool ok) {
     if (ok)
@@ -350,7 +350,7 @@ void C1m1dScript::update(ScriptHost& host) {
     }
 }
 
-// ---------------------------------------------------------------- Ereignisse (0x4ebe80)
+// Ereignisse (0x4ebe80)
 
 void C1m1dScript::trigger(ScriptHost& host, uint32_t ev) {
     if (ev == kC1m1dBitCompleted) {
@@ -413,7 +413,7 @@ void C1m1dScript::exam_started() {
     bits_ |= kC1m1dBitExam;
 }
 
-// ---------------------------------------------------------------- Schritte
+// Schritte
 
 // c1m1d_begin_mission_4ebe00: Trupps, Sonderfiguren, Reid, HUD (owner_flag28_set_send_733_4ae210, Engine),
 // set_input_locked_52cfe0(1) (Engine), feste Kamera (camera_control_setup_4f18b0 von 0x57c0f8/0x57c108 nach demselben

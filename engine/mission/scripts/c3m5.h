@@ -34,7 +34,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m5_table.cpp)
+// Tabellen der Exe (c3m5_table.cpp)
 
 enum C3m5Dialogue : int { kC3m5Ss1 = 0, kC3m5Ss2, kC3m5Ss3, kC3m5Ss4, kC3m5Ss5, kC3m5Ss6, kC3m5Ss7 };
 inline constexpr int kC3m5DialogueCount = 7;
@@ -74,7 +74,7 @@ inline constexpr std::string_view kC3m5NodeSs5 = "SS5";      // 0x56fc4c
 inline constexpr std::string_view kC3m5Leader = "Leader";    // 0x579adc
 inline constexpr std::string_view kC3m5Lair = "c_1";         // Notiz des Lochs mit bh_c_1.txt (Datei, nicht Exe)
 
-// ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
+// Marken (ScriptSignal, ausgehend)
 
 // Stampede: a = 1 Löcher 1 bis 3 treiben Bugs an (0x352), 0 vorbei.
 inline constexpr std::string_view kSignalC3m5Stampede = "c3m5_stampede";

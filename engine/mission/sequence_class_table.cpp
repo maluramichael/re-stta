@@ -45,7 +45,7 @@ constexpr std::string_view kDoorGate = "Export/Pows/GateUndamaged.POW";         
 constexpr std::string_view kDoorStation = "Export/Pows/c2m3powrstatndoor.pow";  // 5, 0x5656b4
 constexpr std::string_view kDoorC2m3 = "Export/Pows/c2m3_baseDoor.pow";         // 6, 0x565694
 
-// ---------------------------------------------------------------- Schiffe
+// Schiffe
 
 // Landungsschiff, Paartabelle 0x58a190 (16 Einträge). Fälle in dropship_on_message_512180 (Sprungtabelle 0x512e54):
 // 6 GearUp Ton 0x2f9, 7 GearDown Ton 0x2fa, 8 DoorOpen Ton 0x2fd, 9 DoorClose: Log "STSS_MESS_DROPSHIP_DOOR_CLOSE"
@@ -257,7 +257,7 @@ constexpr std::array<SequenceCommandEntry, 5> kEndTacF = {{
     {"ETacFFade", 4, A::Message, -1, 0x1616},  // 0x1616 an das HUD (0x5b7ef0); das Skript ENDGAME blendet aus
 }};
 
-// ---------------------------------------------------------------- Effekte
+// Effekte
 
 // Explosionen, Paartabelle 0x587248 (4). entry_7a_message_4fac30 (Sprungtabelle 0x4fb2ac): Sprites an der Komponente
 // (Argumente "%f %f" 0x5872b8 bzw. "%f %f %f %f %f" 0x5872a8) und Ton 0x315 bis 0x318.
@@ -285,7 +285,7 @@ constexpr std::array<SequenceCommandEntry, 1> kNuke = {{{"Explode", 0, A::Sound,
 constexpr std::array<SequenceCommandEntry, 1> kRetrievalBoatExplode = {{{"Explode", 0, A::Unsupported}}};
 constexpr std::array<SequenceCommandEntry, 1> kDropShipExplode = {{{"Explode", 0, A::Unsupported}}};
 
-// ---------------------------------------------------------------- Sequenzklassen, Kapitel 1
+// Sequenzklassen, Kapitel 1
 
 // Nachrichten an die Mission (global_5b7ec8 bzw. das zweite Argument der Sequenz) als SequenceMessage.
 
@@ -401,7 +401,7 @@ constexpr std::array<SequenceCommandEntry, 2> kC1m7Ss8 = {{
 }};
 constexpr std::array<SequenceStep, 1> kC1m7Ss8Init = {{{K::BindActor, "Zim", 0x575350, 0, 0}}};
 
-// ---------------------------------------------------------------- Statisten (alle Kapitel)
+// Statisten (alle Kapitel)
 
 // C2M3Terran (fn_503800, Paartabelle 0x588300, 13 Einträge; Sprungtabelle 0x503fec): 0 Animation, 1 Ruhe (0x27f),
 // 2 ersten Darsteller an die Komponente, 3 Lage "x y z", 4 Lenkobjekt, 5 verbergen, 6 alte Lage, 7/8 Auswahl,
@@ -423,7 +423,7 @@ constexpr std::array<SequenceCommandEntry, 13> kC2m3Terran = {{
     {"LockZTOFeature", 12, A::Unsupported},
 }};
 
-// ---------------------------------------------------------------- Sequenzklassen, Kapitel 2
+// Sequenzklassen, Kapitel 2
 
 // SSC2M1Drop (c2m1_ssdrop_message_508ea0, Tabelle 0x588fd8): 0 fragt Bishop mit 0x93b ab und bindet ihn an
 // "Col Bishop" (0x589070), 1 löst, 2 Animation, 3 Licht.
@@ -594,7 +594,7 @@ constexpr std::array<SequenceCommandEntry, 4> kC2m7Ss8 = {{
     {"", 0, A::None},
 }};
 
-// ---------------------------------------------------------------- Sequenzklassen, Kapitel 3
+// Sequenzklassen, Kapitel 3
 
 // SSC3M1SS1 (c3m1_ss1_on_message_50aa70, Tabelle 0x5894f8): die Soldaten des Zugs nach Platz an "Point01" bis
 // "Point21" (Zeiger ab 0x5894a0), am Ende in Ruhe; 0x93b am Ende.
@@ -644,7 +644,7 @@ constexpr std::array<SequenceCommandEntry, 2> kC3m7Ss1 = {{
 constexpr std::array<SequenceStep, 1> kC3m7Ss1Init = {{{K::Launch, "CAM TARG", 0x589a6c}}};
 constexpr std::array<SequenceStep, 1> kC3m7Ss1End = {{{K::Message, {}, 0, 0x93a}}};
 
-// ---------------------------------------------------------------- Klassen
+// Klassen
 
 // Größen der Funktionen aus progress/nvidia-StarshipTroopers-functions.csv.
 // Reihenfolge: name, name_address, class_id, handler, code, code_size, table_address, commands, model, model_address,

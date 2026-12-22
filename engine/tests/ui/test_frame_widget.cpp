@@ -306,7 +306,7 @@ TEST("ui: ScreenManager build_frame lädt die Datei einmal, fehlende Datei und f
     CHECK_EQ(root.widgets().children().size(), before);
 }
 
-// ---------------------------------------------------------------- mit Spieldateien
+// mit Spieldateien
 
 namespace {
 

@@ -31,7 +31,7 @@ namespace restta::ui::frontend {
 // Name eines Ausgangs für Log und Debug-Befehle ("Sieg", "Niederlage" ...).
 const char* outcome_name(mission::MissionOutcome o);
 
-// ---------------------------------------------------------------- 0x24 neuer Zug (entry_24_message_5266f0)
+// 0x24 neuer Zug (entry_24_message_5266f0)
 // Belegt (src/re/game/text_w24_11.cpp): Rahmen NewPlatoon (7) bei (320 - w/2, 240 - h/2). Zwei Eingabefelder
 // (child_node_add_47a1d0, Schrift 0): Kennung 0x18 an Bild 3 mit Grenze 0xe für den Zugnamen (+0x58, Vorgabe
 // 0x58b774), Kennung 0x19 an Bild 4 mit Grenze 0x10 für den Leutnant (+0x18, Vorgabe 0x58b780). Art 8 liest beide
@@ -87,7 +87,7 @@ private:
     int face_ = 2;      // +0x9c (face_table()[2].index, 0x5266f0)
 };
 
-// ---------------------------------------------------------------- 0x25 Laden und Speichern (entry_25_message_525b70)
+// 0x25 Laden und Speichern (entry_25_message_525b70)
 // Belegt (Maschinencode 0x525b70 bis 0x526380, Liste platoon_files_list_5264f0):
 //   Anlegen: Rahmen LoadSaveCapaign (3) bei (0, 0); LS_LOAD_OK, LS_LOAD_CANCEL, LS_SAVE_OK, LS_SAVE_CANCEL versteckt
 //     (0x830) und je nach Art (a in Create: 0 Laden, 1 Speichern, +0x24) zwei davon gezeigt (0x82f). Eingabefeld
@@ -152,7 +152,7 @@ private:
     std::array<std::string, game_data::kSaveSlotCount> infos_;
 };
 
-// ---------------------------------------------------------------- 0x27 Übersicht (entry_27_message_529420)
+// 0x27 Übersicht (entry_27_message_529420)
 // Belegt (src/re/game/text_w24_11.cpp, Zeichenrückruf fn_5298f0 in text_w23_4.cpp): Rahmen TerranSpacePanel (5) bei
 // (640 - w, 480 - h) mit c4 (0x1a), c5 (0x1b), c6 (0x1c); im Training (0x5bb1a4 == 1) ist c4 aus. Liest
 // interface.txt des Levels (mission_interface_file_read_52b5d0), lädt Interface/planets.b2d und dort den Rahmen mit
@@ -181,7 +181,7 @@ private:
     const assets::B2dBitmap* story_box_ = nullptr;  // +0x24
 };
 
-// ---------------------------------------------------------------- 0x28 Kampagne (entry_28_message_528870)
+// 0x28 Kampagne (entry_28_message_528870)
 // Belegt (src/re/game/text_w24_11.cpp, Zeichenrückruf slot_list_draw_529020):
 //   Anlegen: Leiste PlatoonManagerControlPanel (12) bei (0, 480 - h) aktiv und sichtbar, die Debriefing-Leiste (13)
 //     an derselben Stelle versteckt. Für die Level c1m3, c1m1a, c1m1b, c1m1d (0x58b2d8, 0x58b800, 0x58b7f8, 0x58b7f0,
@@ -367,7 +367,7 @@ public:
     const FrameRefs& roster() const { return roster_; }
     int icon_mode() const { return icon_mode_; }
 
-    // ---------------------------------------------------------------- Nachbesprechung (seit Welle 7)
+    // Nachbesprechung (seit Welle 7)
     static constexpr Argb kObjectivesColour = 0xffffae00;
     static constexpr int kLineMedalBase = 0x1c6;     // Name der Medaille i: locale_text_1c6 (0x4aed50)
     static constexpr int kLinePromoted = 0x3ed;      // "%s" = neuer Rang (0x51f080)
@@ -390,7 +390,7 @@ public:
     const FrameRefs& results_frame() const { return results_frame_; }
     const FrameRefs& upgrades_frame() const { return upgrades_frame_; }
 
-    // ---------------------------------------------------------------- Start und Ausrüstung (seit Welle 8)
+    // Start und Ausrüstung (seit Welle 8)
     const game::LaunchCheck& launch_check() const { return launch_; }
     // Zeile des Kastens in der Leiste (slot_list_draw_529020): ein Typ mit [mandatory].
     struct Required {
@@ -544,7 +544,7 @@ private:
     std::optional<game_data::PlatoonFile> entry_platoon_;  // Zug beim Anlegen (ExitCampaign)
 };
 
-// ---------------------------------------------------------------- 0x36 Optionen (entry_36_message_5270d0)
+// 0x36 Optionen (entry_36_message_5270d0)
 // Nur Rahmen Options (2) mit OP_OK und OP_CANCEL; 0x22 öffnet danach wieder das Hauptmenü (Fall 7 der Tabelle 0x52b498,
 // jedes Ergebnis). Inhalt folgt mit U8.
 class OptionsScreen final : public FrontEndScreen {

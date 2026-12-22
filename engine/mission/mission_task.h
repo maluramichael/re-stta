@@ -74,7 +74,7 @@ public:
     // Neue, noch nicht geladene Szene für den Einsatz; nullptr bei Fehler (Task endet mit Abbruch).
     virtual std::unique_ptr<MissionScene> make_scene(const LevelEntry& level) = 0;
 
-    // ---------------------------------------------------------------- Hauptschleife
+    // Hauptschleife
     // MainLoop::loading_frame: ein Bild mit den Zeichnern (Ladebildschirm), ohne Eingabe, Zeitgeber und Welt.
     // false: Programm soll enden (Task bricht das Laden ab).
     virtual bool loading_frame() = 0;

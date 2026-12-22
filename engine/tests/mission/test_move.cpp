@@ -647,7 +647,7 @@ TEST("mission: Einheit fährt auf dem Netz von C1M1A von einem Knoten zu einem a
     CHECK_NEAR(end->position.z, *gz, 1e-4);
 }
 
-// ---------------------------------------------------------------- Trennen (Paket w9-trennen)
+// Trennen (Paket w9-trennen)
 
 namespace {
 

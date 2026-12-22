@@ -109,7 +109,6 @@ private:
 
 }  // namespace
 
-// ---------------------------------------------------------------------------------------------------------------
 // FrameTimers: zählen Ticks (Original: Bilder, timers_update 0x5376d0).
 
 struct FrameTimers::Impl {
@@ -162,7 +161,6 @@ void FrameTimers::update(TaskKernel& k, uint32_t ticks_in_period) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // MsTimers: Restzeit in ms gegen die vergangene Zeit (timers_ms_update 0x5377d0).
 
 struct MsTimers::Impl {

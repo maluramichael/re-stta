@@ -70,7 +70,7 @@ bool self_check() {
            png_adler32({reinterpret_cast<const uint8_t*>(wiki), 9}) == 0x11e60398u;
 }
 
-// ---------------------------------------------------------------- Bild
+// Bild
 
 struct Canvas {
     int w = 0, h = 0;

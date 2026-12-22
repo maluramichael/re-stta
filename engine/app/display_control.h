@@ -29,7 +29,7 @@
 
 namespace restta::app {
 
-// ---------------------------------------------------------------- Werte eines Laufs
+// Werte eines Laufs
 
 // restta.ini mit den Startschaltern dieses Laufs (--mode vor dem alten --fullscreen vor Mode, --res, --integer,
 // --borders, --mousecapture). Nur für den Lauf: gespeichert wird nie dieses Ergebnis.
@@ -123,7 +123,7 @@ inline config::ScreenMode toggled_mode(platform::WindowMode now, config::ScreenM
                                                              : config::ScreenMode::Borderless;
 }
 
-// ---------------------------------------------------------------- Mausfang
+// Mausfang
 
 // Maus einfangen (Handbuch 8 und 22, Pflichtfall 5)? allowed = MouseCapture bzw. --mousecapture; playing = Einsatz
 // läuft, keine Pause, kein Menü, keine Skriptfahrt; armed = seit dem letzten Entschärfen ein Klick in den Bildbereich
@@ -170,7 +170,7 @@ inline std::optional<std::array<int, 4>> capture_rect(const render::DisplayRect&
     return std::array<int, 4>{x, y, w, h};
 }
 
-// ---------------------------------------------------------------- Debug "display"
+// Debug "display"
 
 struct DisplayReport {
     platform::WindowMode mode = platform::WindowMode::Windowed;
@@ -202,7 +202,7 @@ inline void print_display_report(const DisplayReport& r, debug::Output& out) {
               r.capture_armed ? "ja" : "nein", r.capture_active ? "ja" : "nein");
 }
 
-// ---------------------------------------------------------------- Klasse
+// Klasse
 
 class DisplayControl {
 public:

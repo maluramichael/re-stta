@@ -66,7 +66,7 @@ void Mixer::configure(int device_rate, int device_channels) {
     device_channels_ = device_channels == 1 ? 1 : 2;
 }
 
-// ---------------------------------------------------------------- Spielthread
+// Spielthread
 
 void Mixer::flush_overflow() {
     size_t n = 0;
@@ -241,7 +241,7 @@ void Mixer::set_master(float v) {
     send(c);
 }
 
-// ---------------------------------------------------------------- Ton-Thread
+// Ton-Thread
 
 void Mixer::release_voice(Voice& v, bool natural) {
     Return r;

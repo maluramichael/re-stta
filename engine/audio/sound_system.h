@@ -53,7 +53,7 @@ public:
     // Für den Rückruf des Ton-Geräts (Ton-Thread): nur mixer().render aufrufen.
     Mixer& mixer();
 
-    // ---------------------------------------------------------------- Effekte
+    // Effekte
     // Lädt Effekt id (0..811) über die Dateischicht und dekodiert ihn ganz (sound_load 0x4f42d0). false: Datei fehlt
     // oder kaputt (Log), der Effekt bleibt stumm.
     bool load_effect(int id);
@@ -68,7 +68,7 @@ public:
     void stop(Channel channel);
     void stop_all();  // 0x4f4d60
 
-    // ---------------------------------------------------------------- Musik
+    // Musik
     // Stück track der Musiktabelle (sound_stream_play_4f5260): schließt vorher nur diesen Platz, Schleife nach dem
     // Modus-Bit 2 der Tabelle, Lautstärke über den Bus Musik. false: Datei fehlt oder kaputt (Log).
     bool music_play(int track);
@@ -79,7 +79,7 @@ public:
     // Zähler läuft im Ton-Thread und ist aus dem Spielthread lesbar (Ergänzung w4-ton, additiv).
     uint64_t music_frames(int track) const;
 
-    // ---------------------------------------------------------------- Lautstärken (geben den alten Wert zurück)
+    // Lautstärken (geben den alten Wert zurück)
     float set_sfx(float v);         // sound_set_volume_plain 0x4f5620
     float set_music(float v);       // sound_set_volume_channels 0x4f56a0
     float set_dialogue(float v);    // sound_set_volume_flag4 0x4f5770

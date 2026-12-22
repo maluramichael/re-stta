@@ -87,7 +87,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m1c_table.cpp)
+// Tabellen der Exe (c1m1c_table.cpp)
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x57b9a0 (11 Einträge zu 24 Byte, SS1 bis SS11 in Reihenfolge der Logzeilen
 // "C1M1C: End dialog C1M1C_Dialogue_SSn ()" 0x57bce4 bis 0x57bb2c).
@@ -154,7 +154,7 @@ inline constexpr int32_t kC1m1cSequenceRetBoat = 0;
 // (Bedeutung offen).
 inline constexpr int32_t kC1m1cZoneFlags = 0x1;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// Marken für ScriptSignal (Text)
 
 // Eingehend: Nachricht des Originals ohne eigene Art (13.27 d), a = Nummer: 0x935 Rückholung von außen (Absender im
 // Nachbau nicht gefunden), 0x939 Resurrect. Fangen, Abholen und Wanzenloch kommen seit w8-training als BugCaptured,
@@ -167,7 +167,7 @@ inline constexpr std::string_view kSignalC1m1cIcon = "c1m1c_icon";
 // beim Öffnen der Zone), pos. Ersetzt zusammen mit RetrievalZone die Marke "c1m1c_retrieval" aus Welle 7.
 inline constexpr std::string_view kSignalC1m1cZoneIcon = "c1m1c_zone_icon";
 
-// ---------------------------------------------------------------- Bits des Datenblocks (+0x00)
+// Bits des Datenblocks (+0x00)
 
 enum C1m1cBit : uint32_t {
     kC1m1cBitPickup = 0x1,  // gefangener Bug abgeholt (0x91f)

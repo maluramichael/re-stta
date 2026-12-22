@@ -44,7 +44,7 @@ constexpr std::array<std::string_view, 2> kBridgeNodes = {"B1", "B2"};  // 0x574
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create: Sequenzen laden, INIT starten (legt die vier Tore an), Startsequenz mit Bishop (0x93a an sich selbst),
 // Rückholzone "RZone" (table_add_entry_4f2a80(Knoten, 1, 0)), drei Torwände, Bishop, Löcher 1 bis 4 aus, Kanten der
@@ -105,7 +105,7 @@ void C2m1Script::join_bishop(ScriptHost& host) {
     icon(host, 2, true, node(host, "SS3"));
 }
 
-// ---------------------------------------------------------------- Knoten (0x913)
+// Knoten (0x913)
 
 void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;  // +0x18 & 0x10000
@@ -199,7 +199,7 @@ void C2m1Script::cost_class(ScriptHost& host, UnitId unit, int32_t cls) {
     host.events().push(std::move(e));
 }
 
-// ---------------------------------------------------------------- Türen
+// Türen
 
 // Die Einheit des Tors: SSC2M1INIT legt sie unter dem Namen des Sequenzpunkts an (Point01, DoorPoint1..3).
 Unit* C2m1Script::door_unit(ScriptHost& host, int i) {
@@ -293,7 +293,7 @@ void C2m1Script::set_wall(ScriptHost& host, int i, bool target) {
         u->flags |= kWallOff;
 }
 
-// ---------------------------------------------------------------- Tote (0x91a, 0x91b)
+// Tote (0x91a, 0x91b)
 
 void C2m1Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* unit) {
     const C2m1Values& v = c2m1_values();
@@ -348,7 +348,7 @@ void C2m1Script::mound_destroyed(ScriptHost& host, int index, vec3 pos) {
     });
 }
 
-// ---------------------------------------------------------------- Wellen
+// Wellen
 
 std::string_view C2m1Script::variant_node() const {
     return variant_ == 0 ? "SS11" : (variant_ == 1 ? "SS12" : "SS13");
@@ -432,7 +432,7 @@ void C2m1Script::on_countdown(ScriptHost& host) {
     }
 }
 
-// ---------------------------------------------------------------- Dialoge, Sequenzen, Ruf, Spielerbefehle
+// Dialoge, Sequenzen, Ruf, Spielerbefehle
 
 void C2m1Script::on_dialogue_end(ScriptHost& host, int number) {
     log_dialogue_end(host, number);
@@ -476,7 +476,7 @@ void C2m1Script::use_door(ScriptHost& host, int i) {
     door_command(host, i, d.state == C2Door::State::Closed || d.state == C2Door::State::Closing);
 }
 
-// ---------------------------------------------------------------- Je Bild (Nachricht 8)
+// Je Bild (Nachricht 8)
 
 void C2m1Script::on_frame(ScriptHost& host, double seconds) {
     const C2m1Values& v = c2m1_values();
@@ -561,7 +561,7 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Marken
+// Marken
 
 // computer_register_units_352_4ce980 merkt je Datei-id ein Loch (+0x294 + id * 4), das spätere überschreibt das
 // frühere (c2m1 hat unter den Ids 6, 10 und 12 mehrere Knoten); alle Nachrichten des Skripts gehen nur dorthin.

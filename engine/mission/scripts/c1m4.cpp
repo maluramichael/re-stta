@@ -119,7 +119,7 @@ int transports_message(const GameEvent& e) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1): Logzeilen 0x56ec1c und 0x56ebd0, Datenblock nullen (rep stosd 0x3d Wörter), +0xcc = -1,
 // Sequenzen laden, Modelle vorladen (retboat, Dropship, MedEvacBoat, captureboat, cargo: gehört der Engine), +0x50 = 0,
@@ -200,7 +200,7 @@ void C1m4Script::tick(ScriptHost& host, double seconds) {
     host.status().objective = objective_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m4Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -473,7 +473,7 @@ void C1m4Script::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Schritte
+// Schritte
 
 // "SS1 trucks activated" (Zweig in Nachricht 8 bei abgelaufenem +0x70 und +0x6c == 0).
 void C1m4Script::activate_trucks(ScriptHost& host) {

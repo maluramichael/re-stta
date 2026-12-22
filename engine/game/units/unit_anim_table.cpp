@@ -548,7 +548,7 @@ std::string_view unit_anim_name(UnitAnim anim) {
     return "?";
 }
 
-// ---------------------------------------------------------------- Strukturen (Paket w7-strukturen)
+// Strukturen (Paket w7-strukturen)
 //
 // Exe-Tabellen (architektur.md 15), Nvidia-Stand, Basis 0x400000. Je Modell: Zeichenkette (Adresse) und der Befehl im
 // Klassencode, der sie an file_load_dispatch_wrapper_545d20 gibt (push imm32 0x68 bzw. mov esi, imm32 0xbe; Datentest

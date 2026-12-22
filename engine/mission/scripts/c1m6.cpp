@@ -100,7 +100,7 @@ std::string dialogue_name(int number) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1): Datenblock nullen (0x50 Wörter), Sequenzen laden, Sequenz initialize starten, Zustand 1
 // (startet sDROP und wechselt nach 2), Wanzenlöcher nach Modus sammeln, Festungsmauern, Marken an SS3 und (166, 461),
@@ -145,7 +145,7 @@ void C1m6Script::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -347,7 +347,7 @@ void C1m6Script::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Zustandsmaschine (0x4e35f0)
+// Zustandsmaschine (0x4e35f0)
 
 void C1m6Script::update(ScriptHost& host) {
     const C1m6Values& v = c1m6_values();

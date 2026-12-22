@@ -272,7 +272,7 @@ std::vector<uint8_t> frame(Gl& gl, units::UnitDrawer& drawer, units::UnitList& l
     return rgb;
 }
 
-// ---------------------------------------------------------------- Szene Strukturen
+// Szene Strukturen
 
 int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker& check) {
     gfx::TextureRegistry& registry = *gl.registry;
@@ -532,7 +532,7 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     return code;
 }
 
-// ---------------------------------------------------------------- Szene Einheiten (Welle 6)
+// Szene Einheiten (Welle 6)
 
 int scene_units(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker& check) {
     gfx::TextureRegistry& registry = *gl.registry;

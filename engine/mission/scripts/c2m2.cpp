@@ -78,7 +78,7 @@ void C2m2Script::worker_gone(UnitId id) {
         if (w == id) w = kNoUnit;
 }
 
-// ---------------------------------------------------------------- Knoten (0x913)
+// Knoten (0x913)
 
 void C2m2Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     const C2m2Values& v = c2m2_values();
@@ -140,7 +140,7 @@ void C2m2Script::open_fence(ScriptHost& host) {
     signal(host, kSignalC2m2Laser, {0});
 }
 
-// ---------------------------------------------------------------- Bohrtürme
+// Bohrtürme
 
 void C2m2Script::start_repair(ScriptHost& host, int slot, Unit& unit) {
     Derrick& d = derricks_[static_cast<size_t>(slot)];
@@ -180,7 +180,7 @@ void C2m2Script::repaired(ScriptHost& host, int slot) {
     }
 }
 
-// ---------------------------------------------------------------- Tote (0x91a)
+// Tote (0x91a)
 
 void C2m2Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* unit) {
     const C2m2Values& v = c2m2_values();
@@ -204,7 +204,7 @@ void C2m2Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
     }
 }
 
-// ---------------------------------------------------------------- Dialoge, Sequenzen, Ruf
+// Dialoge, Sequenzen, Ruf
 
 void C2m2Script::on_dialogue_end(ScriptHost& host, int number) {
     log_dialogue_end(host, number);
@@ -230,7 +230,7 @@ void C2m2Script::on_retrieval_called(ScriptHost& host, bool first) {
     objective_ = 4;
 }
 
-// ---------------------------------------------------------------- Je Bild (Nachricht 8)
+// Je Bild (Nachricht 8)
 
 void C2m2Script::on_frame(ScriptHost& host, double seconds) {
     const C2m2Values& v = c2m2_values();

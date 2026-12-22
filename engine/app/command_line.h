@@ -275,7 +275,7 @@ std::vector<std::string> showcase_orphans(const CommandLine& cl);
 // Bild nach Logik-Tick tick aufnehmen (--shot-tick)?
 bool wants_shot_tick(const CommandLine& cl, uint64_t tick);
 
-// ---------------------------------------------------------------- Liste aller Startschalter (seit Welle 9)
+// Liste aller Startschalter (seit Welle 9)
 
 // Eine Zeile je Startschalter für Launcher (Handbuch 11: jeder Schalter hat ein Bedienelement), Hilfe und Tests.
 // Eingefroren; neue Schalter kommen im selben Schritt in Parser, Tabelle und Launcher. Beschriftungen englisch.

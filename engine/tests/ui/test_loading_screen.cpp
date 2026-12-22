@@ -230,7 +230,7 @@ TEST("ui: Ladebildschirm ohne B2D zeichnet nur schwarz") {
     CHECK_EQ(c.quads()[0].colour, 0xff000000u);
 }
 
-// ---------------------------------------------------------------- mit Spieldateien
+// mit Spieldateien
 
 TEST("ui: Rahmenliste des Ladebildschirms gleich der Exe (0x58cec0)") {
     const std::string dir = test::data_dir();

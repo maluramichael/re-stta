@@ -54,7 +54,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m1_table.cpp)
+// Tabellen der Exe (c3m1_table.cpp)
 
 inline constexpr int kC3m1DialogueCount = 4;
 // 0: Zustand 5 (0x575c40), 1: "Talk" der Sequenz Peatree (0x575c58), 2: SS3 (0x575c70), 3: alle Marken (0x575c88).
@@ -98,7 +98,7 @@ inline constexpr std::string_view kC3m1NodeRZone = "RZone";      // 0x56ddcc
 // Bezeichner der Einheit von Sergeant Peatree (Anzeigename setzt die Engine, 13.10).
 inline constexpr std::string_view kC3m1Sergeant = "SgtPeatree";
 
-// ---------------------------------------------------------------- Marken (ScriptSignal)
+// Marken (ScriptSignal)
 
 // Ausgehend: Objekt der Karte zeigen bzw. verbergen (Flag 4 am nächsten Objekt mit dem Namen): a = 0 "Horizontal Gate",
 // 1 "Building"; b = 1 verbergen, 0 zeigen; pos = Suchpunkt.

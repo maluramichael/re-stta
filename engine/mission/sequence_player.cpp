@@ -320,7 +320,7 @@ struct SequencePlayer::Impl {
         return kNoComponent;
     }
 
-    // ---------------------------------------------------------------- Darsteller
+    // Darsteller
 
     // Einheit an eine Komponente hängen (Eintrag +0x90, Bit 4): sie folgt ihr, solange die Sequenz läuft.
     bool bind_unit(Seq& s, size_t ci, units::UnitId id) {
@@ -391,7 +391,7 @@ struct SequencePlayer::Impl {
         s.hidden.clear();
     }
 
-    // ---------------------------------------------------------------- Anlegen und Ende
+    // Anlegen und Ende
 
     void start(const GameEvent& e, double seconds) {
         auto r = loader ? loader(e.text) : Result<world::SseFile>(Error{"kein Lader"});
@@ -512,7 +512,7 @@ struct SequencePlayer::Impl {
         release_actors(s);
     }
 
-    // ---------------------------------------------------------------- Schritte der Klassen
+    // Schritte der Klassen
 
     // Lage und Blick eines Eintrags; ohne Lageschlüssel der Nullvektor.
     float component_yaw(const Seq& s, size_t ci) const { return s.comps[ci].has_rot ? yaw_of(s.comps[ci].rot) : 0.0f; }
@@ -644,7 +644,7 @@ struct SequencePlayer::Impl {
         }
     }
 
-    // ---------------------------------------------------------------- Zeit
+    // Zeit
 
     int32_t clamp_time(const Seq& s, double t) const {
         const double l = static_cast<double>(s.file.length);
@@ -758,7 +758,7 @@ struct SequencePlayer::Impl {
         }
     }
 
-    // ---------------------------------------------------------------- Befehle der Datei (0x51be70)
+    // Befehle der Datei (0x51be70)
 
     void execute(Seq& s, size_t ci, const world::SseCommand& cmd) {
         const auto arg = [&](size_t i) -> const std::string& {

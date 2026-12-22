@@ -152,7 +152,7 @@ RectF square_in(const RectF& slot) {
 
 }  // namespace
 
-// ------------------------------------------------------------------------------------------------ freie Funktionen
+// freie Funktionen
 
 std::string_view command_name(int bit) {
     static constexpr std::string_view kStd[kStdCommandCount] = {
@@ -284,7 +284,7 @@ std::string_view pending_name(PendingCommand p) {
     return "?";
 }
 
-// ------------------------------------------------------------------------------------------------ Lebensring
+// Lebensring
 
 HealthRing health_ring(float health, float max_health) {
     // slot_fade_quad_4ac960: r = 1, wenn Leben >= Höchstwert (oder der Quotient über 1 liegt), sonst Leben /
@@ -301,7 +301,7 @@ HealthRing health_ring(float health, float max_health) {
     return HealthRing{(1.0f - r) * 2.4f, 0xff000000u | (red << 16) | (gb << 8) | gb};
 }
 
-// ------------------------------------------------------------------------------------------------ Hud
+// Hud
 
 Hud::Hud() {
     ui_.on_event = [this](const WidgetEvent& e) { on_widget(e); };
@@ -511,7 +511,7 @@ bool Hud::over_hud(int x, int y) const {
     return false;
 }
 
-// ------------------------------------------------------------------------------------------------ Eingabe
+// Eingabe
 
 void Hud::tick_input(const input::InputFrame& in, HudContext& ctx) {
     if (!built_) return;
@@ -643,7 +643,7 @@ void Hud::set_formation(int index, std::string_view how, HudContext& ctx) {
     push_hud_state(1u << index, ctx);
 }
 
-// ------------------------------------------------------------------------------------------------ Sonderbefehle
+// Sonderbefehle
 
 void Hud::push_hud_state(uint32_t bits, HudContext& ctx) {
     // Das Original ODER-t in +0x3060, das Skript liest mit owner_flags3060_test_4ae2e0 und löscht mit
@@ -816,7 +816,7 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
     truck_mode_ = mode;
 }
 
-// ------------------------------------------------------------------------------------------------ Munition
+// Munition
 
 void Hud::update_ammo(const units::Unit* cur) {
     // Das Original zeichnet den Anteil aus der Antwort auf 0x247 (+0x08, +0x0c, Herkunft nicht belegt, vermutet
@@ -991,7 +991,7 @@ bool Hud::on_action(const input::ActionEvent& e, HudContext& ctx) {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ Stand
+// Stand
 
 void Hud::update(const units::UnitList& list, const mission::MissionStatus& status) {
     ++ticks_;
@@ -1140,7 +1140,7 @@ void Hud::apply_visibility() {
     if (info_.frame) info_.frame->set_visible(shown_ && unit);
 }
 
-// ------------------------------------------------------------------------------------------------ Sprechkopf,
+// Sprechkopf,
 // Gesichter
 
 const FrameBox* Hud::head_icon(int head) const {
@@ -1267,7 +1267,7 @@ void Hud::draw_talking_head(Canvas& canvas, const TextRenderer& text) const {
         }
 }
 
-// ------------------------------------------------------------------------------------------------ Zeichnen
+// Zeichnen
 
 void Hud::draw_box(Canvas& canvas, const FrameBox& b, float x, float y, Argb colour) const {
     if (!b.drawn()) return;
@@ -1441,7 +1441,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ Debug
+// Debug
 
 void Hud::debug_layers(std::vector<DebugLayer>& out) const {
     if (!built_) return;

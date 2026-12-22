@@ -220,7 +220,7 @@ Mixer& SoundSystem::mixer() {
     return impl_->mixer;
 }
 
-// ---------------------------------------------------------------- Effekte
+// Effekte
 
 bool SoundSystem::Impl::load(int id) {
     // sound_effect_load_4f42d0 0x4f42d0.
@@ -336,7 +336,7 @@ void SoundSystem::stop_all() {
         if (s.channels[static_cast<size_t>(i)].owner == Owner::Effect) s.stop_entry(i);
 }
 
-// ---------------------------------------------------------------- Musik
+// Musik
 
 bool SoundSystem::music_play(int track) {
     Impl& s = *impl_;
@@ -414,7 +414,7 @@ uint64_t SoundSystem::music_frames(int track) const {
     return slot.stream ? slot.stream->frames() : 0;
 }
 
-// ---------------------------------------------------------------- Lautstärken
+// Lautstärken
 
 float SoundSystem::set_sfx(float v) {
     // sound_set_volume_plain 0x4f5620: alle belegten Kanäle ohne Dialog-Bit, Grundlautstärke mal v (hier der Bus).
@@ -451,7 +451,7 @@ void SoundSystem::set_master_fade(float v) {
     s.mixer.set_master(clamp_volume(clamp_volume(v) * s.master_option));
 }
 
-// ---------------------------------------------------------------- Takt
+// Takt
 
 void SoundSystem::update() {
     // ABWEICHUNG: Natürlich ausgelaufene Stimmen bemerkt im Original nur sound_3d_update_4f4df0 (Weltbild über
