@@ -199,3 +199,13 @@ W1 bis W7 sind ohne GL und ohne einander baubar, sobald die Grundlage (Dateischi
 10. Sortierschlüssel der Zeichenrückrufe aus `fn_4edb00` und damit die genaue Zeichenreihenfolge von Terrain, Objekten, Himmel und durchscheinenden Klassen.
 11. Achsrichtung der Welt (x Ost, y Nord?) gegenüber Bildschirm und taktischer Karte; erst im Bildvergleich prüfbar.
 12. Randabblendung und Entfernungsnebel: belegt ist das Specular-Alpha aus z mit Schwellen `0x100231cc`, `0x100231d0`, `0x100231b8` und die Kappung bei 255 - Randbyte (`D3D 0x1000d970`); offen sind Nebelfarbe, Nebelart (Eckpunkt- oder Tabellennebel, Einstellung über `SPPD_*`) und die Werte der drei Konstanten.
+
+## 8. Visible cell borders in the tunnels of C1M7 (RST-3896, 2026-12-22): not a render bug
+
+The floor of C1M7 shows straight edges with a brightness step every 20 m. They are in the original textures, the engine draws them as the original does. Nothing was changed.
+
+- **Position:** the edges lie on the borders of the cells (surface texture, one per 20 m cell). The big textures (8 x 8 cells) continue without a step: mean difference across a border 0.7 of 255, the same as inside a texture.
+- **Data:** the surface textures of neighbouring cells differ in brightness by about 10 to 14 % at places. Example cells (24,25) and (25,25), both material `_23`, orientation 0: strips along the common border average RGB 106/65/36 and 95/57/31. The picture of the engine near (505, 501) shows steps of 6 to 19 % that change from cell to cell.
+- **Orientation:** `surface_uv` equals the table of `grid_tables_init_543c70` `STTA 0x543c70` (disassembly read again). Of eight readings of the bits it gives the best fit between neighbours (test `world: C1M7 surface textures fit best with the orientation of the original`).
+- **Texture state:** blend modes 0 and 1 in `feature_set_render_state_100093a0` `D3D 0x100093a0` set CLAMP and linear filters, as `render/gl_terrain.cpp` does.
+- **Footage of the original:** video `gZQKLqjU-1o` (mission "Royalty II" = C1M7) shows straight borders in the floor too, e.g. at 18:00. They stand out less there because the scene is darker and lit by the lamps of the squad. No comparison from the same camera position was made.

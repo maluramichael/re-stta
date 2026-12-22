@@ -4,6 +4,7 @@
 
 #include "exe_image.h"
 
+#include "assets/image.h"
 #include "core/files.h"
 #include "render/terrain_batch.h"
 #include "world/frustum.h"
@@ -17,6 +18,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <string>
@@ -515,4 +517,69 @@ TEST("world: Terrainnetz aller 25 Karten") {
         "             25 Karten: %zu Kacheln, %zu Ecken, %zu Texturen, %zu Diagnosen, %zu Terrainmaterialien "
         "ohne Verweis; Bauzeit %.3f s (langsamste Karte %.3f s)\n",
         tiles, vertices, requests, diagnostics, no_ref, total, slowest);
+}
+
+namespace {
+
+// Surface textures of a map, one per terrain material; empty if one is missing or broken.
+std::vector<assets::Image> surface_images(const files::FileSystem& fs, const MapFile& map) {
+    std::vector<assets::Image> images;
+    for (uint32_t i = 0; i < map.terrain.terrain_materials; ++i) {
+        const auto bytes = fs.read_all(surface_texture_path(map.map, map.materials[i]));
+        if (!bytes) return {};
+        auto img = assets::decode_ppm(*bytes);
+        if (!img) return {};
+        images.push_back(std::move(*img));
+    }
+    return images;
+}
+
+// RGB of a cell (TSUR value) at the grid point (row, col), limited to the last texel.
+std::array<int, 3> cell_texel(const std::vector<assets::Image>& images, uint32_t cell, int row, int col) {
+    const assets::Image& img = images[cell & 0x1fffffffu];
+    const vec2 uv = surface_uv(cell >> 29, row, col);
+    const int x = std::min(static_cast<int>(uv.x * static_cast<float>(img.width)), img.width - 1);
+    const int y = std::min(static_cast<int>(uv.y * static_cast<float>(img.height)), img.height - 1);
+    const size_t at = static_cast<size_t>((y * img.width + x) * img.channels());
+    return {img.pixels[at], img.pixels[at + 1], img.pixels[at + 2]};
+}
+
+int texel_distance(const std::array<int, 3>& a, const std::array<int, 3>& b) {
+    return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]);
+}
+
+// Mean difference per channel (0..255) between neighbouring cells along their common borders. flip changes the
+// reading of the orientation bits, 0 is the one of the original.
+double border_mismatch(const TerrainFile& t, const std::vector<assets::Image>& images, uint32_t flip) {
+    long long sum = 0, count = 0;
+    for (uint32_t i = 0; i < (t.cells_x * (t.cells_y - 1)); ++i) {
+        if (i % t.cells_x == t.cells_x - 1) continue;
+        const uint32_t cell = t.surface[i] ^ (flip << 29);
+        const uint32_t east = t.surface[i + 1] ^ (flip << 29);
+        const uint32_t north = t.surface[i + t.cells_x] ^ (flip << 29);
+        for (int k = 0; k <= 4; ++k) {
+            sum += texel_distance(cell_texel(images, cell, k, 4), cell_texel(images, east, k, 0));
+            sum += texel_distance(cell_texel(images, cell, 4, k), cell_texel(images, north, 0, k));
+            count += 6;
+        }
+    }
+    return static_cast<double>(sum) / static_cast<double>(count);
+}
+
+}  // namespace
+
+// RST-3896: the cell borders visible in C1M7 are in the original textures. Checks that no other reading of the
+// orientation bits makes neighbouring cells fit better than surface_uv, and that the rest is in the files.
+TEST("world: C1M7 surface textures fit best with the orientation of the original") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto map = load_map_file(fs, "c1m7");
+    REQUIRE(map.ok());
+    const std::vector<assets::Image> images = surface_images(fs, *map);
+    REQUIRE(!images.empty());
+    const double original = border_mismatch(map->terrain, images, 0);
+    CHECK(original > 1.0);  // not zero: the borders do not match in the files themselves
+    for (uint32_t flip = 1; flip < 8; ++flip) CHECK(original < border_mismatch(map->terrain, images, flip));
+    std::printf("             border mismatch %.1f of 255\n", original);
 }
