@@ -125,6 +125,8 @@ Wunsch (06.12.): "Baut einen Speed-Modus zum Iterieren: entweder rennt das Game 
 
 Abnahmeläufe dürfen im Zeitraffer und mit dem Autopiloten laufen (Befehle eines Spielers, 13.46), nie mit `--dev`.
 
+**Gesperrter Bildschirm (#3744, gemessen am 22.12.2026):** Kopflose Läufe sind nicht betroffen, einen Software-Weg braucht die Engine nicht. Sie zeichnet mit OpenGL, nicht mit Direct3D 9. Probe auf einem zweiten Desktop (`CreateDesktopW`, `STARTUPINFO.lpDesktop`), der nie der Eingabe-Desktop ist: Dort meldet Direct3D 9 `CreateDevice` wie bei gesperrtem Bildschirm `0x8876086A` (`D3DERR_NOTAVAILABLE`), OpenGL liefert dagegen dieselbe RTX 3090. `determinismus-c1m2.txt` (10 `simhash`-Werte, `--shot-tick 1340,3440`) und `galerie-gefecht.txt` ergeben auf beiden Desktops gleiche Prüfsummen, bytegleiche Bilder und gleiche Laufzeit (138 s Spielzeit in 1,45 s). Nicht geprüft: ein wirklich gesperrter oder abgeschalteter Bildschirm und andere Grafiktreiber.
+
 ## Internes Menü (#3799, Handbuch 37)
 
 - Gerüst: `re/menu.h` aus anvil; hier `engine/app/internal_menu.*` (Einträge aus `config::setting_keys()`, dieselben Werte und Prüfungen wie der Launcher über `LauncherModel`) und der Zeichner auf `ui::Canvas` (Ebene 950 über dem Zeiger).
