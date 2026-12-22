@@ -66,6 +66,13 @@ Still needs Windows: setup and installer, the launcher, the rebuild in `src/` (`
 
 - Empty greeting and headings in the platoon setup, unlabelled options menu (RST-5734): not a Mac bug. The CD file lacks lines 1004 to 1077 and the engine only took them from `stta-re-locale.txt`, which neither the Mac folder nor the setup has. The engine now has its own wording (`engine/game_data/locale_own.h`, `docs/locale.md`). The autopilot stopped in `01_menue` because it waited for that greeting (typing itself always worked), and the test `frontend Kampagne von vorn` failed for the same reason.
 
+## Checked for the platform record (RST-5471, 2026-12-22, Apple M5 Max, macOS 26.6)
+
+- `restta_tests` with game data: 1910 ok, 0 failed, 86 skipped (original exe or files missing in the folder). `platform: macOS window reaches mission C1M1A` starts the built `restta` with an invisible window and takes a picture after the landing; recorded in `progress/engine-results-macos.json`.
+- Training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `--background --speed 8`: exit 0 in 24 s. Copy the exe to a folder of its own and point the `shot` lines there, else the script overwrites existing pictures.
+- `restta_platformtest --background`: exit 0; results are in `restta_platformtest.log` next to the exe, not on the console.
+- `tools/autopilot.py --seeds 1-3 --to 02`: all three seeds through.
+
 ## Geprüft (15.12.2026, Apple M5 Max, macOS 26)
 
 - `restta_tests` ohne Daten: alle bestanden. Mit `RESTTA_DATA` (Nvidia-Stand): 1875 ok, 85 übersprungen (brauchen die Original-Exe), 3 Fehler. Zwei davon (`Gefecht C1M2 am Loch 2`, `Gefecht C1M7 SS5`) schlagen auch mit dem Windows-Build vom 13.12. fehl. Der dritte (`frontend Kampagne von vorn ... Speichern und Laden nach C1M3`, fixed with RST-5734): Er klickt `kSaveOk`, geschrieben wird danach noch `inplay.plt` statt `sg1.plt`. Auf dem Windows-Rechner lief derselbe Test mit dem älteren Build durch.

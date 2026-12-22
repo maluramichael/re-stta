@@ -7,7 +7,7 @@ State 2026-12-22 (#5471). `restta` is one code base: Win32 (`engine/platform/win
 |---|---|---|
 | Windows 11, no `DDraw.dll` needed | proven | `platform: Windows window reaches mission C1M1A`; `restta_platformtest --background` (window, borderless, full screen, Alt+Enter, mouse capture, never takes focus) |
 | Linux (Ubuntu 24.04 under WSL, Mesa llvmpipe, Xvfb) | proven, not on real hardware, not heard | `platform: Linux window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background` |
-| macOS (Apple Silicon) | builds and ran on 2026-12-15, platform case not recorded yet | [macos.md](macos.md) |
+| macOS 26.6 (Apple M5 Max) | proven invisible, not heard, visible window not judged | `platform: macOS window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background` ([macos.md](macos.md)) |
 | Windows XP | open (card RST-3948) | `tools/xp_check.py` only shows that the engine, the launcher and the setup can load under XP SP3; no run on XP hardware |
 
 ## Linux: build and run
