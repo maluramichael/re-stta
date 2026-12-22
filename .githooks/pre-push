@@ -35,7 +35,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 # the place of check.ps1 (format, engine tests with AddressSanitizer), sauber.py --gate runs in full, and the CI does
 # the rest: lint, leak check, type names, gallery, 32-bit build (PLY-5689, RST-5734).
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
-[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks type names and gallery" >&2
+[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks type names and gallery, no autopilot" >&2
 # In einem verlinkten Worktree setzt git dem Hook GIT_DIR. Kind-Prozesse mit eigenem Repo (FetchContent von anvil in
 # check.ps1) arbeiten dann in diesem Repo, verstellen HEAD und brechen ab.
 unset $(git rev-parse --local-env-vars)
@@ -113,7 +113,7 @@ fi
 # Autopilot (Handbuch 30): die Routen unter tests/playthrough mit Saat 1, nur wo ein Spielordner da ist (RESTTA_DATA,
 # sonst die Vorgabe von check.ps1). Ein grüner Lauf wird gemerkt; Änderungen nur an Doku danach zählen mit.
 data="${RESTTA_DATA:-D:/Games/stta/restta}"
-if [ -f tools/autopilot.ps1 ] && [ -d "$data/missions" ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+if [ $windows = 1 ] && [ -f tools/autopilot.ps1 ] && [ -d "$data/missions" ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   key=""
   git diff --quiet HEAD && key=$(git ls-tree HEAD CMakeLists.txt cmake engine tests/playthrough tools/autopilot.py tools/autopilot.ps1 | git hash-object --stdin)
   if [ -n "$key" ] && [ "$(cat .local/autopilot-passed.txt 2>/dev/null)" = "$key" ]; then
