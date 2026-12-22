@@ -11,11 +11,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sauber  # noqa: E402
 
-CHECK_PS1 = '$Arch = "x64"\n$Folders = "engine|tests"\n$Extensions = "c|cpp|h"\n'
+CHECK_PS1 = '$Arch = "x64"\n$Folders = "engine|tests"\n$Extensions = "c|cpp|h"\n$TidySkip = "^tests/crowd/"\n'
 
 CLEAN = """\
 #pragma once
@@ -120,6 +121,15 @@ class SauberTest(unittest.TestCase):
         self.assertEqual(1, self.run_sauber("--gate"))
         self.assertEqual(1, self.run_sauber("--update"))  # Basis darf nicht steigen
         self.assertEqual(0, self.run_sauber("--update", "--force"))
+
+    def test_tidy_leaves_out_what_check_ps1_leaves_out(self) -> None:
+        self.write("tests/crowd/fake.cpp", "int g_fake = 0;\n")
+        git(self.repo, "add", ".")
+        with patch.object(sauber, "tidy_checks", return_value=[]) as tidy, contextlib.redirect_stdout(io.StringIO()):
+            sauber.main(["--repo", str(self.repo), "--only", "tidy"])
+        cpp = tidy.call_args.args[1]
+        self.assertIn("engine/core/a.cpp", cpp)
+        self.assertNotIn("tests/crowd/fake.cpp", cpp)
 
     def test_update_keeps_rules_of_checks_that_did_not_run(self) -> None:
         basis = {"a.cpp|readability-function-size": 2, "a.cpp|sauber-todo": 1}

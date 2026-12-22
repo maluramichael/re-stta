@@ -551,7 +551,8 @@ static void run_all() {
         p = re::cursor_to_game(640, 480, 1280, 960, 10, 20, 640, 480);  // doppelt so großes Fenster
         CHECK(p.x == 330 && p.y == 260);
         p = re::cursor_to_game(151, 150, 960, 720, 0, 0, 640, 480);  // factor 1.5, through the pixel centre (RST-5601)
-        CHECK(p.x == 101 && p.y == 100);
+        CHECK(p.x == 101);
+        CHECK(p.y == 100);
         p = re::cursor_to_game(-5, 9999, 640, 480, 0, 0, 640, 480);  // außerhalb: begrenzt
         CHECK(p.x == 0 && p.y == 479);
         p = re::cursor_to_game(5, 5, 0, 0, 0, 0, 0, 0);  // Größe 0 ohne Division durch 0

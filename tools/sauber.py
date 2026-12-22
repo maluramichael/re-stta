@@ -14,7 +14,7 @@ Nur Standardbibliothek; Aufruf mit `uv run tools/sauber.py` oder `python -I tool
                                .sauber-basis.json (neue Dateien: null). clang-tidy nur über geänderte .cpp
   sauber.py --update           Basis neu schreiben; Zahlen dürfen nur sinken, --force erlaubt mehr
 
-$Arch, $Folders und $Extensions kommen aus tools/check.ps1 (eine Quelle). clang-tidy braucht dessen Datenbank:
+$Arch, $Folders, $Extensions und $TidySkip (ohne clang-tidy) kommen aus tools/check.ps1 (eine Quelle). clang-tidy braucht dessen Datenbank:
 einmal `pwsh -File tools/check.ps1 -Only tidy -All`. On macOS and Linux it is the one of `sh tools/check.sh`.
 """
 
@@ -374,7 +374,8 @@ def main(argv: list[str] | None = None) -> int:
     if ran_text:
         findings += text_checks(repo, targets)
     if ran_tidy:
-        cpp = [f for f in targets if f.endswith((".c", ".cpp"))]
+        tidy_skip = check_setting(check_ps1, "TidySkip")  # text checks still see these files
+        cpp = [f for f in targets if f.endswith((".c", ".cpp")) and not (tidy_skip and re.search(tidy_skip, f))]
         if args.gate and not args.files and (changed := changed_files(repo, args.base)) is not None:
             cpp = [f for f in cpp if f in changed]
         findings += tidy_checks(repo, cpp, own_files, check_setting(check_ps1, "Arch"))
