@@ -196,7 +196,7 @@ TEST("app: --click und --key ergeben Ereignisse nach ihrem Bild und Loslassen im
 TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit Briefkasten") {
     // Fensterpixel aus dem Briefkasten der Anzeige, zurück über die Cursor-Abbildung der Eingabe wie in
     // Engine::on_input (Briefkasten der Anzeige, Bereich der logischen Fläche).
-    const int sizes[][2] = {{640, 480}, {1280, 720}, {800, 600}, {1024, 1024}, {333, 250}};
+    const int sizes[][2] = {{640, 480}, {960, 720}, {1280, 720}, {800, 600}, {1024, 1024}, {333, 250}};
     for (const auto& s : sizes) {
         restta::render::Display d;
         d.set_window_size(s[0], s[1]);

@@ -12,8 +12,9 @@ Point window_to_game(int cx, int cy, int client_w, int client_h, const Rect& are
     const int w = std::max(area.w, 1);
     const int h = std::max(area.h, 1);
     // 64 Bit gegen Überlauf bei großen Fenstern und Punkten weit außerhalb.
-    int64_t x = static_cast<int64_t>(cx) * w / client_w;
-    int64_t y = static_cast<int64_t>(cy) * h / client_h;
+    // Through the pixel centre: (cx + 0.5) * w / client_w, doubled to stay in integers.
+    int64_t x = (2 * static_cast<int64_t>(cx) + 1) * w / (2 * static_cast<int64_t>(client_w));
+    int64_t y = (2 * static_cast<int64_t>(cy) + 1) * h / (2 * static_cast<int64_t>(client_h));
     x = std::clamp<int64_t>(x, 0, w - 1);
     y = std::clamp<int64_t>(y, 0, h - 1);
     return {area.x + static_cast<int>(x), area.y + static_cast<int>(y)};

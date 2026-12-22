@@ -79,6 +79,7 @@ public:
 ```cpp
 namespace restta::input {
 // Fensterpunkt auf Spielcursor; Ergebnis immer im Bereich (wie re::cursor_to_game, src/re/game/cursor.h).
+// Through the pixel centre (cx + 0.5), so the click hits the pixel shown at factors such as 1.5 (RST-5601).
 Point window_to_game(int cx, int cy, int client_w, int client_h, const Rect& area);
 
 struct CursorSprite {          // ein Eintrag der Tabelle 0x565e98

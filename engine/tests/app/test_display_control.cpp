@@ -207,6 +207,29 @@ TEST("app: Fangrechteck ist das Bild im Fensterinhalt") {
     CHECK(!app::capture_rect(render::DisplayRect{0, 0, 640, 480}, 0, 0).has_value());
 }
 
+namespace {
+// Mouse in the menu: window point (WM_MOUSEMOVE) in, game cursor out, with the picture at image in a w x h window.
+class MenuMouse {
+public:
+    MenuMouse(const render::DisplayRect& image, int w, int h) {
+        sampler_.set_cursor_area(input::Rect{0, 0, 640, 480});
+        const input::Rect view{image.x, image.y, image.width, image.height};
+        sampler_.set_view(w, h, &view);
+    }
+    input::MouseFrame operator()(int x, int y) {
+        platform::Event e;
+        e.type = platform::EventType::MouseMove;
+        e.x = x;
+        e.y = y;
+        sampler_.on_event(e);
+        return sampler_.end_tick(0.05).mouse();
+    }
+
+private:
+    input::InputSampler sampler_;
+};
+}  // namespace
+
 // RST-3788: bei 3440x1440 blieb der Mauszeiger im Menü nach einem Teil der Fläche hängen. Die ganze Kette vom
 // Fensterpunkt (WM_MOUSEMOVE) bis zum Spielcursor: Im Fangrechteck ist jede Ecke des Menüs erreichbar.
 TEST("app: Maus erreicht das ganze Menü in Fenster, randlos und Vollbild") {
@@ -222,18 +245,7 @@ TEST("app: Maus erreicht das ganze Menü in Fenster, randlos und Vollbild") {
             const auto clip = app::capture_rect(image, w, h);
             CHECK(clip.has_value());
             if (!clip) continue;
-            input::InputSampler sampler;
-            sampler.set_cursor_area(input::Rect{0, 0, 640, 480});
-            const input::Rect view{image.x, image.y, image.width, image.height};
-            sampler.set_view(w, h, &view);
-            const auto at = [&sampler](int x, int y) {
-                platform::Event e;
-                e.type = platform::EventType::MouseMove;
-                e.x = x;
-                e.y = y;
-                sampler.on_event(e);
-                return sampler.end_tick(0.05).mouse();
-            };
+            MenuMouse at(image, w, h);
             const auto [cx, cy, cw, ch] = *clip;
             CHECK_EQ(at(cx, cy).x, 0);
             CHECK_EQ(at(cx, cy).y, 0);
@@ -244,6 +256,31 @@ TEST("app: Maus erreicht das ganze Menü in Fenster, randlos und Vollbild") {
             CHECK_EQ(at(w - 1, h - 1).x, 639);  // auf dem Rand: am Rand des Menüs, nicht darüber
             CHECK_EQ(at(0, 0).y, 0);
         }
+    }
+}
+
+// RST-5601: a click hits the logical pixel that is drawn under it. The picture covers logical pixel v from v * scale to
+// (v + 1) * scale and OpenGL samples at window pixel centres, so the reference is the centre x + 0.5.
+TEST("app: click hits the pixel shown, whole window at whole and fractional scales") {
+    const std::pair<int, int> windows[] = {
+        {640, 480}, {800, 600}, {960, 720}, {1000, 800}, {1280, 720}, {1280, 960}, {1920, 1080}, {500, 400},
+    };
+    for (const auto& [w, h] : windows) {
+        render::Display display;
+        display.set_window_size(w, h);
+        const render::DisplayRect image = display.viewport();
+        MenuMouse at(image, w, h);
+        // Integer reference: v is shown at x when v * size <= (x + 0.5) * logical < (v + 1) * size.
+        const auto shown = [](int v, int offset, int size, int logical) {
+            const int centre = (2 * offset + 1) * logical;
+            return 2 * v * size <= centre && centre < 2 * (v + 1) * size;
+        };
+        int wrong = 0;
+        for (int x = image.x; x < image.x + image.width; ++x)
+            if (!shown(at(x, image.y).x, x - image.x, image.width, 640)) ++wrong;
+        for (int y = image.y; y < image.y + image.height; ++y)
+            if (!shown(at(image.x, y).y, y - image.y, image.height, 480)) ++wrong;
+        CHECK_EQ(wrong, 0);
     }
 }
 

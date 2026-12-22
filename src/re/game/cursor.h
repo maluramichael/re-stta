@@ -15,8 +15,9 @@ inline GamePoint cursor_to_game(int cx, int cy, int client_w, int client_h, int 
     client_h = std::max(client_h, 1);
     w = std::max(w, 1);
     h = std::max(h, 1);
-    int64_t x = static_cast<int64_t>(cx) * w / client_w;
-    int64_t y = static_cast<int64_t>(cy) * h / client_h;
+    // Through the pixel centre: (cx + 0.5) * w / client_w, doubled to stay in integers (RST-5601).
+    int64_t x = (2 * static_cast<int64_t>(cx) + 1) * w / (2 * static_cast<int64_t>(client_w));
+    int64_t y = (2 * static_cast<int64_t>(cy) + 1) * h / (2 * static_cast<int64_t>(client_h));
     x = std::clamp<int64_t>(x, 0, w - 1);
     y = std::clamp<int64_t>(y, 0, h - 1);
     return {min_x + static_cast<int>(x), min_y + static_cast<int>(y)};

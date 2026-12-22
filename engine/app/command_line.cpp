@@ -408,13 +408,13 @@ std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t fra
 }
 
 void logical_to_window(const render::Display& display, int x, int y, int& window_x, int& window_y) {
-    // Erstes Fensterpixel im Briefkasten, das input::window_to_game (ganzzahlig, abgeschnitten) auf den logischen
-    // Pixel v abbildet: ceil(v * Größe / logisch), ganzzahlig gerechnet. Die Mitte des logischen Pixels taugt nicht:
-    // bei Maßstäben wie 1,25 fällt ihr Fensterpixel auf den linken Nachbarn zurück.
+    // Erstes Fensterpixel im Briefkasten, das input::window_to_game (durch die Pixelmitte, abgeschnitten) auf den
+    // logischen Pixel v abbildet: ceil(v * Größe / logisch - 0,5), ganzzahlig gerechnet.
     const render::DisplayRect r = display.viewport();
     const auto edge = [](int v, int size, int logical) {
         if (logical < 1) return 0;
-        return static_cast<int>((static_cast<int64_t>(v) * size + logical - 1) / logical);
+        return static_cast<int>((2 * static_cast<int64_t>(v) * size + logical - 1) /
+                                (2 * static_cast<int64_t>(logical)));
     };
     window_x = r.x + edge(x, r.width, display.logical_width());
     window_y = r.y + edge(y, r.height, display.logical_height());

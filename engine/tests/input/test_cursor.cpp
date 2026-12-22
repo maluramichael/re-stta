@@ -78,6 +78,23 @@ TEST("input: window_to_game mit Briefkasten") {
     CHECK_EQ(p.y, 240);
 }
 
+// RST-5601: through the pixel centre. A button from logical pixel 101 on starts at 151.5 in a window of factor 1.5, so
+// window pixel 151 (centre 151.5) already shows it; without the centre the click went to 100, next to the button.
+TEST("input: window_to_game hits the button edge at factor 1.5") {
+    const Rect area{};
+    const Rect view{160, 0, 960, 720};  // 1280x720, bars left and right
+    CHECK_EQ(window_to_game(160 + 150, 151, view, area).x, 100);
+    CHECK_EQ(window_to_game(160 + 151, 151, view, area).x, 101);
+    CHECK_EQ(window_to_game(160 + 151, 150, view, area).y, 100);
+    CHECK_EQ(window_to_game(160 + 151, 151, view, area).y, 101);
+    // Right edge: a button up to and including 200 ends at 301.5, pixel 301 (centre 301.5) is behind it.
+    CHECK_EQ(window_to_game(160 + 300, 0, view, area).x, 200);
+    CHECK_EQ(window_to_game(160 + 301, 0, view, area).x, 201);
+    // One pixel outside the picture stays on its edge.
+    CHECK_EQ(window_to_game(159, 0, view, area).x, 0);
+    CHECK_EQ(window_to_game(160 + 960, 720, view, area).x, 639);
+}
+
 namespace {
 MouseFrame at(int x, int y, uint8_t buttons = 0) {
     MouseFrame m;
