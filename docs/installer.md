@@ -36,6 +36,8 @@ Die Engine speichert in den Spielordner, wenn er beschreibbar ist, sonst nach `%
 
 Deinstallation: Spielstände und `restta.ini` bleiben, alles aus dem Manifest geht, die Sicherung kommt zurück.
 
+Der Eintrag unter "Apps" und der Wert `Shortcut` gehören immer zum zuletzt installierten Ordner. Ein Setup mit `/noshortcut` in einen anderen Ordner entfernt den Wert, damit dessen Deinstallation die Verknüpfung der ersten Installation stehen lässt (`record_install`, RST-5265).
+
 ## Windows XP
 
 Setup, Engine und Launcher sind gegen die Exporte von XP SP3 geprüft (`tools/xp_check.py`, auch in der CI). Die Engine braucht dafür `std::filesystem`-freien Code: dessen Importe gibt es unter XP nicht. Ein Spiellauf unter XP ist nicht belegt.

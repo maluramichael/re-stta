@@ -283,7 +283,8 @@ static int make_shortcut(const wchar_t* dir, wchar_t* lnk) {
 static void register_uninstall(const wchar_t* dir, const wchar_t* lnk) {
     HKEY k;
     wchar_t buf[2 * MAX_PATH + 40];
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, UNINSTALL_KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) != ERROR_SUCCESS) {
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, UNINSTALL_KEY, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, NULL) !=
+        ERROR_SUCCESS) {
         say(L"Could not add the entry to the installed programs list.");
         return;
     }
@@ -291,13 +292,12 @@ static void register_uninstall(const wchar_t* dir, const wchar_t* lnk) {
     reg_set_str(k, L"DisplayVersion", VERSION_W);
     reg_set_str(k, L"Publisher", L"re-stta");
     reg_set_str(k, L"URLInfoAbout", L"https://github.com/maluramichael/re-stta");
-    reg_set_str(k, L"InstallLocation", dir);
+    record_install(k, dir, lnk);
     wsprintfW(buf, L"\"%s\\%s\" /uninstall \"%s\"", dir, UNINSTALL_EXE, dir);
     reg_set_str(k, L"UninstallString", buf);
     join(buf, dir, LAUNCHER_EXE); /* #3310: eigenes Icon des Launchers */
     lstrcatW(buf, L",0");
     reg_set_str(k, L"DisplayIcon", buf);
-    if (lnk) reg_set_str(k, L"Shortcut", lnk);
     reg_set_dword(k, L"NoModify", 1);
     reg_set_dword(k, L"NoRepair", 1);
     RegCloseKey(k);
