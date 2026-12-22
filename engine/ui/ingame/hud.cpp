@@ -886,7 +886,7 @@ void Hud::selection_changed(HudContext& ctx) {
                     static_cast<int32_t>(ctx.units.selected().size()));
 }
 
-void Hud::select_slot(int slot, bool add, HudContext& ctx) {
+void Hud::select_slot(int slot, bool add, HudContext& ctx) const {
     const units::UnitId id = slot_unit(slot);
     if (id == units::kNoUnit) return;
     const units::Unit* u = ctx.units.find(id);
@@ -901,7 +901,7 @@ void Hud::select_slot(int slot, bool add, HudContext& ctx) {
     selection_changed(ctx);
 }
 
-void Hud::select_group(int group, HudContext& ctx) {
+void Hud::select_group(int group, HudContext& ctx) const {
     if (group < 0 || group >= kGroupCount) return;
     if (!ctrl_) ctx.units.clear_selection();
     for (const int s : group_slots(group))
