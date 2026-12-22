@@ -159,6 +159,10 @@ public:
     // Der laufende Befehl braucht ein gezeichnetes Bild (shot, texts, ui, waitfor text): die Schleife zeichnet im
     // Speed-Modus nach diesem Tick eines (LoopConfig::draw_wanted).
     bool wants_draw() const { return wants_draw_; }
+    // A mission begins: a running waitfor looks at the picture every few ticks counted from here. The fade before the
+    // first mission of a program run is longer than before later ones; counted from the start of the waiting, the
+    // script reacted at another tick of the mission and the run after -autopilot-from left the full one (RST-3984).
+    void restart_watch();
     uint64_t frame() const { return frame_; }
     // Pfad eines Befehls (shot): "~/" am Anfang ist der Benutzerordner; relative Pfade gelten beim Skript ab dessen
     // Ordner, beim Live-Kanal ab ORDNER. Ziele unter ~/.claude/screenshots bekommen einen Unterordner je Prozess
@@ -175,7 +179,7 @@ private:
     struct Feed {
         std::vector<std::string> lines;
         size_t next = 0;
-        uint64_t since = 0;          // Tick, in dem das laufende Warten begann
+        uint64_t since = 0;          // Tick, in dem das laufende Warten begann (restart_watch: der Einsatz)
         int every = 0;               // beim Warten alle so viele Ticks ein Bild (0: keines)
         bool picture_block = false;  // laufender Block mit Bildbefehlen: Schritte nur nach einem Bild
         bool in_frame = false;       // der Schritt dieses Ticks folgt in after_frame

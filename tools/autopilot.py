@@ -17,6 +17,8 @@ ein einzelner Lauf belegt keine Ursache.
 Die Grenze eines Laufs sind Logikticks (--ticks, Handbuch 30: "Läufe in Spielbildern begrenzen, nicht in Sekunden");
 die Wanduhr (--timeout-s) ist nur eine Wache gegen Hänger. Die Läufe gehen nacheinander: restta.log liegt neben der Exe.
 Jede Saat bekommt einen eigenen Ordner unter --out mit restta.ini, Log, debug_out.txt und dem übersetzten Verlauf.
+Ein grüner Lauf ab dem Start behält dort die Stände je Abschnitt (autopilot/seed-N/, engine/app/route_states.h); --from
+steigt mit ihnen ein und ergibt denselben Lauf wie die ganze Strecke.
 Exit-Code 0, wenn jede Saat durchläuft oder an einer bekannten Lücke endet; sonst 1.
 """
 
@@ -213,6 +215,9 @@ def build_command(exe: str, data: str, script: str, seed: int, ini: str, options
     """Kommandozeile eines Laufs: im Hintergrund, kopflos, Zeitraffer, mit Saat, Route und Grenze in Ticks."""
     args = ["nomovies", "--data", data, "--settings", ini, "--background", "--nosound", "--headless", "--speed", "0"]
     args += ["-autopilot-seed", str(seed), "--ticks", str(options.ticks), "--script", script]
+    for name, value in (("-autopilot-from", options.from_), ("-autopilot-to", options.to)):
+        if value:
+            args += [name, value]
     if not options.via_launcher:
         return [exe, *args]
     # Programmstart wie ein Spieler: der Launcher (Knopf Play, Schalter -play) legt restta.exe neben sich an und gibt ihren
@@ -221,15 +226,12 @@ def build_command(exe: str, data: str, script: str, seed: int, ini: str, options
 
 
 def build_env(options: "Options", home: str) -> dict[str, str]:
-    """Umgebung eines Laufs: Hintergrundmodus, eigener Benutzerordner (Spielstände), PLAY_FROM und PLAY_TO."""
+    """Umgebung eines Laufs: Hintergrundmodus, eigener Benutzerordner (Spielstände). The sections go as switches."""
     env = dict(os.environ)
     env["RESTTA_BACKGROUND"] = "1"
     env["USERPROFILE"] = home
-    for name, value in (("RESTTA_PLAY_FROM", options.from_), ("RESTTA_PLAY_TO", options.to)):
-        if value:
-            env[name] = value
-        else:
-            env.pop(name, None)
+    for name in ("RESTTA_PLAY_FROM", "RESTTA_PLAY_TO"):  # of the caller, they would cut the route unseen
+        env.pop(name, None)
     if options.probe_gaps:
         env["RESTTA_PLAY_PROBE_GAPS"] = "1"
     else:
@@ -288,8 +290,8 @@ def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
     ap.add_argument("--seeds", default="1-8", help="Saaten, z.B. 1-8 oder 1,2,5 (Vorgabe 1-8)")
     ap.add_argument("--ticks", type=int, default=DEFAULT_TICKS, help="Grenze je Lauf in Logikticks")
     ap.add_argument("--timeout-s", type=int, default=DEFAULT_TIMEOUT_S, help="Wache je Lauf in Sekunden (nur gegen Hänger)")
-    ap.add_argument("--from", dest="from_", default="", help="RESTTA_PLAY_FROM: ab diesem Abschnitt")
-    ap.add_argument("--to", default="", help="RESTTA_PLAY_TO: bis zu diesem Abschnitt")
+    ap.add_argument("--from", dest="from_", default="", help="-autopilot-from: ab diesem Abschnitt, mit dem Stand des letzten grünen Laufs derselben Saat unter --out")
+    ap.add_argument("--to", default="", help="-autopilot-to: bis zu diesem Abschnitt")
     ap.add_argument("--probe-gaps", action="store_true", help="RESTTA_PLAY_PROBE_GAPS: Zeilen hinter gap spielen")
     ap.add_argument("--via-launcher", action="store_true", help="Start über restta-launcher.exe -play (Programmstart wie ein Spieler)")
     ap.add_argument("--out", default=str(ROOT / "work" / "autopilot"), help="Ordner für Läufe, Logs und Tabelle")
@@ -326,6 +328,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Saat {seed} ...", flush=True)
         rows.append(run_seed(seed, options))
     table = format_table(rows)
+    if options.from_ or options.to:
+        table += "\nTeillauf: zählt nicht als Abnahme (Handbuch 30), vor dem Push die ganze Strecke fahren"
     print(table)
     options.out.mkdir(parents=True, exist_ok=True)
     (options.out / "tabelle.txt").write_text(table + "\n", encoding="utf-8")

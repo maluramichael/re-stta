@@ -23,6 +23,18 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 
 Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.ps1` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
 
+## Test from the changed place (RST-3984)
+
+After one full green run, enter at the section that the change touches instead of playing everything again:
+
+```sh
+uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game folder> --seeds 1-13             # full, keeps the states
+uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game folder> --seeds 1 --from 03 --to 03
+restta --script tests/playthrough -autopilot-seed 1 -autopilot-from 03 -autopilot-to 03                      # the engine directly
+```
+
+Measured on 2026-12-22 (macOS, release build, headless): seeds 1 to 13 are green up to the gap in `04_c1m4`, and for each seed the entries at 02, 03 and 04 give the same log per section as the full run (camera tick numbers left out). Details: [section 9](autopilot/umsetzung.md).
+
 ## Video (#3890)
 
 `restta.exe -showcase-record DATEI.mp4` (auch im Launcher unter Developer) nimmt den Lauf auf: unsichtbar wie `--headless`, ohne Tongerät, ein Bild je Logiktick (30 Bilder/s, ohne `--res` 1920x1080), 48 kHz Ton aus dem Software-Mischer, Kodierung durch `ffmpeg` aus dem PATH (`engine/app/recorder.h`, `engine/platform/process.h`). Das Video läuft in Spielgeschwindigkeit, egal wie schnell gerechnet wird.

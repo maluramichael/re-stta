@@ -37,13 +37,13 @@
 // click mit Kennung statt Namen (Eingabefelder sind field:N), attack nearest:bug|bughole|structure (Zielsuche im
 // Programm). Abgewiesen wird alles andere: state, units, objectives, nodes, team, teleport, god, waitcmd, quit,
 // repeat/while/if (Ablaufsteuerung, die jede Abfrage einschmuggeln könnte), label:N und unit:ID als Ziel, unbekannte
-// Verben. Der Einstieg mit RESTTA_PLAY_FROM zählt als Direktstart.
+// Verben. Der Einstieg mit -autopilot-from zählt als Direktstart.
 //
 // Nach jedem Abschnitt außer dem letzten der ganzen Strecke und außer einer Lücke legt der Lauf in der
 // Kampagnenübersicht einen Spielstand ab (Platz LS_<n>, n aus der Nummer des Abschnitts) und lädt ihn sofort wieder.
-// Jeder Abschnitt endet darum in der Übersicht (Knopf c4 aktiv) und beginnt dort. RESTTA_PLAY_FROM=<Abschnitt> steigt
-// über Hauptmenü und Laden von dem Platz ein, den der Vorgänger belegt hat (Spielstände eines früheren Laufs im selben
-// --settings-Ordner).
+// Jeder Abschnitt endet darum in der Übersicht (Knopf c4 aktiv) und beginnt dort. A green run
+// from the start keeps these saves per section, -autopilot-from <section> loads the one of the section before through
+// the main menu (app/route_states.h; same folder of the saves, same seed).
 //
 // Nur Rechnung, ohne Fenster und ohne Spieldaten: Tests in tests/app/test_route.cpp und test_route_files.cpp.
 #pragma once
@@ -75,8 +75,8 @@ struct Error {
 };
 
 struct Options {
-    std::string from;  // RESTTA_PLAY_FROM: Abschnitt ("02", "2", "02_c1m2" oder "c1m2"), leer = der erste
-    std::string to;    // RESTTA_PLAY_TO: letzter Abschnitt, leer = der letzte
+    std::string from;  // -autopilot-from: Abschnitt ("02", "2", "02_c1m2" oder "c1m2"), leer = der erste
+    std::string to;    // -autopilot-to: letzter Abschnitt, leer = der letzte
     bool probe_gaps =
         false;  // RESTTA_PLAY_PROBE_GAPS: Zeilen hinter gap spielen (nur wo es welche gibt), Durchlauf ist rot
 };

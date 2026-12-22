@@ -126,6 +126,11 @@ class CommandTest(unittest.TestCase):
         self.assertNotIn("--mission", cmd)  # der Weg beginnt am Programmstart
         self.assertNotIn("--seed", cmd)
 
+    def test_sections_are_switches(self):
+        cmd = ap.build_command("restta.exe", "D:/Spiel", "tests/playthrough", 1, "x.ini", self.options(from_="02", to="03_c"))
+        self.assertEqual(cmd[-4:], ["-autopilot-from", "02", "-autopilot-to", "03_c"])
+        self.assertNotIn("-autopilot-from", ap.build_command("restta.exe", "D", "r", 1, "x.ini", self.options()))
+
     def test_launcher_command_starts_the_engine_like_a_player(self):
         plain = ap.build_command("D:/Spiel/restta.exe", "D:/Spiel", "tests/playthrough", 3, "out/restta.ini", self.options())
         cmd = ap.build_command(
@@ -142,7 +147,8 @@ class CommandTest(unittest.TestCase):
         env = ap.build_env(self.options(from_="02", to="03_c", probe_gaps=True), "out/saat-1")
         self.assertEqual(env["RESTTA_BACKGROUND"], "1")
         self.assertEqual(env["USERPROFILE"], "out/saat-1")
-        self.assertEqual((env["RESTTA_PLAY_FROM"], env["RESTTA_PLAY_TO"], env["RESTTA_PLAY_PROBE_GAPS"]), ("02", "03_c", "1"))
+        self.assertEqual(env["RESTTA_PLAY_PROBE_GAPS"], "1")
+        self.assertNotIn("RESTTA_PLAY_FROM", env)  # the sections are switches of the engine
         plain = ap.build_env(self.options(), "x")
         for name in ("RESTTA_PLAY_FROM", "RESTTA_PLAY_TO", "RESTTA_PLAY_PROBE_GAPS"):
             self.assertNotIn(name, plain)

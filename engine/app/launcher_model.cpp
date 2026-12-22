@@ -301,10 +301,11 @@ std::vector<std::string> LauncherModel::arguments(std::vector<std::string>* erro
 std::vector<std::string> LauncherModel::prefill(std::span<const std::string> args) {
     std::vector<std::string> rest;
     for (size_t i = 0; i < args.size(); ++i) {
-        // Der Parser der Engine nimmt auch --skipintro, --showcase... und --autopilot-seed; die Tabelle nennt sie mit
+        // Der Parser der Engine nimmt auch --skipintro, --showcase... und --autopilot-...; die Tabelle nennt sie mit
         // einem Strich.
         std::string name = args[i];
-        if (name == "--skipintro" || name == "--autopilot-seed" || name.starts_with("--showcase")) name.erase(0, 1);
+        if (name == "--skipintro" || name.starts_with("--autopilot-") || name.starts_with("--showcase"))
+            name.erase(0, 1);
         LauncherControl* c = nullptr;
         for (LauncherControl& k : controls_)
             if (k.option && k.option->name == name) c = &k;

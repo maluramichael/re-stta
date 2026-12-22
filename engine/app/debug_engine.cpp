@@ -132,8 +132,8 @@ bool timeout_arg(const debug::Args& a, size_t i, int& out) {
 
 // --script mit einer Route (Datei .route oder Ordner, app/route_host.h): der Leser übersetzt sie, ihre Hilfen kommen in
 // den Zähler des Laufs. Ein Fehler (kein Verb eines Spielers, Datei nicht lesbar) lässt den Start scheitern.
-void prepare_route(DebugConsole::Config& c, HelpCounter& helps) {
-    const route::Plan plan = load_route(c.script_path, route_options_from_environment());
+void prepare_route(DebugConsole::Config& c, const CommandLine& cl, HelpCounter& helps) {
+    const route::Plan plan = load_route(c.script_path, route_options(cl));
     for (const route::Error& e : plan.errors) log::error("Route %s", e.text().c_str());
     if (!plan.ok()) {
         c.script_error = "Route abgewiesen (" + std::to_string(plan.errors.size()) +
@@ -155,7 +155,7 @@ void prepare_route(DebugConsole::Config& c, HelpCounter& helps) {
 void Engine::open_debug() {
     DebugConsole::Config c;
     c.script_path = command_line_.script_path;
-    if (!c.script_path.empty() && is_route_path(c.script_path)) prepare_route(c, helps_);
+    if (!c.script_path.empty() && is_route_path(c.script_path)) prepare_route(c, command_line_, helps_);
     c.debug_dir = command_line_.debug_dir;
     // debug_out.txt neben die --settings-Datei, sonst in den Live-Ordner; nie in den Spielordner.
     if (!command_line_.settings_path.empty()) {
@@ -353,6 +353,14 @@ void Engine::register_debug_commands() {
     // Integration Welle 9 (w9-autopilot): waitcmd auch außerhalb des Einsatzes (Menüskripte wie kampagne-c1.txt); der
     // Autopilot meldet es im Einsatz noch einmal an (gleiches Verhalten, die spätere Anmeldung gilt).
     (void)debug::add_waitcmd(r);
+    add_route_state_command(
+        r,
+        [this]() -> RouteStates* {
+            if (!route_states_ && front_end_.save_root())
+                route_states_ = std::make_unique<RouteStates>(front_end_.save_root()->dir, command_line_.seed);
+            return route_states_.get();
+        },
+        [this] { files_.clear_cache(); });
 
     // Klickziel world:X,Y[,Z] (Entscheidung 13.13: nur der Bildschirmpunkt) aus der zuletzt gezeichneten Ansicht des
     // Einsatzes; ohne Z auf Bodenhöhe mit Kartenobjekten.

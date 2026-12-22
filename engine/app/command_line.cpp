@@ -175,6 +175,14 @@ bool autopilot_seed_switch(std::string_view a) {
     return a == "-autopilot-seed" || a == "--autopilot-seed";
 }
 
+// Target of -autopilot-from and -autopilot-to (with one or two dashes), nullptr for any other argument.
+std::string* autopilot_section_switch(CommandLine& cl, std::string_view a) {
+    if (a.starts_with("--")) a.remove_prefix(1);
+    if (a == "-autopilot-from") return &cl.autopilot_from;
+    if (a == "-autopilot-to") return &cl.autopilot_to;
+    return nullptr;
+}
+
 // Zahl von 0 bis 4294967295 hinter --seed und -autopilot-seed.
 void parse_seed_value(CommandLine& cl, std::span<const std::string_view> args, size_t& i,
                       std::optional<uint32_t>& target) {
@@ -348,6 +356,8 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (const auto s = next_value(args, i, cl)) cl.platoon_path = std::string(*s);
         } else if (autopilot_seed_switch(a)) {
             parse_seed_value(cl, args, i, cl.autopilot_seed);
+        } else if (std::string* section = autopilot_section_switch(cl, a)) {
+            if (const auto s = next_value(args, i, cl)) *section = std::string(*s);
         } else if (!showcase_switch(a).empty()) {
             parse_showcase_switch(cl, args, i);
         } else {

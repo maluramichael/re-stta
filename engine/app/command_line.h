@@ -48,6 +48,9 @@
 // Schalter gibt es sie nicht (keine Kosten, kein anderes Verhalten).
 //   --script DATEI    Befehle Zeile für Zeile (# Kommentar), abgearbeitet nach und nach je gezeichnetem Bild; ein
 //                     Fehler oder eine Zeitüberschreitung beendet die Engine mit Exit-Code ungleich 0
+//   -autopilot-from ABSCHNITT, -autopilot-to ABSCHNITT  Teilstrecke einer Route (--script tests/playthrough), Werte wie
+//                     "04", "04_c1m4" oder "c1m4"; der Einstieg nimmt den Stand des letzten grünen Laufs
+//                     (app/route_states.h). Auch mit "--".
 //   --debug-dir ORDNER  Live-Kanal: je Bild ORDNER/cmd.txt lesen und löschen, Antwort nach ORDNER/out.txt (beides
 //                     über eine .tmp-Datei und Umbenennen); Client tools/restta_dbg.py
 //
@@ -174,6 +177,8 @@ struct CommandLine {
     std::string mission;                     // --mission NAME, leer = Start im Hauptmenü
     std::optional<uint32_t> seed;            // --seed N oder -autopilot-seed N (s. command_line.cpp), leer = Uhrzeit
     std::optional<uint32_t> autopilot_seed;  // -autopilot-seed N: Saat eines Autopilot-Laufs
+    std::string autopilot_from;              // -autopilot-from SECTION: first section of the route, empty = the start
+    std::string autopilot_to;                // -autopilot-to SECTION: last section of the route, empty = the end
     int sweep = 0;                           // --sweep [N]: Ticks je Einsatz (ohne Zahl 300), 0 = kein Durchlauf
 
     // Seit der Vorbereitung von Welle 9 (Kopf dieser Datei). Nicht angegeben: std::nullopt bzw. leer.

@@ -9,7 +9,7 @@ Umgesetzt in `engine/app/route.h`, `route.cpp`, `route_verbs.cpp` (Leser, plattf
 ```sh
 restta.exe nomovies --data <Spielordner> --settings <Temp>/restta.ini --background --nosound --headless --speed 0 \
            --seed 1 --script tests/playthrough                   # alle Abschnitte
-RESTTA_PLAY_FROM=02 RESTTA_PLAY_TO=02_c1m2 restta.exe ...        # Teilstrecke
+restta.exe ... -autopilot-from 02 -autopilot-to 02_c1m2          # Teilstrecke
 RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken proben
 ```
 
@@ -37,9 +37,15 @@ RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken probe
 
 **Spielstand nach jedem Abschnitt:** nach jedem Abschnitt außer dem letzten der ganzen Strecke und außer einer Lücke legt der Lauf in der Übersicht einen Spielstand ab und lädt ihn sofort wieder (Knöpfe wie `kampagne-c1.txt`: `c4`, `LS_n`, Name `S<NN>` über Tasten, `LS_SAVE_OK`, `c6`, `LoadGame`, `LS_n`, `LS_LOAD_OK`, `c5`). Der Platz `LS_n` dreht sich nach der Nummer des Abschnitts über zehn Plätze (`route::save_slot`). `save off` lässt den Block weg. **Nicht verifiziert:** der Block ist aus dem Skript übersetzt (dort einmal nach C1M3 gefahren); ob `c4` in der Übersicht vor C1M2 aktiv ist, folgt nur aus `ui/frontend/campaign.cpp:317` (nur im Training gesperrt); das Speichern auf einen belegten Platz ist nie gefahren (eine Rückfrage ist möglich).
 
-**Einstieg:** `RESTTA_PLAY_FROM=<Abschnitt>` (Nummer `2` oder `02`, Name `02_c1m2` oder Titel `c1m2`) und `RESTTA_PLAY_TO` wählen eine Teilstrecke; die Namen werden in allen Routen geprüft, auch außerhalb der Strecke. Der Einstieg lädt über Hauptmenü und `LoadGame` den Platz, den der Vorgänger belegt hat. Er braucht darum den Spielstand eines früheren Laufs im selben `--settings`-Ordner (dort liegen die Spielstände, Handbuch 18) und gelingt nur für einen Vorgänger unter den letzten zehn Ablagen. Weil er eine Abkürzung ist, zählt er als Hilfe.
+**Entry in the middle (RST-3984, handbook 30 "Gezielt testen"):** `-autopilot-from SECTION` and `-autopilot-to SECTION` (also with two dashes, both also fields of the launcher under Developer) choose a part of the route. A section is given as number (`2`, `02`), name (`02_c1m2`) or title (`c1m2`). `RESTTA_PLAY_FROM` and `RESTTA_PLAY_TO` still work, the switches win. All routes are checked, also those outside the part.
 
-**Trockenübersetzung ohne Spiel:** `RESTTA_ROUTE_DUMP=<Datei> build/Release/restta_tests.exe Trockenübersetzung` schreibt das übersetzte Skript (mit `RESTTA_PLAY_FROM`, `_TO`, `_PROBE_GAPS` wie im Spiel) und nennt Abschnitte, Hilfen und Lücke auf stderr. `engine/tests/app/test_route_files.cpp` liest alle Dateien unter `tests/playthrough/` (auch in der CI, der Ordner kommt aus dem Pfad der Datei oder `RESTTA_PLAYTHROUGH`), scheitert bei leerem Ordner und prüft jede Datei einzeln, alle zusammen (mit und ohne Probe) und jeden Abschnitt als Einstieg.
+- **Kept states:** a green run (exit 0 or 20) that began at the first section keeps the save after each section it finished, in `<folder of the saves>/autopilot/seed-<N>/<SECTION>.plt` (`seed-clock` without a seed; `engine/app/route_states.{h,cpp}`). A red run keeps nothing, and neither does a run that itself entered in the middle.
+- **Entry:** the state of the section before is copied into its save slot and loaded through the main menu. Without that state the run ends at once with the path of the missing file: do a full run with the same seed first. A section behind `save off` cannot be entered. The entry counts as one help, because it is a shortcut.
+- **Save folder:** without `--settings` a route uses its own folder `autopilot/` in the user folder, so it never writes into the slots of the player.
+- **The part repeats the full run:** same seed, same course of every section. Two causes had to go: the game clock took differences of absolute times, whose rounding depended on how long the program had been running (now fixed steps, `FrameClock::begin_step`), and a running `waitfor` looked at the picture in a grid counted from the start of the waiting, while the fade before the first mission of a program run is 13 ticks longer than before later ones (now counted from the start of the mission, `DebugConsole::restart_watch`).
+- **No acceptance:** a part only answers "does the changed place work". The full run over the seeds still decides.
+
+**Trockenübersetzung ohne Spiel:** `RESTTA_ROUTE_DUMP=<Datei> build/Release/restta_tests.exe Trockenübersetzung` schreibt das übersetzte Skript (mit `RESTTA_PLAY_FROM`, `_TO`, `_PROBE_GAPS`) und nennt Abschnitte, Hilfen und Lücke auf stderr. `engine/tests/app/test_route_files.cpp` liest alle Dateien unter `tests/playthrough/` (auch in der CI, der Ordner kommt aus dem Pfad der Datei oder `RESTTA_PLAYTHROUGH`), scheitert bei leerem Ordner und prüft jede Datei einzeln, alle zusammen (mit und ohne Probe) und jeden Abschnitt als Einstieg.
 
 **Noch offen (Aufgabe 1):** Ausgabe von Figuren, Ausgängen und Rucksack bei einem Hänger (Handbuch 30; die Debug-Schnittstelle bricht bei Fehlern ab, ohne einen Haken dafür); die vorhandenen Skripte `c1m2-sieg.txt` usw. sind nicht umgestellt; Routen jenseits C1M2 fehlen (Aufgaben 8, 9, 11).
 
@@ -55,7 +61,7 @@ Handbuch 30: die Routen waren in anderen Projekten unbemerkt an einen Startwert 
 
 ```sh
 pwsh -File tools/autopilot.ps1 -Data <Spielordner> -Seeds 1..8                    # Standardlauf: Saaten 1 bis 8
-pwsh -File tools/autopilot.ps1 -Seeds 1,2,5 -From 02 -To 03 -Ticks 200000          # Teilstrecke (RESTTA_PLAY_FROM/_TO)
+pwsh -File tools/autopilot.ps1 -Seeds 1,2,5 -From 02 -To 03 -Ticks 200000          # Teilstrecke (-autopilot-from/-to)
 pwsh -File tools/autopilot.ps1 -Seeds 1..3 -DryRun                                # nur die Kommandozeilen zeigen
 uv run --no-project python -I tools/autopilot.py --exe build/Release/restta.exe --data <Spielordner> --seeds 1-8
 ```
