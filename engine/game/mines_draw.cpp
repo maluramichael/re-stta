@@ -29,8 +29,10 @@ struct Sprite {
 void draw_sprite(render::SceneSink& sink, vec3 p, const Sprite& s) {
     constexpr render::Argb kWhite = 0xffffffffu;
     const float r = s.size * 0.5f;
-    const float u = static_cast<float>(s.picture % kSheetColumns) * kPicture;
-    const float v = static_cast<float>(s.picture / kSheetColumns) * kPicture;
+    const int column = s.picture % kSheetColumns;
+    const int row = s.picture / kSheetColumns;
+    const float u = static_cast<float>(column) * kPicture;
+    const float v = static_cast<float>(row) * kPicture;
     const std::array<render::PolyVertex, 4> quad = {{
         {{p.x - r, p.y + r, p.z}, kWhite, u, v},
         {{p.x + r, p.y + r, p.z}, kWhite, u + kPicture, v},
