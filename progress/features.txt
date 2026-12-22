@@ -11,8 +11,8 @@
 # Nachbau (stta.exe mit Hooks), nicht gezählt: Funktionsabdeckung über tools/progress.py. Anzeige, Eingabe und Setup
 # des Nachbaus belegen die Fälle von re_tests (tests/tests.cpp, display_tests()): display_window_modes,
 # display_scale_table, display_alt_enter, display_borders, display_mouse_capture, display_mouse_roundtrip,
-# display_device_lost, display_input_edges, display_camera_speed, display_background, setup_ui_scale_pick,
-# setup_patchcore (docs/anzeige.md).
+# display_device_lost, display_input_edges, display_camera_speed, display_background
+# (docs/anzeige.md).
 
 Files | Game files found in any letter case across several roots | files: Suche ohne Groß-/Kleinschreibung, files: mehrere Wurzeln, files: normalize
 Files | INI files read like the Windows profile functions | data: Ini
@@ -210,7 +210,7 @@ Speed mode | Scripted runs and live debug channel | core: debug Runner, core: de
 Speed mode | Sweep through all missions | app: Durchlauf
 
 Launcher | Launcher with every setting and start switch | app: Launcher, app: der Parser der Engine liest jede Kommandozeile
-Launcher | Installer for the engine | -
+Launcher | Installer for the engine | app: Installer der Engine
 
 Platforms | Windows XP to 11 | -
 Platforms | Linux and macOS through SDL2 | -
