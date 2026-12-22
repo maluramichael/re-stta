@@ -441,7 +441,7 @@ bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, 
            (tick - feed.since) % static_cast<uint64_t>(feed.every) == 0;
 }
 
-debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) {
+debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) const {
     using State = debug::Runner::State;
     if (!per_tick_) {
         // Je Bild wie bisher: alles auf einmal an den Abarbeiter.
