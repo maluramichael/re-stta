@@ -6,6 +6,7 @@
 
 #include "core/log.h"
 #include "platform/gl.h"
+#include "re/background.h"
 #include "re/sdl/audio_output.h"
 #include "re/sdl/window.h"
 
@@ -188,11 +189,14 @@ uint32_t next_utf8(const char*& p) {
     return cp;
 }
 
+constexpr const char* kBackgroundEnv = "RESTTA_BACKGROUND";
 bool g_sdl_video = false;
 
-// Videoteil von SDL einmal starten (Fenster und Modusliste brauchen ihn).
-bool init_video() {
+// Starts the video part of SDL once (window and mode list need it). background: macOS registers the process without a
+// Dock icon and never brings it to the front; SDL reads the hint only at the first video init.
+bool init_video(bool background) {
     if (g_sdl_video) return true;
+    if (background) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
         log::error("SDL_Init(VIDEO): %s", SDL_GetError());
         return false;
@@ -263,15 +267,17 @@ bool Window::open(const WindowConfig& config) {
     w = Impl{};
     w.config = config;
     w.cursor_mode = mode;
-    if (!init_video()) return false;
+    // Background run: never shown. The showcase (placed) also takes no focus, but is there to be seen.
+    const bool background =
+        re::background_mode(kBackgroundEnv) || !config.visible || (!config.activate && !config.placed);
+    if (!init_video(background)) return false;
     // OpenGL 2.1 (Kompatibilität); macOS liefert ohne Core-Profil genau den Legacy-Kontext 2.1.
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    // Kopflos (visible = false): nie zeigen.
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (config.visible ? SDL_WINDOW_SHOWN : SDL_WINDOW_HIDDEN);
+    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (background ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN);
     w.window = SDL_CreateWindow(config.title ? config.title : "", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 config.width, config.height, flags);
     if (!w.window) {
@@ -285,7 +291,7 @@ bool Window::open(const WindowConfig& config) {
         return false;
     }
     if (config.fullscreen) set_window_mode(WindowMode::Fullscreen);
-    if (config.visible && config.activate) SDL_RaiseWindow(w.window);
+    if (!background && config.activate) SDL_RaiseWindow(w.window);
     SDL_StartTextInput();
     // Rohbewegung braucht unter SDL keine Anmeldung: jedes SDL_MOUSEMOTION trägt xrel/yrel.
     log::info("Rohbewegung: bereit, SDL_MOUSEMOTION xrel/yrel");
@@ -535,7 +541,7 @@ CursorMode Window::cursor_mode() const {
 // Windows (SDL meldet für XRGB8888 nur 24 belegte Bits).
 std::vector<DisplayMode> display_modes() {
     std::vector<DisplayMode> out;
-    if (!init_video()) return out;
+    if (!init_video(re::background_mode(kBackgroundEnv))) return out;
     const int n = SDL_GetNumDisplayModes(0);
     if (n < 0) {
         log::warn("SDL_GetNumDisplayModes: %s", SDL_GetError());
@@ -564,7 +570,7 @@ void* gl_proc(const char* name) {
 }
 
 int fitting_scale(int src_w, int src_h) {
-    return re::sdl::Window::fitting_scale(src_w, src_h, "RESTTA_BACKGROUND");
+    return re::sdl::Window::fitting_scale(src_w, src_h, kBackgroundEnv);
 }
 
 // ---------------------------------------------------------------- Ton
@@ -593,8 +599,7 @@ bool AudioDevice::open(const AudioSpec& wanted, AudioCallback callback) {
     // Hören tut nur das Gerät; die Engine stellt den Rückruf im Hintergrundmodus selbst stumm.
     a.output = std::make_unique<re::sdl::AudioOutput>(
         static_cast<uint32_t>(wanted.rate),
-        [cb = std::move(callback)](int16_t* out, size_t frames) { cb(out, static_cast<int>(frames)); },
-        "RESTTA_BACKGROUND");
+        [cb = std::move(callback)](int16_t* out, size_t frames) { cb(out, static_cast<int>(frames)); }, kBackgroundEnv);
     a.spec.rate = wanted.rate;
     a.spec.channels = 2;
     a.spec.buffer_frames = 1024;

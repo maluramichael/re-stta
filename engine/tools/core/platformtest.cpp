@@ -688,6 +688,7 @@ int restta_main(int argc, char** argv) {
     rlog::info("restta_platformtest: %d Bilder%s%s", opt.frames, opt.background ? ", Hintergrund" : "",
                opt.capture ? ", mit Captured" : "");
 
+    if (opt.background) pf::set_env("RESTTA_BACKGROUND", "1");  // before the mode list starts SDL (Dock icon on macOS)
     check(check_modes(), "Bildschirmmodi sortiert und ohne doppelte");
     check(cursor_phases(opt), "Rohbewegung angemeldet, Cursormodi wie gesetzt");
 #ifdef _WIN32
