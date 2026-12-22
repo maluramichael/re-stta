@@ -275,7 +275,7 @@ static void test_virtual_store(const wchar_t* game, const wchar_t* vs_root) {
 /* Zwei Installationen, ein Eintrag unter "Apps" (eigener Testschlüssel): Die Deinstallation löscht die Verknüpfung
    nur, wenn sie zum Ordner im Eintrag gehört (RST-5265) */
 static void register_at(const wchar_t* key, const wchar_t* game, const wchar_t* lnk) {
-    HKEY k;
+    HKEY k = NULL;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, key, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, NULL) != ERROR_SUCCESS) {
         check(0, "Testschlüssel anlegen");
         return;

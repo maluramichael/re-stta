@@ -175,7 +175,7 @@ static void remove_empty_dirs(const wchar_t* path, int stop_len) {
 /* Gehört der Eintrag unter "Apps" zum Setup dieses Spielordners? */
 static int is_install_location(HKEY k, const wchar_t* game) {
     wchar_t loc[MAX_PATH];
-    DWORD size = sizeof loc, type;
+    DWORD size = sizeof loc, type = 0;
     return RegQueryValueExW(k, L"InstallLocation", NULL, &type, (BYTE*)loc, &size) == ERROR_SUCCESS && type == REG_SZ &&
            size < sizeof loc && (loc[size / sizeof(wchar_t)] = 0, !lstrcmpiW(loc, game));
 }
