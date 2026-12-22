@@ -19,10 +19,12 @@ Then summarise the finding with its address in `docs/` here. Comments in the Ghi
 
 | Program | Functions | Named |
 |---|---:|---:|
-| `starshiptroopers.exe` | 3956 | 3940 |
-| `d3d.dll` | 662 | 597 |
+| `starshiptroopers.exe` | 3956 | 3942 |
+| `d3d.dll` | 662 | 660 |
 
-Named includes library functions recognised by Ghidra. A hex suffix (`sub_401700`, `fn_444590`) means the purpose is still open. 14 structures are declared in `types/`, each size checked against `static_assert` in `src/re/game` where there is one.
+Named includes library functions recognised by Ghidra. The 16 without a name are not functions: padding, data and fragments that the analysis took for code (their comment says so). Since RST-5711 no placeholder (`sub_401700`, `fn_444590`) and no message handler with only a class number (`entry_8c_message_440190`) is left there. Code and docs in this repository still use many of the old names: look them up by address, `find 0x00440190` shows the current name (`brain_message_440190`) with its evidence.
+
+14 structures are declared in `types/`, each size checked against `static_assert` in `src/re/game` where there is one.
 
 ## The older local project
 
