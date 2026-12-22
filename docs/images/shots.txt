@@ -1,10 +1,11 @@
 # Galerie im README (tools/shots.ps1, Handbuch 21).
-# name | Bildunterschrift (englisch) | Argumente von restta (Skripte aus tools/restta-scripts)
+# name | Bildunterschrift (englisch) | Argumente von restta (Skripte aus tools/restta-scripts);
+# "launcher ..." nimmt statt dessen den Dialog von restta-launcher auf.
 # Keine Textseiten des Spiels (Besprechungen, Nachbesprechungen): im öffentlichen Repo stehen Spieltexte nur als kurze
 # Belege.
-main-menu | Main menu | nomovies --script galerie-hauptmenue.txt
-firefight | Firefight at a bughole in the first campaign mission | --mission C1M2 --script galerie-gefecht.txt
-training  | Training: the camera flies in while the instructor talks | --mission C1M1A --shot-tick 450 --ticks 451
-landing   | Campaign: the dropship unloads the strike team | --mission C1M2 --shot-tick 600 --ticks 601
+firefight | Squad firefight at a bughole, first campaign mission | --mission C1M2 --script galerie-gefecht.txt --seed 5
+chapter2  | Chapter 2: the dropship flies in over the hydro plant | --mission C2M4 --shot-tick 900 --ticks 901
+chapter3  | Chapter 3: the strike team on the snow | --mission C3M2 --shot-tick 900 --ticks 901
 radio     | Strike team in formation with talking head and objective | --mission C1M2 --shot-tick 1200 --ticks 1201
-selection | HUD with the whole strike team selected | --mission C1M2 --script galerie-auswahl.txt
+main-menu | Main menu | nomovies --script galerie-hauptmenue.txt
+launcher  | Launcher with the Mods tab | launcher --mods mods -select Mods

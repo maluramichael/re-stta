@@ -15,12 +15,12 @@ $ErrorActionPreference = "Stop"
 # Projekt
 $Exe = "restta.exe"                        # in build/Release
 $BackgroundEnv = "RESTTA_BACKGROUND"       # Hintergrundmodus (Handbuch 18)
-$Fixed = @("--headless", "--nosound", "--seed", "1")  # gilt für jede Aufnahme
-# 640x480 wie das Original: Bei größerer Spielfläche bleibt das Fenster bisher 640x480 und die Schrift des HUD wird
-# beim Verkleinern zerstört.
+$Launcher = "restta-launcher.exe"          # Argumente "launcher ..." in shots.txt
+$Fixed = @("--headless", "--nosound", "--seed", "1", "--res", "1920x1080")  # gilt für jede Aufnahme
+# Die Spielfläche kommt aus --res, das (unsichtbare) Fenster bleibt 640x480.
 $Settings = "[Display]`nWidth=640`nHeight=480`nFullscreen=0`n"
 $Limit = 300                               # Sekunden je Aufnahme
-$Width = 1024                              # Breite der JPEGs im Repo
+$Width = 1280                              # Breite der JPEGs im Repo
 
 $repo = Split-Path -Parent $PSScriptRoot
 $images = Join-Path $repo "docs/images"
@@ -80,8 +80,20 @@ foreach ($s in $shots) {
 	New-Item -ItemType Directory -Force $work | Out-Null
 	$ini = Join-Path $work "restta.ini"
 	[System.IO.File]::WriteAllText($ini, $Settings)
-	$argv = @("--data", $Data, "--settings", $ini) + $Fixed + $s.Args
+	# Lua-Beispielmod für "--mods mods".
+	New-Item -ItemType Directory -Force (Join-Path $work "mods") | Out-Null
+	Copy-Item -Recurse -Force (Join-Path $repo "docs/examples/health-bars") (Join-Path $work "mods")
+	[System.IO.File]::WriteAllText((Join-Path $work "mods/load_order.txt"), "health-bars`n")
 	$png = Join-Path $work "bild.png"
+	$program = $engine
+	if ($s.Args[0] -eq "launcher") {
+		# Nur relative Pfade: der Dialog zeigt sie an, und lokale Pfade gehören nicht ins Bild.
+		$program = Join-Path (Split-Path -Parent $engine) $Launcher
+		New-Item -ItemType Directory -Force (Join-Path $work "Starship Troopers") | Out-Null
+		$argv = @("--data", "Starship Troopers", "--settings", "Starship Troopers/restta.ini") + @($s.Args | Select-Object -Skip 1) + @("-shot", $png, "-quit")
+	} else {
+		$argv = @("--data", $Data, "--settings", $ini) + $Fixed + $s.Args
+	}
 	for ($i = 0; $i -lt $argv.Count - 1; $i++) {
 		if ($argv[$i] -eq "--script") {
 			# Kopie im Arbeitsordner: relative Pfade eines Skripts gelten ab seinem Ordner.
@@ -95,7 +107,7 @@ foreach ($s in $shots) {
 		}
 	}
 	$quoted = $argv | ForEach-Object { if ($_ -match "\s") { "`"$_`"" } else { $_ } }
-	$p = Start-Process -FilePath $engine -ArgumentList $quoted -WorkingDirectory $work -PassThru
+	$p = Start-Process -FilePath $program -ArgumentList $quoted -WorkingDirectory $work -PassThru
 	$null = $p.Handle  # sonst bleibt ExitCode leer
 	if (-not $p.WaitForExit($Limit * 1000)) { $p.Kill(); $p.WaitForExit(); Write-Host "$($s.Name): Zeitgrenze" }
 	if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) {
