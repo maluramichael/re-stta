@@ -1,0 +1,35 @@
+# Platforms of the engine
+
+State 2026-12-22 (#5471). `restta` is one code base: Win32 (`engine/platform/win32*.cpp`) on Windows, SDL2
+(`engine/platform/sdl2.cpp`, `posix*.cpp`) on Linux and macOS, OpenGL 2.1 everywhere.
+
+| Platform | State | Proof |
+|---|---|---|
+| Windows 11, no `DDraw.dll` needed | proven | `platform: Windows window reaches mission C1M1A`; `restta_platformtest --background` (window, borderless, full screen, Alt+Enter, mouse capture, never takes focus) |
+| Linux (Ubuntu 24.04 under WSL, Mesa llvmpipe, Xvfb) | proven, not on real hardware, not heard | `platform: Linux window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background` |
+| macOS (Apple Silicon) | builds and ran on 2026-12-15, platform case not recorded yet | [macos.md](macos.md) |
+| Windows XP | open (card RST-3948) | `tools/xp_check.py` only shows that the engine, the launcher and the setup can load under XP SP3; no run on XP hardware |
+
+## Linux: build and run
+
+```sh
+sudo apt install cmake ninja-build g++ libsdl2-dev libgl-dev xvfb
+cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-linux
+RESTTA_DATA=<game folder> xvfb-run -a build-linux/restta_tests      # without xvfb-run the window case needs a display
+build-linux/restta --data <game folder>
+```
+
+- Xvfb has no vsync. Scripts count frames in `waitfor`, so set `MaxFps=60` under `[Display]` in the settings file of
+  a script run, else long walks time out.
+- The warnings-as-errors switch is MSVC only; GCC still reports several hundred `-Wmissing-field-initializers`.
+
+## Recording a platform
+
+`progress/engine-results.json` holds the Windows run. A run on another system adds only its `platform: ` cases:
+
+```sh
+uv run --no-project python -I tools/engine_progress.py --record --platform linux --results build-linux/test-results.json
+```
+
+`macos` works the same way and writes `progress/engine-results-macos.json`.
