@@ -1,0 +1,87 @@
+# C1M6 "Royalty I": march to Whiskey Outpost, fetch Colonel Owen, hold the outpost, everybody aboard, debriefing, up
+# to the overview before C1M7. Format and verbs: engine/app/route.h. Starts in the overview before C1M6 (end of
+# 05_c1m5). Helps: none. Where the points and waits come from: docs/autopilot/kapitel-1.md 18. Catching a Chariot is optional
+# (state 5 of the script goes on without it) and left out.
+step C1M6 briefing
+# Auto pick hands out the required capture gun.
+click c5
+waitfor ui AutoSelect 600
+wait 30
+click AutoSelect
+waitfor ui LaunchTeam 60
+click LaunchTeam
+step C1M6 march north
+# The landing holds the input for about 840 ticks and shows no text at its end.
+wait 1100
+select team
+behaviour aggressive
+move 231.7,1116.5
+waitfor text "Capture Chariot" 3000
+wait 60
+# Two rallying points: a platoon that marches through is 100 m long at the bug holes and loses up to four soldiers.
+select team
+move 160,461.5
+wait 2700
+step C1M6 march south
+select team
+move 621,111
+wait 2700
+select team
+move 645,1089.8
+waitfor text "Find Colonel Owen" 12000
+# The stragglers catch up.
+wait 1500
+step C1M6 Colonel Owen
+select team
+move 540.15,1133.1
+waitfor text "Take Colonel Owen" 6000
+# The scene with Owen holds the input. Afterwards he belongs to the platoon.
+wait 700
+# Ammunition from the depot at (518.5,1180.2), else the rifles are empty before the boat comes. It reaches 9 m, the
+# second point brings the rear half of the column past it.
+select team
+move 518.5,1180.2 0
+wait 500
+select team
+move 511,1193 0
+wait 250
+# Through the gate at (645,1089.8) into the outpost: the script waits for Owen himself to cross the gate, and he walks
+# last. A platoon that stops at the gate blocks him.
+select team
+move 632.6,1140
+wait 1600
+step C1M6 hold the outpost
+# Inside the walls, but out of the landing zone: the boat only comes while the zone is empty.
+select team
+move 640,1108
+waitfor text "Await Retrieval Boat" 9000
+wait 1200
+step C1M6 board the dropship
+# Whoever is pushed aside at the ramp stands still, so the order is repeated. The mission ends about 1000 ticks after
+# the last one is aboard, no order may come later than that.
+select team
+move 632.6,1140 0
+wait 200
+select team
+move 632.6,1140 0
+wait 200
+select team
+move 632.6,1140 0
+wait 200
+select team
+move 632.6,1140 0
+wait 200
+select team
+move 632.6,1140 0
+wait 200
+expect log "Einsatz beendet: C1M6, gewonnen" 3000
+step C1M6 debriefing
+wait 600
+key Space
+wait 300
+key Space
+waitfor ui ExitDebrief 1800
+wait 30
+click ExitDebrief
+waitfor ui c5 600
+wait 30

@@ -1,0 +1,136 @@
+# C1M5 "Restore Hope": Fort Joe Smith, the engineers, the family, catch a Hopper with the capture gun, call retrieval,
+# everybody aboard, debriefing, up to the overview before C1M6. Format and verbs: engine/app/route.h. Starts in the
+# overview before C1M5 (end of 04_c1m4). Helps: none. Where the points and waits come from: docs/autopilot/kapitel-1.md 17.
+step C1M5 briefing
+# Auto pick hands out the required capture gun, the lieutenant carries it.
+click c5
+waitfor ui AutoSelect 600
+wait 30
+click AutoSelect
+waitfor ui LaunchTeam 60
+click LaunchTeam
+step C1M5 fort
+# The objective line is there during the landing, orders count about 1000 ticks later.
+waitfor text "Locate Fort Joe Smith" 3000
+wait 1000
+select team
+behaviour aggressive
+# Rallying points: without them the lieutenant runs ahead and reaches the fort alone.
+move 640,180
+wait 2100
+move 410,164
+wait 2100
+move 232,178
+wait 1700
+move 199.5,308.8
+waitfor text "Follow Beacon Signal" 6000
+wait 900
+step C1M5 engineers
+select team
+move 450,597
+wait 3600
+select team
+move 213.5,810.4
+waitfor text "Rescue family" 4000
+step C1M5 family
+# The scene with the engineers holds the input. Then north around the tanker hole at (332,795).
+wait 2600
+select team
+move 235,721
+wait 1000
+move 281,684
+wait 500
+move 378,690
+wait 1700
+move 492.4,740.6
+waitfor text "Capture Hopper" 4000
+step C1M5 depot
+# East around the family: whoever starts between the civilians and the engineers gets stuck there.
+wait 400
+select team
+move 504,762
+wait 250
+move 378,690
+wait 900
+move 325,485
+wait 1500
+step C1M5 capture
+# Three Hoppers sit on the plateau at (192,484). From (260,502) the lieutenant has a free line of fire, 70 m away.
+key KpMinus
+key KpMinus
+key KpMinus
+move 260,502
+wait 600
+select leader
+drag 400,200 204,165 right 10
+wait 10
+# First round: a net on each. The gun needs 5 s between two shots.
+click world:191.4,484,45.5 right
+wait 170
+click world:192.6,482.6,45 right
+wait 170
+click world:189.8,484.5,46 right
+wait 170
+# Second and third round: a click on a captured bug calls the capture ship.
+click world:191.4,484,45.5 right
+wait 15
+click world:192.6,482.6,45 right
+wait 15
+click world:189.8,484.5,46 right
+wait 15
+click world:191.4,484,45.5 right
+wait 15
+click world:192.6,482.6,45 right
+wait 15
+click world:189.8,484.5,46 right
+wait 15
+select team
+move 325,485
+waitfor text "Go to Retrieval Zone" 1800
+step C1M5 retrieval
+# Ammunition at the depot, then the rifles first. Normal behaviour: an aggressive soldier stops at every bug.
+select team
+move 325,485 0
+wait 300
+behaviour normal
+select rifles
+move 764,478 5
+wait 150
+select leader
+move 764,478 5
+wait 60
+select special
+move 764,478 5
+wait 3000
+select leader
+waitfor ui command_14 5400
+click command_14
+# The boat only lands while the zone is empty.
+wait 1500
+step C1M5 board the dropship
+select team
+move 788.5,487.7 0
+wait 120
+select team
+move 788.5,487.7 0
+wait 120
+select team
+move 788.5,487.7 0
+wait 120
+select team
+move 788.5,487.7 0
+wait 120
+select team
+move 788.5,487.7 0
+wait 120
+expect log "Einsatz beendet: C1M5, gewonnen" 3000
+step C1M5 debriefing
+wait 600
+key Space
+wait 300
+key Space
+waitfor ui ExitDebrief 1800
+wait 30
+click ExitDebrief
+waitfor ui c5 600
+wait 30

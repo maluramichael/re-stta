@@ -1,4 +1,4 @@
-# Autopilot "vom Start bis zum Ende": Routen für Kapitel 1 (Abschnitt 16)
+# Autopilot "vom Start bis zum Ende": Routen für Kapitel 1 (Abschnitte 16 bis 18)
 
 Teil von [docs/autopilot.md](../autopilot.md). Format und Verben: Abschnitt 9 in [umsetzung.md](umsetzung.md).
 
@@ -35,3 +35,32 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 ### Pre-Push
 
 `.githooks/pre-push` baut `restta` und fährt `tools/autopilot.ps1 -Seeds 1` über alle Routen, wenn ein Spielordner da ist (`RESTTA_DATA`, sonst die Vorgabe von `tools/check.ps1`). Ein grüner Lauf wird in `.local/autopilot-passed.txt` gemerkt, spätere reine Doku-Änderungen laufen nicht neu.
+
+## 17. C1M5 without information helps (RST-5641)
+
+`tests/playthrough/05_c1m5.route` plays from the overview before C1M5 to the one before C1M6. Measured on 2026-12-22 (macOS, release build, headless): **13 of 13 seeds** in the full run from the program start, and 39 of 39 runs of the section alone (13 seeds, each with 0, 7 and 19 extra ticks before the first order). In 30 of the 39 nobody died, never more than two.
+
+- **Equipment:** `AutoSelect` hands out the capture gun and gives it to the lieutenant. It is his only weapon, no weapon switch is needed.
+- **Rallying points:** without waits on the way the lieutenant runs ahead and reaches the fort alone. The route stops at (640,180), (410,164) and (232,178).
+- **Detour:** the straight way from the engineers to the family passes the tanker hole at (332,795) and costs half the platoon. The way over (235,721), (281,684) and (378,690) costs nobody.
+- **Locked input:** after "Rescue family" (about 2600 ticks) and "Capture Hopper" (about 260 ticks) a scene holds the input and orders are lost. No visible sign shows the end, hence fixed waits.
+- **Way out of the family scene:** soldiers get stuck between the civilians and the engineers at about (495,752). The waypoint (504,762) leads around them.
+
+**Catching the Hopper.** Three Hoppers sit still on a plateau at about (191.4,484), height 45, until somebody disturbs them. The gun reaches 80 m but needs a free line of fire over the edge. Of twelve places tried only (258,505) and (262,500) hit all three in each of four seeds; the route stands at (260,502). Three right clicks throw a net each (5 s between two shots), further right clicks on a captured bug call the capture ship. A click that misses the bugs is a move order and sends the lieutenant towards the plateau, so the route clicks two short rounds and then orders everybody back at once.
+
+**Retrieval:** ammunition at the depot (325,485), march in formation 5 with normal behaviour, call with `command_14` from (764,478), wait outside until the boat is down, five boarding orders.
+
+## 18. C1M6 without information helps (RST-5641)
+
+`tests/playthrough/06_c1m6.route` plays on to the overview before C1M7. Measured like section 17: **13 of 13 seeds** in the full run, 39 of 39 runs of the section alone, nobody lost in 37 of them. The route does not catch a Chariot, the mission does not need it.
+
+- **Landing:** the input is locked for about 840 ticks, "Capture Chariot" only appears at the first node (231.7,1116.5).
+- **March:** one order to the outpost stretches the platoon over 100 m and costs up to four soldiers at the bug holes around (700,170). With rallying points at (160,461.5) and (621,111) all twelve arrive.
+- **Ammunition:** the rifles fire at the bug holes all the time and up to eight are empty during the 165 s in the outpost. Without a refill the lieutenant died in 2 of 13 full runs. The depot at (518.5,1180.2) reaches about 9 m, a column is 15 m long: a second point behind it, (511,1193), brings the rear half past it.
+- **Owen at the gate:** the script waits until Owen himself crosses (645,1089.8). He walks last, and a platoon that stops there blocks him, so the mission stands still. The route marches on to (632.6,1140), then everybody crosses the gate.
+- **Holding:** at (640,1108), inside the walls and outside the landing zone. In front of the gate the platoon lost up to six soldiers, inside hardly anyone.
+- **Boarding:** five orders 200 ticks apart. Three are too few for twelve or more soldiers. The mission ends about 1000 ticks after the last one is aboard, and then `select` no longer exists.
+
+### Lesson: 13 green seeds are one sample
+
+The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of 13 full runs. Shifting the start by a few ticks gives new samples at no cost and showed the weak spot at once.
