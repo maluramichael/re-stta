@@ -48,9 +48,7 @@
 // Schalter gibt es sie nicht (keine Kosten, kein anderes Verhalten).
 //   --script DATEI    Befehle Zeile für Zeile (# Kommentar), abgearbeitet nach und nach je gezeichnetem Bild; ein
 //                     Fehler oder eine Zeitüberschreitung beendet die Engine mit Exit-Code ungleich 0
-//   -autopilot-from ABSCHNITT, -autopilot-to ABSCHNITT  Teilstrecke einer Route (--script tests/playthrough), Werte wie
-//                     "04", "04_c1m4" oder "c1m4"; der Einstieg nimmt den Stand des letzten grünen Laufs
-//                     (app/route_states.h). Auch mit "--".
+//   -autopilot-from SECTION, -autopilot-to SECTION  part of a route, also with "--" (app/route_states.h)
 //   --debug-dir ORDNER  Live-Kanal: je Bild ORDNER/cmd.txt lesen und löschen, Antwort nach ORDNER/out.txt (beides
 //                     über eine .tmp-Datei und Umbenennen); Client tools/restta_dbg.py
 //

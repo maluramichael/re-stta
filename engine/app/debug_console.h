@@ -192,7 +192,7 @@ private:
     void poll_live();
     void publish_response();
     // picture: gerade ist ein Bild dieses Ticks gezeichnet worden (nur im Speed-Modus von Bedeutung).
-    debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture);
+    debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) const;
     void step_script(bool picture);
     void step_live(bool picture);
     bool needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) const;
