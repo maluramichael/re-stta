@@ -181,6 +181,45 @@ std::vector<UnitId> squad(Fixture& f, vec3 origin, TypeId weapon) {
     return ids;
 }
 
+// Waffen der Bugs (Werte wie st_db_attr.txt) und die Explosion des Cherrybombers.
+AttrTable bug_attr() {
+    AttrTable t = make_attr();
+    row(t, 26).flags = kFlagArachnid;
+    // Träger: Cherrybomber 17, Consort 18, Larve 20, Brain Bug 13.
+    struct BugWeapon {
+        TypeId bug, weapon;
+        float hp, range, spd;
+    };
+    const BugWeapon weapons[] = {
+        {17, 152, -5, 10, 0}, {18, 154, -10, 20, 0}, {20, 163, -2.5f, 15, 5}, {13, 182, -10, 50, 0.1f}};
+    for (const BugWeapon& w : weapons) {
+        AttrRecord& bug = row(t, w.bug);
+        bug.flags = kFlagArachnid;
+        bug.stats.range = 80;
+        bug.links = {w.weapon};
+        AttrRecord& r = row(t, w.weapon);
+        r.flags = kFlagWeapon;
+        r.stats.hp = w.hp;
+        r.stats.range = w.range;
+        r.stats.spd = w.spd;
+    }
+    AttrRecord& burst = row(t, 151);  // Explosion des Cherrybombers
+    burst.flags = kFlagWeapon;
+    burst.stats.hp = -40;
+    burst.stats.range = 12;
+    burst.stats.spd = 1;
+    return t;
+}
+
+// Bug an der Stelle 0 mit seiner Waffe und dem Auftrag, target anzugreifen.
+UnitId add_attacker(Fixture& f, TypeId type, UnitId target) {
+    const UnitId id = f.add(type, UnitKind::Bug, Side::Computer, {0, 0, 0});
+    CHECK_EQ(f.weapons.equip(f.at(id)), 1);
+    f.at(id).order.kind = OrderKind::Attack;
+    f.at(id).order.target = target;
+    return id;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- C1M1B: Geschosstyp an den Klappzielen
@@ -483,4 +522,81 @@ TEST("game: Wanzenloch bleibt nicht Ziel, wenn ein Bug näher kommt") {
     CHECK_EQ(f.at(s).target, hole);  // noch in der Haltezeit
     f.step(13);                      // 0,4 s sind 12 Ticks
     CHECK_EQ(f.at(s).target, bug);
+}
+
+TEST("game: Waffen Gaswolke des Cherrybombers bis RANGE mal 0,7 (#3858)") {
+    Fixture f(bug_attr());
+    const UnitId s = f.add(kSoldier, UnitKind::Soldier, Side::Human, {8, 0, 0}, 1000.0f);
+    const UnitId b = add_attacker(f, 17, s);
+    CHECK_NEAR(f.at(b).weapons[0].range, 7.0f, 1e-5f);
+    f.step(10);
+    CHECK_EQ(f.at(s).health, 1000.0f);
+    f.at(s).place({6, 0, 0}, 0.0f);
+    f.step(30);
+    CHECK_NEAR(f.at(s).health, 995.0f, 1e-2f);  // HP -5 je Sekunde
+}
+
+TEST("game: Waffen Blitz des Consorts springt auf Einheiten beider Parteien (#3858)") {
+    Fixture f(bug_attr());
+    const UnitId s = f.add(kSoldier, UnitKind::Soldier, Side::Human, {15, 0, 0}, 1000.0f);
+    const UnitId near = f.add(kSoldier, UnitKind::Soldier, Side::Human, {5, 4, 0}, 1000.0f);
+    const UnitId bug = f.add(26, UnitKind::Bug, Side::Computer, {6, -4, 0}, 1000.0f);
+    const UnitId far = f.add(kSoldier, UnitKind::Soldier, Side::Human, {10, 30, 0}, 1000.0f);
+    add_attacker(f, 18, s);
+    f.step(30);
+    for (const UnitId id : {s, near, bug}) CHECK_NEAR(f.at(id).health, 990.0f, 1e-2f);  // HP -10 je Sekunde
+    CHECK_EQ(f.at(far).health, 1000.0f);
+}
+
+TEST("game: Waffen Schleim der Larve trifft erst nach dem Flug (#3858)") {
+    Fixture f(bug_attr());
+    const UnitId s = f.add(kSoldier, UnitKind::Soldier, Side::Human, {10, 0, 0}, 1000.0f);
+    const UnitId b = add_attacker(f, 20, s);
+    f.step(28);  // Spucken bei 0,53 s, Flug 27 / 56 s: Treffer nach 1,02 s
+    CHECK_EQ(f.at(s).health, 1000.0f);
+    CHECK(f.weapons.halted(b));
+    f.step(6);
+    CHECK_NEAR(f.at(s).health, 999.5f, 1e-3f);  // HP -2.5 durch SPD 5
+}
+
+TEST("game: Waffen Psychokinese des Brain Bugs alle 10 s, auch durch Wände (#3858)") {
+    Fixture f(bug_attr());
+    f.weapons.set_ray_test([](const vec3&, const vec3&) { return std::optional<float>(1.0f); });
+    const UnitId s = f.add(kSoldier, UnitKind::Soldier, Side::Human, {30, 0, 0}, 1000.0f);
+    add_attacker(f, 13, s);
+    f.step(150);
+    CHECK_NEAR(f.at(s).health, 900.0f, 1e-3f);  // HP -10 durch SPD 0.1
+    f.step(160);
+    CHECK_NEAR(f.at(s).health, 800.0f, 1e-3f);
+}
+
+TEST("game: Waffen toter Cherrybomber explodiert drei von fünf Mal (#3858)") {
+    int bursts = 0;
+    constexpr int kRuns = 20;
+    for (int seed = 1; seed <= kRuns; ++seed) {
+        Fixture f(bug_attr());
+        f.rng.seed(static_cast<uint32_t>(seed));
+        const UnitId s = f.add(kSoldier, UnitKind::Soldier, Side::Human, {6, 0, 0}, 1000.0f);
+        const UnitId far = f.add(kSoldier, UnitKind::Soldier, Side::Human, {13, 0, 0}, 1000.0f);
+        const UnitId b = f.add(17, UnitKind::Bug, Side::Computer, {0, 0, 0});
+        f.at(b).state = UnitState::Dead;
+        GameEvent e;
+        e.kind = EventKind::UnitKilled;
+        e.unit = b;
+        e.a = 17;
+        f.events.begin_tick(1);
+        f.events.push(e);
+        f.step(30);
+        CHECK_EQ(f.at(s).health, 1000.0f);  // erst nach "attack2"
+        f.step(40);
+        CHECK_EQ(f.at(far).health, 1000.0f);
+        if (!f.at(b).has(UnitHidden)) {
+            CHECK_EQ(f.at(s).health, 1000.0f);
+            continue;
+        }
+        ++bursts;
+        CHECK_NEAR(f.at(s).health, 970.0f, 1e-2f);  // 40 * (1 - 0.5 / 12 * 6)
+    }
+    CHECK(bursts > 0);
+    CHECK(bursts < kRuns);
 }

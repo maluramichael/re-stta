@@ -730,7 +730,7 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
     for (const ShotVisual& v : visuals_) {
         if (time.tick < v.created_tick || time.tick >= v.created_tick + v.life_ticks) continue;
         const vec3 a = transform_point(m, v.from);
-        const vec3 b = transform_point(m, v.to);
+        const vec3 b = transform_point(m, v.to);  // bei Blast unbenutzt (to.x = Radius)
         switch (v.kind) {
             case ShotVisualKind::Beam:
                 strip(sink, a, b, kBeamWidth, kBeamColour, beam_tex);
@@ -744,6 +744,13 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
             case ShotVisualKind::Impact:
                 billboard(sink, a, kImpactSize, kImpactColour, render::kNoTexture);
                 break;
+            case ShotVisualKind::Blast: {
+                // Wächst bis zum Radius und verblasst.
+                const float t = static_cast<float>(time.tick - v.created_tick + 1) / static_cast<float>(v.life_ticks);
+                const render::Argb fade = static_cast<render::Argb>(220.0f * (1.0f - t)) << 24;
+                billboard(sink, a, v.to.x * (0.3f + 0.7f * t), fade | 0x00ff5020u, flash_tex);
+                break;
+            }
         }
     }
 }

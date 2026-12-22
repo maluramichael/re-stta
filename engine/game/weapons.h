@@ -220,6 +220,8 @@ private:
     WeaponRuntime make_runtime(units::TypeId weapon, bool harness) const;
     float sight_factor(const units::Unit& target) const;
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
+    // Tote Cherrybomber, deren Explosion fällig ist (kCherrybomberType).
+    void tick_bursts(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Nachschub an allen Munitionsdepots (unit_refill_in_range_46d0d0); Rückgabe: Zahl der nachgefüllten Magazine.
     int tick_ammo_dumps(units::UnitList& units);
     void on_sequence_message(units::UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick);
@@ -271,6 +273,11 @@ private:
     std::shared_ptr<units::UnitBodies> bodies_;
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;
+    struct Burst {
+        units::UnitId bomber = units::kNoUnit;
+        float left = 0.0f;  // s bis zum Ende von "attack2"
+    };
+    std::vector<Burst> bursts_;
     std::unordered_map<units::UnitId, float> dumps_;      // Munitionsdepot -> Rest des Vorrats (+0x36c)
     std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;

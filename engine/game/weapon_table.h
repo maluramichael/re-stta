@@ -7,6 +7,8 @@
 // (tests/game/test_weapons.cpp über test::ExeImage).
 #pragma once
 
+#include "game/weapon_bugs.h"
+
 #include <bit>
 #include <cstdint>
 #include <span>
@@ -31,6 +33,12 @@ enum class FireKind : uint8_t {
     Flame,    // Flammenwerfer (Klasse 0xa2, entry_a2_message_45f7a0, #3251): Dauerstrahl wie Beam, aber ohne Takt
               // (Argumente 10 und 11 von attack_check_flags_42d650 fest 1.0 und 0), und ein Fehlwurf (Ergebnis 0x80)
               // verbraucht nichts (nur Ergebnis 0 führt in den Zweig mit Munition und Flammenteilchen)
+    // Seit #3858 (Waffen der Bugs ohne Treffsicherheitswurf):
+    Spark,    // Blitz des Consorts (Klasse 0xaa, entry_aa_message_45cdd0): Dauerschaden, der auf Einheiten beider
+              // Parteien überspringt
+    Phlegm,   // Schleim der Larve (Klasse 0xa5, larval_phlegm_message_461110): in der Angriffsanimation gespuckt,
+              // trifft das Ziel erst nach dem Flug
+    Psychic,  // Psychokinese des Brain Bugs (Klasse 0xdb, entry_db_on_message_466ef0): Schaden direkt am Ziel
 };
 
 // Abklingzeit der Klasse: Wert, mit dem attack_check_flags_42d650 die Zeit seit dem letzten Schuss vergleicht.
