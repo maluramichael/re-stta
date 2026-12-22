@@ -153,7 +153,7 @@ focus, for test runs on a machine in use.
 
 The headers shared by all reconstruction projects (integer scaling, background mode, memory limit for tests, menu)
 come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
-Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest`; changes belong into anvil.
+Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to <tag>`; changes belong into anvil.
 
 ## Build and test
 

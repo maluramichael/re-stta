@@ -205,3 +205,15 @@ TEST("app: internes Menü hat einen Reiter Language und löscht Stände erst nac
     m.on_key(Key::Enter);
     CHECK_EQ(removed.size(), 1u);
 }
+
+TEST("app: internes Menü lässt Werte stehen, die es nicht darstellen kann") {
+    Settings base;
+    base.options.unknown_38 = 4000000000U;  // über der Zahlenzeile (int), die Datei kann es tragen
+    InternalMenu m(base, kUser);
+    m.on_key(Key::F10);
+    REQUIRE(go_to_row(m, menu::Kind::Toggle));
+    m.on_key(Key::Right);
+    const auto next = m.take_changes(base);
+    REQUIRE(next.has_value());
+    CHECK_EQ(next->options.unknown_38, 4000000000U);
+}

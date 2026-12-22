@@ -55,7 +55,7 @@ Still needs Windows: setup and installer, the launcher, the rebuild in `src/` (`
 ## Plattformschicht
 
 - Fenster, GL-Kontext, Eingabe: `engine/platform/sdl2.cpp` (SDL2 über Homebrew `sdl2`, das ist `sdl2-compat` auf SDL3). OpenGL 2.1 / GLSL 1.20 über Apples Metal-GL (`2.1 Metal - 90.5`, Apple M5 Max).
-- Ton: `re::sdl::AudioOutput` aus `anvil::sdl` (anvil v0.1.0, `ANVIL_SDL` in `cmake/anvil.cmake` außerhalb von Windows). Stereo ohne SDL-Umwandlung; ohne Gerät oder mit `RESTTA_BACKGROUND` rendert ein Thread stumm im Takt der Uhr weiter. Für stumme Testläufe zusätzlich `SDL_AUDIODRIVER=dummy`.
+- Ton: `re::sdl::AudioOutput` aus `anvil::sdl` (`ANVIL_SDL` in `cmake/anvil.cmake` außerhalb von Windows). Stereo ohne SDL-Umwandlung; ohne Gerät oder mit `RESTTA_BACKGROUND` rendert ein Thread stumm im Takt der Uhr weiter. Für stumme Testläufe zusätzlich `SDL_AUDIODRIVER=dummy`.
 - `anvil::sdl::Window` passt nicht zur Engine: Es zeigt ein fertiges ARGB-Bild über `SDL_Renderer`, die Engine zeichnet selbst mit OpenGL und braucht Rohbewegung, Anzeigemodi und Mausfang. Fenster und Eingabe bleiben darum in `sdl2.cpp`.
 
 ## Gefundene und behobene Fehler (Mac, libc++, Apple-GL)
