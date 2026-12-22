@@ -397,8 +397,8 @@ private:
     void press(int id, HudContext& ctx);
     void press_command(int bit, HudContext& ctx);
     void set_behaviour(int level, HudContext& ctx);
-    void select_slot(int slot, bool add, HudContext& ctx);
-    void select_group(int group, HudContext& ctx);
+    void select_slot(int slot, bool add, HudContext& ctx) const;
+    void select_group(int group, HudContext& ctx) const;
     void select_squad(int squad, bool add, HudContext& ctx);
     void store_squad(int squad, HudContext& ctx);
     void set_formation(int index, std::string_view how, HudContext& ctx);
