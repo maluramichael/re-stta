@@ -118,7 +118,7 @@ void pull(Launcher& l) {
         } else if (c.kind == LauncherControlKind::Choice) {
             const LRESULT at = SendMessageA(w, CB_GETCURSEL, 0, 0);
             // Bei Startschaltern ist der erste Eintrag "(not set)".
-            if (at != CB_ERR && !(c.option && at == 0)) {
+            if (at != CB_ERR && (!c.option || at != 0)) {
                 char text[64] = {};
                 if (SendMessageA(w, CB_GETLBTEXTLEN, static_cast<WPARAM>(at), 0) < static_cast<LRESULT>(sizeof text))
                     SendMessageA(w, CB_GETLBTEXT, static_cast<WPARAM>(at), reinterpret_cast<LPARAM>(text));

@@ -86,25 +86,25 @@ struct C1m6Timers {
 };
 
 struct C1m6Values {
-    float dialog_clear_seconds;  // 0x55c358 2.0: Dialog zu Ende, Bits 0x40000 und 0x80000 löschen
-    float owen_wait_seconds;     // 0x55c564 45: Zustand 0xf ohne Owen an SS3
-    float victory_seconds;       // 0x55c864 22: Zustand 0x13 bis zum Sieg
-    C1m6Timers timers;
-    int capture_weapon_a;     // 0xba ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0 (0x91a)
-    int capture_weapon_b;     // 0xbb ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_1
-    int capture_type;         // 0x10 ST_UNIT_TYPE_BUG_CHARIOT (0x91f mit diesem Typ)
-    int hopper_type;          // 0x13 ST_UNIT_TYPE_BUG_HOPPER (0x93b löscht)
-    int bughole_type;         // 0x22 ST_UNIT_TYPE_PE_BUGHOLE (collect_type_22_by_34e_4e3430, 0x93b)
-    int fortwall_type;        // 0x41 ST_UNIT_TYPE_PE_FORTWALL (Flags 0x600000)
-    int beacon_sound;         // 0x9e (Zustand 10, sound_play_slot_plain_4f4870)
-    int speech;               // 0x9f (Zustand 5, sound_play_dialogue_4f4c30)
-    int battle_music;         // Leveltabelle 0x596478 Eintrag 8 (C1M6) +0x74 (0x915)
-    int victory_music;        // 8 (sound_stream_close_then_play_8_4f2350, Zustand 0x12)
-    int objective_line;       // 0x2b3 (Create, locale_get_string)
-    int capture_failed_line;  // 0x2b9 (0x91a und Zustand 7)
-    int objective_base;       // 0x2b1 (c1m6_change_state_4e3580: locale_get_string_offset(0x2b1, Zustand))
-    vec3 beacon_position;     // 0x579e78 (Ton 0x9e)
-    vec3 marker_point;        // (166, 461, 0) im Code von Create (Kartenmarke +0x130)
+    float dialog_clear_seconds{};  // 0x55c358 2.0: Dialog zu Ende, Bits 0x40000 und 0x80000 löschen
+    float owen_wait_seconds{};     // 0x55c564 45: Zustand 0xf ohne Owen an SS3
+    float victory_seconds{};       // 0x55c864 22: Zustand 0x13 bis zum Sieg
+    C1m6Timers timers{};
+    int capture_weapon_a{};     // 0xba ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0 (0x91a)
+    int capture_weapon_b{};     // 0xbb ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_1
+    int capture_type{};         // 0x10 ST_UNIT_TYPE_BUG_CHARIOT (0x91f mit diesem Typ)
+    int hopper_type{};          // 0x13 ST_UNIT_TYPE_BUG_HOPPER (0x93b löscht)
+    int bughole_type{};         // 0x22 ST_UNIT_TYPE_PE_BUGHOLE (collect_type_22_by_34e_4e3430, 0x93b)
+    int fortwall_type{};        // 0x41 ST_UNIT_TYPE_PE_FORTWALL (Flags 0x600000)
+    int beacon_sound{};         // 0x9e (Zustand 10, sound_play_slot_plain_4f4870)
+    int speech{};               // 0x9f (Zustand 5, sound_play_dialogue_4f4c30)
+    int battle_music{};         // Leveltabelle 0x596478 Eintrag 8 (C1M6) +0x74 (0x915)
+    int victory_music{};        // 8 (sound_stream_close_then_play_8_4f2350, Zustand 0x12)
+    int objective_line{};       // 0x2b3 (Create, locale_get_string)
+    int capture_failed_line{};  // 0x2b9 (0x91a und Zustand 7)
+    int objective_base{};       // 0x2b1 (c1m6_change_state_4e3580: locale_get_string_offset(0x2b1, Zustand))
+    vec3 beacon_position;       // 0x579e78 (Ton 0x9e)
+    vec3 marker_point;          // (166, 461, 0) im Code von Create (Kartenmarke +0x130)
 };
 const C1m6Values& c1m6_values();
 

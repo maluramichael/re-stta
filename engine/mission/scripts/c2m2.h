@@ -48,23 +48,23 @@ enum C2m2Sequence : int {
 std::span<const ChapterSequence> c2m2_sequences();
 
 struct C2m2Values {
-    float repair_seconds;             // 10 (0x41200000)
-    float nuke_after;                 // 24 s nach REP4
-    float flash_after;                // 7 s nach SS1
-    float landed_seconds;             // 8 (Ende +0x14c = 1)
-    float lose_seconds;               // 5 (Ende 5)
-    float win_seconds;                // 4 (Ende 6)
-    float burn_damage;                // 1000 (0x219 an Einheit in FIREn)
-    int objective_base;               // 0x2dd
-    int derricks_line;                // 0x2e4 (Nachsatz "%d %s" 0x572150)
-    int failure_engineers;            // 0x2e5
-    int victory_music;                // 8
-    int sound_group;                  // 0x2000
-    int worker_type;                  // 0x72 ST_UNIT_TYPE_TERRAN_CIVILIAN3
-    int fire_sound;                   // 0xc2 (sechs Brandorte 0x571e80)
-    int repaired_sound;               // 0x192
-    int boat_sound;                   // 0x303
-    int battle_music;                 // Leveltabelle C2M2 +0x74
+    float repair_seconds{};           // 10 (0x41200000)
+    float nuke_after{};               // 24 s nach REP4
+    float flash_after{};              // 7 s nach SS1
+    float landed_seconds{};           // 8 (Ende +0x14c = 1)
+    float lose_seconds{};             // 5 (Ende 5)
+    float win_seconds{};              // 4 (Ende 6)
+    float burn_damage{};              // 1000 (0x219 an Einheit in FIREn)
+    int objective_base{};             // 0x2dd
+    int derricks_line{};              // 0x2e4 (Nachsatz "%d %s" 0x572150)
+    int failure_engineers{};          // 0x2e5
+    int victory_music{};              // 8
+    int sound_group{};                // 0x2000
+    int worker_type{};                // 0x72 ST_UNIT_TYPE_TERRAN_CIVILIAN3
+    int fire_sound{};                 // 0xc2 (sechs Brandorte 0x571e80)
+    int repaired_sound{};             // 0x192
+    int boat_sound{};                 // 0x303
+    int battle_music{};               // Leveltabelle C2M2 +0x74
     std::array<vec3, 6> fire_places;  // 0x571e80
 };
 const C2m2Values& c2m2_values();

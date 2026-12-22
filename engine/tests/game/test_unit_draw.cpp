@@ -173,7 +173,7 @@ void write_pdo_triangles(PdoWriter& w, const std::vector<NodeSpec>& specs, const
         if (!specs[j].triangle) continue;
         w.set(rec[j] + 0x64, static_cast<uint32_t>(w.here()));
         const float verts[3][2] = {{0, 0}, {1, 0}, {0, 1}};
-        for (auto& v : verts) {
+        for (const auto& v : verts) {
             w.f32(v[0]);
             w.f32(v[1]);
             w.f32(0.0f);
@@ -1632,7 +1632,7 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
                            std::string(no_model_reason_name(reason)));
     }
     for (const auto& [type, reason] : expected) {
-        if (!without.count(type))
+        if (!without.contains(type))
             test::fail(__FILE__, __LINE__,
                        std::string("erwartet ohne Modell, kommt nicht vor oder hat eins: ") +
                            std::string(type_table()[static_cast<size_t>(type)].name));

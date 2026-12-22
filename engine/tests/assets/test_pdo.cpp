@@ -108,7 +108,7 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
 
     w.set(l.node1 + 0x64, static_cast<uint32_t>(w.here()));
     const float verts[3][2] = {{0, 0}, {1, 0}, {0, 1}};
-    for (auto& v : verts) {
+    for (const auto& v : verts) {
         for (const float p : {v[0], v[1], 0.5f}) w.f32(p);
         for (const float p : {0.0f, 0.0f, 1.0f}) w.f32(p);
         w.u32(0x00ffffff);

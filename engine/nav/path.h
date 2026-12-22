@@ -118,7 +118,7 @@ private:
     void open_reinsert(uint32_t e);
     uint32_t open_pop();
     void finish(const NavMesh& mesh);
-    float track_h(const NavMesh& mesh, NodeIndex n, NodeIndex goal, PathResult& r) const;
+    static float track_h(const NavMesh& mesh, NodeIndex n, NodeIndex goal, PathResult& r);
 
     std::vector<uint32_t> marks_;     // Knoten +0x20
     std::vector<uint32_t> entry_of_;  // Knoten +0x24

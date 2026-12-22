@@ -150,7 +150,7 @@ public:
 
     // Abstand, bis zu dem die aktive Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
     // Waffe. Für die Bewegung beim Auftrag Attack.
-    float attack_range(const units::Unit& u) const;
+    static float attack_range(const units::Unit& u);
     // The last shot of the weapon in hand found no line of sight (bit 8 of attack_check_flags_42d650). With an attack
     // order the original then walks on to the target (cmd_target_step_4241d0 returns 3, case 1 of
     // unit_command_update_424f70 calls dispatch_by_mode64_429e90).
@@ -219,26 +219,26 @@ private:
     };
 
     PopTarget& pop(const units::Unit& u);
-    void set_raised(units::Unit& u, PopTarget& p, bool up, uint64_t tick);
+    static void set_raised(units::Unit& u, PopTarget& p, bool up, uint64_t tick);
     bool terran_near(const units::UnitList& units, const units::Unit& target) const;
     WeaponRuntime make_runtime(units::TypeId weapon, bool harness) const;
-    float sight_factor(const units::Unit& target) const;
+    static float sight_factor(const units::Unit& target);
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Tote Cherrybomber, deren Explosion fällig ist (kCherrybomberType).
     void tick_bursts(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Nachschub an allen Munitionsdepots (unit_refill_in_range_46d0d0); Rückgabe: Zahl der nachgefüllten Magazine.
     int tick_ammo_dumps(units::UnitList& units);
     void on_sequence_message(units::UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick);
-    void hold_captured(units::Unit& u, uint64_t tick);
-    units::TypeId active_weapon(const units::Unit& u) const;
+    static void hold_captured(units::Unit& u, uint64_t tick);
+    static units::TypeId active_weapon(const units::Unit& u);
     units::UnitId choose_target(units::UnitList& units, units::Unit& u, UnitSlots& s, int mode);
     // Ziel aus dem Auftrag Attack oder (Bugs) aus der KI; leer: freie Zielwahl.
     std::optional<units::UnitId> fixed_target(units::UnitList& units, units::Unit& u) const;
     void switch_weapon(units::Unit& u, int slot);
     // select_best_entry_42b8b0: erster Platz mit gewöhnlicher Waffe und Munition, sonst die Ersatzwaffe 0xb9; -1 ohne.
-    int best_ordinary_slot(const units::Unit& u, const UnitSlots& s) const;
+    static int best_ordinary_slot(const units::Unit& u, const UnitSlots& s);
     // list_select_next_423a40: nächster anderer Platz mit Munition (nicht 0xb9, 0xc0), sonst 0xb9; -1 ohne.
-    int next_loaded_slot(const units::Unit& u, const UnitSlots& s, int from) const;
+    static int next_loaded_slot(const units::Unit& u, const UnitSlots& s, int from);
     // Auswirkungen der Schadensmeldung und der leeren Waffe auf die Waffe in der Hand, vor der Zielwahl.
     void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
     // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
@@ -257,7 +257,7 @@ private:
     void engage(const Step& step, units::Unit& u, UnitSlots& s);
     void fire(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target, float dt,
               uint64_t tick);
-    vec3 muzzle_of(const units::Unit& u) const;
+    static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
     bool sight_blocked(const units::UnitList& units, const Sightline& line) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.

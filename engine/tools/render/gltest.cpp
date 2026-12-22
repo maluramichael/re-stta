@@ -174,13 +174,13 @@ struct Context {
     Checker* check = nullptr;
     int win_w = kWidth, win_h = kHeight;
 
-    void begin(int logical_w = kWidth, int logical_h = kHeight) {
+    void begin(int logical_w = kWidth, int logical_h = kHeight) const {
         gl->begin_frame(win_w, win_h, logical_w, logical_h);
         gl->clear(true, true, kBackground);
         gl->set_fog_colour(kDefaultFogColour);
         gl->bind_texture(0, false);
     }
-    void draw(const Mesh& m, const BlendState& st, bool cull = false) {
+    void draw(const Mesh& m, const BlendState& st, bool cull = false) const {
         gl->set_state(st, cull);
         gl->draw_triangles(m.v, m.i);
     }
@@ -189,7 +189,7 @@ struct Context {
         const ViewportRect vp = gl->viewport();
         return gl->read_pixel(vp.x + x, (win_h - vp.y - vp.height) + y);
     }
-    void expect(const char* what, int x, int y, Argb want) { check->colour(what, x, y, at(x, y), want); }
+    void expect(const char* what, int x, int y, Argb want) const { check->colour(what, x, y, at(x, y), want); }
 };
 
 // Je Mischart: links das Testrechteck allein (Farbe nach dem Mischen), rechts dasselbe mit einer grünen Probe

@@ -57,19 +57,19 @@ std::span<const C3m6Soldier> c3m6_soldiers();
 struct C3m6Values {
     std::array<vec3, 2> tanker_at;  // Sofortwerte in 0x4e5190
     std::array<vec3, 2> tanker_facing;
-    vec3 muster_at;        // (1058,2; 109,7; 58,2): Aufstellung "launch_v"
-    vec3 major_goal;       // (1087,8; 108,8; 58,2): der Major (erster Soldat) geht dorthin
-    int plasma_type;       // 0x15
-    int brain_type;        // 0xd
-    int tanker_type;       // 0x19
-    int drop_line;         // 0x36b
-    int base_line;         // 0x36c
-    int fail_line;         // 0x372
-    int timer_ms;          // 5000
-    float countdown;       // 0x44160000 600 s
-    int landing_music;     // 0x1c
-    int battle_music;      // 7
-    float wander_seconds;  // 0x55c344 5 s
+    vec3 muster_at;          // (1058,2; 109,7; 58,2): Aufstellung "launch_v"
+    vec3 major_goal;         // (1087,8; 108,8; 58,2): der Major (erster Soldat) geht dorthin
+    int plasma_type{};       // 0x15
+    int brain_type{};        // 0xd
+    int tanker_type{};       // 0x19
+    int drop_line{};         // 0x36b
+    int base_line{};         // 0x36c
+    int fail_line{};         // 0x372
+    int timer_ms{};          // 5000
+    float countdown{};       // 0x44160000 600 s
+    int landing_music{};     // 0x1c
+    int battle_music{};      // 7
+    float wander_seconds{};  // 0x55c344 5 s
 };
 const C3m6Values& c3m6_values();
 

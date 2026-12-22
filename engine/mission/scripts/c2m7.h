@@ -61,22 +61,22 @@ struct C2m7Values {
     std::array<vec3, 5> bombers;     // mission_setup_computer_bishop_4c2160
     vec3 bridge;                     // ebenda
     std::array<vec3, 4> chameleons;  // 10 s nach SS8
-    float fight_radius;              // 60
-    float holland_seconds;           // 420
-    int bomber_type;                 // 0x11
-    int bridge_type;                 // 0x44
-    int chameleon_type;              // 0x0f
-    int holland_type;                // 0x0e
-    int brain_type;                  // 0x0d
-    int bishop_type;                 // 0x80
-    int larva_type;                  // 0x14
-    int objective_holland;           // 0x328
-    int objective_zombies;           // 0x329
-    int objective_scientists;        // 0x32a
-    int objective_airstrip;          // 0x32b
-    int failure_bishop;              // 0x319
-    int battle_music;                // Leveltabelle C2M7 +0x74
-    int victory_music;               // 8
+    float fight_radius{};            // 60
+    float holland_seconds{};         // 420
+    int bomber_type{};               // 0x11
+    int bridge_type{};               // 0x44
+    int chameleon_type{};            // 0x0f
+    int holland_type{};              // 0x0e
+    int brain_type{};                // 0x0d
+    int bishop_type{};               // 0x80
+    int larva_type{};                // 0x14
+    int objective_holland{};         // 0x328
+    int objective_zombies{};         // 0x329
+    int objective_scientists{};      // 0x32a
+    int objective_airstrip{};        // 0x32b
+    int failure_bishop{};            // 0x319
+    int battle_music{};              // Leveltabelle C2M7 +0x74
+    int victory_music{};             // 8
 };
 const C2m7Values& c2m7_values();
 

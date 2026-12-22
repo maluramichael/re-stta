@@ -681,7 +681,7 @@ void C1m7Script::play(ScriptHost& host, int number) {
 }
 
 // send_72b_4add70(locale_get_string_offset(0x2c7, n)): Zeile 0x2c7 + 1 + n.
-void C1m7Script::show_objective(ScriptHost& host, int n) {
+void C1m7Script::show_objective(ScriptHost& host, int n) const {
     host.status().objective = state_;
     host.show_objective(c1m7_values().objective_base + 1 + n);
 }
@@ -1145,7 +1145,7 @@ bool C1m7Script::sigma5_in_place(ScriptHost& host) const {
 // near_574ab8_4d3360: Kamera (global_5b7f18 +0x18, Augpunkt) höchstens 40 m (Quadrat 1600) von Begleiterziel 0, über
 // ScriptHost::camera_look (Augpunkt). ABWEICHUNG nur ohne Kamera (Tests): Ersatz ist die erste lebende, sichtbare
 // Einheit des Strike-Teams, der die Kamera in der Engine folgt (13.9).
-bool C1m7Script::camera_near_escort_target(ScriptHost& host) const {
+bool C1m7Script::camera_near_escort_target(ScriptHost& host) {
     if (const auto look = host.camera_look())
         return dist_sq(look->eye, c1m7_escort_targets()[0].p) <= c1m7_values().escort_near_dist_sq;
     bool near = false;
@@ -1215,7 +1215,7 @@ bool C1m7Script::running(ScriptHost& host) const {
     return !finished_ && host.status().outcome == MissionOutcome::Running;
 }
 
-bool C1m7Script::alive(ScriptHost& host, UnitId id) const {
+bool C1m7Script::alive(ScriptHost& host, UnitId id) {
     const Unit* u = host.units().find(id);
     return u && u->alive();
 }

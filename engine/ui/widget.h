@@ -226,7 +226,7 @@ private:
     friend class Widget;
     void dispatch(PointerKind kind, const input::InputFrame& in);
     void forget_tree(Widget& w);
-    void remove(Widget& w);
+    static void remove(Widget& w);
     void flush_destroyed();
     void tick_tree(Widget& w, const input::InputFrame& in);
     void draw_tree(const Widget& w, Canvas& canvas, float ox, float oy) const;

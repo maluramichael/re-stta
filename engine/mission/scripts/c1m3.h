@@ -145,35 +145,35 @@ inline constexpr int kC1m3FireCount = 4;
 std::span<const vec3> c1m3_fires();
 
 struct C1m3Values {
-    float dialog_clear_seconds;                  // 0x55c358 2.0: Bits 0 und 1 nach dem Ende eines Dialogs
-    float ss1a_seconds;                          // 0x55c3b0 4.0
-    float completed_seconds;                     // 0x55c844 24.0: nach "Play retrieval out"
-    float retrieval_seconds;                     // 0x43520000 210.0 im Code von fn_4b3d30 (Uhr der Taktikkarte)
-    float timer_min_seconds;                     // 0x55c848 52.5: c1m3_timer_reset_4b4e90 (Resurrect)
-    float rand_scale;                            // 0x55c4ac
-    float effect_period_min;                     // 0x55c3ec 10.0
-    float explosion_height;                      // 0x55c310 20.0
-    float far_offset;                            // 0x55c640 70.0
-    float full_turn;                             // 0x55c47c
-    float near_offset;                           // 0x55c52c 50.0
-    float flare_height;                          // 0x42f00000 120.0 im Code von 0x4b4f60
-    float fire_light_radius;                     // 0x40400000 3.0 (send_1c13_light_4b4ae0)
-    float fire_light_range;                      // 0x41a00000 20.0
-    vec3 landing_point;                          // 0x56df38 (Wert vor dem Lagerfeuer, Logzeile "Landing point")
-    vec3 landing_direction;                      // 0x56df88
-    int plasma_type;                             // 0x15 (c1m3_found_plasma_bug_4b4200)
-    int max_plasma;                              // 3 (C1M3_MAX_PLASMA_BUGS, 0x56e820)
-    int awake_sound;                             // 0x183 (0x927)
-    int fire_sound;                              // 0x87 (sound_entry_find_play_4b48b0)
-    int sound_group;                             // 0x80
-    int battle_music;                            // Leveltabelle 0x596478 Eintrag 5 (C1M3) +0x74 = 0xc
-    int retrieval_music;                         // 7 (sound_stream_play_4f5260 bei "Cleared for retrieval")
-    int victory_music;                           // 8 (sound_stream_close_then_play_8_4f2350)
-    int explosion_sound_a, explosion_sound_b;    // 0x317, 0x315
-    int explosion_effect_a, explosion_effect_b;  // 0x24, 0x23
-    int flare_instance;                          // 0x7b
-    int rzone_entry_flags;   // 1: c1m3_set_retrieval_zone_4b4410 ruft table_add_entry_4f2a80(RZone, 1, 0)
-    float wake_distance_sq;  // 0x55c318 100.0: Quadrat der Entfernung zum Wecken (unit_order_step_41fce0)
+    float dialog_clear_seconds{};                    // 0x55c358 2.0: Bits 0 und 1 nach dem Ende eines Dialogs
+    float ss1a_seconds{};                            // 0x55c3b0 4.0
+    float completed_seconds{};                       // 0x55c844 24.0: nach "Play retrieval out"
+    float retrieval_seconds{};                       // 0x43520000 210.0 im Code von fn_4b3d30 (Uhr der Taktikkarte)
+    float timer_min_seconds{};                       // 0x55c848 52.5: c1m3_timer_reset_4b4e90 (Resurrect)
+    float rand_scale{};                              // 0x55c4ac
+    float effect_period_min{};                       // 0x55c3ec 10.0
+    float explosion_height{};                        // 0x55c310 20.0
+    float far_offset{};                              // 0x55c640 70.0
+    float full_turn{};                               // 0x55c47c
+    float near_offset{};                             // 0x55c52c 50.0
+    float flare_height{};                            // 0x42f00000 120.0 im Code von 0x4b4f60
+    float fire_light_radius{};                       // 0x40400000 3.0 (send_1c13_light_4b4ae0)
+    float fire_light_range{};                        // 0x41a00000 20.0
+    vec3 landing_point;                              // 0x56df38 (Wert vor dem Lagerfeuer, Logzeile "Landing point")
+    vec3 landing_direction;                          // 0x56df88
+    int plasma_type{};                               // 0x15 (c1m3_found_plasma_bug_4b4200)
+    int max_plasma{};                                // 3 (C1M3_MAX_PLASMA_BUGS, 0x56e820)
+    int awake_sound{};                               // 0x183 (0x927)
+    int fire_sound{};                                // 0x87 (sound_entry_find_play_4b48b0)
+    int sound_group{};                               // 0x80
+    int battle_music{};                              // Leveltabelle 0x596478 Eintrag 5 (C1M3) +0x74 = 0xc
+    int retrieval_music{};                           // 7 (sound_stream_play_4f5260 bei "Cleared for retrieval")
+    int victory_music{};                             // 8 (sound_stream_close_then_play_8_4f2350)
+    int explosion_sound_a{}, explosion_sound_b{};    // 0x317, 0x315
+    int explosion_effect_a{}, explosion_effect_b{};  // 0x24, 0x23
+    int flare_instance{};                            // 0x7b
+    int rzone_entry_flags{};   // 1: c1m3_set_retrieval_zone_4b4410 ruft table_add_entry_4f2a80(RZone, 1, 0)
+    float wake_distance_sq{};  // 0x55c318 100.0: Quadrat der Entfernung zum Wecken (unit_order_step_41fce0)
 };
 const C1m3Values& c1m3_values();
 
@@ -228,7 +228,7 @@ private:
     void on_unit_killed(ScriptHost& host, const game::GameEvent& e);        // 0x918, 0x919, 0x91a, 0x91c
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
     void on_sequence_end(ScriptHost& host, int index);                      // 0xc13
-    void start_sequence(ScriptHost& host, int index);                       // table_instance_new_1f_51ba50
+    static void start_sequence(ScriptHost& host, int index);                // table_instance_new_1f_51ba50
     void zone(ScriptHost& host, int action);                                // RetrievalZone an RZone
     void on_call_retrieval(ScriptHost& host);                               // 0x928
     void on_timer_expired(ScriptHost& host);                                // 0x929
@@ -241,11 +241,11 @@ private:
     void ambient(ScriptHost& host, double seconds);                         // 0x4b4f60
     int on_ground(ScriptHost& host) const;                                  // unit_count_flag_filter_497ba0
     int slot_of(game::units::UnitId unit) const;                            // find_slot_tablecc_4b4460
-    void show_count(ScriptHost& host, int count);                           // "%s (%d %s)" mit Zeile des Zustands
+    void show_count(ScriptHost& host, int count) const;                     // "%s (%d %s)" mit Zeile des Zustands
     void play(ScriptHost& host, int number);
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
-    int rand(ScriptHost& host) { return host.rng().next(); }
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static int rand(ScriptHost& host) { return host.rng().next(); }
     float rand_unit(ScriptHost& host);
     bool rand_even(ScriptHost& host) { return (rand(host) & 1) == 0; }
 

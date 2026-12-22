@@ -322,10 +322,10 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     const float facing = -restta::kPi * 0.5f;  // Modelle blicken in ihrem Raum nach -y; so zur Kamera bei -y
     units::UnitList list;
     struct Pick {
-        const char* label;
+        const char* label{};
         units::UnitKind kind;
-        units::TypeId type;
-        const char* model;  // Unit::model, leer: aus der Tabelle
+        units::TypeId type{};
+        const char* model{};  // Unit::model, leer: aus der Tabelle
         vec3 at;
     };
     const Pick picks[] = {
@@ -547,12 +547,12 @@ int scene_units(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker
     const auto types = units::type_table();
     units::UnitList list;
     struct Pick {
-        const char* label;
+        const char* label{};
         units::UnitKind kind;
-        units::TypeId type;
+        units::TypeId type{};
         vec3 at;
-        float yaw;
-        float speed;  // m/s, Tempo der Gehanimation 1
+        float yaw{};
+        float speed{};  // m/s, Tempo der Gehanimation 1
     };
     constexpr int kUnits = 3;
     const Pick picks[kUnits] = {

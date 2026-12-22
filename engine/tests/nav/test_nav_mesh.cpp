@@ -605,7 +605,7 @@ TEST("nav: alle Netze der Installation") {
         for (const NavLink& l : m.links()) {
             const auto key = pair_key(m.node(l.a).id, m.node(l.b).id);
             mesh_portal_links += l.portal() ? 1 : 0;
-            if (l.portal() != (file_portal.count(key) > 0)) {
+            if (l.portal() != (file_portal.contains(key))) {
                 mismatches.push_back(mission + " " + std::to_string(key.first) + "-" + std::to_string(key.second) +
                                      (l.portal() ? " nur Netz" : " nur Datei"));
             }

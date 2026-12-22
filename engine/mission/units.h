@@ -131,12 +131,12 @@ struct SpawnContext {
     const game::units::TypeCatalog& types;
     const game::units::AttrTable& attr;
     // Die 57 Plätze des Zugs (game::units::PlatoonSoldiers bzw. soldiers_from_platoon); leer: kein Strike-Team.
-    std::span<const std::optional<game::units::Soldier>> platoon{};
-    const nav::NavMesh* nav = nullptr;       // Knoten (Wanzenlöcher); nullptr: keine
-    const MissionFiles* files = nullptr;     // Platzierung und Datendateien; nullptr: keine
-    std::span<const MapFeature> features{};  // Kartenobjekte (map_features)
-    GroundFn ground;                         // Bodenhöhe; leer: z aus der Quelle
-    MsvcRand* rng = nullptr;                 // Zufall des Einsatzes (nur Uber-Wanzenlöcher)
+    std::span<const std::optional<game::units::Soldier>> platoon;
+    const nav::NavMesh* nav = nullptr;     // Knoten (Wanzenlöcher); nullptr: keine
+    const MissionFiles* files = nullptr;   // Platzierung und Datendateien; nullptr: keine
+    std::span<const MapFeature> features;  // Kartenobjekte (map_features)
+    GroundFn ground;                       // Bodenhöhe; leer: z aus der Quelle
+    MsvcRand* rng = nullptr;               // Zufall des Einsatzes (nur Uber-Wanzenlöcher)
     Diagnostics* diag = nullptr;
     // Logzeilen wie das Original (ohne Zeilenumbruch); leer: restta::log::info.
     std::function<void(std::string_view)> log;

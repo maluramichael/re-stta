@@ -105,7 +105,7 @@ struct Fixture {
             if (e.kind == k) return &e;
         return nullptr;
     }
-    LaunchParams shot(vec3 from, vec3 velocity, UnitId owner = kNoUnit) const {
+    static LaunchParams shot(vec3 from, vec3 velocity, UnitId owner = kNoUnit) {
         LaunchParams p;
         p.type = kShell;
         p.weapon = kRifle;

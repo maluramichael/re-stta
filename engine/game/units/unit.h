@@ -309,7 +309,7 @@ public:
     void for_each(Fn&& fn) const {
         const size_t n = slots_.size();
         for (size_t i = 0; i < n; ++i)
-            if (slots_[i].used) fn(static_cast<const Unit&>(slots_[i].unit));
+            if (slots_[i].used) fn(slots_[i].unit);
     }
 
     // Lebende Einheiten der Parteien side_mask, deren Mitte in der Ebene höchstens radius von centre entfernt liegt,

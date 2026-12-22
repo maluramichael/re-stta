@@ -534,7 +534,7 @@ void C1m2Script::signal(ScriptHost& host, std::string_view text, int32_t a, int3
 }
 
 // Flag 0x10000 der Einheit (+0x18) im Original; Zuordnung zu UnitStrikeTeam vermutet (C1M1A prüft dasselbe Flag).
-bool C1m2Script::strike_team(ScriptHost& host, UnitId unit) const {
+bool C1m2Script::strike_team(ScriptHost& host, UnitId unit) {
     const Unit* u = host.units().find(unit);
     return u && u->alive() && u->has(game::units::UnitStrikeTeam);
 }

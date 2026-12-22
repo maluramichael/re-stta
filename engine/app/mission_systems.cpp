@@ -1285,7 +1285,7 @@ void MissionSystems::register_nodes_command() {
         *r, r->add("nodes", "nodes [NOTIZ|alle]: Knoten des Wegnetzes mit Notiz bzw. alle (Lage, Schalter, Region)",
                    [this](const debug::Args& a, debug::Output& out) {
                        if (!nav_) return debug::Outcome::failed("kein Wegnetz");
-                       const std::string want = a.size() > 0 ? a[0] : std::string();
+                       const std::string want = !a.empty() ? a[0] : std::string();
                        const bool all = files::iequals(want, "alle");
                        int n = 0;
                        for (size_t i = 0; i < nav_->nodes().size(); ++i) {

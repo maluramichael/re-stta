@@ -924,19 +924,19 @@ void C3m3Script::eggfall(ScriptHost& host, float dt) {
 
 // Wanzenlöcher
 
-void C3m3Script::hole_spawn(ScriptHost& host, UnitId hole, int count, int type) const {
+void C3m3Script::hole_spawn(ScriptHost& host, UnitId hole, int count, int type) {
     const Unit* u = host.units().find(hole);
     if (u && u->alive()) signal(host, kSignalC3m3Hole, {0x341, count, hole, u->position, static_cast<float>(type)});
 }
 
-void C3m3Script::hole_open(ScriptHost& host, UnitId hole) const {
+void C3m3Script::hole_open(ScriptHost& host, UnitId hole) {
     const Unit* u = host.units().find(hole);
     if (u) signal(host, kSignalC3m3Hole, {0x342, 0, hole, u->position});
 }
 
 // handles_notify_5b8374_4f1880(Datei-id): jedes Loch mit dieser id bekommt 0x344 und 0x342. Die Sekunden, die die
 // Aufrufer mitgeben, liest die Funktion nicht (handles_notify_49b700 hat nur Tabelle und Schlüssel).
-void C3m3Script::wave(ScriptHost& host, int number) const {
+void C3m3Script::wave(ScriptHost& host, int number) {
     bughole(host, number, {kBugholeWake});
     bughole(host, number, {kBugholeActivate});
 }

@@ -149,10 +149,10 @@ private:
     void on_bug_killed(ScriptHost& host, game::units::UnitId unit, int type);
     void change_state(ScriptHost& host, int state);  // 0x4d6d30
     void step(ScriptHost& host);                     // 0x4d6d70
-    bool bugs_left(ScriptHost& host) const;          // 0x4d6fa0
+    static bool bugs_left(ScriptHost& host);         // 0x4d6fa0
     void reinforce(ScriptHost& host);
     void spawn_bug(ScriptHost& host, int island, int type);  // 0x4d7610
-    float next_interval(ScriptHost& host) const;
+    static float next_interval(ScriptHost& host);
 
     int state_ = 0;                                               // +0x00
     uint32_t bits_ = 0;                                           // +0x04

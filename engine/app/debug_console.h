@@ -195,7 +195,7 @@ private:
     debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) const;
     void step_script(bool picture);
     void step_live(bool picture);
-    bool needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) const;
+    static bool needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick);
     void quit_with(int code);
 
     Config config_;
@@ -238,7 +238,7 @@ private:
     static void log_sink(log::Level level, const char* text, void* user);
     // Sperre ohne Betriebssystem: std::mutex der MSVC-Laufzeit braucht vermutlich Vista-Funktionen (nicht geprüft,
     // darum gemieden wie std::filesystem); die Senke hält sie nur für ein push_back.
-    mutable std::atomic_flag log_lock_ = ATOMIC_FLAG_INIT;
+    mutable std::atomic_flag log_lock_;
     std::vector<std::string> log_lines_;
     uint64_t log_first_ = 0;  // laufende Nummer von log_lines_[0]
     // Stand der Suche je gesuchtem Text: bis next gesehen.

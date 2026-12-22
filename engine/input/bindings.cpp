@@ -254,7 +254,7 @@ bool esc_cancels_command(int command) {
 }
 
 void BindingEvaluator::evaluate(const InputFrame& in, const BindingContext& start, std::span<const Binding> table,
-                                const ActionSink& sink) const {
+                                const ActionSink& sink) {
     BindingContext ctx = start;  // Aktionen, die im Original st ändern, wirken auf die folgenden Zeilen
     for (const Binding& r : table) {
         if (!trigger_holds(r, in)) continue;

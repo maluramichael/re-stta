@@ -112,7 +112,7 @@ TEST("mission: Sequenz Klassentabelle gegen die Exe (Namen, Paartabellen, Modell
         REQUIRE(code.size() == c.code_size);
         const auto has = [&](int32_t v) {
             for (size_t i = 0; i + 5 <= code.size(); ++i) {
-                if (code[i] != 0x68 && !(code[i] >= 0xb8 && code[i] <= 0xbf)) continue;
+                if (code[i] != 0x68 && (code[i] < 0xb8 || code[i] > 0xbf)) continue;
                 if (load_le32(code.data() + i + 1) == static_cast<uint32_t>(v)) return true;
             }
             return false;

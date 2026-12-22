@@ -1274,12 +1274,12 @@ void Hud::draw_talking_head(Canvas& canvas, const TextRenderer& text) const {
 
 // Zeichnen
 
-void Hud::draw_box(Canvas& canvas, const FrameBox& b, float x, float y, Argb colour) const {
+void Hud::draw_box(Canvas& canvas, const FrameBox& b, float x, float y, Argb colour) {
     if (!b.drawn()) return;
     canvas.quad(b.texture, b.rect.offset(x, y), b.uv, colour);
 }
 
-void Hud::draw_box_in(Canvas& canvas, const FrameBox& b, const RectF& dst, Argb colour) const {
+void Hud::draw_box_in(Canvas& canvas, const FrameBox& b, const RectF& dst, Argb colour) {
     if (!b.drawn()) return;
     canvas.quad(b.texture, dst, b.uv, colour);
 }

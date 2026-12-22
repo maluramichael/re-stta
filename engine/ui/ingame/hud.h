@@ -415,12 +415,12 @@ private:
     void draw_widgets(Canvas& canvas, const Widget& parent) const;
     // Typsymbol aus UnitTypeIcons zum Typnamen, nullptr ohne.
     const FrameBox* type_icon(std::string_view type_name) const;
-    void selection_changed(HudContext& ctx);
+    static void selection_changed(HudContext& ctx);
     void apply_visibility();
     bool button_usable(int id) const;
     const FrameBox* box(int frame, int id) const;
-    void draw_box(Canvas& canvas, const FrameBox& b, float x, float y, Argb colour) const;
-    void draw_box_in(Canvas& canvas, const FrameBox& b, const RectF& dst, Argb colour) const;
+    static void draw_box(Canvas& canvas, const FrameBox& b, float x, float y, Argb colour);
+    static void draw_box_in(Canvas& canvas, const FrameBox& b, const RectF& dst, Argb colour);
 
     UiRoot ui_;
     bool built_ = false;

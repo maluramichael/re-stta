@@ -237,7 +237,7 @@ struct Retrieval::Impl {
     }
 
     void board(size_t zone, Unit& u, const char* why) {
-        if (retrieved.count(u.id) != 0) return;
+        if (retrieved.contains(u.id)) return;
         const bool was_selected = u.selected();
         // Das Original löscht die Einheit (0x114); die Engine behält sie für das Ergebnis. Verborgen überspringen KI,
         // Waffen und Geschosse sie schon; unverwundbar als Ersatz für das Löschen, falls ein System Verborgene trifft.
@@ -261,7 +261,7 @@ struct Retrieval::Impl {
         if (!(entries[i].bits & kBitCall)) return 0;
         int n = 0;
         units.for_each([&](Unit& u) {
-            if (!u.has(game::units::UnitStrikeTeam) || retrieved.count(u.id) != 0) return;
+            if (!u.has(game::units::UnitStrikeTeam) || retrieved.contains(u.id)) return;
             if (!u.alive()) return;  // "Ignoring dead unit" 0x585ac8
             if (!inside(i, u.position)) return;
             ++n;
@@ -392,7 +392,7 @@ struct Retrieval::Impl {
                 if (!is_terran(u) && !(u.has(game::units::UnitStrikeTeam) && u.alive())) return;
                 if (!inside(i, u.position)) return;
                 if (is_terran(u)) ++count;
-                if (u.has(game::units::UnitStrikeTeam) && u.alive() && retrieved.count(u.id) == 0) ++team;
+                if (u.has(game::units::UnitStrikeTeam) && u.alive() && !retrieved.contains(u.id)) ++team;
             });
             entries[i].count = count;
             zones[i].inside = team;
@@ -435,7 +435,7 @@ struct Retrieval::Impl {
                 }
                 // ABWEICHUNG: Ohne Leutnant (send_11a_49ad60 liefert 0) bleibt Bit 0x8 im Original stehen; ein toter,
                 // verborgener oder eingestiegener Leutnant gilt hier als fern, damit er den Ruf nicht freigibt.
-                if (lead && lead->alive() && !lead->has(game::units::UnitHidden) && retrieved.count(lead->id) == 0 &&
+                if (lead && lead->alive() && !lead->has(game::units::UnitHidden) && !retrieved.contains(lead->id) &&
                     en.has_position) {
                     // ORIGINAL: Abstand² im Raum, "nicht größer als" (NaN gilt als nah, fcomp ohne Ordnung).
                     if (dist_sq(lead->position, zones[i].position) > kLeaderRangeSq)
@@ -532,7 +532,7 @@ bool Retrieval::zone_command_enabled() const {
 int Retrieval::strike_team_outside() const {
     int n = 0;
     impl_->units.for_each([&](const Unit& u) {
-        if (u.alive() && u.has(game::units::UnitStrikeTeam) && impl_->retrieved.count(u.id) == 0) ++n;
+        if (u.alive() && u.has(game::units::UnitStrikeTeam) && !impl_->retrieved.contains(u.id)) ++n;
     });
     return n;
 }

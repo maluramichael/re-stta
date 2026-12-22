@@ -243,7 +243,7 @@ inline constexpr int kBugDataKeyCount = 7;
 std::span<const std::string_view> bug_data_keys();
 
 // Gehirn-Typen für brain_bughole_group (fn_43dec0 prüft den Typ +0x1c der Einheit auf 0xd und 0xe).
-inline constexpr bool bug_type_has_brain(int type) {
+constexpr bool bug_type_has_brain(int type) {
     return type == 0xd || type == 0xe;
 }
 
@@ -269,7 +269,7 @@ Result<BugData> parse_bug_data(std::string_view text, int unit_type, Diagnostics
 
 // Bugs im Sinne der Datendateien: Typen 13 bis 28 (BUG_BRAIN bis BUG_PSYCHO_WORKER, Kategorien in
 // game/units/type_catalog.h). Dass genau diese über bug_message_431da0 laufen, ist vermutet.
-inline constexpr bool bug_type_reads_bug_data(int type) {
+constexpr bool bug_type_reads_bug_data(int type) {
     return type >= 13 && type <= 28;
 }
 

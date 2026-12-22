@@ -33,7 +33,7 @@ inline constexpr std::string_view kModelDir = "Export/POWs";           // 0x56b9
 inline constexpr std::string_view kModelExt = "pdo";                   // 0x5aca0c, Endung auf der Platte
 inline constexpr std::string_view kSexMale = "ma";                     // 0x561118
 inline constexpr std::string_view kSexFemale = "fe";                   // 0x56111c
-inline constexpr std::string_view kNoPart = "";                        // 0x5b188c (leere Zeichenkette in .data)
+inline constexpr std::string_view kNoPart;                             // 0x5b188c (leere Zeichenkette in .data)
 inline constexpr std::string_view kSuffixSetup = "hsetup";             // 0x58b46c, Ausrüstungsbildschirm
 inline constexpr std::string_view kSuffixAnims = "manims";             // 0x561120
 inline constexpr std::string_view kSuffixAnimsShort = "anims";         // 0x5612d4 (Fähnrich, Zombies)

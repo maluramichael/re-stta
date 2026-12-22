@@ -403,7 +403,7 @@ void C1m1dScript::play(ScriptHost& host, int number) {
 }
 
 // send_72b_4add70(locale_get_string_offset(0x283, n), 1): Zeile 0x283 + 1 + n.
-void C1m1dScript::show_objective(ScriptHost& host, int n) {
+void C1m1dScript::show_objective(ScriptHost& host, int n) const {
     host.status().objective = state_;
     host.show_objective(c1m1d_values().objective_base + 1 + n);
 }
@@ -615,7 +615,7 @@ void C1m1dScript::halt_mission(ScriptHost& host) {
 
 // group_flag_800000_consistent_4ec850: alle Soldaten des Trupps gewählt, alle übrigen der 21 Plätze nicht. Ein Trupp
 // ohne Soldaten gilt als gewählt (wie im Original).
-bool C1m1dScript::squad_selected(const ScriptHost& host, int squad) const {
+bool C1m1dScript::squad_selected(const ScriptHost& host, int squad) {
     const int size = c1m1d_values().squad_size;
     const int first = (squad - 1) * size;
     bool ok = true;

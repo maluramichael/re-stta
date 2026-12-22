@@ -50,7 +50,7 @@ public:
         return s;
     }
     bool update_rgba(BackendHandle handle, std::span<const uint8_t> rgba) override {
-        return live.count(handle) != 0 && !rgba.empty();
+        return live.contains(handle) && !rgba.empty();
     }
 
     std::vector<Created> created;

@@ -83,7 +83,7 @@ inline constexpr int kC3m3Technicians = 5;
 inline constexpr int kC3m3Students = 7;
 
 struct C3m3Values {
-    std::array<int, 6> technician_types;                 // 0x576328 (Zivilisten), zufällig rand() % 6
+    std::array<int, 6> technician_types{};               // 0x576328 (Zivilisten), zufällig rand() % 6
     std::array<vec3, kC3m3Technicians> technician_at;    // 0x576450
     std::array<vec3, kC3m3Technicians> technician_goal;  // 0x576490
     std::array<vec3, kC3m3Students> student_at;          // 0x5764d0, y + 4 (0x55c3b0)
@@ -94,26 +94,26 @@ struct C3m3Values {
     vec3 cheng_at;                                       // 0x576340
     vec3 cheng_facing;                                   // 0x576350
     vec3 eggfall_point;                                  // 0x5763d0
-    int cheng_type;                                      // 0x84
-    int truck_type;                                      // 0xc9
-    int student_type;                                    // 0x7e, abwechselnd mit 0x7f
-    int egg_type;                                        // 0x21
-    int rhino_type;                                      // 0x16
-    int bughole_type;                                    // 0x22
-    int objective_base;                                  // 0x343
-    int final_line;                                      // 0x34e
-    int cheng_dead_line;                                 // 0x34f
-    int students_dead_line;                              // 0x350
-    int time_up_line;                                    // 0x351
-    int chase_music;                                     // 7
-    int victory_music;                                   // 8
-    int level_music;                                     // Leveltabelle Eintrag 19 +0x74
-    int eggfall_sound;                                   // 0x167
-    int nova_sound;                                      // 0x2b5
-    int truck_lost_sound;                                // 0x30e
-    float nova_seconds;                                  // 0x42fc0000 126 s
-    float truck_a_rate;                                  // 0x3f200000 0.625
-    float truck_top_rate;                                // 0x55c308 0.5
+    int cheng_type{};                                    // 0x84
+    int truck_type{};                                    // 0xc9
+    int student_type{};                                  // 0x7e, abwechselnd mit 0x7f
+    int egg_type{};                                      // 0x21
+    int rhino_type{};                                    // 0x16
+    int bughole_type{};                                  // 0x22
+    int objective_base{};                                // 0x343
+    int final_line{};                                    // 0x34e
+    int cheng_dead_line{};                               // 0x34f
+    int students_dead_line{};                            // 0x350
+    int time_up_line{};                                  // 0x351
+    int chase_music{};                                   // 7
+    int victory_music{};                                 // 8
+    int level_music{};                                   // Leveltabelle Eintrag 19 +0x74
+    int eggfall_sound{};                                 // 0x167
+    int nova_sound{};                                    // 0x2b5
+    int truck_lost_sound{};                              // 0x30e
+    float nova_seconds{};                                // 0x42fc0000 126 s
+    float truck_a_rate{};                                // 0x3f200000 0.625
+    float truck_top_rate{};                              // 0x55c308 0.5
 };
 const C3m3Values& c3m3_values();
 
@@ -233,7 +233,7 @@ private:
     void update(ScriptHost& host, float seconds);  // 0x4d8e00
     void event(ScriptHost& host, uint32_t bit);    // 0x4d9560
     void talk(ScriptHost& host, int dialogue);     // set_flag1_send_1713_4e8340
-    void show_phase(ScriptHost& host, int phase);
+    static void show_phase(ScriptHost& host, int phase);
     void truck_event(ScriptHost& host, uint32_t bit);  // 0x4d9fd0
     enum class TruckControl : uint8_t { Off, On };
     void truck_mode(ScriptHost& host, TruckControl control);
@@ -242,9 +242,9 @@ private:
     void truck_ramp(ScriptHost& host, float seconds);         // 0x4dc700
     void nova(ScriptHost& host);
     void eggfall(ScriptHost& host, float seconds);  // 0x4db860
-    void hole_spawn(ScriptHost& host, game::units::UnitId hole, int count, int type) const;
-    void hole_open(ScriptHost& host, game::units::UnitId hole) const;
-    void wave(ScriptHost& host, int number) const;
+    static void hole_spawn(ScriptHost& host, game::units::UnitId hole, int count, int type);
+    static void hole_open(ScriptHost& host, game::units::UnitId hole);
+    static void wave(ScriptHost& host, int number);
     void board_students(ScriptHost& host);
 
     int phase_ = 0;                                                    // +0xc4

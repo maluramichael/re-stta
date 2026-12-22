@@ -234,7 +234,7 @@ int WeaponSystem::equip(Unit& u, std::span<const TypeId> weapons, bool harness) 
 
 // Abfragen
 
-float WeaponSystem::attack_range(const Unit& u) const {
+float WeaponSystem::attack_range(const Unit& u) {
     const int slot = active_slot(u);
     return slot < 0 ? 0.0f : std::max(0.0f, u.weapons[static_cast<size_t>(slot)].range - kInRangeMargin);
 }
@@ -283,13 +283,13 @@ bool WeaponSystem::target_raised(UnitId id) const {
     return it != pops_.end() && it->second.raised;
 }
 
-float WeaponSystem::sight_factor(const Unit& target) const {
+float WeaponSystem::sight_factor(const Unit& target) {
     // Antwort auf 0x250: Terraner +0x68 (Tarnung 0.5, sonst 1.0), Klappziele 1.0 (0x473b10 +0x48).
     if (target.unseen) return 0.0f;  // cloak of the MISt (game/cloak.h)
     return target.behaviour == Behaviour::Stealth ? kStealthSightFactor : 1.0f;
 }
 
-TypeId WeaponSystem::active_weapon(const Unit& u) const {
+TypeId WeaponSystem::active_weapon(const Unit& u) {
     const int slot = active_slot(u);
     return slot < 0 ? kNoType : u.weapons[static_cast<size_t>(slot)].type;
 }
@@ -326,7 +326,7 @@ bool loaded(const WeaponRuntime& rt) {
 }  // Antwort auf 0x248
 }  // namespace
 
-int WeaponSystem::best_ordinary_slot(const Unit& u, const UnitSlots& s) const {
+int WeaponSystem::best_ordinary_slot(const Unit& u, const UnitSlots& s) {
     int last_resort = -1;
     for (int i = 0; i < kWeaponSlots; ++i) {
         const TypeId t = u.weapons[static_cast<size_t>(i)].type;
@@ -340,7 +340,7 @@ int WeaponSystem::best_ordinary_slot(const Unit& u, const UnitSlots& s) const {
     return last_resort;
 }
 
-int WeaponSystem::next_loaded_slot(const Unit& u, const UnitSlots& s, int from) const {
+int WeaponSystem::next_loaded_slot(const Unit& u, const UnitSlots& s, int from) {
     int last_resort = -1;
     for (int k = 1; k < kWeaponSlots; ++k) {
         const int i = (from + k) % kWeaponSlots;
@@ -460,7 +460,7 @@ bool WeaponSystem::valid_target(const Unit& a, const Unit& b, bool explicit_orde
     return true;
 }
 
-vec3 WeaponSystem::muzzle_of(const Unit& u) const {
+vec3 WeaponSystem::muzzle_of(const Unit& u) {
     return u.position + vec3{0.0f, 0.0f, kMuzzleHeight};
 }
 
@@ -791,7 +791,7 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
     if (!old_seen) s.hit = false;  // +0x6c = 0, wenn das bisherige Ziel nicht mehr erfasst ist
     if (best == kNoUnit)
         s.retain = -1.0f;
-    else if (!(mode == 3 || s.retain > 0.0f))
+    else if (mode != 3 && s.retain <= 0.0f)
         s.retain = kTargetRetainSeconds;
     if (best == kNoUnit || !moving_order(u)) return best;
     // Unterwegs (dispatch_by_mode64_429e90): Tarnung nur in 7.5 m, Angriffslust in 12 m, sonst jeder erfasste Gegner.

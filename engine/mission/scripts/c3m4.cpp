@@ -74,7 +74,7 @@ void C3m4Script::on_destroy(ScriptHost& host) {
     host.log("C3M4: Destroy");
 }
 
-std::vector<UnitId> C3m4Script::living_consorts(ScriptHost& host) const {
+std::vector<UnitId> C3m4Script::living_consorts(ScriptHost& host) {
     std::vector<UnitId> ids;
     host.units().for_each([&](const Unit& u) {
         if (u.side == Side::Computer && static_cast<int>(u.type) == c3m4_values().consort_type && u.alive())

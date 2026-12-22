@@ -100,47 +100,47 @@ std::span<const C1m7Point> c1m7_sigma5_targets();
 
 // Einzelwerte mit Quellenadresse (c1m7_table.cpp, Datentest gegen die Exe).
 struct C1m7Values {
-    float dialog_clear_seconds;    // 0x55c358 2.0: Bits 0 und 1 löschen nach dem Ende eines Dialogs
-    float camera2_seconds;         // 0x55c3b0 4.0: Zustand 1, zweite Einstellung nach der Landung
-    float camera_end_seconds;      // 0x55c890 5.25: Zustand 1, Kamerafahrt beenden
-    float ss1_seconds;             // 0x55c4e0 90: SS1 ohne Knoten
-    float ss2_seconds;             // 0x55c310 20: SS2 ohne Knoten, Absturzgeräusch SS3
-    float ss4_seconds;             // 0x55c4e4 15: SS4 nach dem Absturz; auch Breite der Ausblende am Ausgang
-    float ss7_seconds;             // 0x55c4c4 40: SS7 nach der Rettung von DeSilva
-    float ss7b_seconds;            // 0x55c6b8 17: SS7B nach SS7, SS8 nach dem Bergen; auch Lichtabstand
-    float zone_timer_seconds;      // 0x55c30c 1.0: Zähler +0x58 in Zustand 3 zurücksetzen
-    float second_shot_seconds;     // 0x55c570 7.0: zweite Einstellung beim Bergen
-    float shot_end_seconds;        // 0x55c3bc 30.0: Kamerafahrt des Bergens zu Ende
-    float flares_seconds;          // 0x55c344 5.0: Leuchtfeuer 2 und 3 in Zustand 5
-    float complete_seconds;        // 0x55c3b0 4.0: Sieg nach den Begleitern
-    float stop_speed_sq;           // 0x55c55c 0.125: Sigma 5 steht
-    float target_dist_sq;          // 0x55c568 16: Sigma 5 am Ziel
-    float escort_near_dist_sq;     // 0x55c8b0 1600: Kamera nahe Begleiterziel 0 (SS9)
-    float spitter_dist_sq;         // 0x55c8b4 12100: Spucker um 0x574c98 greifen Sigma 5 an
-    float zone_radius;             // 0x42200000 40 im Code von 0x4d1f90: Spucker nahe den Zonenpunkten
-    float exit_y;                  // 0x55c89c 1260: Ausgang (y) für die Ausblende
-    float fade_scale;              // 0x55c6d4 1/15
-    float exit_sound_y;            // 0x55c898 1230: Ton 0x183 an Zim
-    float brain_exit_y;            // 0x55c8a4 1258: Gehirn am Ausgang
-    float drip_z;                  // 0x55c354 1.5: Höhe des Tropfgeräuschs über dem Knoten
-    float flare_net_radius;        // 0x40000000 im Code von 0x4d1470: Netzobjekt der Leuchtfeuer 2 und 3
-    float landing_camera_seconds;  // 0x40800000 im Code von 0x4d1380
-    float second_camera_seconds;   // 0x3f800000 im Code von 0x4d0f80
-    float haul_camera_seconds;     // 0x40e00000 im Code von 0x4d3390 und 0x4d3460
-    int desilva_type;              // 0x86 ST_UNIT_TYPE_TERRAN_MI_ENSIGN_DESILVA (0x4d3620, 0x4d0cf0)
-    int spitbug_type;              // 0x18 ST_UNIT_TYPE_BUG_SPITBUG (0x91c, 0x4d2040, 0x4d34f0)
-    int rockwall_type;             // 0x45 ST_UNIT_TYPE_PE_ROCKWALL_C1M7 (0x4d0bc0)
-    int bughole_type;              // 0x22 ST_UNIT_TYPE_PE_BUGHOLE (Ersatz für 0x918, siehe c1m7.cpp)
-    int landing_sound;             // 0x32a (0x4d1380)
-    int crash_sound;               // 0x30f (Ereignis 0x10)
-    int beacon_sound;              // 0x31f (sound_entry_find_play_4b48b0 nach SS4)
-    int haul_sound_a;              // 0x183 (Sigma-5-Soldat 0, Zim am Ausgang)
-    int haul_sound_b;              // 0x18c (Sigma-5-Soldat 1)
-    int drip_sound;                // 0x329 (c1m7_drip_node_found_4d3200)
-    int victory_music;             // 8 (sound_stream_close_then_play_8_4f2350)
-    int battle_music;            // Leveltabelle 0x596478 Eintrag 9 (C1M7) +0x74 (sound_stream_close_then_play_field_74)
-    int objective_base;          // 0x2c7: locale_get_string_offset(0x2c7, n)
-    int fail_line;               // 0x2d0: Text der Niederlage (set_string_copy_4f25b0)
+    float dialog_clear_seconds{};    // 0x55c358 2.0: Bits 0 und 1 löschen nach dem Ende eines Dialogs
+    float camera2_seconds{};         // 0x55c3b0 4.0: Zustand 1, zweite Einstellung nach der Landung
+    float camera_end_seconds{};      // 0x55c890 5.25: Zustand 1, Kamerafahrt beenden
+    float ss1_seconds{};             // 0x55c4e0 90: SS1 ohne Knoten
+    float ss2_seconds{};             // 0x55c310 20: SS2 ohne Knoten, Absturzgeräusch SS3
+    float ss4_seconds{};             // 0x55c4e4 15: SS4 nach dem Absturz; auch Breite der Ausblende am Ausgang
+    float ss7_seconds{};             // 0x55c4c4 40: SS7 nach der Rettung von DeSilva
+    float ss7b_seconds{};            // 0x55c6b8 17: SS7B nach SS7, SS8 nach dem Bergen; auch Lichtabstand
+    float zone_timer_seconds{};      // 0x55c30c 1.0: Zähler +0x58 in Zustand 3 zurücksetzen
+    float second_shot_seconds{};     // 0x55c570 7.0: zweite Einstellung beim Bergen
+    float shot_end_seconds{};        // 0x55c3bc 30.0: Kamerafahrt des Bergens zu Ende
+    float flares_seconds{};          // 0x55c344 5.0: Leuchtfeuer 2 und 3 in Zustand 5
+    float complete_seconds{};        // 0x55c3b0 4.0: Sieg nach den Begleitern
+    float stop_speed_sq{};           // 0x55c55c 0.125: Sigma 5 steht
+    float target_dist_sq{};          // 0x55c568 16: Sigma 5 am Ziel
+    float escort_near_dist_sq{};     // 0x55c8b0 1600: Kamera nahe Begleiterziel 0 (SS9)
+    float spitter_dist_sq{};         // 0x55c8b4 12100: Spucker um 0x574c98 greifen Sigma 5 an
+    float zone_radius{};             // 0x42200000 40 im Code von 0x4d1f90: Spucker nahe den Zonenpunkten
+    float exit_y{};                  // 0x55c89c 1260: Ausgang (y) für die Ausblende
+    float fade_scale{};              // 0x55c6d4 1/15
+    float exit_sound_y{};            // 0x55c898 1230: Ton 0x183 an Zim
+    float brain_exit_y{};            // 0x55c8a4 1258: Gehirn am Ausgang
+    float drip_z{};                  // 0x55c354 1.5: Höhe des Tropfgeräuschs über dem Knoten
+    float flare_net_radius{};        // 0x40000000 im Code von 0x4d1470: Netzobjekt der Leuchtfeuer 2 und 3
+    float landing_camera_seconds{};  // 0x40800000 im Code von 0x4d1380
+    float second_camera_seconds{};   // 0x3f800000 im Code von 0x4d0f80
+    float haul_camera_seconds{};     // 0x40e00000 im Code von 0x4d3390 und 0x4d3460
+    int desilva_type{};              // 0x86 ST_UNIT_TYPE_TERRAN_MI_ENSIGN_DESILVA (0x4d3620, 0x4d0cf0)
+    int spitbug_type{};              // 0x18 ST_UNIT_TYPE_BUG_SPITBUG (0x91c, 0x4d2040, 0x4d34f0)
+    int rockwall_type{};             // 0x45 ST_UNIT_TYPE_PE_ROCKWALL_C1M7 (0x4d0bc0)
+    int bughole_type{};              // 0x22 ST_UNIT_TYPE_PE_BUGHOLE (Ersatz für 0x918, siehe c1m7.cpp)
+    int landing_sound{};             // 0x32a (0x4d1380)
+    int crash_sound{};               // 0x30f (Ereignis 0x10)
+    int beacon_sound{};              // 0x31f (sound_entry_find_play_4b48b0 nach SS4)
+    int haul_sound_a{};              // 0x183 (Sigma-5-Soldat 0, Zim am Ausgang)
+    int haul_sound_b{};              // 0x18c (Sigma-5-Soldat 1)
+    int drip_sound{};                // 0x329 (c1m7_drip_node_found_4d3200)
+    int victory_music{};             // 8 (sound_stream_close_then_play_8_4f2350)
+    int battle_music{};          // Leveltabelle 0x596478 Eintrag 9 (C1M7) +0x74 (sound_stream_close_then_play_field_74)
+    int objective_base{};        // 0x2c7: locale_get_string_offset(0x2c7, n)
+    int fail_line{};             // 0x2d0: Text der Niederlage (set_string_copy_4f25b0)
     vec3 landing_facing;         // (0, 1, 0) im Code von 0x4cffb0 Nachricht 0x915
     C1m7Point desilva_position;  // 0x574ba8
     C1m7Point desilva_facing;    // 0x574bb8
@@ -335,29 +335,29 @@ private:
     void sigma5_begins_hauling(ScriptHost& host);                // 0x4d22b0
     void clear_sigma5_flags(ScriptHost& host);                   // 0x4d1bb0
     void create_flares(ScriptHost& host, int first, int last);   // 0x4d2330
-    void find_drip_nodes(ScriptHost& host);                      // 0x4d31d0
-    void wall_links(ScriptHost& host, bool enable);              // 0x4d32d0
+    static void find_drip_nodes(ScriptHost& host);               // 0x4d31d0
+    static void wall_links(ScriptHost& host, bool enable);       // 0x4d32d0
     void spitters_attack(ScriptHost& host);                      // 0x4d34f0
     void release_desilva(ScriptHost& host);                      // 0x4d3270
     void units_fade(ScriptHost& host);                           // 0x4d2570 mit 0x4d27d0
     void send_zim_to_exit(ScriptHost& host);                     // 0x4d2900
     void camera_shot(ScriptHost& host, int key, float seconds);  // camera_control_setup_4f18b0, Halt ohne Fahrt
     void camera_end(ScriptHost& host);                           // camera_control_end_4f1bc0
-    void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
+    static void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
     void zone(ScriptHost& host, RetrievalAction action);                // table_add_entry_4f2a80, 0x4f2d00, 0x4f2da0
     void halt_mission(ScriptHost& host);                                // 0x4d36f0
     int zone_query(ScriptHost& host);                                   // 0x4d1f90
     bool sigma5_in_place(ScriptHost& host) const;                       // 0x4d2470
-    bool camera_near_escort_target(ScriptHost& host) const;             // 0x4d3360
+    static bool camera_near_escort_target(ScriptHost& host);            // 0x4d3360
     int player_troopers_left(ScriptHost& host) const;                   // unit_count_flag_filter_497ba0
     void play(ScriptHost& host, int number);                            // set_flag1_send_1713_4e8340
-    void show_objective(ScriptHost& host, int n);                       // send_72b(locale_get_string_offset(0x2c7, n))
+    void show_objective(ScriptHost& host, int n) const;                 // send_72b(locale_get_string_offset(0x2c7, n))
     void move(ScriptHost& host, game::units::UnitId unit, vec3 point);  // Nachricht 0x266 an die Einheit
-    void unit_message(ScriptHost& host, game::units::UnitId unit, int32_t msg, int32_t value = 0, float f = 0.0f,
-                      vec3 pos = {});
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
-    bool alive(ScriptHost& host, game::units::UnitId id) const;
+    static void unit_message(ScriptHost& host, game::units::UnitId unit, int32_t msg, int32_t value = 0, float f = 0.0f,
+                             vec3 pos = {});
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static bool alive(ScriptHost& host, game::units::UnitId id);
     bool running(ScriptHost& host) const;  // global_5b7e84_get() != 0
 
     // Datenblock (0x150 Byte im Original), Offsets im Kommentar.

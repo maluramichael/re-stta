@@ -315,7 +315,7 @@ struct SequencePlayer::Impl {
         return s.comps[o.comp].pos;
     }
 
-    size_t component(const Seq& s, std::string_view name) const {
+    static size_t component(const Seq& s, std::string_view name) {
         for (size_t i = 0; i < s.file.components.size(); ++i)
             if (files::iequals(s.file.components[i].name, name)) return i;
         return kNoComponent;
@@ -440,7 +440,7 @@ struct SequencePlayer::Impl {
             units.remove(id);
     }
 
-    void forget(Seq& s, units::UnitId id) {
+    static void forget(Seq& s, units::UnitId id) {
         for (Comp& c : s.comps)
             if (c.bound == id) {
                 c.bound = units::kNoUnit;
@@ -517,7 +517,7 @@ struct SequencePlayer::Impl {
     // Schritte der Klassen
 
     // Lage und Blick eines Eintrags; ohne Lageschlüssel der Nullvektor.
-    float component_yaw(const Seq& s, size_t ci) const { return s.comps[ci].has_rot ? yaw_of(s.comps[ci].rot) : 0.0f; }
+    static float component_yaw(const Seq& s, size_t ci) { return s.comps[ci].has_rot ? yaw_of(s.comps[ci].rot) : 0.0f; }
 
     units::UnitId spawn(const SpawnRequest& req, vec3 pos, float yaw, const std::string& what) {
         const units::UnitId id = hooks.spawn ? hooks.spawn(req) : units::kNoUnit;
@@ -648,7 +648,7 @@ struct SequencePlayer::Impl {
 
     // Zeit
 
-    int32_t clamp_time(const Seq& s, double t) const {
+    static int32_t clamp_time(const Seq& s, double t) {
         const double l = static_cast<double>(s.file.length);
         if (t < 0.0) return 0;
         if (t + kTimeEpsilon >= l) return static_cast<int32_t>(s.file.length);
@@ -676,7 +676,7 @@ struct SequencePlayer::Impl {
     }
 
     // Lage und Drehung eines Eintrags zur Zeit now.
-    const world::SseComponent* evaluate(Seq& s, size_t i, int32_t now) {
+    static const world::SseComponent* evaluate(Seq& s, size_t i, int32_t now) {
         const world::SseComponent& fc = s.file.components[i];
         Comp& c = s.comps[i];
         if (!fc.positions.empty()) {
@@ -818,7 +818,7 @@ struct SequencePlayer::Impl {
         }
     }
 
-    Object* find_object(Seq& s, const std::string& name) {
+    static Object* find_object(Seq& s, const std::string& name) {
         for (Object& o : s.objects)
             if (o.alive && files::iequals(o.name, name)) return &o;
         return nullptr;
@@ -1099,7 +1099,7 @@ struct SequencePlayer::Impl {
     }
 
     // Bindung der Modelle (nicht der Darsteller) an ein Objekt lösen.
-    void unbind_model(Seq& s, units::UnitId id) {
+    static void unbind_model(Seq& s, units::UnitId id) {
         if (id == units::kNoUnit) return;
         for (Comp& c : s.comps)
             if (c.bound == id && !c.actor) c.bound = units::kNoUnit;

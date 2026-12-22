@@ -60,7 +60,7 @@ public:
             const std::string_view t = text::trim(line);
             if (!t.empty() && t.front() == '[' && text::parse_section(t, name)) {
                 section = lower(name);
-                first_occurrence = !sections_.count(section);
+                first_occurrence = !sections_.contains(section);
                 if (first_occurrence) sections_[section] = r.line_number();
             } else if (first_occurrence && !t.empty() && t.front() != ';' && text::parse_key_value(t, key, value)) {
                 keys_.emplace(std::make_pair(section, lower(key)), r.line_number());

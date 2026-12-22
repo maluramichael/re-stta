@@ -162,7 +162,7 @@ int restta_main(int argc, char** argv) {
         pf::sleep_ms(33);
     }
 
-    if (opt.music >= 0 && !(last_frames > first_frames && first_frames > 0)) {
+    if (opt.music >= 0 && (last_frames <= first_frames || first_frames <= 0)) {
         rlog::error("Musikstrom: Frames steigen nicht (%llu, dann %llu)", static_cast<unsigned long long>(first_frames),
                     static_cast<unsigned long long>(last_frames));
         ok = false;

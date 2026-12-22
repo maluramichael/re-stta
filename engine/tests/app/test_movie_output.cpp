@@ -46,7 +46,7 @@ public:
         return s;
     }
     bool update_rgba(gfx::BackendHandle h, std::span<const uint8_t> rgba) override {
-        if (!live.count(h) || rgba.size() != static_cast<size_t>(last_w) * last_h * 4u) {
+        if (!live.contains(h) || rgba.size() != static_cast<size_t>(last_w) * last_h * 4u) {
             ++bad_updates;
             return false;
         }

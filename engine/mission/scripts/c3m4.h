@@ -56,27 +56,27 @@ inline constexpr int kC3m4SequenceCount = 4;
 std::span<const ChapterSequence> c3m4_sequences();
 
 struct C3m4Values {
-    vec3 ramp;                // 0x578200
-    std::array<int, 3> wave;  // 0x57820c: kämpfende Consorts je Welle
-    float ramp_distance;      // 0x55c3b8 400 (Abstand² Cheng zur Rampe)
-    int cheng_type;           // 0x84
-    int consort_type;         // 0x12
-    int plasma_type;          // 0x15
-    int consort_target;       // 6 Consorts beim Kampfbeginn
-    int consort_max;          // 9 (Nachschub bis dahin)
-    float consort_seconds;    // 0x55c310 20 s
-    int objective_base;       // 0x352
-    int plasma_line;          // 0x35b
-    int ramp_line;            // 0x357
-    int battle_line;          // 0x35d
-    int cheng_dead_line;      // 0x35e
-    int consorts_dead_line;   // 0x35f
-    int level_music;          // Leveltabelle Eintrag 20 +0x74
-    int victory_music;        // 8
-    vec3 arena;               // 0x5781c0: Mitte der Arena
-    float arena_radius_sq;    // 0x55c8d8 2500 (3D): nur darin kämpft ein Consort
-    double node_seconds;      // 0x55c3ec 10 s: neuer Kampfknoten
-    double arena_seconds;     // 0x55c358 2 s nach dem Knotenwechsel gilt der Abstand zur Mitte
+    vec3 ramp;                  // 0x578200
+    std::array<int, 3> wave{};  // 0x57820c: kämpfende Consorts je Welle
+    float ramp_distance{};      // 0x55c3b8 400 (Abstand² Cheng zur Rampe)
+    int cheng_type{};           // 0x84
+    int consort_type{};         // 0x12
+    int plasma_type{};          // 0x15
+    int consort_target{};       // 6 Consorts beim Kampfbeginn
+    int consort_max{};          // 9 (Nachschub bis dahin)
+    float consort_seconds{};    // 0x55c310 20 s
+    int objective_base{};       // 0x352
+    int plasma_line{};          // 0x35b
+    int ramp_line{};            // 0x357
+    int battle_line{};          // 0x35d
+    int cheng_dead_line{};      // 0x35e
+    int consorts_dead_line{};   // 0x35f
+    int level_music{};          // Leveltabelle Eintrag 20 +0x74
+    int victory_music{};        // 8
+    vec3 arena;                 // 0x5781c0: Mitte der Arena
+    float arena_radius_sq{};    // 0x55c8d8 2500 (3D): nur darin kämpft ein Consort
+    double node_seconds{};      // 0x55c3ec 10 s: neuer Kampfknoten
+    double arena_seconds{};     // 0x55c358 2 s nach dem Knotenwechsel gilt der Abstand zur Mitte
 };
 const C3m4Values& c3m4_values();
 
@@ -142,10 +142,10 @@ private:
 
     void update(ScriptHost& host);
     void event(ScriptHost& host, uint32_t bit);
-    void show_phase(ScriptHost& host, int phase);
+    static void show_phase(ScriptHost& host, int phase);
     void start_battle(ScriptHost& host);
     void send_victor(ScriptHost& host);
-    std::vector<game::units::UnitId> living_consorts(ScriptHost& host) const;
+    static std::vector<game::units::UnitId> living_consorts(ScriptHost& host);
     void find_battle_nodes(ScriptHost& host);
     vec3 random_battle_node(ScriptHost& host) const;
     int fighting_count() const;

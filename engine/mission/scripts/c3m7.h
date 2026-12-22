@@ -59,23 +59,23 @@ inline constexpr int kC3m7Points = 6;
 struct C3m7Values {
     std::array<vec3, kC3m7Points> bomb_points;   // 0x57a4d8
     std::array<vec3, kC3m7Points> brain_points;  // 0x57a520 (Abstand² <= 50)
-    float point_distance_sq;                     // 0x55c52c 50
-    float alarm_radius;                          // 0x42c80000 100 m (grid_visit_collect_4f1610)
-    float alarm_seconds;                         // 0x55c564 45
-    float countdown;                             // 0x45610000 3600 s
-    int brain_type;                              // 0xd
-    int start_line;                              // 0x375
-    int queen_line;                              // 0x376
-    int planted_line;                            // 0x377
-    int left_before_line;                        // 0x378
-    int left_after_line;                         // 0x379
-    int last_line;                               // 0x37a
-    int no_bombs_line;                           // 0x37b
-    int time_up_line;                            // 0x37c
-    int level_music;                             // Leveltabelle Eintrag 23 +0x74
-    int queen_sound;                             // 0x2b2 bis 0x2b4
-    int bomb_sound;                              // 0x2f4
-    int retrieval_sound;                         // 0x146
+    float point_distance_sq{};                   // 0x55c52c 50
+    float alarm_radius{};                        // 0x42c80000 100 m (grid_visit_collect_4f1610)
+    float alarm_seconds{};                       // 0x55c564 45
+    float countdown{};                           // 0x45610000 3600 s
+    int brain_type{};                            // 0xd
+    int start_line{};                            // 0x375
+    int queen_line{};                            // 0x376
+    int planted_line{};                          // 0x377
+    int left_before_line{};                      // 0x378
+    int left_after_line{};                       // 0x379
+    int last_line{};                             // 0x37a
+    int no_bombs_line{};                         // 0x37b
+    int time_up_line{};                          // 0x37c
+    int level_music{};                           // Leveltabelle Eintrag 23 +0x74
+    int queen_sound{};                           // 0x2b2 bis 0x2b4
+    int bomb_sound{};                            // 0x2f4
+    int retrieval_sound{};                       // 0x146
 };
 const C3m7Values& c3m7_values();
 
