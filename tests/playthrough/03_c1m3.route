@@ -1,0 +1,135 @@
+# C1M3 "Bughouse II": Plasma-Bug im Nordwesten, sechs Verwundete wecken, die zwei anderen Plasma-Bugs, 210 s bis zur
+# Rückholzone, alle an Bord, Nachbesprechung, bis zur Übersicht vor C1M4. Format und erlaubte Verben:
+# engine/app/route.h. Beginnt in der Übersicht vor C1M3 (Ende von 02_c1m2). Hilfen: keine. Herkunft der Weltpunkte,
+# Kameradrehungen und Wartezeiten: docs/autopilot.md 16.
+step C1M3 briefing
+click c5
+waitfor ui AutoSelect 600
+wait 30
+click AutoSelect
+waitfor ui LaunchTeam 60
+click LaunchTeam
+step C1M3 Plasma Bug 1 of 3
+# Zielzeile oben links: ab jetzt nimmt der Einsatz Befehle an. Kamera ganz heraus, damit der Bug im Bild steht.
+waitfor text "Locate all Wounded Troopers" 3000
+select team
+behaviour aggressive
+formation 2
+key KpMinus
+key KpMinus
+key KpMinus
+move 268,826
+wait 8000
+drag 360,240 285,240 right 10
+wait 10
+select team
+click world:257.59,835.42,45 right
+wait 300
+select team
+click world:257.59,835.42,45 right
+wait 600
+select team
+click world:257.59,835.42,45 right
+wait 900
+step C1M3 wake the wounded
+# Jeder Verwundete schließt sich dem Zug an, wenn eine Einheit auf 10 m herankommt.
+move 508,469
+wait 4000
+move 501,444
+wait 1100
+move 519,450
+wait 1100
+move 535,454
+wait 1000
+move 540,433
+wait 1100
+move 559,432
+wait 1100
+move 691,378
+wait 6000
+step C1M3 Plasma Bugs 2 and 3
+move 800,262
+wait 2500
+select team
+move 836,236
+wait 800
+drag 70,240 383,240 right 10
+wait 10
+select team
+click world:847.86,223.54,23 right
+wait 300
+select team
+click world:847.86,223.54,23 right
+wait 600
+select team
+click world:847.86,223.54,23 right
+wait 900
+select team
+move 691,378
+wait 2400
+move 430,140
+wait 2600
+select team
+move 378,140
+wait 700
+drag 251,240 390,240 right 10
+wait 10
+select team
+click world:369.08,127.71,42 right
+wait 300
+select team
+click world:369.08,127.71,42 right
+wait 300
+select team
+click world:369.08,127.71,42 right
+step C1M3 retrieval
+# Ab dem letzten Plasma-Bug läuft die Uhr (210 s). Angriffswut: der Zug bleibt unterwegs nicht zum Schießen stehen.
+waitfor text "retrieval" 3000
+select team
+behaviour berserk
+move 170,555 7
+select leader
+waitfor ui command_14 5400
+click command_14
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+select team
+move 138.6,540.9 0
+wait 150
+step C1M3 debriefing
+expect log "C1M3: Mission completed" 3000
+wait 600
+key Space
+wait 300
+key Space
+key Space
+waitfor ui ExitDebrief 1800
+wait 30
+click ExitDebrief
+waitfor ui c5 600
+wait 30
