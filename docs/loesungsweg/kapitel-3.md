@@ -58,7 +58,7 @@ Welt `ice2`, Sektor 01 (`missions/c3m2/missiontext.eng`), Skriptklasse 23 (`engi
 
 **Gefahren und Verluste.** Keine eigene Niederlage im Skript (`c3m2.h:33`); es gibt keine Zeitgrenze und keinen Verlust bei zerstörtem Tempel. Es bleibt der Tod des Leutnants.
 
-**Spezialaktionen.** Rückholung: Strg+R. Luftschlag oder Nuke auf das Gelege sind Taktik, nicht Bedingung (Strg+A hat in der Engine keine Wirkung, Karte #3857).
+**Spezialaktionen.** Rückholung: Strg+R. Luftschlag oder Nuke auf das Gelege sind Taktik, nicht Bedingung (Strg+A ruft der Leutnant, zwei Schläge je Einsatz).
 
 **Stand in der Engine.** *Blockiert, Blocker vermutet* (#3853): Das Versetzen über Transportsteine fehlt (`c3m2.cpp:102`, `:113-119`; "TelePort Gate" ist nur ein Kartenobjekt, `engine/mission/units.cpp:119`). Weil Bugs auf allen vier Inseln stehen, wäre der Sieg ohne Versetzen unmöglich, falls die Inseln im Wegnetz nicht verbunden sind (nicht geprüft). Sieg nur im Unit-Test (`engine/tests/mission/test_c3m2.cpp:68-98`). Dazu #3854 (Nuke-Pflicht), #3855, #3859. Kein Abnahmeskript.
 

@@ -2,6 +2,7 @@
 #include "mission/scripts/c3m6.h"
 
 #include "core/files.h"
+#include "game/airstrike.h"
 #include "mission/scripts/scripts.h"
 
 #include <cmath>
@@ -27,7 +28,8 @@ float yaw_of(vec3 d) {
 // Nachricht 1: Sequenzen, Arten zählen, Sequenz Drop, Tor "MAJOR" zu, Soldaten, Tanker, Kuppel.
 void C3m6Script::on_create(ScriptHost& host) {
     const C3m6Values& v = c3m6_values();
-    host.play_music(0);  // sound_stream_play_4f5260(0)
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
+    host.play_music(0);                            // sound_stream_play_4f5260(0)
     start(host, kC3m6SeqDrop);
     block_node(host, kC3m6NodeMajor, true);
     // 0x135 an UNIMAN: Zahl je Art, vor dem Anlegen der beiden Tanker.
@@ -118,6 +120,7 @@ void C3m6Script::on_bug_killed(ScriptHost& host, int type) {
         --tankers_;
     } else if (type == v.plasma_type) {
         if (plasma_ != 0) --plasma_;
+        if (plasma_ == 0) game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
         signal(host, kSignalC3m6Count, {type, plasma_});
     } else if (type == v.brain_type) {
         --brains_;

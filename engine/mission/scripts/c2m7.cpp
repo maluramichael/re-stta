@@ -6,6 +6,7 @@
 // (Wiederbelebung nach dem Tod des Leutnants), 0x93e (Blitz). Der Handler wertet 0x1717 nicht aus.
 #include "mission/scripts/c2m7.h"
 
+#include "game/airstrike.h"
 #include "mission/scripts/scripts.h"
 
 #include <algorithm>
@@ -45,7 +46,8 @@ UnitId C2m7Script::spawn_bug(ScriptHost& host, int type, vec3 at, std::string_vi
 // Rückholzone.
 void C2m7Script::on_create(ScriptHost& host) {
     const C2m7Values& v = c2m7_values();
-    host.log("c2m7 start!");  // 0x571b14
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
+    host.log("c2m7 start!");                       // 0x571b14
     zombies_ = 0;
     host.units().for_each([&](const Unit& u) {
         if (!u.alive() || !zombie(u.type)) return;
@@ -292,6 +294,7 @@ void C2m7Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     } else if (is(note, "SS3")) {
         if ((bits_ & kC2m7Ss3) || !(bits_ & kC2m7ZombiesDead)) return;
         host.log("C2M7: Full Tac Map revealed (SS3)");  // 0x57188c
+        game::push_air_support(host.events(), true);    // dispatch_738_then_723_4ae120(1)
         signal(host, kSignalC2m7Map, {1});
         play(host, 2);
         state_ = 8;

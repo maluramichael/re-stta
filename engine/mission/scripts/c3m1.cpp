@@ -2,6 +2,7 @@
 #include "mission/scripts/c3m1.h"
 
 #include "core/files.h"
+#include "game/airstrike.h"
 #include "game/nova_bomb.h"
 #include "mission/scripts/scripts.h"
 
@@ -34,6 +35,7 @@ bool terran(const Unit& u) {
 // verbergen, 0x93a an sich selbst (Zustand 1), Symbole an Blast und SgtPea, Rückholzone zum Betreten (1, 1).
 void C3m1Script::on_create(ScriptHost& host) {
     const C3m1Values& v = c3m1_values();
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     block_node(host, kC3m1NodeHill, true);
     signal(host, kSignalC3m1Object, {0, 1, kNoUnit, v.gate_point});
     // Zombies sind bis zum Wecken nicht im Objektraster (Flag 0x400000 kommt erst mit 0x4d4c90): kein Ziel, tun nichts.

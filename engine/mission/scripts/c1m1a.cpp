@@ -23,6 +23,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/airstrike.h"
 #include "nav/nav_mesh.h"
 
 #include <cmath>
@@ -108,6 +109,7 @@ void C1m1aScript::create(ScriptHost& host) {
     cursor_set_ = true;
     created_ = true;
     if (const auto rz = host.node_position("RZone")) rzone_ = *rz;  // foreach_result_488110, 0x56ddcc
+    game::push_air_support(host.events(), false);                   // dispatch_738_then_723_4ae120(0)
     old_objective_ = 11;
     host.log("C1M1A: Play battle music");  // 0x57aedc
     host.play_music(c1m1a_values().battle_music);

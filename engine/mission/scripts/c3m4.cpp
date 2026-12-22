@@ -2,6 +2,7 @@
 #include "mission/scripts/c3m4.h"
 
 #include "core/files.h"
+#include "game/airstrike.h"
 #include "mission/scripts/scripts.h"
 #include "mission/wake.h"
 #include "nav/nav_mesh.h"
@@ -41,6 +42,7 @@ bool elapsed(float& t, float dt, float limit) {
 // Nachricht 1: Bits 0x8000 (Consort-Nachschub), Rückholzone (0, 0), Sequenzen, Cheng, Begleiter und Plasma-Bugs suchen.
 void C3m4Script::on_create(ScriptHost& host) {
     host.log("C3M4: Create");
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     const C3m4Values& v = c3m4_values();
     events_ = kC3m4Respawning;
     host.log("C3M4: Set retrieval zone");
@@ -101,11 +103,18 @@ int C3m4Script::fighting_count() const {
     return static_cast<int>(std::count_if(fighting_.begin(), fighting_.end(), [](UnitId id) { return id != kNoUnit; }));
 }
 
+// Platz eines Kämpfers in fighting_, mit kNoUnit der erste freie; nullptr, wenn es keinen gibt.
+UnitId* C3m4Script::fighting_slot(UnitId id) {
+    for (UnitId& slot : fighting_)
+        if (slot == id) return &slot;
+    return nullptr;
+}
+
 // 0x317 (Knoten) und 0x332 mit 1.
 void C3m4Script::join_battle(ScriptHost& host, UnitId id, vec3 node) {
     Unit* u = host.units().find(id);
-    const auto slot = std::find(fighting_.begin(), fighting_.end(), kNoUnit);
-    if (!u || slot == fighting_.end()) return;
+    UnitId* const slot = fighting_slot(kNoUnit);
+    if (!u || !slot) return;
     *slot = id;
     u->targets_consorts = true;
     u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
@@ -204,8 +213,8 @@ void C3m4Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
     host.log("C3M4: Consort killed");
     const int left = consorts(host);
     if (e.unit == victor_ && victor_ != kNoUnit) victor_ = kNoUnit;
-    const auto slot = std::find(fighting_.begin(), fighting_.end(), e.unit);
-    const bool fought = e.unit != kNoUnit && slot != fighting_.end();
+    UnitId* const slot = fighting_slot(e.unit);
+    const bool fought = e.unit != kNoUnit && slot;
     if (fought) *slot = kNoUnit;
     if (!(events_ & kC3m4Battle)) return;
     logf(host, "C3M4: %d consorts left", left);
@@ -350,6 +359,7 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
         case kC3m4Ss2Said:
             host.log("C3M4: Play SS2 dialogue");
             play(host, kC3m4Ss2);
+            game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
             break;
         case kC3m4ChengShip:
             host.log("C3M4: Play Col Cheng's dropship sequence");

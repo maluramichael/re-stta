@@ -35,6 +35,8 @@
 #include "audio/sound_system.h"
 #include "core/debug_commands.h"
 #include "core/files.h"
+#include "game/airstrike.h"
+#include "game/airstrike_draw.h"
 #include "game/projectiles.h"
 #include "game/specialists.h"
 #include "game/units/attr_table.h"
@@ -135,6 +137,7 @@ private:
     void set_special_mode(int32_t command, game::units::UnitId unit, bool on);
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
+    void make_airstrikes();
     void register_nodes_command();
     void start_mod_scripts();  // nach Create des Skripts
     // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
@@ -171,6 +174,8 @@ private:
     std::unique_ptr<game::ProjectileSystem> projectiles_;
     std::unique_ptr<game::WeaponSystem> weapons_;
     std::unique_ptr<game::SpecialistSystem> specialists_;
+    std::unique_ptr<game::AirstrikeSystem> airstrikes_;
+    std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
     std::unique_ptr<ai::BugAi> bug_ai_;
     std::unique_ptr<mission::Bugholes> bugholes_;
     std::unique_ptr<mission::MissionController> controller_;

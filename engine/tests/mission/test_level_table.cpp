@@ -79,6 +79,18 @@ TEST("mission: Reihenfolge und Klassen wie ki-missionen.md 2.9") {
     CHECK_EQ(std::string(t[0x18].name), std::string("ENDGAME"));
 }
 
+TEST("mission: Luftschläge je Level") {
+    const auto t = mission::level_table();
+    const auto strikes = [&](std::string_view name) { return mission::level_by_name(t, name)->air_strikes; };
+    CHECK_EQ(strikes("C1M1A"), 0);
+    CHECK_EQ(strikes("C1M2"), 1);
+    CHECK_EQ(strikes("C1M7"), 0);
+    CHECK_EQ(strikes("C2M2"), 2);
+    CHECK_EQ(strikes("C2M4"), 0);  // das Lösungsbuch nennt den Einsatz ausdrücklich ohne Luftschlag
+    CHECK_EQ(strikes("C3M2"), 2);
+    CHECK_EQ(strikes("C3M7"), 0);
+}
+
 TEST("mission: Titel nur als Locale-Zeile") {
     for (const auto& e : mission::level_table())
         CHECK(e.title_line == -1 || (e.title_line >= 0 && e.title_line < game_data::LocaleTable::kLineCount));
@@ -148,6 +160,7 @@ TEST("mission: Leveltabelle gleich der Exe (0x596478)") {
         CHECK_EQ(exe.i32(va + 0xc4), e.unknown_c4);
         CHECK_EQ(exe.u32(va + 0x24), e.level_colour);
         CHECK_EQ(exe.f32(va + 0x58), e.view_distance);
+        CHECK_EQ(exe.i32(va + 0x9c), e.air_strikes);
     }
     // Hinter ENDGAME beginnen bei 0x597800 die Zeichenketten der Tabelle (Weltname von ENDGAME): Grund für die
     // ABWEICHUNG in next_level.

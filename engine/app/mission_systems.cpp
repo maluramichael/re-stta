@@ -202,6 +202,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     rt_.add(MissionStage::C, [this](const FrameTime& t) {
         if (weapons_) weapons_->tick(rt_.units, rt_.events, t, t.tick);
         if (specialists_) specialists_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
+        if (airstrikes_) airstrikes_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
     });
     rt_.add(MissionStage::D, [this](const FrameTime& t) {
         if (controller_) {
@@ -241,6 +242,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     scene_.add_draw_hook([this](render::SceneSink& sink, const world::CameraView& view, const DrawTime& t) {
         if (drawer_) drawer_->draw(rt_.units, sink, view, t);
         if (projectiles_) projectiles_->draw(sink, view, t);
+        if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
     });
 
     register_nodes_command();
@@ -260,6 +262,32 @@ MissionSystems::~MissionSystems() {
     if (audio_) audio_->end();
     if (drawer_) drawer_->clear();
     if (movement_) movement_->set_units(nullptr);
+}
+
+// Luftschlag (Phase C): Vorrat aus der Leveltabelle, Treffer über den Schadensweg der Geschosse.
+void MissionSystems::make_airstrikes() {
+    const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), scene_.map_name());
+    airstrikes_ = std::make_unique<game::AirstrikeSystem>(rt_.rng, level ? level->air_strikes : 0,
+                                                          (*attr_)[game::kAirstrikeType].stats.range);
+    game::AirstrikeSystem::Hooks h;
+    h.ground = ground();
+    h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
+    h.targetable = [this](const units::Unit& u) { return ((*attr_)[u.type].flags & game::kAirstrikeTargetFlag) != 0; };
+    h.damage = [this](units::UnitList& list, game::EventQueue& events, const game::AirstrikeHit& hit, uint64_t tick) {
+        if (units::Unit* u = list.find(hit.target))
+            (void)projectiles_->apply_damage(list, events, game::kAirstrikeType, hit.caller, hit.center, *u,
+                                             hit.distance, u->position, hit.direction, 0.0f, tick);
+    };
+    h.sound = [this](int effect, std::optional<vec3> at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    };
+    h.engine_sound = [this](int32_t channel, int effect, std::optional<vec3> at) -> int32_t {
+        return audio_ ? audio_->follow_effect(channel, effect, at) : audio::kNoChannel;
+    };
+    h.explosion = [this](vec3 at, float size, uint64_t tick) {
+        projectiles_->add_visual({game::ShotVisualKind::Blast, at, {size, 0.0f, 0.0f}, tick, game::kBlastTicks});
+    };
+    airstrikes_->set_hooks(std::move(h));
 }
 
 mission::GroundFn MissionSystems::ground() const {
@@ -348,6 +376,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     specialists_ = std::make_unique<game::SpecialistSystem>(game::SpecialistSystem::Armor{
         [this](const units::Unit& u) { return projectiles_->vitals(u); },
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
+    make_airstrikes();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     movement_->set_attack_range_source(
@@ -391,6 +420,8 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         lighting.lights = std::span<const render::Light>(&light_, 1);
         drawer_->set_lighting(lighting);
     }
+    airstrike_drawer_ = std::make_unique<game::AirstrikeDrawer>(
+        *models_, lighting, [reg](render::TextureId id) { return reg->is_alpha(id); });
     return Ok{};
 }
 
@@ -909,7 +940,13 @@ void MissionSystems::make_sequences_and_retrieval() {
                 if (id == u.id) bits |= b;
             if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
                 bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
+            if (airstrikes_ && airstrikes_->ready(u))
+                bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
             return bits;
+        });
+        hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
+            if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return 0;
+            return ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
         });
     }
 }
@@ -934,6 +971,7 @@ void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& l
 
 static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialCommand::Heal));
 static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
+static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));
 
 void MissionSystems::set_view_locked(bool locked) {
     if (services_.set_input_enabled) (void)services_.set_input_enabled(!locked);
@@ -964,6 +1002,10 @@ void MissionSystems::apply_unit_control(units::UnitId unit, int32_t block, int32
 void MissionSystems::set_special_mode(int32_t command, units::UnitId unit, bool on) {
     if (command < 0 || command >= ui::ingame::kSpecialCommandCount) {
         log::warn("Sonderbefehl %d unbekannt (HudSpecialMode)", command);
+        return;
+    }
+    if (command == game::kSpecialAirstrike) {  // Nachricht 0x738: Luftunterstützung des Einsatzes
+        if (airstrikes_) airstrikes_->set_enabled(on);
         return;
     }
     const uint32_t bit = ui::ingame::special_bit(static_cast<ui::ingame::SpecialCommand>(command));

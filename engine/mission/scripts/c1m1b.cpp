@@ -7,6 +7,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/airstrike.h"
 #include "game/weapons.h"
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/scripts.h"
@@ -63,6 +64,7 @@ void C1m1bScript::create(ScriptHost& host) {
     *this = C1m1bScript{};
     cursor_ = host.events().next_seq();
     created_ = true;
+    game::push_air_support(host.events(), false);                     // dispatch_738_then_723_4ae120(0)
     if (const auto lz = host.node_position(kC1m1bNodeLz)) lz_ = *lz;  // foreach_result_488110, 0x5753e0
     if (const auto rz = host.node_position("RZone")) rzone_ = *rz;    // 0x56ddcc
     state_ = kC1m1bStateLaunch;

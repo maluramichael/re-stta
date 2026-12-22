@@ -69,6 +69,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/airstrike.h"
 #include "mission/commands.h"
 #include "mission/sequence_player.h"
 #include "nav/nav_mesh.h"
@@ -161,7 +162,8 @@ void C1m7Script::create(ScriptHost& host) {
     cursor_ = host.events().next_seq();
     created_ = true;
     set_retrieval_zone(host);
-    host.log("C1M7: Play battle music");  // 0x57523c (sound_stream_close_then_play_field_74_4f2330)
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
+    host.log("C1M7: Play battle music");           // 0x57523c (sound_stream_close_then_play_field_74_4f2330)
     host.play_music(c1m7_values().battle_music);
     create_in_game_units(host);
     find_troopers(host);

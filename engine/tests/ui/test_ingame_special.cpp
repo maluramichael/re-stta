@@ -740,4 +740,24 @@ TEST("ui: ingame HUD Sonderbefehle mit Punkt oder Einheit als Ziel") {
     CHECK(!b.hud.give_special_target(w.trooper, vec3{1, 1, 1}, ctx));
 }
 
+TEST("ui: ingame HUD Luftschlag ohne Vorrat steht gesperrt in der Leiste") {
+    const debug::Registry reg;
+    Built b;
+    World w;
+    const uint32_t strike = ingame::special_bit(ingame::SpecialCommand::Airstrike);
+    b.hud.set_special_commands(w.source());
+    b.hud.set_locked_special_commands([&](const units::Unit& u) { return u.id == w.trooper ? strike : 0u; });
+    w.list.select(w.trooper);
+    b.hud.update(w.list, w.status);
+    CHECK(has_line(b.hud.debug_lines(), "sonderbefehl: airstrike knopf command_14 gesperrt"));
+    CHECK(!usable(b.hud, ingame::kSpecialButtonFirst));
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 13));
+    CHECK(b.hud.pending() == ingame::PendingCommand::None);
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
+    // Mit Vorrat gibt die Quelle das Bit, der Knopf ist frei.
+    w.extra = strike;
+    b.hud.update(w.list, w.status);
+    CHECK(usable(b.hud, ingame::kSpecialButtonFirst));
+}
+
 }  // namespace restta

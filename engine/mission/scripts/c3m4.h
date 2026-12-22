@@ -149,6 +149,7 @@ private:
     void find_battle_nodes(ScriptHost& host);
     vec3 random_battle_node(ScriptHost& host) const;
     int fighting_count() const;
+    game::units::UnitId* fighting_slot(game::units::UnitId id);
     void join_battle(ScriptHost& host, game::units::UnitId id, vec3 node);
     void refill_battle(ScriptHost& host, int left);
     void run_battle(ScriptHost& host, double seconds);

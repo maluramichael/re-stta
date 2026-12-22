@@ -1,6 +1,7 @@
 // Missionsskript C3M7 (Paket w9-skripte-c3). Ablauf und Belege im Kopf von c3m7.h.
 #include "mission/scripts/c3m7.h"
 
+#include "game/airstrike.h"
 #include "game/nova_bomb.h"
 #include "mission/scripts/scripts.h"
 
@@ -28,6 +29,7 @@ float distance_sq(vec3 a, vec3 b) {
 // Nachricht 1: Sequenzen, Gehirnbugs, Bomben zählen, Rückholzone (1, 1), Musik, Sequenz Intro.
 void C3m7Script::on_create(ScriptHost& host) {
     const C3m7Values& v = c3m7_values();
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     growl_wait_ = static_cast<float>(host.rng().next()) / 32767.0f * 2.0f + 3.0f;
     host.units().for_each([&](const Unit& u) {
         if (u.side != Side::Computer || static_cast<int>(u.type) != v.brain_type) return;

@@ -8,6 +8,7 @@
 // Effekt und fehlt.
 #include "mission/scripts/c2m5.h"
 
+#include "game/airstrike.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_mesh.h"
 
@@ -33,6 +34,7 @@ constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScript
 // Sequenzen init (mit Schmidt) und DropShip, Zieltext 0, Symbole an SS3 bis SS5, Rückholzone.
 void C2m5Script::on_create(ScriptHost& host) {
     const C2m5Values& v = c2m5_values();
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     group_[0] = spawn_soldier(host, {v.bishop_type, v.bishop, 0.0f, "Bishop", kNotYet});
     for (size_t i = 0; i < v.offsets.size(); ++i) {
         const int type = i == 0 ? v.nixon_type : v.trooper_type;
@@ -144,7 +146,10 @@ void C2m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
     const C2m5Values& v = c2m5_values();
     if ((unit ? unit->type : e.a) == v.plasma_type && (!unit || unit->side == Side::Computer)) {  // 0x91c
         // ORIGINAL: Der Zähler beginnt bei 0 und erreicht darum nie wieder 0.
-        if (--plasma_ == 0) signal(host, kSignalC2m5Hud, {1});
+        if (--plasma_ == 0) {
+            signal(host, kSignalC2m5Hud, {1});
+            game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
+        }
         return;
     }
     if (!unit || unit->side != Side::Human) return;  // 0x91a

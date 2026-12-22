@@ -2,6 +2,7 @@
 #include "mission/scripts/c3m5.h"
 
 #include "core/files.h"
+#include "game/airstrike.h"
 #include "mission/scripts/scripts.h"
 
 #include <cmath>
@@ -27,6 +28,7 @@ constexpr float kArrive = 10.0f;
 // Nachricht 1: Rückholzone (1, 0), Sequenzen, Cheng, Consort und Plasma-Bugs suchen, Rückrufe der Löcher.
 void C3m5Script::on_create(ScriptHost& host) {
     host.log("C3M5: Create");
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     const C3m5Values& v = c3m5_values();
     host.log("C3M5: Set retrieval zone");
     zone(host, RetrievalAction::Create, kC3m5NodeRZone, kRetrievalZoneCall);
@@ -109,6 +111,7 @@ void C3m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
         if (plasma_ == 0) {
             host.log("C3M5: Air services restored");
             signal(host, kSignalC3m5Air, {1});
+            game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
         }
     }
 }

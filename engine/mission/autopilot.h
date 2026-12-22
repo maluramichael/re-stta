@@ -21,6 +21,7 @@
 //   order weapon 1|2           Waffe des Platzes in die Hand wie die HUD-Knöpfe weapon_1/2 (seit Integration Welle 9)
 //   order heal|repair ZIEL     Sanitäter bzw. Combat Engineer der Auswahl behandeln ZIEL (Ereignis SpecialCommand wie
 //                              Taste H und Klick)
+//   order airstrike ZIEL|X,Y   Luftschlag des gewählten Leutnants (Ereignis SpecialCommand wie Strg+A und Klick)
 //   order use ZIEL             bedienbares Ziel anklicken (Tor in C2M1, UnitUsable), ohne Auswahl, Ziel wie bei attack
 //   order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
 //                              ZIEL: unit:ID, label:NAME oder nearest:bug|fighter|type:N|bughole|structure (nächster
@@ -91,6 +92,7 @@ private:
     debug::Outcome select(const debug::Args& args, debug::Output& out);
     debug::Outcome order(const debug::Args& args, debug::Output& out);
     debug::Outcome treat(const debug::Args& args, debug::Output& out);
+    debug::Outcome airstrike(const debug::Args& args, debug::Output& out);
     debug::Outcome use(const debug::Args& args, debug::Output& out);
     debug::Outcome team(const debug::Args& args, debug::Output& out) const;
     debug::Outcome nearest(const debug::Args& args, debug::Output& out) const;

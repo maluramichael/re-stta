@@ -219,6 +219,7 @@ Reihenfolge ist die Kampagne: Training `C1M1A`, `C1M1D`, `C1M1B`, `C1M1C`, dann 
 | `+0x0c` | int32 | Kampagne 0, 1, 2 | [B] Dump; Verwendung [V] |
 | `+0x10`, `+0x14` | char* | Zusatz (`_d1`, `_a1`) und Gelände-/Weltname (`training`, `klendathu`, ...) | [V] Welt-Subsystem |
 | `+0x18` .. `+0xa8` | gemischt | Farben, Licht, Nebel, Himmel, Texturen | [V] Welt-Subsystem, nicht hier |
+| `+0x9c` | int32 | Höchstzahl der Luftschläge | [B] `counter_below_field_9c_4f22a0` |
 | `+0xac` | int32 | Vorgabe `num_workers` je Wanzenloch | [B] `bughole_init_43cba0` → `+0x124` |
 | `+0xb0` | int32 | Vorgabe `centrebugs` + 1 (Loch: Wert - 1, mindestens 1) | [B] → `+0x1f4` |
 | `+0xb4` | int32 | Vorgabe für Loch `+0x138` | [B] Bedeutung offen |

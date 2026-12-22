@@ -28,6 +28,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/airstrike.h"
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m2.h"
 #include "mission/scripts/scripts.h"
@@ -77,6 +78,7 @@ void C1m3Script::create(ScriptHost& host) {
     cursor_ = host.events().next_seq();
     created_ = true;
     const C1m3Values& v = c1m3_values();
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     // c1m3_set_retrieval_zone_4b4410: Knoten RZone, table_add_entry_4f2a80(Knoten, 1, 0), Lage nach +0x3c.
     // ABWEICHUNG: Das Original prüft nicht, ob es den Knoten gibt (Absturz ohne RZone); hier nur mit Knoten.
     host.log("C1M3: Set retrieval zone");  // 0x56e870

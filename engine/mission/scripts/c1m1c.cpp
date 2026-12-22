@@ -7,6 +7,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/airstrike.h"
 #include "mission/commands.h"
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m1a.h"
@@ -74,6 +75,7 @@ void C1m1cScript::create(ScriptHost& host) {
     *this = C1m1cScript{};
     cursor_ = host.events().next_seq();
     created_ = true;
+    game::push_air_support(host.events(), false);                         // dispatch_738_then_723_4ae120(0)
     if (const auto p = host.node_position(kC1m1cNodeStart)) start_ = *p;  // 0x57be30, Netz "START" (_strcmpi)
     if (const auto p = host.node_position(kC1m1cNodeLz)) lz_ = *p;        // 0x5753e0
     if (const auto p = host.node_position(kC1m1cNodeRZone)) {             // 0x56ddcc

@@ -68,7 +68,7 @@ Welt `jungle`, Sektor 01, Skriptklasse 17.
 
 **Gefahren und Verluste.** Bishop tot: verloren (`c2m3.cpp:204-208`).
 
-**Spezialaktionen.** Rückholung Strg+R. Minen (L) und Luftschlag (Strg+A) sind Taktik, keine Bedingung, und in der Engine ohne Wirkung (#3857).
+**Spezialaktionen.** Rückholung Strg+R. Minen (L) und Luftschlag (Strg+A, nur der Leutnant, Vorrat je Einsatz) sind Taktik, keine Bedingung; Minen sind in der Engine noch ohne Wirkung (#3857).
 
 **Stand in der Engine.** *Blockiert*: #3851 (das Tor `c2m3_door` hat keinen Leser, das Wegnetz kennt es nicht; der Stromtrupp "findet nach SS4 keinen Weg", `tools/restta-scripts/c2m3-sieg.txt:1-3`). Probeläufe kommen bis Zustand 5 bzw. 6. Unit-Test `engine/tests/mission/test_c2m3.cpp:74`. **Nicht belegt:** Schaden der Sprengung.
 

@@ -7,6 +7,7 @@
 // Absender gefunden), 0x939 (Wiederbelebung).
 #include "mission/scripts/c2m6.h"
 
+#include "game/airstrike.h"
 #include "mission/scripts/scripts.h"
 
 #include <cstdio>
@@ -29,8 +30,9 @@ constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScript
 // Plasma-Bugs zählen (c2m6_check_unit_4b9cb0).
 void C2m6Script::on_create(ScriptHost& host) {
     const C2m6Values& v = c2m6_values();
-    host.log("C2M6: Create");              // 0x56fe00
-    host.log("C2M6: Set retrieval zone");  // 0x570208
+    game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
+    host.log("C2M6: Create");                      // 0x56fe00
+    host.log("C2M6: Set retrieval zone");          // 0x570208
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
     start(host, kC2m6SeqTransports);
     host.log("C2M6: Create in game units");  // 0x5700c4
@@ -79,6 +81,7 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
             host.log("C2M6: Play SS3 dialogue");  // 0x57003c
             say(host, 2);
             signal(host, kSignalC2m6Hud, {1});
+            game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
             break;
         case kC2m6Transport:
             host.log("C2M6: Play transports leave script");  // 0x570004

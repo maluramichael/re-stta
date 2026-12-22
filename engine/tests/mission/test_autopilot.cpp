@@ -491,3 +491,19 @@ TEST("mission: autopilot heal und repair melden SpecialCommand für den passende
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
     CHECK(!w.call("order heal"));
 }
+
+TEST("mission: autopilot airstrike meldet SpecialCommand nur für den gewählten Leutnant") {
+    World w;
+    w.unit(1).flags |= units::UnitLeader;
+    w.unit(2).flags &= ~static_cast<uint32_t>(units::UnitLeader);
+    CHECK(w.call("select unit:2"));
+    CHECK(w.call("order airstrike 20,30"));
+    CHECK(w.said("einheiten: 0"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
+    CHECK(w.call("select unit:1"));
+    CHECK(w.call("order airstrike 20,30"));
+    CHECK(w.said("einheiten: 1"));
+    CHECK(w.call("order airstrike unit:2"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 2);
+    CHECK(!w.call("order airstrike"));
+}

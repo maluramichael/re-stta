@@ -154,8 +154,8 @@ enum class SpecialCommand : uint8_t {
     BugPickup = 3,      // Ext COM2 pick up bug 0x56ca80
     // Seit Aufgabe 6 (docs/autopilot.md 14): die übrigen Boxen von commands_unique (hud/hud.b2d), Bild und Index im
     // Original siehe original_special_index. Das Original bietet sie je Einheit über die Maske +0xdc4 an
-    // (slot_flags_collect_4acf70); die Engine bietet Heal und Repair je Typ an (game/specialists.h), die übrigen nur
-    // ein Skript (HudSpecialMode).
+    // (slot_flags_collect_4acf70); die Engine bietet Heal und Repair je Typ an (game/specialists.h), Airstrike dem
+    // Leutnant (game/airstrike.h), die übrigen nur ein Skript (HudSpecialMode).
     Heal = 4,
     Repair,
     SenseBug,
@@ -311,6 +311,8 @@ public:
     // special_bit); leer: keine. Debug "hud" zeigt die freien Sonderbefehle der aktuellen Einheit, Klickziel über den
     // Steuernamen des Knopfs (Befehl ui).
     void set_special_commands(SpecialCommandSource source) { special_source_ = std::move(source); }
+    // Sonderbefehle, deren Bild ohne Freigabe dasteht (Luftschlag ohne Vorrat, L_4abbdd in 0x4ab6f0).
+    void set_locked_special_commands(SpecialCommandSource source) { special_locked_source_ = std::move(source); }
     // Umsetzung w8-hud (neue Abfragen): Bits der Quelle für die aktuelle Einheit nach dem letzten update.
     uint32_t special_commands() const { return special_bits_; }
     // Kennung des Knopfs, der den Sonderbefehl gerade trägt (command_14..17 bzw. command_11..13), -1 ohne.
@@ -453,6 +455,7 @@ private:
     mission::EndView end_view_;  // Endsequenz (ENDGAME, ui/ingame/end_view.h); mit hud_hidden zeichnet draw nur sie
     std::array<Button*, kHudButtonCount> buttons_{};
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
+    SpecialCommandSource special_locked_source_;
     // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1
     // leer).
     uint32_t special_bits_ = 0;

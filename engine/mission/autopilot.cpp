@@ -7,6 +7,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/airstrike.h"
 #include "game/specialists.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
@@ -135,7 +136,8 @@ std::optional<int> formation_number(const debug::Args& args, size_t i) {
 constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
-    "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL";
+    "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
+    "airstrike ZIEL|airstrike X,Y";
 
 }  // namespace
 
@@ -433,6 +435,8 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         return use(args, out);
     } else if (files::iequals(verb, "heal") || files::iequals(verb, "repair")) {
         return treat(args, out);
+    } else if (files::iequals(verb, "airstrike")) {
+        return airstrike(args, out);
     } else {
         return usage();
     }
@@ -468,6 +472,37 @@ debug::Outcome Autopilot::treat(const debug::Args& args, debug::Output& out) {
     out.line(heal ? "befehl: heilen" : "befehl: reparieren");
     out.line("ziel: " + (*id == units::kNoUnit ? "- (" + why + ")" : std::to_string(*id)));
     out.print("einheiten: %d", *id == units::kNoUnit ? 0 : n);
+    return debug::Outcome::done();
+}
+
+// Luftschlag wie Strg+A und Klick auf Figur oder Boden: das Ereignis des HUD für den gewählten Leutnant, Vorrat und
+// Sperre prüft game::AirstrikeSystem.
+debug::Outcome Autopilot::airstrike(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 2) return debug::Outcome::failed(kOrderUsage);
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialAirstrike;
+    e.b = 1;
+    if (args[1].find(':') == std::string::npos) {
+        const Result<vec3> p = ground_point(args[1]);
+        if (!p) return debug::Outcome::failed("order airstrike: " + p.error());
+        e.pos = *p;
+    } else {
+        std::string why;
+        const Result<UnitId> id = target(args[1], why);
+        if (!id) return debug::Outcome::failed("order airstrike: " + id.error());
+        if (*id == units::kNoUnit) {
+            out.line("ziel: - (" + why + ")");
+            return debug::Outcome::done();
+        }
+        e.other = *id;
+    }
+    if (locked(out)) return debug::Outcome::done();
+    for (const UnitId s : units_.selected())
+        if (const Unit* u = units_.find(s); u && u->alive() && u->has(units::UnitLeader)) e.unit = s;
+    out.line("befehl: luftschlag");
+    out.print("einheiten: %d", e.unit == units::kNoUnit ? 0 : 1);
+    if (e.unit != units::kNoUnit) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 

@@ -199,6 +199,18 @@ audio::Channel MissionAudio::play_effect(int effect, std::optional<vec3> positio
     return ch;
 }
 
+audio::Channel MissionAudio::follow_effect(audio::Channel channel, int effect, std::optional<vec3> position) {
+    const bool heard = position && listener_.has_listener() && defs_ &&
+                       !audio::culled(listener_.listener(), *position, defs_->at(effect).max_distance);
+    if (!heard) {
+        if (channel != audio::kNoChannel) sound_.stop(channel);
+        return audio::kNoChannel;
+    }
+    if (channel == audio::kNoChannel) return play_effect(effect, position);
+    if (sound_.ready()) sound_.mixer().set_voice_spatial(channel, *position, vec3{});
+    return channel;
+}
+
 void MissionAudio::update_listener(const vec3& eye, const mat4& world_to_view) {
     listener_.update(eye, world_to_view);
     listener_.apply(sound_);

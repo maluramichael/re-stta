@@ -191,6 +191,9 @@ public:
     // Effekt 2D bzw. an der Lage (sound_play_slot_plain_4f4870): mit Hörer und Reichweite (Spalte 4) über dem
     // Abstand nicht gespielt (audio::culled). kNoChannel: nicht gespielt.
     audio::Channel play_effect(int effect, std::optional<vec3> position = std::nullopt);
+    // Schleife an einer bewegten Quelle (Triebwerk des Luftschlags): beginnt in Hörweite, folgt der Lage und endet
+    // außerhalb oder ohne Lage. channel ist die Rückgabe des letzten Aufrufs, am Anfang kNoChannel.
+    audio::Channel follow_effect(audio::Channel channel, int effect, std::optional<vec3> position);
 
     // ---------------------------------------------------------------- Takt
     // Phase Input nach der Kamera: Hörer setzen (sound_listener_update_4f4f60) und an den Mischer geben.

@@ -157,7 +157,7 @@ Jedes Verb löst dieselbe Eingabe aus wie der Spieler: die Taste des Sonderbefeh
 | Reparieren (Engineer) | Taste H (`0x727(0, 1)`), Klick auf das Ziel (Zeiger `repair`) | `repair unit:NAME` oder `world:...` | wirkt wie Heilen (Combat Engineer, Panzerung); ohne Route `order repair ZIEL` |
 | Minen legen (Engineer) | Taste L (`0x727(0, 6)`, L_47d10d), Klick auf den Platz (Zeiger `lay_mine`) | `mines X,Y` (nur Punkt) | wie Heilen |
 | Minen zünden | Taste D (`0x727(0, 9)`, L_47cf04), kein Ziel | `detonate` | wie Heilen, ohne Zielwahl |
-| Air Strike | Strg+A (`0x727(0, 13)`, L_47ce84), Klick auf das Ziel (Zeiger `airstrike`) | `airstrike X,Y` oder `unit:NAME` | wie Heilen; die Engine hat keinen Luftschlag (Original: Typ 0xee, `docs/engine/objekte-einheiten.md`) |
+| Air Strike | Strg+A (`0x727(0, 13)`, L_47ce84), Klick auf das Ziel (Zeiger `airstrike`) | `airstrike X,Y` oder `unit:NAME` | wie Heilen; seit RST-5679 wirksam (`docs/engine/spielmechanik.md`, Abschnitt Luftschlag) |
 | Artillerie, Mikroraketen | F (`0x727(0, 16)`), Y (`0x727(0, 15)`), Klick auf das Ziel | `artillery`, `microrockets` | wie Heilen; in den Walkthroughs von Kapitel 1 bis 3 nicht genannt, der Vollständigkeit halber |
 | Medevac | Strg+H (`0x727(0, 7)`), Klick (Zeiger `medivac`) | `medevac unit:NAME` | wie Heilen; im Walkthrough nicht genannt |
 | MISt-Snipe | Taste N (`0x727(0, 8)`, L_47d169; Walkthrough C2M6, C2M7, C3M4), Klick auf das Ziel (vermutet) | `snipe unit:NAME` oder `snipe world:X,Y,Z` | wie Heilen; die Engine hat weder Snipe-Waffe noch MISt-Anzug als Gegenstand |
@@ -187,7 +187,7 @@ Jedes Verb löst dieselbe Eingabe aus wie der Spieler: die Taste des Sonderbefeh
 **Lücken der Wirkung (je eine spätere Fehlerkarte; Befunde der Prüfung der Komplettlösung, soweit nicht anders genannt).**
 
 - Fast alle Marken der Skripte von Kapitel 2 und 3 haben in der Engine keinen Leser, nur ein Debug-Log "ohne Umsetzung" (`engine/app/mission_systems.cpp:825`; `c2m6_transports`, `c3m4_consort_spawn` und `c3m3_hole` haben einen). Betroffen sind Türen in C2M3, Brandzonen in C2M2, Teleporter in C3M2 (Transportstein), das Tor `c2m1_door_use`.
-- Air Strike, Minen, MISt-Snipe, Tarnung, Schild und Medevac haben keine Wirkung; Bounce und "Bug aufnehmen" sind nur HUD-Ereignisse. Der Combat Engineer hat laut Prüfung keine Waffe in `type_catalog_table.cpp`. Diese Befehle bietet keine Einheit an.
+- Minen, MISt-Snipe, Tarnung, Schild und Medevac haben keine Wirkung; Bounce und "Bug aufnehmen" sind nur HUD-Ereignisse. Der Combat Engineer hat laut Prüfung keine Waffe in `type_catalog_table.cpp`. Diese Befehle bietet keine Einheit an.
 - Dog Tags in C2M7 und Medevac: nichts setzt das Flag 8 am Gefallenen.
 - Nova-Bombe: `NovaBombSystem` nicht verdrahtet (Grep `NovaBomb` in `engine/app`: keine Treffer).
 - C3M4: Die Consorts kämpfen gegeneinander (docs/engine.md); der Trupp sieht vom Rand zu, bis einer übrig ist. Im Spiel noch nicht gelaufen.

@@ -87,11 +87,14 @@ TEST("mission: C3M4 Fabrik und Create legen an, was das Original anlegt") {
     CHECK(r.unit(r.script.cheng()).has(game::units::UnitHidden));
     CHECK(r.unit(r.guard).has(game::units::UnitAsleep));
     // Die Begleiter dürfen nicht durch Nähe erwachen (mission::WakeSystem liest DormantActivity).
-    REQUIRE(r.others.size() == 1);
-    CHECK(r.others[0].kind == EventKind::UnitControl);
-    CHECK_EQ(r.others[0].unit, r.guard);
-    CHECK_EQ(r.others[0].a, kUnitControlDormantActivity);
-    CHECK_EQ(r.others[0].b, 1);
+    // Davor die Sperre des Luftschlags bis SS2 (0x738).
+    REQUIRE(r.others.size() == 2);
+    CHECK(r.others[0].kind == EventKind::HudSpecialMode);
+    CHECK_EQ(r.others[0].b, 0);
+    CHECK(r.others[1].kind == EventKind::UnitControl);
+    CHECK_EQ(r.others[1].unit, r.guard);
+    CHECK_EQ(r.others[1].a, kUnitControlDormantActivity);
+    CHECK_EQ(r.others[1].b, 1);
     CHECK_EQ(r.zone_count(RetrievalAction::Create, "RZone"), 1);
     CHECK_EQ(r.zones.front().b, 0);
     CHECK_EQ(r.script.phase(), 1);

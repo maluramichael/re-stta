@@ -778,6 +778,8 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
     // Das Referenzbild 3175-d3d-off-95s.png (C1M1A) zeigt das Bild darum gesperrt in command_14. Hier: mit Quelle und
     // ohne Bit das Bild ohne Freigabe; klicken lässt sich nur der freie Knopf.
     const bool leader = special_source_ && cur && cur->has(units::UnitLeader);
+    uint32_t locked = cur && special_locked_source_ ? special_locked_source_(*cur) : 0;
+    if (leader) locked |= special_bit(SpecialCommand::CallRetrieval);
     // panel_slot_buttons_update_4ab6f0: Sonderbefehle aufsteigend nach Index in command_14..17.
     int k = 0;
     for (int index = 0; index < kCommandBits; ++index)
@@ -785,7 +787,7 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
             const auto c = static_cast<SpecialCommand>(v);
             if (original_special_index(c) != index) continue;
             const bool on = (special_bits_ & special_bit(c)) != 0;
-            if (!on && (!leader || c != SpecialCommand::CallRetrieval)) continue;
+            if (!on && !(locked & special_bit(c))) continue;
             if (k < kSpecialButtonCount) {
                 special_locked_[static_cast<size_t>(k)] = !on;
                 special_slot_[static_cast<size_t>(k++)] = v;

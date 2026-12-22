@@ -118,7 +118,7 @@ Nvidia-Stand, gelesen im Nachbau (`src/re/game/text_4a.cpp`, `text_4a_w201.cpp`,
 | 124, 125 | MISt | Snipe, Cloak |
 | 126, 127, 132 | Psychic, Colonel Cheng | SenseBug, ControlMind, ForceShield, PsychicShadow |
 
-Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintrags +0x1f4 im Objekt aus `global_5b7e90_field_94_4f0290`, und +0x28 ohne 0x800; **vermutet** der Leutnant) und Artillery für Waffen, deren Wert +0x30 gleich 1.0 ist.
+Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintrags +0x1f4 im Objekt aus `global_5b7e90_field_94_4f0290`, und +0x28 ohne 0x800; das ist der Platz 0 des Strike-Teams, den `misscont_create_units_4f00e0` mit dem Leutnant füllt) und Artillery für Waffen, deren Wert +0x30 gleich 1.0 ist.
 
 **Auslöser** (`command_buttons_update_4a98f0`, je Zweig mit eigenem Logtext; Modus = +0x68, Zustand = +0x50):
 
@@ -140,6 +140,35 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 | Micro Rocket, Artillery | 2, 0x1f bzw. 0x20 | Klick aufs Ziel; bei bestimmtem Besitzerflag stattdessen `0x283` |
 
 Nachrichtenpaare (Tarnung/Schatten, die beiden Schilde): **vermutet** schaltet die erste den Befehl um und die zweite den Gegenpart aus. Die Handler sind nicht gelesen.
+
+## Luftschlag (RST-5679)
+
+Code: `engine/game/airstrike.{h,cpp}` (Regeln), `airstrike_draw.{h,cpp}` (Bild), Verdrahtung `MissionSystems::make_airstrikes`. Test: `engine/tests/game/test_airstrike.cpp`. Debug: `order airstrike ZIEL|X,Y` (wie Strg+A und Klick), `airstrikes` (Vorrat, laufende Schläge).
+
+**Belegt** (Nvidia-Stand, in den Handlern gelesen):
+
+| Was | Wert | Stelle |
+|---|---|---|
+| Angebot | nur der Leutnant (Platz 0 des Teams), Bit 13 | `slot_flags_collect_4acf70` |
+| Sperre durch die Mission | Nachricht 0x738 mit 0 nimmt den Knopf weg, mit 1 kommt er zurück | `dispatch_738_then_723_4ae120` |
+| Vorrat | Leveltabelle +0x9c: C1M2 bis C1M6 1; C2M1 bis C2M3, C2M5 bis C2M7, C3M2 bis C3M4, C3M6, ENDGAME 2; sonst 0 | `counter_below_field_9c_4f22a0`, Zähler `0x5b8370` |
+| Verbrauch | beim Klick, nicht beim Treffer; leerer Vorrat zeigt das Bild gesperrt | `0x4f22e0`, `panel_slot_buttons_update_4ab6f0` |
+| Auslösen | Ton 0x17c, Nachricht 0x276 mit dem Punkt, Objekt Typ 143 | `command_buttons_update_4a98f0`, `0x428812` |
+| Anflug | 5 Jäger (`tacfighter.pow`) im V, 160 m/s, Richtung vom Kartenursprung zum Ziel, nach 13,75 s am Ziel, nach 19,375 s weg | `slot_spawn_effects_45aa20`, `0x55c688`, `0x55c684` |
+| Höhe | 40 m über Ziel und Boden, 30 m Vorausschau, Steigen mit dt² · 80 | `airstrike_message_459ea0`, `0x55c4c4`, `0x55c3bc`, `0x55c66c` |
+| Bomben | 5 je Jäger, alle mehr als 0,05 s eine; fallen senkrecht, Startgeschwindigkeit 0 bis 9,95 m/s, 9,8 m/s² | `slot_effect_spawn_45a880`, `0x55c360` |
+| Schaden | Satz 143 (HP und ARM je -100, RANGE 20 m, Abfall auf die Hälfte), alle Typen mit Flag 0x400000, auch eigene Leute; Gutschrift an den Leutnant | `grid_push_from_point_45b060`, `inflict_damage_4a5280` |
+| Einschlag | Ton zufällig aus sieben (0x2bc bis 0x2bf, 0x2e4 bis 0x2e6), Explosion 7 m mal 1,00 bis 1,99 | `airstrike_message_459ea0` |
+
+Sperren der Missionen: C1M1A bis C1M1D, C1M3, C1M7, C3M1 und C3M7 sperren beim Create und geben nie frei (in C1M3 bleibt der Vorrat von 1 also ungenutzt). C2M5 (Plasma-Zähler, der wegen eines Fehlers im Original nie 0 erreicht), C2M6 (Dialog SS3), C2M7 (Knoten SS3), C3M4 (Dialog SS2), C3M5 und C3M6 (letzter Plasma-Bug tot) geben frei. Das Lösungsbuch bestätigt C2M4 ohne Luftschlag und den Leutnant als einzigen Rufer.
+
+**Vermutet oder abweichend:**
+
+- Treffer gelten bis 20 m Abstand wie bei den Granaten. Das Original besucht alle Zellen des 10-m-Rasters im Umkreis und klemmt den Abstand, Einheiten knapp außerhalb nehmen dort noch halben Schaden.
+- Der Strahl nach unten (`nearest_hit_42d320`) trifft hier nur den Boden (`World::ground_below`).
+- Die Kondensstreifen sind zwei verblassende Streifen statt der Effekte 0x1313; die Explosion ist der vorhandene Feuerball.
+- Das Steigen hängt im Original von der Bildrate ab; hier gilt der feste Takt von 30 Hz.
+- Aussehen ohne Vergleichsbild: In zwei durchgesehenen Aufnahmen des Originals (C3M2, C2M3) kommt kein Luftschlag vor. Formation, Zeiten und Modelle stammen aus den Handlern.
 
 ## C3M4: Kampf der Consorts (#3251)
 
