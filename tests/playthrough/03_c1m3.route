@@ -91,36 +91,50 @@ move 170,555 7
 select leader
 waitfor ui command_14 5400
 click command_14
+# Fourteen quick orders, a soldier who leans on a comrade ends his order. All are aboard after about 600 ticks, the mission
+# ends 1220 ticks after the first order at the earliest, and then no order may follow.
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
 select team
 move 138.6,540.9 0
-wait 150
+wait 75
+select team
+move 138.6,540.9 0
+wait 75
+select team
+move 138.6,540.9 0
+wait 75
+select team
+move 138.6,540.9 0
+wait 75
+select team
+move 138.6,540.9 0
+wait 75
 step C1M3 debriefing
 expect log "Einsatz beendet: C1M3, gewonnen" 3000
 wait 600

@@ -20,7 +20,7 @@ Die Plasma-Bugs stehen still (ihre Lage ändert sich im ganzen Einsatz nicht), d
 
 Die Zähler folgen wie in Abschnitt 11 aus der Peilung vom Halteplatz zum Ziel (`atan2(dx, dy) * 100`). Dazwischen: die sechs Verwundeten an ihren Plätzen um (500 bis 560, 430 bis 470), zweimal Nachschub am Depot (691,378), weil die Gewehre sonst leer werden.
 
-Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour berserk` (der Zug bleibt unterwegs nicht zum Schießen stehen), marschiert auf (170,555) und ruft, sobald der Knopf `command_14` erscheint. Danach zehnmal der Befehl auf die Zonenmitte, weil ein Soldat, der an einem Kameraden lehnt, seinen Auftrag beendet. Der Umweg über das Depot 2 (235,483) aus `c1m3-sieg.txt` ließ die Uhr ablaufen.
+Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour berserk` (der Zug bleibt unterwegs nicht zum Schießen stehen), marschiert auf (170,555) und ruft, sobald der Knopf `command_14` erscheint. Danach vierzehnmal alle 75 Ticks der Befehl auf die Zonenmitte, weil ein Soldat, der an einem Kameraden lehnt, seinen Auftrag beendet (gemessen: alle an Bord nach 600 Ticks, Einsatzende frühestens nach 1220, danach darf kein Befehl mehr kommen; RST-5641). Der Umweg über das Depot 2 (235,483) aus `c1m3-sieg.txt` ließ die Uhr ablaufen.
 
 ### C1M4 "Paradise Lost"
 
@@ -38,7 +38,7 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 
 ## 17. C1M5 without information helps (RST-5641)
 
-`tests/playthrough/05_c1m5.route` plays from the overview before C1M5 to the one before C1M6. Measured on 2026-12-22 (macOS, release build, headless): **13 of 13 seeds** in the full run from the program start, and 39 of 39 runs of the section alone (13 seeds, each with 0, 7 and 19 extra ticks before the first order). In 30 of the 39 nobody died, never more than two.
+`tests/playthrough/05_c1m5.route` plays from the overview before C1M5 to the one before C1M6. Measured on 2026-12-22 (macOS, release build, headless): **26 of 26 seeds** in the full run from the program start, and 39 of 39 runs of the section alone (13 seeds, each with 0, 7 and 19 extra ticks before the first order). Usually nobody or one soldier dies, in the worst run six.
 
 - **Equipment:** `AutoSelect` hands out the capture gun and gives it to the lieutenant. It is his only weapon, no weapon switch is needed.
 - **Rallying points:** without waits on the way the lieutenant runs ahead and reaches the fort alone. The route stops at (640,180), (410,164) and (232,178).
@@ -48,11 +48,11 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 
 **Catching the Hopper.** Three Hoppers sit still on a plateau at about (191.4,484), height 45, until somebody disturbs them. The gun reaches 80 m but needs a free line of fire over the edge. Of twelve places tried only (258,505) and (262,500) hit all three in each of four seeds; the route stands at (260,502). Three right clicks throw a net each (5 s between two shots), further right clicks on a captured bug call the capture ship. A click that misses the bugs is a move order and sends the lieutenant towards the plateau, so the route clicks two short rounds and then orders everybody back at once.
 
-**Retrieval:** ammunition at the depot (325,485), march in formation 5 with normal behaviour, call with `command_14` from (764,478), wait outside until the boat is down, five boarding orders.
+**Retrieval:** ammunition at the depot (325,485), march in formation 5 with normal behaviour, call with `command_14` from (764,478), wait outside until the boat is down, seven boarding orders 60 ticks apart (measured: all aboard after 220 ticks, the mission ends after 440 at the earliest).
 
 ## 18. C1M6 without information helps (RST-5641)
 
-`tests/playthrough/06_c1m6.route` plays on to the overview before C1M7. Measured like section 17: **13 of 13 seeds** in the full run, 39 of 39 runs of the section alone, nobody lost in 37 of them. The route does not catch a Chariot, the mission does not need it.
+`tests/playthrough/06_c1m6.route` plays on to the overview before C1M7. Measured like section 17: **26 of 26 seeds** in the full run, 39 of 39 runs of the section alone, nobody lost in 35 of them. The route does not catch a Chariot, the mission does not need it.
 
 - **Landing:** the input is locked for about 840 ticks, "Capture Chariot" only appears at the first node (231.7,1116.5).
 - **March:** one order to the outpost stretches the platoon over 100 m and costs up to four soldiers at the bug holes around (700,170). With rallying points at (160,461.5) and (621,111) all twelve arrive.
@@ -63,4 +63,4 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 
 ### Lesson: 13 green seeds are one sample
 
-The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of 13 full runs. Shifting the start by a few ticks gives new samples at no cost and showed the weak spot at once.
+The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of 13 full runs. Extra ticks in front of the first order give new samples at no cost. They must come after the last `waitfor text` of the landing: before it the wait falls back into step and all runs are the same.

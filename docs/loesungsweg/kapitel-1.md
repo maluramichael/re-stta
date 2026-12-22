@@ -92,7 +92,7 @@ Nebenlauf: 60 s nach dem Fund der Familie wird die Zone `CDoor` `(491, 785)` akt
 
 **Spezialaktionen.** Fangen: Waffenknopf und Angriff (A). Abholen: Alt+R (`bug_retrieval`); in der Engine nur Ereignis, der Autopilot nimmt den Angriffsbefehl auf den gefangenen Bug (Karte #3857). Rückholung Strg+R.
 
-**Stand in der Engine.** *Gewonnen im Lauf*: `c1m5-sieg.txt`, Saaten 1 bis 13: Zug der Installation 13 Siege, Kampagnenzug 13 (Kopf der Datei). Als Route `tests/playthrough/05_c1m5.route` 13 von 13 Saaten (`docs/autopilot.md` Abschnitt 17). #3854: das Fanggewehr verteilt die Engine. **Nicht belegt:** wie lange das Netz hält, ob das Hopperloch im Spiel wirklich unzerstörbar ist.
+**Stand in der Engine.** *Gewonnen im Lauf*: `c1m5-sieg.txt`, Saaten 1 bis 13: Zug der Installation 13 Siege, Kampagnenzug 13 (Kopf der Datei). Als Route `tests/playthrough/05_c1m5.route` 26 von 26 Saaten (`docs/autopilot.md` Abschnitt 17). #3854: das Fanggewehr verteilt die Engine. **Nicht belegt:** wie lange das Netz hält, ob das Hopperloch im Spiel wirklich unzerstörbar ist.
 
 ### C1M6 "Royalty I"
 
@@ -113,7 +113,7 @@ Welt `desert`, Sektor 13, Skriptklasse 13.
 
 **Spezialaktionen.** Fangen und Abholen wie C1M5 (Karte #3857). Die Besprechung nennt auch Tür schließen, Minen und Geschütze als Mittel; das Skript verlangt keines davon (`c1m6.cpp:549-550`). Rückholung: kein Ruf nötig, das Boot landet selbst (der Ruf hat in C1M6 keine Wirkung, `:499-511`).
 
-**Stand in der Engine.** *Gewonnen im Lauf*: `c1m6-sieg.txt` im Direktstart 12 von 13 Saaten, in der Kampagne C1M2 bis C1M6 mit den Saaten 1 bis 9 neun von neun (`docs/engine.md` Abschnitt "C1M6 und C1M7 nach der Integration"). Als Route `tests/playthrough/06_c1m6.route` 13 von 13 Saaten (`docs/autopilot.md` Abschnitt 18). Die Route fängt keinen Chariot und besucht weder SS2 noch SS9, der Fang ist im echten Lauf nicht belegt. Offen ohne Karte: Owen steuern (Nachricht 0x277 ohne Wirkung), Rückholboot schwarz. **Nicht belegt:** was 0x277 im Original tut, die Zahl der Bugs je Loch.
+**Stand in der Engine.** *Gewonnen im Lauf*: `c1m6-sieg.txt` im Direktstart 12 von 13 Saaten, in der Kampagne C1M2 bis C1M6 mit den Saaten 1 bis 9 neun von neun (`docs/engine.md` Abschnitt "C1M6 und C1M7 nach der Integration"). Als Route `tests/playthrough/06_c1m6.route` 26 von 26 Saaten (`docs/autopilot.md` Abschnitt 18). Die Route fängt keinen Chariot und besucht weder SS2 noch SS9, der Fang ist im echten Lauf nicht belegt. Offen ohne Karte: Owen steuern (Nachricht 0x277 ohne Wirkung), Rückholboot schwarz. **Nicht belegt:** was 0x277 im Original tut, die Zahl der Bugs je Loch.
 
 ### C1M7 "Royalty II"
 

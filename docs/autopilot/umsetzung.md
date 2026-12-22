@@ -90,12 +90,14 @@ Ausgewertet werden: die letzte Zeile "Hilfen: n (Art k, ...)" des Logs (`Engine:
 | Loch | Weltpunkt (X,Y,Z) | Halteplatz (`move`, aus `c1m2-sieg.txt`) | Wartezeit | Drehung der Kamera (Zähler, Summe) |
 |---|---|---|---|---|
 | 2 | 598.48,453.67,15.09 | 576,456 | 1800 | +167 (167) |
-| 5 | 246.04,648.79,11.80 | 266,651 | 2400 | +293 (460, gleich -168) |
-| 3 | 301.76,355.11,22.13 | 296,376 | 2200 | -173 (287) |
-| 4 | 152.57,325.42,15.74 | 161,345 | 1200 | +67 (354) |
-| 1 | 686.90,716.95,14.36 | 665,716, Formation 5 | 3600 | -201 (153) |
+| 5 | 246.04,648.79,11.80 | 266.4,657.2 | 2400 | +265 (432) |
+| 3 | 301.76,355.11,22.13 | 290.3,382.8 | 2200 | -157 (275) |
+| 4 | 152.57,325.42,15.74 | 152.6,360.4 | 1200 | +39 (314) |
+| 1 | 686.90,716.95,14.36 | 665,716, Formation 5 | 3600 | -161 (153) |
 
 Reihenfolge 2, 5, 3, 4, 1 und die Halteplätze stammen aus der Welle 10 (`c1m2-sieg.txt`, Kopf: 43 Zufallsläufe, 13 Siege in 13 Saaten). Rückzug: Formation 5, `move 594.3,145.3` (Knoten MDoor, 594.31,145.27), 3500 Ticks warten, dann `select leader` und der Ruf. Die Kamera zoomt vorher mit `key KpMinus` dreimal heraus (Abstand 50).
+
+**Update after RST-4084 (RST-5641, 2026-12-22):** since then a soldier with an attack order walks on until he sees his target. From the old standing place at hole 5 the lieutenant did not see the hole, walked into the bugs and died in 4 of 13 seeds. The places of the holes 5, 3 and 4 in the table are new, measured with free sight for the lieutenant. Each hole gets three clicks 300 ticks apart instead of eight every 60 ticks: a hole falls within 200 ticks, the later clicks are for a first click that hit a warrior in front of it. Three quick clicks (60 ticks) wore the lieutenant down to 7 health, a single click left him at least 87 (39 runs each). Seeds 1 to 80: 79 green (27 loses the lieutenant at hole 1). The paragraphs below describe the state before.
 
 **Warum die Kamera gedreht wird (belegt, mit Läufen):**
 

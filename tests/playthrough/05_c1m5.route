@@ -108,21 +108,29 @@ click command_14
 # The boat only lands while the zone is empty.
 wait 1500
 step C1M5 board the dropship
+# Seven quick orders: all are aboard within 220 ticks, the mission ends 440 ticks after the first one at the earliest,
+# and then no order may follow.
 select team
 move 788.5,487.7 0
-wait 120
+wait 60
 select team
 move 788.5,487.7 0
-wait 120
+wait 60
 select team
 move 788.5,487.7 0
-wait 120
+wait 60
 select team
 move 788.5,487.7 0
-wait 120
+wait 60
 select team
 move 788.5,487.7 0
-wait 120
+wait 60
+select team
+move 788.5,487.7 0
+wait 60
+select team
+move 788.5,487.7 0
+wait 60
 expect log "Einsatz beendet: C1M5, gewonnen" 3000
 step C1M5 debriefing
 wait 600
