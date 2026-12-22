@@ -251,10 +251,10 @@ private:
     // Am besetzten Ziel anlehnen statt weiterzuschieben; true, wenn die Einheit in diesem Schritt nicht steuert.
     bool hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt);
     void separate(const Body& self, float dt);
-    void finish_route(game::units::Unit& u, UnitMove& m, game::EventQueue& events);
+    static void finish_route(game::units::Unit& u, UnitMove& m, game::EventQueue& events);
     void step_unit(const Body& self, game::EventQueue& events, float dt);
-    void finish_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, uint64_t tick, vec3 old_pos,
-                     float old_yaw);
+    static void finish_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, uint64_t tick, vec3 old_pos,
+                            float old_yaw);
     const ai::Formation* formation_by_index(int index) const;
 
     const nav::NavMesh* mesh_ = nullptr;

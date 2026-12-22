@@ -569,7 +569,7 @@ void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tic
             e->bughole = d;
             // Nach dem Ausbruch geht das Loch in Zustand 2, das Bild bleibt am Ende von "bugholeopen" stehen
             // (event_bug_spawn_439550 startet keine Spur); nur Open ohne Ausbruch zeigt "close".
-            if (now != was && !(was == BugholePhase::Erupting && now == BugholePhase::Open))
+            if (now != was && (was != BugholePhase::Erupting || now != BugholePhase::Open))
                 restart = true;
             else if (e->chosen)
                 restart = false;  // UnitAnim gilt für Wanzenlöcher nicht

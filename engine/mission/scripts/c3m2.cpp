@@ -160,7 +160,7 @@ void C3m2Script::on_frame(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-float C3m2Script::next_interval(ScriptHost& host) const {
+float C3m2Script::next_interval(ScriptHost& host) {
     const C3m2Values& v = c3m2_values();
     return static_cast<float>(host.rng().next()) * v.rand_unit * v.spawn_scale + v.spawn_base;
 }
@@ -261,7 +261,7 @@ void C3m2Script::step(ScriptHost& host) {
     }
 }
 
-bool C3m2Script::bugs_left(ScriptHost& host) const {
+bool C3m2Script::bugs_left(ScriptHost& host) {
     const C3m2Values& v = c3m2_values();
     bool left = false;
     host.units().for_each([&](const Unit& u) {

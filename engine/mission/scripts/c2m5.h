@@ -61,28 +61,28 @@ struct C2m5Values {
     vec3 bishop;                                    // 0x570f70, die Gruppe steht im Abstand 2,5
     std::array<vec3, 5> offsets;                    // Nixon und vier Soldaten (mission_create_units_bishop_4bf560)
     std::array<std::string_view, 2> warrior_nodes;  // "SWB3" (0x5710a0), "SWB4" (0x571098)
-    int32_t warrior_target;                         // Knotenkennung 0x59a
-    float bishop_clear;                             // 20 m
-    float schmidt_clear;                            // 10 m
-    float wave_after;                               // 15 s nach SS5
-    float destruct_after;                           // 120 s
-    float countdown;                                // 60 s
-    float fail_after;                               // 10 s ("Auto Destruction Fail")
-    float report_after;                             // 10 s
-    float leave_after;                              // 35 s
-    float win_after;                                // 22 s
-    int objective_base;                             // 0x30a
-    int failure_squad;                              // 0x318
-    int failure_bishop;                             // 0x319
-    int battle_music;                               // Leveltabelle C2M5 +0x74
-    int victory_music;                              // 8
-    int bishop_type;                                // 0x80
-    int nixon_type;                                 // 0xd4
-    int trooper_type;                               // 0x7a
-    int schmidt_type;                               // 0x82
-    int volunteer_type;                             // 0x83
-    int warrior_type;                               // 0x1a
-    int plasma_type;                                // 0x15
+    int32_t warrior_target{};                       // Knotenkennung 0x59a
+    float bishop_clear{};                           // 20 m
+    float schmidt_clear{};                          // 10 m
+    float wave_after{};                             // 15 s nach SS5
+    float destruct_after{};                         // 120 s
+    float countdown{};                              // 60 s
+    float fail_after{};                             // 10 s ("Auto Destruction Fail")
+    float report_after{};                           // 10 s
+    float leave_after{};                            // 35 s
+    float win_after{};                              // 22 s
+    int objective_base{};                           // 0x30a
+    int failure_squad{};                            // 0x318
+    int failure_bishop{};                           // 0x319
+    int battle_music{};                             // Leveltabelle C2M5 +0x74
+    int victory_music{};                            // 8
+    int bishop_type{};                              // 0x80
+    int nixon_type{};                               // 0xd4
+    int trooper_type{};                             // 0x7a
+    int schmidt_type{};                             // 0x82
+    int volunteer_type{};                           // 0x83
+    int warrior_type{};                             // 0x1a
+    int plasma_type{};                              // 0x15
 };
 const C2m5Values& c2m5_values();
 

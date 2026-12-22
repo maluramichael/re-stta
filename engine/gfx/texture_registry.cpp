@@ -274,7 +274,7 @@ void TextureRegistry::unload(TextureId id) {
 TextureId TextureRegistry::create_streaming(std::string_view name, int width, int height) {
     if (!backend_ || name.empty() || width <= 0 || height <= 0) return kNoTexture;
     const std::string key = texture_key(name);
-    if (keys_.count(key)) return kNoTexture;
+    if (keys_.contains(key)) return kNoTexture;
     const StreamingTexture s = backend_->create_streaming(width, height);
     if (!s.handle) {
         log::warn("Streaming-Textur %.*s (%dx%d): Backend lehnt ab", static_cast<int>(name.size()), name.data(), width,

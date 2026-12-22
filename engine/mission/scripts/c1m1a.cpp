@@ -584,12 +584,12 @@ void C1m1aScript::play(ScriptHost& host, int number) {
 }
 
 // MissionStatus::objective vorher nachziehen, damit ObjectiveChanged (Steuerung) das neue Ziel trägt.
-void C1m1aScript::show_objective(ScriptHost& host, int n) {
+void C1m1aScript::show_objective(ScriptHost& host, int n) const {
     host.status().objective = objective_;
     host.show_objective(objective_line(n));
 }
 
-std::string C1m1aScript::objective_text(const ScriptHost& host, int n) const {
+std::string C1m1aScript::objective_text(const ScriptHost& host, int n) {
     return host.locale_text(objective_line(n));
 }
 

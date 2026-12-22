@@ -133,7 +133,7 @@ private:
     bool jump_ = false;
     // Gemerkte Posen der nicht gewählten Gruppen (im Original je Gruppe ein Kameraobjekt, Eintrag 0xd0).
     struct Saved {
-        int group;
+        int group{};
         CameraPose pose;
     };
     std::vector<Saved> saved_;

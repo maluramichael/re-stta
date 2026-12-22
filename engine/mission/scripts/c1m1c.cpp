@@ -624,7 +624,7 @@ int C1m1cScript::slot_state(UnitId unit) const {
 }
 
 // HUD 0x71d (Spielfigur). Vermutet wie in C1M1A: der Leutnant, sonst der erste Soldat des Strike-Teams.
-UnitId C1m1cScript::leader(const ScriptHost& host) const {
+UnitId C1m1cScript::leader(const ScriptHost& host) {
     UnitId lead = kNoUnit, first = kNoUnit;
     const_cast<ScriptHost&>(host).units().for_each([&](const Unit& u) {
         if (u.side != Side::Human || u.kind == UnitKind::Object) return;

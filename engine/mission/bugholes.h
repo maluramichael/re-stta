@@ -182,8 +182,8 @@ private:
     Bughole* find_mut(game::units::UnitId hole);
     void apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag);
     static void restart_spawn_timer(Bughole& h);
-    void switch_mode(Bughole& h, HoleMode m);
-    void erupt(Bughole& h, bool open_now);
+    static void switch_mode(Bughole& h, HoleMode m);
+    void erupt(Bughole& h, bool open_now) const;
     void finish_erupt(Bughole& h, game::units::UnitList& units, game::EventQueue& events);
     void near_check(Bughole& h, const game::units::UnitList& units, float seconds_avg);
     bool enemy_in_zone(const Bughole& h, const game::units::UnitList& units) const;

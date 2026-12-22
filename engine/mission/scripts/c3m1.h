@@ -67,25 +67,25 @@ std::span<const ChapterSequence> c3m1_sequences();
 inline constexpr int kC3m1StateCount = 13;
 
 struct C3m1Values {
-    std::array<int, kC3m1StateCount> state_delay_ms;   // 0x575bd4
-    std::array<uint32_t, kC3m1StateCount> state_bits;  // 0x575c08
-    int objective_base;                                // 0x32f (locale_get_string_offset: Zeile 0x330 + Zustand)
-    int tags_before_line;                              // 0x33d
-    int tags_after_line;                               // 0x33e
-    int sergeant_dead_line;                            // 0x330
-    int wrong_blast_line;                              // 0x33f
-    float blast_radius;                                // 0x55c3bc 30 m um SS1
-    float tag_radius;                                  // 0x55c340 3 m
-    float tag_icon_height;                             // 0x55c358 2 m
-    int fail_ms;                                       // 0x2710 (niemand mehr im Feld)
-    int zombie_first;                                  // 0x87 ST_UNIT_TYPE_TERRAN_ZOMBIE_ACTIVE
-    int zombie_last;                                   // 0x8a ST_UNIT_TYPE_TERRAN_ZOMBIE_FEM
-    int bughole_type;                                  // 0x22 ST_UNIT_TYPE_PE_BUGHOLE
-    int sergeant_type;                                 // 0x7a ST_UNIT_TYPE_TERRAN_MI_0 (fn_4f2740)
-    int level_music;                                   // Leveltabelle 0x596478 Eintrag 17 +0x74
-    int victory_music;                                 // 8 (sound_stream_close_then_play_8_4f2350)
-    int blast_effect;                                  // 700 (sound_play_slot_plain_4f4870 an Blast)
-    vec3 gate_point;                                   // (937, 81, 15): Suche nach "Horizontal Gate" und "Building"
+    std::array<int, kC3m1StateCount> state_delay_ms{};   // 0x575bd4
+    std::array<uint32_t, kC3m1StateCount> state_bits{};  // 0x575c08
+    int objective_base{};                                // 0x32f (locale_get_string_offset: Zeile 0x330 + Zustand)
+    int tags_before_line{};                              // 0x33d
+    int tags_after_line{};                               // 0x33e
+    int sergeant_dead_line{};                            // 0x330
+    int wrong_blast_line{};                              // 0x33f
+    float blast_radius{};                                // 0x55c3bc 30 m um SS1
+    float tag_radius{};                                  // 0x55c340 3 m
+    float tag_icon_height{};                             // 0x55c358 2 m
+    int fail_ms{};                                       // 0x2710 (niemand mehr im Feld)
+    int zombie_first{};                                  // 0x87 ST_UNIT_TYPE_TERRAN_ZOMBIE_ACTIVE
+    int zombie_last{};                                   // 0x8a ST_UNIT_TYPE_TERRAN_ZOMBIE_FEM
+    int bughole_type{};                                  // 0x22 ST_UNIT_TYPE_PE_BUGHOLE
+    int sergeant_type{};                                 // 0x7a ST_UNIT_TYPE_TERRAN_MI_0 (fn_4f2740)
+    int level_music{};                                   // Leveltabelle 0x596478 Eintrag 17 +0x74
+    int victory_music{};                                 // 8 (sound_stream_close_then_play_8_4f2350)
+    int blast_effect{};                                  // 700 (sound_play_slot_plain_4f4870 an Blast)
+    vec3 gate_point;                                     // (937, 81, 15): Suche nach "Horizontal Gate" und "Building"
 };
 const C3m1Values& c3m1_values();
 
@@ -175,7 +175,7 @@ private:
     void count_team(ScriptHost& host);        // 0x4d40d0
     void collect_tags(ScriptHost& host);      // 0x4d4e70
     void toggle_flash(ScriptHost& host);      // 0x4d4d00
-    void blow_up(ScriptHost& host);           // Zustand 3
+    static void blow_up(ScriptHost& host);    // Zustand 3
 
     int state_ = 0;            // +0x18
     int next_state_ = 0;       // +0x1c

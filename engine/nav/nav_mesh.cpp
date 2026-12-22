@@ -321,7 +321,7 @@ Result<NavMesh> NavMesh::build(const NavFile& file, Diagnostics* diag) {
     int32_t max_id = mesh.nodes_.front().id;
     for (const NavNode& n : mesh.nodes_) {
         max_id = std::max(max_id, n.id);
-        if (has_n.count(n.id)) continue;
+        if (has_n.contains(n.id)) continue;
         ++rep.placeholders;
         add(diag, first_ref[n.id], "nav.placeholder",
             "Kante zu Knoten " + std::to_string(n.id) + " ohne N-Zeile (Platzhalter an (0,0,0), Typ 0)");

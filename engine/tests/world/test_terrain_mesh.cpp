@@ -39,7 +39,7 @@ struct FakeTextures {
         return [this](std::string_view p) {
             const std::string s(p);
             ++count[s];
-            if (missing.count(s)) return render::kNoTexture;
+            if (missing.contains(s)) return render::kNoTexture;
             auto it = ids.find(s);
             if (it == ids.end()) it = ids.emplace(s, next++).first;
             return it->second;
@@ -187,7 +187,7 @@ void check_batch(const MapFile& m, const Heightfield& f, const render::TerrainBa
             for (uint32_t k = d.first_index; k < d.first_index + d.index_count; k += 3) {
                 const uint32_t i0 = b.indices[k], i1 = b.indices[k + 1], i2 = b.indices[k + 2];
                 CHECK(i0 < t.vertex_count && i1 < t.vertex_count && i2 < t.vertex_count);
-                if (!(i0 < t.vertex_count && i1 < t.vertex_count && i2 < t.vertex_count)) continue;
+                if (i0 >= t.vertex_count || i1 >= t.vertex_count || i2 >= t.vertex_count) continue;
                 CHECK(i0 / 25 == i1 / 25 && i0 / 25 == i2 / 25);  // Dreieck innerhalb einer Zelle
                 const auto& cell = cells[i0 / 25];
                 const uint32_t mat = surface_material(f.cell_surface(cell[0], cell[1]));

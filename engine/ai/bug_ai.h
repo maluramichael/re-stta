@@ -155,7 +155,7 @@ private:
     float reach(const game::units::Unit& u, const game::units::Unit& t) const;
     // Schadensmeldung seit dem letzten Tick auswerten: Alarm für den Bug und seine Gruppe.
     void retaliate(const game::units::UnitList& units, const game::units::Unit& u, BugBrain& b);
-    void alarm(BugBrain& b, game::units::UnitId attacker);
+    static void alarm(BugBrain& b, game::units::UnitId attacker);
     // Auftrag nur bei Änderung (neues serial lässt die Bewegung die Route neu bauen).
     void order(game::EventQueue& events, game::units::Unit& u, BugBrain& b, game::units::OrderKind kind, vec3 point,
                game::units::UnitId target);

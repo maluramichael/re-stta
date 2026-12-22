@@ -367,7 +367,7 @@ TEST("ui: build_frame Interface.b2d SelectOption und TrainingSelect") {
     CHECK_EQ(train.height, 480.0f);
     REQUIRE(train.buttons.size() == 5u);
     for (int id = 0x92; id <= 0x96; ++id) CHECK(train.button(id) != nullptr);
-    auto* fw = dynamic_cast<const ui::FrameWidget*>(train.root);
+    const auto* fw = dynamic_cast<const ui::FrameWidget*>(train.root);
     REQUIRE(fw);
     // Boxen ohne Bild bleiben als Lage erhalten (Texte der Trainingsauswahl).
     size_t without = 0;

@@ -79,24 +79,24 @@ std::span<const C1m1aRestart> c1m1a_restarts();
 
 // Einzelwerte mit Quellenadresse (c1m1a_table.cpp, Datentest gegen die Exe).
 struct C1m1aValues {
-    float dialog_clear_seconds;  // 0x55c30c 1.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1 (Nachricht 8)
-    float first_dialog_seconds;  // 0x55c30c 1.0: Zustand 1 spielt SS1 nach dieser Zeit
-    float stop_seconds;          // 0x55c4b0 6.0: Anhalten in Zustand 3, 5, 7
-    float mode_seconds;          // 0x55c3ec 10.0: Verhaltensmodus in Zustand 4, 6, 8
-    float popup_fail_seconds;    // 0x55c358 2.0: Klappziele aktiv, danach Fehlversuch
-    float stop_speed_sq;         // 0x55c55c 0.125: speed_sq_below_limit_4e83a0
-    int battle_music;            // Leveltabelle 0x596478 Eintrag 0 +0x74 (sound_stream_close_then_play_field_74_4f2330)
-    int worker_bug_type;         // 0x1b (c1m1a_respawn_worker_bug_4e8c30, Nachricht 0x91c prüft denselben Typ)
-    int poptarget_red;           // 0x2c (ST_UNIT_TYPE_PE_POPTARGET_RED, c1m1a_find_special_units_4e81b0)
-    int poptarget_green;         // 0x2b
-    int poptarget_blue;          // 0x2a
-    float poptarget_red_param;   // 0x3da3d70a, Wert der Nachricht 0x242 an die roten Klappziele (4e81b0)
-    float poptarget_blue_param;  // 0x3d851eb8, an die blauen
-    vec3 cage_position;          // 0x57a870
-    vec3 worker_bug_position;    // 0x57a880
-    float first_camera_seconds;  // 0x41200000 im Code von 0x4e7ab0 (10 s)
-    float second_camera_seconds;  // 0x40800000 im Code von 0x4e6b20 (4 s)
-    float camera_yaw_after_ss1;   // 0x57a900 (pi/2), 0x629 an die Kamera nach SS1
+    float dialog_clear_seconds{};  // 0x55c30c 1.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1 (Nachricht 8)
+    float first_dialog_seconds{};  // 0x55c30c 1.0: Zustand 1 spielt SS1 nach dieser Zeit
+    float stop_seconds{};          // 0x55c4b0 6.0: Anhalten in Zustand 3, 5, 7
+    float mode_seconds{};          // 0x55c3ec 10.0: Verhaltensmodus in Zustand 4, 6, 8
+    float popup_fail_seconds{};    // 0x55c358 2.0: Klappziele aktiv, danach Fehlversuch
+    float stop_speed_sq{};         // 0x55c55c 0.125: speed_sq_below_limit_4e83a0
+    int battle_music{};     // Leveltabelle 0x596478 Eintrag 0 +0x74 (sound_stream_close_then_play_field_74_4f2330)
+    int worker_bug_type{};  // 0x1b (c1m1a_respawn_worker_bug_4e8c30, Nachricht 0x91c prüft denselben Typ)
+    int poptarget_red{};    // 0x2c (ST_UNIT_TYPE_PE_POPTARGET_RED, c1m1a_find_special_units_4e81b0)
+    int poptarget_green{};  // 0x2b
+    int poptarget_blue{};   // 0x2a
+    float poptarget_red_param{};    // 0x3da3d70a, Wert der Nachricht 0x242 an die roten Klappziele (4e81b0)
+    float poptarget_blue_param{};   // 0x3d851eb8, an die blauen
+    vec3 cage_position;             // 0x57a870
+    vec3 worker_bug_position;       // 0x57a880
+    float first_camera_seconds{};   // 0x41200000 im Code von 0x4e7ab0 (10 s)
+    float second_camera_seconds{};  // 0x40800000 im Code von 0x4e6b20 (4 s)
+    float camera_yaw_after_ss1{};   // 0x57a900 (pi/2), 0x629 an die Kamera nach SS1
 };
 const C1m1aValues& c1m1a_values();
 
@@ -222,15 +222,15 @@ private:
     void find_special_units(ScriptHost& host);      // 0x4e81b0
     void play(ScriptHost& host, int number);        // set_flag1_send_1713_4e8340
     void log_play(ScriptHost& host, std::string_view line, uint32_t keep, uint32_t set, int number);  // log_flag_send
-    void show_objective(ScriptHost& host, int n);  // send_72b_4add70(locale_get_string_offset(0x261, n), 1)
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
-    void set_node_links(ScriptHost& host, std::string_view note, bool open);  // link_set_dir_488240 je Kante
-    void walls(ScriptHost& host, std::string_view note, int arg);             // foreach_others_cb4e8850_4e8870
-    bool stop_timer_over(double seconds, float limit);                        // c1m1a_timer_over (Zähler +0x44)
-    bool speed_below_limit(ScriptHost& host) const;                           // 0x4e83a0
-    bool mode_is(ScriptHost& host, int mode) const;                           // 0x4e88e0
-    std::string objective_text(const ScriptHost& host, int n) const;
+    void show_objective(ScriptHost& host, int n) const;  // send_72b_4add70(locale_get_string_offset(0x261, n), 1)
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static void set_node_links(ScriptHost& host, std::string_view note, bool open);  // link_set_dir_488240 je Kante
+    void walls(ScriptHost& host, std::string_view note, int arg);                    // foreach_others_cb4e8850_4e8870
+    bool stop_timer_over(double seconds, float limit);                               // c1m1a_timer_over (Zähler +0x44)
+    bool speed_below_limit(ScriptHost& host) const;                                  // 0x4e83a0
+    bool mode_is(ScriptHost& host, int mode) const;                                  // 0x4e88e0
+    static std::string objective_text(const ScriptHost& host, int n);
 
     // Datenblock (0x90 Byte im Original), Offsets im Kommentar.
     uint32_t bits_ = 0;          // +0x00

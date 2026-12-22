@@ -85,31 +85,31 @@ std::span<const C1m1dDialogue> c1m1d_dialogues();
 const C1m1dDialogue* c1m1d_dialogue(int number);  // nullptr ohne
 
 struct C1m1dValues {
-    float first_dialog_seconds;  // 0x55c30c 1.0: Zustand 1 spielt SS1
-    float instruction_seconds;   // 0x55c358 2.0: Anweisung einer Übung nach dieser Zeit
-    float dialog_clear_seconds;  // 0x55c358 2.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1
-    float exam_seconds;          // 0x55c3f0 12.0: Prüfzeit der Übungen
-    float rect_exam_seconds;     // 0x55c3bc 30.0: Prüfzeit der Übung 8 (Zielfeld)
-    vec3 squad1_start;           // 0x57c0a8
-    vec3 squad2_start;           // 0x57c0b8
-    vec3 deploy_facing;          // (0, -1, 0) im Code von 0x4ec690
-    float spacing_x;             // 0x55c410 1.75: x -= Radius * 1.75 je Soldat
-    float spacing_y;             // 0x55c6e8 2.25: nach dem ersten Soldaten y += Radius * 2.25
-    vec3 rect_min;               // 0x57c0c8 (Ecke des Zielfelds, auch Rahmen in 0x4eca50)
-    vec3 rect_max;               // 0x57c0e0
-    vec3 camera_eye;             // 0x57c0f8
-    vec4 camera_rotation;        // 0x57c108 (x, y, z, w; Create normiert über vec4_normalize_53cd80)
-    float camera_seconds;        // 0x3f800000 im Code von 0x4ebe00
-    int objective_base;          // 0x283: Zieltext locale_get_string_offset(0x283, Zustand)
-    int missile_first;           // 0xaa: Waffentypen der Sonderfiguren 0xaa bis 0xad (0x4ec460)
-    int missile_last;            // 0xad
-    int squad_size;              // 6 Plätze je Trupp (0x4ec690, 0x4ec850)
-    int special_slot;            // 6: erste Sonderfigur ist Platz 6 (0x4ec460, Offset 0x20c)
-    uint32_t hud_arrowhead;      // 1 (form_1, TPL_ArrowHead)
-    uint32_t hud_extended_line;  // 4 (form_3, TPL_ExtendedLine)
-    uint32_t hud_spearhead;      // 8 (form_4, TPL_Spearhead)
-    uint32_t hud_group7;         // 0x4000 ("Group 7 stored")
-    uint32_t sound_group;        // 0x20000000 (Create, Engine-Seite)
+    float first_dialog_seconds{};  // 0x55c30c 1.0: Zustand 1 spielt SS1
+    float instruction_seconds{};   // 0x55c358 2.0: Anweisung einer Übung nach dieser Zeit
+    float dialog_clear_seconds{};  // 0x55c358 2.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1
+    float exam_seconds{};          // 0x55c3f0 12.0: Prüfzeit der Übungen
+    float rect_exam_seconds{};     // 0x55c3bc 30.0: Prüfzeit der Übung 8 (Zielfeld)
+    vec3 squad1_start;             // 0x57c0a8
+    vec3 squad2_start;             // 0x57c0b8
+    vec3 deploy_facing;            // (0, -1, 0) im Code von 0x4ec690
+    float spacing_x{};             // 0x55c410 1.75: x -= Radius * 1.75 je Soldat
+    float spacing_y{};             // 0x55c6e8 2.25: nach dem ersten Soldaten y += Radius * 2.25
+    vec3 rect_min;                 // 0x57c0c8 (Ecke des Zielfelds, auch Rahmen in 0x4eca50)
+    vec3 rect_max;                 // 0x57c0e0
+    vec3 camera_eye;               // 0x57c0f8
+    vec4 camera_rotation;          // 0x57c108 (x, y, z, w; Create normiert über vec4_normalize_53cd80)
+    float camera_seconds{};        // 0x3f800000 im Code von 0x4ebe00
+    int objective_base{};          // 0x283: Zieltext locale_get_string_offset(0x283, Zustand)
+    int missile_first{};           // 0xaa: Waffentypen der Sonderfiguren 0xaa bis 0xad (0x4ec460)
+    int missile_last{};            // 0xad
+    int squad_size{};              // 6 Plätze je Trupp (0x4ec690, 0x4ec850)
+    int special_slot{};            // 6: erste Sonderfigur ist Platz 6 (0x4ec460, Offset 0x20c)
+    uint32_t hud_arrowhead{};      // 1 (form_1, TPL_ArrowHead)
+    uint32_t hud_extended_line{};  // 4 (form_3, TPL_ExtendedLine)
+    uint32_t hud_spearhead{};      // 8 (form_4, TPL_Spearhead)
+    uint32_t hud_group7{};         // 0x4000 ("Group 7 stored")
+    uint32_t sound_group{};        // 0x20000000 (Create, Engine-Seite)
 };
 const C1m1dValues& c1m1d_values();
 
@@ -182,13 +182,13 @@ private:
     // Gemeinsamer Ablauf der Übungen 2 bis 10: Anweisung nach 2 s, Prüfzeit, Lob oder Fehlversuch. false, solange die
     // Anweisung noch nicht gespielt ist.
     bool exam(ScriptHost& host, uint32_t instruction, uint32_t praise, float limit);
-    bool squad_selected(const ScriptHost& host, int squad) const;      // 0x4ec850
+    static bool squad_selected(const ScriptHost& host, int squad);     // 0x4ec850
     bool specials_selected(const ScriptHost& host) const;              // 0x4ec550
     bool specials_in_rect(const ScriptHost& host) const;               // 0x4ec5f0
     bool hud(uint32_t mask) const { return (hud_bits_ & mask) != 0; }  // owner_flags3060_test_4ae2e0
     void take_hud() { hud_bits_ = 0; }                                 // owner_flags3060_take_4ae310
     void play(ScriptHost& host, int number);                           // set_flag1_send_1713_4e8340
-    void show_objective(ScriptHost& host, int n);
+    void show_objective(ScriptHost& host, int n) const;
     void condition(bool ok);  // Bit 0x400000 setzen bzw. löschen
 
     // Datenblock (0x74 Byte im Original), Offsets im Kommentar.

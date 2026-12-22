@@ -60,7 +60,7 @@ void Startup::set(StopStep step, StopFn fn) {
     stop_fns_[static_cast<int>(step)] = std::move(fn);
 }
 
-bool Startup::run_default(StartStep step) {
+bool Startup::run_default(StartStep step) const {
     switch (step) {
         case StartStep::Precache:
             // precache_non_terrain 0x402480: nur noch die beiden Zeilen um eine leere Zeitmessung.

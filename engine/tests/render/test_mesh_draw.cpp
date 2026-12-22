@@ -177,7 +177,7 @@ NodeSpec cube_node(uint32_t tri_flags = 0) {
     // Seiten: -x, +x, -y, +y, -z, +z mit je vier Ecken.
     const struct {
         vec3 n;
-        uint32_t v[4];
+        uint32_t v[4]{};
     } faces[6] = {{{-1, 0, 0}, {0, 2, 6, 4}}, {{1, 0, 0}, {1, 5, 7, 3}},  {{0, -1, 0}, {0, 4, 5, 1}},
                   {{0, 1, 0}, {2, 3, 7, 6}},  {{0, 0, -1}, {0, 1, 3, 2}}, {{0, 0, 1}, {4, 6, 7, 5}}};
     for (uint32_t f = 0; f < 6; ++f) {

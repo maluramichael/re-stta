@@ -453,7 +453,7 @@ TEST("game: Plasma-Bug und Granate mit den Werten der Installation") {
     CHECK_NEAR(a[kPlasmaBall].stats.spd, 25.0f, 0.0f);
     CHECK_NEAR(a[kGrenade].stats.range, 15.0f, 0.0f);
     CHECK_NEAR(a[kGrenade].stats.spd, 40.0f, 0.0f);
-    CHECK(a[kPlasmaBug].links.size() >= 1u);
+    CHECK(!a[kPlasmaBug].links.empty());
     CHECK_EQ(a[kPlasmaBug].links.front(), kPlasmaWeapon);
 
     // Plasma-Bug gegen einen Soldaten in 12 m: Schuss, kein Schaden.

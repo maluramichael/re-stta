@@ -122,43 +122,43 @@ std::span<const C1m2Sequence> c1m2_sequences();
 
 // Einzelwerte mit Quellenadresse (c1m2_table.cpp, Datentest gegen die Exe).
 struct C1m2Values {
-    float first_sound_seconds;    // 0x55c344 5.0: Zustand 0 spielt Ton first_sound einmal
-    float trooper_sound_seconds;  // 0x55c4b0 6.0: Zustand 2 spielt Ton trooper_sound am ersten Soldaten der Gruppe A
-    float trooper_move_seconds;   // 0x55c3ec 10.0: Zustand 2/3 schickt die Gruppe los
-    float win_seconds;            // 0x55c3f0 12.0: Zustand 5, danach 0x924 mit 1
-    float group_a_dx;             // 0x55c308 0.5: Ziel der Gruppe A = Lage - (0.5, 0, 0)
-    float group_b_dx;             // 0x55c30c 1.0: Ziel der Gruppe B = Lage + (1.0, 0, 0)
-    float rand_scale;             // 0x55c4ac 1/32767: rand() in 0..1
-    float effect_period_min;      // 0x55c3ec 10.0: Abstand der Explosionen rand * 10 + 10 s (+0x298)
-    float flyby_period_min;       // 0x55c310 20.0: Abstand der Überflüge rand * 20 + 20 s (+0x228)
-    float first_flyby_seconds;    // 0x41f00000 30.0 im Code (+0x224 beim Ende der Sequenz DropShip)
-    float far_offset;             // 0x55c640 70.0: Explosion 70 bis 219 m neben der Kamera
-    float full_turn;              // 0x55c47c 2 pi
-    float near_offset;            // 0x55c52c 50.0: Leuchtkörper 50 bis 149 m neben der Kamera
-    float near_spread;            // 0x55c4c4 40.0: Ziel des Leuchtkörpers
-    float flare_height;           // 0x42f00000 120.0 im Code: Starthöhe des Leuchtkörpers
-    float explosion_height;       // 0x55c310 20.0: Höhe der Explosion rand * 20 + 20 m über dem Boden
-    double trooper_health;        // 0x55c800 0.5 (double): Gesundheit der Soldaten mal diesen Wert
-    vec3 asthetic_point;          // Code von 0x4b1a30: (303.885, 667.504, 14.616), Suche nach kC1m2AstheticName
-    vec3 damret_point;            // Code von 0x4b1a30: (1, 0, 0), Suche nach kC1m2DamRetName
-    int bughole_type;             // 0x22: Typ der Wanzenlöcher (UNIMAN 0x134 entry_89_message_497f50)
-    int trooper_type;             // 0x7a (ST_UNIT_TYPE_TERRAN_MI_0): spawn_three_troopers_4b2db0 über fn_4f2740
-    int trooper_face;             // 0x17: zweiter Wert an fn_4f2740 (Bedeutung vermutet: Gesicht bzw. Kennung)
-    int alert_bughole_id;         // 3: computer_state3_send_353_4b2d30 vergleicht die Antwort auf 0x34e (Datei: id)
-    int alert_mode;               // 1: Wert der Nachricht 0x353 (Modus alarmiert)
-    int sound_group;              // 0x40: sound_table_597c80_by_mask_4f4550 in Create
-    int battle_music;             // 0xb: sound_stream_play_4f5260 in Zustand 1
-    int first_sound;              // 0x7d: Zustand 0 an der Kamera
-    int trooper_sound;            // 0x7e: Zustand 2 am ersten Soldaten der Gruppe A
-    int dropship_sound;           // 0x323: Ende der Sequenz DropShip, an der Kamera (Kanal +0x2a4, Destroy hält an)
-    int explosion_sound_a;        // 0x317 (rand gerade)
-    int explosion_sound_b;        // 0x315 (rand ungerade)
-    int explosion_effect_a;       // 0x24 (rand gerade): Effekt aus table_5bb148_int
-    int explosion_effect_b;       // 0x23
-    int flyby_instance;           // 0xef: table_instance_new_5379f0 in Zustand 4 (Überflug, Ende 0x1c14)
-    int flare_instance;           // 0x7b: table_instance_new_5379f0 in Zustand 4
-    int rzone_entry_flags;        // 1: table_add_entry_4f2a80(RZone, 1, 0) setzt Bit 0 des Eintrags (Bit 1 aus dem
-                                  // dritten Wert bleibt aus); als RetrievalZone Create b
+    float first_sound_seconds{};    // 0x55c344 5.0: Zustand 0 spielt Ton first_sound einmal
+    float trooper_sound_seconds{};  // 0x55c4b0 6.0: Zustand 2 spielt Ton trooper_sound am ersten Soldaten der Gruppe A
+    float trooper_move_seconds{};   // 0x55c3ec 10.0: Zustand 2/3 schickt die Gruppe los
+    float win_seconds{};            // 0x55c3f0 12.0: Zustand 5, danach 0x924 mit 1
+    float group_a_dx{};             // 0x55c308 0.5: Ziel der Gruppe A = Lage - (0.5, 0, 0)
+    float group_b_dx{};             // 0x55c30c 1.0: Ziel der Gruppe B = Lage + (1.0, 0, 0)
+    float rand_scale{};             // 0x55c4ac 1/32767: rand() in 0..1
+    float effect_period_min{};      // 0x55c3ec 10.0: Abstand der Explosionen rand * 10 + 10 s (+0x298)
+    float flyby_period_min{};       // 0x55c310 20.0: Abstand der Überflüge rand * 20 + 20 s (+0x228)
+    float first_flyby_seconds{};    // 0x41f00000 30.0 im Code (+0x224 beim Ende der Sequenz DropShip)
+    float far_offset{};             // 0x55c640 70.0: Explosion 70 bis 219 m neben der Kamera
+    float full_turn{};              // 0x55c47c 2 pi
+    float near_offset{};            // 0x55c52c 50.0: Leuchtkörper 50 bis 149 m neben der Kamera
+    float near_spread{};            // 0x55c4c4 40.0: Ziel des Leuchtkörpers
+    float flare_height{};           // 0x42f00000 120.0 im Code: Starthöhe des Leuchtkörpers
+    float explosion_height{};       // 0x55c310 20.0: Höhe der Explosion rand * 20 + 20 m über dem Boden
+    double trooper_health{};        // 0x55c800 0.5 (double): Gesundheit der Soldaten mal diesen Wert
+    vec3 asthetic_point;            // Code von 0x4b1a30: (303.885, 667.504, 14.616), Suche nach kC1m2AstheticName
+    vec3 damret_point;              // Code von 0x4b1a30: (1, 0, 0), Suche nach kC1m2DamRetName
+    int bughole_type{};             // 0x22: Typ der Wanzenlöcher (UNIMAN 0x134 entry_89_message_497f50)
+    int trooper_type{};             // 0x7a (ST_UNIT_TYPE_TERRAN_MI_0): spawn_three_troopers_4b2db0 über fn_4f2740
+    int trooper_face{};             // 0x17: zweiter Wert an fn_4f2740 (Bedeutung vermutet: Gesicht bzw. Kennung)
+    int alert_bughole_id{};         // 3: computer_state3_send_353_4b2d30 vergleicht die Antwort auf 0x34e (Datei: id)
+    int alert_mode{};               // 1: Wert der Nachricht 0x353 (Modus alarmiert)
+    int sound_group{};              // 0x40: sound_table_597c80_by_mask_4f4550 in Create
+    int battle_music{};             // 0xb: sound_stream_play_4f5260 in Zustand 1
+    int first_sound{};              // 0x7d: Zustand 0 an der Kamera
+    int trooper_sound{};            // 0x7e: Zustand 2 am ersten Soldaten der Gruppe A
+    int dropship_sound{};           // 0x323: Ende der Sequenz DropShip, an der Kamera (Kanal +0x2a4, Destroy hält an)
+    int explosion_sound_a{};        // 0x317 (rand gerade)
+    int explosion_sound_b{};        // 0x315 (rand ungerade)
+    int explosion_effect_a{};       // 0x24 (rand gerade): Effekt aus table_5bb148_int
+    int explosion_effect_b{};       // 0x23
+    int flyby_instance{};           // 0xef: table_instance_new_5379f0 in Zustand 4 (Überflug, Ende 0x1c14)
+    int flare_instance{};           // 0x7b: table_instance_new_5379f0 in Zustand 4
+    int rzone_entry_flags{};        // 1: table_add_entry_4f2a80(RZone, 1, 0) setzt Bit 0 des Eintrags (Bit 1 aus dem
+                                    // dritten Wert bleibt aus); als RetrievalZone Create b
 };
 const C1m2Values& c1m2_values();
 
@@ -242,17 +242,17 @@ private:
     void ambient(ScriptHost& host, double seconds);     // Zustand 4
 
     void spawn_troopers(ScriptHost& host, vec3 at, std::array<game::units::UnitId, 3>& out);  // 0x4b2db0
-    void alert_troopers(ScriptHost& host, const std::array<game::units::UnitId, 3>& group);
+    static void alert_troopers(ScriptHost& host, const std::array<game::units::UnitId, 3>& group);
     bool move_group(ScriptHost& host, const std::array<game::units::UnitId, 3>& group, float dx);
-    void start_sequence(ScriptHost& host, int index);
+    static void start_sequence(ScriptHost& host, int index);
     void show_count(ScriptHost& host);  // "%s %d %s" nach +0x68, send_72b_4add70
-    void play(ScriptHost& host, int number);
+    static void play(ScriptHost& host, int number);
     void set_instance_hidden(ScriptHost& host, int which, bool hidden);
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
-    bool strike_team(ScriptHost& host, game::units::UnitId unit) const;
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static bool strike_team(ScriptHost& host, game::units::UnitId unit);
     vec3 camera_point(ScriptHost& host) const;
-    int rand(ScriptHost& host) { return host.rng().next(); }
+    static int rand(ScriptHost& host) { return host.rng().next(); }
     float rand_unit(ScriptHost& host) { return static_cast<float>(rand(host)) * c1m2_values().rand_scale; }
     bool rand_even(ScriptHost& host);
 

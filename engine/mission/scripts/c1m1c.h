@@ -101,41 +101,41 @@ std::span<const C1m1cDialogue> c1m1c_dialogues();
 const C1m1cDialogue* c1m1c_dialogue(int number);  // nullptr ohne
 
 struct C1m1cValues {
-    float first_dialog_seconds;       // 0x55c344 5.0: Zustand 1 spielt SS1
-    float ss8_delay_seconds;          // 0x55c30c 1.0: SS8 nach dem Ende von SS4/5/6
-    float dialog_clear_seconds;       // 0x55c358 2.0
-    float marker_radius;              // 0x55c358 2.0: Soldat am Symbol eines Ausgeschiedenen befreit ihn
-    float touch_radius;               // 0x55c340 3.0: Bug berührt Soldat
-    float icon_height;                // 0x55c358 2.0: Symbol über dem Ausgeschiedenen
-    float start_offset_x;             // 0x55c4d8 35.0: Startplatz = Verliererplatz + 35 m in x
-    double retboat_seconds;           // 0x55c900 10.0: nach SS11 das Rückholboot
-    float win_seconds;                // 0x55c3ec 10.0: nach dem Boot der Sieg
-    float worker_speed_factor;        // 0x55c308 0.5 (computer_units_1c_scale_4eae80)
-    int loser_nodes;                  // 9 Knoten "loser1".."loser9" (Code 0x4e9b10)
-    int loser_count;                  // 18 Plätze (0x12)
-    float loser_spacing;              // 7.0: Plätze 10 bis 18 hinter "loser9" je 7 m in y (Code 0x4e9b10)
-    vec3 camera_eye_from;             // (0x42bf4fdf, 0x43006625, 0x408bae14) im Code von 0x4ea5d0
-    vec3 camera_eye_to;               // (0x42bfd375, 0x43413439, 0x408bae14)
-    vec4 camera_rotation_from;        // 0x57b980
-    vec4 camera_rotation_to;          // 0x57b990
-    float camera_seconds;             // 0x41c80000 (25.0) im Code von 0x4ea5d0
-    vec3 start_facing;                // (1, 0, 0) im Code von 0x4ea5d0 und 0x4eafd0
-    int psycho_worker;                // 0x1c
-    int bug_first, bug_last;          // 13, 28 (cmp 0xc / 0x1d in 0x4ea910)
-    int terran_first, terran_last;    // 92, 142 (0x5b / 0x8f)
-    int capture_first, capture_last;  // 186, 187 (0xb9 / 0xbc in 0x4e9b10)
-    int capture_slots;                // 6: die Prüfung auf Fanggewehre läuft nur über die Zugplätze 0 bis 5 (Offsets
-                                      // 0x1f4 bis 0x208, cmp 0x20c in 0x4e9b10)
-    int bughole_type;                 // 34 ST_UNIT_TYPE_PE_BUGHOLE (Engine: 0x918 als UnitKilled)
-    int marker_icon;                  // 6 (world_icon_add_4948e0 Art 6)
-    int line_start;                   // 0x279 Zieltext in Create
-    int line_captured;                // 0x27a
-    int line_pickup;                  // 0x27b
-    int line_workers;                 // 0x27c alle Psycho-Arbeiter tot
-    int line_retrieval_base;          // 0x277: locale_get_string_offset(0x277, 4) = 0x27c
-    int line_failed_leader;           // 0x282 Ergebnistext: Spielfigur berührt
-    int line_failed_capture;          // 0x2b0 Ergebnistext: kein Fanggewehr mehr
-    uint32_t sound_group;             // 0x10000000 (Create, Engine-Seite)
+    float first_dialog_seconds{};         // 0x55c344 5.0: Zustand 1 spielt SS1
+    float ss8_delay_seconds{};            // 0x55c30c 1.0: SS8 nach dem Ende von SS4/5/6
+    float dialog_clear_seconds{};         // 0x55c358 2.0
+    float marker_radius{};                // 0x55c358 2.0: Soldat am Symbol eines Ausgeschiedenen befreit ihn
+    float touch_radius{};                 // 0x55c340 3.0: Bug berührt Soldat
+    float icon_height{};                  // 0x55c358 2.0: Symbol über dem Ausgeschiedenen
+    float start_offset_x{};               // 0x55c4d8 35.0: Startplatz = Verliererplatz + 35 m in x
+    double retboat_seconds{};             // 0x55c900 10.0: nach SS11 das Rückholboot
+    float win_seconds{};                  // 0x55c3ec 10.0: nach dem Boot der Sieg
+    float worker_speed_factor{};          // 0x55c308 0.5 (computer_units_1c_scale_4eae80)
+    int loser_nodes{};                    // 9 Knoten "loser1".."loser9" (Code 0x4e9b10)
+    int loser_count{};                    // 18 Plätze (0x12)
+    float loser_spacing{};                // 7.0: Plätze 10 bis 18 hinter "loser9" je 7 m in y (Code 0x4e9b10)
+    vec3 camera_eye_from;                 // (0x42bf4fdf, 0x43006625, 0x408bae14) im Code von 0x4ea5d0
+    vec3 camera_eye_to;                   // (0x42bfd375, 0x43413439, 0x408bae14)
+    vec4 camera_rotation_from;            // 0x57b980
+    vec4 camera_rotation_to;              // 0x57b990
+    float camera_seconds{};               // 0x41c80000 (25.0) im Code von 0x4ea5d0
+    vec3 start_facing;                    // (1, 0, 0) im Code von 0x4ea5d0 und 0x4eafd0
+    int psycho_worker{};                  // 0x1c
+    int bug_first{}, bug_last{};          // 13, 28 (cmp 0xc / 0x1d in 0x4ea910)
+    int terran_first{}, terran_last{};    // 92, 142 (0x5b / 0x8f)
+    int capture_first{}, capture_last{};  // 186, 187 (0xb9 / 0xbc in 0x4e9b10)
+    int capture_slots{};        // 6: die Prüfung auf Fanggewehre läuft nur über die Zugplätze 0 bis 5 (Offsets
+                                // 0x1f4 bis 0x208, cmp 0x20c in 0x4e9b10)
+    int bughole_type{};         // 34 ST_UNIT_TYPE_PE_BUGHOLE (Engine: 0x918 als UnitKilled)
+    int marker_icon{};          // 6 (world_icon_add_4948e0 Art 6)
+    int line_start{};           // 0x279 Zieltext in Create
+    int line_captured{};        // 0x27a
+    int line_pickup{};          // 0x27b
+    int line_workers{};         // 0x27c alle Psycho-Arbeiter tot
+    int line_retrieval_base{};  // 0x277: locale_get_string_offset(0x277, 4) = 0x27c
+    int line_failed_leader{};   // 0x282 Ergebnistext: Spielfigur berührt
+    int line_failed_capture{};  // 0x2b0 Ergebnistext: kein Fanggewehr mehr
+    uint32_t sound_group{};     // 0x10000000 (Create, Engine-Seite)
 };
 const C1m1cValues& c1m1c_values();
 
@@ -215,8 +215,8 @@ public:
     int leader_touches() const { return leader_touches_; }
     // slot_state_4eb130: 1 im Spiel, 2 draußen, 4 befreit.
     int slot_state(game::units::UnitId unit) const;
-    bool retrieved(game::units::UnitId unit) const { return retrieved_.count(unit) != 0; }
-    bool captured(game::units::UnitId unit) const { return captured_.count(unit) != 0; }
+    bool retrieved(game::units::UnitId unit) const { return retrieved_.contains(unit); }
+    bool captured(game::units::UnitId unit) const { return captured_.contains(unit); }
     // Letzter Zustand der Rückholzone aus RetrievalState (mission::RetrievalZoneState als int), -1 ohne Meldung.
     int zone_state() const { return zone_state_; }
     bool sequence_started() const { return sequence_started_; }
@@ -238,15 +238,15 @@ private:
     void ret_boat(ScriptHost& host);       // 0x4eaef0
     void hide_ret_boat(ScriptHost& host);  // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
     void resurrect(ScriptHost& host);      // 0x4eafd0
-    void fail(ScriptHost& host, int line);
+    static void fail(ScriptHost& host, int line);
     void play(ScriptHost& host, int number);  // 0x4ea8e0
     void move(ScriptHost& host, game::units::UnitId unit, vec3 point, vec3 facing);
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     vec3 loser(int index) const;
     bool is_out(game::units::UnitId unit) const;
-    bool bug_active(const game::units::Unit& u) const;         // lebt und ist nicht gefangen (0x21c, siehe Kopf)
-    game::units::UnitId leader(const ScriptHost& host) const;  // HUD 0x71d (vermutet: der Leutnant)
+    bool bug_active(const game::units::Unit& u) const;          // lebt und ist nicht gefangen (0x21c, siehe Kopf)
+    static game::units::UnitId leader(const ScriptHost& host);  // HUD 0x71d (vermutet: der Leutnant)
 
     // Datenblock (0x368 Byte im Original), Offsets im Kommentar.
     uint32_t bits_ = 0;                                // +0x00

@@ -45,8 +45,8 @@ TEST("render: Anzeige lehnt logische Größe unter 1 ab") {
 
 TEST("render: Skalierung 640x480 ohne Beschnitt (25-%-Grenze, Handbuch 5)") {
     struct Case {
-        int w, h;
-        float factor;
+        int w{}, h{};
+        float factor{};
         DisplayRect rect;
     };
     // clang-format off

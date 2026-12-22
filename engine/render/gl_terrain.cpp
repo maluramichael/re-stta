@@ -335,7 +335,7 @@ struct TerrainRenderer::Impl {
     }
 
     // Vertex-Attribute auf die Ecken einer Kachel zeigen lassen (OpenGL 2.1 kennt kein BaseVertex).
-    void point_attributes(uint32_t first_vertex, bool detail_uv) {
+    void point_attributes(uint32_t first_vertex, bool detail_uv) const {
         const GlApi& g = gl();
         constexpr GLsizei stride = sizeof(GpuVertex);
         const size_t base = static_cast<size_t>(first_vertex) * sizeof(GpuVertex);

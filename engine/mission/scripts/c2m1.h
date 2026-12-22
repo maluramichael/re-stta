@@ -63,47 +63,47 @@ enum C2m1Sequence : int { kC2m1SeqInit, kC2m1SeqDropShip, kC2m1SeqSs3, kC2m1SeqS
 std::span<const ChapterSequence> c2m1_sequences();
 
 struct C2m1Values {
-    vec3 bishop_start;                  // 0x4ce8a0: (983.98, 103.46, 7.8), Blick (0, 1, 0)
-    vec3 bishop_disembark;              // 0xc1c: (975.5, 133, 8.2)
-    vec3 bishop_inside;                 // 0x921 Haupttor offen in Zustand 2: (198.5, 1088.4, 18.6)
-    std::array<vec3, 3> walls;          // 0x4cdb80: Torwände (Typ 0x41) vor den Außentoren 1..3
-    std::array<vec3, 3> doors;          // DoorPoint1..3 in c2m1_INIT.SSE (cm / 100)
-    vec3 main_door;                     // Point01
-    std::array<vec3, 3> mounds;         // 0x573bb8, 0x573bc4, 0x573bd0
-    std::array<vec3, 2> tankers;        // 0x4cefe0
-    std::array<float, 2> tanker_yaw;    // aus den Richtungen dort
-    std::array<vec3, 2> bridge_sound;   // 0x93e, 0x93f
-    vec3 nuke_centre;                   // 0x573be0
-    float mound_radius;                 // 5
-    float disembark_seconds;            // 6 (timer_ms_add 6000)
-    float defend_after;                 // 5 (Zustand 3)
-    float door_again;                   // 30 (Zustand 4)
-    float defend_countdown;             // 180
-    float retrieval_countdown;          // 60
-    float nuke_seconds;                 // 15
-    float wave2_seconds;                // 90
-    float wave3_seconds;                // 165
-    std::array<float, 2> bridge_block;  // 193, 253: Knoten B1/B2 gesperrt
-    std::array<float, 2> bridge_melt;   // 200, 260
-    int objective_start;                // 0x2d3
-    int objective_mounds;               // 0x2d4
-    int objective_doors;                // 0x2d5
-    int objective_noflame;              // 0x2d6
-    int objective_ss3;                  // 0x2d7
-    int objective_defend;               // 0x2d8
-    int failure_bishop;                 // 0x319
-    int battle_music;                   // Leveltabelle C2M1 +0x74
-    int victory_music;                  // 8
-    int sound_group;                    // 0x1000
-    int wall_type;                      // 0x41 ST_UNIT_TYPE_PE_FORTWALL
-    int bishop_type;                    // 0x80 ST_UNIT_TYPE_TERRAN_MI_BISHOP
-    int tanker_type;                    // 0x19 ST_UNIT_TYPE_BUG_TANKER
-    int twin_type;                      // 0xc7 ST_UNIT_TYPE_WEAPON_TWIN80
-    int flame_first;                    // 0x9e
-    int flame_last;                     // 0x9f
-    std::array<int, 2> bridge_effect;   // 0xb3, 0xb4
-    int nuke_effect;                    // 0x31e
-    int door_effect;                    // 0x316 (Tor zerstört)
+    vec3 bishop_start;                    // 0x4ce8a0: (983.98, 103.46, 7.8), Blick (0, 1, 0)
+    vec3 bishop_disembark;                // 0xc1c: (975.5, 133, 8.2)
+    vec3 bishop_inside;                   // 0x921 Haupttor offen in Zustand 2: (198.5, 1088.4, 18.6)
+    std::array<vec3, 3> walls;            // 0x4cdb80: Torwände (Typ 0x41) vor den Außentoren 1..3
+    std::array<vec3, 3> doors;            // DoorPoint1..3 in c2m1_INIT.SSE (cm / 100)
+    vec3 main_door;                       // Point01
+    std::array<vec3, 3> mounds;           // 0x573bb8, 0x573bc4, 0x573bd0
+    std::array<vec3, 2> tankers;          // 0x4cefe0
+    std::array<float, 2> tanker_yaw{};    // aus den Richtungen dort
+    std::array<vec3, 2> bridge_sound;     // 0x93e, 0x93f
+    vec3 nuke_centre;                     // 0x573be0
+    float mound_radius{};                 // 5
+    float disembark_seconds{};            // 6 (timer_ms_add 6000)
+    float defend_after{};                 // 5 (Zustand 3)
+    float door_again{};                   // 30 (Zustand 4)
+    float defend_countdown{};             // 180
+    float retrieval_countdown{};          // 60
+    float nuke_seconds{};                 // 15
+    float wave2_seconds{};                // 90
+    float wave3_seconds{};                // 165
+    std::array<float, 2> bridge_block{};  // 193, 253: Knoten B1/B2 gesperrt
+    std::array<float, 2> bridge_melt{};   // 200, 260
+    int objective_start{};                // 0x2d3
+    int objective_mounds{};               // 0x2d4
+    int objective_doors{};                // 0x2d5
+    int objective_noflame{};              // 0x2d6
+    int objective_ss3{};                  // 0x2d7
+    int objective_defend{};               // 0x2d8
+    int failure_bishop{};                 // 0x319
+    int battle_music{};                   // Leveltabelle C2M1 +0x74
+    int victory_music{};                  // 8
+    int sound_group{};                    // 0x1000
+    int wall_type{};                      // 0x41 ST_UNIT_TYPE_PE_FORTWALL
+    int bishop_type{};                    // 0x80 ST_UNIT_TYPE_TERRAN_MI_BISHOP
+    int tanker_type{};                    // 0x19 ST_UNIT_TYPE_BUG_TANKER
+    int twin_type{};                      // 0xc7 ST_UNIT_TYPE_WEAPON_TWIN80
+    int flame_first{};                    // 0x9e
+    int flame_last{};                     // 0x9f
+    std::array<int, 2> bridge_effect{};   // 0xb3, 0xb4
+    int nuke_effect{};                    // 0x31e
+    int door_effect{};                    // 0x316 (Tor zerstört)
 };
 const C2m1Values& c2m1_values();
 

@@ -266,7 +266,7 @@ private:
     void load_model(Entry& e, const Unit& u, Diagnostics* diag);
     void build_weapons(Entry& e, const Unit& u, Diagnostics* diag);
     void build_parts(Entry& e, const Unit& u, Diagnostics* diag);
-    void choose(Entry& e, const Unit& u, uint64_t tick);
+    static void choose(Entry& e, const Unit& u, uint64_t tick);
     void sample_colour(Entry& e, const Unit& u, bool approach);
     std::optional<BugholeDraw> bughole_draw(const Unit& u) const;
     gfx::ModelId load(std::string_view path, float scale, Diagnostics* diag);

@@ -148,7 +148,7 @@ double path_heuristic(const NavMesh& mesh, NodeIndex n, NodeIndex goal) {
     return sum;
 }
 
-float PathSearch::track_h(const NavMesh& mesh, NodeIndex n, NodeIndex goal, PathResult& r) const {
+float PathSearch::track_h(const NavMesh& mesh, NodeIndex n, NodeIndex goal, PathResult& r) {
     const double h = path_heuristic(mesh, n, goal);
     // 0x48b320: neuer nächster Knoten, wenn noch keiner da ist oder h kleiner ist (Gleichstand: der erste bleibt).
     if (r.nearest == kNoIndex || !(h >= static_cast<double>(r.nearest_h))) {

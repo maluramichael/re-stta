@@ -205,7 +205,7 @@ private:
     void release_voice(Voice& v, bool natural);
     void report_done();
     void prepare_voice(Voice& v);
-    void mix_voice(Voice& v, int32_t* acc, int frames);
+    void mix_voice(Voice& v, int32_t* acc, int frames) const;
 
     int device_rate_ = 44100;
     int device_channels_ = 2;

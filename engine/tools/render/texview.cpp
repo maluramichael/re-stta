@@ -170,7 +170,7 @@ struct Context {
     gfx::StreamingTexture stream;
     int stream_runs = 0;
 
-    void begin() {
+    void begin() const {
         gl->begin_frame(win_w, win_h, kWidth, kHeight);
         gl->clear(true, true, kBlack);
         gl->set_fog_colour(kDefaultFogColour);
@@ -179,7 +179,7 @@ struct Context {
         const ViewportRect vp = gl->viewport();
         return gl->read_pixel(vp.x + x, (win_h - vp.y - vp.height) + y);
     }
-    void bind_registry_texture() {
+    void bind_registry_texture() const {
         gl->bind_texture(GlTextureBackend::gl_name(registry->backend_handle(id)), registry->has_mipmaps(id));
     }
 };

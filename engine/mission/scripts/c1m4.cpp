@@ -653,7 +653,7 @@ void C1m4Script::play(ScriptHost& host, int index) {
     host.play_dialogue(d.number, dialogue_name(d.number), d.def);
 }
 
-void C1m4Script::show_objective(ScriptHost& host, int n) {
+void C1m4Script::show_objective(ScriptHost& host, int n) const {
     host.status().objective = objective_;
     host.show_objective(c1m4_values().objective_base + 1 + n);
 }

@@ -91,7 +91,7 @@ TEST("input: Zeichentabellen US und DE je Taste") {
     }
     // Alle übrigen Codes, darunter Ziffernblock außer *, Steuertasten und alles ab 0x80: kein Zeichen.
     for (int k = 0; k < 256; ++k) {
-        if (listed.count(k)) continue;
+        if (listed.contains(k)) continue;
         for (const Layout l : {Layout::English, Layout::German}) {
             CHECK_EQ(int(char_for(l, static_cast<Key>(k), false)), 0);
             CHECK_EQ(int(char_for(l, static_cast<Key>(k), true)), 0);
@@ -203,8 +203,9 @@ TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
         }
     }
     for (const Diff& f : found)
-        if (!expected.count(f))
+        if (!expected.contains(f))
             CHECK_EQ(std::to_string(f.table) + ":" + std::to_string(f.code), std::string("erwartet"));
     for (const Diff& e : expected)
-        if (!found.count(e)) CHECK_EQ(std::to_string(e.table) + ":" + std::to_string(e.code), std::string("gefunden"));
+        if (!found.contains(e))
+            CHECK_EQ(std::to_string(e.table) + ":" + std::to_string(e.code), std::string("gefunden"));
 }

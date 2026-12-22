@@ -814,7 +814,7 @@ bool Window::center() {
     return center_window(w);
 }
 
-GlInfo Window::gl_info() const {
+GlInfo Window::gl_info() {
     return {gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION)};
 }
 

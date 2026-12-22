@@ -121,7 +121,7 @@ public:
     bool started() const { return started_; }
 
 private:
-    bool run_default(StartStep step);
+    bool run_default(StartStep step) const;
 
     Profiler& profiler_;
     StartFn start_fns_[kStartStepCount];

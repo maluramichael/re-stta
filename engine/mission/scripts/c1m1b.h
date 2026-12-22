@@ -94,22 +94,22 @@ const C1m1bDialogue* c1m1b_dialogue(int number);  // nullptr ohne
 
 // Einzelwerte mit Quellenadresse (Datentest gegen die Exe).
 struct C1m1bValues {
-    float timer_seconds;       // 0x44160000 (600.0) im Code von 0x4e8df0, Nachricht 0x93b (set_view_params_4f9ce0)
-    double warn_seconds[3];    // 0x55c8f8 450.0, 0x55c8f0 300.0, 0x55c8e8 150.0: Restzeit für SS3, SS4, SS5
-    int ss2_delay_ms;          // 6000 im Code von 0x4e8df0 (timer_ms_add_e0_537530 am Ende von SS1)
-    int popup_blue;            // 0x2a (computer_types_2a_2c_collect_4e99a0, 0x135 in Create)
-    int popup_green;           // 0x2b
-    int popup_red;             // 0x2c
-    int line_launch;           // 0x273 Zieltext nach der Landung (0x4e9760)
-    int line_ss2;              // 0x270 Zieltext mit SS2 (Nachricht 6)
-    int line_rifle;            // 0x271 Zieltext bei falscher Waffe (Gewehr)
-    int line_missile;          // 0x272 Zieltext bei falscher Waffe (Rakete)
-    int line_failed;           // 0x276 Ergebnistext der Niederlage (set_string_copy_4f25b0 in 0x4e9810)
-    int wrong_light_rifle[2];  // 0xa7, 0xa8 Waffentypen der Nachricht 0x932 (Merker +0x80)
-    int wrong_smart_rifle[2];  // 0xbe, 0xbf (Merker +0x84)
-    int wrong_missile[2];      // 0x53, 0x54 (Merker +0x88)
-    vec3 launch_facing;        // (1, 0, 0) im Code von 0x4e9760 (0x3f800000, 0, 0)
-    uint32_t sound_group;      // 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create, Engine-Seite)
+    float timer_seconds{};       // 0x44160000 (600.0) im Code von 0x4e8df0, Nachricht 0x93b (set_view_params_4f9ce0)
+    double warn_seconds[3]{};    // 0x55c8f8 450.0, 0x55c8f0 300.0, 0x55c8e8 150.0: Restzeit für SS3, SS4, SS5
+    int ss2_delay_ms{};          // 6000 im Code von 0x4e8df0 (timer_ms_add_e0_537530 am Ende von SS1)
+    int popup_blue{};            // 0x2a (computer_types_2a_2c_collect_4e99a0, 0x135 in Create)
+    int popup_green{};           // 0x2b
+    int popup_red{};             // 0x2c
+    int line_launch{};           // 0x273 Zieltext nach der Landung (0x4e9760)
+    int line_ss2{};              // 0x270 Zieltext mit SS2 (Nachricht 6)
+    int line_rifle{};            // 0x271 Zieltext bei falscher Waffe (Gewehr)
+    int line_missile{};          // 0x272 Zieltext bei falscher Waffe (Rakete)
+    int line_failed{};           // 0x276 Ergebnistext der Niederlage (set_string_copy_4f25b0 in 0x4e9810)
+    int wrong_light_rifle[2]{};  // 0xa7, 0xa8 Waffentypen der Nachricht 0x932 (Merker +0x80)
+    int wrong_smart_rifle[2]{};  // 0xbe, 0xbf (Merker +0x84)
+    int wrong_missile[2]{};      // 0x53, 0x54 (Merker +0x88)
+    vec3 launch_facing;          // (1, 0, 0) im Code von 0x4e9760 (0x3f800000, 0, 0)
+    uint32_t sound_group{};      // 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create, Engine-Seite)
 };
 const C1m1bValues& c1m1b_values();
 
@@ -182,8 +182,8 @@ private:
     void completed(ScriptHost& host);         // 0x4e9930
     void targets_done(ScriptHost& host);      // Zustand 2, SS12, Symbol am Landepunkt (L_4e9303)
     void play(ScriptHost& host, int number);  // 0x4e9980
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0x224 Byte im Original), Offsets im Kommentar.
     uint32_t bits_ = 0;             // +0x00

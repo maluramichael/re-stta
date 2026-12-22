@@ -837,7 +837,7 @@ std::optional<debug::Point> UnitDebug::resolve(std::string_view name, std::strin
         return std::nullopt;
     }
     const render::ScreenVertex s = render::project(render::derive_terms(cv->view), v);
-    if (!(s.x >= 0.0f && s.y >= 0.0f && s.x < static_cast<float>(cv->width) && s.y < static_cast<float>(cv->height))) {
+    if (s.x < 0.0f || s.y < 0.0f || s.x >= static_cast<float>(cv->width) || s.y >= static_cast<float>(cv->height)) {
         error = "Einheit " + std::string(name) + " liegt außerhalb der Fläche";
         return std::nullopt;
     }

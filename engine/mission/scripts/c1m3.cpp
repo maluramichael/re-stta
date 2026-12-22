@@ -656,7 +656,7 @@ int C1m3Script::slot_of(UnitId unit) const {
 // sprintf "%s (%d %s)" (0x56e440) aus der Zeile des Zustands (locale_get_string_offset(0x295, Zustand)), der Zahl und
 // Zeile 0x29c, send_72b_4add70. Wie bei C1M2 bleibt die Zeile als Rückfall ohne Locale (MissionStatus::objective_line),
 // der zusammengesetzte Text geht über show_objective_text.
-void C1m3Script::show_count(ScriptHost& host, int count) {
+void C1m3Script::show_count(ScriptHost& host, int count) const {
     const int line = c1m3_text(state_);
     host.show_objective(line);
     const std::string head = host.locale_text(line);

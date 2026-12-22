@@ -538,7 +538,7 @@ void C1m5Script::found_family(ScriptHost& host) {
 // grid_visit_collect_4f1610(pos, 10, 0x400000, 0x10140cc, 0) mit grid_find_near_4f1680: irgendein Objekt der Maske im
 // Abstand (3D) höchstens radius. Vermutet: 0x400000 = im Objektraster, die Ausschlussmaske 0x10140cc enthält 0x10000
 // (menschliche Einheiten, Knotenauslöser); gezählt werden darum lebende Bugs des Computers.
-bool C1m5Script::bugs_near(ScriptHost& host, vec3 p, float radius) const {
+bool C1m5Script::bugs_near(ScriptHost& host, vec3 p, float radius) {
     bool near = false;
     const float r2 = radius * radius;
     host.units().for_each([&](const Unit& u) {
@@ -626,7 +626,7 @@ void C1m5Script::play(ScriptHost& host, int index) {
     host.play_dialogue(d.number, dialogue_name(d.number), d.def);
 }
 
-void C1m5Script::show_objective(ScriptHost& host, int n) {
+void C1m5Script::show_objective(ScriptHost& host, int n) const {
     host.status().objective = objective_;
     host.show_objective(c1m5_values().objective_base + 1 + n);
 }

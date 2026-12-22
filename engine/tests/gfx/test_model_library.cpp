@@ -91,7 +91,7 @@ std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& ma
     }
     w.set(rec[1] + 0x64, static_cast<uint32_t>(w.here()));
     const float verts[3][2] = {{0, 0}, {1, 0}, {0, 1}};
-    for (auto& v : verts) {
+    for (const auto& v : verts) {
         w.f32(v[0]);
         w.f32(v[1]);
         w.f32(0.0f);

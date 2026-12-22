@@ -164,7 +164,7 @@ private:
     };
     ScriptRide script_{};
     // Debug-Befehl "camera" (meldet sich beim ersten Aufruf einer Skriptfunktion an, wenn debug::active() gesetzt ist).
-    mutable debug::Registration script_debug_{};
+    mutable debug::Registration script_debug_;
     mutable bool script_debug_tried_ = false;
     void script_debug_register() const;
 };

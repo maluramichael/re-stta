@@ -434,7 +434,7 @@ void DebugConsole::restart_watch() {
     live_feed_.since = ticks();
 }
 
-bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) const {
+bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) {
     if (runner.state() == debug::Runner::State::Failed || runner.state() == debug::Runner::State::Quit) return false;
     if (feed.in_frame) return true;
     return runner.state() == debug::Runner::State::Waiting && feed.every > 0 && tick > feed.since &&

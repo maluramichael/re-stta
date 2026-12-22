@@ -509,7 +509,7 @@ void Bugholes::restart_spawn_timer(Bughole& h) {
     if (!h.spawn_timer) log::info("[BUGHOLE] Timer interval set to 0, not invalid but probably not a good thing.");
 }
 
-void Bugholes::erupt(Bughole& h, bool open_now) {
+void Bugholes::erupt(Bughole& h, bool open_now) const {
     // erupt_start_43afc0
     if (h.kind != HoleKind::Dynamic) {
         log::info("[BUGHOLE] Errupt message sent to non-dynamic bughole.");

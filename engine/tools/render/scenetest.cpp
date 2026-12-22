@@ -238,7 +238,7 @@ struct Scene {
     Argb fog_colour = 0x00ca6138;
 
     Argb at(int x, int y) const { return r->read_logical_pixel(x, y); }
-    void expect(const char* what, int x, int y, Argb want) { check->colour(what, x, y, at(x, y), want); }
+    void expect(const char* what, int x, int y, Argb want) const { check->colour(what, x, y, at(x, y), want); }
 };
 
 void draw_and_check(Scene& s, int frame, vec3 camera) {

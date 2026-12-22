@@ -244,23 +244,23 @@ private:
     void on_sequence_command(ScriptHost& host, int message);            // 0x93a bis 0x93d
     void on_retrieval_called(ScriptHost& host);                         // 0x928
 
-    void activate_trucks(ScriptHost& host);                                        // "SS1 trucks activated"
-    void select_first_one();                                                       // 0x4b6550
-    void check_player_units(ScriptHost& host);                                     // 0x4b6580
-    void set_truck_parked(ScriptHost& host, game::units::UnitId id, bool parked);  // Bit 0x400000
-    void detach_truck(ScriptHost& host, int index);                                // 0x4b6620
-    void set_truck_mode(ScriptHost& host, bool on);                                // 0x4ade10
-    void start_sequence(ScriptHost& host, C1m4Sequence s);                         // table_instance_new_1f_51ba50
-    void set_rate(ScriptHost& host, C1m4Sequence s, float rate);                   // field30_exchangef_51cbf0
+    void activate_trucks(ScriptHost& host);                                               // "SS1 trucks activated"
+    void select_first_one();                                                              // 0x4b6550
+    void check_player_units(ScriptHost& host);                                            // 0x4b6580
+    static void set_truck_parked(ScriptHost& host, game::units::UnitId id, bool parked);  // Bit 0x400000
+    void detach_truck(ScriptHost& host, int index);                                       // 0x4b6620
+    void set_truck_mode(ScriptHost& host, bool on);                                       // 0x4ade10
+    void start_sequence(ScriptHost& host, C1m4Sequence s);        // table_instance_new_1f_51ba50
+    void set_rate(ScriptHost& host, C1m4Sequence s, float rate);  // field30_exchangef_51cbf0
     void zone_action(ScriptHost& host, int zone, RetrievalAction a);
     void zone_link_class(ScriptHost& host, int zone, int cost_class);  // foreach_others_79c0_4b6c90
-    void truck_links(ScriptHost& host, bool open);                     // 0x4b6670 / 0x4b6690
+    static void truck_links(ScriptHost& host, bool open);              // 0x4b6670 / 0x4b6690
     void update_zone_counts(ScriptHost& host);
-    bool outside(const game::units::Unit& u) const;  // Mitglied draußen, nicht an Bord
-    void play(ScriptHost& host, int index);          // send_1713_530c70
-    void show_objective(ScriptHost& host, int n);    // send_72b_4add70(0x29e + 1 + n)
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    bool outside(const game::units::Unit& u) const;      // Mitglied draußen, nicht an Bord
+    static void play(ScriptHost& host, int index);       // send_1713_530c70
+    void show_objective(ScriptHost& host, int n) const;  // send_72b_4add70(0x29e + 1 + n)
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0xf4 Byte im Original).
     float time_ = 0.0f;                   // +0x04 (Rampe, Ende +0xd0; nur an wenigen Stellen genullt)

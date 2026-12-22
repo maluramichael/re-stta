@@ -149,7 +149,7 @@ struct Bench : FlowHost, MissionHost {
     Bench(const Bench&) = delete;
     Bench& operator=(const Bench&) = delete;
 
-    void start() { REQUIRE(flow->start()); }
+    void start() const { REQUIRE(flow->start()); }
 
     // gemeinsam
     void log_line(std::string_view line) override { log.emplace_back(line); }

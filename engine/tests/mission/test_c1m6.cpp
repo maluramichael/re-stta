@@ -231,7 +231,7 @@ struct Run {
     bool logged(std::string_view line) const {
         return std::find(host.lines.begin(), host.lines.end(), std::string(line)) != host.lines.end();
     }
-    std::string state_line(int s) const { return "C1M6 Changed State [" + std::to_string(s) + "]"; }
+    static std::string state_line(int s) { return "C1M6 Changed State [" + std::to_string(s) + "]"; }
     std::vector<GameEvent> events(EventKind kind) const {
         std::vector<GameEvent> out;
         for (const GameEvent& e : seen)

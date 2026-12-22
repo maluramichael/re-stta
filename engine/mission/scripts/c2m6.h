@@ -56,25 +56,25 @@ struct C2m6Values {
     vec3 kursov;                 // 0x56f350
     std::array<vec3, 3> meet;    // 0x56f390: Bishop, 0x56f3a0: Chaplin, 0x56f3b0: Kursov
     std::array<vec3, 3> rumble;  // 0x56f3c0: Ton 0x119
-    float ss1_seconds;           // 16
-    float left_seconds;          // 15
-    float eruption_after;        // 5
-    float camera_first;          // 9.5
-    float camera_second;         // 9
-    float dialogue_after;        // 3
-    float rout_seconds;          // 7
-    float meet_radius;           // 15 (Abstand² <= 225)
-    int objective_base;          // 0x31a
-    int plasma_line;             // 0x323 ("%s (%d %s)" 0x56e440)
-    int failure_bishop;          // 0x324
-    int failure_kursov;          // 0x325
-    int failure_chaplin;         // 0x326
-    int battle_music;            // Leveltabelle C2M6 +0x74
-    int victory_music;           // 8
-    int bishop_type;             // 0x80
-    int chaplin_type;            // 0xd3
-    int kursov_type;             // 0x7c
-    int plasma_type;             // 0x15
+    float ss1_seconds{};         // 16
+    float left_seconds{};        // 15
+    float eruption_after{};      // 5
+    float camera_first{};        // 9.5
+    float camera_second{};       // 9
+    float dialogue_after{};      // 3
+    float rout_seconds{};        // 7
+    float meet_radius{};         // 15 (Abstand² <= 225)
+    int objective_base{};        // 0x31a
+    int plasma_line{};           // 0x323 ("%s (%d %s)" 0x56e440)
+    int failure_bishop{};        // 0x324
+    int failure_kursov{};        // 0x325
+    int failure_chaplin{};       // 0x326
+    int battle_music{};          // Leveltabelle C2M6 +0x74
+    int victory_music{};         // 8
+    int bishop_type{};           // 0x80
+    int chaplin_type{};          // 0xd3
+    int kursov_type{};           // 0x7c
+    int plasma_type{};           // 0x15
 };
 const C2m6Values& c2m6_values();
 
