@@ -107,6 +107,7 @@
 //   -showcase-record DATEI     unsichtbarer Lauf als MP4 in 1920x1080 mit Ton (app/recorder.h), ffmpeg im PATH
 #pragma once
 
+#include "app/key_names.h"
 #include "app/showcase.h"
 #include "config/setting_keys.h"
 #include "config/settings.h"
@@ -156,6 +157,8 @@ struct CommandLine {
     int frames = 0;        // --frames N, 0 = ohne Grenze
     int ticks = 0;         // --ticks N, 0 = ohne Grenze
     std::string data_dir;  // --data ORDNER, leer = suchen
+    std::string mods_dir;  // --mods ORDNER, leer = mods/ neben der Exe
+    bool no_mods = false;  // --nomods: ohne Mods starten
     bool fullscreen = false;
     bool background = false;
     bool tone = false;
@@ -220,12 +223,6 @@ struct CommandLine {
 CommandLine parse_command_line(std::span<const std::string_view> args);
 // argv wie an main: argv[0] (Programmname) wird übersprungen.
 CommandLine parse_command_line(int argc, const char* const* argv);
-
-// Tastenname für --key ohne Groß-/Kleinschreibung: Esc/Escape, Enter/Return, Space, Tab, Backspace, Up, Down, Left,
-// Right, Home, End, PageUp, PageDown, Insert, Delete, F1 bis F12, A bis Z, 0 bis 9; seit Vorbereitung Welle 5 auch
-// der Ziffernblock (Kp0 bis Kp9, KpPlus, KpMinus, KpMultiply, KpDivide, KpPeriod, KpEnter) und Shift, Ctrl, Alt (je
-// die linke Taste). nullopt bei unbekanntem Namen.
-std::optional<platform::Key> key_from_name(std::string_view name);
 
 // Ereignisse der Schalter --click und --key nach dem Zeichnen von Bild frame, in dieser Reihenfolge: erst das
 // Loslassen (Klick aus Bild frame - 1, Taste aus Bild frame - BILDER), dann die neuen Drücke (Maus: Bewegen, dann

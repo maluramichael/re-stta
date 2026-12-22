@@ -493,6 +493,7 @@ void Engine::link_services() {
         ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
         ms.input_enabled = [this] { return mission_host_.input_enabled(); };
         ms.dev = command_line_.dev;
+        ms.mods = &mods_;
         scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
         // --sweep: Zähler nach den Einhängern der Systeme in Phase E (Ereignisse des Ticks sind dann gesammelt).
         if (sweep_) hook_sweep(*scene);
@@ -655,6 +656,7 @@ bool Engine::load_settings() {
     const gfx::DetailFlags detail = gfx::detail_flags(settings_.options.detail_10);
     if (detail.applies) textures_.set_low_res_effects(detail.effects_low_res);
     set_save_root();
+    load_active_mods();
     return true;
 }
 
@@ -683,6 +685,20 @@ void Engine::set_save_root() {
         files_.add_root(game_dir_);
     }
     log::info("Spielstände: platoons/ unter %s (%s), zuerst gelesen", root.dir.c_str(), save_place_name(root.place));
+}
+
+// Datenmods (docs/modding.md): mods/ neben der Exe bzw. --mods. Unbeaufsichtigte Läufe (--sweep, -showcase,
+// --record, --replay) bleiben ohne Mods, solange --mods sie nicht ausdrücklich verlangt.
+void Engine::load_active_mods() {
+    mods_ = {};
+    const bool unattended = command_line_.sweep > 0 || command_line_.showcase || !command_line_.record_path.empty() ||
+                            !command_line_.replay_path.empty();
+    if (command_line_.no_mods || (unattended && command_line_.mods_dir.empty())) return;
+    const std::string dir = command_line_.mods_dir.empty() ? platform::exe_dir() + "mods" : command_line_.mods_dir;
+    const auto language = game_data::language_from_ext(settings_.language).value_or(game_data::Language::English);
+    mods_ = mods::load_mods(dir, std::string(game_data::language_ext(language)));
+    mods::apply_mods(mods_, files_);
+    mods::log_mods(mods_);
 }
 
 // Spielstände für den Reiter Saves des internen Menüs: platoons/*.plt außer den Dateien der Kampagne (inplay.plt) und
@@ -782,6 +798,7 @@ void Engine::load_locale() {
         locale_ = game_data::LocaleTable{};
     } else {
         locale_ = r.take();
+        for (const auto& [line, content] : mods_.texts) locale_.set_line(line, content);
         log::info("Locale %.*s: %d Zeilen mit Text, davon %d aus %.*s", static_cast<int>(ext.size()), ext.data(),
                   locale_.filled_lines(), locale_.overlay_lines(),
                   static_cast<int>(game_data::kLocaleOverlayFile.size()), game_data::kLocaleOverlayFile.data());

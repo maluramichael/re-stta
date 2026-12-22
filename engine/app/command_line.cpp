@@ -268,6 +268,10 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (next_own_int(args, i, v, cl)) cl.frames = v;
         } else if (a == "--ticks") {
             if (next_own_int(args, i, v, cl)) cl.ticks = v;
+        } else if (a == "--mods") {
+            if (const auto s = next_value(args, i, cl)) cl.mods_dir = std::string(*s);
+        } else if (a == "--nomods") {
+            cl.no_mods = true;
         } else if (a == "--data") {
             if (i + 1 < args.size())
                 cl.data_dir = std::string(args[++i]);
@@ -359,41 +363,6 @@ CommandLine parse_command_line(int argc, const char* const* argv) {
     std::vector<std::string_view> args;
     for (int i = 1; i < argc; ++i) args.emplace_back(argv[i] ? argv[i] : "");
     return parse_command_line(std::span<const std::string_view>(args));
-}
-
-std::optional<platform::Key> key_from_name(std::string_view name) {
-    using platform::Key;
-    struct Named {
-        const char* name;
-        Key key;
-    };
-    // clang-format off
-    static constexpr Named kNames[] = {
-        {"Esc", Key::Escape},   {"Escape", Key::Escape}, {"Enter", Key::Enter},   {"Return", Key::Enter},
-        {"Space", Key::Space},  {"Tab", Key::Tab},       {"Backspace", Key::Backspace},
-        {"Up", Key::Up},        {"Down", Key::Down},     {"Left", Key::Left},     {"Right", Key::Right},
-        {"Home", Key::Home},    {"End", Key::End},       {"PageUp", Key::PageUp}, {"PageDown", Key::PageDown},
-        {"Insert", Key::Insert}, {"Delete", Key::Delete},
-        {"F1", Key::F1},  {"F2", Key::F2},  {"F3", Key::F3},  {"F4", Key::F4},  {"F5", Key::F5},  {"F6", Key::F6},
-        {"F7", Key::F7},  {"F8", Key::F8},  {"F9", Key::F9},  {"F10", Key::F10}, {"F11", Key::F11}, {"F12", Key::F12},
-        {"A", Key::A}, {"B", Key::B}, {"C", Key::C}, {"D", Key::D}, {"E", Key::E}, {"F", Key::F}, {"G", Key::G},
-        {"H", Key::H}, {"I", Key::I}, {"J", Key::J}, {"K", Key::K}, {"L", Key::L}, {"M", Key::M}, {"N", Key::N},
-        {"O", Key::O}, {"P", Key::P}, {"Q", Key::Q}, {"R", Key::R}, {"S", Key::S}, {"T", Key::T}, {"U", Key::U},
-        {"V", Key::V}, {"W", Key::W}, {"X", Key::X}, {"Y", Key::Y}, {"Z", Key::Z},
-        {"0", Key::D0}, {"1", Key::D1}, {"2", Key::D2}, {"3", Key::D3}, {"4", Key::D4},
-        {"5", Key::D5}, {"6", Key::D6}, {"7", Key::D7}, {"8", Key::D8}, {"9", Key::D9},
-        // Ziffernblock (seit Vorbereitung Welle 5): Kamera im Einsatz ohne Einheiten (Zoomstufen über Kp-/Kp+,
-        // Voreinstellungen Kp1 bis Kp9, input/bindings.h).
-        {"Kp0", Key::Kp0}, {"Kp1", Key::Kp1}, {"Kp2", Key::Kp2}, {"Kp3", Key::Kp3}, {"Kp4", Key::Kp4},
-        {"Kp5", Key::Kp5}, {"Kp6", Key::Kp6}, {"Kp7", Key::Kp7}, {"Kp8", Key::Kp8}, {"Kp9", Key::Kp9},
-        {"KpPlus", Key::KpPlus}, {"KpMinus", Key::KpMinus}, {"KpMultiply", Key::KpMultiply},
-        {"KpDivide", Key::KpDivide}, {"KpPeriod", Key::KpPeriod}, {"KpEnter", Key::KpEnter},
-        {"Shift", Key::LeftShift}, {"Ctrl", Key::LeftCtrl}, {"Alt", Key::LeftAlt},
-    };
-    // clang-format on
-    for (const Named& n : kNames)
-        if (files::iequals(name, n.name)) return n.key;
-    return std::nullopt;
 }
 
 std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t frame, const render::Display& display) {

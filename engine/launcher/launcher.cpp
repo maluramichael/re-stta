@@ -1,6 +1,6 @@
 // restta-launcher: Startfenster der Engine (Handbuch 11, Entscheidung 13.47). Reiter Game, Graphics, Controls,
-// Developer; Spielordner oben; Save, Play, Exit. Welche Einstellung und welcher Startschalter welches Bedienelement
-// hat, steht in app/launcher_model.h; hier ist nur das Fenster.
+// Developer, Mods (mods_tab.h); Spielordner oben; Save, Play, Exit. Welche Einstellung und welcher Startschalter
+// welches Bedienelement hat, steht in app/launcher_model.h; hier ist nur das Fenster.
 //
 // Eigenes Programm neben der Engine, darum Win32 hier und nicht in engine/platform (architektur.md 2). Durchweg die
 // ANSI-Fassungen: Die Engine liest __argv und öffnet Dateien mit denselben Pfaden.
@@ -26,7 +26,9 @@
 #include "app/screenshot.h"
 #include "config/legacy_registry.h"
 #include "core/log.h"
+#include "game_data/locale.h"
 #include "launcher_ids.h"
+#include "mods_tab.h"
 #include "platform/platform.h"
 
 #include <cstdint>
@@ -50,7 +52,7 @@ namespace config = restta::config;
 namespace pf = restta::platform;
 namespace rlog = restta::log;
 
-constexpr int kTabs = 4;
+constexpr int kTabs = 5;
 // Maße in Dialogeinheiten auf einer Reiterseite.
 constexpr int kMargin = 6, kGap = 10, kRow = 13, kHeaderRow = 14;
 constexpr const char* kEngineExe = "restta.exe";
@@ -66,6 +68,7 @@ struct Launcher {
     HWND dialog = nullptr, tooltip = nullptr;
     HWND pages[kTabs] = {};
     std::vector<HWND> widgets;  // je Element des Modells sein Fenster
+    restta::launcher::ModsTab mods;
     std::optional<config::SettingsLocation> location;
     app::LauncherSettings loaded;
     int exit_code = 0;
@@ -143,6 +146,19 @@ void update_preview(Launcher& l) {
     SetDlgItemTextA(l.dialog, IDC_COMMAND, (std::string(kEngineExe) + (args.empty() ? "" : " ") + args).c_str());
 }
 
+// Liste des Reiters Mods: --mods bzw. mods/ neben dem Launcher (wie die Engine).
+void reload_mods(Launcher& l) {
+    std::string dir = value_of(l, "--mods");
+    if (dir.empty()) dir = pf::exe_dir() + "mods";
+    const auto language =
+        restta::game_data::language_from_ext(l.loaded.settings.language).value_or(restta::game_data::Language::English);
+    l.mods.load(dir, std::string(restta::game_data::language_ext(language)));
+}
+
+void save_mods(Launcher& l) {
+    if (!l.mods.save()) set_status(l, "Could not write mods/load_order.txt");
+}
+
 // Einstellungsdatei zum Spielordner und zu --settings. force: auch bei gleichem Ort neu lesen und Vorgaben zeigen,
 // wenn es keine Datei gibt; sonst bleiben die Elemente stehen, wenn am neuen Ort keine Datei liegt.
 void reload(Launcher& l, bool force) {
@@ -178,6 +194,7 @@ void reload(Launcher& l, bool force) {
     else
         info += "Settings: " + location->path() + (l.loaded.from_file ? "" : " (not yet created)");
     SetDlgItemTextA(l.dialog, IDC_LOCATION, info.c_str());
+    reload_mods(l);
 }
 
 // Knopf Save. false: nicht gespeichert, obwohl es sollte.
@@ -189,6 +206,7 @@ bool save(Launcher& l) {
         set_status(l, errors.front());
         return false;
     }
+    save_mods(l);
     if (!l.location) {
         set_status(l, "Nothing written: no settings file for this run.");
         return true;
@@ -218,6 +236,7 @@ bool play(Launcher& l) {
     // Eine kaputte Datei überschreibt nur Save.
     if (l.location && !l.loaded.broken && app::settings_differ(s, l.loaded.settings) && !save(l)) return false;
 
+    save_mods(l);
     const std::string exe = pf::exe_dir() + kEngineExe;
     if (pf::path_kind(exe) != pf::PathKind::File) {
         set_status(l, std::string(kEngineExe) + " not found next to the launcher");
@@ -348,6 +367,10 @@ void fill_page(Launcher& l, int tab) {
         header("For this start only", right);
         rows(settings, 0, settings.size(), kMargin);
         rows(switches, 0, switches.size(), right);
+    } else if (tab == static_cast<int>(LauncherTab::Mods)) {
+        l.mods.create(page);
+        for (size_t k = 0; k < switches.size(); ++k)
+            add_control(l, page, switches[k], kMargin + static_cast<int>(k) * (column + kGap), 200, column);
     } else {
         header("For this start only (not saved)", kMargin);
         const size_t half = (switches.size() + 1) / 2;
@@ -367,7 +390,16 @@ void show_tab(Launcher& l, int tab) {
 }
 
 INT_PTR CALLBACK page_proc(HWND page, UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_NOTIFY && g_launcher) {
+        SetWindowLongPtrA(page, DWLP_MSGRESULT, g_launcher->mods.notify(reinterpret_cast<NMHDR*>(lp)));
+        return TRUE;
+    }
     if (message == WM_COMMAND) {
+        const int id = LOWORD(wp);
+        if (g_launcher && id >= restta::launcher::kModsUp && id <= restta::launcher::kModsReload) {
+            if (HIWORD(wp) == BN_CLICKED) g_launcher->mods.command(id);
+            return TRUE;
+        }
         SendMessageA(GetParent(page), WM_COMMAND, wp, lp);
         return TRUE;
     }
@@ -557,6 +589,13 @@ void run_actions(Launcher& l) {
     const app::LauncherOptions& o = l.options;
     for (const auto& [id, value] : o.set) {
         pull(l);
+        if (id.starts_with("mods/")) {  // Haken eines Mods, z.B. -set mods/health-bars=1
+            if (!l.mods.set_enabled(id.substr(5), value == "1")) {
+                rlog::error("-set: kein Mod-Ordner %s", id.c_str());
+                l.exit_code = kExitFailed;
+            }
+            continue;
+        }
         if (!l.model.set(id, value)) {
             rlog::error("-set: kein änderbares Bedienelement %s", id.c_str());
             l.exit_code = kExitFailed;
@@ -601,7 +640,8 @@ int run(HINSTANCE instance, const std::vector<std::string>& args) {
         l.model.set("--data", dir);
     }
 
-    INITCOMMONCONTROLSEX controls = {sizeof controls, ICC_TAB_CLASSES | ICC_WIN95_CLASSES | ICC_STANDARD_CLASSES};
+    INITCOMMONCONTROLSEX controls = {sizeof controls,
+                                     ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_WIN95_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&controls);
     const HRESULT com = CoInitialize(nullptr);  // für den Ordnerdialog
 

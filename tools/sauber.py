@@ -37,7 +37,7 @@ ROOT = "engine"  # Ordner, unter dem die Schichten liegen
 # ["core", "codec|rom", "world", "gfx|text", "sprite|save", "scene", "platform"]
 LAYERS: list[str] = [
     "platform", "core", "data", "assets", "gfx", "render|audio", "video|input|game_data|config", "world", "game",
-    "nav", "ai", "mission", "ui", "app",
+    "nav", "ai", "mission", "mods", "ui", "app",
 ]  # docs/architecture.md, Abschnitt Layers
 SKIP = r"third_party|^src/(re|d3d)/game/"  # ohne Prüfung; src/*/game/ sind 1:1-Nachbauten (wie $TidySkip)
 MAX_LINES_CPP = 800  # code/02-aufbau.md

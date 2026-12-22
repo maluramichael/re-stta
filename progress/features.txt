@@ -212,5 +212,9 @@ Speed mode | Sweep through all missions | app: Durchlauf
 Launcher | Launcher with every setting and start switch | app: Launcher, app: der Parser der Engine liest jede Kommandozeile
 Launcher | Installer for the engine | app: Installer der Engine
 
+Mods | Data mods: files, text lines and table cells by load order | mods: load_order, mods: Spalten, mods: Dateien
+Mods | Lua mods with events, game state, orders and drawing, sandboxed | mods: Lua, mods: ein Mod mit, mods: Beispiel-Mod
+Mods | Mod list in the launcher with order and conflicts | mods: Launcher-Liste
+
 Platforms | Windows XP to 11 | -
 Platforms | Linux and macOS through SDL2 | -

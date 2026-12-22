@@ -1,6 +1,7 @@
 // Systeme des Einsatzes zusammengesteckt (app/mission_systems.h).
 #include "app/mission_systems.h"
 
+#include "app/command_line.h"
 #include "app/debug_console.h"
 #include "core/log.h"
 #include "game/campaign.h"
@@ -137,6 +138,25 @@ private:
 
 // ---------------------------------------------------------------- Aufbau
 
+namespace {
+
+// Ausgang für on_mission_end (Lua, englisch; docs/modding.md).
+const char* mission_outcome_text_en(mission::MissionOutcome outcome) {
+    switch (outcome) {
+        case mission::MissionOutcome::Won:
+            return "won";
+        case mission::MissionOutcome::Lost:
+        case mission::MissionOutcome::LieutenantDead:
+            return "lost";
+        case mission::MissionOutcome::Restart:
+            return "restart";
+        default:
+            return "aborted";
+    }
+}
+
+}  // namespace
+
 MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices services)
     : scene_(scene), services_(std::move(services)), rt_(scene.runtime()), catalog_(units::type_table()) {
     // Licht im Sichtraum wie restta_unitshot und restta_modelshot (Grundfarbe 60, ein Licht von vorn links oben).
@@ -153,6 +173,10 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 
     // Phase Input: HUD-Knöpfe, dann Gesten (architektur.md 14 Verbindungen 2); die Belegung (Tasten) über das HUD.
     scene_.add_input_hook([this](const input::InputFrame& in, const FrameTime&) {
+        if (mod_scripts_) {
+            for (const platform::Key k : in.presses())
+                if (const std::string_view name = key_name(k); !name.empty()) mod_scripts_->key(std::string(name));
+        }
         if (!hud_ || !gestures_) return;
         ui::ingame::HudContext ctx{rt_.units, rt_.commands, rt_.events};
         hud_->tick_input(in, ctx);
@@ -211,6 +235,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
             log_diag("Einheiten zeichnen", diag);
             drawer_->tick(rt_.units, t, t.tick);
         }
+        if (mod_scripts_) mod_scripts_->after_tick(rt_.events, t.tick);
     });
 
     scene_.add_draw_hook([this](render::SceneSink& sink, const world::CameraView& view, const DrawTime& t) {
@@ -224,6 +249,8 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 MissionSystems::~MissionSystems() {
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
+    if (mod_scripts_) mod_scripts_->mission_end(mission_outcome_text_en(rt_.outcome()));
+    mod_scripts_.reset();
     if (controller_) controller_->destroy();
     // Vorbereitung Welle 10 (Audit nach Welle 9, Use-after-free): ~SequencePlayer gibt die Kamera frei
     // (hooks.camera(nullopt) -> sequence_camera -> hud_->set_letterbox). sequences_ ist vor hud_ deklariert und würde
@@ -619,6 +646,7 @@ Status MissionSystems::load_script(Diagnostics*) {
         else
             land_from_table(controller_->script() ? "Skript landet nicht selbst" : "ohne Skript");
     }
+    start_mod_scripts();
     return Ok{};
 }
 
@@ -956,6 +984,43 @@ void MissionSystems::set_special_mode(int32_t command, units::UnitId unit, bool 
 void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) {
     if (hud_ && hud_->built()) hud_->draw(canvas, text);
     if (gestures_) gestures_->draw(canvas);
+    if (!mod_scripts_) return;
+    for (const mods::ModDraw& d : mod_scripts_->draws()) {
+        const float x = static_cast<float>(d.x), y = static_cast<float>(d.y);
+        if (d.bar) {
+            const float w = static_cast<float>(d.w), h = static_cast<float>(d.h);
+            canvas.quad(ui::kNoTexture, {x, y, x + w, y + h}, {}, 0xc0000000u);
+            const auto red = static_cast<uint32_t>((1.0f - d.fraction) * 255.0f);
+            const auto green = static_cast<uint32_t>(d.fraction * 255.0f);
+            canvas.quad(ui::kNoTexture, {x, y, x + w * d.fraction, y + h}, {},
+                        0xff000000u | (red << 16) | (green << 8));
+        } else {
+            ui::TextStyle style;
+            style.font = ui::FontId::TextBlocks;
+            style.shadow = true;
+            (void)text.draw(canvas, d.text, x, y, style);
+        }
+    }
+}
+
+void MissionSystems::start_mod_scripts() {
+    if (!services_.mods || services_.mods->mods.empty()) return;
+    mods::ModMission m{rt_.units, rt_.commands, scene_.map_name(), {}, {}};
+    m.screen = [this](vec3 p) -> std::optional<std::pair<int, int>> {
+        const world::CameraView* view = scene_.last_view();
+        if (!view) return std::nullopt;
+        std::string ignored;
+        const auto point = world_to_screen(*view, p, ignored);
+        if (!point) return std::nullopt;
+        return std::pair<int, int>{point->x, point->y};
+    };
+    if (const render::Renderer* r = services_.renderer)
+        m.screen_size = [r]() {
+            return std::pair<int, int>{r->display().logical_width(), r->display().logical_height()};
+        };
+    mod_scripts_ = std::make_unique<mods::ModScripts>(*services_.mods, std::move(m), rt_.seed());
+    log::info("Mod-Skripte: %zu laufen, %zu gestoppt", mod_scripts_->running(), mod_scripts_->stopped());
+    mod_scripts_->mission_start();
 }
 
 void MissionSystems::debug_layers(std::vector<ui::DebugLayer>& out) const {

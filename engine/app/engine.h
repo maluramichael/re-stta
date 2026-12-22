@@ -103,6 +103,7 @@
 #include "game_data/locale.h"
 #include "gfx/texture_registry.h"
 #include "input/input_frame.h"
+#include "mods/mod_set.h"
 #include "platform/platform.h"
 #include "render/canvas_renderer.h"
 #include "render/gl_texture_backend.h"
@@ -211,7 +212,8 @@ private:
     void load_surface();
     bool load_settings();
     void set_save_root();
-    SaveList save_list();  // Spielstände für das interne Menü
+    void load_active_mods();  // nach set_save_root, vor der Locale
+    SaveList save_list();     // Spielstände für das interne Menü
     void purge_mission_textures();
     void load_locale();
     bool open_window();
@@ -255,6 +257,7 @@ private:
     bool has_game_data_ = false;
     Profiler profiler_;
     files::FileSystem files_;
+    mods::ModSet mods_;  // aktive Mods (mods/mod_set.h), in files_ eingehängt
     config::Settings settings_;
     config::SettingsLocation settings_location_;
     game_data::LocaleTable locale_;

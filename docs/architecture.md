@@ -21,19 +21,20 @@ module implements it (`UnitTypeLookup`, `CameraWorld`, `FrontEndHost`, `MissionH
 ```
 app                          command line, wiring, main loop, game states
   ui                         widgets, menus, HUD, mouse gestures
-    mission                  one mission: files, movement, scripts, objectives, campaign data
-      ai                     bug AI, formations
-        nav                  navigation mesh, path search
-          game               rules: units, weapons, damage, events, flow between game states
-            world            terrain, map objects, camera, sequence files
-              video, input, game_data, config
-                render, audio
-                  gfx        texture registry, model library (no OpenGL)
-                    assets   image, font, model and animation formats
-                      data   INI, containers, the CRT parsing rules of the original
-                        core log, files, math, clocks, tasks, random numbers
-                          platform   window, input, time, files, audio device
-                            common   shared headers of all reconstruction projects
+    mods                     data mods and Lua mods (docs/modding.md)
+      mission                one mission: files, movement, scripts, objectives, campaign data
+        ai                   bug AI, formations
+          nav                navigation mesh, path search
+            game             rules: units, weapons, damage, events, flow between game states
+              world          terrain, map objects, camera, sequence files
+                video, input, game_data, config
+                  render, audio
+                    gfx      texture registry, model library (no OpenGL)
+                      assets image, font, model and animation formats
+                        data INI, containers, the CRT parsing rules of the original
+                          core    log, files, math, clocks, tasks, random numbers
+                            platform   window, input, time, files, audio device
+                              common   shared headers of all reconstruction projects
 ```
 
 One exception to the order: `render/canvas_renderer` includes the abstract `ui/canvas.h`, so the adapter sits next to the
@@ -62,6 +63,7 @@ Folder name equals namespace (`restta::<module>`; `core` types are directly in `
 | `nav` | path mesh file, navigation mesh, path search | `core`, `world` |
 | `ai` | bug AI, formations | `core`, `nav`, `game`, `world` |
 | `mission` | level table, mission task, mission files, movement, bug holes, commands, sequences, retrieval, controller, mission scripts, autopilot, state hash | `core`, `input`, `game_data`, `game`, `nav`, `ai`, `world` |
+| `mods` | mod folders, load order, overlay of files, texts and table cells, the Lua API of mods (on `re/lua_host.h` of anvil) | `core`, `game`, `mission` (commands) |
 | `ui` | widgets, screens, front end (`ui/frontend`), HUD and gestures (`ui/ingame`), cursor, loading and movie screens | `core`, `assets`, `input`, `render/types.h`, `game_data`, `game`, `mission`, `video` |
 | `app` | command line, startup, main loop, wiring of all services, debug console, speed mode, replay, display control, internal menu (F10, `app/internal_menu.*` on `re/menu.h` from anvil: one row per setting of `config::setting_keys()`, never open in background, script, record or replay runs) | everything |
 

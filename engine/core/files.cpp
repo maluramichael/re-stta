@@ -68,6 +68,12 @@ std::string normalize(std::string_view path) {
     return out;
 }
 
+std::string overlay_key(std::string_view path) {
+    std::string key = normalize(path);
+    for (char& c : key) c = lower(c);
+    return key;
+}
+
 // ---------------------------------------------------------------- Stream
 
 Stream::Stream(const std::string& native_path) {
@@ -173,6 +179,10 @@ std::optional<std::string> FileSystem::resolve_in(const std::string& root, const
 
 std::optional<std::string> FileSystem::find(std::string_view path) const {
     const std::string norm = normalize(path);
+    if (!overlay_.empty()) {
+        const auto hit = overlay_.find(overlay_key(norm));
+        if (hit != overlay_.end()) return hit->second;
+    }
     for (const auto& root : roots_) {
         if (auto p = resolve_in(root, norm)) return p;
     }
@@ -184,7 +194,15 @@ bool FileSystem::is_dir(std::string_view path) const {
     return p && pf::path_kind(*p) == pf::PathKind::Dir;
 }
 
+void FileSystem::set_content(std::string_view path, std::string data) {
+    content_[overlay_key(path)] = std::move(data);
+}
+
 std::optional<std::vector<uint8_t>> FileSystem::read_all(std::string_view path) const {
+    if (!content_.empty()) {
+        const auto hit = content_.find(overlay_key(path));
+        if (hit != content_.end()) return std::vector<uint8_t>(hit->second.begin(), hit->second.end());
+    }
     const auto p = find(path);
     if (!p) return std::nullopt;
     Stream s(*p);

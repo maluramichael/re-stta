@@ -59,6 +59,7 @@
 #include "mission/units.h"
 #include "mission/view_lock.h"
 #include "mission/wake.h"
+#include "mods/mod_scripts.h"
 #include "nav/nav_mesh.h"
 #include "ui/ingame/gestures.h"
 #include "ui/ingame/hud.h"
@@ -88,6 +89,8 @@ struct MissionSystemsServices {
     std::function<bool()> input_enabled;
     // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
     bool dev = false;
+    // Aktive Mods (mods/mod_set.h): ihre Lua-Skripte laufen je Einsatz. nullptr: ohne.
+    const mods::ModSet* mods = nullptr;
 };
 
 // Ladegruppe der Effekte je Missionsskript (Create lädt, Destroy gibt frei): C1M1A 0x4000000 (c1m1a_message_4e6b20),
@@ -133,6 +136,7 @@ private:
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
     void register_nodes_command();
+    void start_mod_scripts();  // nach Create des Skripts
     // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
     // für Kamera, HUD, Ton und Zeichner.
     void land_from_table(const char* why);
@@ -178,6 +182,7 @@ private:
     std::unique_ptr<Picker> picker_;
     std::unique_ptr<ui::ingame::MissionGestures> gestures_;
     std::unique_ptr<mission::Autopilot> autopilot_;  // Vorbereitung Welle 9 (w9-autopilot)
+    std::unique_ptr<mods::ModScripts> mod_scripts_;  // Lua-Mods dieses Einsatzes
 
     render::Light light_;
     uint64_t bridge_cursor_ = 0;

@@ -257,12 +257,13 @@ TEST("app: Launcher, eigene Schalter und Reiter") {
     CHECK(!p.background);  // --background gehört der Engine
     CHECK(p.engine_args == (std::vector<std::string>{"--background"}));
 
-    const std::vector<std::string> wrong = {"-select", "mods", "-set", "ohne", "-shot"};
+    const std::vector<std::string> wrong = {"-select", "editor", "-set", "ohne", "-shot"};
     CHECK_EQ(restta::app::parse_launcher_arguments(wrong).errors.size(), 3u);
 
     CHECK(restta::app::launcher_tab_from_name("developer") == LauncherTab::Developer);
     CHECK(restta::app::launcher_tab_from_name("2") == LauncherTab::Controls);
-    CHECK(!restta::app::launcher_tab_from_name("4").has_value());
+    CHECK(restta::app::launcher_tab_from_name("mods") == LauncherTab::Mods);
+    CHECK(!restta::app::launcher_tab_from_name("5").has_value());
 }
 
 TEST("app: Launcher setzt die Kommandozeile so zusammen, dass Windows sie wieder zerlegt") {

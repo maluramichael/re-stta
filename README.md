@@ -17,7 +17,7 @@ This repository contains no game files. You need your own copy of the game (the 
 ## Status
 
 <!-- engine-status:start -->
-**Engine rewrite (`restta`): 143 of 183 game features with a passing test (78 %).** Files 12/12, Front end 11/14, Campaign 6/6, Missions 51/76, World 5/5, Graphics 4/5, Units 8/9, Weapons 7/9, AI 3/5, Sequences 3/3, Retrieval 2/2, HUD 5/8, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Platforms 0/2. As of 2026-12-22 17:07, details in [docs/engine-progress.md](docs/engine-progress.md).
+**Engine rewrite (`restta`): 146 of 186 game features with a passing test (78 %).** Files 12/12, Front end 11/14, Campaign 6/6, Missions 51/76, World 5/5, Graphics 4/5, Units 8/9, Weapons 7/9, AI 3/5, Sequences 3/3, Retrieval 2/2, HUD 5/8, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 3/3, Platforms 0/2. As of 2026-12-22 18:01, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 ![Engine progress](docs/engine-progress.svg)
 <!-- engine-status:end -->

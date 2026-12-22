@@ -9,7 +9,7 @@ namespace {
 
 using config::LauncherTab;
 constexpr LauncherTab kGame = LauncherTab::Game, kGfx = LauncherTab::Graphics, kCtl = LauncherTab::Controls,
-                      kDev = LauncherTab::Developer;
+                      kDev = LauncherTab::Developer, kMods = LauncherTab::Mods;
 
 // Reihenfolge: Originalschalter, dann eigene Schalter wie im Kopf von command_line.h.
 constexpr SwitchInfo kSwitches[] = {
@@ -24,6 +24,8 @@ constexpr SwitchInfo kSwitches[] = {
     {"--frames", SwitchArg::Int, {}, "600", kDev, "Quit after N frames"},
     {"--ticks", SwitchArg::Int, {}, "900", kDev, "Quit after N logic ticks"},
     {"--data", SwitchArg::Text, {}, "D:/Games/stta", kGame, "Game folder"},
+    {"--mods", SwitchArg::Text, {}, "D:/mods", kMods, "Mods folder for this run"},
+    {"--nomods", SwitchArg::None, {}, {}, kMods, "Start without mods"},
     {"--fullscreen", SwitchArg::None, {}, {}, kGfx, "Fullscreen (old switch)"},
     {"-skipintro", SwitchArg::None, {}, {}, kGame, "Skip intro movies"},
     {"--background", SwitchArg::None, {}, {}, kDev, "Background mode (no focus, no sound, never fullscreen)"},

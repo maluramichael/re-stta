@@ -28,6 +28,9 @@ std::string normalize(std::string_view path);
 // Gleichheit ohne Groß-/Kleinschreibung, nur ASCII (Spieldateinamen sind ASCII).
 bool iequals(std::string_view a, std::string_view b);
 
+// Schlüssel der Überlagerung: normalize, dann ASCII klein.
+std::string overlay_key(std::string_view path);
+
 // Lesender Datenstrom auf einer nativen Datei (RAII). Für große Dateien (Ton, Video) statt read_all.
 class Stream {
 public:
@@ -86,6 +89,12 @@ public:
     bool write_all(std::string_view path, std::span<const uint8_t> data);
     bool write_text(std::string_view path, std::string_view text);
 
+    // Überlagerung der Mods (mods/mod_set.h), gelesen vor allen Wurzeln; write_all und list sehen sie nicht.
+    // Schlüssel: overlay_key(Spielpfad). files: native Datei je Pfad. set_content: Inhalt im Speicher (gepatchte
+    // Tabelle), nur für read_all und read_text.
+    void set_overlay(std::map<std::string, std::string> files) { overlay_ = std::move(files); }
+    void set_content(std::string_view path, std::string data);
+
     // Zwischenspeicher der Ordnerinhalte leeren (nach Änderungen von außen).
     void clear_cache() const { cache_.clear(); }
 
@@ -94,6 +103,8 @@ private:
     const std::vector<std::pair<std::string, bool>>& entries(const std::string& native_dir) const;
 
     std::vector<std::string> roots_;
+    std::map<std::string, std::string> overlay_;
+    std::map<std::string, std::string> content_;
     mutable std::map<std::string, std::vector<std::pair<std::string, bool>>> cache_;
 };
 

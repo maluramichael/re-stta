@@ -373,12 +373,14 @@ std::string_view launcher_tab_name(LauncherTab tab) {
             return "Controls";
         case LauncherTab::Developer:
             return "Developer";
+        case LauncherTab::Mods:
+            return "Mods";
     }
     return "?";
 }
 
 std::optional<LauncherTab> launcher_tab_from_name(std::string_view name) {
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i <= static_cast<int>(LauncherTab::Mods); ++i) {
         const auto tab = static_cast<LauncherTab>(i);
         if (files::iequals(name, launcher_tab_name(tab)) || name == std::to_string(i)) return tab;
     }

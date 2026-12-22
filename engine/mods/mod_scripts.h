@@ -1,0 +1,82 @@
+// Lua-Mods eines Einsatzes (docs/modding.md, Abschnitt "Lua API"; Handbuch 36). Je Mod mit "script" und passender "api"
+// eine eigene Lua-Maschine (re::LuaHost aus anvil): abgeschottet, mit Grenzen für Befehle und Speicher, Zufall aus der
+// Saat des Einsatzes. Ein Mod, der einen Fehler wirft oder eine Grenze verletzt, wird gestoppt und im Log gemeldet; die
+// anderen Mods und das Spiel laufen weiter.
+//
+// Mods sehen nur einfache Werte (nie Adressen), ändern Gesundheit und erteilen Befehle wie der Spieler. Sie laufen am
+// Ende des Ticks, was sie ändern, wirkt ab dem nächsten.
+// Bei jedem Ereignis in umgekehrter Ladereihenfolge (der oberste Mod zuletzt).
+#pragma once
+
+#include "core/math.h"
+#include "game/events.h"
+#include "game/units/unit.h"
+#include "mission/commands.h"
+#include "mods/mod_set.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace restta::mods {
+
+// Der Einsatz, wie ein Mod ihn sieht. units und commands müssen ModScripts überdauern.
+struct ModMission {
+    game::units::UnitList& units;
+    mission::CommandSink& commands;
+    std::string level;
+    // Bildpunkt eines Weltpunkts in logischen Pixeln; leer: nicht im Bild. Darf fehlen (Tests).
+    std::function<std::optional<std::pair<int, int>>(vec3)> screen;
+    std::function<std::pair<int, int>()> screen_size;  // logische Fläche; darf fehlen
+};
+
+// Was ein Mod in diesem Tick zeichnet (ui.text, ui.bar), in logischen Pixeln.
+struct ModDraw {
+    bool bar = false;
+    int x = 0, y = 0, w = 0, h = 0;  // bar
+    float fraction = 0.0f;           // bar: gefüllter Anteil 0..1
+    std::string text;                // cp1252
+};
+inline constexpr size_t kMaxModDraws = 256;
+inline constexpr size_t kMaxModTextBytes = 200;
+
+// Namen für engine.register_handler.
+inline constexpr const char* kModEvents[] = {"on_mission_start", "on_tick",        "on_unit_created",
+                                             "on_unit_damaged",  "on_unit_killed", "on_weapon_fired",
+                                             "on_mission_end",   "on_key"};
+
+class ModScripts {
+public:
+    ModScripts(const ModSet& set, ModMission mission, uint32_t seed);
+    ~ModScripts();
+    ModScripts(const ModScripts&) = delete;
+    ModScripts& operator=(const ModScripts&) = delete;
+    ModScripts(ModScripts&&) = delete;
+    ModScripts& operator=(ModScripts&&) = delete;
+
+    void mission_start();
+    // Am Ende eines Ticks: die Zeichnungen des vorigen verfallen, die Ereignisse der Warteschlange seit dem letzten
+    // Aufruf gehen an die Mods, dann on_tick.
+    void after_tick(const game::EventQueue& events, uint64_t tick);
+    void mission_end(const std::string& outcome);
+    void key(const std::string& name);
+
+    const std::vector<ModDraw>& draws() const;
+    size_t running() const;                            // Mods mit Skript, die noch laufen
+    size_t stopped() const;                            // gestoppt oder nicht geladen
+    const std::vector<std::string>& messages() const;  // Fehler und Grenzen, auch im Log
+    const std::vector<std::string>& output() const;    // print und engine.log, auch im Log, höchstens 1000
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// Die Lua-Funktionen ("unit.health", "ui.text" ...) für den Schnittstellen-Test gegen docs/modding.md.
+std::vector<std::string> mod_api_names();
+
+}  // namespace restta::mods

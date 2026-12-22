@@ -23,8 +23,8 @@ enum class SettingKind : uint8_t {
     Text,    // freier Text (Pfad, Sprache)
 };
 
-// Reiter des Launchers (Handbuch 11; Mods entfällt, die Engine hat keine Mod-Schnittstelle).
-enum class LauncherTab : uint8_t { Game, Graphics, Controls, Developer };
+// Reiter des Launchers (Handbuch 11; Mods: Handbuch 36, engine/launcher/mods_tab.h).
+enum class LauncherTab : uint8_t { Game, Graphics, Controls, Developer, Mods };
 
 struct SettingKey {
     std::string_view section;  // Game, Display, Options

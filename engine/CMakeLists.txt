@@ -29,7 +29,7 @@ if(MSVC)
   add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/WX>")
 endif()
 
-set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission ui app)
+set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission mods ui app)
 set(RESTTA_ONLY "" CACHE STRING "Nur Dateien, deren Pfad relativ zu engine/ auf einen dieser Ausdrücke passt (leer: alle)")
 # Grundlage (Welle 1), immer dabei. data/scan.cpp seit Welle 3: einziger Leser für Zahlen nach den Regeln der
 # Original-CRT, von Parsern in mehreren Modulen genutzt (architektur.md 9).
@@ -103,6 +103,8 @@ add_library(restta_core STATIC ${_restta_core_src})
 # gehören in Engine-Code außerhalb von engine/platform; re/mem_limit.h nur in Tests unter _WIN32.
 target_include_directories(restta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(restta_core PUBLIC anvil::core)
+# Lua-Host der Mods (mods/mod_scripts.cpp, mods/mod_set.cpp). Die Lua-Lizenz steht in NOTICE.
+target_link_libraries(restta_core PRIVATE anvil::lua)
 if(MSVC)
   target_compile_definitions(restta_core PUBLIC _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN NOMINMAX)
   target_compile_options(restta_core PUBLIC /utf-8)
@@ -200,6 +202,7 @@ if(_restta_have_window)
     if(_l)
       add_executable(restta-launcher WIN32 ${_l})
       target_link_libraries(restta-launcher PRIVATE restta_core comctl32)
+      target_compile_definitions(restta-launcher PRIVATE _WIN32_WINNT=0x0501)  # XP, auch für mods_tab.cpp
       list(APPEND _restta_tool_targets restta-launcher)
     endif()
   endif()
