@@ -4,6 +4,7 @@
 
 #include "app/background.h"
 #include "app/display_control.h"
+#include "input/input_frame.h"
 
 #include <cstdlib>
 #include <string>
@@ -204,6 +205,46 @@ TEST("app: Fangrechteck ist das Bild im Fensterinhalt") {
     CHECK((*b == std::array<int, 4>{160, 0, 1280, 900}));
     CHECK(!app::capture_rect(render::DisplayRect{}, 640, 480).has_value());
     CHECK(!app::capture_rect(render::DisplayRect{0, 0, 640, 480}, 0, 0).has_value());
+}
+
+// RST-3788: bei 3440x1440 blieb der Mauszeiger im Menü nach einem Teil der Fläche hängen. Die ganze Kette vom
+// Fensterpunkt (WM_MOUSEMOVE) bis zum Spielcursor: Im Fangrechteck ist jede Ecke des Menüs erreichbar.
+TEST("app: Maus erreicht das ganze Menü in Fenster, randlos und Vollbild") {
+    const std::pair<int, int> windows[] = {
+        {640, 480},   {1280, 960},  {1000, 800},                 // Fenster
+        {1920, 1080}, {2560, 1080}, {3440, 1440}, {1080, 1920},  // randlos und Vollbild (Bildschirmgröße)
+    };
+    for (const auto& [w, h] : windows) {
+        for (const bool integer_scale : {false, true}) {
+            render::DisplayOptions options;
+            options.integer_scale = integer_scale;
+            const render::DisplayRect image = render::image_rect(w, h, 640, 480, options);
+            const auto clip = app::capture_rect(image, w, h);
+            CHECK(clip.has_value());
+            if (!clip) continue;
+            input::InputSampler sampler;
+            sampler.set_cursor_area(input::Rect{0, 0, 640, 480});
+            const input::Rect view{image.x, image.y, image.width, image.height};
+            sampler.set_view(w, h, &view);
+            const auto at = [&sampler](int x, int y) {
+                platform::Event e;
+                e.type = platform::EventType::MouseMove;
+                e.x = x;
+                e.y = y;
+                sampler.on_event(e);
+                return sampler.end_tick(0.05).mouse();
+            };
+            const auto [cx, cy, cw, ch] = *clip;
+            CHECK_EQ(at(cx, cy).x, 0);
+            CHECK_EQ(at(cx, cy).y, 0);
+            CHECK_EQ(at(cx + cw - 1, cy + ch - 1).x, 639);
+            CHECK_EQ(at(cx + cw - 1, cy + ch - 1).y, 479);
+            CHECK(std::abs(at(cx + cw / 2, cy + ch / 2).x - 320) <= 1);
+            CHECK(std::abs(at(cx + cw / 2, cy + ch / 2).y - 240) <= 1);
+            CHECK_EQ(at(w - 1, h - 1).x, 639);  // auf dem Rand: am Rand des Menüs, nicht darüber
+            CHECK_EQ(at(0, 0).y, 0);
+        }
+    }
 }
 
 TEST("app: Ausgabe des Befehls display") {
