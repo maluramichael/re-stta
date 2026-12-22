@@ -1,0 +1,65 @@
+# C1M4 "Paradise Lost": zum Munitionsdepot, die Transporter starten, voraus zum Flughafen, Rückholung rufen, alle an
+# Bord, Nachbesprechung, bis zur Übersicht vor C1M5. Format und erlaubte Verben: engine/app/route.h. Beginnt in der
+# Übersicht vor C1M4 (Ende von 03_c1m3). Hilfen: keine. Wartezeiten: docs/autopilot.md 16.
+step C1M4 briefing
+click c5
+waitfor ui AutoSelect 600
+wait 30
+click AutoSelect
+waitfor ui LaunchTeam 60
+click LaunchTeam
+step C1M4 march to the depot
+# Die Zielzeile steht schon während der Landung, Befehle nimmt der Einsatz erst rund 900 Ticks später an; kein
+# sichtbares Zeichen zeigt das, darum eine feste Wartezeit.
+waitfor text "Locate Munitions Depot" 3000
+wait 1500
+select team
+behaviour aggressive
+move 752.4,910.3 7
+wait 1500
+# Der Knopf der Transporter erscheint, wenn der Zug am Depot ist.
+step C1M4 start the transports
+select team
+waitfor ui command_13 3000
+click command_13
+wait 900
+step C1M4 move ahead to the airport
+move 383,126 7
+waitfor text "Go to Retrieval Zone" 15000
+step C1M4 call retrieval
+# Neben die Zone (sie muss frei sein), der Leutnant höchstens 40 m entfernt: dann erscheint der Rufknopf.
+select team
+formation 5
+move 357,138
+select leader
+waitfor ui command_14 3000
+click command_14
+step C1M4 board the dropship
+select team
+formation 0
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+expect log "Einsatz beendet: C1M4, gewonnen" 3000
+step C1M4 debriefing
+wait 600
+key Space
+wait 300
+key Space
+waitfor ui ExitDebrief 1800
+wait 30
+click ExitDebrief
+waitfor ui c5 600
+wait 30

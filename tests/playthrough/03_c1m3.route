@@ -122,7 +122,7 @@ select team
 move 138.6,540.9 0
 wait 150
 step C1M3 debriefing
-expect log "C1M3: Mission completed" 3000
+expect log "Einsatz beendet: C1M3, gewonnen" 3000
 wait 600
 key Space
 wait 300

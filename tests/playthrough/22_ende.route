@@ -9,7 +9,7 @@
 # und der Blende (rund 90 s), der Schlusstext (Zeile 1001) nach der ganzen Liste, danach geht der Einsatz mit Sieg
 # zu Ende und die Wurzel zeigt das Hauptmenü (ENDGAME ist der letzte Eintrag der Leveltabelle, game/flow.cpp).
 step ENDGAME launch
-gap ENDGAME: C3M7 wird noch nicht gespielt (keine Routen 03 bis 21), die Übersicht mit dem Level ENDGAME ist nur über den Spielstand nach C3M7 erreichbar
+gap ENDGAME: C3M7 wird noch nicht gespielt (keine Routen 05 bis 21), die Übersicht mit dem Level ENDGAME ist nur über den Spielstand nach C3M7 erreichbar
 
 # Probe: aus der Übersicht in den Einsatz, die Endsequenz und die Liste abwarten, zurück ins Hauptmenü.
 click c5
