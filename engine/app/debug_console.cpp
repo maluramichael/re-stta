@@ -5,6 +5,7 @@
 #include "app/speed.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "platform/platform.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
 
@@ -14,7 +15,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <filesystem>
 #include <span>
 #include <thread>
 
@@ -328,11 +328,9 @@ std::string keep_evidence(std::string file) {
     const size_t dot = std::min(file.rfind('.'), file.size());
     const std::string stem = file.substr(0, dot);
     const std::string ext = file.substr(dot);
-    for (int n = 2;; ++n) {
-        std::error_code ec;
-        if (!std::filesystem::exists(file, ec)) return file;
-        file = stem + "-" + std::to_string(n) + ext;
-    }
+    // platform::file_exists statt std::filesystem: dessen MSVC-Laufzeit importiert Funktionen, die XP nicht hat.
+    for (int n = 2; platform::file_exists(file); ++n) file = stem + "-" + std::to_string(n) + ext;
+    return file;
 }
 
 }  // namespace

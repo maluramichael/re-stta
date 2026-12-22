@@ -1,6 +1,7 @@
 // Tests der Debug-Schnittstelle (app/debug_console.h): Skript je Bild wie bisher, im Speed-Modus je Tick mit
 // Wartezeiten in Ticks, Bildbefehle erst nach einem frischen Bild desselben Ticks, Eingaben mit einem Bild je Tick,
 // Ende vor dem Skript und die Suche im Log. Die Befehle sind Attrappen, die ihren Tick notieren.
+#include "platform/platform.h"
 #include "test.h"
 
 #include "app/debug_console.h"
@@ -8,7 +9,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -215,7 +215,10 @@ TEST("app: Bilder unter ~/.claude/screenshots landen je Lauf in einem eigenen Or
     set_home(home);
     const char* shot = "~/.claude/screenshots/p/1/bild.png";
     const std::string first = f.console->resolve_path(shot);
-    std::filesystem::create_directories(std::filesystem::path(first).parent_path());
+    // Ordner Stufe für Stufe: std::filesystem gibt es unter XP nicht (tools/xp_check.py).
+    for (size_t at = first.find('/', home.size()); at != std::string::npos; at = first.find('/', at + 1)) {
+        restta::platform::make_dir(first.substr(0, at));
+    }
     std::ofstream{first}.close();
     const std::string second = f.console->resolve_path(shot);
     const std::string other = f.console->resolve_path("~/anderes/bild.png");
