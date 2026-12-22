@@ -50,5 +50,8 @@ inline constexpr std::array<std::string_view, 4> kFontFrames = {"FrontEnd", "tex
                                                                 "Verdana20PT"};
 // "Fonts/Fonts_<ext>.b2d" (Format 0x5608f0), ext z.B. "eng" oder "ger".
 std::string font_file_path(std::string_view language_ext);
+// Schrift der CD mit denselben vier Rahmen. Eine 1.0-Installation hat keine Fonts_<ext>.b2d, die bringen erst
+// Patch 1.1 und der Nvidia-Patch mit (#5625).
+inline constexpr std::string_view kCdFontPath = "fonts/font.b2d";
 
 }  // namespace restta::assets

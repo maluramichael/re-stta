@@ -529,7 +529,7 @@ void Engine::load_surface() {
     if (const Status st = fonts_.load(files_, ext, lookup, &diag); !st) {
         log::error("Schriften: %s", st.error().c_str());
     } else {
-        log::info("Schriften: %s geladen", std::string(assets::font_file_path(ext)).c_str());
+        log::info("Schriften: %s geladen", fonts_.file().c_str());
     }
     for (const Diagnostic& d : diag) log::warn("Schriften: %s (%s)", d.text.c_str(), d.code.c_str());
 

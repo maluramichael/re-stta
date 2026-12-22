@@ -144,20 +144,16 @@ static int core_is_installed(const wchar_t* game) {
     return join(path, game, MANIFEST) && file_exists(path);
 }
 
-/* Hat der Ordner die Daten, die die Engine liest? 0 = ja, 2 = nein (Meldung per say). Die Engine lädt ihre Schrift
-   nur aus Fonts\Fonts_<sprache>.b2d; die bringen Patch 1.1 und der Nvidia-Patch mit, eine 1.0-Installation von CD
-   hat sie nicht (RST-5625 nimmt ihr diese Grenze). */
+/* Hat der Ordner die Daten, die die Engine liest? 0 = ja, 2 = nein (Meldung per say). Fonts\font.b2d liegt auf der CD;
+   die Fonts_<sprache>.b2d der Patches nimmt die Engine, wenn sie da sind. */
 static int core_detect(const wchar_t* game) {
     static const wchar_t* const need[] = {L"StarshipTroopers.exe", L"Locale", L"units", L"missions",
-                                          L"Fonts\\Fonts_eng.b2d"};
+                                          L"Fonts\\font.b2d"};
     wchar_t path[MAX_PATH];
     int i;
     for (i = 0; i < (int)(sizeof need / sizeof need[0]); i++) {
         if (join(path, game, need[i]) && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) continue;
         say(L"%s is missing in %s.", need[i], game);
-        if (i == 4)
-            say(L"Install the official patch 1.1 or the Nvidia patch over the game (or copy its FONTS folder into the "
-                L"game folder), then run this setup again.");
         return 2;
     }
     return 0;

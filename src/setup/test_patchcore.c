@@ -119,6 +119,7 @@ static void make_game(const wchar_t* game) {
     put(game, L"Locale\\localedata.eng", "text");
     put(game, L"units\\st_db_attr.txt", "units");
     put(game, L"missions\\c1m1a.txt", "mission");
+    put(game, L"Fonts\\font.b2d", "cd font");
     put(game, L"Fonts\\Fonts_eng.b2d", "font");
 }
 
@@ -169,14 +170,17 @@ static void test_fresh(const wchar_t* game) {
     wipe(game);
 }
 
-/* 1.0 von CD ohne FONTS-Ordner: die Engine hätte keine Schrift */
+/* 1.0 von CD hat keine Fonts_<sprache>.b2d und wird angenommen; ganz ohne Schrift hätte die Engine keine */
 static void test_missing_data(const wchar_t* game) {
     wchar_t p[MAX_PATH];
     make_game(game);
     join(p, game, L"Fonts\\Fonts_eng.b2d");
     DeleteFileW(p);
+    check(core_detect(game) == 0, "1.0 ohne Fonts_eng.b2d angenommen");
+    join(p, game, L"Fonts\\font.b2d");
+    DeleteFileW(p);
     snapshot(game);
-    check(core_detect(game) == 2, "ohne Fonts_eng.b2d erkannt");
+    check(core_detect(game) == 2, "ohne Schrift erkannt");
     check(core_install(game, package, 5) == 2 && same_as_before(game), "ohne Schrift: abgelehnt, nichts geändert");
     wipe(game);
 }

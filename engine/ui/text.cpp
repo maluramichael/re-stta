@@ -182,6 +182,7 @@ struct FontSet::Impl {
     std::array<assets::Font, kFontCount> fonts{};
     std::array<std::array<TextureId, 256>, kFontCount> textures{};
     std::array<bool, kFontCount> set{};
+    std::string file;       // von load gelesene Datei
     TextObserver observer;  // Debug-Schnittstelle (set_observer)
 
     // Glyphen einer Zeile ab (x, y) zeichnen (0x538550); Rückgabe: Stift am Ende. covered (falls gesetzt) bekommt das
@@ -256,14 +257,14 @@ FontSet::~FontSet() = default;
 Status FontSet::load(const files::FileSystem& fs, std::string_view language_ext, const TextureLookup& textures,
                      Diagnostics* diag) {
     std::string path = assets::font_file_path(language_ext);
-    if (!fs.exists(path) && !files::iequals(language_ext, "eng")) {
+    if (!fs.exists(path)) {
         // ABWEICHUNG (oberflaeche.md 7 Frage 1): Es gibt nur Fonts_eng und Fonts_ger. Das Original scheitert ohne
-        // Datei an font_frames_copy_5383e0 (bt_fatal 0x5acfcc); hier gilt die englische Schrift.
-        if (diag) {
-            diag->push_back(
-                {0, "font.fallback", "Schriftdatei " + path + " fehlt, " + assets::font_file_path("eng") + " geladen"});
-        }
-        path = assets::font_file_path("eng");
+        // Datei an font_frames_copy_5383e0 (bt_fatal 0x5acfcc); hier gilt die englische Schrift, ohne sie (1.0 von
+        // CD) die Schrift der CD.
+        std::string other = assets::font_file_path("eng");
+        if (!fs.exists(other)) other = assets::kCdFontPath;
+        if (diag) diag->push_back({0, "font.fallback", "Schriftdatei " + path + " fehlt, " + other + " geladen"});
+        path = std::move(other);
     }
     auto doc = assets::load_b2d(fs, path, diag);
     if (!doc) return Error{"Schrift " + path + ": " + doc.error()};
@@ -291,6 +292,7 @@ Status FontSet::load(const files::FileSystem& fs, std::string_view language_ext,
         }
         next->set[static_cast<size_t>(i)] = true;
     }
+    next->file = std::move(path);
     next->observer = std::move(impl_->observer);  // der Beobachter überlebt das Neuladen
     impl_ = std::move(next);
     return Ok{};
@@ -309,6 +311,10 @@ bool FontSet::loaded() const {
     for (bool s : impl_->set)
         if (!s) return false;
     return true;
+}
+
+const std::string& FontSet::file() const {
+    return impl_->file;
 }
 
 const assets::Font& FontSet::font(FontId id) const {

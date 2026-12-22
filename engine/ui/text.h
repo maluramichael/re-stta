@@ -97,14 +97,15 @@ public:
 
     // Lädt assets::font_file_path(language_ext) über fs und baut die vier Rahmen aus assets::kFontFrames; die
     // Texturen der Glyphen meldet textures an (B2D-Texturpfad über B2dDocument::texture_path).
-    // ABWEICHUNG (oberflaeche.md 7 Frage 1): Gibt es die Datei der Sprache nicht (fre, spa), wird "eng" geladen und
-    // eine Diagnose geschrieben. Error: auch die englische Datei fehlt oder ein Rahmen fehlt (Original bt_fatal
-    // 0x5acfcc).
+    // ABWEICHUNG (oberflaeche.md 7 Frage 1): Gibt es die Datei der Sprache nicht (fre, spa), wird "eng" geladen, ohne
+    // diese die der CD (assets::kCdFontPath), jeweils mit Diagnose. Error: keine der Dateien da oder ein Rahmen fehlt
+    // (Original bt_fatal 0x5acfcc).
     Status load(const files::FileSystem& fs, std::string_view language_ext, const TextureLookup& textures,
                 Diagnostics* diag = nullptr);
     // Schrift direkt setzen, für Tests und Werkzeuge: alle Glyphen nutzen die Textur texture.
     void set_font(FontId id, const assets::Font& font, TextureId texture);
     bool loaded() const;
+    const std::string& file() const;  // von load gelesene Datei, sonst leer
 
     const assets::Font& font(FontId id) const;
     TextureId glyph_texture(FontId id, uint8_t c) const;  // kNoTexture ohne Bild

@@ -21,14 +21,14 @@ Das Setup fasst außer `StarshipTroopers.exe` keine Datei des Spiels an und lös
 
 ## Welche Fassungen angenommen werden
 
-Kein Hash-Vergleich mehr: Die Engine liest keine Exe und keine DLL, nur die Daten. `core_detect` (`patchcore.h`) verlangt `StarshipTroopers.exe`, `Locale`, `units`, `missions` und `Fonts\Fonts_eng.b2d`.
+Kein Hash-Vergleich mehr: Die Engine liest keine Exe und keine DLL, nur die Daten. `core_detect` (`patchcore.h`) verlangt `StarshipTroopers.exe`, `Locale`, `units`, `missions` und `Fonts\font.b2d`.
 
 - Nvidia-Patch und Patch 1.1: angenommen (beide tragen dieselben Daten).
-- 1.0 von CD: abgelehnt, der `FONTS`-Ordner kommt erst mit den Patches. Die Meldung nennt Patch 1.1, Nvidia-Patch oder das Kopieren von `FONTS`. Sobald die Engine auf `Fonts/font.b2d` zurückfällt (RST-5625), kann die Prüfung wegfallen.
+- 1.0 von CD (auch nur mit der Exe und `D3D.dll` des Nvidia-Patches): angenommen. `Fonts_<sprache>.b2d` bringen erst die Patches, die Engine lädt dann `Fonts/font.b2d` der CD (RST-5625). Sonst unterscheiden sich die Daten von 1.0 und 1.1 nur in `font.ppm` und `verdana.ppm`.
 
 ## Update einer Installation bis 0.3.4 oder des Community-Patches
 
-Ein Weg für alles (`core_install`): vorhandene Sicherungen und Manifestzeilen bleiben, die Dateien des Hook-Nachbaus und des Community-Patches werden zurückgenommen (`core_retire`), aber nur, wenn sie im Manifest stehen (`is_obsolete`: `StarshipTroopers.orig.exe`, `D3D_orig.dll`, `D3D.dll`, `stta-re.dll`, `stta-image.bin`, `stta-d3d-image.bin`, `stta-re-locale.txt`, `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf`, `dinput.dll`, `sttalauncher.exe`). `N` wird gelöscht, `B` aus der Sicherung zurückgeholt (auch eigene Wrapper-Dateien des Spielers). Schriften, die ein altes Delta-Setup über 1.0 angelegt hat, bleiben: Die Engine braucht sie.
+Ein Weg für alles (`core_install`): vorhandene Sicherungen und Manifestzeilen bleiben, die Dateien des Hook-Nachbaus und des Community-Patches werden zurückgenommen (`core_retire`), aber nur, wenn sie im Manifest stehen (`is_obsolete`: `StarshipTroopers.orig.exe`, `D3D_orig.dll`, `D3D.dll`, `stta-re.dll`, `stta-image.bin`, `stta-d3d-image.bin`, `stta-re-locale.txt`, `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf`, `dinput.dll`, `sttalauncher.exe`). `N` wird gelöscht, `B` aus der Sicherung zurückgeholt (auch eigene Wrapper-Dateien des Spielers). Schriften, die ein altes Delta-Setup über 1.0 angelegt hat, bleiben: Die Engine nutzt sie.
 
 ## Spielstände
 
@@ -46,9 +46,9 @@ Setup, Engine und Launcher sind gegen die Exporte von XP SP3 geprüft (`tools/xp
 
 ## Tests
 
-- `test_patchcore` (ctest) und dieselben Fälle in `restta_tests` ("app: Installer der Engine"): frisch, Update über Hook-Nachbau und Community-Patch, Deinstallation byte-gleich, Ablehnung ohne Schrift, VirtualStore.
+- `test_patchcore` (ctest) und dieselben Fälle in `restta_tests` ("app: Installer der Engine"): frisch, Update über Hook-Nachbau und Community-Patch, Deinstallation byte-gleich, Annahme von 1.0, Ablehnung ohne Schrift, VirtualStore.
 - 22.12.2026 an Kopien (Windows 11), Vergleich per SHA-256 über alle Dateien und Ordner:
   - Nvidia-Stand: Installation, dann über `restta-launcher.exe` und `StarshipTroopers.exe` vom Hauptmenü über Training in den Einsatz C1M1A. Nach der Deinstallation kam nur der beim Spielen gespeicherte `platoons/training.plt` hinzu.
   - 1.1: Installation und Deinstallation, byte-gleich.
-  - 1.0: abgelehnt (Exit 2), nichts geändert.
+  - 1.0: damals abgelehnt. Seit RST-5625 angenommen (`test_patchcore`); die Engine lief auf einer 1.0-Kopie ohne `Fonts_<sprache>.b2d` vom Hauptmenü bis in C1M1A.
   - Release 0.3.4 installiert, neues Setup darüber: `D3D.dll` wieder die des Spiels, Hook- und dgVoodoo-Dateien weg; nach der Deinstallation byte-gleich mit dem Stand vor 0.3.4.

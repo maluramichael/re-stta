@@ -1,8 +1,12 @@
 // Tests für ui/text.h (FontSet): Breite, Ausrichtung, Schatten, Skalierung, Umbruch und Blocksatz wie fn_538a30,
 // Farbcodes, Zeilenhöhe und Abschneiden unten (0x538c40), mit erfundenen Glyphen über set_font und RecordingCanvas.
-// Datentest: Fonts_eng und Fonts_ger über eine Attrappe für TextureLookup, fre fällt auf eng zurück.
+// Datentest: Fonts_eng und Fonts_ger über eine Attrappe für TextureLookup, fre fällt auf eng zurück,
+// ohne Fonts_<ext> gilt fonts/font.b2d.
 #include "../test.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <string_view>
@@ -325,6 +329,26 @@ TEST("ui: Text FontSet laden (Fonts_eng, Fonts_ger, fre fällt auf eng zurück)"
     bare.draw(c, "AB", 0, 0, TextStyle{});
     CHECK(c.quads().empty());
     CHECK(bare.width(FontId::FrontEnd, "AB") > 0);
+}
+
+TEST("ui: Text FontSet ohne Fonts_<ext> lädt fonts/font.b2d der CD (#5625)") {
+    const std::string dir = test::temp_dir("text_cdfont");
+    std::filesystem::create_directories(dir + "/fonts");
+    {
+        std::ofstream out(dir + "/fonts/font.b2d", std::ios::binary);
+        int i = 0;
+        for (std::string_view frame : assets::kFontFrames)
+            out << "[F" << i++ << "]\nD=\"" << frame << "\" 16 16\nB0=\"A\" 0 65 0 0 6 8 0 0 0 0 0 0\n";
+    }
+    const files::FileSystem fs(dir);
+    for (const char* lang : {"eng", "fre"}) {
+        FontSet f;
+        Diagnostics d;
+        REQUIRE(f.load(fs, lang, TextureLookup{}, &d).ok());
+        CHECK_EQ(f.file(), std::string("fonts/font.b2d"));
+        CHECK_EQ(f.width(FontId::Verdana20, "A"), 6);
+        CHECK(std::any_of(d.begin(), d.end(), [](const Diagnostic& x) { return x.code == "font.fallback"; }));
+    }
 }
 
 TEST("ui: Text FontSet ohne Schriftdatei scheitert") {
