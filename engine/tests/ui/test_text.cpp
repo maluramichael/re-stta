@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <string>
@@ -17,6 +16,7 @@
 #include "assets/font.h"
 #include "assets/image.h"
 #include "core/files.h"
+#include "platform/platform.h"
 #include "ui/canvas.h"
 #include "ui/text.h"
 
@@ -335,7 +335,7 @@ TEST("ui: Text FontSet laden (Fonts_eng, Fonts_ger, fre fällt auf eng zurück)"
 
 TEST("ui: Text FontSet ohne Fonts_<ext> lädt fonts/font.b2d der CD (#5625)") {
     const std::string dir = test::temp_dir("text_cdfont");
-    std::filesystem::create_directories(dir + "/fonts");
+    restta::platform::make_dir(dir + "/fonts");  // std::filesystem gibt es unter XP nicht (tools/xp_check.py)
     {
         std::ofstream out(dir + "/fonts/font.b2d", std::ios::binary);
         int i = 0;
