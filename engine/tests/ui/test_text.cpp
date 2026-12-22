@@ -5,6 +5,7 @@
 #include "../test.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -92,7 +93,8 @@ TEST("ui: Text Breite ist die Summe der Vorschübe (0x5384b0)") {
     CHECK_EQ(t.fonts.line_height(FontId::FrontEnd), 8);                         // größte Glyphenhöhe (0x5383e0 Wort 0)
     CHECK(t.fonts.glyph_texture(FontId::Verdana20, 'A') == kTex);
     CHECK(t.fonts.glyph_texture(FontId::Verdana20, 'x') == kNoTexture);
-    CHECK(t.fonts.glyph_texture(static_cast<FontId>(9), 'A') == kNoTexture);
+    // Absicht: Index außerhalb der vier Schriften.
+    CHECK(t.fonts.glyph_texture(static_cast<FontId>(9), 'A') == kNoTexture);  // NOLINT(clang-analyzer-optin.core.*)
 }
 
 TEST("ui: Text links je Glyphe ein Viereck am Stift, y obere Kante (0x538550, 0x53a900)") {
@@ -448,8 +450,8 @@ TEST("ui: Text Komma: Box und Lage wie 0x538550, Punkt der Box in Schrift 1 unte
         const auto img = assets::decode_ppm(*bytes);
         REQUIRE(img.ok());
         REQUIRE(img->channels() == 4);
-        const int x0 = static_cast<int>(g.u * static_cast<float>(img->width) + 0.5f);
-        const int y0 = static_cast<int>(g.v * static_cast<float>(img->height) + 0.5f);
+        const int x0 = static_cast<int>(std::lround(g.u * static_cast<float>(img->width)));
+        const int y0 = static_cast<int>(std::lround(g.v * static_cast<float>(img->height)));
         int low = 0, high = 0;
         for (int r = 0; r < g.h; ++r)
             for (int x = x0; x < x0 + g.w; ++x) {
