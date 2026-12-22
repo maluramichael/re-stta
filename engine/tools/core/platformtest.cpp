@@ -33,10 +33,12 @@ namespace {
 
 namespace pf = restta::platform;
 namespace rlog = restta::log;
+namespace render = restta::render;
+#ifdef _WIN32  // only the window checks of Windows use these
 namespace app = restta::app;
 namespace cfg = restta::config;
-namespace render = restta::render;
 namespace dbg = restta::debug;
+#endif
 
 struct Options {
     int frames = 300;
@@ -209,10 +211,12 @@ std::vector<pf::Event> drain(pf::Window& w) {
     return out;
 }
 
+#ifdef _WIN32
 int count(const std::vector<pf::Event>& events, pf::EventType type) {
     return static_cast<int>(
         std::count_if(events.begin(), events.end(), [type](const pf::Event& e) { return e.type == type; }));
 }
+#endif
 
 // Unsichtbares Fenster; Ereignisse vom Anlegen sind schon abgeholt.
 bool open_hidden(pf::Window& w, int width, int height, bool activate = true) {

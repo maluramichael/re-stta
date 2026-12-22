@@ -14,12 +14,78 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <deque>
 #include <memory>
 #include <tuple>
+#include <utility>
 
 namespace restta::platform {
 namespace {
+
+// Keys outside the runs of letters, digits and F1 to F10.
+constexpr auto kSingleKeys = std::to_array<std::pair<SDL_Scancode, Key>>({
+    {SDL_SCANCODE_RETURN, Key::Enter},
+    {SDL_SCANCODE_ESCAPE, Key::Escape},
+    {SDL_SCANCODE_BACKSPACE, Key::Backspace},
+    {SDL_SCANCODE_TAB, Key::Tab},
+    {SDL_SCANCODE_SPACE, Key::Space},
+    {SDL_SCANCODE_MINUS, Key::Minus},
+    {SDL_SCANCODE_EQUALS, Key::Equals},
+    {SDL_SCANCODE_LEFTBRACKET, Key::LeftBracket},
+    {SDL_SCANCODE_RIGHTBRACKET, Key::RightBracket},
+    {SDL_SCANCODE_BACKSLASH, Key::Backslash},
+    {SDL_SCANCODE_NONUSHASH, Key::Backslash},
+    {SDL_SCANCODE_SEMICOLON, Key::Semicolon},
+    {SDL_SCANCODE_APOSTROPHE, Key::Apostrophe},
+    {SDL_SCANCODE_GRAVE, Key::Grave},
+    {SDL_SCANCODE_COMMA, Key::Comma},
+    {SDL_SCANCODE_PERIOD, Key::Period},
+    {SDL_SCANCODE_SLASH, Key::Slash},
+    {SDL_SCANCODE_CAPSLOCK, Key::CapsLock},
+    {SDL_SCANCODE_F11, Key::F11},
+    {SDL_SCANCODE_F12, Key::F12},
+    {SDL_SCANCODE_PRINTSCREEN, Key::PrintScreen},
+    {SDL_SCANCODE_SCROLLLOCK, Key::ScrollLock},
+    {SDL_SCANCODE_PAUSE, Key::Pause},
+    {SDL_SCANCODE_INSERT, Key::Insert},
+    {SDL_SCANCODE_HOME, Key::Home},
+    {SDL_SCANCODE_PAGEUP, Key::PageUp},
+    {SDL_SCANCODE_DELETE, Key::Delete},
+    {SDL_SCANCODE_END, Key::End},
+    {SDL_SCANCODE_PAGEDOWN, Key::PageDown},
+    {SDL_SCANCODE_RIGHT, Key::Right},
+    {SDL_SCANCODE_LEFT, Key::Left},
+    {SDL_SCANCODE_DOWN, Key::Down},
+    {SDL_SCANCODE_UP, Key::Up},
+    {SDL_SCANCODE_NUMLOCKCLEAR, Key::NumLock},
+    {SDL_SCANCODE_KP_DIVIDE, Key::KpDivide},
+    {SDL_SCANCODE_KP_MULTIPLY, Key::KpMultiply},
+    {SDL_SCANCODE_KP_MINUS, Key::KpMinus},
+    {SDL_SCANCODE_KP_PLUS, Key::KpPlus},
+    {SDL_SCANCODE_KP_ENTER, Key::KpEnter},
+    {SDL_SCANCODE_KP_1, Key::Kp1},
+    {SDL_SCANCODE_KP_2, Key::Kp2},
+    {SDL_SCANCODE_KP_3, Key::Kp3},
+    {SDL_SCANCODE_KP_4, Key::Kp4},
+    {SDL_SCANCODE_KP_5, Key::Kp5},
+    {SDL_SCANCODE_KP_6, Key::Kp6},
+    {SDL_SCANCODE_KP_7, Key::Kp7},
+    {SDL_SCANCODE_KP_8, Key::Kp8},
+    {SDL_SCANCODE_KP_9, Key::Kp9},
+    {SDL_SCANCODE_KP_0, Key::Kp0},
+    {SDL_SCANCODE_KP_PERIOD, Key::KpPeriod},
+    {SDL_SCANCODE_NONUSBACKSLASH, Key::NonUsBackslash},
+    {SDL_SCANCODE_APPLICATION, Key::Menu},
+    {SDL_SCANCODE_LCTRL, Key::LeftCtrl},
+    {SDL_SCANCODE_LSHIFT, Key::LeftShift},
+    {SDL_SCANCODE_LALT, Key::LeftAlt},
+    {SDL_SCANCODE_LGUI, Key::LeftSuper},
+    {SDL_SCANCODE_RCTRL, Key::RightCtrl},
+    {SDL_SCANCODE_RSHIFT, Key::RightShift},
+    {SDL_SCANCODE_RALT, Key::RightAlt},
+    {SDL_SCANCODE_RGUI, Key::RightSuper},
+});
 
 // SDL-Scancodes (USB HID) auf die Tastencodes der Engine (PC-Scancodes wie DirectInput, siehe platform.h).
 Key key_from_scancode(SDL_Scancode sc) {
@@ -35,130 +101,9 @@ Key key_from_scancode(SDL_Scancode sc) {
     if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F10) {
         return static_cast<Key>(static_cast<int>(Key::F1) + (sc - SDL_SCANCODE_F1));
     }
-    switch (sc) {
-        case SDL_SCANCODE_RETURN:
-            return Key::Enter;
-        case SDL_SCANCODE_ESCAPE:
-            return Key::Escape;
-        case SDL_SCANCODE_BACKSPACE:
-            return Key::Backspace;
-        case SDL_SCANCODE_TAB:
-            return Key::Tab;
-        case SDL_SCANCODE_SPACE:
-            return Key::Space;
-        case SDL_SCANCODE_MINUS:
-            return Key::Minus;
-        case SDL_SCANCODE_EQUALS:
-            return Key::Equals;
-        case SDL_SCANCODE_LEFTBRACKET:
-            return Key::LeftBracket;
-        case SDL_SCANCODE_RIGHTBRACKET:
-            return Key::RightBracket;
-        case SDL_SCANCODE_BACKSLASH:
-            return Key::Backslash;
-        case SDL_SCANCODE_NONUSHASH:
-            return Key::Backslash;
-        case SDL_SCANCODE_SEMICOLON:
-            return Key::Semicolon;
-        case SDL_SCANCODE_APOSTROPHE:
-            return Key::Apostrophe;
-        case SDL_SCANCODE_GRAVE:
-            return Key::Grave;
-        case SDL_SCANCODE_COMMA:
-            return Key::Comma;
-        case SDL_SCANCODE_PERIOD:
-            return Key::Period;
-        case SDL_SCANCODE_SLASH:
-            return Key::Slash;
-        case SDL_SCANCODE_CAPSLOCK:
-            return Key::CapsLock;
-        case SDL_SCANCODE_F11:
-            return Key::F11;
-        case SDL_SCANCODE_F12:
-            return Key::F12;
-        case SDL_SCANCODE_PRINTSCREEN:
-            return Key::PrintScreen;
-        case SDL_SCANCODE_SCROLLLOCK:
-            return Key::ScrollLock;
-        case SDL_SCANCODE_PAUSE:
-            return Key::Pause;
-        case SDL_SCANCODE_INSERT:
-            return Key::Insert;
-        case SDL_SCANCODE_HOME:
-            return Key::Home;
-        case SDL_SCANCODE_PAGEUP:
-            return Key::PageUp;
-        case SDL_SCANCODE_DELETE:
-            return Key::Delete;
-        case SDL_SCANCODE_END:
-            return Key::End;
-        case SDL_SCANCODE_PAGEDOWN:
-            return Key::PageDown;
-        case SDL_SCANCODE_RIGHT:
-            return Key::Right;
-        case SDL_SCANCODE_LEFT:
-            return Key::Left;
-        case SDL_SCANCODE_DOWN:
-            return Key::Down;
-        case SDL_SCANCODE_UP:
-            return Key::Up;
-        case SDL_SCANCODE_NUMLOCKCLEAR:
-            return Key::NumLock;
-        case SDL_SCANCODE_KP_DIVIDE:
-            return Key::KpDivide;
-        case SDL_SCANCODE_KP_MULTIPLY:
-            return Key::KpMultiply;
-        case SDL_SCANCODE_KP_MINUS:
-            return Key::KpMinus;
-        case SDL_SCANCODE_KP_PLUS:
-            return Key::KpPlus;
-        case SDL_SCANCODE_KP_ENTER:
-            return Key::KpEnter;
-        case SDL_SCANCODE_KP_1:
-            return Key::Kp1;
-        case SDL_SCANCODE_KP_2:
-            return Key::Kp2;
-        case SDL_SCANCODE_KP_3:
-            return Key::Kp3;
-        case SDL_SCANCODE_KP_4:
-            return Key::Kp4;
-        case SDL_SCANCODE_KP_5:
-            return Key::Kp5;
-        case SDL_SCANCODE_KP_6:
-            return Key::Kp6;
-        case SDL_SCANCODE_KP_7:
-            return Key::Kp7;
-        case SDL_SCANCODE_KP_8:
-            return Key::Kp8;
-        case SDL_SCANCODE_KP_9:
-            return Key::Kp9;
-        case SDL_SCANCODE_KP_0:
-            return Key::Kp0;
-        case SDL_SCANCODE_KP_PERIOD:
-            return Key::KpPeriod;
-        case SDL_SCANCODE_NONUSBACKSLASH:
-            return Key::NonUsBackslash;
-        case SDL_SCANCODE_APPLICATION:
-            return Key::Menu;
-        case SDL_SCANCODE_LCTRL:
-            return Key::LeftCtrl;
-        case SDL_SCANCODE_LSHIFT:
-            return Key::LeftShift;
-        case SDL_SCANCODE_LALT:
-            return Key::LeftAlt;
-        case SDL_SCANCODE_LGUI:
-            return Key::LeftSuper;
-        case SDL_SCANCODE_RCTRL:
-            return Key::RightCtrl;
-        case SDL_SCANCODE_RSHIFT:
-            return Key::RightShift;
-        case SDL_SCANCODE_RALT:
-            return Key::RightAlt;
-        case SDL_SCANCODE_RGUI:
-            return Key::RightSuper;
-        default:
-            return Key::Unknown;
-    }
+    const auto* const found =
+        std::find_if(kSingleKeys.begin(), kSingleKeys.end(), [sc](const auto& k) { return k.first == sc; });
+    return found != kSingleKeys.end() ? found->second : Key::Unknown;
 }
 
 uint8_t button_bit(Uint8 b) {
@@ -177,7 +122,7 @@ uint8_t button_bit(Uint8 b) {
 // Nächster Codepoint aus UTF-8; rückt p weiter. Ungültige Bytes werden einzeln übersprungen (Ergebnis 0).
 uint32_t next_utf8(const char*& p) {
     const auto c = static_cast<unsigned char>(*p++);
-    int extra = c < 0x80 ? 0 : (c >> 5) == 6 ? 1 : (c >> 4) == 14 ? 2 : (c >> 3) == 30 ? 3 : -1;
+    const int extra = c < 0x80 ? 0 : (c >> 5) == 6 ? 1 : (c >> 4) == 14 ? 2 : (c >> 3) == 30 ? 3 : -1;
     if (extra < 0) return 0;
     uint32_t cp = extra == 0 ? c : c & (0x3F >> extra);
     for (int i = 0; i < extra; ++i) {
@@ -190,18 +135,16 @@ uint32_t next_utf8(const char*& p) {
 }
 
 constexpr const char* kBackgroundEnv = "RESTTA_BACKGROUND";
-bool g_sdl_video = false;
 
 // Starts the video part of SDL once (window and mode list need it). background: macOS registers the process without a
 // Dock icon and never brings it to the front; SDL reads the hint only at the first video init.
 bool init_video(bool background) {
-    if (g_sdl_video) return true;
+    if (SDL_WasInit(SDL_INIT_VIDEO)) return true;
     if (background) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
         log::error("SDL_Init(VIDEO): %s", SDL_GetError());
         return false;
     }
-    g_sdl_video = true;
     return true;
 }
 
@@ -224,6 +167,14 @@ struct Window::Impl {
         apply_event(input, e);
         events.push_back(e);
     }
+
+    void handle(const SDL_Event& ev);
+    void on_key(const SDL_KeyboardEvent& ev);
+    void on_text(const char* utf8);
+    void on_motion(const SDL_MouseMotionEvent& ev);
+    void on_button(const SDL_MouseButtonEvent& ev);
+    void on_wheel(const SDL_MouseWheelEvent& ev);
+    void on_window(const SDL_WindowEvent& ev);
 
     void release_mouse_clip() {
         if (!window || !clipped) return;
@@ -255,6 +206,127 @@ struct Window::Impl {
     }
 };
 
+void Window::Impl::handle(const SDL_Event& ev) {
+    switch (ev.type) {
+        case SDL_QUIT: {
+            Event e;
+            e.type = EventType::Quit;
+            quit = true;
+            push(e);
+            break;
+        }
+        case SDL_KEYDOWN:
+        case SDL_KEYUP:
+            on_key(ev.key);
+            break;
+        case SDL_TEXTINPUT:
+            on_text(ev.text.text);
+            break;
+        case SDL_MOUSEMOTION:
+            on_motion(ev.motion);
+            break;
+        case SDL_MOUSEBUTTONDOWN:
+        case SDL_MOUSEBUTTONUP:
+            on_button(ev.button);
+            break;
+        case SDL_MOUSEWHEEL:
+            on_wheel(ev.wheel);
+            break;
+        case SDL_WINDOWEVENT:
+            on_window(ev.window);
+            break;
+        default:
+            break;
+    }
+}
+
+void Window::Impl::on_key(const SDL_KeyboardEvent& ev) {
+    const bool down = ev.type == SDL_KEYDOWN;
+    const SDL_Scancode scancode = ev.keysym.scancode;
+    Event e;
+    e.type = down ? EventType::KeyDown : EventType::KeyUp;
+    e.key = key_from_scancode(scancode);
+    e.repeat = ev.repeat != 0;
+    // Alt+Enter: einmal je Druck umschalten, das Enter kommt nicht an; im Hintergrund ohne Wirkung.
+    if (down && ev.keysym.sym == SDLK_RETURN && (ev.keysym.mod & KMOD_ALT)) {
+        if (!e.repeat && config.activate) {
+            Event t;
+            t.type = EventType::DisplayToggle;
+            push(t);
+        }
+        swallowed_enter = scancode;
+        return;
+    }
+    if (swallowed_enter != SDL_SCANCODE_UNKNOWN && scancode == swallowed_enter) {
+        if (down && e.repeat) return;
+        swallowed_enter = SDL_SCANCODE_UNKNOWN;
+        if (!down) return;
+    }
+    push(e);
+}
+
+void Window::Impl::on_text(const char* utf8) {
+    while (*utf8) {
+        const uint32_t cp = next_utf8(utf8);
+        if (cp < 0x20 || cp == 0x7F) continue;
+        Event t;
+        t.type = EventType::Text;
+        t.codepoint = cp;
+        push(t);
+    }
+}
+
+void Window::Impl::on_motion(const SDL_MouseMotionEvent& ev) {
+    Event e;
+    e.type = EventType::MouseMove;
+    e.x = ev.x;
+    e.y = ev.y;
+    push(e);
+    // Rohbewegung: in Captured (relative Maus) ungebremst auch am Rand; sonst die Bewegung des Zeigers in Pixeln, die
+    // am Bildrand stehen bleibt (Unterschied zu Win32 mit Raw Input, siehe Bericht w2-plattform).
+    if (!ev.xrel && !ev.yrel) return;
+    Event d;
+    d.type = EventType::MouseDelta;
+    d.dx = ev.xrel;
+    d.dy = ev.yrel;
+    push(d);
+}
+
+void Window::Impl::on_button(const SDL_MouseButtonEvent& ev) {
+    Event e;
+    e.type = ev.type == SDL_MOUSEBUTTONDOWN ? EventType::MouseDown : EventType::MouseUp;
+    e.x = ev.x;
+    e.y = ev.y;
+    e.button = button_bit(ev.button);
+    if (e.button) push(e);
+}
+
+void Window::Impl::on_wheel(const SDL_MouseWheelEvent& ev) {
+    Event e;
+    e.type = EventType::MouseWheel;
+    e.wheel = ev.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.y : ev.y;
+    e.x = input.mouse_x;
+    e.y = input.mouse_y;
+    if (e.wheel) push(e);
+}
+
+void Window::Impl::on_window(const SDL_WindowEvent& ev) {
+    Event e;
+    if (ev.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+        e.type = EventType::FocusGained;
+    } else if (ev.event == SDL_WINDOWEVENT_FOCUS_LOST || ev.event == SDL_WINDOWEVENT_MINIMIZED) {
+        release_mouse_clip();
+        swallowed_enter = SDL_SCANCODE_UNKNOWN;
+        e.type = EventType::FocusLost;
+    } else if (ev.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+        e.type = EventType::Resized;
+        SDL_GL_GetDrawableSize(window, &e.x, &e.y);
+    } else {
+        return;
+    }
+    push(e);
+}
+
 Window::Window() : impl_(std::make_unique<Impl>()) {}
 Window::~Window() {
     close();
@@ -277,7 +349,7 @@ bool Window::open(const WindowConfig& config) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (background ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN);
+    const Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (background ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN);
     w.window = SDL_CreateWindow(config.title ? config.title : "", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 config.width, config.height, flags);
     if (!w.window) {
@@ -319,102 +391,9 @@ bool Window::is_open() const {
 }
 
 bool Window::pump() {
-    Impl& w = *impl_;
     SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
-        Event e;
-        switch (ev.type) {
-            case SDL_QUIT:
-                e.type = EventType::Quit;
-                w.quit = true;
-                w.push(e);
-                break;
-            case SDL_KEYDOWN:
-            case SDL_KEYUP:
-                e.type = ev.type == SDL_KEYDOWN ? EventType::KeyDown : EventType::KeyUp;
-                e.key = key_from_scancode(ev.key.keysym.scancode);
-                e.repeat = ev.key.repeat != 0;
-                // Alt+Enter: einmal je Druck umschalten, das Enter kommt nicht an; im Hintergrund ohne Wirkung.
-                if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_RETURN && (ev.key.keysym.mod & KMOD_ALT)) {
-                    if (!e.repeat && w.config.activate) {
-                        Event t;
-                        t.type = EventType::DisplayToggle;
-                        w.push(t);
-                    }
-                    w.swallowed_enter = ev.key.keysym.scancode;
-                    break;
-                }
-                if (w.swallowed_enter != SDL_SCANCODE_UNKNOWN && ev.key.keysym.scancode == w.swallowed_enter) {
-                    if (ev.type == SDL_KEYUP) w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
-                    if (ev.type == SDL_KEYUP || e.repeat) break;
-                    w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
-                }
-                w.push(e);
-                break;
-            case SDL_TEXTINPUT: {
-                const char* p = ev.text.text;
-                while (*p) {
-                    const uint32_t cp = next_utf8(p);
-                    if (cp < 0x20 || cp == 0x7F) continue;
-                    Event t;
-                    t.type = EventType::Text;
-                    t.codepoint = cp;
-                    w.push(t);
-                }
-                break;
-            }
-            case SDL_MOUSEMOTION:
-                e.type = EventType::MouseMove;
-                e.x = ev.motion.x;
-                e.y = ev.motion.y;
-                w.push(e);
-                // Rohbewegung: in Captured (relative Maus) ungebremst auch am Rand; sonst die Bewegung des Zeigers in
-                // Pixeln, die am Bildrand stehen bleibt (Unterschied zu Win32 mit Raw Input, siehe Bericht
-                // w2-plattform).
-                if (ev.motion.xrel || ev.motion.yrel) {
-                    Event d;
-                    d.type = EventType::MouseDelta;
-                    d.dx = ev.motion.xrel;
-                    d.dy = ev.motion.yrel;
-                    w.push(d);
-                }
-                break;
-            case SDL_MOUSEBUTTONDOWN:
-            case SDL_MOUSEBUTTONUP:
-                e.type = ev.type == SDL_MOUSEBUTTONDOWN ? EventType::MouseDown : EventType::MouseUp;
-                e.x = ev.button.x;
-                e.y = ev.button.y;
-                e.button = button_bit(ev.button.button);
-                if (e.button) w.push(e);
-                break;
-            case SDL_MOUSEWHEEL:
-                e.type = EventType::MouseWheel;
-                e.wheel = ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.wheel.y : ev.wheel.y;
-                e.x = w.input.mouse_x;
-                e.y = w.input.mouse_y;
-                if (e.wheel) w.push(e);
-                break;
-            case SDL_WINDOWEVENT:
-                if (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
-                    e.type = EventType::FocusGained;
-                    w.push(e);
-                } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
-                           ev.window.event == SDL_WINDOWEVENT_MINIMIZED) {
-                    w.release_mouse_clip();
-                    w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
-                    e.type = EventType::FocusLost;
-                    w.push(e);
-                } else if (ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
-                    e.type = EventType::Resized;
-                    SDL_GL_GetDrawableSize(w.window, &e.x, &e.y);
-                    w.push(e);
-                }
-                break;
-            default:
-                break;
-        }
-    }
-    return !w.quit;
+    while (SDL_PollEvent(&ev)) impl_->handle(ev);
+    return !impl_->quit;
 }
 
 bool Window::poll_event(Event& out) {
@@ -431,7 +410,7 @@ void Window::swap() {
     SDL_GL_SwapWindow(impl_->window);
 }
 void Window::set_vsync(bool on) {
-    SDL_GL_SetSwapInterval(on ? 1 : 0);
+    if (impl_->context) SDL_GL_SetSwapInterval(on ? 1 : 0);
 }
 
 bool Window::set_fullscreen(bool on) {
@@ -507,7 +486,7 @@ void Window::size(int& width, int& height) const {
 
 // main_window_center 0x403a20 über SDL: SDL legt das Fenster mittig auf seinen Bildschirm (ohne Fokuswechsel).
 bool Window::center() {
-    Impl& w = *impl_;
+    const Impl& w = *impl_;
     if (!w.window || w.mode != WindowMode::Windowed) return false;
     SDL_SetWindowPosition(w.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     int x = 0, y = 0, cx = 0, cy = 0;
@@ -518,6 +497,7 @@ bool Window::center() {
 }
 
 GlInfo Window::gl_info() const {
+    if (!impl_->context) return {};
     auto str = [](GLenum name) {
         const auto* s = reinterpret_cast<const char*>(glGetString(name));
         return std::string(s ? s : "");
