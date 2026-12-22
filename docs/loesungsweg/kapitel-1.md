@@ -48,7 +48,7 @@ Welt `klendathu`, Sektor 471, Skriptklasse 10.
 
 **Spezialaktionen.** Rückholung Strg+R. Heilen (H) wird nicht verlangt (kein Heilzweig im Skript; Karte #3857 betrifft es nicht).
 
-**Stand in der Engine.** *Gewonnen im Lauf*: `c1m3-sieg.txt`, Zug der Installation 13 von 13 Saaten, in der Kampagne 12 von 13 (`docs/engine.md` Abschnitte zu Welle 9 und 10). Keine Karte. **Nicht belegt:** welche der sechs Datendateien zu welchem Verwundeten gehört.
+**Stand in der Engine.** *Gewonnen im Lauf*: `c1m3-sieg.txt`, Zug der Installation 13 von 13 Saaten, in der Kampagne 12 von 13 (`docs/engine.md` Abschnitte zu Welle 9 und 10); als Route nur mit Spielerverben `tests/playthrough/03_c1m3.route` 13 von 13 Saaten (`docs/autopilot.md` Abschnitt 16). Keine Karte. **Nicht belegt:** welche der sechs Datendateien zu welchem Verwundeten gehört.
 
 ### C1M4 "Paradise Lost"
 
@@ -68,7 +68,7 @@ Welt `earthish`, Sektor 156, Skriptklasse 11.
 
 **Spezialaktionen.** Lastwagen an und aus: Knopf `command_13` (keine Taste). Rückholung Strg+R.
 
-**Stand in der Engine.** *Gewonnen im Lauf*: Direktstart Saat 1 mit `c1m4-sieg.txt` (9 Soldaten, 0 tot), in der Kampagne (`docs/engine.md`). Keine Karte. **Nicht belegt:** wie viele Löcher die Wegnetz-Knoten `2_1` und `T_1` tatsächlich sind.
+**Stand in der Engine.** *Gewonnen im Lauf*: Direktstart Saat 1 mit `c1m4-sieg.txt` (9 Soldaten, 0 tot), in der Kampagne (`docs/engine.md`); als Route `tests/playthrough/04_c1m4.route` 13 von 13 Saaten (`docs/autopilot.md` Abschnitt 16). Keine Karte. **Nicht belegt:** wie viele Löcher die Wegnetz-Knoten `2_1` und `T_1` tatsächlich sind.
 
 ### C1M5 "Restore Hope"
 

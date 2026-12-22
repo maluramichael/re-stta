@@ -26,6 +26,7 @@ fi
 # 6. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
 #    .sauber-basis.json, neue Dateien sauber. RE_CHECK_SKIP=1 überspringt auch das, die CI holt es nicht nach.
 # 7. tests/test_mod_interface.py: die Schnittstellen, auf die sich Mods stützen (docs/modding.md).
+# 8. tools/autopilot.ps1 -Seeds 1, wenn ein Spielordner da ist (Handbuch 30). RE_CHECK_SKIP=1 überspringt auch das.
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
@@ -107,6 +108,21 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
       uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || fail "tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md im Playbook)"
     fi
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
+  fi
+fi
+# Autopilot (Handbuch 30): die Routen unter tests/playthrough mit Saat 1, nur wo ein Spielordner da ist (RESTTA_DATA,
+# sonst die Vorgabe von check.ps1). Ein grüner Lauf wird gemerkt; Änderungen nur an Doku danach zählen mit.
+data="${RESTTA_DATA:-D:/Games/stta/restta}"
+if [ -f tools/autopilot.ps1 ] && [ -d "$data/missions" ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+  key=""
+  git diff --quiet HEAD && key=$(git ls-tree HEAD CMakeLists.txt cmake engine tests/playthrough tools/autopilot.py tools/autopilot.ps1 | git hash-object --stdin)
+  if [ -n "$key" ] && [ "$(cat .local/autopilot-passed.txt 2>/dev/null)" = "$key" ]; then
+    echo "pre-push: Autopilot für diesen Stand schon gelaufen" >&2
+  else
+    { [ -f build/CMakeCache.txt ] || cmake -S . -B build -G "Visual Studio 17 2022" -A Win32; } >&2 < /dev/null || fail "cmake fehlgeschlagen"
+    cmake --build build --config Release --target restta >&2 < /dev/null || fail "Build von restta fehlgeschlagen"
+    pwsh -NoProfile -File tools/autopilot.ps1 -Data "$data" -Seeds 1 >&2 < /dev/null || fail "Autopilot rot (Logs unter work/autopilot)"
+    if [ -n "$key" ]; then mkdir -p .local && echo "$key" > .local/autopilot-passed.txt; fi
   fi
 fi
 global=$(git config --global --path core.hooksPath)

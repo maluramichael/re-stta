@@ -81,7 +81,7 @@ With every function rebuilt, work has moved to a clean engine written from scrat
 **Where it stands (after wave 9):** milestone 7 of 9.
 
 - Campaign missions can be won: in test runs that only give a player's commands, a new campaign goes from the first to the fifth campaign mission (11 of 13 random seeds), with saving and loading in between. The last mission of the first chapter is not won yet, chapters two and three have no full playthrough.
-- Those runs still use help. Only the first part (menus and the first campaign mission, [`tests/playthrough/`](tests/playthrough)) relies on what a player sees, and its one help is the fixed random seed. The longer run is a debug script that also reads internal game state to wait for events and picks targets by internal ids. No cheats: no teleport, no god mode.
+- Those runs still use help. Only the first part (menus and the first three campaign missions, [`tests/playthrough/`](tests/playthrough), 13 of 13 random seeds) relies on what a player sees, and its one help is the fixed random seed. The longer run is a debug script that also reads internal game state to wait for events and picks targets by internal ids. No cheats: no teleport, no god mode.
 - All 25 missions load and run. Training missions chain into each other, save games work, and the briefings show map, text and platoon.
 - The mission scripts of all three chapters are in place; chapters two and three are only tested in unit tests so far.
 - Dropships and the retrieval boat fly their scripted sequences.

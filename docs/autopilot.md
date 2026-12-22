@@ -8,6 +8,7 @@ Stand der Analyse: `master` bei `7975c38` (Engine, Wellen 1 bis 9 und Vorbereitu
 
 - [Lückenanalyse (Abschnitte 1 bis 8)](autopilot/analyse.md): 1. Was heute vorhanden ist; 2. Die Kette vom Programmstart bis zum Abspann; 3. Einsatz für Einsatz; 4. Was an den heutigen Routen gegen Handbuch 30 verstößt oder fehlt; 5. Hilfenzähler; 6. Schaufenster (Handbuch 31); 7. Quellen für den Weg; 8. Aufgabenliste für die nächste Welle (priorisiert)
 - [Umsetzung: Routen, Saaten, Verben (Abschnitte 9 bis 15)](autopilot/umsetzung.md): 9. Routenformat und Leser (Aufgabe 1); 10. Saat-Messung (Aufgabe 4); 11. C1M2 ohne Informationshilfen (Aufgabe 2); 12. Kette vom Programmstart (Aufgabe 5); 13. Training (Aufgabe 11); 14. Verben für Spezialaktionen (Aufgabe 6); 15. Ausrüstung als Spielerbefehl (#3251, #3547)
+- [Kapitel 1 (Abschnitt 16)](autopilot/kapitel-1.md): 16. C1M3 und C1M4 ohne Informationshilfen (RST-5640)
 
 ## Messstand 22.12.2026
 
@@ -15,6 +16,7 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 
 | Lauf | Ergebnis |
 |---|---|
+| `tools/autopilot.ps1 -Seeds 1..13 -To 04` (Routen, nach RST-5640) | 13 von 13 Saaten bis zur Übersicht vor C1M5, 1 Hilfe (feste Saat) |
 | `tools/autopilot.ps1 -Seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
 | `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084) |
 | `tools/simtests.ps1 -Only sieg` (Direktstart) | C1M1A, C1M2 bis C1M6 gewonnen; C1M7 hängt bei "Haul the brain away"; C2M1 verloren ("Bishop killed"), C2M2 verloren ("engineers killed"), C2M3 bleibt in Zustand < 5 |
