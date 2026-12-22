@@ -216,5 +216,6 @@ Mods | Data mods: files, text lines and table cells by load order | mods: load_o
 Mods | Lua mods with events, game state, orders and drawing, sandboxed | mods: Lua, mods: ein Mod mit, mods: Beispiel-Mod
 Mods | Mod list in the launcher with order and conflicts | mods: Launcher-Liste
 
-Platforms | Windows XP to 11 | -
-Platforms | Linux and macOS through SDL2 | -
+# XP needs a run on real hardware (card RST-3948); no case exists for it yet, so the line stays open.
+Platforms | Windows XP to 11 | platform: Windows window, platform: XP hardware
+Platforms | Linux and macOS through SDL2 | platform: Linux window, platform: macOS window

@@ -171,6 +171,11 @@ if(_restta_have_window)
     add_library(restta_gl STATIC ${_restta_gl_src})
     target_link_libraries(restta_gl PUBLIC restta_core ${_restta_gl_lib})
     set(_restta_gfx_libs restta_gl restta_platform)
+    # restta_core ruft seinerseits den Renderer in restta_gl (Canvas, Debug-Befehle). MSVC und ld64 lösen den Kreis
+    # selbst auf, GNU ld liest jede Bibliothek nur einmal und braucht die Gruppe.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      set(_restta_gfx_libs "$<LINK_GROUP:RESCAN,restta_gl,restta_core>" restta_platform)
+    endif()
   endif()
 
   if(WIN32)

@@ -8,6 +8,7 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
   Eingaben (eingecheckt):
   - progress/features.txt        Bereich | Funktion | Testfälle (Teile von Testnamen, Regeln im Kopf der Datei)
   - progress/engine-results.json bestandene und gescheiterte Fälle des letzten vollen Testlaufs (--record)
+  - progress/engine-results-<system>.json  only the 'platform: ' cases of a run on Linux or macOS (--record --platform)
   - progress/engine-verlauf.csv  eine Zeile je aufgezeichnetem geänderten Stand
   Ausgaben (eingecheckt, nur von diesem Skript geschrieben):
   - docs/engine-progress.svg     Kurve über die Zeit
@@ -23,6 +24,7 @@ Aufruf:
   uv run --no-project python -I tools/engine_progress.py             Ausgaben aus den Eingaben neu schreiben
   uv run --no-project python -I tools/engine_progress.py --record    letzten vollen Testlauf übernehmen, dann schreiben
       (build/Release/test-results.json, anderer Build-Ordner: --results DATEI)
+  ... --record --platform linux|macos --results FILE                 take only the platform cases of that system's run
   uv run --no-project python -I tools/engine_progress.py --run       restta_tests im Hintergrundmodus (RESTTA_DATA
       nötig), dann --record
   uv run --no-project python -I tools/engine_progress.py --check     nichts schreiben, Exit 1, wenn Ausgaben veraltet
@@ -57,6 +59,8 @@ HISTORY = REPO / "progress" / "engine-verlauf.csv"
 SVG = REPO / "docs" / "engine-progress.svg"
 MD = REPO / "docs" / "engine-progress.md"
 README = REPO / "README.md"
+PLATFORMS = ("linux", "macos")
+PLATFORM_CASE = "platform: "
 HEADER = ["zeit", "commit", "funktionen", "funktionen_gesamt", "quelle"]
 
 Features = list[tuple[str, str, list[str]]]
@@ -105,6 +109,22 @@ def history_text(rows: list[dict]) -> str:
 def load_results() -> dict:
     text = read_text(RESULTS)
     return json.loads(text) if text else {"cases": [], "failed": []}
+
+
+def platform_file(system: str) -> Path:
+    return RESULTS.with_name(f"{RESULTS.stem}-{system}.json")
+
+
+def with_platforms(results: dict) -> dict:
+    """The Windows results plus the platform cases recorded on the other systems."""
+    cases, failed = list(results.get("cases", [])), list(results.get("failed", []))
+    for system in PLATFORMS:
+        text = read_text(platform_file(system))
+        if text:
+            other = json.loads(text)
+            cases += other["cases"]
+            failed += other["failed"]
+    return {"cases": cases, "failed": failed}
 
 
 def is_done(tests: list[str], passed: list[str], failed: list[str]) -> bool:
@@ -229,13 +249,29 @@ def record(features: Features, rows: list[dict], source: Path) -> tuple[dict, li
         print(f"letzter Lauf mit {raw.get('failures')} Fehlern, Stand wird trotzdem übernommen")
     results = {"cases": sorted(k for k, v in cases.items() if v is True),
                "failed": sorted(k for k, v in cases.items() if v is not True)}
-    done, total = count(measure(features, results))
+    return results, with_row(features, results, rows)
+
+
+def with_row(features: Features, results: dict, rows: list[dict]) -> list[dict]:
+    done, total = count(measure(features, with_platforms(results)))
     new = {"zeit": datetime.now().astimezone().isoformat(timespec="minutes"),
            "commit": git("rev-parse", "--short=7", "HEAD").strip(), "funktionen": done, "funktionen_gesamt": total,
            "quelle": "gemessen"}
     changed = not rows or rows[-1]["quelle"] != "gemessen" or any(
         str(rows[-1][k]) != str(new[k]) for k in ("funktionen", "funktionen_gesamt"))
-    return results, rows + [new] if changed else rows
+    return rows + [new] if changed else rows
+
+
+def record_platform(source: Path, system: str) -> bool:
+    cases = json.loads(source.read_text(encoding="utf-8")).get("cases", {}) if source.exists() else {}
+    own = {k: v for k, v in cases.items() if k.startswith(PLATFORM_CASE)}
+    if not own:
+        print(f"no '{PLATFORM_CASE}' case ran in {source}, nothing recorded")
+        return False
+    data = {"cases": sorted(k for k, v in own.items() if v is True),
+            "failed": sorted(k for k, v in own.items() if v is not True)}
+    platform_file(system).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return True
 
 
 def run_tests() -> bool:
@@ -276,6 +312,7 @@ def main() -> int:
     g.add_argument("--run", action="store_true")
     g.add_argument("--check", action="store_true")
     g.add_argument("--backfill", action="store_true")
+    ap.add_argument("--platform", choices=PLATFORMS, help="with --record: a run on that system, platform cases only")
     ap.add_argument("--results", type=Path, default=BUILD / "test-results.json", help="Eingabe für --record")
     a = ap.parse_args()
     features = parse_features(read_text(FEATURES))
@@ -289,12 +326,16 @@ def main() -> int:
                                    if first is None or datetime.fromisoformat(r["zeit"]) < first])
     if a.run and not run_tests():
         return 1
-    if a.record or a.run:
+    if a.platform:
+        if not a.record or not record_platform(a.results, a.platform):
+            return 1
+        rows = with_row(features, results, rows)
+    elif a.record or a.run:
         got = record(features, rows, a.results)
         if got is None:
             return 1
         results, rows = got
-    outputs = render(features, results, rows)
+    outputs = render(features, with_platforms(results), rows)
 
     if a.check:
         stale = [p.relative_to(REPO).as_posix() for p, text in outputs.items() if read_text(p) != text]
@@ -306,7 +347,7 @@ def main() -> int:
         return 0
 
     inputs = {}
-    if a.record or a.run:
+    if (a.record or a.run) and not a.platform:
         inputs[RESULTS] = json.dumps(results, indent=1, ensure_ascii=False) + "\n"
     if a.record or a.run or a.backfill:
         inputs[HISTORY] = history_text(rows)
@@ -314,9 +355,9 @@ def main() -> int:
         path.parent.mkdir(exist_ok=True)
         if read_text(path) != text:
             path.write_text(text, encoding="utf-8", newline="\n")
-    for token in unmatched(features, results):
+    for token in unmatched(features, with_platforms(results)):
         print(f"Hinweis: kein Testfall passt auf '{token}' (progress/features.txt)")
-    done, total = count(measure(features, results))
+    done, total = count(measure(features, with_platforms(results)))
     print(f"Funktionen {done} von {total}; {len(rows)} Stände im Verlauf")
     return 0
 
