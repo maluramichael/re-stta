@@ -5,6 +5,7 @@
 #include "app/key_combo.h"
 #include "input/bindings.h"
 #include "input/input_frame.h"
+#include "input/text_edit.h"
 
 #include <algorithm>
 #include <string>
@@ -161,4 +162,22 @@ TEST("app: Tastenkombination, Alt+Ziffer speichert einen Trupp, Strg+Ziffer füg
     }
     CHECK(stored);
     CHECK(!selected);
+}
+
+// The route verb type "rico" becomes key R, key I, key C, key O (app/route_verbs.cpp). The keys alone have to fill a
+// text field: no platform sends a text event for scripted keys (RST-5734).
+TEST("app: Tastenkombination, scripted keys type into a text field without a text event") {
+    input::InputSampler sampler;
+    input::TextEdit edit(32);
+    for (const char* name : {"R", "I", "C", "O", "Space", "2"}) {
+        const auto combo = restta::app::key_combo_from_name(name);
+        REQUIRE(combo);
+        const std::vector<TimedKeyEvent> events = restta::app::key_combo_events(*combo, 1);
+        for (uint64_t tick = 0; tick < restta::app::key_combo_ticks(*combo, 1); ++tick) {
+            for (const TimedKeyEvent& e : events)
+                if (e.after_ticks == tick) sampler.on_event(e.event);
+            edit.update(sampler.end_tick(kTick), input::Layout::English);
+        }
+    }
+    CHECK_EQ(edit.text(), std::string("rico 2"));
 }

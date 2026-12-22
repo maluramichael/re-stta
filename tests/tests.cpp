@@ -1,4 +1,5 @@
 // Tests ohne Spiel: Hook-Hilfen und überlauffeste Taktrechnung. Lauf: ctest oder build/Release/re_tests.exe
+#include "../engine/game_data/locale_own.h"
 #include "../engine/tests/mem_limit.h"
 #include "../src/d3d/border_blur.h"
 #include "../src/d3d/frame_dump.h"
@@ -12,7 +13,6 @@
 #include "../src/re/game/heap.h"
 #include "../src/re/game/keys.h"
 #include "../src/re/game/list.h"
-#include "../src/re/game/locale_own.h"
 #include "../src/re/game/motion.h"
 #include "../src/re/game/mouse_scale.h"
 #include "../src/re/game/tsc.h"
@@ -320,7 +320,7 @@ static void display_tests() {
     }
 }
 
-// #4031: eigene Menütexte statt der Texte des Spiels (src/re/game/locale_own.h): jede Zeile 1004 bis 1077 gefüllt,
+// #4031: eigene Menütexte statt der Texte des Spiels (engine/game_data/locale_own.h): jede Zeile 1004 bis 1077 gefüllt,
 // Platzhalter nur dort, wo das Spiel sie füllt (Reihenfolge in der Zeile: s = %s, d = %d).
 static std::string placeholders(const char* t) {
     std::string r;
@@ -346,11 +346,13 @@ static const char* placeholders_wanted(int line) {
     }
 }
 
+namespace own = restta::game_data;
+
 static void own_locale_tests() {
-    CHECK(re::own_locale(1003) == nullptr);
-    CHECK(re::own_locale(1078) == nullptr);
-    for (int l = re::kOwnLocaleFirst; l < re::kOwnLocaleFirst + re::kOwnLocaleCount; ++l) {
-        const char* t = re::own_locale(l);
+    CHECK(own::own_locale(1003) == nullptr);
+    CHECK(own::own_locale(1078) == nullptr);
+    for (int l = own::kOwnLocaleFirst; l < own::kOwnLocaleFirst + own::kOwnLocaleCount; ++l) {
+        const char* t = own::own_locale(l);
         CHECK(t != nullptr);
         if (t == nullptr) continue;
         CHECK(*t != 0);

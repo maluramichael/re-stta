@@ -1,9 +1,10 @@
-// Eigene Menütexte für die Zeilen 1004 bis 1077, die in der englischen CD-Datei LocaleData.eng fehlen (#4031).
-// Der Nachbau liefert keine Texte aus dem Spiel mit: Die Formulierungen sind eigene, nur die Platzhalter
-// (%s, %d) stehen an der Stelle, an der das Spiel sie füllt (getestet in tests/tests.cpp).
+// Own menu texts for lines 1004 to 1077, which the English CD file LocaleData.eng lacks (#4031, RST-5734).
+// Nothing here is text from the game: the wording is ours, only the placeholders (%s, %d) sit where the game fills
+// them (tested in tests/tests.cpp). Plain C++ without includes: the rebuild of the original (src/re/game/locale.cpp)
+// reads the same table.
 #pragma once
 
-namespace re {
+namespace restta::game_data {
 
 constexpr int kOwnLocaleFirst = 1004;
 constexpr int kOwnLocaleCount = 74;
@@ -85,10 +86,10 @@ inline constexpr const char* kOwnLocale[kOwnLocaleCount] = {
     "Xenograph",                             // 1077
 };
 
-// Eigener Text der Zeile, nullptr außerhalb von 1004 bis 1077.
+// Own text of a line, nullptr outside 1004 to 1077.
 inline const char* own_locale(int line) {
     const int i = line - kOwnLocaleFirst;
     return i >= 0 && i < kOwnLocaleCount ? kOwnLocale[i] : nullptr;
 }
 
-}  // namespace re
+}  // namespace restta::game_data
