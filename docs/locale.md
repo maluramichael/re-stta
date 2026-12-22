@@ -35,7 +35,7 @@ Genutzte, noch originale Funktionen: `bt_log` `0x531e00` (schreibt nur, wenn `0x
 
 ## Text-Fix (ABWEICHUNG, #3096)
 
-**Seit 0.3.3 (#4031):** Die 74 Zeilen kommen aus eigenen Formulierungen (`src/re/game/locale_own.h`). Das Setup enthält keine Originaltexte und liest keine aus Spieldateien. `stta-re-locale.txt` bleibt als Überschreibung für Entwickler (`tools/gen_locale_extra.py`).
+**Seit 0.3.3 (#4031):** Die 74 Zeilen kommen aus eigenen Formulierungen (`engine/game_data/locale_own.h`). The engine uses the same table (`LocaleTable::fill_own_texts`, RST-5734). Das Setup enthält keine Originaltexte und liest keine aus Spieldateien. `stta-re-locale.txt` bleibt als Überschreibung für Entwickler (`tools/gen_locale_extra.py`).
 
 Die englische CD-Datei endet bei `line1001`, die Nvidia-Exe hat 1104 Zeilen fest eingebaut und fragt Texte bis 1103 ab. Ohne Fix bleibt unter anderem das Optionsmenü unbeschriftet. Ursache und Herleitung der Texte: `stta-community-patch/docs/fix-menuetexte.md` (gelesen, nichts übernommen außer der Methode).
 

@@ -18,11 +18,12 @@ click NP_PlatoonLeft
 wait 5
 
 # Name des Leutnants: das zweite Eingabefeld des Bildschirms (unter "Enter Lieutenant Name") anklicken und tippen. Der
-# Name steht danach im Feld und in der Begrüßung oben ("Welcome Lieutenant rico."), erst dann gibt NP_OK frei.
+# Name steht danach im Feld und in der Begrüßung oben, erst dann gibt NP_OK frei. Only the common part of the greeting is
+# checked: its wording is ours unless stta-re-locale.txt lies in the game folder (docs/locale.md).
 click field:2
 wait 5
 type "rico"
-waitfor text "Welcome Lieutenant rico." 60
+waitfor text "Lieutenant rico" 60
 waitfor ui NP_OK 120
 click NP_OK
 

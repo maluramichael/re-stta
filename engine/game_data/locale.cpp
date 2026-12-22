@@ -3,6 +3,7 @@
 
 #include "core/text.h"
 #include "data/ini.h"
+#include "game_data/locale_own.h"
 
 #include <array>
 #include <string>
@@ -109,6 +110,17 @@ int LocaleTable::apply_overlay(std::string_view overlay_text, int first_line, Di
     return filled;
 }
 
+int LocaleTable::fill_own_texts() {
+    int filled = 0;
+    for (int n = kOwnLocaleFirst; n < kOwnLocaleFirst + kOwnLocaleCount; ++n) {
+        std::string& dst = lines_[static_cast<size_t>(n)];
+        if (!dst.empty()) continue;
+        dst = own_locale(n);
+        ++filled;
+    }
+    return filled;
+}
+
 Result<LocaleTable> parse_locale(std::string_view text, Diagnostics* diag) {
     const data::Ini ini = data::Ini::parse(text);
     if (!ini.has_section(kSection)) return Error{"Abschnitt [LocaleStrings] fehlt"};
@@ -166,6 +178,7 @@ Result<LocaleTable> load_locale(const files::FileSystem& fs, Language l, Diagnos
             }
         }
     }
+    table->fill_own_texts();
     return table;
 }
 

@@ -16,7 +16,9 @@
 // Text-Fix (ABWEICHUNG, docs/locale.md): Die englische Datei endet bei line1001, die Exe fragt bis 1103 ab. Fehlende
 // Zeilen ab 1002 ergänzt stta-re-locale.txt im Spielordner (Format "line<n>=Text", erzeugt von
 // tools/gen_locale_extra.py aus den Literalen der Exes 1.0/1.1, 74 Zeilen line1004 bis line1077). Vorhandener Text in
-// LocaleData hat Vorrang; fehlt die Datei, bleibt alles wie im Original.
+// LocaleData hat Vorrang. Lines still empty after that get our own wording (game_data/locale_own.h): neither the setup
+// nor a plain copy of the game data has the overlay file, and without it the options menu and the platoon setup were
+// unlabelled (RST-5734).
 //
 // Kodierung: Bytes bleiben cp1252 (architektur.md 7).
 #pragma once
@@ -76,6 +78,9 @@ public:
     int apply_overlay(std::string_view overlay_text, int first_line = kLocaleOverlayFirstLine,
                       Diagnostics* diag = nullptr);
 
+    // Fills the lines 1004 to 1077 that are still empty with our own wording (locale_own.h). Returns how many.
+    int fill_own_texts();
+
     // Zeilen mit Text (nicht leer).
     int filled_lines() const;
     // Zeilen, die apply_overlay ergänzt hat (Summe über alle Aufrufe).
@@ -97,7 +102,8 @@ private:
 // die das Original nie liest: line<n> ab 1104 oder andere Namen), locale.long (Wert über 999 Zeichen gekürzt).
 Result<LocaleTable> parse_locale(std::string_view text, Diagnostics* diag = nullptr);
 
-// Liest locale_path(l) über fs und ergänzt danach den Text-Fix aus kLocaleOverlayFile, falls er im Spielordner liegt.
+// Liest locale_path(l) über fs und ergänzt danach den Text-Fix aus kLocaleOverlayFile, falls er im Spielordner liegt,
+// then fill_own_texts for what is still empty.
 // Fehler: Datei fehlt (Original: bt_fatal "[LOCALE]: Can't open locale file!!", 0x401760) oder parse_locale scheitert.
 Result<LocaleTable> load_locale(const files::FileSystem& fs, Language l, Diagnostics* diag = nullptr);
 

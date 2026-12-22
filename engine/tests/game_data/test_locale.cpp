@@ -166,12 +166,21 @@ TEST("game_data: load_locale mit und ohne Text-Fix") {
     REQUIRE(t.ok());
     CHECK_EQ(t->line(0), std::string_view("Hallo"));
     CHECK_EQ(t->overlay_lines(), 0);
+    // Without the overlay file every line the CD file lacks has our own text (RST-5734).
+    CHECK(t->line(1003).empty());
+    for (int n = 1004; n <= 1077; ++n) CHECK(!t->line(n).empty());
+    CHECK(t->line(1078).empty());
     REQUIRE(fs.write_text("stta-re-locale.txt", "line1004=Fix\r\nline5=falsch\r\n"));
     Diagnostics d;
     t = load_locale(fs, Language::German, &d);
     REQUIRE(t.ok());
-    CHECK_EQ(t->line(1004), std::string_view("Fix"));
+    CHECK_EQ(t->line(1004), std::string_view("Fix"));  // the file wins over our own text
+    CHECK(!t->line(1005).empty());
     CHECK_EQ(t->overlay_lines(), 1);
+    REQUIRE(fs.write_text("locale/localedata.ger", "[LocaleStrings]\r\nline1005=CD\r\n"));
+    t = load_locale(fs, Language::German);
+    REQUIRE(t.ok());
+    CHECK_EQ(t->line(1005), std::string_view("CD"));  // text of the game data wins over both
     const Diagnostic* r = find_code(d, "overlay.range");
     REQUIRE(r != nullptr);
     CHECK(r->text.rfind("stta-re-locale.txt: ", 0) == 0);
