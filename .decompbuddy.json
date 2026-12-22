@@ -1,0 +1,4 @@
+{
+  "description": "A full reverse engineering of Starship Troopers: Terran Ascendancy (Blue Tongue Software / Hasbro Interactive, 2000, English PC version). The goal is a working executable built from our own code that runs the game with the assets of an existing installation, plus a fully named Ghidra project. This repository contains no game files; you need your own copy of the game.",
+  "discord": "https://discord.gg/uquETQfWzK"
+}
