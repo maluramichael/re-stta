@@ -4,7 +4,7 @@ Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue 
 
 Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Plattformen, Linux-Build (WSL) und wie man eine Plattform belegt: `docs/platforms.md`. Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup auf `master` installiert die Engine (RST-5470); veröffentlicht sind bisher nur Setups mit dem Nachbau (bis 0.3.4).
 
-**Release-Sperre (RST-5469):** Das Setup auf `master` liefert die Engine, darum gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Teilt sich RST-5472 (Spiellücken) weiter auf, wartet RST-5473 zuerst auf dessen Teilkarten (`kombinat warten`).
+**Release-Sperre (RST-5469):** Das Setup auf `master` liefert die Engine, darum gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. RST-5472 (Spiellücken) ist aufgeteilt: RST-5473 wartet zuerst auf die Teilkarten des Epics RST-5851 (`kombinat karten --projekt RST --epic 5851`, dann `kombinat warten`).
 
 ## Original: the Ghidra repository
 

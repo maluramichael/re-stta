@@ -145,7 +145,8 @@ Units | Path finding with doors and unit width | nav: find_path, nav: Kante sper
 Units | Formations | mission: Formation verteilt, mission: Strike-Team absetzen
 Units | Units push each other apart | mission: Abstoßung, mission: zwölf Soldaten und drei Krieger
 Units | Orders: move, attack, stop, hold and behaviour modes | mission: apply_command, game: Waffen Verhaltensmodi, game: Waffen Auftrag Attack, mission: Angriff führt, mission: Befehl Waffe wechseln
-Units | Special units: trucks, transports and other vehicles driven by the player | -
+# The player drives vehicles only through the truck button (C1M4, C3M3): drive and halt, the sequence does the steering.
+Units | Special units: trucks and transports the player starts and halts | ui: ingame HUD Truck, mission: Sequenz bindet für das Skript (C1M4 Transporter), mission: C1M4 Ablauf von SS1, mission: C3M3 Niederlagen, mission: C3M3 Sieg
 
 Weapons | Rifles with rate of fire, range and ammunition | game: Waffen Schuss, game: Waffen außer Reichweite, game: Waffen ohne Munition, weapons: Munitionsdepot
 Weapons | Line of sight and projectiles with intermediate frames | game: Waffen Sichtlinie, game: Geschosse fliegen, game: Geschoss trifft
@@ -158,7 +159,9 @@ Weapons | Nova bombs and demolition charges | -
 Weapons | Mines, sensors and other placed equipment | -
 
 AI | Bugs pick targets, chase and attack | ai: Bug, ai: ohne Gegner, ai: Ziel verloren, ai: Zustand 2
-AI | Soldiers return fire when hit | -
+# The original gives a soldier no new target when hit (0x413930, message 0x219): a special weapon in hand is swapped
+# for the rifle, and a walking soldier stops to fight.
+AI | Soldiers hit by the enemy draw the rifle and stop to fight | game: Gefecht Granatwerfer feuert nie von selbst, game: Gefecht Soldat unterwegs bleibt
 AI | Bug holes spawn waves and react to alarms | mission: Wanzenloch, mission: bh
 AI | Bug formations and swarm data | ai: Formation
 AI | Flying bugs, tanker and brain bug behaviour | -
@@ -177,7 +180,7 @@ HUD | Special commands and retrieval button | ui: ingame HUD Sonderbefehl, ui: i
 HUD | Talking heads and objective line | ui: ingame Sprechk, ui: ingame HUD Zielzeile
 HUD | Tactical map | -
 HUD | In-game menu, pause and mission options | -
-HUD | Interface scales with the window | -
+HUD | Interface scales with the window | ui: ingame HUD Maßstab, ui: ingame HUD Tafeln, ui: ingame HUD MaxScale
 
 Controls | Mouse selection, selection frame and right click orders | ui: ingame Gesten
 Controls | Keyboard bindings of the original | input: Belegung, ui: ingame HUD Belegung
