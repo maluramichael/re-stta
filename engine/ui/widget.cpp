@@ -92,6 +92,7 @@ void UiRoot::destroy(Widget& w) {
     if (&w == &base_) {
         // Alle obersten Widgets; die Gruppe selbst bleibt.
         std::vector<Widget*> all;
+        all.reserve(base_.children_.size());
         for (auto& c : base_.children_) all.push_back(c.get());
         const bool was = updating_;
         updating_ = true;

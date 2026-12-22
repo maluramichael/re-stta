@@ -98,6 +98,7 @@ Instance make_instance(const std::string& name, uint32_t model, const Model& m, 
     inst.scale = max_axis_length(inst.to_world);
     for (const ModelPart& p : m.parts) {
         std::vector<uint32_t> c;
+        c.reserve(p.vertices.size());
         for (size_t i = 0; i < p.vertices.size(); ++i) c.push_back(colour + static_cast<uint32_t>(i));
         inst.colours.push_back(c);
     }

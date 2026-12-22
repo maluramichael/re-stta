@@ -237,7 +237,7 @@ void ScreenManager::tick_all(const input::InputFrame& in, float tick_seconds) {
     snapshot.reserve(screens_.size());
     for (const Entry& e : screens_) snapshot.push_back(e.screen.get());
     for (Screen* s : snapshot) {
-        if (!alive(s)) continue;
+        if (s == nullptr || !alive(s)) continue;
         s->tick(s == input_target ? in : no_input(), tick_seconds);
     }
 
