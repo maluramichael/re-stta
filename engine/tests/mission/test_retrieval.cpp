@@ -564,7 +564,7 @@ TEST("mission: Rückholung, Debug retrieval") {
     CHECK_EQ(l[7], std::string("boot_gelandet: nein"));
 }
 
-// ---------------------------------------------------------------- mit Spieldateien
+// mit Spieldateien
 
 TEST("mission: Rückholung, Zonen der Skripte im Wegnetz von C1M1C und C1M2 bis C1M7") {
     const std::string dir = test::data_dir();

@@ -668,7 +668,7 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
     std::erase_if(visuals_, [tick](const ShotVisual& v) { return tick >= v.created_tick + v.life_ticks; });
 }
 
-// ---------------------------------------------------------------- Fang
+// Fang
 
 CaptureState* ProjectileSystem::capture_mut(UnitId bug) {
     for (CaptureState& c : captures_)

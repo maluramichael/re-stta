@@ -87,7 +87,7 @@ void door_link_class(ScriptHost& host, std::string_view door, int cost_class) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Nachricht 1: Datenblock nullen, drei Rückholzonen, Sequenzen laden, Einheiten anlegen und suchen, Symbole, Schüler
 // anhalten (0x262 mit 0), Wanzenlöcher zuordnen.
@@ -171,7 +171,7 @@ void C3m3Script::on_destroy(ScriptHost& host) {
     host.log("C3M3: Destroy");
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C3m3Script::on_landed(ScriptHost& host) {
     logf(host, "C3M3: Dropship landed. Objective=%d", phase_);
@@ -424,7 +424,7 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
     talk_time_ = 0.0f;
 }
 
-// ---------------------------------------------------------------- je Bild (Nachricht 8)
+// je Bild (Nachricht 8)
 
 void C3m3Script::on_frame(ScriptHost& host, double seconds) {
     const float dt = static_cast<float>(seconds);
@@ -747,7 +747,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
     }
 }
 
-// ---------------------------------------------------------------- Lastwagen
+// Lastwagen
 
 void C3m3Script::truck_event(ScriptHost& host, uint32_t bit) {
     const C3m3Values& v = c3m3_values();
@@ -838,7 +838,7 @@ void C3m3Script::board_students(ScriptHost& host) {
     }
 }
 
-// ---------------------------------------------------------------- Nova und Eisturz
+// Nova und Eisturz
 
 // Ansagen und Wellen nach der Restzeit der Uhr.
 void C3m3Script::nova(ScriptHost& host) {
@@ -922,7 +922,7 @@ void C3m3Script::eggfall(ScriptHost& host, float dt) {
     }
 }
 
-// ---------------------------------------------------------------- Wanzenlöcher
+// Wanzenlöcher
 
 void C3m3Script::hole_spawn(ScriptHost& host, UnitId hole, int count, int type) const {
     const Unit* u = host.units().find(hole);

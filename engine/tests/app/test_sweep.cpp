@@ -377,7 +377,7 @@ TEST("app: Durchlauf: Fehlerzeilen über die eigene Logsenke (LogErrorCounter)")
     app::LogErrorCounter::sink(log::Level::Error, "x", nullptr);  // ohne Zähler ohne Wirkung
 }
 
-// ---------------------------------------------------------------- Lauf mit Wurzel, Einsatz-Task und MissionHost
+// Lauf mit Wurzel, Einsatz-Task und MissionHost
 
 namespace {
 

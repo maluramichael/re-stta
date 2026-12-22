@@ -151,7 +151,7 @@ struct Bench : FlowHost, MissionHost {
 
     void start() { REQUIRE(flow->start()); }
 
-    // ---------------------------------------------------------------- gemeinsam
+    // gemeinsam
     void log_line(std::string_view line) override { log.emplace_back(line); }
     void set_world_paused(bool p) override {
         paused = p;
@@ -159,7 +159,7 @@ struct Bench : FlowHost, MissionHost {
     }
     void settle_clock() override { calls.push_back("settle"); }
 
-    // ---------------------------------------------------------------- FlowHost
+    // FlowHost
     bool set_display_front_end() override { return true; }
     bool set_display_game() override { return true; }
     void center_window() override {}
@@ -169,7 +169,7 @@ struct Bench : FlowHost, MissionHost {
     int campaign_level_index() override { return 3; }
     void request_quit() override { calls.push_back("quit"); }
 
-    // ---------------------------------------------------------------- MissionHost
+    // MissionHost
     const LevelEntry* selected_level() const override { return no_level ? nullptr : &level; }
     bool training() const override { return true; }
     std::unique_ptr<MissionScene> make_scene(const LevelEntry& l) override {
@@ -221,7 +221,7 @@ struct Bench : FlowHost, MissionHost {
     }
     bool end_fade_done() const override { return fade_left <= 0; }
 
-    // ---------------------------------------------------------------- Schleife
+    // Schleife
     template <typename Map>
     static std::vector<uint32_t> handles(const Map& m) {
         std::vector<uint32_t> r;
@@ -279,7 +279,7 @@ struct Bench : FlowHost, MissionHost {
         return pred();
     }
 
-    // ---------------------------------------------------------------- Abfragen
+    // Abfragen
     bool mission_alive() const { return k.get(flow->mission()) != nullptr; }
     bool mission_blocked() const { return k.is_blocked(flow->mission()); }
     size_t hooks() const { return inputs.size() + phases.size() + draws.size() + tick_hooks.size(); }
@@ -568,7 +568,7 @@ TEST("mission: ohne gewählten Level Abbruch ohne Szene") {
     check_abort(b, "kein Level gewählt");
 }
 
-// ---------------------------------------------------------------- Welle 6 (w6-zusammenbau)
+// Welle 6 (w6-zusammenbau)
 
 TEST("mission: Schlussblende verzögert das Ende bis end_fade_done (Einhänger über add_tick)") {
     Bench b;

@@ -64,7 +64,7 @@ float add_time(float t, double seconds) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1). Reihenfolge wie fn_4b1a30: Datenblock nullen, Ansicht und Zeitgeber (Engine), Sequenzen laden,
 // Modelle vorladen (Engine), Kartenobjekte verbergen, Zahl der Wanzenlöcher, Zeit der Explosionen (rand), RZone
@@ -117,7 +117,7 @@ void C1m2Script::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m2Script::on_event(ScriptHost& host, const GameEvent& e) {
     const C1m2Values& v = c1m2_values();
@@ -425,7 +425,7 @@ void C1m2Script::ambient(ScriptHost& host, double seconds) {
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
 }
 
-// ---------------------------------------------------------------- Hilfen
+// Hilfen
 
 // spawn_three_troopers_4b2db0: drei Soldaten Typ 0x7a, Label "Trooper", Blick (0, 1, 0), Partei des Spielers
 // (send_11b_49adc0), Versatz (0, 0), (2.5, 0), (2.5, 2.5) zum Knoten, Gesundheit mal 0.5, je ein rand() % 3 für die

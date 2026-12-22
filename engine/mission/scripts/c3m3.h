@@ -41,7 +41,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m3_table.cpp)
+// Tabellen der Exe (c3m3_table.cpp)
 
 // Dialoge SS1 bis SS13 (SS10A bis SS13 an den Plätzen 9 bis 12), 0x5761c8 bis 0x576310.
 enum C3m3Dialogue : int {
@@ -127,7 +127,7 @@ inline constexpr int32_t kC3m3TruckEntry = 0;
 // Oberfläche hängt (Test gegen die Aufzählung).
 inline constexpr int32_t kC3m3SpecialTruck = 1;
 
-// ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
+// Marken (ScriptSignal, ausgehend)
 
 // Ein einzelnes Loch (unit, keine Datei-id): a = Nachricht 0x341 (b Bugs vom Typ value), 0x342 (mit 0x344) bzw.
 // kC3m3HoleReassign (b = neue Datei-id).

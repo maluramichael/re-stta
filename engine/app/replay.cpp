@@ -24,7 +24,7 @@ constexpr double kDtNoise = 1e-9;
 using Frame = input::InputFrameData;
 using KeySet = std::array<bool, 256>;
 
-// ---------------------------------------------------------------- Schreiben
+// Schreiben
 
 template <typename T>
 void append_number(std::string& out, T value, int base = 10) {
@@ -115,7 +115,7 @@ void append_changes(std::string& out, const Frame& base, const Frame& now) {
     if (now.focused != base.focused) int_field(out, "focus", now.focused ? 1 : 0);
 }
 
-// ---------------------------------------------------------------- Lesen
+// Lesen
 
 template <typename T>
 bool parse_unsigned(std::string_view s, T& out, int base = 10) {
@@ -274,7 +274,7 @@ unsigned long long ull(uint64_t v) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Takte
+// Takte
 
 input::InputFrameData held_frame(const input::InputFrameData& frame) {
     Frame f = frame;
@@ -299,7 +299,7 @@ bool same_frame(const input::InputFrameData& a, const input::InputFrameData& b) 
            a.focused == b.focused;
 }
 
-// ---------------------------------------------------------------- Datei
+// Datei
 
 std::string format_input_log(const InputLog& log) {
     const InputLogHeader& h = log.header;
@@ -409,7 +409,7 @@ Result<InputLog> parse_input_log(std::string_view source) {
     return log;
 }
 
-// ---------------------------------------------------------------- Steuerung
+// Steuerung
 
 ReplayControl::ReplayControl(const CommandLine& cl, Links links) : cl_(cl), links_(std::move(links)) {}
 
@@ -535,7 +535,7 @@ bool ReplayControl::write_log(const std::string& path, const InputLog& log) cons
     return true;
 }
 
-// ---------------------------------------------------------------- Debug-Befehle
+// Debug-Befehle
 
 std::string ReplayControl::resolve(std::string_view path) const {
     if (links_.resolve_path) return links_.resolve_path(path);

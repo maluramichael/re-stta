@@ -583,7 +583,7 @@ std::vector<std::string> Retrieval::debug_lines() const {
     return out;
 }
 
-// ---------------------------------------------------------------- Wegnetz
+// Wegnetz
 
 uint32_t retrieval_zone_node(const nav::NavMesh& mesh, std::string_view note, vec3 position) {
     const auto nearest = [&](std::string_view n) {

@@ -96,7 +96,7 @@ vec3 camera_key_target(const C1m1aCameraKey& key, float distance) {
     return key.eye + forward * distance;
 }
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1, Logzeile 0x57aef8): Datenblock nullen, RZone merken, +0x50 = 0xb, Musik des Levels, Einheiten
 // im Spiel anlegen (Käfig, Arbeiter-Bug), Sonderfiguren und Klappziele, Ereignissymbol. Das Laden der Tongruppe
@@ -147,7 +147,7 @@ void C1m1aScript::tick(ScriptHost& host, double seconds) {
     host.status().objective = objective_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m1aScript::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -399,7 +399,7 @@ void C1m1aScript::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Zustandsmaschine (0x4e7680)
+// Zustandsmaschine (0x4e7680)
 
 void C1m1aScript::update(ScriptHost& host, double seconds) {
     const C1m1aValues& v = c1m1a_values();
@@ -470,7 +470,7 @@ void C1m1aScript::update(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Ereignisse (0x4e7bd0)
+// Ereignisse (0x4e7bd0)
 
 void C1m1aScript::log_play(ScriptHost& host, std::string_view line, uint32_t keep, uint32_t set, int number) {
     host.log(line);
@@ -593,7 +593,7 @@ std::string C1m1aScript::objective_text(const ScriptHost& host, int n) const {
     return host.locale_text(objective_line(n));
 }
 
-// ---------------------------------------------------------------- Schritte
+// Schritte
 
 // c1m1a_begin_mission_4e7ab0
 void C1m1aScript::begin_mission(ScriptHost& host) {

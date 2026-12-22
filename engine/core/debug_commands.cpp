@@ -84,7 +84,7 @@ std::optional<Point> parse_point(std::string_view s) {
     return p;
 }
 
-// ---------------------------------------------------------------- Args
+// Args
 
 void Args::push(std::string word, bool quoted) {
     words_.push_back(std::move(word));
@@ -120,7 +120,7 @@ std::string Args::join(size_t from) const {
     return out;
 }
 
-// ---------------------------------------------------------------- Zeile zerlegen
+// Zeile zerlegen
 
 Result<ParsedLine> parse_line(std::string_view line) {
     if (line.size() >= 3 && static_cast<uint8_t>(line[0]) == 0xef && static_cast<uint8_t>(line[1]) == 0xbb &&
@@ -195,7 +195,7 @@ bool contains_nocase(std::string_view haystack, std::string_view needle) {
     return std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(), eq) != haystack.end();
 }
 
-// ---------------------------------------------------------------- Output
+// Output
 
 void Output::emit(std::string_view text, bool error) {
     lines_.emplace_back(text);
@@ -230,7 +230,7 @@ void Output::print(const char* fmt, ...) {
     line(buf);
 }
 
-// ---------------------------------------------------------------- Outcome
+// Outcome
 
 Outcome Outcome::failed(std::string message) {
     Outcome o(Kind::Failed);
@@ -258,7 +258,7 @@ Outcome Outcome::frames(int n) {
     return pending([count, n] { return ++*count >= n; }, 0, "wait " + std::to_string(n));
 }
 
-// ---------------------------------------------------------------- Registry
+// Registry
 
 Registry::Handle Registry::add(std::string_view name, std::string_view usage, Handler handler) {
     Entry e;
@@ -338,7 +338,7 @@ void set_active(Registry* registry) {
     g_active = registry;
 }
 
-// ---------------------------------------------------------------- Runner
+// Runner
 
 Runner::Runner(const Registry& registry, std::string label, bool line_numbers)
     : registry_(registry), label_(std::move(label)), line_numbers_(line_numbers) {}

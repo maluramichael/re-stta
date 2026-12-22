@@ -111,7 +111,7 @@ public:
     using MembersFn = std::function<void(std::vector<Member>& out)>;
     void set_members(MembersFn fn);
 
-    // ---------------------------------------------------------------- input::CameraWorld
+    // input::CameraWorld
     // Ohne Quelle der Mitglieder gibt es keine Gruppen: next_group liefert -1 und setzt created nicht, group_direction
     // liefert false. Mit Quelle (set_members) bildet next_group die Gruppen wie das Original.
     int next_group(int current, bool& created) override;
@@ -122,7 +122,7 @@ public:
     // kCameraGroundClearance über dem Boden (obj_raise_to_ground_47c390).
     void follow(input::CameraPose& pose, uint32_t flags, int group, double dt) override;
 
-    // ---------------------------------------------------------------- Skriptfahrten
+    // Skriptfahrten
     // Ergänzung der Vorbereitung von Welle 7 (Umsetzung Paket w7-hud-ton in world/camera_script.cpp; Befund Integration
     // Welle 6: mission::ScriptHost::camera_move und camera_release hatten keine Wirkung). Fahrt wie
     // camera_control_setup_4f18b0 (Ziel und Augpunkt von, nach, Dauer in s; Verlauf und Blickwinkel belegt das Paket am

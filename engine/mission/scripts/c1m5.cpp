@@ -105,7 +105,7 @@ int sequence_message(const GameEvent& e) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1): Logzeilen 0x56f090 und 0x56f04c, Datenblock nullen (0x4b Wörter), Zeitgeber, Spieler nach
 // +0x84, Tongruppe 0x200, sechs Objekte (0x4b7dc0), Sequenzen laden, +0x88 = 1, Modelle vorladen (retboat, Dropship,
@@ -172,7 +172,7 @@ void C1m5Script::tick(ScriptHost& host, double seconds) {
     host.status().objective = objective_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m5Script::on_event(ScriptHost& host, const GameEvent& e) {
     const C1m5Values& v = c1m5_values();
@@ -461,7 +461,7 @@ void C1m5Script::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Schritte
+// Schritte
 
 // dispatch_113_create_6_objects_4b7dc0: Spieler aus send_11b_49adc0, Lage (0, 0, -100) bzw. die Kapsel (0, 0, -300);
 // die Sequenzen bringen sie an ihren Platz (die Kapsel Initialise an "PodDoor_B", Pioniere und Familie ss2 und ss4).

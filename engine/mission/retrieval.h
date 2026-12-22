@@ -159,7 +159,7 @@ inline uint64_t retrieval_zone(game::EventQueue& events, RetrievalAction action,
     return events.push(std::move(e));
 }
 
-// ---------------------------------------------------------------- Wegnetz (seit w8-rueckholung, additiv)
+// Wegnetz (seit w8-rueckholung, additiv)
 // Einhänger für die Integration: Zone über das Wegnetz wie im Original. Der Knoten der Zone ist eine Region (Typ 0).
 
 // Knoten der Zone (nav::NodeIndex, 0xffffffff ohne): Notiz "RZone" direkt (bei mehreren der nächste zu position),

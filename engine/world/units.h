@@ -24,7 +24,7 @@
 
 namespace restta::world {
 
-// ---------------------------------------------------------------- Einheiten
+// Einheiten
 
 inline constexpr float kCmToM = 0.01f;    // 0x55c31c
 inline constexpr int kStepsPerCell = 4;   // 1 << TERI+0x10 (Stufe 2 in allen Karten), 0x55c3b0 = 4.0
@@ -54,7 +54,7 @@ inline mat4 matrix_from_file(const float (&f)[16]) {
     return r;
 }
 
-// ---------------------------------------------------------------- Grundformen
+// Grundformen
 
 // Strahl p(t) = origin + t · dir. Ob dir normiert sein muss, sagt die jeweilige Abfrage.
 struct Ray {

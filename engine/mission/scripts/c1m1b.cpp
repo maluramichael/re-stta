@@ -55,7 +55,7 @@ bool in_pair(const int (&pair)[2], int v) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1, "C1M1B: Create" 0x57b954): Datenblock nullen (0x89 Dwords), Knoten LZ und RZone, Zustand 0,
 // Merker löschen, Symbole an den Klappzielen (0x4e99a0), Musik, Zahl der Klappziele über 0x135 an UNIMAN.
@@ -100,7 +100,7 @@ void C1m1bScript::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m1bScript::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -282,7 +282,7 @@ void C1m1bScript::on_frame(ScriptHost& host, double seconds) {
     step(host);
 }
 
-// ---------------------------------------------------------------- Zustände (0x4e9810)
+// Zustände (0x4e9810)
 
 void C1m1bScript::step(ScriptHost& host) {
     const C1m1bValues& v = c1m1b_values();

@@ -494,7 +494,7 @@ void AviParser::index_from_movi() {
     }
 }
 
-// ---------------------------------------------------------------- AviFile
+// AviFile
 
 Result<AviFile> AviFile::open(files::Stream stream) {
     if (!stream.is_open()) return Error{"AVI: Datei nicht offen"};

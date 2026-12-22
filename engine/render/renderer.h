@@ -94,13 +94,13 @@ public:
     bool ready() const;
     const GlApi& gl_api() const;  // gültig nach init
 
-    // ---------------------------------------------------------------- Anzeige
+    // Anzeige
     Display& display();
     const Display& display() const;
     // SPPD_Modify: logische Größe der Spielfläche (Front End 640x480, sonst Benutzermodus).
     bool set_logical_size(int width, int height);
 
-    // ---------------------------------------------------------------- Texturen
+    // Texturen
     void set_texture_resolver(TextureResolver fn);       // ohne Rückruf: jede Kennung zeichnet mit der Weißtextur
     void set_texture_alpha_query(TextureAlphaQuery fn);  // ohne: keine Textur hat Alpha
     // Hilfstextur des Renderers aus RGBA8-Pixeln (Zeilen von oben, w * h * 4 Byte), ohne Mipmaps, für Werkzeuge
@@ -109,7 +109,7 @@ public:
     GlTextureRef create_texture_rgba(int width, int height, std::span<const uint8_t> rgba);
     void destroy_texture(GlTextureRef texture);
 
-    // ---------------------------------------------------------------- Bild
+    // Bild
     // Beginn eines gezeichneten Bildes (nicht eines Ticks): Fenstergröße übernehmen, ganzes Fenster schwarz und
     // Tiefe 1.0 löschen, Viewport auf das Bildrechteck der Anzeige (display().viewport()), Ansicht auf ViewParams{}
     // zurück, Zähler auf 0. Was vom vorigen Bild noch gesammelt war, wird verworfen.
@@ -122,7 +122,7 @@ public:
     // SPPD_ClearScreen: innerhalb der logischen Fläche Farbe und/oder Tiefe 1.0 löschen.
     void clear(bool colour, bool depth, Argb colour_value);
 
-    // ---------------------------------------------------------------- Ansicht
+    // Ansicht
     // SPPD_SetRenderState mit dem ganzen Block: Ansicht für alle folgenden Zeichenaufrufe dieses Bildes. Die Kamera
     // ist schon interpoliert (ViewParams::view); Nebelfarbe und Drahtgitter gelten ab dem nächsten Flush.
     void set_view(const ViewParams& view);
@@ -131,7 +131,7 @@ public:
     void enable_pass(Pass pass, bool on);
     bool pass_enabled(Pass pass) const;
 
-    // ---------------------------------------------------------------- Zeichnen
+    // Zeichnen
     // Punkte im Sichtraum der aktuellen Ansicht (außer submit_screen_polygon). clip_mask: Bit i schneidet an
     // Ebene i der Ansicht (0 = nicht schneiden, kAllClipPlanes = alle). Rückgabe false: nichts gesammelt
     // (außerhalb eines Bildes, weniger als 3 Ecken, ganz weggeschnitten).
@@ -161,7 +161,7 @@ public:
     // zu löschen und ohne Gesammeltes zu verwerfen. Pflicht nach jedem fremden GL-Zeichnen innerhalb eines Bildes.
     void restore_gl_state();
 
-    // ---------------------------------------------------------------- Abschicken
+    // Abschicken
     void flush(bool include_hud);  // SPPD_Flush (true) bzw. SPPD_FlushNoHud (false): unsortierte Durchgänge
     void flush_alpha();            // SPPD_FlushAlpha: sortierter Durchgang
     void flush_hud();              // SPPD_FlushHUD: nur HUD

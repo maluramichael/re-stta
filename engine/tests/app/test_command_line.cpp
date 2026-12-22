@@ -386,7 +386,7 @@ TEST("app: Bildschirmfoto als PNG (--shot)") {
     CHECK(!fs.exists("restta_shot_61.png"));
 }
 
-// ---------------------------------------------------------------- Welle 6: --mission, --seed
+// Welle 6: --mission, --seed
 
 TEST("app: Startschalter --mission und --seed") {
     CommandLine a = parse({"--mission", "C1M1A", "--seed", "1", "--background"});

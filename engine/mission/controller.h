@@ -135,7 +135,7 @@ public:
     // Ausgabe von "objectives" (Zeilen "schlüssel: wert").
     std::vector<std::string> objectives_lines() const;
 
-    // ---------------------------------------------------------------- ScriptHost
+    // ScriptHost
     game::units::UnitList& units() override { return units_; }
     game::EventQueue& events() override { return events_; }
     MsvcRand& rng() override { return rng_; }

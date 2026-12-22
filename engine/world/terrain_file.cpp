@@ -24,7 +24,7 @@
 namespace restta::world {
 namespace {
 
-// ---------------------------------------------------------------- Rohsätze
+// Rohsätze
 
 struct RawTeri {
     char exporter_path[16];      // +0x00, ohne Bedeutung
@@ -105,7 +105,7 @@ struct RawFobiHeader {
 };
 static_assert(sizeof(RawFobiHeader) == kFobiHeaderSize);
 
-// ---------------------------------------------------------------- Lesen der Rohsätze (feldweise)
+// Lesen der Rohsätze (feldweise)
 
 void read_chars(BinaryReader& r, char* dst, size_t n) {
     for (size_t i = 0; i < n; ++i) dst[i] = static_cast<char>(r.u8());
@@ -202,7 +202,7 @@ RawFobiHeader read_fobi(BinaryReader& r) {
     return h;
 }
 
-// ---------------------------------------------------------------- Hilfen
+// Hilfen
 
 // char[n] bis zum ersten Nullbyte (wie strncpy_nullsafe_545400 mit Länge n).
 template <size_t N>
@@ -302,7 +302,7 @@ AxisLengths axis_lengths(const mat4& m) {
     return a;
 }
 
-// ---------------------------------------------------------------- Blöcke
+// Blöcke
 
 Status read_terrain(const data::PowFile& pow, TerrainFile& t, Diagnostics* diag) {
     // fn_545d60: erster TERR-Block mit TERI, darin TZFD und TSUR.
@@ -623,7 +623,7 @@ void read_features(const data::PowFile& pow, MapFile& map, Diagnostics* diag) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- dobjsample.dat
+// dobjsample.dat
 
 Result<PointSamples> parse_point_samples(std::span<const uint8_t> bytes, Diagnostics* diag) {
     // fscanf(f, " %d %d ", &w, &h) mit "rb" (0x5853cc, 0x560a74 in terrain_load_4efc80); w und h sind vorher 0.
@@ -671,7 +671,7 @@ std::vector<uint32_t> point_colours(const PointSamples& s, uint32_t points_x, ui
     return out;
 }
 
-// ---------------------------------------------------------------- Karte
+// Karte
 
 std::string map_path(std::string_view map, std::string_view file) {
     std::string p = "Export/Terrain/";
@@ -719,7 +719,7 @@ Result<MapFile> load_map_file(const files::FileSystem& fs, std::string_view map,
     return out;
 }
 
-// ---------------------------------------------------------------- Umwandlung
+// Umwandlung
 
 HeightfieldDesc heightfield_desc(const TerrainFile& t) {
     HeightfieldDesc d;

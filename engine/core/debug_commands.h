@@ -167,7 +167,7 @@ public:
     // Alle sichtbaren Befehle nach Namen sortiert.
     std::vector<Info> list() const;
 
-    // ---------------------------------------------------------------- Ziele "art:name" (Vorbereitung Welle 6)
+    // Ziele "art:name" (Vorbereitung Welle 6)
     // Pakete melden Arten von Klickzielen an, die click, drag und waitfor ui auflösen (z.B. "unit:Reid" oder "unit:12"
     // zur Bildschirmlage einer Einheit, "world:300,150" zu einem Punkt der Karte). Der Resolver bekommt den Teil nach
     // dem Doppelpunkt und liefert den Punkt in logischen Pixeln oder leer mit Grund in error (nicht im Bild,

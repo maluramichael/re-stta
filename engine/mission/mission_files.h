@@ -70,7 +70,6 @@
 
 namespace restta::mission {
 
-// ---------------------------------------------------------------------------------------------------------------
 // placement.txt
 
 // I-Zeile (Schreiber 0x4876c0: Einheiten, belegte Spieler, größte Einheitenkennung). Vom Leser nicht genutzt.
@@ -155,7 +154,6 @@ Result<Placement> load_placement(const files::FileSystem& fs, std::string_view m
                                  const game_data::UnitTypeLookup& types, Diagnostics* diag = nullptr,
                                  const ProjectileTest& is_projectile = {});
 
-// ---------------------------------------------------------------------------------------------------------------
 // Einheiten-Datendateien (PLParser)
 
 // Befehlsnummern der Schlüsseltabelle 0x56aef8 (Sprungtabelle 0x493514 in plparse_commands_493060).
@@ -237,7 +235,6 @@ struct UnitData {
 // plparser.long_line (Zeile über 0x100 Zeichen, der Rest gilt als nächste Zeile).
 Result<UnitData> parse_unit_data(std::string_view text, Diagnostics* diag = nullptr);
 
-// ---------------------------------------------------------------------------------------------------------------
 // Bug-Datendateien
 
 // Schlüssel der Tabelle 0x564658 in Tabellenreihenfolge ("//", "state", "group", "group_dist", "aggression",
@@ -276,7 +273,6 @@ inline constexpr bool bug_type_reads_bug_data(int type) {
     return type >= 13 && type <= 28;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Alles eines Einsatzes
 
 struct MissionDataFile {

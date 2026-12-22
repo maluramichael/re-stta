@@ -122,7 +122,7 @@ public:
     // Exit-Code des Programms: loop_code, wenn alle Level gelaufen sind, sonst der Code des Fehlers.
     int exit_code(int loop_code) const;
 
-    // ---------------------------------------------------------------- Abfragen
+    // Abfragen
     State state() const { return state_; }
     bool active() const { return !halted_ && state_ != State::Done && state_ != State::Failed; }
     size_t index() const { return index_; }  // 0-basiert, Level des laufenden bzw. nächsten Einsatzes

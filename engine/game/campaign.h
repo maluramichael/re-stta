@@ -125,7 +125,7 @@ struct CampaignTables {
     RecruitNameSource names;
 };
 
-// ---------------------------------------------------------------- Bausteine (je eine Funktion des Originals)
+// Bausteine (je eine Funktion des Originals)
 
 // Merker [UPGRADES] und UP des Zugs als PlatoonUpgrades (Zug +0x248, +0x158).
 units::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types);
@@ -184,7 +184,7 @@ int best_slot(const units::PlatoonSoldiers& soldiers, int first, int count);
 // ORIGINAL: Die Gruppe 36 (erste Reihe des Strike Teams) ruft 0x4b0830 mit Schalter 0 auf und bleibt unverändert.
 void swap_best(units::PlatoonSoldiers& soldiers);
 
-// ---------------------------------------------------------------- Ablauf
+// Ablauf
 
 // Ergebnis von debriefing_score_platoon_51f9b0.
 struct Debriefing {
@@ -217,7 +217,7 @@ game_data::PlatoonFile advance_campaign(const game_data::PlatoonFile& platoon, c
                                         std::string_view next_level, const CampaignTables& t, MsvcRand& rng,
                                         Diagnostics* diag = nullptr);
 
-// ---------------------------------------------------------------- Zählung der Nachbesprechung (seit Welle 8)
+// Zählung der Nachbesprechung (seit Welle 8)
 // Ablauf der Seite 2 (entry_2a_message_51e550 Art 8 ab 0x51e8b4, obj_mode_update_51f6e0,
 // find_next_differing_slot_51f840, advance_item_slot_51f8c0, obj_mode_init_51fd40; gezeichnet von
 // unit_stats_screen_draw_51f080). Felder der Seite:
@@ -325,7 +325,7 @@ private:
     int points_target_ = 0;
 };
 
-// ---------------------------------------------------------------- Aufrüstungen der Nachbesprechung (seit Welle 8)
+// Aufrüstungen der Nachbesprechung (seit Welle 8)
 // Seite Upgrades (rows_14_draw_51fdd0, Klick auf UG0 bis UG13 in 0x51e550 bei 0x51eb9a): Zeile i ist Eintrag i der
 // Tabelle 0x56d318 (units::upgrade_table). Farben und Sichtbarkeit des Knopfs:
 //   gesperrt (0xff646464, Knopf aus): schon im alten Zug freigeschaltet oder +0x300 == 0;
@@ -343,7 +343,7 @@ UpgradeRow upgrade_row(const game_data::PlatoonFile& before, const game_data::Pl
 bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
                     const units::LoadoutRules& rules = {});
 
-// ---------------------------------------------------------------- Pflichtausrüstung und Start (seit Welle 8)
+// Pflichtausrüstung und Start (seit Welle 8)
 // entry_limits_ok_529300 (0x14 der Kampagne schaltet LaunchTeam nur damit an; Debugschalter 0x58cd38 Eintrag 2 nicht
 // nachgebaut). Prüft den Zug gegen missions/<level>/interface.txt (game_data::InterfaceTable):
 //   1. jeder Typ mit [mandatory] (Eintrag +0xc): Zahl des Grundtyps e (entry_first_or_self_521a40) >= Eintrag(e)+0x10
@@ -370,7 +370,7 @@ int count_equipped(const units::PlatoonSoldiers& soldiers, units::TypeId t);
 LaunchCheck check_launch(const units::PlatoonSoldiers& soldiers, const game_data::InterfaceTable& it,
                          const units::AttrTable& attr, int max_units, int max_leaders);
 
-// ---------------------------------------------------------------- Ausrüstungsbildschirm (seit Welle 8)
+// Ausrüstungsbildschirm (seit Welle 8)
 // Listen der Seite 0x2e (unit_hires_view_setup_523f00):
 //   Waffen (collect_matching_records_9_523ba0): Typen mit (Flags & 9) == 9 in Typreihenfolge, row_check_4b1050 == 0,
 //     nicht [excluded] (Eintrag +0x14), Aufrüstungen nur in der gültigen Fassung (entry_56d318_matches_4b17e0); für
@@ -408,7 +408,7 @@ bool equip_tech(units::Soldier& s, int platoon_slot, const units::PlatoonSoldier
 void default_weapons(units::Soldier& s, const units::PlatoonUpgrades& up, const units::LoadoutContext& ctx);
 void default_tech(units::Soldier& s, const units::PlatoonUpgrades& up, const units::LoadoutContext& ctx);
 
-// ---------------------------------------------------------------- Zusammenstellen des Strike Teams (seit Welle 9)
+// Zusammenstellen des Strike Teams (seit Welle 9)
 // Platoon Setup: Ziehen zwischen Reserve (Plätze 0..35, 0x2c) und Strike Team (36..56, 0x2b), die Pfeile der
 // Truppführerplätze und AutoSelect (Knopf 0x33). Alle drei ändern nur die 57 Plätze; danach sortiert die Kampagne die
 // Gruppen (Nachricht 0x14 mit 0 ruft slots_swap_best_count6_all_4b0850, also swap_best).

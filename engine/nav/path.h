@@ -133,7 +133,7 @@ private:
 // Eine Suche mit frischem Zustand.
 PathResult find_path(const NavMesh& mesh, const PathQuery& q);
 
-// ---------------------------------------------------------------- Portale
+// Portale
 
 // Nächster Punkt auf dem Portal der Region von region_node zur Region von next_node, an beiden Enden um shrink gekürzt
 // (Portale kürzer als 2 * shrink und gesperrte Portale zählen nicht), wie edge_nearest_point_4885b0. Ergebnis mit
@@ -156,7 +156,7 @@ bool segments_intersect(vec3 a, vec3 b, vec3 c, vec3 d);
 // oder ein gesperrtes Portal trifft oder from außerhalb des Netzes liegt; sonst die Region am Ende.
 std::optional<RegionIndex> trace_segment(const NavMesh& mesh, vec3 from, vec3 to);
 
-// ---------------------------------------------------------------- Route
+// Route
 
 struct Route {
     std::vector<NodeIndex> nodes;  // Regionen (Saatknoten) vom Start bis zum Ziel, wie die Liste route +0x18

@@ -107,7 +107,7 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-// ---------------------------------------------------------------- Farben (unabhängig, double)
+// Farben (unabhängig, double)
 
 int ch(Argb c, int i) {
     switch (i) {
@@ -144,7 +144,7 @@ Argb terrain(Argb big, Argb ambient, Argb surface, Argb fog, double f) {
     return mul(fogged(mul(big, ambient), fog, f), fogged(surface, fog, f));
 }
 
-// ---------------------------------------------------------------- Prüfungen
+// Prüfungen
 
 struct Checker {
     int ok = 0;
@@ -193,7 +193,7 @@ struct Checker {
     }
 };
 
-// ---------------------------------------------------------------- Stapel
+// Stapel
 
 uint16_t corner(int m, int n) {
     return static_cast<uint16_t>(m * 5 + n);
@@ -284,7 +284,7 @@ TerrainBatch make_batch() {
     return b;
 }
 
-// ---------------------------------------------------------------- Ansicht (Konvention world/camera.h)
+// Ansicht (Konvention world/camera.h)
 
 const float kFocal = static_cast<float>(320.0 / std::tan(20.0 * kPi / 180.0));  // waagerecht 40 Grad
 

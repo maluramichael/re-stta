@@ -45,7 +45,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m4_table.cpp)
+// Tabellen der Exe (c3m4_table.cpp)
 
 enum C3m4Dialogue : int { kC3m4Ss1 = 0, kC3m4Ss2, kC3m4Ss3, kC3m4Ss4, kC3m4Ss5 };
 inline constexpr int kC3m4DialogueCount = 5;
@@ -85,7 +85,7 @@ inline constexpr std::string_view kC3m4NodeSs3 = "SS3";        // 0x56dd80
 inline constexpr std::string_view kC3m4NodeSs5 = "SS5";        // 0x56fc4c (Symbol)
 inline constexpr std::string_view kC3m4NodeBattle = "Battle";  // 0x578bac
 
-// ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
+// Marken (ScriptSignal, ausgehend)
 
 // Eines der höchstens drei Löcher mit Datei-id 5 (c3m4_consort_bug_holes_4dfc30), zufällig gewählt, erzeugt einen
 // Consort (0x341 mit Typ 0x12, c3m4_send_341_random_consort_4dfcd0). Kein BugholeControl: das ginge an alle drei.

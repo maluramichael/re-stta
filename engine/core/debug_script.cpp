@@ -78,7 +78,7 @@ uint32_t add_waitcmd(Registry& registry) {
                         });
 }
 
-// ---------------------------------------------------------------- Script
+// Script
 
 void Script::add(int number, std::string_view text) {
     Line l;

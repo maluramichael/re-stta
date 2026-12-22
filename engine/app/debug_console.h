@@ -50,7 +50,7 @@
 
 namespace restta::app {
 
-// ---------------------------------------------------------------- Klickziele (seit Welle 6, w6-zusammenbau)
+// Klickziele (seit Welle 6, w6-zusammenbau)
 
 // Ergebnis der Auflösung eines Klickziels "art:name" (debug::Registry::add_target) für click, drag und waitfor ui.
 struct TargetPoint {
@@ -122,7 +122,7 @@ public:
     bool open();
     debug::Registry& registry() { return registry_; }
 
-    // ---------------------------------------------------------------- Zeichenschicht
+    // Zeichenschicht
     // Beobachter für ui::FontSet::set_observer.
     void record_text(const ui::DrawnText& text);
     // Texte des zuletzt abgeschlossenen Bildes.
@@ -130,7 +130,7 @@ public:
     // Kommt needle (UTF-8, ohne Groß-/Kleinschreibung) in einem Text des letzten Bildes vor?
     bool text_visible(std::string_view needle) const;
 
-    // ---------------------------------------------------------------- Log
+    // Log
     // Kommt needle seit dem Start in einer Logzeile vor (ohne die eigenen Zeilen "dbg| ")? Threadsicher. Je needle wird
     // jede Zeile nur einmal durchsucht (waitfor log fragt im Speed-Modus nach jedem Tick).
     bool log_contains(std::string_view needle) const;
@@ -144,11 +144,11 @@ public:
     void schedule(const platform::Event& e, uint64_t after_tick);
     uint64_t ticks() const { return hooks_.ticks ? hooks_.ticks() : 0; }
 
-    // ---------------------------------------------------------------- Oberfläche
+    // Oberfläche
     void add_layer_source(LayerSource source) { layer_sources_.push_back(std::move(source)); }
     std::vector<ui::DebugLayer> layers() const;
 
-    // ---------------------------------------------------------------- Ablauf
+    // Ablauf
     // Je gezeichnetem Bild (nach end_frame, vor swap).
     void after_frame(uint64_t frame);
     // Seit der Vorbereitung von Welle 9 (Speed-Modus, 13.41, Umsetzung w9-zeitraffer): im Speed-Modus ruft die Schleife

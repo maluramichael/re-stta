@@ -20,7 +20,7 @@ using namespace restta::render;
 
 namespace {
 
-// ---------------------------------------------------------------- PDO aus Bytes
+// PDO aus Bytes
 
 struct VertexSpec {
     vec3 pos;
@@ -236,7 +236,7 @@ bool near_vec(vec3 a, vec3 b, float eps = 1e-4f) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Ruhelage
+// Ruhelage
 
 TEST("render: quat_to_mat4 wie quat_to_matrix4_53cb90") {
     // Erwartung aus der nachgerechneten x87-Folge von 0x53cb90 (Speicher, spaltenweise gelesen).
@@ -291,7 +291,7 @@ TEST("render: Ruhelage Vorordnung und letzter Abschnitt") {
     CHECK(near_vec(transform_point(rest_pose(scaled)[2], {0, 0, 0}), {1, 3, 0}));
 }
 
-// ---------------------------------------------------------------- Zeichnen
+// Zeichnen
 
 TEST("render: mesh Würfel mit Rückseiten verworfen") {
     const assets::PdoModel m = cube_model();

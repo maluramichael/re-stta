@@ -299,7 +299,7 @@ input::CameraPose GameCamera::start_pose(vec2 target_xy) const {
     return pose;
 }
 
-// ---------------------------------------------------------------- Kameragruppen (Paket w6-einsatzeinheiten)
+// Kameragruppen (Paket w6-einsatzeinheiten)
 //
 // Belege (Nachbau src/re/game/text_47.cpp, text_w24_6.cpp):
 // - Takt der Verwaltung (fn_47aba0 Nachricht 8, collect_cluster_dispatch_47ab10): ohne Schalter 0x1 bzw. 0x20

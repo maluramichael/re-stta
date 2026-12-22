@@ -77,7 +77,7 @@ public:
     // setzte ihn niemand, darum zeigte die Nachbesprechung nach dem Training den Kampagnenzug (12/12).
     bool exchange_campaign_fresh_start(bool value);
 
-    // ---------------------------------------------------------------- game::FlowHost
+    // game::FlowHost
     // Front End: logische Fläche 640x480 (game_init 0x401e70, SPPD_Modify mit Flags 0x83).
     bool set_display_front_end() override;
     // Spiel: Benutzerauflösung aus den Einstellungen (change_resolution_640x480_402e80, Flags 0x40). Die Logzeile

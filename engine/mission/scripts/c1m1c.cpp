@@ -64,7 +64,7 @@ bool in_range(int v, int first, int last) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1, "C1M1C: Create" 0x57be38): Datenblock nullen (0xda Dwords), Knoten Start, LZ, RZone, 18
 // Verliererplätze ("loser1" bis "loser9", dahinter je 7 m in y), Zieltext 0x279, Reid, Rückholzone am Knoten RZone,
@@ -132,7 +132,7 @@ void C1m1cScript::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
     const C1m1cValues& v = c1m1c_values();
@@ -355,7 +355,7 @@ void C1m1cScript::on_frame(ScriptHost& host, double seconds) {
     update(host);
 }
 
-// ---------------------------------------------------------------- Zustände (0x4ea5d0)
+// Zustände (0x4ea5d0)
 
 void C1m1cScript::update(ScriptHost& host) {
     const C1m1cValues& v = c1m1c_values();

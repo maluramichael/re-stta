@@ -42,7 +42,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m6_table.cpp)
+// Tabellen der Exe (c1m6_table.cpp)
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x579ed8 (7 Einträge zu 24 Byte). Das Original hat für C1M6 keine Dialognamen in den
 // Logzeilen; number ist eine eigene Nummer (Platz + 1), der Name für ScriptHost::play_dialogue "C1M6_Dialogue_<n>".
@@ -127,7 +127,7 @@ inline constexpr int kC1m6OwenType = 213;
 inline constexpr int32_t kC1m6UnitAtHoleType = 0x19;  // ST_UNIT_TYPE_BUG_TANKER (fn_43c3a0)
 inline constexpr int32_t kC1m6UnitAtHoleId = 4;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text, ausgehend)
+// Marken für ScriptSignal (Text, ausgehend)
 
 // Festungsmauern (Typ 0x41, Mensch): a = 1 Flags 0x600000 setzen (flag_list_entries_41_4e3d70), 0 löschen (Create).
 inline constexpr std::string_view kSignalC1m6Fortwalls = "c1m6_fortwalls";
@@ -154,7 +154,7 @@ inline constexpr int32_t kC1m6OwenMessageValue = 0x28;
 // nach sound_stream_close_all_4f5230).
 inline constexpr std::string_view kSignalC1m6Sound = "c1m6_sound";
 
-// ---------------------------------------------------------------- Bits des Datenblocks (+0x0c)
+// Bits des Datenblocks (+0x0c)
 
 enum C1m6Bit : uint32_t {
     kC1m6BitDropDone = 0x1,     // 0x940 nach dem Ende von sDROP

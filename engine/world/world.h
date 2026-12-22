@@ -80,7 +80,7 @@ public:
     const Heightfield& heightfield() const;
     const SphereTree& instance_tree() const;
 
-    // ---------------------------------------------------------------- Abfragen (welt-terrain.md 3.7)
+    // Abfragen (welt-terrain.md 3.7)
     // Bodenhöhe an (x, y): größere von Gitterhöhe und Treffer eines Strahls von z = 600 nach unten (Länge 1000) gegen
     // Kartenobjekte ohne kInstanceNoRayTest (ground_height_max_5061e0); leer außerhalb der Karte.
     std::optional<float> ground_height(float x, float y) const;
@@ -95,7 +95,7 @@ public:
     std::optional<WorldHit> raycast(const Ray& ray, float max_t, uint32_t class_mask = kClassRayTest,
                                     int32_t skip_instance = -1) const;
 
-    // ---------------------------------------------------------------- Instanzen
+    // Instanzen
     uint32_t instance_flags(uint32_t instance) const;
     void set_instance_flags(uint32_t instance, uint32_t set, uint32_t clear);
     // Mitte der Hüllkugeln aller Instanzen außer dem Himmel (Startpose der Kamera, Entscheidung 13.9); Mitte der
@@ -107,7 +107,7 @@ public:
     // allein liegt in c1m1a nur freier Hallenboden im Bild.
     std::optional<vec3> nearest_object(vec2 xy, float max_radius) const;
 
-    // ---------------------------------------------------------------- Zeichnen
+    // Zeichnen
     // Kartenobjekte (Instanzbaum gegen view.frustum, Instanzen mit kInstanceHidden übergangen, Detailstufe nach
     // Entfernung, Eckpunktfarben der Instanz, Materialtexturen) und Himmel, Punkte mit view.world_to_view in den
     // Sichtraum gerechnet, über sink.submit_polygon. Ruft weder set_view noch flush: Die Szene setzt vorher die Ansicht

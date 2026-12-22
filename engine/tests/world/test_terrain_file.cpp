@@ -24,7 +24,7 @@ using namespace restta::world;
 
 namespace {
 
-// ---------------------------------------------------------------- Schreiber
+// Schreiber
 
 struct W {
     std::vector<uint8_t> b;
@@ -89,7 +89,7 @@ std::vector<uint8_t> build_pow(const std::vector<SynBlock>& blocks) {
     return b;
 }
 
-// ---------------------------------------------------------------- Einträge
+// Einträge
 
 constexpr uint32_t kCellsX = 2, kCellsY = 1, kPointsX = 9, kPointsY = 5;
 

@@ -143,7 +143,7 @@ public:
     int device_rate() const { return device_rate_; }
     int device_channels() const { return device_channels_; }
 
-    // ---------------- Spielthread
+    // Spielthread
     // Startet eine Stimme. Freier Platz zuerst (kleinster Index); sonst wird die Stimme mit der kleinsten Priorität
     // geraubt, wenn diese nicht größer als die neue ist, bei Gleichstand die älteste. Annahme nach FMOD-3-Doku
     // (FSOUND_FREE, ton-video.md 3.4), das Verhalten bei Gleichstand ist nicht gemessen (offene Frage 7.4).
@@ -173,7 +173,7 @@ public:
     // Returns the video bus counters and resets them.
     MixedVideo take_mixed_video() { return {video_frames_.exchange(0), video_peak_.exchange(0)}; }
 
-    // ---------------- Ton-Thread
+    // Ton-Thread
     // Übernimmt alle anstehenden Befehle, mischt frames Frames (device_channels() verschränkt) nach out.
     // Gleiche Befehlsfolge und gleiche render-Aufrufe ergeben bitgleich dieselben Samples.
     void render(int16_t* out, int frames);

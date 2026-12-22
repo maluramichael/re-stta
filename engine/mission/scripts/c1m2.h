@@ -85,7 +85,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m2_table.cpp)
+// Tabellen der Exe (c1m2_table.cpp)
 
 // Sprechkopf-Dialoge: STTH_DEF ab 0x56dcd0, vier Einträge zu 24 Byte. C1M2 benennt sie nirgends; die Nummer ist die
 // Reihenfolge in der Exe, der Name eigener Wahl ("C1M2_Dialogue_<Auslöser>").
@@ -197,7 +197,7 @@ inline constexpr int32_t kC1m2MessageShowAsthetic = 0x93a;   // ssc1m2ss2_on_mes
 inline constexpr int32_t kC1m2MessageDropshipLeave = 0x92c;  // Landungsschiff, solange DropShip läuft: Instanz 0xf4
                                                              // (SSDropShipLeave) setzt das Strike-Team ab
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text), 13.27 d
+// Marken für ScriptSignal (Text), 13.27 d
 
 // Ausgehend (das Skript sendet; ohne eigene Art in game/events.h):
 // Den Modus der Wanzenlöcher (computer_state3_send_353_4b2d30) schickt das Skript mit mission::kSignalBugholeMode

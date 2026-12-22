@@ -90,7 +90,7 @@ void count_type(std::vector<UnitTypeCount>& list, TypeId type, std::optional<NoM
 
 }  // namespace
 
-// ---------------------------------------------------------------- freie Funktionen
+// freie Funktionen
 
 std::span<const LevelSceneLight> level_scene_lights() {
     return kSceneLights;
@@ -122,7 +122,7 @@ uint32_t unit_lod_level(float distance_sq, size_t levels) {
     return level < max_level ? level : max_level;
 }
 
-// ---------------------------------------------------------------- Zustand je Einheit
+// Zustand je Einheit
 
 struct UnitDrawer::Entry {
     UnitId id = kNoUnit;

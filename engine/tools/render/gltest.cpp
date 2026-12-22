@@ -58,7 +58,7 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-// ---------------------------------------------------------------- Geometrie
+// Geometrie
 
 struct Mesh {
     std::vector<ScreenVertex> v;
@@ -93,7 +93,7 @@ Mesh rect(float x0, float y0, float x1, float y1, float depth, Argb c, uint8_t f
     return m;
 }
 
-// ---------------------------------------------------------------- Erwartete Farben
+// Erwartete Farben
 
 float factor(BlendFactor f, int ch, const float s[4], const float d[4]) {
     switch (f) {
@@ -133,7 +133,7 @@ Argb blend(const BlendState& st, Argb src, Argb dst) {
     return argb(out[3], out[0], out[1], out[2]);
 }
 
-// ---------------------------------------------------------------- Prüfungen
+// Prüfungen
 
 struct Checker {
     int ok = 0;

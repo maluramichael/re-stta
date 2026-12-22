@@ -136,7 +136,7 @@ class ScriptHost {
 public:
     virtual ~ScriptHost() = default;
 
-    // ---------------------------------------------------------------- Zustand
+    // Zustand
     virtual game::units::UnitList& units() = 0;
     virtual game::EventQueue& events() = 0;
     virtual MsvcRand& rng() = 0;  // eine Instanz je Einsatz (architektur.md 6)
@@ -146,14 +146,14 @@ public:
     virtual world::World* world() = 0;  // nullptr ohne Karte (Tests)
     virtual uint64_t tick() const = 0;  // laufender Tick
 
-    // ---------------------------------------------------------------- Einheiten
+    // Einheiten
     // Neue Einheit (Werte aus dem Typkatalog, Ausrüstung, Modell); kNoUnit bei Fehler (Logzeile).
     virtual game::units::UnitId spawn(const SpawnRequest& req) = 0;
     virtual bool remove(game::units::UnitId id) = 0;
     // Lage eines Knotens des Wegnetzes mit dieser Notiz ("SS1", "RZone"; foreach_result_488110); leer ohne.
     virtual std::optional<vec3> node_position(std::string_view note) const = 0;
 
-    // ---------------------------------------------------------------- Oberfläche, Ton, Kamera
+    // Oberfläche, Ton, Kamera
     // Zieltext in der HUD-Zeile (send_72b_4add70 mit locale_get_string_offset(0x261, n)); -1 löscht.
     virtual void show_objective(int locale_line) = 0;
     // Sprechkopf mit Sprache und Untertitel; Ende kommt als GameEvent DialogueFinished mit a = number.
@@ -169,7 +169,7 @@ public:
     virtual void camera_hold(vec3 target, vec3 eye) { camera_move(target, eye, target, eye, 0.0f); }
     virtual void set_hud_enabled(uint32_t buttons) = 0;
 
-    // ---------------------------------------------------------------- Ablauf
+    // Ablauf
     // Logzeile wie das Original ("C1M1A: Begin mission"), ohne Zeilenumbruch.
     virtual void log(std::string_view line) = 0;
     // Einsatz beenden (0x924 an den Einsatz): MissionScene::outcome liefert danach diesen Ausgang.

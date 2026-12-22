@@ -79,7 +79,7 @@ int64_t missing_speech_ticks(int tick_rate) {
     return static_cast<int64_t>(kMissingSpeechSeconds * tick_rate + 0.5);
 }
 
-// ---------------------------------------------------------------- Voice
+// Voice
 
 Voice::Voice(SpeechOutput& output, int tick_rate) : out_(output), tick_rate_(tick_rate > 0 ? tick_rate : kTickRate) {}
 
@@ -201,7 +201,7 @@ int64_t Voice::remaining_ticks() const {
     return total;
 }
 
-// ---------------------------------------------------------------- SoundSystemSpeech
+// SoundSystemSpeech
 
 SoundSystemSpeech::SoundSystemSpeech(SoundSystem& sound, const files::FileSystem& fs, std::string language_ext,
                                      const SoundDefTable* defs)

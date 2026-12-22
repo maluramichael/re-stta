@@ -11,7 +11,7 @@
 
 using namespace restta;
 
-// ---------------------------------------------------------------- Binär
+// Binär
 
 TEST("binary: little endian feldweise") {
     const uint8_t d[] = {0x01, 0x34, 0x12, 0x78, 0x56, 0x34, 0x12, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x80, 0x3F};
@@ -68,7 +68,7 @@ TEST("binary: Zeichenketten und Teilbereiche") {
     CHECK_EQ(load_le16(buf), 0xC3D4);
 }
 
-// ---------------------------------------------------------------- Text
+// Text
 
 TEST("text: Zeilen mit \\r\\n, \\n und \\r") {
     text::LineReader r("a\r\nb\nc\rd\r\n\r\ne");
@@ -176,7 +176,7 @@ TEST("log: Senke und Stufen") {
     CHECK_EQ(seen.last, std::string("Wert 42"));
 }
 
-// ---------------------------------------------------------------- mit Spieldateien (RESTTA_DATA)
+// mit Spieldateien (RESTTA_DATA)
 
 // units/st_promote.txt: 8 Zeilen à 7 Zahlen (promote_table_load 0x4aff40, docs/formate.md).
 TEST("data: units/st_promote.txt") {

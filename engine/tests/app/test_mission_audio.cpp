@@ -386,7 +386,7 @@ TEST("app: MissionAudio Dialoge von C1M1A (Daten)") {
     snd.shutdown();
 }
 
-// ------------------------------------------------------------------------------------------------ w7-hud-ton: Regeln
+// w7-hud-ton: Regeln
 
 namespace {
 

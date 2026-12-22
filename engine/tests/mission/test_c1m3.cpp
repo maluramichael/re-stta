@@ -655,7 +655,7 @@ TEST("mission: C1M3 Pfade der SequenceStart und Notizen der RetrievalZone eines 
         if (mesh.find_by_note(e.text) == nav::kNoIndex) test::fail(__FILE__, __LINE__, "Knoten fehlt: " + e.text);
 }
 
-// ---------------------------------------------------------------- Daten
+// Daten
 
 TEST("mission: C1M3 Tabellen und Logmarken gegen die Exe") {
     const std::string dir = test::data_dir();

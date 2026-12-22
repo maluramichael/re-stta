@@ -148,7 +148,7 @@ public:
     // MaxFps).
     LoopConfig loop_config() const;
 
-    // ---------------------------------------------------------------- Einhänger für die Integration
+    // Einhänger für die Integration
     // Klasse beim Kern eintragen, bevor die Wurzel angelegt wird (z.B. ui::frontend::register_front_end_class).
     void add_class_registrar(ClassRegistrar registrar) { registrars_.push_back(std::move(registrar)); }
     // Empfänger der Eingabe-Phase; leer = das Front End (front_end().deliver_input).
@@ -159,7 +159,7 @@ public:
     void set_own_cursor(bool on);
     bool own_cursor() const { return own_cursor_; }
 
-    // ---------------------------------------------------------------- Zustand und Dienste
+    // Zustand und Dienste
     const CommandLine& command_line() const { return command_line_; }
     const std::string& game_dir() const { return game_dir_; }
     bool has_game_data() const { return has_game_data_; }

@@ -81,7 +81,7 @@ Argb square_fog_colour(Argb fog);
 // Nebelfarbe, wie sie für diesen Zustand ans Gerät geht.
 Argb effective_fog_colour(const BlendState& s, Argb fog);
 
-// ---------------------------------------------------------------- Rechnungen des GL-Teils ohne GL
+// Rechnungen des GL-Teils ohne GL
 
 // Rechteck in Fensterpixeln, y von unten wie glViewport/glScissor.
 struct ViewportRect {

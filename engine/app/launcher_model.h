@@ -83,7 +83,7 @@ std::string_view launcher_tab_name(config::LauncherTab tab);
 // Name ohne Groß-/Kleinschreibung oder Nummer "0" bis "3".
 std::optional<config::LauncherTab> launcher_tab_from_name(std::string_view name);
 
-// ---------------------------------------------------------------- Schalter des Launchers selbst (Handbuch 11, 18)
+// Schalter des Launchers selbst (Handbuch 11, 18)
 
 struct LauncherOptions {
     bool background = false;                    // -background: Fenster hinten ohne Fokus; auch durch -shot und -quit
@@ -100,7 +100,7 @@ struct LauncherOptions {
 // Argumente ohne Programmnamen.
 LauncherOptions parse_launcher_arguments(std::span<const std::string> args);
 
-// ---------------------------------------------------------------- restta.ini
+// restta.ini
 
 // Wo der Launcher liest und schreibt: dieselbe Wahl wie die Engine (config::choose_settings_location). Im
 // Hintergrundmodus ohne --settings nirgends (Handbuch 18, app/background.h): nullopt.

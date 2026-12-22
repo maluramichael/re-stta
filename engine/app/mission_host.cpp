@@ -12,7 +12,7 @@
 
 namespace restta::app {
 
-// ---------------------------------------------------------------- EngineMissionHost
+// EngineMissionHost
 
 EngineMissionHost::EngineMissionHost(const EngineFrontEndHost& front_end) : front_end_(front_end) {}
 
@@ -238,7 +238,7 @@ void EngineMissionHost::deliver_input(const input::InputFrame& in, const FrameTi
     compact();
 }
 
-// ---------------------------------------------------------------- Ergebnis des Einsatzes (Welle 7)
+// Ergebnis des Einsatzes (Welle 7)
 
 void EngineMissionHost::store_result(mission::MissionResult result) {
     last_result_ = std::move(result);
@@ -333,7 +333,7 @@ void EngineMissionHost::compact() {
                    entries_.end());
 }
 
-// ---------------------------------------------------------------- Zug des Einsatzes
+// Zug des Einsatzes
 
 int mission_platoon_slot(bool training) {
     return training ? game_data::kSlotTraining : game_data::kSlotInPlay;
@@ -372,7 +372,7 @@ Result<MissionPlatoon> mission_platoon_from_bytes(std::span<const uint8_t> bytes
     return m;
 }
 
-// ---------------------------------------------------------------- Zeichenebenen
+// Zeichenebenen
 
 std::vector<uint32_t> add_draw_layers(const std::function<uint32_t(DrawFn)>& add, const DrawLayers& layers) {
     std::vector<uint32_t> handles;
@@ -384,7 +384,7 @@ std::vector<uint32_t> add_draw_layers(const std::function<uint32_t(DrawFn)>& add
     return handles;
 }
 
-// ---------------------------------------------------------------- LoadingLayer
+// LoadingLayer
 
 LoadingLayer::LoadingLayer(const files::FileSystem& fs, ui::TextureLookup textures)
     : fs_(fs), textures_(std::move(textures)) {}
@@ -432,7 +432,7 @@ void LoadingLayer::draw(ui::Canvas& canvas, int logical_width, int logical_heigh
     screen_->draw(scaled);
 }
 
-// ---------------------------------------------------------------- ScaledCanvas
+// ScaledCanvas
 
 void ScaledCanvas::quad(ui::TextureId texture, const ui::RectF& dst, const ui::RectF& uv, ui::Argb colour) {
     target_.quad(texture, scaled(dst), uv, colour);

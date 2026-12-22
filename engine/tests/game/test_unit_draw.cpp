@@ -45,7 +45,7 @@ namespace anim = restta::game::anim;
 
 namespace {
 
-// ---------------------------------------------------------------- erfundene Modelle
+// erfundene Modelle
 
 struct PdoWriter {
     std::vector<uint8_t> b;
@@ -335,7 +335,7 @@ constexpr TypeId kTypeLightRifle = 167;  // ST_UNIT_TYPE_WEAPON_LIGHTRIFLE_0
 
 }  // namespace
 
-// ---------------------------------------------------------------- Exe-Tabellen
+// Exe-Tabellen
 
 TEST("game: unit_anim Namensliste der Soldaten 0x561884 gleich der Exe") {
     const auto names = soldier_anim_names();
@@ -412,7 +412,7 @@ TEST("game: unit_anim Konstanten des Tempos gleich der Exe") {
     CHECK_NEAR(exe.f32(0x55c9e0) * std::tan(world::kMissionHfov * 0.5f), 1.0f, 1e-6);
 }
 
-// ---------------------------------------------------------------- Regeln
+// Regeln
 
 TEST("game: unit_anim Soldat nach 0x4213a0 mit Ersatz nach 0x423010") {
     AnimChoice c = soldier_anim(UnitAnim::Idle, Behaviour::Normal, 0, 0.0f);
@@ -626,7 +626,7 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
     CHECK(fs.exists(model_file_path(bug_anim_table(147)->model)));
 }
 
-// ---------------------------------------------------------------- Zeichnen
+// Zeichnen
 
 TEST("game: unit_draw Lage, Richtung und Detailstufe") {
     // 0x420980: Drehung um yaw + pi/2, das Modell blickt in seinem Raum nach -y.
@@ -920,7 +920,7 @@ TEST("game: unit_draw Debug-Befehl unitdraw") {
     CHECK(!o3.lines().empty() && o3.lines()[0] == "einheiten: 2");
 }
 
-// ---------------------------------------------------------------- Strukturen (w7-strukturen)
+// Strukturen (w7-strukturen)
 
 namespace {
 
@@ -1409,7 +1409,7 @@ TEST("game: unit_draw Typen ohne eigenes Modell zählen getrennt, Debug nennt Ty
     CHECK(debug::contains_nocase(all, "licht: karte versatz=-28,-34,-129 lichter=0"));
 }
 
-// ---------------------------------------------------------------- Alle Typen der 25 Einsätze (mit Daten)
+// Alle Typen der 25 Einsätze (mit Daten)
 
 namespace {
 

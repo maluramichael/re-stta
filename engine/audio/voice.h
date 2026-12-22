@@ -115,7 +115,7 @@ public:
     void tick();
     const std::vector<VoiceEnd>& finished() const { return finished_; }
 
-    // ---------------------------------------------------------------- Zustand für HUD und Debug
+    // Zustand für HUD und Debug
     bool active() const { return active_; }
     int number() const { return number_; }
     const std::string& name() const { return name_; }

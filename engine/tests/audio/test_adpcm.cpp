@@ -50,7 +50,7 @@ int decode(const std::vector<uint8_t>& block, int channels, int16_t* out, int ma
                                static_cast<int>(adpcm::kStandardCoefs.size()), out, max_frames);
 }
 
-// ---------------------------------------------------------------- eigener Kodierer (nur für den Rundlauf)
+// eigener Kodierer (nur für den Rundlauf)
 
 constexpr int kAdapt[16] = {230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230};
 
@@ -107,7 +107,7 @@ std::vector<int16_t> sine(int frames, int channels, double period, double amp) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- von Hand nachgerechnet
+// von Hand nachgerechnet
 
 TEST("audio: ADPCM Mono-Block von Hand nachgerechnet") {
     // Prädiktor 0 (256, 0): Vorhersage = Sample 1. Delta 16, Sample 1 = 100, Sample 2 = 50.
@@ -236,7 +236,7 @@ TEST("audio: ADPCM Rundlauf mit eigenem Kodierer") {
     }
 }
 
-// ---------------------------------------------------------------- Gegenprobe ACM (nur Windows)
+// Gegenprobe ACM (nur Windows)
 
 #ifdef _WIN32
 namespace {

@@ -63,7 +63,7 @@ float biased_depth(float depth, BlendMode mode);
 // Abschneiden über std::trunc (das Original nimmt das untere Dword von __ftol; gleich für |x| < 2^31).
 ScreenVertex screen_vertex(const ProjectionTerms& t, vec3 pixel_pos);
 
-// ---------------------------------------------------------------- ganze Vertices der Polygonarten
+// ganze Vertices der Polygonarten
 
 // SPPD_RenderFVFPolygon / ...Alpha (polygon_vertex): Farbe und UV übernommen, Nebel aus der Tiefe oder ohne Nebel
 // (Bit 31 der Eckenzahl).

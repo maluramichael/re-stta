@@ -104,7 +104,7 @@ void CampaignScreen::select_lieutenant() {
     selected_slot_ = u::preset_leader_slot(u::soldiers_from_platoon(*ctx_.campaign.platoon, t.types));
 }
 
-// ================================================================ Plätze (0x2b, 0x2c)
+// Plätze (0x2b, 0x2c)
 
 CampaignScreen::StrikeSlot CampaignScreen::apply_slot(Button* b, const game_data::SavedUnit* unit, bool base_icon) {
     StrikeSlot s;
@@ -279,7 +279,7 @@ void CampaignScreen::draw_roster(Canvas& canvas) const {
     draw_slot_marks(canvas, roster_, kRosterSlot1, 0, roster_slots_);
 }
 
-// ---------------------------------------------------------------- Bedienung
+// Bedienung
 
 void CampaignScreen::on_press(int id) {
     // 0x824 (Ziehen beginnt): den Soldaten wählen (Nachricht 0x15) und merken.
@@ -332,7 +332,7 @@ void CampaignScreen::select_slot(int platoon_slot) {
     selected_slot_ = platoon_slot;
 }
 
-// ================================================================ Soldatenblatt 0x2d
+// Soldatenblatt 0x2d
 
 void CampaignScreen::draw_description(Canvas& canvas) const {
     // panel_draw_title_428_524da0 mit unit_stats_compare_draw_524e90; Lagen aus der Tabelle 0x58b4c0 (Bildkennungen
@@ -425,7 +425,7 @@ void CampaignScreen::update_medal_buttons() {
     set_enabled(page_frame_, kMedalRight, hits > 3);
 }
 
-// ================================================================ Start
+// Start
 
 void CampaignScreen::load_interface() {
     // mission_interface_file_read_52b5d0 (Übersicht und Kampagne lesen interface.txt des Levels).
@@ -485,7 +485,7 @@ void CampaignScreen::draw_required(Canvas& canvas) const {
         draw_text(canvas, ctx_.line(kLineNoRequired), x, y, FontId::TextBlocks, TextAlign::Left, kTextColour, true);
 }
 
-// ================================================================ Ausrüstung 0x2e
+// Ausrüstung 0x2e
 
 void CampaignScreen::open_equipment() {
     // Teilrahmen am Ursprung von UnitEquip (rect_update_all_405600 bei 0x5222ef).

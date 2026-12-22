@@ -334,7 +334,7 @@ game_data::PlatoonFile advance_campaign(const game_data::PlatoonFile& platoon, c
     return finish_debriefing(d.after, next_level, t, diag);
 }
 
-// ================================================================ Zählung der Nachbesprechung
+// Zählung der Nachbesprechung
 
 bool upgrades_allowed(std::string_view level, int retries) {
     // obj_mode_init_51fd40: _strcmpi gegen 0x58b214 (c3m7), dann 0x56d458 (c1m2); oder 0x5cee08 != 0.
@@ -529,7 +529,7 @@ bool DebriefTally::medal_announced(int i) const {
     return !(e.flags & u::kSoldierDead) && e.before[idx(i)] != 1 && e.after[idx(i)] == 1;
 }
 
-// ================================================================ Aufrüstungen der Nachbesprechung
+// Aufrüstungen der Nachbesprechung
 
 namespace {
 
@@ -574,7 +574,7 @@ bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::Uni
     return true;
 }
 
-// ================================================================ Pflichtausrüstung und Start
+// Pflichtausrüstung und Start
 
 namespace {
 
@@ -653,7 +653,7 @@ LaunchCheck check_launch(const u::PlatoonSoldiers& soldiers, const game_data::In
     return c;
 }
 
-// ================================================================ Ausrüstungsbildschirm
+// Ausrüstungsbildschirm
 
 namespace {
 
@@ -776,7 +776,7 @@ void default_tech(u::Soldier& s, const u::PlatoonUpgrades& up, const u::LoadoutC
     u::revalidate_equipment(s, &up, ctx);
 }
 
-// ================================================================ Zusammenstellen des Strike Teams
+// Zusammenstellen des Strike Teams
 
 namespace {
 

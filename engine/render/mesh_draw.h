@@ -47,7 +47,7 @@ class SceneSink;
 inline constexpr float kNodeFadeRange = std::bit_cast<float>(0xc0c00000u);  // -6.0, 0x10028420
 inline constexpr float kNodeFadeScale = std::bit_cast<float>(0xbe4ccccdu);  // -0.2, 0x10028424
 
-// ---------------------------------------------------------------- Ruhelage
+// Ruhelage
 
 // Drehung aus einem Quaternion (x, y, z, w) wie quat_to_matrix4_53cb90 (STTA 0x53cb90, Faktor 2.0 aus 0x5ad03c, 1.0
 // aus 0x5ad040, ohne Normieren). Im Speicher legt das Original die Matrix so ab, dass sie spaltenweise gelesen die
@@ -76,7 +76,7 @@ std::vector<mat4> rest_pose(const assets::PdoLevel& level);
 // anim_track_sample_53f5d0), die Ruhelage sieht man also nur bei Knoten ohne Schlüssel oder mit Art-Bit 1.
 std::vector<mat4> rest_pose(const assets::PdoModel& model);
 
-// ---------------------------------------------------------------- Knoten
+// Knoten
 
 struct NodeDrawState {
     bool visible = true;        // false: nah an der Kamera, der Knoten wird nicht gezeichnet
@@ -92,7 +92,7 @@ struct NodeDrawState {
 NodeDrawState node_draw_state(const ProjectionTerms& terms, float distance, float fade_radius, bool no_fade,
                               float ambient_alpha);
 
-// ---------------------------------------------------------------- Zeichnen
+// Zeichnen
 
 // Licht im Sichtraum der Ansicht (wie die Lichter an SPPD_RenderNode).
 struct MeshLighting {

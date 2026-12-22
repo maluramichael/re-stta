@@ -152,7 +152,7 @@ vec3 c1m7_camera_target(const C1m7CameraKey& key, float distance) {
     return key.eye + rotate(q, vec3{0.0f, 0.0f, -1.0f}) * distance;
 }
 
-// ---------------------------------------------------------------- Lebenslauf
+// Lebenslauf
 
 // Create (Nachricht 1, Logzeile 0x5752b8): Datenblock nullen (rep stosd 0x54 Wörter), Rückholzone, Tongruppe 0x800
 // (gehört dem Ton des Einsatzes), drei Sequenzen laden, Musik, Einheiten im Spiel, Truppen suchen, Marken, Schutz.
@@ -190,7 +190,7 @@ void C1m7Script::tick(ScriptHost& host, double seconds) {
     host.status().objective = state_;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 void C1m7Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -445,7 +445,7 @@ void C1m7Script::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Zustandsmaschine (0x4d0f80)
+// Zustandsmaschine (0x4d0f80)
 
 void C1m7Script::update(ScriptHost& host, double seconds) {
     const C1m7Values& v = c1m7_values();
@@ -528,7 +528,7 @@ void C1m7Script::update(ScriptHost& host, double seconds) {
     }
 }
 
-// ---------------------------------------------------------------- Ereignisse (0x4d1470)
+// Ereignisse (0x4d1470)
 
 void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
     const C1m7Values& v = c1m7_values();
@@ -686,7 +686,7 @@ void C1m7Script::show_objective(ScriptHost& host, int n) {
     host.show_objective(c1m7_values().objective_base + 1 + n);
 }
 
-// ---------------------------------------------------------------- Schritte
+// Schritte
 
 // c1m7_begin_mission_4d1380
 void C1m7Script::begin_mission(ScriptHost& host) {

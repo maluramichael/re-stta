@@ -116,7 +116,7 @@ bool save_settings(files::FileSystem& fs, std::string_view file, const Settings&
 Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, LegacySource& legacy,
                                  Diagnostics* diag = nullptr);
 
-// ---------------------------------------------------------------- Ort der Datei (Entscheidung 13.6)
+// Ort der Datei (Entscheidung 13.6)
 
 enum class SettingsPlace : uint8_t {
     CommandLine,  // --settings DATEI

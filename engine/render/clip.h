@@ -49,7 +49,7 @@ constexpr bool plane_inside(float distance) {
     return distance >= 0.0f;
 }
 
-// ---------------------------------------------------------------- Farbkanäle
+// Farbkanäle
 
 // ARGB in vier float-Kanäle R, G, B, A (0..255, exakt).
 void channels_from_argb(Argb c, float rgba[4]);
@@ -58,7 +58,7 @@ void channels_from_argb(Argb c, float rgba[4]);
 // Bitmusters, negative oder zu große Werte würden umlaufen; seine Aufrufer klemmen nur teilweise.
 Argb argb_from_channels(const float rgba[4]);
 
-// ---------------------------------------------------------------- Linien
+// Linien
 
 struct LineSegment {
     vec3 a, b;
@@ -70,7 +70,7 @@ struct LineSegment {
 // (das Original schneidet sie dann gar nicht, SPPD_RenderLine ohne c1).
 std::optional<LineSegment> clip_line(const LineSegment& line, std::span<const Plane> planes, uint32_t mask);
 
-// ---------------------------------------------------------------- Polygone
+// Polygone
 
 // Schneidet Polygone ohne Allokation je Aufruf: zwei feste Puffer wechseln je Ebene wie die Listen des Originals.
 // Ein Clipper gehört seinem Benutzer (z.B. dem Renderer); das Ergebnis gilt bis zum nächsten clip().

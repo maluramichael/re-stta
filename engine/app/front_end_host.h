@@ -104,7 +104,7 @@ public:
     Links& links() { return links_; }
     void set_language(game_data::Language language) { language_ = language; }
 
-    // ---------------------------------------------------------------- FrontEndHost
+    // FrontEndHost
     const files::FileSystem& files() const override { return files_; }
     const game_data::LocaleTable& locale() const override { return locale_; }
     game_data::Language language() const override { return language_; }
@@ -150,7 +150,7 @@ public:
     void preselect_mission(std::string_view level_name, bool training,
                            std::string_view origin = "Startschalter --mission");
 
-    // ---------------------------------------------------------------- für die Engine
+    // für die Engine
     // Phase::Input: InputFrame des Ticks an alle angemeldeten Eingabe-Empfänger.
     void deliver_input(const input::InputFrame& in, float tick_seconds);
     // Oberflächen-Ebene: Canvas aus links().canvas holen und alle Zeichner darauf rufen. false ohne Canvas (dann wird

@@ -173,7 +173,7 @@ MissionController::StrikeTeam MissionController::strike_team() const {
     return t;
 }
 
-// ---------------------------------------------------------------- ScriptHost
+// ScriptHost
 
 UnitId MissionController::spawn(const SpawnRequest& req) {
     if (links_.spawn) return links_.spawn(req);
@@ -311,7 +311,7 @@ std::string MissionController::locale_text(int line) const {
     return links_.locale_text ? links_.locale_text(line) : std::string();
 }
 
-// ---------------------------------------------------------------- Debug
+// Debug
 
 std::vector<std::string> MissionController::objectives_lines() const {
     std::vector<std::string> out;

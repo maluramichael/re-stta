@@ -446,7 +446,7 @@ TEST("config: restta.ini nicht schreibbar ergibt Diagnose, Werte bleiben") {
     CHECK(has_code(diag, "settings.write"));
 }
 
-// ---------------------------------------------------------------- Ort der Datei (Entscheidung 13.6)
+// Ort der Datei (Entscheidung 13.6)
 // Die Wahl hängt an einem eingespeisten Prüfer statt an echten Schreibrechten; Benutzer- und Spielordner sind
 // Ordner in test::temp_dir, nie das echte Benutzerprofil.
 

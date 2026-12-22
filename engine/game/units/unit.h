@@ -338,7 +338,7 @@ public:
         return best;
     }
 
-    // ---------------------------------------------------------------- Auswahl (Flag UnitSelected)
+    // Auswahl (Flag UnitSelected)
     std::vector<UnitId> selected() const {
         std::vector<UnitId> out;
         for (const Slot& s : slots_)

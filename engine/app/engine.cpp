@@ -135,7 +135,7 @@ Engine::Engine(const CommandLine& command_line)
             Showcase::Options{command_line_.showcase_sound, command_line_.showcase_hold, command_line_.speed_factor()});
     if (!command_line_.record_video_path.empty())
         recorder_ = std::make_unique<Recorder>(command_line_.record_video_path, 30);
-    // ---------------------------------------------------------------- FlowHost
+    // FlowHost
     FlowLinks& fl = flow_host_.links();
     fl.profiler = &profiler_;
     fl.locale = &locale_;
@@ -154,10 +154,10 @@ Engine::Engine(const CommandLine& command_line)
         if (renderer_.ready()) fade_texture_ = textures_.get_id(game::kFadeImagePath);
     };
 
-    // ---------------------------------------------------------------- FrontEndHost
+    // FrontEndHost
     front_end_.links().settle_clock = [this] { loop_.settle_clock(); };
 
-    // ---------------------------------------------------------------- Hauptschleife
+    // Hauptschleife
     loop_.set_event_sink([this](const platform::Event& e) { on_window_event(e); });
     loop_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });
     // Zeichenebenen in dieser Reihenfolge (architektur.md 3; renderer.md 3.2; app/mission_host.h DrawLayers).
@@ -227,7 +227,7 @@ Engine::Engine(const CommandLine& command_line)
     };
     add_draw_layers([this](DrawFn fn) { return loop_.add_draw(std::move(fn)); }, layers);
 
-    // ---------------------------------------------------------------- Startschritte
+    // Startschritte
     startup_.set(StartStep::Settings, [this] { return load_settings(); });
     startup_.set(StartStep::CommandLine, [this] {
         for (const std::string& w : command_line_.warnings) log::warn("%s", w.c_str());
@@ -396,7 +396,7 @@ void Engine::link_services() {
     fe.image = [this](std::string_view path) { return textures_.get_id(path); };
     connect_training_flag(front_end_, flow_host_);
 
-    // ---------------------------------------------------------------- MissionHost (Klasse 4)
+    // MissionHost (Klasse 4)
     EngineMissionHost::Links& ml = mission_host_.links();
     ml.levels = [] { return mission::level_table(); };
     ml.loading_frame = [this] { return loop_.loading_frame(); };

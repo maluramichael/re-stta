@@ -108,7 +108,6 @@ UnitId add_unit(UnitList& units, Unit u, SpawnReport* report) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------------------------------------------
 // Tabellen und Hilfen
 
 std::span<const FeatureRule> feature_rules() {
@@ -207,7 +206,6 @@ Unit make_unit(TypeId type, Side side, vec3 p, float yaw, const SpawnContext& ct
     return u;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Schritte 5 bis 8
 
 int spawn_placement(UnitList& units, const SpawnContext& ctx, SpawnReport* report) {
@@ -559,7 +557,6 @@ world::GameCamera::MembersFn camera_members(const UnitList& units) {
     };
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Debug
 
 std::string_view unit_kind_name(UnitKind kind) {

@@ -145,7 +145,7 @@ public:
     // Einheiten für die Lage von UnitKilled und OrderIssued (nullptr: pos des Ereignisses).
     void set_units(const game::units::UnitList* units) { units_ = units; }
 
-    // ---------------------------------------------------------------- Ergänzung w7-hud-ton
+    // Ergänzung w7-hud-ton
     // Zufall für die Wahl der Varianten (rand() % n im Klassencode) und die Rufe (rand() % 100 < 10). nullptr: immer
     // die erste Variante, keine Rufe. ABWEICHUNG: Das Original zieht aus demselben rand() wie die Spielregeln; die
     // Engine gibt dem Ton einen eigenen MsvcRand, damit Ton an oder aus den Ablauf nicht ändert (Vorschlag an die
@@ -167,7 +167,7 @@ public:
     // Zuletzt von einer Regel gewählter Ton (Effekt-ID bzw. 1000 · Gruppe + Eintrag bei Rufen), -1 ohne.
     int last_cue_sound() const { return last_cue_sound_; }
 
-    // ---------------------------------------------------------------- Lebenslauf
+    // Lebenslauf
     // Create des Skripts: Hörerzustand zurück (sound_init_block_4f4f40), Ereignisse ab jetzt lesen.
     void begin();
     // Destroy: Dialog abbrechen (ohne Ende-Meldung), Sprache frei, Ladegruppen frei (sample_free_by_mask_4f4590),
@@ -178,13 +178,13 @@ public:
     int load_group(uint32_t mask);
     uint32_t loaded_groups() const { return groups_; }
 
-    // ---------------------------------------------------------------- Musik
+    // Musik
     // Wie sound_stream_close_then_play_field_74_4f2330: alle Ströme zu, dann Stück track. track < 0: nur zu (Level
     // +0x74 ist bei C3M2 -1). false: kein Stück läuft danach.
     bool play_music(int track);
     int music_track() const { return music_; }
 
-    // ---------------------------------------------------------------- Umsetzung von ScriptHost
+    // Umsetzung von ScriptHost
     // Sprechkopf (send_1713_530c70); ein laufender Dialog endet ohne DialogueFinished (ORIGINAL, audio/voice.h).
     // Legt DialogueStarted (a = number, text = name) sofort ab.
     void play_dialogue(int number, std::string_view name, const mission::DialogueDef& def);
@@ -197,14 +197,14 @@ public:
     // außerhalb oder ohne Lage. channel ist die Rückgabe des letzten Aufrufs, am Anfang kNoChannel.
     audio::Channel follow_effect(audio::Channel channel, int effect, std::optional<vec3> position);
 
-    // ---------------------------------------------------------------- Takt
+    // Takt
     // Phase Input nach der Kamera: Hörer setzen (sound_listener_update_4f4f60) und an den Mischer geben.
     void update_listener(const vec3& eye, const mat4& world_to_view);
     // Phase E: Ereignisse zu Effekten, Sprechkopf ein Tick, DialogueFinished (a = number, b = Wert des Abschlusses,
     // text = name).
     void tick();
 
-    // ---------------------------------------------------------------- Zustand
+    // Zustand
     const audio::Voice& voice() const { return *voice_; }
     const audio::ListenerTracker& listener() const { return listener_; }
     int effects_last_tick() const { return last_.played; }      // gestartete Effekte im letzten Tick

@@ -44,7 +44,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m7_table.cpp)
+// Tabellen der Exe (c3m7_table.cpp)
 
 enum C3m7Dialogue : int { kC3m7Start = 0, kC3m7Ss2, kC3m7AllPlanted };
 inline constexpr int kC3m7DialogueCount = 3;  // 0x57a568, 0x57a580, 0x57a598
@@ -85,7 +85,7 @@ inline constexpr std::string_view kC3m7NodeSs3 = "SS3";      // 0x56dd80
 inline constexpr std::string_view kC3m7NodeFake = "FakeT";   // 0x57a668
 inline constexpr std::string_view kC3m7NodeQueen = "QUEEN";  // 0x57a660
 
-// ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
+// Marken (ScriptSignal, ausgehend)
 
 // Königin: a = 0 anlegen, 1 erwacht (Sequenz ss3).
 inline constexpr std::string_view kSignalC3m7Queen = "c3m7_queen";

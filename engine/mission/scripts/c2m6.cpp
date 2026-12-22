@@ -158,7 +158,7 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
     timer_ = 0.0f;
 }
 
-// ---------------------------------------------------------------- Nachrichten
+// Nachrichten
 
 // 0x92c: Bishop steigt aus und gehört zum Trupp; 0xc1c: Ausstieg fertig.
 void C2m6Script::on_landed(ScriptHost& host) {
@@ -311,7 +311,7 @@ void C2m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     }
 }
 
-// ---------------------------------------------------------------- Je Bild
+// Je Bild
 
 void C2m6Script::on_frame(ScriptHost& host, double seconds) {
     const C2m6Values& v = c2m6_values();

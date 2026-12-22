@@ -186,7 +186,7 @@ UnitId add_soldier(Fixture& f, vec3 pos, TypeId weapon = 190) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- Ausrüsten
+// Ausrüsten
 
 TEST("game: Waffen ausrüsten aus Typ, Verweis und Ausrüstung") {
     Fixture f;
@@ -275,7 +275,7 @@ TEST("game: Waffen ausrüsten mit Daten für die Soldatentypen des Trainings") {
     CHECK_NEAR(mods.value().lookup(167, 42), 2.0f, 1e-6f);
 }
 
-// ---------------------------------------------------------------- Takt und Reichweite
+// Takt und Reichweite
 
 TEST("game: Waffen Schuss im Takt der Waffe") {
     Fixture f;
@@ -536,7 +536,7 @@ TEST("game: Waffen ohne Munition kein Schuss") {
     CHECK((f.weapons.runtime(s, 0)->last_check & FireNoAmmo) != 0);
 }
 
-// ---------------------------------------------------------------- Modi und Aufträge
+// Modi und Aufträge
 
 TEST("game: Waffen Verhaltensmodi") {
     CHECK_EQ(original_mode(Behaviour::Stealth), 0);
@@ -619,7 +619,7 @@ TEST("game: Waffen Auftrag Attack") {
     CHECK_EQ(f.count(EventKind::WeaponFired), before);
 }
 
-// ---------------------------------------------------------------- Nahkampf
+// Nahkampf
 
 TEST("game: Waffen Nahkampf der Bugs") {
     Fixture f;
@@ -662,7 +662,7 @@ TEST("game: Waffen Nahkampf der Bugs") {
     CHECK_EQ(f.weapons.counters().melee, 3u);
 }
 
-// ---------------------------------------------------------------- Klappziele
+// Klappziele
 
 TEST("game: Waffen Klappziele aufklappen, treffen, zählen") {
     Fixture f;
@@ -757,7 +757,7 @@ TEST("game: Waffen Klappziel meldet falsche Waffe") {
     CHECK(!f.at(t).alive());  // 50 Schaden sofort (Flag 0x100) gegen 40 HP
 }
 
-// ---------------------------------------------------------------- Debug-Schnittstelle
+// Debug-Schnittstelle
 
 TEST("game: Waffen Debug-Befehl weapons") {
     debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab

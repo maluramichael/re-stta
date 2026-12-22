@@ -711,7 +711,7 @@ debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) c
     return debug::Outcome::done();
 }
 
-// ---------------------------------------------------------------- Entwicklerbefehle (--dev)
+// Entwicklerbefehle (--dev)
 
 debug::Outcome Autopilot::teleport(const debug::Args& args, debug::Output& out) {
     const auto digits = after(args[0], "unit");

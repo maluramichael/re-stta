@@ -45,7 +45,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m7_table.cpp)
+// Tabellen der Exe (c1m7_table.cpp)
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x5749c8 (8 Einträge zu 24 Byte). tag ist der Teil hinter "C1M7_Dialogue_" in den
 // Logzeilen "C1M7: End dialog C1M7_Dialogue_SSn (...)" bzw. "C1M7: Play SSn dialogue". number ist eine eigene Nummer
@@ -193,7 +193,7 @@ inline constexpr std::string_view kC1m7Launch = "launch_v";                     
 // (unit_mark_and_copy_4f26e0).
 inline constexpr int32_t kC1m7ZoneFlags = 0x3;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text, ausgehend)
+// Marken für ScriptSignal (Text, ausgehend)
 
 // Landung des Strike-Teams (dispatch_133_497b60 mit "launch_v"), pos = Knoten "LZ", value = Gieren aus der Richtung
 // (0, 1, 0). Gleicher Text wie kSignalLaunch in c1m1a.h, damit die Brücke der Integration (13.16 i) sie umsetzt.
@@ -239,7 +239,7 @@ inline constexpr std::string_view kSignalC1m7Flare = "c1m7_flare";
 // Ton stoppen (sample_stop_4f4c70, ausgehend): a = Ton. ScriptHost kann Effekte nur starten.
 inline constexpr std::string_view kSignalC1m7StopSound = "c1m7_stop_sound";
 
-// ---------------------------------------------------------------- Bits des Datenblocks
+// Bits des Datenblocks
 
 // +0x00: ein Bit je Ereignis (fn_4d1470) und Zustandsbits. Namen nach den Logzeilen.
 enum C1m7Bit : uint32_t {

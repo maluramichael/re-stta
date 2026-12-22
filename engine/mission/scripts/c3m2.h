@@ -46,7 +46,7 @@
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c3m2_table.cpp)
+// Tabellen der Exe (c3m2_table.cpp)
 
 inline constexpr int kC3m2DialogueCount = 2;  // 0: Landung (0x575e90), 1: alle Bugs tot (0x575ea8)
 std::span<const ChapterDialogue> c3m2_dialogues();
@@ -100,7 +100,7 @@ const C3m2Values& c3m2_values();
 inline constexpr std::string_view kC3m2NodeRZone = "RZone";  // 0x56ddcc
 inline constexpr std::string_view kC3m2NodeDz = "DZ";        // 0x576190
 
-// ---------------------------------------------------------------- Marken (ScriptSignal, ausgehend)
+// Marken (ScriptSignal, ausgehend)
 
 // Flammen am Tempel (dynamisches Objekt Typ 0x4f, spawn_4f_scatter_1c13_4d7080): a = Insel 0..2, pos.
 inline constexpr std::string_view kSignalC3m2Flames = "c3m2_flames";

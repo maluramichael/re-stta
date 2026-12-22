@@ -81,7 +81,7 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-// ---------------------------------------------------------------- Prüfungen
+// Prüfungen
 
 struct Checker {
     int ok = 0;

@@ -113,7 +113,7 @@ public:
 
     Links& links() { return links_; }
 
-    // ---------------------------------------------------------------- mission::MissionHost
+    // mission::MissionHost
     const mission::LevelEntry* selected_level() const override;
     bool training() const override;
     std::unique_ptr<mission::MissionScene> make_scene(const mission::LevelEntry& level) override;
@@ -133,7 +133,7 @@ public:
     bool begin_end_fade(float seconds) override;
     bool end_fade_done() const override;
 
-    // ---------------------------------------------------------------- für die Engine
+    // für die Engine
     // Zeichenebene Welt: alle angemeldeten Zeichner in Reihenfolge des Anmeldens.
     void draw_world(const DrawTime& t);
     // Eingabe-Phase, solange der Empfänger auf dem Einsatz steht: alle Eingabe-Empfänger des Einsatzes.
@@ -159,7 +159,7 @@ public:
     int loading_text_line() const { return loading_text_line_; }  // zuletzt gesetzte Zeile, -1 ohne
     bool end_fade_running() const { return end_fade_ && !end_fade_done(); }
 
-    // ---------------------------------------------------------------- Ergebnis des Einsatzes (seit Welle 7, w7-ablauf)
+    // Ergebnis des Einsatzes (seit Welle 7, w7-ablauf)
     // Beim Ende eines Einsatzes (Ausgang ungleich Running, vor dem Abbau der Szene; Engine: MissionSceneServices::ended
     // mit MissionRuntime::result) merken und als Logzeile "Ergebnis des Einsatzes: ..." (mission_result_line)
     // schreiben. Das Front End liest es über FrontEndHost::last_mission_result (Engine: EngineFrontEndHost::Links::
@@ -208,7 +208,7 @@ std::string mission_result_line(const mission::MissionResult& result);
 // H/M abschüsse K schüsse S".
 std::vector<std::string> mission_result_lines(const mission::MissionResult& result);
 
-// ---------------------------------------------------------------- Zug des Einsatzes
+// Zug des Einsatzes
 
 // Spielstand, den der Einsatz lädt (fn_4edb00: fn_4af440(0x5bb1a8); im Training schreibt das Front End vorher
 // platoons/training.plt aus der Vorlage, sonst gilt platoons/inplay.plt der Kampagne, game_data/platoon_file.h).
@@ -229,7 +229,7 @@ Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool tr
 Result<MissionPlatoon> mission_platoon_from_bytes(std::span<const uint8_t> bytes, const std::string& path,
                                                   Diagnostics* diag = nullptr);
 
-// ---------------------------------------------------------------- Zeichenebenen der Engine
+// Zeichenebenen der Engine
 
 // Die Ebenen eines Bildes in ihrer festen Reihenfolge. Leere Einträge werden nicht eingehängt.
 struct DrawLayers {
@@ -247,7 +247,7 @@ struct DrawLayers {
 // Rückgabe: die Griffe in dieser Reihenfolge.
 std::vector<uint32_t> add_draw_layers(const std::function<uint32_t(DrawFn)>& add, const DrawLayers& layers);
 
-// ---------------------------------------------------------------- Ladebildschirm des Übergangs
+// Ladebildschirm des Übergangs
 
 class LoadingLayer {
 public:

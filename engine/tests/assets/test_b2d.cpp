@@ -278,7 +278,7 @@ TEST("assets: B2D Pfad relativ zum Ordner der Datei") {
     CHECK_EQ(b2d_resolve_path("a/c.b2d", "\\x\\y.ppm"), std::string("x/y.ppm"));
 }
 
-// ---------------------------------------------------------------- Installation
+// Installation
 
 namespace {
 

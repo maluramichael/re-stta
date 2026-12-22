@@ -253,7 +253,7 @@ int attach_point(const assets::PdoModel& model, std::string_view name) {
     return -1;
 }
 
-// ---------------------------------------------------------------- AnimationPlayer
+// AnimationPlayer
 
 void AnimationPlayer::set_model(const assets::PdoModel* model) {
     model_ = model;

@@ -36,7 +36,7 @@ class FrontEndHost {
 public:
     virtual ~FrontEndHost() = default;
 
-    // ---------------------------------------------------------------- Dienste
+    // Dienste
     virtual const files::FileSystem& files() const = 0;
     virtual const game_data::LocaleTable& locale() const = 0;
     virtual game_data::Language language() const = 0;
@@ -47,7 +47,7 @@ public:
     // Neue Bildschirmverwaltung (ui::ScreenManager, Paket w4-bildschirme); der Task besitzt sie (architektur.md 6).
     virtual std::unique_ptr<ScreenHost> make_screens() = 0;
 
-    // ---------------------------------------------------------------- Hauptschleife
+    // Hauptschleife
     // Einhänger, solange der Task lebt (architektur.md 3: Einhänger beim Anlegen anmelden, beim Beenden abmelden).
     // Eingabe je Tick in Phase::Input mit dem InputFrame des Ticks und dessen Dauer; Zeichnen je Bild auf dem Canvas
     // der Oberfläche (logische Pixel 640x480). Rückgabe: Griff (> 0) für remove.
@@ -59,7 +59,7 @@ public:
     // frame_stats_warmup 0x533f50 nach Ladevorgängen (oberflaeche.md 3.2).
     virtual void settle_clock() {}
 
-    // ---------------------------------------------------------------- Ton (ohne audio::SoundSystem: nichts)
+    // Ton (ohne audio::SoundSystem: nichts)
     virtual void play_effect(int effect_id) { (void)effect_id; }  // Index in sounddef.txt (Effekttabelle 0x597c78)
     virtual void play_music(int track) { (void)track; }           // Index der Musiktabelle 0x59e218
     virtual void stop_music() {}
@@ -68,12 +68,12 @@ public:
     virtual void load_effects(uint32_t mask) { (void)mask; }
     virtual void free_effects(uint32_t mask) { (void)mask; }
 
-    // ---------------------------------------------------------------- Mauszeiger (seit Vorbereitung Welle 5, additiv)
+    // Mauszeiger (seit Vorbereitung Welle 5, additiv)
     // Tooltip am Mauszeiger (ui::MouseCursor::set_tooltip in der Engine, Tooltip nach 0,15 s); leerer Text löscht.
     // Der Text kommt aus der Locale (Zeile 0xd8 + 1 + Kennung des Knopfs, Befund w4-frontend).
     virtual void set_tooltip(std::string_view text) { (void)text; }
 
-    // ---------------------------------------------------------------- Spielstände (seit Vorbereitung Welle 6, additiv)
+    // Spielstände (seit Vorbereitung Welle 6, additiv)
     // Zugdatei schreiben (file_name wie "training.plt", bytes von game_data::write_platoon_file bzw.
     // game::units::new_preset_platoon). Ort nach Entscheidung 13.14 (Engine-Seite w6-zusammenbau): platoons/ im
     // Spielordner, wenn beschreibbar und kein --settings gesetzt; sonst neben der Einstellungsdatei bzw. im
@@ -84,7 +84,7 @@ public:
         return false;
     }
 
-    // ---------------------------------------------------------------- Filme und Kampagne (seit Vorbereitung Welle 7,
+    // Filme und Kampagne (seit Vorbereitung Welle 7,
     // additiv) Ausgabe der Filme für den Filmbildschirm 0x32 (ui/movie_screen.h; Engine-Seite app/movie_output, Paket
     // w7-film). nullptr: kein Filmspieler, Filme werden übersprungen.
     virtual MovieOutput* movie_output() { return nullptr; }
@@ -95,7 +95,7 @@ public:
     // das Original (srand(time(NULL)) in engine_init). Mit Saat sind Abnahmeläufe über eine neue Kampagne wiederholbar.
     virtual std::optional<uint32_t> random_seed() const { return std::nullopt; }
 
-    // ---------------------------------------------------------------- Ergebnis
+    // Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet
     // der Task mit game::kFrontEndStartMission. Laden und Einsatz folgen in späteren Wellen.
     virtual void mission_selected(std::string_view level_name, bool training) = 0;
