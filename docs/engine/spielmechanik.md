@@ -106,7 +106,7 @@ Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest
 
 C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skript, sobald der Engineer den Knoten betritt (`0x913`, dann `0x272`; `c2m2.cpp`, `c2m4.cpp`), nicht über den Befehl Repair.
 
-Nicht gebaut: Medevac und Minen (nicht angeboten), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
+Nicht gebaut: Medevac (nicht angeboten; Minen siehe Abschnitt Minen), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
 
 ## Sonderbefehle: Angebot und Auslöser (RST-3857)
 
@@ -132,7 +132,7 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 |---|---|---|
 | heal, repair | 1, 9 bzw. 0xa | Klick aufs Ziel: `0x270` bzw. `0x271` |
 | medevac | 1, 0x11 | Vorrat begrenzt ("medevac: only %d left", sonst Stimme 0x3d); Zeiger auf Sanitäter gemerkt |
-| Lay mines | 4, offen | Klick auf den Boden |
+| Lay mines | 4, 0x10 | Klick auf den Boden: `0x26f` mit dem Punkt an die Auswahl |
 | detonate mines | 0, 0x13 | sofort: `0x427` und `0x52` je Combat Engineer mit Flag 0x800000 |
 | snipe | 0xf, 0x12 | **kein Zielklick**: `0x11f` (Kamera) und `0x275(1, 0)` öffnen die Zielfernrohr-Ansicht; dort Zoom `0x254`, Linksklick schießt, Rechtsklick beendet (`docs/engine/eingabe/dateien-und-verhalten.md`) |
 | cloak | 0, 0x14 | `0x25d`, dann `0x25c` an die Auswahl |
@@ -175,6 +175,38 @@ Sperren der Missionen: C1M1A bis C1M1D, C1M3, C1M7, C3M1 und C3M7 sperren beim C
 - Die Kondensstreifen sind zwei verblassende Streifen statt der Effekte 0x1313; die Explosion ist der vorhandene Feuerball.
 - Das Steigen hängt im Original von der Bildrate ab; hier gilt der feste Takt von 30 Hz.
 - Aussehen ohne Vergleichsbild: In zwei durchgesehenen Aufnahmen des Originals (C3M2, C2M3) kommt kein Luftschlag vor. Formation, Zeiten und Modelle stammen aus den Handlern.
+
+## Minen (RST-5680)
+
+Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrahtung `MissionSystems::make_mines`. Tests: `engine/tests/game/test_mines.cpp`, das Herangehen in `test_move_attack.cpp`. Debug: `order mines X,Y` (wie Taste L und Klick), `order detonate` (wie Taste D), `minefield` (liegende Minen, Vorrat, Explosionen).
+
+**Belegt** (Nvidia-Stand, in den Handlern gelesen):
+
+| Was | Wert | Stelle |
+|---|---|---|
+| Angebot | nur Typ 116 und 117 (Combat Engineer), Bits 6 und 9 | `slot_flags_collect_4acf70` |
+| Legen | Klick auf den Boden, `0x26f` an die Auswahl, Auftrag 0xd; ein Klick ist ein Wurf | `rect_click_apply_47f4d0` (Fall 4), `terran_combateng_message_40b930`, `unit_command_update_424f70` |
+| Reichweite | bis Abstand² < 30² - 1 herangehen, dann werfen | `range_flag_update_4235f0`, Satz 169 |
+| Wurf | 5 Minen quer zur Wurfrichtung bei -7,5, -4,5, -1,5, 1,5 und 4,5 m, jede 0 bis 2,97 m weiter; 0,25 m über dem Boden | `weapon_mine_message_463580` (0x23c), `0x55c4e4`, `0x55c418` |
+| Takt | 5 s zwischen zwei Würfen (SPD 0,2), der erste sofort | ebenda |
+| Vorrat | 10 Magazine zu 10 Minen, also 20 Würfe; ohne Vorrat verfällt der Auftrag | Satz 169 (NumHarnessClips) und 3, `mode_value_42e260`, `move_to_point_step_424940` |
+| Flug | 30 m/s über dem Boden, Bogen mit 2,4 t² | `launch_init_4561e0`, `0x55c3d4`, `0x55c60c` |
+| Kontakt | eine gelandete Mine zündet, sobald ein Objekt näher als 2,5 m ist (RANGE 5 mal 0,5), und trifft alles in diesen 2,5 m | `projectile_mine_message_455b60` (0x213), `nearby_objects_notify_456290` |
+| Wer auslöst | alles mit Typflag 0x400000 oder 0x20000, **auch eigene Leute**; andere Minen nicht | want `(Flags & 0x200000) << 1` (`0x4975b1`) und 0x20000 (`0x455e47`), Liste +0xf0 aus `grid_visit_cells_497a60`; die Seite zählt nur, wenn `0x5b4634` gesetzt ist (eine Phase in C3M1) |
+| Zünden | alle Minen der gewählten Pioniere, je Mine einmal nach 100 bis 1099 ms; ohne Kontakt trifft sie alles bis RANGE 5 m plus Radius des Ziels | `command_buttons_update_4a98f0` (Modus 0x13), Nachrichten 0x427 und 6 |
+| Schaden | Satz 82 (HP und ARM je -50, Abfall auf die Hälfte bei 5 m), Gutschrift an den Pionier; ist er entfernt, explodiert die Mine ohne Schaden | `inflict_damage_4a5280`, `send_11a_49ad60` |
+| Bild und Ton | `grenade.pow`, alle 2 s ein Bild `AirExplosionRed`, Explosion `airexplode` (16 Bilder, 4 m); Töne 0x2c1 (Wurf), 0x2c2 (Landung), 0x2b6 bis 0x2b8 | `projectile_mine_message_455b60` |
+
+**Der Pionier hat wirklich keine Waffe.** Der Katalog gibt ihm keine (-1), sein Handler legt beim Anlegen nur den Minenleger (Typ 169) und das Reparaturgerät (200) an. Beide stehen in `id_in_set_42e3b0` und werden nie von selbst gewählt (`dispatch_248_entries_42b3f0`). Der Befund aus der Prüfung stimmt also und ist kein Fehler der Engine. Der Gegenstand 208 in seinem Katalogsatz ist der Combat Booster und hat mit den Minen nichts zu tun.
+
+**Vermutet oder abweichend:**
+
+- Der Pionier dreht sich sofort zum Punkt; das Original dreht schrittweise und wirft innerhalb von 10 Grad. Unter 1 m Abstand geht er dort erst zurück, hier wirft er in Blickrichtung.
+- Eine Leiche des Pioniers gilt noch als vorhanden, der Schaden bleibt also (**vermutet**).
+- Explosion und Blinken laufen im Original ein Bild je Frame, hier eines je Tick (30 Hz). Die 4 m sind als Kantenlänge gelesen (**vermutet**).
+- Andere Geschosse, die durch den Kontaktkreis fliegen, lösen hier nicht aus.
+- Aussehen ohne Vergleichsbild: In fünf in Stichproben (alle 3 bis 21 s) durchgesehenen Aufnahmen des Originals (C1M4 bis C2M2) ist keine gelegte Mine zu erkennen. Das Lösungsbuch bestätigt nur den Ablauf (C1M6: vor dem Außenposten legen, zünden, wenn die Krieger nah sind).
+- Munitionsdepots füllen Minen nicht nach; das HUD zeigt die Zahl der Minen nicht (Original: `entry_state_collect_42dc10`, +0x1c).
 
 ## C3M4: Kampf der Consorts (#3251)
 

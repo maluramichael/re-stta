@@ -450,21 +450,24 @@ void MovementSystem::start_move(Unit& u, UnitMove& m, vec3 target, vec3 facing) 
 }
 
 bool MovementSystem::approaches(const Unit& u) const {
-    return range_fn_ && u.kind == UnitKind::Soldier && u.side == game::units::Side::Human &&
-           (u.order.kind == OrderKind::Attack || game::units::is_treatment(u.order.kind)) &&
+    if (!range_fn_ || u.kind != UnitKind::Soldier || u.side != game::units::Side::Human) return false;
+    if (u.order.kind == OrderKind::LayMines) return true;  // to the point of the order
+    return (u.order.kind == OrderKind::Attack || game::units::is_treatment(u.order.kind)) &&
            u.order.target != game::units::kNoUnit;
 }
 
 void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick) {
-    const Unit* t = units.find(u.order.target);
+    const bool at_point = u.order.kind == OrderKind::LayMines;
+    const Unit* t = at_point ? nullptr : units.find(u.order.target);
     const bool treat = game::units::is_treatment(u.order.kind);
     const float range = treat ? game::kTreatRange : range_fn_(u);
-    if (!t || !t->alive() || !(range > 0.0f)) {
+    if ((!at_point && (!t || !t->alive())) || !(range > 0.0f)) {
         m.active = false;  // die Waffen verwerfen den Auftrag
         return;
     }
     // Behandeln verlangt wie dist2_less_4230e0 weniger als die Reichweite, Angreifen höchstens sie.
-    const float d2 = plane_dist_sq(t->position, u.position);
+    const vec3 goal = t ? t->position : u.order.point;
+    const float d2 = plane_dist_sq(goal, u.position);
     if (treat ? d2 < range * range : d2 <= range * range) {
         if (m.active) {
             m.active = false;  // in Reichweite: ausrollen, Auftrag bleibt (die Waffen feuern)
@@ -473,9 +476,9 @@ void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::Un
         return;
     }
     const float lim = kFollowRetarget * m.params.follow.arrive_radius;
-    if (!m.active || plane_dist_sq(t->position, m.target) > lim * lim || tick >= m.follow_tick + kFollowTicks) {
+    if (!m.active || plane_dist_sq(goal, m.target) > lim * lim || tick >= m.follow_tick + kFollowTicks) {
         m.follow_tick = tick;
-        start_move(u, m, t->position, vec3{});
+        start_move(u, m, goal, vec3{});
     }
 }
 
@@ -531,7 +534,7 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             }
             return;
         }
-        if (!changed && (m.kind == OrderKind::Attack || game::units::is_treatment(m.kind)) && approaches(u)) {
+        if (!changed && approaches(u)) {
             approach_target(u, m, units, tick);
             return;
         }
@@ -567,6 +570,7 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             }
             case OrderKind::Heal:
             case OrderKind::Repair:
+            case OrderKind::LayMines:
             case OrderKind::Attack:
                 if (approaches(u)) {
                     m.active = false;

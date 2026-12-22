@@ -600,6 +600,8 @@ std::string_view order_name(game::units::OrderKind kind) {
             return "heilen";
         case game::units::OrderKind::Repair:
             return "reparieren";
+        case game::units::OrderKind::LayMines:
+            return "minen legen";
     }
     return "?";
 }
