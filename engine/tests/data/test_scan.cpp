@@ -352,10 +352,10 @@ const Msvcrt& msvcrt() {
     static const Msvcrt m = [] {
         Msvcrt r;
         if (HMODULE h = LoadLibraryA("msvcrt.dll")) {
-            r.sscanf = reinterpret_cast<SscanfFn>(reinterpret_cast<void*>(GetProcAddress(h, "sscanf")));
-            r.fopen = reinterpret_cast<FopenFn>(reinterpret_cast<void*>(GetProcAddress(h, "fopen")));
-            r.fread = reinterpret_cast<FreadFn>(reinterpret_cast<void*>(GetProcAddress(h, "fread")));
-            r.fclose = reinterpret_cast<FcloseFn>(reinterpret_cast<void*>(GetProcAddress(h, "fclose")));
+            r.sscanf = reinterpret_cast<SscanfFn>(GetProcAddress(h, "sscanf"));
+            r.fopen = reinterpret_cast<FopenFn>(GetProcAddress(h, "fopen"));
+            r.fread = reinterpret_cast<FreadFn>(GetProcAddress(h, "fread"));
+            r.fclose = reinterpret_cast<FcloseFn>(GetProcAddress(h, "fclose"));
         }
         return r;
     }();
@@ -627,7 +627,11 @@ TEST("data: text_mode gegen fopen rt (msvcrt.dll, UCRT)") {
             ms.fclose(mf);
         }
         if (std::FILE* uf = std::fopen(path.c_str(), "rt")) {
-            for (size_t n; (n = std::fread(buf, 1, sizeof buf, uf)) > 0;) got_ucrt.append(buf, n);
+            size_t n = 0;
+            do {
+                n = std::fread(buf, 1, sizeof buf, uf);
+                got_ucrt.append(buf, n);
+            } while (n > 0 && std::feof(uf) == 0 && std::ferror(uf) == 0);
             std::fclose(uf);
         }
         const std::string mine = text_mode(raw);

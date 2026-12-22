@@ -6,6 +6,7 @@
 #include "core/log.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace restta::audio {
@@ -76,7 +77,7 @@ int64_t speech_ticks(uint64_t frames, int rate, int tick_rate) {
 }
 
 int64_t missing_speech_ticks(int tick_rate) {
-    return static_cast<int64_t>(kMissingSpeechSeconds * tick_rate + 0.5);
+    return std::llround(kMissingSpeechSeconds * tick_rate);
 }
 
 // Voice

@@ -487,6 +487,7 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     auto rect_of = [&](size_t i, const world::CameraView& view, float factor) {
         const units::Unit& u = *list.find(ids[i]);
         const auto info = drawer.info(ids[i]);
+        if (!info) continue;
         const gfx::LoadedModel* lm = library.get(library.find(info->model));
         const mat4 to_world = units::unit_model_to_world(u.position, u.yaw);
         return lm ? sphere_rect(view, restta::transform_point(to_world, lm->model.extent), lm->model.radius * factor)
@@ -512,7 +513,8 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
         check.check(seen >= 200 && opens >= 100, "Käfig: zu sichtbar %d Pixel, zu/offen %d Pixel verschieden", seen,
                     opens);
     }
-    check.check(drawer.has_map_light() && drawer.info(ids[kCage])->lit, "Licht der Karte an den Einheiten");
+    const auto cage = drawer.info(ids[kCage]);
+    check.check(drawer.has_map_light() && cage && cage->lit, "Licht der Karte an den Einheiten");
 
     int code = 0;
     struct Out {
@@ -598,7 +600,7 @@ int scene_units(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker
     {
         const auto info = drawer.info(ids[0]);
         check.check(info && info->weapons == 1, "Leutnant: Waffe %s am Punkt p",
-                    types[static_cast<size_t>(list.find(ids[0])->weapons[0].type)].name.data());
+                    std::string(types[static_cast<size_t>(list.find(ids[0])->weapons[0].type)].name).c_str());
     }
 
     const world::CameraView view = make_view({0.0f, -24.0f, 9.0f}, {0.0f, 2.0f, 1.2f});

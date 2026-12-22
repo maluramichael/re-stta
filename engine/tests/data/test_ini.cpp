@@ -27,6 +27,7 @@ std::string str(std::optional<std::string_view> v) {
 
 std::vector<std::string> strings(const std::vector<std::string_view>& v) {
     std::vector<std::string> r;
+    r.reserve(v.size());
     for (auto s : v) r.emplace_back(s);
     return r;
 }

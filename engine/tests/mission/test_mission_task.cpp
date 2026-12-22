@@ -225,6 +225,7 @@ struct Bench : FlowHost, MissionHost {
     template <typename Map>
     static std::vector<uint32_t> handles(const Map& m) {
         std::vector<uint32_t> r;
+        r.reserve(m.size());
         for (const auto& e : m) r.push_back(e.first);
         return r;
     }
