@@ -62,7 +62,7 @@ Result<ModelId> ModelLibrary::load(std::string_view path, float scale, Diagnosti
     // Laden nur nach dem Namen; Test "gfx: Modell Maßstab des ersten Ladens").
     if (const ModelId found = find(path); found != kNoModel) return found;
     if (!shared_) {
-        if (Status st = load_shared(diag); !st) return Error{st.error()};
+        if (const Status st = load_shared(diag); !st) return Error{st.error()};
     }
 
     LoadedModel lm;
@@ -75,7 +75,8 @@ Result<ModelId> ModelLibrary::load(std::string_view path, float scale, Diagnosti
     if (!model) return Error{lm.file + ": " + model.error()};
     lm.model = model.take();
     // ABWEICHUNG: Das Original prüft die Verweise nicht und liest außerhalb der Pools bzw. der Materialliste.
-    if (Status st = assets::check_references(lm.model, pools_.pos.size(), pools_.rot.size(), materials_.paths.size());
+    if (const Status st =
+            assets::check_references(lm.model, pools_.pos.size(), pools_.rot.size(), materials_.paths.size());
         !st) {
         return Error{lm.file + ": " + st.error()};
     }

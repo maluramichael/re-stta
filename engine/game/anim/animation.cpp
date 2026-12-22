@@ -223,10 +223,10 @@ void sample_pose(const assets::PdoModel& model, size_t level, int animation, flo
     // ABWEICHUNG: Das Original setzt die Vorordnung über die Kinderzahl voraus. Andere Reihenfolgen werden hier
     // nachgereicht; Knoten in einem Kreis bleiben in Elternlage.
     std::vector<bool> done(n, true);
-    for (size_t j : pending) done[j] = false;
+    for (const size_t j : pending) done[j] = false;
     for (bool progress = true; progress;) {
         progress = false;
-        for (size_t j : pending) {
+        for (const size_t j : pending) {
             if (done[j]) continue;
             const size_t parent = static_cast<size_t>(lv.nodes[j].parent);
             if (!done[parent]) continue;

@@ -183,11 +183,11 @@ TEST("world: Diagonale wechselt im Schachbrett") {
         }
     }
     // Auf der Diagonale (fx = fy bzw. fy = 1 - fx) gewinnt wie im Original das Dreieck mit >= (Dreieck 1).
-    HeightfieldDesc e = make_desc(1, 1, 5, 4.0f);
+    const HeightfieldDesc e = make_desc(1, 1, 5, 4.0f);
     const Heightfield g = make_field(e);
     auto tri_normal = [&](uint32_t sx, uint32_t sy, int k) {
         const auto t = g.square_triangles(sx, sy)[static_cast<size_t>(k)];
-        vec3 n = normalize(cross(t[1] - t[0], t[2] - t[0]));
+        const vec3 n = normalize(cross(t[1] - t[0], t[2] - t[0]));
         return n.z < 0.0f ? -n : n;
     };
     const auto n_even = g.normal_at(1.0f, 1.0f);  // Quadrat (0, 0), fx = fy = 0.25

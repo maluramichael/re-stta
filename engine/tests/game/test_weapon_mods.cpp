@@ -99,18 +99,18 @@ TEST("game: st_weaponmods der Installation") {
     // 48 Quelltypen mit Zeile, jede Zeile genau einmal.
     std::array<int, kWeaponModRows> row_use{};
     int sources = 0;
-    for (int32_t r : m->source_row) {
+    for (const int32_t r : m->source_row) {
         if (r < 0) continue;
         REQUIRE(r < kWeaponModRows);
         ++row_use[static_cast<size_t>(r)];
         ++sources;
     }
     CHECK_EQ(sources, 48);
-    for (int n : row_use) CHECK_EQ(n, 1);
+    for (const int n : row_use) CHECK_EQ(n, 1);
     // 50 Zieltypen mit Spalte, jede genau einmal, Spalte 14 von keinem Typ.
     std::array<int, kWeaponModCols> col_use{};
     int targets = 0;
-    for (int32_t c : m->target_col) {
+    for (const int32_t c : m->target_col) {
         if (c < 0) continue;
         REQUIRE(c < kWeaponModCols);
         ++col_use[static_cast<size_t>(c)];
@@ -119,7 +119,7 @@ TEST("game: st_weaponmods der Installation") {
     CHECK_EQ(targets, 50);
     for (int c = 0; c < kWeaponModCols; ++c) CHECK_EQ(col_use[static_cast<size_t>(c)], c == 14 ? 0 : 1);
     for (const auto& row : m->factor)
-        for (float f : row) CHECK(f >= 0.0f);
+        for (const float f : row) CHECK(f >= 0.0f);
     // Waffe 167 hat eine Zeile, Munition 0 keine; Bug 15 hat eine Spalte.
     CHECK(m->source_row[167] >= 0);
     CHECK_EQ(m->source_row[0], -1);

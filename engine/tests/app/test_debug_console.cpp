@@ -188,7 +188,7 @@ TEST("app: DebugConsole im Speed-Modus: Zeitüberschreitung zählt Ticks") {
 TEST("app: DebugConsole unfertiges Skript ergibt Exit-Code 4, Kommentare am Ende nicht") {
     for (const bool speed : {false, true}) {
         Fake unfinished("dbg_offen", "echo a\nwait 50\nquit 0\n");
-        Fake never("dbg_nie", "\n# nur Kopf\nshot x\n");
+        const Fake never("dbg_nie", "\n# nur Kopf\nshot x\n");
         Fake done("dbg_fertig", "echo a\n\n# Schluss\n");
         for (Fake* f : {&unfinished, &done}) {
             if (speed) {
@@ -206,7 +206,7 @@ TEST("app: DebugConsole unfertiges Skript ergibt Exit-Code 4, Kommentare am Ende
 }
 
 TEST("app: DebugConsole Suche im Log merkt sich Treffer und sucht neue Zeilen nach") {
-    Fake f("dbg_log", "");
+    const Fake f("dbg_log", "");
     CHECK(!f.console->log_contains("zeitraffer-marke"));
     restta::log::warn("andere Zeile");
     CHECK(!f.console->log_contains("zeitraffer-marke"));

@@ -111,7 +111,7 @@ Result<SoundDefTable> parse_sounddef(std::string_view text, Diagnostics* diag) {
     }
     note_missing(diag, missing_first, missing_last);
 
-    for (std::string_view key : ini.keys(kSoundDefSection)) {
+    for (const std::string_view key : ini.keys(kSoundDefSection)) {
         if (is_extra_key(key)) note(diag, "sounddef-extra", std::string(key) + " ignoriert (nur File0 bis File811)");
     }
 

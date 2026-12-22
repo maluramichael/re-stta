@@ -461,7 +461,7 @@ void CampaignScreen::update_launch() {
         if (!e.mandatory) continue;
         const auto type = static_cast<u::TypeId>(i);
         Required r{i, game::count_for_launch(team->soldiers, type, team->tables.attr), e.mandatory_count, true};
-        for (u::TypeId m : launch_.missing) r.reached = r.reached && m != type;
+        for (const u::TypeId m : launch_.missing) r.reached = r.reached && m != type;
         required_.push_back(r);
     }
 }

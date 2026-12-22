@@ -426,7 +426,7 @@ TEST("game: Wanzenloch ist Ziel ohne Befehl (target_find_nearest_423260)") {
     CHECK(f.count(EventKind::WeaponFired) > 0);
     CHECK(f.at(hole).health < 150.0f);
     // In allen Verhaltensmodi (nur 0x10 und 0x1b fallen in Tarnung und Normal weg).
-    for (Behaviour m : {Behaviour::Stealth, Behaviour::Normal, Behaviour::Aggressive, Behaviour::Berserk}) {
+    for (const Behaviour m : {Behaviour::Stealth, Behaviour::Normal, Behaviour::Aggressive, Behaviour::Berserk}) {
         Fixture g;
         const UnitId gs = g.soldier({0, 0, 0}, kRifle);
         g.at(gs).behaviour = m;

@@ -141,10 +141,10 @@ TEST("game: Modellnamen, jeder erzeugte Name liegt in export/pows") {
     for (int i = 0; i < kTypeCount; ++i)
         if ((flags(i) & 9u) == 9u && !t[static_cast<size_t>(i)].model.empty()) weapons.push_back(i);
     CHECK(weapons.size() >= 20);
-    for (int u : soldiers) {
+    for (const int u : soldiers) {
         const TypeEntry& ue = t[static_cast<size_t>(u)];
         expect_file(setup_model_path(ue, female(u)));
-        for (int w : weapons) {
+        for (const int w : weapons) {
             const TypeEntry& we = t[static_cast<size_t>(w)];
             const int32_t rank = (*attr)[static_cast<TypeId>(w)].rank;
             for (const std::string& p : setup_weapon_paths(ue, we, rank)) expect_file(p);

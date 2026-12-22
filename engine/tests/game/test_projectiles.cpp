@@ -247,7 +247,7 @@ TEST("game: Tod mit UnitKilled und killer") {
     const UnitId soldier = f.add(kSoldier, Side::Computer, {5, 0, 0}, 15.0f);  // ARM 0
     f.proj.launch(f.shot({0, 0, 1}, {30, 0, 0}, shooter), f.tick);
     f.step(10);
-    Unit& v = f.at(soldier);
+    const Unit& v = f.at(soldier);
     CHECK(!v.alive());
     CHECK_EQ(v.killer, shooter);
     CHECK(v.state == UnitState::Dying);
@@ -296,7 +296,7 @@ TEST("game: Geschosse und Schussbilder zeichnen") {
     f.proj.set_texture_lookup(
         [](std::string_view path) -> render::TextureId { return path == "sprites/effects/muzzlf03.ppm" ? 7u : 0u; });
     f.step(1);
-    world::CameraView view;  // Einheitsmatrix: Welt gleich Sichtraum
+    const world::CameraView view;  // Einheitsmatrix: Welt gleich Sichtraum
     render::RecordingSceneSink sink;
     DrawTime t;
     t.tick = f.tick;
@@ -323,15 +323,15 @@ TEST("game: Geschosse und Schussbilder zeichnen") {
 TEST("game: gleiche Saat ergibt gleiche Treffer") {
     // Smart Rifle mit ACC 20 (60 % Treffer): Folge der Prüfergebnisse und Schaden je Tick.
     auto run = [](uint32_t seed) {
-        AttrTable attr = make_attr();
-        WeaponMods mods;
+        const AttrTable attr = make_attr();
+        const WeaponMods mods;
         const TypeCatalog catalog(type_table());
         MsvcRand rng(seed);
         ProjectileSystem proj(attr, mods);
         WeaponSystem ws(catalog, attr, mods, rng, proj);
         UnitList units;
         EventQueue events;
-        FrameTime time;
+        const FrameTime time;
         Unit s;
         s.type = kSoldier;
         s.side = Side::Human;
@@ -367,7 +367,7 @@ TEST("game: gleiche Saat ergibt gleiche Treffer") {
     CHECK(a.first != c.first);
     // Mit 60 % Trefferwahrscheinlichkeit gibt es Treffer und Fehlschüsse.
     int hits = 0, misses = 0;
-    for (uint32_t x : a.first) {
+    for (const uint32_t x : a.first) {
         hits += x == 0;
         misses += x == FireMissed;
     }

@@ -451,7 +451,7 @@ TEST("input: MissionInput Ziffernblock 1 bis 9 mit und ohne Gruppe") {
         Rig r;
         const CameraPose before = r.camera.pose();
         Feed f;
-        for (Key k : keys) {
+        for (const Key k : keys) {
             f.key_down(k);
             r.tick(f.end());
             f.key_up(k);
@@ -517,9 +517,9 @@ TEST("input: MissionInput Umschalt jeden Takt") {
 TEST("input: MissionInput übrige Aktionen im Sink in Tabellenreihenfolge") {
     Rig r;
     Feed f;
-    for (Key k : {Key::F11, Key::A, Key::Space, Key::Tab, Key::Escape}) f.key_down(k);
+    for (const Key k : {Key::F11, Key::A, Key::Space, Key::Tab, Key::Escape}) f.key_down(k);
     r.tick(f.end());
-    for (Key k : {Key::F11, Key::A, Key::Space, Key::Tab, Key::Escape}) f.key_up(k);
+    for (const Key k : {Key::F11, Key::A, Key::Space, Key::Tab, Key::Escape}) f.key_up(k);
     r.tick(f.end());
     // Esc (L_47cb7b): 0x934, dann Kommando 0 -> 0x925; Tab 0x715; Leertaste an die Kamera; A 0x727(1, 2) beendet,
     // F11 kommt nicht mehr dran.
@@ -583,7 +583,7 @@ TEST("input: MissionInput Torzeilen beenden die Auswertung") {
         check_events(r.events, {{Action::SkipSequence, 0, 0}}, __LINE__);
     }
     // Sondermodus 0x10: Gehalten-Bits noch, dann Ende; der Mausteil endet sofort (kein Rad, kein Ziehen).
-    for (int mode : {0xf, 0x10}) {
+    for (const int mode : {0xf, 0x10}) {
         Rig r;
         r.input.state().special_mode = mode;
         Feed f;

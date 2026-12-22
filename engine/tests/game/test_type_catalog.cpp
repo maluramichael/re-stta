@@ -99,7 +99,7 @@ TEST("game: Typkatalog, Stichproben und Vorgaben") {
     for (const TypeEntry& e : t) {
         // +0x14: überall -1, darum bleibt der Fehler in unit_apply_type_rows_4b0420 ohne Wirkung.
         CHECK_EQ(e.default_weapon2, kNoType);
-        for (TypeId d : {e.default_weapon, e.default_weapon2, e.default_tech, e.default_tech2})
+        for (const TypeId d : {e.default_weapon, e.default_weapon2, e.default_tech, e.default_tech2})
             CHECK(d == kNoType || valid_type(d));
         // Vorgabewaffe passt an einen gemeinsamen Tragepunkt (sonst meldet 0x523f00 einen Fehler).
         if (e.default_weapon != kNoType)

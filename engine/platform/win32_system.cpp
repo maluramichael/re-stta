@@ -65,7 +65,7 @@ bool remove_dir(const std::string& path) {
 std::string exe_dir() {
     char path[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, path, MAX_PATH);
-    std::string dir(path);
+    const std::string dir(path);
     return dir.substr(0, dir.find_last_of("\\/") + 1);
 }
 

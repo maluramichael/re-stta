@@ -281,7 +281,7 @@ TEST("ui: Eingabefeld gibt den Fokus an einen Knopf ab") {
     f.in.left(false);
     f.tick();
     int clicks = 0, lost = 0;
-    for (ui::UiEvent e : f.ev.list) {
+    for (const ui::UiEvent e : f.ev.list) {
         clicks += e == ui::UiEvent::Click ? 1 : 0;
         lost += e == ui::UiEvent::FocusLost ? 1 : 0;
     }

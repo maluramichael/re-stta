@@ -84,12 +84,12 @@ TEST("audio: Händigkeit wie FMOD nach x-Negation") {
     // rechtshändigen auf den Spielwerten gleichen.
     const vec3 forwards[] = {{0, 0, -1}, {1, 0, 0}, {0.6f, -0.3f, 0.74f}, {-0.2f, 0.1f, -0.97f}};
     const vec3 srcs[] = {{10, 0, 0}, {-3, 2, 7}, {50, -10, -40}, {0.5f, 0, 0.1f}};
-    for (vec3 f : forwards) {
+    for (const vec3 f : forwards) {
         Listener l;
         l.pos = vec3{1, 2, 3};
         l.forward = normalize(f);
         l.up = normalize(cross(cross(l.forward, vec3{0, 1, 0}), l.forward));
-        for (vec3 s : srcs) CHECK_NEAR(direction_pan(l, s), fmod_style_pan(l, s), 1e-5);
+        for (const vec3 s : srcs) CHECK_NEAR(direction_pan(l, s), fmod_style_pan(l, s), 1e-5);
     }
 }
 

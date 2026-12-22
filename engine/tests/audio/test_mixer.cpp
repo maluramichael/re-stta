@@ -78,7 +78,7 @@ TEST("audio: Mischer gibt einen Sinus unverändert aus") {
     CHECK(m.playing(id));
     // In drei Stücken rendern: Grenzen dürfen nichts ändern.
     std::vector<int16_t> out;
-    for (int n : {300, 700, 50}) {
+    for (const int n : {300, 700, 50}) {
         const auto part = render(m, n);
         out.insert(out.end(), part.begin(), part.end());
     }
@@ -141,7 +141,7 @@ TEST("audio: Mischer Schleife wiederholt das ganze Sample") {
     m.stop(id);
     CHECK(!m.playing(id));
     const auto rest = render(m, 4);
-    for (int16_t v : rest) CHECK_EQ(v, int16_t{0});
+    for (const int16_t v : rest) CHECK_EQ(v, int16_t{0});
     CHECK(m.take_ended().empty());  // gestoppt meldet nichts
 }
 
@@ -367,7 +367,7 @@ TEST("audio: Mischer ist deterministisch") {
         s.pan = -0.3f;
         m.start(s);
         std::vector<int16_t> all;
-        for (int n : blocks) {
+        for (const int n : blocks) {
             const auto part = render(m, n);
             all.insert(all.end(), part.begin(), part.end());
         }

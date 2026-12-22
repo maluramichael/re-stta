@@ -56,19 +56,19 @@ TEST("app: Startschalter des Originals als ganze Wörter") {
     CHECK(b.warnings.empty());
 
     // Groß-/Kleinschreibung zählt wie im Original, Teilwörter treffen nicht.
-    CommandLine c = parse({"NoMovies", "nomoviesx"});
+    const CommandLine c = parse({"NoMovies", "nomoviesx"});
     CHECK(!c.no_movies);
     CHECK_EQ(c.warnings.size(), size_t{2});
 }
 
 TEST("app: Startschalter sound ohne Zahl behält die Vorgabe (ORIGINAL)") {
     // ORIGINAL: sscanf("sound %d") scheitert ohne Zahl, der Ton bleibt an (0x401b10).
-    CommandLine a = parse({"sound"});
+    const CommandLine a = parse({"sound"});
     CHECK(!a.sound.has_value());
     CHECK(a.sound_enabled());
     CHECK(a.warnings.empty());
     // "sound" vor einem anderen Schalter: der Schalter bleibt ein Schalter.
-    CommandLine b = parse({"sound", "nomovies"});
+    const CommandLine b = parse({"sound", "nomovies"});
     CHECK(!b.sound.has_value());
     CHECK(b.no_movies);
     // Zahl wie %d: Vorzeichen, Rest nach den Ziffern zählt nicht.
@@ -84,8 +84,8 @@ TEST("app: Startschalter sound ohne Zahl behält die Vorgabe (ORIGINAL)") {
 }
 
 TEST("app: eigene Startschalter mit --") {
-    CommandLine a = parse({"--frames", "60", "--ticks", "90", "--data", "D:/Spiel dir", "--fullscreen", "--background",
-                           "--tone", "--nosound", "--novsync", "--debug"});
+    const CommandLine a = parse({"--frames", "60", "--ticks", "90", "--data", "D:/Spiel dir", "--fullscreen",
+                                 "--background", "--tone", "--nosound", "--novsync", "--debug"});
     CHECK_EQ(a.frames, 60);
     CHECK_EQ(a.ticks, 90);
     CHECK_EQ(a.data_dir, std::string("D:/Spiel dir"));
@@ -98,13 +98,13 @@ TEST("app: eigene Startschalter mit --") {
     CHECK(a.debug);
     CHECK(a.warnings.empty());
 
-    CommandLine b = parse({"--frames", "x", "--ticks", "-1", "--quatsch", "--data"});
+    const CommandLine b = parse({"--frames", "x", "--ticks", "-1", "--quatsch", "--data"});
     CHECK_EQ(b.frames, 0);
     CHECK_EQ(b.ticks, 0);
     CHECK_EQ(b.warnings.size(), size_t{4});
 
     const char* argv[] = {"restta.exe", "--frames", "5", "nomovies"};
-    CommandLine c = parse_command_line(4, argv);
+    const CommandLine c = parse_command_line(4, argv);
     CHECK_EQ(c.frames, 5);
     CHECK(c.no_movies);
 }
@@ -135,8 +135,8 @@ TEST("app: Testschalter --settings, --click, --key, --shot") {
     CHECK_EQ(restta::app::last_scripted_frame(a), 60);
 
     // Kaputte Werte: Warnung, nichts übernommen; der Wert gehört trotzdem zum Schalter.
-    CommandLine b = parse({"--click", "1,2", "--click", "-1,2,3", "--click", "1,2,0", "--key", "Hyper,3", "--key", "A",
-                           "--shot", "0", "--shot", "4,x", "--settings"});
+    const CommandLine b = parse({"--click", "1,2", "--click", "-1,2,3", "--click", "1,2,0", "--key", "Hyper,3", "--key",
+                                 "A", "--shot", "0", "--shot", "4,x", "--settings"});
     CHECK(b.clicks.empty());
     CHECK(b.keys.empty());
     CHECK(b.shots.empty());
@@ -164,8 +164,8 @@ TEST("app: Tastennamen für --key") {
 }
 
 TEST("app: --click und --key ergeben Ereignisse nach ihrem Bild und Loslassen im nächsten") {
-    CommandLine cl = parse({"--click", "320,240,30", "--key", "Enter,30", "--click", "10,20,31"});
-    restta::render::Display d;  // 640x480 im Fenster 640x480
+    const CommandLine cl = parse({"--click", "320,240,30", "--key", "Enter,30", "--click", "10,20,31"});
+    const restta::render::Display d;  // 640x480 im Fenster 640x480
     CHECK(restta::app::scripted_events(cl, 29, d).empty());
 
     const std::vector<Event> e30 = restta::app::scripted_events(cl, 30, d);
@@ -225,18 +225,18 @@ TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit 
 }
 
 TEST("app: Debug-Schnittstelle --script und --debug-dir") {
-    CommandLine none = parse({"--frames", "10"});
+    const CommandLine none = parse({"--frames", "10"});
     CHECK(!none.debug_interface());
-    CommandLine a = parse({"--script", "C:/x/c1m1a.txt", "--background"});
+    const CommandLine a = parse({"--script", "C:/x/c1m1a.txt", "--background"});
     CHECK(a.debug_interface());
     CHECK_EQ(a.script_path, std::string("C:/x/c1m1a.txt"));
     CHECK(a.debug_dir.empty());
     CHECK(a.background);
-    CommandLine b = parse({"--debug-dir", "D:/tmp/dbg"});
+    const CommandLine b = parse({"--debug-dir", "D:/tmp/dbg"});
     CHECK(b.debug_interface());
     CHECK_EQ(b.debug_dir, std::string("D:/tmp/dbg"));
     CHECK(b.warnings.empty());
-    CommandLine c = parse({"--script"});
+    const CommandLine c = parse({"--script"});
     CHECK(!c.debug_interface());
     CHECK_EQ(c.warnings.size(), size_t{1});
 }
@@ -259,8 +259,8 @@ TEST("app: logical_to_window gleich dem Punkt von --click") {
 }
 
 TEST("app: --click über den InputSampler: Drücken und Loslassen mit Spielcursor") {
-    CommandLine cl = parse({"--click", "320,240,30"});
-    restta::render::Display d;
+    const CommandLine cl = parse({"--click", "320,240,30"});
+    const restta::render::Display d;
     restta::input::InputSampler s;
     const restta::render::DisplayRect v = d.viewport();
     const restta::input::Rect view{v.x, v.y, v.width, v.height};
@@ -290,7 +290,7 @@ TEST("app: --key mit Haltedauer NAME,BILD,BILDER") {
     CHECK_EQ(a.keys[2].hold, 3);
     CHECK_EQ(restta::app::last_scripted_frame(a), 62);
 
-    restta::render::Display d;
+    const restta::render::Display d;
     const std::vector<Event> e50 = restta::app::scripted_events(a, 50, d);
     REQUIRE(e50.size() == 1);
     CHECK(e50[0].type == EventType::KeyDown);
@@ -304,7 +304,7 @@ TEST("app: --key mit Haltedauer NAME,BILD,BILDER") {
     CHECK(e62[0].key == Key::Left);
 
     // Kaputte Haltedauer: Warnung, Taste nicht übernommen.
-    CommandLine b = parse({"--key", "Left,5,0", "--key", "Left,5,x", "--key", "Left,5,2,1"});
+    const CommandLine b = parse({"--key", "Left,5,0", "--key", "Left,5,x", "--key", "Left,5,2,1"});
     CHECK(b.keys.empty());
     CHECK_EQ(b.warnings.size(), size_t{3});
 }
@@ -313,9 +313,9 @@ TEST("app: --key mit Ziffernblock kommt als Taste im InputFrame an (Einsatz)") {
     // Wie Engine::on_input: Testschalter -> InputSampler -> InputFrame je Tick; der Empfänger (Front End oder Einsatz)
     // bekommt denselben InputFrame. KpMinus zoomt im Einsatz beim Drücken (input/bindings.cpp, L_47ccba), Kp4 und Kp6
     // wählen Voreinstellungen; gehaltene Tasten sehen jeden Tick down().
-    CommandLine cl = parse({"--key", "KpMinus,10", "--key", "Kp4,10,3", "--key", "KpEnter,10"});
+    const CommandLine cl = parse({"--key", "KpMinus,10", "--key", "Kp4,10,3", "--key", "KpEnter,10"});
     REQUIRE(cl.warnings.empty());
-    restta::render::Display d;
+    const restta::render::Display d;
     restta::input::InputSampler s;
     for (const Event& e : restta::app::scripted_events(cl, 10, d)) s.on_event(e);
     const restta::input::InputFrame a = s.end_tick(1.0 / 30.0);
@@ -405,14 +405,14 @@ TEST("app: Startschalter --mission und --seed") {
     // Fehlerfälle: kein Wert, keine Zahl, negativ, zu groß. Der falsche Wert gehört zum Schalter (kein zweites
     // "Unbekanntes Argument").
     for (const std::string_view bad : {"x", "-1", "4294967296", "1.5", ""}) {
-        CommandLine c = parse({"--seed", bad});
+        const CommandLine c = parse({"--seed", bad});
         CHECK(!c.seed.has_value());
         CHECK_EQ(c.warnings.size(), size_t{1});
     }
-    CommandLine d = parse({"--mission"});
+    const CommandLine d = parse({"--mission"});
     CHECK(d.mission.empty());
     CHECK_EQ(d.warnings.size(), size_t{1});
-    CommandLine e = parse({"--seed"});
+    const CommandLine e = parse({"--seed"});
     CHECK(!e.seed.has_value());
     CHECK_EQ(e.warnings.size(), size_t{1});
 }
@@ -456,12 +456,12 @@ TEST("app: --mission über die Leveltabelle, Training aus den Trainingsknöpfen,
 
 TEST("app: Saat des Einsatzes aus --seed, sonst aus der Uhrzeit wie srand(time(NULL))") {
     using restta::app::mission_seed;
-    CommandLine with = parse({"--seed", "7"});
+    const CommandLine with = parse({"--seed", "7"});
     const auto a = mission_seed(with, 1700000000);
     CHECK_EQ(a.seed, uint32_t{7});
     CHECK(a.from_command_line);
 
-    CommandLine without = parse({});
+    const CommandLine without = parse({});
     const auto b = mission_seed(without, 1700000000);
     CHECK_EQ(b.seed, uint32_t{1700000000u});
     CHECK(!b.from_command_line);
@@ -478,21 +478,21 @@ TEST("app: --sweep mit und ohne Zahl, falsche Zahl, Zusammenspiel mit --mission 
     CHECK(check_sweep(parse({})).ok());
 
     // Ohne Zahl: Vorgabe 300 (13.19); ein folgender Schalter bleibt stehen.
-    CommandLine a = parse({"--sweep"});
+    const CommandLine a = parse({"--sweep"});
     CHECK_EQ(a.sweep, kDefaultSweepTicks);
     CHECK_EQ(a.sweep, 300);
     CHECK(a.warnings.empty());
-    CommandLine b = parse({"--sweep", "--background", "nomovies"});
+    const CommandLine b = parse({"--sweep", "--background", "nomovies"});
     CHECK_EQ(b.sweep, 300);
     CHECK(b.background);
     CHECK(b.no_movies);
     CHECK(b.warnings.empty());
-    CommandLine b2 = parse({"--sweep", "nomovies"});  // Originalschalter direkt dahinter: kein Wert
+    const CommandLine b2 = parse({"--sweep", "nomovies"});  // Originalschalter direkt dahinter: kein Wert
     CHECK_EQ(b2.sweep, 300);
     CHECK(b2.no_movies);
 
     // Mit Zahl.
-    CommandLine c = parse({"--sweep", "50", "--seed", "1"});
+    const CommandLine c = parse({"--sweep", "50", "--seed", "1"});
     CHECK_EQ(c.sweep, 50);
     REQUIRE(c.seed.has_value());
     CHECK(c.warnings.empty());

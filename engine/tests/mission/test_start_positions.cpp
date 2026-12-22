@@ -160,12 +160,12 @@ TEST("mission: resolve_start Knoten, Punkt, Ersatzpunkt, außerhalb") {
     p.point = {150.0f, 10.0f, 0.0f};
     CHECK(!resolve_start(p, &net, ground));
     // Skriptlandung am Knoten wie ein Knoten.
-    StartPlacement l{"T", StartKind::ScriptLanding, "SS1", {}, {0.0f, 1.0f, 0.0f}, "launch_v", 0};
+    const StartPlacement l{"T", StartKind::ScriptLanding, "SS1", {}, {0.0f, 1.0f, 0.0f}, "launch_v", 0};
     r = resolve_start(l, &net, ground);
     REQUIRE(r);
     CHECK_NEAR(r->position.x, 70.0, 1e-6);
     // Unknown liefert nie etwas.
-    StartPlacement u{"T", StartKind::Unknown, "SS1", {10.0f, 10.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, "", 0};
+    const StartPlacement u{"T", StartKind::Unknown, "SS1", {10.0f, 10.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, "", 0};
     CHECK(!resolve_start(u, &net, ground));
 }
 
@@ -268,7 +268,7 @@ TEST("mission: Debug-Befehl start") {
     CHECK_EQ(out.lines().back(), std::string("strike-team: 2 Einheiten, im wegnetz 0"));
 
     // Level ohne Zeile.
-    StartDebug none(list, nullptr, "XYZ");
+    const StartDebug none(list, nullptr, "XYZ");
     out.clear();
     none.cmd_start(debug::Args{}, out);
     CHECK_EQ(out.lines()[1], std::string("art: -"));

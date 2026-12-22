@@ -94,7 +94,7 @@ TEST("files: Stream") {
     CHECK(s.seek(5000));
     CHECK(s.skip(-1000));
     CHECK_EQ(s.tell(), static_cast<int64_t>(4000));
-    files::Stream moved = std::move(s);
+    const files::Stream moved = std::move(s);
     CHECK(!s.is_open());  // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move): geprüft wird der Zustand
                           // nach dem Verschieben
     CHECK(moved.is_open());
@@ -152,7 +152,7 @@ TEST("platform: InputState aus Ereignissen") {
 TEST("files: Spielordner (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA nicht gesetzt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     CHECK(fs.is_dir("Locale"));
     CHECK(fs.is_dir("units"));
     CHECK(fs.is_dir("missions"));
@@ -164,7 +164,7 @@ TEST("files: Spielordner (RESTTA_DATA)") {
     CHECK_EQ(s.size(), static_cast<int64_t>(locale->size()));
     std::vector<uint8_t> chunked;
     uint8_t buf[777];
-    while (size_t n = s.read(buf, sizeof buf)) chunked.insert(chunked.end(), buf, buf + n);
+    while (const size_t n = s.read(buf, sizeof buf)) chunked.insert(chunked.end(), buf, buf + n);
     CHECK(chunked == *locale);
     const auto units = fs.list("UNITS");
     CHECK(units.size() >= 3);  // st_db_attr.txt, st_promote.txt, st_weaponmods.txt

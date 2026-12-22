@@ -113,7 +113,7 @@ struct Harness {
     explicit Harness(bool movies = false) : Harness(FlowOptions{movies}) {}
     explicit Harness(FlowOptions options) : flow(k, timers, clock, host, options) {
         flow.register_classes();
-        for (TaskClass c : {kInputTaskClass, kMissionClass, kFrontEndClass, kDemoClass, kPauseMenu})
+        for (const TaskClass c : {kInputTaskClass, kMissionClass, kFrontEndClass, kDemoClass, kPauseMenu})
             k.register_class(c, [this] { return std::make_unique<Probe>(w); }, "Attrappe");
         flow.start();
     }
@@ -211,7 +211,7 @@ TEST("game: Flow Art 1 Reihenfolge und Marken (nomovies)") {
 TEST("game: Flow Art 1 mit Filmen: Front End mit Modus 4 (Filmbildschirm 0x32)") {
     // Seit der Vorbereitung von Welle 7 (Entscheidung 13.17): wie das Original Modus 4; die Filme spielt (oder
     // überspringt) der Filmbildschirm im Front End, die Wurzel schreibt nur "[ROOT]: Play movies!".
-    Harness h(true);
+    const Harness h(true);
     CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
                 "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
                 "log:[ROOT]: Play movies!", "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done");
@@ -325,7 +325,7 @@ std::vector<Rec> finish_transition(Harness& h, size_t fe_before) {
 }  // namespace
 
 TEST("game: Flow Einsatz Ergebnis 3 und 2: Stil 1 bzw. 2, Blende 4 s, Front End im Hauptmenü") {
-    for (int64_t r : {3, 2}) {
+    for (const int64_t r : {3, 2}) {
         Harness h;
         const TransitionState st = mission_ends(h, r);
         CHECK_CALLS(h.host.calls, "log:Changing to default resolution of 640x480 for the front end.",
@@ -398,7 +398,7 @@ TEST("game: Flow Einsatz Ergebnis 1: Kampagne, Training oder Hauptmenü") {
 }
 
 TEST("game: Flow Einsatz Ergebnis außerhalb 0..3: Übergang läuft, kein Front End") {
-    for (int64_t r : {5, -1}) {
+    for (const int64_t r : {5, -1}) {
         Harness h;
         const TransitionState st = mission_ends(h, r);
         CHECK_EQ(st.text1, std::string("TEXT1044"));  // sonst-Zweig beim Anlegen

@@ -33,7 +33,7 @@ std::string_view sex_text(SexPart sex, bool female) {
 }
 
 bool in(TypeId t, std::initializer_list<int> list) {
-    for (int v : list)
+    for (const int v : list)
         if (t == v) return true;
     return false;
 }

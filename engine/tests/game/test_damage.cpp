@@ -55,7 +55,7 @@ TEST("game: Schaden, Abfall auf 0.5 bei voller Reichweite wie fn_4a5280") {
         CHECK_EQ(h.d_armor, -4.0f * c.falloff);
     }
     // ORIGINAL: !(R > 0): Reichweite 0, negativ oder NaN ergibt f = 1.
-    for (float r : {0.0f, -3.0f, kNaN}) {
+    for (const float r : {0.0f, -3.0f, kNaN}) {
         REQUIRE(compute_hit(weapon(r, 0, kFlagInstantDamage), bug(), 50, nullptr, nullptr, nullptr, mods, 0.1f, {}, h));
         CHECK_EQ(h.falloff, 1.0f);
         CHECK(!h.range_clamped);

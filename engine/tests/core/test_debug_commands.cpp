@@ -161,7 +161,7 @@ TEST("core: debug Runner führt bis zum Warten aus und wartet Bilder") {
 }
 
 TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
-    Bench b;
+    const Bench b;
     debug::Runner r(b.reg, "Skript", true);
     r.add_text("until 3\necho nie\n");
     debug::Output out;
@@ -187,7 +187,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
 
     // Unbekannter Befehl, Fehler des Handlers, Zerlegefehler.
     for (const char* line : {"gibtsnicht 1", "bad", "echo \"offen"}) {
-        Bench b3;
+        const Bench b3;
         debug::Runner r3(b3.reg, "Skript", true);
         r3.add_text(std::string("echo vorher\n") + line + "\necho nachher");
         debug::Output out3;
@@ -197,7 +197,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
     }
 
     // quit beendet mit Code, Rest bleibt liegen.
-    Bench b4;
+    const Bench b4;
     debug::Runner r4(b4.reg, "Skript", true);
     r4.add_text("quit 7\necho nie");
     debug::Output out4;
@@ -206,7 +206,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
     CHECK(b4.calls.empty());
 
     // abandon: Engine endet, Skript wartet noch.
-    Bench b5;
+    const Bench b5;
     debug::Runner r5(b5.reg, "Skript", true);
     r5.add_text("until\necho x");
     debug::Output out5;
@@ -224,7 +224,7 @@ TEST("core: debug Registry ohne Groß-/Kleinschreibung, Verdecken und Abmelden")
         return debug::Outcome::done();
     });
     {
-        debug::Registration later(reg, reg.add("units", "units neu", [&](const debug::Args&, debug::Output&) {
+        const debug::Registration later(reg, reg.add("units", "units neu", [&](const debug::Args&, debug::Output&) {
             which = 2;
             return debug::Outcome::done();
         }));
@@ -269,7 +269,7 @@ TEST("core: debug Ziele art:name lösen auf, verdecken und melden ab") {
     CHECK(!reg.resolve_target(":x", error, known).has_value());
     CHECK(!known);
     {
-        debug::Registration later(reg, reg.add_target("unit", "unit neu", [](std::string_view, std::string&) {
+        const debug::Registration later(reg, reg.add_target("unit", "unit neu", [](std::string_view, std::string&) {
             return std::optional<debug::Point>(debug::Point{1, 2});
         }));
         CHECK(*reg.resolve_target("unit:Reid", error, known) == (debug::Point{1, 2}));

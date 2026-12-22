@@ -850,7 +850,7 @@ bool Engine::open_window() {
     const platform::GlInfo gl = window_.gl_info();
     log::info("OpenGL: %s | %s | %s", gl.vendor.c_str(), gl.renderer.c_str(), gl.version.c_str());
     log::info("OpenGL 2.0 (glCreateShader): %s", platform::gl_proc("glCreateShader") ? "da" : "fehlt");
-    if (Status st = renderer_.init(window_); !st) {
+    if (const Status st = renderer_.init(window_); !st) {
         log::error("Renderer: %s", st.error().c_str());  // ohne OpenGL 2.1 geht nichts (architektur.md 9)
         return false;
     }

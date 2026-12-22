@@ -179,10 +179,10 @@ void LoadSaveScreen::on_open() {
     add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr,
               Buttons::Without);  // widget_draw_5263a0 zeichnet es zuerst
     frame_ = add_frame(kFrameLoadSave, Anchor::TopLeft);
-    for (int id : {kLoadOk, kLoadCancel, kSaveOk, kSaveCancel})
+    for (const int id : {kLoadOk, kLoadCancel, kSaveOk, kSaveCancel})
         if (Button* b = frame_.button(id)) b->set_visible(false);
     const int shown[2] = {save_ ? kSaveOk : kLoadOk, save_ ? kSaveCancel : kLoadCancel};
-    for (int id : shown)
+    for (const int id : shown)
         if (Button* b = frame_.button(id)) b->set_visible(true);
     if (frame_) {
         // child_node_add_47a1d0 an Bild 2 des Rahmens, Grenze 0x40; beim Laden versteckt (0x525f05).
@@ -432,8 +432,8 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
         const Button* launch = panel_.button(kLaunchTeam);
         out.print("start: %s", launch && launch->enabled ? "frei" : "gesperrt");
         std::string missing, over;
-        for (int t : launch_.missing) missing += (missing.empty() ? "" : ", ") + type_name(t);
-        for (int t : launch_.too_many) over += (over.empty() ? "" : ", ") + type_name(t);
+        for (const int t : launch_.missing) missing += (missing.empty() ? "" : ", ") + type_name(t);
+        for (const int t : launch_.too_many) over += (over.empty() ? "" : ", ") + type_name(t);
         out.print("pflicht: %s", interface_ ? (missing.empty() ? "erfüllt" : ("fehlt " + missing).c_str()) : "-");
         if (!over.empty()) out.print("technik_zu_viel: %s", over.c_str());
         out.print("plaetze_start: %d/%d, Führer %d/%d", launch_.strike, launch_.max_units, launch_.leaders,
@@ -680,14 +680,14 @@ void CampaignScreen::set_page(int page) {
                     const int cx = b.w / 2 + b.x, cy = b.h / 2 + b.y;
                     return Marker{0, static_cast<float>(cx), static_cast<float>(cy)};
                 };
-                for (int id : {1, 2}) {
+                for (const int id : {1, 2}) {
                     if (const assets::B2dBitmap* b = tf->find_id(id)) {
                         Marker m = centre(*b);
                         m.icon = id;
                         if (m.cx >= 0.0f) markers_.push_back(m);  // 0x51d900 zeichnet nur bei x >= 0.0 (0x55c324)
                     }
                 }
-                for (int id : {3, 4}) {
+                for (const int id : {3, 4}) {
                     for (auto it = tf->bitmaps.rbegin(); it != tf->bitmaps.rend(); ++it) {
                         if (it->id != id) continue;
                         Marker m = centre(*it);
@@ -1017,7 +1017,7 @@ void CampaignScreen::tick_debriefing(const input::InputFrame& in, float tick_sec
         log::info("Front End: Nachbesprechung: Zählung übersprungen");
     }
     tally_.tick(tick_seconds, &effects);
-    for (int e : effects) ctx_.host.play_effect(e);
+    for (const int e : effects) ctx_.host.play_effect(e);
     if (tally_.state() == game::DebriefTally::kUpgrades && !upgrades_shown_) show_upgrades();
 }
 

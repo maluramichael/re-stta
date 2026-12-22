@@ -114,7 +114,7 @@ TEST("weapons: Munitionsdepot füllt fehlende Magazine in SIZE + 4,5 m nach und 
     CHECK_EQ(d.units.find(near)->weapons[0].ammo, 750);
     CHECK_NEAR(*d.weapons.dump_stock(depot), 10000.0f, 1e-3f);  // voll: nichts gekauft
     // Gewehre leer schießen (Laufzeit direkt, wie nach 750 Schüssen).
-    for (UnitId id : {near, far}) {
+    for (const UnitId id : {near, far}) {
         const WeaponRuntime* rt = d.weapons.runtime(id, 0);
         REQUIRE(rt != nullptr);
         const_cast<WeaponRuntime*>(rt)->ammo = 0.0f;

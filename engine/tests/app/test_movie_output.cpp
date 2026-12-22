@@ -84,7 +84,7 @@ constexpr float kTick = 1.0f / 30.0f;
 }  // namespace
 
 TEST("app: Filmausgabe ohne Datei liefert false und zeichnet schwarz") {
-    files::FileSystem fs(test::temp_dir("app_movie_output"));
+    const files::FileSystem fs(test::temp_dir("app_movie_output"));
     FakeBackend backend;
     gfx::TextureRegistry textures(fs, &backend);
     debug::Registry reg;

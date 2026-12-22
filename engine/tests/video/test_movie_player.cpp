@@ -76,8 +76,8 @@ std::vector<uint8_t> make_movie(const MovieSpec& s) {
     const size_t hdrl = r.begin_list("hdrl");
     const size_t avih = r.begin("avih");
     const uint32_t streams = (s.video ? 1u : 0u) + (s.audio ? 1u : 0u);
-    for (uint32_t v : {40000u, 0u, 0u, kAvifHasIndex, s.length, 0u, streams, 4096u, static_cast<uint32_t>(s.width),
-                       static_cast<uint32_t>(s.height), 0u, 0u, 0u, 0u})
+    for (const uint32_t v : {40000u, 0u, 0u, kAvifHasIndex, s.length, 0u, streams, 4096u,
+                             static_cast<uint32_t>(s.width), static_cast<uint32_t>(s.height), 0u, 0u, 0u, 0u})
         r.u32(v);
     r.end(avih);
     if (s.video) {
@@ -88,8 +88,8 @@ std::vector<uint8_t> make_movie(const MovieSpec& s) {
         r.u32(0);
         r.u16(0);
         r.u16(0);
-        for (uint32_t v : {0u, s.scale, s.rate, 0u, s.length, 4096u, 10000u, 0u}) r.u32(v);
-        for (uint32_t v : {0u, 0u, static_cast<uint32_t>(s.width), static_cast<uint32_t>(s.height)}) r.u32(v);
+        for (const uint32_t v : {0u, s.scale, s.rate, 0u, s.length, 4096u, 10000u, 0u}) r.u32(v);
+        for (const uint32_t v : {0u, 0u, static_cast<uint32_t>(s.width), static_cast<uint32_t>(s.height)}) r.u32(v);
         r.end(strh);
         const size_t strf = r.begin("strf");
         r.u32(40);
@@ -98,7 +98,7 @@ std::vector<uint8_t> make_movie(const MovieSpec& s) {
         r.u16(1);
         r.u16(24);
         r.id(s.handler);
-        for (uint32_t v : {0u, 0u, 0u, 0u, 0u}) r.u32(v);
+        for (const uint32_t v : {0u, 0u, 0u, 0u, 0u}) r.u32(v);
         r.end(strf);
         r.end(strl);
     }
@@ -113,7 +113,7 @@ std::vector<uint8_t> make_movie(const MovieSpec& s) {
         r.u16(0);
         r.u16(0);
         const uint32_t align = 2u * s.channels;
-        for (uint32_t v : {0u, align, s.audio_rate * align, 0u, audio_frames, 4096u, 10000u, align}) r.u32(v);
+        for (const uint32_t v : {0u, align, s.audio_rate * align, 0u, audio_frames, 4096u, 10000u, align}) r.u32(v);
         for (int i = 0; i < 4; ++i) r.u16(0);
         r.end(strh);
         const size_t strf = r.begin("strf");
@@ -143,7 +143,7 @@ std::vector<uint8_t> make_movie(const MovieSpec& s) {
         if (s.audio && i < s.audio_chunks.size()) {
             entries.push_back({aid, r.b.size(), static_cast<uint32_t>(s.audio_chunks[i].size() * 2), 0x10});
             const size_t d = r.begin(aid);
-            for (int16_t v : s.audio_chunks[i]) r.u16(static_cast<uint16_t>(v));
+            for (const int16_t v : s.audio_chunks[i]) r.u16(static_cast<uint16_t>(v));
             r.end(d);
         }
         if (s.video && i < s.video_chunks) {
@@ -199,7 +199,7 @@ bool ramp_matches(const std::vector<int16_t>& got, int first_frame) {
 }  // namespace
 
 TEST("video: Filmspieler Fehlerfälle") {
-    files::FileSystem empty(test::temp_dir("video_movie_errors"));
+    const files::FileSystem empty(test::temp_dir("video_movie_errors"));
     auto missing = MoviePlayer::open(empty, "FMV/gibtsnicht.avi");
     CHECK(!missing.ok());
     CHECK(missing.error().find("FMV/gibtsnicht.avi") != std::string::npos);
@@ -327,7 +327,7 @@ TEST("video: Filmspieler Ton im Ringpuffer, Unterlauf und Ende") {
     CHECK_EQ(src->read(rest.data(), 100), 0);
 
     // Nach dem Zerstören des Spielers liefert die Quelle nichts mehr (der Mischer darf sie noch halten).
-    MovieSpec s2 = s;
+    const MovieSpec s2 = s;
     REQUIRE(fs.write_all("ton2.avi", make_movie(s2)));
     std::shared_ptr<audio::StreamSource> held;
     {
@@ -346,7 +346,7 @@ TEST("video: Filmspieler Ton länger als der Film endet mit dem letzten Bild") {
     s.length = 25;  // 1 s Bild
     s.video_chunks = 25;
     s.audio_chunks = ramp_chunks(8, 11025);  // 4 s Ton
-    files::FileSystem fs = write_movie("video_movie_lang", "lang.avi", make_movie(s));
+    const files::FileSystem fs = write_movie("video_movie_lang", "lang.avi", make_movie(s));
     auto r = MoviePlayer::open(fs, "lang.avi");
     REQUIRE(r.ok());
     MoviePlayer p = r.take();

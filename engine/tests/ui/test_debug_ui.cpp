@@ -87,7 +87,7 @@ TEST("ui: debug_nodes listet Typ, Name, Wurzelrechteck, sichtbar und aktiv") {
 }
 
 TEST("ui: resolve_click Name und Kennung zur Mitte") {
-    Tree t;
+    const Tree t;
     const auto layers = one_layer(t.root);
     const ui::ClickPoint a = ui::resolve_click(layers, "training");  // ohne Groß-/Kleinschreibung
     REQUIRE(a.ok);
@@ -102,7 +102,7 @@ TEST("ui: resolve_click Name und Kennung zur Mitte") {
 }
 
 TEST("ui: resolve_click Fehler ohne Klickpunkt") {
-    Tree t;
+    const Tree t;
     const auto layers = one_layer(t.root);
     const auto err = [&](const char* target) { return ui::resolve_click(layers, target).error; };
     CHECK(!ui::resolve_click(layers, "Gibtsnicht").ok);
@@ -118,7 +118,7 @@ TEST("ui: resolve_click Fehler ohne Klickpunkt") {
 }
 
 TEST("ui: resolve_click weicht einer verdeckten Mitte aus") {
-    Tree t;
+    const Tree t;
     const auto layers = one_layer(t.root);
     // GameOptions (500,360 40x20): Mitte 520,370 liegt unter dem zweiten Deckel (500,360 50x12), ab y 372 frei.
     const ui::ClickPoint p = ui::resolve_click(layers, "GameOptions");

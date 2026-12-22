@@ -570,7 +570,7 @@ void Scanner::fail(std::string_view skip_chars) {
     // Höchstens ein Zeichen je Art aus skip_chars in dieser Reihenfolge (Vorzeichen, dann Punkt), wie die Umwandlung
     // sie vor der ersten Ziffer liest: "-" am Ende ist Ende der Eingabe, "--" ein unpassendes Zeichen.
     size_t i = skip_space_at(in_, 0);
-    for (char want : skip_chars) {
+    for (const char want : skip_chars) {
         const int c = peek(in_, i);
         if (want == '+' && (c == '+' || c == '-')) ++i;
         if (want == '.' && c == '.') ++i;
@@ -602,7 +602,7 @@ Scanner& Scanner::literal(char c) {
 }
 
 Scanner& Scanner::literal(std::string_view s) {
-    for (char c : s) literal(c);
+    for (const char c : s) literal(c);
     return *this;
 }
 

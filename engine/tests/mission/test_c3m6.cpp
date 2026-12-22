@@ -47,7 +47,7 @@ TEST("mission: C3M6 Fabrik und Create legen an, was das Original anlegt") {
     auto made = make_c3m6();
     REQUIRE(made != nullptr);
     CHECK_EQ(made->name(), std::string_view("C3M6"));
-    Run r;
+    const Run r;
     CHECK_EQ(static_cast<int>(r.host.spawns.size()), kC3m6Soldiers + 2);
     CHECK_EQ(r.script.plasma_left(), 3);
     CHECK_EQ(r.script.brains_left(), 2);
@@ -117,7 +117,7 @@ TEST("mission: C3M6 Sequenzen und Knoten der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     chaptertest::check_sequences(dir, c3m6_sequences());
-    nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m6");
+    const nav::NavMesh mesh = chaptertest::load_mesh(dir, "c3m6");
     for (const std::string_view note : {kC3m6NodeMajor, kC3m6NodeB1, kC3m6NodeB2, kC3m6NodeB3})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
 }

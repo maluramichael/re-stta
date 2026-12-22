@@ -213,7 +213,7 @@ constexpr std::array<BugTiming, 10> kBugTimings = {{
 }};
 
 constexpr bool type_in(int32_t t, std::initializer_list<int32_t> set) {
-    for (int32_t x : set)
+    for (const int32_t x : set)
         if (x == t) return true;
     return false;
 }

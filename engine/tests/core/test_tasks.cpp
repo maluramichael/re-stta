@@ -57,7 +57,7 @@ private:
 };
 
 void register_probes(TaskKernel& k, World& w, std::initializer_list<TaskClass> classes) {
-    for (TaskClass c : classes) k.register_class(c, [&w] { return std::make_unique<Probe>(w); }, "probe");
+    for (const TaskClass c : classes) k.register_class(c, [&w] { return std::make_unique<Probe>(w); }, "probe");
 }
 
 bool same(const Event& e, TaskClass who, Msg msg) {
@@ -95,7 +95,7 @@ TEST("core: TaskKernel spawn stellt Create mit den Argumenten zu") {
 }
 
 TEST("core: TaskKernel unbekannte Klasse liefert ungültige Id") {
-    World w;
+    const World w;
     TaskKernel k;
     const TaskId id = k.spawn(0x55, {});
     CHECK(!id);
@@ -463,7 +463,7 @@ TEST("core: TaskKernel Stresstest 10000 spawn/finish") {
         }
     }
     // Alles beenden: Tasks ohne Elter (oder mit beendetem Elter) über die Warteschlange.
-    for (TaskId id : known) {
+    for (const TaskId id : known) {
         const Task* t = k.get(id);
         if (t && !k.get(t->parent())) k.finish(id, 0);
     }
@@ -472,7 +472,7 @@ TEST("core: TaskKernel Stresstest 10000 spawn/finish") {
     CHECK_EQ(w.constructed, w.destructed);
     CHECK(destroys > 1000);
     CHECK(child_ended > 100);
-    for (TaskId id : seen) {
+    for (const TaskId id : seen) {
         if (k.get(id) != nullptr) {
             test::fail(__FILE__, __LINE__, "veraltete Id liefert Task");
             break;

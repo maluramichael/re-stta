@@ -99,7 +99,7 @@ const ui::DrawCall* bar_quad(const std::vector<ui::DrawCall>& q) {
 }  // namespace
 
 TEST("ui: Ladebildschirm baut die vier Rahmen aus 0x58cec0") {
-    Rig r;
+    const Rig r;
     CHECK_EQ(r.screen->kind(), 0x3b);
     for (int i = 0; i < ui::kLoadingFrameCount; ++i) {
         const ui::FrameWidget* f = r.screen->frame(i);
@@ -220,7 +220,7 @@ TEST("ui: Ladebildschirm übernimmt den Zustand des Übergangs") {
 
 TEST("ui: Ladebildschirm ohne B2D zeichnet nur schwarz") {
     const std::string dir = test::temp_dir("ui_loading_leer");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     ui::ScreenManager m(fs, lookup());
     auto& s = static_cast<ui::LoadingScreen&>(m.set_root(std::make_unique<ui::LoadingScreen>()));
     CHECK(s.frame(0) == nullptr);

@@ -301,7 +301,7 @@ TEST("app: Zeichenebene Welt vor der Oberfläche, auch beim Laden (loading_frame
 TEST("app: MissionHost ohne Einhänger: Szene nullptr, Übergang ungültig, loading_frame weiter") {
     const files::FileSystem fs(test::temp_dir("app_mission_host_bare"));
     const game_data::LocaleTable locale;
-    EngineFrontEndHost front(fs, locale);
+    const EngineFrontEndHost front(fs, locale);
     EngineMissionHost host(front);
     const mission::LevelEntry& c1m1a = mission::level_table()[0];
     CHECK(host.make_scene(c1m1a) == nullptr);  // Szene steckt erst die Integration von Welle 5 ein
@@ -528,7 +528,7 @@ TEST("app: MissionHost add_tick läuft in jedem Tick, auch bei Pause der Welt") 
     // Ohne Schleife: Griff trotzdem, remove wirkt.
     const files::FileSystem fs(test::temp_dir("app_mission_host_tick"));
     const game_data::LocaleTable locale;
-    EngineFrontEndHost front(fs, locale);
+    const EngineFrontEndHost front(fs, locale);
     EngineMissionHost bare(front);
     const uint32_t h = bare.add_tick([](const FrameTime&) {});
     CHECK(h != 0);
@@ -844,7 +844,7 @@ TEST("app: Laufzeitzustand des Einsatzes: Saat, Ereignisse je Tick, Phasen, Befe
     });
     rt.add(app::MissionStage::D, [&](const FrameTime&) { order.push_back("D"); });
     CHECK_EQ(rt.count(app::MissionStage::A), size_t{2});
-    FrameTime t;
+    const FrameTime t;
     for (int s = 0; s < app::kMissionStageCount; ++s) rt.run(static_cast<app::MissionStage>(s), t);
     CHECK(order == (std::vector<std::string>{"A1", "A2", "D"}));
     CHECK_EQ(rt.count(app::MissionStage::A), size_t{1});
@@ -974,7 +974,7 @@ TEST("app: Ergebnis des Einsatzes nach Won und Lost an FrontEndHost::last_missio
     const debug::Handler* cmd = reg.find("result");
     REQUIRE(cmd != nullptr);
     debug::Output out;
-    debug::Args args;
+    const debug::Args args;
     CHECK((*cmd)(args, out).kind() == debug::Outcome::Kind::Done);
     const std::vector<std::string> want = {
         "level: C1M1A",
@@ -991,7 +991,7 @@ TEST("app: Ergebnis des Einsatzes nach Won und Lost an FrontEndHost::last_missio
     for (const std::string& l : out.lines()) std::printf("    result| %s\n", l.c_str());
 
     // Ohne Ergebnis.
-    EngineFrontEndHost front2(r.fs, r.locale);
+    const EngineFrontEndHost front2(r.fs, r.locale);
     EngineMissionHost bare(front2);
     debug::Registry reg2;
     bare.register_debug(reg2);

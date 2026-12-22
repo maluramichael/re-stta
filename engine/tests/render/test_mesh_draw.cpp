@@ -394,7 +394,8 @@ TEST("render: mesh Pose verschiebt einen Knoten") {
 
 TEST("render: mesh Knotennebel gleich node_fog") {
     const ProjectionTerms t = mission_terms();
-    for (float d : {-5.0f, 0.5f, 1.0f, 2.0f, 50.0f, 177.0f, 179.0f, 250.0f, 400.0f, 499.0f, 500.0f, 501.0f, 900.0f}) {
+    for (const float d :
+         {-5.0f, 0.5f, 1.0f, 2.0f, 50.0f, 177.0f, 179.0f, 250.0f, 400.0f, 499.0f, 500.0f, 501.0f, 900.0f}) {
         CHECK_EQ(node_draw_state(t, d, 1.0f, true, 255.0f).fog, node_fog(t, d));
         const NodeDrawState s = node_draw_state(t, d, 1.0f, false, 255.0f);
         if (s.visible) CHECK_EQ(s.fog, node_fog(t, d));

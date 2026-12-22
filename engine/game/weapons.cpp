@@ -187,7 +187,7 @@ WeaponRuntime WeaponSystem::make_runtime(TypeId weapon, bool harness) const {
         // Munition als Kind der Waffe (Verweis mit Flag 0x40, uniman_create_unit_497420); Inhalt je Magazin = AMMO der
         // Munition (+0x98 des Munitionsobjekts), Zahl der Magazine NumClips bzw. NumHarnessClips der Waffe (vermutet:
         // entry_consume_dispatch_113_42e050 legt bei leerem Magazin das nächste an).
-        for (TypeId link : r.links) {
+        for (const TypeId link : r.links) {
             const AttrRecord& a = attr_[link];
             if (a.id >= 0 && (a.flags & kFlagAmmo) != 0) {
                 // mode_value_42e260: ohne Angabe 5 bzw. 10 Magazine.
@@ -210,7 +210,7 @@ int WeaponSystem::equip(Unit& u) {
     if (e && valid_type(e->default_weapon)) {
         list.push_back(e->default_weapon);  // Katalog +0x10 (unit_apply_type_rows_4b0420)
     } else if (const AttrRecord* r = attr_.find(u.type)) {
-        for (TypeId link : r->links)  // Kinder mit Flag 0x8: Waffe des Bugs (Typ 26 -> Klaue 148)
+        for (const TypeId link : r->links)  // Kinder mit Flag 0x8: Waffe des Bugs (Typ 26 -> Klaue 148)
             if (const AttrRecord* l = attr_.find(link); l && (l->flags & kFlagWeapon) != 0) {
                 list.push_back(link);
                 break;
@@ -227,7 +227,7 @@ int WeaponSystem::equip(Unit& u, std::span<const TypeId> weapons, bool harness) 
     s = UnitSlots{};
     s.seen_serial = u.order.serial;
     int n = 0;
-    for (TypeId t : weapons) {
+    for (const TypeId t : weapons) {
         if (n >= kWeaponSlots) break;
         if (!valid_type(t) || !attr_.find(t)) continue;
         u.weapons[static_cast<size_t>(n)] = make_weapon(t, harness);
@@ -993,9 +993,9 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             // im Bogen mit Flugzeit Abstand / SPD zum Zielpunkt und trifft im Flug keine Einheit (seit Welle 8; vorher
             // flog sie gerade und explodierte am ersten Kameraden vor der Mündung, Befund C3M4 in weapons.h).
             TypeId shell = kNoType;
-            for (TypeId link : attr_[w.type].links)
+            for (const TypeId link : attr_[w.type].links)
                 if ((attr_[link].flags & kFlagAmmo) != 0) {
-                    for (TypeId p : attr_[link].links)
+                    for (const TypeId p : attr_[link].links)
                         if ((attr_[p].flags & kFlagProjectile) != 0) {
                             shell = p;
                             break;
@@ -1020,7 +1020,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             // 0x46b9d0: Netz = erstes Kind der Munition (list_first auf +0x84 des Munitionstyps; Fanggewehr 186/187:
             // Munition 11, Netz 89), angelegt an der Mündung, dann 0x23b mit Ziel und Träger an das Netz (Klasse 0xd9).
             TypeId net = kNoType;
-            for (TypeId link : attr_[w.type].links)
+            for (const TypeId link : attr_[w.type].links)
                 if ((attr_[link].flags & kFlagAmmo) != 0) {
                     if (!attr_[link].links.empty()) net = attr_[link].links.front();
                     break;
@@ -1390,7 +1390,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
         UnitSlots& s = units_[u.id];
         // Waffen, die nicht über equip kamen (anderer Weg des Anlegens): Laufzeit aus dem Typ nachholen.
         for (int i = 0; i < kWeaponSlots; ++i) {
-            WeaponState& w = u.weapons[static_cast<size_t>(i)];
+            const WeaponState& w = u.weapons[static_cast<size_t>(i)];
             WeaponRuntime& rt = s.slots[static_cast<size_t>(i)];
             if (w.type == kNoType) continue;
             if (rt.class_id < 0 && rt.interval == 0.0f && rt.ammo < 0.0f && rt.ammo_per_shot == 0.0f) {

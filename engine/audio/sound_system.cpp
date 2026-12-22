@@ -246,7 +246,7 @@ bool SoundSystem::load_effect(int id) {
 }
 
 int SoundSystem::load_effects(uint32_t mask) {
-    Impl& s = *impl_;
+    const Impl& s = *impl_;
     if (!s.ready) return 0;
     int loaded = 0;
     for (int id = 0; id < kEffectCount; ++id) {

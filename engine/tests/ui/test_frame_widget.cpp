@@ -200,7 +200,7 @@ TEST("ui: FrameWidget Knöpfe aus PB-Zeilen mit Kennung, Bildern und Lage") {
         CHECK(*b.image(ui::ButtonState::Pressed) == (ui::ButtonImage{kTexB, RectF{0, 0.5f, 0.25f, 0.75f}, 40, 40}));
     }
     // " " und ein fehlender Rahmen: keine Bilder, nur Trefferfläche.
-    for (size_t i : {size_t{3}, size_t{4}}) {
+    for (const size_t i : {size_t{3}, size_t{4}}) {
         CHECK(!refs.buttons[i]->image(ui::ButtonState::Normal).has_value());
         CHECK(!refs.buttons[i]->image(ui::ButtonState::Pressed).has_value());
         CHECK(!refs.buttons[i]->image(ui::ButtonState::Hover).has_value());

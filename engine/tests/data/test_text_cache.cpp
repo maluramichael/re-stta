@@ -75,7 +75,7 @@ TEST("data: text_cache liest einmal und liefert denselben Zeiger") {
 TEST("data: text_cache Dateien aus der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     TextCache cache(fs);
 
     // So steht der Pfad in missions/c1m7/placement.txt (F-Zeile), relativ zum Spielordner.

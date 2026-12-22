@@ -169,7 +169,7 @@ TEST("game: Zufallsfaktor des Werteblocks 0.96 bis 1.05 wie 0x4b04e0") {
 }
 
 TEST("game: Werteblock in Soldatenreihenfolge wie 0x4b1430") {
-    World w;
+    const World w;
     const SoldierStats b = attr_block(w.attr[122]);
     CHECK_EQ(b[static_cast<size_t>(SoldierStat::Str)], 20.0f);
     CHECK_EQ(b[static_cast<size_t>(SoldierStat::Acc)], 21.0f);
@@ -181,7 +181,7 @@ TEST("game: Werteblock in Soldatenreihenfolge wie 0x4b1430") {
 }
 
 TEST("game: wirksamer Typ und wirksame Werte wie 0x4aea90 und 0x4b1470") {
-    World w;
+    const World w;
     Soldier s;
     s.stats = {1, 2, 3, 4, 5, 6, 7};
     CHECK_EQ(s.effective_type(), TypeId{122});
@@ -201,7 +201,7 @@ TEST("game: wirksamer Typ und wirksame Werte wie 0x4aea90 und 0x4b1470") {
 }
 
 TEST("game: neuer Soldat wie unit_new_4aef70 zieht ein rand()") {
-    World w;
+    const World w;
     MsvcRand rng(7);
     MsvcRand ref(7);
     const Soldier s = new_soldier(w.tables(), rng);
@@ -221,7 +221,7 @@ TEST("game: neuer Soldat wie unit_new_4aef70 zieht ein rand()") {
 
 TEST("game: Soldat mit Rang wie unit_new_named_4aeff0 (zwei rand(), Ränge aus st_promote)") {
     World w;
-    for (uint32_t seed : {1u, 2u, 99u, 123456u}) {
+    for (const uint32_t seed : {1u, 2u, 99u, 123456u}) {
         MsvcRand rng(seed);
         MsvcRand ref(seed);
         const Soldier s = make_soldier(122, 2, 30, "Test Soldat", w.tables(), rng);
@@ -271,7 +271,7 @@ TEST("game: Zufallsrekrut Geschlecht und Gesicht wie 0x4b0320") {
 }
 
 TEST("game: Ränge hochzählen und Stufe zurücksetzen wie 0x4ae720 und 0x4ae7b0") {
-    World w;
+    const World w;
     Soldier s;
     s.stats = {};
     s.experience = 850;
@@ -291,7 +291,7 @@ TEST("game: Ränge hochzählen und Stufe zurücksetzen wie 0x4ae720 und 0x4ae7b0
 }
 
 TEST("game: Soldat aus SavedUnit wie fn_4af440 (jedes Feld an seinem Platz)") {
-    FakeLookup types;
+    const FakeLookup types;
     Diagnostics d;
     const Soldier s = soldier_from_saved(saved_line(), 7, types, &d);
     CHECK(d.empty());
@@ -349,7 +349,7 @@ TEST("game: Soldat aus SavedUnit wie fn_4af440 (jedes Feld an seinem Platz)") {
 }
 
 TEST("game: Soldat nach SavedUnit wie fn_4afa00 (jedes Feld an seinem Platz)") {
-    FakeLookup types;
+    const FakeLookup types;
     Soldier s;
     s.name = "B";
     s.flags = 0x10;  // to_saved maskiert nicht, das tut save_slot
@@ -400,7 +400,7 @@ TEST("game: Soldat nach SavedUnit wie fn_4afa00 (jedes Feld an seinem Platz)") {
 }
 
 TEST("game: Typnamen und Namen beim Umwandeln (Diagnostics)") {
-    FakeLookup types;
+    const FakeLookup types;
     // Unbekannte Typen werden -1 mit Meldung, "NULL" in jeder Schreibweise ohne; alle drei Grundtypen -1: beide
     // Meldungen wie fn_4af440 (0x56d644, dann 0x56d5e0).
     game_data::SavedUnit u = saved_line();
@@ -454,7 +454,7 @@ TEST("game: Typnamen und Namen beim Umwandeln (Diagnostics)") {
 }
 
 TEST("game: Regeln des Schreibers je Platz wie fn_4afa00") {
-    FakeLookup types;
+    const FakeLookup types;
     Soldier s;
     s.flags = 0xfffffffbu;  // alles außer Bit 2
     s.base = kNoType;
@@ -486,7 +486,7 @@ TEST("game: Regeln des Schreibers je Platz wie fn_4afa00") {
 }
 
 TEST("game: ganzer Zug aus und nach PlatoonFile") {
-    FakeLookup types;
+    const FakeLookup types;
     game_data::PlatoonFile p;
     p.units[0] = saved_line();
     p.units[54] = saved_line();

@@ -78,14 +78,14 @@ bool rect_eq(const RectF& r, float x0, float y0, float x1, float y1) {
 
 std::vector<std::string> lines(const FontSet& f, std::string_view text, float max_w) {
     std::vector<std::string> out;
-    for (std::string_view l : f.wrap(FontId::FrontEnd, text, max_w)) out.emplace_back(l);
+    for (const std::string_view l : f.wrap(FontId::FrontEnd, text, max_w)) out.emplace_back(l);
     return out;
 }
 
 }  // namespace
 
 TEST("ui: Text Breite ist die Summe der Vorschübe (0x5384b0)") {
-    Fixture t;
+    const Fixture t;
     CHECK(t.fonts.loaded());
     CHECK_EQ(t.fonts.width(FontId::FrontEnd, "AB"), 11);
     CHECK_EQ(t.fonts.width(FontId::FrontEnd, "Ax"), 10);                        // ohne Bild trotzdem Vorschub
@@ -173,7 +173,7 @@ TEST("ui: Text Skalierung von Größe und Vorschub") {
 }
 
 TEST("ui: Text Umbruch wie fn_538a30 und text_first_word_5389b0") {
-    Fixture t;
+    const Fixture t;
     // AA = 12, Leerzeichen 3: dritte Zeile von "AA AA AA" passt nicht in 30 (6 + 12 + 24 = 42).
     CHECK(lines(t.fonts, "AA AA AA", 30) == (std::vector<std::string>{"AA AA", "AA"}));
     CHECK(lines(t.fonts, "AA AA AA", 42) == (std::vector<std::string>{"AA AA AA"}));

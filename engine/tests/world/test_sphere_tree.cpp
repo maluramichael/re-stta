@@ -134,7 +134,7 @@ TEST("world: Blattmaske wird nach oben verodert") {
     Scene sc = make_scene(5, 50);
     const auto root_mask = [&] { return sc.tree.nodes()[static_cast<size_t>(sc.tree.root())].mask; };
     uint32_t all = 0;
-    for (uint32_t m : sc.masks) all |= m;
+    for (const uint32_t m : sc.masks) all |= m;
     CHECK_EQ(root_mask(), all);
     for (uint32_t i = 0; i < 50; ++i) sc.tree.set_leaf_mask(i, 0);
     CHECK_EQ(root_mask(), 0u);
@@ -215,7 +215,7 @@ TEST("world: Strahlabfrage gleich Brute Force") {
             return t - std::sqrt(s.radius * s.radius - d2);
         };
         float best = max_t;
-        for (uint32_t i : want) best = std::fmin(best, entry(i));
+        for (const uint32_t i : want) best = std::fmin(best, entry(i));
         const float near_t = sc.tree.visit_ray(ray, max_t, mask, [&](uint32_t leaf, float t) {
             const float e = entry(leaf);
             return e < t ? e : t;

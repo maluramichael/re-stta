@@ -340,7 +340,7 @@ TEST("audio: Voice Sprachdateien der Dialoge von C1M1A (Daten)") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     audio::SoundSystem off;  // ohne Gerät: nur Längen
     audio::SoundSystemSpeech sp(off, fs, "eng");
     // STTH_DEF von C1M1A ab 0x57a728, 13 Abläufe zu 24 Byte (c1m1a_message_4e6b20 vergleicht bis 0x57a848).

@@ -233,7 +233,7 @@ TEST("gfx: Vorladen beim Anmelden, sonst beim ersten Zeichnen") {
 }
 
 TEST("gfx: Schalter geben den alten Wert zurück") {
-    Dir d("gfx_switches");
+    const Dir d("gfx_switches");
     TextureRegistry reg(d.fs, nullptr);
     CHECK(!reg.set_low_res_all(true));
     CHECK(reg.set_low_res_all(false));
@@ -272,7 +272,7 @@ TEST("gfx: Mip-Stufen beim Laden wie 0x100105c0") {
 }
 
 TEST("gfx: Vergleichs- und Ersatzzeichenkette wie texture_get_id_10011450") {
-    Dir d("gfx_replace");
+    const Dir d("gfx_replace");
     TextureRegistry reg(d.fs, nullptr, lazy());
     // Ohne Ersatzzeichenkette nichts.
     reg.set_comparison_extension("abc");
@@ -299,7 +299,7 @@ TEST("gfx: Vergleichs- und Ersatzzeichenkette wie texture_get_id_10011450") {
 }
 
 TEST("gfx: Fehlende Datei hat eine Kennung, Laden schlägt einmal fehl") {
-    Dir d("gfx_missing");
+    const Dir d("gfx_missing");
     MockBackend be;
     TextureRegistry reg(d.fs, &be);  // mit Vorladen
     const TextureId id = reg.get_id("fehlt/bild.ppm");
@@ -415,7 +415,7 @@ TEST("gfx: detail_flags wie Tabelle 3.4 (fn_4edb00)") {
 TEST("gfx: Installation, Effekte mit _l, nur terrain_c3m4 fällt auf die volle Datei") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     MockBackend be;
     TextureRegistry reg(fs, &be, lazy());
     int full = 0, low = 0;
@@ -446,7 +446,7 @@ TEST("gfx: Installation, Effekte mit _l, nur terrain_c3m4 fällt auf die volle D
 TEST("gfx: Installation, Alpha-Flag gleich dem Dateikopf, Hauptmenü-Hintergrund lädt") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     MockBackend be;
     TextureRegistry reg(fs, &be, lazy());
     int count = 0, alpha = 0;

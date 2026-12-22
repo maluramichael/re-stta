@@ -57,7 +57,7 @@ struct Events {
     }
     int count(ui::UiEvent t) const {
         int n = 0;
-        for (ui::UiEvent e : list) n += e == t ? 1 : 0;
+        for (const ui::UiEvent e : list) n += e == t ? 1 : 0;
         return n;
     }
 };
@@ -153,7 +153,7 @@ TEST("ui: Knopf Tipper innerhalb eines Takts klickt") {
     ui::UiRoot root;
     Events ev;
     ev.attach(root);
-    ui::Button& b = add_button(root);
+    const ui::Button& b = add_button(root);
     Feed in;
     in.move(110, 110);
     in.left(true);
@@ -275,7 +275,7 @@ TEST("ui: Knopf inaktiv gedämpft, unsichtbar nicht gezeichnet") {
     root.update(in.frame());
     CHECK(root.hit_test(110, 110) == nullptr);  // inaktiv: kein Treffer
     CHECK(b.state() == ui::ButtonState::Normal);
-    ui::DrawCall q = only_quad(root);
+    const ui::DrawCall q = only_quad(root);
     CHECK(q.uv == kNormal.uv);
     CHECK_EQ(q.colour, 0xff4c4c4cu);
     b.set_visible(false);

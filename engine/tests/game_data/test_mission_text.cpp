@@ -107,7 +107,7 @@ TEST("game_data: Missionstext Pfad und Laden") {
 TEST("game_data: alle missiontext.* der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     const auto missions = fs.list("missions");
     REQUIRE(!missions.empty());
     int files_read = 0;

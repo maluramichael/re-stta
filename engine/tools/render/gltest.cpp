@@ -84,7 +84,7 @@ void add_rect(Mesh& m, float x0, float y0, float x1, float y1, float depth, Argb
     m.v.push_back(vert(x1, y1, depth, c, fog));
     m.v.push_back(vert(x0, y1, depth, c, fog));
     const uint16_t idx[6] = {0, 1, 2, 0, 2, 3};
-    for (uint16_t k : idx) m.i.push_back(static_cast<uint16_t>(base + k));
+    for (const uint16_t k : idx) m.i.push_back(static_cast<uint16_t>(base + k));
 }
 
 Mesh rect(float x0, float y0, float x1, float y1, float depth, Argb c, uint8_t fog = 255) {

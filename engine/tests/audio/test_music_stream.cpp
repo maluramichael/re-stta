@@ -311,7 +311,7 @@ TEST("audio: Musikstrom im Mischer gleich PCM-Stimme, Ende und Bus") {
         }
         CHECK(a == b);
         bool nonzero = false;
-        for (int16_t x : a) nonzero = nonzero || x != 0;
+        for (const int16_t x : a) nonzero = nonzero || x != 0;
         CHECK(nonzero);
         const auto ended = ma.take_ended();
         if (loop) {

@@ -104,11 +104,11 @@ using Ids = std::vector<units::UnitId>;
 }  // namespace
 
 TEST("mission: autopilot meldet seine Befehle an, Entwicklerbefehle nur mit --dev") {
-    World w;
+    const World w;
     for (const char* name : {"select", "order", "team", "nearest", "waitcmd"}) CHECK(w.reg.find(name) != nullptr);
     CHECK(w.reg.find("teleport") == nullptr);
     CHECK(w.reg.find("god") == nullptr);
-    World dev(true);
+    const World dev(true);
     CHECK(dev.reg.find("teleport") != nullptr);
     CHECK(dev.reg.find("god") != nullptr);
     CHECK(!dev.pilot.dev_used());

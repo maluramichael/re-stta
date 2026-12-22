@@ -56,7 +56,7 @@ TEST("math: mat4 Inverse") {
     CHECK(ok);
     CHECK(near_equal(m * inv, mat4::identity(), 1e-5f));
     CHECK(near_equal(inv * m, mat4::identity(), 1e-5f));
-    mat4 singular = mat4::scale({1, 0, 1});
+    const mat4 singular = mat4::scale({1, 0, 1});
     inverse(singular, &ok);
     CHECK(!ok);
 }
@@ -118,6 +118,6 @@ TEST("tone: Sinus mit richtiger Frequenz") {
     }
     CHECK(crossings >= 440 && crossings <= 441);
     int16_t peak = 0;
-    for (int16_t v : buf) peak = v > peak ? v : peak;
+    for (const int16_t v : buf) peak = v > peak ? v : peak;
     CHECK(peak > 16000 && peak <= 16384);  // Amplitude 0.5
 }

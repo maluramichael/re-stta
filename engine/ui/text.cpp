@@ -191,7 +191,7 @@ struct FontSet::Impl {
                  std::vector<RectF>* covered = nullptr) const {
         const assets::Font& font = fonts[static_cast<size_t>(f)];
         float pen = x;
-        for (char ch : s) {
+        for (const char ch : s) {
             const uint8_t c = static_cast<uint8_t>(ch);
             const assets::Glyph& g = font.glyphs[c];
             const TextureId tex = textures[static_cast<size_t>(f)][c];
@@ -213,7 +213,7 @@ struct FontSet::Impl {
         const assets::Font& font = fonts[static_cast<size_t>(f)];
         float pen = x;
         std::vector<RectF> parts, next;
-        for (char ch : s) {
+        for (const char ch : s) {
             const uint8_t c = static_cast<uint8_t>(ch);
             const assets::Glyph& g = font.glyphs[c];
             const TextureId tex = textures[static_cast<size_t>(f)][c];
@@ -308,7 +308,7 @@ void FontSet::set_font(FontId id, const assets::Font& font, TextureId texture) {
 }
 
 bool FontSet::loaded() const {
-    for (bool s : impl_->set)
+    for (const bool s : impl_->set)
         if (!s) return false;
     return true;
 }
@@ -402,7 +402,8 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
         const float y = box.y0 + acc;
         const size_t n = line.words.size();
         float gap = space;
-        float line_w = static_cast<float>(line.total) * scale + (n > 1 ? static_cast<float>(n - 1) * space : 0.0f);
+        const float line_w =
+            static_cast<float>(line.total) * scale + (n > 1 ? static_cast<float>(n - 1) * space : 0.0f);
         float x = box.x0;
         if (style.align == TextAlign::Left) {
             if (line.justify) {

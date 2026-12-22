@@ -189,7 +189,7 @@ TEST("game_data: load_locale mit und ohne Text-Fix") {
 TEST("game_data: localedata.eng der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     const auto text = fs.read_text(locale_path(Language::English));
     REQUIRE(text.has_value());
     Diagnostics d;
@@ -209,7 +209,7 @@ TEST("game_data: localedata.eng der Installation") {
 TEST("game_data: Text-Fix der Installation ergänzt 74 Zeilen") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     if (!fs.exists(kLocaleOverlayFile)) {
         SKIP("stta-re-locale.txt fehlt im Spielordner (erzeugt von tools/gen_locale_extra.py, docs/locale.md)");
     }
@@ -230,7 +230,7 @@ TEST("game_data: Text-Fix der Installation ergänzt 74 Zeilen") {
 TEST("game_data: localedata.ger/.spa/.fre der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     for (const Language l : {Language::German, Language::Spanish, Language::French}) {
         const auto text = fs.read_text(locale_path(l));
         if (!text) {

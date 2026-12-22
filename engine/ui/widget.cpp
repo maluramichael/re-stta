@@ -120,7 +120,7 @@ void UiRoot::destroy(Widget& w) {
 
 void UiRoot::flush_destroyed() {
     while (!dying_.empty()) {
-        std::vector<Widget*> list = std::move(dying_);
+        const std::vector<Widget*> list = std::move(dying_);
         dying_.clear();
         for (Widget* w : list) {
             forget_tree(*w);

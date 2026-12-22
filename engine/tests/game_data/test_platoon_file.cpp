@@ -568,7 +568,7 @@ TEST("game_data: plt Konstanten gleich der Exe") {
     // Der Schreiber gibt Zeile für Zeile die Formatstrings aus fn_4afa00 wieder (mit eingesetzten Werten).
     const std::string body = body_of(write_platoon(sample(), "ZEIT\n"));
     auto line = [&](uint32_t va) {
-        std::string s = exe.cstring(va);
+        const std::string s = exe.cstring(va);
         std::string out;
         for (const char c : s) {
             if (c == '\n') out += '\r';

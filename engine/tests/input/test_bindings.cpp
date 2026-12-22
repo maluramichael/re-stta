@@ -34,7 +34,7 @@ Event key_event(EventType t, Key k) {
 // Taste k wird losgelassen, während mods gehalten sind.
 InputFrame released(Key k, std::initializer_list<Key> mods = {}) {
     InputSampler s;
-    for (Key m : mods) s.on_event(key_event(EventType::KeyDown, m));
+    for (const Key m : mods) s.on_event(key_event(EventType::KeyDown, m));
     s.on_event(key_event(EventType::KeyDown, k));
     s.end_tick(kTick);
     s.on_event(key_event(EventType::KeyUp, k));
@@ -43,7 +43,7 @@ InputFrame released(Key k, std::initializer_list<Key> mods = {}) {
 // Taste k wird gedrückt (mods schon gehalten).
 InputFrame pressed(Key k, std::initializer_list<Key> mods = {}) {
     InputSampler s;
-    for (Key m : mods) s.on_event(key_event(EventType::KeyDown, m));
+    for (const Key m : mods) s.on_event(key_event(EventType::KeyDown, m));
     s.end_tick(kTick);
     s.on_event(key_event(EventType::KeyDown, k));
     return s.end_tick(kTick);
@@ -51,16 +51,16 @@ InputFrame pressed(Key k, std::initializer_list<Key> mods = {}) {
 // Tasten gehalten, ohne Kante in diesem Takt.
 InputFrame held(std::initializer_list<Key> keys) {
     InputSampler s;
-    for (Key k : keys) s.on_event(key_event(EventType::KeyDown, k));
+    for (const Key k : keys) s.on_event(key_event(EventType::KeyDown, k));
     s.end_tick(kTick);
     return s.end_tick(kTick);
 }
 // Mehrere Tasten im selben Takt losgelassen.
 InputFrame released_together(std::initializer_list<Key> keys) {
     InputSampler s;
-    for (Key k : keys) s.on_event(key_event(EventType::KeyDown, k));
+    for (const Key k : keys) s.on_event(key_event(EventType::KeyDown, k));
     s.end_tick(kTick);
-    for (Key k : keys) s.on_event(key_event(EventType::KeyUp, k));
+    for (const Key k : keys) s.on_event(key_event(EventType::KeyUp, k));
     return s.end_tick(kTick);
 }
 
@@ -130,7 +130,7 @@ TEST("input: Belegung Vorspann je Zeile") {
     EXPECT("Kp+ ab", pressed(Key::KpPlus), kNone, {{Action::KeypadPlusHeld, 1}, {Action::CameraZoomIn}});
     EXPECT("Kp+ los", released(Key::KpPlus), kNone, {{Action::KeypadPlusHeld, 0}});
     // L_47cc42: Sondermodi kehren nach den Ziffernblock-Bits zurück
-    for (int mode : {0xf, 0x10}) {
+    for (const int mode : {0xf, 0x10}) {
         BindingContext sm;
         sm.special_mode = mode;
         EXPECT("Sondermodus Tab", released(Key::Tab), sm, {}, true);
@@ -321,7 +321,7 @@ TEST("input: Esc-Kommandotabelle mit allen 32 Einträgen") {
         EXPECT("Esc je Kommando", released(Key::Escape), with_command(command), {{Action::SkipSequence}, {second}});
     }
     // Außerhalb 2..33: Menü (vorzeichenloser Vergleich, L_47cb7b)
-    for (int command : {0, 1, 34, 35, -1, 0x1000}) {
+    for (const int command : {0, 1, 34, 35, -1, 0x1000}) {
         CHECK(!esc_cancels_command(command));
         EXPECT("Esc außerhalb", released(Key::Escape), with_command(command),
                {{Action::SkipSequence}, {Action::GameMenu}});

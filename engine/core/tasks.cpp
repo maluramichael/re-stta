@@ -139,7 +139,7 @@ TaskId TaskKernel::spawn(TaskClass cls, TaskId parent, const MsgArgs& args) {
             return {};
         }
     }
-    Impl::Guard guard(m);
+    const Impl::Guard guard(m);
     std::unique_ptr<Task> task = it->second.factory();
     if (!task) return {};
     if (parent) {
@@ -180,7 +180,7 @@ bool TaskKernel::is_blocked(TaskId id) const {
 }
 
 int64_t TaskKernel::send(TaskId to, Msg msg, const MsgArgs& args) {
-    Impl::Guard guard(*impl_);
+    const Impl::Guard guard(*impl_);
     return deliver(to, msg, args);
 }
 
@@ -189,17 +189,17 @@ void TaskKernel::post(TaskId to, Msg msg, const MsgArgs& args) {
 }
 
 void TaskKernel::broadcast(TaskId root, Msg msg, const MsgArgs& args) {
-    Impl::Guard guard(*impl_);
+    const Impl::Guard guard(*impl_);
     broadcast_rec(root, msg, args);
 }
 
 void TaskKernel::flush() {
     Impl& m = *impl_;
-    Impl::Guard guard(m);
+    const Impl::Guard guard(m);
     // Wie 0x537f60: vorn herausnehmen, dann zustellen. Was während der Zustellung dazukommt, läuft in derselben
     // Schleife mit; clear_queue oder ein verschachteltes flush während der Zustellung sind damit unschädlich.
     while (!m.queue.empty()) {
-        Impl::Queued q = std::move(m.queue.front());
+        const Impl::Queued q = std::move(m.queue.front());
         m.queue.pop_front();
         deliver(q.to, q.msg, q.args);  // veraltete Ids verfallen hier (Original: 0x538110 beim Freigeben)
     }
@@ -233,7 +233,7 @@ void TaskKernel::set_blocked(TaskId subtree, bool blocked) {
     else if (s->block_count > 0)
         --s->block_count;
     const std::vector<TaskId> children = s->children;
-    for (TaskId c : children) set_blocked(c, blocked);
+    for (const TaskId c : children) set_blocked(c, blocked);
 }
 
 Task* TaskKernel::get(TaskId id) {
@@ -273,7 +273,7 @@ int64_t TaskKernel::deliver(TaskId to, Msg msg, const MsgArgs& args) {
     // broadcast, destroy_now).
     if (msg == Msg::Destroy) return destroy(to, args);
     Task* t = s->task.get();
-    Impl::Guard guard(m);
+    const Impl::Guard guard(m);
     return t->on_message(*this, msg, args);
 }
 
@@ -297,7 +297,7 @@ int64_t TaskKernel::destroy(TaskId id, const MsgArgs& args) {
     // ABWEICHUNG: Ein zweites Destroy während des laufenden Abbaus wird verworfen (im Original doppelte Freigabe).
     if (!s || s->dying) return 0;
     s->dying = true;
-    Impl::Guard guard(m);
+    const Impl::Guard guard(m);
 
     MsgArgs child_args;
     child_args.a = args.a;
@@ -309,7 +309,7 @@ int64_t TaskKernel::destroy(TaskId id, const MsgArgs& args) {
         s = m.slot(id);
         if (!s) break;  // in on_message von außen freigegeben (nicht möglich, solange dying gilt; nur Vorsicht)
         TaskId next{};
-        for (TaskId c : s->children) {
+        for (const TaskId c : s->children) {
             const Impl::Slot* cs = m.slot(c);
             if (cs && !cs->dying) {
                 next = c;
@@ -359,7 +359,7 @@ void TaskKernel::broadcast_rec(TaskId id, Msg msg, const MsgArgs& args) {
     const Impl::Slot* s = impl_->slot(id);
     if (!s) return;
     const std::vector<TaskId> children = s->children;
-    for (TaskId c : children) broadcast_rec(c, msg, args);
+    for (const TaskId c : children) broadcast_rec(c, msg, args);
 }
 
 }  // namespace restta

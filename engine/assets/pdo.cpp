@@ -175,7 +175,7 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
                 for (PdoTriangle& t : node.triangles) {
                     t = read_triangle(r);
                     // ABWEICHUNG: Das Original liest die Eckpunkte ungeprüft (0x1000bec0: idx * 0x24 ab [node+0x64]).
-                    for (uint32_t vi : t.v)
+                    for (const uint32_t vi : t.v)
                         if (vi >= nv) return Error{"pdo: Eckpunktindex " + std::to_string(vi) + " außerhalb, " + at};
                 }
             }
@@ -211,7 +211,7 @@ void apply_scale(PdoModel& m, float s) {
 Status check_references(const PdoModel& m, size_t pos_keys, size_t rot_keys, size_t materials) {
     for (size_t i = 0; i < m.animations.size(); ++i) {
         for (const PdoTrack& t : m.animations[i].tracks) {
-            for (uint32_t k : t.keys) {
+            for (const uint32_t k : t.keys) {
                 if (pos_index(k) >= pos_keys)
                     return Error{"Positionsschlüssel " + std::to_string(pos_index(k)) + " außerhalb, Animation " +
                                  m.animations[i].name};

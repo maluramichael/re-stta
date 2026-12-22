@@ -509,7 +509,7 @@ TEST("mission: C1M1B Knotenauslöser im Wegnetz von c1m1b") {
     REQUIRE(file.ok());
     auto built = nav::NavMesh::build(*file);
     REQUIRE(built.ok());
-    nav::NavMesh mesh = built.take();
+    const nav::NavMesh mesh = built.take();
     for (const std::string_view note : {kC1m1bNodeLz, kC1m1bNodeSs13, kC1m1bNodeSs2}) {
         const nav::NodeIndex n = mesh.find_by_note(note);
         REQUIRE(n != nav::kNoIndex);

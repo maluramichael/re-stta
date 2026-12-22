@@ -317,7 +317,7 @@ int restta_main(int argc, char** argv) {
         rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
         return finish(2);
     }
-    restta::files::FileSystem fs(opt.data);
+    const restta::files::FileSystem fs(opt.data);
 
     // Erwartung unabhängig vom Register: Datei direkt dekodieren.
     const auto bytes = fs.read_all(opt.file);

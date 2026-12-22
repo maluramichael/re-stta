@@ -452,7 +452,7 @@ void play_to_win(Run& r) {
 }  // namespace
 
 TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen, Zonen und Symbole an") {
-    std::unique_ptr<MissionScript> s = make_c1m5();
+    const std::unique_ptr<MissionScript> s = make_c1m5();
     REQUIRE(s != nullptr);
     CHECK(s->name() == "C1M5");
     Run r;
@@ -753,7 +753,7 @@ TEST("mission: C1M5 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
                std::search(code.begin(), code.end(), pattern.begin(), pattern.end()) != code.end();
     };
     const auto with = [&](std::vector<uint8_t> head, uint32_t x) {
-        for (uint8_t b : le(x)) head.push_back(b);
+        for (const uint8_t b : le(x)) head.push_back(b);
         return head;
     };
     // fn_4b6d20 (4147 Byte).

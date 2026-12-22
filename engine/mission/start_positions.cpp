@@ -101,7 +101,7 @@ StartLanding land_at_start(game::units::UnitList& units, const StartPlacement& s
     out.facing = r->facing;
     out.how = r->how;
     if (formation) out.formation = formation->name;
-    std::string fname = formation ? formation->name : (r->formation.empty() ? "-" : r->formation + " fehlt");
+    const std::string fname = formation ? formation->name : (r->formation.empty() ? "-" : r->formation + " fehlt");
     char line[256];
     std::snprintf(line, sizeof line, "Strike-Team abgesetzt: %d Einheiten bei (%.1f, %.1f, %.1f), Formation %s (%.*s)",
                   out.units, static_cast<double>(r->position.x), static_cast<double>(r->position.y),

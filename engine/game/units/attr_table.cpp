@@ -45,7 +45,7 @@ const AttrRecord* AttrTable::find(TypeId id) const {
 
 int AttrTable::count() const {
     int n = 0;
-    for (bool p : present) n += p ? 1 : 0;
+    for (const bool p : present) n += p ? 1 : 0;
     return n;
 }
 

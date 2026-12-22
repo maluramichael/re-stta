@@ -378,7 +378,7 @@ TEST("input: Texteingabe auf cp1252") {
         e.codepoint = cp;
         s.on_event(e);
     }
-    InputFrame f = s.end_tick(kTick);
+    const InputFrame f = s.end_tick(kTick);
     CHECK_EQ(f.text(), std::string("A\xe4\x80\xdf"));
     CHECK(s.end_tick(kTick).text().empty());
 }

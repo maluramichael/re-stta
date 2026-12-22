@@ -586,7 +586,7 @@ int count_in(const u::Soldier& s, u::TypeId t) {
         b = e->upgraded;
     }
     int n = 0;
-    for (u::TypeId x : s.equipment) n += (x == a || x == b) ? 1 : 0;
+    for (const u::TypeId x : s.equipment) n += (x == a || x == b) ? 1 : 0;
     return n;
 }
 
@@ -693,7 +693,7 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const u::Pl
         bool blocked = count_equipped(soldiers, t) >= it[idx(t)].tech_count && slot >= kStrikeTeamFirstSlot;
         auto carried = [&](u::TypeId x) {
             int n = 0;
-            for (u::TypeId e : s.equipment) n += e == x ? 1 : 0;
+            for (const u::TypeId e : s.equipment) n += e == x ? 1 : 0;
             return n > 0;
         };
         if (t == u::kHarnessType && (s.suit != u::kNoType || carried(t))) blocked = true;  // 0xcb

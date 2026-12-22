@@ -90,7 +90,7 @@ TEST("config: Einstellungen überleben Schreiben und Lesen") {
     files::FileSystem fs(dir);
     const Settings a = sample();
     REQUIRE(config::save_settings(fs, a));
-    files::FileSystem fs2(dir);  // frische Dateischicht wie bei einem Neustart
+    const files::FileSystem fs2(dir);  // frische Dateischicht wie bei einem Neustart
     Diagnostics diag;
     auto b = config::load_settings(fs2, &diag);
     REQUIRE(b.ok());
@@ -99,7 +99,7 @@ TEST("config: Einstellungen überleben Schreiben und Lesen") {
     for (const Diagnostic& d : diag) std::printf("    %s: %s\n", d.code.c_str(), d.text.c_str());
     // Vorgaben ebenso.
     REQUIRE(config::save_settings(fs, Settings{}));
-    files::FileSystem fs3(dir);
+    const files::FileSystem fs3(dir);
     auto c = config::load_settings(fs3);
     REQUIRE(c.ok());
     CHECK(same(*c, Settings{}));
@@ -147,7 +147,7 @@ TEST("config: erster Start liest die Altwerte genau einmal und legt restta.ini a
     CHECK(s.display.mode == config::ScreenMode::Fullscreen);  // "Full Screen" des Originals
     CHECK(s.display.vsync);                                   // nicht in der Registry: Vorgabe
     CHECK_EQ(s.display.max_fps, 250);
-    files::FileSystem check(dir);
+    const files::FileSystem check(dir);
     REQUIRE(check.exists(config::kSettingsFile));
 
     // Zweiter Start: nur restta.ini, die Registry bleibt unberührt, auch wenn sie inzwischen anderes sagt.
@@ -170,7 +170,7 @@ TEST("config: erster Start ohne Altwerte schreibt Vorgaben") {
     CHECK_EQ(legacy.calls, 1);
     CHECK(same(s, Settings{}));
     CHECK(has_code(diag, "legacy.none"));
-    files::FileSystem fs2(dir);
+    const files::FileSystem fs2(dir);
     auto r = config::load_settings(fs2);
     REQUIRE(r.ok());
     CHECK(same(*r, Settings{}));
@@ -356,7 +356,7 @@ TEST("config: unbekannte Schlüssel und Abschnitte bleiben beim Schreiben erhalt
     REQUIRE(config::save_settings(fs, *s));
     REQUIRE(config::save_settings(fs, *s));  // zweimal: nichts doppelt
 
-    files::FileSystem again(dir);
+    const files::FileSystem again(dir);
     const std::string out = again.read_text(config::kSettingsFile).value_or("");
     const auto count = [&out](std::string_view part) {
         int n = 0;
@@ -416,7 +416,7 @@ TEST("config: vorhandene kaputte restta.ini liest keine Altwerte und bleibt steh
     CHECK_EQ(legacy.calls, 0);
     CHECK(same(s, Settings{}));
     CHECK(has_code(diag, "settings.unusable"));
-    files::FileSystem check(dir);
+    const files::FileSystem check(dir);
     CHECK(check.read_text(config::kSettingsFile).value_or("") == garbage);
 
     // Leere Datei ebenso: vorhanden heißt keine Registry.
@@ -555,7 +555,7 @@ TEST("config: --settings legt den Ort fest, ohne den Spielordner zu prüfen") {
     const Settings s = config::load_or_create_settings_at(loc, legacy, &diag);
     CHECK_EQ(s.language, std::string("fre"));
     CHECK(!has_code(diag, "settings.write"));
-    files::FileSystem check(other + "neu/");
+    const files::FileSystem check(other + "neu/");
     CHECK(check.exists("eigene.ini"));
     CHECK(!check.exists(config::kSettingsFile));
     CHECK(!files::FileSystem(game).exists(config::kSettingsFile));

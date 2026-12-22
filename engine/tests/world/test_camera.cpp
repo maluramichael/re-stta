@@ -73,7 +73,7 @@ bool in_bounds(vec3 p, const Box& b, float margin) {
 }
 
 bool finite(const mat4& m) {
-    for (float v : m.m)
+    for (const float v : m.m)
         if (!std::isfinite(v)) return false;
     return true;
 }
@@ -93,8 +93,8 @@ input::CameraPose pose_at(const Heightfield& field, vec3 target, float yaw, floa
 
 TEST("world: Kamera Konvention Bildmitte, rechts, oben, Tiefe, hinter der Kamera") {
     const Heightfield field = make_field(10, 10, [](float, float) { return 3.0f; });
-    for (float yaw : {kPi, 0.3f, -2.0f, 4.5f}) {
-        for (float pitch : {0.5f, 0.2f, 1.2f}) {
+    for (const float yaw : {kPi, 0.3f, -2.0f, 4.5f}) {
+        for (const float pitch : {0.5f, 0.2f, 1.2f}) {
             const input::CameraPose pose = pose_at(field, {100.0f, 100.0f, 3.0f}, yaw, pitch, 32.5f);
             const CameraView cv = make_camera_view(pose, kW, kH);
             const vec3 f = cv.forward;
@@ -206,8 +206,8 @@ TEST("world: Kamera Ansichtsfelder wie view_driver_call_74_534d80") {
 }
 
 TEST("world: Kamera Blick wie look_at, Draufsicht bleibt endlich") {
-    for (float ly : {0.0f, 1.0f, kPi, -2.5f}) {
-        for (float lp : {0.2f, 1.0f, 1.5707964f, 2.5f}) {
+    for (const float ly : {0.0f, 1.0f, kPi, -2.5f}) {
+        for (const float lp : {0.2f, 1.0f, 1.5707964f, 2.5f}) {
             input::CameraPose pose;
             pose.eye = {50.0f, 60.0f, 20.0f};
             pose.look_yaw = ly;
@@ -256,7 +256,7 @@ TEST("world: Kamera Sichtpyramide in Welt und Sichtraum gleich (1000 Punkte)") {
             const vec3 pv{frand(-r, r), frand(-r, r), z};
             const std::array<float, 6> dist = view_distances(cv, pv);
             bool near_plane = false, in_view = true;
-            for (float d : dist) {
+            for (const float d : dist) {
                 if (std::fabs(d) < 1e-3f * (1.0f + std::fabs(z))) near_plane = true;
                 if (!render::plane_inside(d)) in_view = false;
             }
@@ -287,8 +287,8 @@ TEST("world: Kamera follow Ziel in der Bildmitte, Abstand, Boden, Grenzen") {
     const Heightfield field = make_field(12, 10, hills);
     GameCamera cam(field);
     const Box b = cam.bounds();
-    for (float yaw : {kPi, 0.0f, 1.0f, -2.2f, 5.0f}) {
-        for (float distance : {15.0f, 32.5f, 50.0f}) {
+    for (const float yaw : {kPi, 0.0f, 1.0f, -2.2f, 5.0f}) {
+        for (const float distance : {15.0f, 32.5f, 50.0f}) {
             input::CameraPose pose;
             pose.target = {120.0f, 100.0f, hills(120.0f, 100.0f)};
             pose.yaw = yaw;

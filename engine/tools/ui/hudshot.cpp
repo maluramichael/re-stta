@@ -262,7 +262,7 @@ int restta_main(int argc, char** argv) {
     }
 
     render::CanvasRenderer canvas(renderer);
-    NullText null_text;
+    const NullText null_text;
     const ui::TextRenderer& text = fonts.loaded() ? static_cast<const ui::TextRenderer&>(fonts) : null_text;
     std::vector<uint8_t> rgb;
     int frame_count = 0;

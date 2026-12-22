@@ -33,7 +33,7 @@ TEST("game: st_promote erfundene Tabelle, Zeile 0 bleibt 0") {
     auto t = parse_promote(sample(), &d);
     REQUIRE(t.ok());
     CHECK(d.empty());
-    for (float v : t->rows[0]) CHECK_EQ(v, 0.0f);
+    for (const float v : t->rows[0]) CHECK_EQ(v, 0.0f);
     CHECK_EQ(t->rows[1][0], 10.0f);
     CHECK_EQ(t->rows[8][6], 86.0f);
     CHECK_EQ(t->gain(3, PromoteColumn::Hp), 33.0f);
@@ -84,7 +84,7 @@ TEST("game: st_promote der Installation") {
     // objekte-einheiten.md 2.4: Zeile 1 = 10 10 10 10 0 10 0 (STR, ACC, RANGE, HP, SPD, PSI, ARM).
     const float rank1[kPromoteColumns] = {10, 10, 10, 10, 0, 10, 0};
     for (int c = 0; c < kPromoteColumns; ++c) CHECK_EQ(t->rows[1][static_cast<size_t>(c)], rank1[c]);
-    for (float v : t->rows[0]) CHECK_EQ(v, 0.0f);
+    for (const float v : t->rows[0]) CHECK_EQ(v, 0.0f);
     CHECK_EQ(t->gain(8, PromoteColumn::Hp), 20.0f);
     CHECK_EQ(t->gain(8, PromoteColumn::Str), 0.0f);
 }
