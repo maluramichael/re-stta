@@ -339,7 +339,7 @@ TEST("ui: Text FontSet ohne Fonts_<ext> lädt fonts/font.b2d der CD (#5625)") {
     {
         std::ofstream out(dir + "/fonts/font.b2d", std::ios::binary);
         int i = 0;
-        for (std::string_view frame : assets::kFontFrames)
+        for (const std::string_view frame : assets::kFontFrames)
             out << "[F" << i++ << "]\nD=\"" << frame << "\" 16 16\nB0=\"A\" 0 65 0 0 6 8 0 0 0 0 0 0\n";
     }
     const files::FileSystem fs(dir);
