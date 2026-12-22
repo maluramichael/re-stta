@@ -151,6 +151,10 @@ public:
     // Abstand, bis zu dem die aktive Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
     // Waffe. Für die Bewegung beim Auftrag Attack.
     float attack_range(const units::Unit& u) const;
+    // The last shot of the weapon in hand found no line of sight (bit 8 of attack_check_flags_42d650). With an attack
+    // order the original then walks on to the target (cmd_target_step_4241d0 returns 3, case 1 of
+    // unit_command_update_424f70 calls dispatch_by_mode64_429e90).
+    bool no_sight(const units::Unit& u) const;
     // Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte; -1 ohne Waffe.
     static int active_slot(const units::Unit& u);
     // Die Einheit soll stehen bleiben: unterwegs zum Kämpfen angehalten (seit Welle 9), seit Welle 10 auch ein

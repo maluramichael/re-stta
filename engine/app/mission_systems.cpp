@@ -379,8 +379,11 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     make_airstrikes();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
-    movement_->set_attack_range_source(
-        [this](const units::Unit& u) { return weapons_ ? weapons_->attack_range(u) : 0.0f; });
+    // Without sight the reach is almost nothing: the soldier walks on until he sees (WeaponSystem::no_sight).
+    movement_->set_attack_range_source([this](const units::Unit& u) {
+        if (!weapons_) return 0.0f;
+        return weapons_->no_sight(u) ? 0.1f : weapons_->attack_range(u);
+    });
 
     // Bug-KI (Phase B, w6-bugs), Zufall des Einsatzes.
     bug_ai_ = std::make_unique<ai::BugAi>(rt_.rng, mesh);
