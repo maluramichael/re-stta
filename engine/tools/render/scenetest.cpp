@@ -435,7 +435,7 @@ int restta_main(int argc, char** argv) {
         DrawTime dt;
         dt.tick = static_cast<uint64_t>(tick);
         dt.alpha = static_cast<float>(frames % kFramesPerTick) / kFramesPerTick;
-        dt.frame = static_cast<uint64_t>(frames + 1);
+        dt.frame = static_cast<uint64_t>(frames) + 1;
         check.verbose = frames == 0;
         draw_and_check(scene, frames, camera.at(dt));
         check.plain(renderer.read_pixel(0, 0) != 0, "Rückpuffer lesbar");
