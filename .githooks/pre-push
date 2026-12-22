@@ -29,6 +29,10 @@ fi
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# check.ps1, shots.ps1 and clang-tidy need pwsh and Visual Studio. Elsewhere (macOS, Linux) those steps are skipped,
+# everything else still stops the push: history, removed code, progress, text rules of sauber.py (PLY-5689).
+case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
+[ $windows = 1 ] || echo "pre-push: not Windows, skipping the steps that need pwsh and Visual Studio (check.ps1, shots.ps1)" >&2
 # In einem verlinkten Worktree setzt git dem Hook GIT_DIR. Kind-Prozesse mit eigenem Repo (FetchContent von anvil in
 # check.ps1) arbeiten dann in diesem Repo, verstellen HEAD und brechen ab.
 unset $(git rev-parse --local-env-vars)
@@ -51,12 +55,12 @@ unchanged() {
 # Nie Commits mit Claude als Co-Author ausliefern, auch keine alten, die ein Merge zurückholt (so geschehen mit
 # a72c593 am 04.12.2026; der commit-msg-Hook sieht nur neue Commits).
 attributed=$(printf '%s\n' "$refs" | while read -r _ sha _; do
-  case "$sha" in '' | 0000000000000000000000000000000000000000) continue ;; esac
+  case "$sha" in ('' | 0000000000000000000000000000000000000000) continue ;; esac
   git log -i -E --grep='^co-authored-by:.*(claude|anthropic)|generated with .{0,2}claude code' --format=%h "$sha"
 done)
 [ -z "$attributed" ] || fail "Commits mit Claude-Attribution, erst die Meldungen bereinigen: $attributed"
 
-if [ -f tools/check-names.ps1 ]; then
+if [ $windows = 1 ] && [ -f tools/check-names.ps1 ]; then
   pwsh -NoProfile -File tools/check-names.ps1 > /dev/null || fail "pwsh tools/check-names.ps1 meldet doppelte Typnamen"
 fi
 
@@ -72,7 +76,7 @@ if [ -f tools/engine_progress.py ]; then
   unchanged README.md docs/engine-progress.md docs/engine-progress.svg progress/engine-results.json progress/engine-verlauf.csv
 fi
 
-if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
+if [ $windows = 1 ] && [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
   pwsh -NoProfile -File tools/shots.ps1 -Check >&2 || fail "Galerie veraltet (pwsh -File tools/shots.ps1)"
 fi
 
@@ -84,7 +88,11 @@ if [ -f tests/test_script_marks.py ]; then
   uv run --no-project python -I tests/test_script_marks.py >&2 < /dev/null || fail "Skriptmarke ohne Leser (tests/script_marks_unread.txt)"
 fi
 
-if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+if [ $windows = 0 ]; then
+  if [ -f tools/sauber.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+    uv run --no-project python -I tools/sauber.py --gate --only text < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate --only text: fix the findings above" >&2; exit 1; }
+  fi
+elif [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum läuft nicht zweimal. Inhalt
   # vergleichen, nicht den Status (siehe oben). Mit uncommitteten Änderungen wird geprüft und nichts gemerkt.
   tree=""
