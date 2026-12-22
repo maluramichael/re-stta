@@ -9,6 +9,18 @@ Stand der Analyse: `master` bei `7975c38` (Engine, Wellen 1 bis 9 und Vorbereitu
 - [Lückenanalyse (Abschnitte 1 bis 8)](autopilot/analyse.md): 1. Was heute vorhanden ist; 2. Die Kette vom Programmstart bis zum Abspann; 3. Einsatz für Einsatz; 4. Was an den heutigen Routen gegen Handbuch 30 verstößt oder fehlt; 5. Hilfenzähler; 6. Schaufenster (Handbuch 31); 7. Quellen für den Weg; 8. Aufgabenliste für die nächste Welle (priorisiert)
 - [Umsetzung: Routen, Saaten, Verben (Abschnitte 9 bis 15)](autopilot/umsetzung.md): 9. Routenformat und Leser (Aufgabe 1); 10. Saat-Messung (Aufgabe 4); 11. C1M2 ohne Informationshilfen (Aufgabe 2); 12. Kette vom Programmstart (Aufgabe 5); 13. Training (Aufgabe 11); 14. Verben für Spezialaktionen (Aufgabe 6); 15. Ausrüstung als Spielerbefehl (#3251, #3547)
 
+## Messstand 22.12.2026
+
+Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielordner mit dem Nvidia-Stand).
+
+| Lauf | Ergebnis |
+|---|---|
+| `tools/autopilot.ps1 -Seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
+| `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084) |
+| `tools/simtests.ps1 -Only sieg` (Direktstart) | C1M1A, C1M2 bis C1M6 gewonnen; C1M7 hängt bei "Haul the brain away"; C2M1 verloren ("Bishop killed"), C2M2 verloren ("engineers killed"), C2M3 bleibt in Zustand < 5 |
+
+Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.ps1` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
+
 ## Video (#3890)
 
 `restta.exe -showcase-record DATEI.mp4` (auch im Launcher unter Developer) nimmt den Lauf auf: unsichtbar wie `--headless`, ohne Tongerät, ein Bild je Logiktick (30 Bilder/s, ohne `--res` 1920x1080), 48 kHz Ton aus dem Software-Mischer, Kodierung durch `ffmpeg` aus dem PATH (`engine/app/recorder.h`, `engine/platform/process.h`). Das Video läuft in Spielgeschwindigkeit, egal wie schnell gerechnet wird.

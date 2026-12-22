@@ -112,6 +112,15 @@ function Invoke-Run([IO.FileInfo]$script, $header, [string]$mode, [string]$dir) 
     return $result
 }
 
+# Ein Sieg-Skript kann mit Exit 0 enden, obwohl der Einsatz verloren ist (quit 0 am Ende, waitfor log trifft frühere
+# Zeilen): es zählt nur, wenn im Log ein Einsatz gewonnen und keiner verloren wurde.
+function Get-MissionFailure([string]$dir) {
+    $outcomes = @(Get-Content -LiteralPath (Join-Path $dir 'restta.log') -Encoding utf8 | Where-Object { $_ -match 'Ausgang (gewonnen|verloren) \(' })
+    $lost = $outcomes | Where-Object { $_ -match 'Ausgang verloren \((.+)\)' } | Select-Object -First 1
+    if ($lost) { return "verloren ($($lost -replace '.*Ausgang verloren \((.+)\).*', '$1'))" }
+    if ($outcomes.Count -eq 0) { return 'kein Einsatz gewonnen' }
+}
+
 $all = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.txt' | Sort-Object Name)
 if ($Only) { $scripts = @($all | Where-Object { $_.BaseName -like "*$Only*" }) }
 else { $scripts = @($all | Where-Object { $_.Name -match '^(determinismus.*|gefecht-.*|c\dm\d[a-z]?.*-sieg)\.txt$' }) }
@@ -140,6 +149,9 @@ foreach ($script in $scripts) {
         $verdict = 'ok'
         if ($result.Exit -ne 0 -or $result.Error) {
             $verdict = "FEHLER: Exit $($result.Exit) $($result.Error)".TrimEnd()
+        }
+        elseif ($script.BaseName -like '*-sieg' -and ($outcome = Get-MissionFailure (Join-Path $out "$($script.BaseName)-$index"))) {
+            $verdict = "FEHLER: $outcome"
         }
         elseif ($header.Compare.Count -gt 0) {
             $values = @($result.Hashes | Where-Object { $_ -like 'simhash:*' })
