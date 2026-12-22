@@ -487,7 +487,6 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     auto rect_of = [&](size_t i, const world::CameraView& view, float factor) {
         const units::Unit& u = *list.find(ids[i]);
         const auto info = drawer.info(ids[i]);
-        if (!info) continue;
         const gfx::LoadedModel* lm = library.get(library.find(info->model));
         const mat4 to_world = units::unit_model_to_world(u.position, u.yaw);
         return lm ? sphere_rect(view, restta::transform_point(to_world, lm->model.extent), lm->model.radius * factor)
@@ -637,6 +636,7 @@ int scene_units(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker
     for (int i = 0; i < kUnits; ++i) {
         const units::Unit& u = *list.find(ids[i]);
         const auto info = drawer.info(ids[i]);
+        if (!info) continue;
         const gfx::LoadedModel* lm = library.get(library.find(info->model));
         if (!lm) {
             check.check(false, "%s: Modell fehlt", picks[i].label);
