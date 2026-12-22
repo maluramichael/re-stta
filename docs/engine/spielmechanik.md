@@ -88,6 +88,12 @@ Das Original führt je Einheit einen Block aus 8 Zählern (+0x158), den die Nach
 - ABWEICHUNG: Gutschrift nur für Opfer der Partei Computer, wie die Zählung der Abschüsse.
 - Nicht nachgebaut: die festen Erfahrungsbeträge über `send_235_field_cc_4f0c50` (Aufrufer 0x4c45f0: 100, 0x45ee40: 25, 0x418ed0), weitere Sender (0x450da0, 0x4a98f0) und die Übergabe des Blocks beim Ersetzen einer Einheit (0x4201d0). Auch die Umleitung eines Schützen vom Typ 0xc2 auf dessen Besitzer (0x42df10) fehlt.
 
+## Angriffsbefehl ohne Sicht (RST-4084)
+
+Nvidia-Stand, belegt: Steht das Ziel eines Angriffsbefehls in Reichweite, prüft `cmd_target_step_4241d0` (0x4241d0) die Waffe (Nachricht 0x23b). Meldet `attack_check_flags_42d650` (0x42d650) Bit 8 (die Sichtprobe `sight_test_4a6340` sieht als ersten Treffer nicht das Ziel), gibt der Schritt 3 zurück, und Fall 1 von `unit_command_update_424f70` (0x424f70) führt die Einheit weiter auf das Ziel zu.
+
+Engine: `WeaponSystem::no_sight` (letzte Prüfung trug `FireNoSight`), `MissionSystems` gibt `MovementSystem` dann fast keine Angriffsreichweite, der Soldat geht weiter, bis er sieht. Vorher blieb er mit Angriffsauftrag stehen und wurde dort getötet. Folge für Skripte: ein Angriffsbefehl auf ein verdecktes Ziel führt die Einheit hin, auch den Leutnant.
+
 ## Heilen und Reparatur (#3251)
 
 Nvidia-Stand. Belegt:

@@ -244,6 +244,12 @@ float WeaponSystem::attack_range(const Unit& u) const {
     return slot < 0 ? 0.0f : std::max(0.0f, u.weapons[static_cast<size_t>(slot)].range - kInRangeMargin);
 }
 
+bool WeaponSystem::no_sight(const Unit& u) const {
+    const int slot = active_slot(u);
+    const WeaponRuntime* rt = slot < 0 ? nullptr : runtime(u.id, slot);
+    return rt && (rt->last_check & FireNoSight) != 0;
+}
+
 int WeaponSystem::active_slot(const Unit& u) {
     if (u.active_weapon >= 0 && u.active_weapon < kWeaponSlots &&
         u.weapons[static_cast<size_t>(u.active_weapon)].type != kNoType)

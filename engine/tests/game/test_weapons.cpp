@@ -479,6 +479,7 @@ TEST("game: Waffen Sichtlinie über den Strahltest") {
     f.step(5);
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);
     CHECK((f.weapons.runtime(s, 0)->last_check & FireNoSight) != 0);
+    CHECK(f.weapons.no_sight(f.at(s)));  // the movement then walks on
     // Eine Einheit dazwischen versperrt die Sicht ebenso (fn_4a6340, Kugelbaum).
     Fixture g;
     add_soldier(g, {0, 0, 0});

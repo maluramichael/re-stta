@@ -140,6 +140,6 @@ Welt `desert` (Tunnel, Sichtweite 200), Sektor B17, Skriptklasse 14.
 - Das Gehirn und die Begleiter werden vom Skript geführt; ob die Spucker sie töten könnten, ist nicht belegt.
 - Depots füllen innerhalb Radius plus 4,5 m nach, solange der Vorrat reicht (`engine/game/weapons.cpp:1255-1297`); Gewehre waren in den Läufen nie leer, Raketen 10 je Werfer.
 
-**Spezialaktionen.** Heilen (H) und Rüstung reparieren (H) wären eine Hilfe, sind in der Engine ohne Wirkung (#3857). Der Scheinwerfer (I) ist nur ein Knopf; sein Einfluss auf die Sicht der Bugs ist nicht belegt.
+**Spezialaktionen.** Heilen (H) und Rüstung reparieren (H) wirken in der Engine (#3251: Sanitäter bzw. Combat Engineer auf `s19`/`s20`, Wahl mit `s19down`); die Abnahmeroute nutzt sie noch nicht (RST-4084). Den Luftschlag sperrt die Mission. Der Scheinwerfer (I) ist nur ein Knopf; sein Einfluss auf die Sicht der Bugs ist nicht belegt.
 
 **Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c1m7.cpp:398-613`), **im echten Lauf nicht gewonnen**: 0 von 13 Saaten bis zum Umbau der Route, danach erreichen im Testrahmen sechs von 13 Saaten (4, 6, 8, 10, 12, 13) die letzte Strecke, keine den Knoten SS8 (`docs/engine.md` C1M7 Punkt 5). Mängel: Soldaten hängen auf der Tunneldecke bei (611, 474), Sonderwaffenträger stehen ohne Sicht hinter dem Team, keine Rüstungswahl. Keine Karte in dieser Liste. **Nicht belegt:** ob DeSilva im Original Teammitglied wird, ob `bh_1_8` Nachschub liefert, wie viele Spucker nach den 40-m-Kreisen noch stehen.

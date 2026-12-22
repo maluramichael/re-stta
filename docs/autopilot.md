@@ -18,8 +18,8 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 |---|---|
 | `tools/autopilot.ps1 -Seeds 1..13 -To 04` (Routen, nach RST-5640) | 13 von 13 Saaten bis zur Übersicht vor C1M5, 1 Hilfe (feste Saat) |
 | `tools/autopilot.ps1 -Seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
-| `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084) |
-| `tools/simtests.ps1 -Only sieg` (Direktstart) | C1M1A, C1M2 bis C1M6 gewonnen; C1M7 hängt bei "Haul the brain away"; C2M1 verloren ("Bishop killed"), C2M2 verloren ("engineers killed"), C2M3 bleibt in Zustand < 5 |
+| `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084; nach dessen Sichtfix Saaten 1 bis 8 nachgemessen: 8 von 8 gewinnen C1M2 bis C1M6, 0 C1M7) |
+| `tools/simtests.ps1 -Only sieg` (Direktstart) | C1M1A, C1M2 bis C1M6 gewonnen; C1M7 nicht (seit RST-4084 verliert Saat 1 vor dem Tanker den Leutnant); C2M1 verloren ("Bishop killed"), C2M2 verloren ("engineers killed"), C2M3 bleibt in Zustand < 5 |
 
 Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.ps1` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
 
