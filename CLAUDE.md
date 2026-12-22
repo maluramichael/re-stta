@@ -2,7 +2,7 @@
 
 Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
 
-Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup auf `master` installiert die Engine (RST-5470); veröffentlicht sind bisher nur Setups mit dem Nachbau (bis 0.3.4).
+Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Plattformen, Linux-Build (WSL) und wie man eine Plattform belegt: `docs/platforms.md`. Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup auf `master` installiert die Engine (RST-5470); veröffentlicht sind bisher nur Setups mit dem Nachbau (bis 0.3.4).
 
 **Release-Sperre (RST-5469):** Das Setup auf `master` liefert die Engine, darum gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Teilt sich RST-5472 (Spiellücken) weiter auf, wartet RST-5473 zuerst auf dessen Teilkarten (`kombinat warten`).
 
