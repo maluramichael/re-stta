@@ -6,6 +6,14 @@ Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `d
 
 **Release-Sperre (RST-5469):** Das Setup auf `master` liefert die Engine, darum gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Teilt sich RST-5472 (Spiellücken) weiter auf, wartet RST-5473 zuerst auf dessen Teilkarten (`kombinat warten`).
 
+## Original: the Ghidra repository
+
+The analysis of the original lives in its own private repository `re-stta-ghidra`, cloned next to this one (details: `docs/ghidra.md`).
+
+- Before guessing how the original behaves, look it up there: `uv run tools/ghidra.py find <0xaddress|name>`.
+- Write what you find out back at once (`tools/ghidra.py name` / `comment`, structs in `types/`, mark guesses with `assumption:`), then add a summary with the address to `docs/` here.
+- Never in this repository: Ghidra projects or archives (`*.gpr`, `*.rep`, `*.gar`), decompiled code, original game files.
+
 ## Stände
 
 | Stand | Exe-Basis | DLL-Basis | Rolle |
@@ -65,7 +73,7 @@ Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, instal
 ## Rezept: eine Funktion nachbauen
 
 1. Auswahl: `progress/nvidia-StarshipTroopers-functions.csv` (Adresse, Byte, Name, Aufrufer, aufgerufene Funktionen). Subsystemweise vorgehen, Blätter (Funktionen ohne nicht nachgebaute Aufrufe) zuerst: `uv run --no-project python -I tools/progress.py --blaetter 30` zeigt sie, zuerst die mit den meisten nachgebauten Aufrufern.
-2. Lesen: `uv run --no-project python -I ghidra/dump.py callees:0xADRESSE` (Disassembly, Decompilat, Aufrufer, Callees; Ausgabe auch in `work/dump.txt`). Strings im `.data` per Disassembly-Kommentar oder Ghidra.
+2. Lesen: in `re-stta-ghidra` `uv run tools/ghidra.py find 0xADRESSE`, neue Namen und Funde dort zurückschreiben; für `callees:`-Auswahlen im lokalen Projekt `uv run --no-project python -I ghidra/dump.py callees:0xADRESSE` (Disassembly, Decompilat, Aufrufer, Callees; Ausgabe auch in `work/dump.txt`). Strings im `.data` per Disassembly-Kommentar oder Ghidra.
 3. Schreiben in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADRESSE`, Funktion mit identischer Aufrufkonvention, `RE_HOOK(0xADRESSE, name, "erste 6 bis 12 Bytes")`. Originale Helfer als `auto* const name = re::orig<Signatur>(0x...)`, Globals als `T& g_name = re::global<T>(0x...)`, damit `tools/progress.py` die Namen findet.
 4. Prüfen: Build, `re_tests`, `tools/run.ps1` (Log: "ersetzt", Spiel kommt bis zum betroffenen Bildschirm), Gegenprobe mit `-Off <name>`. Reine Rechenlogik in einen Header und in `tests/tests.cpp` testen.
 5. Abschließen: `uv run --no-project python -I tools/progress.py` (schreibt `symbols/...-code.txt`, `docs/fortschritt.md`, Verlauf, Kurve und README-Status, meldet Widersprüche), `ghidra/import_binary.py --symbols-only`, `ghidra/inventory.py`, Subsystem-Doku in `docs/<subsystem>.md` ergänzen, committen.

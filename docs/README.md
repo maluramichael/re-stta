@@ -8,6 +8,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [architecture.md](architecture.md): Architektur der eigenen Engine, englisch (Schichten, Module, Datenfluss)
 - [methodik.md](methodik.md): vom Reverse Engineering über den Nachbau zur Engine, Lehren, Anleitung
 - [start.md](start.md): Startpunkt des Reverse: was benannt war und was fehlte
+- [ghidra.md](ghidra.md): private Ghidra repository of the original (`re-stta-ghidra`), how to look up and write back (english)
 - [fortschritt.md](fortschritt.md): Stand des Nachbaus in Zahlen (erzeugt von `tools/progress.py`)
 - [engine-progress.md](engine-progress.md): Stand der Engine je Funktionsbereich (erzeugt)
 

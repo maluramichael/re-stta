@@ -9,6 +9,7 @@ ghidra/*.rep/
 ghidra/*.gpr
 *.gpr
 *.rep/
+*.gar
 *.lock
 *.lock~
 __pycache__/
