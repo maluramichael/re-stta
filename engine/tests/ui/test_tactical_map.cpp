@@ -169,9 +169,12 @@ TEST("ui: tactical map pictures match the terrain under the computed pixels (RES
         const assets::B2dFrame* f = doc->find_frame("tacmap_" + std::string(level.name));
         CHECK(f != nullptr);
         auto map = world::load_map_file(fs, level.name, nullptr);
-        REQUIRE(f != nullptr && map.ok());
+        REQUIRE(f != nullptr);
+        REQUIRE(map.ok());
         const std::optional<assets::Image> img = picture(fs, *doc, *f);
-        REQUIRE(img && img->width == 256 && img->height == 256);
+        REQUIRE(img);
+        REQUIRE(img->width == 256);
+        REQUIRE(img->height == 256);
         CHECK(map->terrain.points_x() <= 257u && map->terrain.points_y() <= 257u);
         ++checked;
         const double own = correlation(map->terrain, *img, 0);
@@ -215,7 +218,9 @@ TEST("ui: tactical map known points lie on the briefing icons (RESTTA_DATA)") {
         const assets::B2dFrame* f = doc->find_frame("tacmap_" + std::string(k.level));
         auto map = world::load_map_file(fs, k.level, nullptr);
         auto nav = nav::load_nav_file(fs, k.level);
-        REQUIRE(f != nullptr && map.ok() && nav.ok());
+        REQUIRE(f != nullptr);
+        REQUIRE(map.ok());
+        REQUIRE(nav.ok());
         const ingame::MapField field{map->terrain.points_x(), map->terrain.points_y()};
         float best = 1000.0f;
         for (const auto& node : nav->nodes) {

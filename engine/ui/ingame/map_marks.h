@@ -18,6 +18,8 @@
 
 namespace restta::ui::ingame {
 
+inline constexpr render::Argb kMapBlue = 0xff289cff;  // idle clock and the C3M7 timer
+
 // Number of the piece in the big map's frame "pointers" and row of the dot colour table 0x587080.
 enum class MapIcon : uint8_t {
     Building = 0,
@@ -62,7 +64,6 @@ public:
 
 private:
     static constexpr double kBlinkSeconds = 0.25;  // 0x55c418
-    static constexpr render::Argb kIdleColour = 0xff289cff;
     struct Entry {
         std::string signal;
         int a = 0;
@@ -78,7 +79,7 @@ private:
     bool running_ = false;
     bool blink_ = false;
     bool revealed_ = false;
-    render::Argb colour_ = kIdleColour;
+    render::Argb colour_ = kMapBlue;
 };
 
 }  // namespace restta::ui::ingame

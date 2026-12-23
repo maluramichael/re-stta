@@ -11,7 +11,6 @@ constexpr render::Argb kNone = 0;
 constexpr render::Argb kYellow = 0xffffff00;
 constexpr render::Argb kRed = 0xffff0000;
 constexpr render::Argb kPurple = 0xffffa800;
-constexpr render::Argb kBlue = 0xff289cff;
 
 struct Row {
     std::string_view signal;
@@ -70,7 +69,7 @@ struct Clock {
 constexpr Clock kClocks[] = {
     {"c1m1b_timer", kRed, true},    {"c1m3_timer", kRed, false},     {"c2m1_countdown", kRed, true},
     {"c2m3_countdown", kRed, true}, {"c2m5_countdown", kRed, false}, {"c3m3_nova", kRed, false},
-    {"c3m6_timer", kRed, true},     {"c3m7_timer", kBlue, false},
+    {"c3m6_timer", kRed, true},     {"c3m7_timer", kMapBlue, false},
 };
 
 const Row* find_row(const game::GameEvent& e) {

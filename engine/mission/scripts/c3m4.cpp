@@ -31,6 +31,13 @@ bool elapsed(double& t, float dt, float limit) {
     return t > limit;
 }
 
+// Map marks of the story events (list_entry_add_4f9b40): SS5 and SS4 take theirs away, the ramp gets one.
+void mark_map(ScriptHost& host, uint32_t bit) {
+    if (bit == kC3m4Ss5Said) signal(host, kSignalC3m4Marker, {.a = 0});
+    if (bit == kC3m4AtRamp) signal(host, kSignalC3m4Marker, {.a = 1, .b = 1, .pos = kC3m4RampMark});
+    if (bit == kC3m4Ss4Said) signal(host, kSignalC3m4Marker, {.a = 1});
+}
+
 }  // namespace
 
 // Nachricht 1: Bits 0x8000 (Consort-Nachschub), Rückholzone (0, 0), Sequenzen, Cheng, Begleiter und Plasma-Bugs suchen.
@@ -341,6 +348,7 @@ void C3m4Script::show_phase(ScriptHost& host, int phase) {
 
 void C3m4Script::event(ScriptHost& host, uint32_t bit) {
     events_ |= bit;
+    mark_map(host, bit);
     switch (bit) {
         case kC3m4Clear:
             host.log("C3M4: Dropship clear");
@@ -369,7 +377,6 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4Ss5Said:
             host.log("C3M4: Play SS5 dialogue");
-            signal(host, kSignalC3m4Marker, {.a = 0});
             play(host, kC3m4Ss5);
             break;
         case kC3m4Ss3Said:
@@ -379,11 +386,9 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4AtRamp:
             host.log("C3M4: Consort reached ramp");
-            signal(host, kSignalC3m4Marker, {.a = 1, .b = 1, .pos = kC3m4RampMark});
             return;
         case kC3m4Ss4Said:
             host.log("C3M4: Play SS4 dialogue");
-            signal(host, kSignalC3m4Marker, {.a = 1});
             play(host, kC3m4Ss4);
             break;
         case kC3m4Pan:

@@ -26,7 +26,7 @@ constexpr double kPingStart = 0.25;     // +0x530
 constexpr double kPingEnd = 2.0;        //
 constexpr int kLayerMap = 310;          // above the HUD frames (300)
 constexpr int kLayerClock = 320;        //
-constexpr render::Argb kWhite = 0xffffffff;
+constexpr render::Argb kWhite = render::argb(0xff, 0xff, 0xff, 0xff);
 // Colour of a small map dot by point type (table 0x587080).
 constexpr std::array<render::Argb, 20> kDotColours = {0x7f7f7f00, 0xff00ff00, 0xff0000ff, 0xff35c9ff, 0xffff0000,
                                                       0xffff0000, 0xffffffff, 0xffff0000, 0xff0000ff, 0xffffffff,
@@ -41,7 +41,8 @@ std::vector<FrameBox> frame_boxes(const assets::B2dDocument& doc, std::string_vi
 }
 
 float margin(uint32_t points) {
-    return static_cast<float>((257 - static_cast<int>(std::min(points, 257u))) / 2);
+    const int cut = (257 - static_cast<int>(std::min(points, 257u))) / 2;  // whole picture pixels
+    return static_cast<float>(cut);
 }
 
 float clamp_centre(float v, uint32_t points, float half) {
@@ -75,8 +76,8 @@ RectF big_map_rect(const MapField& field, float width) {
 }
 
 vec3 big_map_world(const RectF& map, float x, float y) {
-    constexpr float per_point = kCell / kBigZoom;
-    return {(x - map.x0) * per_point, (map.height() - (y - map.y0)) * per_point, 0.0f};
+    constexpr float kPerPixel = kCell / kBigZoom;
+    return {(x - map.x0) * kPerPixel, (map.height() - (y - map.y0)) * kPerPixel, 0.0f};
 }
 
 MapPixel small_map_origin(const MapField& field, MapPixel centre) {
