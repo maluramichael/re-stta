@@ -160,9 +160,9 @@ void keep_options() {
         "click GameOptions\n"
         "waitfor ui OP_OK 300\n"
         "wait 30\n";
-    const std::vector<std::string> args{exe,        "--background", "-skipintro",       "--data",
-                                        data,       "--settings",   dir + "restta.ini", "--seed",
-                                        "1",        "--script",     dir + "run.txt"};
+    const std::vector<std::string> args{exe,  "--background", "-skipintro",       "--data",
+                                        data, "--settings",   dir + "restta.ini", "--seed",
+                                        "1",  "--script",     dir + "run.txt"};
     put(dir + "run.txt", open +
                              "click OP_TEXTQUALUP\nwait 5\n"
                              "click OP_SOUNDSFXUP\nwait 5\n"

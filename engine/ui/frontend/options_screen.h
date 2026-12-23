@@ -15,8 +15,8 @@ namespace restta::ui::frontend {
 class OptionsScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x36;
-    static constexpr int kRows = 11;             // resolutions shown at once (OP_M0 to OP_M10)
-    static constexpr int kSpeechSample = 0x3c;   // sound_play_dialogue_4f4c30 behind the dialogue arrows
+    static constexpr int kRows = 11;            // resolutions shown at once (OP_M0 to OP_M10)
+    static constexpr int kSpeechSample = 0x3c;  // sound_play_dialogue_4f4c30 behind the dialogue arrows
     static constexpr Argb kSelectedColour = 0xffff0000;
 
     explicit OptionsScreen(FrontEndContext& ctx);
