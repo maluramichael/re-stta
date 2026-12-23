@@ -77,6 +77,7 @@ void reach_mission() {
         "shot mission.png\n"
         "quit 0\n");
     restta::platform::ChildPipe child;
+    // NOLINTNEXTLINE(misc-const-correctness): the macOS branch below prepends the shell
     std::vector<std::string> args = {exe,         "--background", "--data", data, "--settings", dir + "restta.ini",
                                      "--mission", "C1M1A",        "--seed", "1",  "--script",   dir + "run.txt"};
 #ifdef __APPLE__
