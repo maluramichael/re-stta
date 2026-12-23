@@ -1,9 +1,9 @@
 // Internes Menü der Engine (Handbuch 37): die Einstellungen aus config::setting_keys() im laufenden Spiel bearbeiten.
 //
 // Das Gerüst (Reiter, Navigation, Werte, Zeichnen über Rückrufe) ist re/menu.h aus anvil. Hier entstehen nur die
-// Einträge (eine Zeile je bedienbarer Einstellung, dieselbe Tabelle wie im Launcher, Reiter aus der Tabelle), der Speicher
-// (ein SettingsModel, app/settings_model.h) und der Zeichner auf ui::Canvas. Kommazahlen
-// und Text haben keine Zeile im Menü, sie bleiben im Launcher. Der Reiter Developer erscheint nur mit --dev.
+// Einträge (eine Zeile je bedienbarer Einstellung, dieselbe Tabelle wie im Launcher, Reiter aus der Tabelle), der
+// Speicher (ein SettingsModel, app/settings_model.h) und der Zeichner auf ui::Canvas. Kommazahlen und Text haben keine
+// Zeile im Menü, sie bleiben im Launcher. Der Reiter Developer erscheint nur mit --dev.
 //
 // Taste: MenuKey aus restta.ini (Vorgabe F10), im Launcher und im Reiter Controls einstellbar; die neue Taste gilt
 // sofort. Im Hintergrundmodus und bei Skript, Aufzeichnung und Wiederholung öffnet das Menü nie (Handbuch 18, 30).

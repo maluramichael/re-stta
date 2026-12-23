@@ -167,13 +167,26 @@ TEST("app: the launcher takes a game folder only if it looks like one") {
 }
 
 TEST("app: start switches preset the launcher and reach the command line") {
-    const std::vector<std::string> args = {"nomovies",        "sound",           "0",
-                                           "--click",         "389,445,150",     "--click",
-                                           "10,20,30",        "--speed",         "0",
-                                           "--mode",          "borderless",      "--autopilot-seed",
-                                           "12",              "--skipintro",     "-showcase",
-                                           "-showcase-speed", "max",             "--mods",
-                                           "D:/no mods here", "--sounddevice-x"};
+    const std::vector<std::string> args = {"nomovies",
+                                           "sound",
+                                           "0",
+                                           "--click",
+                                           "389,445,150",
+                                           "--click",
+                                           "10,20,30",
+                                           "--speed",
+                                           "0",
+                                           "--mode",
+                                           "borderless",
+                                           "--autopilot-seed",
+                                           "12",
+                                           "--skipintro",
+                                           "-showcase",
+                                           "-showcase-speed",
+                                           "max",
+                                           "--mods",
+                                           "D:/no mods here",
+                                           "--sounddevice-x"};
     Rig rig("launcher_switches", {}, args);
     const std::vector<std::string> line = rig.launcher.arguments();
     const auto has = [&](std::vector<std::string> part) {

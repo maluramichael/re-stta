@@ -1,5 +1,5 @@
-// restta_launcher.h. anvil works with UTF-8 paths; the engine and its file functions take the ANSI code page of Windows,
-// so every path goes through ansi() before it reaches engine code.
+// restta_launcher.h. anvil works with UTF-8 paths; the engine and its file functions take the ANSI code page of
+// Windows, so every path goes through ansi() before it reaches engine code.
 #include "restta_launcher.h"
 
 #include "app/command_line.h"
@@ -47,9 +47,13 @@ bool one_of(std::string_view name, std::initializer_list<std::string_view> list)
 // "window" as "Window"; the words with a name of their own are listed.
 std::string choice_label(std::string_view word) {
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kNamed = {
-        {{"eng", "English"}, {"ger", "Deutsch"}, {"fre", "Fran\xc3\xa7"
-                                                         "ais"},
-         {"spa", "Espa\xc3\xb1ol"}, {"borderless", "Borderless window"}}};
+        {{"eng", "English"},
+         {"ger", "Deutsch"},
+         {"fre",
+          "Fran\xc3\xa7"
+          "ais"},
+         {"spa", "Espa\xc3\xb1ol"},
+         {"borderless", "Borderless window"}}};
     for (const auto& [from, to] : kNamed)
         if (from == word) return std::string(to);
     std::string out(word);
@@ -254,17 +258,17 @@ rl::Picture Launcher::title_picture() {
         if (!image) continue;
         const assets::Image& src = image.value();
         for (int y = std::max(0, -b.y); y < b.h && b.y + y < out.height; ++y) {
-            const int sy = std::clamp(static_cast<int>((b.v + b.dv * (static_cast<float>(y) + 0.5f) /
-                                                                  static_cast<float>(b.h)) *
-                                                       static_cast<float>(src.height)),
-                                      0, src.height - 1);
+            const int sy =
+                std::clamp(static_cast<int>((b.v + b.dv * (static_cast<float>(y) + 0.5f) / static_cast<float>(b.h)) *
+                                            static_cast<float>(src.height)),
+                           0, src.height - 1);
             for (int x = std::max(0, -b.x); x < b.w && b.x + x < out.width; ++x) {
-                const int sx = std::clamp(static_cast<int>((b.u + b.du * (static_cast<float>(x) + 0.5f) /
-                                                                      static_cast<float>(b.w)) *
-                                                           static_cast<float>(src.width)),
-                                          0, src.width - 1);
-                const uint8_t* p = &src.pixels[static_cast<size_t>(sy * src.width + sx) *
-                                               static_cast<size_t>(src.channels())];
+                const int sx = std::clamp(
+                    static_cast<int>((b.u + b.du * (static_cast<float>(x) + 0.5f) / static_cast<float>(b.w)) *
+                                     static_cast<float>(src.width)),
+                    0, src.width - 1);
+                const uint8_t* p =
+                    &src.pixels[static_cast<size_t>(sy * src.width + sx) * static_cast<size_t>(src.channels())];
                 if (src.channels() == 4 && p[3] < 128) continue;
                 out.argb[static_cast<size_t>((b.y + y) * out.width + b.x + x)] =
                     0xff000000u | (uint32_t{p[0]} << 16) | (uint32_t{p[1]} << 8) | uint32_t{p[2]};
