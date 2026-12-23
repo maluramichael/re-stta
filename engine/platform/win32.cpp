@@ -734,6 +734,7 @@ void Window::swap() {
     SwapBuffers(impl_->hdc);
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): the SDL2 build uses impl_
 void Window::set_vsync(bool on) {
     using SwapInterval = BOOL(WINAPI*)(int);
     if (auto fn = reinterpret_cast<SwapInterval>(gl_proc("wglSwapIntervalEXT"))) fn(on ? 1 : 0);
@@ -814,7 +815,8 @@ bool Window::center() {
     return center_window(w);
 }
 
-GlInfo Window::gl_info() {
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): the SDL2 build uses impl_
+GlInfo Window::gl_info() const {
     return {gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION)};
 }
 

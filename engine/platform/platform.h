@@ -288,7 +288,7 @@ public:
     const InputState& input() const;
 
     void swap();
-    static void set_vsync(bool on);  // best effort, ohne Rückmeldung
+    void set_vsync(bool on);  // best effort, ohne Rückmeldung
     bool set_fullscreen(bool on);
     bool fullscreen() const;
     // Seit der Vorbereitung von Welle 9 (Handbuch 7, Umsetzung w9-anzeige): Fenstermodus wechseln. Zurück ins Fenster
@@ -309,7 +309,7 @@ public:
     // des Arbeitsbereichs des Bildschirms, auf dem das Fenster liegt; SDL2: SDL_WINDOWPOS_CENTERED. false, wenn kein
     // Fenster offen ist oder es Vollbild zeigt (dann nichts getan). Seit Welle 5 (w5-zusammenbau, additiv).
     bool center();
-    static GlInfo gl_info();
+    GlInfo gl_info() const;
     // Umsetzung Paket w2-plattform; bis dahin nur deklariert.
     void set_cursor_mode(CursorMode mode);
     CursorMode cursor_mode() const;
