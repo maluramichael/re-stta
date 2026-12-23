@@ -30,7 +30,6 @@ constexpr int kLayerDim = 600;
 constexpr int kLayerFrame = 601;
 constexpr int kLayerText = 602;
 
-constexpr Argb kTextColour = 0xffcfe1ff;
 constexpr Argb kTitleColour = 0xffff0000;
 constexpr Argb kShadow = 0xff000000;
 
@@ -52,17 +51,23 @@ struct VolumeRow {
 constexpr std::array<VolumeRow, 3> kVolumeRows{
     {{"SFX Volume", 10, 11}, {"Music Volume", 12, 13}, {"Dialogue Volume", 14, 15}}};
 
+struct Label {
+    std::string_view text;
+    float x = 0, y = 0;
+    Argb colour = kUiTextColour;
+    TextAlign align = TextAlign::Left;
+};
+
 // string_draw_with_shadow_538780 and 0x5387f0: the text, behind it a black copy one pixel left and one down.
-void shadowed(Canvas& canvas, const TextRenderer& text, std::string_view s, float x, float y, Argb colour,
-              TextAlign align = TextAlign::Left) {
-    if (s.empty()) return;
+void shadowed(Canvas& canvas, const TextRenderer& text, const Label& label) {
+    if (label.text.empty()) return;
     TextStyle style;
     style.font = FontId::TextBlocks;  // global_5b1910_get
-    style.align = align;
+    style.align = label.align;
     style.colour = kShadow;
-    text.draw(canvas, s, x - 1.0f, y + 1.0f, style);
-    style.colour = colour;
-    text.draw(canvas, s, x, y, style);
+    text.draw(canvas, label.text, label.x - 1.0f, label.y + 1.0f, style);
+    style.colour = label.colour;
+    text.draw(canvas, label.text, label.x, label.y, style);
 }
 
 }  // namespace
@@ -72,7 +77,7 @@ std::span<const NameId> menu_button_names() {
 }
 
 int volume_mark(float v) {
-    return static_cast<int>(v * 10.0f + 0.5f);
+    return static_cast<int>(std::lround(v * 10.0f));  // v >= 0: the same as ftol(v * 10 + 0.5)
 }
 
 float volume_step(float v, int direction) {
@@ -166,7 +171,7 @@ void MissionMenu::close() {
     kind_ = MenuKind::None;
     tooltip_.clear();
     clicked_.reset();
-    seconds_ = 0.0f;
+    seconds_ = 0.0;
 }
 
 void MissionMenu::set_volumes(const MenuVolumes& volumes) {
@@ -182,7 +187,7 @@ void MissionMenu::set_volumes(const MenuVolumes& volumes) {
 
 std::optional<MenuButton> MissionMenu::tick(const input::InputFrame& in) {
     if (!is_open()) return std::nullopt;
-    seconds_ += static_cast<float>(in.dt());
+    seconds_ += in.dt();
     input::InputFrameData d = in.data();
     d.mouse.x = static_cast<int>(static_cast<float>(d.mouse.x) / scale_.factor);
     d.mouse.y = static_cast<int>(static_cast<float>(d.mouse.y) / scale_.factor);
@@ -200,15 +205,17 @@ void MissionMenu::draw_pause_texts(Canvas& canvas, const TextRenderer& text) con
     const float fx = frame_->rect.x0, fy = frame_->rect.y0;
     const std::array<std::pair<int, int>, 3> labels{{{1, kLineContinue}, {2, kLineRestart}, {3, kLineExit}}};
     for (const auto& [id, line] : labels)
-        if (const FrameBox* b = box(id))
-            shadowed(canvas, text, locale_ ? locale_(line) : std::string(), fx + b->rect.x0, fy + b->rect.y0,
-                     kTextColour);
+        if (const FrameBox* b = box(id)) {
+            const std::string s = locale_ ? locale_(line) : std::string();
+            shadowed(canvas, text, {s, fx + b->rect.x0, fy + b->rect.y0});
+        }
     const std::array<float, 3> v{volumes_.effects, volumes_.music, volumes_.speech};
     // Centred: x + w / 2 in whole pixels.
     const auto centred = [&](int id, std::string_view s) {
         if (const FrameBox* b = box(id))
-            shadowed(canvas, text, s, fx + b->rect.x0 + std::trunc(b->rect.width() * 0.5f), fy + b->rect.y0,
-                     kTextColour, TextAlign::Center);
+            shadowed(canvas, text,
+                     {s, fx + b->rect.x0 + std::trunc(b->rect.width() * 0.5f), fy + b->rect.y0, kUiTextColour,
+                      TextAlign::Center});
     };
     for (size_t i = 0; i < kVolumeRows.size(); ++i) {
         centred(kVolumeRows[i].caption_box, kVolumeRows[i].caption);
@@ -222,12 +229,13 @@ void MissionMenu::draw_game_over_texts(Canvas& canvas, const TextRenderer& text)
         canvas.quad(over_.portrait, RectF::xywh(fx + b->rect.x0, fy + b->rect.y0, b->rect.width(), b->rect.height()),
                     RectF{0, 0, 1, 1}, 0xffffffff);
     if (const FrameBox* b = box(3))
-        shadowed(canvas, text, over_text_.title, fx + b->rect.x0 + std::trunc(b->rect.width() * 0.5f), fy + b->rect.y0,
-                 kTitleColour, TextAlign::Center);
+        shadowed(canvas, text,
+                 {over_text_.title, fx + b->rect.x0 + std::trunc(b->rect.width() * 0.5f), fy + b->rect.y0, kTitleColour,
+                  TextAlign::Center});
     if (const FrameBox* b = box(2)) {
         TextStyle style;
         style.font = FontId::TextBlocks;
-        style.colour = kTextColour;
+        style.colour = kUiTextColour;
         text.draw_block(canvas, over_text_.text,
                         RectF::xywh(fx + b->rect.x0, fy + b->rect.y0, b->rect.width(), b->rect.height()), style);
     }
@@ -236,7 +244,7 @@ void MissionMenu::draw_game_over_texts(Canvas& canvas, const TextRenderer& text)
 void MissionMenu::draw(Canvas& screen, const TextRenderer& text) const {
     if (!is_open() || !frame_) return;
     const float fade = kind_ == MenuKind::Pause ? kPauseFadeSeconds : kGameOverFadeSeconds;
-    const auto alpha = static_cast<uint32_t>(255.0f * kMenuDim * std::min(1.0f, seconds_ / fade));
+    const auto alpha = static_cast<uint32_t>(255.0 * kMenuDim * std::min(1.0, seconds_ / fade));
     ScaledCanvas canvas(screen, scale_);
     canvas.set_layer(kLayerDim);
     canvas.quad(kNoTexture, RectF::xywh(0, 0, scale_.width, scale_.height), {}, alpha << 24);

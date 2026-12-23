@@ -44,7 +44,7 @@ enum class MenuButton : int {
 std::span<const NameId> menu_button_names();
 
 // Locale line of the tooltip: 493 + id for the pause menu and the result screen alike (message 0x82e).
-inline constexpr int menu_tooltip_line(int id) {
+constexpr int menu_tooltip_line(int id) {
     return 493 + id;
 }
 
@@ -87,8 +87,6 @@ inline constexpr float kMenuDim = 0.3f;
 class MissionMenu {
 public:
     MissionMenu();
-    MissionMenu(const MissionMenu&) = delete;
-    MissionMenu& operator=(const MissionMenu&) = delete;
 
     // Loads Game/Game.b2d; textures as for the HUD. Error: file or one of the two frames missing.
     Status load(const files::FileSystem& fs, const TextureLookup& textures, Diagnostics* diag = nullptr);
@@ -112,7 +110,7 @@ public:
     const std::string& tooltip() const { return tooltip_; }
 
     // Dim, frame, buttons and texts on the logical canvas.
-    void draw(Canvas& canvas, const TextRenderer& text) const;
+    void draw(Canvas& screen, const TextRenderer& text) const;
     void debug_layers(std::vector<DebugLayer>& out) const;
     // The button with the id in the open dialog, nullptr without (tests).
     const Button* button(MenuButton id) const { return refs_.button(static_cast<int>(id)); }
@@ -136,7 +134,7 @@ private:
     GameOverText over_text_;
     std::string tooltip_;
     std::optional<MenuButton> clicked_;
-    float seconds_ = 0.0f;  // since the dialog opened (fade)
+    double seconds_ = 0.0;  // since the dialog opened (fade)
 };
 
 }  // namespace restta::ui::ingame
