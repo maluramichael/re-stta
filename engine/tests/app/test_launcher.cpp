@@ -208,7 +208,9 @@ TEST("app: start switches preset the launcher and reach the command line") {
     CHECK(has({"-skipintro"}));
     CHECK(has({"-showcase"}));
     CHECK(has({"-showcase-speed", "max"}));
-    CHECK(has({"--mods", "D:\\no mods here"}) || has({"--mods", "D:/no mods here"}));
+    // Made absolute by the launcher; on Linux "D:/..." is a relative path.
+    const auto mods = std::find(line.begin(), line.end(), "--mods");
+    CHECK(mods != line.end() && mods + 1 != line.end() && (mods + 1)->ends_with("no mods here"));
     CHECK(rig.launcher.set("mods_dir", "here"));
     CHECK(std::filesystem::path(rig.launcher.model.value("mods_dir")).is_absolute());
     CHECK(has({"--settings", rig.ini}));  // -ini: the engine reads the file the launcher edits
