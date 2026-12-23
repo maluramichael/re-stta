@@ -1,7 +1,7 @@
 /* Windows XP für stta.exe, stta-re.dll und D3D.dll (#3248).
  * Beschrieben in docs/archiv/installer-hook-nachbau.md, Abschnitt Windows XP.
  *
- * Die statische C-Laufzeit von VS 2022 importiert zehn Funktionen, die es erst ab Vista gibt (gemessen mit
+ * Die statische C-Laufzeit von VS 2022 importiert zwölf Funktionen, die es erst ab Vista gibt (gemessen mit
  * tools/xp_check.py gegen die Exporte von XP SP3). xp_imp.asm legt für jede den Importzeiger
  * __imp__<Name>@<n> selbst an und zeigt auf die Funktion hier: Gibt es die echte Funktion in kernel32, wird sie
  * gerufen, sonst ein XP-Ersatz. Die Objekte stehen beim Linken vor kernel32.lib, darum gewinnen diese Zeiger.
@@ -57,16 +57,23 @@ BOOL WINAPI xp_InitializeCriticalSectionEx(LPCRITICAL_SECTION cs, DWORD spin, DW
 
 /* Gebietsschema per Name -> LCID: XP kennt nur LCIDs. Leerer Name = invariant, NULL = Benutzer,
    "!x-sys-default-locale" = System, andere Namen fallen auf den Benutzer zurück (die CRT nutzt hier nur diese). */
+static LCID lcid_of(LPCWSTR locale) {
+    if (locale && !locale[0]) return LOCALE_INVARIANT;
+    if (locale && !lstrcmpW(locale, L"!x-sys-default-locale")) return LOCALE_SYSTEM_DEFAULT;
+    return LOCALE_USER_DEFAULT;
+}
+
 int WINAPI xp_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int n, LPWSTR dst, int dn, LPNLSVERSIONINFO ver,
                             LPVOID reserved, LPARAM sort) {
-    LCID id = LOCALE_USER_DEFAULT;
     REAL(LCMapStringEx, int, (LPCWSTR, DWORD, LPCWSTR, int, LPWSTR, int, LPNLSVERSIONINFO, LPVOID, LPARAM));
     if (fn) return fn(locale, flags, src, n, dst, dn, ver, reserved, sort);
-    if (locale && !locale[0])
-        id = LOCALE_INVARIANT;
-    else if (locale && !lstrcmpW(locale, L"!x-sys-default-locale"))
-        id = LOCALE_SYSTEM_DEFAULT;
-    return LCMapStringW(id, flags, src, n, dst, dn);
+    return LCMapStringW(lcid_of(locale), flags, src, n, dst, dn);
+}
+
+/* Die C++-Laufzeit fragt damit die Sprache für Fehlertexte ab (std::system_category). */
+int WINAPI xp_GetLocaleInfoEx(LPCWSTR locale, LCTYPE type, LPWSTR dst, int n) {
+    REAL(GetLocaleInfoEx, int, (LPCWSTR, LCTYPE, LPWSTR, int));
+    return fn ? fn(locale, type, dst, n) : GetLocaleInfoW(lcid_of(locale), type, dst, n);
 }
 
 /* SRW-Sperre nur exklusiv (mehr nutzt die CRT nicht): unter XP ein Spinlock auf dem Zeigerfeld, 0 = frei.
@@ -78,6 +85,12 @@ void WINAPI xp_AcquireSRWLockExclusive(PSRWLOCK lock) {
         return;
     }
     while (InterlockedCompareExchangePointer(&lock->Ptr, (PVOID)1, NULL) != NULL) Sleep(0);
+}
+
+BOOLEAN WINAPI xp_TryAcquireSRWLockExclusive(PSRWLOCK lock) {
+    REAL(TryAcquireSRWLockExclusive, BOOLEAN, (PSRWLOCK));
+    if (fn) return fn(lock);
+    return InterlockedCompareExchangePointer(&lock->Ptr, (PVOID)1, NULL) == NULL;
 }
 
 void WINAPI xp_ReleaseSRWLockExclusive(PSRWLOCK lock) {
