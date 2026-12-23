@@ -368,14 +368,14 @@ std::optional<EngineMissionScene::EyeView> MissionSystems::scope_view() const {
     view.pose.look_pitch = kQuarterTurn + std::asin(std::clamp(eye->direction.z, -1.0f, 1.0f));
     view.pose.yaw = view.pose.look_yaw - restta::kPi;  // the compass reads the angle of the orbit camera
     view.pose.pitch = kQuarterTurn - view.pose.look_pitch;
-    view.fov = game::scope_fov(sniper_->scope()->zoom);
+    view.fov = game::scope_fov(sniper_->opened().zoom);
     return view;
 }
 
 void MissionSystems::present_scope() {
     const bool open = scope_open();
     if (drawer_)
-        drawer_->set_scope_units(open ? sniper_->scope()->unit : units::kNoUnit,
+        drawer_->set_scope_units(open ? sniper_->opened().unit : units::kNoUnit,
                                  open ? sniper_->glowing() : units::kNoUnit);
     if (open == scope_shown_) return;
     scope_shown_ = open;

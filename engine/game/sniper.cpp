@@ -87,9 +87,9 @@ void SniperSystem::close(UnitList& units) {
 }
 
 vec3 SniperSystem::direction() const {
-    const float heading = scope_->body + scope_->yaw;
-    const float flat = std::cos(scope_->pitch);
-    return {std::cos(heading) * flat, std::sin(heading) * flat, std::sin(scope_->pitch)};
+    const float heading = opened().body + opened().yaw;
+    const float flat = std::cos(opened().pitch);
+    return {std::cos(heading) * flat, std::sin(heading) * flat, std::sin(opened().pitch)};
 }
 
 std::optional<SniperSystem::Eye> SniperSystem::eye(const UnitList& units) const {
@@ -100,7 +100,7 @@ std::optional<SniperSystem::Eye> SniperSystem::eye(const UnitList& units) const 
 
 vec3 SniperSystem::muzzle(const Unit& soldier) const {
     const vec3 along = direction();
-    const float heading = scope_->body + scope_->yaw;
+    const float heading = opened().body + opened().yaw;
     const vec3 left{-std::sin(heading), std::cos(heading), 0.0f};
     const vec3 up = cross(along, left);
     return eye_of(soldier, scale_) + (along * kMuzzle.x + left * kMuzzle.y + up * kMuzzle.z) * scale_;
@@ -112,7 +112,7 @@ SniperRifle::Clip SniperSystem::clip(const UnitList& units) const {
 }
 
 void SniperSystem::turn(Unit& soldier, float dx, float dy, uint64_t tick) {
-    Scope& s = *scope_;
+    Scope& s = edit();
     const float per_count = 1.0f / (kScopeCountsPerRadian * s.zoom);
     s.pitch = std::clamp(s.pitch - dy * per_count, -kScopeMaxAngle, kScopeMaxAngle);
     const float yaw = s.yaw - dx * per_count;
@@ -124,15 +124,15 @@ void SniperSystem::turn(Unit& soldier, float dx, float dy, uint64_t tick) {
 }
 
 void SniperSystem::change_zoom(float by) {
-    if (scope_->run_up) return;
-    scope_->zoom = std::clamp(scope_->zoom + by, kScopeMinZoom, kScopeMaxZoom);
+    if (edit().run_up) return;
+    edit().zoom = std::clamp(edit().zoom + by, kScopeMinZoom, kScopeMaxZoom);
 }
 
 vec2 SniperSystem::counts_to(const Unit& soldier, vec3 point) const {
     const vec3 way = point - muzzle(soldier);
-    const float per_radian = kScopeCountsPerRadian * scope_->zoom;
-    return {-wrap_angle(std::atan2(way.y, way.x) - scope_->body - scope_->yaw) * per_radian,
-            (scope_->pitch - std::atan2(way.z, std::hypot(way.x, way.y))) * per_radian};
+    const float per_radian = kScopeCountsPerRadian * opened().zoom;
+    return {-wrap_angle(std::atan2(way.y, way.x) - opened().body - opened().yaw) * per_radian,
+            (opened().pitch - std::atan2(way.z, std::hypot(way.x, way.y))) * per_radian};
 }
 
 vec2 SniperSystem::hand_motion(const Unit& soldier) {
@@ -196,7 +196,8 @@ void SniperSystem::shoot(Unit& soldier, const Step& step) {
 
 void SniperSystem::close_box(double seconds) {
     const float share = static_cast<float>(seconds);
-    Scope& s = *scope_;
+    Scope& s = edit();
+    if (!s.box) return;
     s.box->x += kScopeBoxPerSecond * share;
     s.box->y += kScopeBoxDownPerSecond * share;
     if (s.box->x < kHalf) return;
@@ -206,7 +207,7 @@ void SniperSystem::close_box(double seconds) {
 }
 
 void SniperSystem::track(const Unit& soldier, const Step& step) {
-    Scope& s = *scope_;
+    Scope& s = edit();
     const SniperRifle::Hit hit = line(step.units, soldier);
     s.aim = hit.at;
     const Unit* target = step.units.find(hit.unit);
@@ -301,7 +302,7 @@ debug::Outcome SniperSystem::look(const debug::Args& args, debug::Output& out) {
         all = {static_cast<float>(counts->x), static_cast<float>(counts->y)};
         hand.counts = {all.x * share, all.y * share};
     } else if (hand.at = point_of(args[0]); hand.at) {
-        all = counts_to(*last_units_->find(scope_->unit), *hand.at);
+        all = counts_to(*last_units_->find(opened().unit), *hand.at);
     } else {
         return debug::Outcome::failed("look: " + args[0] + " not found, " + usage);
     }

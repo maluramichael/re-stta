@@ -124,6 +124,8 @@ public:
     bool open(units::UnitList& units, units::UnitId id);
     void close(units::UnitList& units);
     const std::optional<Scope>& scope() const { return scope_; }
+    // The open scope, only while scope() has a value.
+    const Scope& opened() const { return *scope_; }  // NOLINT(bugprone-unchecked-optional-access)
 
     // Phase Input: aim and zoom at once, a shot is fired in the tick.
     void steer(units::UnitList& units, const ScopeInput& in, uint64_t tick);
@@ -150,6 +152,8 @@ private:
         int ticks = 0;
     };
 
+    // Same, for the helpers that only run while the scope is open.
+    Scope& edit() { return *scope_; }  // NOLINT(bugprone-unchecked-optional-access)
     void take_commands(units::UnitList& units, const EventQueue& events);
     void turn(units::Unit& soldier, float dx, float dy, uint64_t tick);
     void change_zoom(float by);
