@@ -1205,7 +1205,7 @@ TEST("game: unit_draw Wanzenloch nach Zustand, ohne Einhänger ohne eigenes Mode
     // Nach dem Ausbruch Zustand offen: das Bild bleibt (kein Neustart mit "close").
     for (int i = 0; i < 120; ++i) drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick), ++tick;
     state.phase = BugholePhase::Open;
-    drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick++);
+    drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick), ++tick;
     CHECK_EQ(drawer.info(id)->animation, std::string("bugholeopen"));
     CHECK_EQ(drawer.info(id)->time, static_cast<float>(kAnimLength));
     (void)draw_once(drawer, units, view, tick, &st);
@@ -1466,9 +1466,10 @@ TEST("game: unit_draw Modelle aller Strukturen laden, Spurnamen in den Modellen"
         if (!s.damaged.path.empty()) load_ok(s.damaged.path);
     }
     for (const TypeId t : std::initializer_list<TypeId>{129, 130, 131}) load_ok(figure_model(t).path);
+    const TraceNames traces = wound_traces();  // a local: GCC 13 reports a dangling reference for the temporary
     for (const TypeId t : std::initializer_list<TypeId>{0x7a, 0x78, 0x7b}) {
         if (const assets::PdoModel* m = load_ok(wounded_model(t).path))
-            for (const std::string_view n : wound_traces().names.first(1)) CHECK(model_has_trace(*m, n));
+            for (const std::string_view n : traces.names.first(1)) CHECK(model_has_trace(*m, n));
     }
     // Spuren, die die Regeln nach Namen suchen.
     for (const TypeId t : std::initializer_list<TypeId>{42, 43, 44}) {

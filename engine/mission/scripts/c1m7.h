@@ -394,7 +394,6 @@ private:
     float zim_fade_ = 1.0f;
     bool created_ = false;
     bool finished_ = false;                       // eigener Ausgang gemeldet (0x924)
-    bool landed_ = false;                         // 0x915 ausgewertet (begin_mission)
     bool rzone_found_ = false;                    // Knoten "RZone" im Wegnetz
     bool camera_held_ = false;                    // Kamerahalt des Skripts aktiv (camera_move ohne camera_release)
     std::vector<game::units::UnitId> retrieved_;  // UnitRetrieved: an Bord

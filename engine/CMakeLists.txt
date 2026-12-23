@@ -23,10 +23,18 @@ include(${CMAKE_CURRENT_LIST_DIR}/../cmake/anvil.cmake)
 
 # Warnungen sind Fehler (Handbuch 26, Entscheidungen 13.48 und 13.68), immer und ohne Schalter, für alle Ziele dieses
 # Ordners: restta, restta_core, restta_gl, restta_platform, restta_tests, die Werkzeuge und restta-launcher. Auch beim
-# Bau nur der Engine (cmake -S engine) mit MSVC. Nur MSVC: andere Compiler sind noch ungeprüft, dort bleibt es bei
-# -Wall -Wextra.
+# Bau nur der Engine (cmake -S engine) mit MSVC. GCC and Clang
+# (RST-5803): -Wall -Wextra, on Linux also -Werror (Apple Clang is not checked yet). Switched off:
+# -Wmissing-field-initializers (aggregates name only what differs from the member defaults, MSVC does not warn either)
+# and, GCC only, -Wstringop-overflow (false positives inside libstdc++ on vector push_back/insert, GCC 13).
 if(MSVC)
   add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/WX>")
+else()
+  add_compile_options(-Wall -Wextra -Wno-missing-field-initializers
+                      "$<$<COMPILE_LANG_AND_ID:CXX,GNU>:-Wno-stringop-overflow>")
+  if(NOT APPLE)
+    add_compile_options(-Werror)
+  endif()
 endif()
 
 set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission mods ui app)
@@ -108,8 +116,6 @@ target_link_libraries(restta_core PRIVATE anvil::lua)
 if(MSVC)
   target_compile_definitions(restta_core PUBLIC _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN NOMINMAX)
   target_compile_options(restta_core PUBLIC /utf-8)
-else()
-  target_compile_options(restta_core PUBLIC -Wall -Wextra)
 endif()
 
 # Tests: eigener Runner, keine externen Pakete.

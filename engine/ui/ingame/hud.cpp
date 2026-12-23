@@ -224,8 +224,8 @@ int special_std_bit(SpecialCommand c) {
             return static_cast<int>(StdCommand::Bounce);  // Ext COM1, command_11
         case SpecialCommand::BugPickup:
             return static_cast<int>(StdCommand::BugRetrieval);  // Ext COM2, command_12
-        case SpecialCommand::CallRetrieval:
-            return -1;
+        default:
+            break;
     }
     return -1;
 }
@@ -688,7 +688,7 @@ bool Hud::press_special_std(int bit, HudContext& ctx) {
             case SpecialCommand::BugPickup:
                 log::info("HUD: EXt COM2 pressed: pick up bug");  // 0x56ca80 (L_4aa2bd)
                 break;
-            case SpecialCommand::CallRetrieval:
+            default:
                 break;
         }
         // ABWEICHUNG: Bounce und pick up bug setzen im Original einen Zeigermodus (+0x50 = 4 bzw. 2, Ziel per Klick);

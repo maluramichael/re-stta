@@ -601,7 +601,7 @@ struct SequencePlayer::Impl {
                         team.emplace_back(place, u.id);
                 });
                 for (const auto& [place, id] : team) {
-                    char name[16];
+                    char name[24];
                     std::snprintf(name, sizeof name, "Point%02d", place + 1);  // Zeiger ab 0x5894a0
                     bind_unit(s, component(s, name), id);
                 }

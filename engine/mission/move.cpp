@@ -1166,8 +1166,12 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         int len = std::snprintf(buf, sizeof buf, "einheit %u \"%s\": auftrag %s #%u", u.id, u.label.c_str(),
                                 game::units::order_kind_name(u.order.kind), u.order.serial);
         const auto add = [&](const char* fmt, auto... v) {
-            if (len >= 0 && static_cast<size_t>(len) < sizeof buf)
-                len += std::snprintf(buf + len, sizeof buf - static_cast<size_t>(len), fmt, v...);
+            if (len >= 0 && static_cast<size_t>(len) < sizeof buf) {
+                if constexpr (sizeof...(v) == 0)  // plain text: not a format string (GCC, Clang: -Wformat-security)
+                    len += std::snprintf(buf + len, sizeof buf - static_cast<size_t>(len), "%s", fmt);
+                else
+                    len += std::snprintf(buf + len, sizeof buf - static_cast<size_t>(len), fmt, v...);
+            }
         };
         if (m && m->active) {
             add(", ziel %.2f,%.2f,%.2f", static_cast<double>(m->target.x), static_cast<double>(m->target.y),

@@ -36,8 +36,6 @@ constexpr std::string_view kLevelRecruits3A = "c1m7";                           
 constexpr std::string_view kLevelRecruits3B = "c2m7";                               // 0x58b204
 constexpr std::array<std::string_view, 3> kAwardLevels = {"c1m3", "c2m2", "c3m3"};  // 0x58b2d8, 0x58b2d0, 0x58b2c8
 
-constexpr std::string_view kRecruitNameSeparator = " ";  // 0x56dcb4
-
 size_t idx(int i) {
     return static_cast<size_t>(i);
 }

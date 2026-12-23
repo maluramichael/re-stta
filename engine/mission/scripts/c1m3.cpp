@@ -562,7 +562,7 @@ void C1m3Script::camp_fire(ScriptHost& host) {
     host.units().for_each([&](Unit& u) {
         // Flag 0x10000 (vermutet: Strike-Team), nicht 0x1004000 (an Bord bzw. tot) und nicht 0xc8.
         if (!u.alive() || !u.has(game::units::UnitStrikeTeam)) return;
-        char entry[16];
+        char entry[24];
         std::snprintf(entry, sizeof entry, "Trooper%02d", n + 1);
         log_line(host, "C1M3: Setting unit position for <%s>", entry);  // 0x56e8d8
         if (n < 18) {
