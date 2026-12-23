@@ -127,6 +127,25 @@ TEST("audio: Mischer Lautstärke je Bus und Master") {
     CHECK_EQ(render(m, 1)[0], int16_t{4096});
 }
 
+TEST("audio: mixer counts what it mixes on the video bus") {
+    Mixer m;
+    VoiceStart s;
+    s.stream = std::make_shared<CounterStream>(44100, 2, 100);  // samples 0..99, right channel +1000
+    s.bus = Bus::Video;
+    REQUIRE(m.start(s) >= 0);
+    render(m, 300);
+    const MixedVideo mixed = m.take_mixed_video();
+    CHECK_EQ(mixed.frames, uint64_t{100});
+    CHECK_EQ(mixed.peak, 1099);  // loudest channel at full volume
+    CHECK_EQ(m.take_mixed_video().frames, uint64_t{0});
+    // Volume 0: still mixed, but nothing to hear.
+    m.set_bus_volume(Bus::Video, 0.0f);
+    s.stream = std::make_shared<CounterStream>(44100, 2, 100);
+    REQUIRE(m.start(s) >= 0);
+    render(m, 300);
+    CHECK_EQ(m.take_mixed_video().peak, 0);
+}
+
 TEST("audio: Mischer Schleife wiederholt das ganze Sample") {
     Mixer m;
     VoiceStart s;
@@ -352,7 +371,7 @@ TEST("audio: Mischer positionierte Stimme und Mono-Ausgabe") {
 }
 
 TEST("audio: Mischer ist deterministisch") {
-    auto run = [](std::vector<int> blocks) {
+    auto run = [](const std::vector<int>& blocks) {
         Mixer m;
         VoiceStart s;
         s.pcm = make_pcm(22050, 1, sine(5000, 300.0, 22050.0, 9000.0));

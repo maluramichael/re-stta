@@ -1,6 +1,8 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace restta::audio {
@@ -17,7 +19,7 @@ float unit(float v) {  // 0..1, NaN wird 0 (wie die Lautstärke-Setzer des Origi
 }
 
 int32_t to_q15(float g) {
-    return static_cast<int32_t>(unit(g) * static_cast<float>(kGainOne) + 0.5f);
+    return static_cast<int32_t>(std::lround(unit(g) * static_cast<float>(kGainOne)));
 }
 
 // Lineare Interpolation in Ganzzahlen: w ist der Bruchteil in Q15 (0..32767). (b - a) * w passt in int32
@@ -371,6 +373,8 @@ void Mixer::mix_voice(Voice& v, int32_t* acc, int frames) {
         total = v.pcm->frames();
     }
 
+    const bool is_video = v.bus == static_cast<int>(Bus::Video);
+
     for (int k = 0; k < frames; ++k) {
         uint64_t i = v.position >> 32;
         uint64_t j = 0;
@@ -409,10 +413,17 @@ void Mixer::mix_voice(Voice& v, int32_t* acc, int frames) {
             }
             j = i + 1 < total ? i + 1 : (v.loop ? 0 : i);
         }
+        if (is_video) video_frames_.fetch_add(1, std::memory_order_relaxed);
         if (!silent) {
             const int32_t w = static_cast<int32_t>((v.position >> 17) & 0x7fff);
             const int16_t* a = data + static_cast<size_t>(i) * static_cast<size_t>(ch);
             const int16_t* b = data + static_cast<size_t>(j) * static_cast<size_t>(ch);
+            if (is_video) {  // one writer (the audio thread), so load and store are enough
+                const int32_t loud = std::max(std::abs(int32_t{a[0]}), std::abs(int32_t{a[ch - 1]}));
+                const int32_t gain = stereo_out ? std::max(gl, gr) : gm;
+                const int peak = static_cast<int>((loud * gain) >> 15);
+                if (peak > video_peak_.load(std::memory_order_relaxed)) video_peak_.store(peak);
+            }
             if (ch == 1) {
                 const int32_t s = interp(a[0], b[0], w);
                 if (stereo_out) {

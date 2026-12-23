@@ -142,8 +142,16 @@ struct EngineMovieOutput::Impl {
         uploaded = false;
     }
 
+    // Ends the voice and logs what reached the mixer: the proof that a film is audible in the real game flow (a
+    // silent film has no line, or peak 0).
     void stop_voice() {
-        if (voice != audio::kNoVoice && sound) sound->mixer().stop(voice);
+        if (voice != audio::kNoVoice && sound && player) {
+            const audio::MixedVideo mixed = sound->mixer().take_mixed_video();
+            log::info("Filmton: %.2f s übergeben, %.2f s gemischt, Spitze %d",
+                      static_cast<double>(player->audio_frames_queued()) / player->info().audio_rate,
+                      static_cast<double>(mixed.frames) / sound->mixer().device_rate(), mixed.peak);
+            sound->mixer().stop(voice);
+        }
         voice = audio::kNoVoice;
     }
 
@@ -234,6 +242,7 @@ bool EngineMovieOutput::start(std::string_view path) {
         vs.bus = audio::Bus::Video;
         vs.volume = 1.0f;
         vs.priority = 255;
+        m.sound->mixer().take_mixed_video();  // counters from zero for this film
         m.voice = m.sound->mixer().start(vs);
         if (m.voice == audio::kNoVoice) log::warn("Film %s: keine Stimme frei, ohne Ton", m.path.c_str());
     }
