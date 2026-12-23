@@ -23,7 +23,7 @@ enum class SettingKind : uint8_t {
     Text,    // freier Text (Pfad, Sprache)
 };
 
-// Reiter des Launchers (Handbuch 11; Mods: Handbuch 36, engine/launcher/mods_tab.h).
+// Reiter des Launchers (Handbuch 11; Mods: Handbuch 36, engine/launcher/restta_launcher.cpp).
 enum class LauncherTab : uint8_t { Game, Graphics, Controls, Developer, Mods };
 
 struct SettingKey {

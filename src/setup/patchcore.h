@@ -397,12 +397,13 @@ static int core_undo(const wchar_t* game, const wchar_t* skip) {
     DeleteFileW(path);
     join(path, game, BACKUP_DIR);
     RemoveDirectoryW(path);
-    /* Protokolle: Engine und ihr Launcher, dazu die alten des Hook-Nachbaus. sttafix.log (Community-Patch) bleibt.
+    /* Protokolle: Engine und ihr Launcher (dazu dessen gemerkter Spielordner), dazu die alten des Hook-Nachbaus. sttafix.log (Community-Patch) bleibt.
        Unter Program Files schrieb der Nachbau (ohne Manifest, also virtualisiert) nach
        %LOCALAPPDATA%\VirtualStore\<Pfad ohne Laufwerk>, dort ebenfalls entfernen (Dateien des Spiels bleiben). */
     {
         static const wchar_t* logs[] = {L"stta-re.log", L"stta-d3d.log", L"stta-re-image.log", L"restta.log",
-                                        L"restta-launcher.log"};
+                                        L"restta-launcher.log",
+                                        L"restta-launcher.ini"};
         wchar_t vs[MAX_PATH];
         int n, k;
         n = (int)GetEnvironmentVariableW(L"LOCALAPPDATA", vs, MAX_PATH);

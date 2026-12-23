@@ -84,7 +84,7 @@ InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveL
     menu_->set_developer(mode.developer);
     menu_->load(re::menu::Store{
         [this](const char* section, const char* key) -> std::optional<std::string> {
-            const LauncherControl* c = model_.find(std::string(section) + "/" + key);
+            const SettingControl* c = model_.find(std::string(section) + "/" + key);
             if (!c) return std::nullopt;
             return c->value;
         },
@@ -94,11 +94,11 @@ InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveL
 
 void InternalMenu::build_entries() {
     const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
-    for (const LauncherControl& c : model_.controls()) {
+    for (const SettingControl& c : model_.controls()) {
         const SettingKey* k = c.setting;
         if (!k || c.read_only) continue;
-        // Die Sprache hat einen eigenen Reiter (Handbuch 37), sonst gelten die Reiter des Launchers.
-        const char* tab = keep(k->key == "Language" ? "Language" : launcher_tab_name(k->tab));
+        // Die Sprache hat einen eigenen Reiter (Handbuch 37), sonst gilt der Reiter der Tabelle.
+        const char* tab = keep(k->key == "Language" ? "Language" : tab_name(k->tab));
         Entry e{keep(c.id()), tab, Kind::Toggle, keep(k->section), keep(k->key)};
         e.developer = k->tab == LauncherTab::Developer;
         switch (k->kind) {

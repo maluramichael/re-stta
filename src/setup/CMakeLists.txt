@@ -1,6 +1,5 @@
 # restta-setup.exe: Setup und Deinstallation (docs/installer.md). C ohne C-Laufzeit wie im Community-Patch 0.2.0,
 # damit das Setup unter XP startet (die Engine läuft dort auch, tools/xp_check.py prüft das).
-set(RESTTA_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag")
 # Payload als RCDATA ab ID 2000. Name = Dateiname im Spielordner, payload.h ordnet Namen zu.
 set(payload_h "/* Erzeugt von src/setup/CMakeLists.txt */\nstatic const struct { const wchar_t *name; int id; } payload[] = {\n")
 set(payload_rc "")
@@ -19,6 +18,8 @@ payload_add("restta-launcher.exe" "$<TARGET_FILE:restta-launcher>")
 # Lizenz und NOTICE liegen jedem Installationsordner bei (Apache-2.0, Abschnitt 4).
 payload_add("re-stta-LICENSE.txt" "${PROJECT_SOURCE_DIR}/LICENSE")
 payload_add("re-stta-NOTICE.txt" "${PROJECT_SOURCE_DIR}/NOTICE")
+# Licence of the launcher's font Archivo (anvil, OFL 1.1): it has to ship with the launcher.
+payload_add("re-stta-OFL.txt" "${anvil_SOURCE_DIR}/third_party/archivo/OFL.txt")
 string(APPEND payload_h "};\n")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/payload.h" "${payload_h}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc" CONTENT "${payload_rc}")

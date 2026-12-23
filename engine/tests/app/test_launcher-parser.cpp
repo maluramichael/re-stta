@@ -1,13 +1,11 @@
-// Handbuch 11, zweiter Test: die Kommandozeile des Launchers mit allen Schaltern bauen, wie Windows zerlegen und mit
-// dem Parser der Engine lesen.
-//
-// Der Bindestrich im Dateinamen ist Absicht: Der Parser (app/command_line.cpp) braucht render/display.cpp und die
-// Leveltabelle, die der schmale Build des Launcher-Pakets nicht enthält (RESTTA_ONLY "test_launcher[a-z0-9_]*");
-// volle Builds nehmen die Datei mit.
+// Handbuch 11, second test: build the command line of the launcher with every switch, split it as Windows does and
+// read it with the parser of the engine.
 #include "test.h"
 
 #include "app/command_line.h"
-#include "app/launcher_model.h"
+#include "re/launcher/command.h"
+#include "re/launcher/system.h"
+#include "restta_launcher.h"
 
 #include <string>
 #include <vector>
@@ -17,14 +15,25 @@
 
 #include <shellapi.h>
 
-TEST("app: der Parser der Engine liest jede Kommandozeile des Launchers ohne Warnung") {
-    restta::app::LauncherModel model;
-    for (const restta::app::SwitchInfo& s : restta::app::switch_table())
-        REQUIRE(model.set(s.name, s.arg == restta::app::SwitchArg::None ? "1" : s.example));
-    model.set("--data", "D:\\Games\\mit Leer\\");
-    std::vector<std::string> args = model.arguments();
+TEST("app: the parser of the engine reads every command line of the launcher without a warning") {
+    const std::string background = re::launcher::env_value("RESTTA_BACKGROUND");
+    const std::string root = test::temp_dir("launcher_parser");
+    re::launcher::ui::BoxView view(restta::launcher::theme());
+    restta::launcher::Launcher launcher(restta::launcher::info(), view);
+    view.attach(launcher);
+    launcher.start(root, {"-background", "-data", "D:\\Games\\mit Leer\\"});
+    for (const restta::app::SwitchInfo& s : restta::app::switch_table()) {
+        if (s.name == "--data") continue;
+        const std::string id = s.name == "--mods" ? "mods_dir" : std::string(s.name);
+        // A choice by its words, everything else with the example of the table.
+        const bool flag = s.arg == restta::app::SwitchArg::None;
+        const bool on_off = s.name == "sound" || s.name == "--integer" || s.name == "--mousecapture";
+        REQUIRE(launcher.model.set(id, flag ? "1" : on_off ? "1" : std::string(s.example)));
+    }
+    re::launcher::set_env("RESTTA_BACKGROUND", background);
+    std::vector<std::string> args = launcher.arguments();
     args.insert(args.begin(), "restta.exe");
-    const std::string line = restta::app::join_windows_command_line(args);
+    const std::string line = re::launcher::join_command_line(args);
 
     const std::wstring wide(line.begin(), line.end());
     int n = 0;
@@ -37,6 +46,7 @@ TEST("app: der Parser der Engine liest jede Kommandozeile des Launchers ohne War
         narrow.push_back(std::move(a));
     }
     LocalFree(reinterpret_cast<HLOCAL>(parts));
+    CHECK(narrow == args);
     std::vector<const char*> argv;
     argv.reserve(narrow.size());
     for (const std::string& a : narrow) argv.push_back(a.c_str());

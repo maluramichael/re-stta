@@ -80,6 +80,7 @@
 #include "app/display_control.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
+#include "app/game_dir.h"
 #include "app/help_counter.h"
 #include "app/internal_menu.h"
 #include "app/loop.h"
@@ -121,8 +122,6 @@
 
 namespace restta::app {
 
-// Ordner mit Locale, units und missions (Schreibweise egal).
-bool looks_like_game_dir(const std::string& dir);
 // Spielordner: --data, sonst Ordner der Exe, dann RESTTA_DATA, dann Arbeitsverzeichnis.
 std::string find_game_dir(const std::string& data_dir);
 

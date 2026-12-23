@@ -12,10 +12,10 @@ Aufruf: `restta-setup.exe` (Fenster), `/install "<Ordner>" [/noshortcut] [/quiet
 | `StarshipTroopers.exe` | ebenfalls die Engine, damit alte Verknüpfungen sie starten | `B` |
 | `restta-launcher.exe` | Launcher der Engine (`engine/launcher`), Ziel der Desktop-Verknüpfung | `N` |
 | `restta-uninstall.exe` | Kopie des Setups, Ziel von "Apps": neu einspielen oder entfernen | `N` |
-| `re-stta-LICENSE.txt`, `re-stta-NOTICE.txt` | Lizenz | `N` |
+| `re-stta-LICENSE.txt`, `re-stta-NOTICE.txt`, `re-stta-OFL.txt` | Lizenz (OFL: Schrift Archivo im Launcher) | `N` |
 | `sttafix-backup/` | verdrängte Originale und das Manifest `files.txt` (`B` = gesichert, `N` = neu angelegt) | |
 
-Bis 0.3.4 hieß die Kopie des Setups `restta-launcher.exe`. Den Namen trägt jetzt der Launcher der Engine, der `restta.exe` neben sich startet (`engine/launcher/launcher.cpp`, `kEngineExe`); vorhandene Verknüpfungen bleiben damit gültig. Die Icons beider Engine-Exes kommen aus der gesicherten `StarshipTroopers.exe` (nicht unter XP, siehe `setup.c`, `copy_icon`). dgVoodoo, `D3D.dll` und `stta-re.dll` liegen nicht mehr bei: Die Engine zeichnet selbst mit OpenGL.
+Bis 0.3.4 hieß die Kopie des Setups `restta-launcher.exe`. Den Namen trägt jetzt der Launcher der Engine, der `restta.exe` neben sich startet (`engine/launcher`, Kern und Oberfläche aus anvil); vorhandene Verknüpfungen bleiben damit gültig. Die Icons beider Engine-Exes kommen aus der gesicherten `StarshipTroopers.exe` (nicht unter XP, siehe `setup.c`, `copy_icon`). dgVoodoo, `D3D.dll` und `stta-re.dll` liegen nicht mehr bei: Die Engine zeichnet selbst mit OpenGL.
 
 Das Setup fasst außer `StarshipTroopers.exe` keine Datei des Spiels an und löscht nie eine Datei, die nicht in seinem Manifest steht (Ausnahme: die Protokolle von Engine, Launcher und Hook-Nachbau bei der Deinstallation).
 

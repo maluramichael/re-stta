@@ -89,8 +89,9 @@ foreach ($s in $shots) {
 	if ($s.Args[0] -eq "launcher") {
 		# Nur relative Pfade: der Dialog zeigt sie an, und lokale Pfade gehören nicht ins Bild.
 		$program = Join-Path (Split-Path -Parent $engine) $Launcher
-		New-Item -ItemType Directory -Force (Join-Path $work "Starship Troopers") | Out-Null
-		$argv = @("--data", "Starship Troopers", "--settings", "Starship Troopers/restta.ini") + @($s.Args | Select-Object -Skip 1) + @("-shot", $png, "-quit")
+		# Ein leerer Ordner mit den drei Namen gilt als Spielordner; ohne Spieldaten steht das eigene Bild auf dem Karton.
+		foreach ($d in "Locale", "units", "missions") { New-Item -ItemType Directory -Force (Join-Path $work "Starship Troopers/$d") | Out-Null }
+		$argv = @("-background", "--data", "Starship Troopers", "--settings", "Starship Troopers/restta.ini") + @($s.Args | Select-Object -Skip 1) + @("-shot", $png, "-quit")
 	} else {
 		$argv = @("--data", $Data, "--settings", $ini) + $Fixed + $s.Args
 	}

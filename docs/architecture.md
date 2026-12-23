@@ -73,8 +73,9 @@ Programs and CMake targets (`engine/CMakeLists.txt`):
   and audio.
 - `restta_tests`: one test program, links neither window nor OpenGL.
 - `restta_<name>`: one tool per file in `engine/tools/<module>/` (image dumps, platform and renderer checks).
-- `restta-launcher`: separate Windows dialog in `engine/launcher/`, with its platform independent model in
-  `app/launcher_model`. It offers one control per entry of `config::setting_keys()` and `app::switch_table()`.
+- `restta-launcher`: the launcher of anvil (`re::launcher`, design "Big Box"). `engine/launcher/restta_launcher.cpp`
+  only describes this game: one control per entry of `config::setting_keys()` and `app::switch_table()`, the
+  settings file, the game folder, mod conflicts and the title picture from the player's data.
 
 ## From the original files to picture and sound
 

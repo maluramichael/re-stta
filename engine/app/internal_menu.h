@@ -1,8 +1,8 @@
 // Internes Menü der Engine (Handbuch 37): die Einstellungen aus config::setting_keys() im laufenden Spiel bearbeiten.
 //
 // Das Gerüst (Reiter, Navigation, Werte, Zeichnen über Rückrufe) ist re/menu.h aus anvil. Hier entstehen nur die
-// Einträge (eine Zeile je bedienbarer Einstellung, dieselbe Tabelle wie im Launcher, Reiter wie dort), der Speicher
-// (ein LauncherModel, also dieselben Werte und Prüfungen wie der Launcher) und der Zeichner auf ui::Canvas. Kommazahlen
+// Einträge (eine Zeile je bedienbarer Einstellung, dieselbe Tabelle wie im Launcher, Reiter aus der Tabelle), der Speicher
+// (ein SettingsModel, app/settings_model.h) und der Zeichner auf ui::Canvas. Kommazahlen
 // und Text haben keine Zeile im Menü, sie bleiben im Launcher. Der Reiter Developer erscheint nur mit --dev.
 //
 // Taste: MenuKey aus restta.ini (Vorgabe F10), im Launcher und im Reiter Controls einstellbar; die neue Taste gilt
@@ -14,7 +14,7 @@
 // hat keine Zwischenstände, Stände entstehen und gelten nur über die Spielmenüs des Front Ends.
 #pragma once
 
-#include "app/launcher_model.h"
+#include "app/settings_model.h"
 #include "config/settings.h"
 #include "platform/platform.h"
 #include "ui/canvas.h"
@@ -79,7 +79,7 @@ private:
     void build_saves();
     void on_action(std::string_view id);
 
-    LauncherModel model_;
+    SettingsModel model_;
     platform::Key key_ = platform::Key::F10;
     SaveList saves_;
     std::string armed_;  // Stand, dessen Löschen schon einmal bestätigt wurde (zweiter Enter löscht)

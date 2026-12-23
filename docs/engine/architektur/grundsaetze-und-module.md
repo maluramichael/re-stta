@@ -40,7 +40,7 @@ Abhängigkeiten laufen nur von unten nach oben in dieser Reihenfolge: `platform`
 Seit der Vorbereitung von Welle 9:
 
 - Der gemeinsame Code aller Nachbauten ist anvil (Handbuch 27), per FetchContent auf festem Tag (`cmake/anvil.cmake`, Ziel `anvil::core`), nie im Projekt geändert, Tag heben mit `tools/anvil_bump.py`. Die Engine bindet nur die plattformfreien Header `re/scale.h` (ganzzahlige Skalierung, `render/display`) und `re/background.h` (über `app/background.h`) ein; `re/mem_limit.h` nur Tests unter `_WIN32`. Eigener Log (`core/log.h`) und Testrahmen (`engine/tests/test.h`) bleiben, weil `re/log.h` keine Stufen und Senken hat und `RE_TEST(name)` Bezeichner statt Testnamen mit Text nimmt (alle 1400 Tests wären umzuschreiben, 13.48).
-- `engine/launcher/` ist ein eigenes Windows-Programm `restta-launcher` (Dialog mit Reitern, Handbuch 11), kein Teil der Engine; darum steht sein Win32-Code dort und nicht in `engine/platform`. Seine Logik (welche Einstellung und welcher Schalter welches Bedienelement hat) liegt plattformfrei in `engine/app/launcher_model.*` und nutzt die eingefrorenen Listen `config::setting_keys()` und `app::switch_table()`.
+- `engine/launcher/` ist das Programm `restta-launcher` (Handbuch 11), kein Teil der Engine. Kern und Oberfläche kommen aus anvil (`re::launcher`, Entwurf "Big Box"); `restta_launcher.cpp` beschreibt nur dieses Spiel und nutzt die eingefrorenen Listen `config::setting_keys()` und `app::switch_table()`.
 - Speed-Modus (13.41 bis 13.43, 13.46): Zeitraffer und kopfloser Lauf in der Hauptschleife (`app/loop`, `app/tick_runner`), Aufzeichnung und Wiederholung in `app/replay`, Autopilot in `mission/autopilot`, Anzeige in `app/display_control` und `render/display`.
 
 ## 3. Ablauf eines Ticks und eines Bildes

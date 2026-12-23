@@ -98,11 +98,6 @@ ReplayControl::Links replay_links() {
 
 }  // namespace
 
-bool looks_like_game_dir(const std::string& dir) {
-    const files::FileSystem fs(dir);
-    return fs.is_dir("Locale") && fs.is_dir("units") && fs.is_dir("missions");
-}
-
 std::string find_game_dir(const std::string& data_dir) {
     if (!data_dir.empty()) return data_dir;
     std::string exe = platform::exe_dir();

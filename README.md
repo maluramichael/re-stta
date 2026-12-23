@@ -41,7 +41,7 @@ The engine on `master`, running with the data of an installed game. `tools/shots
 |---|---|
 | ![Squad firefight at a bughole, first campaign mission](docs/images/firefight.jpg)<br>Squad firefight at a bughole, first campaign mission | ![Chapter 2: the dropship flies in over the hydro plant](docs/images/chapter2.jpg)<br>Chapter 2: the dropship flies in over the hydro plant |
 | ![Chapter 3: the strike team on the snow](docs/images/chapter3.jpg)<br>Chapter 3: the strike team on the snow | ![Strike team in formation with talking head and objective](docs/images/radio.jpg)<br>Strike team in formation with talking head and objective |
-| ![Main menu](docs/images/main-menu.jpg)<br>Main menu | ![Launcher with the Mods tab](docs/images/launcher.jpg)<br>Launcher with the Mods tab |
+| ![Main menu](docs/images/main-menu.jpg)<br>Main menu | ![The launcher](docs/images/launcher.jpg)<br>The launcher |
 <!-- gallery:end -->
 
 ## Install
@@ -66,7 +66,7 @@ cmake --build build --config Release --target restta restta-launcher
 build/Release/restta.exe --data <game folder>
 ```
 
-- `build/Release/restta-launcher.exe` has all settings and the mod list; F10 opens the settings in the game.
+- `build/Release/restta-launcher.exe` is the launcher of the engine: it finds the game folder, has every setting of `restta.ini`, the mod list and, on its Workshop page, every start switch. F10 opens the settings in the game.
 - `pwsh -File tools/build-setup.ps1` (PowerShell 7, desktop C++ with MASM) builds `restta-setup.exe`, which installs the engine into an existing installation ([`docs/installer.md`](docs/installer.md), German). It is not released.
 - Linux and macOS use SDL2: [`docs/platforms.md`](docs/platforms.md). Automated runs reach a mission on both, nobody has played them with sound yet.
 - Windows XP: the programs pass an import check against XP SP3, but the engine has not run on XP hardware.

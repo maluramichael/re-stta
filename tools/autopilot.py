@@ -221,7 +221,7 @@ def build_command(exe: str, data: str, script: str, seed: int, ini: str, options
     if not options.via_launcher:
         return [exe, *args]
     # Programmstart wie ein Spieler: der Launcher (Knopf Play, Schalter -play) legt restta.exe neben sich an und gibt ihren
-    # Exit-Code weiter (engine/launcher/launcher.cpp, play); -quit schließt sein Fenster danach (sonst bleibt der Prozess stehen).
+    # Exit-Code weiter (-play im Kern aus anvil); -quit schließt sein Fenster danach (sonst bleibt der Prozess stehen).
     return [str(Path(exe).with_name(LAUNCHER_EXE)), *args, "-background", "-play", "-quit"]
 
 

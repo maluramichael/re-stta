@@ -1,5 +1,5 @@
 // Liste aller Startschalter (app/command_line.h, switch_table; seit der Vorbereitung von Welle 9). Eigene Datei ohne
-// weitere Abhängigkeiten, damit der Launcher (app/launcher_model) sie ohne den Parser und dessen Anzeige-Rechnung
+// weitere Abhängigkeiten, damit der Launcher (engine/launcher) sie ohne den Parser und dessen Anzeige-Rechnung
 // linkt.
 #include "app/command_line.h"
 

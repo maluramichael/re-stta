@@ -1,6 +1,6 @@
 # Galerie im README (tools/shots.ps1, Handbuch 21).
 # name | Bildunterschrift (englisch) | Argumente von restta (Skripte aus tools/restta-scripts);
-# "launcher ..." nimmt statt dessen den Dialog von restta-launcher auf.
+# "launcher ..." nimmt statt dessen restta-launcher auf.
 # Keine Textseiten des Spiels (Besprechungen, Nachbesprechungen): im öffentlichen Repo stehen Spieltexte nur als kurze
 # Belege.
 firefight | Squad firefight at a bughole, first campaign mission | --mission C1M2 --script galerie-gefecht.txt --seed 5
@@ -8,4 +8,4 @@ chapter2  | Chapter 2: the dropship flies in over the hydro plant | --mission C2
 chapter3  | Chapter 3: the strike team on the snow | --mission C3M2 --shot-tick 900 --ticks 901
 radio     | Strike team in formation with talking head and objective | --mission C1M2 --shot-tick 1200 --ticks 1201
 main-menu | Main menu | nomovies --script galerie-hauptmenue.txt
-launcher  | Launcher with the Mods tab | launcher --mods mods -select Mods
+launcher  | The launcher | launcher --mods mods
