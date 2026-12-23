@@ -212,7 +212,7 @@ Speed mode | Player commands and loops from scripts | mission: autopilot, core: 
 Speed mode | Scripted runs and live debug channel | core: debug Runner, core: debug parse_line, app: Debug-Schnittstelle
 Speed mode | Sweep through all missions | app: Durchlauf
 
-Launcher | Launcher with every setting and start switch | app: Launcher, app: der Parser der Engine liest jede Kommandozeile
+Launcher | Launcher with every setting and start switch | app: the launcher, app: start switches preset the launcher, app: the parser of the engine reads every command line
 Launcher | Installer for the engine | app: Installer der Engine
 
 Mods | Data mods: files, text lines and table cells by load order | mods: load_order, mods: Spalten, mods: Dateien
