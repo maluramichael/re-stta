@@ -71,6 +71,7 @@ int WINAPI xp_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int n, LPW
 }
 
 /* Die C++-Laufzeit fragt damit die Sprache für Fehlertexte ab (std::system_category). */
+/* NOLINTNEXTLINE(readability-identifier-naming): xp_ plus the Win32 name, xp_imp.asm links it */
 int WINAPI xp_GetLocaleInfoEx(LPCWSTR locale, LCTYPE type, LPWSTR dst, int n) {
     REAL(GetLocaleInfoEx, int, (LPCWSTR, LCTYPE, LPWSTR, int));
     return fn ? fn(locale, type, dst, n) : GetLocaleInfoW(lcid_of(locale), type, dst, n);
@@ -87,6 +88,7 @@ void WINAPI xp_AcquireSRWLockExclusive(PSRWLOCK lock) {
     while (InterlockedCompareExchangePointer(&lock->Ptr, (PVOID)1, NULL) != NULL) Sleep(0);
 }
 
+/* NOLINTNEXTLINE(readability-identifier-naming): xp_ plus the Win32 name, xp_imp.asm links it */
 BOOLEAN WINAPI xp_TryAcquireSRWLockExclusive(PSRWLOCK lock) {
     REAL(TryAcquireSRWLockExclusive, BOOLEAN, (PSRWLOCK));
     if (fn) return fn(lock);
