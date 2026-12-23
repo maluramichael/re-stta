@@ -176,7 +176,7 @@ private:
     void collect_specials(ScriptHost& host);      // 0x4ec460
     void fail_step(ScriptHost& host);             // 0x4ec8c0
     void advance(ScriptHost& host);               // 0x4ec9d0
-    void resurrect(ScriptHost& host);             // 0x4ecb50
+    void resurrect(ScriptHost& host) override;    // 0x4ecb50, also on the retry of the result screen
     void halt_mission(ScriptHost& host);          // 0x4ecbd0
     void exam_started();                          // Ende einer Anweisung: Prüfzeit läuft
     // Gemeinsamer Ablauf der Übungen 2 bis 10: Anweisung nach 2 s, Prüfzeit, Lob oder Fehlversuch. false, solange die
