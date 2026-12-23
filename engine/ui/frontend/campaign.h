@@ -120,7 +120,7 @@ public:
     static constexpr int kNameLimit = 0x40;       // Grenze des Eingabefelds (push 0x40 bei 0x525eac)
     static constexpr int kLineLoadTitle = 0x3eb;  // widget_draw_5263a0
     static constexpr int kLineSaveTitle = 0x3ec;
-    static constexpr Argb kTextColour = 0xffcfe1ff;
+    static constexpr Argb kTextColour = kUiTextColour;
     static constexpr Argb kEmptyColour = 0xffcf7d9b;
     LoadSaveScreen(FrontEndContext& ctx, bool save);
     void on_open() override;
@@ -311,7 +311,7 @@ public:
     static constexpr int kLineAutoSelect = 0x41f;
     static constexpr int kLineStrikeTitle = 0x420;
     static constexpr Argb kTitleColour = 0xff3b3b3b;
-    static constexpr Argb kTextColour = 0xffcfe1ff;
+    static constexpr Argb kTextColour = kUiTextColour;
     static constexpr float kTitleAngle = 1.57079637f;  // 0x3fc90fdb
 
     static constexpr int kRosterSlots = 36;           // Reserve, Zugplätze 0..35

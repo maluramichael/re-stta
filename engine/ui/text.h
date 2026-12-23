@@ -39,6 +39,9 @@ inline constexpr int kFontCount = 4;
 // Ausrichtung zur x-Angabe: Left = linke Kante, Center = Mitte, Right = rechte Kante der Zeile.
 enum class TextAlign : uint8_t { Left, Center, Right };
 
+// The light blue of the texts of the original (fn_4a90f0, 0x52bf70 and many more).
+constexpr Argb kUiTextColour = 0xffcfe1ff;
+
 struct TextStyle {
     FontId font = FontId::FrontEnd;
     Argb colour = 0xffffffff;  // Farbe des Zeichenaufrufs (multipliziert mit der Glyphentextur)

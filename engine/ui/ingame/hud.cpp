@@ -20,7 +20,7 @@ namespace units = game::units;
 
 namespace {
 
-constexpr Argb kObjectiveColour = 0xffcfe1ff;  // fn_4a90f0, string_draw_5386a0
+constexpr Argb kObjectiveColour = kUiTextColour;  // fn_4a90f0, string_draw_5386a0
 constexpr Argb kPressedColour = 0xffff0000;    // gedrückter Befehl (draw_quad_offset_4accf0 mit white32)
 constexpr Argb kWhite = 0xffffffff;
 // ABWEICHUNG (schlicht): Markierungen der gewählten Plätze. Das Original markiert über slots_draw_all_4acc00

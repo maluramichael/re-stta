@@ -67,7 +67,7 @@ constexpr int kWidth = 640;
 constexpr int kHeight = 480;
 constexpr int kLineWelcome = 0x1d5;      // ohne Zug
 constexpr int kLineWelcomeBack = 0x1d6;  // mit LtName ("%s")
-constexpr render::Argb kTextColour = 0xffcfe1ff;
+constexpr render::Argb kTextColour = ui::kUiTextColour;
 constexpr render::Argb kFrameColour = 0xffffffff;
 constexpr int kButtonNormal = 100;  // Knopfbox normal (architektur.md 16)
 // Ebenen für die z-Werte des Originals (Kopf).
