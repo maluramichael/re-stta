@@ -29,7 +29,7 @@ Wer die Werte liest:
 - `+0x10`: Detailstufe der Texturen beim Einsatzstart (`0x4edb00`).
 - `+0x14` (Terrain): kein Leser unter den Aufrufern von `options_get` (`0x402fd0`), außer dem Menü selbst. Vermutet: ohne Wirkung.
 - `+0x18`: Partikelfaktor 0.3, 0.6, 1.0 (`emitter_mgr_on_message_4fc750`).
-- `+0x1c`: ungleich 0 schaltet beim Einsatzstart die Bodenspuren ein (`global_56078c`, `init_globals_5b7ba0_4f0b40` mit `ground_decal_update_4f0750`).
+- `+0x1c`: ungleich 0 legt beim Einsatzstart eine Bodenfläche unter einem Objekt an (`global_56078c`, `init_globals_5b7ba0_4f0b40` mit `ground_decal_update_4f0750`, Werte aus der Leveltabelle ab `+0x78`). Vermutet: eine Markierung am Boden; welche, ist offen.
 - `+0x20`: Mischrate beim Tonstart (`sound_init_4f3ab0`).
 
 ## Engine
@@ -38,5 +38,6 @@ Wer die Werte liest:
 - OK speichert und wendet an, Cancel stellt die Lautstärken zurück und speichert nichts (ABWEICHUNG, siehe oben). Ohne Änderung wird nichts geschrieben.
 - Lautstärken und Texturdetail wirken sofort, die Auflösung ab dem nächsten Einsatz (das Front End bleibt 640x480 wie im Original) und beim nächsten Start als Fenstergröße. Die Tonqualität wirkt ab dem nächsten Start wie im Original.
 - Farb- und Texturtiefe: die Engine zeichnet nur 32 Bit, die Zeilen zeigen "32 Bit" mit grauen Pfeilen (so zeigt das Original eine Karte ohne zweite Tiefe).
-- Terrain-, Partikel- und Oberflächenqualität sowie Hardware-Ton werden angezeigt und gespeichert, wirken aber nicht: die Engine hat noch keine Partikel und Bodenspuren (`progress/features.txt`, "Particle effects, explosions and decals") und mischt immer in Software.
+- Partikelqualität skaliert beim Einsatzstart die Rate der Emitter (0.3, 0.6, 1.0; in der Engine bisher der Rauch über einem zerstörten Wanzenloch, `game/effects`).
+- Terrain- und Oberflächenqualität sowie Hardware-Ton werden angezeigt und gespeichert, wirken aber nicht: zum Terrain ist im Original kein Leser belegt, die Bodenfläche von `ground_decal_update_4f0750` zeichnet die Engine nicht, und sie mischt immer in Software.
 - Wer 640x480 wählt, bekommt beim nächsten Start das größte ganze Vielfache als Fenster (Vorgabe der Engine für die Größe 640x480, `app::auto_start_size`).

@@ -659,6 +659,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     effects_ = std::make_unique<game::effects::EffectSystem>(
         *attr_, [w2 = &scene_.world()](float x, float y) { return w2->heightfield().height_at(x, y); });
     effects_->set_texture_lookup([t = services_.textures](std::string_view p) { return t->get_id(p); });
+    effects_->set_detail(services_.particle_detail);
     weapons_ =
         std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_, game::ray_test_for(w));
     weapons_->set_own_ray_test(game::own_ray_test_for(w));

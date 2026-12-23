@@ -132,6 +132,8 @@ public:
     // Offset of the view angles for a camera at eye; changes every call of tick.
     ShakeAngles shake_at(vec3 eye) const;
     void add_shake(vec3 position, float strength, double seconds, float radius);
+    // Particle quality of the options (0 to 2): scales the rate of the emitters (emitter_mgr_on_message_4fc750).
+    void set_detail(int level) { emitter_rate_ = level <= 0 ? 0.3f : level == 1 ? 0.6f : 1.0f; }
     void clear();
 
     std::span<const Particle> particles() const { return particles_; }
@@ -192,6 +194,7 @@ private:
     uint64_t cursor_ = 0;
     uint64_t tick_ = 0;
     float dt_ = 0.0f;
+    float emitter_rate_ = 1.0f;
 };
 
 // Top left corner and size in UV of frame `frame` of a sprite sheet.

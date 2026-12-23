@@ -165,10 +165,11 @@ void EffectSystem::bughole_destroyed(vec3 at) {
 
 void EffectSystem::emit(Emitter& e, float dt) {
     // 25 particles of sprite 6 per second, half size 1.5 ± 0.3, up at 9 ± 0.4 m/s within 0.1 π of straight.
-    constexpr float kEvery = 1.0f / 25.0f, kCone = 0.31415927f;
+    constexpr float kCone = 0.31415927f;
+    const float every = 1.0f / (25.0f * emitter_rate_);
     e.due += dt;
-    const int count = static_cast<int>(e.due / kEvery);
-    e.due -= static_cast<float>(count) * kEvery;
+    const int count = static_cast<int>(e.due / every);
+    e.due -= static_cast<float>(count) * every;
     for (int i = 0; i < count; ++i) {
         Particle* p = spawn({6, random(1.2f, 1.8f), 0.0f, 30.0f, Blend::Alpha}, e.position);
         if (!p) continue;

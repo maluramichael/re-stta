@@ -175,6 +175,20 @@ TEST("game: effects, a destroyed bug hole explodes and shakes the camera for a w
     CHECK_EQ(count(f.fx, 0x21), 0);
 }
 
+TEST("game: effects, low particle quality thins the smoke of a bug hole") {
+    Fixture f;
+    f.fx.set_detail(0);
+    const units::UnitId hole = f.bug(units::kBugholeType);
+    GameEvent e;
+    e.kind = EventKind::UnitKilled;
+    e.unit = hole;
+    e.a = units::kBugholeType;
+    f.events.push(std::move(e));
+    f.step(400);
+    CHECK(count(f.fx, 6) > 7);  // 0.3 times 25 particles a second that live 1.5 s
+    CHECK(count(f.fx, 6) < 15);
+}
+
 TEST("game: effects, drawing uses the sprite texture and leaves the events alone") {
     Fixture f;
     f.fx.set_texture_lookup(

@@ -112,6 +112,7 @@ struct MissionSystemsServices {
     bool result_screen = false;
     // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
     bool dev = false;
+    int particle_detail = 2;  // Particle Quality of the options, 0 to 2
     // Aktive Mods (mods/mod_set.h): ihre Lua-Skripte laufen je Einsatz. nullptr: ohne.
     const mods::ModSet* mods = nullptr;
 };
