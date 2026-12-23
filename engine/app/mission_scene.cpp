@@ -1,6 +1,8 @@
 // Szene des Einsatzes (app/mission_scene.h).
 #include "app/mission_scene.h"
 
+#include "app/screenshot.h"
+
 #include "core/log.h"
 #include "game/units/attr_table.h"
 #include "game/units/platoon_presets.h"
@@ -39,7 +41,7 @@ Result<game_data::PlatoonFile> training_preset_zero(const files::FileSystem& fs,
     const std::time_t now = std::time(nullptr);
     std::tm tm{};
     if (const std::tm* lt = std::localtime(&now)) tm = *lt;
-    return game::units::new_platoon_from_preset(0, ctx, rng, tm, diag);
+    return game::units::new_platoon_from_preset(0, {ctx, rng, diag}, tm);
 }
 
 }  // namespace
@@ -125,15 +127,8 @@ Status EngineMissionScene::load_platoon(Diagnostics* diag) {
     Result<MissionPlatoon> p = Error{"kein Zug"};
     if (!services_.platoon_path.empty()) {
         // Fester Trupp (--platoon, Vorbereitung Welle 9): Datei am nativen Pfad, ohne Rückfall auf die Vorgabe.
-        std::vector<uint8_t> bytes;
-        if (std::FILE* f = std::fopen(services_.platoon_path.c_str(), "rb")) {
-            uint8_t buf[4096];
-            size_t n = 0;
-            do {
-                n = std::fread(buf, 1, sizeof buf, f);
-                bytes.insert(bytes.end(), buf, buf + n);
-            } while (n == sizeof buf);
-            std::fclose(f);
+        if (const std::optional<std::string> text = read_native_file(services_.platoon_path)) {
+            const std::vector<uint8_t> bytes(text->begin(), text->end());
             p = mission_platoon_from_bytes(bytes, services_.platoon_path, diag);
         } else {
             p = Error{services_.platoon_path + ": nicht lesbar (--platoon)"};
@@ -195,7 +190,7 @@ void EngineMissionScene::start() {
     if (!camera_) return;
     vec2 target_xy;
     const char* rule = nullptr;
-    if (const auto team = strike_team_centre(runtime_.units)) {
+    if (const auto team = strike_team_centre(runtime_.units())) {
         // architektur.md 14 Verbindungen 4: Startpose über dem Strike-Team, sobald es Einheiten gibt (13.9 erweitert).
         target_xy = vec2{team->x, team->y};
         rule = "Strike-Team";
@@ -300,7 +295,7 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
             game::GameEvent e;
             e.kind = game::EventKind::ScriptSignal;
             e.text = std::string(mission::kSignalCamera);
-            runtime_.events.push(std::move(e));
+            runtime_.events().push(std::move(e));
         }
     } else if (script_ride_ = false; !eye_view_tick(in, t, sink)) {
         input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), control_, *camera_, sink);

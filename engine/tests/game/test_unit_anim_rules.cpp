@@ -117,10 +117,10 @@ TEST("game: unit_anim Konstanten des Tempos gleich der Exe") {
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
     // Lauf: v · 0.167 höchstens 1.75; Schleichen: v · 0.333 höchstens 1.0; Warrior v · 0.1, Arbeiter v · 0.3.
-    CHECK_EQ(soldier_anim(UnitAnim::Run, Behaviour::Normal, 0, 1.0f).speed, exe.f32(0x55c414));
-    CHECK_EQ(soldier_anim(UnitAnim::Run, Behaviour::Normal, 0, 100.0f).speed, exe.f32(0x55c410));
-    CHECK_EQ(soldier_anim(UnitAnim::Walk, Behaviour::Stealth, 0, 1.0f).speed, exe.f32(0x55c40c));
-    CHECK_EQ(soldier_anim(UnitAnim::Walk, Behaviour::Stealth, 0, 100.0f).speed, exe.f32(0x55c30c));
+    CHECK_EQ(soldier_anim({UnitAnim::Run, Behaviour::Normal, 0, 1.0f}).speed, exe.f32(0x55c414));
+    CHECK_EQ(soldier_anim({UnitAnim::Run, Behaviour::Normal, 0, 100.0f}).speed, exe.f32(0x55c410));
+    CHECK_EQ(soldier_anim({UnitAnim::Walk, Behaviour::Stealth, 0, 1.0f}).speed, exe.f32(0x55c40c));
+    CHECK_EQ(soldier_anim({UnitAnim::Walk, Behaviour::Stealth, 0, 100.0f}).speed, exe.f32(0x55c30c));
     CHECK_EQ(bug_anim(*bug_anim_table(146), UnitAnim::Walk, 1.0f).speed, exe.f32(0x55c33c));
     CHECK_EQ(bug_anim(*bug_anim_table(147), UnitAnim::Walk, 1.0f).speed, exe.f32(0x55c320));
     // Detailstufen der Einheiten: Schwellen 0x55c9dc (800) und 0x55c740 (3600), Faktor 0x55c9e0 mit tan(20°) gleich 1.
@@ -133,48 +133,48 @@ TEST("game: unit_anim Konstanten des Tempos gleich der Exe") {
 // Regeln
 
 TEST("game: unit_anim Soldat nach 0x4213a0 mit Ersatz nach 0x423010") {
-    AnimChoice c = soldier_anim(UnitAnim::Idle, Behaviour::Normal, 0, 0.0f);
+    AnimChoice c = soldier_anim({UnitAnim::Idle, Behaviour::Normal, 0, 0.0f});
     CHECK_EQ(c.name, std::string("H1_idle_lkaround"));
     CHECK_EQ(c.index, 0);
     CHECK(c.mode == anim::EndMode::Loop);
-    c = soldier_anim(UnitAnim::Idle, Behaviour::Normal, 2, 0.0f);
+    c = soldier_anim({UnitAnim::Idle, Behaviour::Normal, 2, 0.0f});
     CHECK_EQ(c.name, std::string("H3_idle_lkaround"));
     CHECK_EQ(c.index, 140);
-    CHECK_EQ(soldier_anim(UnitAnim::Idle, Behaviour::Stealth, 0, 0.0f).name, std::string("H1_stealthlkaround"));
-    c = soldier_anim(UnitAnim::Walk, Behaviour::Normal, 1, 6.0f);
+    CHECK_EQ(soldier_anim({UnitAnim::Idle, Behaviour::Stealth, 0, 0.0f}).name, std::string("H1_stealthlkaround"));
+    c = soldier_anim({UnitAnim::Walk, Behaviour::Normal, 1, 6.0f});
     CHECK_EQ(c.name, std::string("H2_run"));
     CHECK_NEAR(c.speed, 6.0f * 0.167f, 1e-5);
-    CHECK_NEAR(soldier_anim(UnitAnim::Run, Behaviour::Aggressive, 0, 20.0f).speed, 1.75f, 1e-6);
-    CHECK_NEAR(soldier_anim(UnitAnim::Walk, Behaviour::Normal, 0, 0.0f).speed, 1.0f, 1e-6);  // ohne Bewegung Tempo 1
-    c = soldier_anim(UnitAnim::Walk, Behaviour::Stealth, 0, 6.0f);
+    CHECK_NEAR(soldier_anim({UnitAnim::Run, Behaviour::Aggressive, 0, 20.0f}).speed, 1.75f, 1e-6);
+    CHECK_NEAR(soldier_anim({UnitAnim::Walk, Behaviour::Normal, 0, 0.0f}).speed, 1.0f, 1e-6);  // ohne Bewegung Tempo 1
+    c = soldier_anim({UnitAnim::Walk, Behaviour::Stealth, 0, 6.0f});
     CHECK_EQ(c.name, std::string("H1_stealthwalk"));
     CHECK_NEAR(c.speed, 1.0f, 1e-6);
-    c = soldier_anim(UnitAnim::Fire, Behaviour::Normal, 0, 0.0f);
+    c = soldier_anim({UnitAnim::Fire, Behaviour::Normal, 0, 0.0f});
     CHECK_EQ(c.name, std::string("H1_fire1"));
     CHECK_EQ(c.speed, 0.0f);  // ORIGINAL: Oberkörper mit Platz 4 bekommt Tempo 0 (0x421d69)
-    c = soldier_anim(UnitAnim::Hit, Behaviour::Normal, 0, 0.0f);
+    c = soldier_anim({UnitAnim::Hit, Behaviour::Normal, 0, 0.0f});
     CHECK_EQ(c.name, std::string("H1_bodyhitF"));
     CHECK(c.mode == anim::EndMode::Hold);
-    c = soldier_anim(UnitAnim::Die, Behaviour::Normal, 0, 0.0f);
+    c = soldier_anim({UnitAnim::Die, Behaviour::Normal, 0, 0.0f});
     CHECK_EQ(c.name, std::string("H1_death1"));
     CHECK(c.mode == anim::EndMode::Hold);
     CHECK(!c.start_at_end);
-    c = soldier_anim(UnitAnim::Dead, Behaviour::Normal, 0, 0.0f);
+    c = soldier_anim({UnitAnim::Dead, Behaviour::Normal, 0, 0.0f});
     CHECK_EQ(c.name, std::string("H1_death1"));
     CHECK(c.start_at_end);
-    CHECK_EQ(soldier_anim(UnitAnim::Special, Behaviour::Normal, 0, 0.0f).name, std::string("H1_communicate"));
+    CHECK_EQ(soldier_anim({UnitAnim::Special, Behaviour::Normal, 0, 0.0f}).name, std::string("H1_communicate"));
     // Ersatz: fehlt die Animation, dann Platz der Gruppe, dann Gruppe + 26.
     const HasAnimationFn only_relaxed = [](std::string_view n) { return n == "H2_relaxedlkarnd"; };
-    c = soldier_anim(UnitAnim::Walk, Behaviour::Normal, 1, 0.0f, only_relaxed);
+    c = soldier_anim({UnitAnim::Walk, Behaviour::Normal, 1, 0.0f}, only_relaxed);
     CHECK_EQ(c.name, std::string("H2_relaxedlkarnd"));
     CHECK_EQ(c.index, 70 + 26);
     const HasAnimationFn idle_and_relaxed = [](std::string_view n) {
         return n == "H1_idle_lkaround" || n == "H1_relaxedlkarnd";
     };
-    CHECK_EQ(soldier_anim(UnitAnim::Die, Behaviour::Normal, 0, 0.0f, idle_and_relaxed).name,
+    CHECK_EQ(soldier_anim({UnitAnim::Die, Behaviour::Normal, 0, 0.0f}, idle_and_relaxed).name,
              std::string("H1_idle_lkaround"));
     const HasAnimationFn all = [](std::string_view) { return true; };
-    CHECK_EQ(soldier_anim(UnitAnim::Die, Behaviour::Normal, 0, 0.0f, all).name, std::string("H1_death1"));
+    CHECK_EQ(soldier_anim({UnitAnim::Die, Behaviour::Normal, 0, 0.0f}, all).name, std::string("H1_death1"));
 }
 
 TEST("game: unit_anim Gruppe der Namensliste nach 0x422f10") {
@@ -293,7 +293,7 @@ void check_soldier_groups(const std::string& path, const HasAnimationFn& has) {
         for (int i = 0; i < kSoldierAnimsPerGroup; ++i) group_used |= has(soldier_anim_name(g, i));
         if (!group_used) continue;
         for (const UnitAnim a : kBasicAnims) {
-            const AnimChoice c = soldier_anim(a, Behaviour::Normal, g, 0.0f, has);
+            const AnimChoice c = soldier_anim({a, Behaviour::Normal, g, 0.0f}, has);
             if (!has(c.name))
                 test::fail(
                     __FILE__, __LINE__,
@@ -368,7 +368,7 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
         auto id = lib.load(anims_model_path(*rule, types, kMale));
         REQUIRE(id);
         const HasAnimationFn has = has_in(lib.get(*id)->model);
-        for (const UnitAnim a : kBasicAnims) CHECK(has(soldier_anim(a, Behaviour::Normal, 0, 0.0f).name));
+        for (const UnitAnim a : kBasicAnims) CHECK(has(soldier_anim({a, Behaviour::Normal, 0, 0.0f}).name));
     }
     // Bugs: jede Klasse, deren Modell es gibt; Warrior und Arbeiter (Training) ohne Ausnahme.
     check_bug_models(fs, lib);

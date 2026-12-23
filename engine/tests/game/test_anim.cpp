@@ -129,15 +129,15 @@ TEST("game: anim Quaternionen wie 0x53cef0 und 0x53cde0") {
 TEST("game: anim Spur mit zwei Schlüsseln bei halber Zeit") {
     Builder b;
     const auto keys = b.track({{0.0f, {0, 0, 0}, rot_z(0)}, {4800.0f, {2, 4, 6}, rot_z(kPi / 2)}});
-    const NodeTransform t = sample_track(keys, b.pools, 2400.0f, 1.0f, {});
+    const NodeTransform t = sample_track(keys, b.pools, {2400.0f, 1.0f}, {});
     CHECK(near(t.pos, {1, 2, 3}));
     CHECK(same_rotation(t.rot, rot_z(kPi / 4)));  // nlerp in der Mitte ist genau der halbe Winkel
     CHECK(near_equal(length(t.rot), 1.0f));
     // Maßstab der Art (+0x58) wirkt auf die Lage, nicht auf die Drehung.
-    const NodeTransform s = sample_track(keys, b.pools, 2400.0f, 2.0f, {});
+    const NodeTransform s = sample_track(keys, b.pools, {2400.0f, 2.0f}, {});
     CHECK(near(s.pos, {2, 4, 6}));
     // Ein Viertel: Lage linear, Drehung nlerp (nicht slerp: Winkel etwas anders als 22,5 Grad).
-    const NodeTransform q = sample_track(keys, b.pools, 1200.0f, 1.0f, {});
+    const NodeTransform q = sample_track(keys, b.pools, {1200.0f, 1.0f}, {});
     CHECK(near(q.pos, {0.5f, 1, 1.5f}));
     const vec4 expect = normalize(rot_z(0) + (rot_z(kPi / 2) - rot_z(0)) * 0.25f);
     CHECK(same_rotation(q.rot, expect));
@@ -153,27 +153,27 @@ TEST("game: anim Ende der Spur und ein Schlüssel") {
         b.track({{0.0f, {0, 0, 0}, rot_z(0)}, {100.0f, {1, 0, 0}, rot_z(0.5f)}, {200.0f, {5, 0, 0}, rot_z(1)}});
     // Ab der Zeit des letzten Schlüssels gilt er unverändert.
     for (const float t : {200.0f, 250.0f, 1e6f}) {
-        const NodeTransform e = sample_track(keys, b.pools, t, 1.0f, {});
+        const NodeTransform e = sample_track(keys, b.pools, {t, 1.0f}, {});
         CHECK(near(e.pos, {5, 0, 0}));
         CHECK(e.rot == rot_z(1));
     }
     // Genau auf einem Schlüssel: dieser (Anteil 0 zum nächsten).
-    CHECK(near(sample_track(keys, b.pools, 100.0f, 1.0f, {}).pos, {1, 0, 0}));
-    CHECK(near(sample_track(keys, b.pools, 150.0f, 1.0f, {}).pos, {3, 0, 0}));
+    CHECK(near(sample_track(keys, b.pools, {100.0f, 1.0f}, {}).pos, {1, 0, 0}));
+    CHECK(near(sample_track(keys, b.pools, {150.0f, 1.0f}, {}).pos, {3, 0, 0}));
 
     // Ein Schlüssel ergibt Stillstand.
     Builder c;
     const auto one = c.track({{0.0f, {7, 8, 9}, rot_z(0.3f)}});
     for (const float t : {0.0f, 160.0f, 4799.0f, 1e5f}) {
-        const NodeTransform e = sample_track(one, c.pools, t, 1.0f, {});
+        const NodeTransform e = sample_track(one, c.pools, {t, 1.0f}, {});
         CHECK(near(e.pos, {7, 8, 9}));
         CHECK(e.rot == rot_z(0.3f));
     }
     // Ohne Schlüssel oder mit Index außerhalb der Pools: Ersatzwert.
     const NodeTransform fb{{1, 1, 1}, rot_z(2)};
-    CHECK(sample_track({}, c.pools, 10.0f, 1.0f, fb).pos == fb.pos);
+    CHECK(sample_track({}, c.pools, {10.0f, 1.0f}, fb).pos == fb.pos);
     const uint32_t bad[] = {assets::pack_key(999, 0)};
-    CHECK(sample_track(bad, c.pools, 10.0f, 1.0f, fb).pos == fb.pos);
+    CHECK(sample_track(bad, c.pools, {10.0f, 1.0f}, fb).pos == fb.pos);
 }
 
 TEST("game: anim vor dem ersten Schlüssel") {
@@ -181,7 +181,7 @@ TEST("game: anim vor dem ersten Schlüssel") {
     // Drehung bleibt (nlerp begrenzt den Anteil). In den Daten beginnt jede Spur bei 0.
     Builder b;
     const auto keys = b.track({{100.0f, {0, 0, 0}, rot_z(0)}, {200.0f, {10, 0, 0}, rot_z(1)}});
-    const NodeTransform t = sample_track(keys, b.pools, 50.0f, 1.0f, {});
+    const NodeTransform t = sample_track(keys, b.pools, {50.0f, 1.0f}, {});
     CHECK(near(t.pos, {-5, 0, 0}));
     CHECK(same_rotation(t.rot, rot_z(0)));
 }
@@ -192,25 +192,25 @@ TEST("game: anim Kind folgt dem Elter") {
     m.animations[0].tracks[1].keys = b.track({{0.0f, {1, 0, 0}, rot_z(0)}, {2400.0f, {1, 0, 0}, rot_z(kPi / 2)}});
     m.animations[0].tracks[2].keys = b.track({{0.0f, {1, 0, 0}, rot_z(0)}});
     // Zeit 2400: Arm um 90 Grad gedreht, Hand eine Einheit entlang der gedrehten x-Achse.
-    const Pose p = sample_pose(m, 0, 0, 2400.0f, b.pools);
+    const Pose p = sample_pose(m, {0, 0, 2400.0f}, b.pools);
     REQUIRE(p.nodes.size() == 3);
     CHECK(near_equal(p.nodes[0], mat4::identity()));
     CHECK(near(origin(p.nodes[1]), {1, 0, 0}));
     CHECK(near(origin(p.nodes[2]), {1, 1, 0}));
     CHECK(near(transform_dir(p.nodes[2], {1, 0, 0}), {0, 1, 0}));
     // Zeit 0: alles gestreckt.
-    const Pose p0 = sample_pose(m, 0, 0, 0.0f, b.pools);
+    const Pose p0 = sample_pose(m, {0, 0, 0.0f}, b.pools);
     CHECK(near(origin(p0.nodes[2]), {2, 0, 0}));
     // Ohne Animation: Ruhelage (hier alles im Ursprung).
-    const Pose r = sample_pose(m, 0, -1, 2400.0f, b.pools);
+    const Pose r = sample_pose(m, {0, -1, 2400.0f}, b.pools);
     CHECK(near(origin(r.nodes[2]), {0, 0, 0}));
     // Abschnitt außerhalb: leere Pose.
-    CHECK(sample_pose(m, 5, 0, 0.0f, b.pools).nodes.empty());
+    CHECK(sample_pose(m, {5, 0, 0.0f}, b.pools).nodes.empty());
     // Elternindex nach dem Kind (nicht in den Daten): wird nachgereicht.
     auto m2 = make_model({make_node("Scene Root", -1), make_node("hand", 2), make_node("arm", 0)});
     m2.animations[0].tracks[1].keys = b.track({{0.0f, {1, 0, 0}, rot_z(0)}});
     m2.animations[0].tracks[2].keys = b.track({{0.0f, {1, 0, 0}, rot_z(kPi / 2)}});
-    const Pose q = sample_pose(m2, 0, 0, 0.0f, b.pools);
+    const Pose q = sample_pose(m2, {0, 0, 0.0f}, b.pools);
     CHECK(near(origin(q.nodes[1]), {1, 1, 0}));
 }
 
@@ -224,13 +224,13 @@ TEST("game: anim Wurzel und statischer Knoten") {
     m.animations[0].tracks[1].keys = b.track({{0.0f, {1, 0, 0}, rot_z(kPi / 2)}});
     // Statischer Knoten (+0x28 Bit 1) mit Schlüsseln: wird nicht abgetastet, Ruhelage relativ zum Elter.
     m.animations[0].tracks[2].keys = b.track({{0.0f, {50, 0, 0}, rot_z(1)}});
-    const Pose p = sample_pose(m, 0, 0, 0.0f, b.pools);
+    const Pose p = sample_pose(m, {0, 0, 0.0f}, b.pools);
     CHECK(near_equal(p.nodes[0], mat4::identity()));
     CHECK(near(origin(p.nodes[2]), {1, 0, 3}));
     CHECK(near(transform_dir(p.nodes[2], {1, 0, 0}), {0, 1, 0}));  // Drehung des Elters
     // Ein Knoten mit Art 1 (Bit 0) wird abgetastet.
     m.levels[0].nodes[2].kind = 1;
-    CHECK(near(origin(sample_pose(m, 0, 0, 0.0f, b.pools).nodes[2]), {1, 50, 0}));
+    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[2]), {1, 50, 0}));
 }
 
 TEST("game: anim Ruhelage aus dem letzten Abschnitt") {
@@ -242,14 +242,14 @@ TEST("game: anim Ruhelage aus dem letzten Abschnitt") {
     set_rest(second.nodes[1], {0, 2, 0}, rot_z(0));
     m.levels.push_back(second);
     m.scale = 2.0f;
-    CHECK(near(origin(sample_pose(m, 0, 0, 0.0f, b.pools).nodes[1]), {0, 2, 0}));
-    CHECK(near(origin(sample_pose(m, 1, 0, 0.0f, b.pools).nodes[1]), {0, 2, 0}));
+    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[1]), {0, 2, 0}));
+    CHECK(near(origin(sample_pose(m, {1, 0, 0.0f}, b.pools).nodes[1]), {0, 2, 0}));
     const NodeTransform r = rest_transform(m, 1);
     CHECK(near(r.pos, {0, 2, 0}));
     // Abgetastete Lagen dagegen mit Maßstab.
     m.levels[0].nodes[1].kind = 0;
     m.animations[0].tracks[1].keys = b.track({{0.0f, {1, 0, 0}, rot_z(0)}});
-    CHECK(near(origin(sample_pose(m, 0, 0, 0.0f, b.pools).nodes[1]), {2, 0, 0}));
+    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[1]), {2, 0, 0}));
 }
 
 TEST("game: anim Schleife und Halt") {
@@ -355,7 +355,7 @@ TEST("game: anim Anhängepunkt per Name") {
     Builder b;
     set_rest(m.levels[0].nodes[2], {0, 0, 1}, rot_z(0));
     m.animations[0].tracks[2].keys = b.track({{0.0f, {5, 5, 5}, rot_z(0)}});
-    CHECK(near(origin(sample_pose(m, 0, 0, 0.0f, b.pools).nodes[2]), {0, 0, 1}));
+    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[2]), {0, 0, 1}));
 }
 
 TEST("game: anim Zeitbasis 4800 in der Exe") {
@@ -463,7 +463,7 @@ void census_pose(const Pose& pose, float bound, const std::string& where, AnimCe
 void census_tracks(const assets::PdoAnimation& anim, float t, float scale, AnimCensus& c) {
     for (const assets::PdoTrack& track : anim.tracks) {
         if (track.keys.empty()) continue;
-        const NodeTransform s = sample_track(track.keys, *c.pools, t, scale, {});
+        const NodeTransform s = sample_track(track.keys, *c.pools, {t, scale}, {});
         if (std::fabs(length(s.rot) - 1.0f) > 1e-3f) ++c.not_unit;
     }
 }
@@ -478,7 +478,7 @@ void census_animation(const PdoModel& m, size_t a, const std::string& name, Anim
     for (size_t level = 0; level < m.levels.size(); ++level) {
         for (int i = 0; i <= 16; ++i) {
             const float t = len * static_cast<float>(i) / 16.0f;
-            sample_pose(m, level, static_cast<int>(a), t, *c.pools, c.pose);
+            sample_pose(m, {level, static_cast<int>(a), t}, *c.pools, c.pose);
             census_pose(c.pose, bound, where, c);
             if (level == 0) census_tracks(m.animations[a], t, m.scale, c);
         }

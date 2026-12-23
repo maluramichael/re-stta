@@ -155,7 +155,7 @@ struct Built {
         REQUIRE(c.ok());
         common = c.take();
         common.path = "common/common.b2d";
-        REQUIRE(hud.build(doc, test_textures(), kW, kH, nullptr, &common));
+        REQUIRE(hud.build({doc, nullptr, &common}, test_textures(), kW, kH));
     }
 };
 
@@ -235,7 +235,7 @@ TEST("ui: ingame HUD Sonderbefehl call retrieval am Leutnant") {
     CHECK_EQ(b.hud.special_commands(), ingame::special_bit(ingame::SpecialCommand::CallRetrieval));
     // Erster Sonderbefehl in command_14 (panel_slot_buttons_update_4ab6f0), sichtbar und frei.
     CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::CallRetrieval), ingame::kSpecialButtonFirst);
-    CHECK_EQ(b.hud.button(ingame::kSpecialButtonFirst)->control_name, std::string("command_14"));
+    CHECK_EQ(b.hud.button(ingame::kSpecialButtonFirst)->control_name(), std::string("command_14"));
     CHECK(usable(b.hud, ingame::kSpecialButtonFirst));
     CHECK(!usable(b.hud, ingame::kSpecialButtonFirst + 1));  // command_15 leer
     // Bild: commands_unique Box 12 auf command_14.
@@ -358,7 +358,7 @@ TEST("ui: ingame HUD Truck schaltet an und aus") {
     b.hud.update(w.list, w.status);
     const int truck = ingame::kCommandButtonFirst + static_cast<int>(ingame::StdCommand::TruckControl);
     CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::Truck), truck);
-    CHECK_EQ(b.hud.button(truck)->control_name, std::string("command_13"));
+    CHECK_EQ(b.hud.button(truck)->control_name(), std::string("command_13"));
     CHECK(usable(b.hud, truck));
     CHECK(!b.hud.truck_on());
     click_button(b.hud, w, truck);

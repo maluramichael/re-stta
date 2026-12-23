@@ -67,10 +67,17 @@ void MissionGestures::draw(Canvas& canvas, Argb colour) const {
 void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, mission::CommandSink& commands,
                            game::EventQueue& events) {
     if (in.focus_lost()) reset();
-    const input::MouseFrame& m = in.mouse();
+    HudContext ctx{list, commands, events};
     const bool add = in.shift() || in.ctrl();
-    const auto over_hud = [&](int x, int y) { return hud_ && hud_->over_hud(x, y); };
+    left_button(in.mouse(), add, ctx);
+    right_button(in.mouse(), ctx);
+}
 
+bool MissionGestures::over_hud(int x, int y) const {
+    return hud_ && hud_->over_hud(x, y);
+}
+
+void MissionGestures::left_button(const input::MouseFrame& m, bool add, HudContext& ctx) {
     // Linke Taste: Klick oder Rahmen (input_state_select_47e910).
     if (m.pressed & platform::MouseLeft) {
         left_down_ = !over_hud(m.x, m.y);  // über dem HUD gehört der Klick dem HUD (point_hit_47f430)
@@ -87,11 +94,13 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
     if ((m.released & platform::MouseLeft) && left_down_) {
         left_down_ = false;
         if (drag_area() <= kClickArea)
-            left_click(left_x_, left_y_, add, list, commands, events);
+            left_click(left_x_, left_y_, add, ctx);
         else
-            box_select(normalized(left_x0_, left_y0_, left_x_, left_y_), add, list, events);
+            box_select(normalized(left_x0_, left_y0_, left_x_, left_y_), add, ctx.units, ctx.events);
     }
+}
 
+void MissionGestures::right_button(const input::MouseFrame& m, HudContext& ctx) {
     // Rechte Taste: Umsehen beim Ziehen, sonst Klick beim Loslassen.
     if (m.pressed & platform::MouseRight) {
         right_down_ = !over_hud(m.x, m.y);
@@ -105,75 +114,95 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
             right_moved_ += std::abs(m.dx) + std::abs(m.dy);
             if (!rotated_ && right_moved_ >= kRotateThreshold) {
                 rotated_ = true;
-                events.push(game::EventKind::CameraRotated);  // C1M1A "Mouse look" (0x4e8480)
+                ctx.events.push(game::EventKind::CameraRotated);  // C1M1A "Mouse look" (0x4e8480)
                 last_ = "umsehen";
             }
         }
     }
     if ((m.released & platform::MouseRight) && right_down_) {
         right_down_ = false;
-        if (!rotated_) right_click(m.x, m.y, list, commands, events);
+        if (!rotated_) right_click(m.x, m.y, ctx);
         rotated_ = false;
     }
 }
 
-void MissionGestures::command(const mission::Command& cmd, units::UnitList& list, mission::CommandSink& commands,
-                              game::EventQueue& events, const char* how) {
-    if (hud_) {
-        HudContext ctx{list, commands, events};
+void MissionGestures::command(const mission::Command& cmd, HudContext& ctx, const char* how) {
+    if (hud_)
         hud_->issue(cmd, ctx, how);
-    } else {
-        commands.issue(cmd);
-    }
+    else
+        ctx.commands.issue(cmd);
     last_ = how;
 }
 
-void MissionGestures::left_click(int x, int y, bool add, units::UnitList& list, mission::CommandSink& commands,
-                                 game::EventQueue& events) {
+std::optional<mission::Command> MissionGestures::pending_command(PendingCommand pending, const ClickTarget& t) const {
+    // Zeigermodus aus dem HUD (COM1, COM3, COM5): der Klick gibt den gewählten Befehl.
+    const units::Unit* u = t.unit;
+    mission::Command cmd;
+    if (pending == PendingCommand::Move) {
+        const std::optional<vec3> g = picker_.ground_at(t.x, t.y);
+        if (!g) return std::nullopt;
+        cmd.kind = mission::CommandKind::Move;
+        cmd.point = *g;
+        cmd.formation = hud_->formation();
+        return cmd;
+    }
+    if (pending == PendingCommand::Attack) {
+        if (u && u->alive() && u->side != units::Side::Human) {
+            cmd.kind = mission::CommandKind::Attack;
+            cmd.target = t.id;
+            cmd.point = u->position;
+            return cmd;
+        }
+        const std::optional<vec3> g = picker_.ground_at(t.x, t.y);
+        if (!g) return std::nullopt;
+        cmd.kind = mission::CommandKind::Attack;  // auf den Boden
+        cmd.point = *g;
+        return cmd;
+    }
+    if (pending == PendingCommand::Guard && u && u->alive()) {
+        cmd.kind = mission::CommandKind::Follow;
+        cmd.target = t.id;
+        cmd.point = u->position;
+        return cmd;
+    }
+    return std::nullopt;
+}
+
+void MissionGestures::special_click(const ClickTarget& t, HudContext& ctx) {
+    // Sonderbefehl mit Ziel (Taste oder Knopf, Aufgabe 6): der Klick gibt das Ziel; passt es nicht, bleibt der Modus.
+    const units::UnitId target = hud_->wants_fallen() ? picker_.fallen_at(t.x, t.y) : t.id;
+    if (hud_->give_special_target(target, picker_.ground_at(t.x, t.y), ctx)) last_ = "linksklick (Sonderbefehl)";
+}
+
+void MissionGestures::attack_or_move(const ClickTarget& t, HudContext& ctx, const ClickWords& words) {
+    const units::Unit* u = t.unit;
+    mission::Command cmd;
+    if (u && u->alive() && u->side != units::Side::Human) {
+        cmd.kind = mission::CommandKind::Attack;  // rect_click_apply_47f4d0: Angriff (0x264)
+        cmd.target = t.id;
+        cmd.point = u->position;
+        command(cmd, ctx, words.attack);
+    } else if (const std::optional<vec3> g = picker_.ground_at(t.x, t.y)) {
+        cmd.kind = mission::CommandKind::Move;  // Bewegung (0x266/0x283)
+        cmd.point = *g;
+        cmd.formation = hud_ ? hud_->formation() : -1;
+        command(cmd, ctx, words.move);
+    }
+}
+
+void MissionGestures::left_click(int x, int y, bool add, HudContext& ctx) {
     const units::UnitId id = picker_.unit_at(x, y);
-    const units::Unit* u = list.find(id);
+    const ClickTarget t{x, y, id, ctx.units.find(id)};
+    const units::Unit* u = t.unit;
     const PendingCommand pending = hud_ ? hud_->pending() : PendingCommand::None;
     if (pending == PendingCommand::Special) {
-        // Sonderbefehl mit Ziel (Taste oder Knopf, Aufgabe 6): der Klick gibt das Ziel; passt es nicht, bleibt der
-        // Modus.
-        HudContext ctx{list, commands, events};
-        const units::UnitId target = hud_->wants_fallen() ? picker_.fallen_at(x, y) : id;
-        if (hud_->give_special_target(target, picker_.ground_at(x, y), ctx)) last_ = "linksklick (Sonderbefehl)";
+        special_click(t, ctx);
         return;
     }
     if (pending != PendingCommand::None) {
-        // Zeigermodus aus dem HUD (COM1, COM3, COM5): der Klick gibt den gewählten Befehl.
-        mission::Command cmd;
-        bool ok = false;
-        if (pending == PendingCommand::Move) {
-            if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
-                cmd.kind = mission::CommandKind::Move;
-                cmd.point = *g;
-                cmd.formation = hud_->formation();
-                ok = true;
-            }
-        } else if (pending == PendingCommand::Attack) {
-            if (u && u->alive() && u->side != units::Side::Human) {
-                cmd.kind = mission::CommandKind::Attack;
-                cmd.target = id;
-                cmd.point = u->position;
-                ok = true;
-            } else if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
-                cmd.kind = mission::CommandKind::Attack;  // auf den Boden
-                cmd.point = *g;
-                ok = true;
-            }
-        } else if (pending == PendingCommand::Guard) {
-            if (u && u->alive()) {
-                cmd.kind = mission::CommandKind::Follow;
-                cmd.target = id;
-                cmd.point = u->position;
-                ok = true;
-            }
-        }
-        if (ok) {
+        if (const std::optional<mission::Command> cmd = pending_command(pending, t)) {
             hud_->clear_pending();
-            command(cmd, list, commands, events, "linksklick (HUD-Befehl)");
+            command(*cmd, ctx, "linksklick (HUD-Befehl)");
         }
         return;
     }
@@ -184,53 +213,29 @@ void MissionGestures::left_click(int x, int y, bool add, units::UnitList& list, 
         cmd.kind = mission::CommandKind::Use;
         cmd.target = id;
         cmd.point = u->position;
-        command(cmd, list, commands, events, "linksklick bedienen");
+        command(cmd, ctx, "linksklick bedienen");
         return;
     }
     if (u && selectable(*u)) {
-        if (!add) list.clear_selection();
-        list.select(id);
-        selection_changed(list, events);
+        if (!add) ctx.units.clear_selection();
+        ctx.units.select(id);
+        selection_changed(ctx.units, ctx.events);
         last_ = "auswahl " + std::to_string(id);
         return;
     }
-    if (list.selected().empty()) return;
-    mission::Command cmd;
-    if (u && u->alive() && u->side != units::Side::Human) {
-        cmd.kind = mission::CommandKind::Attack;  // rect_click_apply_47f4d0: Angriff (0x264)
-        cmd.target = id;
-        cmd.point = u->position;
-        command(cmd, list, commands, events, "linksklick angriff");
-    } else if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
-        cmd.kind = mission::CommandKind::Move;  // Bewegung (0x266/0x283)
-        cmd.point = *g;
-        cmd.formation = hud_ ? hud_->formation() : -1;
-        command(cmd, list, commands, events, "linksklick bewegen");
-    }
+    if (ctx.units.selected().empty()) return;
+    attack_or_move(t, ctx, {"linksklick angriff", "linksklick bewegen"});
 }
 
-void MissionGestures::right_click(int x, int y, units::UnitList& list, mission::CommandSink& commands,
-                                  game::EventQueue& events) {
+void MissionGestures::right_click(int x, int y, HudContext& ctx) {
     if (hud_ && hud_->pending() != PendingCommand::None) {
         hud_->clear_pending();  // wie der Rechtsklick in den Sondermodi (reset_state_9_47df50): abbrechen
         last_ = "rechtsklick bricht ab";
         return;
     }
-    if (list.selected().empty()) return;
+    if (ctx.units.selected().empty()) return;
     const units::UnitId id = picker_.unit_at(x, y);
-    const units::Unit* u = list.find(id);
-    mission::Command cmd;
-    if (u && u->alive() && u->side != units::Side::Human) {
-        cmd.kind = mission::CommandKind::Attack;
-        cmd.target = id;
-        cmd.point = u->position;
-        command(cmd, list, commands, events, "rechtsklick angriff");
-    } else if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
-        cmd.kind = mission::CommandKind::Move;
-        cmd.point = *g;
-        cmd.formation = hud_ ? hud_->formation() : -1;
-        command(cmd, list, commands, events, "rechtsklick bewegen");
-    }
+    attack_or_move({x, y, id, ctx.units.find(id)}, ctx, {"rechtsklick angriff", "rechtsklick bewegen"});
 }
 
 void MissionGestures::box_select(const RectF& r, bool add, units::UnitList& list, game::EventQueue& events) {

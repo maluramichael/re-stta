@@ -95,7 +95,7 @@ struct Built {
         REQUIRE(t.ok());
         head = t.take();
         head.path = "Common/TalkingHead.b2d";
-        REQUIRE(hud.build(doc, textures(), w, h, &head));
+        REQUIRE(hud.build({doc, &head}, textures(), w, h));
         units::Unit u;
         u.kind = units::UnitKind::Soldier;
         u.side = units::Side::Human;

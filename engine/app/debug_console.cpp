@@ -99,18 +99,15 @@ constexpr size_t kLogLinesMax = 50000;
 constexpr size_t kLogSearchesMax = 64;
 
 bool read_native(const std::string& path, std::string& out) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
-    out.clear();
-    char buf[4096];
-    size_t n = 0;
-    do {
-        n = std::fread(buf, 1, sizeof buf, f);
-        out.append(buf, n);
-    } while (n == sizeof buf);
-    std::fclose(f);
+    std::optional<std::string> text = read_native_file(path);
+    if (!text) return false;
+    out = std::move(*text);
     return true;
 }
+
+// Zeilennummern in der Ausgabe des Abarbeiters: beim Skript ja, beim Live-Kanal nein.
+constexpr bool kScriptLineNumbers = true;
+constexpr bool kLiveLineNumbers = false;
 
 bool is_sep(char c) {
     return c == '/' || c == '\\';
@@ -142,6 +139,8 @@ struct SpinGuard {
     ~SpinGuard() { f.clear(std::memory_order_release); }
     SpinGuard(const SpinGuard&) = delete;
     SpinGuard& operator=(const SpinGuard&) = delete;
+    SpinGuard(SpinGuard&&) = delete;
+    SpinGuard& operator=(SpinGuard&&) = delete;
 };
 
 }  // namespace
@@ -175,19 +174,19 @@ const char* align_name(ui::TextAlign align) {
 DebugConsole::DebugConsole(Config config, Hooks hooks)
     : config_(std::move(config)),
       hooks_(std::move(hooks)),
-      script_(registry_, "Skript", true),
-      live_(registry_, "Live", false) {}
+      script_(registry_, "Skript", kScriptLineNumbers),
+      live_(registry_, "Live", kLiveLineNumbers) {}
 
 DebugConsole::~DebugConsole() {
     log::set_sink(nullptr, nullptr);
     if (debug::active() == &registry_) debug::set_active(nullptr);
-    if (out_) std::fclose(out_);
+    if (out_.is_open()) out_.close();
 }
 
 bool DebugConsole::open() {
     if (!config_.out_file.empty()) {
-        out_ = std::fopen(config_.out_file.c_str(), "wb");
-        if (!out_) log::warn("Debug: %s nicht beschreibbar, Ausgabe nur ins Log", config_.out_file.c_str());
+        out_.open(config_.out_file, std::ios::binary | std::ios::trunc);
+        if (!out_.is_open()) log::warn("Debug: %s nicht beschreibbar, Ausgabe nur ins Log", config_.out_file.c_str());
     }
     log::set_sink(&DebugConsole::log_sink, this);
     debug::set_active(&registry_);
@@ -217,7 +216,7 @@ bool DebugConsole::open() {
         script_feed_.assign(text);
         log::info("Debug: Skript %s", config_.script_path.c_str());
     }
-    if (out_) log::info("Debug: Ausgabe auch nach %s", config_.out_file.c_str());
+    if (out_.is_open()) log::info("Debug: Ausgabe auch nach %s", config_.out_file.c_str());
     return true;
 }
 
@@ -326,15 +325,15 @@ std::vector<ui::DebugLayer> DebugConsole::layers() const {
 
 // Ausgabe
 
-void DebugConsole::write_line(std::string_view line, bool error, std::string* response) {
-    if (error)
+void DebugConsole::write_line(std::string_view line, LineKind kind, std::string* response) {
+    if (kind == LineKind::Error)
         log::warn("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
     else
         log::info("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
-    if (out_) {
-        std::fwrite(line.data(), 1, line.size(), out_);
-        std::fputc('\n', out_);
-        std::fflush(out_);
+    if (out_.is_open()) {
+        out_.write(line.data(), static_cast<std::streamsize>(line.size()));
+        out_.put('\n');
+        out_.flush();
     }
     if (response) {
         response->append(line);
@@ -488,24 +487,31 @@ debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug:
             feed.picture_block = false;
             continue;
         }
-        if (!feed.pending()) return runner.state();
-        const ScriptChunk chunk = next_chunk(feed.lines, feed.next);
-        if (chunk.need != PictureNeed::None && !picture) {
-            feed.in_frame = true;
-            return runner.state();
-        }
-        for (size_t i = 0; i < chunk.lines; ++i) runner.add_line(feed.lines[feed.next++]);
-        const State st = runner.step(out);
-        if (st == State::Waiting) {
-            feed.since = ticks();
-            feed.picture_block = chunk.block && chunk.need != PictureNeed::None;
-            feed.every = 0;
-            if (!chunk.block && chunk.need == PictureNeed::Input) feed.every = 1;
-            if (!chunk.block && chunk.need == PictureNeed::Watch) feed.every = kWatchPictureTicks;
-            return st;
-        }
-        if (st != State::Idle) return st;
+        if (const std::optional<State> st = run_chunk(runner, feed, out, picture)) return *st;
     }
+}
+
+std::optional<debug::Runner::State> DebugConsole::run_chunk(debug::Runner& runner, Feed& feed, debug::Output& out,
+                                                            bool picture) const {
+    using State = debug::Runner::State;
+    if (!feed.pending()) return runner.state();
+    const ScriptChunk chunk = next_chunk(feed.lines, feed.next);
+    if (chunk.need != PictureNeed::None && !picture) {
+        feed.in_frame = true;
+        return runner.state();
+    }
+    for (size_t i = 0; i < chunk.lines; ++i) runner.add_line(feed.lines[feed.next++]);
+    const State st = runner.step(out);
+    if (st == State::Waiting) {
+        feed.since = ticks();
+        feed.picture_block = chunk.block && chunk.need != PictureNeed::None;
+        feed.every = 0;
+        if (!chunk.block && chunk.need == PictureNeed::Input) feed.every = 1;
+        if (!chunk.block && chunk.need == PictureNeed::Watch) feed.every = kWatchPictureTicks;
+        return st;
+    }
+    if (st != State::Idle) return st;
+    return std::nullopt;
 }
 
 void DebugConsole::step_script(bool picture) {
@@ -515,16 +521,16 @@ void DebugConsole::step_script(bool picture) {
     if (!script_.busy() && !script_feed_.pending()) {
         if (!script_done_logged_ && before == debug::Runner::State::Idle) {
             script_done_logged_ = true;
-            write_line("Skript zu Ende (ohne quit läuft die Engine weiter)", false, nullptr);
+            write_line("Skript zu Ende (ohne quit läuft die Engine weiter)", LineKind::Info, nullptr);
         }
         return;
     }
     base_dir_ = script_dir_;
-    debug::Output out([this](std::string_view line, bool error) { write_line(line, error, nullptr); });
+    debug::Output out([this](std::string_view line, bool error) { write_line(line, line_kind(error), nullptr); });
     const debug::Runner::State st = run(script_, script_feed_, out, picture);
     base_dir_.clear();
     if (st == debug::Runner::State::Failed) {
-        write_line("Skript abgebrochen, Exit-Code " + std::to_string(kExitScriptFailed), true, nullptr);
+        write_line("Skript abgebrochen, Exit-Code " + std::to_string(kExitScriptFailed), LineKind::Error, nullptr);
         quit_with(kExitScriptFailed);
     } else if (st == debug::Runner::State::Quit) {
         quit_with(script_.quit_code());
@@ -562,7 +568,7 @@ void DebugConsole::poll_live() {
 void DebugConsole::step_live(bool picture) {
     if (!live_open_) return;
     base_dir_ = live_dir_;
-    debug::Output out([this](std::string_view line, bool error) { write_line(line, error, &response_); });
+    debug::Output out([this](std::string_view line, bool error) { write_line(line, line_kind(error), &response_); });
     const debug::Runner::State st = run(live_, live_feed_, out, picture);
     base_dir_.clear();
     if (st == debug::Runner::State::Waiting) return;
@@ -587,7 +593,7 @@ void DebugConsole::publish_response() {
 int DebugConsole::finish(int loop_code) {
     if (!config_.script_path.empty() && script_.state() != debug::Runner::State::Failed &&
         script_.state() != debug::Runner::State::Quit) {
-        debug::Output out([this](std::string_view line, bool error) { write_line(line, error, nullptr); });
+        debug::Output out([this](std::string_view line, bool error) { write_line(line, line_kind(error), nullptr); });
         // Noch nicht übergebene Zeilen bis zum ersten Befehl an den Abarbeiter, damit abandon ihn nennt; Leerzeilen und
         // Kommentare am Ende machen das Skript nicht unfertig.
         while (!script_.busy() && script_feed_.pending()) {
@@ -601,7 +607,8 @@ int DebugConsole::finish(int loop_code) {
         }
     }
     if (live_open_) {
-        debug::Output out([this](std::string_view line, bool error) { write_line(line, error, &response_); });
+        debug::Output out(
+            [this](std::string_view line, bool error) { write_line(line, line_kind(error), &response_); });
         live_.abandon("Engine beendet", out);
         response_ += "@ende fehler\n";
         live_open_ = false;

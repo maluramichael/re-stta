@@ -82,7 +82,7 @@ UiRoot::UiRoot(const RectF& bounds) {
 
 UiRoot::~UiRoot() {
     // Beim Abbau keine Meldungen mehr an den Besitzer: der ist oft schon (teilweise) abgebaut.
-    on_event = nullptr;
+    on_event_ = nullptr;
     destroy(base_);
     base_.root_ = nullptr;
 }
@@ -156,24 +156,24 @@ void UiRoot::forget_silently(const Widget& w) {
 }
 
 Widget* UiRoot::hit_test(float x, float y) const {
-    return hit_in(base_, base_.rect, base_.rect.x0, base_.rect.y0, x, y);
+    return hit_in(base_, base_.rect, Point{base_.rect.x0, base_.rect.y0}, Point{x, y});
 }
 
-Widget* UiRoot::hit_in(const Widget& w, const RectF& clip, float ox, float oy, float x, float y) const {
+Widget* UiRoot::hit_in(const Widget& w, const RectF& clip, Point origin, Point at) const {
     // child_hit_test_4047b0 0x4047b0: Liste von hinten (zuletzt eingefügt = oben); unsichtbare (Bit 0) und inaktive
     // (ohne Bit 2) überspringen; Rechteck mit dem geerbten Clip schneiden, leerer Schnitt überspringt auch die Kinder;
     // erst die Kinder, dann der Knoten selbst; Punkt halboffen im beschnittenen Rechteck; mit Prüfrückruf (Bit 1)
     // entscheidet er. Erster Treffer gewinnt.
     // ORIGINAL: Kinder sind auf das Rechteck ihres Elters beschnitten, was außerhalb liegt, ist nicht zu treffen.
     for (size_t i = w.children_.size(); i-- > 0;) {
-        const Widget& c = *w.children_[i];
-        if (!c.visible_ || !c.enabled || c.dying_) continue;
-        const RectF abs = c.rect.offset(ox, oy);
+        Widget* const c = w.children_[i].get();
+        if (!c->visible_ || !c->enabled || c->dying_) continue;
+        const RectF abs = c->rect.offset(origin.x, origin.y);
         RectF r;
         if (!intersect(clip, abs, &r)) continue;
-        if (Widget* h = hit_in(c, r, abs.x0, abs.y0, x, y)) return h;
-        if (!r.contains(x, y)) continue;
-        if (c.hit(x - abs.x0, y - abs.y0)) return const_cast<Widget*>(&c);
+        if (Widget* h = hit_in(*c, r, Point{abs.x0, abs.y0}, at)) return h;
+        if (!r.contains(at.x, at.y)) continue;
+        if (c->hit(at.x - abs.x0, at.y - abs.y0)) return c;
     }
     return nullptr;
 }
@@ -199,12 +199,12 @@ bool UiRoot::release_focus(bool forced) {
 }
 
 void UiRoot::notify(Widget& sender, UiEvent type, PointerKind pointer) {
-    if (!on_event) return;
+    if (!on_event_) return;
     WidgetEvent e;
     e.type = type;
     e.widget = &sender;
     e.pointer = pointer;
-    on_event(e);
+    on_event_(e);
 }
 
 void UiRoot::dispatch(PointerKind kind, const input::InputFrame& in) {

@@ -128,7 +128,7 @@ struct Fixture {
         REQUIRE(cd.ok());
         common_doc = cd.take();
         common_doc.path = "common/common.b2d";
-        REQUIRE(hud.build(hud_doc, tex.lookup(), 640, 480, &head_doc, with_common ? &common_doc : nullptr));
+        REQUIRE(hud.build({hud_doc, &head_doc, with_common ? &common_doc : nullptr}, tex.lookup(), 640, 480));
         units::Unit u;
         u.kind = units::UnitKind::Soldier;
         u.side = units::Side::Human;
@@ -347,7 +347,7 @@ TEST("ui: ingame Sprechköpfe von C1M1A mit Gesicht und Beschriftung (RESTTA_DAT
     REQUIRE(hud_doc.ok());
     Textures tex;
     ingame::Hud hud;
-    REQUIRE(hud.build(*hud_doc, tex.lookup(), 1040, 827, &*panel, &*common));
+    REQUIRE(hud.build({*hud_doc, &*panel, &*common}, tex.lookup(), 1040, 827));
     const game_data::LocaleTable& loc = *locale;
     hud.set_locale([&loc](int line) { return std::string(loc.line(line)); });
     const units::UnitList list;

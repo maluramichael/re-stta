@@ -123,7 +123,7 @@ struct Built {
         REQUIRE(cd.ok());
         common = cd.take();
         common.path = "common/common.b2d";
-        REQUIRE(hud.build(doc, textures(), w, h, nullptr, &common));
+        REQUIRE(hud.build({doc, nullptr, &common}, textures(), w, h));
     }
 };
 

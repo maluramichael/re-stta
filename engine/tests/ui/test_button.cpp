@@ -18,13 +18,13 @@ struct Events {
     std::vector<ui::UiEvent> list;
     std::vector<ui::PointerKind> pointers;
     void attach(ui::UiRoot& root) {
-        root.on_event = [this](const ui::WidgetEvent& e) {
+        root.set_on_event([this](const ui::WidgetEvent& e) {
             if (e.type == ui::UiEvent::Pointer) {
                 pointers.push_back(e.pointer);
             } else {
                 list.push_back(e.type);
             }
-        };
+        });
     }
     int count(ui::UiEvent t) const {
         int n = 0;
@@ -193,7 +193,7 @@ TEST("ui: Knopf mit Verzögerung klickt nach N Takten (0x40654a)") {
 TEST("ui: Knopf Bild je Zustand") {
     ui::UiRoot root;
     ui::Button& b = add_button(root);
-    b.tint = 0xffc0c0c0;
+    b.set_tint(0xffc0c0c0);
     Feed in;
     in.move(300, 300);
     root.update(in.frame());
@@ -218,14 +218,14 @@ TEST("ui: Knopf Bild je Zustand") {
 
     // Fehlt das Bild des Zustands: Box 100 in der Ersatzfarbe (+0x24 bzw. +0x20).
     b.clear_image(ui::ButtonState::Pressed);
-    b.pressed_fallback = 0xff00ff00;
+    b.set_pressed_fallback(0xff00ff00);
     q = only_quad(root);
     CHECK(q.uv == kNormal.uv);
     CHECK_EQ(q.colour, 0xff00ff00u);
     in.left(false);
     root.update(in.frame());
     b.clear_image(ui::ButtonState::Hover);
-    b.hover_fallback = 0xff0000ffu;
+    b.set_hover_fallback(0xff0000ffu);
     q = only_quad(root);
     CHECK(q.uv == kNormal.uv);
     CHECK_EQ(q.colour, 0xff0000ffu);

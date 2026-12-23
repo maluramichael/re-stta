@@ -127,8 +127,12 @@ using ClassRegistrar = std::function<void(TaskKernel&)>;
 // StopStep::Root beendet die Wurzel (global_5b1b24_release 0x402d10), danach after_stop. Die übrigen Wurzelschritte
 // (Fonts bis RootDone) bekommen keinen Einhänger: Ton, Uhr und Marken laufen über den FlowHost aus der Wurzel.
 // registrars muss länger leben als startup; spätere Einträge zählen bis zum Start.
-void connect_root(Startup& startup, TaskKernel& kernel, std::function<game::Flow*()> flow,
-                  const std::vector<ClassRegistrar>& registrars, std::function<void()> after_stop = {});
+struct RootLinks {
+    std::function<game::Flow*()> flow;
+    const std::vector<ClassRegistrar>& registrars;
+    std::function<void()> after_stop;  // leer: nichts
+};
+void connect_root(Startup& startup, TaskKernel& kernel, RootLinks links);
 
 // Viereck der Blende der Wurzel (debug_overlay_draw_403e30, start-schleife.md 3.8): fadeblank.ppm vollflächig über
 // die logische Fläche w x h, Farbe (alpha << 24) | 0xffffff, UV 0..1, Tiefe z (Bildschirm-Polygon wie

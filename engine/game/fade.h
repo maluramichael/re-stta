@@ -50,18 +50,33 @@ enum class FadeStep : uint8_t {
     Reached,  // Wert war beim Eintritt gleich dem Ziel: gestoppt, Rückmeldung fällig
 };
 
+// Rückmeldung eines Auftrags (FadeRequest ohne Modus): notify bekommt FadeDone mit a = x und b = y.
+struct FadeReply {
+    TaskId notify;
+    int64_t x = 0;
+    int64_t y = 0;
+};
+
+// Ziel und Dauer eines Auftrags in Modus 1 (Sekunden für den Weg 0 bis 1).
+struct FadeMove {
+    float target = 0.0f;
+    float duration = 0.0f;
+};
+
 // Auftrag setzen wie 0x1014 (Handler 0x403b00, Fall 0x1014): übernimmt die vier Wörter; Ziel und Dauer nur bei
 // Modus 1 (sonst bleiben sie stehen). Der Wert bleibt in jedem Fall stehen.
 void fade_apply(FadeState& s, const FadeRequest& request, float target, float duration);
 // Starten (Modus 1) wie input_dispatch_1014_p4_404210 und Anhalten (alles 0) wie input_dispatch_1014_zero_4041f0.
-void fade_begin(FadeState& s, float target, float duration, TaskId notify = {}, int64_t x = 0, int64_t y = 0);
+void fade_begin(FadeState& s, float target, float duration, const FadeReply& reply = {});
 void fade_halt(FadeState& s);
 
 // Ein Tick (Art 8 in 0x403c90), nur in Modus 1:
 //   Wert gleich Ziel beim Eintritt: Auftrag nach *reached kopieren, anhalten (fade_halt), Reached.
 //   Sonst Schritt = tick_seconds / duration, Wert um den Schritt Richtung Ziel, beim Überschießen auf das Ziel
 //   klemmen, Moved. Erreicht wird das Ziel also in einem Tick, festgestellt erst im folgenden.
-FadeStep fade_step(FadeState& s, float tick_seconds, FadeRequest* reached = nullptr);
+// Gerechnet wird wie im Original in float: tick_seconds wird vor der Teilung auf float gerundet (wie bisher an der
+// Schnittstelle), die Tickzahl bleibt dieselbe.
+FadeStep fade_step(FadeState& s, double tick_seconds, FadeRequest* reached = nullptr);
 
 // Effekt-Gesamtlautstärke nach einem Schritt mit Moved: der Wert, wenn sound_follows == 1, sonst 1.0 (0x403d2c).
 float fade_volume(const FadeState& s);
@@ -92,14 +107,20 @@ struct FadeServices {
 //   FadeSet       data = FadeCommand (fade_apply)
 //   FadeActive    Modus
 //   FadeSoundSet  sound_follows = a;  FadeSoundGet: sound_follows
+//
+// Zeitgeber nur bei Destroy abmelden, nicht im Destruktor: Beim Abbau des Kerns kann FrameTimers schon weg sein;
+// Zeitgeber toter Ziele räumt FrameTimers selbst auf (core/timers.cpp).
 class FadeTask : public Task {
 public:
     explicit FadeTask(FadeServices services);
-    ~FadeTask() override;
     int64_t on_message(TaskKernel& k, Msg msg, const MsgArgs& args) override;
     const FadeState& state() const { return state_; }
 
 private:
+    void on_create(TaskKernel& k);
+    void on_frame_timer(TaskKernel& k);
+    void on_fade_set(const MsgArgs& args);
+
     FadeServices services_;
     FadeState state_;
     uint32_t timer_ = 0;
@@ -116,7 +137,7 @@ void register_fade_class(TaskKernel& k, FadeServices services);
 
 // Helfer für Auftraggeber (sofort zugestellt wie input_dispatch):
 // fade_start wie input_dispatch_1014_p4_404210(ziel, x, y, zielwert, dauer): Modus 1.
-void fade_start(TaskKernel& k, TaskId fade, TaskId notify, int64_t x, int64_t y, float target, float duration);
+void fade_start(TaskKernel& k, TaskId fade, const FadeReply& reply, FadeMove move);
 // fade_stop wie input_dispatch_1014_zero_4041f0: Modus 0, Ziel 0, x = y = 0.
 void fade_stop(TaskKernel& k, TaskId fade);
 // Zustand für den Zeichner; nullptr, wenn fade kein lebender Blende-Task ist.

@@ -88,6 +88,8 @@ public:
     virtual ~Widget();
     Widget(const Widget&) = delete;
     Widget& operator=(const Widget&) = delete;
+    Widget(Widget&&) = delete;
+    Widget& operator=(Widget&&) = delete;
 
     int id = -1;  // Kennung aus der Namenstabelle (+ Versatz), Original Knoten +0x10
     RectF rect;   // Original +0x30..+0x44 (Rechteck um die Mitte plus Mitte); hier linke obere Ecke und Größe
@@ -168,10 +170,12 @@ public:
     // bounds: Fläche der Wurzel, zugleich das erste Clip-Rechteck des Treffertests (Original die Anzeigegröße,
     // hit_test_deliver_815_404470 übergibt (0, 0, Breite, Höhe)). Front End 640x480.
     explicit UiRoot(const RectF& bounds = RectF::xywh(0, 0, 640, 480));
-    // Zerstört alle Widgets wie destroy, aber ohne Meldungen an on_event.
+    // Zerstört alle Widgets wie destroy, aber ohne Meldungen an den Besitzer (set_on_event).
     ~UiRoot();
     UiRoot(const UiRoot&) = delete;
     UiRoot& operator=(const UiRoot&) = delete;
+    UiRoot(UiRoot&&) = delete;
+    UiRoot& operator=(UiRoot&&) = delete;
 
     // Gruppe der obersten Widgets (rect = bounds).
     Group& widgets() { return base_; }
@@ -207,9 +211,9 @@ public:
     // Fokus (true), sonst bleibt er (false). Ohne Fokus true.
     bool release_focus(bool forced);
 
-    // Meldung an den Besitzer (on_event).
+    // Meldung an den Besitzer (Rückruf aus set_on_event).
     void notify(Widget& sender, UiEvent type, PointerKind pointer = PointerKind::Move);
-    WidgetEventFn on_event;
+    void set_on_event(WidgetEventFn fn) { on_event_ = std::move(fn); }
 
     // Tastaturlage für Eingabefelder (Zeichen aus den Positionscodes, input::TextEdit).
     input::Layout layout() const { return layout_; }
@@ -230,7 +234,12 @@ private:
     void flush_destroyed();
     void tick_tree(Widget& w, const input::InputFrame& in);
     void draw_tree(const Widget& w, Canvas& canvas, float ox, float oy) const;
-    Widget* hit_in(const Widget& w, const RectF& clip, float ox, float oy, float x, float y) const;
+    // Punkt in Koordinaten der Wurzel.
+    struct Point {
+        float x = 0, y = 0;
+    };
+    // origin: linke obere Ecke von w in Koordinaten der Wurzel.
+    Widget* hit_in(const Widget& w, const RectF& clip, Point origin, Point at) const;
     void forget_silently(const Widget& w);
 
     Group base_;
@@ -241,6 +250,7 @@ private:
     float pointer_x_ = 0, pointer_y_ = 0;
     bool updating_ = false;
     std::vector<Widget*> dying_;
+    WidgetEventFn on_event_;
 };
 
 }  // namespace restta::ui

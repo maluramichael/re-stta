@@ -113,11 +113,10 @@ void EngineFlowHost::root_tick() {
     if (links_.root_tick) links_.root_tick();
 }
 
-void connect_root(Startup& startup, TaskKernel& kernel, std::function<game::Flow*()> flow,
-                  const std::vector<ClassRegistrar>& registrars, std::function<void()> after_stop) {
+void connect_root(Startup& startup, TaskKernel& kernel, RootLinks links) {
     // Gemeinsamer Zustand der beiden Einhänger: die Ablaufsteuerung, die RootStart angelegt hat.
     auto started = std::make_shared<game::Flow*>(nullptr);
-    startup.set(StartStep::RootStart, [&kernel, flow = std::move(flow), &registrars, started] {
+    startup.set(StartStep::RootStart, [&kernel, flow = std::move(links.flow), &registrars = links.registrars, started] {
         game::Flow* f = flow ? flow() : nullptr;
         if (!f) {
             log::error("Ablaufsteuerung fehlt");
@@ -130,7 +129,7 @@ void connect_root(Startup& startup, TaskKernel& kernel, std::function<game::Flow
             if (r) r(kernel);
         return static_cast<bool>(f->start());
     });
-    startup.set(StopStep::Root, [started, after_stop = std::move(after_stop)] {
+    startup.set(StopStep::Root, [started, after_stop = std::move(links.after_stop)] {
         if (*started) (*started)->shutdown();
         if (after_stop) after_stop();
     });

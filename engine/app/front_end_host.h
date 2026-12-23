@@ -106,6 +106,10 @@ public:
     // files und locale müssen länger leben als der Host (Besitz: app::Engine).
     EngineFrontEndHost(const files::FileSystem& files, const game_data::LocaleTable& locale);
     ~EngineFrontEndHost() override;
+    EngineFrontEndHost(const EngineFrontEndHost&) = delete;
+    EngineFrontEndHost& operator=(const EngineFrontEndHost&) = delete;
+    EngineFrontEndHost(EngineFrontEndHost&&) = delete;
+    EngineFrontEndHost& operator=(EngineFrontEndHost&&) = delete;
 
     Links& links() { return links_; }
     void set_language(game_data::Language language) { language_ = language; }
@@ -173,7 +177,7 @@ public:
 
     // für die Engine
     // Phase::Input: InputFrame des Ticks an alle angemeldeten Eingabe-Empfänger.
-    void deliver_input(const input::InputFrame& in, float tick_seconds);
+    void deliver_input(const input::InputFrame& in, double tick_seconds);
     // Oberflächen-Ebene: Canvas aus links().canvas holen und alle Zeichner darauf rufen. false ohne Canvas (dann wird
     // nichts gezeichnet, auch kein Zeichner gerufen).
     bool draw_surface();

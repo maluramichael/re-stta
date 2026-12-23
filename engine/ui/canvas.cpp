@@ -25,17 +25,16 @@ void RecordingCanvas::quad(TextureId texture, const RectF& dst, const RectF& uv,
     calls_.push_back(c);
 }
 
-void RecordingCanvas::quad_rotated(TextureId texture, const RectF& dst, const RectF& uv, Argb colour, float angle,
-                                   float pivot_x, float pivot_y) {
+void RecordingCanvas::quad_rotated(const RotatedQuad& q) {
     DrawCall c;
     c.kind = DrawCall::Kind::QuadRotated;
-    c.texture = texture;
-    c.dst = dst;
-    c.uv = uv;
-    c.colour = colour;
-    c.angle = angle;
-    c.pivot_x = pivot_x;
-    c.pivot_y = pivot_y;
+    c.texture = q.texture;
+    c.dst = q.dst;
+    c.uv = q.uv;
+    c.colour = q.colour;
+    c.angle = q.angle;
+    c.pivot_x = q.pivot_x;
+    c.pivot_y = q.pivot_y;
     c.layer = layer_;
     calls_.push_back(c);
 }

@@ -125,12 +125,19 @@ inline config::ScreenMode toggled_mode(platform::WindowMode now, config::ScreenM
 
 // Mausfang
 
-// Maus einfangen (Handbuch 8 und 22, Pflichtfall 5)? allowed = MouseCapture bzw. --mousecapture; playing = Einsatz
-// läuft, keine Pause, kein Menü, keine Skriptfahrt; armed = seit dem letzten Entschärfen ein Klick in den Bildbereich
-// (im Vollbild immer); background = Hintergrundmodus oder Debug-Skript. Nur bei allem ja: true.
-inline bool mouse_capture_wanted(bool allowed, bool playing, bool armed, bool foreground, bool minimized,
-                                 bool background) {
-    return allowed && playing && armed && foreground && !minimized && !background;
+// Eingänge des Mausfangs (Handbuch 8 und 22, Pflichtfall 5).
+struct CaptureInputs {
+    bool allowed = false;     // MouseCapture bzw. --mousecapture
+    bool playing = false;     // Einsatz läuft, keine Pause, kein Menü, keine Skriptfahrt
+    bool armed = false;       // seit dem letzten Entschärfen ein Klick in den Bildbereich (im Vollbild immer)
+    bool foreground = false;  // Fenster hat den Fokus
+    bool minimized = false;
+    bool background = false;  // Hintergrundmodus oder Debug-Skript
+};
+
+// Maus einfangen? Nur bei allem ja (und nicht minimiert, nicht im Hintergrund): true.
+inline bool mouse_capture_wanted(const CaptureInputs& in) {
+    return in.allowed && in.playing && in.armed && in.foreground && !in.minimized && !in.background;
 }
 
 // Scharf und entschärft aus Ereignissen und Spielzustand. Entschärfen löscht den Klick, sonst finge das nächste Bild
@@ -149,11 +156,13 @@ public:
         }
     }
     // Je Bild. Der Wechsel vom Spiel ins Menü oder in die Pause entschärft; ein Klick dort (etwa "Weiter") schärft
-    // wieder für die Rückkehr. fullscreen: randlos oder exklusiv, dann ohne Klick.
-    bool update(bool allowed, bool playing, bool fullscreen, bool foreground, bool minimized, bool background) {
-        if (was_playing_ && !playing) armed_ = false;
-        was_playing_ = playing;
-        return mouse_capture_wanted(allowed, playing, armed_ || fullscreen, foreground, minimized, background);
+    // wieder für die Rückkehr. frame.armed heißt hier Vollbild (randlos oder exklusiv), dann ohne Klick.
+    bool update(const CaptureInputs& frame) {
+        if (was_playing_ && !frame.playing) armed_ = false;
+        was_playing_ = frame.playing;
+        CaptureInputs in = frame;
+        in.armed = armed_ || frame.armed;
+        return mouse_capture_wanted(in);
     }
     bool armed() const { return armed_; }
 
@@ -218,6 +227,8 @@ public:
     ~DisplayControl();  // gibt den Mausfang frei, solange das Fenster lebt
     DisplayControl(const DisplayControl&) = delete;
     DisplayControl& operator=(const DisplayControl&) = delete;
+    DisplayControl(DisplayControl&&) = delete;
+    DisplayControl& operator=(DisplayControl&&) = delete;
 
     // Nach dem Öffnen des Fensters: Modus nach start_window_mode, Werte für Alt+Enter und Fang merken.
     void apply_start(const config::DisplaySettings& d, const CommandLine& cl);

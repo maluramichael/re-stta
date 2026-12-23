@@ -71,7 +71,7 @@ HitMesh build_hit_mesh(const assets::PdoModel& model, const assets::KeyPools& po
     if (model.levels.empty()) return out;
     int anim = animation_index(model, "H1_idle_lkaround");
     if (anim < 0) anim = animation_index(model, "stationary");
-    const anim::Pose pose = anim::sample_pose(model, 0, anim, 0.0f, pools);
+    const anim::Pose pose = anim::sample_pose(model, {0, anim, 0.0}, pools);
     const assets::PdoLevel& level = model.levels.front();
     vec3 lo{1e30f, 1e30f, 1e30f};
     vec3 hi{-1e30f, -1e30f, -1e30f};

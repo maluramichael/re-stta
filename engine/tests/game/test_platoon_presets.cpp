@@ -117,7 +117,7 @@ TEST("game: Vorlagenzug, Aufbau und Zufall wie 0x4af160") {
         const PlatoonPreset& v = platoon_presets()[static_cast<size_t>(w)];
         MsvcRand rng(1234);
         Diagnostics d;
-        auto p = new_platoon_from_preset(w, ctx, rng, fixed_time(), &d);
+        auto p = new_platoon_from_preset(w, {ctx, rng, &d}, fixed_time());
         REQUIRE(p.ok());
         for (const auto& x : d) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
 
@@ -158,7 +158,7 @@ TEST("game: Vorlagenzug ohne Namensquelle nimmt die Vorgaben") {
     const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, {}};
     MsvcRand rng(1);
     Diagnostics d;
-    auto p = new_platoon_from_preset(0, ctx, rng, fixed_time(), &d);
+    auto p = new_platoon_from_preset(0, {ctx, rng, &d}, fixed_time());
     REQUIRE(p.ok());
     REQUIRE(p->units[36].has_value());
     CHECK_EQ(p->units[36]->name, std::string("Name"));
@@ -172,7 +172,7 @@ TEST("game: Vorlagenzug ohne Namensquelle nimmt die Vorgaben") {
     locale.set_line(471, "Johnny");
     const PresetContext lctx{f.attr, f.promote, f.catalog, f.types, locale_name_source(locale)};
     Diagnostics d2;
-    auto q = new_platoon_from_preset(0, lctx, rng, fixed_time(), &d2);
+    auto q = new_platoon_from_preset(0, {lctx, rng, &d2}, fixed_time());
     REQUIRE(q.ok());
     CHECK_EQ(q->lieutenant, std::string("Johnny"));
     CHECK_EQ(q->platoon_name, std::string("PlatName"));
@@ -183,8 +183,8 @@ TEST("game: Vorlagenzug, unbekannte Vorlage ist ein Fehler") {
     const FakeData f;
     const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, fake_name};
     MsvcRand rng(1);
-    CHECK(!new_platoon_from_preset(-1, ctx, rng, fixed_time()).ok());
-    CHECK(!new_platoon_from_preset(kPresetCount, ctx, rng, fixed_time()).ok());
+    CHECK(!new_platoon_from_preset(-1, {ctx, rng}, fixed_time()).ok());
+    CHECK(!new_platoon_from_preset(kPresetCount, {ctx, rng}, fixed_time()).ok());
     CHECK_EQ(rng.state(), 1u);  // nichts gezogen
 }
 
@@ -218,7 +218,7 @@ TEST("game: Kampagnenzug wie 0x4af050") {
     const PlatoonTemplate block{"Lt Block", "Zug Block", 5, 86};
     MsvcRand rng(99);
     Diagnostics d;
-    const game_data::PlatoonFile p = new_platoon_from_template(block, ctx, rng, fixed_time(), &d);
+    const game_data::PlatoonFile p = new_platoon_from_template(block, {ctx, rng, &d}, fixed_time());
     for (const auto& x : d) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
     MsvcRand expect(99);
     for (int i = 0; i < 2 * 19; ++i) expect.next();
@@ -320,7 +320,7 @@ TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
     for (int w = 0; w < kPresetCount; ++w) {
         MsvcRand rng(static_cast<uint32_t>(w) + 1);
         Diagnostics d;
-        auto p = new_platoon_from_preset(w, ctx, rng, fixed_time(), &d);
+        auto p = new_platoon_from_preset(w, {ctx, rng, &d}, fixed_time());
         REQUIRE(p.ok());
         for (const auto& x : d) test::fail(__FILE__, __LINE__, "Vorlage " + std::to_string(w) + ": " + x.text);
         CHECK_EQ(p->platoon_name, std::string("OCS Team"));  // kurzer Beleg
@@ -330,7 +330,8 @@ TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
     }
     MsvcRand rng(7);
     Diagnostics d;
-    const game_data::PlatoonFile c = new_platoon_from_template({"Johnny", "Apache", 0, 2}, ctx, rng, fixed_time(), &d);
+    const game_data::PlatoonFile c =
+        new_platoon_from_template({"Johnny", "Apache", 0, 2}, {ctx, rng, &d}, fixed_time());
     for (const auto& x : d) test::fail(__FILE__, __LINE__, "Kampagnenzug: " + x.text);
     check_round_trip(c, types, "Kampagnenzug");
 }
@@ -353,7 +354,7 @@ TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DA
     const TypeCatalog& types = in.types;
     MsvcRand rng(1);
     Diagnostics d;
-    auto gen = new_platoon_from_preset(preset, ctx, rng, fixed_time(), &d);
+    auto gen = new_platoon_from_preset(preset, {ctx, rng, &d}, fixed_time());
     REQUIRE(gen.ok());
     CHECK(d.empty());
     Diagnostics c;
@@ -442,14 +443,14 @@ TEST("game: Namensdatei, Vorlagennamen und Rekruten (erfunden)") {
     const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, installation_name_source(n, locale)};
     MsvcRand rng(5);
     Diagnostics d;
-    const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, ctx, rng, fixed_time(), &d);
+    const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, {ctx, rng, &d}, fixed_time());
     REQUIRE(p.units[0].has_value());
     REQUIRE(p.units[1].has_value());
     CHECK_EQ(p.units[0]->name, std::string("Erste Probe"));
     CHECK_EQ(p.units[1]->name, std::string("Name"));
     CHECK_EQ(d.size(), 17u);  // 18 Reservisten, einer mit Namen
     MsvcRand rng2(5);
-    auto training = new_platoon_from_preset(0, ctx, rng2, fixed_time());
+    auto training = new_platoon_from_preset(0, {ctx, rng2}, fixed_time());
     REQUIRE(training.ok());
     CHECK_EQ(training->lieutenant, std::string("Johnny"));
     CHECK_EQ(training->platoon_name, std::string("Probezug"));
@@ -472,7 +473,7 @@ TEST("game: Kampagnenzug mit der Namensdatei der Installation ohne \"Name\" (RES
     const PresetContext ctx{in.attr, in.promote, in.catalog, types, installation_name_source(names, locale)};
     MsvcRand rng(3);
     Diagnostics d;
-    const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, ctx, rng, fixed_time(), &d);
+    const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, {ctx, rng, &d}, fixed_time());
     for (const auto& x : d) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
     std::set<std::string> seen;
     for (const auto& u : p.units) {

@@ -29,6 +29,9 @@ MsgArgs ab(int64_t a, int64_t b) {
     return m;
 }
 
+// Zweites Argument von TaskKernel::set_blocked: Sperre lösen.
+constexpr bool kUnblocked = false;
+
 }  // namespace
 
 // --- Flow ---
@@ -36,8 +39,8 @@ MsgArgs ab(int64_t a, int64_t b) {
 Flow::Flow(TaskKernel& kernel, FrameTimers& timers, const FrameClock& clock, FlowHost& host, FlowOptions options)
     : kernel_(kernel), timers_(timers), clock_(clock), host_(host), options_(options) {}
 
-float Flow::tick_seconds() const {
-    return static_cast<float>(clock_.time().seconds);
+double Flow::tick_seconds() const {
+    return clock_.time().seconds;
 }
 
 void Flow::register_classes() {
@@ -46,7 +49,7 @@ void Flow::register_classes() {
 
     FadeServices fs;
     fs.timers = &timers_;
-    fs.tick_seconds = [this]() { return tick_seconds(); };
+    fs.tick_seconds = [this]() { return static_cast<float>(tick_seconds()); };
     fs.set_sfx_volume = [this](float v) { host_.set_sfx_volume(v); };
     fs.reload_image = [this]() { host_.reload_fade_image(); };
     fs.announce = [this](TaskId id) { fade_ = id; };
@@ -54,7 +57,7 @@ void Flow::register_classes() {
 
     TransitionServices ts;
     ts.timers = &timers_;
-    ts.tick_seconds = [this]() { return tick_seconds(); };
+    ts.tick_seconds = [this]() { return static_cast<float>(tick_seconds()); };
     ts.fade = [this]() { return fade_; };
     ts.close_sound_streams = [this]() { host_.close_sound_streams(); };
     register_transition_class(kernel_, ts);
@@ -205,12 +208,12 @@ void RootTask::on_child_ended(TaskKernel& k, const MsgArgs& args) {
             if (r == 3 || r == 2) {
                 // 0x111a(1) bei 3, 0x111a(2) bei 2; Blende auf 1.0 in 4.0 s mit Rückmeldung an den Übergang.
                 transition_set_style(k, t, r == 3 ? 1 : 2);
-                fade_start(k, flow_.fade_, t, 0, 0, 1.0f, 4.0f);
+                fade_start(k, flow_.fade_, {t, 0, 0}, {1.0f, 4.0f});
             } else {
                 transition_swap_flag_a(k, t, 1);  // send_1117_to_5b191c_52c9c0(1)
                 transition_swap_flag_b(k, t, 1);  // send_1118_to_5b191c_52c9f0(1)
                 transition_set_text1(k, t, host.locale_text(kReturningToHqLine), -1);
-                fade_start(k, flow_.fade_, t, 0, 0, 1.0f, kTransitionFadeSeconds);
+                fade_start(k, flow_.fade_, {t, 0, 0}, {1.0f, kTransitionFadeSeconds});
             }
             return;
         }
@@ -269,13 +272,13 @@ void RootTask::on_transition_next(TaskKernel& k, const MsgArgs& args) {
     FlowHost& host = flow_.host_;
     flow_.transition_ = {};
     if (args.a == kMissionClass || args.a == kDemoClass) {
-        fade_start(k, flow_.fade_, {}, 0, 0, 1.0f, kTransitionFadeSeconds);
+        fade_start(k, flow_.fade_, {}, {1.0f, kTransitionFadeSeconds});
     } else if (args.a == kFrontEndClass) {
         host.set_world_paused(false);
         // receivers_unblock_538370(0x5b7e88): Sperre des Einsatzes nach dem Laden lösen. Ohne Einsatz (veraltete Id)
         // geschieht nichts; im Original zeigte 0x5b7e88 dann auf einen alten Einsatz.
-        k.set_blocked(flow_.mission_, false);
-        fade_start(k, flow_.fade_, {}, 0, 0, 1.0f, kTransitionFadeSeconds);
+        k.set_blocked(flow_.mission_, kUnblocked);
+        fade_start(k, flow_.fade_, {}, {1.0f, kTransitionFadeSeconds});
         host.play_stream_after_load();
     }
 }

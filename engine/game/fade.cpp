@@ -18,12 +18,12 @@ void fade_apply(FadeState& s, const FadeRequest& request, float target, float du
     }
 }
 
-void fade_begin(FadeState& s, float target, float duration, TaskId notify, int64_t x, int64_t y) {
+void fade_begin(FadeState& s, float target, float duration, const FadeReply& reply) {
     FadeRequest r;
     r.mode = 1;
-    r.notify = notify;
-    r.x = x;
-    r.y = y;
+    r.notify = reply.notify;
+    r.x = reply.x;
+    r.y = reply.y;
     fade_apply(s, r, target, duration);
 }
 
@@ -31,7 +31,7 @@ void fade_halt(FadeState& s) {
     fade_apply(s, FadeRequest{}, 0.0f, 0.0f);
 }
 
-FadeStep fade_step(FadeState& s, float tick_seconds, FadeRequest* reached) {
+FadeStep fade_step(FadeState& s, double tick_seconds, FadeRequest* reached) {
     if (s.request.mode != 1) return FadeStep::Idle;
     // 0x403c90 kopiert {Modus, Ziel, x, y} vor dem Vergleich und hält dann über 0x4041f0 an.
     if (s.value == s.target) {
@@ -45,7 +45,7 @@ FadeStep fade_step(FadeState& s, float tick_seconds, FadeRequest* reached) {
         s.value = s.target;
         return FadeStep::Moved;
     }
-    const float step = tick_seconds / s.duration;
+    const float step = static_cast<float>(tick_seconds) / s.duration;
     if (s.value < s.target) {
         s.value += step;
         if (s.value > s.target) s.value = s.target;
@@ -79,64 +79,69 @@ uint8_t fade_overlay_alpha(const FadeState& s) {
 
 FadeTask::FadeTask(FadeServices services) : services_(std::move(services)) {}
 
-// Zeitgeber nur bei Destroy abmelden: Beim Abbau des Kerns kann FrameTimers schon weg sein; Zeitgeber toter Ziele
-// räumt FrameTimers selbst auf (core/timers.cpp).
-FadeTask::~FadeTask() = default;
+// 0x403b9a: Global 0x5b1bb0 = Instanz, Vollbild-Ansicht Ebene 10.0 mit Zeichenrückruf 0x403e30 (hier: Zeichner
+// außerhalb), Zeitgeber jeden Frame, anhalten, Ton folgt, 0xe13 an sich selbst.
+void FadeTask::on_create(TaskKernel& k) {
+    if (services_.announce) services_.announce(id());
+    if (services_.timers) timer_ = services_.timers->add(id(), 1, TimerRepeat);
+    fade_halt(state_);
+    state_.sound_follows = 1;
+    k.send(id(), Msg::GraphicsReload);
+}
+
+void FadeTask::on_frame_timer(TaskKernel& k) {
+    const float dt = services_.tick_seconds ? services_.tick_seconds() : 1.0f / 30.0f;
+    FadeRequest done;
+    switch (fade_step(state_, dt, &done)) {
+        case FadeStep::Idle:
+            break;
+        case FadeStep::Reached:
+            // Sofort zugestellt (input_dispatch); der Empfänger darf dabei schon die nächste Blende starten, darum hier
+            // danach nichts mehr am Zustand ändern (auch keine Lautstärke, wie 0x403cf1 übersprungen).
+            if (done.notify) {
+                MsgArgs m;
+                m.a = done.x;
+                m.b = done.y;
+                m.data = std::make_shared<const FadeRequest>(done);
+                k.send(done.notify, Msg::FadeDone, m);
+            }
+            break;
+        case FadeStep::Moved:
+            if (services_.set_sfx_volume) services_.set_sfx_volume(fade_volume(state_));
+            break;
+    }
+}
+
+void FadeTask::on_fade_set(const MsgArgs& args) {
+    const auto* c = static_cast<const FadeCommand*>(args.data.get());
+    // ABWEICHUNG: ohne Auftragsblock nichts tun (Original liest über den Nullzeiger).
+    if (!c) {
+        log::warn("Blende: FadeSet ohne Auftrag verworfen");
+        return;
+    }
+    fade_apply(state_, c->request, c->target, c->duration);
+}
 
 int64_t FadeTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
     switch (msg) {
         case Msg::Create:
-            // 0x403b9a: Global 0x5b1bb0 = Instanz, Vollbild-Ansicht Ebene 10.0 mit Zeichenrückruf 0x403e30 (hier:
-            // Zeichner außerhalb), Zeitgeber jeden Frame, anhalten, Ton folgt, 0xe13 an sich selbst.
-            if (services_.announce) services_.announce(id());
-            if (services_.timers) timer_ = services_.timers->add(id(), 1, TimerRepeat);
-            fade_halt(state_);
-            state_.sound_follows = 1;
-            k.send(id(), Msg::GraphicsReload);
+            on_create(k);
             return 0;
         case Msg::Destroy:
             if (timer_ != 0 && services_.timers) services_.timers->remove(timer_);
             timer_ = 0;
             return 0;
-        case Msg::FrameTimer: {
-            const float dt = services_.tick_seconds ? services_.tick_seconds() : 1.0f / 30.0f;
-            FadeRequest done;
-            switch (fade_step(state_, dt, &done)) {
-                case FadeStep::Idle:
-                    break;
-                case FadeStep::Reached:
-                    // Sofort zugestellt (input_dispatch); der Empfänger darf dabei schon die nächste Blende starten,
-                    // darum hier danach nichts mehr am Zustand ändern (auch keine Lautstärke, wie 0x403cf1
-                    // übersprungen).
-                    if (done.notify) {
-                        MsgArgs m;
-                        m.a = done.x;
-                        m.b = done.y;
-                        m.data = std::make_shared<const FadeRequest>(done);
-                        k.send(done.notify, Msg::FadeDone, m);
-                    }
-                    break;
-                case FadeStep::Moved:
-                    if (services_.set_sfx_volume) services_.set_sfx_volume(fade_volume(state_));
-                    break;
-            }
+        case Msg::FrameTimer:
+            on_frame_timer(k);
             return 0;
-        }
         case Msg::GraphicsReload:
             if (services_.reload_image) services_.reload_image();
             return 0;
         case Msg::FadeGet:
             return pack_task_id(id());
-        case Msg::FadeSet: {
-            const auto* c = static_cast<const FadeCommand*>(args.data.get());
-            // ABWEICHUNG: ohne Auftragsblock nichts tun (Original liest über den Nullzeiger).
-            if (!c) {
-                log::warn("Blende: FadeSet ohne Auftrag verworfen");
-                return 0;
-            }
-            fade_apply(state_, c->request, c->target, c->duration);
+        case Msg::FadeSet:
+            on_fade_set(args);
             return 0;
-        }
         case Msg::FadeActive:
             return state_.request.mode;
         case Msg::FadeSoundSet:
@@ -151,17 +156,18 @@ int64_t FadeTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
 
 void register_fade_class(TaskKernel& k, FadeServices services) {
     k.register_class(
-        kFadeClass, [services]() { return std::make_unique<FadeTask>(services); }, "Transition controller");
+        kFadeClass, [services = std::move(services)]() { return std::make_unique<FadeTask>(services); },
+        "Transition controller");
 }
 
-void fade_start(TaskKernel& k, TaskId fade, TaskId notify, int64_t x, int64_t y, float target, float duration) {
+void fade_start(TaskKernel& k, TaskId fade, const FadeReply& reply, FadeMove move) {
     auto c = std::make_shared<FadeCommand>();
     c->request.mode = 1;
-    c->request.notify = notify;
-    c->request.x = x;
-    c->request.y = y;
-    c->target = target;
-    c->duration = duration;
+    c->request.notify = reply.notify;
+    c->request.x = reply.x;
+    c->request.y = reply.y;
+    c->target = move.target;
+    c->duration = move.duration;
     MsgArgs m;
     m.data = std::move(c);
     k.send(fade, Msg::FadeSet, m);

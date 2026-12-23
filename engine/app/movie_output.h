@@ -28,9 +28,11 @@ public:
     ~EngineMovieOutput() override;
     EngineMovieOutput(const EngineMovieOutput&) = delete;
     EngineMovieOutput& operator=(const EngineMovieOutput&) = delete;
+    EngineMovieOutput(EngineMovieOutput&&) = delete;
+    EngineMovieOutput& operator=(EngineMovieOutput&&) = delete;
 
     bool start(std::string_view path) override;
-    bool tick(float seconds) override;
+    bool tick(double seconds) override;
     void draw(ui::Canvas& canvas) const override;
     void stop() override;
     bool playing() const override;

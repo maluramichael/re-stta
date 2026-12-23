@@ -56,7 +56,7 @@ game_data::PlatoonFile empty_platoon(const std::tm& now) {
 // Plätze wie fn_4afa00 nach out.units; FaceIsFemale aus der Gesichtertabelle.
 void store_soldiers(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const PresetContext& ctx,
                     Diagnostics* diag) {
-    soldiers_to_platoon(soldiers, out, ctx.types, [](int face) { return face_is_female(face); }, diag);
+    soldiers_to_platoon(soldiers, out, {ctx.types, [](int face) { return face_is_female(face); }, diag});
 }
 
 }  // namespace
@@ -122,8 +122,11 @@ LoadoutCatalog loadout_catalog(std::span<const TypeEntry> types) {
     return c;
 }
 
-PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetContext& ctx, MsvcRand& rng,
-                                const PlatoonTemplate* template_block, int template_slot, Diagnostics* diag) {
+PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetRun& run, const PresetLeader& leader) {
+    const PresetContext& ctx = run.ctx;
+    MsvcRand& rng = run.rng;
+    Diagnostics* const diag = run.diag;
+    const PlatoonTemplate* const template_block = leader.block;
     const SoldierTables tables{ctx.attr, ctx.catalog, ctx.promote};
     const LoadoutContext lctx{ctx.attr, ctx.catalog, {}};
     const PlatoonUpgrades upgrades{};  // platoon_new_4aedc0: UP 0, keine Aufrüstung freigeschaltet
@@ -131,15 +134,15 @@ PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetContext& c
     for (int i = 0; i < kPresetSlots; ++i) {
         const PresetUnit& e = units[static_cast<size_t>(i)];
         if (!e.used()) continue;
-        const bool from_block = template_block && i == template_slot;
+        const bool from_block = template_block && i == leader.slot;
         Soldier s = new_soldier(tables, rng);  // unit_new_4aef70, erstes rand()
         s.slot = i;
         s.name = from_block ? cap(template_block->lieutenant, diag) : resolve(ctx, e.name, kDefaultSoldierName, diag);
         s.face = from_block ? template_block->profile : e.face;
         s.rank = e.rank;
         // unit_slot_assign_4aeec0(Zug, Einheit, 0x7b oder 0x7a): Vorgaben der Ausrüstung noch auf Stufe 1.
-        const bool female = face_is_female(s.face);
-        assign_type(s, female ? kDefaultSoldierTypeFem : kDefaultSoldierType, female, lctx, &upgrades);
+        const Sex sex = sex_of_face(s.face);
+        assign_type(s, {sex == Sex::Female ? kDefaultSoldierTypeFem : kDefaultSoldierType, sex, &upgrades}, lctx);
         copy_scaled_stats(s, ctx.attr, stat_scale(rng));  // block_5c_copy_scaled_4b04e0(u, 1), zweites rand()
         reset_level(s, ctx.promote);                      // table_level_reset_4ae7b0
         out[static_cast<size_t>(i)] = std::move(s);
@@ -159,14 +162,15 @@ int preset_leader_slot(const PlatoonSoldiers& soldiers) {
     return best;
 }
 
-Result<game_data::PlatoonFile> new_platoon_from_preset(int preset, const PresetContext& ctx, MsvcRand& rng,
-                                                       const std::tm& now, Diagnostics* diag) {
+Result<game_data::PlatoonFile> new_platoon_from_preset(int preset, const PresetRun& run, const std::tm& now) {
+    const PresetContext& ctx = run.ctx;
+    Diagnostics* const diag = run.diag;
     if (preset < 0 || preset >= kPresetCount)
         return Error{"Vorlage " + std::to_string(preset) + " unbekannt (0x4af160 kennt 0 bis 3)"};
     const PlatoonPreset& v = platoon_presets()[static_cast<size_t>(preset)];
     game_data::PlatoonFile p = empty_platoon(now);
     p.current_level = std::string(v.level);  // strncpy(+0xd8, Levelname, 0x40)
-    PlatoonSoldiers soldiers = preset_soldiers(v.units, ctx, rng, nullptr, -1, diag);
+    PlatoonSoldiers soldiers = preset_soldiers(v.units, run);
 
     const int lead = preset_leader_slot(soldiers);
     if (lead >= 0) {
@@ -183,23 +187,25 @@ Result<game_data::PlatoonFile> new_platoon_from_preset(int preset, const PresetC
         const LoadoutContext lctx{ctx.attr, ctx.catalog, {}};
         for (const PresetWeapon& w : preset_extra_weapons()) {
             auto& s = soldiers[static_cast<size_t>(w.slot)];
-            if (!s) continue;                              // ABWEICHUNG siehe platoon_presets.h
-            equip_item(*s, w.item, kWeapon0, lctx, diag);  // row_slot_set_4b1180(Platz, Zeile, 0)
+            if (!s) continue;                                // ABWEICHUNG siehe platoon_presets.h
+            equip_item(*s, {w.item, kWeapon0}, lctx, diag);  // row_slot_set_4b1180(Platz, Zeile, 0)
         }
     }
     store_soldiers(soldiers, p, ctx, diag);
     return p;
 }
 
-game_data::PlatoonFile new_platoon_from_template(const PlatoonTemplate& block, const PresetContext& ctx, MsvcRand& rng,
-                                                 const std::tm& now, Diagnostics* diag) {
+game_data::PlatoonFile new_platoon_from_template(const PlatoonTemplate& block, const PresetRun& run,
+                                                 const std::tm& now) {
+    const PresetContext& ctx = run.ctx;
+    Diagnostics* const diag = run.diag;
     game_data::PlatoonFile p = empty_platoon(now);
     // memcpy(+0x50, block, 0x88); Level bleibt "c1m2" (strncpy aus 0x56d458).
     p.lieutenant = cap(block.lieutenant, diag);
     p.platoon_name = cap(block.platoon_name, diag);
     p.insignia = block.insignia;
     p.profile = block.profile;
-    PlatoonSoldiers soldiers = preset_soldiers(template_units(), ctx, rng, &block, kTemplateLeaderSlot, diag);
+    PlatoonSoldiers soldiers = preset_soldiers(template_units(), run, {&block, kTemplateLeaderSlot});
     store_soldiers(soldiers, p, ctx, diag);
     return p;
 }

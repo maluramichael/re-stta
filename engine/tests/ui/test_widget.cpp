@@ -77,7 +77,7 @@ TEST("ui: RecordingCanvas zeichnet Aufrufe auf") {
     c.set_layer(300);
     c.push_clip(ui::RectF{0, 0, 10, 10});
     c.quad(7, ui::RectF{1, 2, 3, 4}, ui::RectF{0, 0, 0.5f, 0.5f}, 0xff102030);
-    c.quad_rotated(8, ui::RectF{0, 0, 2, 2}, ui::RectF{0, 0, 1, 1}, 0x80ffffff, 1.5f, 1, 1);
+    c.quad_rotated({8, ui::RectF{0, 0, 2, 2}, ui::RectF{0, 0, 1, 1}, 0x80ffffff, 1.5f, 1, 1});
     CHECK_EQ(c.clip_depth(), 1);
     c.pop_clip();
     c.pop_clip();  // zu viel

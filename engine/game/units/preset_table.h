@@ -90,6 +90,9 @@ std::span<const FaceEntry> face_table();
 // Feld +4 == 1 des Gesichts face.
 // ABWEICHUNG: außerhalb 0..116 false (das Original liest ohne Grenzprüfung hinter die Tabelle).
 bool face_is_female(int face);
+inline Sex sex_of_face(int face) {
+    return sex_from(face_is_female(face));
+}
 
 // Porträt (renderer_view_reset_4aebb0, 0x4aebb0)
 // Kantenlänge, mit der das Original ein Porträt zeichnet (Block 0x5b79c8: +0x14 und +0x18 = 0x40, UV 0 bis 1).

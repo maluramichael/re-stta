@@ -77,13 +77,12 @@ struct Rig {
         l.reload_fade_image = [this] { ++fade_reloads; };
         // Wie Engine: Display-Schritt stellt das Front End ein, RootStart legt die Wurzel über connect_root an.
         startup.set(StartStep::Display, [this] { return host.set_display_front_end(); });
-        app::connect_root(
-            startup, kernel,
-            [this]() -> game::Flow* {
-                flow = std::make_unique<game::Flow>(kernel, frame_timers, clock, host, options);
-                return flow.get();
-            },
-            registrars, [this] { ++after_stop; });
+        app::connect_root(startup, kernel,
+                          {[this]() -> game::Flow* {
+                               flow = std::make_unique<game::Flow>(kernel, frame_timers, clock, host, options);
+                               return flow.get();
+                           },
+                           registrars, [this] { ++after_stop; }});
     }
 
     bool start() {
@@ -169,7 +168,7 @@ TEST("app: ohne Ablaufsteuerung scheitert der Start") {
     TaskKernel kernel;
     Startup startup(prof);
     const std::vector<ClassRegistrar> none;
-    app::connect_root(startup, kernel, [] { return static_cast<game::Flow*>(nullptr); }, none);
+    app::connect_root(startup, kernel, {[] { return static_cast<game::Flow*>(nullptr); }, none, {}});
     StartupOptions o;
     o.root_from_flow = true;
     CHECK(!startup.start(o));
@@ -357,13 +356,13 @@ TEST("app: FrontEndHost verwaltet Eingabe-Empfänger und Zeichner") {
     EngineFrontEndHost host(fs, locale);
     std::vector<std::string> trace;
     uint32_t second = 0;
-    const uint32_t a = host.add_input([&](const input::InputFrame&, float dt) {
+    const uint32_t a = host.add_input([&](const input::InputFrame&, double dt) {
         trace.push_back("a");
         CHECK_NEAR(dt, 1.0 / 30.0, 1e-6);
         host.remove(second);  // Abmelden während des Durchlaufs: ab sofort übersprungen
-        host.add_input([&](const input::InputFrame&, float) { trace.push_back("neu"); });
+        host.add_input([&](const input::InputFrame&, double) { trace.push_back("neu"); });
     });
-    second = host.add_input([&](const input::InputFrame&, float) { trace.push_back("b"); });
+    second = host.add_input([&](const input::InputFrame&, double) { trace.push_back("b"); });
     const uint32_t d = host.add_draw([&](ui::Canvas& c) {
         trace.push_back("draw");
         c.quad(ui::kNoTexture, ui::RectF::xywh(0, 0, 640, 480), ui::RectF::xywh(0, 0, 1, 1), 0xff000000u);

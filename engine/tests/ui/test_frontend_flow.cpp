@@ -279,7 +279,7 @@ public:
         auto& g = parent.emplace<ui::FrameWidget>(
             ui::RectF::xywh(spec.x, spec.y, static_cast<float>(f->width), static_cast<float>(f->height)),
             std::move(boxes), static_cast<float>(f->width), static_cast<float>(f->height));
-        g.frame_name = std::string(spec.frame);
+        g.set_frame_name(std::string(spec.frame));
         refs.root = &g;
         refs.width = static_cast<float>(f->width);
         refs.height = static_cast<float>(f->height);
@@ -309,7 +309,7 @@ public:
         stack_.front()->on_open();
         return *stack_.front();
     }
-    void update(const input::InputFrame& in, float tick_seconds) override {
+    void update(const input::InputFrame& in, double tick_seconds) override {
         ++ticks_;
         if (ui::Screen* t = top()) t->ui().update(in);
         const input::InputFrame idle;

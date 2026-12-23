@@ -5,18 +5,13 @@
 #include "app/route_host.h"
 #include "app/screenshot.h"
 #include "assets/b2d.h"
-#include "audio/sound_tables.h"
 #include "core/log.h"
-#include "core/tone.h"
 #include "game/fade.h"
 #include "input/input_task.h"
 #include "input/keyboard_layout.h"
 #include "mission/level_table.h"
-#include "mission/mission_task.h"
-#include "render/canvas_clip.h"
 #include "render/scene_state.h"
 #include "ui/cursor_table.h"
-#include "ui/frontend/front_end.h"
 #include "ui/screen_manager.h"
 
 #include <cstdio>
@@ -80,19 +75,7 @@ ReplayControl::Links replay_links() {
         return write_native_file(path,
                                  std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
     };
-    l.read_file = [](const std::string& path) -> std::optional<std::string> {
-        std::FILE* f = std::fopen(path.c_str(), "rb");
-        if (!f) return std::nullopt;
-        std::string text;
-        char buf[4096];
-        size_t n = 0;
-        do {
-            n = std::fread(buf, 1, sizeof buf, f);
-            text.append(buf, n);
-        } while (n == sizeof buf);
-        std::fclose(f);
-        return text;
-    };
+    l.read_file = [](const std::string& path) { return read_native_file(path); };
     return l;
 }
 
@@ -130,153 +113,21 @@ Engine::Engine(const CommandLine& command_line)
             Showcase::Options{command_line_.showcase_sound, command_line_.showcase_hold, command_line_.speed_factor()});
     if (!command_line_.record_video_path.empty())
         recorder_ = std::make_unique<Recorder>(command_line_.record_video_path, 30);
-    // FlowHost
-    FlowLinks& fl = flow_host_.links();
-    fl.profiler = &profiler_;
-    fl.locale = &locale_;
-    fl.files = &files_;
-    fl.request_quit = [this] { loop_.request_quit(); };
-    fl.set_world_paused = [this](bool paused) { loop_.set_world_paused(paused); };
-    fl.settle_clock = [this] { loop_.settle_clock(); };
-    // main_window_center 0x403a20 (game_init 0x401e70, Wurzel bei jedem Wechsel der Anzeige); Lage im Log.
-    fl.center_window = [this] { window_.center(); };
-    // Ton-Gerät: Wurzel Art 1 öffnet den Ton (sound_init_4f3ab0 vor "ROOT: Platman Init"), Art 2 schließt ihn
-    // (0x55c290). Die Integration hängt audio::SoundSystem davor bzw. dahinter.
-    fl.init_sound = [this] { open_audio(); };
-    fl.close_sound = [this] { close_audio(); };
-    fl.reload_fade_image = [this] {
-        // GraphicsReload der Blende (Renderertabelle +0x7c): Bild neu anmelden, erst wenn GL bereit ist.
-        if (renderer_.ready()) fade_texture_ = textures_.get_id(game::kFadeImagePath);
-    };
-
-    // FrontEndHost
-    front_end_.links().settle_clock = [this] { loop_.settle_clock(); };
+    link_flow_host();
 
     // Hauptschleife
     loop_.set_event_sink([this](const platform::Event& e) { on_window_event(e); });
     loop_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });
-    // Zeichenebenen in dieser Reihenfolge (architektur.md 3; renderer.md 3.2; app/mission_host.h DrawLayers).
-    DrawLayers layers;
-    layers.begin_frame = [this](const DrawTime&) {
-        if (renderer_.ready()) renderer_.begin_frame();
-    };
-    layers.world = [this](const DrawTime& t) {
-        // Welt des Einsatzes (Kartenobjekte, Terrain über render::SceneSink, später Modelle); die Szene schickt ihre
-        // Durchgänge selbst ab (flush, flush_alpha), bevor die Oberfläche kommt.
-        if (renderer_.ready()) mission_host_.draw_world(t);
-    };
-    layers.surface = [this](const DrawTime&) {
-        // Oberfläche und HUD; danach wie am Ende eines Ansichtsknotens (view_draw 0x5363c0) alles abschicken, damit
-        // die Blende darüber liegt (der HUD-Durchgang sortiert nach Textur, nicht nach Einreichung).
-        if (!renderer_.ready()) return;
-        if (front_end_.draw_surface()) {
-            // HUD des Einsatzes auf demselben Canvas (Integration Welle 6, app/mission_systems.h).
-            if (active_scene_ && active_scene_->extension() && fonts_.loaded())
-                active_scene_->extension()->draw_surface(canvas_, fonts_);
-            renderer_.flush(false);
-            renderer_.flush_alpha();
-            renderer_.flush_hud();
-        }
-    };
-    layers.loading = [this](const DrawTime& t) { draw_loading_screen(t); };
-    layers.fade = [this](const DrawTime&) { draw_fade(); };
-    layers.cursor = [this](const DrawTime&) {
-        draw_cursor();
-        draw_internal_menu();
-        draw_showcase_overlay();
-    };
-    layers.end_frame = [this](const DrawTime&) {
-        if (renderer_.ready()) renderer_.end_frame();
-    };
-    layers.shot = [this](const DrawTime& t) {
-        if (wants_shot(command_line_, t.frame)) take_shot(t.frame);
-        // --shot-tick (Vorbereitung Welle 9): Bild nach dem Tick, je Tick höchstens einmal (die Schleife zeichnet im
-        // Speed-Modus nach diesem Tick über LoopConfig::draw_wanted).
-        if (t.tick != last_shot_tick_ && wants_shot_tick(command_line_, t.tick)) {
-            last_shot_tick_ = t.tick;
-            take_shot_tick(t.tick);
-        }
-        // -showcase-record: das ganze Fenster samt Rändern, je Tick einmal.
-        if (recorder_ && recorder_->due(t.tick) && renderer_.ready()) {
-            int w = 0, h = 0;
-            const std::vector<uint8_t> rgb = renderer_.read_window_rgb(w, h);
-            audio::Mixer* mixer = sound_live_ ? &sound_.mixer() : nullptr;
-            if (!recorder_->capture({t.tick, w, h, rgb}, mixer)) loop_.request_quit();
-        }
-        // Anzeige je Bild (Mausfang, app/display_control.h): nur im laufenden Einsatz mit freier Eingabe.
-        if (display_) {
-            const bool playing = active_scene_ && active_scene_->started() && !loop_.world_paused() && !debug_;
-            display_->frame(playing, renderer_.display().viewport());
-        }
-    };
-    layers.scripted = [this](const DrawTime& t) {
-        // Debug-Schnittstelle (nur mit --script oder --debug-dir): nach end_frame und vor dem swap, damit shot das
-        // fertige Bild liest und texts die Texte genau dieses Bildes sieht.
-        if (debug_) debug_->after_frame(t.frame);
-        // Testschalter --click und --key: Ereignisse nach diesem Bild, die Eingabe sieht sie im nächsten Tick.
-        if (command_line_.clicks.empty() && command_line_.keys.empty()) return;
-        for (const platform::Event& e : scripted_events(command_line_, t.frame, renderer_.display())) {
-            log_event("Testschalter: ", e);
-            on_event(e);
-        }
-    };
-    add_draw_layers([this](DrawFn fn) { return loop_.add_draw(std::move(fn)); }, layers);
+    link_draw_layers();
 
-    // Startschritte
+    set_start_steps();
+    link_services();
+    if (command_line_.debug_interface()) open_debug();
+}
+
+void Engine::set_start_steps() {
     startup_.set(StartStep::Settings, [this] { return load_settings(); });
-    startup_.set(StartStep::CommandLine, [this] {
-        for (const std::string& w : command_line_.warnings) log::warn("%s", w.c_str());
-        const int last = last_scripted_frame(command_line_);
-        if (command_line_.frames > 0 && last > command_line_.frames)
-            log::warn("Testschalter planen bis Bild %d, --frames endet nach Bild %d", last, command_line_.frames);
-        // Debug-Schnittstelle: Skript lesen, Live-Ordner vorbereiten. Ohne lesbares Skript kein Start (Exit-Code 1).
-        if (debug_ && !debug_->open()) return false;
-        // --replay (Vorbereitung Welle 9, app/replay.h): Level, Saat und Zug aus dem Kopf der Aufzeichnung gehen vor
-        // --mission, --seed und --platoon. Kaputte oder fehlende Datei: kein Start (Exit-Code 1).
-        if (const Status st = replay_.load(); !st) {
-            log::error("%s", st.error().c_str());
-            return false;
-        }
-        if (const InputLogHeader* h = replay_.replay_header()) {
-            command_line_.mission = h->level;
-            command_line_.seed = h->seed;
-            command_line_.platoon_path = h->platoon;
-            // Integration Welle 9 (w9-schnappschuss): logische Fläche der Aufnahme wie --res, sonst entschiede
-            // restta.ini (Treffertests der Maus hängen an der Fläche).
-            if (h->area_width > 0 && h->area_height > 0) {
-                command_line_.res_width = h->area_width;
-                command_line_.res_height = h->area_height;
-            }
-            log::info("Wiederholung: %s, Saat %u, Zug %s", h->level.c_str(), h->seed,
-                      h->platoon.empty() ? "Vorgabe" : h->platoon.c_str());
-        }
-        // --sweep zusammen mit --mission: Fehler (app/command_line.h), kein Start (Exit-Code 1).
-        if (const Status st = check_sweep(command_line_); !st) {
-            log::error("%s", st.error().c_str());
-            return false;
-        }
-        // -showcase zusammen mit --headless: Fehler; Schalter des Schaufensters ohne -showcase: nur eine Warnung.
-        if (const Status st = check_showcase(command_line_); !st) {
-            log::error("%s", st.error().c_str());
-            return false;
-        }
-        for (const std::string& w : showcase_orphans(command_line_)) log::warn("%s", w.c_str());
-        // --sweep [N] (seit Welle 7, 13.19): erster Level wie --mission, die übrigen über den Neustart der Wurzel.
-        if (command_line_.sweep > 0) {
-            if (!start_sweep()) return false;
-        } else if (!command_line_.mission.empty()) {
-            // --mission NAME (seit Welle 6): Level und Training aus der Leveltabelle; unbekannt: kein Start (Exit 1).
-            auto m = resolve_mission(command_line_.mission, mission::level_table(), mission::training_levels());
-            if (!m) {
-                log::error("%s", m.error().c_str());
-                return false;
-            }
-            front_end_.preselect_mission(m->level->name, m->training);
-            start_mission_ = true;
-        }
-        if (command_line_.seed) log::info("Startschalter --seed: Saat %u für jeden Einsatz", *command_line_.seed);
-        return true;
-    });
+    startup_.set(StartStep::CommandLine, [this] { return apply_command_line(); });
     startup_.set(StartStep::EngineInit, [this] {
         loop_.settle_clock();
         return true;
@@ -292,230 +143,88 @@ Engine::Engine(const CommandLine& command_line)
         flow_host_.center_window();
         return true;
     });
-    connect_root(
-        startup_, kernel_,
-        [this]() -> game::Flow* {
-            game::FlowOptions o;
-            o.play_movies = !no_movies();
-            o.start_mission = start_mission_;  // --mission: Wurzel startet ohne Front End in den Einsatz
-            flow_ = std::make_unique<game::Flow>(kernel_, frame_timers_, game_clock_, flow_host_, o);
-            return flow_.get();
-        },
-        registrars_, [this] { close_audio(); });
+    connect_root(startup_, kernel_,
+                 {[this]() -> game::Flow* {
+                      game::FlowOptions o;
+                      o.play_movies = !no_movies();
+                      o.start_mission = start_mission_;  // --mission: Wurzel startet ohne Front End in den Einsatz
+                      flow_ = std::make_unique<game::Flow>(kernel_, frame_timers_, game_clock_, flow_host_, o);
+                      return flow_.get();
+                  },
+                  registrars_, [this] { close_audio(); }});
     startup_.set(StopStep::Display, [this] { close_graphics(); });
-
-    link_services();
-    if (command_line_.debug_interface()) open_debug();
 }
 
-void Engine::link_services() {
-    // Integration Welle 4: die Umsetzungen der Nachbarpakete hinter FrontEndHost und FlowHost.
-    add_class_registrar([this](TaskKernel& k) { ui::frontend::register_front_end_class(k, front_end_); });
+// Startschritt CommandLine: Warnungen, Debug-Schnittstelle, Wiederholung, Prüfungen, Wahl des Einsatzes.
+bool Engine::apply_command_line() {
+    for (const std::string& w : command_line_.warnings) log::warn("%s", w.c_str());
+    const int last = last_scripted_frame(command_line_);
+    if (command_line_.frames > 0 && last > command_line_.frames)
+        log::warn("Testschalter planen bis Bild %d, --frames endet nach Bild %d", last, command_line_.frames);
+    // Debug-Schnittstelle: Skript lesen, Live-Ordner vorbereiten. Ohne lesbares Skript kein Start (Exit-Code 1).
+    if (debug_ && !debug_->open()) return false;
+    // --replay (Vorbereitung Welle 9, app/replay.h): Level, Saat und Zug aus dem Kopf der Aufzeichnung gehen vor
+    // --mission, --seed und --platoon. Kaputte oder fehlende Datei: kein Start (Exit-Code 1).
+    if (const Status st = replay_.load(); !st) {
+        log::error("%s", st.error().c_str());
+        return false;
+    }
+    if (const InputLogHeader* h = replay_.replay_header()) apply_replay_header(*h);
+    // --sweep zusammen mit --mission: Fehler (app/command_line.h), kein Start (Exit-Code 1).
+    if (const Status st = check_sweep(command_line_); !st) {
+        log::error("%s", st.error().c_str());
+        return false;
+    }
+    // -showcase zusammen mit --headless: Fehler; Schalter des Schaufensters ohne -showcase: nur eine Warnung.
+    if (const Status st = check_showcase(command_line_); !st) {
+        log::error("%s", st.error().c_str());
+        return false;
+    }
+    for (const std::string& w : showcase_orphans(command_line_)) log::warn("%s", w.c_str());
+    if (!choose_start_mission()) return false;
+    if (command_line_.seed) log::info("Startschalter --seed: Saat %u für jeden Einsatz", *command_line_.seed);
+    return true;
+}
 
-    EngineFrontEndHost::Links& fe = front_end_.links();
-    // Filme (Vorbereitung Welle 7): Ausgabe des Filmbildschirms 0x32.
-    movies_ = std::make_unique<EngineMovieOutput>(files_, &textures_, &sound_);
-    movies_->set_time_source(&loop_.time());  // Filmzeit aus den Ticks der Schleife (Karte 3472)
-    fe.movie_output = [this]() -> ui::MovieOutput* { return movies_.get(); };
-    fe.text = [this]() -> const ui::TextRenderer* { return fonts_.loaded() ? &fonts_ : nullptr; };
-    fe.levels = [] { return mission::level_table(); };
-    fe.training_levels = [] { return mission::training_levels(); };
-    fe.make_screens = [this]() -> std::unique_ptr<ui::ScreenHost> {
-        auto m = std::make_unique<ui::ScreenManager>(files_,
-                                                     [this](std::string_view path) { return textures_.get_id(path); });
-        // Effekt-Lautstärke folgt der Blende der Bildschirme (fadeblank_message_403b00).
-        m->set_volume_sink([this](float v) {
-            if (sound_live_) sound_.set_master_fade(v);
-        });
-        const render::Display& d = renderer_.display();
-        m->set_fade_rect(
-            ui::RectF::xywh(0, 0, static_cast<float>(d.logical_width()), static_cast<float>(d.logical_height())));
-        if (debug_) {
-            // Debug-Schnittstelle (ui, click): die Verwaltung gehört dem Front-End-Task, der sie beim Wechsel in den
-            // Einsatz abbaut; dann vergessen.
-            ui::ScreenManager* raw = m.get();
-            screens_ = raw;
-            m->set_on_destroy([this, raw] {
-                if (screens_ == raw) screens_ = nullptr;
-            });
-        }
-        return m;
-    };
-    fe.play_effect = [this](int id) {
-        if (!sound_live_) return;
-        // Logzeile je Effekt des Front Ends (Knopfklick, Abnahme Meilenstein 4: "Effekt beim Klick abgespielt").
-        const audio::Channel ch = sound_.play(id);
-        log::info("Effekt %d %s", id, ch != audio::kNoChannel ? "abgespielt" : "nicht abgespielt");
-    };
-    // Der Front-End-Kontext schließt vorher alle Ströme (sound_stream_close_all_4f5230 vor 0x4f5260 in 0x529c00).
-    fe.play_music = [this](int track) {
-        if (!sound_live_) return;
-        const bool ok = sound_.music_play(track);
-        log::info("Musik %d %s", track, ok ? "gestartet" : "nicht gestartet");
-    };
-    fe.stop_music = [this] {
-        if (!sound_live_) return;
-        // Wie beim Schließen des Tons (close_audio): gelieferte Frames der laufenden Stücke ins Log, bevor das Front
-        // End sie schließt (seit Welle 6 schließt es beim Ende von 0x22 selbst, close_audio sieht dann kein Stück
-        // mehr).
-        for (int track = 0; track < 30; ++track)
-            if (sound_.music_active(track))
-                log::info("Musik %d: %llu Frames geliefert", track,
-                          static_cast<unsigned long long>(sound_.music_frames(track)));
-        sound_.music_stop_all();
-    };
-    // Je Bild: Canvas beginnt nach Renderer::begin_frame (Ebene 0, Clip-Stapel leer).
-    fe.canvas = [this]() -> ui::Canvas* {
-        if (!renderer_.ready()) return nullptr;
-        canvas_.begin_frame();
-        return &canvas_;
-    };
-    // Welle 5: Tooltip am Mauszeiger und Ladegruppen der Effekte (0x4f4550, 0x4f4590 aus 0x52abf0). Seit Welle 6 ruft
-    // das Front End load_effects und free_effects selbst (Ladegruppe 8), open_audio lädt nichts mehr vor.
-    fe.set_tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
-    fe.load_effects = [this](uint32_t mask) {
-        if (!sound_live_) return;
-        const int n = sound_.load_effects(mask);
-        log::info("Tonsystem: %d Effekte der Ladegruppe 0x%x geladen", n, mask);
-    };
-    fe.free_effects = [this](uint32_t mask) {
-        if (sound_live_) sound_.free_effects(mask);
-    };
-    // Welle 6: nach write_platoon findet die Dateischicht den neuen Stand (Zwischenspeicher der Ordner leeren).
-    fe.files_changed = [this] { files_.clear_cache(); };
-    // Welle 7 (w7-ablauf): Ergebnis des letzten Einsatzes für die Nachbesprechung; jede Wahl eines Einsatzes setzt
-    // 0x5bb1a4 der Wurzel (Training nach dem Sieg zurück in die Trainingsauswahl, 13.18).
-    fe.last_mission_result = [this] { return mission_host_.last_result(); };
-    // Integration Welle 9: --seed gilt auch für neue Züge (Abnahmeläufe über eine neue Kampagne wiederholbar).
-    fe.random_seed = [this] { return command_line_.seed; };
-    fe.image = [this](std::string_view path) { return textures_.get_id(path); };
-    wire_options_page(fe);
-    connect_training_flag(front_end_, flow_host_);
+void Engine::apply_replay_header(const InputLogHeader& h) {
+    command_line_.mission = h.level;
+    command_line_.seed = h.seed;
+    command_line_.platoon_path = h.platoon;
+    // Integration Welle 9 (w9-schnappschuss): logische Fläche der Aufnahme wie --res, sonst entschiede
+    // restta.ini (Treffertests der Maus hängen an der Fläche).
+    if (h.area_width > 0 && h.area_height > 0) {
+        command_line_.res_width = h.area_width;
+        command_line_.res_height = h.area_height;
+    }
+    log::info("Wiederholung: %s, Saat %u, Zug %s", h.level.c_str(), h.seed,
+              h.platoon.empty() ? "Vorgabe" : h.platoon.c_str());
+}
 
-    // MissionHost (Klasse 4)
-    EngineMissionHost::Links& ml = mission_host_.links();
-    ml.levels = [] { return mission::level_table(); };
-    ml.loading_frame = [this] { return loop_.loading_frame(); };
-    ml.settle_clock = [this] { loop_.settle_clock(); };
-    ml.set_world_paused = [this](bool paused) { loop_.set_world_paused(paused); };
-    ml.add_phase = [this](Phase phase, PhaseFn fn) { return loop_.add_phase(phase, std::move(fn)); };
-    ml.remove_phase = [this](uint32_t handle) { loop_.remove_phase(handle); };
-    ml.set_input_receiver = [this](InputReceiver receiver) {
-        log::info("Eingabe-Phase: %s", receiver ? "Einsatz" : "Front End");
-        set_input_receiver(std::move(receiver));
-    };
-    ml.transition = [this] { return flow_ ? flow_->transition() : TaskId{}; };
-    ml.log = [](std::string_view line) { log::info("%.*s", static_cast<int>(line.size()), line.data()); };
-    ml.checkpoint = [this](std::string_view name) {
-        profiler_.checkpoint("%.*s", static_cast<int>(name.size()), name.data());
-    };
-    // Welle 6 (w6-zusammenbau): Ladetexte über den Übergang, Schlussblende über die Blende der Wurzel, Eingabe im
-    // Einsatz über den Eingabe-Task Klasse 2 (app/mission_host.h route_input).
-    ml.kernel = &kernel_;
-    ml.locale_text = [this](int line) { return std::string(locale_.line(line)); };
-    ml.fade = [this] { return flow_ ? flow_->fade() : TaskId{}; };
-    ml.input_task = [this]() -> input::InputTask* {
-        return flow_ ? input::find_input_task(kernel_, flow_->input_task()) : nullptr;
-    };
-    ml.sampler = &input_;
-    ml.display_size = [this](int& w, int& h) {
-        const render::Display& d = renderer_.display();
-        w = d.logical_width();
-        h = d.logical_height();
-    };
-    // Integration Welle 5 (architektur.md 14, Verbindungen 1 und 2): Einsatz-Task Klasse 4, Eingabe-Task Klasse 2 und
-    // die Szene des Einsatzes (Welt, Terrain, Kamera, Eingabe).
-    add_class_registrar([this](TaskKernel& k) { mission::register_mission_class(k, mission_host_); });
-    // Klasse 2: Zeigerbild und Tooltip gehen an den Mauszeiger. Die Bilder lädt load_surface bei "ROOT: Load Fonts"
-    // (darum kein reload_graphics). Seit Welle 6 geht die Eingabe-Phase im Einsatz über InputTask::deliver (Sperre bei
-    // Skriptfahrten der Kamera, Cursorbereich), im Front End weiter direkt an EngineFrontEndHost.
-    add_class_registrar([this](TaskKernel& k) {
-        input::InputTaskHooks hooks;
-        hooks.cursor_shape = [this](int shape) { cursor_.set_shape(shape); };
-        hooks.tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
-        input::register_input_task_class(k, std::move(hooks));
-    });
-    ml.make_scene = [this](const mission::LevelEntry& level) -> std::unique_ptr<mission::MissionScene> {
-        // --sweep: Startzeile vor allem anderen dieses Einsatzes (Fehler zählen ab hier, auch beim Laden).
-        if (sweep_) sweep_->mission_created(level.name);
-        MissionSceneServices s;
-        s.files = &files_;
-        s.renderer = &renderer_;
-        s.terrain = terrain_.get();
-        s.textures = [this](std::string_view path) { return textures_.get_id(path); };
-        // Welle 6: Zug, Saat (13.12, je Einsatz neu), Freigabe der Texturen nach dem Ende.
-        s.locale = &locale_;
-        s.training = mission_host_.training();
-        const SeedChoice seed = mission_seed(command_line_, std::time(nullptr));
-        s.seed = seed.seed;
-        s.seed_from_command_line = seed.from_command_line;
-        // Vorbereitung Welle 9: fester Trupp (--platoon) und Kopf der Eingabeaufzeichnung (app/replay.h).
-        s.platoon_path = command_line_.platoon_path;
-        {
-            InputLogHeader h;
-            h.level = std::string(level.name);
-            h.seed = seed.seed;
-            h.training = s.training;
-            h.platoon = command_line_.platoon_path;
-            h.area_width = renderer_.display().logical_width();
-            h.area_height = renderer_.display().logical_height();
-            replay_.mission_started(h);
-        }
-        s.released = [this] { purge_pending_ = true; };
-        // Welle 7 (w7-ablauf): Ergebnis beim ersten Ausgang ungleich Running (vor Schlussblende und Abbau), Training
-        // wie beim Anlegen (die Wahl kann beim Ende schon auf dem nächsten Einsatz stehen); Abbau der Szene an den
-        // Durchlauf (Ladefehler).
-        s.ended = [this](const EngineMissionScene& sc) {
-            mission_host_.store_result(sc.runtime().result(sc.training()));
-        };
-        s.closing = [this](const EngineMissionScene& sc) {
-            if (sweep_) sweep_->scene_closed(sc.started());
-            replay_.mission_ended();  // --record schreibt die Aufzeichnung (app/replay.h)
-        };
-        // Szenenwechsel Front End <-> Einsatz: die eine Stelle für Sprünge (Karte 3472, Handbuch 28).
-        loop_.time().jump(loop_.time().tick(), JumpReason::SceneChange);
-        if (debug_) debug_->restart_watch();
-        auto scene = std::make_unique<EngineMissionScene>(s, level, &active_scene_);
-        // Tooltip des Front Ends ("Launch Team!") nicht in den Einsatz mitnehmen (Bruch Integration Welle 6: der Knopf
-        // meldet beim Abbau kein Verlassen, der Text blieb am Zeiger stehen).
-        cursor_.set_tooltip({});
-        // Integration Welle 6 (architektur.md 14, Verbindungen 1 bis 4): Einheiten, Bewegung, Waffen, Bugs, Skript,
-        // HUD, Ton des Einsatzes und Zeichnen der Einheiten an den Einhängestellen der Szene.
-        MissionSystemsServices ms;
-        ms.files = &files_;
-        ms.textures = &textures_;
-        ms.sound = &sound_;
-        ms.time = &loop_.time();
-        ms.language_ext = std::string(game_data::language_ext(language_));
-        ms.locale = &locale_;
-        ms.renderer = &renderer_;
-        ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
-        ms.input_enabled = [this] { return mission_host_.input_enabled(); };
-        ms.capture_mouse = [this](bool on) { set_mouse_captured(on); };
-        ms.particle_detail = settings_.options.level_18;
-        wire_mission_menu(ms);
-        ms.dev = command_line_.dev;
-        ms.mods = &mods_;
-        scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
-        // --sweep: Zähler nach den Einhängern der Systeme in Phase E (Ereignisse des Ticks sind dann gesammelt).
-        if (sweep_) hook_sweep(*scene);
-        return scene;
-    };
+// --sweep [N] (seit Welle 7, 13.19): erster Level wie --mission, die übrigen über den Neustart der Wurzel. --mission
+// NAME (seit Welle 6): Level und Training aus der Leveltabelle; unbekannt: kein Start (Exit 1).
+bool Engine::choose_start_mission() {
+    if (command_line_.sweep > 0) return start_sweep();
+    if (command_line_.mission.empty()) return true;
+    auto m = resolve_mission(command_line_.mission, mission::level_table(), mission::training_levels());
+    if (!m) {
+        log::error("%s", m.error().c_str());
+        return false;
+    }
+    front_end_.preselect_mission(m->level->name, m->training);
+    start_mission_ = true;
+    return true;
+}
 
-    FlowLinks& fl = flow_host_.links();
-    // GraphicsReload der Wurzel (fonts_load_402dc0): nach einem Einsatz zuerst die Texturen des Einsatzes frei
-    // (">Purging all texture data...", fn_4edb00 Destroy, direkt vor diesem Rundruf), dann die Oberfläche neu.
-    fl.load_fonts = [this] {
-        if (purge_pending_) purge_mission_textures();
-        load_surface();
-    };
-    fl.level_index = [](std::string_view name) { return mission::level_index(mission::level_table(), name); };
-    fl.set_sfx_volume = [this](float v) {
-        if (sound_live_) sound_.set_master_fade(v);
-    };
-    fl.close_sound_streams = [this] {
-        if (sound_live_) sound_.music_stop_all();
-    };
+void Engine::frame_script(const DrawTime& t) {
+    // Debug-Schnittstelle (nur mit --script oder --debug-dir): nach end_frame und vor dem swap, damit shot das
+    // fertige Bild liest und texts die Texte genau dieses Bildes sieht.
+    if (debug_) debug_->after_frame(t.frame);
+    // Testschalter --click und --key: Ereignisse nach diesem Bild, die Eingabe sieht sie im nächsten Tick.
+    if (command_line_.clicks.empty() && command_line_.keys.empty()) return;
+    for (const platform::Event& e : scripted_events(command_line_, t.frame, renderer_.display())) {
+        log_event("Testschalter: ", e);
+        on_event(e);
+    }
 }
 
 void Engine::load_surface() {
@@ -791,7 +500,7 @@ void Engine::hook_sweep(EngineMissionScene& scene) {
         if (!sweep_) return;
         MissionRuntime& rt = sc->runtime();
         if (rt.end_requested()) return;
-        if (sweep_->tick(rt.units, rt.events, rt.status.outcome, sc->nav_query()))
+        if (sweep_->tick(rt.units(), rt.events(), rt.status().outcome, sc->nav_query()))
             rt.request_end(mission::MissionOutcome::Restart);
     });
 }
@@ -873,91 +582,6 @@ bool Engine::open_window() {
     return true;
 }
 
-void Engine::open_audio() {
-    // Aufnahme: kein Gerät, den Mischer liest app/recorder.h je Tick. --nosound und --headless gelten dafür nicht.
-    if (recorder_) {
-        start_sound(kRecordAudioRate, 2);
-        return;
-    }
-    // Ton-Gerät immer öffnen (Stille), Sinuston nur mit --tone. Kein Gerät ist kein Fehler: das Spiel läuft ohne Ton.
-    // Beide Backends liefern Rate und Kanalzahl wie verlangt, nur die Puffergröße kann abweichen.
-    // Schaufenster ohne -showcase-sound: wie kopflos ohne Gerät, damit der sichtbare Lauf dieselben Takte hat wie der
-    // unsichtbare (Handbuch 31: sonst kein Ton).
-    if (!command_line_.sound_enabled() || command_line_.headless || (showcase_ && !command_line_.showcase_sound)) {
-        log::info("Ton aus (Startschalter)");
-        return;
-    }
-    // Mischrate aus der Option +0x20 wie sound_init_4f3ab0, Stereo.
-    platform::AudioSpec want;
-    want.rate = audio::sound_rate_for_quality(settings_.options.sound_quality);
-    auto tone = std::make_shared<SineTone>(440.0, want.rate);
-    const int ch = want.channels;
-    std::atomic<int>& left_frames = tone_frames_;
-    std::atomic<bool>& live = sound_live_;
-    audio::SoundSystem& sound = sound_;
-    // Hintergrundmodus (13.45): mischen wie sonst, damit Zählungen und Logzeilen gleich bleiben, Ausgabe stumm.
-    const bool silent = background_;
-    // Bis SoundSystem::init den Mischer eingestellt hat (Mixer::configure), liefert der Rückruf Stille; danach rendert
-    // er den Mischer. Mit --tone überdeckt der Sinus die ersten 0,5 s.
-    if (!audio_.open(want, [tone, ch, silent, &left_frames, &live, &sound](int16_t* out, int frames) {
-            if (live.load(std::memory_order_acquire)) {
-                sound.mixer().render(out, frames);
-            } else {
-                std::memset(out, 0, static_cast<size_t>(frames) * ch * sizeof(int16_t));
-            }
-            const int left = left_frames.load();
-            if (left > 0) {
-                const int n = left < frames ? left : frames;
-                tone->render(out, n, ch);
-                left_frames -= n;
-            }
-            if (silent) std::memset(out, 0, static_cast<size_t>(frames) * ch * sizeof(int16_t));
-        })) {
-        return;
-    }
-    if (command_line_.tone) tone_frames_ = want.rate / 2;
-
-    const platform::AudioSpec spec = audio_.spec();
-    start_sound(spec.rate, spec.channels);
-}
-
-void Engine::start_sound(int rate, int channels) {
-    audio::SoundConfig sc;
-    sc.language_ext = std::string(game_data::language_ext(language_));
-    sc.master = settings_.options.value_28;
-    sc.sfx = settings_.options.volume_effects;
-    sc.music = settings_.options.volume_music;
-    sc.dialogue = settings_.options.volume_speech;
-    if (recorder_) sc.master /= 2;  // Aufnahme: bei voller Lautstärke übersteuert der Mix (Musik plus Waffen)
-    Diagnostics diag;
-    const Status st = sound_.init(files_, sc, rate, channels, &diag);
-    for (const Diagnostic& d : diag) log::warn("Ton, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
-    if (!st) {
-        // Original: game_init scheitert ohne sounddef.txt. ABWEICHUNG: weiter ohne Tonsystem (Gerät bleibt still).
-        log::error("Tonsystem: %s, weiter ohne Ton", st.error().c_str());
-        return;
-    }
-    sound_live_.store(true, std::memory_order_release);
-    // Die Effekte des Front Ends (Ladegruppe 8) lädt seit Welle 6 der Front-End-Task selbst beim Anlegen von 0x22 und
-    // gibt sie beim Beenden frei (w6-oberflaeche, sound_table_597c80_by_mask_4f4550(8), 0x52aef9); das Vorladen hier
-    // entfällt (Integration Welle 6: sonst zweimal geladen und nach dem Freigeben des Front Ends nicht mehr gezählt).
-    log::info("Tonsystem: %d Hz, %d Kanäle, gestartet", rate, channels);
-}
-
-void Engine::close_audio() {
-    // Erst das Gerät (danach ruft der Ton-Thread nichts mehr), dann das Tonsystem (architektur.md 6, w4-ton).
-    if (sound_live_) {
-        for (int track = 0; track < 30; ++track) {
-            if (!sound_.music_active(track)) continue;
-            log::info("Musik %d: %llu Frames geliefert", track,
-                      static_cast<unsigned long long>(sound_.music_frames(track)));
-        }
-    }
-    audio_.close();
-    sound_live_.store(false, std::memory_order_release);
-    if (sound_.ready()) sound_.shutdown();
-}
-
 void Engine::close_graphics() {
     display_.reset();  // gibt einen Mausfang frei, solange das Fenster lebt
     // Solange der GL-Kontext lebt: erst die Texturen des Registers (Kennungen bleiben, unload_all), dann alles, was
@@ -1028,38 +652,11 @@ void Engine::make_internal_menu() {
         save_list());
 }
 
-// What the pause menu and the result screen of a mission need from the engine.
-void Engine::wire_mission_menu(MissionSystemsServices& ms) {
-    ms.set_world_paused = [this](bool on) { loop_.set_world_paused(on); };
-    ms.set_tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
-    ms.volumes = [this] {
-        const config::GameOptions& o = settings_.options;
-        return ui::ingame::MenuVolumes{o.volume_effects, o.volume_music, o.volume_speech};
-    };
-    ms.set_volumes = [this](const ui::ingame::MenuVolumes& v) {
-        config::GameOptions& o = settings_.options;
-        o.volume_effects = v.effects;
-        o.volume_music = v.music;
-        o.volume_speech = v.speech;
-        apply_volumes(v);
-        save_settings_file();
-        make_internal_menu();  // it holds its own copy of the settings
-    };
-    ms.result_screen = !sweep_;
-}
-
 void Engine::save_settings_file() {
     if (settings_location_.file.empty()) return;
     files::FileSystem dir(settings_location_.dir);
     if (!config::save_settings(dir, settings_location_.file, settings_))
         log::warn("Einstellungen: %s nicht geschrieben", settings_location_.path().c_str());
-}
-
-void Engine::draw_internal_menu() {
-    if (!menu_ || !menu_->is_open() || !renderer_.ready() || !fonts_.loaded()) return;
-    const render::Display& d = renderer_.display();
-    menu_->draw(canvas_, fonts_, d.logical_width(), d.logical_height());
-    renderer_.flush_hud();
 }
 
 // Ereignisse des echten Fensters. Im Schaufenster ändern sie den Lauf nicht (Handbuch 31): Esc beendet, "+" und "-"
@@ -1110,35 +707,6 @@ void Engine::sync_cheats() {
         if (debug_->log_contains(std::string("Entwicklerbefehl: ") + name + " ")) helps_.add_cheat(name);
 }
 
-void Engine::draw_showcase_overlay() {
-    if (!renderer_.ready() || !fonts_.loaded()) return;
-    if (recorder_ && !video_step_.empty()) {
-        const std::string place =
-            active_scene_ ? "Mission " + std::string(active_scene_->level().name) : std::string("Menu");
-        const std::vector<std::string> lines{place, video_step_};
-        if (debug_) fonts_.set_observer({});
-        const render::Display& d = renderer_.display();
-        draw_showcase_lines(canvas_, fonts_, lines, {d.logical_width(), d.logical_height(), true});
-        if (debug_) fonts_.set_observer([this](const ui::DrawnText& t) { debug_->record_text(t); });
-        renderer_.flush_hud();
-    }
-    if (!showcase_) return;
-    if (showcase_->quit_due(platform::now_seconds())) {
-        log::info("Schaufenster: Ende nach 10 s");
-        loop_.request_quit();
-        return;
-    }
-    sync_cheats();
-    showcase_->set_mission(active_scene_ ? std::string(active_scene_->level().name) : std::string());
-    const std::vector<std::string> lines = showcase_->overlay(helps_.count());
-    // Die Einblendung gehört nicht zu den Texten des Spiels: der Befehl texts und waitfor text sollen sie nie sehen.
-    if (debug_) fonts_.set_observer({});
-    const render::Display& d = renderer_.display();
-    draw_showcase_lines(canvas_, fonts_, lines, {d.logical_width(), d.logical_height()});
-    if (debug_) fonts_.set_observer([this](const ui::DrawnText& t) { debug_->record_text(t); });
-    renderer_.flush_hud();
-}
-
 void Engine::on_input(const FrameTime& t) {
     // Spielcursor in logischen Pixeln der Spielfläche, Fensterpunkte über den Briefkasten der Anzeige
     // (eingabe.md 3.3; Cursorbereich wie set_4_fields_2ac_533820 0x533820, im Front End 0, 0, 640, 480).
@@ -1163,118 +731,8 @@ void Engine::on_input(const FrameTime& t) {
         const InputReceiver receiver = input_receiver_;
         receiver(in, t);
     } else {
-        front_end_.deliver_input(in, static_cast<float>(t.seconds));
+        front_end_.deliver_input(in, t.seconds);
     }
-}
-
-void Engine::draw_loading_screen(const DrawTime& t) {
-    // Ladebildschirm 0x3b (Zeichenrückruf ui_draw_progress_panel_52c760), solange der Übergang der Wurzel lebt: nach
-    // der Oberfläche, vor der Blende der Wurzel, die ihn ein- und ausblendet. Läuft auch in MainLoop::loading_frame
-    // (frame_step_402410), dort mit dem Fortschritt aus TransitionFlagA/B.
-    if (!renderer_.ready()) return;
-    const TaskId id = flow_ ? flow_->transition() : TaskId{};
-    const game::TransitionState* s = flow_ ? game::transition_state(kernel_, id) : nullptr;
-    const bool was = loading_.active();
-    const bool now = loading_.update(s, id, fonts_.loaded() ? &fonts_ : nullptr);
-    if (now != was) {
-        log::info("Ladebildschirm %s (Bild %llu)", now ? "an" : "aus", static_cast<unsigned long long>(t.frame));
-    }
-    if (!now) return;
-    const render::Display& d = renderer_.display();
-    canvas_.begin_frame();
-    loading_.draw(canvas_, d.logical_width(), d.logical_height());
-    renderer_.flush(false);
-    renderer_.flush_alpha();
-    renderer_.flush_hud();
-}
-
-void Engine::draw_fade() {
-    // Blende der Wurzel (debug_overlay_draw_403e30): nur in Modus 1 und 2, als letzte Ebene vor end_frame.
-    if (!renderer_.ready() || !flow_) return;
-    const game::FadeState* s = flow_->fade_state();
-    if (!s || !game::fade_draws(*s)) return;
-    if (fade_texture_ == render::kNoTexture) fade_texture_ = textures_.get_id(game::kFadeImagePath);
-    const render::Display& d = renderer_.display();
-    // Tiefe der Wurzelansicht: debug_overlay_draw_403e30 ruft msg_35fff_404040 (Tabelle 0x560990, Eintrag 1, Schlüssel
-    // 1000) und zeichnet über quad_submit_53a900 in deren Tiefe, also vor HUD (310, 320) und Bildschirmen (300). Ein
-    // festes z = 1.0 lag in der Einsatzansicht auf der Nahebene (Tiefe 0.2) hinter dem HUD und blendete es nicht mit.
-    constexpr int kRootLayer = 1000;
-    const float z = render::depth_to_screen_z(render::derive_terms(renderer_.view()), render::layer_depth(kRootLayer));
-    const auto quad = fade_overlay_quad(game::fade_overlay_alpha(*s), d.logical_width(), d.logical_height(), z);
-    renderer_.submit_screen_polygon(quad, fade_texture_);
-    renderer_.flush_hud();  // vor dem Mauszeiger abschicken (der HUD-Durchgang bündelt nach Textur)
-}
-
-void Engine::draw_cursor() {
-    // Eigene Ebene nach der Blende der Wurzel: Der Zeiger liegt auf Ebene 900 (Tabelle 0x560990, Eintrag 2) vor den
-    // Bildschirmen (300) und ihrer Blende. Ob das Original den Zeiger auch über der Blende der Wurzel zeichnet, ist
-    // offen (Bericht w4-zusammenbau); hier liegt er darüber, wo die Tiefe es zulässt.
-    if (!renderer_.ready() || !own_cursor_ || mouse_captured_ || !front_end_.links().canvas) return;
-    cursor_.draw(canvas_);
-    cursor_.draw_tooltip(canvas_, fonts_);
-    renderer_.flush_hud();
-}
-
-void Engine::take_shot_tick(uint64_t tick) {
-    if (!renderer_.ready()) return;
-    const render::Display& d = renderer_.display();
-    const int w = d.logical_width(), h = d.logical_height();
-    const std::vector<uint8_t> rgb = renderer_.read_logical_rgb();
-    const std::string path = platform::exe_dir() + "restta_shot_t" + std::to_string(tick) + ".png";
-    if (!write_png_file(path, w, h, rgb)) {
-        log::error("Bildschirmfoto Tick %llu: nicht geschrieben", static_cast<unsigned long long>(tick));
-        return;
-    }
-    log::info("Bildschirmfoto Tick %llu: %s (%dx%d)", static_cast<unsigned long long>(tick), path.c_str(), w, h);
-    const std::string line = mission_stats_line(loop_.frames());
-    if (!line.empty()) log::info("%s", line.c_str());
-}
-
-void Engine::take_shot(uint64_t frame) {
-    if (!renderer_.ready()) return;
-    const double t0 = platform::now_seconds();
-    const render::Display& d = renderer_.display();
-    const int w = d.logical_width(), h = d.logical_height();
-    // Fläche am Stück (Renderer::read_logical_rgb, seit Vorbereitung Welle 5); gleiche Pixelwahl wie
-    // read_logical_pixel, das capture_rgb Pixel für Pixel las (7 bis 10 s je Foto).
-    const std::vector<uint8_t> rgb = renderer_.read_logical_rgb();
-    const std::string path = write_shot(platform::exe_dir(), frame, w, h, rgb);
-    if (path.empty()) {
-        log::error("Bildschirmfoto Bild %llu: nicht geschrieben", static_cast<unsigned long long>(frame));
-        return;
-    }
-    log::info("Bildschirmfoto Bild %llu: %s (%dx%d, %.2f s)", static_cast<unsigned long long>(frame), path.c_str(), w,
-              h, platform::now_seconds() - t0);
-    // Im Einsatz: Zählungen des Bildes (architektur.md 14 Verbindungen 4).
-    const std::string line = mission_stats_line(frame);
-    if (!line.empty()) log::info("%s", line.c_str());
-}
-
-std::string Engine::mission_stats_line(uint64_t frame) const {
-    const EngineMissionScene* s = active_scene_;
-    if (!s || !s->started()) return {};
-    const MissionSceneStats& st = s->stats();
-    const render::FrameStats& rs = renderer_.stats();
-    char buf[1024];
-    std::snprintf(buf, sizeof buf,
-                  "Einsatz %s, Bild %llu (Tick %llu): Terrain %u sichtbare Kacheln, %u gezeichnet, %u Aufrufe, %u "
-                  "Dreiecke; Kartenobjekte %u gezeichnet, %u verworfen, %u Polygone, Himmel %s; Renderer im Bild %u "
-                  "Polygone, %u ganz weggeschnitten; Kamera Ziel (%.1f, %.1f, %.1f) Abstand %.1f",
-                  s->map_name().c_str(), static_cast<unsigned long long>(frame),
-                  static_cast<unsigned long long>(st.frame_tick), st.visible_tiles, st.terrain.tiles, st.terrain.draws,
-                  st.terrain.triangles, st.world.instances_drawn, st.world.instances_culled, st.world.polygons,
-                  st.world.sky ? "ja" : "nein", rs.polygons, rs.culled, static_cast<double>(st.pose.target.x),
-                  static_cast<double>(st.pose.target.y), static_cast<double>(st.pose.target.z),
-                  static_cast<double>(st.pose.distance));
-    return buf;
-}
-
-render::TextureResolver Engine::texture_resolver() {
-    return [this](render::TextureId id) -> render::GlTextureRef {
-        if (!textures_.ensure_loaded(id)) return {};
-        return render::GlTextureRef{render::GlTextureBackend::gl_name(textures_.backend_handle(id)),
-                                    textures_.has_mipmaps(id)};
-    };
 }
 
 }  // namespace restta::app

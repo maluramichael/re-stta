@@ -92,13 +92,13 @@ int round_trip(const Save& s, const NumberedLookup& types) {
     for (auto& u : copy.units) u.reset();  // nur aus den Soldaten neu füllen
     int female_asked = 0;
     Diagnostics w;
-    soldiers_to_platoon(
-        soldiers, copy, types,
-        [&](int) {
-            ++female_asked;
-            return false;
-        },
-        &w);
+    soldiers_to_platoon(soldiers, copy,
+                        {types,
+                         [&](int) {
+                             ++female_asked;
+                             return false;
+                         },
+                         &w});
     for (const auto& x : w) test::fail(__FILE__, __LINE__, s.name + " schreiben: " + x.code + " " + x.text);
     CHECK_EQ(female_asked, 0);  // die Ersatzregel der Plätze 54..56 greift bei den Dateien nicht
     if (!(copy == s.file)) {

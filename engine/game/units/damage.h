@@ -74,14 +74,27 @@ struct DamageHit {
     uint32_t source_flags = 0;
 };
 
-// Rechnung von fn_4a5280 ohne Seiteneffekte. distance ist der Abstand zum Explosionszentrum. false (kein Schaden,
-// Rückgabe 0 im Original), wenn die Quelle weder Waffe noch Geschoss ist (Logzeile 0x56bc90) oder das Ziel eines ist.
+// Angaben zu einem Treffer für compute_hit. distance ist der Abstand zum Explosionszentrum; at, dir und normal sind
+// optional (nullptr: Vorgabe, siehe DamageHit).
+struct HitParams {
+    float distance = 0;
+    const vec3* at = nullptr;
+    const vec3* dir = nullptr;
+    const vec3* normal = nullptr;
+    const WeaponMods& mods;
+    // Bildzeit des Dauerschadens (frame_seconds_avg im Original). Das Produkt mit einem float-Schaden ist in double
+    // exakt und wird einmal auf float gerundet, also bitgleich zur float-Rechnung, solange der Wert aus einem float
+    // stammt.
+    double frame_seconds = 0;
+    Invulnerability invulnerable{};
+};
+
+// Rechnung von fn_4a5280 ohne Seiteneffekte. false (kein Schaden, Rückgabe 0 im Original), wenn die Quelle weder
+// Waffe noch Geschoss ist (Logzeile 0x56bc90) oder das Ziel eines ist.
 // Ablauf: f = 1 bei !(R > 0), sonst Abstand auf R begrenzt und f = -0.5 / R * Abstand + 1; Faktor m aus mods;
 // dHP = m * HP * f, dARM = m * ARM * f; ohne Flag 0x100 bei SPD > 0 beide durch SPD, sonst beide mal frame_seconds
-// (Dauerschaden, frame_seconds_avg im Original).
-bool compute_hit(const DamageSource& src, const DamageTarget& dst, float distance, const vec3* at, const vec3* dir,
-                 const vec3* normal, const WeaponMods& mods, float frame_seconds, const Invulnerability& invulnerable,
-                 DamageHit& out);
+// (Dauerschaden).
+bool compute_hit(const DamageSource& src, const DamageTarget& dst, const HitParams& p, DamageHit& out);
 
 // Panzerung und Gesundheit (Steuerung des Ziels: Objekt +0x80, +0x84; Maxima +0x268, +0x25c).
 struct Vitals {
@@ -107,6 +120,11 @@ bool low_health(const Vitals& v, bool uses_health);
 // Ein Aufruf von low_health_notify_42c760 nach einem Treffer: Ist reported noch false und low_health, wird reported
 // gesetzt (Merker +0x2c Bit 0x800) und kNotifyLowHealth geliefert (ohne Zufall). Sonst bei !(d_health >= 0) ein rand():
 // % 100 < 10 liefert kNotifyPain. Sonst 0.
-uint32_t low_health_step(bool& reported, const Vitals& v, TypeId type, float d_health, MsvcRand& rng);
+struct HitReport {
+    Vitals vitals;          // Werte des Ziels nach dem Treffer
+    TypeId type = kNoType;  // Typ des Ziels
+    float d_health = 0;     // Schaden an der Gesundheit
+};
+uint32_t low_health_step(bool& reported, const HitReport& hit, MsvcRand& rng);
 
 }  // namespace restta::game::units

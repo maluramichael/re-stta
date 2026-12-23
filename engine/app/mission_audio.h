@@ -140,6 +140,8 @@ public:
     ~MissionAudio();
     MissionAudio(const MissionAudio&) = delete;
     MissionAudio& operator=(const MissionAudio&) = delete;
+    MissionAudio(MissionAudio&&) = delete;
+    MissionAudio& operator=(MissionAudio&&) = delete;
 
     void set_rules(Rules rules) { rules_ = std::move(rules); }
     // Einheiten für die Lage von UnitKilled und OrderIssued (nullptr: pos des Ereignisses).

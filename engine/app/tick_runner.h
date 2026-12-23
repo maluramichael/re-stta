@@ -63,6 +63,8 @@ public:
     ~TickRunner();
     TickRunner(const TickRunner&) = delete;
     TickRunner& operator=(const TickRunner&) = delete;
+    TickRunner(TickRunner&&) = delete;
+    TickRunner& operator=(TickRunner&&) = delete;
 
     // Takt und Grenzen übernehmen (tick_hz, max_catch_up, max_ticks, max_frames, speed, headless, draw_wanted,
     // after_tick; vsync und max_fps gehören der Schleife mit Fenster). Setzt den Tick-Plan zurück; danach start().
@@ -153,6 +155,9 @@ private:
     // false: Ende (quit) nach diesem Schritt.
     bool run_tick();
     bool after_tick(double now);  // after_tick, flush, verlangtes Bild
+    bool limit_reached() const;   // --ticks bzw. im Speed-Modus --frames erreicht
+    // Zeitscheibe des Speed-Modus: Nachrichten und Bild nicht verhungern lassen (ohne Uhr nach kUnclockedBatch).
+    bool slice_over(double now, int started) const;
     double time_now(double now) const { return clock_ ? clock_() : now; }
     void take_due_steps(double now);
     bool run_phase(Phase phase);

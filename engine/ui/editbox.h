@@ -33,7 +33,7 @@ class EditBox : public Widget {
 public:
     static constexpr int kDefaultLimit = 0x100;  // 0x8a3 mit 0x100 beim Anlegen (0x407102)
 
-    EditBox(const RectF& rect, int id = -1, int limit = kDefaultLimit);
+    explicit EditBox(const RectF& rect, int id = -1, int limit = kDefaultLimit);
 
     // Wie 0x8a3: Text, Cursor, Anker und die Merker submitted/cancelled löschen, neue Grenze.
     void reset(int limit = kDefaultLimit);

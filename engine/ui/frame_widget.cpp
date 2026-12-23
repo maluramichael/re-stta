@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 
@@ -42,15 +43,13 @@ void FrameWidget::draw(Canvas& canvas, const RectF& screen) const {
     // Ursprung + (x, y) in ihrer Größe.
     for (const FrameBox& b : boxes_) {
         if (!b.drawn()) continue;
-        canvas.quad(b.texture, b.rect.offset(screen.x0, screen.y0), b.uv, colour);
+        canvas.quad(b.texture, b.rect.offset(screen.x0, screen.y0), b.uv, colour_);
     }
 }
 
-namespace {
-
-// Box der Datei als FrameBox. Textur nur bei UId >= 0 mit [T]-Abschnitt (list_c_find_c_539d40 in fn_53a030 füllt
-// +0x30 sonst nicht) und einer Kennung ungleich 0 vom Texturregister.
-FrameBox make_box(const assets::B2dDocument& doc, const assets::B2dBitmap& b, const TextureLookup& textures) {
+// Textur nur bei UId >= 0 mit [T]-Abschnitt (list_c_find_c_539d40 in fn_53a030 füllt +0x30 sonst nicht) und einer
+// Kennung ungleich 0 vom Texturregister.
+FrameBox make_frame_box(const assets::B2dDocument& doc, const assets::B2dBitmap& b, const TextureLookup& textures) {
     FrameBox box;
     box.id = b.id;
     box.rect =
@@ -63,17 +62,14 @@ FrameBox make_box(const assets::B2dDocument& doc, const assets::B2dBitmap& b, co
     return box;
 }
 
-// Boxen eines Rahmens in der Reihenfolge der Liste des Originals (umgekehrt zur Datei).
-std::vector<FrameBox> make_boxes(const assets::B2dDocument& doc, const assets::B2dFrame& frame,
-                                 const TextureLookup& textures) {
+std::vector<FrameBox> make_frame_boxes(const assets::B2dDocument& doc, const assets::B2dFrame& frame,
+                                       const TextureLookup& textures) {
     std::vector<FrameBox> boxes;
     boxes.reserve(frame.bitmaps.size());
-    for (auto it = frame.bitmaps.rbegin(); it != frame.bitmaps.rend(); ++it)
-        boxes.push_back(make_box(doc, *it, textures));
+    for (const assets::B2dBitmap& b : std::views::reverse(frame.bitmaps))
+        boxes.push_back(make_frame_box(doc, b, textures));
     return boxes;
 }
-
-}  // namespace
 
 FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, const FrameSpec& spec,
                              const TextureLookup& textures) {
@@ -94,9 +90,9 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
             h = std::max(h, static_cast<float>(pb.y + pb.h));
         }
     }
-    auto widget =
-        std::make_unique<FrameWidget>(RectF::xywh(spec.x, spec.y, w, h), make_boxes(doc, *frame, textures), fw, fh);
-    widget->frame_name = std::string(spec.frame);
+    auto widget = std::make_unique<FrameWidget>(RectF::xywh(spec.x, spec.y, w, h),
+                                                make_frame_boxes(doc, *frame, textures), fw, fh);
+    widget->set_frame_name(std::string(spec.frame));
     FrameWidget& fwidget = parent.add(std::move(widget));
     refs.root = &fwidget;
     refs.width = fw;
@@ -114,7 +110,7 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
         auto button = std::make_unique<Button>(RectF::xywh(static_cast<float>(pb.x), static_cast<float>(pb.y),
                                                            static_cast<float>(pb.w), static_cast<float>(pb.h)),
                                                id, ButtonMode::ClickOnRelease);
-        button->control_name = pb.control;
+        button->set_control_name(pb.control);
         // Zustandsbilder: 0x404e50 sucht den zweiten Namen in den Rahmen der Datei (list_4_find_by_name_539ed0) und
         // legt die Boxen 0x64, 0x65, 0x66 nach +0x60, +0x64, +0x68; 0x405230 schickt sie mit 0x844 als Zustand 4, 2,
         // 1, also Normal, Pressed, Hover (ui/button.h). Ohne Rahmen (auch " ") bleiben alle drei 0.
@@ -125,7 +121,7 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
             } kStates[] = {{100, ButtonState::Normal}, {101, ButtonState::Pressed}, {102, ButtonState::Hover}};
             for (const auto& s : kStates) {
                 if (const assets::B2dBitmap* b = states->find_id(s.box))
-                    button->set_image(s.state, button_image(make_box(doc, *b, textures)));
+                    button->set_image(s.state, button_image(make_frame_box(doc, *b, textures)));
             }
         }
         // Sichtbar angelegt. Das Original versteckt die Knöpfe nach dem Anlegen (0x403610 ruft

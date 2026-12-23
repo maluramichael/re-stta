@@ -259,7 +259,7 @@ namespace {
 class NoMovie final : public restta::ui::MovieOutput {
 public:
     bool start(std::string_view) override { return false; }
-    bool tick(float) override { return false; }
+    bool tick(double) override { return false; }
     void draw(restta::ui::Canvas&) const override {}
     void stop() override {}
     bool playing() const override { return false; }

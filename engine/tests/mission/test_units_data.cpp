@@ -146,7 +146,7 @@ void check_preset_team(const files::FileSystem& fs, const units::AttrTable& attr
     const units::PresetContext pctx{attr, *promote, loadout, catalog(), {}};
     MsvcRand rng(1);
     const std::tm now{};
-    auto preset = units::new_platoon_from_preset(0, pctx, rng, now);
+    auto preset = units::new_platoon_from_preset(0, {pctx, rng}, now);
     REQUIRE(preset.ok());
     CHECK_EQ(std::string(preset->current_level), std::string("C1M1A"));
     const units::PlatoonSoldiers preset_soldiers = units::soldiers_from_platoon(*preset, catalog());
@@ -162,7 +162,7 @@ void check_preset_team(const files::FileSystem& fs, const units::AttrTable& attr
     // Führer aller vier Trainingsvorlagen (best_slot_le6_4affd0) ist Platz 36 = kLieutenantSlot.
     for (int w = 0; w < units::kPresetCount; ++w) {
         MsvcRand r2(1);
-        auto p = units::new_platoon_from_preset(w, pctx, r2, now);
+        auto p = units::new_platoon_from_preset(w, {pctx, r2}, now);
         REQUIRE(p.ok());
         CHECK_EQ(units::preset_leader_slot(units::soldiers_from_platoon(*p, catalog())), kLieutenantSlot);
     }

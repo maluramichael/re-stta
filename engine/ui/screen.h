@@ -92,12 +92,19 @@ public:
     // Ein Tick: nur der oberste Bildschirm bekommt die Eingabe (ui().update(in)), dann tick aller offenen Bildschirme
     // von unten nach oben (die übrigen mit leerem InputFrame), dann Blende (game::fade_step), dann fällige
     // Schließungen.
-    virtual void update(const input::InputFrame& in, float tick_seconds) = 0;
+    virtual void update(const input::InputFrame& in, double tick_seconds) = 0;
     // Alle offenen Bildschirme von unten nach oben, danach die eigene Blende (falls game::fade_draws).
     virtual void draw(Canvas& canvas) const = 0;
     virtual Screen* top() const = 0;
     virtual bool empty() const = 0;
     virtual const game::FadeState& fade() const = 0;
+
+protected:
+    ScreenHost() = default;
+    ScreenHost(const ScreenHost&) = default;
+    ScreenHost& operator=(const ScreenHost&) = default;
+    ScreenHost(ScreenHost&&) = default;
+    ScreenHost& operator=(ScreenHost&&) = default;
 };
 
 // Ein Bildschirm: Widget-Baum (UiRoot) plus Lebenslauf. Abgeleitete Klassen legen ihre Widgets in on_open an.
@@ -106,11 +113,13 @@ public:
     // kind: Klasse des Originals (0x23 Hauptmenü, 0x31 Trainingsauswahl, 0x28 Kampagne ...), für Log und
     // on_child_closed. bounds: Fläche des Widget-Baums (Front End 640x480).
     explicit Screen(int kind, const RectF& bounds = RectF::xywh(0, 0, 640, 480)) : kind_(kind), ui_(bounds) {
-        ui_.on_event = [this](const WidgetEvent& e) { on_widget(e); };
+        ui_.set_on_event([this](const WidgetEvent& e) { on_widget(e); });
     }
     virtual ~Screen() = default;
     Screen(const Screen&) = delete;
     Screen& operator=(const Screen&) = delete;
+    Screen(Screen&&) = delete;
+    Screen& operator=(Screen&&) = delete;
 
     int kind() const { return kind_; }
     UiRoot& ui() { return ui_; }
@@ -132,7 +141,7 @@ public:
         (void)result;
     }
     virtual void on_widget(const WidgetEvent& e) { (void)e; }  // Meldungen des Widget-Baums (0x81f bis 0x8ac)
-    virtual void tick(const input::InputFrame& in, float tick_seconds) {  // (8) nach ui().update
+    virtual void tick(const input::InputFrame& in, double tick_seconds) {  // (8) nach ui().update
         (void)in;
         (void)tick_seconds;
     }

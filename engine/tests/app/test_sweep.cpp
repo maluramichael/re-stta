@@ -510,7 +510,7 @@ struct SweepBench {
             sc->runtime().add(app::MissionStage::E, [this, sc](const FrameTime&) {
                 app::MissionRuntime& rt = sc->runtime();
                 if (!sweep || rt.end_requested()) return;
-                if (sweep->tick(rt.units, rt.events, rt.status.outcome, {})) {
+                if (sweep->tick(rt.units(), rt.events(), rt.status().outcome, {})) {
                     restart_ticks.push_back(sc->world_ticks());
                     rt.request_end(mission::MissionOutcome::Restart);
                 }

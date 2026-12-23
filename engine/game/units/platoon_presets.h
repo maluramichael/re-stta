@@ -126,19 +126,26 @@ struct PlatoonTemplate {
 };
 
 // Die Soldaten einer Vorlage, Plätze und Reihenfolge der rand()-Aufrufe wie die Schleife in 0x4af160 bzw. 0x4af050
-// (zwei je belegtem Platz, Plätze aufsteigend). template_slot: Platz, dessen Name und Gesicht aus template_block kommen
+// (zwei je belegtem Platz, Plätze aufsteigend). leader.slot: Platz, dessen Name und Gesicht aus leader.block kommen
 // (nur 0x4af050, kTemplateLeaderSlot), sonst -1.
 // ABWEICHUNG: Namen über 63 Zeichen werden gekürzt (strncpy64_4aef50 schreibt dann kein Nullbyte).
-PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetContext& ctx, MsvcRand& rng,
-                                const PlatoonTemplate* template_block = nullptr, int template_slot = -1,
-                                Diagnostics* diag = nullptr);
+struct PresetRun {
+    const PresetContext& ctx;
+    MsvcRand& rng;
+    Diagnostics* diag = nullptr;
+};
+struct PresetLeader {
+    const PlatoonTemplate* block = nullptr;
+    int slot = -1;
+};
+PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetRun& run, const PresetLeader& leader = {});
 
 // Führer wie best_slot_le6_4affd0: der erste belegte Platz, dann jeder spätere mit höherem Rang (mit Vorzeichen), der
 // höchstens 6 ist. -1 ohne Soldaten.
 // ORIGINAL: Der erste belegte Platz gilt auch mit Rang über 6 (Test in test_platoon_presets.cpp).
 int preset_leader_slot(const PlatoonSoldiers& soldiers);
 
-// Neuer Zug wie platoon_new_preset_4af160(which) mit preset = which 0..3 (Index in platoon_presets()). rng: Zufall
+// Neuer Zug wie platoon_new_preset_4af160(which) mit preset = which 0..3 (Index in platoon_presets()). run.rng: Zufall
 // mit gesetzter Saat (das Original zieht aus dem CRT-rand des Spiels). now: Zeit der Kopfzeile l2 (Ortszeit, Sache des
 // Aufrufers); sie steht als ctime-Text in PlatoonFile::created, write_platoon(p, p.created) schreibt sie.
 // Error: preset außerhalb 0..3.
@@ -146,12 +153,11 @@ int preset_leader_slot(const PlatoonSoldiers& soldiers);
 // tut das, Tabelle 0x58bf4c enthält nur 0..3).
 // ABWEICHUNG: Ohne belegten Platz bleiben LtName und Profile auf den Vorgaben (Original: Nullzeiger, Absturz); Platz
 // ohne Soldaten bei den Zusatzwaffen wird übergangen (Original: Absturz in 0x4b1180).
-Result<game_data::PlatoonFile> new_platoon_from_preset(int preset, const PresetContext& ctx, MsvcRand& rng,
-                                                       const std::tm& now, Diagnostics* diag = nullptr);
+Result<game_data::PlatoonFile> new_platoon_from_preset(int preset, const PresetRun& run, const std::tm& now);
 
 // Neuer Kampagnenzug wie platoon_new_from_template_4af050(block) aus template_units(). Zufall und Zeit wie oben.
 // ABWEICHUNG: Texte des Blocks über 63 Zeichen werden gekürzt (Original: feste Puffer zu 0x40 Byte).
-game_data::PlatoonFile new_platoon_from_template(const PlatoonTemplate& block, const PresetContext& ctx, MsvcRand& rng,
-                                                 const std::tm& now, Diagnostics* diag = nullptr);
+game_data::PlatoonFile new_platoon_from_template(const PlatoonTemplate& block, const PresetRun& run,
+                                                 const std::tm& now);
 
 }  // namespace restta::game::units

@@ -61,7 +61,6 @@ constexpr Argb kMarker = 0xffe0e040;
 constexpr Argb kQuadBehindLine = 0xff2060e0;
 constexpr Argb kYellow = 0xffffff00;
 constexpr Argb kCyan = 0xff00ffff;
-constexpr Argb kWhite = 0xffffffff;
 constexpr Argb kMultiplier = 0xff80ffff;
 constexpr TextureId kHudTexture = 7;
 

@@ -38,6 +38,37 @@ bool in(TypeId t, std::initializer_list<int> list) {
     return false;
 }
 
+// Klasse 0xc8 (entry_c8_message_413930).
+AnimsRule anims_c8(TypeId t) {
+    if (in(t, {120, 121, 122, 123, 211, 212, 213})) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
+    if (t == 128) return AnimsRule{t, SexPart::None, kSuffixAnims};
+    if (t == 134) return AnimsRule{t, SexPart::None, kSuffixAnimsShort};
+    if (in(t, {135, 136, 137, 138})) return AnimsRule{t, SexPart::BySex, kSuffixAnimsShort};
+    return AnimsRule{122, SexPart::Male, kSuffixAnims};  // push 0x7a
+}
+
+// Klassen 0xc9 und 0xcd: Typen pair und pair + 1 nach Geschlecht, sonst pair mit "ma".
+AnimsRule anims_pair(TypeId t, int pair) {
+    if (t == pair || t == pair + 1) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
+    return AnimsRule{static_cast<TypeId>(pair), SexPart::Male, kSuffixAnims};
+}
+
+// Klassen 0xca, 0xcb, 0xcc: vier Typen ab first ohne Geschlecht, dann pair und pair + 1 nach Geschlecht, sonst pair
+// mit "ma".
+AnimsRule anims_four_and_pair(TypeId t, int first, int pair) {
+    if (t >= first && t <= first + 3) return AnimsRule{t, SexPart::None, kSuffixAnims};
+    return anims_pair(t, pair);
+}
+
+// Klasse 0xe5 (entry_e5_message_40a2b0).
+AnimsRule anims_e5(TypeId t) {
+    if (in(t, {110, 111, 112, 113, 139, 140, 141})) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
+    // ORIGINAL: auch der weibliche Typ 115 nimmt "ma" (die Installation hat nur tcivil3mamanims).
+    if (t == 114 || t == 115) return AnimsRule{t, SexPart::Male, kSuffixAnims};
+    if (t == 133 || t == 142) return AnimsRule{t, SexPart::None, kSuffixAnims};
+    return AnimsRule{110, SexPart::Male, kSuffixAnims};
+}
+
 }  // namespace
 
 std::string_view hardpoint_name(uint32_t bits) {
@@ -56,8 +87,7 @@ std::string unit_model_path(std::string_view model, std::string_view sex, std::s
     return p;
 }
 
-std::string weapon_model_path(std::string_view model, uint32_t bits, int32_t rank, std::string_view kind,
-                              std::string_view hand) {
+std::string weapon_model_path(std::string_view model, uint32_t bits, int32_t rank, WeaponModelPart part) {
     const std::string_view hp = hardpoint_name(bits);
     if (hp.empty()) return {};
     std::string p(kModelDir);
@@ -66,8 +96,8 @@ std::string weapon_model_path(std::string_view model, uint32_t bits, int32_t ran
     p += '_';
     p += model;
     p += std::to_string(static_cast<int64_t>(rank) + 1);  // "%d" von +0x18 + 1
-    p += kind;
-    p += hand;
+    p += part.kind;
+    p += part.hand;
     p += ".pow";
     return p;
 }
@@ -105,10 +135,10 @@ std::vector<std::string> setup_weapon_paths(const TypeEntry& unit, const TypeEnt
     std::vector<std::string> out;
     if (bits == 0) return out;
     if (bits == 8) {
-        out.push_back(weapon_model_path(weapon.model, 8, weapon_rank, kWeaponHires, kHandLeft));
-        out.push_back(weapon_model_path(weapon.model, 8, weapon_rank, kWeaponHires, kHandRight));
+        out.push_back(weapon_model_path(weapon.model, 8, weapon_rank, {kWeaponHires, kHandLeft}));
+        out.push_back(weapon_model_path(weapon.model, 8, weapon_rank, {kWeaponHires, kHandRight}));
     } else {
-        std::string p = weapon_model_path(weapon.model, bits, weapon_rank, kWeaponHires, kNoPart);
+        std::string p = weapon_model_path(weapon.model, bits, weapon_rank, {kWeaponHires, kNoPart});
         if (!p.empty()) out.push_back(std::move(p));
     }
     return out;
@@ -117,11 +147,11 @@ std::vector<std::string> setup_weapon_paths(const TypeEntry& unit, const TypeEnt
 std::string mission_weapon_path(const TypeEntry& holder, const TypeEntry& weapon, int32_t weapon_rank,
                                 WeaponHand hand) {
     // 0x42d7d0: Art 1 und 2 nehmen fest die Bits 8 mit "L" (0x563448) bzw. "R" (0x56344c).
-    if (hand == WeaponHand::Left) return weapon_model_path(weapon.model, 8, weapon_rank, kWeaponMission, kHandLeft);
-    if (hand == WeaponHand::Right) return weapon_model_path(weapon.model, 8, weapon_rank, kWeaponMission, kHandRight);
+    if (hand == WeaponHand::Left) return weapon_model_path(weapon.model, 8, weapon_rank, {kWeaponMission, kHandLeft});
+    if (hand == WeaponHand::Right) return weapon_model_path(weapon.model, 8, weapon_rank, {kWeaponMission, kHandRight});
     const uint32_t bits = common_mount_bits(holder, weapon);
     if (bits == 0) return {};
-    return weapon_model_path(weapon.model, bits, weapon_rank, kWeaponMission, kNoPart);
+    return weapon_model_path(weapon.model, bits, weapon_rank, {kWeaponMission, kNoPart});
 }
 
 std::optional<AnimsRule> anims_rule(TypeId t, int32_t class_id) {
@@ -130,37 +160,21 @@ std::optional<AnimsRule> anims_rule(TypeId t, int32_t class_id) {
     // Geschlecht und Endung; Fälle per Sprungtabelle nach dem Typ, außerhalb ein fester Ersatztyp mit "ma".
     switch (class_id) {
         case 0xc8:  // entry_c8_message_413930, Typ - 0x78 über Bytetabelle 0x416220 (Ziele 0x416208)
-            if (in(t, {120, 121, 122, 123, 211, 212, 213})) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            if (t == 128) return AnimsRule{t, SexPart::None, kSuffixAnims};
-            if (t == 134) return AnimsRule{t, SexPart::None, kSuffixAnimsShort};
-            if (in(t, {135, 136, 137, 138})) return AnimsRule{t, SexPart::BySex, kSuffixAnimsShort};
-            return AnimsRule{122, SexPart::Male, kSuffixAnims};  // push 0x7a
-        case 0xc9:                                               // entry_c9_message_416810, Bereich 0x7c..0x7d
-            if (t == 124 || t == 125) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            return AnimsRule{124, SexPart::Male, kSuffixAnims};
+            return anims_c8(t);
+        case 0xc9:  // entry_c9_message_416810, Bereich 0x7c..0x7d
+            return anims_pair(t, 124);
         case 0xca:  // entry_ca_message_410cf0, Typ - 0x62, Sprungtabelle 0x4134b8
-            if (t >= 98 && t <= 101) return AnimsRule{t, SexPart::None, kSuffixAnims};
-            if (t == 102 || t == 103) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            return AnimsRule{102, SexPart::Male, kSuffixAnims};
+            return anims_four_and_pair(t, 98, 102);
         case 0xcb:  // entry_cb_message_40e1c0, Typ - 0x5c, Sprungtabelle 0x4109a8
-            if (t >= 92 && t <= 95) return AnimsRule{t, SexPart::None, kSuffixAnims};
-            if (t == 96 || t == 97) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            return AnimsRule{96, SexPart::Male, kSuffixAnims};
+            return anims_four_and_pair(t, 92, 96);
         case 0xcc:  // entry_cc_message_41b920, Typ - 0x68, Sprungtabelle 0x41e29c
-            if (t >= 104 && t <= 107) return AnimsRule{t, SexPart::None, kSuffixAnims};
-            if (t == 108 || t == 109) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            return AnimsRule{108, SexPart::Male, kSuffixAnims};
+            return anims_four_and_pair(t, 104, 108);
         case 0xcd:  // entry_cd_message_418ed0, Bereich 0x7e..0x7f
-            if (t == 126 || t == 127) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            return AnimsRule{126, SexPart::Male, kSuffixAnims};
+            return anims_pair(t, 126);
         case 0xd5:  // entry_d5_message_40b930, ohne Fallunterscheidung
             return AnimsRule{t, SexPart::None, kSuffixEngineerAnims};
         case 0xe5:  // entry_e5_message_40a2b0, Typ - 0x6e über Bytetabelle 0x40b840 (Ziele 0x40b830)
-            if (in(t, {110, 111, 112, 113, 139, 140, 141})) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
-            // ORIGINAL: auch der weibliche Typ 115 nimmt "ma" (die Installation hat nur tcivil3mamanims).
-            if (t == 114 || t == 115) return AnimsRule{t, SexPart::Male, kSuffixAnims};
-            if (t == 133 || t == 142) return AnimsRule{t, SexPart::None, kSuffixAnims};
-            return AnimsRule{110, SexPart::Male, kSuffixAnims};
+            return anims_e5(t);
         default:
             return std::nullopt;
     }

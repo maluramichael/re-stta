@@ -30,8 +30,7 @@ public:
     void begin_frame();
 
     void quad(ui::TextureId texture, const ui::RectF& dst, const ui::RectF& uv, ui::Argb colour) override;
-    void quad_rotated(ui::TextureId texture, const ui::RectF& dst, const ui::RectF& uv, ui::Argb colour, float angle,
-                      float pivot_x, float pivot_y) override;
+    void quad_rotated(const ui::RotatedQuad& q) override;
     void push_clip(const ui::RectF& r) override;
     void pop_clip() override;
     void set_layer(int sort_key) override;

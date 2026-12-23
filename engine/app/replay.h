@@ -77,7 +77,7 @@ struct InputLog {
 
 // Error mit Zeilennummer bei jeder kaputten Zeile (nichts wird überlesen: eine halbe Eingabe ergäbe einen anderen
 // Einsatz). format_input_log schreibt jeden Eintrag; parse(format(x)) == x.
-Result<InputLog> parse_input_log(std::string_view text);
+Result<InputLog> parse_input_log(std::string_view source);
 std::string format_input_log(const InputLog& log);
 
 // Zustand, der ohne neue Eingabe im nächsten Takt gilt: ohne Kanten, Text, Rad, Rohbewegung und Fokusverlust.
@@ -100,9 +100,12 @@ public:
     // wiederholt wird), damit Skripte mit waitfor log auf einen Tick warten können.
     static constexpr uint64_t kTickLogInterval = 300;
 
-    ReplayControl(const CommandLine& cl, Links links);
+    ReplayControl(CommandLine cl, Links links);
     ReplayControl(const ReplayControl&) = delete;
     ReplayControl& operator=(const ReplayControl&) = delete;
+    ReplayControl(ReplayControl&&) = delete;
+    ReplayControl& operator=(ReplayControl&&) = delete;
+    ~ReplayControl() = default;
 
     // Startablauf (Startschritt CommandLine, vor der Wahl des Einsatzes): liest --replay. Error, wenn die Datei fehlt
     // oder kaputt ist (der Start scheitert dann mit Exit-Code 1). Ohne --replay Ok und nullptr. Meldet die
@@ -132,6 +135,10 @@ public:
 
 private:
     void finish_replay();
+    // Teile von filter: Takt der Wiederholung (mit Ende und Flächenwarnung) bzw. der Abtastung (mit Loslassen nach
+    // der Wiederholung).
+    input::InputFrameData replayed_frame(const InputLog& replay, const input::InputFrame& sampled);
+    input::InputFrameData live_frame(const input::InputFrame& sampled);
     void record(const input::InputFrameData& frame);
     bool write_log(const std::string& path, const InputLog& log) const;
     std::string resolve(std::string_view path) const;

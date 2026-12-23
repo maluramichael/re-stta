@@ -118,12 +118,18 @@ Soldier new_soldier(const SoldierTables& t, MsvcRand& rng);
 // übernehmen, wie name == NULL), Gesicht, Rang, Typ zuweisen, Werte neu mit Zufallsfaktor (zweites rand()), Stufe
 // zurücksetzen (Ränge 1..rank aus st_promote addieren), Vorgaben aus dem Katalog (0x4b04c0). Zieht genau zwei rand().
 // ABWEICHUNG: Namen über 63 Zeichen werden gekürzt (strncpy64_4aef50 schreibt bei 64 Zeichen kein Nullbyte).
-Soldier make_soldier(TypeId type, int rank, int face, std::string_view name, const SoldierTables& t, MsvcRand& rng);
+struct SoldierSpec {
+    TypeId type = kDefaultSoldierType;
+    int rank = 0;
+    int face = kDefaultFace;
+    std::string_view name;
+};
+Soldier make_soldier(const SoldierSpec& spec, const SoldierTables& t, MsvcRand& rng);
 
 // Geschlecht und Gesicht eines Zufallsrekruten (random_name_entry_add_4b0320): weiblich = rand() % 2
 // (rand_mod2_4b0230), Gesicht männlich rand() % 60 + 22, weiblich rand() % 22 + 84 (random_range_4b0250). Grundtyp 122
 // + weiblich. Danach zieht das Original zwei rand() für den Namen (random_name_4b0280, Namenstabellen der Exe, nicht
-// hier) und make_soldier(type, 0, face, name).
+// hier) und make_soldier({type, 0, face, name}).
 struct RecruitRoll {
     bool female = false;
     int face = kDefaultFace;
@@ -170,8 +176,12 @@ game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup&
 // Ein Platz wie die Schleife in fn_4afa00: nullopt (Platz "Unit%d=", 0x56d968) bei Flag 4 oder leerem Namen. Sonst
 // ändert es den Soldaten selbst, wie das Original (bleibt im Speicher): flags &= game_data::kSavedFlagsMask (0x21a);
 // auf den Plätzen 54..56 wird ein fehlender Grundtyp 116 + weiblich (table_592488_field4_of_84_4aeab0 + 0x74). Dann
-// to_saved. female: Gesicht weiblich laut Tabelle 0x592488 (Exe-Tabelle, später), gefragt nur in diesem Fall.
-std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female, const game_data::UnitTypeLookup& types,
+// to_saved. sex: Gesicht laut Tabelle 0x592488 (sex_of_face), gefragt nur in diesem Fall.
+struct SaveSlot {
+    int slot = 0;
+    Sex sex = Sex::Male;
+};
+std::optional<game_data::SavedUnit> save_slot(Soldier& s, SaveSlot at, const game_data::UnitTypeLookup& types,
                                               Diagnostics* diag = nullptr);
 
 // Die 57 Plätze des Zugs (+0x164, 0x39 Zeiger); leer = kein Soldat.
@@ -188,7 +198,11 @@ PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const gam
 // Alle Plätze über save_slot nach out.units (Schleife in fn_4afa00); die übrigen Felder von out bleiben. Ändert die
 // Soldaten wie das Original. face_female wird nur für die Plätze 54..56 ohne Grundtyp gefragt; leer gilt als
 // männlich. Die Texte der Diagnostics beginnen mit "Unit<n>: ".
-void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const game_data::UnitTypeLookup& types,
-                         const FaceIsFemale& face_female, Diagnostics* diag = nullptr);
+struct PlatoonWrite {
+    const game_data::UnitTypeLookup& types;
+    FaceIsFemale face_female;
+    Diagnostics* diag = nullptr;
+};
+void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const PlatoonWrite& w);
 
 }  // namespace restta::game::units

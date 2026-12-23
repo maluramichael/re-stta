@@ -26,7 +26,7 @@ public:
     }
 };
 
-const NoText kNoText{};
+const NoText no_text{};
 
 }  // namespace
 
@@ -38,7 +38,7 @@ EngineFrontEndHost::~EngineFrontEndHost() = default;
 const ui::TextRenderer& EngineFrontEndHost::text() const {
     if (links_.text)
         if (const ui::TextRenderer* t = links_.text()) return *t;
-    return kNoText;
+    return no_text;
 }
 
 std::span<const mission::LevelEntry> EngineFrontEndHost::levels() const {
@@ -206,7 +206,7 @@ bool valid_platoon_file_name(std::string_view name) {
     return name.find("..") == std::string_view::npos;
 }
 
-void EngineFrontEndHost::deliver_input(const input::InputFrame& in, float tick_seconds) {
+void EngineFrontEndHost::deliver_input(const input::InputFrame& in, double tick_seconds) {
     ++depth_;
     // Je Eintrag eine Kopie des Empfängers: meldet er währenddessen einen neuen an, darf der Vektor wachsen.
     const size_t n = inputs_.size();

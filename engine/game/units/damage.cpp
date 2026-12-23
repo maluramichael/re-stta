@@ -30,15 +30,14 @@ DamageSource DamageSource::from_attr(const AttrRecord& r, vec3 position) {
     return s;
 }
 
-bool compute_hit(const DamageSource& src, const DamageTarget& dst, float distance, const vec3* at, const vec3* dir,
-                 const vec3* normal, const WeaponMods& mods, float frame_seconds, const Invulnerability& invulnerable,
-                 DamageHit& out) {
+bool compute_hit(const DamageSource& src, const DamageTarget& dst, const HitParams& p, DamageHit& out) {
     out = DamageHit{};
     if (!(src.flags & kDamageSourceFlags)) return false;  // Logzeile 0x56bc90 mit dem Quelltyp
     if (dst.flags & kDamageSourceFlags) return false;
 
     // ORIGINAL: !(R > 0), NaN-Reichweite ergibt f = 1.
     float f = 1.0f;
+    float distance = p.distance;
     if (src.range > 0.0f) {
         if (distance > src.range) {
             out.range_clamped = true;  // Logzeile 0x56bc34
@@ -48,7 +47,7 @@ bool compute_hit(const DamageSource& src, const DamageTarget& dst, float distanc
     }
     out.falloff = f;
 
-    const float m = mods.lookup(src.type, dst.type);
+    const float m = p.mods.lookup(src.type, dst.type);
     out.d_health = m * src.health * f;
     out.d_armor = m * src.armor * f;
     if (!(src.flags & kFlagInstantDamage)) {
@@ -56,17 +55,17 @@ bool compute_hit(const DamageSource& src, const DamageTarget& dst, float distanc
             out.d_health = out.d_health / src.speed;
             out.d_armor = out.d_armor / src.speed;
         } else {
-            out.d_health = frame_seconds * out.d_health;
-            out.d_armor = frame_seconds * out.d_armor;
+            out.d_health = static_cast<float>(p.frame_seconds * out.d_health);
+            out.d_armor = static_cast<float>(p.frame_seconds * out.d_armor);
         }
     }
-    const bool safe =
-        (invulnerable.terrans && (dst.flags & kFlagTerran)) || (invulnerable.arachnids && (dst.flags & kFlagArachnid));
+    const bool safe = (p.invulnerable.terrans && (dst.flags & kFlagTerran)) ||
+                      (p.invulnerable.arachnids && (dst.flags & kFlagArachnid));
     out.apply = !safe;
 
-    out.at = at ? *at : dst.position;
-    out.dir = dir ? *dir : normalize_like_original(out.at - src.position);
-    out.normal = normal ? *normal : vec3{0, 0, 1};
+    out.at = p.at ? *p.at : dst.position;
+    out.dir = p.dir ? *p.dir : normalize_like_original(out.at - src.position);
+    out.normal = p.normal ? *p.normal : vec3{0, 0, 1};
     const float k = f * src.strength;
     out.push = {k * out.dir.x, k * out.dir.y, k * out.dir.z};
     out.mark400 = (src.flags & kFlagMark400) && (dst.flags & kFlagMark400);
@@ -140,12 +139,12 @@ bool low_health(const Vitals& v, bool uses_health) {
     return !(ratio >= kLowHealthRatio);
 }
 
-uint32_t low_health_step(bool& reported, const Vitals& v, TypeId type, float d_health, MsvcRand& rng) {
-    if (!reported && low_health(v, low_health_uses_health(type))) {
+uint32_t low_health_step(bool& reported, const HitReport& hit, MsvcRand& rng) {
+    if (!reported && low_health(hit.vitals, low_health_uses_health(hit.type))) {
         reported = true;
         return kNotifyLowHealth;
     }
-    if (!(d_health >= 0.0f)) {
+    if (!(hit.d_health >= 0.0f)) {
         if (rng.next() % 100 < kPainChancePercent) return kNotifyPain;
     }
     return 0;

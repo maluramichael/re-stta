@@ -56,7 +56,12 @@ struct OptionsValues {
 
 class FrontEndHost {
 public:
+    FrontEndHost() = default;
     virtual ~FrontEndHost() = default;
+    FrontEndHost(const FrontEndHost&) = delete;
+    FrontEndHost& operator=(const FrontEndHost&) = delete;
+    FrontEndHost(FrontEndHost&&) = delete;
+    FrontEndHost& operator=(FrontEndHost&&) = delete;
 
     // Dienste
     virtual const files::FileSystem& files() const = 0;
@@ -73,7 +78,7 @@ public:
     // Einhänger, solange der Task lebt (architektur.md 3: Einhänger beim Anlegen anmelden, beim Beenden abmelden).
     // Eingabe je Tick in Phase::Input mit dem InputFrame des Ticks und dessen Dauer; Zeichnen je Bild auf dem Canvas
     // der Oberfläche (logische Pixel 640x480). Rückgabe: Griff (> 0) für remove.
-    using InputFn = std::function<void(const input::InputFrame& in, float tick_seconds)>;
+    using InputFn = std::function<void(const input::InputFrame& in, double tick_seconds)>;
     using DrawFn = std::function<void(Canvas& canvas)>;
     virtual uint32_t add_input(InputFn fn) = 0;
     virtual uint32_t add_draw(DrawFn fn) = 0;

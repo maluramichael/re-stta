@@ -379,7 +379,7 @@ TEST("game: Fang mit den Werten der Installation") {
     const TypeCatalog catalog(type_table());
     MsvcRand rng(1);
     ProjectileSystem proj(attr.value(), mods.value());
-    WeaponSystem ws(catalog, attr.value(), mods.value(), rng, proj);
+    WeaponSystem ws({catalog, attr.value(), mods.value(), rng, proj});
     UnitList units;
     EventQueue events;
     const FrameTime time;

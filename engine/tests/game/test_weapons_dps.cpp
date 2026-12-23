@@ -23,8 +23,8 @@ DamageHit hit_of(const AttrTable& a, const WeaponMods& mods, TypeId source, Type
     dst.type = target;
     dst.flags = a[target].flags;
     DamageHit hit;
-    REQUIRE(compute_hit(DamageSource::from_attr(a[source], {}), dst, 0.0f, nullptr, nullptr, nullptr, mods,
-                        1.0f / 30.0f, {}, hit));
+    REQUIRE(compute_hit(DamageSource::from_attr(a[source], {}), dst,
+                        {0.0f, nullptr, nullptr, nullptr, mods, 1.0f / 30.0f, {}}, hit));
     return hit;
 }
 

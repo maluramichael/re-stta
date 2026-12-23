@@ -53,7 +53,7 @@ TEST("game: Schaden, Abfall auf 0.5 bei voller Reichweite wie fn_4a5280") {
         bool clamped;
     };
     for (const Case c : {Case{0, 1, false}, Case{5, 0.75f, false}, Case{10, 0.5f, false}, Case{25, 0.5f, true}}) {
-        REQUIRE(compute_hit(src, bug(), c.distance, nullptr, nullptr, nullptr, mods, 0.1f, {}, h));
+        REQUIRE(compute_hit(src, bug(), {c.distance, nullptr, nullptr, nullptr, mods, 0.1f, {}}, h));
         CHECK_EQ(h.falloff, c.falloff);
         CHECK_EQ(h.range_clamped, c.clamped);
         CHECK_EQ(h.d_health, -8.0f * c.falloff);  // Flag 0x100: nicht geteilt
@@ -61,7 +61,8 @@ TEST("game: Schaden, Abfall auf 0.5 bei voller Reichweite wie fn_4a5280") {
     }
     // ORIGINAL: !(R > 0): Reichweite 0, negativ oder NaN ergibt f = 1.
     for (const float r : {0.0f, -3.0f, kNaN}) {
-        REQUIRE(compute_hit(weapon(r, 0, kFlagInstantDamage), bug(), 50, nullptr, nullptr, nullptr, mods, 0.1f, {}, h));
+        REQUIRE(
+            compute_hit(weapon(r, 0, kFlagInstantDamage), bug(), {50, nullptr, nullptr, nullptr, mods, 0.1f, {}}, h));
         CHECK_EQ(h.falloff, 1.0f);
         CHECK(!h.range_clamped);
     }
@@ -70,13 +71,13 @@ TEST("game: Schaden, Abfall auf 0.5 bei voller Reichweite wie fn_4a5280") {
 TEST("game: Schaden, SPD als Teiler, sonst Dauerschaden mit Bildzeit") {
     const WeaponMods mods;
     DamageHit h;
-    REQUIRE(compute_hit(weapon(10, 2), bug(), 0, nullptr, nullptr, nullptr, mods, 0.5f, {}, h));
+    REQUIRE(compute_hit(weapon(10, 2), bug(), {0, nullptr, nullptr, nullptr, mods, 0.5f, {}}, h));
     CHECK_EQ(h.d_health, -4.0f);
     CHECK_EQ(h.d_armor, -2.0f);
-    REQUIRE(compute_hit(weapon(10, 0), bug(), 0, nullptr, nullptr, nullptr, mods, 0.25f, {}, h));
+    REQUIRE(compute_hit(weapon(10, 0), bug(), {0, nullptr, nullptr, nullptr, mods, 0.25f, {}}, h));
     CHECK_EQ(h.d_health, -2.0f);
     CHECK_EQ(h.d_armor, -1.0f);
-    REQUIRE(compute_hit(weapon(10, -1), bug(), 0, nullptr, nullptr, nullptr, mods, 0.25f, {}, h));
+    REQUIRE(compute_hit(weapon(10, -1), bug(), {0, nullptr, nullptr, nullptr, mods, 0.25f, {}}, h));
     CHECK_EQ(h.d_health, -2.0f);  // SPD <= 0 ist Dauerschaden
 }
 
@@ -86,11 +87,11 @@ TEST("game: Schaden, Faktor aus st_weaponmods, -1 ergibt 1") {
     mods.source_row[167] = 3;
     mods.target_col[15] = 7;
     DamageHit h;
-    REQUIRE(compute_hit(weapon(10, 0, kFlagInstantDamage), bug(), 0, nullptr, nullptr, nullptr, mods, 0, {}, h));
+    REQUIRE(compute_hit(weapon(10, 0, kFlagInstantDamage), bug(), {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));
     CHECK_EQ(h.d_health, -20.0f);
     CHECK_EQ(h.d_armor, -10.0f);
     mods.target_col[15] = -1;
-    REQUIRE(compute_hit(weapon(10, 0, kFlagInstantDamage), bug(), 0, nullptr, nullptr, nullptr, mods, 0, {}, h));
+    REQUIRE(compute_hit(weapon(10, 0, kFlagInstantDamage), bug(), {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));
     CHECK_EQ(h.d_health, -8.0f);
 }
 
@@ -99,22 +100,22 @@ TEST("game: Schaden, Quelle und Ziel, Unverwundbarkeit, Effektbits") {
     DamageHit h;
     DamageSource not_weapon = weapon();
     not_weapon.flags = kFlagPlayerItem;
-    CHECK(!compute_hit(not_weapon, bug(), 0, nullptr, nullptr, nullptr, mods, 0, {}, h));  // Logzeile 0x56bc90
+    CHECK(!compute_hit(not_weapon, bug(), {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));  // Logzeile 0x56bc90
     DamageSource projectile = weapon();
     projectile.flags = kFlagProjectile;
-    CHECK(compute_hit(projectile, bug(), 0, nullptr, nullptr, nullptr, mods, 0, {}, h));
-    CHECK(!compute_hit(weapon(), bug(kFlagProjectile), 0, nullptr, nullptr, nullptr, mods, 0, {}, h));
+    CHECK(compute_hit(projectile, bug(), {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));
+    CHECK(!compute_hit(weapon(), bug(kFlagProjectile), {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));
     // Unverwundbar: Treffer wird gemeldet, aber nicht angewandt.
-    REQUIRE(compute_hit(weapon(), bug(kFlagArachnid), 0, nullptr, nullptr, nullptr, mods, 0, {false, true}, h));
+    REQUIRE(compute_hit(weapon(), bug(kFlagArachnid), {0, nullptr, nullptr, nullptr, mods, 0, {false, true}}, h));
     CHECK(!h.apply);
-    REQUIRE(compute_hit(weapon(), bug(kFlagArachnid), 0, nullptr, nullptr, nullptr, mods, 0, {true, false}, h));
+    REQUIRE(compute_hit(weapon(), bug(kFlagArachnid), {0, nullptr, nullptr, nullptr, mods, 0, {true, false}}, h));
     CHECK(h.apply);
-    REQUIRE(compute_hit(weapon(), bug(kFlagTerran), 0, nullptr, nullptr, nullptr, mods, 0, {true, false}, h));
+    REQUIRE(compute_hit(weapon(), bug(kFlagTerran), {0, nullptr, nullptr, nullptr, mods, 0, {true, false}}, h));
     CHECK(!h.apply);
     // Nur gemeinsame Bits zählen.
     const uint32_t fx = kFlagFx800 | kFlagFx2000 | kFlagMark400;
-    REQUIRE(compute_hit(weapon(10, 2, fx), bug(kFlagArachnid | kFlagFx2000 | kFlagFx1000 | kFlagMark400), 0, nullptr,
-                        nullptr, nullptr, mods, 0, {}, h));
+    REQUIRE(compute_hit(weapon(10, 2, fx), bug(kFlagArachnid | kFlagFx2000 | kFlagFx1000 | kFlagMark400),
+                        {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));
     CHECK_EQ(h.fx_bits, static_cast<uint32_t>(kFlagFx2000));
     CHECK(h.mark400);
     CHECK_EQ(h.source_type, TypeId{167});
@@ -125,14 +126,14 @@ TEST("game: Schaden, Ort, Richtung, Normale und Rückstoß") {
     const WeaponMods mods;
     DamageHit h;
     // Vorgaben: Ort = Ziel, Richtung = normiert (Ziel - Quelle), Normale (0, 0, 1); Rückstoß = f * STR * Richtung.
-    REQUIRE(compute_hit(weapon(10, 2), bug(), 5, nullptr, nullptr, nullptr, mods, 0, {}, h));
+    REQUIRE(compute_hit(weapon(10, 2), bug(), {5, nullptr, nullptr, nullptr, mods, 0, {}}, h));
     CHECK(h.at == (vec3{4, 0, 0}));
     CHECK(h.dir == (vec3{1, 0, 0}));
     CHECK(h.normal == (vec3{0, 0, 1}));
     CHECK_NEAR(h.push.x, 0.75 * 3, 1e-6);
     // Angaben werden übernommen, die Richtung dann nicht normiert.
     const vec3 at{1, 2, 3}, dir{0, 2, 0}, n{1, 0, 0};
-    REQUIRE(compute_hit(weapon(10, 2), bug(), 0, &at, &dir, &n, mods, 0, {}, h));
+    REQUIRE(compute_hit(weapon(10, 2), bug(), {0, &at, &dir, &n, mods, 0, {}}, h));
     CHECK(h.at == at);
     CHECK(h.dir == dir);
     CHECK(h.normal == n);
@@ -140,7 +141,7 @@ TEST("game: Schaden, Ort, Richtung, Normale und Rückstoß") {
     // Ort gleich Quelle: Länge 0, Richtung bleibt (0, 0, 0) wie vec3_normalize_53ca50.
     DamageTarget same = bug();
     same.position = {0, 0, 0};
-    REQUIRE(compute_hit(weapon(10, 2), same, 0, nullptr, nullptr, nullptr, mods, 0, {}, h));
+    REQUIRE(compute_hit(weapon(10, 2), same, {0, nullptr, nullptr, nullptr, mods, 0, {}}, h));
     CHECK(h.dir == (vec3{0, 0, 0}));
     CHECK(h.push == (vec3{0, 0, 0}));
 }
@@ -209,23 +210,23 @@ TEST("game: Meldungen nach einem Treffer, einmal wenig Leben, 10 Prozent Schmerz
     MsvcRand rng(1);
     bool reported = false;
     // Erste Unterschreitung: 8 ohne Zufall.
-    CHECK_EQ(low_health_step(reported, Vitals{1, 0, 10, 0}, 98, -5, rng), kNotifyLowHealth);
+    CHECK_EQ(low_health_step(reported, {Vitals{1, 0, 10, 0}, 98, -5}, rng), kNotifyLowHealth);
     CHECK(reported);
     CHECK_EQ(rng.state(), 1u);
     // Danach Schmerz mit rand() % 100 < 10; ohne negativen Schaden kein rand().
-    CHECK_EQ(low_health_step(reported, Vitals{1, 0, 10, 0}, 98, 0, rng), 0u);
+    CHECK_EQ(low_health_step(reported, {Vitals{1, 0, 10, 0}, 98, 0}, rng), 0u);
     CHECK_EQ(rng.state(), 1u);
     MsvcRand ref(1);
     int pain = 0;
     for (int i = 0; i < 1000; ++i) {
         const bool want = ref.next() % 100 < 10;
-        const uint32_t got = low_health_step(reported, Vitals{1, 0, 10, 0}, 98, -1, rng);
+        const uint32_t got = low_health_step(reported, {Vitals{1, 0, 10, 0}, 98, -1}, rng);
         CHECK_EQ(got, want ? kNotifyPain : 0u);
         pain += got ? 1 : 0;
     }
     CHECK(pain > 50 && pain < 150);
     // NaN-Schaden zählt als negativ (!(d >= 0)).
     MsvcRand r2(1);
-    low_health_step(reported, Vitals{}, 98, kNaN, r2);
+    low_health_step(reported, {Vitals{}, 98, kNaN}, r2);
     CHECK(r2.state() != 1u);
 }

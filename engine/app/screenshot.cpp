@@ -5,7 +5,7 @@
 #include "core/files.h"
 #include "platform/platform.h"
 
-#include <cstdio>
+#include <fstream>
 
 namespace restta::app {
 
@@ -28,8 +28,8 @@ std::string shot_file_name(uint64_t frame) {
     return "restta_shot_" + std::to_string(static_cast<unsigned long long>(frame)) + ".png";
 }
 
-std::string write_shot(const std::string& dir, uint64_t frame, int w, int h, std::span<const uint8_t> rgb) {
-    const std::vector<uint8_t> png = assets::encode_png_rgb(w, h, rgb);
+std::string write_shot(const std::string& dir, uint64_t frame, const RgbView& image) {
+    const std::vector<uint8_t> png = assets::encode_png_rgb(image.width, image.height, image.rgb);
     if (png.empty()) return {};
     files::FileSystem fs(dir);
     const std::string name = shot_file_name(frame);
@@ -47,10 +47,12 @@ bool write_native_file(const std::string& native_path, std::span<const uint8_t> 
         if (platform::path_kind(dir) == platform::PathKind::None) platform::make_dir(dir);
     }
     const std::string tmp = native_path + ".tmp";
-    std::FILE* f = std::fopen(tmp.c_str(), "wb");
-    if (!f) return false;
-    const bool ok = bytes.empty() || std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
-    if (std::fclose(f) != 0 || !ok) {
+    std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+    if (!f.is_open()) return false;
+    if (!bytes.empty())
+        f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    f.close();  // wie fclose: schreibt den Puffer aus, ein Fehler setzt failbit
+    if (f.fail()) {
         platform::remove_file(tmp);
         return false;
     }
@@ -59,6 +61,19 @@ bool write_native_file(const std::string& native_path, std::span<const uint8_t> 
         return false;
     }
     return true;
+}
+
+std::optional<std::string> read_native_file(const std::string& native_path) {
+    files::Stream f(native_path);
+    if (!f.is_open()) return std::nullopt;
+    std::string text;
+    char buf[4096];
+    size_t n = 0;
+    do {
+        n = f.read(buf, sizeof buf);
+        text.append(buf, n);
+    } while (n == sizeof buf);
+    return text;
 }
 
 bool write_png_file(const std::string& native_path, int w, int h, std::span<const uint8_t> rgb) {

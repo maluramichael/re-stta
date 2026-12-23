@@ -126,7 +126,8 @@ TEST("game: unit_draw zeichnet sichtbare Einheiten, verbirgt und verwirft, lädt
     const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
     render::RecordingSceneSink sink;
     UnitDrawStats st;
-    drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0}, &st);
+    drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0});
+    st = drawer.last_stats();
     CHECK_EQ(st.units, 4u);
     CHECK_EQ(st.drawn, 2u);
     CHECK_EQ(st.hidden, 1u);
@@ -176,7 +177,8 @@ TEST("game: unit_draw fehlendes Modell wird einmal versucht, nicht gezeichnet") 
     const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
     render::RecordingSceneSink sink;
     UnitDrawStats st;
-    drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0}, &st);
+    drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0});
+    st = drawer.last_stats();
     CHECK_EQ(st.no_model, 1u);
     CHECK(sink.polygons.empty());
     // Neuer Pfad: neuer Versuch.
@@ -270,12 +272,14 @@ TEST("game: unit_draw Auswahlmarkierung nur für gewählte Einheiten") {
     const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
     render::RecordingSceneSink sink;
     UnitDrawStats st;
-    drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0}, &st);
+    drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0});
+    st = drawer.last_stats();
     CHECK_EQ(st.markers, 0u);
     CHECK_EQ(marker_polygons(sink), 0);
     CHECK(units.select(a));
     render::RecordingSceneSink sink2;
-    drawer.draw(units, sink2, view, DrawTime{1, 1.0f, 2, 0.0}, &st);
+    drawer.draw(units, sink2, view, DrawTime{1, 1.0f, 2, 0.0});
+    st = drawer.last_stats();
     CHECK_EQ(st.markers, 1u);
     CHECK_EQ(marker_polygons(sink2), kSelectionSegments);
     CHECK_EQ(st.polygons, static_cast<uint32_t>(2 + kSelectionSegments));
@@ -288,7 +292,8 @@ TEST("game: unit_draw Auswahlmarkierung nur für gewählte Einheiten") {
     }
     drawer.set_selection_markers(false);
     render::RecordingSceneSink sink3;
-    drawer.draw(units, sink3, view, DrawTime{1, 1.0f, 3, 0.0}, &st);
+    drawer.draw(units, sink3, view, DrawTime{1, 1.0f, 3, 0.0});
+    st = drawer.last_stats();
     CHECK_EQ(marker_polygons(sink3), 0);
 }
 
@@ -308,14 +313,15 @@ TEST("game: unit_draw Waffe am Anhängepunkt p") {
     const world::CameraView view = make_view({4, -20, 10}, {4, 1, 0});
     render::RecordingSceneSink sink;
     UnitDrawStats st;
-    drawer.draw(units, sink, view, DrawTime{99, 0.0f, 1, 0.0}, &st);
+    drawer.draw(units, sink, view, DrawTime{99, 0.0f, 1, 0.0});
+    st = drawer.last_stats();
     CHECK_EQ(st.weapons, 1u);
     REQUIRE(sink.polygons.size() == 2);
     // Erwartet: Ecke 0 der Waffe (Körper ohne Verschiebung unter H1) liegt auf dem Punkt p des Trägers.
     const std::optional<UnitDrawInfo> info = drawer.info(id);
     const gfx::LoadedModel* probe = sc.lib.get(sc.lib.find("probe"));
     REQUIRE(probe);
-    const anim::Pose pose = anim::sample_pose(probe->model, 0, info->animation_index, info->time, sc.lib.key_pools());
+    const anim::Pose pose = anim::sample_pose(probe->model, {0, info->animation_index, info->time}, sc.lib.key_pools());
     const vec3 p_world = transform_point(unit_model_to_world({4, 1, 0}, 0.0f) * pose.nodes[2], {0, 0, 0});
     CHECK(near3(world_of(view, sink.polygons[1]), p_world));
     // Gruppe der Namensliste nach der Waffe (Gewehr: 0).

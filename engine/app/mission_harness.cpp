@@ -301,11 +301,12 @@ std::string Fight::state_text() const {
     if (!scene_) return "einsatz: nein\n";
     const MissionRuntime& rt = scene_->runtime();
     std::string s = "einsatz: " + scene_->map_name() + (scene_->started() ? " läuft" : " lädt") + "\n";
-    s += "gewählt: " + std::to_string(rt.units.selected().size()) + "\n";
-    s += "ziel: " + std::to_string(rt.status.objective) + " (zeile " + std::to_string(rt.status.objective_line) + ")\n";
-    s += "dialog: " + (rt.status.dialogue.empty() ? std::string("-") : rt.status.dialogue) + "\n";
+    s += "gewählt: " + std::to_string(rt.units().selected().size()) + "\n";
+    s += "ziel: " + std::to_string(rt.status().objective) + " (zeile " + std::to_string(rt.status().objective_line) +
+         ")\n";
+    s += "dialog: " + (rt.status().dialogue.empty() ? std::string("-") : rt.status().dialogue) + "\n";
     s += std::string("ausgang: ") + mission_outcome_text(rt.outcome()) +
-         (rt.status.outcome_reason.empty() ? std::string() : " (" + rt.status.outcome_reason + ")") + "\n";
+         (rt.status().outcome_reason.empty() ? std::string() : " (" + rt.status().outcome_reason + ")") + "\n";
     s += "saat: " + std::to_string(rt.seed()) + "\n";
     s += std::string("eingabe_frei: ") + (host_.input_enabled() ? "ja" : "nein") + "\n";
     return s;
@@ -436,7 +437,7 @@ void Fight::collect(bool aborted) {
     // "kamera=führt": Eine Sequenz hält die Kamera (Zeilen von mission::SequencePlayer).
     if (const auto lines = debug::run_query(registry_, "sequences"))
         report_.sequence_running = debug::any_line_contains(*lines, "kamera=führt");
-    report_.sim_hash = mission::sim_hash(rt.units, rt.rng.state(), rt.events.next_seq() - 1);
+    report_.sim_hash = mission::sim_hash(rt.units(), rt.rng().state(), rt.events().next_seq() - 1);
 }
 
 // Abbau wie beim Ende des Programms: der Einsatz-Task zerstört seine Szene (und damit MissionSystems) selbst.

@@ -68,8 +68,13 @@ void DisplayControl::frame(bool mission_playing, const render::DisplayRect& imag
     platform::Window& window = *links_.window;
     const bool fullscreen = window.window_mode() != platform::WindowMode::Windowed;
     // Minimiert prüft das Fenster selbst (set_mouse_clip fängt dann nicht und meldet vorher FocusLost).
-    const bool wanted = arm_.update(effective_.mouse_capture, mission_playing, fullscreen, window.input().focused,
-                                    false, links_.background);
+    CaptureInputs in;
+    in.allowed = effective_.mouse_capture;
+    in.playing = mission_playing;
+    in.armed = fullscreen;
+    in.foreground = window.input().focused;
+    in.background = links_.background;
+    const bool wanted = arm_.update(in);
     int w = 0, h = 0;
     window.size(w, h);
     const auto rect = capture_rect(image, w, h);

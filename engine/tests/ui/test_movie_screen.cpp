@@ -30,7 +30,7 @@ public:
         running = start_result;
         return start_result;
     }
-    bool tick(float) override {
+    bool tick(double) override {
         ++ticks;
         if (!running) return false;
         if (ticks_until_end-- > 0) return true;
@@ -73,7 +73,7 @@ public:
         root->on_open();
         return *root;
     }
-    void update(const input::InputFrame& in, float tick_seconds) override {
+    void update(const input::InputFrame& in, double tick_seconds) override {
         if (root) root->tick(in, tick_seconds);
     }
     void draw(Canvas& canvas) const override {

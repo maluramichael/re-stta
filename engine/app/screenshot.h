@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -26,13 +27,22 @@ std::vector<uint8_t> capture_rgb(int w, int h, const PixelReader& read);
 // Dateiname des Fotos von Bild frame: "restta_shot_<frame>.png".
 std::string shot_file_name(uint64_t frame);
 
-// Schreibt rgb (w * h * 3 Byte) als PNG unter shot_file_name(frame) in den nativen Ordner dir. Rückgabe: nativer Pfad
-// der Datei, leer bei Fehler (falsche Größe, Ordner nicht beschreibbar).
-std::string write_shot(const std::string& dir, uint64_t frame, int w, int h, std::span<const uint8_t> rgb);
+// Bild als RGB-Bytes (width * height * 3, Zeile für Zeile von oben).
+struct RgbView {
+    int width = 0, height = 0;
+    std::span<const uint8_t> rgb;
+};
+
+// Schreibt image als PNG unter shot_file_name(frame) in den nativen Ordner dir. Rückgabe: nativer Pfad der Datei, leer
+// bei Fehler (falsche Größe, Ordner nicht beschreibbar).
+std::string write_shot(const std::string& dir, uint64_t frame, const RgbView& image);
 
 // Seit der Debug-Schnittstelle (3.12.): bytes an einen nativen Pfad schreiben, fehlende Ordner davor werden angelegt
 // (alle Ebenen). Geschrieben wird erst nach path.tmp und dann umbenannt, damit Leser nie eine halbe Datei sehen.
 bool write_native_file(const std::string& native_path, std::span<const uint8_t> bytes);
+// Ganze Datei an einem nativen Pfad (Skript der Debug-Schnittstelle, Aufzeichnung, --platoon); leer, wenn sie sich
+// nicht öffnen lässt.
+std::optional<std::string> read_native_file(const std::string& native_path);
 // PNG (RGB, w x h) an einen nativen Pfad (Befehl shot); false bei falscher Größe oder Schreibfehler.
 bool write_png_file(const std::string& native_path, int w, int h, std::span<const uint8_t> rgb);
 

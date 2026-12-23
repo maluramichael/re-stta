@@ -62,7 +62,7 @@ public:
     void on_widget(const ui::WidgetEvent& e) override {
         if (e.type == ui::UiEvent::Click) clicks.push_back(e.widget->id);
     }
-    void tick(const input::InputFrame& in, float tick_seconds) override {
+    void tick(const input::InputFrame& in, double tick_seconds) override {
         ++ticks;
         if (in.mouse().pressed != 0) ++presses_seen;
         CHECK_EQ(tick_seconds, kTick);

@@ -242,8 +242,7 @@ int TickRunner::run_due_ticks(double now) {
     settled_ = false;
     speed_changed_ = false;
     while (speed_ == 0 || owed_ > 0) {
-        if (max_ticks_ > 0 && ticks_ >= static_cast<uint64_t>(max_ticks_)) break;
-        if (speed_mode() && max_frames_ > 0 && frames_ >= static_cast<uint64_t>(max_frames_)) break;
+        if (limit_reached()) break;
         if (speed_ > 0) --owed_;
         ++started;
         if (!run_tick()) break;
@@ -251,17 +250,21 @@ int TickRunner::run_due_ticks(double now) {
         // Hat ein Einhänger die Uhr beruhigt (Laden mitten im Tick), gilt der neue Tick-Plan: kein Nachholen der
         // Ticks, die vor dem Laden fällig waren. Ein neuer Faktor gilt ab dem nächsten Durchlauf.
         if (settled_ || speed_changed_) break;
-        if (!speed_mode()) continue;
-        // Zeitscheibe: Nachrichten und Bild nicht verhungern lassen.
-        if (clock_) {
-            if (clock_() - now >= kSpeedSlice) break;
-        } else if (speed_ == 0 && started >= kUnclockedBatch) {
-            break;
-        }
+        if (speed_mode() && slice_over(now, started)) break;
     }
     // Ohne Speed-Modus bleibt nach einem Abbruch (Ende, Laden) nichts offen.
     if (!speed_mode()) owed_ = 0;
     return started;
+}
+
+bool TickRunner::limit_reached() const {
+    if (max_ticks_ > 0 && ticks_ >= static_cast<uint64_t>(max_ticks_)) return true;
+    return speed_mode() && max_frames_ > 0 && frames_ >= static_cast<uint64_t>(max_frames_);
+}
+
+bool TickRunner::slice_over(double now, int started) const {
+    if (clock_) return clock_() - now >= kSpeedSlice;
+    return speed_ == 0 && started >= kUnclockedBatch;
 }
 
 bool TickRunner::after_tick(double now) {

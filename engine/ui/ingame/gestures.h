@@ -30,6 +30,7 @@
 #include "input/input_frame.h"
 #include "mission/commands.h"
 #include "ui/canvas.h"
+#include "ui/ingame/hud_commands.h"
 
 #include <optional>
 #include <string>
@@ -38,11 +39,21 @@
 namespace restta::ui::ingame {
 
 class Hud;
+struct HudContext;
 
 // Weltabfragen unter dem Zeiger; umgesetzt von der Integration mit Kamera (world::CameraView) und Welt.
 class WorldPicker {
 public:
     virtual ~WorldPicker() = default;
+
+protected:
+    WorldPicker() = default;
+    WorldPicker(const WorldPicker&) = default;
+    WorldPicker& operator=(const WorldPicker&) = default;
+    WorldPicker(WorldPicker&&) = default;
+    WorldPicker& operator=(WorldPicker&&) = default;
+
+public:
     // Einheit unter dem Bildschirmpunkt (logische Pixel), kNoUnit ohne (pick_under_cursor_47fc30, Reichweite 1000).
     virtual game::units::UnitId unit_at(int x, int y) const = 0;
     // Fallen soldier of the platoon under the point: the target of the medevac.
@@ -68,7 +79,7 @@ public:
     void set_hud(Hud* hud) { hud_ = hud; }
 
     // Ein Tick (Phase Input, nach Hud::tick_input).
-    void tick(const input::InputFrame& in, game::units::UnitList& units, mission::CommandSink& commands,
+    void tick(const input::InputFrame& in, game::units::UnitList& list, mission::CommandSink& commands,
               game::EventQueue& events);
     // Ziehen abbrechen (Fokusverlust, neuer Einsatz).
     void reset();
@@ -83,17 +94,33 @@ public:
     const std::string& last() const { return last_; }
 
 private:
+    // Punkt eines Klicks mit der Einheit darunter (kNoUnit und nullptr ohne).
+    struct ClickTarget {
+        int x = 0, y = 0;
+        game::units::UnitId id = game::units::kNoUnit;
+        const game::units::Unit* unit = nullptr;
+    };
+    // Text für last() bei Angriff und Bewegung.
+    struct ClickWords {
+        const char* attack;
+        const char* move;
+    };
     // Logische Pixel je HUD-Punkt, 1 ohne HUD.
     float scale() const;
     // Fläche zwischen Start und Zeiger in HUD-Punkten.
     float drag_area() const;
-    void left_click(int x, int y, bool add, game::units::UnitList& units, mission::CommandSink& commands,
-                    game::EventQueue& events);
-    void right_click(int x, int y, game::units::UnitList& units, mission::CommandSink& commands,
-                     game::EventQueue& events);
-    void box_select(const RectF& r, bool add, game::units::UnitList& units, game::EventQueue& events);
-    void command(const mission::Command& cmd, game::units::UnitList& units, mission::CommandSink& commands,
-                 game::EventQueue& events, const char* how);
+    bool over_hud(int x, int y) const;
+    void left_button(const input::MouseFrame& m, bool add, HudContext& ctx);
+    void right_button(const input::MouseFrame& m, HudContext& ctx);
+    void left_click(int x, int y, bool add, HudContext& ctx);
+    void right_click(int x, int y, HudContext& ctx);
+    // Befehl des HUD-Zeigermodus für den Klick, leer, wenn das Ziel nicht passt.
+    std::optional<mission::Command> pending_command(PendingCommand pending, const ClickTarget& t) const;
+    void special_click(const ClickTarget& t, HudContext& ctx);
+    // Angriff auf einen Gegner unter dem Zeiger, sonst Bewegung zum Bodenpunkt (rect_click_apply_47f4d0).
+    void attack_or_move(const ClickTarget& t, HudContext& ctx, const ClickWords& words);
+    void box_select(const RectF& r, bool add, game::units::UnitList& list, game::EventQueue& events);
+    void command(const mission::Command& cmd, HudContext& ctx, const char* how);
 
     WorldPicker& picker_;
     Hud* hud_ = nullptr;

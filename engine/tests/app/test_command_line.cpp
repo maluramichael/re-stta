@@ -256,10 +256,9 @@ void check_logical_to_window(const restta::render::Display& d, int x) {
     cl.clicks.push_back({x, 318, 1});
     const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
     REQUIRE(e.size() == 2);
-    int wx = -1, wy = -1;
-    restta::app::logical_to_window(d, x, 318, wx, wy);
-    CHECK_EQ(wx, e[0].x);
-    CHECK_EQ(wy, e[0].y);
+    const restta::input::Point w = restta::app::logical_to_window(d, x, 318);
+    CHECK_EQ(w.x, e[0].x);
+    CHECK_EQ(w.y, e[0].y);
 }
 
 }  // namespace
@@ -382,7 +381,7 @@ TEST("app: Bildschirmfoto als PNG (--shot)") {
 
     CHECK_EQ(restta::app::shot_file_name(60), std::string("restta_shot_60.png"));
     const std::string dir = test::temp_dir("app_shot");
-    const std::string path = restta::app::write_shot(dir, 60, 4, 3, rgb);
+    const std::string path = restta::app::write_shot(dir, 60, restta::app::RgbView{4, 3, rgb});
     REQUIRE(!path.empty());
     const restta::files::FileSystem fs(dir);
     const auto png = fs.read_all("restta_shot_60.png");
@@ -396,7 +395,7 @@ TEST("app: Bildschirmfoto als PNG (--shot)") {
     CHECK_EQ((*png)[24], uint8_t{8});
     CHECK_EQ((*png)[25], uint8_t{2});
     // Falsche Größe: nichts geschrieben.
-    CHECK(restta::app::write_shot(dir, 61, 5, 3, rgb).empty());
+    CHECK(restta::app::write_shot(dir, 61, restta::app::RgbView{5, 3, rgb}).empty());
     CHECK(!fs.exists("restta_shot_61.png"));
 }
 

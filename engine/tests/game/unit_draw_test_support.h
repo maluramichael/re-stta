@@ -161,9 +161,8 @@ inline render::RecordingSceneSink draw_once(UnitDrawer& drawer, const UnitList& 
 inline UnitDrawStats draw_stats(UnitDrawer& drawer, const UnitList& units, const world::CameraView& view,
                                 uint64_t tick) {
     render::RecordingSceneSink sink;
-    UnitDrawStats st;
-    drawer.draw(units, sink, view, DrawTime{tick, 1.0f, tick, 0.0}, &st);
-    return st;
+    drawer.draw(units, sink, view, DrawTime{tick, 1.0f, tick, 0.0});
+    return drawer.last_stats();
 }
 
 constexpr TypeId kTypeMi0 = 122;         // ST_UNIT_TYPE_TERRAN_MI_0

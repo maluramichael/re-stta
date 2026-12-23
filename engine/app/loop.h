@@ -70,6 +70,10 @@ public:
     MainLoop(platform::Window& window, TaskKernel& kernel, FrameTimers& frame_timers, MsTimers& ms_timers,
              FrameClock& clock);
     ~MainLoop();
+    MainLoop(const MainLoop&) = delete;
+    MainLoop& operator=(const MainLoop&) = delete;
+    MainLoop(MainLoop&&) = delete;
+    MainLoop& operator=(MainLoop&&) = delete;
 
     // Mehrere Einhänger je Phase erlaubt, Aufruf in Reihenfolge des Einhängens. Rückgabe: Griff (> 0) zum Abmelden;
     // Front-End- und Einsatz-Task melden ihre Einhänger beim Beenden ab (architektur.md Abschnitt 3).

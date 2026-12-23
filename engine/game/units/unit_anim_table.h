@@ -43,6 +43,7 @@
 
 #include "core/math.h"
 #include "game/anim/animation.h"
+#include "game/units/map_light.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
 #include "game/units/unit_types.h"
@@ -140,7 +141,13 @@ using HasAnimationFn = std::function<bool(std::string_view name)>;
 
 // Soldat: Regel nach 0x4213a0 mit Ersatz nach 0x423010. speed_mps ist die Geschwindigkeit in m/s (Unit::velocity).
 // has: Animationen des Modells für den Ersatz; leer nimmt den Namen ohne Prüfung.
-AnimChoice soldier_anim(UnitAnim anim, Behaviour behaviour, int group, float speed_mps, const HasAnimationFn& has = {});
+struct SoldierAnimQuery {
+    UnitAnim anim = UnitAnim::Idle;
+    Behaviour behaviour = Behaviour::Normal;
+    int group = 0;  // Gruppe der Namensliste (soldier_anim_group)
+    float speed_mps = 0.0f;
+};
+AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has = {});
 // Bug: Regel nach Namen in der Liste der Klasse (siehe Kopf); speed_mps wie oben.
 AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps);
 // Fahrzeuge, Kulisse, Objekte.
@@ -279,29 +286,5 @@ ModelRef figure_model(TypeId type);
 // "TMedicMaMWounded", 0x7b "TCapFeMWounded"; Maßstab SIZE (+0xa4). Die Laufzeiteinheit kennt den Zustand "verwundet"
 // noch nicht (Wunsch an game/units/unit.h); gezeichnet wird das Modell darum nicht.
 ModelRef wounded_model(TypeId type);
-
-// Licht der Karte (object_sample_rgb_4970c0)
-// Versatz der Farbe je Level: Leveltabelle 0x596478 + i · 0xc8, Felder +0x28, +0x2c, +0x30 (float, Skala 0..255),
-// beim Start nach 0x5b7f28 kopiert; object_sample_rgb_4970c0 und obj_fade_497250 addieren ihn zur Bodenfarbe.
-struct LevelLight {
-    std::string_view level;  // +0x04
-    vec3 offset;
-};
-inline constexpr uint32_t kLevelTableAddress = 0x596478;
-inline constexpr uint32_t kLevelEntryBytes = 0xc8;
-inline constexpr uint32_t kLevelLightOffset = 0x28;
-std::span<const LevelLight> level_lights();             // 25 Einträge in Reihenfolge der Leveltabelle
-const LevelLight* level_light(std::string_view level);  // ohne Groß-/Kleinschreibung, nullptr ohne
-
-// Farbe am Ort aus Bodenfarbe und Versatz wie object_sample_rgb_4970c0: je Kanal (Bodenfarbe + Versatz), unter 0
-// (und NaN) 0, ab 255 255.0.
-vec3 map_light_sample(uint32_t ground_argb, vec3 offset);
-// Ziel der Angleichung je Tick wie color_approach_544dd0 mit Farbe: map_light_sample, dann (c - 120) · 0.627451 + 120
-// (0x55c51c, 0x55ca18).
-vec3 map_light_target(uint32_t ground_argb, vec3 offset);
-// Ein Schritt der Angleichung: jeder Kanal höchstens um step, bezogen auf den größten Unterschied (Richtung bleibt);
-// ist der größte Unterschied höchstens step, gleich das Ziel (color_approach_544dd0; Zusammenfassung des Nachbaus).
-vec3 map_light_approach(vec3 current, vec3 target, float step);
-inline constexpr float kMapLightStep = 10.0f;  // obj_fade_497250
 
 }  // namespace restta::game::units

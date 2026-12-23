@@ -176,7 +176,7 @@ void Button::tick(UiRoot& root, const input::InputFrame& in) {
 void Button::draw(Canvas& canvas, const RectF& screen) const {
     // 0x833 (0x40668c). Unsichtbar (Bit 0) zeichnet UiRoot gar nicht erst.
     const std::optional<ButtonImage>* img = &images_[slot(ButtonState::Normal)];
-    Argb colour = tint;
+    Argb colour = tint_;
     switch (state_) {
         case ButtonState::Normal:
             break;
@@ -184,14 +184,14 @@ void Button::draw(Canvas& canvas, const RectF& screen) const {
             if (images_[slot(ButtonState::Pressed)]) {
                 img = &images_[slot(ButtonState::Pressed)];
             } else {
-                colour = pressed_fallback;
+                colour = pressed_fallback_;
             }
             break;
         case ButtonState::Hover:
             if (images_[slot(ButtonState::Hover)]) {
                 img = &images_[slot(ButtonState::Hover)];
             } else {
-                colour = hover_fallback;
+                colour = hover_fallback_;
             }
             break;
     }

@@ -102,7 +102,7 @@ GameOverText game_over_text(const GameOverView& view, const LocaleLines& locale)
 }
 
 MissionMenu::MissionMenu() {
-    ui_.on_event = [this](const WidgetEvent& e) {
+    ui_.set_on_event([this](const WidgetEvent& e) {
         const int id = e.widget ? e.widget->id : -1;
         if (id < 0) return;
         if (e.type == UiEvent::Click)
@@ -111,7 +111,7 @@ MissionMenu::MissionMenu() {
             tooltip_ = locale_ ? locale_(menu_tooltip_line(id)) : std::string();
         else if (e.type == UiEvent::HoverEnd)
             tooltip_.clear();
-    };
+    });
 }
 
 Status MissionMenu::load(const files::FileSystem& fs, const TextureLookup& textures, Diagnostics* diag) {

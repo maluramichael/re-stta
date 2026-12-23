@@ -23,36 +23,6 @@ constexpr float kHalfPi = 1.57079632679489661923f;
 constexpr float kLodFovScale = 2.7474775f;
 constexpr float kLodThresholds[6] = {800.0f, 3600.0f, 14200.0f, 87600.0f, 150000.0f, 220000.0f};
 
-// Licht der Welt je Level: Leveltabelle 0x596478 + i · 0xc8, +0x34 Grundfarbe, +0x40 Sonnenfarbe, +0x4c Lage der
-// Sonne (Datentest gegen die Exe).
-constexpr LevelSceneLight kSceneLights[] = {
-    {"C1M1A", {109.0f, 111.0f, 101.0f}, {70.0f, 70.0f, 90.0f}, {24610.0977f, 39094.2656f, 16150.8252f}},
-    {"C1M1D", {109.0f, 111.0f, 101.0f}, {70.0f, 70.0f, 90.0f}, {24610.0977f, 39094.2656f, 16150.8252f}},
-    {"C1M1B", {109.0f, 111.0f, 101.0f}, {100.0f, 80.0f, 100.0f}, {24610.0977f, 39094.2656f, 16150.8252f}},
-    {"C1M1C", {109.0f, 111.0f, 101.0f}, {70.0f, 70.0f, 90.0f}, {42460.5469f, 14025.8926f, 17368.2012f}},
-    {"C1M2", {75.0f, 100.0f, 109.0f}, {50.0f, 50.0f, 90.0f}, {33290.9805f, 29494.0312f, 16651.2168f}},
-    {"C1M3", {75.0f, 100.0f, 109.0f}, {50.0f, 50.0f, 90.0f}, {31016.3262f, 30230.8906f, 17348.709f}},
-    {"C1M4", {131.0f, 148.0f, 134.0f}, {140.0f, 140.0f, 100.0f}, {32276.2305f, 26878.3125f, 18586.5f}},
-    {"C1M5", {158.0f, 173.0f, 125.0f}, {150.0f, 150.0f, 150.0f}, {36690.6367f, -24315.0742f, 16484.9941f}},
-    {"C1M6", {164.0f, 171.0f, 160.0f}, {180.0f, 180.0f, 100.0f}, {32153.9707f, -27680.1992f, 18373.9297f}},
-    {"C1M7", {118.0f, 120.0f, 76.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
-    {"C2M1", {172.0f, 172.0f, 195.0f}, {100.0f, 100.0f, 150.0f}, {26510.2871f, -36354.8242f, 15637.5615f}},
-    {"C2M2", {150.0f, 127.0f, 125.0f}, {120.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
-    {"C2M3", {45.0f, 45.0f, 50.0f}, {80.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
-    {"C2M4", {182.0f, 178.0f, 166.0f}, {80.0f, 80.0f, 80.0f}, {35322.3633f, -26190.0938f, 17336.498f}},
-    {"C2M5", {160.0f, 175.0f, 176.0f}, {80.0f, 60.0f, 80.0f}, {35712.418f, -27745.4824f, 14662.207f}},
-    {"C2M6", {132.0f, 97.0f, 68.0f}, {80.0f, 70.0f, 60.0f}, {32391.166f, 30698.7363f, 16277.915f}},
-    {"C2M7", {144.0f, 142.0f, 146.0f}, {60.0f, 60.0f, 60.0f}, {32326.7812f, -26444.8672f, 18941.3906f}},
-    {"C3M1", {52.0f, 69.0f, 46.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
-    {"C3M2", {162.0f, 161.0f, 184.0f}, {0.0f, 0.0f, 0.0f}, {30449.0586f, 32211.7695f, 16176.4385f}},
-    {"C3M3", {150.0f, 136.0f, 102.0f}, {100.0f, 100.0f, 90.0f}, {34106.1484f, -24974.332f, 17654.1113f}},
-    {"C3M4", {150.0f, 107.0f, 67.0f}, {80.0f, 80.0f, 80.0f}, {32148.3965f, -29735.7734f, 16305.4004f}},
-    {"C3M5", {200.0f, 185.0f, 202.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
-    {"C3M6", {186.0f, 153.0f, 106.0f}, {80.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
-    {"C3M7", {78.0f, 57.0f, 39.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
-    {"ENDGAME", {217.0f, 153.0f, 106.0f}, {80.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
-};
-
 constexpr TypeId kRockType = 0x33;  // ST_UNIT_TYPE_PE_ROCK (Trümmer der Sequenz C1M7 SS5)
 
 bool equal_nocase(std::string_view a, std::string_view b) {
@@ -91,16 +61,6 @@ void count_type(std::vector<UnitTypeCount>& list, TypeId type, std::optional<NoM
 }  // namespace
 
 // freie Funktionen
-
-std::span<const LevelSceneLight> level_scene_lights() {
-    return kSceneLights;
-}
-
-const LevelSceneLight* level_scene_light(std::string_view level) {
-    for (const LevelSceneLight& l : kSceneLights)
-        if (equal_nocase(l.level, level)) return &l;
-    return nullptr;
-}
 
 mat4 unit_model_to_world(vec3 position, float yaw) {
     return mat4::translate(position) * mat4::rotate_z(yaw + kHalfPi);
@@ -207,7 +167,8 @@ UnitDrawer::Entry* UnitDrawer::entry(UnitId id) {
 }
 
 const UnitDrawer::Entry* UnitDrawer::entry(UnitId id) const {
-    return const_cast<UnitDrawer*>(this)->entry(id);
+    if (id == kNoUnit || id > entries_.size()) return nullptr;
+    return entries_[id - 1].get();
 }
 
 const TypeEntry* UnitDrawer::type_entry(TypeId t) const {
@@ -271,17 +232,27 @@ float UnitDrawer::model_scale(const Unit& u) const {
                 if (equal_nocase(m.path, u.model)) return rock->scale;
     }
     if (u.model.empty()) {
-        if (u.type == kBugholeType) {
-            const std::optional<BugholeDraw> d = bughole_draw(u);
-            return d ? bughole_model(d->shape).scale : 1.0f;
-        }
-        if (const StructureModel* s = structure_model(u.type)) {
-            if (!s->scale_by_size) return s->scale;
-            const AttrRecord* rec = attrs_ ? attrs_->find(u.type) : nullptr;
-            const float size = rec && rec->stats.size > 0.0f ? rec->stats.size : 1.0f;
-            return size * s->scale;
-        }
+        if (const std::optional<float> s = modelless_scale(u)) return *s;
     }
+    return attr_scale(u);
+}
+
+// Wanzenlöcher und Strukturen nach ihrer Tabelle; leer für die übrigen Typen.
+std::optional<float> UnitDrawer::modelless_scale(const Unit& u) const {
+    if (u.type == kBugholeType) {
+        const std::optional<BugholeDraw> d = bughole_draw(u);
+        return d ? bughole_model(d->shape).scale : 1.0f;
+    }
+    const StructureModel* s = structure_model(u.type);
+    if (!s) return std::nullopt;
+    if (!s->scale_by_size) return s->scale;
+    const AttrRecord* rec = attrs_ ? attrs_->find(u.type) : nullptr;
+    const float size = rec && rec->stats.size > 0.0f ? rec->stats.size : 1.0f;
+    return size * s->scale;
+}
+
+// SIZE der Attributzeile, bei Bugs mal dem Maßstab der Klasse; 1 ohne Attribute.
+float UnitDrawer::attr_scale(const Unit& u) const {
     if (!attrs_) return 1.0f;
     const AttrRecord* rec = attrs_->find(u.type);
     if (!rec || !(rec->stats.size > 0.0f)) return 1.0f;
@@ -412,7 +383,7 @@ void UnitDrawer::build_weapons(Entry& e, const Unit& u, Diagnostics* diag) {
     }
 }
 
-void UnitDrawer::sample_colour(Entry& e, const Unit& u, bool approach) {
+void UnitDrawer::sample_colour(Entry& e, const Unit& u, ColourMode mode) {
     if (!map_light_.ground) return;
     // Objekte tastet das Original nicht ab: Farbe der Welt (Kopf "Seit Welle 10"), ohne Tabelle die feste.
     e.world_colour = u.kind == UnitKind::Object && map_light_.scene;
@@ -439,12 +410,36 @@ void UnitDrawer::sample_colour(Entry& e, const Unit& u, bool approach) {
         e.lit = true;
         return;
     }
-    if (!approach || !e.lit) {
+    if (mode != ColourMode::Approach || !e.lit) {
         e.colour = map_light_sample(*ground, map_light_.offset);
     } else {
         e.colour = map_light_approach(e.colour, map_light_target(*ground, map_light_.offset), kMapLightStep);
     }
     e.lit = true;
+}
+
+void UnitDrawer::refresh(Entry& e, const Unit& u, Diagnostics* diag) {
+    e.label = u.label;
+    e.type = u.type;
+    e.cls = anim_class(u.kind);
+    e.bug = nullptr;
+    if (e.cls == AnimClass::Bug) {
+        if (const TypeEntry* t = type_entry(u.type)) e.bug = bug_anim_table(t->class_id);
+    }
+    // Modell neu, wenn sich der Pfad geändert hat oder der Eintrag der Bibliothek nicht mehr gilt.
+    const std::string path = model_path(u);
+    if (path != e.path || (e.model != gfx::kNoModel && models_.get(e.model) != e.loaded) ||
+        (!e.loaded && !path.empty() && !e.load_failed)) {
+        load_model(e, u, diag);
+        e.lit = false;
+    }
+    e.reason = e.path.empty() ? no_model_reason(u) : std::nullopt;
+    if (e.rule == StructureAnims::Bughole && !e.chosen) e.bughole = bughole_draw(u);
+    if (!e.weapons_built || e.weapon_type != u.weapons[0].type) {
+        build_weapons(e, u, diag);
+        e.chosen = false;  // Gruppe der Namensliste kann sich geändert haben (0x422f10)
+    }
+    if (!e.lit) sample_colour(e, u, ColourMode::Sample);
 }
 
 void UnitDrawer::prepare(const UnitList& units, Diagnostics* diag) {
@@ -453,7 +448,7 @@ void UnitDrawer::prepare(const UnitList& units, Diagnostics* diag) {
         if (u.id == kNoUnit) return;
         if (u.id > entries_.size()) {
             entries_.resize(u.id);
-            seen.resize(u.id, false);
+            seen.resize(u.id);  // neue Plätze false
         }
         seen[u.id - 1] = true;
         std::unique_ptr<Entry>& slot = entries_[u.id - 1];
@@ -461,28 +456,7 @@ void UnitDrawer::prepare(const UnitList& units, Diagnostics* diag) {
             slot = std::make_unique<Entry>();
             slot->id = u.id;
         }
-        Entry& e = *slot;
-        e.label = u.label;
-        e.type = u.type;
-        e.cls = anim_class(u.kind);
-        e.bug = nullptr;
-        if (e.cls == AnimClass::Bug) {
-            if (const TypeEntry* t = type_entry(u.type)) e.bug = bug_anim_table(t->class_id);
-        }
-        // Modell neu, wenn sich der Pfad geändert hat oder der Eintrag der Bibliothek nicht mehr gilt.
-        const std::string path = model_path(u);
-        if (path != e.path || (e.model != gfx::kNoModel && models_.get(e.model) != e.loaded) ||
-            (!e.loaded && !path.empty() && !e.load_failed)) {
-            load_model(e, u, diag);
-            e.lit = false;
-        }
-        e.reason = e.path.empty() ? no_model_reason(u) : std::nullopt;
-        if (e.rule == StructureAnims::Bughole && !e.chosen) e.bughole = bughole_draw(u);
-        if (!e.weapons_built || e.weapon_type != u.weapons[0].type) {
-            build_weapons(e, u, diag);
-            e.chosen = false;  // Gruppe der Namensliste kann sich geändert haben (0x422f10)
-        }
-        if (!e.lit) sample_colour(e, u, false);
+        refresh(*slot, u, diag);
     });
     // Abgleich: entfernte Einheiten geben ihren Spieler frei.
     for (size_t i = 0; i < entries_.size(); ++i)
@@ -507,31 +481,29 @@ size_t UnitDrawer::players() const {
     return n;
 }
 
-void UnitDrawer::choose(Entry& e, const Unit& u, uint64_t tick) {
+AnimChoice UnitDrawer::anim_choice(const Entry& e, const Unit& u) {
     const float speed = length(u.velocity);
     const assets::PdoModel& model = e.loaded->model;
-    AnimChoice c;
-    if (e.rule == StructureAnims::Bughole) {
-        c = bughole_anim(e.bughole ? e.bughole->phase : BugholePhase::Closed);
-    } else if (e.rule != StructureAnims::None) {
-        c = structure_anim(e.rule, u.anim, u.anim_since_tick > 0, e.damaged);
-    } else {
-        switch (e.cls) {
-            case AnimClass::Soldier:
-                c = soldier_anim(u.anim, u.behaviour, e.group, speed, [&model](std::string_view n) {
-                    for (const assets::PdoAnimation& a : model.animations)
-                        if (equal_nocase(a.name, n)) return true;
-                    return false;
-                });
-                break;
-            case AnimClass::Bug:
-                c = e.bug ? bug_anim(*e.bug, u.anim, speed) : object_anim(u.anim);
-                break;
-            case AnimClass::Object:
-                c = object_anim(u.anim);
-                break;
-        }
+    if (e.rule == StructureAnims::Bughole) return bughole_anim(e.bughole ? e.bughole->phase : BugholePhase::Closed);
+    if (e.rule != StructureAnims::None) return structure_anim(e.rule, u.anim, u.anim_since_tick > 0, e.damaged);
+    switch (e.cls) {
+        case AnimClass::Soldier:
+            return soldier_anim({u.anim, u.behaviour, e.group, speed}, [&model](std::string_view n) {
+                for (const assets::PdoAnimation& a : model.animations)
+                    if (equal_nocase(a.name, n)) return true;
+                return false;
+            });
+        case AnimClass::Bug:
+            return e.bug ? bug_anim(*e.bug, u.anim, speed) : object_anim(u.anim);
+        case AnimClass::Object:
+            return object_anim(u.anim);
     }
+    return AnimChoice{};
+}
+
+void UnitDrawer::choose(Entry& e, const Unit& u, uint64_t tick) {
+    AnimChoice c = anim_choice(e, u);
+    const assets::PdoModel& model = e.loaded->model;
     if (c.model_index >= 0) {
         const size_t n = model.animations.size();
         const int index = n == 0 ? -1 : static_cast<size_t>(c.model_index) < n ? c.model_index : 0;
@@ -553,41 +525,50 @@ void UnitDrawer::choose(Entry& e, const Unit& u, uint64_t tick) {
     e.chosen = true;
 }
 
+// Wanzenloch: Zustand übernehmen; Neustart bei Zustandswechsel, sonst nur vor der ersten Wahl.
+bool UnitDrawer::bughole_restart(Entry& e, const Unit& u, bool restart) const {
+    const std::optional<BugholeDraw> d = bughole_draw(u);
+    const BugholePhase was = e.bughole ? e.bughole->phase : BugholePhase::Closed;
+    const BugholePhase now = d ? d->phase : BugholePhase::Closed;
+    e.bughole = d;
+    // Nach dem Ausbruch geht das Loch in Zustand 2, das Bild bleibt am Ende von "bugholeopen" stehen
+    // (event_bug_spawn_439550 startet keine Spur); nur Open ohne Ausbruch zeigt "close".
+    if (now != was && (was != BugholePhase::Erupting || now != BugholePhase::Open)) return true;
+    if (e.chosen) return false;  // UnitAnim gilt für Wanzenlöcher nicht
+    return restart;
+}
+
+// Tempo der Bewegung je Tick aus der Geschwindigkeit (0x4216cc, 0x4500b7).
+void UnitDrawer::follow_speed(Entry& e, const Unit& u) {
+    const float speed = length(u.velocity);
+    float s = e.choice.speed;
+    if (e.cls == AnimClass::Soldier)
+        s = soldier_anim({u.anim, u.behaviour, e.group, speed}).speed;
+    else if (e.bug)
+        s = bug_anim(*e.bug, u.anim, speed).speed;
+    e.player.set_speed(s);
+}
+
+void UnitDrawer::tick_unit(Entry& e, const Unit& u, const FrameTime& time, uint64_t tick) {
+    // Licht der Karte: Soldaten und Bugs gleichen ihre Farbe je Tick an (obj_fade_497250 aus
+    // ramp_timer_update_42a420 bzw. orient_and_glow_4340e0); Strukturen behalten die Farbe vom Anlegen.
+    if (map_light_.ground && (e.cls == AnimClass::Soldier || e.cls == AnimClass::Bug))
+        sample_colour(e, u, ColourMode::Approach);
+    if (!e.loaded) return;
+    bool restart = !e.chosen || e.anim != u.anim || e.since != u.anim_since_tick;
+    if (e.rule == StructureAnims::Bughole) restart = bughole_restart(e, u, restart);
+    if (restart) {
+        choose(e, u, tick);
+    } else if (e.rule == StructureAnims::None && (u.anim == UnitAnim::Walk || u.anim == UnitAnim::Run) &&
+               e.player.speed() > 0.0f) {
+        follow_speed(e, u);
+    }
+    e.player.tick(time, tick);
+}
+
 void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tick) {
     units.for_each([&](const Unit& u) {
-        Entry* e = entry(u.id);
-        if (!e) return;
-        // Licht der Karte: Soldaten und Bugs gleichen ihre Farbe je Tick an (obj_fade_497250 aus
-        // ramp_timer_update_42a420 bzw. orient_and_glow_4340e0); Strukturen behalten die Farbe vom Anlegen.
-        if (map_light_.ground && (e->cls == AnimClass::Soldier || e->cls == AnimClass::Bug)) sample_colour(*e, u, true);
-        if (!e->loaded) return;
-        bool restart = !e->chosen || e->anim != u.anim || e->since != u.anim_since_tick;
-        if (e->rule == StructureAnims::Bughole) {
-            const std::optional<BugholeDraw> d = bughole_draw(u);
-            const BugholePhase was = e->bughole ? e->bughole->phase : BugholePhase::Closed;
-            const BugholePhase now = d ? d->phase : BugholePhase::Closed;
-            e->bughole = d;
-            // Nach dem Ausbruch geht das Loch in Zustand 2, das Bild bleibt am Ende von "bugholeopen" stehen
-            // (event_bug_spawn_439550 startet keine Spur); nur Open ohne Ausbruch zeigt "close".
-            if (now != was && (was != BugholePhase::Erupting || now != BugholePhase::Open))
-                restart = true;
-            else if (e->chosen)
-                restart = false;  // UnitAnim gilt für Wanzenlöcher nicht
-        }
-        if (restart) {
-            choose(*e, u, tick);
-        } else if (e->rule == StructureAnims::None && (u.anim == UnitAnim::Walk || u.anim == UnitAnim::Run) &&
-                   e->player.speed() > 0.0f) {
-            // Tempo der Bewegung je Tick aus der Geschwindigkeit (0x4216cc, 0x4500b7).
-            const float speed = length(u.velocity);
-            float s = e->choice.speed;
-            if (e->cls == AnimClass::Soldier)
-                s = soldier_anim(u.anim, u.behaviour, e->group, speed).speed;
-            else if (e->bug)
-                s = bug_anim(*e->bug, u.anim, speed).speed;
-            e->player.set_speed(s);
-        }
-        e->player.tick(time, tick);
+        if (Entry* e = entry(u.id)) tick_unit(*e, u, time, tick);
     });
 }
 
@@ -596,141 +577,158 @@ namespace {
 constexpr vec4 kScopeGlow{200.0f, 255.0f, 200.0f, 255.0f};
 }  // namespace
 
-void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view,
-                      const DrawTime& time, UnitDrawStats* stats) {
+// Zustand eines Durchgangs von draw (params bleiben über die Einheiten hinweg bestehen wie im Original).
+struct UnitDrawer::DrawPass {
+    render::SceneSink& sink;
+    const world::CameraView& view;
+    const DrawTime& time;
+    render::MeshDrawParams params;
+    uint32_t full_mask = 0;
+    std::vector<render::Light> unit_lights;  // lights_ plus the lamps that reach the unit
     UnitDrawStats st;
+};
+
+void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view,
+                      const DrawTime& time) {
+    DrawPass pass{sink, view, time, {}, 0, {}, {}};
     missing_.clear();
     without_.clear();
-    render::MeshDrawParams params;
+    render::MeshDrawParams& params = pass.params;
     params.world_to_view = view.world_to_view;
     params.terms = render::derive_terms(view.view);
     params.lighting = lighting_;
     params.texture_alpha = texture_alpha_;
-    const uint32_t full_mask = view.frustum.full_mask();
+    pass.full_mask = view.frustum.full_mask();
     if (const LevelSceneLight* l = map_light_.scene) {
         // Sonne der Welt für jedes Modell (Kopf "Seit Welle 10"): Richtung zur Sonne im Sichtraum.
         params.lighting.back_direction = transform_dir(view.world_to_view, normalize(l->sun_position));
         params.lighting.back_colour = l->sun_colour;
     }
 
-    std::vector<render::Light> unit_lights;  // lights_ plus the lamps that reach the unit
-    units.for_each([&](const Unit& u) {
-        ++st.units;
-        Entry* e = entry(u.id);
-        if (e) e->drawn = false;
-        if (u.has(UnitHidden) || u.id == eye_unit_) {
-            ++st.hidden;
-            return;
-        }
-        if (!e || !e->loaded || e->loaded->model.levels.empty()) {
-            const std::optional<NoModelReason> reason = e ? e->reason : std::nullopt;
-            if (reason) {
-                ++st.no_own_model;
-                count_type(without_, u.type, reason);
-            } else {
-                ++st.no_model;
-                count_type(missing_, u.type, std::nullopt);
-            }
-            return;
-        }
-        const assets::PdoModel& model = e->loaded->model;
-        const vec3 pos = u.draw_position.at(time) + vec3{0.0f, 0.0f, e->lift};
-        const float yaw = u.draw_yaw.at(time).rad;
-        const mat4 to_world =
-            e->rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
-
-        // Sichtprüfung über die Hüllkugel des Modells (Kopf +0x38 Mitte, +0x34 Radius).
-        uint32_t mask = full_mask;
-        const world::Sphere sphere{transform_point(to_world, model.extent), model.radius};
-        if (!view.frustum.test_sphere(sphere, mask)) {
-            ++st.culled;
-            return;
-        }
-
-        const vec3 d = view.eye - pos;
-        e->level = unit_lod_level(dot(d, d), model.levels.size());
-        const assets::PdoLevel& level = model.levels[e->level];
-        e->player.pose_at(time, models_.key_pools(), e->level, pose_);
-
-        params.model_to_world = to_world;
-        params.clip_mask = mask;
-        params.opacity = u.opacity;
-        unit_lights.assign(lights_.begin(), lights_.end());
-        game::add_lamp_lights(unit_lights, lamps_, view.world_to_view, sphere);
-        params.lighting.lights = unit_lights;
-        params.lighting.ambient = lighting_.ambient;
-        if (map_light_.ground && e->lit)
-            params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
-        if (u.id == glow_unit_) params.lighting.ambient = kScopeGlow;
-        const render::MeshDrawStats ms =
-            render::draw_mesh(sink, level, pose_.nodes, e->loaded->material_textures, params);
-        st.polygons += ms.submitted;
-        st.rejected += ms.rejected;
-        st.nodes_hidden += ms.nodes_hidden;
-        st.nodes_faded += ms.nodes_faded;
-        ++st.drawn;
-        e->drawn = true;
-
-        // Weitere Teile an derselben Lage (Twin80), Ruhelage, Detailstufe nach demselben Abstand.
-        for (const Entry::Part& p : e->parts) {
-            const assets::PdoModel& pm = p.loaded->model;
-            const uint32_t pl = unit_lod_level(dot(d, d), pm.levels.size());
-            render::MeshDrawParams pp = params;
-            pp.clip_mask = full_mask;
-            const render::MeshDrawStats ps =
-                render::draw_mesh(sink, pm.levels[pl], p.rest, p.loaded->material_textures, pp);
-            st.polygons += ps.submitted;
-            st.rejected += ps.rejected;
-            ++st.parts;
-        }
-
-        // Waffen: Punkt H1..H4 der Waffe auf den Anhängepunkt des Trägers (Grundfarbe des Trägers).
-        for (const Entry::Weapon& w : e->weapons) {
-            if (w.parent_node < 0 || static_cast<size_t>(w.parent_node) >= pose_.nodes.size()) continue;
-            const mat4 w_world = to_world * pose_.nodes[static_cast<size_t>(w.parent_node)] * w.child_inv;
-            render::MeshDrawParams wp = params;
-            wp.model_to_world = w_world;
-            wp.clip_mask = full_mask;
-            // ABWEICHUNG: Die Waffe zeichnet ihre Ruhelage; ihre eigene Animation (eine je Modell) läuft nicht.
-            const render::MeshDrawStats ws =
-                render::draw_mesh(sink, w.loaded->model.levels[0], w.rest, w.loaded->material_textures, wp);
-            st.polygons += ws.submitted;
-            st.rejected += ws.rejected;
-            ++st.weapons;
-        }
-
-        // Auswahlmarkierung (ABWEICHUNG, siehe kSelectionColour).
-        if (markers_ && u.selected()) {
-            const vec3 base = u.draw_position.at(time);
-            const float r0 = std::max(u.radius, 0.3f);
-            const float r1 = r0 + kSelectionWidth;
-            const vec3 c = base + vec3{0.0f, 0.0f, kSelectionLift};
-            for (int k = 0; k < kSelectionSegments; ++k) {
-                const float a0 = 2.0f * kPi * static_cast<float>(k) / kSelectionSegments;
-                const float a1 = 2.0f * kPi * static_cast<float>(k + 1) / kSelectionSegments;
-                const vec3 pts[4] = {c + vec3{std::cos(a0) * r0, std::sin(a0) * r0, 0.0f},
-                                     c + vec3{std::cos(a0) * r1, std::sin(a0) * r1, 0.0f},
-                                     c + vec3{std::cos(a1) * r1, std::sin(a1) * r1, 0.0f},
-                                     c + vec3{std::cos(a1) * r0, std::sin(a1) * r0, 0.0f}};
-                render::PolyVertex v[4];
-                for (int i = 0; i < 4; ++i) {
-                    v[i].pos = transform_point(view.world_to_view, pts[i]);
-                    v[i].colour = kSelectionColour;
-                }
-                if (sink.submit_polygon(render::PolyKind::WorldNoFog, v, render::kNoTexture, full_mask))
-                    ++st.polygons;
-                else
-                    ++st.rejected;
-            }
-            ++st.markers;
-        }
-    });
+    units.for_each([&](const Unit& u) { draw_unit(pass, u); });
     const auto by_type = [](const UnitTypeCount& a, const UnitTypeCount& b) { return a.type < b.type; };
     std::sort(missing_.begin(), missing_.end(), by_type);
     std::sort(without_.begin(), without_.end(), by_type);
     game::draw_flares(sink, view.world_to_view, lamps_);
-    last_stats_ = st;
-    if (stats) *stats = st;
+    last_stats_ = pass.st;
+}
+
+void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
+    UnitDrawStats& st = pass.st;
+    ++st.units;
+    Entry* e = entry(u.id);
+    if (e) e->drawn = false;
+    if (u.has(UnitHidden) || u.id == eye_unit_) {
+        ++st.hidden;
+        return;
+    }
+    if (!e || !e->loaded || e->loaded->model.levels.empty()) {
+        const std::optional<NoModelReason> reason = e ? e->reason : std::nullopt;
+        if (reason) {
+            ++st.no_own_model;
+            count_type(without_, u.type, reason);
+        } else {
+            ++st.no_model;
+            count_type(missing_, u.type, std::nullopt);
+        }
+        return;
+    }
+    const assets::PdoModel& model = e->loaded->model;
+    const vec3 pos = u.draw_position.at(pass.time) + vec3{0.0f, 0.0f, e->lift};
+    const float yaw = u.draw_yaw.at(pass.time).rad;
+    const mat4 to_world = e->rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
+
+    // Sichtprüfung über die Hüllkugel des Modells (Kopf +0x38 Mitte, +0x34 Radius).
+    uint32_t mask = pass.full_mask;
+    const world::Sphere sphere{transform_point(to_world, model.extent), model.radius};
+    if (!pass.view.frustum.test_sphere(sphere, mask)) {
+        ++st.culled;
+        return;
+    }
+
+    const vec3 d = pass.view.eye - pos;
+    e->level = unit_lod_level(dot(d, d), model.levels.size());
+    const assets::PdoLevel& level = model.levels[e->level];
+    e->player.pose_at(pass.time, models_.key_pools(), e->level, pose_);
+
+    render::MeshDrawParams& params = pass.params;
+    params.model_to_world = to_world;
+    params.clip_mask = mask;
+    params.opacity = u.opacity;
+    pass.unit_lights.assign(lights_.begin(), lights_.end());
+    game::add_lamp_lights(pass.unit_lights, lamps_, pass.view.world_to_view, sphere);
+    params.lighting.lights = pass.unit_lights;
+    params.lighting.ambient = lighting_.ambient;
+    if (map_light_.ground && e->lit)
+        params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
+    if (u.id == glow_unit_) params.lighting.ambient = kScopeGlow;
+    const render::MeshDrawStats ms =
+        render::draw_mesh(pass.sink, level, pose_.nodes, e->loaded->material_textures, params);
+    st.polygons += ms.submitted;
+    st.rejected += ms.rejected;
+    st.nodes_hidden += ms.nodes_hidden;
+    st.nodes_faded += ms.nodes_faded;
+    ++st.drawn;
+    e->drawn = true;
+
+    draw_extras(pass, *e, to_world, dot(d, d));
+    if (markers_ && u.selected()) draw_marker(pass, u);
+}
+
+void UnitDrawer::draw_extras(DrawPass& pass, const Entry& e, const mat4& to_world, float distance_sq) {
+    UnitDrawStats& st = pass.st;
+    // Weitere Teile an derselben Lage (Twin80), Ruhelage, Detailstufe nach demselben Abstand.
+    for (const Entry::Part& p : e.parts) {
+        const assets::PdoModel& pm = p.loaded->model;
+        const uint32_t pl = unit_lod_level(distance_sq, pm.levels.size());
+        render::MeshDrawParams pp = pass.params;
+        pp.clip_mask = pass.full_mask;
+        const render::MeshDrawStats ps =
+            render::draw_mesh(pass.sink, pm.levels[pl], p.rest, p.loaded->material_textures, pp);
+        st.polygons += ps.submitted;
+        st.rejected += ps.rejected;
+        ++st.parts;
+    }
+
+    // Waffen: Punkt H1..H4 der Waffe auf den Anhängepunkt des Trägers (Grundfarbe des Trägers).
+    for (const Entry::Weapon& w : e.weapons) {
+        if (w.parent_node < 0 || static_cast<size_t>(w.parent_node) >= pose_.nodes.size()) continue;
+        const mat4 w_world = to_world * pose_.nodes[static_cast<size_t>(w.parent_node)] * w.child_inv;
+        render::MeshDrawParams wp = pass.params;
+        wp.model_to_world = w_world;
+        wp.clip_mask = pass.full_mask;
+        // ABWEICHUNG: Die Waffe zeichnet ihre Ruhelage; ihre eigene Animation (eine je Modell) läuft nicht.
+        const render::MeshDrawStats ws =
+            render::draw_mesh(pass.sink, w.loaded->model.levels[0], w.rest, w.loaded->material_textures, wp);
+        st.polygons += ws.submitted;
+        st.rejected += ws.rejected;
+        ++st.weapons;
+    }
+}
+
+// Auswahlmarkierung (ABWEICHUNG, siehe kSelectionColour).
+void UnitDrawer::draw_marker(DrawPass& pass, const Unit& u) {
+    const vec3 base = u.draw_position.at(pass.time);
+    const float r0 = std::max(u.radius, 0.3f);
+    const float r1 = r0 + kSelectionWidth;
+    const vec3 c = base + vec3{0.0f, 0.0f, kSelectionLift};
+    for (int k = 0; k < kSelectionSegments; ++k) {
+        const float a0 = 2.0f * kPi * static_cast<float>(k) / kSelectionSegments;
+        const float a1 = 2.0f * kPi * static_cast<float>(k + 1) / kSelectionSegments;
+        const vec3 pts[4] = {
+            c + vec3{std::cos(a0) * r0, std::sin(a0) * r0, 0.0f}, c + vec3{std::cos(a0) * r1, std::sin(a0) * r1, 0.0f},
+            c + vec3{std::cos(a1) * r1, std::sin(a1) * r1, 0.0f}, c + vec3{std::cos(a1) * r0, std::sin(a1) * r0, 0.0f}};
+        render::PolyVertex v[4];
+        for (int i = 0; i < 4; ++i) {
+            v[i].pos = transform_point(pass.view.world_to_view, pts[i]);
+            v[i].colour = kSelectionColour;
+        }
+        if (pass.sink.submit_polygon(render::PolyKind::WorldNoFog, v, render::kNoTexture, pass.full_mask))
+            ++pass.st.polygons;
+        else
+            ++pass.st.rejected;
+    }
+    ++pass.st.markers;
 }
 
 std::optional<UnitDrawInfo> UnitDrawer::info(UnitId id) const {

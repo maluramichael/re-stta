@@ -42,8 +42,8 @@ TEST("game: Original Rakete gegen den Tanker") {
     CHECK_NEAR(a[kTanker].stats.arm, 200.0f, 0.0f);
     CHECK_NEAR(a[kTanker].stats.hp, 100.0f, 0.0f);
     DamageHit hit;
-    REQUIRE(compute_hit(DamageSource::from_attr(a[shell], {}), dst, 2.0f, nullptr, nullptr, nullptr, mods.value(),
-                        1.0f / 30.0f, {}, hit));
+    REQUIRE(compute_hit(DamageSource::from_attr(a[shell], {}), dst,
+                        {2.0f, nullptr, nullptr, nullptr, mods.value(), 1.0f / 30.0f, {}}, hit));
     CHECK_NEAR(hit.falloff, 1.0f - 0.5f / 7.0f * 2.0f, 1e-5f);
     CHECK_NEAR(hit.d_armor, -80.0f * hit.falloff, 1e-3f);
     CHECK_NEAR(hit.d_health, -95.0f * hit.falloff, 1e-3f);

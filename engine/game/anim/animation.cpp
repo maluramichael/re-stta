@@ -144,8 +144,10 @@ NodeTransform rest_transform(const assets::PdoModel& model, size_t node) {
     return t;
 }
 
-NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPools& pools, float time, float scale,
+NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPools& pools, TrackSample at,
                            const NodeTransform& fallback) {
+    const double time = at.time;
+    const float scale = at.scale;
     // ABWEICHUNG: Eine leere Spur lässt im Original den Knochen auf dem zuletzt abgetasteten Wert (oder der Ruhelage);
     // ohne Zustand gilt hier fallback. Daten: 18 leere Spuren an animierten Knoten außer der Wurzel.
     const size_t n = keys.size();
@@ -180,7 +182,7 @@ NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPool
     // ORIGINAL: Vor dem ersten Schlüssel ist der Anteil negativ; die Drehung bleibt auf dem ersten Schlüssel (nlerp
     // begrenzt den Anteil), die Lage wird über die Strecke zum zweiten hinaus nach hinten fortgesetzt. Daten: jede Spur
     // beginnt bei Zeit 0, also unerreichbar. Test "game: anim vor dem ersten Schlüssel".
-    const float frac = static_cast<float>((static_cast<double>(time) - rk->time) * rk->inv_duration);
+    const float frac = static_cast<float>((time - rk->time) * rk->inv_duration);
     NodeTransform t;
     t.pos = {lerp_scaled(pk->p.x, pn->p.x, frac, scale), lerp_scaled(pk->p.y, pn->p.y, frac, scale),
              lerp_scaled(pk->p.z, pn->p.z, frac, scale)};
@@ -188,16 +190,41 @@ NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPool
     return t;
 }
 
-void sample_pose(const assets::PdoModel& model, size_t level, int animation, float time, const assets::KeyPools& pools,
-                 Pose& out) {
+namespace {
+
+const assets::PdoAnimation* find_animation(const assets::PdoModel& model, int animation) {
+    return animation >= 0 && static_cast<size_t>(animation) < model.animations.size()
+               ? &model.animations[static_cast<size_t>(animation)]
+               : nullptr;
+}
+
+// ABWEICHUNG: Das Original setzt die Vorordnung über die Kinderzahl voraus. Knoten mit Elternindex >= eigenem (pending)
+// werden hier nachgereicht; Knoten in einem Kreis bleiben in Elternlage.
+void link_pending(const assets::PdoLevel& lv, const std::vector<size_t>& pending, Pose& out) {
+    std::vector<bool> waiting(out.nodes.size());
+    for (const size_t j : pending) waiting[j] = true;
+    for (bool progress = true; progress;) {
+        progress = false;
+        for (const size_t j : pending) {
+            if (!waiting[j]) continue;
+            const size_t parent = static_cast<size_t>(lv.nodes[j].parent);
+            if (waiting[parent]) continue;
+            out.nodes[j] = out.nodes[parent] * out.nodes[j];
+            waiting[j] = false;
+            progress = true;
+        }
+    }
+}
+
+}  // namespace
+
+void sample_pose(const assets::PdoModel& model, const PoseQuery& query, const assets::KeyPools& pools, Pose& out) {
     out.nodes.clear();
-    if (level >= model.levels.size()) return;
-    const assets::PdoLevel& lv = model.levels[level];
+    if (query.level >= model.levels.size()) return;
+    const assets::PdoLevel& lv = model.levels[query.level];
     const size_t n = lv.nodes.size();
     out.nodes.assign(n, mat4::identity());
-    const assets::PdoAnimation* anim = animation >= 0 && static_cast<size_t>(animation) < model.animations.size()
-                                           ? &model.animations[static_cast<size_t>(animation)]
-                                           : nullptr;
+    const assets::PdoAnimation* anim = find_animation(model, query.animation);
     const std::vector<assets::PdoNode>& first = model.levels.front().nodes;
 
     std::vector<size_t> pending;  // Knoten mit Elternindex >= eigenem (kommt in den Daten nicht vor)
@@ -209,7 +236,7 @@ void sample_pose(const assets::PdoModel& model, size_t level, int animation, flo
         // Art-Bit 1 an Abschnitt 0 (0x53f5d0): nicht abgetastet, Ruhelage. Spurindex = Knoten +0x08 = j (Daten).
         const bool is_static = j < first.size() && (first[j].kind & assets::kNodeKindStatic) != 0;
         if (!is_static && anim && j < anim->tracks.size())
-            local = sample_track(anim->tracks[j].keys, pools, time, model.scale, local);
+            local = sample_track(anim->tracks[j].keys, pools, {query.time, model.scale}, local);
         const mat4 m = node_matrix(local);
         const size_t parent = static_cast<size_t>(node.parent);
         if (parent < j) {
@@ -219,28 +246,12 @@ void sample_pose(const assets::PdoModel& model, size_t level, int animation, flo
             pending.push_back(j);
         }
     }
-    if (pending.empty()) return;
-    // ABWEICHUNG: Das Original setzt die Vorordnung über die Kinderzahl voraus. Andere Reihenfolgen werden hier
-    // nachgereicht; Knoten in einem Kreis bleiben in Elternlage.
-    std::vector<bool> done(n, true);
-    for (const size_t j : pending) done[j] = false;
-    for (bool progress = true; progress;) {
-        progress = false;
-        for (const size_t j : pending) {
-            if (done[j]) continue;
-            const size_t parent = static_cast<size_t>(lv.nodes[j].parent);
-            if (!done[parent]) continue;
-            out.nodes[j] = out.nodes[parent] * out.nodes[j];
-            done[j] = true;
-            progress = true;
-        }
-    }
+    if (!pending.empty()) link_pending(lv, pending, out);
 }
 
-Pose sample_pose(const assets::PdoModel& model, size_t level, int animation, float time,
-                 const assets::KeyPools& pools) {
+Pose sample_pose(const assets::PdoModel& model, const PoseQuery& query, const assets::KeyPools& pools) {
     Pose p;
-    sample_pose(model, level, animation, time, pools, p);
+    sample_pose(model, query, pools, p);
     return p;
 }
 
@@ -293,6 +304,40 @@ int AnimationPlayer::tick(const FrameTime& time) {
     return tick(time, time.tick);
 }
 
+namespace {
+
+// Ende der Animation nach einem Schritt auf t (Kanalbit 3 in 0x5422a0). Rückgabe: wie oft das Ende erreicht wurde.
+int apply_end(float& t, float len, EndMode mode, float& speed) {
+    if (mode == EndMode::Hold) {
+        // Kanalbit 3: auf der Länge stehen bleiben, Tempo 0 (spw_set_slot_speed), Rückruf +0x120.
+        if (!(t >= len)) return 0;
+        t = len;
+        speed = 0.0f;
+        return 1;
+    }
+    if (!(len > 0.0f)) {
+        // ABWEICHUNG: Länge 0 hängt im Original (Schleife ohne Fortschritt, 0x5422a0); hier bleibt die Zeit 0.
+        // Daten: keine der 4048 Animationen hat Länge 0.
+        t = 0.0f;
+        return 0;
+    }
+    // Je Umlauf Länge abziehen und Rückruf. Sehr große Schritte (Tempo) in einem Zug, damit die Schleife auch dann
+    // endet, wenn t - len in float gleich t bliebe.
+    int ends = 0;
+    if (t >= len * 65536.0f) {
+        const double wraps = std::floor(static_cast<double>(t) / len);
+        t = static_cast<float>(static_cast<double>(t) - wraps * len);
+        ends += static_cast<int>(wraps > 1e9 ? 1e9 : wraps);
+    }
+    while (t >= len) {
+        t -= len;
+        ++ends;
+    }
+    return ends;
+}
+
+}  // namespace
+
 int AnimationPlayer::tick(const FrameTime& time, uint64_t tick_number) {
     float t = time_.current();
     int ends = 0;
@@ -306,30 +351,7 @@ int AnimationPlayer::tick(const FrameTime& time, uint64_t tick_number) {
         const float next = static_cast<float>(static_cast<double>(avg) * kTicksPerSecond * speed_ + t);
         if (std::isfinite(next)) {
             t = next;
-            if (mode_ == EndMode::Hold) {
-                // Kanalbit 3: auf der Länge stehen bleiben, Tempo 0 (spw_set_slot_speed), Rückruf +0x120.
-                if (t >= len) {
-                    t = len;
-                    speed_ = 0.0f;
-                    ends = 1;
-                }
-            } else if (len > 0.0f) {
-                // Je Umlauf Länge abziehen und Rückruf. Sehr große Schritte (Tempo) in einem Zug, damit die Schleife
-                // auch dann endet, wenn t - len in float gleich t bliebe.
-                if (t >= len * 65536.0f) {
-                    const double wraps = std::floor(static_cast<double>(t) / len);
-                    t = static_cast<float>(static_cast<double>(t) - wraps * len);
-                    ends += static_cast<int>(wraps > 1e9 ? 1e9 : wraps);
-                }
-                while (t >= len) {
-                    t -= len;
-                    ++ends;
-                }
-            } else {
-                // ABWEICHUNG: Länge 0 hängt im Original (Schleife ohne Fortschritt, 0x5422a0); hier bleibt die Zeit 0.
-                // Daten: keine der 4048 Animationen hat Länge 0.
-                t = 0.0f;
-            }
+            ends = apply_end(t, len, mode_, speed_);
         }
     }
     last_wraps_ = mode_ == EndMode::Loop ? ends : 0;
@@ -337,7 +359,7 @@ int AnimationPlayer::tick(const FrameTime& time, uint64_t tick_number) {
     return ends;
 }
 
-float AnimationPlayer::time_at(const DrawTime& draw) const {
+double AnimationPlayer::time_at(const DrawTime& draw) const {
     if (draw.tick != time_.tick()) return time_.current();
     const float prev = time_.previous();
     const float curr = time_.current();
@@ -359,7 +381,7 @@ void AnimationPlayer::pose_at(const DrawTime& draw, const assets::KeyPools& pool
         out.nodes.clear();
         return;
     }
-    sample_pose(*model_, level, animation_, time_at(draw), pools, out);
+    sample_pose(*model_, {level, animation_, time_at(draw)}, pools, out);
 }
 
 }  // namespace restta::game::anim

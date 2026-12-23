@@ -108,6 +108,8 @@ public:
     ~Startup();
     Startup(const Startup&) = delete;
     Startup& operator=(const Startup&) = delete;
+    Startup(Startup&&) = delete;
+    Startup& operator=(Startup&&) = delete;
 
     // Einhänger setzen (ersetzt die Vorgabe des Schritts). Ein leerer Einhänger stellt die Vorgabe wieder her.
     void set(StartStep step, StartFn fn);

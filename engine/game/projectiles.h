@@ -102,14 +102,14 @@ struct Projectile {
     vec3 velocity;          // m/s (Ballistic: Startgeschwindigkeit samt vz)
     float gravity = 0.0f;   // m/s² nach unten
     float age = 0.0f;       // s
-    float lifetime = 0.0f;  // s; danach zerfällt es ohne Treffer
+    double lifetime = 0.0;  // s; danach zerfällt es ohne Treffer (Werte auf float wie im Original)
     float radius = 0.1f;    // m, Treffer gegen Einheitenkreise
     Interpolated<vec3> draw_position;
     // Seit Welle 8.
     ProjectileFlight flight = ProjectileFlight::Straight;
     vec3 start;                            // Ballistic: Abschusspunkt (0x453ec0 +0x14)
     vec3 aim;                              // Ballistic: Zielpunkt (+0x44)
-    float flight_time = 0.0f;              // Ballistic: Abstand / SPD (+0x58)
+    double flight_time = 0.0;              // Ballistic: Abstand / SPD (+0x58), in float gerechnet
     float speed = 0.0f;                    // Homing: m/s (2 · SPD), Rocket: SPD mal 0,2777778
     units::UnitId holds = units::kNoUnit;  // Homing: gefangener Bug (Netz hängt an ihm)
     float net_health = 0.0f;               // Homing: Gesundheit des Netzes nach dem Fang
@@ -124,7 +124,7 @@ struct LaunchParams {
     vec3 from;
     vec3 velocity;
     float gravity = 0.0f;
-    float lifetime = 5.0f;
+    double lifetime = 5.0;
     float radius = 0.1f;
     // Seit Welle 8: Flugart; Ballistic braucht aim, Homing target. speed 0: SPD des Typs (Ballistic) bzw.
     // kNetSpeedFactor · SPD (Homing).
@@ -200,6 +200,8 @@ struct CombatCounters {
     uint64_t expired = 0;          // Geschosse ohne Treffer zerfallen
 };
 
+struct ProjectileStep;  // Einheiten, Ereignisse, Bildzeit und Tick eines Schritts (projectiles.cpp)
+struct StraightHit;     // Strecke eines geraden Geschosses mit ihrem ersten Treffer (projectiles.cpp)
 class ProjectileSystem {
 public:
     ProjectileSystem(const units::AttrTable& attr, const units::WeaponMods& mods, RayTest ray = {});
@@ -223,7 +225,7 @@ public:
     // factor scales HP and ARM of the source (head shot of the sniper).
     DamageResult apply_damage(units::UnitList& units, EventQueue& events, units::TypeId source_type,
                               units::UnitId shooter, vec3 source_position, units::Unit& target, float distance, vec3 at,
-                              vec3 dir, float frame_seconds, uint64_t tick, float factor = 1.0f);
+                              vec3 dir, double frame_seconds, uint64_t tick, float factor = 1.0f);
 
     uint32_t launch(const LaunchParams& p, uint64_t tick);
     void add_visual(const ShotVisual& v) { visuals_.push_back(v); }
@@ -266,14 +268,15 @@ public:
 
 private:
     // Nachrichten 0x213/0x214 je Flugart; false: Geschoss fällt weg.
-    bool step_straight(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
-    bool step_ballistic(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
-    bool step_homing(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
+    bool step_straight(const ProjectileStep& s, Projectile& p);
+    bool step_ballistic(const ProjectileStep& s, Projectile& p);
+    bool step_homing(const ProjectileStep& s, Projectile& p);
     bool step_plasma(Projectile& p, float dt);
-    bool step_spit(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
-    bool step_rocket(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
-    void explode(units::UnitList& units, EventQueue& events, const Projectile& p, vec3 at, float dt, uint64_t tick);
-    void capture(units::UnitList& units, EventQueue& events, Projectile& p, units::Unit& bug, uint64_t tick);
+    bool step_spit(const ProjectileStep& s, Projectile& p);
+    bool step_rocket(const ProjectileStep& s, Projectile& p);
+    void straight_impact(const ProjectileStep& s, const Projectile& p, const StraightHit& hit);
+    void explode(const ProjectileStep& s, const Projectile& p, vec3 at);
+    void capture(EventQueue& events, Projectile& p, units::Unit& bug, uint64_t tick);
     CaptureState* capture_mut(units::UnitId bug);
 
     const units::AttrTable& attr_;

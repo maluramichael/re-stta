@@ -19,9 +19,9 @@ using Feed = test_ui::InputFeed;
 struct Events {
     std::vector<ui::UiEvent> list;
     void attach(ui::UiRoot& root) {
-        root.on_event = [this](const ui::WidgetEvent& e) {
+        root.set_on_event([this](const ui::WidgetEvent& e) {
             if (e.type != ui::UiEvent::Pointer) list.push_back(e.type);
-        };
+        });
     }
 };
 

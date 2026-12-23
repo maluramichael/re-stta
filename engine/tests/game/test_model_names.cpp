@@ -47,12 +47,12 @@ TEST("game: Modellnamen, Tragepunktname zum höchsten Bit wie 0x49b7d0") {
 TEST("game: Modellnamen, Formate 0x56b980 und 0x56b960, Endung pdo") {
     CHECK_EQ(unit_model_path("tcap", kSexMale, kSuffixSetup), std::string("Export/POWs/tcapmahsetup.pow"));
     CHECK_EQ(unit_model_path("tengin", kNoPart, kSuffixEngineerAnims), std::string("Export/POWs/tengineermanims.pow"));
-    CHECK_EQ(weapon_model_path("wlr", 1, 0, kWeaponHires, kNoPart), std::string("Export/POWs/h1_wlr1h.pow"));
-    CHECK_EQ(weapon_model_path("wcc", 8, 1, kWeaponMission, kHandLeft), std::string("Export/POWs/h4_wcc2mL.pow"));
-    CHECK_EQ(weapon_model_path("wcc", 8, 1, kWeaponMission, kHandRight), std::string("Export/POWs/h4_wcc2mR.pow"));
-    CHECK_EQ(weapon_model_path("wm", 0xa, 0, kWeaponHires, kNoPart), std::string("Export/POWs/h4_wm1h.pow"));
-    CHECK(weapon_model_path("wlr", 0, 0, kWeaponHires, kNoPart).empty());
-    CHECK_EQ(weapon_model_path("x", 1, -1, "h", ""), std::string("Export/POWs/h1_x0h.pow"));
+    CHECK_EQ(weapon_model_path("wlr", 1, 0, {kWeaponHires, kNoPart}), std::string("Export/POWs/h1_wlr1h.pow"));
+    CHECK_EQ(weapon_model_path("wcc", 8, 1, {kWeaponMission, kHandLeft}), std::string("Export/POWs/h4_wcc2mL.pow"));
+    CHECK_EQ(weapon_model_path("wcc", 8, 1, {kWeaponMission, kHandRight}), std::string("Export/POWs/h4_wcc2mR.pow"));
+    CHECK_EQ(weapon_model_path("wm", 0xa, 0, {kWeaponHires, kNoPart}), std::string("Export/POWs/h4_wm1h.pow"));
+    CHECK(weapon_model_path("wlr", 0, 0, {kWeaponHires, kNoPart}).empty());
+    CHECK_EQ(weapon_model_path("x", 1, -1, {"h", ""}), std::string("Export/POWs/h1_x0h.pow"));
 
     CHECK_EQ(model_file_path("Export/POWs/tcapmahsetup.pow"), std::string("Export/POWs/tcapmahsetup.pdo"));
     CHECK_EQ(model_file_path("Export/POWs/a.b.pow"), std::string("Export/POWs/a.b.pdo"));  // letzter Punkt

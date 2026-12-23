@@ -35,19 +35,33 @@ MsgArgs text_args(std::string_view text, int64_t arg) {
 
 TransitionTask::TransitionTask(TransitionServices services) : services_(std::move(services)) {}
 
-// Zeitgeber nur bei Destroy abmelden (wie FadeTask): beim Abbau des Kerns kann FrameTimers schon weg sein.
-TransitionTask::~TransitionTask() = default;
+void TransitionTask::on_create(TaskKernel& k, const MsgArgs& args) {
+    if (services_.timers) timer_ = services_.timers->add(id(), 1, TimerRepeat);
+    state_.elapsed = 0.0f;
+    state_.origin = args.a;
+    state_.result = args.b;
+    if (services_.close_sound_streams) services_.close_sound_streams();
+    transition_set_text1(k, id(), "", -1);  // 0x1115 mit dem leeren Text 0x5b188c
+    if (services_.fade) fade_start(k, services_.fade(), {id(), 0, 0}, {1.0f, kTransitionFadeSeconds});
+}
+
+void TransitionTask::on_fade_done(TaskKernel& k, const MsgArgs& args) {
+    MsgArgs m;
+    m.a = state_.origin;
+    m.b = state_.result;
+    if (args.a == 1) {
+        // Ausgeblendet: Elter sofort benachrichtigen, dann über die Warteschlange beenden (0x5381f0(self, 2, 0, 0)).
+        k.send(parent(), Msg::TransitionNext, m);
+        k.finish(id(), 0);
+    } else if (parent()) {
+        k.send(parent(), Msg::TransitionShown, m);
+    }
+}
 
 int64_t TransitionTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
     switch (msg) {
         case Msg::Create:
-            if (services_.timers) timer_ = services_.timers->add(id(), 1, TimerRepeat);
-            state_.elapsed = 0.0f;
-            state_.origin = args.a;
-            state_.result = args.b;
-            if (services_.close_sound_streams) services_.close_sound_streams();
-            transition_set_text1(k, id(), "", -1);  // 0x1115 mit dem leeren Text 0x5b188c
-            if (services_.fade) fade_start(k, services_.fade(), id(), 0, 0, 1.0f, kTransitionFadeSeconds);
+            on_create(k, args);
             return 0;
         case Msg::Destroy:
             if (timer_ != 0 && services_.timers) services_.timers->remove(timer_);
@@ -56,22 +70,11 @@ int64_t TransitionTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) 
         case Msg::FrameTimer:
             state_.elapsed += services_.tick_seconds ? services_.tick_seconds() : 1.0f / 30.0f;
             return 0;
-        case Msg::FadeDone: {
-            MsgArgs m;
-            m.a = state_.origin;
-            m.b = state_.result;
-            if (args.a == 1) {
-                // Ausgeblendet: Elter sofort benachrichtigen, dann über die Warteschlange beenden (0x5381f0(self, 2, 0,
-                // 0)).
-                k.send(parent(), Msg::TransitionNext, m);
-                k.finish(id(), 0);
-            } else if (parent()) {
-                k.send(parent(), Msg::TransitionShown, m);
-            }
+        case Msg::FadeDone:
+            on_fade_done(k, args);
             return 0;
-        }
         case Msg::TransitionNext:
-            if (services_.fade) fade_start(k, services_.fade(), id(), 1, 0, 0.0f, kTransitionFadeSeconds);
+            if (services_.fade) fade_start(k, services_.fade(), {id(), 1, 0}, {0.0f, kTransitionFadeSeconds});
             return 0;
         case Msg::TransitionText1:
             state_.text1 = clip_text(args);
@@ -103,7 +106,8 @@ int64_t TransitionTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) 
 
 void register_transition_class(TaskKernel& k, TransitionServices services) {
     k.register_class(
-        kTransitionClass, [services]() { return std::make_unique<TransitionTask>(services); }, "Transition screen");
+        kTransitionClass, [services = std::move(services)]() { return std::make_unique<TransitionTask>(services); },
+        "Transition screen");
 }
 
 void transition_set_text1(TaskKernel& k, TaskId t, std::string_view text, int64_t arg) {

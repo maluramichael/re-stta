@@ -140,7 +140,7 @@ struct Built {
         REQUIRE(t.ok());
         head = t.take();
         head.path = "Common/TalkingHead.b2d";
-        REQUIRE(hud.build(doc, test_textures(), w, h, &head));
+        REQUIRE(hud.build({doc, &head}, test_textures(), w, h));
     }
 };
 
@@ -196,7 +196,7 @@ TEST("ui: ingame HUD baut die Leisten an der Lage des Originals") {
     // rects_update_screen_4ad1f0: StrikeTeam rechts unten, Command links unten, UnitInfo oben links.
     const ui::Button* s1 = hud.button(ingame::kSlotButtonFirst);
     REQUIRE(s1 != nullptr);
-    CHECK_EQ(s1->control_name, std::string("slot_1"));
+    CHECK_EQ(s1->control_name(), std::string("slot_1"));
     CHECK_NEAR(s1->screen_rect().x0, 640 - 321 + 54, 1e-4);
     CHECK_NEAR(s1->screen_rect().y0, 480 - 138 + 12, 1e-4);
     const ui::Button* c2 = hud.button(ingame::kCommandButtonFirst + 1);
@@ -498,7 +498,7 @@ TEST("ui: ingame HUD Rahmen aus der Installation (RESTTA_DATA)") {
     for (int id = 0; id < ingame::kHudButtonCount; ++id) {
         const ui::Button* b = hud.button(id);
         CHECK(b != nullptr);
-        if (b) CHECK_EQ(b->control_name, std::string(ingame::hud_button_names()[static_cast<size_t>(id)].name));
+        if (b) CHECK_EQ(b->control_name(), std::string(ingame::hud_button_names()[static_cast<size_t>(id)].name));
     }
     // Lage wie das Referenzbild 3175-d3d-off-95s.png (1040x827): slot_1 bei (1040 - 321 + 54, 827 - 138 + 12).
     CHECK_NEAR(hud.button(ingame::kSlotButtonFirst)->screen_rect().x0, 773, 1e-4);

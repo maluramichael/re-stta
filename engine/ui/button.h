@@ -35,6 +35,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "ui/widget.h"
 
@@ -66,7 +67,7 @@ public:
     static constexpr int kDelayedClickTicks = 2;
     static constexpr float kInactiveFactor = 0.3f;  // 0x55c320
 
-    Button(const RectF& rect, int id = -1, ButtonMode mode = ButtonMode::ClickOnRelease);
+    explicit Button(const RectF& rect, int id = -1, ButtonMode mode = ButtonMode::ClickOnRelease);
 
     ButtonMode mode() const { return mode_; }
     ButtonState state() const { return state_; }
@@ -84,11 +85,17 @@ public:
 
     // Steuername der PB-Zeile (B2D, z.B. "Training"), leer bei Knöpfen ohne B2D. Nur zur Anzeige (Debug-Schnittstelle,
     // Befehle ui und click, seit 3.12.); das Original hält nur die Kennung (+0x10).
-    std::string control_name;
+    const std::string& control_name() const { return control_name_; }
+    void set_control_name(std::string name) { control_name_ = std::move(name); }
 
-    Argb tint = 0xffffffff;              // Farbe des Zeichenaufrufs (0x833, Argument 5)
-    Argb hover_fallback = 0xffffffff;    // +0x20, beim Anlegen -1 (0x405dc3)
-    Argb pressed_fallback = 0xffffffff;  // +0x24, beim Anlegen -1
+    // Farbe des Zeichenaufrufs (0x833, Argument 5).
+    Argb tint() const { return tint_; }
+    void set_tint(Argb colour) { tint_ = colour; }
+    // Farbe für Hover bzw. Pressed ohne eigenes Zustandsbild (+0x20 bzw. +0x24, beim Anlegen -1, 0x405dc3).
+    Argb hover_fallback() const { return hover_fallback_; }
+    void set_hover_fallback(Argb colour) { hover_fallback_ = colour; }
+    Argb pressed_fallback() const { return pressed_fallback_; }
+    void set_pressed_fallback(Argb colour) { pressed_fallback_ = colour; }
 
     void on_hover_enter(UiRoot& root) override;
     void on_hover_leave(UiRoot& root) override;
@@ -111,6 +118,10 @@ private:
     int delay_ = 0;
     bool pending_ = false;
     uint32_t deadline_ = 0;
+    std::string control_name_;
+    Argb tint_ = 0xffffffff;
+    Argb hover_fallback_ = 0xffffffff;
+    Argb pressed_fallback_ = 0xffffffff;
 };
 
 }  // namespace restta::ui

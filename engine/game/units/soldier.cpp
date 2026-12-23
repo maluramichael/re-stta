@@ -111,17 +111,18 @@ Soldier new_soldier(const SoldierTables& t, MsvcRand& rng) {
     copy_scaled_stats(s, t.attr, stat_scale(rng));
     reset_level(s, t.promote);
     const LoadoutContext ctx{t.attr, t.catalog, {}};
-    assign_type(s, kDefaultSoldierType, false, ctx, nullptr);  // Grundtyp ist gesetzt, female ohne Wirkung
+    assign_type(s, {kDefaultSoldierType, Sex::Male, nullptr}, ctx);  // Grundtyp ist gesetzt, sex ohne Wirkung
     return s;
 }
 
-Soldier make_soldier(TypeId type, int rank, int face, std::string_view name, const SoldierTables& t, MsvcRand& rng) {
+Soldier make_soldier(const SoldierSpec& spec, const SoldierTables& t, MsvcRand& rng) {
     Soldier s = new_soldier(t, rng);
-    if (!name.empty()) s.name = cap_name(name, nullptr);
-    s.face = face;
-    s.rank = rank;
+    if (!spec.name.empty()) s.name = cap_name(spec.name, nullptr);
+    s.face = spec.face;
+    s.rank = spec.rank;
     const LoadoutContext ctx{t.attr, t.catalog, {}};
-    assign_type(s, type, false, ctx, nullptr);  // Grundtyp ist gesetzt (122 aus new_soldier), female ohne Wirkung
+    // Grundtyp ist gesetzt (122 aus new_soldier), sex ohne Wirkung.
+    assign_type(s, {spec.type, Sex::Male, nullptr}, ctx);
     copy_scaled_stats(s, t.attr, stat_scale(rng));
     reset_level(s, t.promote);
     apply_defaults(s, ctx);
@@ -187,13 +188,14 @@ game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup&
     return u;
 }
 
-std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female, const game_data::UnitTypeLookup& types,
+std::optional<game_data::SavedUnit> save_slot(Soldier& s, SaveSlot at, const game_data::UnitTypeLookup& types,
                                               Diagnostics* diag) {
+    const int slot = at.slot;
     // fn_4afa00: Platz leer, wenn kein Satz, Bit 2 in +0x44 oder Name leer; dann "Unit%d=" (0x56d968).
     if ((s.flags & kSoldierNotSaved) != 0 || s.name.empty()) return std::nullopt;
     s.flags &= game_data::kSavedFlagsMask;  // u+0x44 &= 0x21a, bleibt am Soldaten
     if (slot >= kReserveFirstSlot && slot <= kReserveLastSlot && s.base == kNoType)
-        s.base = static_cast<TypeId>(kReserveBaseType + (female ? 1 : 0));  // 0x4aeab0(u) + 0x74
+        s.base = static_cast<TypeId>(kReserveBaseType + (at.sex == Sex::Female ? 1 : 0));  // 0x4aeab0(u) + 0x74
     Diagnostics own;
     game_data::SavedUnit u = to_saved(s, types, diag ? &own : nullptr);
     if (diag) {
@@ -216,8 +218,7 @@ PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const gam
     return out;
 }
 
-void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const game_data::UnitTypeLookup& types,
-                         const FaceIsFemale& face_female, Diagnostics* diag) {
+void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const PlatoonWrite& w) {
     for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
         auto& s = soldiers[static_cast<size_t>(i)];
         auto& slot = out.units[static_cast<size_t>(i)];
@@ -225,8 +226,8 @@ void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out,
         if (!s) continue;
         // Gesicht nur fragen, wenn save_slot es braucht (Plätze 54..56 ohne Grundtyp).
         const bool needs_female = i >= kReserveFirstSlot && i <= kReserveLastSlot && s->base == kNoType;
-        const bool female = needs_female && face_female && face_female(s->face);
-        slot = save_slot(*s, i, female, types, diag);
+        const bool female = needs_female && w.face_female && w.face_female(s->face);
+        slot = save_slot(*s, {i, sex_from(female)}, w.types, w.diag);
     }
 }
 

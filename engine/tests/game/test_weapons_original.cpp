@@ -142,7 +142,7 @@ struct Fight {
         : attr(std::move(a)),
           mods(m),
           proj(attr, mods),
-          weapons(catalog, attr, mods, rng, proj, [this](vec3 from, vec3 to) -> std::optional<float> {
+          weapons({catalog, attr, mods, rng, proj}, [this](vec3 from, vec3 to) -> std::optional<float> {
               if (!wall_x || (from.x - *wall_x) * (to.x - *wall_x) > 0.0f) return std::nullopt;
               return length(to - from) * (*wall_x - from.x) / (to.x - from.x);
           }) {}
@@ -244,8 +244,8 @@ TEST("game: Original Schaden mit den Werten der Installation") {
         DamageTarget dst;
         dst.type = kSoldier;
         dst.flags = a[kSoldier].flags;
-        REQUIRE(compute_hit(DamageSource::from_attr(a[c.weapon], {}), dst, 0.0f, nullptr, nullptr, nullptr,
-                            mods.value(), 1.0f / 30.0f, {}, hit));
+        REQUIRE(compute_hit(DamageSource::from_attr(a[c.weapon], {}), dst,
+                            {0.0f, nullptr, nullptr, nullptr, mods.value(), 1.0f / 30.0f, {}}, hit));
         CHECK_NEAR(hit.d_health, m * c.health, 1e-4f);
         CHECK_NEAR(hit.d_armor, m * c.armor, 1e-4f);
     }

@@ -57,14 +57,18 @@ struct TransitionServices {
 //   TransitionFlagA/B  setzen auf a, Rückgabe alter Wert;  TransitionFlagBGet: flag_b;  TransitionStyle: style = a
 // Nicht nachgebildet, weil sie der Oberfläche und Eingabe gehören: Ansicht und Zeichenrückruf, Interface.b2d,
 // 0x404300(1), 0x47a170(0) und swap_5b1cd4_47a540(0) nach +0x230 (vermutet Eingabe sperren).
+// Zeitgeber nur bei Destroy abmelden, nicht im Destruktor (wie FadeTask): beim Abbau des Kerns kann FrameTimers schon
+// weg sein.
 class TransitionTask : public Task {
 public:
     explicit TransitionTask(TransitionServices services);
-    ~TransitionTask() override;
     int64_t on_message(TaskKernel& k, Msg msg, const MsgArgs& args) override;
     const TransitionState& state() const { return state_; }
 
 private:
+    void on_create(TaskKernel& k, const MsgArgs& args);
+    void on_fade_done(TaskKernel& k, const MsgArgs& args);
+
     TransitionServices services_;
     TransitionState state_;
     uint32_t timer_ = 0;

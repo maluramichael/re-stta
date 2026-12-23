@@ -151,7 +151,7 @@ TEST("game: Kampagne Sieg C1M2 -> C1M3 mit Punkten, ohne Nachschub") {
     r.stats[1].experience = 5;  // aus dem Einsatz, zusätzlich zu den 100 je Einsatz
     r.stats[2].kills = 2;
     MsvcRand rng(1);
-    const game::Debriefing d = game::begin_debriefing(p, r, t.view(), rng);
+    const game::Debriefing d = game::begin_debriefing(p, r, {t.view(), rng});
     CHECK_EQ(d.score, 14);
     CHECK_EQ(d.kills_total, 10);
     CHECK(d.points_awarded);
@@ -173,7 +173,7 @@ TEST("game: Kampagne Sieg C1M2 -> C1M3 mit Punkten, ohne Nachschub") {
     CHECK_EQ(count(next, 36, 21), 3);
     // Zusammen über advance_campaign gleich.
     MsvcRand rng2(1);
-    CHECK(game::advance_campaign(p, r, "C1M3", t.view(), rng2) == next);
+    CHECK(game::advance_campaign(p, r, "C1M3", {t.view(), rng2}) == next);
 }
 
 // Fall 2: Sieg in C1M3, Soldat C (38) gefallen.
@@ -195,7 +195,7 @@ TEST("game: Kampagne Tote fallen weg, Auszeichnung C1M3, sechs Rekruten") {
     r.stats[1].kills = 3;
     r.stats[2].kills = 30;  // zählt nicht: Platz nachher leer
     MsvcRand rng(7);
-    const game::Debriefing d = game::begin_debriefing(p, r, t.view(), rng);
+    const game::Debriefing d = game::begin_debriefing(p, r, {t.view(), rng});
     CHECK_EQ(d.fallen, 1);
     CHECK_EQ(d.score, 7);
     CHECK_EQ(d.after.upgrade_points, 7);
@@ -219,7 +219,7 @@ TEST("game: Kampagne Tote fallen weg, Auszeichnung C1M3, sechs Rekruten") {
     v.names = nullptr;
     MsvcRand rng2(7);
     Diagnostics diag;
-    const game::Debriefing d2 = game::begin_debriefing(p, r, v, rng2, &diag);
+    const game::Debriefing d2 = game::begin_debriefing(p, r, {v, rng2, &diag});
     CHECK_EQ(at(d2.after, 1).name, std::string(u::kDefaultSoldierName));
     int no_name = 0;
     for (const Diagnostic& x : diag) no_name += x.code == game::kCampaignDiagNoName ? 1 : 0;
@@ -247,7 +247,7 @@ TEST("game: Kampagne Beförderung, Rangsperre, Zuwächse, keine Punkte nach Wied
     r.retries = 2;
     r.stats[1].kills = 5;
     MsvcRand rng(3);
-    const game::Debriefing d = game::begin_debriefing(p, r, t.view(), rng);
+    const game::Debriefing d = game::begin_debriefing(p, r, {t.view(), rng});
     CHECK(!d.points_awarded);
     CHECK_EQ(d.after.upgrade_points, 3);
     const game_data::SavedUnit& a = at(d.after, 36);
@@ -275,7 +275,7 @@ TEST("game: Kampagne Beförderung, Rangsperre, Zuwächse, keine Punkte nach Wied
     r2.level = "C1M4";
     r2.won = true;
     MsvcRand rng2(3);
-    const game::Debriefing d2 = game::begin_debriefing(p2, r2, t.view(), rng2);
+    const game::Debriefing d2 = game::begin_debriefing(p2, r2, {t.view(), rng2});
     CHECK_EQ(at(d2.after, 36).ints_a[kRank], 0);
     CHECK_EQ(at(d2.after, 36).ints_a[kExp], 800);
 }
@@ -288,14 +288,14 @@ TEST("game: Kampagne Niederlage bleibt im Level, ENDGAME am Ende") {
     r.won = false;
     r.dead[0] = true;
     MsvcRand rng(1);
-    CHECK(game::advance_campaign(p, r, "C1M6", t.view(), rng) == p);
+    CHECK(game::advance_campaign(p, r, "C1M6", {t.view(), rng}) == p);
     CHECK_EQ(rng.state(), 1u);  // nichts gezogen
     // ENDGAME: der Aufrufer findet keinen nächsten Level (mission::next_level), der Level bleibt.
     const game_data::PlatoonFile e = platoon(t, {{36, soldier({"A", 0, 0, 0, 0})}}, "ENDGAME");
     CampaignResult w;
     w.level = "ENDGAME";
     w.won = true;
-    const game_data::PlatoonFile after = game::advance_campaign(e, w, "", t.view(), rng);
+    const game_data::PlatoonFile after = game::advance_campaign(e, w, "", {t.view(), rng});
     CHECK_EQ(after.current_level, std::string("ENDGAME"));
 }
 
@@ -303,7 +303,7 @@ TEST("game: Kampagne Punkte ohne Soldaten vorher (ABWEICHUNG statt Division durc
     const u::PlatoonSoldiers none;
     const game::StrikeStats stats{};
     Diagnostics diag;
-    CHECK_EQ(game::score_rating(none, none, stats, nullptr, &diag), 1);  // nur kill_bonus(0)
+    CHECK_EQ(game::score_rating(none, none, stats, &diag).points, 1);  // nur kill_bonus(0)
     REQUIRE(diag.size() == 1);
     CHECK_EQ(diag[0].code, std::string(game::kCampaignDiagNoStart));
 }
@@ -318,10 +318,10 @@ TEST("game: Kampagne Truppführer zählen nicht im Anteil (count_slots_4b0590)")
     game::StrikeStats stats{};
     stats[18].kills = 12;  // Platz 54 zählt bei den Tötungen
     stats[18].bugholes = 2;
-    int kills = 0;
     CHECK_EQ(game::count_strike_rank_slots(before), 2);
-    CHECK_EQ(game::score_rating(before, after, stats, &kills), 5 + 2 + 4);  // 1/2 * 10, kill_bonus(12), 2 * 2
-    CHECK_EQ(kills, 12);
+    const game::ScoreRating rating = game::score_rating(before, after, stats);
+    CHECK_EQ(rating.points, 5 + 2 + 4);  // 1/2 * 10, kill_bonus(12), 2 * 2
+    CHECK_EQ(rating.kills, 12);
 }
 
 TEST("game: Kampagne Bester an den Gruppenanfang, Reihe 36 bleibt (ORIGINAL 0x4b0850)") {
@@ -359,7 +359,7 @@ TEST("game: Kampagne Nachschub bis 24 Reserveplätze (0x4b0350)") {
     for (int i = 0; i < 23; ++i) s[static_cast<size_t>(i)] = soldier({"R", 0, 0, 0, 0});
     MsvcRand rng(5);
     // 23 belegt: zwei Rekruten (23 und 24 <= 24), dann über der Grenze Schluss.
-    CHECK_EQ(game::add_recruits(s, 6, u::PlatoonUpgrades{}, t.view(), rng), 2);
+    CHECK_EQ(game::add_recruits(s, 6, u::PlatoonUpgrades{}, {t.view(), rng}), 2);
     CHECK(s[23].has_value());
     CHECK(s[24].has_value());
     CHECK(!s[25].has_value());
@@ -413,7 +413,7 @@ TEST("game: Kampagne Tabellen und Namen gegen die Exe") {
     };
     u::PlatoonSoldiers s;
     MsvcRand rng(11);
-    REQUIRE(game::add_recruits(s, 1, u::PlatoonUpgrades{}, v, rng) == 1);
+    REQUIRE(game::add_recruits(s, 1, u::PlatoonUpgrades{}, {v, rng}) == 1);
     CHECK(s[0]->name.find(' ') != std::string::npos);
     CHECK(s[0]->name != std::string(u::kDefaultSoldierName));
 }
@@ -540,24 +540,24 @@ TEST("game: Kampagne Aufrüstungen kaufen und zurückgeben (0x51eb9a, 0x4b1880, 
     game_data::PlatoonFile before = platoon(t, {{36, soldier({"A", 0, 0, 0, 0})}}, "C1M3", 100);
     game_data::PlatoonFile after = before;
     const u::UpgradeEntry& e0 = u::upgrade_table()[0];
-    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::Affordable);
-    CHECK(game::upgrade_row(before, after, 0, kForbidden, t.types) == game::UpgradeRow::Locked);
+    CHECK(game::upgrade_row({before, after, kAllowed}, 0, t.types) == game::UpgradeRow::Affordable);
+    CHECK(game::upgrade_row({before, after, kForbidden}, 0, t.types) == game::UpgradeRow::Locked);
     REQUIRE(game::toggle_upgrade(after, 0, t.types));
     CHECK_EQ(after.upgrade_points, 100 - e0.cost);
     REQUIRE(after.upgrades.size() == 1);
     CHECK_EQ(after.upgrades[0], std::string(t.types.name_of(e0.base)));
-    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::Bought);
+    CHECK(game::upgrade_row({before, after, kAllowed}, 0, t.types) == game::UpgradeRow::Bought);
     // Zweiter Klick: Rückgabe.
     REQUIRE(game::toggle_upgrade(after, 0, t.types));
     CHECK_EQ(after.upgrade_points, 100);
     CHECK(after.upgrades.empty());
     // Zu teuer.
     after.upgrade_points = 0;
-    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::TooExpensive);
+    CHECK(game::upgrade_row({before, after, kAllowed}, 0, t.types) == game::UpgradeRow::TooExpensive);
     CHECK(!game::toggle_upgrade(after, 0, t.types));
     // Schon im alten Zug: gesperrt.
     before.upgrades.push_back(std::string(t.types.name_of(e0.base)));
-    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::Locked);
+    CHECK(game::upgrade_row({before, after, kAllowed}, 0, t.types) == game::UpgradeRow::Locked);
 }
 
 TEST("game: Kampagne Start nach entry_limits_ok_529300 (Pflicht, Technik, Plätze)") {
@@ -583,38 +583,38 @@ TEST("game: Kampagne Start nach entry_limits_ok_529300 (Pflicht, Technik, Plätz
     game_data::InterfaceTable it{};
     it[150].mandatory = true;
     it[150].mandatory_count = 1;
-    game::LaunchCheck c = game::check_launch(s, it, t.attr, 18, 1);
+    game::LaunchCheck c = game::check_launch(s, it, t.attr, {18, 1});
     CHECK(!c.ok);
     REQUIRE(c.missing.size() == 1);
     CHECK_EQ(c.missing[0], 150);
     s[54]->equipment[0] = 150;  // Führerplatz: zählt nicht (count_matching_88_all_5220a0 nur 36..53)
-    CHECK(!game::check_launch(s, it, t.attr, 18, 1).ok);
+    CHECK(!game::check_launch(s, it, t.attr, {18, 1}).ok);
     s[37]->equipment[1] = 150;
-    c = game::check_launch(s, it, t.attr, 18, 1);
+    c = game::check_launch(s, it, t.attr, {18, 1});
     CHECK(c.ok);
     CHECK_EQ(c.strike, 2);
     CHECK_EQ(c.leaders, 1);
     // Soldatentyp als Pflicht: 122 zählt 122 und 123 (count_slots_of_type_4b05d0) über 36..56.
     it[122].mandatory = true;
     it[122].mandatory_count = 3;
-    CHECK(game::check_launch(s, it, t.attr, 18, 1).ok);
+    CHECK(game::check_launch(s, it, t.attr, {18, 1}).ok);
     it[122].mandatory_count = 4;
-    CHECK(!game::check_launch(s, it, t.attr, 18, 1).ok);
+    CHECK(!game::check_launch(s, it, t.attr, {18, 1}).ok);
     it[122].mandatory = false;
     // Technik über der Zahl.
     it[160].tech = true;
     it[160].tech_count = 1;
     s[36]->equipment[2] = 160;
     s[37]->equipment[3] = 160;
-    c = game::check_launch(s, it, t.attr, 18, 1);
+    c = game::check_launch(s, it, t.attr, {18, 1});
     CHECK(!c.ok);
     REQUIRE(c.too_many.size() == 1);
     CHECK_EQ(c.too_many[0], 160);
     it[160].tech_count = 2;
-    CHECK(game::check_launch(s, it, t.attr, 18, 1).ok);
+    CHECK(game::check_launch(s, it, t.attr, {18, 1}).ok);
     // Plätze über den Grenzen des Levels.
-    CHECK(!game::check_launch(s, it, t.attr, 1, 1).ok);
-    CHECK(!game::check_launch(s, it, t.attr, 18, 0).ok);
+    CHECK(!game::check_launch(s, it, t.attr, {1, 1}).ok);
+    CHECK(!game::check_launch(s, it, t.attr, {18, 0}).ok);
 }
 
 TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände, alle interface.txt)") {
@@ -646,7 +646,7 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
     auto check = [&](const game_data::PlatoonFile& p, std::string_view level) {
         const auto [max_units, max_leaders] = limits_of(level);
         const u::PlatoonSoldiers s = u::soldiers_from_platoon(p, types);
-        const game::LaunchCheck c = game::check_launch(s, table_of(level), *attr, max_units, max_leaders);
+        const game::LaunchCheck c = game::check_launch(s, table_of(level), *attr, {max_units, max_leaders});
         std::string missing;
         for (const int t : c.missing) missing += " " + std::string(types.name_of(t));
         for (const int t : c.too_many) missing += " zu viel " + std::string(types.name_of(t));
@@ -659,7 +659,7 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
     for (int preset = 0; preset < 4; ++preset) {
         MsvcRand rng(1);
         const std::tm now{};
-        auto p = u::new_platoon_from_preset(preset, pc, rng, now);
+        auto p = u::new_platoon_from_preset(preset, {pc, rng}, now);
         REQUIRE(p.ok());
         const game::LaunchCheck c = check(*p, p->current_level);
         // C1M1C (Vorlage 2) verlangt das Fanggewehr; der Ausrüstungsbildschirm ist dort frei (0x528870).
@@ -675,7 +675,7 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
     MsvcRand rng(1);
     const std::tm now{};
     const game_data::PlatoonFile fresh =
-        u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, pc, rng, now);
+        u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, {pc, rng}, now);
     check(fresh, fresh.current_level);
 }
 
@@ -720,7 +720,7 @@ void check_flame_start(const InstalledCampaign& in, const game_data::PlatoonFile
     CHECK(it[static_cast<size_t>(*flame)].mandatory);
     const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit("C2M1");
     REQUIRE(lim != nullptr);
-    const game::LaunchCheck before = game::check_launch(t, it, in.attr, lim->max_units, lim->leader_94);
+    const game::LaunchCheck before = game::check_launch(t, it, in.attr, {lim->max_units, lim->leader_94});
     CHECK(!before.ok);
     REQUIRE(before.missing.size() == 1);
     CHECK_EQ(before.missing.front(), flame_type);
@@ -728,7 +728,7 @@ void check_flame_start(const InstalledCampaign& in, const game_data::PlatoonFile
     Diagnostics diag;
     game::auto_select(t, game::TeamContext{in.loadout(), it, up, lim->max_units, lim->leader_94}, &diag);
     for (const auto& x : diag) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
-    CHECK(game::check_launch(t, it, in.attr, lim->max_units, lim->leader_94).ok);
+    CHECK(game::check_launch(t, it, in.attr, {lim->max_units, lim->leader_94}).ok);
     CHECK_EQ(game::count_equipped(t, flame_type), 1);
 }
 
@@ -742,7 +742,7 @@ TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DA
 
     // Neuer Zug, für C1M7 aufgestellt, Einsatz gewonnen, ein Soldat gefallen.
     MsvcRand rng(10);
-    game_data::PlatoonFile p = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, in.presets(), rng, std::tm{});
+    game_data::PlatoonFile p = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, {in.presets(), rng}, std::tm{});
     p.current_level = "C1M7";
     game_data::InterfaceTable it7{};
     u::PlatoonSoldiers s = in.team_of(p, "C1M7", it7);
@@ -750,13 +750,13 @@ TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DA
     REQUIRE(lim7 != nullptr);
     const u::PlatoonUpgrades none = game::platoon_upgrades(p, in.types);
     game::auto_select(s, game::TeamContext{in.loadout(), it7, none, lim7->max_units, lim7->leader_94});
-    u::soldiers_to_platoon(s, p, in.types, u::face_is_female);
+    u::soldiers_to_platoon(s, p, {in.types, u::face_is_female});
 
     CampaignResult r;
     r.level = "C1M7";
     r.won = true;
     r.dead[1] = true;
-    const game::Debriefing d = game::begin_debriefing(p, r, tables, rng);
+    const game::Debriefing d = game::begin_debriefing(p, r, {tables, rng});
     CHECK_EQ(d.fallen, 1);
     CHECK_EQ(d.recruits, game::kRecruitsPerMission);
     CHECK(d.points_awarded);

@@ -127,7 +127,7 @@ struct Fight {
     std::vector<float> claw_distances;  // Abstand der Lagen bei jedem Klauentreffer
 
     explicit Fight(AttrTable a = make_attr(), WeaponMods m = {})
-        : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
+        : attr(std::move(a)), mods(m), proj(attr, mods), weapons({catalog, attr, mods, rng, proj}), bugs(rng) {}
 
     UnitId add(const UnitSpec& spec) { return units.add(make_unit(spec)); }
     UnitId soldier(vec3 pos, std::vector<TypeId> list = {kRifle}, float health = 50.0f) {

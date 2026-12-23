@@ -28,7 +28,7 @@ struct Tree {
     Tree() {
         auto f = std::make_unique<ui::FrameWidget>(RectF::xywh(400, 300, 240, 180), std::vector<ui::FrameBox>{}, 240.0f,
                                                    180.0f);
-        f->frame_name = "SelectOption";
+        f->set_frame_name("SelectOption");
         frame = &root.add(std::move(f));
         training = &button(*frame, RectF::xywh(10, 20, 40, 16), 0x05, "Training");
         hidden = &button(*frame, RectF::xywh(10, 40, 40, 16), 0x01, "NewGame");
@@ -44,7 +44,7 @@ struct Tree {
 
     static ui::Button& button(ui::Widget& parent, const RectF& r, int id, const char* name) {
         auto b = std::make_unique<ui::Button>(r, id);
-        b->control_name = name;
+        b->set_control_name(name);
         return parent.add(std::move(b));
     }
 };

@@ -88,6 +88,13 @@ public:
     // Mehrzeilig mit Umbruch auf box.width(), ab der oberen Kante von box; was unter box liegt, wird nicht gezeichnet.
     // Bei Center und Right gilt die Ausrichtung je Zeile innerhalb von box. Rückgabe: Höhe aller Zeilen.
     virtual float draw_block(Canvas& canvas, std::string_view text, const RectF& box, const TextStyle& style) const = 0;
+
+protected:
+    TextRenderer() = default;
+    TextRenderer(const TextRenderer&) = default;
+    TextRenderer& operator=(const TextRenderer&) = default;
+    TextRenderer(TextRenderer&&) = default;
+    TextRenderer& operator=(TextRenderer&&) = default;
 };
 
 // Die vier Schriften des Spiels.
@@ -97,6 +104,8 @@ public:
     ~FontSet() override;
     FontSet(const FontSet&) = delete;
     FontSet& operator=(const FontSet&) = delete;
+    FontSet(FontSet&&) = delete;
+    FontSet& operator=(FontSet&&) = delete;
 
     // Lädt assets::font_file_path(language_ext) über fs und baut die vier Rahmen aus assets::kFontFrames; die
     // Texturen der Glyphen meldet textures an (B2D-Texturpfad über B2dDocument::texture_path).

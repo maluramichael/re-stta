@@ -263,7 +263,7 @@ TEST("ui: ingame Gesten Klicks auf das HUD gehen an das HUD") {
     REQUIRE(doc.ok());
     doc->path = "hud/hud.b2d";
     ingame::Hud hud;
-    REQUIRE(hud.build(*doc, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
+    REQUIRE(hud.build({*doc}, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
     s.gestures.set_hud(&hud);
     const mission::MissionStatus status;
     Feed f;
@@ -317,7 +317,7 @@ TEST("ui: ingame Gesten Sonderbefehl: der Linksklick nach der Taste gibt das Zie
     REQUIRE(doc.ok());
     doc->path = "hud/hud.b2d";
     ingame::Hud hud;
-    REQUIRE(hud.build(*doc, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
+    REQUIRE(hud.build({*doc}, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
     hud.set_special_commands([](const units::Unit&) -> uint32_t {
         return ingame::special_bit(ingame::SpecialCommand::Heal) |
                ingame::special_bit(ingame::SpecialCommand::LayMines);

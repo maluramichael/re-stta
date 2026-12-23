@@ -38,6 +38,16 @@ struct RectF {
 // ist (auch bei Rechtecken, die sich nur an einer Kante berühren).
 bool intersect(const RectF& a, const RectF& b, RectF* out);
 
+// Ein um den Punkt (pivot_x, pivot_y) um angle gedrehtes Viereck (Canvas::quad_rotated).
+struct RotatedQuad {
+    TextureId texture = kNoTexture;
+    RectF dst;  // ungedreht, logische Pixel
+    RectF uv;
+    Argb colour = 0;
+    float angle = 0;  // Bogenmaß
+    float pivot_x = 0, pivot_y = 0;
+};
+
 class Canvas {
 public:
     virtual ~Canvas() = default;
@@ -46,10 +56,9 @@ public:
     // (Multiplikation mit der Textur). kNoTexture zeichnet nur die Farbe. Vorbild: quad_submit_53a900 0x53a900,
     // quad_submit_rect_53aeb0 0x53aeb0 (vier Eckpunkte gleicher Farbe an den Renderer, Tabelle +0xec).
     virtual void quad(TextureId texture, const RectF& dst, const RectF& uv, Argb colour) = 0;
-    // Wie quad, um den Punkt (pivot_x, pivot_y) um angle gedreht (quad_rotated_draw_53aa40 0x53aa40). Einheit
+    // Wie quad, um den Punkt (q.pivot_x, q.pivot_y) um q.angle gedreht (quad_rotated_draw_53aa40 0x53aa40). Einheit
     // Bogenmaß; Drehsinn im Bild vermutet im Uhrzeigersinn (y nach unten), Beleg folgt mit dem Adapter.
-    virtual void quad_rotated(TextureId texture, const RectF& dst, const RectF& uv, Argb colour, float angle,
-                              float pivot_x, float pivot_y) = 0;
+    virtual void quad_rotated(const RotatedQuad& q) = 0;
     // Beschneiden auf r (geschachtelt, jedes push braucht ein pop). Im Original ein globaler Clip 0x5bcb08..0x5bcb14
     // für Text und sprite_quad_clipped_in_rect_53b120 für Bilder; hier ein Stapel.
     virtual void push_clip(const RectF& r) = 0;
@@ -57,6 +66,13 @@ public:
     // Ebene für alle folgenden Aufrufe, Sortierschlüssel wie Wort 4 der Ebenentabelle 0x560990 (Bedeutung der
     // Richtung vermutet: größer = weiter hinten, oberflaeche.md 3.6).
     virtual void set_layer(int sort_key) = 0;
+
+protected:
+    Canvas() = default;
+    Canvas(const Canvas&) = default;
+    Canvas& operator=(const Canvas&) = default;
+    Canvas(Canvas&&) = default;
+    Canvas& operator=(Canvas&&) = default;
 };
 
 // Ein aufgezeichneter Aufruf. Felder, die zur Art nicht passen, bleiben auf dem Vorgabewert.
@@ -78,8 +94,7 @@ struct DrawCall {
 class RecordingCanvas final : public Canvas {
 public:
     void quad(TextureId texture, const RectF& dst, const RectF& uv, Argb colour) override;
-    void quad_rotated(TextureId texture, const RectF& dst, const RectF& uv, Argb colour, float angle, float pivot_x,
-                      float pivot_y) override;
+    void quad_rotated(const RotatedQuad& q) override;
     void push_clip(const RectF& r) override;
     void pop_clip() override;
     void set_layer(int sort_key) override;

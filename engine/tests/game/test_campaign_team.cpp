@@ -189,7 +189,7 @@ TEST("game: Team AutoSelect auf dem neuen Zug erfüllt die Pflicht der Einsätze
     const u::PresetContext pc = in.presets();
     MsvcRand rng(1);
     const std::tm now{};
-    const game_data::PlatoonFile fresh = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, pc, rng, now);
+    const game_data::PlatoonFile fresh = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, {pc, rng}, now);
     const u::LoadoutContext loadout = in.loadout();
     const u::PlatoonUpgrades upgrades = game::platoon_upgrades(fresh, in.types);
     for (const char* level : {"c1m2", "c1m3", "c1m4", "c1m5", "c1m6", "c1m7"}) {
@@ -204,7 +204,7 @@ TEST("game: Team AutoSelect auf dem neuen Zug erfüllt die Pflicht der Einsätze
         for (const auto& s : p) before += s ? 1 : 0;
         Diagnostics diag;
         game::auto_select(p, ctx, &diag);
-        const game::LaunchCheck c = game::check_launch(p, it, in.attr, lim->max_units, lim->leader_94);
+        const game::LaunchCheck c = game::check_launch(p, it, in.attr, {lim->max_units, lim->leader_94});
         if (!c.ok || !diag.empty())
             std::printf("    %s: %zu fehlen, %zu Hinweise, %d/%d + %d/%d\n", level, c.missing.size(), diag.size(),
                         c.strike, c.max_units, c.leaders, c.max_leaders);
@@ -215,7 +215,7 @@ TEST("game: Team AutoSelect auf dem neuen Zug erfüllt die Pflicht der Einsätze
         CHECK_EQ(after, before);  // niemand geht verloren
         // Zweimal hintereinander bleibt der Start frei.
         game::auto_select(p, ctx);
-        CHECK(game::check_launch(p, it, in.attr, lim->max_units, lim->leader_94).ok);
+        CHECK(game::check_launch(p, it, in.attr, {lim->max_units, lim->leader_94}).ok);
     }
 }
 
@@ -279,7 +279,7 @@ TEST("game: Anzug anlegen setzt den Anzug und die Vorgaben seines Typs, die Wert
     s.face = 22;
     s.stats = {10, 20, 30, 40, 5, 6, 0};  // ARM 0
     const bool female = u::face_is_female(s.face);
-    u::assign_type(s, 108, female, f.loadout, &f.upgrades);
+    u::assign_type(s, {108, u::sex_from(female), &f.upgrades}, f.loadout);
     CHECK_EQ(s.suit, u::TypeId{108});
     CHECK_EQ(s.effective_type(), u::TypeId{108});
     const u::SoldierStats st = u::effective_stats(s, f.attr);

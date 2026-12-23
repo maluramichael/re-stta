@@ -85,16 +85,16 @@ OptionsScreen::OptionsScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) 
 void OptionsScreen::on_open() {
     add_frame(kFrameFederalNetwork, Anchor::TopLeft, nullptr, Buttons::Without);  // the header, seen in the original
     frame_ = add_frame(kFrameOptions, Anchor::TopLeft);
-    before_ = within_range(ctx_.host.options_values());
+    before_ = within_range(ctx().host().options_values());
     values_ = before_;
-    sizes_ = ctx_.host.screen_sizes();
+    sizes_ = ctx().host().screen_sizes();
     first_ = 0;
     refresh();
-    ctx_.page_info = [this](debug::Output& out) { debug_lines(out); };
+    ctx().set_page_info([this](debug::Output& out) { debug_lines(out); });
 }
 
 void OptionsScreen::on_close() {
-    ctx_.page_info = nullptr;
+    ctx().set_page_info(nullptr);
 }
 
 void OptionsScreen::debug_lines(debug::Output& out) const {
@@ -107,12 +107,12 @@ void OptionsScreen::debug_lines(debug::Output& out) const {
 
 void OptionsScreen::on_click(int id) {
     if (id == kOptionsOk) {
-        if (values_ != before_) ctx_.host.store_options(values_);
+        if (values_ != before_) ctx().host().store_options(values_);
         leave(id);
         return;
     }
     if (id == kOptionsCancel) {
-        ctx_.host.preview_volumes(before_.volumes);
+        ctx().host().preview_volumes(before_.volumes);
         leave(id);
         return;
     }
@@ -136,8 +136,8 @@ bool OptionsScreen::click_volume(int id) {
     for (const VolumeRow& r : kVolumes) {
         if (id != r.less && id != r.more) continue;
         values_.volumes.*r.field = ingame::volume_step(values_.volumes.*r.field, id == r.more ? 1 : -1);
-        ctx_.host.preview_volumes(values_.volumes);
-        if (r.field == &ingame::MenuVolumes::speech) ctx_.host.play_dialogue(kSpeechSample);
+        ctx().host().preview_volumes(values_.volumes);
+        if (r.field == &ingame::MenuVolumes::speech) ctx().host().play_dialogue(kSpeechSample);
         return true;
     }
     return false;
@@ -179,23 +179,23 @@ void OptionsScreen::refresh() {
 void OptionsScreen::draw(Canvas& canvas) const {
     FrontEndScreen::draw(canvas);
     for (const Caption& c : kHeadings)
-        draw_centered(canvas, ctx_.line(c.line), ctx_.bitmap(kFrameOptions, c.box), 0, 0, true, kUiTextColour,
-                      FontId::BigItalic);
+        draw_centered(canvas, ctx().line(c.line), {ctx().bitmap(kFrameOptions, c.box), {}},
+                      {.font = FontId::BigItalic, .shadow = Shadow::On});
     for (const Caption& c : kCaptions)
-        draw_centered(canvas, ctx_.line(c.line), ctx_.bitmap(kFrameOptions, c.box), 0, 0, true);
+        draw_centered(canvas, ctx().line(c.line), {ctx().bitmap(kFrameOptions, c.box), {}}, {.shadow = Shadow::On});
     draw_values(canvas);
     draw_resolutions(canvas);
 }
 
 void OptionsScreen::draw_values(Canvas& canvas) const {
     const auto value = [this, &canvas](int box, std::string_view text) {
-        draw_centered(canvas, text, ctx_.bitmap(kFrameOptions, box), 0, 0, true);
+        draw_centered(canvas, text, {ctx().bitmap(kFrameOptions, box), {}}, {.shadow = Shadow::On});
     };
-    for (const LevelRow& r : kLevels) value(r.box, ctx_.line(kLineLow + values_.*r.field));
-    std::string bits(ctx_.line(kLineBit));
+    for (const LevelRow& r : kLevels) value(r.box, ctx().line(kLineLow + values_.*r.field));
+    std::string bits(ctx().line(kLineBit));
     if (const size_t at = bits.find("%d"); at != std::string::npos) bits.replace(at, 2, "32");
     for (const int box : kDepthBoxes) value(box, bits);
-    value(kHardwareBox, ctx_.line(values_.hardware_sound ? kLineYes : kLineNo));
+    value(kHardwareBox, ctx().line(values_.hardware_sound ? kLineYes : kLineNo));
     for (const VolumeRow& r : kVolumes) value(r.box, std::to_string(ingame::volume_mark(values_.volumes.*r.field)));
 }
 
@@ -206,9 +206,9 @@ void OptionsScreen::draw_resolutions(Canvas& canvas) const {
         const ScreenSize s = sizes_[static_cast<size_t>(first_ + row)];
         const RectF r = b->screen_rect();
         // Centred, the glyphs start at half the row height (measured on the original).
-        draw_text(canvas, std::to_string(s.width) + " x " + std::to_string(s.height), (r.x0 + r.x1) / 2,
-                  (r.y0 + r.y1) / 2, FontId::TextBlocks, TextAlign::Center,
-                  s == values_.size ? kSelectedColour : kUiTextColour);
+        draw_text(canvas, std::to_string(s.width) + " x " + std::to_string(s.height),
+                  {(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2},
+                  {.align = TextAlign::Center, .colour = s == values_.size ? kSelectedColour : kUiTextColour});
     }
 }
 

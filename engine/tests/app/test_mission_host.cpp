@@ -457,7 +457,7 @@ TEST("app: MissionHost Schlussblende über die Blende der Wurzel") {
     FlowRig r;
     CHECK(r.host.end_fade_done());  // ohne Blende nichts zu warten
     // Bild sichtbar wie nach TransitionNext der Wurzel (Blende auf 1.0 in 0,4 s), dann auf Schwarz in 1.0 s.
-    game::fade_start(r.kernel, r.flow.fade(), TaskId{}, 0, 0, 1.0f, game::kTransitionFadeSeconds);
+    game::fade_start(r.kernel, r.flow.fade(), {}, {1.0f, game::kTransitionFadeSeconds});
     for (int i = 0; i < 30; ++i) r.pass();
     REQUIRE(r.flow.fade_state() != nullptr);
     REQUIRE(r.flow.fade_state()->value == 1.0f);
@@ -540,29 +540,29 @@ void fill_result_units(app::MissionRuntime& rt) {
     lt.flags = u::UnitStrikeTeam | u::UnitLeader;
     lt.health = 0.75f;
     lt.weapons[0].shots = 12;
-    const u::UnitId leader = rt.units.add(lt);
+    const u::UnitId leader = rt.units().add(lt);
     u::Unit second;
     second.platoon_slot = 1;
     second.type = 4;
     second.flags = u::UnitStrikeTeam | u::UnitDead;
     second.health = 0.0f;
-    rt.units.add(second);
+    rt.units().add(second);
     u::Unit bug;
     bug.kind = u::UnitKind::Bug;
     bug.side = u::Side::Computer;
     bug.flags = u::UnitDead;
     bug.killer = leader;
-    rt.units.add(bug);
+    rt.units().add(bug);
     u::Unit reid;  // Mensch ohne Platz im Zug: nicht im Strike-Team
     reid.label = "Reid";
-    rt.units.add(reid);
+    rt.units().add(reid);
 }
 
 // Sieg in der Kampagne: Ergebnis am Front End und Logzeile.
 void check_won_result(Rig& r, app::MissionRuntime& rt, const std::vector<std::string>& lines) {
     fill_result_units(rt);
-    rt.status.outcome = mission::MissionOutcome::Won;
-    rt.status.seconds = 186.24;
+    rt.status().outcome = mission::MissionOutcome::Won;
+    rt.status().seconds = 186.24;
     r.host.store_result(rt.result(false));
     const mission::MissionResult* res = r.front.last_mission_result();
     REQUIRE(res != nullptr);
@@ -585,9 +585,9 @@ void check_won_result(Rig& r, app::MissionRuntime& rt, const std::vector<std::st
 // Niederlage im Training: ersetzt das vorige Ergebnis.
 void check_lost_result(Rig& r, app::MissionRuntime& lost, const std::vector<std::string>& lines) {
     fill_result_units(lost);
-    lost.status.outcome = mission::MissionOutcome::Lost;
-    lost.status.outcome_reason = "Ziel verfehlt";
-    lost.status.seconds = 12.0;
+    lost.status().outcome = mission::MissionOutcome::Lost;
+    lost.status().outcome_reason = "Ziel verfehlt";
+    lost.status().seconds = 12.0;
     r.host.store_result(lost.result(true));
     const mission::MissionResult* res = r.front.last_mission_result();
     REQUIRE(res != nullptr);
@@ -660,9 +660,9 @@ TEST("app: Ende über request_end vor dem Stand der Steuerung (w7-ablauf)") {
     rt.request_end(mission::MissionOutcome::Restart);
     CHECK(rt.end_requested());
     CHECK(rt.outcome() == mission::MissionOutcome::Restart);
-    CHECK(rt.status.outcome == mission::MissionOutcome::Running);  // der Stand der Steuerung bleibt
+    CHECK(rt.status().outcome == mission::MissionOutcome::Running);  // der Stand der Steuerung bleibt
     // Phase D kopiert den Stand der Steuerung je Tick: das verlangte Ende gilt weiter.
-    rt.status.outcome = mission::MissionOutcome::Won;
+    rt.status().outcome = mission::MissionOutcome::Won;
     CHECK(rt.outcome() == mission::MissionOutcome::Restart);
     rt.request_end(mission::MissionOutcome::Aborted);  // nur das erste Verlangen zählt
     CHECK(rt.outcome() == mission::MissionOutcome::Restart);

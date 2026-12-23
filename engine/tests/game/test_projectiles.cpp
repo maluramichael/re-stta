@@ -328,7 +328,7 @@ TEST("game: gleiche Saat ergibt gleiche Treffer") {
         const TypeCatalog catalog(type_table());
         MsvcRand rng(seed);
         ProjectileSystem proj(attr, mods);
-        WeaponSystem ws(catalog, attr, mods, rng, proj);
+        WeaponSystem ws({catalog, attr, mods, rng, proj});
         UnitList units;
         EventQueue events;
         const FrameTime time;

@@ -122,7 +122,7 @@ void MouseCursor::set_tooltip(std::string_view text) {
     impl_->tooltip.assign(text.data(), text.size());
 }
 
-void MouseCursor::tick(const input::InputFrame& in, float tick_seconds) {
+void MouseCursor::tick(const input::InputFrame& in, double tick_seconds) {
     Impl& s = *impl_;
     const input::MouseFrame& m = in.mouse();
 
@@ -134,7 +134,7 @@ void MouseCursor::tick(const input::InputFrame& in, float tick_seconds) {
     s.buttons = m.buttons;
     s.area = in.area();
     s.hover.on_mouse(m);
-    s.hover.tick(static_cast<double>(tick_seconds));
+    s.hover.tick(tick_seconds);
     // ORIGINAL: L_47988b löscht bei jeder Bewegung den Tooltip-Text (call_47a170_47a510(0)). Bildschirme setzen ihn
     // darum in jedem Takt neu, solange der Zeiger über dem Knopf steht (Test in tests/ui/test_cursor.cpp).
     if (changed) s.tooltip.clear();
@@ -147,7 +147,7 @@ void MouseCursor::tick(const input::InputFrame& in, float tick_seconds) {
     const CursorSprite& c = cursor_sprite(s.shape);
     if (c.frame_count > 1) {
         const double dur = static_cast<double>(c.frame_seconds);
-        double t = static_cast<double>(s.anim_time) + static_cast<double>(tick_seconds);
+        double t = static_cast<double>(s.anim_time) + tick_seconds;
         // ABWEICHUNG: Bilddauer 0 oder kleiner ergäbe im Original eine Endlosschleife; die Tabelle hat keine.
         if (dur > 0 && t > dur) {
             do {

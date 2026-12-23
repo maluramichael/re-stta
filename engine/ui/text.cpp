@@ -123,57 +123,119 @@ struct LaidLine {
     bool justify = false;  // Überlauf mit mehr als einem Wort: Blocksatz
 };
 
+// Überlauf wie 0x538a30: Abstände + Breite + bisherige Summe > Zeilenbreite (Ganzzahlsumme gegen float).
+bool overflows(int gaps, int width, int total, float max_w) {
+    return static_cast<double>(gaps + width + total) > static_cast<double>(max_w);
+}
+
+// Breite eines Stücks (char_table_sum_5384f0); ein '\n' hat keine.
+int token_width(const assets::Font& font, std::string_view s, const Token& t) {
+    return t.newline ? 0 : font.text_width(s.substr(t.begin, t.end - t.begin));
+}
+
+// Farbe nach dem Farbcode word ('^' und Zeichen); base = Farbe des Aufrufs (Code '0').
+Argb code_colour(std::string_view word, Argb colour, Argb base) {
+    const char c = word.size() > 1 ? word[1] : '\0';
+    // ABWEICHUNG: andere Zeichen als '0' bis '9' lesen im Original fremde Daten hinter der Tabelle als Farbe; hier
+    // bleibt die Farbe. '^' allein ebenso (Original: Index 0, Zelle 0x5acee4).
+    if (c >= '0' && c <= '9') return c == '0' ? base : kCodeColours[c - '0'];
+    return colour;
+}
+
+// Was für alle Zeilen eines Texts gleich ist.
+struct LayoutContext {
+    const assets::Font& font;
+    std::string_view s;  // Text bis zum ersten Nullbyte
+    float max_w;
+    Argb base;  // Farbe des Aufrufs (Code '0')
+    int space;  // Breite des Leerzeichens der Schrift
+};
+
+// Eine Zeile wie fn_538a30 ab dem Stück t. pos (Ende des zuletzt verbrauchten Stücks) und colour laufen über die
+// Zeilen weiter.
+// ABWEICHUNG: Passt schon das erste Stück nicht, liefert 0x538a30 0 und der ganze Rest des Texts entfällt. Hier steht
+// es allein in seiner Zeile (ragt über die Breite) und der Text geht weiter; geprüft wird darum erst vor dem nächsten
+// Stück.
+LaidLine lay_line(const LayoutContext& ctx, Token& t, size_t& pos, Argb& colour) {
+    LaidLine line;
+    int gaps = 0;
+    bool overflow = false;
+    const size_t first = t.begin;
+    size_t last_end = t.begin;
+    while (true) {
+        const std::string_view word = ctx.s.substr(t.begin, t.end - t.begin);
+        const int width = token_width(ctx.font, ctx.s, t);
+        pos = t.end;
+        if (t.newline) break;
+        last_end = t.end;
+        if (word[0] == '^') {
+            colour = code_colour(word, colour, ctx.base);
+        } else {
+            line.words.push_back({word, width, colour});
+            line.total += width;
+            gaps += ctx.space;
+        }
+        if (!next_token(ctx.s, pos, t)) break;
+        if (overflows(gaps, token_width(ctx.font, ctx.s, t), line.total, ctx.max_w)) {
+            overflow = true;
+            break;
+        }
+    }
+    line.text = ctx.s.substr(first, last_end > first ? last_end - first : 0);
+    line.justify = overflow && line.words.size() > 1;
+    return line;
+}
+
 // Zeilen wie fn_538a30 nacheinander. base = Farbe des Aufrufs (Code '0').
 std::vector<LaidLine> layout(const assets::Font& font, std::string_view text, float max_w, Argb base) {
     std::vector<LaidLine> lines;
-    const std::string_view s = until_nul(text);
-    const int space = font.advance(' ');
+    const LayoutContext ctx{font, until_nul(text), max_w, base, font.advance(' ')};
     Argb colour = base;
     size_t pos = 0;
     Token t;
-    while (next_token(s, pos, t)) {
-        LaidLine line;
-        int gaps = 0;
-        bool overflow = false;
-        bool consumed = false;
-        size_t first = t.begin, last_end = t.begin;
-        while (true) {
-            const std::string_view word = s.substr(t.begin, t.end - t.begin);
-            const int width = t.newline ? 0 : font.text_width(word);
-            if (static_cast<double>(gaps + width + line.total) > static_cast<double>(max_w)) {
-                if (consumed) {
-                    overflow = true;
-                    break;
-                }
-                // ABWEICHUNG: Passt schon das erste Stück nicht, liefert 0x538a30 0 und der ganze Rest des Texts
-                // entfällt. Hier steht es allein in seiner Zeile (ragt über die Breite) und der Text geht weiter.
-            }
-            consumed = true;
-            pos = t.end;
-            if (t.newline) break;
-            last_end = t.end;
-            if (word[0] == '^') {
-                const char c = word.size() > 1 ? word[1] : '\0';
-                // ABWEICHUNG: andere Zeichen als '0' bis '9' lesen im Original fremde Daten hinter der Tabelle als
-                // Farbe; hier bleibt die Farbe. '^' allein ebenso (Original: Index 0, Zelle 0x5acee4).
-                if (c >= '0' && c <= '9') colour = c == '0' ? base : kCodeColours[c - '0'];
-            } else {
-                line.words.push_back({word, width, colour});
-                line.total += width;
-                gaps += space;
-            }
-            if (!next_token(s, pos, t)) break;
-            if (static_cast<double>(gaps + (t.newline ? 0 : font.text_width(s.substr(t.begin, t.end - t.begin))) +
-                                    line.total) > static_cast<double>(max_w)) {
-                overflow = true;
-                break;
-            }
-        }
-        line.text = s.substr(first, last_end > first ? last_end - first : 0);
-        line.justify = overflow && line.words.size() > 1;
-        lines.push_back(std::move(line));
-    }
+    while (next_token(ctx.s, pos, t)) lines.push_back(lay_line(ctx, t, pos, colour));
     return lines;
+}
+
+// Eine Folge von Glyphen einer Schrift ab (x, y), y ist die obere Kante.
+struct GlyphRun {
+    int font = 0;  // Index in FontSet::Impl::fonts
+    std::string_view text;
+    float x = 0, y = 0;
+    float scale = 1.0f;
+    Argb colour = 0;
+};
+
+// UV des Teilrechtecks p eines Glyphenvierecks dst (anteilig).
+RectF part_uv(const assets::Glyph& g, const RectF& dst, const RectF& p) {
+    const float dw = dst.width(), dh = dst.height();
+    return RectF{g.u + (p.x0 - dst.x0) / dw * g.du, g.v + (p.y0 - dst.y0) / dh * g.dv,
+                 g.u + (p.x1 - dst.x0) / dw * g.du, g.v + (p.y1 - dst.y0) / dh * g.dv};
+}
+
+// p ohne t als höchstens vier Rechtecke (oben, unten, links, rechts) nach out.
+void subtract(const RectF& p, const RectF& t, std::vector<RectF>& out) {
+    RectF i;
+    if (!intersect(p, t, &i)) {
+        out.push_back(p);
+        return;
+    }
+    if (p.y0 < i.y0) out.push_back({p.x0, p.y0, p.x1, i.y0});
+    if (i.y1 < p.y1) out.push_back({p.x0, i.y1, p.x1, p.y1});
+    if (p.x0 < i.x0) out.push_back({p.x0, i.y0, i.x0, i.y1});
+    if (i.x1 < p.x1) out.push_back({i.x1, i.y0, p.x1, i.y1});
+}
+
+// Teile von dst, die kein Rechteck aus covered verdeckt.
+std::vector<RectF> uncovered(const RectF& dst, const std::vector<RectF>& covered) {
+    std::vector<RectF> parts(1, dst), next;
+    for (const RectF& t : covered) {
+        next.clear();
+        for (const RectF& p : parts) subtract(p, t, next);
+        parts.swap(next);
+        if (parts.empty()) break;
+    }
+    return parts;
 }
 
 }  // namespace
@@ -185,110 +247,152 @@ struct FontSet::Impl {
     std::string file;       // von load gelesene Datei
     TextObserver observer;  // Debug-Schnittstelle (set_observer)
 
-    // Glyphen einer Zeile ab (x, y) zeichnen (0x538550); Rückgabe: Stift am Ende. covered (falls gesetzt) bekommt das
-    // Rechteck jedes gezeichneten Vierecks (für den Schatten).
-    float glyphs(Canvas& canvas, int f, std::string_view s, float x, float y, float scale, Argb colour,
-                 std::vector<RectF>* covered = nullptr) const {
-        const assets::Font& font = fonts[static_cast<size_t>(f)];
-        float pen = x;
-        for (const char ch : s) {
+    // Stift über die Glyphen von run wie 0x538550: je Glyphe mit Bild fn(Textur, Glyphe, Viereck); der Stift rückt
+    // immer um die Breite vor. Rückgabe: Stift am Ende.
+    template <typename Fn>
+    float each_glyph(const GlyphRun& run, Fn&& fn) const {
+        const assets::Font& font = fonts[static_cast<size_t>(run.font)];
+        float pen = run.x;
+        for (const char ch : run.text) {
             const uint8_t c = static_cast<uint8_t>(ch);
             const assets::Glyph& g = font.glyphs[c];
-            const TextureId tex = textures[static_cast<size_t>(f)][c];
+            const TextureId tex = textures[static_cast<size_t>(run.font)][c];
             if (g.present && tex != kNoTexture) {
-                const RectF dst{pen, y, pen + static_cast<float>(g.w) * scale, y + static_cast<float>(g.h) * scale};
-                canvas.quad(tex, dst, RectF{g.u, g.v, g.u + g.du, g.v + g.dv}, colour);
-                if (covered) covered->push_back(dst);
+                fn(tex, g,
+                   RectF{pen, run.y, pen + static_cast<float>(g.w) * run.scale,
+                         run.y + static_cast<float>(g.h) * run.scale});
             }
-            pen += static_cast<float>(g.w) * scale;
+            pen += static_cast<float>(g.w) * run.scale;
         }
         return pen;
     }
 
-    // Schatten wie string_draw_with_shadow_538780: dieselben Glyphen bei (x - 1, y + 1) hinter dem Text. Was die
-    // Vierecke des Texts verdecken (Tiefentest des HUD-Durchgangs, Kopf der Datei), wird nicht gezeichnet: je Glyphe
-    // nur die Teilrechtecke außerhalb von covered, mit dem passenden Ausschnitt der UV.
-    void shadow(Canvas& canvas, int f, std::string_view s, float x, float y, float scale, Argb colour,
-                const std::vector<RectF>& covered) const {
-        const assets::Font& font = fonts[static_cast<size_t>(f)];
-        float pen = x;
-        std::vector<RectF> parts, next;
-        for (const char ch : s) {
-            const uint8_t c = static_cast<uint8_t>(ch);
-            const assets::Glyph& g = font.glyphs[c];
-            const TextureId tex = textures[static_cast<size_t>(f)][c];
-            if (g.present && tex != kNoTexture) {
-                const RectF dst{pen, y, pen + static_cast<float>(g.w) * scale, y + static_cast<float>(g.h) * scale};
-                parts.assign(1, dst);
-                for (const RectF& t : covered) {
-                    next.clear();
-                    for (const RectF& p : parts) subtract(p, t, next);
-                    parts.swap(next);
-                    if (parts.empty()) break;
-                }
-                const float dw = dst.width(), dh = dst.height();
-                for (const RectF& p : parts) {
-                    const RectF uv{g.u + (p.x0 - dst.x0) / dw * g.du, g.v + (p.y0 - dst.y0) / dh * g.dv,
-                                   g.u + (p.x1 - dst.x0) / dw * g.du, g.v + (p.y1 - dst.y0) / dh * g.dv};
-                    canvas.quad(tex, p, uv, colour);
-                }
-            }
-            pen += static_cast<float>(g.w) * scale;
-        }
+    // Glyphen einer Zeile zeichnen (0x538550); Rückgabe: Stift am Ende. covered (falls gesetzt) bekommt das Rechteck
+    // jedes gezeichneten Vierecks (für den Schatten).
+    float glyphs(Canvas& canvas, const GlyphRun& run, std::vector<RectF>* covered = nullptr) const {
+        return each_glyph(run, [&](TextureId tex, const assets::Glyph& g, const RectF& dst) {
+            canvas.quad(tex, dst, RectF{g.u, g.v, g.u + g.du, g.v + g.dv}, run.colour);
+            if (covered) covered->push_back(dst);
+        });
     }
 
-    // p ohne t als höchstens vier Rechtecke (oben, unten, links, rechts) nach out.
-    static void subtract(const RectF& p, const RectF& t, std::vector<RectF>& out) {
-        RectF i;
-        if (!intersect(p, t, &i)) {
-            out.push_back(p);
-            return;
-        }
-        if (p.y0 < i.y0) out.push_back({p.x0, p.y0, p.x1, i.y0});
-        if (i.y1 < p.y1) out.push_back({p.x0, i.y1, p.x1, p.y1});
-        if (p.x0 < i.x0) out.push_back({p.x0, i.y0, i.x0, i.y1});
-        if (i.x1 < p.x1) out.push_back({i.x1, i.y0, p.x1, i.y1});
+    // Schatten wie string_draw_with_shadow_538780: dieselben Glyphen bei (x - 1, y + 1) hinter dem Text (run liegt
+    // schon dort). Was die Vierecke des Texts verdecken (Tiefentest des HUD-Durchgangs, Kopf der Datei), wird nicht
+    // gezeichnet: je Glyphe nur die Teilrechtecke außerhalb von covered, mit dem passenden Ausschnitt der UV.
+    void shadow(Canvas& canvas, const GlyphRun& run, const std::vector<RectF>& covered) const {
+        each_glyph(run, [&](TextureId tex, const assets::Glyph& g, const RectF& dst) {
+            for (const RectF& p : uncovered(dst, covered)) canvas.quad(tex, p, part_uv(g, dst, p), run.colour);
+        });
     }
 };
+
+namespace {
+
+// Schriftdatei der Sprache, sonst die englische, sonst die der CD.
+std::string font_path(const files::FileSystem& fs, std::string_view language_ext, Diagnostics* diag) {
+    std::string path = assets::font_file_path(language_ext);
+    if (fs.exists(path)) return path;
+    // ABWEICHUNG (oberflaeche.md 7 Frage 1): Es gibt nur Fonts_eng und Fonts_ger. Das Original scheitert ohne Datei an
+    // font_frames_copy_5383e0 (bt_fatal 0x5acfcc); hier gilt die englische Schrift, ohne sie (1.0 von CD) die Schrift
+    // der CD.
+    std::string other = assets::font_file_path("eng");
+    if (!fs.exists(other)) other = assets::kCdFontPath;
+    if (diag) diag->push_back({0, "font.fallback", "Schriftdatei " + path + " fehlt, " + other + " geladen"});
+    return other;
+}
+
+// Texturkennungen der Glyphen, eine Anmeldung je Textur des Dokuments.
+struct GlyphTextures {
+    const assets::B2dDocument& doc;
+    const TextureLookup& textures;
+    std::map<int, TextureId> by_uid;
+
+    TextureId of(const assets::Glyph& g) {
+        if (!g.present) return kNoTexture;
+        auto it = by_uid.find(g.texture_uid);
+        if (it == by_uid.end()) {
+            const assets::B2dTexture* t = doc.find_texture(g.texture_uid);
+            const TextureId tid = (t && textures) ? textures(doc.texture_path(*t)) : kNoTexture;
+            it = by_uid.emplace(g.texture_uid, tid).first;
+        }
+        return it->second;
+    }
+};
+
+// Zeilenbeginn und Wortabstand einer Blockzeile.
+struct LinePlacement {
+    float x = 0;
+    float gap = 0;
+};
+
+// Was für alle Zeilen eines Blocks gleich ist (draw_block).
+struct BlockMetrics {
+    float scale = 1.0f;
+    float max_w = 0;  // Zeilenbreite ohne Skalierung
+    float space = 0;  // Breite des Leerzeichens mit Skalierung
+};
+
+LinePlacement place_line(const LaidLine& line, const BlockMetrics& m, const RectF& box, TextAlign align) {
+    const size_t n = line.words.size();
+    LinePlacement at{box.x0, m.space};
+    const float line_w =
+        static_cast<float>(line.total) * m.scale + (n > 1 ? static_cast<float>(n - 1) * m.space : 0.0f);
+    if (align == TextAlign::Left) {
+        if (line.justify) {
+            // ORIGINAL: Blocksatz wie 0x538a30 (float-Rechnung: Rest und Wortzahl - 1 je als float).
+            const float rest = static_cast<float>(static_cast<double>(m.max_w) - static_cast<double>(line.total));
+            at.gap = rest / static_cast<float>(n - 1) * m.scale;
+        }
+    } else if (align == TextAlign::Center) {
+        at.x = box.x0 + (box.width() - line_w) * 0.5f;
+    } else {
+        at.x = box.x1 - line_w;
+    }
+    return at;
+}
+
+// Meldung einer gezeichneten Blockzeile ohne Text, Lage und Größe.
+DrawnText block_report(const LaidLine& line, const TextStyle& style, float scale) {
+    DrawnText d;
+    d.font = style.font;
+    d.align = style.align;
+    d.colour = line.words.front().colour;  // nach Farbcodes die Farbe des ersten Worts
+    d.scale = scale;
+    d.block = true;
+    return d;
+}
+
+// Wörter einer Zeile mit einem Leerzeichen dazwischen, ohne Farbcodes.
+std::string joined_words(const LaidLine& line) {
+    std::string joined;
+    for (const LaidWord& w : line.words) {
+        if (!joined.empty()) joined += ' ';
+        joined.append(w.text);
+    }
+    return joined;
+}
+
+}  // namespace
 
 FontSet::FontSet() : impl_(std::make_unique<Impl>()) {}
 FontSet::~FontSet() = default;
 
 Status FontSet::load(const files::FileSystem& fs, std::string_view language_ext, const TextureLookup& textures,
                      Diagnostics* diag) {
-    std::string path = assets::font_file_path(language_ext);
-    if (!fs.exists(path)) {
-        // ABWEICHUNG (oberflaeche.md 7 Frage 1): Es gibt nur Fonts_eng und Fonts_ger. Das Original scheitert ohne
-        // Datei an font_frames_copy_5383e0 (bt_fatal 0x5acfcc); hier gilt die englische Schrift, ohne sie (1.0 von
-        // CD) die Schrift der CD.
-        std::string other = assets::font_file_path("eng");
-        if (!fs.exists(other)) other = assets::kCdFontPath;
-        if (diag) diag->push_back({0, "font.fallback", "Schriftdatei " + path + " fehlt, " + other + " geladen"});
-        path = std::move(other);
-    }
+    std::string path = font_path(fs, language_ext, diag);
     auto doc = assets::load_b2d(fs, path, diag);
     if (!doc) return Error{"Schrift " + path + ": " + doc.error()};
 
     auto next = std::make_unique<Impl>();
-    std::map<int, TextureId> by_uid;  // eine Anmeldung je Textur des Dokuments
+    GlyphTextures glyph_textures{*doc, textures, {}};
     for (int i = 0; i < kFontCount; ++i) {
         auto font = assets::build_font(*doc, assets::kFontFrames[static_cast<size_t>(i)]);
         if (!font) return Error{font.error()};
         next->fonts[static_cast<size_t>(i)] = font.take();
         const assets::Font& f = next->fonts[static_cast<size_t>(i)];
         for (int c = 0; c < 256; ++c) {
-            const assets::Glyph& g = f.glyphs[static_cast<size_t>(c)];
-            TextureId id = kNoTexture;
-            if (g.present) {
-                auto it = by_uid.find(g.texture_uid);
-                if (it == by_uid.end()) {
-                    const assets::B2dTexture* t = doc->find_texture(g.texture_uid);
-                    const TextureId tid = (t && textures) ? textures(doc->texture_path(*t)) : kNoTexture;
-                    it = by_uid.emplace(g.texture_uid, tid).first;
-                }
-                id = it->second;
-            }
-            next->textures[static_cast<size_t>(i)][static_cast<size_t>(c)] = id;
+            next->textures[static_cast<size_t>(i)][static_cast<size_t>(c)] =
+                glyph_textures.of(f.glyphs[static_cast<size_t>(c)]);
         }
         next->set[static_cast<size_t>(i)] = true;
     }
@@ -357,9 +461,9 @@ float FontSet::draw(Canvas& canvas, std::string_view text, float x, float y, con
     else if (style.align == TextAlign::Right)
         x0 = x - w;  // 0x538730
     std::vector<RectF> covered;
-    impl_->glyphs(canvas, f, s, x0, y, style.scale, style.colour, style.shadow ? &covered : nullptr);
+    impl_->glyphs(canvas, GlyphRun{f, s, x0, y, style.scale, style.colour}, style.shadow ? &covered : nullptr);
     if (style.shadow) {
-        impl_->shadow(canvas, f, s, x0 - kShadowDx, y + kShadowDy, style.scale, style.shadow_colour, covered);
+        impl_->shadow(canvas, GlyphRun{f, s, x0 - kShadowDx, y + kShadowDy, style.scale, style.shadow_colour}, covered);
     }
     if (impl_->observer && !s.empty()) {
         DrawnText d;
@@ -386,7 +490,7 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
     const std::vector<LaidLine> lines = layout(fnt, text, max_w, style.colour);
     const float lh = static_cast<float>(fnt.max_h) * scale;
     const float step = lh + style.line_spacing;
-    const float space = static_cast<float>(fnt.advance(' ')) * scale;
+    const BlockMetrics metrics{scale, max_w, static_cast<float>(fnt.advance(' ')) * scale};
 
     float acc = 0;
     // Schatten erst nach allen Zeilen, damit auch die Vierecke der Zeile darunter ihn verdecken (wie die Tiefe).
@@ -400,51 +504,30 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
         // ORIGINAL: nur solange bisherige Höhe + Zeilenhöhe echt kleiner als die Höhe der Fläche (0x538c40).
         if (!(acc + lh < box.height())) break;
         const float y = box.y0 + acc;
-        const size_t n = line.words.size();
-        float gap = space;
-        const float line_w =
-            static_cast<float>(line.total) * scale + (n > 1 ? static_cast<float>(n - 1) * space : 0.0f);
-        float x = box.x0;
-        if (style.align == TextAlign::Left) {
-            if (line.justify) {
-                // ORIGINAL: Blocksatz wie 0x538a30 (float-Rechnung: Rest und Wortzahl - 1 je als float).
-                const float rest = static_cast<float>(static_cast<double>(max_w) - static_cast<double>(line.total));
-                gap = rest / static_cast<float>(n - 1) * scale;
-            }
-        } else if (style.align == TextAlign::Center) {
-            x = box.x0 + (box.width() - line_w) * 0.5f;
-        } else {
-            x = box.x1 - line_w;
-        }
-        const float line_x = x;
+        const LinePlacement at = place_line(line, metrics, box, style.align);
+        const float gap = at.gap;
+        const float line_x = at.x;
+        float x = at.x;
         for (const LaidWord& w : line.words) {
-            impl_->glyphs(canvas, f, w.text, x, y, scale, w.colour, style.shadow ? &covered : nullptr);
+            impl_->glyphs(canvas, GlyphRun{f, w.text, x, y, scale, w.colour}, style.shadow ? &covered : nullptr);
             if (style.shadow) shadow_words.push_back({w.text, x, y});
             x += static_cast<float>(w.width) * scale + gap;
         }
-        if (impl_->observer && n > 0) {
-            std::string joined;
-            for (const LaidWord& w : line.words) {
-                if (!joined.empty()) joined += ' ';
-                joined.append(w.text);
-            }
-            DrawnText d;
+        if (impl_->observer && !line.words.empty()) {
+            const std::string joined = joined_words(line);
+            DrawnText d = block_report(line, style, scale);
             d.text = joined;
             d.x = line_x;
             d.y = y;
             d.width = x - gap - line_x;
             d.height = lh;
-            d.font = style.font;
-            d.align = style.align;
-            d.colour = line.words.front().colour;  // nach Farbcodes die Farbe des ersten Worts
-            d.scale = scale;
-            d.block = true;
             impl_->observer(d);
         }
         acc += step;
     }
     for (const ShadowWord& w : shadow_words)
-        impl_->shadow(canvas, f, w.text, w.x - kShadowDx, w.y + kShadowDy, scale, style.shadow_colour, covered);
+        impl_->shadow(canvas, GlyphRun{f, w.text, w.x - kShadowDx, w.y + kShadowDy, scale, style.shadow_colour},
+                      covered);
     if (lines.empty()) return 0;
     return static_cast<float>(lines.size()) * lh + static_cast<float>(lines.size() - 1) * style.line_spacing;
 }

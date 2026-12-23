@@ -33,6 +33,8 @@ public:
     ~MouseCursor();
     MouseCursor(const MouseCursor&) = delete;
     MouseCursor& operator=(const MouseCursor&) = delete;
+    MouseCursor(MouseCursor&&) = delete;
+    MouseCursor& operator=(MouseCursor&&) = delete;
 
     // Texturen der 31 Zeigerbilder anmelden (load_cursor_sprites_47a190 über SPPD_TextureGetID).
     void load(const TextureLookup& textures);
@@ -47,7 +49,7 @@ public:
 
     // Je Logiktakt: Lage aus in.mouse() (Spielcursor in logischen Pixeln), Animation um tick_seconds weiter, Tooltip-
     // Verzögerung (input::HoverTimer::on_mouse, dann tick). Bewegt sich in ganzen Ticks (architektur.md 3).
-    void tick(const input::InputFrame& in, float tick_seconds);
+    void tick(const input::InputFrame& in, double tick_seconds);
 
     float x() const;
     float y() const;

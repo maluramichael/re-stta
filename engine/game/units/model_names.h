@@ -63,8 +63,11 @@ std::string unit_model_path(std::string_view model, std::string_view sex, std::s
 // Hinweis: Das Format liest hand mit %S (breite Zeichen), bekommt aber schmale Texte; die Bytes "L\0\0\0", "R\0\0\0"
 // und die leere Zeichenkette 0x5b188c (gefolgt von Nullbytes) ergeben so "L", "R" und "". Hier wird hand schmal
 // angehängt, das Ergebnis ist dasselbe.
-std::string weapon_model_path(std::string_view model, uint32_t bits, int32_t rank, std::string_view kind,
-                              std::string_view hand);
+struct WeaponModelPart {
+    std::string_view kind;  // kWeaponHires oder kWeaponMission
+    std::string_view hand;  // kHandLeft, kHandRight oder kNoPart
+};
+std::string weapon_model_path(std::string_view model, uint32_t bits, int32_t rank, WeaponModelPart part);
 
 // Pfad, den spw_object_file_load_5344a0 öffnet: Endung (ab dem letzten '.' im Dateinamen) durch ".pdo" ersetzt, ohne
 // Endung angehängt. Ordner und Schreibung bleiben; die Dateischicht sucht ohne Groß-/Kleinschreibung.

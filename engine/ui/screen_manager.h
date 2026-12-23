@@ -51,10 +51,12 @@ public:
     static constexpr int64_t kFadeOutMark = 1;
 
     // fs: Spieldateien für die B2D-Dateien; textures: Texturkennung je Spielpfad (Rahmenbilder, fadeblank.ppm).
-    ScreenManager(const files::FileSystem& fs, TextureLookup textures, float fade_seconds = kDefaultFadeSeconds);
+    ScreenManager(const files::FileSystem& fs, TextureLookup textures, double fade_seconds = kDefaultFadeSeconds);
     ~ScreenManager() override;
     ScreenManager(const ScreenManager&) = delete;
     ScreenManager& operator=(const ScreenManager&) = delete;
+    ScreenManager(ScreenManager&&) = delete;
+    ScreenManager& operator=(ScreenManager&&) = delete;
 
     // ScreenHost
     Screen& open(Screen& parent, std::unique_ptr<Screen> child) override;
@@ -62,7 +64,7 @@ public:
     FrameRefs build_frame(Widget& parent, const FrameSpec& spec) override;
     uint32_t ticks() const override { return ticks_; }
     Screen& set_root(std::unique_ptr<Screen> root) override;
-    void update(const input::InputFrame& in, float tick_seconds) override;
+    void update(const input::InputFrame& in, double tick_seconds) override;
     void draw(Canvas& canvas) const override;
     Screen* top() const override;
     bool empty() const override { return screens_.empty(); }
@@ -75,7 +77,7 @@ public:
     // true, wenn screen geschlossen wird (eigenes close oder das eines Vorfahren) und nur noch auf das Ende der
     // Ausblende wartet. false auch für Bildschirme, die nicht (mehr) zur Verwaltung gehören.
     bool closing(const Screen& screen) const;
-    float fade_seconds() const { return fade_seconds_; }
+    double fade_seconds() const { return fade_seconds_; }
     // Effekt-Lautstärke wie fadeblank_message_403b00: nach jedem Schritt mit FadeStep::Moved fade_volume (die Blende
     // folgt dem Ton, sound_follows = 1 wie 0x404250 beim Anlegen); im Tick, in dem das Ziel erreicht ist, nichts
     // (architektur.md 16). Die Integration hängt hier audio::SoundSystem an.
@@ -102,21 +104,23 @@ private:
         int64_t result = 0;    // Ergebnis des ersten close()
         uint64_t order = 0;    // Reihenfolge der close()-Aufrufe
     };
+    // Ob finish den Elter mit on_child_closed benachrichtigt.
+    enum class Notify : bool { No, Yes };
 
     int index_of(const Screen* s) const;
     bool alive(const Screen* s) const { return index_of(s) >= 0; }
     void fade_in();
     void bury(std::unique_ptr<Screen> s);
     void kill_all();
-    void finish(Screen* s, bool notify);
+    void finish(Screen* s, Notify notify);
     void process_due();
-    void tick_all(const input::InputFrame& in, float tick_seconds);
+    void tick_all(const input::InputFrame& in, double tick_seconds);
     void collect_garbage();
     TextureId texture(const std::string& game_path);
 
     const files::FileSystem& fs_;
     TextureLookup textures_;
-    float fade_seconds_;
+    double fade_seconds_;
     game::FadeState fade_;
     std::vector<Entry> screens_;
     std::vector<std::unique_ptr<Screen>> graveyard_;  // während Rückrufen zerstörte Bildschirme

@@ -12,6 +12,70 @@
 
 namespace restta::app {
 
+namespace {
+
+constexpr const char* kQuitReason = "Ende angefordert";
+
+// Bildrate begrenzen: höchstens max_fps Bilder je Sekunde, mit vsync wartet meist schon swap.
+struct FramePacer {
+    double period = 0.0;  // 0: ohne Grenze
+    double next = 0.0;
+
+    void wait() {
+        if (period <= 0.0) return;
+        next += period;
+        double now = platform::now_seconds();
+        if (next < now - period) next = now;  // weit zurück: nicht nachholen
+        while (next - now > 0.0) {
+            const int ms = static_cast<int>((next - now) * 1000.0);
+            platform::sleep_ms(ms < 1 ? 1 : ms);  // nie sleep_ms(0): das dreht leer
+            now = platform::now_seconds();
+        }
+    }
+};
+
+// Speed-Modus: weder vsync noch max_fps, nur warten, wenn der Faktor gerade keinen Tick will.
+void wait_for_speed(const TickRunner& r) {
+    const double wait = r.wait_seconds(platform::now_seconds());
+    if (wait > 0.0) {
+        const int ms = static_cast<int>(wait * 1000.0);
+        platform::sleep_ms(ms < 1 ? 1 : ms);
+    }
+}
+
+// Grund des Endes, wenn der Lauf seine Grenze erreicht hat (TickRunner::finished).
+const char* finish_reason(const TickRunner& r, const LoopConfig& config) {
+    const bool frames_done =
+        !config.headless && config.max_frames > 0 && r.frames() >= static_cast<uint64_t>(config.max_frames);
+    if (r.quit_requested()) return kQuitReason;
+    return frames_done ? "Bildzahl erreicht" : "Tickzahl erreicht";
+}
+
+// Stand beim Start der Schleife für die Zusammenfassung.
+struct LoopStart {
+    double t0 = 0.0;
+    uint64_t ticks = 0, frames = 0, dropped = 0;
+};
+
+void log_summary(const TickRunner& r, const LoopStart& start, const char* reason, double tick_hz) {
+    const double secs = platform::now_seconds() - start.t0;
+    const uint64_t frames = r.frames() - start.frames, ticks = r.ticks() - start.ticks;
+    log::info("Schleife beendet (%s): %llu Bilder, %llu Ticks (%llu verworfen) in %.2f s, %.1f Bilder/s, %.1f Ticks/s",
+              reason, static_cast<unsigned long long>(frames), static_cast<unsigned long long>(ticks),
+              static_cast<unsigned long long>(r.dropped_ticks() - start.dropped), secs,
+              secs > 0.0 ? static_cast<double>(frames) / secs : 0.0,
+              secs > 0.0 ? static_cast<double>(ticks) / secs : 0.0);
+    // FPS der Mess-Uhr erst nach einer vollen Periode von mehr als 1 s, das Minimum erst ab der vierten (0x533d10).
+    const FpsStats& fps = r.measure_clock().fps();
+    if (fps.fps_min > 0.0)
+        log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f, mindestens %.1f", fps.fps, fps.fps_max, fps.fps_min);
+    else if (fps.fps > 0.0)
+        log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f", fps.fps, fps.fps_max);
+    if (r.speed_used()) log::info("%s", speed_summary(ticks, tick_hz, secs).c_str());
+}
+
+}  // namespace
+
 struct MainLoop::Impl {
     Impl(platform::Window& w, TaskKernel& k, FrameTimers& ft, MsTimers& mt, FrameClock& c)
         : window(w), runner(k, ft, mt, c) {}
@@ -23,6 +87,34 @@ struct MainLoop::Impl {
     bool vsync = true;  // LoopConfig::vsync; im Speed-Modus immer aus
 
     void apply_vsync() { window.set_vsync(vsync && !runner.speed_mode()); }
+
+    // Ein Durchlauf: Nachrichten, fällige Ticks, ein Bild, warten. Rückgabe: Grund des Endes, nullptr = weiter.
+    const char* iterate(const LoopConfig& config, FramePacer& pacer) {
+        if (runner.finished()) return finish_reason(runner, config);
+        // Systemnachrichten; die Ereignisse gehen an den Empfänger (die Eingabe sammelt bis zum nächsten Tick).
+        if (!window.pump()) {
+            window_closed = true;
+            return "Fenster geschlossen";
+        }
+        platform::Event e;
+        while (window.poll_event(e))
+            if (sink) sink(e);
+        if (runner.quit_requested()) return kQuitReason;
+
+        runner.run_due_ticks(platform::now_seconds());
+        if (runner.quit_requested()) return kQuitReason;  // Ende mitten im Tick: kein Bild mehr
+        // Eigene Zeit für das Bild: alpha soll den Moment des Zeichnens treffen, nicht den Beginn der Ticks.
+        const double drawn_at = platform::now_seconds();
+        if (runner.frame_due(drawn_at)) {
+            runner.draw(drawn_at);
+            window.swap();
+        }
+        if (runner.speed_mode())
+            wait_for_speed(runner);
+        else
+            pacer.wait();
+        return nullptr;
+    }
 };
 
 MainLoop::MainLoop(platform::Window& window, TaskKernel& kernel, FrameTimers& frame_timers, MsTimers& ms_timers,
@@ -92,75 +184,11 @@ int MainLoop::run(const LoopConfig& config) {
 
     const double t0 = platform::now_seconds();
     r.start(t0);
-    const uint64_t ticks0 = r.ticks(), frames0 = r.frames(), dropped0 = r.dropped_ticks();
-    const double frame_period = config.max_fps > 0 ? 1.0 / config.max_fps : 0.0;
-    double next_frame = t0;
-    const char* reason = "Ende angefordert";
-
-    while (true) {
-        if (r.finished()) {
-            const bool frames_done =
-                !config.headless && config.max_frames > 0 && r.frames() >= static_cast<uint64_t>(config.max_frames);
-            if (!r.quit_requested()) reason = frames_done ? "Bildzahl erreicht" : "Tickzahl erreicht";
-            break;
-        }
-        // Systemnachrichten; die Ereignisse gehen an den Empfänger (die Eingabe sammelt bis zum nächsten Tick).
-        if (!m.window.pump()) {
-            m.window_closed = true;
-            reason = "Fenster geschlossen";
-            break;
-        }
-        platform::Event e;
-        while (m.window.poll_event(e))
-            if (m.sink) m.sink(e);
-        if (r.quit_requested()) break;
-
-        r.run_due_ticks(platform::now_seconds());
-        if (r.quit_requested()) break;  // Ende mitten im Tick: kein Bild mehr
-        // Eigene Zeit für das Bild: alpha soll den Moment des Zeichnens treffen, nicht den Beginn der Ticks.
-        const double drawn_at = platform::now_seconds();
-        if (r.frame_due(drawn_at)) {
-            r.draw(drawn_at);
-            m.window.swap();
-        }
-
-        if (r.speed_mode()) {
-            // Weder vsync noch max_fps: nur warten, wenn der Faktor gerade keinen Tick will.
-            const double wait = r.wait_seconds(platform::now_seconds());
-            if (wait > 0.0) {
-                const int ms = static_cast<int>(wait * 1000.0);
-                platform::sleep_ms(ms < 1 ? 1 : ms);
-            }
-            continue;
-        }
-
-        // Bildrate begrenzen: höchstens max_fps Bilder je Sekunde, mit vsync wartet meist schon swap.
-        if (frame_period > 0.0) {
-            next_frame += frame_period;
-            double now = platform::now_seconds();
-            if (next_frame < now - frame_period) next_frame = now;  // weit zurück: nicht nachholen
-            while (next_frame - now > 0.0) {
-                const int ms = static_cast<int>((next_frame - now) * 1000.0);
-                platform::sleep_ms(ms < 1 ? 1 : ms);  // nie sleep_ms(0): das dreht leer
-                now = platform::now_seconds();
-            }
-        }
-    }
-
-    const double secs = platform::now_seconds() - t0;
-    const uint64_t frames = r.frames() - frames0, ticks = r.ticks() - ticks0;
-    log::info("Schleife beendet (%s): %llu Bilder, %llu Ticks (%llu verworfen) in %.2f s, %.1f Bilder/s, %.1f Ticks/s",
-              reason, static_cast<unsigned long long>(frames), static_cast<unsigned long long>(ticks),
-              static_cast<unsigned long long>(r.dropped_ticks() - dropped0), secs,
-              secs > 0.0 ? static_cast<double>(frames) / secs : 0.0,
-              secs > 0.0 ? static_cast<double>(ticks) / secs : 0.0);
-    // FPS der Mess-Uhr erst nach einer vollen Periode von mehr als 1 s, das Minimum erst ab der vierten (0x533d10).
-    const FpsStats& fps = r.measure_clock().fps();
-    if (fps.fps_min > 0.0)
-        log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f, mindestens %.1f", fps.fps, fps.fps_max, fps.fps_min);
-    else if (fps.fps > 0.0)
-        log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f", fps.fps, fps.fps_max);
-    if (r.speed_used()) log::info("%s", speed_summary(ticks, config.tick_hz, secs).c_str());
+    const LoopStart start{t0, r.ticks(), r.frames(), r.dropped_ticks()};
+    FramePacer pacer{config.max_fps > 0 ? 1.0 / config.max_fps : 0.0, t0};
+    const char* reason = nullptr;
+    while (!reason) reason = m.iterate(config, pacer);
+    log_summary(r, start, reason, config.tick_hz);
     return 0;
 }
 

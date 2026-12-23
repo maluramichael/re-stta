@@ -26,6 +26,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace restta::ui {
@@ -45,6 +46,14 @@ struct FrameBox {
 
     bool drawn() const { return texture != kNoTexture; }
 };
+
+// Box b der Datei doc als FrameBox, Textur über textures (Spielpfad aus B2dDocument::texture_path; eine leere Funktion
+// gilt als "keine Textur").
+FrameBox make_frame_box(const assets::B2dDocument& doc, const assets::B2dBitmap& b, const TextureLookup& textures);
+// Alle Boxen eines Rahmens als FrameBox in der Reihenfolge der Liste des Originals (list_58_new_node_539e90 hängt vorn
+// an, also umgekehrt zur Datei).
+std::vector<FrameBox> make_frame_boxes(const assets::B2dDocument& doc, const assets::B2dFrame& frame,
+                                       const TextureLookup& textures);
 
 // Box als Knopfbild (Nachricht 0x844 kopiert die Box, gezeichnet in ihrer Größe an der linken oberen Ecke).
 ButtonImage button_image(const FrameBox& box);
@@ -66,16 +75,17 @@ public:
     float frame_height() const { return frame_height_; }
 
     // Rahmenname aus FrameSpec::frame (B2D), nur zur Anzeige (Debug-Schnittstelle, seit 3.12.).
-    std::string frame_name;
-
-    // Farbe der Bilder (Argument e von 0x53b030; das Front End zeichnet weiß, vermutet).
-    Argb colour = 0xffffffff;
+    const std::string& frame_name() const { return frame_name_; }
+    void set_frame_name(std::string name) { frame_name_ = std::move(name); }
 
     void draw(Canvas& canvas, const RectF& screen) const override;
 
 private:
     std::vector<FrameBox> boxes_;
     float frame_width_ = 0, frame_height_ = 0;
+    std::string frame_name_;
+    // Farbe der Bilder (Argument e von 0x53b030; das Front End zeichnet weiß, vermutet).
+    Argb colour_ = 0xffffffff;
 };
 
 // Baut den Rahmen spec.frame aus doc unter parent: ein FrameWidget an (spec.x, spec.y), darunter mit spec.buttons

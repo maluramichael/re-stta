@@ -80,6 +80,19 @@ PictureNeed picture_need(std::string_view name, const debug::Args& args) {
     return PictureNeed::None;
 }
 
+namespace {
+
+// Zeile in einem Block: Bedingung "while|if [not] cmd BEFEHL TEXT" (opens) bzw. Befehl im Block.
+PictureNeed block_line_need(const debug::ParsedLine& p, bool opens) {
+    if (!opens) return picture_need(p.name, p.args);
+    PictureNeed need = PictureNeed::None;
+    for (size_t a = 0; a + 1 < p.args.size(); ++a)
+        if (files::iequals(p.args[a], "cmd")) need = need_of_line(p.args[a + 1]);
+    return need;
+}
+
+}  // namespace
+
 ScriptChunk next_chunk(std::span<const std::string> lines, size_t first) {
     ScriptChunk c;
     int depth = 0;
@@ -103,15 +116,7 @@ ScriptChunk next_chunk(std::span<const std::string> lines, size_t first) {
             c.block = true;
         }
         if (c.block) {
-            // Bedingung "while|if [not] cmd BEFEHL TEXT" bzw. Befehl im Block.
-            PictureNeed need = PictureNeed::None;
-            if (opens) {
-                for (size_t a = 0; a + 1 < p->args.size(); ++a)
-                    if (files::iequals(p->args[a], "cmd")) need = need_of_line(p->args[a + 1]);
-            } else {
-                need = picture_need(name, p->args);
-            }
-            if (need != PictureNeed::None) c.need = PictureNeed::Once;
+            if (block_line_need(*p, opens) != PictureNeed::None) c.need = PictureNeed::Once;
         } else {
             c.need = picture_need(name, p->args);
         }

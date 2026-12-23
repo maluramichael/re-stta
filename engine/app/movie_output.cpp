@@ -260,12 +260,11 @@ bool EngineMovieOutput::start(std::string_view path) {
     return true;
 }
 
-bool EngineMovieOutput::tick(float seconds) {
+bool EngineMovieOutput::tick(double seconds) {
     Impl& m = *impl_;
     if (!m.running || !m.player) return false;
     // Mit Zeitquelle zählen nur die Ticks seit dem Anker, nicht die übergebene Dauer.
-    const double step =
-        m.time ? m.base + m.time->seconds_since(m.anchor) - m.player->time() : static_cast<double>(seconds);
+    const double step = m.time ? m.base + m.time->seconds_since(m.anchor) - m.player->time() : seconds;
     if (m.player->advance(step)) m.upload();
     m.discard_audio();
     if (!m.player->finished()) {

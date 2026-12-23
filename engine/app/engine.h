@@ -135,6 +135,8 @@ public:
     ~Engine();  // ruft stop()
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
+    Engine(Engine&&) = delete;
+    Engine& operator=(Engine&&) = delete;
 
     // Startablauf. false: ein Schritt ist gescheitert (Log), Exit-Code ungleich 0.
     bool start();
@@ -208,7 +210,23 @@ public:
     uint64_t log_errors() const;
 
 private:
+    // Aufbau im Konstruktor (engine.cpp, engine_links.cpp, engine_draw.cpp).
+    void link_flow_host();
+    void link_draw_layers();
+    void set_start_steps();
     void link_services();
+    void link_front_end();
+    std::unique_ptr<ui::ScreenHost> make_screens();
+    void link_mission_host();
+    void register_mission_classes();
+    std::unique_ptr<mission::MissionScene> make_mission_scene(const mission::LevelEntry& level);
+    MissionSceneServices mission_scene_services(const mission::LevelEntry& level);
+    MissionSystemsServices mission_systems_services();
+    void link_flow_reload();
+    // Startschritt CommandLine.
+    bool apply_command_line();
+    void apply_replay_header(const InputLogHeader& h);
+    bool choose_start_mission();
     void load_surface();
     bool load_settings();
     void set_save_root();
@@ -224,6 +242,9 @@ private:
     void close_graphics();
     void on_event(const platform::Event& e);
     void on_input(const FrameTime& t);
+    void draw_surface_layer();
+    void frame_outputs(const DrawTime& t);  // nach end_frame: Fotos, Videoaufnahme, Mausfang
+    void frame_script(const DrawTime& t);   // Debug-Schnittstelle und Testschalter je Bild
     void draw_loading_screen(const DrawTime& t);
     void draw_fade();
     void draw_cursor();

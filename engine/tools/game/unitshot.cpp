@@ -263,7 +263,8 @@ std::vector<uint8_t> frame(Gl& gl, units::UnitDrawer& drawer, units::UnitList& l
     render::RendererSceneSink sink(gl.renderer);
     gl.renderer.begin_frame();
     sink.set_view(view.view);
-    drawer.draw(list, sink, view, restta::DrawTime{tick, 1.0f, tick, 1.0 / 30.0}, st);
+    drawer.draw(list, sink, view, restta::DrawTime{tick, 1.0f, tick, 1.0 / 30.0});
+    if (st) *st = drawer.last_stats();
     sink.flush(false);
     sink.flush_alpha();
     gl.renderer.end_frame();
@@ -404,7 +405,8 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
         world::visible_tiles(*batch, view.frustum, tiles);
         sink.draw_terrain(tiles);
         map.draw(sink, view);
-        drawer.draw(list, sink, view, restta::DrawTime{tick, 1.0f, tick, 1.0 / 30.0}, st);
+        drawer.draw(list, sink, view, restta::DrawTime{tick, 1.0f, tick, 1.0 / 30.0});
+        if (st) *st = drawer.last_stats();
         sink.flush(false);
         sink.flush_alpha();
         gl.renderer.end_frame();

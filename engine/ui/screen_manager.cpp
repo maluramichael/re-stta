@@ -20,8 +20,8 @@ std::string doc_key(std::string_view path) {
 }
 
 const input::InputFrame& no_input() {
-    static const input::InputFrame kNone;
-    return kNone;
+    static const input::InputFrame none;
+    return none;
 }
 
 // Zähler für Aufrufe, in denen Bildschirme Rückrufe bekommen; Zerstörtes wird erst am Ende freigegeben.
@@ -31,11 +31,13 @@ struct Busy {
     ~Busy() { --n; }
     Busy(const Busy&) = delete;
     Busy& operator=(const Busy&) = delete;
+    Busy(Busy&&) = delete;
+    Busy& operator=(Busy&&) = delete;
 };
 
 }  // namespace
 
-ScreenManager::ScreenManager(const files::FileSystem& fs, TextureLookup textures, float fade_seconds)
+ScreenManager::ScreenManager(const files::FileSystem& fs, TextureLookup textures, double fade_seconds)
     : fs_(fs), textures_(std::move(textures)), fade_seconds_(fade_seconds) {
     // Wie das Anlegen der Blende (fadeblank_message_403b00 Nachricht 1): Daten genullt, angehalten, Ton folgt
     // (input_dispatch_1018_1017_404250). Wert 0.0 heißt schwarz; die erste Einblende kommt also aus dem Schwarzen.
@@ -74,7 +76,7 @@ bool ScreenManager::closing(const Screen& screen) const {
 }
 
 void ScreenManager::fade_in() {
-    game::fade_begin(fade_, kFadeInTarget, fade_seconds_, TaskId{}, kFadeInMark, 0);
+    game::fade_begin(fade_, kFadeInTarget, static_cast<float>(fade_seconds_), {TaskId{}, kFadeInMark, 0});
 }
 
 void ScreenManager::bury(std::unique_ptr<Screen> s) {
@@ -159,10 +161,10 @@ void ScreenManager::close(Screen& screen, int64_t result) {
     e.result = result;
     e.order = ++close_order_;
     // Ausblende 0x404210(self, 1, kennung, 0.0f, 0.4f): vom aktuellen Wert auf 0.
-    game::fade_begin(fade_, kFadeOutTarget, fade_seconds_, TaskId{}, kFadeOutMark, result);
+    game::fade_begin(fade_, kFadeOutTarget, static_cast<float>(fade_seconds_), {TaskId{}, kFadeOutMark, result});
 }
 
-void ScreenManager::finish(Screen* s, bool notify) {
+void ScreenManager::finish(Screen* s, Notify notify) {
     // Offene Kinder zuerst, das oberste zuerst, jedes mit seinem Teilbaum; sie melden sich nicht beim Elter, der ja
     // selbst schließt.
     // ABWEICHUNG: Im Task-Kern des Originals bekommt der sterbende Elter Nachricht 5 für jedes Kind (core/tasks.cpp,
@@ -177,7 +179,7 @@ void ScreenManager::finish(Screen* s, bool notify) {
             }
         }
         if (!child) break;
-        finish(child, false);
+        finish(child, Notify::No);
     }
     const int i = index_of(s);
     if (i < 0) return;  // on_close eines Kindes hat ihn schon entfernt (set_root)
@@ -194,7 +196,7 @@ void ScreenManager::finish(Screen* s, bool notify) {
     owned->attach(nullptr, nullptr);
     owned.reset();
     // Nachricht 5 an den Elter (0x538140), genau einmal, nur wenn er offen ist und nicht selbst schließt.
-    if (notify && parent && alive(parent) && !closing(*parent)) parent->on_child_closed(kind, result);
+    if (notify == Notify::Yes && parent && alive(parent) && !closing(*parent)) parent->on_child_closed(kind, result);
 }
 
 void ScreenManager::process_due() {
@@ -210,11 +212,11 @@ void ScreenManager::process_due() {
             }
         }
         if (!next) break;
-        finish(next, true);
+        finish(next, Notify::Yes);
     }
 }
 
-void ScreenManager::update(const input::InputFrame& in, float tick_seconds) {
+void ScreenManager::update(const input::InputFrame& in, double tick_seconds) {
     {
         const Busy busy(busy_);
         tick_all(in, tick_seconds);
@@ -222,7 +224,7 @@ void ScreenManager::update(const input::InputFrame& in, float tick_seconds) {
     collect_garbage();
 }
 
-void ScreenManager::tick_all(const input::InputFrame& in, float tick_seconds) {
+void ScreenManager::tick_all(const input::InputFrame& in, double tick_seconds) {
     ++ticks_;
 
     // 1. Eingabe nur an den obersten Bildschirm.
@@ -242,7 +244,7 @@ void ScreenManager::tick_all(const input::InputFrame& in, float tick_seconds) {
     }
 
     // 3. Blende wie fadeblank_message_403b00 bei Art 8 (0x403c90).
-    const game::FadeStep step = game::fade_step(fade_, tick_seconds);
+    const game::FadeStep step = game::fade_step(fade_, static_cast<float>(tick_seconds));
     if (step == game::FadeStep::Moved) {
         if (volume_sink_) volume_sink_(game::fade_volume(fade_));
     } else {

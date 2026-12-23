@@ -72,7 +72,7 @@ TEST("game: Pflicht beim Einsatzstart: erfüllt bleibt, sonst Zahl und Spezialis
     CHECK_EQ(s[54]->specialist, 116);
     CHECK_EQ(s[36]->equipment[1], lieutenant);
     CHECK_EQ(s[36]->specialist, u::kNoType);
-    CHECK(game::check_launch(s, it, t.attr, 18, 1).ok);
+    CHECK(game::check_launch(s, it, t.attr, {18, 1}).ok);
     CHECK(!game::complete_mandatory(s, ctx));
 }
 
@@ -125,7 +125,7 @@ TEST("game: Pflicht beim Einsatzstart der Installation: danach fehlt in keinem E
     MsvcRand rng(1);
     const std::tm now{};
     const game_data::PlatoonFile fresh = u::new_platoon_from_template(
-        u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, {*attr, *promote, t.catalog, types, {}}, rng, now);
+        u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, {{*attr, *promote, t.catalog, types, {}}, rng}, now);
     const u::LoadoutContext loadout{*attr, t.catalog, {}};
     const u::PlatoonUpgrades up = game::platoon_upgrades(fresh, types);
     for (const std::string_view level : {"c1m1b", "c1m1c", "c1m2", "c1m5", "c2m1", "c2m2", "c3m1", "c3m2", "c3m7"}) {
@@ -136,6 +136,6 @@ TEST("game: Pflicht beim Einsatzstart der Installation: danach fehlt in keinem E
         const game_data::InterfaceTable it = game_data::resolve_mission_interface(*mi, types);
         u::PlatoonSoldiers s = u::soldiers_from_platoon(fresh, types);
         CHECK(game::complete_mandatory(s, {loadout, it, up, lim->max_units, lim->leader_94}));
-        CHECK(game::check_launch(s, it, *attr, lim->max_units, lim->leader_94).missing.empty());
+        CHECK(game::check_launch(s, it, *attr, {lim->max_units, lim->leader_94}).missing.empty());
     }
 }

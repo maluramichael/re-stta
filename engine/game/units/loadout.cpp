@@ -40,7 +40,7 @@ int32_t weapon0_row_value(const Soldier& s, const LoadoutContext& ctx) {
 }  // namespace
 
 const LoadoutType& LoadoutCatalog::operator[](TypeId t) const {
-    static const LoadoutType kEmpty;
+    static constexpr LoadoutType kEmpty{};
     return valid_type(t) ? types[static_cast<size_t>(t)] : kEmpty;
 }
 
@@ -76,7 +76,9 @@ EquipCheck check_item(const Soldier& s, TypeId item, const LoadoutContext& ctx) 
     return s.level < e.grade_needed ? EquipCheck::LevelTooLow : EquipCheck::Ok;
 }
 
-bool equip_item(Soldier& s, TypeId item, int slot, const LoadoutContext& ctx, Diagnostics* diag) {
+bool equip_item(Soldier& s, ItemSlot put, const LoadoutContext& ctx, Diagnostics* diag) {
+    const TypeId item = put.item;
+    const int slot = put.slot;
     if (check_item(s, item, ctx) != EquipCheck::Ok) return false;
     if (slot < 0 || slot >= kEquipmentSlots) return false;
     const CarryRow* row = carry_row_for(s, ctx);  // check_item hat die Zeile schon gefunden
@@ -98,16 +100,17 @@ bool equip_item(Soldier& s, TypeId item, int slot, const LoadoutContext& ctx, Di
 void apply_defaults(Soldier& s, const LoadoutContext& ctx) {
     const LoadoutType& e = ctx.catalog[s.effective_type()];
     s.equipment[kWeapon0] = s.equipment[kWeapon1] = kNoType;
-    if (e.default_weapons[0] != kNoType) equip_item(s, e.default_weapons[0], kWeapon0, ctx);
+    if (e.default_weapons[0] != kNoType) equip_item(s, {e.default_weapons[0], kWeapon0}, ctx);
     // ORIGINAL: Platz 1 bekommt Vorgabewaffe 0 (unit_apply_type_rows_4b0420 liest +0x10 statt +0x14).
-    if (e.default_weapons[1] != kNoType) equip_item(s, e.default_weapons[0], kWeapon1, ctx);
+    if (e.default_weapons[1] != kNoType) equip_item(s, {e.default_weapons[0], kWeapon1}, ctx);
     // unit_type_set_fields90_94_4b0490: Katalog des wirksamen Typs, nach dem Eintragen der Waffen.
     const LoadoutType& t = ctx.catalog[s.effective_type()];
     s.equipment[kTech0] = t.default_tech[0];
     s.equipment[kTech1] = t.default_tech[1];
 }
 
-TypeId assign_type(Soldier& s, TypeId type, bool female, const LoadoutContext& ctx, const PlatoonUpgrades* platoon) {
+TypeId assign_type(Soldier& s, const TypeChange& change, const LoadoutContext& ctx) {
+    const TypeId type = change.type;
     const TypeId before = s.effective_type();
     const uint32_t flags = ctx.attr[type].flags;
     if (flags & kFlagSpecialist) {
@@ -121,9 +124,9 @@ TypeId assign_type(Soldier& s, TypeId type, bool female, const LoadoutContext& c
             s.base = type;
         }
     }
-    if (s.base == kNoType) s.base = female ? kDefaultSoldierTypeFem : kDefaultSoldierType;
+    if (s.base == kNoType) s.base = change.sex == Sex::Female ? kDefaultSoldierTypeFem : kDefaultSoldierType;
     apply_defaults(s, ctx);
-    revalidate_equipment(s, platoon, ctx);
+    revalidate_equipment(s, change.platoon, ctx);
     return before;
 }
 
@@ -138,7 +141,7 @@ bool revalidate_equipment(Soldier& s, const PlatoonUpgrades* platoon, const Load
         const UpgradeEntry* e = find_upgrade(item);
         if (!e || !upgrade_unlocked(*platoon, item) || item != e->base) continue;
         if (i <= kWeapon1)
-            equip_item(s, e->upgraded, i, ctx);  // bleibt der Grundtyp, wenn die Prüfung den aufgerüsteten ablehnt
+            equip_item(s, {e->upgraded, i}, ctx);  // bleibt der Grundtyp, wenn die Prüfung den aufgerüsteten ablehnt
         else
             s.equipment[static_cast<size_t>(i)] = e->upgraded;
     }

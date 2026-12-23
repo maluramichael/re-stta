@@ -106,6 +106,13 @@ public:
     // Art 8 der Wurzel (jeden Tick): Das Original schreibt die Uhrzeit als ctime-Text nach 0x5b1a21 (Nutzer offen,
     // start-schleife.md 7 Frage 12).
     virtual void root_tick() {}
+
+protected:
+    FlowHost() = default;
+    FlowHost(const FlowHost&) = default;
+    FlowHost& operator=(const FlowHost&) = default;
+    FlowHost(FlowHost&&) = default;
+    FlowHost& operator=(FlowHost&&) = default;
 };
 
 struct FlowOptions {
@@ -147,8 +154,11 @@ class Flow {
 public:
     // clock ist die Spiel-Uhr: time().seconds ist die Dauer des laufenden Ticks (Blende und Übergang).
     Flow(TaskKernel& kernel, FrameTimers& timers, const FrameClock& clock, FlowHost& host, FlowOptions options = {});
+    ~Flow() = default;
     Flow(const Flow&) = delete;
     Flow& operator=(const Flow&) = delete;
+    Flow(Flow&&) = delete;
+    Flow& operator=(Flow&&) = delete;
 
     // Trägt Wurzel (1), Blende (0x3a) und Übergang (0x3b) ein (Teil von tables_register_all_403110).
     void register_classes();
@@ -167,7 +177,8 @@ public:
 
 private:
     friend class RootTask;
-    float tick_seconds() const;
+    // Dauer des laufenden Ticks; Blende und Übergang bekommen sie als float wie frame_seconds_get.
+    double tick_seconds() const;
 
     TaskKernel& kernel_;
     FrameTimers& timers_;

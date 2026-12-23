@@ -26,7 +26,9 @@
 #include "game/units/platoon_presets.h"
 #include "game_data/platoon_file.h"
 #include "mission/level_table.h"
+#include "ui/frontend/campaign_state.h"
 #include "ui/frontend/front_end.h"
+#include "ui/frontend/frontend_draw.h"
 #include "ui/frontend/frontend_table.h"
 #include "ui/frontend/image_source.h"
 #include "ui/screen.h"
@@ -39,6 +41,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace restta::ui::frontend {
@@ -74,36 +77,6 @@ inline constexpr int kEffectCampaignPress = 0x34;  // Click 1.wav, zusätzlich b
 inline constexpr int kMusicMainMenu = 6;           // Genric theme.wav, sound_stream_play_4f5260(6) in 0x529c00
 inline constexpr int kMusicCampaignFirst = 3;      // Übersicht 0x529420: Kampagne 0, 1, 2 spielt Stück 3, 4, 5
 
-// Kampagnenzustand
-// Was das Original in Globals und im Block des Front Ends hält: 0x5bb1a4 (Training), Block +0x18 (der Zug aus der
-// Datei 0x5bb1a8), Block +0x20 (Vorlage des neuen Zugs aus 0x5266f0). Die Mission ist immer der Name +0xd8 des Zugs
-// ("CurrentLevel"); keine Seite wählt sie, 0x28 bestätigt sie mit LaunchTeam.
-struct CampaignState {
-    bool training = false;                          // 0x5bb1a4 == 1
-    std::optional<game_data::PlatoonFile> platoon;  // geladener Zug (Weiterspielen, Laden)
-    std::string level;                              // Name +0xd8 des Zugs, z.B. "C1M1A" oder "c1m2"
-    std::string lieutenant;                         // Vorlage +0x00 (aus dem Eingabefeld 0x19)
-    std::string platoon_name;                       // Vorlage +0x40 (aus dem Eingabefeld 0x18)
-    int insignia = 0;                               // Vorlage +0x80: Zugabzeichen (NP_PlatoonLeft/Right, 0..8)
-    int profile = 0;                                // Vorlage +0x84: Gesicht des Leutnants (NP_NameLeft/Right, 2..0x13)
-};
-
-// Was die Kampagne zuletzt getan hat (Befehl campaign, seit Welle 7).
-struct CampaignInfo {
-    std::string last_level;  // Level des letzten Ergebnisses (FrontEndHost::last_mission_result)
-    std::string outcome;     // Ausgang des letzten Einsatzes ("Sieg", "Niederlage" ...), leer ohne Ergebnis
-    bool debriefed = false;  // Nachbesprechung hat den Zug fortgeschrieben
-    int score = 0;           // Punkte der letzten Nachbesprechung (score_rating_4b18f0)
-    bool points_awarded = false;
-    int recruits = 0;
-    int fallen = 0;
-    std::string next_level;  // Level nach der Nachbesprechung
-    // Seit Welle 8: offener Bildschirm des Kampagnenwegs ("Übersicht", "Besprechung", "Nachbesprechung", "Ausrüstung")
-    // und der Knopf, der dort weiterführt (Steuername für click, oder "key Space"); leer außerhalb.
-    std::string page;
-    std::string next_click;
-};
-
 // Zustand des Front-End-Tasks, den alle Bildschirme sehen. Gehört dem Task (front_end.cpp).
 //
 // Züge (seit Welle 6, Entscheidung 13.14 für den Ort): Das Original schreibt den Zug mit fn_4afa00 nach 0x5bb1a8
@@ -118,16 +91,23 @@ public:
     ~FrontEndContext();
     FrontEndContext(const FrontEndContext&) = delete;
     FrontEndContext& operator=(const FrontEndContext&) = delete;
+    FrontEndContext(FrontEndContext&&) = delete;
+    FrontEndContext& operator=(FrontEndContext&&) = delete;
 
-    FrontEndHost& host;
-    CampaignState campaign;
-    // Ende des Tasks mit Ergebnis an die Wurzel (TaskKernel::finish, über die Warteschlange). Setzt der Task.
-    std::function<void(int64_t)> finish;
+    FrontEndHost& host() const { return host_; }
+    CampaignState& campaign() { return campaign_; }
+    const CampaignState& campaign() const { return campaign_; }
+    // Ende des Tasks mit Ergebnis an die Wurzel (TaskKernel::finish, über die Warteschlange). Setzt der Task; ohne
+    // gesetztes Ende tut finish nichts.
+    void set_finish(std::function<void(int64_t)> finish) { finish_ = std::move(finish); }
+    void finish(int64_t result) const {
+        if (finish_) finish_(result);
+    }
 
-    // Zufall und Uhr neuer Züge. Das Original zieht aus dem CRT-rand des Spiels (srand(time(NULL)) in engine_init) und
-    // schreibt ctime() in die Kopfzeile l2. Vorgabe: Saat aus der Uhrzeit, Ortszeit; Tests setzen beides fest.
-    MsvcRand rng;
-    std::function<std::tm()> clock;
+    // Zufall neuer Züge. Das Original zieht aus dem CRT-rand des Spiels (srand(time(NULL)) in engine_init) und
+    // schreibt ctime() in die Kopfzeile l2 (clock_). Vorgabe: Saat aus der Uhrzeit (oder FrontEndHost::random_seed),
+    // Ortszeit.
+    MsvcRand& rng() { return rng_; }
 
     // Interface/Interface.b2d, einmal geladen wie names_lists_create_403610 in 0x52abf0 (für Bildlagen der Texte).
     const assets::B2dDocument* interface_doc() const { return interface_ ? &*interface_ : nullptr; }
@@ -157,18 +137,18 @@ public:
 
     // Kampagne (seit Welle 7)
     // Tabellen für game/campaign (dieselben wie für neue Züge, beim ersten Bedarf geladen); Namen der Rekruten aus
-    // recruit_names. Vorgabe: die Namensdatei der Installation (Entscheidung 13.10: die Namenstabellen 0x592098 bis
+    // recruit_names_. Vorgabe: die Namensdatei der Installation (Entscheidung 13.10: die Namenstabellen 0x592098 bis
     // 0x5923cc stehen nicht im Repo; ohne Datei "Name").
     game::CampaignTables campaign_tables();
-    game::RecruitNameSource recruit_names;
     // restta-names.txt (game::units::NameFile), beim Anlegen gelesen; ohne Datei leer.
     const game::units::NameFile& names() const { return names_; }
     // Porträts (Gesichtertabelle 0x592488)
     // Textur zum Porträt (game::units::face_image); kNoTexture ohne Bild oder ohne ImageSource am Host.
-    TextureId face_texture(int face, bool lit) const;
+    TextureId face_texture(const Portrait& portrait) const;
     // Für die Debug-Befehle: "<Gesicht> <Pfad> (Textur|ohne Textur)" bzw. "<Gesicht> ohne Bild".
-    std::string face_info(int face, bool lit) const;
-    CampaignInfo campaign_info;
+    std::string face_info(const Portrait& portrait) const;
+    CampaignInfo& campaign_info() { return campaign_info_; }
+    const CampaignInfo& campaign_info() const { return campaign_info_; }
     // Nächster Level nach dem Level des Zugs (copy_next_name_d8_4b1700, mission::next_level); leer hinter ENDGAME oder
     // ohne Eintrag.
     std::string next_level_name() const;
@@ -181,7 +161,7 @@ public:
     // letzter_einsatz, ausgang, gespeichert; nur lesen).
     void register_debug(debug::Registry& registry);
     void campaign_lines(debug::Output& out) const;
-    std::function<void(debug::Output&)> page_info;
+    void set_page_info(std::function<void(debug::Output&)> info) { page_info_ = std::move(info); }
     // Klickziel "item:NAME" (Autopilot, docs/autopilot.md 15): der Knopf der Ausrüstungsseite, dessen Symbol den
     // Gegenstand NAME zeigt (Anzug, Waffe, Technik; Namen des Katalogs ohne ST_UNIT_TYPE_, ohne _FEM). Die Seite
     // blättert dafür wie ein Spieler die Listen. Leer, solange keine Ausrüstungsseite offen ist.
@@ -191,7 +171,7 @@ public:
     // Bild mit Kennung id im Rahmen wie list_58_find_next_by_key_539f20 (bei doppelter Kennung das letzte der Datei).
     const assets::B2dBitmap* bitmap(int frame_index, int id) const;
 
-    std::string_view line(int n) const { return host.locale().line(n); }
+    std::string_view line(int n) const { return host_.locale().line(n); }
     // Eintrag der Leveltabelle zum Missionsnamen des Zugs oder nullptr.
     const mission::LevelEntry* level_entry() const;
     int level_index() const;
@@ -202,7 +182,18 @@ public:
 private:
     struct UnitData;
     UnitData& unit_data();
+    // Zeilen des Befehls campaign zu Zug und Punkten bzw. zu den Plätzen des Strike Teams.
+    void platoon_lines(debug::Output& out) const;
+    void slot_lines(debug::Output& out) const;
 
+    FrontEndHost& host_;
+    CampaignState campaign_;
+    std::function<void(int64_t)> finish_;
+    MsvcRand rng_;
+    std::function<std::tm()> clock_;
+    game::RecruitNameSource recruit_names_;
+    CampaignInfo campaign_info_;
+    std::function<void(debug::Output&)> page_info_;
     std::optional<assets::B2dDocument> interface_;
     std::optional<assets::B2dDocument> planets_;
     std::optional<assets::B2dDocument> tacmaps_;
@@ -224,13 +215,6 @@ private:
 
 // "%s" im Locale-Text durch arg ersetzen wie va_format bei Zeile 0x1d6 (nur %s und %%; andere Folgen bleiben).
 std::string format_line(std::string_view fmt, std::string_view arg);
-
-// Eine Zeile gedreht wie glyphs_draw_538550 mit Drehwinkel 0x5bcb18 != 0: Glyphe am Stift (Stift ab 0, y ab 0),
-// um (x, y) um angle gedreht (quad_rotated_draw_53aa40; Canvas::quad_rotated mit Drehpunkt (x, y)). Braucht die
-// Glyphen, die nur FontSet hat (TextRenderer kennt keine Drehung); mit einer anderen Umsetzung zeichnet die Funktion
-// nichts und liefert false. Kein Beobachter-Eintrag (FontSet meldet nur draw und draw_block).
-bool draw_text_rotated(const TextRenderer& text, Canvas& canvas, std::string_view s, FontId font, float x, float y,
-                       float angle, Argb colour);
 
 // Grundklasse der Bildschirme des Front Ends.
 class FrontEndScreen : public Screen {
@@ -277,20 +261,22 @@ protected:
     // Breite / 2 (ganzzahlig wie cdq/sar), y = Bild-y, Farbe 0xffcfe1ff, Größe 1.0, Schrift aus global_5b1910_get
     // 0x402da0. Das ist Schrift 1 "text blocks" (0x5b1910 = Schriften 0x5b190c[1], belegt w4-canvas und w4-cursor),
     // nicht Schrift 0 (Korrektur bei der Integration von Welle 4).
-    // font: Überschriften der Kampagnenseiten nehmen font_get_402d70(2) (BigItalicFont, 0x51d900, 0x5213a0).
-    void draw_centered(Canvas& canvas, std::string_view text, const assets::B2dBitmap* b, float ox, float oy,
-                       bool shadow, Argb colour = 0xffcfe1ff, FontId font = FontId::TextBlocks) const;
+    // font: Überschriften der Kampagnenseiten nehmen font_get_402d70(2) (BigItalicFont, 0x51d900, 0x5213a0). Die
+    // Ausrichtung in style gilt nicht, sie ist immer mittig.
+    void draw_centered(Canvas& canvas, std::string_view text, const BitmapPlace& place,
+                       const LineStyle& style = {}) const;
     // Eine Zeile mit Schrift, Ausrichtung, Farbe und Schatten (string_draw_5386a0 und Verwandte).
-    void draw_text(Canvas& canvas, std::string_view text, float x, float y, FontId font, TextAlign align, Argb colour,
-                   bool shadow = false) const;
-    // Porträt mit der linken oberen Ecke (x, y), 64x64 mit der ganzen Textur in Weiß (0x4aebb0, quad_submit_53a900).
+    void draw_text(Canvas& canvas, std::string_view text, PointF at, const LineStyle& style) const;
+    // Porträt mit der linken oberen Ecke at, 64x64 mit der ganzen Textur in Weiß (0x4aebb0, quad_submit_53a900).
     // Ohne Textur nichts.
-    void draw_face(Canvas& canvas, int face, bool lit, float x, float y) const;
+    void draw_face(Canvas& canvas, const Portrait& portrait, PointF at) const;
 
-    FrontEndContext& ctx_;
-    int extra_press_effect_ = -1;  // zweiter Effekt beim Drücken (0x28: 0x34)
+    FrontEndContext& ctx() const { return ctx_; }
+    void set_extra_press_effect(int effect) { extra_press_effect_ = effect; }
 
 private:
+    FrontEndContext& ctx_;
+    int extra_press_effect_ = -1;  // zweiter Effekt beim Drücken (0x28: 0x34)
     int64_t result_ = -1;
 };
 

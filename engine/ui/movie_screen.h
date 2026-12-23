@@ -33,12 +33,19 @@ public:
     virtual bool start(std::string_view path) = 0;
     // Je Tick des Front Ends: Spielzeit vorrücken, neues Bild hochladen. false, sobald der Film zu Ende ist (Bild und
     // Ton sind dann gestoppt) oder keiner läuft.
-    virtual bool tick(float seconds) = 0;
+    virtual bool tick(double seconds) = 0;
     // Bild auf der Fläche der Oberfläche (logische Pixel 640 x 480): schwarzer Grund, Film wie das Original platziert.
     virtual void draw(Canvas& canvas) const = 0;
     // Abbruch (Taste oder Klick, Regel am Nachbau belegt vom Paket w7-film): Bild und Ton sofort aus.
     virtual void stop() = 0;
     virtual bool playing() const = 0;
+
+protected:
+    MovieOutput() = default;
+    MovieOutput(const MovieOutput&) = default;
+    MovieOutput& operator=(const MovieOutput&) = default;
+    MovieOutput(MovieOutput&&) = default;
+    MovieOutput& operator=(MovieOutput&&) = default;
 };
 
 class MovieScreen final : public Screen {
@@ -52,7 +59,6 @@ public:
         if (index_ >= 0 && static_cast<size_t>(index_) < list.size())
             path_ = std::string(list[static_cast<size_t>(index_)]);
     }
-    ~MovieScreen() override = default;
 
     void on_open() override {
         if (path_.empty()) {
@@ -75,13 +81,13 @@ public:
     // Takt (0x52d1a0 Nachricht 8) und Eingabe (Nachricht 7). Ende des Films oder Abbruch: Ausblende, danach schließt
     // der Bildschirm mit seiner Nummer b (0x1016 -> Nachricht 2 mit +0x20), das Front End legt den nächsten Film an
     // (Art 5 Fall 6). Ein Abbruch beendet also nur den laufenden Film, nicht alle. ORIGINAL: Abbruch nur über die
-    // Tastatur (Gerät Typ 2), Escape (Code 1) oder Leertaste (0x39) als neu gedrückte Taste (table_280_not_284_5334d0);
+    // Tastatur (Gerät Typ 2), Escape (Code 1) oder Leertaste (0x39) als neu gedrückte Taste (table_280_not_284_5334d0),
     // Maustasten brechen nicht ab (Nachricht 7 prüft nur die Tastatur, L_52d528). ABWEICHUNG: Hier bricht auch ein
     // Klick ab (06.12.2026, Handbuch 25). Beide Wege rufen dieselbe Ausblende 0x404210(self, 1, 0, 0, 0.4).
     // ABWEICHUNG: Im Original läuft der Film nach Escape während der Ausblende (0,4 s) weiter und wird erst mit
     // Nachricht 2 freigegeben; hier hält MovieOutput::stop Bild und Ton sofort an (Schnittstelle: "sofort aus"), die
     // Ausblende läuft über Schwarz.
-    void tick(const input::InputFrame& in, float tick_seconds) override {
+    void tick(const input::InputFrame& in, double tick_seconds) override {
         if (closed_) return;
         if (playing_ && output_ &&
             (in.pressed(input::Key::Escape) || in.pressed(input::Key::Space) || in.mouse().pressed != 0)) {

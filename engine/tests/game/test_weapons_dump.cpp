@@ -56,7 +56,7 @@ struct Depot {
     TypeCatalog catalog{type_table()};
     MsvcRand rng{1};
     ProjectileSystem proj{attr, mods};
-    WeaponSystem weapons{catalog, attr, mods, rng, proj};
+    WeaponSystem weapons{{catalog, attr, mods, rng, proj}};
     UnitList units;
     EventQueue events;
     FrameClock clock;

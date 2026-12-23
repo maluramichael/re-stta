@@ -62,41 +62,41 @@ public:
 // EventQueue::begin_tick einmal je Tick; Ereignisse leben zwei Ticks.
 void check_runtime_events(app::MissionRuntime& rt) {
     rt.begin_tick(1);
-    rt.events.push(game::EventKind::CameraRotated);
+    rt.events().push(game::EventKind::CameraRotated);
     rt.begin_tick(1);  // zweiter Aufruf im selben Tick ohne Wirkung
     rt.begin_tick(2);
-    CHECK_EQ(rt.events.events().size(), size_t{1});
+    CHECK_EQ(rt.events().events().size(), size_t{1});
     rt.begin_tick(3);
-    CHECK(rt.events.events().empty());
+    CHECK(rt.events().events().empty());
     CHECK_EQ(rt.tick(), uint64_t{3});
 }
 
 // Befehle über den DirectCommandSink der Szene; Strike-Team-Mitte für die Startpose.
 void check_runtime_commands(app::MissionRuntime& rt) {
-    CHECK(!app::strike_team_centre(rt.units).has_value());
+    CHECK(!app::strike_team_centre(rt.units()).has_value());
     game::units::Unit u;
     u.platoon_slot = 0;
     u.place(vec3{10.0f, 20.0f, 1.0f}, 0.0f);
-    const game::units::UnitId a = rt.units.add(u);
+    const game::units::UnitId a = rt.units().add(u);
     u.platoon_slot = 1;
     u.place(vec3{14.0f, 24.0f, 3.0f}, 0.0f);
-    rt.units.add(u);
+    rt.units().add(u);
     game::units::Unit bug;
     bug.side = game::units::Side::Computer;
     bug.place(vec3{100.0f, 100.0f, 0.0f}, 0.0f);
-    rt.units.add(bug);
-    const auto centre = app::strike_team_centre(rt.units);
+    rt.units().add(bug);
+    const auto centre = app::strike_team_centre(rt.units());
     REQUIRE(centre.has_value());
     CHECK_NEAR(centre->x, 12.0f, 1e-5f);
     CHECK_NEAR(centre->y, 22.0f, 1e-5f);
-    REQUIRE(rt.units.select(a));
+    REQUIRE(rt.units().select(a));
     mission::Command cmd;
     cmd.kind = mission::CommandKind::Move;
     cmd.point = vec3{50.0f, 60.0f, 0.0f};
-    rt.commands.issue(cmd);
-    CHECK_EQ(rt.commands.last_count(), 1);
-    CHECK(rt.units.find(a)->order.kind == game::units::OrderKind::Move);
-    CHECK_EQ(rt.events.events().back().kind, game::EventKind::OrderIssued);
+    rt.commands().issue(cmd);
+    CHECK_EQ(rt.commands().last_count(), 1);
+    CHECK(rt.units().find(a)->order.kind == game::units::OrderKind::Move);
+    CHECK_EQ(rt.events().events().back().kind, game::EventKind::OrderIssued);
 }
 
 }  // namespace
@@ -138,7 +138,7 @@ TEST("app: Ladebildschirm auf größerer Anzeige gestreckt (Anzeige / 640, / 480
     ui::RecordingCanvas rec;
     app::ScaledCanvas c(rec, 1.25f, 1.6f);
     c.quad(ui::TextureId{3}, ui::RectF::xywh(8, 10, 32, 20), ui::RectF{0, 0, 0.5f, 1}, 0x80ffffffu);
-    c.quad_rotated(ui::TextureId{3}, ui::RectF::xywh(0, 0, 4, 4), ui::RectF{0, 0, 1, 1}, 0xffffffffu, 0.5f, 2, 5);
+    c.quad_rotated({ui::TextureId{3}, ui::RectF::xywh(0, 0, 4, 4), ui::RectF{0, 0, 1, 1}, 0xffffffffu, 0.5f, 2, 5});
     c.push_clip(ui::RectF::xywh(0, 0, 640, 480));
     c.set_layer(300);
     c.pop_clip();
@@ -401,9 +401,9 @@ TEST("app: Klickziel world: Weltpunkt zum Bildschirmpunkt der zuletzt gezeichnet
 TEST("app: Laufzeitzustand des Einsatzes: Saat, Ereignisse je Tick, Phasen, Befehle, Ausgang") {
     app::MissionRuntime rt("C1M1A", 1);
     CHECK_EQ(rt.seed(), uint32_t{1});
-    CHECK_EQ(rt.status.level, std::string("C1M1A"));
+    CHECK_EQ(rt.status().level, std::string("C1M1A"));
     MsvcRand same(1);
-    CHECK_EQ(rt.rng.next(), same.next());  // Zufall wie srand(1)
+    CHECK_EQ(rt.rng().next(), same.next());  // Zufall wie srand(1)
 
     // Phasen in Reihenfolge des Anmeldens, Abmelden aus dem Einhänger heraus.
     std::vector<std::string> order;
@@ -424,7 +424,7 @@ TEST("app: Laufzeitzustand des Einsatzes: Saat, Ereignisse je Tick, Phasen, Befe
     check_runtime_commands(rt);
 
     CHECK(rt.outcome() == mission::MissionOutcome::Running);
-    rt.status.outcome = mission::MissionOutcome::Won;
+    rt.status().outcome = mission::MissionOutcome::Won;
     CHECK(rt.outcome() == mission::MissionOutcome::Won);
 }
 

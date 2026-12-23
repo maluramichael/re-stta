@@ -34,7 +34,7 @@ constexpr float kFlashSize = 0.25f;
 constexpr float kProjectileSize = 0.15f;
 constexpr render::Argb kBeamColour = 0xff60a0ff;
 constexpr render::Argb kTracerColour = 0xffffe080;
-constexpr render::Argb kFlashColour = 0xffffffff;
+constexpr render::Argb kFlashColour = render::kWhite;
 constexpr render::Argb kProjectileColour = 0xffffc040;
 // ABWEICHUNG: Spucke als schlichtes Viereck (Original: Sprite mit Schweif, entry_b2_message_451d10).
 constexpr float kSpitSize = 0.4f;
@@ -48,19 +48,30 @@ constexpr render::Argb kPlasmaColour = 0xffff9818;  // Farbe 0xff, 0x98, 0x18 au
 constexpr std::string_view kBeamTexture = "sprites/effects/fx_02.ppm";
 constexpr std::string_view kFlashTexture = "sprites/effects/muzzlf03.ppm";
 
+// Aussehen eines Vierecks oder Streifens: halbe Kantenlänge bzw. halbe Breite, Farbe, Textur.
+struct Look {
+    float size = 0.0f;
+    render::Argb colour = 0;
+    render::TextureId tex = render::kNoTexture;
+};
+
 // Viereck um p im Sichtraum (zur Kamera gedreht).
-void billboard(render::SceneSink& sink, vec3 p_view, float size, render::Argb colour, render::TextureId tex) {
+void billboard(render::SceneSink& sink, vec3 p_view, const Look& look) {
+    const float size = look.size;
+    const render::Argb colour = look.colour;
     const std::array<render::PolyVertex, 4> v = {{
         {{p_view.x - size, p_view.y + size, p_view.z}, colour, 0.0f, 0.0f},
         {{p_view.x + size, p_view.y + size, p_view.z}, colour, 1.0f, 0.0f},
         {{p_view.x + size, p_view.y - size, p_view.z}, colour, 1.0f, 1.0f},
         {{p_view.x - size, p_view.y - size, p_view.z}, colour, 0.0f, 1.0f},
     }};
-    sink.submit_polygon(render::PolyKind::Additive, v, tex);
+    sink.submit_polygon(render::PolyKind::Additive, v, look.tex);
 }
 
-// Streifen von a nach b im Sichtraum, quer zur Blickrichtung.
-void strip(render::SceneSink& sink, vec3 a, vec3 b, float width, render::Argb colour, render::TextureId tex) {
+// Streifen von a nach b im Sichtraum, quer zur Blickrichtung; look.size ist die Breite.
+void strip(render::SceneSink& sink, vec3 a, vec3 b, const Look& look) {
+    const float width = look.size;
+    const render::Argb colour = look.colour;
     const vec3 d = b - a;
     vec3 side{-d.y, d.x, 0.0f};
     const float len = length(side);
@@ -71,7 +82,7 @@ void strip(render::SceneSink& sink, vec3 a, vec3 b, float width, render::Argb co
         {b - side, colour, 1.0f, 1.0f},
         {a - side, colour, 0.0f, 1.0f},
     }};
-    sink.submit_polygon(render::PolyKind::Additive, v, tex);
+    sink.submit_polygon(render::PolyKind::Additive, v, look.tex);
 }
 
 vec3 centre_of(const Unit& u) {
@@ -88,6 +99,62 @@ void report_impact(EventQueue& events, const Projectile& p, UnitId other, vec3 a
     e.b = p.type;
     e.pos = at;
     events.push(std::move(e));
+}
+
+}  // namespace
+
+// Was ein Schritt der Geschosse braucht: Einheiten, Ereignisse, Bildzeit (frame_seconds_avg) und Tick.
+struct ProjectileStep {
+    UnitList& units;
+    EventQueue& events;
+    float dt = 0.0f;
+    uint64_t tick = 0;
+};
+
+// Strecke a -> b eines geraden Geschosses mit Länge len und ihr erster Treffer: Anteil t (über 1: keiner), Einheit
+// oder Welt.
+struct StraightHit {
+    vec3 a;
+    vec3 b;
+    float len = 0.0f;
+    float t = 2.0f;
+    UnitId unit = kNoUnit;
+    bool world = false;
+};
+
+namespace {
+
+// Erster Treffer auf der Strecke: Strahltest, dann Einheitenkreise (ohne Schütze, tote und verborgene); trifft das
+// Geschoss die Welt innerhalb des Radius des Ziels, zählt das Ziel.
+void find_straight_hit(const RayTest& ray, UnitList& units, const Projectile& p, StraightHit& hit) {
+    if (ray && hit.len > kTinyLength) {
+        if (auto d = ray(hit.a, hit.b)) {
+            hit.t = std::clamp(*d / hit.len, 0.0f, 1.0f);
+            hit.world = true;
+        }
+    }
+    units.for_each([&](const Unit& u) {
+        if (u.id == p.owner || !u.alive() || u.has(UnitHidden)) return;
+        auto t =
+            segment_cylinder(hit.a, hit.b, {u.position, u.radius + p.radius, u.position.z, u.position.z + u.height});
+        if (t && *t < hit.t) {
+            hit.t = *t;
+            hit.unit = u.id;
+            hit.world = false;
+        }
+    });
+
+    const Unit* aim = units.find(p.target);
+    if (hit.t <= 1.0f && hit.world && aim && aim->alive()) {
+        // 13.40 b (zu WeaponSystem::sight_blocked): Trifft das Geschoss die Welt innerhalb des Radius des Ziels (Rand
+        // eines Wanzenlochs), gilt das Ziel als getroffen.
+        const vec3 at = hit.a + (hit.b - hit.a) * hit.t;
+        const float ox = at.x - aim->position.x, oy = at.y - aim->position.y;
+        if (ox * ox + oy * oy <= aim->radius * aim->radius) {
+            hit.unit = aim->id;
+            hit.world = false;
+        }
+    }
 }
 
 }  // namespace
@@ -167,7 +234,7 @@ void ProjectileSystem::set_armor(const Unit& u, float armor) {
 
 DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events, TypeId source_type, UnitId shooter,
                                             vec3 source_position, Unit& target, float distance, vec3 at, vec3 dir,
-                                            float frame_seconds, uint64_t tick, float factor) {
+                                            double frame_seconds, uint64_t tick, float factor) {
     DamageResult r;
     if (!target.alive()) return r;
     const DamageSource src = DamageSource::from_attr(attr_[source_type], source_position);
@@ -177,9 +244,10 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     dst.position = target.position;
     DamageHit hit;
     // fn_4a5280: false bei Quelle ohne Flag 0x88 oder Ziel mit 0x88 (kein Schaden, Rückgabe 0).
-    if (!compute_hit(src, dst, distance, &at, dir == vec3{} ? nullptr : &dir, nullptr, mods_, frame_seconds,
-                     invulnerable_, hit))
-        return r;
+    // Bildzeit auf float wie bisher an der Schnittstelle (HitParams setzt einen Wert aus einem float voraus).
+    const vec3* hit_dir = dir == vec3{} ? nullptr : &dir;
+    const HitParams params{distance, &at, hit_dir, nullptr, mods_, static_cast<float>(frame_seconds), invulnerable_};
+    if (!compute_hit(src, dst, params, hit)) return r;
     hit.d_health *= factor;
     hit.d_armor *= factor;
     r.d_health = hit.d_health;
@@ -268,26 +336,26 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
             const float speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd);
             const vec3 d = p.aim - p.from;
             const float dist = length(d);
-            q.flight_time = std::max(dist / speed, 1e-3f);
-            const float ft = q.flight_time;
+            const float ft = std::max(dist / speed, 1e-3f);
+            q.flight_time = ft;
             q.velocity = {d.x / ft, d.y / ft, d.z / ft + ft * kGrenadeHalfGravity};
-            q.lifetime = std::max(p.lifetime, q.flight_time + 1.0f);
+            q.lifetime = std::max(p.lifetime, static_cast<double>(ft + 1.0f));
             break;
         }
         case ProjectileFlight::Homing:
             q.speed = p.speed > 0.0f ? p.speed : kNetSpeedFactor * spd;  // 0x4526a0: 2 · Bildzeit · SPD je Tick
-            q.lifetime = std::max(p.lifetime, static_cast<float>(kPlasmaLifetimeSeconds));
+            q.lifetime = std::max(p.lifetime, kPlasmaLifetimeSeconds);
             break;
         case ProjectileFlight::Plasma:
-            q.lifetime = static_cast<float>(kPlasmaLifetimeSeconds);
+            q.lifetime = kPlasmaLifetimeSeconds;
             break;
         case ProjectileFlight::Spit:
             q.gravity = kSpitGravity;
-            q.lifetime = static_cast<float>(kSpitLifetimeSeconds);
+            q.lifetime = kSpitLifetimeSeconds;
             break;
         case ProjectileFlight::Rocket:
             q.speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd * 0.2777778f);  // Beweger: SPD in km/h
-            q.lifetime = static_cast<float>(kRocketLifetimeSeconds);
+            q.lifetime = kRocketLifetimeSeconds;
             break;
         case ProjectileFlight::Straight:
             break;
@@ -298,68 +366,47 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
     return projectiles_.back().id;
 }
 
-bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+void ProjectileSystem::straight_impact(const ProjectileStep& s, const Projectile& p, const StraightHit& hit) {
+    const vec3 impact = hit.a + (hit.b - hit.a) * hit.t;
+    vec3 dir = hit.b - hit.a;
+    dir = hit.len > kTinyLength ? dir / hit.len : vec3{};
+    const float blast = attr_[p.type].stats.range;
+    if (blast > 0.0f) {
+        // Umkreis mit Abfall (fn_4a5280 mit Abstand zum Explosionszentrum, Logzeile 0x56bc34). Vermutet: alle
+        // Einheiten, deren Mitte im Radius RANGE des Geschosses liegt; die getroffene mit Abstand 0.
+        std::vector<UnitId> victims;
+        s.units.for_each([&](const Unit& u) {
+            if (!u.alive() || u.has(UnitHidden)) return;
+            if (u.id == hit.unit || distance(centre_of(u), impact) <= blast) victims.push_back(u.id);
+        });
+        for (const UnitId id : victims) {
+            Unit* u = s.units.find(id);
+            const float d = id == hit.unit ? 0.0f : distance(centre_of(*u), impact);
+            apply_damage(s.units, s.events, p.type, p.owner, impact, *u, d, centre_of(*u), dir, s.dt, s.tick);
+        }
+    } else if (Unit* u = s.units.find(hit.unit)) {
+        apply_damage(s.units, s.events, p.type, p.owner, impact, *u, 0.0f, impact, dir, s.dt, s.tick);
+    }
+    if (hit.unit != kNoUnit) ++counters_.projectile_hits;
+    if (hit.world) ++counters_.world_hits;
+    report_impact(s.events, p, hit.unit, impact);
+    visuals_.push_back({ShotVisualKind::Impact, impact, impact, s.tick, 1});
+}
+
+bool ProjectileSystem::step_straight(const ProjectileStep& s, Projectile& p) {
+    const float dt = s.dt;
     const vec3 a = p.position;
     p.velocity.z -= p.gravity * dt;
     const vec3 b = a + p.velocity * dt;
     p.age += dt;
 
-    float best_t = 2.0f;
-    UnitId hit_unit = kNoUnit;
-    bool hit_world = false;
-    const float seg = length(b - a);
-    if (ray_ && seg > kTinyLength) {
-        if (auto d = ray_(a, b)) {
-            best_t = std::clamp(*d / seg, 0.0f, 1.0f);
-            hit_world = true;
-        }
-    }
-    units.for_each([&](const Unit& u) {
-        if (u.id == p.owner || !u.alive() || u.has(UnitHidden)) return;
-        auto t = segment_cylinder(a, b, {u.position, u.radius + p.radius, u.position.z, u.position.z + u.height});
-        if (t && *t < best_t) {
-            best_t = *t;
-            hit_unit = u.id;
-            hit_world = false;
-        }
-    });
-
-    const Unit* aim = units.find(p.target);
-    if (best_t <= 1.0f && hit_world && aim && aim->alive()) {
-        // 13.40 b (zu WeaponSystem::sight_blocked): Trifft das Geschoss die Welt innerhalb des Radius des Ziels (Rand
-        // eines Wanzenlochs), gilt das Ziel als getroffen.
-        const vec3 at = a + (b - a) * best_t;
-        const float ox = at.x - aim->position.x, oy = at.y - aim->position.y;
-        if (ox * ox + oy * oy <= aim->radius * aim->radius) {
-            hit_unit = aim->id;
-            hit_world = false;
-        }
-    }
-    if (best_t <= 1.0f) {
-        const vec3 impact = a + (b - a) * best_t;
-        vec3 dir = b - a;
-        dir = seg > kTinyLength ? dir / seg : vec3{};
-        const float blast = attr_[p.type].stats.range;
-        if (blast > 0.0f) {
-            // Umkreis mit Abfall (fn_4a5280 mit Abstand zum Explosionszentrum, Logzeile 0x56bc34). Vermutet: alle
-            // Einheiten, deren Mitte im Radius RANGE des Geschosses liegt; die getroffene mit Abstand 0.
-            std::vector<UnitId> victims;
-            units.for_each([&](const Unit& u) {
-                if (!u.alive() || u.has(UnitHidden)) return;
-                if (u.id == hit_unit || distance(centre_of(u), impact) <= blast) victims.push_back(u.id);
-            });
-            for (const UnitId id : victims) {
-                Unit* u = units.find(id);
-                const float d = id == hit_unit ? 0.0f : distance(centre_of(*u), impact);
-                apply_damage(units, events, p.type, p.owner, impact, *u, d, centre_of(*u), dir, dt, tick);
-            }
-        } else if (Unit* u = units.find(hit_unit)) {
-            apply_damage(units, events, p.type, p.owner, impact, *u, 0.0f, impact, dir, dt, tick);
-        }
-        if (hit_unit != kNoUnit) ++counters_.projectile_hits;
-        if (hit_world) ++counters_.world_hits;
-        report_impact(events, p, hit_unit, impact);
-        visuals_.push_back({ShotVisualKind::Impact, impact, impact, tick, 1});
+    StraightHit hit;
+    hit.a = a;
+    hit.b = b;
+    hit.len = length(b - a);
+    find_straight_hit(ray_, s.units, p, hit);
+    if (hit.t <= 1.0f) {
+        straight_impact(s, p, hit);
         return false;
     }
     if (p.age >= p.lifetime) {
@@ -367,14 +414,14 @@ bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projec
         return false;
     }
     p.position = b;
-    p.draw_position.store(tick, b);
+    p.draw_position.store(s.tick, b);
     return true;
 }
 
-bool ProjectileSystem::step_ballistic(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+bool ProjectileSystem::step_ballistic(const ProjectileStep& s, Projectile& p) {
     // 0x453ec0 Nachricht 0x214: Lage aus der Zeit seit dem Abschuss, z = z0 + (vz - t · 4.9) · t.
     const vec3 a = p.position;
-    p.age += dt;
+    p.age += s.dt;
     const float t = p.age;
     const vec3 b{p.start.x + p.velocity.x * t, p.start.y + p.velocity.y * t,
                  p.start.z + (p.velocity.z - t * kGrenadeHalfGravity) * t};
@@ -394,7 +441,7 @@ bool ProjectileSystem::step_ballistic(UnitList& units, EventQueue& events, Proje
     const vec3 to_aim = b - p.aim;
     if (hit_world || dot(to_aim, to_aim) <= kGrenadeDetonateSq || p.flight_time < p.age) {
         if (hit_world) ++counters_.world_hits;
-        explode(units, events, p, at, dt, tick);
+        explode(s, p, at);
         return false;
     }
     if (p.age >= p.lifetime) {
@@ -402,42 +449,43 @@ bool ProjectileSystem::step_ballistic(UnitList& units, EventQueue& events, Proje
         return false;
     }
     p.position = b;
-    p.draw_position.store(tick, b);
+    p.draw_position.store(s.tick, b);
     return true;
 }
 
-void ProjectileSystem::explode(UnitList& units, EventQueue& events, const Projectile& p, vec3 at, float dt,
-                               uint64_t tick) {
+void ProjectileSystem::explode(const ProjectileStep& s, const Projectile& p, vec3 at) {
     // 0x453ec0 Nachricht 0x213: fn_4a5280(Granate, Einheit, Abstand, Lage der Einheit, Richtung) für jede Einheit der
     // Liste +0xf0 der Granate außer ihr selbst, Abstand zur Lage der Einheit plus 0x55c358 = 2 m in z. Eigene Leute und
     // der Schütze zählen mit (fn_4a5280 kennt keine Partei). Vermutet: die Liste +0xf0 sind die Einheiten im Radius
     // RANGE des Geschosses (der Abstand wird in fn_4a5280 ohnehin auf RANGE geklemmt).
     const float blast = attr_[p.type].stats.range;
     std::vector<UnitId> victims;
-    units.for_each([&](const Unit& u) {
+    s.units.for_each([&](const Unit& u) {
         if (!u.alive() || u.has(UnitHidden)) return;
         const vec3 c = u.position + vec3{0.0f, 0.0f, kBlastHeightOffset};
         if (distance(c, at) <= std::max(blast, 0.0f)) victims.push_back(u.id);
     });
     UnitId first = kNoUnit;
     for (const UnitId id : victims) {
-        Unit* u = units.find(id);
+        Unit* u = s.units.find(id);
         if (!u) continue;
         const vec3 c = u->position + vec3{0.0f, 0.0f, kBlastHeightOffset};
         const float d = distance(c, at);
         const vec3 dir = d > kTinyLength ? (c - at) / d : vec3{0.0f, 0.0f, 1.0f};
-        if (apply_damage(units, events, p.type, p.owner, at, *u, d, u->position, dir, dt, tick).applied &&
+        if (apply_damage(s.units, s.events, p.type, p.owner, at, *u, d, u->position, dir, s.dt, s.tick).applied &&
             first == kNoUnit)
             first = id;
     }
     if (first != kNoUnit) ++counters_.projectile_hits;
-    report_impact(events, p, kNoUnit, at);  // die Granate trifft keine Einheit, sie explodiert
+    report_impact(s.events, p, kNoUnit, at);  // die Granate trifft keine Einheit, sie explodiert
     const ShotVisualKind kind =
         p.flight == ProjectileFlight::Rocket ? ShotVisualKind::RocketBlast : ShotVisualKind::GrenadeBlast;
-    visuals_.push_back({kind, at, at, tick, 1});
+    visuals_.push_back({kind, at, at, s.tick, 1});
 }
 
-bool ProjectileSystem::step_homing(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+bool ProjectileSystem::step_homing(const ProjectileStep& s, Projectile& p) {
+    const float dt = s.dt;
+    UnitList& units = s.units;
     p.age += dt;
     if (p.holds != kNoUnit) {
         // Netz hängt am Bug (0x4526a0 Nachricht 0x213, Bit 1): Lage des Bugs, Gesundheit sinkt je Sekunde um HP des
@@ -449,7 +497,7 @@ bool ProjectileSystem::step_homing(UnitList& units, EventQueue& events, Projecti
             return false;
         }
         p.position = bug->position;
-        p.draw_position.store(tick, p.position);
+        p.draw_position.store(s.tick, p.position);
         p.net_health -= dt * attr_[p.type].stats.hp * kNetDecayFactor;
         if (!(p.net_health > 0.0f)) {
             c->net_alive = false;
@@ -465,7 +513,7 @@ bool ProjectileSystem::step_homing(UnitList& units, EventQueue& events, Projecti
         const float len = length(d);
         const float step = dt * p.speed;
         p.position = p.position + d / len * std::min(step, len);
-        p.draw_position.store(tick, p.position);
+        p.draw_position.store(s.tick, p.position);
         // ABWEICHUNG: Das Original hebt das Netz über den Boden (grid_tri_height_544540, Boden + 1 m); ohne Bodenhöhe
         // in dieser Klasse folgt es der Strecke zum Ziel.
         if (p.age >= p.lifetime) {
@@ -475,46 +523,13 @@ bool ProjectileSystem::step_homing(UnitList& units, EventQueue& events, Projecti
         return true;
     }
     if (captured(t->id)) return false;  // schon gefangen (0x24c ungleich 0): Abbau
-    capture(units, events, p, *t, tick);
+    capture(s.events, p, *t, s.tick);
     return true;
 }
 
-void ProjectileSystem::capture(UnitList& units, EventQueue& events, Projectile& p, Unit& bug, uint64_t tick) {
-    (void)units;
-    // 0x4526a0: Netz an den Bug (Bit 1, Lage des Bugs), Gesundheit = HP des Geschosstyps; 0x230 an den Bug: der setzt
-    // +0xe4 = Netz und meldet 0x91d (bug_message_431da0) an die Mission.
-    p.holds = bug.id;
-    p.position = bug.position;
-    p.draw_position.store(tick, p.position);
-    p.net_health = attr_[p.type].stats.hp;
-    if (!(p.net_health > 0.0f)) p.net_health = kNetDecayFactor;  // ABWEICHUNG: ohne HP hielte das Netz keinen Tick
-    ++counters_.projectile_hits;
-    CaptureState c;
-    c.bug = bug.id;
-    c.bug_type = bug.type;
-    c.shooter = p.owner;
-    c.net = p.id;
-    c.captured_tick = tick;
-    captures_.push_back(c);
-    // Vermutet: Der gefangene Bug handelt nicht mehr (Antwort 1 auf 0x2f mit +0xe4, cmd_allowed_for_type_429d40 lässt
-    // ihn als Ziel aus). Die Engine hält ihn über UnitScripted aus der KI (ai/bug_ai) und den Befehlen des Spielers,
-    // beendet Auftrag und Bewegung; die Waffen feuern nicht mehr (WeaponSystem).
-    bug.flags |= UnitScripted;
-    bug.order = UnitOrder{};
-    bug.velocity = {};
-    bug.target = kNoUnit;
-    if (bug.state != UnitState::Dying && bug.state != UnitState::Dead) bug.state = UnitState::Idle;
-    bug.set_anim(UnitAnim::Idle, tick);
-    GameEvent e;
-    e.kind = EventKind::BugCaptured;
-    e.unit = bug.id;
-    e.other = p.owner;
-    e.a = bug.type;
-    e.pos = bug.position;
-    events.push(std::move(e));
-}
-
-bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+bool ProjectileSystem::step_spit(const ProjectileStep& s, Projectile& p) {
+    const float dt = s.dt;
+    UnitList& units = s.units;
     // 0x451d10 Nachricht 0x214: vz -= Bildzeit · 9, Lage += Bildzeit · Geschwindigkeit; die Strecke prüft fn_4a59c0
     // gegen Kugelbaum und Gelände, ein Treffer ruft obj_place_452200. Nach 10 s fällt sie ebenfalls auf.
     const vec3 a = p.position;
@@ -532,7 +547,7 @@ bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile
     });
     if (best_t > 1.0f && p.age < p.lifetime) {
         p.position = b;
-        p.draw_position.store(tick, b);
+        p.draw_position.store(s.tick, b);
         return true;
     }
     // obj_place_452200 und grid_cb_impact_sound_451bc0: alles im Umkreis RANGE um den Aufschlag, Abstand und Richtung
@@ -548,12 +563,12 @@ bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile
         if (!u) continue;
         const float d = distance(u->position, at);
         const vec3 dir = d > kTinyLength ? (u->position - at) / d : vec3{0.0f, 0.0f, 1.0f};
-        apply_damage(units, events, p.type, p.owner, at, *u, d, u->position, dir, dt, tick);
+        apply_damage(units, s.events, p.type, p.owner, at, *u, d, u->position, dir, dt, s.tick);
     }
     if (!victims.empty()) ++counters_.projectile_hits;
     if (victims.empty() && best_t <= 1.0f) ++counters_.world_hits;
-    report_impact(events, p, kNoUnit, at);
-    visuals_.push_back({ShotVisualKind::Impact, at, at, tick, 1});
+    report_impact(s.events, p, kNoUnit, at);
+    visuals_.push_back({ShotVisualKind::Impact, at, at, s.tick, 1});
     return false;
 }
 
@@ -569,12 +584,13 @@ bool ProjectileSystem::step_plasma(Projectile& p, float dt) {
     return true;
 }
 
-bool ProjectileSystem::step_rocket(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+bool ProjectileSystem::step_rocket(const ProjectileStep& s, Projectile& p) {
+    const float dt = s.dt;
     // 0x456ad0 Nachricht 0x213: Der Beweger steuert auf den Zielort des Ziels (solange es das Ziel gibt); Explosion
     // bei Abstand² <= 4, an der Welt oder nach 8 s (Zeitgeber 8000 ms). ABWEICHUNG: gerade auf den Punkt statt mit
     // Wendekreis, Explosion wie bei der Granate (Abstand zur Lage plus 2 m in z; die Rakete rechnet mit +1 und -2,5).
     p.age += dt;
-    if (const Unit* t = units.find(p.target); t && t->alive()) p.aim = centre_of(*t);
+    if (const Unit* t = s.units.find(p.target); t && t->alive()) p.aim = centre_of(*t);
     const vec3 a = p.position;
     const vec3 d = p.aim - a;
     const float len = length(d);
@@ -583,22 +599,22 @@ bool ProjectileSystem::step_rocket(UnitList& units, EventQueue& events, Projecti
     if (ray_ && step > kTinyLength) {
         if (auto hit = ray_(a, b)) {
             ++counters_.world_hits;
-            explode(units, events, p, a + (b - a) * std::clamp(*hit / step, 0.0f, 1.0f), dt, tick);
+            explode(s, p, a + (b - a) * std::clamp(*hit / step, 0.0f, 1.0f));
             return false;
         }
     }
     const vec3 rest = p.aim - b;
     if (dot(rest, rest) <= kGrenadeDetonateSq || p.age >= p.lifetime) {
-        explode(units, events, p, b, dt, tick);
+        explode(s, p, b);
         return false;
     }
     p.position = b;
-    p.draw_position.store(tick, b);
+    p.draw_position.store(s.tick, b);
     return true;
 }
 
 void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick) {
-    const float dt = static_cast<float>(time.seconds_avg);
+    const ProjectileStep s{units, events, static_cast<float>(time.seconds_avg), tick};
 
     // Sterbende werden Dead.
     for (auto it = dying_since_.begin(); it != dying_since_.end();) {
@@ -624,22 +640,22 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
         bool alive = false;
         switch (p.flight) {
             case ProjectileFlight::Straight:
-                alive = step_straight(units, events, p, dt, tick);
+                alive = step_straight(s, p);
                 break;
             case ProjectileFlight::Ballistic:
-                alive = step_ballistic(units, events, p, dt, tick);
+                alive = step_ballistic(s, p);
                 break;
             case ProjectileFlight::Homing:
-                alive = step_homing(units, events, p, dt, tick);
+                alive = step_homing(s, p);
                 break;
             case ProjectileFlight::Rocket:
-                alive = step_rocket(units, events, p, dt, tick);
+                alive = step_rocket(s, p);
                 break;
             case ProjectileFlight::Spit:
-                alive = step_spit(units, events, p, dt, tick);
+                alive = step_spit(s, p);
                 break;
             case ProjectileFlight::Plasma:
-                alive = step_plasma(p, dt);
+                alive = step_plasma(p, s.dt);
                 if (alive) p.draw_position.store(tick, p.position);
                 break;
         }
@@ -649,60 +665,6 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
 
     // Schussbilder: leben life_ticks Ticks ab ihrem Tick (gezeichnet, solange DrawTime::tick davor liegt).
     std::erase_if(visuals_, [tick](const ShotVisual& v) { return tick >= v.created_tick + v.life_ticks; });
-}
-
-// Fang
-
-CaptureState* ProjectileSystem::capture_mut(UnitId bug) {
-    for (CaptureState& c : captures_)
-        if (c.bug == bug) return &c;
-    return nullptr;
-}
-
-const CaptureState* ProjectileSystem::capture_of(UnitId bug) const {
-    return const_cast<ProjectileSystem*>(this)->capture_mut(bug);
-}
-
-bool ProjectileSystem::captured(UnitId bug) const {
-    const CaptureState* c = capture_of(bug);
-    return c && !c->collected;
-}
-
-bool ProjectileSystem::collect(UnitList& units, EventQueue& events, UnitId bug, uint64_t tick) {
-    CaptureState* c = capture_mut(bug);
-    if (!c || c->collected || !c->net_alive) return false;
-    Unit* u = units.find(bug);
-    if (!u) return false;
-    credit_capture(units, *c);  // Weg ohne Anforderung (Skript)
-    c->collected = true;
-    c->net_alive = false;
-    // Netz weg: 0x50de30 Befehl 3 schickt 0x426 und 0x429 an das Netz, das Schiff trägt den Bug (Bit 1 in +0x1c).
-    std::erase_if(projectiles_, [&](const Projectile& p) { return p.id == c->net; });
-    // Vermutet: Der Bug verschwindet mit dem Schiff (Nachricht 2 der Klasse 0xba: 0x114 an den Bug). Hier sofort
-    // verborgen; die Einheit bleibt in der Liste (Zählungen, Skripte), lebend.
-    u->flags |= UnitHidden | UnitNoSelect;
-    u->set_anim(UnitAnim::Idle, tick);
-    GameEvent e;
-    e.kind = EventKind::CaptureCollected;
-    e.unit = bug;
-    e.a = c->bug_type;
-    e.b = 1;  // 0x91f mit 1 (abgeholt)
-    e.pos = u->position;
-    events.push(std::move(e));
-    return true;
-}
-
-// Angefordert: Hier schickt das Original 0x428 (entry_e1_message_493700), nicht schon beim Netztreffer.
-void ProjectileSystem::mark_pickup(UnitList& units, UnitId bug, int32_t sequence) {
-    if (CaptureState* c = capture_mut(bug)) {
-        credit_capture(units, *c);
-        c->pickup_requested = true;
-        c->sequence = sequence;
-    }
-}
-
-void ProjectileSystem::clear_pickup(UnitId bug) {
-    if (CaptureState* c = capture_mut(bug)) c->pickup_requested = false;
 }
 
 void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
@@ -726,7 +688,7 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
             size = kSpitSize;
             colour = kSpitColour;
         }
-        billboard(sink, transform_point(m, at), size, colour, render::kNoTexture);
+        billboard(sink, transform_point(m, at), {size, colour, render::kNoTexture});
     }
 
     for (const ShotVisual& v : visuals_) {
@@ -735,13 +697,13 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
         const vec3 b = transform_point(m, v.to);
         switch (v.kind) {
             case ShotVisualKind::Beam:
-                strip(sink, a, b, kBeamWidth, kBeamColour, beam_tex);
+                strip(sink, a, b, {kBeamWidth, kBeamColour, beam_tex});
                 break;
             case ShotVisualKind::Tracer:
-                strip(sink, a, b, kTracerWidth, kTracerColour, render::kNoTexture);
+                strip(sink, a, b, {kTracerWidth, kTracerColour, render::kNoTexture});
                 break;
             case ShotVisualKind::MuzzleFlash:
-                billboard(sink, a, kFlashSize, kFlashColour, flash_tex);
+                billboard(sink, a, {kFlashSize, kFlashColour, flash_tex});
                 break;
             case ShotVisualKind::Impact:  // game/effects draws these
             case ShotVisualKind::SniperHit:

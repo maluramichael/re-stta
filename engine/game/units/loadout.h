@@ -79,7 +79,11 @@ EquipCheck check_item(const Soldier& s, TypeId item, const LoadoutContext& ctx);
 // gleich oder -1 je nach Zeile [5]; sonst Meldung "Too many slots" (0x56dcb8, Code "0x56dcb8" in diag).
 // Rückgabe: true, wenn etwas eingetragen wurde (das Original liefert 1 für "nichts" und Zeilenwert 1, 0 für Zeilenwert
 // 2). ABWEICHUNG: slot außerhalb 0..3 trägt nichts ein (das Original schreibt hinter den Satz).
-bool equip_item(Soldier& s, TypeId item, int slot, const LoadoutContext& ctx, Diagnostics* diag = nullptr);
+struct ItemSlot {
+    TypeId item = kNoType;
+    int slot = 0;
+};
+bool equip_item(Soldier& s, ItemSlot put, const LoadoutContext& ctx, Diagnostics* diag = nullptr);
 
 // Vorgaben aus dem Katalog des wirksamen Typs (unit_apply_type_rows_and_fields_4b04c0 = 0x4b0420 + 0x4b0490):
 // beide Waffenplätze leeren, Vorgabewaffe 0 eintragen; ist Vorgabewaffe 1 gesetzt, wird ebenfalls Vorgabewaffe 0 in
@@ -91,8 +95,13 @@ void apply_defaults(Soldier& s, const LoadoutContext& ctx);
 // Typ zuweisen (unit_slot_assign_4aeec0): Flag 0x10 -> Spezialist; sonst Spezialist -1 und Flag 0x4 -> Anzug, sonst
 // Anzug -1 und Grundtyp. Fehlt danach der Grundtyp: 123 bei weiblichem Gesicht, sonst 122. Dann Vorgaben und
 // revalidate_equipment mit platoon. Rückgabe: wirksamer Typ vor der Zuweisung.
-// female: Feld +4 des Gesichts in der Tabelle 0x592488 (Exe-Tabelle, später).
-TypeId assign_type(Soldier& s, TypeId type, bool female, const LoadoutContext& ctx, const PlatoonUpgrades* platoon);
+// sex: Feld +4 des Gesichts in der Tabelle 0x592488 (sex_of_face).
+struct TypeChange {
+    TypeId type = kNoType;
+    Sex sex = Sex::Male;
+    const PlatoonUpgrades* platoon = nullptr;
+};
+TypeId assign_type(Soldier& s, const TypeChange& change, const LoadoutContext& ctx);
 
 // Ausrüstung nach Aufrüstungen prüfen (slots88_revalidate_4b1560): Flags des Soldaten löschen; war er tot ohne Flag 8,
 // false (der Aufrufer gibt ihn frei). Mit Platoon: jeder Platz mit einem Grundtyp, dessen Aufrüstung freigeschaltet

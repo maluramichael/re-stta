@@ -7,7 +7,7 @@
 namespace restta::game::units {
 
 const std::array<float, kPromoteColumns>& PromoteTable::gain(int rank) const {
-    static const std::array<float, kPromoteColumns> kNone{};
+    static constexpr std::array<float, kPromoteColumns> kNone{};
     if (rank < 0 || rank > kPromoteRanks) return kNone;
     return rows[static_cast<size_t>(rank)];
 }

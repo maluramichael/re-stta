@@ -68,16 +68,27 @@ mat4 node_matrix(const NodeTransform& t);  // translate(pos) * R(rot)
 // Ruhelage eines Knotens: Wörter +0x44..+0x5c des letzten Abschnitts (0x53faa0), Lage ohne Maßstab (ORIGINAL).
 NodeTransform rest_transform(const assets::PdoModel& model, size_t node);
 
-// Eine Spur (gepackte Schlüssel) zur Zeit time (Ticks) abtasten wie 0x53f5d0. Ohne Schlüssel oder mit einem Index
+// Abtastpunkt einer Spur: Zeit in Ticks und Maßstab der Lage (PdoModel::scale).
+struct TrackSample {
+    double time = 0.0;
+    float scale = 1.0f;
+};
+
+// Eine Spur (gepackte Schlüssel) zur Zeit at.time abtasten wie 0x53f5d0. Ohne Schlüssel oder mit einem Index
 // außerhalb der Pools: fallback.
-NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPools& pools, float time, float scale,
+NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPools& pools, TrackSample at,
                            const NodeTransform& fallback);
 
-// Pose des Abschnitts level zur Zeit time (Ticks) der Animation animation. animation außerhalb (z.B. -1): Ruhelage.
-// level außerhalb: leere Pose.
-void sample_pose(const assets::PdoModel& model, size_t level, int animation, float time, const assets::KeyPools& pools,
-                 Pose& out);
-Pose sample_pose(const assets::PdoModel& model, size_t level, int animation, float time, const assets::KeyPools& pools);
+// Welche Pose: Abschnitt level, Animation animation (außerhalb, z.B. -1: Ruhelage) zur Zeit time (Ticks).
+struct PoseQuery {
+    size_t level = 0;
+    int animation = -1;
+    double time = 0.0;
+};
+
+// Pose zu query. level außerhalb: leere Pose.
+void sample_pose(const assets::PdoModel& model, const PoseQuery& query, const assets::KeyPools& pools, Pose& out);
+Pose sample_pose(const assets::PdoModel& model, const PoseQuery& query, const assets::KeyPools& pools);
 
 // Index des Anhängepunkts name (Art == 2 in Abschnitt 0) oder -1. Die Suche des Originals in angehängten
 // Unterobjekten (Knochen +0x44) gehört zur Instanz, nicht zum Modell.
@@ -116,8 +127,9 @@ public:
 
     float time() const { return time_.current(); }  // Zeit nach dem letzten Tick
     const Interpolated<float>& time_track() const { return time_; }
-    // Zeit zum Zeichnen: zwischen den Ticks überblendet, über einen Umlauf hinweg vorwärts.
-    float time_at(const DrawTime& draw) const;
+    // Zeit zum Zeichnen: zwischen den Ticks überblendet, über einen Umlauf hinweg vorwärts. Der Wert liegt wie die
+    // gespeicherte Zeit auf float.
+    double time_at(const DrawTime& draw) const;
     // Pose zum Zeichnen.
     void pose_at(const DrawTime& draw, const assets::KeyPools& pools, size_t level, Pose& out) const;
 

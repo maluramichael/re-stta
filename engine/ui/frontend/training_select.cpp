@@ -28,9 +28,9 @@ void TrainingSelectScreen::on_click(int id) {
 }
 
 RectF TrainingSelectScreen::icon_slot(int k) const {
-    const assets::B2dFrame* sheet = ctx_.interface_frame(kFrameTrainingSelectIcons);
+    const assets::B2dFrame* sheet = ctx().interface_frame(kFrameTrainingSelectIcons);
     const assets::B2dBitmap* icon = sheet ? sheet->find_id(k + 1) : nullptr;
-    const assets::B2dBitmap* slot = ctx_.bitmap(kFrameTrainingSelect, 2 * k + 1);
+    const assets::B2dBitmap* slot = ctx().bitmap(kFrameTrainingSelect, 2 * k + 1);
     if (!icon || !slot) return {};
     const RectF o = frame_rect(select_);
     return RectF::xywh(o.x0 + static_cast<float>(slot->x), o.y0 + static_cast<float>(slot->y),
@@ -39,10 +39,11 @@ RectF TrainingSelectScreen::icon_slot(int k) const {
 
 void TrainingSelectScreen::draw(Canvas& canvas) const {
     FrontEndScreen::draw(canvas);
-    draw_centered(canvas, ctx_.line(kLineTrainingTitle), ctx_.bitmap(kFrameFederalNetwork, 1), 0, 0, true);
+    draw_centered(canvas, ctx().line(kLineTrainingTitle), {ctx().bitmap(kFrameFederalNetwork, 1)},
+                  {.shadow = Shadow::On});
     const RectF o = frame_rect(select_);
-    draw_centered(canvas, ctx_.line(kLineTrainingHeading), ctx_.bitmap(kFrameTrainingSelect, 9), o.x0, o.y0, false);
-    const assets::B2dFrame* sheet = ctx_.interface_frame(kFrameTrainingSelectIcons);
+    draw_centered(canvas, ctx().line(kLineTrainingHeading), {ctx().bitmap(kFrameTrainingSelect, 9), {o.x0, o.y0}});
+    const assets::B2dFrame* sheet = ctx().interface_frame(kFrameTrainingSelectIcons);
     for (int k = 0; k < mission::kTrainingLevelCount; ++k) {
         // Symbol k + 1 der Tafel an der Lage von Bild 2k + 1 (quad_submit_53a900): die Tafel so verschoben zeichnen,
         // dass das Symbol auf dem Platz liegt, und auf den Platz beschneiden.
@@ -55,8 +56,8 @@ void TrainingSelectScreen::draw(Canvas& canvas) const {
             icons_.root->draw(canvas, at);
             canvas.pop_clip();
         }
-        draw_centered(canvas, ctx_.line(kLineTrainingLabel1 + k), ctx_.bitmap(kFrameTrainingSelect, 2 * k + 2), o.x0,
-                      o.y0, false);
+        draw_centered(canvas, ctx().line(kLineTrainingLabel1 + k),
+                      {ctx().bitmap(kFrameTrainingSelect, 2 * k + 2), {o.x0, o.y0}});
     }
 }
 

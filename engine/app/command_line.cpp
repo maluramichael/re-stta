@@ -245,124 +245,185 @@ void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> ar
     }
 }
 
+// Schalter ohne Wert, die ein bool setzen (Originalschalter aus game_winmain 0x401b10 und eigene).
+struct FlagSwitch {
+    std::string_view name;
+    bool CommandLine::* flag;
+};
+constexpr FlagSwitch kFlagSwitches[] = {
+    {"soundsoftwareonly", &CommandLine::sound_software_only},
+    {"nonexclusive", &CommandLine::nonexclusive},
+    {"nomovies", &CommandLine::no_movies},
+    {"debuglog", &CommandLine::debug_log},
+    {"cbugeye", &CommandLine::cbugeye},
+    {"--nomods", &CommandLine::no_mods},
+    {"--fullscreen", &CommandLine::fullscreen},
+    {"-skipintro", &CommandLine::no_movies},
+    {"--skipintro", &CommandLine::no_movies},
+    {"--background", &CommandLine::background},
+    {"--tone", &CommandLine::tone},
+    {"--nosound", &CommandLine::no_sound},
+    {"--novsync", &CommandLine::no_vsync},
+    {"--debug", &CommandLine::debug},
+    {"--headless", &CommandLine::headless},
+    {"--dev", &CommandLine::dev},
+};
+
+// Schalter mit Text als Wert (Pfad oder Name), der unverändert übernommen wird.
+struct TextSwitch {
+    std::string_view name;
+    std::string CommandLine::* text;
+};
+constexpr TextSwitch kTextSwitches[] = {
+    {"--mods", &CommandLine::mods_dir},
+    {"--settings", &CommandLine::settings_path},
+    {"--script", &CommandLine::script_path},
+    {"--debug-dir", &CommandLine::debug_dir},
+    // Prüfung gegen die Leveltabelle erst im Startablauf (resolve_mission), damit ein falscher Name den Start mit
+    // Exit-Code ungleich 0 beendet statt nur als Warnung durchzugehen.
+    {"--mission", &CommandLine::mission},
+    {"--record", &CommandLine::record_path},
+    {"--replay", &CommandLine::replay_path},
+    {"--platoon", &CommandLine::platoon_path},
+};
+
+// Schalter mit Wert, den eine eigene Funktion liest (Warnung bei falschem Wert).
+using ValueParser = void (*)(CommandLine& cl, std::string_view name, std::string_view value);
+struct ValueSwitch {
+    std::string_view name;
+    ValueParser parse;
+};
+constexpr ValueSwitch kValueSwitches[] = {
+    {"--click", parse_click}, {"--key", parse_key},         {"--shot", parse_shots},           {"--mode", parse_mode},
+    {"--res", parse_res},     {"--borders", parse_borders}, {"--shot-tick", parse_shot_ticks},
+};
+
+// Schalter mit 0|1 als Wert.
+struct OnOffSwitch {
+    std::string_view name;
+    std::optional<bool> CommandLine::* flag;
+};
+constexpr OnOffSwitch kOnOffSwitches[] = {
+    {"--integer", &CommandLine::integer_scale},
+    {"--mousecapture", &CommandLine::mouse_capture},
+};
+
+bool parse_flag_switch(CommandLine& cl, std::string_view a) {
+    for (const FlagSwitch& s : kFlagSwitches) {
+        if (a != s.name) continue;
+        cl.*s.flag = true;
+        return true;
+    }
+    return false;
+}
+
+bool parse_value_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    for (const TextSwitch& t : kTextSwitches) {
+        if (a != t.name) continue;
+        if (const auto s = next_value(args, i, cl)) cl.*t.text = std::string(*s);
+        return true;
+    }
+    for (const ValueSwitch& v : kValueSwitches) {
+        if (a != v.name) continue;
+        if (const auto s = next_value(args, i, cl)) v.parse(cl, a, *s);
+        return true;
+    }
+    for (const OnOffSwitch& o : kOnOffSwitches) {
+        if (a != o.name) continue;
+        if (const auto s = next_value(args, i, cl)) parse_flag(cl, a, *s, cl.*o.flag);
+        return true;
+    }
+    return false;
+}
+
+// Originalschalter mit Zahl (sscanf "<name> %d").
+bool parse_original_number(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    int v = 0;
+    if (a == "sound") {
+        // ORIGINAL: ohne Zahl bleibt der Ton an (sscanf scheitert, die Vorgabe 1 bleibt).
+        if (next_original_int(args, i, v)) cl.sound = v != 0;
+    } else if (a == "sounddevice") {
+        cl.sound_device = next_original_int(args, i, v) ? v : 0;
+    } else if (a == "soundsetlatency") {
+        cl.sound_latency = next_original_int(args, i, v) ? v : 0;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// Eigene Schalter mit ganzer Zahl ab 0.
+bool parse_own_number(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    int v = 0;
+    if (a == "--frames") {
+        if (next_own_int(args, i, v, cl)) cl.frames = v;
+    } else if (a == "--ticks") {
+        if (next_own_int(args, i, v, cl)) cl.ticks = v;
+    } else if (a == "--speed") {
+        if (next_own_int(args, i, v, cl)) cl.speed = v;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+void parse_data_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    if (i + 1 < args.size())
+        cl.data_dir = std::string(args[++i]);
+    else
+        cl.warnings.push_back("Startschalter --data ohne Ordner");
+}
+
+// Zahl optional (Kopf von app/command_line.h): nur ein Argument, das wie eine Zahl beginnt, gehört dazu.
+void parse_sweep_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    cl.sweep = kDefaultSweepTicks;
+    if (i + 1 >= args.size() || !looks_numeric(args[i + 1])) return;
+    const std::string_view s = args[++i];
+    int32_t n = 0;
+    if (text::parse_int(s, n) && n >= 1)
+        cl.sweep = n;
+    else
+        bad_value(cl, a, s, "Ticks je Einsatz ab 1, es gilt die Vorgabe 300");
+}
+
+// Schalter mit eigenem Ablauf: --data, --seed, --sweep, Autopilot und Schaufenster.
+bool parse_special_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    if (a == "--data") {
+        parse_data_switch(cl, args, i);
+    } else if (a == "--seed") {
+        parse_seed_value(cl, args, i, cl.seed);
+    } else if (a == "--sweep") {
+        parse_sweep_switch(cl, args, i);
+    } else if (autopilot_seed_switch(a)) {
+        parse_seed_value(cl, args, i, cl.autopilot_seed);
+    } else if (std::string* section = autopilot_section_switch(cl, a)) {
+        if (const auto s = next_value(args, i, cl)) *section = std::string(*s);
+    } else if (!showcase_switch(a).empty()) {
+        parse_showcase_switch(cl, args, i);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// Ein Schalter ab args[i]; i steht danach auf dem letzten verbrauchten Argument. false: unbekanntes Argument.
+// Die Namen sind eindeutig; Autopilot und Schaufenster (Muster statt fester Namen) kommen zuletzt.
+bool parse_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    return parse_flag_switch(cl, args[i]) || parse_original_number(cl, args, i) || parse_own_number(cl, args, i) ||
+           parse_value_switch(cl, args, i) || parse_special_switch(cl, args, i);
+}
+
 }  // namespace
 
 CommandLine parse_command_line(std::span<const std::string_view> args) {
     CommandLine cl;
     for (size_t i = 0; i < args.size(); ++i) {
-        const std::string_view a = args[i];
-        int v = 0;
-        // Originalschalter in der Reihenfolge von game_winmain 0x401b10.
-        if (a == "sound") {
-            // ORIGINAL: ohne Zahl bleibt der Ton an (sscanf scheitert, die Vorgabe 1 bleibt).
-            if (next_original_int(args, i, v)) cl.sound = v != 0;
-        } else if (a == "sounddevice") {
-            cl.sound_device = next_original_int(args, i, v) ? v : 0;
-        } else if (a == "soundsoftwareonly") {
-            cl.sound_software_only = true;
-        } else if (a == "soundsetlatency") {
-            cl.sound_latency = next_original_int(args, i, v) ? v : 0;
-        } else if (a == "nonexclusive") {
-            cl.nonexclusive = true;
-        } else if (a == "nomovies") {
-            cl.no_movies = true;
-        } else if (a == "debuglog") {
-            cl.debug_log = true;
-        } else if (a == "cbugeye") {
-            cl.cbugeye = true;
-        }
-        // Eigene Schalter.
-        else if (a == "--frames") {
-            if (next_own_int(args, i, v, cl)) cl.frames = v;
-        } else if (a == "--ticks") {
-            if (next_own_int(args, i, v, cl)) cl.ticks = v;
-        } else if (a == "--mods") {
-            if (const auto s = next_value(args, i, cl)) cl.mods_dir = std::string(*s);
-        } else if (a == "--nomods") {
-            cl.no_mods = true;
-        } else if (a == "--data") {
-            if (i + 1 < args.size())
-                cl.data_dir = std::string(args[++i]);
-            else
-                cl.warnings.push_back("Startschalter --data ohne Ordner");
-        } else if (a == "--fullscreen") {
-            cl.fullscreen = true;
-        } else if (a == "-skipintro" || a == "--skipintro") {
-            cl.no_movies = true;
-        } else if (a == "--background") {
-            cl.background = true;
-        } else if (a == "--tone") {
-            cl.tone = true;
-        } else if (a == "--nosound") {
-            cl.no_sound = true;
-        } else if (a == "--novsync") {
-            cl.no_vsync = true;
-        } else if (a == "--debug") {
-            cl.debug = true;
-        } else if (a == "--settings") {
-            if (const auto s = next_value(args, i, cl)) cl.settings_path = std::string(*s);
-        } else if (a == "--click") {
-            if (const auto s = next_value(args, i, cl)) parse_click(cl, a, *s);
-        } else if (a == "--key") {
-            if (const auto s = next_value(args, i, cl)) parse_key(cl, a, *s);
-        } else if (a == "--shot") {
-            if (const auto s = next_value(args, i, cl)) parse_shots(cl, a, *s);
-        } else if (a == "--script") {
-            if (const auto s = next_value(args, i, cl)) cl.script_path = std::string(*s);
-        } else if (a == "--debug-dir") {
-            if (const auto s = next_value(args, i, cl)) cl.debug_dir = std::string(*s);
-        } else if (a == "--mission") {
-            // Prüfung gegen die Leveltabelle erst im Startablauf (resolve_mission), damit ein falscher Name den Start
-            // mit Exit-Code ungleich 0 beendet statt nur als Warnung durchzugehen.
-            if (const auto s = next_value(args, i, cl)) cl.mission = std::string(*s);
-        } else if (a == "--seed") {
-            parse_seed_value(cl, args, i, cl.seed);
-        } else if (a == "--sweep") {
-            // Zahl optional (Kopf von app/command_line.h): nur ein Argument, das wie eine Zahl beginnt, gehört dazu.
-            cl.sweep = kDefaultSweepTicks;
-            if (i + 1 < args.size() && looks_numeric(args[i + 1])) {
-                const std::string_view s = args[++i];
-                int32_t n = 0;
-                if (text::parse_int(s, n) && n >= 1)
-                    cl.sweep = n;
-                else
-                    bad_value(cl, a, s, "Ticks je Einsatz ab 1, es gilt die Vorgabe 300");
-            }
-        }
-        // Seit der Vorbereitung von Welle 9 (Kopf von command_line.h).
-        else if (a == "--mode") {
-            if (const auto s = next_value(args, i, cl)) parse_mode(cl, a, *s);
-        } else if (a == "--res") {
-            if (const auto s = next_value(args, i, cl)) parse_res(cl, a, *s);
-        } else if (a == "--integer") {
-            if (const auto s = next_value(args, i, cl)) parse_flag(cl, a, *s, cl.integer_scale);
-        } else if (a == "--borders") {
-            if (const auto s = next_value(args, i, cl)) parse_borders(cl, a, *s);
-        } else if (a == "--mousecapture") {
-            if (const auto s = next_value(args, i, cl)) parse_flag(cl, a, *s, cl.mouse_capture);
-        } else if (a == "--speed") {
-            if (next_own_int(args, i, v, cl)) cl.speed = v;
-        } else if (a == "--headless") {
-            cl.headless = true;
-        } else if (a == "--shot-tick") {
-            if (const auto s = next_value(args, i, cl)) parse_shot_ticks(cl, a, *s);
-        } else if (a == "--dev") {
-            cl.dev = true;
-        } else if (a == "--record") {
-            if (const auto s = next_value(args, i, cl)) cl.record_path = std::string(*s);
-        } else if (a == "--replay") {
-            if (const auto s = next_value(args, i, cl)) cl.replay_path = std::string(*s);
-        } else if (a == "--platoon") {
-            if (const auto s = next_value(args, i, cl)) cl.platoon_path = std::string(*s);
-        } else if (autopilot_seed_switch(a)) {
-            parse_seed_value(cl, args, i, cl.autopilot_seed);
-        } else if (std::string* section = autopilot_section_switch(cl, a)) {
-            if (const auto s = next_value(args, i, cl)) *section = std::string(*s);
-        } else if (!showcase_switch(a).empty()) {
-            parse_showcase_switch(cl, args, i);
-        } else {
-            cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
-        }
+        if (!parse_switch(cl, args, i)) cl.warnings.push_back("Unbekanntes Argument: " + std::string(args[i]));
     }
     apply_autopilot_seed(cl);
     apply_record_video(cl);
@@ -379,7 +440,11 @@ std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t fra
     using platform::Event;
     using platform::EventType;
     std::vector<Event> out;
-    const auto window_point = [&](int x, int y, Event& e) { logical_to_window(display, x, y, e.x, e.y); };
+    const auto window_point = [&](int x, int y, Event& e) {
+        const input::Point p = logical_to_window(display, x, y);
+        e.x = p.x;
+        e.y = p.y;
+    };
     // Erst das Loslassen aus dem vorigen Bild, dann die neuen Drücke.
     for (const ScriptedClick& c : cl.clicks) {
         if (static_cast<uint64_t>(c.frame) + 1 != frame) continue;
@@ -417,7 +482,7 @@ std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t fra
     return out;
 }
 
-void logical_to_window(const render::Display& display, int x, int y, int& window_x, int& window_y) {
+input::Point logical_to_window(const render::Display& display, int x, int y) {
     // Erstes Fensterpixel im Briefkasten, das input::window_to_game (durch die Pixelmitte, abgeschnitten) auf den
     // logischen Pixel v abbildet: ceil(v * Größe / logisch - 0,5), ganzzahlig gerechnet.
     const render::DisplayRect r = display.viewport();
@@ -426,8 +491,7 @@ void logical_to_window(const render::Display& display, int x, int y, int& window
         return static_cast<int>((2 * static_cast<int64_t>(v) * size + logical - 1) /
                                 (2 * static_cast<int64_t>(logical)));
     };
-    window_x = r.x + edge(x, r.width, display.logical_width());
-    window_y = r.y + edge(y, r.height, display.logical_height());
+    return {r.x + edge(x, r.width, display.logical_width()), r.y + edge(y, r.height, display.logical_height())};
 }
 
 bool wants_shot(const CommandLine& cl, uint64_t frame) {

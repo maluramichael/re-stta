@@ -1,34 +1,13 @@
 // Durchlauf aller Einsätze (app/sweep.h).
 #include "app/sweep.h"
 
+#include "app/mission_host.h"
 #include "core/files.h"
 
 #include <cstdio>
 #include <utility>
 
 namespace restta::app {
-
-namespace {
-
-const char* outcome_text(mission::MissionOutcome o) {
-    switch (o) {
-        case mission::MissionOutcome::Running:
-            return "läuft";
-        case mission::MissionOutcome::Won:
-            return "gewonnen";
-        case mission::MissionOutcome::Lost:
-            return "verloren";
-        case mission::MissionOutcome::Aborted:
-            return "abgebrochen";
-        case mission::MissionOutcome::Restart:
-            return "Neustart";
-        case mission::MissionOutcome::LieutenantDead:
-            return "Leutnant tot";
-    }
-    return "?";
-}
-
-}  // namespace
 
 std::vector<SweepLevel> sweep_levels(std::span<const mission::LevelEntry> levels,
                                      std::span<const std::string_view> training) {
@@ -142,7 +121,7 @@ bool Sweep::tick(const game::units::UnitList& units, const game::EventQueue& eve
     if (early && ticks_ < target_) {
         std::snprintf(line, sizeof line,
                       "Durchlauf: %s: Skript meldet Ausgang %s nach %d von %d Ticks, Ende mit Neustart",
-                      level.name.c_str(), outcome_text(script_outcome), ticks_, target_);
+                      level.name.c_str(), mission_outcome_text(script_outcome), ticks_, target_);
         log(line);
         early_.push_back(level.name);
     }

@@ -197,7 +197,7 @@ TEST("game: Waffen ausrüsten mit Daten für die Soldatentypen des Trainings") {
     const TypeCatalog catalog(type_table());
     MsvcRand rng(1);
     ProjectileSystem proj(attr.value(), mods.value());
-    WeaponSystem ws(catalog, attr.value(), mods.value(), rng, proj);
+    WeaponSystem ws({catalog, attr.value(), mods.value(), rng, proj});
     struct Want {
         TypeId unit;
         TypeId weapon;

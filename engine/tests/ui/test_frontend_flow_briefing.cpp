@@ -144,8 +144,8 @@ int check_strike_slots(fe::CampaignScreen* camp, const ui::FrameRefs& st, const 
         CHECK(!b->image(ui::ButtonState::Pressed).has_value());
         CHECK(!b->image(ui::ButtonState::Hover).has_value());
         CHECK_EQ(b->image(ui::ButtonState::Normal).has_value(), !s.icon.empty());
-        CHECK_EQ(b->hover_fallback, 0xffc8c8ffu);
-        CHECK_EQ(b->pressed_fallback, 0xffc8c8c8u);
+        CHECK_EQ(b->hover_fallback(), 0xffc8c8ffu);
+        CHECK_EQ(b->pressed_fallback(), 0xffc8c8c8u);
         if (!(u->flags & 2u)) {
             // Typsymbol des letzten gültigen Grundtyps; die erfundene Datei und common.b2d haben beide Trooper-Typen.
             std::string base;
@@ -349,9 +349,10 @@ TEST("ui: frontend Rollgrenze der Besprechung wie fn_51cc70") {
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 37), 3);
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 1000), 7);  // alle passen: alle
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 0), 7);     // keine passt
-    CHECK_EQ(fe::CampaignScreen::skip_lines(t, ui::FontId::TextBlocks, "a\nb\nc", 100, 0), std::string_view("a\nb\nc"));
-    CHECK_EQ(fe::CampaignScreen::skip_lines(t, ui::FontId::TextBlocks, "a\nb\nc", 100, 1), std::string_view("b\nc"));
-    CHECK_EQ(fe::CampaignScreen::skip_lines(t, ui::FontId::TextBlocks, "a\nb\nc", 100, 3), std::string_view());
+    CHECK_EQ(fe::CampaignScreen::skip_lines(t, {ui::FontId::TextBlocks, 100}, "a\nb\nc", 0),
+             std::string_view("a\nb\nc"));
+    CHECK_EQ(fe::CampaignScreen::skip_lines(t, {ui::FontId::TextBlocks, 100}, "a\nb\nc", 1), std::string_view("b\nc"));
+    CHECK_EQ(fe::CampaignScreen::skip_lines(t, {ui::FontId::TextBlocks, 100}, "a\nb\nc", 3), std::string_view());
 }
 
 TEST("ui: frontend Strike Team 0x2b zeigt die Plätze 36 bis 56 des Zugs") {
@@ -410,7 +411,7 @@ TEST("ui: frontend draw_text_rotated dreht jede Glyphe um den Startpunkt (0x5385
     f.max_h = 8;
     fonts.set_font(ui::FontId::BigItalic, f, 7);
     ui::RecordingCanvas c;
-    CHECK(fe::draw_text_rotated(fonts, c, "AA", ui::FontId::BigItalic, 100, 50, 1.5707964f, 0xff3b3b3b));
+    CHECK(fe::draw_text_rotated(fonts, c, "AA", {ui::FontId::BigItalic, {100, 50}, 1.5707964f, 0xff3b3b3b}));
     const auto q = c.quads();
     REQUIRE(q.size() == 2);
     CHECK(q[0].kind == ui::DrawCall::Kind::QuadRotated);
@@ -423,7 +424,7 @@ TEST("ui: frontend draw_text_rotated dreht jede Glyphe um den Startpunkt (0x5385
     // Ohne FontSet keine Glyphen: nichts gezeichnet.
     const FakeText t;
     ui::RecordingCanvas none;
-    CHECK(!fe::draw_text_rotated(t, none, "AA", ui::FontId::BigItalic, 0, 0, 1.0f, 0));
+    CHECK(!fe::draw_text_rotated(t, none, "AA", {ui::FontId::BigItalic, {0, 0}, 1.0f, 0}));
     CHECK(none.calls().empty());
 }
 TEST("ui: frontend Debug-Befehl frontend zeigt Zug, geschriebene Züge und Kampagnenseite") {

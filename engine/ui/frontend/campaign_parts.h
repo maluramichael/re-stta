@@ -1,13 +1,15 @@
-// Kleine Helfer, die sich die Quellen des Kampagnenbildschirms teilen (campaign.cpp, campaign_team.cpp). Nicht für
-// andere Module gedacht.
+// Kleine Helfer, die sich die Quellen des Kampagnenwegs teilen (campaign.cpp, campaign_debrief.cpp,
+// campaign_screens.cpp, campaign_team.cpp). Nicht für andere Module gedacht.
 #pragma once
 
 #include "assets/b2d.h"
 #include "core/files.h"
+#include "game_data/mission_text.h"
 #include "ui/frame_widget.h"
 #include "ui/frontend/frontend_screen.h"
 
 #include <cstddef>
+#include <optional>
 #include <string_view>
 
 namespace restta::ui::frontend::parts {
@@ -42,5 +44,8 @@ inline const FrameBox* type_icon_box(const FrameRefs& icons, const assets::B2dDo
     }
     return nullptr;
 }
+
+// Missionstexte zum Level des Zugs (mission_text_load_51e130); leer ohne Level oder Datei (dann eine Warnung im Log).
+std::optional<game_data::MissionText> load_text(FrontEndContext& ctx);
 
 }  // namespace restta::ui::frontend::parts

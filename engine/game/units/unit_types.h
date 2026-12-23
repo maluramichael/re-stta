@@ -24,4 +24,11 @@ constexpr bool valid_type(int32_t id) {
     return id >= 0 && id < kTypeCount;
 }
 
+// Geschlecht des Gesichts (Feld +4 in der Gesichtertabelle 0x592488): wählt den Grundtyp 122 oder 123.
+enum class Sex : uint8_t { Male, Female };
+
+constexpr Sex sex_from(bool female) {
+    return female ? Sex::Female : Sex::Male;
+}
+
 }  // namespace restta::game::units

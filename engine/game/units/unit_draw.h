@@ -131,30 +131,6 @@ struct UnitTypeCount {
     std::optional<NoModelReason> reason;  // gesetzt bei ohne eigenes Modell
 };
 
-// Licht der Welt je Level (Leveltabelle 0x596478 + i · 0xc8, Kopf "Seit Welle 10"), Kanäle 0..255.
-struct LevelSceneLight {
-    std::string_view level;  // +0x04
-    vec3 object_colour;      // +0x34 Grundfarbe der Objekte ohne eigene Farbe
-    vec3 sun_colour;         // +0x40
-    vec3 sun_position;       // +0x4c, Richtung zur Sonne (nicht normiert)
-};
-inline constexpr uint32_t kLevelObjectColourOffset = 0x34;
-inline constexpr uint32_t kLevelSunColourOffset = 0x40;
-inline constexpr uint32_t kLevelSunPositionOffset = 0x4c;
-std::span<const LevelSceneLight> level_scene_lights();  // 25 Einträge in Reihenfolge der Leveltabelle
-// Ohne Groß-/Kleinschreibung, nullptr ohne.
-const LevelSceneLight* level_scene_light(std::string_view level);
-
-// Licht der Karte (Kopf). ground: Bodenfarbe 0xAARRGGBB am Punkt, wenn er über dem Boden liegt (Höhe + radius > z,
-// terrain_color_at_545150), sonst leer (die Farbe bleibt). In der Engine aus world::World (Heightfield::colour_at und
-// Bodenhöhe). offset: Versatz des Levels (level_light(name)->offset). scene: level_scene_light(name); nullptr: ohne
-// Sonne, Objekte mit der Grundfarbe aus set_lighting.
-struct MapLight {
-    std::function<std::optional<uint32_t>(vec3 point, float radius)> ground;
-    vec3 offset;
-    const LevelSceneLight* scene = nullptr;
-};
-
 // Zustand eines Wanzenlochs (Typ 0x22) für das Zeichnen; leer: kein Modell.
 using BugholeStateFn = std::function<std::optional<BugholeDraw>(const Unit& unit)>;
 
@@ -201,6 +177,8 @@ public:
     ~UnitDrawer();
     UnitDrawer(const UnitDrawer&) = delete;
     UnitDrawer& operator=(const UnitDrawer&) = delete;
+    UnitDrawer(UnitDrawer&&) = delete;
+    UnitDrawer& operator=(UnitDrawer&&) = delete;
 
     // Attributtabelle (units/st_db_attr.txt) für Maßstab (SIZE), Geschlecht (Flag 2) und Ausbaustufe der Waffen.
     // Ohne: Maßstab 1, Geschlecht aus der Endung "_FEM" des Typnamens (vermutet), Stufe 0.
@@ -240,9 +218,9 @@ public:
 
     // Zeichnet alle vorbereiteten Einheiten ohne UnitHidden: Lage und Richtung aus den Zwischenbildern, Hüllkugel gegen
     // view.frustum (Rest der Maske ist die Clip-Maske), Detailstufe nach Entfernung, Pose aus AnimationPlayer::pose_at,
-    // Waffen an den Anhängepunkten, Auswahlmarkierung für UnitSelected. Ruft weder set_view noch flush.
-    void draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view, const DrawTime& time,
-              UnitDrawStats* stats = nullptr);
+    // Waffen an den Anhängepunkten, Auswahlmarkierung für UnitSelected. Ruft weder set_view noch flush. Zahlen danach
+    // in last_stats().
+    void draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view, const DrawTime& time);
 
     const UnitDrawStats& last_stats() const { return last_stats_; }
     // Zustand einer Einheit; leer, wenn sie keinen Spieler hat.
@@ -264,14 +242,27 @@ public:
 
 private:
     struct Entry;
+    struct DrawPass;
+    // Farbe aus dem Licht der Karte: neu abtasten oder schrittweise angleichen.
+    enum class ColourMode : uint8_t { Sample, Approach };
     Entry* entry(UnitId id);
     const Entry* entry(UnitId id) const;
     const TypeEntry* type_entry(TypeId t) const;
+    std::optional<float> modelless_scale(const Unit& u) const;
+    float attr_scale(const Unit& u) const;
     void load_model(Entry& e, const Unit& u, Diagnostics* diag);
     void build_weapons(Entry& e, const Unit& u, Diagnostics* diag);
     void build_parts(Entry& e, const Unit& u, Diagnostics* diag);
+    void refresh(Entry& e, const Unit& u, Diagnostics* diag);
+    static AnimChoice anim_choice(const Entry& e, const Unit& u);
     static void choose(Entry& e, const Unit& u, uint64_t tick);
-    void sample_colour(Entry& e, const Unit& u, bool approach);
+    bool bughole_restart(Entry& e, const Unit& u, bool restart) const;
+    static void follow_speed(Entry& e, const Unit& u);
+    void tick_unit(Entry& e, const Unit& u, const FrameTime& time, uint64_t tick);
+    void sample_colour(Entry& e, const Unit& u, ColourMode mode);
+    void draw_unit(DrawPass& pass, const Unit& u);
+    void draw_extras(DrawPass& pass, const Entry& e, const mat4& to_world, float distance_sq);
+    static void draw_marker(DrawPass& pass, const Unit& u);
     std::optional<BugholeDraw> bughole_draw(const Unit& u) const;
     gfx::ModelId load(std::string_view path, float scale, Diagnostics* diag);
     void debug_lines(debug::Output& out) const;

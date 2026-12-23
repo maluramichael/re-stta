@@ -28,31 +28,8 @@
 //   erste Waffe des Schützen.
 // - Granaten fliegen im Bogen zum Zielpunkt (ProjectileFlight::Ballistic), Plasma-Bugs feuern ohne Schaden.
 //
-// Seit Welle 9 (w9-gefecht), das Gefecht aus der Nähe (Belege aus Ghidra, Nvidia-Stand, Einzelheiten in weapons.cpp):
-// - Vergeltung: Das Original gibt Soldaten den Angreifer NICHT als Ziel. Nachricht 0x219 (entry_c8_message_413930)
-// setzt
-//   nur +0x6c (getroffen) und tauscht eine Sonderwaffe in der Hand gegen eine gewöhnliche (select_best_entry_42b8b0,
-//   Bit 0x100 in +0x2c), bis sich das Ziel ändert (target_find_nearest_423260 stellt die alte Waffe wieder her). Den
-//   Angreifer nehmen nur Bugs (msg_335_handle_43db70, siehe ai/bug_ai.h).
-// - Zielwahl: Ein neues Ziel hält 0,4 s (kTargetRetainSeconds), danach gewinnt wieder der nächste erfasste Gegner; nur
-//   Berserker bleiben an ihrem Ziel. Ein Wanzenloch hält also niemanden fest, wenn ein Krieger näher kommt.
-// - Sonderwaffen (Granatwerfer, Raketen, Fanggewehr; is_special_weapon) feuern nur auf einen Befehl Attack, einen
-//   Schuss je Befehl; Berserker wechseln dafür auf eine gewöhnliche Waffe. Eine Prüfung auf Kameraden neben dem Ziel
-//   gibt es im Original nicht.
-// - Aktive Waffe: Unit::active_weapon (im Original der erste Eintrag der Liste +0xd0); bei leerer Waffe Wechsel auf die
-//   nächste mit Munition (list_select_next_423a40).
-// - Anhalten zum Kämpfen (dispatch_by_mode64_429e90): Ein Soldat unterwegs (Auftrag Move) bleibt stehen, in Tarnung und
-//   Normal sobald er getroffen wurde und das Ziel in Reichweite ist, in Angriffslust sobald das Ziel unter 12 m ist;
-//   der Auftrag bleibt und läuft weiter, wenn die Lage vorbei ist. Hier: state = Attacking bei Auftrag Move (halted()).
-//   Die Bewegung (mission/move) muss dann stehen bleiben (Verbindung der Integration).
-//
-// Seit Welle 10 (w10-gefecht-original), am Original ausgerichtet (Adressen in weapons.cpp und game/weapon_table.h):
-// - Angriffstakt der Bugs aus der Angriffsanimation (Krieger 1 / SPD plus "attackpause" = 2,8 s statt 1,6 s), Treffer
-//   im Bild des Ereignisses 0x21b; Spucker spucken (Geschoss 78 im Bogen mit Vorhalt) statt wirkungslos zu feuern.
-// - Niederschlag: Ein Treffer mit Typflag 0x200 hält einen Soldaten für die Länge der Animation fest ("liegt"); Bugs
-//   zucken (zurückgestoßen von Quellen mit 0x400, sonst ab 10 Schaden in 200 ms), das bricht ihren Angriff ab.
-// - Sichtlinie gegen die Dreiecke der Modelle (units::UnitBodies, fn_4a6340), ohne Modelle ein Rumpfzylinder.
-// - Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf; Strukturen halten an wie jedes Ziel.
+// Welle 9 (Gefecht aus der Nähe: Vergeltung, Haltezeit des Ziels, Sonderwaffen, Waffe in der Hand, Anhalten) und
+// Welle 10 (Angriffstakt der Bugs, Niederschlag, Zucken, Sichtlinie gegen Modelle): Kopf von weapons.cpp.
 //
 // Befund C3M4 (Durchlauf Welle 7, Granate im Team): docs/engine/objekte-einheiten.md 3.12.
 //
@@ -106,14 +83,27 @@ inline constexpr std::string_view kSignalPopScale = "poptarget_242";
 // b = Waffentyp.
 inline constexpr std::string_view kSignalPopWrongWeapon = "poptarget.wrong_weapon";
 
+// Was das Waffensystem liest und ändert. catalog: Typkatalog (Klassenkennung +0x04, Vorgabewaffe +0x10).
+// projectiles: Geschosse, Schussbilder, Schaden.
+struct WeaponSystemDeps {
+    const units::TypeCatalog& catalog;
+    const units::AttrTable& attr;
+    const units::WeaponMods& mods;
+    MsvcRand& rng;
+    ProjectileSystem& projectiles;
+};
+
 class WeaponSystem {
 public:
-    // catalog: Typkatalog (Klassenkennung +0x04, Vorgabewaffe +0x10). projectiles: Geschosse, Schussbilder, Schaden.
-    WeaponSystem(const units::TypeCatalog& catalog, const units::AttrTable& attr, const units::WeaponMods& mods,
-                 MsvcRand& rng, ProjectileSystem& projectiles, RayTest ray = {});
+    explicit WeaponSystem(const WeaponSystemDeps& deps, RayTest ray = {});
     ~WeaponSystem();
     WeaponSystem(const WeaponSystem&) = delete;
     WeaponSystem& operator=(const WeaponSystem&) = delete;
+    WeaponSystem(WeaponSystem&&) = delete;
+    WeaponSystem& operator=(WeaponSystem&&) = delete;
+
+    // Zielwahl mit Auftrag Attack (ohne die Typfilter der Modi) oder frei.
+    enum class TargetChoice { Free, Ordered };
 
     void set_ray_test(RayTest ray) { ray_ = std::move(ray); }
     // Sichtlinie auf Strukturen ohne eigenes Modell (Schneehügel): das Kartenobjekt des Ziels versperrt nicht.
@@ -163,9 +153,9 @@ public:
     bool halted(units::UnitId id) const;
     // Niedergeschlagen (Zustand 6 oder 7 des Originals).
     bool down(units::UnitId id) const;
-    // Darf a b als Ziel nehmen (Partei, lebend, Typfilter, Klappziel oben)? explicit_order: Auftrag Attack (ohne die
+    // Darf a b als Ziel nehmen (Partei, lebend, Typfilter, Klappziel oben)? choice Ordered: Auftrag Attack (ohne die
     // Typfilter der Modi).
-    bool valid_target(const units::Unit& a, const units::Unit& b, bool explicit_order) const;
+    bool valid_target(const units::Unit& a, const units::Unit& b, TargetChoice choice) const;
     const WeaponRuntime* runtime(units::UnitId id, int slot) const;
 
     // Fang (seit Welle 8): Kennung der Sequenz des Fangschiffs in SequenceStart::a: Basis plus Kennung des Bugs (vom
@@ -219,20 +209,27 @@ private:
         units::UnitId target = units::kNoUnit;
     };
 
+    struct Shot;        // Schuss einer Waffe auf ein Ziel (weapons_fire.cpp)
+    struct Firing;      // Prüfung und Wirkung des Schusses je Waffenart (weapons_fire.cpp)
+    struct PopTick;     // Ereignisse und Zeitzähler der Klappziele je Tick (weapons_pop.cpp)
+    struct TargetScan;  // nächster erfasster Gegner (weapons.cpp)
+
     PopTarget& pop(const units::Unit& u);
-    static void set_raised(units::Unit& u, PopTarget& p, bool up, uint64_t tick);
     bool terran_near(const units::UnitList& units, const units::Unit& target) const;
-    WeaponRuntime make_runtime(units::TypeId weapon, bool harness) const;
+    WeaponRuntime make_runtime(units::TypeId weapon, bool harness = false) const;
+    void load_clips(WeaponRuntime& rt, const units::AttrRecord& r, bool harness) const;  // Magazine (Flag 0x40)
     static float sight_factor(const units::Unit& target);
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Tote Cherrybomber, deren Explosion fällig ist (kCherrybomberType).
     void tick_bursts(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Nachschub an allen Munitionsdepots (unit_refill_in_range_46d0d0); Rückgabe: Zahl der nachgefüllten Magazine.
     int tick_ammo_dumps(units::UnitList& units);
+    int refill_from_dump(const units::Unit& dump, float& stock, units::Unit& u);
     void on_sequence_message(units::UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick);
     static void hold_captured(units::Unit& u, uint64_t tick);
     static units::TypeId active_weapon(const units::Unit& u);
     units::UnitId choose_target(units::UnitList& units, units::Unit& u, UnitSlots& s, int mode);
+    TargetScan scan_targets(const units::UnitList& units, const units::Unit& u, bool keep, bool hidden) const;
     // Ziel aus dem Auftrag Attack oder (Bugs) aus der KI; leer: freie Zielwahl.
     std::optional<units::UnitId> fixed_target(units::UnitList& units, units::Unit& u) const;
     void switch_weapon(units::Unit& u, int slot);
@@ -256,14 +253,16 @@ private:
     void swing_hit(const Step& step, units::Unit& u, int slot, units::Unit& target);
     // Zielwahl, Anhalten und Feuern einer Einheit, die weder liegt noch zuckt.
     void engage(const Step& step, units::Unit& u, UnitSlots& s);
-    void fire(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target, float dt,
-              uint64_t tick);
+    void tick_unit(const Step& step, units::Unit& u);  // Fang, Laufzeit, Reaktion, Gefecht, Anzeige
+    void advance_runtimes(const units::Unit& u, UnitSlots& s, float dt) const;
+    void fire(const Step& step, units::Unit& u, int slot, units::Unit& target);
     static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
     bool sight_blocked(const units::UnitList& units, const Sightline& line) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.
     bool world_blocks(const vec3& from, const vec3& to, const units::Unit* aim, float len) const;
     void debug_weapons(std::vector<std::string>& out, int& armed) const;
+    std::string debug_weapon_line(const units::Unit& u, int slot) const;
     void debug_pop_targets(std::vector<std::string>& out) const;
     void debug_captures(std::vector<std::string>& out, int& held, int& collected) const;
     void on_pop_target_hit(EventQueue& events, units::Unit& target, units::UnitId shooter, units::TypeId weapon);

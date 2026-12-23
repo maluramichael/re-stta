@@ -42,6 +42,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <functional>
 #include <optional>
 #include <string>
@@ -117,6 +118,8 @@ public:
     ~DebugConsole();  // gibt Logsenke und aktives Register frei
     DebugConsole(const DebugConsole&) = delete;
     DebugConsole& operator=(const DebugConsole&) = delete;
+    DebugConsole(DebugConsole&&) = delete;
+    DebugConsole& operator=(DebugConsole&&) = delete;
 
     // Skript lesen, Live-Ordner vorbereiten (alte cmd/out-Dateien weg), debug_out.txt anlegen, Logsenke und aktives
     // Register setzen. false: Skript nicht lesbar (Fehler im Log; der Startschritt scheitert).
@@ -193,12 +196,18 @@ private:
         bool pending() const { return next < lines.size(); }
     };
 
-    void write_line(std::string_view line, bool error, std::string* response);
+    // Zeile einer Ausgabe: Fehler gehen als Warnung ins Log.
+    enum class LineKind : uint8_t { Info, Error };
+    static LineKind line_kind(bool error) { return error ? LineKind::Error : LineKind::Info; }
+    void write_line(std::string_view line, LineKind kind, std::string* response);
     void deliver_scheduled();
     void poll_live();
     void publish_response();
     // picture: gerade ist ein Bild dieses Ticks gezeichnet worden (nur im Speed-Modus von Bedeutung).
     debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) const;
+    // Speed-Modus: den nächsten Abschnitt des Skripts übergeben und einen Schritt tun. Leer: weiter mit dem nächsten.
+    std::optional<debug::Runner::State> run_chunk(debug::Runner& runner, Feed& feed, debug::Output& out,
+                                                  bool picture) const;
     void step_script(bool picture);
     void step_live(bool picture);
     static bool needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick);
@@ -216,7 +225,7 @@ private:
     std::string script_dir_;
     std::string live_dir_;  // mit abschließendem Trenner
     std::string base_dir_;  // Ordner des gerade laufenden Befehls
-    std::FILE* out_ = nullptr;
+    std::ofstream out_;     // debug_out.txt, geschlossen ohne Datei
 
     std::vector<RecordedText> current_texts_, last_texts_;
 

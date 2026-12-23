@@ -113,8 +113,10 @@
 #include "config/setting_keys.h"
 #include "config/settings.h"
 #include "core/result.h"
+#include "input/input_frame.h"
 #include "mission/level_table.h"
 #include "platform/platform.h"
+#include "render/display.h"
 
 #include <cstdint>
 #include <ctime>
@@ -123,10 +125,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-namespace restta::render {
-class Display;
-}
 
 namespace restta::app {
 
@@ -235,7 +233,7 @@ CommandLine parse_command_line(int argc, const char* const* argv);
 std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t frame, const render::Display& display);
 // Fensterpunkt zum logischen Pixel (x, y) wie bei --click: das erste Fensterpixel im Briefkasten der Anzeige, das die
 // Eingabe (input::window_to_game) wieder auf (x, y) abbildet. Seit der Debug-Schnittstelle öffentlich (click, drag).
-void logical_to_window(const render::Display& display, int x, int y, int& window_x, int& window_y);
+input::Point logical_to_window(const render::Display& display, int x, int y);
 // Bild frame soll als Bildschirmfoto gespeichert werden (--shot).
 bool wants_shot(const CommandLine& cl, uint64_t frame);
 // Letztes Bild, für das ein Testschalter etwas vorhat (0 ohne): Klicks bis Bild + 1, Tasten bis Bild + BILDER, Fotos.

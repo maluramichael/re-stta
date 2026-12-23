@@ -6,7 +6,7 @@
 // das HUD.
 //
 // Namen: Ein Widget speichert die Kennung (+0x10 im Original). Für die Anzeige hält Button den Steuernamen der PB-Zeile
-// (Button::control_name) und FrameWidget den Rahmennamen (FrameWidget::frame_name), gesetzt von build_frame_widget.
+// (Button::control_name()) und FrameWidget den Rahmennamen (FrameWidget::frame_name()), gesetzt von build_frame_widget.
 #pragma once
 
 #include "ui/widget.h"

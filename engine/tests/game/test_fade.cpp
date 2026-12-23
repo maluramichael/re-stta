@@ -59,7 +59,7 @@ public:
             in_.done.push_back(args);
             if (!in_.restart_on_done.empty()) {
                 in_.restart_on_done.clear();
-                fade_start(k, in_.fade, id(), 5, 6, 0.0f, 0.4f);
+                fade_start(k, in_.fade, {id(), 5, 6}, {0.0f, 0.4f});
             }
         }
         return 0;
@@ -148,7 +148,7 @@ TEST("game: Blende Ziel erst im folgenden Tick festgestellt, Wert am Ziel geklem
 
 TEST("game: Blende fade_apply übernimmt Ziel und Dauer nur in Modus 1") {
     FadeState s;
-    fade_begin(s, 1.0f, 0.4f, TaskId{3, 1}, 7, 8);
+    fade_begin(s, 1.0f, 0.4f, {TaskId{3, 1}, 7, 8});
     CHECK_EQ(s.target, 1.0f);
     CHECK_EQ(s.duration, 0.4f);
     CHECK_EQ(s.request.x, int64_t{7});
@@ -222,7 +222,7 @@ TEST("game: Blende-Task Create meldet sich an, lädt das Bild, Ton folgt") {
 
 TEST("game: Blende-Task FadeDone genau einmal, Ton folgt je Tick") {
     Rig r;
-    fade_start(r.k, r.fade, r.receiver, 11, 12, 1.0f, 0.4f);
+    fade_start(r.k, r.fade, {r.receiver, 11, 12}, {1.0f, 0.4f});
     CHECK_EQ(r.k.send(r.fade, Msg::FadeActive), int64_t{1});
     const int expected = expected_ticks(0.0f, 1.0f, 0.4f);
     int ticks = 0;
@@ -254,11 +254,11 @@ TEST("game: Blende-Task ohne Ton-Kopplung setzt Lautstärke 1") {
     MsgArgs off;
     off.a = 0;
     r.k.send(r.fade, Msg::FadeSoundSet, off);
-    fade_start(r.k, r.fade, {}, 0, 0, 0.0f, 0.4f);
+    fade_start(r.k, r.fade, {}, {0.0f, 0.4f});
     // Startwert 0 = Ziel: sofort Reached, keine Lautstärke; danach mit Weg.
     r.tick();
     CHECK(r.volumes.empty());
-    fade_start(r.k, r.fade, {}, 0, 0, 1.0f, 0.4f);
+    fade_start(r.k, r.fade, {}, {1.0f, 0.4f});
     r.tick();
     REQUIRE(r.volumes.size() == 1);
     CHECK_EQ(r.volumes[0], 1.0f);
@@ -268,7 +268,7 @@ TEST("game: Blende-Task ohne Ton-Kopplung setzt Lautstärke 1") {
 TEST("game: Blende-Task neue Blende im Rückruf läuft weiter") {
     Rig r;
     r.inbox.restart_on_done.push_back(r.fade);
-    fade_start(r.k, r.fade, r.receiver, 1, 2, 1.0f, 0.4f);
+    fade_start(r.k, r.fade, {r.receiver, 1, 2}, {1.0f, 0.4f});
     for (int i = 0; i < 100 && r.inbox.done.size() < 2; ++i) r.tick();
     REQUIRE(r.inbox.done.size() == 2);
     CHECK_EQ(r.inbox.done[1].a, int64_t{5});
@@ -278,7 +278,7 @@ TEST("game: Blende-Task neue Blende im Rückruf läuft weiter") {
 
 TEST("game: Blende-Task FadeSet ohne Auftrag wird verworfen (ABWEICHUNG)") {
     Rig r;
-    fade_start(r.k, r.fade, {}, 0, 0, 1.0f, 0.4f);
+    fade_start(r.k, r.fade, {}, {1.0f, 0.4f});
     r.k.send(r.fade, Msg::FadeSet);
     CHECK_EQ(r.state().request.mode, 1);
     fade_stop(r.k, r.fade);

@@ -25,8 +25,8 @@ using namespace restta::game::units;
 namespace {
 
 // Geschlecht für save_slot.
-constexpr bool kFemale = true;
-constexpr bool kMale = false;
+constexpr Sex kFemale = Sex::Female;
+constexpr Sex kMale = Sex::Male;
 
 std::string upper(std::string_view s) {
     std::string u(s);
@@ -228,7 +228,7 @@ TEST("game: Soldat mit Rang wie unit_new_named_4aeff0 (zwei rand(), Ränge aus s
     for (const uint32_t seed : {1u, 2u, 99u, 123456u}) {
         MsvcRand rng(seed);
         MsvcRand ref(seed);
-        const Soldier s = make_soldier(122, 2, 30, "Test Soldat", w.tables(), rng);
+        const Soldier s = make_soldier({122, 2, 30, "Test Soldat"}, w.tables(), rng);
         ref.next();  // new_soldier
         const float k = (105.0f - static_cast<float>(ref.next() % 10)) * 0.01f;
         CHECK_EQ(rng.state(), ref.state());
@@ -248,12 +248,13 @@ TEST("game: Soldat mit Rang wie unit_new_named_4aeff0 (zwei rand(), Ränge aus s
     }
     // Anzug als Typ: Grundtyp bleibt 122, Werte aus dem Grundtyp.
     MsvcRand rng(5);
-    const Soldier a = make_soldier(92, 0, 30, "", w.tables(), rng);
+    const Soldier a = make_soldier({92, 0, 30, ""}, w.tables(), rng);
     CHECK_EQ(a.base, TypeId{122});
     CHECK_EQ(a.suit, TypeId{92});
     CHECK_EQ(a.name, std::string("Name"));  // leerer Name wird nicht übernommen (name == NULL)
     CHECK_EQ(a.experience, 0);
-    const Soldier l = make_soldier(122, 0, 30, std::string(80, 'x'), w.tables(), rng);
+    const std::string long_name(80, 'x');
+    const Soldier l = make_soldier({122, 0, 30, long_name}, w.tables(), rng);
     CHECK_EQ(l.name.size(), size_t{63});  // ABWEICHUNG: gekürzt
 }
 
@@ -463,29 +464,29 @@ TEST("game: Regeln des Schreibers je Platz wie fn_4afa00") {
     s.flags = 0xfffffffbu;  // alles außer Bit 2
     s.base = kNoType;
     Diagnostics d;
-    auto u = save_slot(s, 53, kFemale, types, &d);
+    auto u = save_slot(s, {53, kFemale}, types, &d);
     REQUIRE(u.has_value());
     CHECK_EQ(s.flags, 0x21au);  // bleibt am Soldaten
     CHECK_EQ(u->flags, 0x21au);
     CHECK_EQ(s.base, kNoType);  // Platz 53: kein Ersatz
     CHECK(has_code(d, kSoldierDiagSaveNoBase));
     CHECK(d.front().text.rfind("Unit53: ", 0) == 0);
-    u = save_slot(s, 54, kMale, types);
+    u = save_slot(s, {54, kMale}, types);
     CHECK_EQ(s.base, TypeId{116});
     CHECK_EQ(u->type_names[0], std::string("TYPE_116"));
     s.base = kNoType;
-    save_slot(s, 56, kFemale, types);
+    save_slot(s, {56, kFemale}, types);
     CHECK_EQ(s.base, TypeId{117});
     s.base = 122;
-    save_slot(s, 55, kFemale, types);
+    save_slot(s, {55, kFemale}, types);
     CHECK_EQ(s.base, TypeId{122});
     // Bit 2 oder leerer Name: Platz leer, Soldat unverändert.
     s.flags = kSoldierNotSaved | 0x1;
-    CHECK(!save_slot(s, 0, kMale, types).has_value());
+    CHECK(!save_slot(s, {0, kMale}, types).has_value());
     CHECK_EQ(s.flags, kSoldierNotSaved | 0x1u);
     s.flags = 0x1;
     s.name.clear();
-    CHECK(!save_slot(s, 0, kMale, types).has_value());
+    CHECK(!save_slot(s, {0, kMale}, types).has_value());
     CHECK_EQ(s.flags, 0x1u);
 }
 
@@ -510,13 +511,13 @@ TEST("game: ganzer Zug aus und nach PlatoonFile") {
     std::vector<int> asked;
     game_data::PlatoonFile out;
     out.units[1] = saved_line();  // wird überschrieben (Platz 1 ist leer)
-    soldiers_to_platoon(
-        soldiers, out, types,
-        [&](int face) {
-            asked.push_back(face);
-            return face >= 84;
-        },
-        nullptr);
+    soldiers_to_platoon(soldiers, out,
+                        {types,
+                         [&](int face) {
+                             asked.push_back(face);
+                             return face >= 84;
+                         },
+                         nullptr});
     CHECK(asked == std::vector<int>{90});  // nur Platz 54 ohne Grundtyp
     CHECK(out.units[0] == p.units[0]);
     CHECK(!out.units[1].has_value());
@@ -526,7 +527,7 @@ TEST("game: ganzer Zug aus und nach PlatoonFile") {
     CHECK(!out.units[55].has_value());
     // Ohne Gesichtertabelle gilt männlich.
     soldiers[54]->base = kNoType;
-    soldiers_to_platoon(soldiers, out, types, nullptr);
+    soldiers_to_platoon(soldiers, out, {types, nullptr});
     CHECK_EQ(out.units[54]->type_names[0], std::string("TYPE_116"));
 }
 

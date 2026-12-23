@@ -126,7 +126,7 @@ TEST("game: Ausrüstung, Prüfregeln von row_check_4b1050") {
     w.catalog.types[kItemBit[0]].hardpoints = 5;
     s.equipment[kTech0] = kHarnessType;
     Soldier t = s;
-    CHECK(equip_item(t, kItemBit[0], kWeapon1, w.ctx()));
+    CHECK(equip_item(t, {kItemBit[0], kWeapon1}, w.ctx()));
     CHECK_EQ(t.equipment[kWeapon0], kItemBit[0]);
     CHECK_EQ(t.equipment[kWeapon1], kNoType);  // Zeile [5] = 0
     w.catalog.types[kItemBit[0]].hardpoints = 1;
@@ -138,7 +138,7 @@ TEST("game: Ausrüstung, Prüfregeln von row_check_4b1050") {
     s.level = 5;
     CHECK(check_item(s, kItemBit[0], w.ctx(0)) == EquipCheck::Ok);
     Soldier low = soldier(3);
-    CHECK(!equip_item(low, kItemBit[0], kWeapon0, w.ctx()));  // nur bei Prüfung 0
+    CHECK(!equip_item(low, {kItemBit[0], kWeapon0}, w.ctx()));  // nur bei Prüfung 0
     CHECK_EQ(low.equipment[kWeapon0], kNoType);
     // ABWEICHUNG: Anzug mit Class 4 hat keine Zeile.
     Soldier bad = soldier();
@@ -160,30 +160,30 @@ TEST("game: Ausrüstung eintragen wie row_slot_set_4b1180") {
     // Zeilenwert 2 mit Zeile [5] = 1 (Anzug Class 0, Bit 3): beide Waffenplätze gleich.
     Soldier a = soldier();
     a.suit = kSuit0;
-    CHECK(equip_item(a, kItemBit[3], kWeapon1, ctx));
+    CHECK(equip_item(a, {kItemBit[3], kWeapon1}, ctx));
     CHECK_EQ(a.equipment[kWeapon0], kItemBit[3]);
     CHECK_EQ(a.equipment[kWeapon1], kItemBit[3]);
     // Zeilenwert 2 mit Zeile [5] = 0 (Kampfgeschirr, Bit 2): Waffe 1 wird leer.
     Soldier b = soldier();
     b.equipment[kTech0] = kHarnessType;
     b.equipment[kWeapon1] = kItemBit[0];
-    CHECK(equip_item(b, kItemBit[2], kWeapon1, ctx));
+    CHECK(equip_item(b, {kItemBit[2], kWeapon1}, ctx));
     CHECK_EQ(b.equipment[kWeapon0], kItemBit[2]);
     CHECK_EQ(b.equipment[kWeapon1], kNoType);
     // Zeilenwert 1, während Waffe 0 zwei Plätze belegt: erst beide Plätze leeren (0x4b1100, 0x4b1160).
-    CHECK(equip_item(b, kItemBit[0], kWeapon1, ctx));
+    CHECK(equip_item(b, {kItemBit[0], kWeapon1}, ctx));
     CHECK_EQ(b.equipment[kWeapon0], kNoType);
     CHECK_EQ(b.equipment[kWeapon1], kItemBit[0]);
     // Zeilenwert 1, Waffe 0 belegt einen Platz: nur der Zielplatz ändert sich.
-    CHECK(equip_item(b, kItemBit[0], kWeapon0, ctx));
+    CHECK(equip_item(b, {kItemBit[0], kWeapon0}, ctx));
     CHECK_EQ(b.equipment[kWeapon0], kItemBit[0]);
     CHECK_EQ(b.equipment[kWeapon1], kItemBit[0]);
     // Spezialist: Plätze 2 und 3 lassen sich direkt setzen.
     Soldier c = soldier();
     c.specialist = kSpec;
-    CHECK(equip_item(c, kItemBit[2], kTech0, ctx));
+    CHECK(equip_item(c, {kItemBit[2], kTech0}, ctx));
     CHECK_EQ(c.equipment[kTech0], kItemBit[2]);
-    CHECK(!equip_item(c, kItemBit[2], 4, ctx));  // ABWEICHUNG: Platz außerhalb 0..3
+    CHECK(!equip_item(c, {kItemBit[2], 4}, ctx));  // ABWEICHUNG: Platz außerhalb 0..3
 }
 
 TEST("game: Ausrüstung, Vorgaben aus dem Katalog wie 0x4b0420 und 0x4b0490") {
@@ -207,30 +207,30 @@ TEST("game: Ausrüstung, Vorgaben aus dem Katalog wie 0x4b0420 und 0x4b0490") {
 TEST("game: Typ zuweisen wie unit_slot_assign_4aeec0") {
     const World w;
     Soldier s = soldier();
-    CHECK_EQ(assign_type(s, kSuit1, false, w.ctx(), nullptr), kBase);
+    CHECK_EQ(assign_type(s, {kSuit1, Sex::Male, nullptr}, w.ctx()), kBase);
     CHECK_EQ(s.suit, kSuit1);
     CHECK_EQ(s.base, kBase);
-    CHECK_EQ(assign_type(s, kSpec, false, w.ctx(), nullptr), kSuit1);
+    CHECK_EQ(assign_type(s, {kSpec, Sex::Male, nullptr}, w.ctx()), kSuit1);
     CHECK_EQ(s.specialist, kSpec);
     CHECK_EQ(s.suit, kSuit1);  // Spezialist lässt den Anzug stehen
-    CHECK_EQ(assign_type(s, kSuit0, false, w.ctx(), nullptr), kSpec);
+    CHECK_EQ(assign_type(s, {kSuit0, Sex::Male, nullptr}, w.ctx()), kSpec);
     CHECK_EQ(s.specialist, kNoType);
     CHECK_EQ(s.suit, kSuit0);
-    assign_type(s, 123, false, w.ctx(), nullptr);
+    assign_type(s, {123, Sex::Male, nullptr}, w.ctx());
     CHECK_EQ(s.suit, kNoType);
     CHECK_EQ(s.base, TypeId{123});
     // Ohne Grundtyp: 123 bei weiblichem Gesicht, sonst 122.
     Soldier f = soldier();
     f.base = kNoType;
-    assign_type(f, kSuit0, true, w.ctx(), nullptr);
+    assign_type(f, {kSuit0, Sex::Female, nullptr}, w.ctx());
     CHECK_EQ(f.base, TypeId{123});
     Soldier m = soldier();
     m.base = kNoType;
-    assign_type(m, kSpec, false, w.ctx(), nullptr);
+    assign_type(m, {kSpec, Sex::Male, nullptr}, w.ctx());
     CHECK_EQ(m.base, TypeId{122});
     // Flags werden dabei gelöscht (slots88_revalidate_4b1560).
     m.flags = 0x21a;
-    assign_type(m, kSpec, false, w.ctx(), nullptr);
+    assign_type(m, {kSpec, Sex::Male, nullptr}, w.ctx());
     CHECK_EQ(m.flags, 0u);
 }
 

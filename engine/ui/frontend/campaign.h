@@ -26,6 +26,10 @@
 #include <string>
 #include <vector>
 
+namespace restta::ui {
+struct FrameBox;  // ui/frame_widget.h
+}  // namespace restta::ui
+
 namespace restta::ui::frontend {
 
 // Name eines Ausgangs für Log und Debug-Befehle ("Sieg", "Niederlage" ...).
@@ -63,7 +67,7 @@ public:
     NewPlatoonScreen(NewPlatoonScreen&&) = delete;
     NewPlatoonScreen& operator=(NewPlatoonScreen&&) = delete;
     void on_open() override;
-    void tick(const input::InputFrame& in, float tick_seconds) override;
+    void tick(const input::InputFrame& in, double tick_seconds) override;
     // Die Eingabefelder zeichnen noch nichts (ui/editbox.h): ihr Text links oben im Feld in 0xffcfe1ff (0x8aa beim
     // Anlegen in 0x5266f0), Schrift 0.
     void draw(Canvas& canvas) const override;
@@ -124,7 +128,7 @@ public:
     static constexpr Argb kEmptyColour = 0xffcf7d9b;
     LoadSaveScreen(FrontEndContext& ctx, bool save);
     void on_open() override;
-    void tick(const input::InputFrame& in, float tick_seconds) override;
+    void tick(const input::InputFrame& in, double tick_seconds) override;
     void draw(Canvas& canvas) const override;
 
     const FrameRefs& frame() const { return frame_; }
@@ -311,6 +315,7 @@ public:
     static constexpr int kLineAutoSelect = 0x41f;
     static constexpr int kLineStrikeTitle = 0x420;
     static constexpr Argb kTitleColour = 0xff3b3b3b;
+    static constexpr LineStyle kTitleStyle{.font = FontId::BigItalic, .colour = kTitleColour};  // Schrift 2
     static constexpr Argb kTextColour = kUiTextColour;
     static constexpr float kTitleAngle = 1.57079637f;  // 0x3fc90fdb
 
@@ -338,7 +343,7 @@ public:
     CampaignScreen(CampaignScreen&&) = delete;
     CampaignScreen& operator=(CampaignScreen&&) = delete;
     void on_open() override;
-    void tick(const input::InputFrame& in, float tick_seconds) override;
+    void tick(const input::InputFrame& in, double tick_seconds) override;
     // Zeilen für den Befehl frontend (FrontEndContext::page_info): seite, rollen, kartenmodus, karte, marken,
     // strike, symbolart und je belegtem Platz "platz N: Symbol, Rang R"; seit Welle 7 auf Seite 1 grenze, texte und
     // auf Seite 2 nachbesprechung, zustand, soldat und je Soldat eine Zeile.
@@ -416,19 +421,51 @@ public:
     static bool restricted_level(std::string_view level);
     // Rollgrenze +0x20 aus Zeilen gesamt und Zeilen, die passen (fn_51cc70, ORIGINAL oben).
     static int briefing_scroll_max(const TextRenderer& text, std::string_view briefing, float width, float height);
+    // Umbruch eines Texts: Schrift und Breite der Zeilen.
+    struct Wrap {
+        FontId font = FontId::TextBlocks;
+        float width = 0;
+    };
     // Rest des Texts ab Zeile first wie text_lines_draw_limited_538cd0 (leer, wenn es so viele Zeilen nicht gibt).
-    static std::string_view skip_lines(const TextRenderer& text, FontId font, std::string_view s, float width,
-                                       int first);
+    static std::string_view skip_lines(const TextRenderer& text, const Wrap& wrap, std::string_view s, int first);
 
 private:
-    struct Team;  // Soldaten und Regeln für eine Änderung (campaign_team.cpp)
+    struct Team;      // Soldaten und Regeln für eine Änderung (campaign_team.cpp)
+    class TypeNames;  // Typnamen für die Debug-Zeilen (campaign.cpp)
+    // Symbol eines Platzes: nach der Symbolart des Strike Teams oder immer das Typsymbol (Führerplätze).
+    enum class SlotSymbol : uint8_t { ByMode, Base };
+    // Erste Knopfkennung und erster Zugplatz einer Platzreihe (Strike Team s1.., Reserve p1..).
+    struct SlotRange {
+        int first_button = 0;
+        int first_slot = 0;
+    };
 
     void on_click(int id) override;
     void on_press(int id) override;
+    bool slot_click(int id);    // s1..s21, p1..p36, s19up..s21down; false bei anderen Kennungen
+    bool scroll_click(int id);  // BriefUp/Down, DebriefUp/Down; false bei anderen Kennungen
+    void upgrade_click(int id);
     void set_map_mode(int mode);
+    // Seiten
+    void clear_page();
+    void open_briefing();
+    void load_map();
+    void add_map_markers(const assets::B2dFrame& tf);
+    void open_debriefing();
+    // Debug-Zeilen (debug_lines)
+    void debug_page_lines(debug::Output& out) const;
+    void debug_team_lines(debug::Output& out, TypeNames& type_name) const;
+    void debug_soldier_lines(debug::Output& out) const;
+    void debug_equip_lines(debug::Output& out, TypeNames& type_name) const;
+    void debug_debrief_lines(debug::Output& out) const;
+    static void debug_result_line(debug::Output& out, const game::Debriefing& d, int i);
     // Plätze, Platoon Setup
-    StrikeSlot apply_slot(Button* b, const game_data::SavedUnit* unit, bool base_icon);
+    StrikeSlot apply_slot(Button* b, const game_data::SavedUnit* unit, SlotSymbol symbol);
+    // Symbolbox eines Soldaten (nullptr ohne), name bekommt die Kennung für StrikeSlot::icon.
+    const FrameBox* slot_icon(const game_data::SavedUnit& unit, SlotSymbol symbol, std::string& name) const;
     void apply_strike_team();
+    void update_leader_arrows();
+    void limit_leader_slots();
     void apply_roster();
     std::unique_ptr<Team> make_team() const;  // nullptr ohne Zug oder interface.txt
     void commit_team(Team& team);             // 0x14 mit 0: sortieren, Zug übernehmen, Anzeige und Start neu
@@ -436,29 +473,43 @@ private:
     void finish_drag();
     void run_auto_select();
     void specialist_click(int id);
-    void draw_slot_marks(Canvas& canvas, const FrameRefs& frame, int first_button, int first_slot,
+    void draw_slot_marks(Canvas& canvas, const FrameRefs& frame, SlotRange range,
                          std::span<const StrikeSlot> slots) const;
     void draw_roster(Canvas& canvas) const;
     void draw_description(Canvas& canvas) const;
+    // Soldatenblatt: Text bzw. Symbol an Bild id von UnitDescription (rechtsbündig an x + w).
+    void sheet_text(Canvas& canvas, int id, std::string_view value, const LineStyle& style) const;
+    void sheet_icon(Canvas& canvas, int id, const FrameBox* box) const;
+    void draw_sheet_icons(Canvas& canvas, const game::units::Soldier& s, const game_data::UnitTypeLookup& types) const;
+    void draw_sheet_rows(Canvas& canvas, const game::units::Soldier& s) const;
+    void draw_sheet_stats(Canvas& canvas, const game::units::Soldier& s, const game::units::AttrTable& attr) const;
     void draw_page_title(Canvas& canvas, int frame, int line, const RectF& origin) const;
     void draw_required(Canvas& canvas) const;
     void update_medal_buttons();
     void draw_briefing(Canvas& canvas) const;
+    // Besprechung und Nachbesprechung: Leveltitel an Bild 400, Ziele an 1, Text ab Zeile scroll an 2, Seitentitel.
+    struct MissionPage {
+        int frame = 0;
+        int title_line = 0;
+        Argb objectives_colour = kTextColour;
+        std::string game_data::MissionText::* body = nullptr;
+        int scroll = 0;
+    };
+    void draw_mission_page(Canvas& canvas, const MissionPage& page) const;
     void draw_map(Canvas& canvas) const;
     void draw_strike_team(Canvas& canvas) const;
     void start_debriefing();
     void finish_debriefing();
-    void tick_debriefing(const input::InputFrame& in, float tick_seconds);
+    void tick_debriefing(const input::InputFrame& in, double tick_seconds);
     void show_upgrades();
     void update_upgrade_buttons();
     void draw_debriefing(Canvas& canvas) const;
     const game_data::SavedUnit* result_unit() const;  // Soldat der Zählung (result_slot), nullptr ohne
-    struct Portrait {
-        int face = 0;
-        bool lit = false;
-    };
     Portrait portrait(const game_data::SavedUnit& unit) const;
+    // Text an einem Bild: links an x, rechtsbündig an x + w, mittig an x + w/2 (nach style.align).
+    void text_at(Canvas& canvas, std::string_view s, const BitmapPlace& place, const LineStyle& style) const;
     void draw_results(Canvas& canvas) const;
+    void draw_result_marks(Canvas& canvas) const;  // Medaillen, Gefallene, Beförderung
     void draw_upgrades(Canvas& canvas) const;
     // Start und Ausrüstung
     void load_interface();
@@ -493,10 +544,10 @@ private:
     FrameRefs rank_icons_;
     FrameRefs misc_icons_;
     std::optional<game_data::MissionText> text_;
-    int scroll_ = 0;      // +0x18: erste sichtbare Zeile der Besprechung (BriefUp/BriefDown)
-    int scroll_max_ = 0;  // +0x20
-    int map_mode_ = 0;    // +0xb30
-    float map_time_ = 0;  // +0x10, Summe der Takte (Puls der Marken)
+    int scroll_ = 0;       // +0x18: erste sichtbare Zeile der Besprechung (BriefUp/BriefDown)
+    int scroll_max_ = 0;   // +0x20
+    int map_mode_ = 0;     // +0xb30
+    double map_time_ = 0;  // +0x10, Summe der Takte (Puls der Marken)
     RectF map_rect_;
     struct Marker {
         int icon = 0;  // 1 bis 4

@@ -127,6 +127,8 @@ public:
     ~MissionSystems() override;
     MissionSystems(const MissionSystems&) = delete;
     MissionSystems& operator=(const MissionSystems&) = delete;
+    MissionSystems(MissionSystems&&) = delete;
+    MissionSystems& operator=(MissionSystems&&) = delete;
 
     void draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) override;
     void debug_layers(std::vector<ui::DebugLayer>& out) const override;
@@ -194,6 +196,24 @@ private:
     void after_landing(const mission::StartLanding& landing, const char* source);
     void equip_mandatory(const game_data::PlatoonFile& platoon, Diagnostics* diag);
     void connect_presentation();
+    // Teile von Konstruktor, Ladeschritten (mission_systems_load.cpp) und bridge_signals (mission_systems_bridge.cpp).
+    void tick_input(const input::InputFrame& in, const FrameTime& t);
+    void stage_c(const FrameTime& t);
+    void stage_d(const FrameTime& t);
+    void stage_e(const FrameTime& t);
+    void draw_world(render::SceneSink& sink, const world::CameraView& view, const DrawTime& t);
+    void prepare_drawer();  // Modelle der Einheiten vorbereiten, Meldungen ins Log
+    Status load_tables(Diagnostics* diag);
+    void make_movement();
+    void make_combat();
+    void make_unit_drawer(Diagnostics* diag);
+    void make_bugholes(Diagnostics* diag);
+    void make_hud();
+    ui::ingame::WorldPicker& make_picker();
+    mission::MissionController::Links script_links();
+    void add_camera_links(mission::MissionController::Links& l);
+    void script_signal(const game::GameEvent& e, uint64_t tick);
+    void land_by_signal(const game::GameEvent& e);
 
     EngineMissionScene& scene_;
     MissionSystemsServices services_;

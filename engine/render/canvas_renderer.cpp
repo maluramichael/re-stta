@@ -84,18 +84,17 @@ void CanvasRenderer::quad(ui::TextureId texture, const ui::RectF& dst, const ui:
     m.submit(texture, c, colour);
 }
 
-void CanvasRenderer::quad_rotated(ui::TextureId texture, const ui::RectF& dst, const ui::RectF& uv, ui::Argb colour,
-                                  float angle, float pivot_x, float pivot_y) {
+void CanvasRenderer::quad_rotated(const ui::RotatedQuad& q) {
     Impl& m = *impl_;
-    if (!(dst.x1 > dst.x0) || !(dst.y1 > dst.y0)) return;
+    if (!(q.dst.x1 > q.dst.x0) || !(q.dst.y1 > q.dst.y0)) return;
     const std::array<CanvasVertex, 4> c =
-        rotate_corners(quad_corners(to_clip(dst), to_clip(uv)), angle, pivot_x, pivot_y);
+        rotate_corners(quad_corners(to_clip(q.dst), to_clip(q.uv)), q.angle, q.pivot_x, q.pivot_y);
     if (m.clips.empty()) {
-        m.submit(texture, c, colour);
+        m.submit(q.texture, c, q.colour);
         return;
     }
     const ClipPolygon p = clip_polygon(c, m.clips.back());
-    m.submit(texture, p.vertices(), colour);
+    m.submit(q.texture, p.vertices(), q.colour);
 }
 
 void CanvasRenderer::push_clip(const ui::RectF& r) {

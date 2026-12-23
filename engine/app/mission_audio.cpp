@@ -293,6 +293,47 @@ audio::Channel MissionAudio::cue_effect(Cue c, int effect, std::optional<vec3> p
     return ch;
 }
 
+namespace {
+
+// Treffer: UnitDamaged desselben Schützen im selben Tick (Sofortschuss, game/weapons.cpp), vor seinem nächsten Schuss.
+const game::GameEvent* same_tick_hit(const std::vector<game::GameEvent>& batch, size_t index) {
+    const game::GameEvent& e = batch[index];
+    for (size_t j = index + 1; j < batch.size(); ++j) {
+        const game::GameEvent& x = batch[j];
+        if (x.kind == game::EventKind::WeaponFired && x.unit == e.unit) return nullptr;
+        if (x.kind == game::EventKind::UnitDamaged && x.other == e.unit) return &x;
+    }
+    return nullptr;
+}
+
+// Ziel der Einheit id; leer ohne Einheitenliste oder Einheit.
+std::optional<game::units::UnitId> target_of_unit(const game::units::UnitList* units, game::units::UnitId id) {
+    if (!units) return std::nullopt;
+    if (const game::units::Unit* u = units->find(id)) return u->target;
+    return std::nullopt;
+}
+
+// Typ der Einheit id; -1 ohne Einheitenliste oder Einheit.
+int type_of_unit(const game::units::UnitList* units, game::units::UnitId id) {
+    if (!units) return -1;
+    if (const game::units::Unit* u = units->find(id)) return u->type;
+    return -1;
+}
+
+// Treffer der Smart Rifle: Ton nach dem Typ des Ziels, gespielt an der Mündung bzw. am Ziel (at_target).
+struct SmartHitSound {
+    SoundPick pick;
+    bool at_target = false;
+};
+
+SmartHitSound smart_hit_sound(const RifleSounds& r, int target_type) {
+    if (target_type == r.plasma_type) return {r.smart_plasma, false};
+    if (target_type == r.rhino_type || target_type == r.tanker_type) return {r.smart_armour, true};
+    return {r.smart_hit, false};
+}
+
+}  // namespace
+
 void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, size_t index) {
     const game::GameEvent& e = batch[index];
     const auto types = game::units::type_table();
@@ -303,17 +344,7 @@ void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, si
         return;
     }
     if (cls != kSmartRifleClass && cls != kLightRifleClass) return;
-    // Treffer: UnitDamaged desselben Schützen im selben Tick (Sofortschuss, game/weapons.cpp), vor seinem nächsten
-    // Schuss.
-    const game::GameEvent* hit = nullptr;
-    for (size_t j = index + 1; j < batch.size(); ++j) {
-        const game::GameEvent& x = batch[j];
-        if (x.kind == game::EventKind::WeaponFired && x.unit == e.unit) break;
-        if (x.kind == game::EventKind::UnitDamaged && x.other == e.unit) {
-            hit = &x;
-            break;
-        }
-    }
+    const game::GameEvent* hit = same_tick_hit(batch, index);
     const uint64_t key = static_cast<uint64_t>(e.unit) * 8u + static_cast<uint64_t>(e.a & 7);
     WeaponSound& w = weapon_sounds_[key];
     const bool busy = w.channel != audio::kNoChannel && sound_.ready() && sound_.mixer().playing(w.channel);
@@ -333,9 +364,8 @@ void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, si
     if (!hit) {
         // Fehlschuss: Querschläger am Zielpunkt (Ziel der Einheit, sonst Mündung), ohne Kanalprüfung.
         std::optional<vec3> at = e.pos;
-        if (units_)
-            if (const game::units::Unit* u = units_->find(e.unit))
-                if (auto p = unit_position(u->target)) at = p;
+        if (const std::optional<game::units::UnitId> target = target_of_unit(units_, e.unit))
+            if (auto p = unit_position(*target)) at = p;
         (void)cue_effect(Cue::Miss, pick(r.smart_miss.base, r.smart_miss.count), at);
         return;
     }
@@ -343,16 +373,8 @@ void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, si
         ++cues_[static_cast<size_t>(Cue::Shot)].busy;
         return;
     }
-    int target_type = -1;
-    if (units_)
-        if (const game::units::Unit* t = units_->find(hit->unit)) target_type = t->type;
-    if (target_type == r.plasma_type) {
-        w.channel = cue_effect(Cue::Shot, pick(r.smart_plasma.base, r.smart_plasma.count), e.pos);
-    } else if (target_type == r.rhino_type || target_type == r.tanker_type) {
-        w.channel = cue_effect(Cue::Shot, pick(r.smart_armour.base, r.smart_armour.count), hit->pos);
-    } else {
-        w.channel = cue_effect(Cue::Shot, pick(r.smart_hit.base, r.smart_hit.count), e.pos);
-    }
+    const SmartHitSound sh = smart_hit_sound(r, type_of_unit(units_, hit->unit));
+    w.channel = cue_effect(Cue::Shot, pick(sh.pick.base, sh.pick.count), sh.at_target ? hit->pos : e.pos);
 }
 
 void MissionAudio::beam_tick() {
@@ -570,41 +592,90 @@ void MissionAudio::on_jump(const TimeSource& time, JumpReason why) {
     seen_tick_ = time.tick();
 }
 
+namespace {
+
+// "sounds": laufender Sprechkopf (tick_rate: Ticks je Sekunde).
+void append_dialog_lines(std::vector<std::string>& out, const MissionAudio& a, int tick_rate) {
+    char buf[256];
+    const audio::Voice& v = a.voice();
+    const audio::SpeechLine* l = v.line();
+    if (!l) {
+        out.emplace_back("dialog: keiner");
+        return;
+    }
+    out.push_back("dialog: " + v.name());
+    std::snprintf(buf, sizeof buf, "dialog_nummer: %d", v.number());
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_zeile: %d/%d", v.line_index() + 1, v.line_count());
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_kopf: %d", l->head);
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_ton: %d", l->effect);
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_beschriftung: line%d", l->caption_line);
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_ton_rest_ticks: %" PRId64, v.speech_ticks_left());
+    out.emplace_back(buf);
+    const int64_t rest = v.remaining_ticks();
+    std::snprintf(buf, sizeof buf, "dialog_rest_ticks: %" PRId64, rest);
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_rest_s: %.2f", static_cast<double>(rest) / static_cast<double>(tick_rate));
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "dialog_deckkraft: %.3f", static_cast<double>(v.alpha()));
+    out.emplace_back(buf);
+    if (const std::optional<double> s = a.speech_seconds()) {
+        std::snprintf(buf, sizeof buf, "dialog_ton_stelle_s: %.2f", *s);
+        out.emplace_back(buf);
+    } else {
+        out.emplace_back("dialog_ton_stelle_s: stumm");
+    }
+}
+
+// "sounds": feste Regeln des Originals (Waffen, Tod, Rufe).
+void append_rule_table_lines(std::vector<std::string>& out) {
+    char buf[256];
+    const RifleSounds& r = kRifles;
+    std::snprintf(buf, sizeof buf,
+                  "regel_waffen: smart_rifle 0x%x treffer %d+%d plasma %d+%d panzer %d+%d fehlschuss %d+%d; "
+                  "leichtgewehr 0x%x %d bis %.1f s ohne treffer",
+                  static_cast<unsigned>(kSmartRifleClass), r.smart_hit.base, r.smart_hit.count, r.smart_plasma.base,
+                  r.smart_plasma.count, r.smart_armour.base, r.smart_armour.count, r.smart_miss.base,
+                  r.smart_miss.count, static_cast<unsigned>(kLightRifleClass), r.beam_hit.base,
+                  static_cast<double>(r.beam_stop_seconds));
+    out.emplace_back(buf);
+    std::string deaths = "regel_tod:";
+    for (const DeathSound& d : kDeathSounds) {
+        std::snprintf(buf, sizeof buf, " 0x%x=%d+%d", static_cast<unsigned>(d.class_id), d.pick.base, d.pick.count);
+        deaths += buf;
+    }
+    out.push_back(deaths);
+    std::snprintf(buf, sizeof buf, "regel_rufe: schrei 0x%x+%d bei %d %%, verwundet 0x%x+2 unter %.1f", kScreamEntry,
+                  kScreamVariants, kScreamChance, kWoundEntry, static_cast<double>(kWoundRatio));
+    out.emplace_back(buf);
+}
+
+// "sounds": Zähler je Ereignisart.
+void append_cue_lines(std::vector<std::string>& out, const MissionAudio& a) {
+    char buf[256];
+    static constexpr const char* kCueNames[] = {"schuss",    "fehlschuss", "tod",    "schrei",
+                                                "verwundet", "befehl",     "treffer"};
+    for (size_t i = 0; i < static_cast<size_t>(MissionAudio::Cue::Count); ++i) {
+        const MissionAudio::CueCount& c = a.cue(static_cast<MissionAudio::Cue>(i));
+        std::snprintf(buf, sizeof buf,
+                      "zähler_%s: angefordert %" PRIu64 ", gespielt %" PRIu64 ", ausgeschlossen %" PRIu64
+                      ", belegt %" PRIu64,
+                      kCueNames[i], c.requested, c.played, c.culled, c.busy);
+        out.emplace_back(buf);
+    }
+}
+
+}  // namespace
+
 std::vector<std::string> MissionAudio::debug_lines() const {
     std::vector<std::string> out;
     char buf[256];
+    append_dialog_lines(out, *this, config_.tick_rate);
     const audio::Voice& v = *voice_;
-    if (const audio::SpeechLine* l = v.line()) {
-        out.push_back("dialog: " + v.name());
-        std::snprintf(buf, sizeof buf, "dialog_nummer: %d", v.number());
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_zeile: %d/%d", v.line_index() + 1, v.line_count());
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_kopf: %d", l->head);
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_ton: %d", l->effect);
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_beschriftung: line%d", l->caption_line);
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_ton_rest_ticks: %" PRId64, v.speech_ticks_left());
-        out.emplace_back(buf);
-        const int64_t rest = v.remaining_ticks();
-        std::snprintf(buf, sizeof buf, "dialog_rest_ticks: %" PRId64, rest);
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_rest_s: %.2f",
-                      static_cast<double>(rest) / static_cast<double>(config_.tick_rate));
-        out.emplace_back(buf);
-        std::snprintf(buf, sizeof buf, "dialog_deckkraft: %.3f", static_cast<double>(v.alpha()));
-        out.emplace_back(buf);
-        if (const std::optional<double> s = speech_seconds()) {
-            std::snprintf(buf, sizeof buf, "dialog_ton_stelle_s: %.2f", *s);
-            out.emplace_back(buf);
-        } else {
-            out.emplace_back("dialog_ton_stelle_s: stumm");
-        }
-    } else {
-        out.emplace_back("dialog: keiner");
-    }
     std::snprintf(buf, sizeof buf, "dialoge_fertig: %" PRIu64, v.finished_count());
     out.emplace_back(buf);
     std::snprintf(buf, sizeof buf, "dialoge_abgebrochen: %" PRIu64, v.interrupted_count());
@@ -625,34 +696,8 @@ std::vector<std::string> MissionAudio::debug_lines() const {
                   src(static_cast<bool>(rules_.unit_killed)), rules_.order_issued ? "eigen" : "keine",
                   rng_ ? "eigener" : "keiner (erste Variante, keine Rufe)", face_of_ ? "ja" : "nein");
     out.emplace_back(buf);
-    const RifleSounds& r = kRifles;
-    std::snprintf(buf, sizeof buf,
-                  "regel_waffen: smart_rifle 0x%x treffer %d+%d plasma %d+%d panzer %d+%d fehlschuss %d+%d; "
-                  "leichtgewehr 0x%x %d bis %.1f s ohne treffer",
-                  static_cast<unsigned>(kSmartRifleClass), r.smart_hit.base, r.smart_hit.count, r.smart_plasma.base,
-                  r.smart_plasma.count, r.smart_armour.base, r.smart_armour.count, r.smart_miss.base,
-                  r.smart_miss.count, static_cast<unsigned>(kLightRifleClass), r.beam_hit.base,
-                  static_cast<double>(r.beam_stop_seconds));
-    out.emplace_back(buf);
-    std::string deaths = "regel_tod:";
-    for (const DeathSound& d : kDeathSounds) {
-        std::snprintf(buf, sizeof buf, " 0x%x=%d+%d", static_cast<unsigned>(d.class_id), d.pick.base, d.pick.count);
-        deaths += buf;
-    }
-    out.push_back(deaths);
-    std::snprintf(buf, sizeof buf, "regel_rufe: schrei 0x%x+%d bei %d %%, verwundet 0x%x+2 unter %.1f", kScreamEntry,
-                  kScreamVariants, kScreamChance, kWoundEntry, static_cast<double>(kWoundRatio));
-    out.emplace_back(buf);
-    static constexpr const char* kCueNames[] = {"schuss",    "fehlschuss", "tod",    "schrei",
-                                                "verwundet", "befehl",     "treffer"};
-    for (size_t i = 0; i < cues_.size(); ++i) {
-        const CueCount& c = cues_[i];
-        std::snprintf(buf, sizeof buf,
-                      "zähler_%s: angefordert %" PRIu64 ", gespielt %" PRIu64 ", ausgeschlossen %" PRIu64
-                      ", belegt %" PRIu64,
-                      kCueNames[i], c.requested, c.played, c.culled, c.busy);
-        out.emplace_back(buf);
-    }
+    append_rule_table_lines(out);
+    append_cue_lines(out, *this);
     std::snprintf(buf, sizeof buf, "letzter_ton: %d", last_cue_sound_);
     out.emplace_back(buf);
     if (listener_.has_listener()) {

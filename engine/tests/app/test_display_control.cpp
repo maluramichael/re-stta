@@ -159,7 +159,7 @@ TEST("app: Mausfang nur, wenn alles ja sagt (alle 64 Kombinationen)") {
     for (int bits = 0; bits < 64; ++bits) {
         const bool allowed = bits & 1, playing = bits & 2, armed = bits & 4, foreground = bits & 8;
         const bool minimized = bits & 16, background = bits & 32;
-        const bool got = app::mouse_capture_wanted(allowed, playing, armed, foreground, minimized, background);
+        const bool got = app::mouse_capture_wanted({allowed, playing, armed, foreground, minimized, background});
         CHECK_EQ(got, allowed && playing && armed && foreground && !minimized && !background);
         wanted += got;
     }
@@ -170,7 +170,7 @@ TEST("app: Mausfang: erst nach Klick ins Bild scharf, frei bei Fokusverlust und 
     const render::DisplayRect image{160, 0, 960, 720};
     CaptureArm arm;
     const auto step = [&](bool playing, bool fullscreen = false) {
-        return arm.update(kAllowed, playing, fullscreen, kForeground, kNotMinimized, kVisible);
+        return arm.update({kAllowed, playing, fullscreen, kForeground, kNotMinimized, kVisible});
     };
     CHECK(!step(true));                        // Titelleiste bleibt greifbar
     arm.on_event(mouse_down(20, 100), image);  // Klick auf den Rand
@@ -197,13 +197,13 @@ TEST("app: Mausfang: erst nach Klick ins Bild scharf, frei bei Fokusverlust und 
     CHECK(step(true));
     // Vollbild: ohne Klick.
     CaptureArm full;
-    CHECK(full.update(kAllowed, kPlaying, kFullscreen, kForeground, kNotMinimized, kVisible));
-    CHECK(!full.update(kAllowed, kInMenu, kFullscreen, kForeground, kNotMinimized, kVisible));
+    CHECK(full.update({kAllowed, kPlaying, kFullscreen, kForeground, kNotMinimized, kVisible}));
+    CHECK(!full.update({kAllowed, kInMenu, kFullscreen, kForeground, kNotMinimized, kVisible}));
     // Nie im Hintergrund, nie ohne Erlaubnis, nie ohne Vordergrund oder minimiert.
-    CHECK(!full.update(kAllowed, kPlaying, kFullscreen, kForeground, kNotMinimized, kBackground));
-    CHECK(!full.update(kForbidden, kPlaying, kFullscreen, kForeground, kNotMinimized, kVisible));
-    CHECK(!full.update(kAllowed, kPlaying, kFullscreen, kNotForeground, kNotMinimized, kVisible));
-    CHECK(!full.update(kAllowed, kPlaying, kFullscreen, kForeground, kMinimized, kVisible));
+    CHECK(!full.update({kAllowed, kPlaying, kFullscreen, kForeground, kNotMinimized, kBackground}));
+    CHECK(!full.update({kForbidden, kPlaying, kFullscreen, kForeground, kNotMinimized, kVisible}));
+    CHECK(!full.update({kAllowed, kPlaying, kFullscreen, kNotForeground, kNotMinimized, kVisible}));
+    CHECK(!full.update({kAllowed, kPlaying, kFullscreen, kForeground, kMinimized, kVisible}));
 }
 
 TEST("app: Fangrechteck ist das Bild im Fensterinhalt") {
