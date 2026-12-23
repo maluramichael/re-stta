@@ -339,6 +339,9 @@ public:
     using EyeViewSource = std::function<std::optional<EyeView>()>;
     void set_eye_view(EyeViewSource source) { eye_source_ = std::move(source); }
     // Systeme der Integration (Integration Welle 6); werden vor allem anderen abgebaut.
+    // A dialog of the mission (pause menu, result screen): the hook sees the input first; true: it took the tick,
+    // no hooks, key bindings or camera run. Empty: none.
+    void set_modal(std::function<bool(const input::InputFrame& in)> modal) { modal_ = std::move(modal); }
     void attach(std::unique_ptr<SceneExtension> ext) { ext_ = std::move(ext); }
     SceneExtension* extension() { return ext_.get(); }
     const SceneExtension* extension() const { return ext_.get(); }
@@ -412,6 +415,7 @@ private:
     const mission::LevelEntry* level_ = nullptr;
     std::vector<InputHook> input_hooks_;
     input::ActionSink action_sink_;
+    std::function<bool(const input::InputFrame& in)> modal_;
     NavQuery nav_query_;
     bool end_reported_ = false;
     std::unique_ptr<SceneExtension> ext_;  // zuletzt: wird zuerst abgebaut (Destruktor setzt es zusätzlich zurück)

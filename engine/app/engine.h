@@ -228,6 +228,9 @@ private:
     void draw_fade();
     void draw_cursor();
     void draw_internal_menu();
+    void make_internal_menu();
+    void wire_mission_menu(MissionSystemsServices& ms);
+    void save_settings_file();
     bool menu_event(const platform::Event& e);
     // Schaufenster (app/showcase.h): Ereignisse des echten Fensters filtern, Ende des Skripts aufschieben, Einblendung.
     void on_window_event(const platform::Event& e);

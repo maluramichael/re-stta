@@ -119,6 +119,9 @@ public:
     void tick(double seconds);
     // Ende des Einsatzes: Destroy des Skripts.
     void destroy();
+    // Retry of the result screen (0x4edb00, message 0x1016 with code 5): the lieutenant stands up again, the bugs
+    // around the team are gone, the mission runs on and the script gets "Resurrect." (0x939).
+    void resume_mission();
 
     MissionOutcome outcome() const { return status_.outcome; }
     const MissionStatus& status_view() const { return status_; }

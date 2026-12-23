@@ -44,6 +44,8 @@ public:
         host.log("PROBE: Destroy");
     }
     std::string debug_state() const override { return "probe_a: 1\nprobe_b: zwei"; }
+    void resurrect(ScriptHost&) override { ++resurrects; }
+    int resurrects = 0;
 
     int creates = 0, ticks = 0, destroys = 0;
     double last_seconds = 0;
@@ -496,4 +498,44 @@ TEST("mission: Steuerung Debug-Befehl objectives") {
         }
         CHECK(other.find("objectives") == nullptr);
     }
+}
+
+TEST("mission: retry of the result screen revives the lieutenant and removes the bugs around the team") {
+    Fixture f;
+    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    ProbeScript* s = attach(c);
+    Unit lt;
+    lt.side = Side::Human;
+    lt.flags = game::units::UnitLeader | game::units::UnitStrikeTeam | game::units::UnitDead;
+    lt.platoon_slot = 0;
+    lt.max_health = 3.0f;
+    lt.health = 0.0f;
+    lt.place({10, 10, 0}, 0);
+    const UnitId id = f.units.add(lt);
+    const auto bug = [&f](game::units::TypeId type, vec3 at) {
+        Unit u;
+        u.side = Side::Computer;
+        u.type = type;
+        u.place(at, 0);
+        return f.units.add(u);
+    };
+    const UnitId near_warrior = bug(26, {24, 10, 0});  // 14 m
+    const UnitId far_warrior = bug(26, {26, 10, 0});   // 16 m
+    const UnitId near_other = bug(13, {11, 10, 0});    // brain bug: not on the list
+    c.create();
+    c.finish(MissionOutcome::LieutenantDead, "test");
+    c.resume_mission();
+    CHECK(c.outcome() == MissionOutcome::Running);
+    CHECK_EQ(c.status_view().retries, 1);
+    const Unit* u = f.units.find(id);
+    REQUIRE(u != nullptr);
+    CHECK(u->alive());
+    CHECK_NEAR(u->health, 3.0, 1e-6);
+    CHECK(f.units.find(near_warrior) == nullptr);
+    CHECK(f.units.find(far_warrior) != nullptr);
+    CHECK(f.units.find(near_other) != nullptr);
+    // A mission that runs has nothing to retry.
+    c.resume_mission();
+    CHECK_EQ(c.status_view().retries, 1);
+    CHECK_EQ(s->resurrects, 1);
 }

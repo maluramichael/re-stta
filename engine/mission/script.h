@@ -121,6 +121,8 @@ struct MissionStatus {
     // Locale-Zeile des Ergebnistexts für die Nachbesprechung (C1M1B 0x276, C1M1C 0x282 und 0x2b0, C1M4 0x2a5, C1M5
     // 0x2b0; im Original send_72b an das HUD bzw. Feld des Zugs), -1 ohne. Gesetzt über ScriptHost::set_result_text.
     int result_line = -1;
+    // Retries of the result screen in this mission (0x5cee08); not 0: no upgrade points in the debriefing.
+    int retries = 0;
     // Ergänzung (#3547, ENDGAME): Blende, Namensliste und Schlusstext der Endsequenz.
     EndView end_view;
 };
@@ -211,6 +213,8 @@ public:
     virtual void tick(ScriptHost& host, double seconds) = 0;
     // Ende des Einsatzes (Destroy).
     virtual void destroy(ScriptHost& host) { (void)host; }
+    // Message 0x939 "Resurrect.": the player took a retry on the result screen (0x4edb00, message 0x1016 code 5).
+    virtual void resurrect(ScriptHost& host) { (void)host; }
     // Ergänzung w6-missionsskript (additiv, mit Vorgabe): eigener Zustand für den Debug-Befehl "objectives", Zeilen
     // "schlüssel: wert" durch '\n' getrennt; leer ohne.
     virtual std::string debug_state() const { return {}; }

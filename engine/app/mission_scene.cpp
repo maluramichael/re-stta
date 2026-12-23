@@ -225,6 +225,7 @@ void EngineMissionScene::input(const input::InputFrame& in, const FrameTime& t) 
     // Phase Input (architektur.md 14 Verbindungen 2): Ereignisse des Ticks beginnen, dann HUD und Gesten (Einhänger
     // der Phase Input), dann Kamera.
     runtime_.begin_tick(t.tick);
+    if (modal_ && modal_(in)) return report_end();  // a choice of the dialog may end the mission
     runtime_.run(MissionStage::Input, t);
     for (const InputHook& h : input_hooks_)
         if (h) h(in, t);

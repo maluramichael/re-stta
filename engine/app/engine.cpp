@@ -491,6 +491,7 @@ void Engine::link_services() {
         ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
         ms.input_enabled = [this] { return mission_host_.input_enabled(); };
         ms.capture_mouse = [this](bool on) { set_mouse_captured(on); };
+        wire_mission_menu(ms);
         ms.dev = command_line_.dev;
         ms.mods = &mods_;
         scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
@@ -839,12 +840,7 @@ bool Engine::open_window() {
     }
     display_ = std::make_unique<DisplayControl>(std::move(dl));
     // Internes Menü (Handbuch 37): nie im Hintergrund, mit Skript, Aufzeichnung oder Wiederholung (Handbuch 18, 30).
-    menu_ = std::make_unique<InternalMenu>(
-        settings_,
-        MenuMode{.developer = command_line_.dev,
-                 .allowed = !background_ && !showcase_ && !command_line_.debug_interface() &&
-                            command_line_.record_path.empty() && command_line_.replay_path.empty()},
-        save_list());
+    make_internal_menu();
     display_->apply_start(settings_.display, command_line_);
     display_->attach_display(renderer_.display());  // Skalierung und Ränder dieses Laufs
     // "display shot PFAD": das Fenster samt Rändern (shot liest nur die logische Fläche).
@@ -1016,13 +1012,49 @@ bool Engine::menu_event(const platform::Event& e) {
     }
     if (const auto next = menu_->take_changes(settings_)) {
         settings_ = *next;
-        if (!settings_location_.file.empty()) {
-            files::FileSystem dir(settings_location_.dir);
-            if (!config::save_settings(dir, settings_location_.file, settings_))
-                log::warn("Einstellungen: %s nicht geschrieben", settings_location_.path().c_str());
-        }
+        save_settings_file();
     }
     return used;
+}
+
+void Engine::make_internal_menu() {
+    menu_ = std::make_unique<InternalMenu>(
+        settings_,
+        MenuMode{.developer = command_line_.dev,
+                 .allowed = !background_ && !showcase_ && !command_line_.debug_interface() &&
+                            command_line_.record_path.empty() && command_line_.replay_path.empty()},
+        save_list());
+}
+
+// What the pause menu and the result screen of a mission need from the engine.
+void Engine::wire_mission_menu(MissionSystemsServices& ms) {
+    ms.set_world_paused = [this](bool on) { loop_.set_world_paused(on); };
+    ms.set_tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
+    ms.volumes = [this] {
+        const config::GameOptions& o = settings_.options;
+        return ui::ingame::MenuVolumes{o.volume_effects, o.volume_music, o.volume_speech};
+    };
+    ms.set_volumes = [this](const ui::ingame::MenuVolumes& v) {
+        config::GameOptions& o = settings_.options;
+        o.volume_effects = v.effects;
+        o.volume_music = v.music;
+        o.volume_speech = v.speech;
+        if (sound_live_) {
+            sound_.set_sfx(v.effects);
+            sound_.set_music(v.music);
+            sound_.set_dialogue(v.speech);
+        }
+        save_settings_file();
+        make_internal_menu();  // it holds its own copy of the settings
+    };
+    ms.result_screen = !sweep_;
+}
+
+void Engine::save_settings_file() {
+    if (settings_location_.file.empty()) return;
+    files::FileSystem dir(settings_location_.dir);
+    if (!config::save_settings(dir, settings_location_.file, settings_))
+        log::warn("Einstellungen: %s nicht geschrieben", settings_location_.path().c_str());
 }
 
 void Engine::draw_internal_menu() {

@@ -232,12 +232,12 @@ private:
     void on_bug_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91c
     void on_frame(ScriptHost& host, double seconds);
 
-    void update(ScriptHost& host);         // 0x4ea5d0
-    void touch(ScriptHost& host);          // 0x4ea910
-    void open_zone(ScriptHost& host);      // Teil von Nachricht 8 und 0x935
-    void ret_boat(ScriptHost& host);       // 0x4eaef0
-    void hide_ret_boat(ScriptHost& host);  // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
-    void resurrect(ScriptHost& host);      // 0x4eafd0
+    void update(ScriptHost& host);              // 0x4ea5d0
+    void touch(ScriptHost& host);               // 0x4ea910
+    void open_zone(ScriptHost& host);           // Teil von Nachricht 8 und 0x935
+    void ret_boat(ScriptHost& host);            // 0x4eaef0
+    void hide_ret_boat(ScriptHost& host);       // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
+    void resurrect(ScriptHost& host) override;  // 0x4eafd0
     static void fail(ScriptHost& host, int line);
     void play(ScriptHost& host, int number);  // 0x4ea8e0
     void move(ScriptHost& host, game::units::UnitId unit, vec3 point, vec3 facing);

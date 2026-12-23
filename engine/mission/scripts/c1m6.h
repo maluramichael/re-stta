@@ -204,6 +204,7 @@ public:
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_message(ScriptHost& host, int32_t msg, int32_t b, game::units::UnitId unit);  // 0x935, 0x939 bis 0x940
+    void resurrect(ScriptHost& host) override { on_message(host, 0x939, 0, game::units::kNoUnit); }
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_terran_killed(ScriptHost& host, game::units::UnitId unit);      // 0x91a
     void on_capture_collected(ScriptHost& host, int32_t type);              // 0x91f

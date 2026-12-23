@@ -47,6 +47,7 @@ struct MissionResult {
     std::vector<SoldierResult> soldiers;  // Strike-Team (Side::Human, platoon_slot >= 0), Reihenfolge Kennung
     int enemies_killed = 0;               // tote Einheiten der Partei Computer
     int soldiers_killed = 0;              // tote Soldaten des Strike-Teams
+    int retries = 0;                      // MissionStatus::retries
 };
 
 // Ergebnis aus dem Laufzeitzustand am Ende des Einsatzes (vor dem Abbau der Szene).
@@ -59,6 +60,7 @@ inline MissionResult make_mission_result(const game::units::UnitList& units, con
     r.outcome_reason = status.outcome_reason;
     r.training = training;
     r.seconds = status.seconds;
+    r.retries = status.retries;
     units.for_each([&](const u::Unit& unit) {
         if (unit.side == u::Side::Computer && !unit.alive()) ++r.enemies_killed;
         if (unit.side != u::Side::Human || unit.platoon_slot < 0) return;

@@ -72,6 +72,7 @@
 #include "ui/ingame/fallen_view.h"
 #include "ui/ingame/gestures.h"
 #include "ui/ingame/hud.h"
+#include "ui/ingame/mission_menu.h"
 #include "ui/ingame/scope_view.h"
 
 #include <functional>
@@ -99,6 +100,15 @@ struct MissionSystemsServices {
     std::function<bool()> input_enabled;
     // Sniper scope open: hide the cursor of the game and take the raw motion of the mouse alone. Empty: no effect.
     std::function<void(bool on)> capture_mouse;
+    // Pause menu and result screen (ui/ingame/mission_menu.h). Empty: the pause menu does not stop the world, shows
+    // full volumes and no tooltips.
+    std::function<void(bool paused)> set_world_paused;
+    std::function<ui::ingame::MenuVolumes()> volumes;
+    std::function<void(const ui::ingame::MenuVolumes&)> set_volumes;
+    std::function<void(std::string_view tooltip)> set_tooltip;
+    // A failed mission shows the result screen (retry, restart, exit). Off: the outcome ends the mission at once
+    // (--sweep and tools without a player).
+    bool result_screen = false;
     // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
     bool dev = false;
     // Aktive Mods (mods/mod_set.h): ihre Lua-Skripte laufen je Einsatz. nullptr: ohne.
@@ -158,6 +168,20 @@ private:
     bool scope_open() const { return sniper_ && sniper_->scope().has_value(); }
     void steer_scope(const input::InputFrame& in, uint64_t tick);
     bool scope_action(const input::ActionEvent& e);
+    // Pause menu (class 0x34) and result screen (class 0x35): while one is open the world stands and the mission
+    // gets no input.
+    void open_pause_menu();
+    bool menu_tick(const input::InputFrame& in);
+    void menu_choice(ui::ingame::MenuButton choice);
+    void change_volume(ui::ingame::MenuButton arrow);
+    void close_menu();
+    bool holds_failure() const;  // the outcome waits for the player's answer on the result screen
+    void show_result_screen();
+    ui::TextureId leader_portrait();
+    void draw_mods(ui::Canvas& canvas, const ui::TextRenderer& text);
+    void set_world_paused(bool paused) {
+        if (services_.set_world_paused) services_.set_world_paused(paused);
+    }
     std::optional<EngineMissionScene::EyeView> scope_view() const;
     void present_scope();  // HUD, cursor and drawer follow the state of the scope
     void register_nodes_command();
@@ -219,6 +243,9 @@ private:
     std::unique_ptr<MissionAudio> audio_;
     std::unique_ptr<mission::UnitDebug> unit_debug_;
     std::unique_ptr<ui::ingame::Hud> hud_;
+    ui::ingame::MissionMenu menu_;
+    mission::MissionOutcome failed_ = mission::MissionOutcome::Running;  // outcome behind the result screen
+    int music_before_result_ = -1;
     std::unique_ptr<Picker> picker_;
     std::unique_ptr<ui::ingame::MissionGestures> gestures_;
     std::unique_ptr<mission::Autopilot> autopilot_;  // Vorbereitung Welle 9 (w9-autopilot)

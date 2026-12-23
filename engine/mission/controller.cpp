@@ -5,6 +5,8 @@
 #include "mission/script_registry.h"
 #include "nav/nav_mesh.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <utility>
 
@@ -74,6 +76,52 @@ void MissionController::tick(double seconds) {
     read_events();
     if (script_) script_->tick(*this, seconds);
     status_.seconds += seconds;
+}
+
+namespace {
+
+// Unit types the retry removes (list 0x584bd8: chameleon, cherrybomber, hopper, rhino, royal warrior, spitbug,
+// warrior) and the radius around each living soldier of the team (15.0, grid_visit_cells_4a6e40).
+constexpr std::array<game::units::TypeId, 7> kRetryRemovedTypes{15, 17, 19, 22, 23, 24, 26};
+constexpr float kRetryRadius = 15.0f;
+
+}  // namespace
+
+void MissionController::resume_mission() {
+    namespace u = game::units;
+    if (status_.outcome != MissionOutcome::Lost && status_.outcome != MissionOutcome::LieutenantDead) return;
+    std::vector<vec3> team;
+    units_.for_each([&](u::Unit& unit) {
+        if (unit.side != u::Side::Human || unit.platoon_slot < 0) return;
+        if (unit.has(u::UnitLeader) && !unit.alive()) {
+            unit.flags &= ~static_cast<uint32_t>(u::UnitDead);
+            unit.health = unit.max_health;  // assumption: full health
+            unit.state = u::UnitState::Idle;
+            unit.anim = u::UnitAnim::Idle;
+            unit.order = {};
+            unit.target = u::kNoUnit;
+            unit.killer = u::kNoUnit;
+        }
+        if (unit.alive()) team.push_back(unit.position);
+    });
+    std::vector<u::UnitId> gone;
+    units_.for_each([&](u::Unit& unit) {
+        // assumption: only living bugs, so that the corpses still count in the debriefing.
+        if (!unit.alive() || std::ranges::find(kRetryRemovedTypes, unit.type) == kRetryRemovedTypes.end()) return;
+        const bool near = std::ranges::any_of(team, [&](const vec3& at) {
+            const vec3 d = unit.position - at;
+            return dot(d, d) <= kRetryRadius * kRetryRadius;
+        });
+        if (near) gone.push_back(unit.id);
+    });
+    for (const u::UnitId id : gone) units_.remove(id);
+    status_.outcome = MissionOutcome::Running;
+    status_.outcome_reason.clear();
+    ++status_.retries;
+    char line[96];
+    std::snprintf(line, sizeof line, "Mission control: retry %d, %zu bugs removed", status_.retries, gone.size());
+    log(line);
+    if (script_) script_->resurrect(*this);
 }
 
 void MissionController::destroy() {

@@ -173,8 +173,9 @@ private:
     void on_wrong_weapon(ScriptHost& host, int weapon);                 // 0x932
     void on_timer_expired(ScriptHost& host);                            // 0x929
     void on_restart(ScriptHost& host);                                  // 0x939
-    void on_frame(ScriptHost& host, double seconds);                    // 8
-    void on_ss2_timer(ScriptHost& host);                                // 6
+    void resurrect(ScriptHost& host) override { on_restart(host); }
+    void on_frame(ScriptHost& host, double seconds);  // 8
+    void on_ss2_timer(ScriptHost& host);              // 6
 
     void launch(ScriptHost& host);            // 0x4e9760
     void begin(ScriptHost& host);             // 0x93b

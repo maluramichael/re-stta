@@ -179,7 +179,7 @@ HUD | Command, mode and formation buttons | ui: ingame HUD Move-Knopf, ui: ingam
 HUD | Special commands and retrieval button | ui: ingame HUD Sonderbefehl, ui: ingame HUD Truck, ui: ingame HUD Ext COM
 HUD | Talking heads and objective line | ui: ingame Sprechk, ui: ingame HUD Zielzeile
 HUD | Tactical map | -
-HUD | In-game menu, pause and mission options | -
+HUD | In-game menu, pause and mission options | ui: ingame pause menu, app: pause menu, mission: retry
 HUD | Interface scales with the window | ui: ingame HUD Maßstab, ui: ingame HUD Tafeln, ui: ingame HUD MaxScale
 
 Controls | Mouse selection, selection frame and right click orders | ui: ingame Gesten

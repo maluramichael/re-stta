@@ -943,6 +943,7 @@ void CampaignScreen::draw(Canvas& canvas) const {
 
 game::CampaignResult CampaignScreen::campaign_result(const mission::MissionResult& r) {
     game::CampaignResult c;
+    c.retries = r.retries;
     c.level = r.level;
     c.won = r.outcome == mission::MissionOutcome::Won;
     for (const mission::SoldierResult& s : r.soldiers) {

@@ -23,7 +23,8 @@ Registriert in `tables_register_all_403110` und darüber `register_entries_all_5
 | `0x31` | `entry_31_message_52a450` | 0x1c | Trainingsauswahl | belegt (`docs/eingabe.md`) |
 | `0x32` | `entry_32_message_52d1a0` | 0x2c | Videospieler ("movieplayer") | belegt (String `0x58cf58`) |
 | `0x33` | `entry_33_message_52ca80` | 0x1c | unbekannt: Winkelrechnung (`atan_ratio_tan_tan_535640`), sperrt Eingabe (`set_input_locked_52cfe0`), Nachrichten 0x1213..0x1216 | offen |
-| `0x34` | `entry_34_message_52b9f0` | 0x2c | setzt `0x5b18a8` (hält die Objektphasen an, `docs/frame.md`), sperrt Empfänger (`receivers_block_538320`), liest Optionen | vermutet Ingame-Optionen |
+| `0x34` | `pause_menu_message_52b9f0` | 0x2c | Pausenmenü des Einsatzes (3.9): setzt `0x5b18a8`, sperrt Empfänger, liest und speichert die Lautstärken | belegt |
+| `0x35` | `mission_result_message_530d80` | | Ergebnisbild eines verlorenen Einsatzes mit Retry (3.9) | belegt |
 | `0x36` | `entry_36_message_5270d0` | 0x158 | Optionen | belegt (`options_video_menu_init_527f60`, `options_apply_reinit_5286b0`) |
 | `0x3a` | `fadeblank_message_403b00` | 0x34 | Blende (`sprites/effects/fadeblank.ppm`), Nachrichten 0x1013 bis 0x1018 | belegt |
 | `0x3b` | `entry_3b_message_52c400` | 0x234 | Ladebildschirm mit Balken | belegt (Rahmenliste `0x58cec0`) |
@@ -63,7 +64,7 @@ Ablauf eines Bildschirms (belegt für `0x31` in `docs/eingabe.md`, gleiche Aufru
 
 Nach dem Laden großer Daten rufen die Bildschirme `frame_stats_warmup` `0x533f50` (100-mal `frame_stats_update`, `docs/frame.md`), damit die Frame-Zeit danach nicht springt (belegt durch die Aufruflisten von `0x22`, `0x23`, `0x25`, `0x31`, `0x36`). Im Neubau: Takt nach Ladevorgängen zurücksetzen.
 
-Die Zahlenwerte der Blende (1.0 und 0.4, bei `0x34` auch 0.7 = `0x3f333333`) sind belegt, ihre Bedeutung (Zieldeckkraft, Dauer in Sekunden) ist **vermutet**: `input_dispatch_1014_4041a0(a, b, c, d, e)` baut `{d, a, b, c}` und gibt `e` als zweites Argument mit (Code in `text_40.cpp`). Während der Blende regelt `fadeblank_message_403b00` die Effektlautstärke (`sound_set_sfx_master_volume_4f5720`, belegt), Verlauf offen.
+Die Zahlenwerte der Blende (1.0 und 0.4, bei `0x34` auch 0.7 = `0x3f333333`) sind belegt, ihre Bedeutung (Zieldeckkraft, Dauer in Sekunden) ist **vermutet**: `input_dispatch_1014_4041a0(a, b, c, d, e)` baut `{d, a, b, c}` und gibt `e` als zweites Argument mit (Code in `text_40.cpp`). Für `0x34` ist 0.7 die Zielhelligkeit (am Original gemessen: 0,702). Während der Blende regelt `fadeblank_message_403b00` die Effektlautstärke (`sound_set_sfx_master_volume_4f5720`, belegt), Verlauf offen.
 
 ### 3.3 GUI-Knotenbaum
 
@@ -142,7 +143,10 @@ Belegt aus `text_53.cpp`:
 
 ### 3.9 Ingame-Dialoge und HUD
 
-- Pause und Game Over (Klasse `0x04`, `Game.b2d`): Rahmen `Pause` 171x167 mit Knöpfen `PauseResume`, `PauseRestart`, `PauseExit` und sechs Lautstärkepfeilen, `GameOver` 364x146 mit `GameOverRestart`, `GameOverRetry`, `GameOverExit`, Kameraleiste `CameraBar`. Beim Verlassen speichert die Missionssteuerung Zug und Abschüsse (`[MISSCONT]`-Logzeilen). Pausieren hält die Objektphasen an (`0x5b18a8`, `docs/frame.md`; ob die Pause genau dieses Global setzt: vermutet).
+- Rahmen aus `Game.b2d` (Klasse `0x04` lädt sie): `Pause` 171x167, `GameOver` 364x146, Kameraleiste `CameraBar`; Tabelle der Rahmen `0x584bf8`, der Knopfnamen `0x584c20`. Beim Verlassen speichert die Missionssteuerung Zug und Abschüsse (`[MISSCONT]`-Logzeilen).
+- **Pausenmenü (`0x34`)**: Esc (losgelassen) schickt der Missionssteuerung `0x925`, sie legt `0x34` an. Das Menü steht in der Bildschirmmitte, die Welt steht (`0x5b18a8`), das ganze Bild samt HUD blendet in 0,4 s auf 70 % (gemessen: 0,702). Knopf-Ids: 0 weiter (auch Esc), 1 Einsatz verlassen (`0x924(0)`, Hauptmenü), 2 neu starten (`0x924(4)`). Pfeile 3 bis 8: Effekte, Musik, Sprache je leiser und lauter, Schritt 0,1, am Ende der Skala grau; die B2D-Namen `...UP` und `...DOWN` sind dabei vertauscht. Beschriftung Locale 493, 495, 494, die Lautstärketitel stehen als Text in der Exe; Tooltips Locale 493 + Id.
+- **Ergebnisbild (`0x35`)**: statt des Einsatzendes, wenn ein Ziel verfehlt (`0x924(2)`) oder der Leutnant tot ist (`0x924(3)`). Blende auf 70 % in 1,2 s, Musikstück 2, Titel Locale 465 bzw. 464, Text 468 (oder die Ergebniszeile des Skripts) bzw. 467, bei Rest-Retries 466 dahinter, Bild des Leutnants. Ids: 9 neu starten, 10 Retry (zwei je Einsatz, grau ohne Rest), 11 verlassen (Ergebnis 2 bzw. 3). Retry: Leutnant steht auf, Bugs der Typen aus `0x584bd8` im Umkreis 15 um jeden Soldaten verschwinden, das Skript bekommt `0x939` "Resurrect", keine Ausbaupunkte in der Nachbesprechung.
+- Engine: `ui/ingame/mission_menu`, verdrahtet in `app/mission_systems`; F10 (internes Menü) liegt darüber und stellt den Pausenstand wieder her. Vermutet: volles Leben nach dem Retry, nur lebende Bugs verschwinden. Ohne Spieler (`--sweep`) endet der Einsatz sofort.
 - HUD (Klasse `0xc5`, `hud.b2d`): 22 Rahmen (`StrikeTeam` 321x138, `Command` 89x332, `UnitInfo`, `InfoBar`, Gesundheits- und Munitionsbalken, `commands_std`, `commands_unique`, `formation`, `agression_icon`, `compass`, `psi_bar`, `GreyOutFrame` ...), 21 Platzknöpfe, 3 Gruppen, 17 Befehle, Waffe/Technik, 4 Aggressionsstufen, 8 Formationen. `panel_build_4ad2a0` baut 21 Objekte mit je drei Strukturkopien, `command_buttons_update_4a98f0` schaltet Befehlsknöpfe nach Auswahl und laufendem Befehl (Tabellen `0x4aafb4`, `0x4ab070`, `0x4aaff8`), `greyout.ppm` graut gesperrte Knöpfe aus.
 - Taktikkarten (`0xc6` klein, `0xc7` groß): Hintergrund aus `Interface/FrontEndTacMaps.b2d`, Rahmen `tacmap_<einsatz>` (mit zweitem Teil `_b`), Zeiger, Radar, Knöpfe für Größe und Sichtbarkeit.
 - Einheitensymbole (`0xd6`, `uniticon.b2d`): Rang (`unit_icons`, 17 Boxen), Gesundheit 23x3, Treibstoff, Leutnantrahmen, Bug-Symbol.
