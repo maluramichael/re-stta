@@ -38,6 +38,7 @@
 #include "game/airstrike.h"
 #include "game/airstrike_draw.h"
 #include "game/cloak.h"
+#include "game/effects/effects.h"
 #include "game/lamps.h"
 #include "game/medevac.h"
 #include "game/mines.h"
@@ -218,6 +219,7 @@ private:
     std::unique_ptr<game::units::UnitDrawer> drawer_;
     std::unique_ptr<mission::MovementSystem> movement_;
     std::unique_ptr<game::ProjectileSystem> projectiles_;
+    std::unique_ptr<game::effects::EffectSystem> effects_;  // display only, after projectiles_
     std::unique_ptr<game::WeaponSystem> weapons_;
     std::unique_ptr<game::SpecialistSystem> specialists_;
     std::unique_ptr<game::AirstrikeSystem> airstrikes_;
@@ -225,7 +227,8 @@ private:
     std::unique_ptr<game::MineSystem> mines_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<game::CloakSystem> cloaks_;
-    void load_lamps();  // after drawer_: switch, ground texture and flare textures of the search lights
+    void load_lamps();       // after drawer_: switch, ground texture and flare textures of the search lights
+    void load_smoke_wave();  // after models_: the ring model of the rocket explosion for effects_
     game::LampSystem lamps_;
     std::vector<render::Lamp> lamp_list_;  // of the frame, filled before the terrain is drawn
     std::unique_ptr<game::MedevacSystem> medevac_;

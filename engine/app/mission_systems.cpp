@@ -273,6 +273,9 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
             log_diag("Einheiten zeichnen", diag);
             drawer_->tick(rt_.units, t, t.tick);
         }
+        if (effects_ && projectiles_)
+            effects_->tick({&rt_.events, &rt_.units, projectiles_->visuals(), projectiles_->projectiles()},
+                           static_cast<float>(t.seconds), t.tick);
         if (mod_scripts_) mod_scripts_->after_tick(rt_.events, t.tick);
     });
 
@@ -282,6 +285,14 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (projectiles_) projectiles_->draw(sink, view, t);
         if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
         if (mines_ && mine_drawer_) mine_drawer_->draw(*mines_, sink, view, t);
+        if (effects_) effects_->draw(sink, view, t);
+    });
+
+    scene_.set_picture_pose([this](input::CameraPose& pose) {
+        if (!effects_) return;
+        const game::effects::ShakeAngles a = effects_->shake_at(pose.eye);
+        pose.look_pitch += a.pitch;
+        pose.look_yaw += a.yaw;
     });
 
     register_nodes_command();
@@ -645,6 +656,9 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     projectiles_ = std::make_unique<game::ProjectileSystem>(*attr_, *mods_, game::ray_test_for(w));
     projectiles_->set_combat_values([this](const units::Unit& u) { return combat_values(u); });
     projectiles_->set_texture_lookup([t = services_.textures](std::string_view p) { return t->get_id(p); });
+    effects_ = std::make_unique<game::effects::EffectSystem>(
+        *attr_, [w2 = &scene_.world()](float x, float y) { return w2->heightfield().height_at(x, y); });
+    effects_->set_texture_lookup([t = services_.textures](std::string_view p) { return t->get_id(p); });
     weapons_ =
         std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_, game::ray_test_for(w));
     weapons_->set_own_ray_test(game::own_ray_test_for(w));
@@ -684,6 +698,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         weapons_->set_bodies(std::make_shared<units::ModelBodies>(
             *models_, [this](const units::Unit& u) { return drawer_->model_path(u); }));
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
+    load_smoke_wave();
     load_lamps();
     render::MeshLighting lighting;
     if (const units::LevelLight* ll = units::level_light(scene_.map_name())) {
@@ -713,6 +728,30 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
                                          [reg](render::TextureId id) { return reg->is_alpha(id); },
                                          reg->get_id(game::kMineBlastTexture), reg->get_id(game::kMineBlinkTexture)});
     return Ok{};
+}
+
+void MissionSystems::load_smoke_wave() {
+    const auto id = models_->load("Export/Pows/smokewave.pow", 1.0f);
+    if (!id) {
+        log::warn("effects: model smokewave: %s", id.error().c_str());
+        return;
+    }
+    const gfx::LoadedModel* wave = models_->get(*id);
+    if (!wave || wave->model.levels.empty()) return;
+    const std::vector<mat4> pose = render::rest_pose(wave->model);
+    std::vector<game::effects::RingCorner> corners;
+    render::TextureId texture = render::kNoTexture;
+    const auto& nodes = wave->model.levels[0].nodes;
+    for (size_t j = 0; j < nodes.size(); ++j) {
+        for (const assets::PdoTriangle& tri : nodes[j].triangles) {
+            if (tri.material < wave->material_textures.size()) texture = wave->material_textures[tri.material];
+            for (const uint32_t i : tri.v) {
+                const assets::PdoVertex& v = nodes[j].vertices[i];
+                corners.push_back({transform_point(pose[j], v.pos), v.u, v.v});
+            }
+        }
+    }
+    effects_->set_ring_mesh(std::move(corners), texture);
 }
 
 void MissionSystems::load_lamps() {

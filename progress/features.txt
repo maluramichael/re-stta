@@ -135,7 +135,7 @@ Graphics | Draw order, blend modes, fog and lighting of the original renderer | 
 Graphics | Clipping and back face culling | render: Polygon, render: Rückseiten
 Graphics | Skeletal animation of units and structures | game: anim
 Graphics | Unit and structure models with weapons and selection marks | game: unit_draw
-Graphics | Particle effects, explosions and decals | -
+Graphics | Particle effects, explosions and decals | game: effects
 
 Units | Type catalogue with all unit and equipment types | game: Typkatalog, game: TypeCatalog
 Units | Soldiers with ranks, experience and promotions | game: Soldat, game: Stufentabelle, game: Ränge

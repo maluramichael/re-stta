@@ -322,6 +322,9 @@ public:
     void add_load_hook(MissionLoadStep step, LoadHook hook);
     void add_draw_hook(DrawHook hook) { draw_hooks_.push_back(std::move(hook)); }
     void add_input_hook(InputHook hook) { input_hooks_.push_back(std::move(hook)); }
+    // Changes the camera pose of a picture only (the shake of game/effects); the simulation keeps the pose of the tick.
+    using PosePicture = std::function<void(input::CameraPose& pose)>;
+    void set_picture_pose(PosePicture hook) { picture_pose_ = std::move(hook); }
     // Search lights of the frame (render/lighting.h), asked before the terrain is drawn; torch is their ground texture.
     using LampSource = std::function<std::span<const render::Lamp>(const DrawTime& t)>;
     void set_lamp_source(LampSource source, render::TextureId torch) {
@@ -406,6 +409,7 @@ private:
     std::array<std::vector<LoadHook>, kMissionLoadSteps> load_hooks_;
     std::vector<DrawHook> draw_hooks_;
     LampSource lamp_source_;
+    PosePicture picture_pose_;
     render::TextureId torch_ = render::kNoTexture;
     world::CameraView last_view_;
     bool has_view_ = false;

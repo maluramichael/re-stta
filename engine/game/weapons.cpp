@@ -919,7 +919,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             if (j == 3) end.x += kBeamJitter;
             if (j >= 2) end.y += kBeamJitter;
             if (j >= 1) end.z += kBeamJitter;
-            projectiles_.add_visual({ShotVisualKind::Beam, from, end, tick, 1});
+            projectiles_.add_visual({ShotVisualKind::Beam, from, end, tick, 1, u.id, rt.class_id});
             break;
         }
         case FireKind::Flame: {
@@ -941,7 +941,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
                 if (dot(off, off) < radius * radius)
                     projectiles_.apply_damage(units, events, w.type, u.id, from, v, 0.0f, p, dir, dt, tick);
             });
-            projectiles_.add_visual({ShotVisualKind::Beam, from, to, tick, 1});
+            projectiles_.add_visual({ShotVisualKind::Beam, from, to, tick, 1, u.id, rt.class_id});
             break;
         }
         case FireKind::Spark: {
@@ -981,7 +981,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
         }
         case FireKind::Bullet:
             projectiles_.apply_damage(units, events, w.type, u.id, from, target, 0.0f, to, dir, dt, tick);
-            projectiles_.add_visual({ShotVisualKind::Tracer, from, to, tick, 1});
+            projectiles_.add_visual({ShotVisualKind::Tracer, from, to, tick, 1, u.id, rt.class_id});
             projectiles_.add_visual({ShotVisualKind::MuzzleFlash, from, from, tick, 1});
             break;
         case FireKind::Launcher: {
@@ -1011,6 +1011,8 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             lp.flight = se && se->class_id == kRocketClass ? ProjectileFlight::Rocket : ProjectileFlight::Ballistic;
             projectiles_.launch(lp, tick);
             projectiles_.add_visual({ShotVisualKind::MuzzleFlash, from, from, tick, 1});
+            if (lp.flight == ProjectileFlight::Ballistic)
+                projectiles_.add_visual({ShotVisualKind::GrenadeLaunch, from, from, tick, 1, u.id, rt.class_id});
             break;
         }
         case FireKind::Capture: {

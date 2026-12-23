@@ -31,12 +31,10 @@ constexpr float kTinyLength = 1e-6f;
 constexpr float kBeamWidth = 0.08f;
 constexpr float kTracerWidth = 0.03f;
 constexpr float kFlashSize = 0.25f;
-constexpr float kImpactSize = 0.2f;
 constexpr float kProjectileSize = 0.15f;
 constexpr render::Argb kBeamColour = 0xff60a0ff;
 constexpr render::Argb kTracerColour = 0xffffe080;
 constexpr render::Argb kFlashColour = 0xffffffff;
-constexpr render::Argb kImpactColour = 0xffffa040;
 constexpr render::Argb kProjectileColour = 0xffffc040;
 // ABWEICHUNG: Spucke als schlichtes Viereck (Original: Sprite mit Schweif, entry_b2_message_451d10).
 constexpr float kSpitSize = 0.4f;
@@ -59,23 +57,6 @@ void billboard(render::SceneSink& sink, vec3 p_view, float size, render::Argb co
         {{p_view.x - size, p_view.y - size, p_view.z}, colour, 0.0f, 1.0f},
     }};
     sink.submit_polygon(render::PolyKind::Additive, v, tex);
-}
-
-// Weicher Feuerball um p im Sichtraum, innen hell, zum Rand hin nichts; t läuft von 0 bis 1.
-void fireball(render::SceneSink& sink, vec3 p_view, float radius, float t) {
-    constexpr int kSides = 16;
-    const float size = radius * (0.3f + 0.7f * t);
-    const auto k = static_cast<uint32_t>(255.0f * (1.0f - t));
-    const render::Argb core = 0xff000000u | (k << 16) | ((k / 2) << 8) | (k / 8);
-    const auto rim = [&](int i) {
-        const float angle = -6.2831853f * static_cast<float>(i) / kSides;
-        const vec3 at{p_view.x + std::cos(angle) * size, p_view.y + std::sin(angle) * size, p_view.z};
-        return render::PolyVertex{at, 0xff000000u, 0.0f, 0.0f};
-    };
-    for (int i = 0; i < kSides; ++i) {
-        const std::array<render::PolyVertex, 3> v = {{{p_view, core, 0.0f, 0.0f}, rim(i), rim(i + 1)}};
-        sink.submit_polygon(render::PolyKind::Additive, v, render::kNoTexture);
-    }
 }
 
 // Streifen von a nach b im Sichtraum, quer zur Blickrichtung.
@@ -451,7 +432,9 @@ void ProjectileSystem::explode(UnitList& units, EventQueue& events, const Projec
     }
     if (first != kNoUnit) ++counters_.projectile_hits;
     report_impact(events, p, kNoUnit, at);  // die Granate trifft keine Einheit, sie explodiert
-    visuals_.push_back({ShotVisualKind::Impact, at, at, tick, 1});
+    const ShotVisualKind kind =
+        p.flight == ProjectileFlight::Rocket ? ShotVisualKind::RocketBlast : ShotVisualKind::GrenadeBlast;
+    visuals_.push_back({kind, at, at, tick, 1});
 }
 
 bool ProjectileSystem::step_homing(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
@@ -749,7 +732,7 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
     for (const ShotVisual& v : visuals_) {
         if (time.tick < v.created_tick || time.tick >= v.created_tick + v.life_ticks) continue;
         const vec3 a = transform_point(m, v.from);
-        const vec3 b = transform_point(m, v.to);  // bei Blast unbenutzt (to.x = Radius)
+        const vec3 b = transform_point(m, v.to);
         switch (v.kind) {
             case ShotVisualKind::Beam:
                 strip(sink, a, b, kBeamWidth, kBeamColour, beam_tex);
@@ -760,13 +743,12 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
             case ShotVisualKind::MuzzleFlash:
                 billboard(sink, a, kFlashSize, kFlashColour, flash_tex);
                 break;
-            case ShotVisualKind::Impact:
-                billboard(sink, a, kImpactSize, kImpactColour, render::kNoTexture);
-                break;
+            case ShotVisualKind::Impact:  // game/effects draws these
+            case ShotVisualKind::SniperHit:
+            case ShotVisualKind::GrenadeLaunch:
+            case ShotVisualKind::GrenadeBlast:
+            case ShotVisualKind::RocketBlast:
             case ShotVisualKind::Blast:
-                // Wächst bis zum Radius und verblasst.
-                fireball(sink, a, v.to.x,
-                         static_cast<float>(time.tick - v.created_tick + 1) / static_cast<float>(v.life_ticks));
                 break;
         }
     }

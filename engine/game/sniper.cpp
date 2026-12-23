@@ -183,7 +183,7 @@ void SniperSystem::shoot(Unit& soldier, const Step& step) {
     rifle_.spend_round(soldier, step.events, from, step.tick);
     ++shots_;
     projectiles_.add_visual({ShotVisualKind::Tracer, from, hit.at, step.tick, kTracerTicks});
-    projectiles_.add_visual({ShotVisualKind::Impact, hit.at, hit.at, step.tick, kImpactTicks});
+    projectiles_.add_visual({ShotVisualKind::SniperHit, hit.at, hit.at, step.tick, kImpactTicks});
     if (!target) return;
     ++hits_;
     if (hit.head) ++heads_;
