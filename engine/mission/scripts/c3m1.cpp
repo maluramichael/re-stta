@@ -321,8 +321,14 @@ void C3m1Script::toggle_flash(ScriptHost& host) {
     signal(host, kSignalC3m1Flash, {.a = flash_on_ ? 1 : 0});
     if (flash_on_) {
         host.units().for_each([&](const Unit& u) {
-            if (zombie(u) && u.alive()) host.log("C3M1: Flashing Zombies on Tact Map");  // 0x575d48
+            if (!zombie(u) || !u.alive()) return;
+            host.log("C3M1: Flashing Zombies on Tact Map");  // 0x575d48
+            signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerFlash, .b = 1, .unit = u.id, .pos = u.position});
         });
+        for (const auto& t : tags_)
+            if (!t.collected) signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerFlash, .b = 1, .pos = t.pos});
+    } else {
+        signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerFlash});
     }
     flash_interval_ = flash_on_ ? 1.0f : 4.0f;
 }

@@ -157,6 +157,7 @@ void Hud::clear_built(const TextureLookup& textures) {
     buttons_.fill(nullptr);
     design_rects_.clear();
     strike_slots_ = StrikeSlots{};  // Plätze gehören zum Einsatz
+    map_ = TacticalMap{};           // its frames were destroyed above
     slot_type_icon_.fill(nullptr);
     current_type_icon_ = nullptr;
     greyout_tex_ = textures ? textures(kGreyoutSpritePath) : kNoTexture;
@@ -229,6 +230,30 @@ void Hud::remember_design_rects(const Widget& parent) {
     }
 }
 
+Status Hud::load_map(const files::FileSystem& fs, const TextureLookup& textures, std::string_view level) {
+    auto small = assets::load_b2d(fs, "hud/small_tactmap.b2d");
+    if (!small) return Error{small.error()};
+    auto big = assets::load_b2d(fs, "hud/big_tactmap.b2d");
+    if (!big) return Error{big.error()};
+    auto pictures = assets::load_b2d(fs, "Interface/FrontEndTacMaps.b2d");
+    if (!pictures) return Error{pictures.error()};
+    if (!add_map({*small, *big, *pictures}, textures, level)) return Error{"frames of the tactical map are missing"};
+    return Ok{};
+}
+
+bool Hud::add_map(const TacticalMapDocs& docs, const TextureLookup& textures, std::string_view level) {
+    if (!built_ || map_.built()) return false;
+    const size_t first = ui_.widgets().children().size();
+    const bool ok = map_.build(docs, ui_.widgets(), textures, level);
+    for (size_t i = first; i < ui_.widgets().children().size(); ++i) {
+        Widget& added = *ui_.widgets().children()[i];
+        design_rects_.emplace_back(&added, added.rect);
+        remember_design_rects(added);
+    }
+    layout(width_, height_);
+    return ok;
+}
+
 Status Hud::load(const files::FileSystem& fs, const TextureLookup& textures, int width, int height) {
     Diagnostics diag;
     auto doc = assets::load_b2d(fs, kHudB2dPath, &diag);
@@ -268,6 +293,7 @@ void Hud::layout(int width, int height) {
     place(formation_panel_widget_.frame, sx - (frame_w_[kFrameFormationPanel] - kFormationPanelInset), sy);
     place(command_.frame, 0, h - frame_h_[kFrameCommand]);
     place(info_.frame, 0, 0);
+    map_.layout(scale_);
 }
 
 void Hud::set_scale_options(bool integer_scale, float max_scale) {
@@ -310,6 +336,8 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     if (pending_ != PendingCommand::None && !cur) clear_pending();
     update_portraits(list, cur);
     talking_head_.update(status, locale_);
+    map_.update(list);
+    map_.tick(hud_detail::kTickSeconds);
     update_letterbox();
 
     if (!built_) return;
@@ -545,6 +573,7 @@ void Hud::apply_visibility() {
     if (formation_panel_widget_.frame) formation_panel_widget_.frame->set_visible(shown_ && formation_panel_);
     if (command_.frame) command_.frame->set_visible(shown_ && unit);
     if (info_.frame) info_.frame->set_visible(shown_ && unit);
+    map_.apply_visibility(shown_ && letterbox_target_ == 0.0f);  // hidden in cinematics (message 0xb2c)
 }
 
 // Gesichter und Symbole

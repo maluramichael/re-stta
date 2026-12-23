@@ -236,6 +236,7 @@ void C3m4Script::on_dialogue_end(ScriptHost& host, int dialogue) {
         case kC3m4Ss2:
             host.log("C3M4: End dialog C3M4_Dialogue_SS2 (...)");
             zone(host, RetrievalAction::Activate, kC3m4NodeRZone);
+            signal(host, kSignalC3m4Marker, {.a = 0, .b = 1, .pos = node(host, kC3m4NodeSs5)});
             phase_ = 2;
             show_phase(host, phase_);
             break;
@@ -368,6 +369,7 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4Ss5Said:
             host.log("C3M4: Play SS5 dialogue");
+            signal(host, kSignalC3m4Marker, {.a = 0});
             play(host, kC3m4Ss5);
             break;
         case kC3m4Ss3Said:
@@ -377,9 +379,11 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4AtRamp:
             host.log("C3M4: Consort reached ramp");
+            signal(host, kSignalC3m4Marker, {.a = 1, .b = 1, .pos = kC3m4RampMark});
             return;
         case kC3m4Ss4Said:
             host.log("C3M4: Play SS4 dialogue");
+            signal(host, kSignalC3m4Marker, {.a = 1});
             play(host, kC3m4Ss4);
             break;
         case kC3m4Pan:

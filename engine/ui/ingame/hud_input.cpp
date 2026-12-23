@@ -44,7 +44,7 @@ bool Hud::over_hud(int x, int y) const {
         if (!w || !w->visible()) continue;
         if (w->screen_rect().contains(fx, fy)) return true;
     }
-    return false;
+    return map_.over(x, y);
 }
 
 void Hud::tick_input(const input::InputFrame& in, HudContext& ctx) {
@@ -53,6 +53,9 @@ void Hud::tick_input(const input::InputFrame& in, HudContext& ctx) {
     left_pressed_ = (in.mouse().pressed & platform::MouseLeft) != 0;
     ctrl_ = in.ctrl();
     ui_.update(in);
+    // Not in the original: T cycles the map too, F10 opens the internal menu by default (docs/engine/tactical-map.md).
+    if (in.released(platform::Key::T)) cycle_map();
+    if (const std::optional<vec3> click = map_.input(in, scale_)) map_order(*click, ctx);
     ctx_ = nullptr;
     left_pressed_ = false;
 }
@@ -62,6 +65,10 @@ void Hud::on_widget(const WidgetEvent& e) {
     if (e.type != UiEvent::PressBegin || !ctx_ || !left_pressed_) return;
     const auto* b = dynamic_cast<const Button*>(e.widget);
     if (!b || b->id < 0) return;
+    if (b->id >= TacticalMap::kButtonBase) {
+        map_.press(b->id - TacticalMap::kButtonBase);
+        return;
+    }
     press(b->id, *ctx_);
 }
 
@@ -368,6 +375,26 @@ void Hud::store_squad(int squad, HudContext& ctx) {
     if (squad >= 1 && squad <= 9) push_hud_state(1u << (squad + 7), ctx);
 }
 
+// Tactical map
+
+void Hud::cycle_map() {
+    if (letterbox_target_ == 0.0f) map_.cycle();  // not during a cinematic (input_dispatch_1718_530d00)
+}
+
+// A click on the big map (entry_c7_message_4f5a10, messages 7 and 8): attack on the ground while the attack button is
+// armed, a move otherwise. The original moves the camera from neither map.
+void Hud::map_order(const vec3& point, HudContext& ctx) {
+    if (ctx.units.selected().empty()) return;
+    if (pending_ != PendingCommand::None && pending_ != PendingCommand::Move && pending_ != PendingCommand::Attack)
+        return;
+    mission::Command cmd;
+    cmd.kind = pending_ == PendingCommand::Attack ? mission::CommandKind::Attack : mission::CommandKind::Move;
+    cmd.point = {point.x, point.y, ground_ ? ground_(point.x, point.y).value_or(0.0f) : 0.0f};
+    if (cmd.kind == mission::CommandKind::Move) cmd.formation = formation();
+    clear_pending();
+    issue(cmd, ctx, "tactical map");
+}
+
 // Tasten
 
 void Hud::on_hud_command(const input::ActionEvent& e, HudContext& ctx) {
@@ -416,6 +443,9 @@ bool Hud::on_action(const input::ActionEvent& e, HudContext& ctx) {
             return true;
         case Action::SkipSequence:
             push_skip(ctx);
+            return true;
+        case Action::TacMapCycle:  // F10
+            cycle_map();
             return true;
         case Action::HudMessage715:  // Tab: 0x715 schaltet zwischen 0x713 (an) und 0x714 (aus)
             shown_ = !shown_;

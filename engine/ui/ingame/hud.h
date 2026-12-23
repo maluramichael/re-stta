@@ -55,6 +55,7 @@
 #include "ui/ingame/hud_commands.h"
 #include "ui/ingame/hud_table.h"
 #include "ui/ingame/strike_slots.h"
+#include "ui/ingame/tactical_map.h"
 #include "ui/ingame/talking_head.h"
 #include "ui/ingame/ui_scale.h"
 #include "ui/text.h"
@@ -174,6 +175,12 @@ public:
     // 0.5), camera_control_end_4f1bc0 (0, 0.5); draw_bars_52cec0 zeichnet oben und unten Balken der Höhe
     // Zustand · 64). Je update() läuft der Zustand in 0,5 s auf das Ziel.
     void set_letterbox(bool on) { letterbox_target_ = on ? 1.0f : 0.0f; }
+    // Tactical map (ui/ingame/tactical_map.h): its frames after build(), marks and camera through tactical_map().
+    bool add_map(const TacticalMapDocs& docs, const TextureLookup& textures, std::string_view level);
+    Status load_map(const files::FileSystem& fs, const TextureLookup& textures, std::string_view level);
+    TacticalMap& tactical_map() { return map_; }
+    // Terrain height for the orders of a click on the big map.
+    void set_ground(std::function<std::optional<float>(float, float)> ground) { ground_ = std::move(ground); }
     float letterbox() const { return letterbox_; }
     const TalkingHeadView& talking_head() const { return talking_head_.view(); }
     // Ergänzung der Vorbereitung von Welle 8 (additiv, Umsetzung w8-hud): Quelle der Sonderbefehle je Einheit (Bits
@@ -296,6 +303,8 @@ private:
     static void select_squad(int squad, SquadPick pick, HudContext& ctx);
     void store_squad(int squad, HudContext& ctx);
     void set_formation(int index, std::string_view how, HudContext& ctx);
+    void cycle_map();
+    void map_order(const vec3& point, HudContext& ctx);
     // w8-hud: Sonderbefehle, HudState, Zieltext, Munition.
     bool press_special_std(int bit, HudContext& ctx);  // command_11..13 mit Bit der Quelle; false: kein Sonderbefehl
     void press_special(int slot, HudContext& ctx);     // command_(14 + slot)
@@ -394,6 +403,8 @@ private:
     bool lamps_ = false;
     int current_level_ = 1;  // Verhaltensstufe der aktuellen Einheit (0x255), Grundzustand 1
     bool shown_ = true;
+    TacticalMap map_;
+    std::function<std::optional<float>(float, float)> ground_;
     bool formation_panel_ = false;
     int formation_ = -1;
     PendingCommand pending_ = PendingCommand::None;

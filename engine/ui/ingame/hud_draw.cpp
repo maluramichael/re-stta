@@ -103,6 +103,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     draw_health_ring(canvas);
     // Leisten mit Knöpfen (Rahmen vor den Kindern).
     draw_widgets(canvas, ui_.widgets());
+    map_.draw(canvas, text);
     canvas.set_layer(kLayerOverlay);
     draw_slots(canvas);
     draw_commands(canvas);

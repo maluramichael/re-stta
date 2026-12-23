@@ -118,6 +118,9 @@ void Hud::debug_unit_lines(std::vector<std::string>& out) const {
                                   : std::string("formation: -"));
     out.push_back(format("formationsleiste: %s", formation_panel_ ? "offen" : "zu"));
     out.push_back("letzter_befehl: " + (last_command_.empty() ? std::string("-") : last_command_));
+    out.push_back(format("karte: %s, sicht %s, marken %d, punkte %d, uhr %s", map_.built() ? "ja" : "nein",
+                         std::string(map_view_name(map_.view())).c_str(), static_cast<int>(map_.marks().marks().size()),
+                         static_cast<int>(map_.points().size()), map_.marks().clock().c_str()));
 }
 
 std::string Hud::button_meaning(int id) const {

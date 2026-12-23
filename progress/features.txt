@@ -178,7 +178,7 @@ HUD | Selected unit with health ring, ammunition and weapon | ui: ingame Lebensr
 HUD | Command, mode and formation buttons | ui: ingame HUD Move-Knopf, ui: ingame HUD Modusknöpfe, ui: ingame HUD Stop-Knopf, ui: ingame HUD Knopf form_3
 HUD | Special commands and retrieval button | ui: ingame HUD Sonderbefehl, ui: ingame HUD Truck, ui: ingame HUD Ext COM
 HUD | Talking heads and objective line | ui: ingame Sprechk, ui: ingame HUD Zielzeile
-HUD | Tactical map | -
+HUD | Tactical map | ui: tactical map, ui: ingame HUD tactical map
 HUD | In-game menu, pause and mission options | ui: ingame pause menu, app: pause menu, mission: retry
 HUD | Interface scales with the window | ui: ingame HUD Maßstab, ui: ingame HUD Tafeln, ui: ingame HUD MaxScale
 

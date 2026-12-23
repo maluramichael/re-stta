@@ -112,6 +112,7 @@ inline constexpr std::string_view kSignalC3m1Marker = "c3m1_marker";
 enum C3m1Marker : int32_t {
     kC3m1MarkerBlast = 0,     // world_icon_add_4948e0 Art 1 an Blast
     kC3m1MarkerSergeant = 1,  // Art 2 und Eintrag der Taktikkarte an SgtPea
+    kC3m1MarkerFlash = 2,     // Blinken: Marke der Taktikkarte an Zombie (unit) bzw. Erkennungsmarke (0x4d4d00)
     kC3m1MarkerTag = 10,      // Art 6 am Ort eines getöteten Zombies
 };
 // Blinken der Zombies und Marken auf der Taktikkarte (Zustand 9): a = 1 an, 0 aus.

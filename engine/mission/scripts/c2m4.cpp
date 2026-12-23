@@ -413,6 +413,7 @@ void C2m4Script::on_dialogue_end(ScriptHost& host, int number) {
         case 6:
             host.log("C2M4: End dialog C2M4_Dialogue_SS6B (Munroe apology)");  // 0x57299c
             signal(host, kSignalC2m4Icon, {.a = 4, .b = 1});
+            signal(host, kSignalC2m4Icon, {.a = 9, .b = 1});  // tactical map mark at HPad3e (+0x100)
             state_ = 5;
             show(host, 5);
             timer_ = 0.0;

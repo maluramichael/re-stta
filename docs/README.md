@@ -40,6 +40,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [engine/spielmechanik.md](engine/spielmechanik.md): Abspann, Tore, Schneehügel, Ausrüstung, Heilen, Sonderbefehle, Consorts
 - [engine/lampen.md](engine/lampen.md): Suchscheinwerfer der Soldaten in den dunklen Einsätzen (RST-5835)
 - [engine/effects.md](engine/effects.md): hit flashes, explosions, blood, smoke wave, camera shake (RST-5859)
+- [engine/tactical-map.md](engine/tactical-map.md): small and big map in the mission, map marks, assumptions (RST-5854)
 - [engine/architektur.md](engine/architektur.md): Module, Header, Entscheidungen 13.x, Wellenpläne
 - [engine/dateien-formate.md](engine/dateien-formate.md): Dateischicht und Datenformate
 - [engine/eingabe.md](engine/eingabe.md): Maus, Tastatur, Tastenbelegung, Kamerasteuerung

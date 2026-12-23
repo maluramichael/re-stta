@@ -37,6 +37,10 @@ void MissionSystems::bridge_signals(uint64_t tick) {
             return;
         }
         if (e.kind != game::EventKind::ScriptSignal) return;
+        if (hud_)
+            hud_->tactical_map().marks().on_signal(e, [this](std::string_view note) -> std::optional<vec3> {
+                return controller_ ? controller_->node_position(note) : std::nullopt;
+            });
         script_signal(e, tick);
     });
 }

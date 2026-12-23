@@ -543,4 +543,176 @@ TEST("ui: ingame HUD Exe-Tabellen gegen die Exe (RESTTA_DATA)") {
         CHECK_EQ(exe.cstring(exe.u32(0x56bd38 + static_cast<uint32_t>(i) * 4)), std::string(tpl[i]));
 }
 
+namespace {
+// Invented frames of the tactical map with the names and places of the original's files. The picture frame carries an
+// untextured icon box first, as some briefing maps do.
+constexpr std::string_view kMapSmall =
+    "; Blue Tongue 2D file\r\n[T0]\r\nF=\".\\a.ppm\"\r\nUId=0\r\n"
+    "[F0]\r\nD=\"tacmap_on\" 238 141\r\n"
+    "B0=\"on_timer_display\" -1 1 195 3 32 10 0 0 0.0 0.0 0.0 0.0\r\n"
+    "PB0=\"sb\" \"sb_button\" 0 152 3 11 10\r\n"
+    "PB1=\"h1\" \"hide_button\" 0 163 3 13 10\r\n"
+    "PB2=\"p1\" \"pan_button\" 0 67 15 160 120\r\n"
+    "[F1]\r\nD=\"tacmap_off\" 238 14\r\n"
+    "B0=\"timer\" -1 1 195 3 32 10 0 0 0.0 0.0 0.0 0.0\r\n"
+    "PB0=\"hb\" \"hb_button\" 0 152 3 11 10\r\n"
+    "PB1=\"hs\" \"hs_button\" 0 165 3 11 10\r\n"
+    "[F2]\r\nD=\"camera_icon\" 32 32\r\nB0=\"c\" 0 0 0 0 32 32 0 0 0.0 0.0 1.0 1.0\r\n"
+    "[F3]\r\nD=\"pointers\" 3 3\r\nB0=\"building\" 0 0 0 0 3 3 0 0 0.5 0.5 0.1 0.1\r\n"
+    "[F4]\r\nD=\"radar_frame\" 32 32\r\nB0=\"r\" 0 0 0 0 32 32 0 0 0.0 0.0 1.0 1.0\r\n";
+constexpr std::string_view kMapBig =
+    "; Blue Tongue 2D file\r\n[T0]\r\nF=\".\\a.ppm\"\r\nUId=0\r\n"
+    "[F0]\r\nD=\"big_map\" 360 341\r\n"
+    "B0=\"timer\" -1 1 317 3 32 10 0 0 0.0 0.0 0.0 0.0\r\n"
+    "PB0=\"bh\" \"bh_button\" 0 285 3 13 10\r\n"
+    "PB1=\"bs\" \"bs_button\" 0 274 3 11 10\r\n"
+    "PB2=\"mb\" \"map_button\" 0 29 15 320 320\r\n"
+    "[F1]\r\nD=\"pointers\" 84 63\r\n"
+    "B0=\"trooper\" 0 2 28 0 5 5 0 0 0.0 0.0 0.1 0.1\r\n"
+    "B1=\"camera\" 0 6 53 1 31 30 0 0 0.0 0.0 1.0 1.0\r\n";
+constexpr std::string_view kMapPictures =
+    "; Blue Tongue 2D file\r\n[T0]\r\nF=\".\\a.ppm\"\r\nUId=0\r\n"
+    "[F0]\r\nD=\"tacmap_TEST\" 256 256\r\n"
+    "B0=\"icon\" -1 2 10 10 8 8 0 0 0.0 0.0 0.0 0.0\r\n"
+    "B1=\"map\" 0 0 0 0 256 256 0 0 0.0 0.0 1.0 1.0\r\n";
+
+assets::B2dDocument parsed(std::string_view text, std::string_view path) {
+    auto d = assets::parse_b2d(text);
+    REQUIRE(d.ok());
+    assets::B2dDocument doc = d.take();
+    doc.path = std::string(path);
+    return doc;
+}
+
+void add_test_map(ingame::Hud& hud) {
+    const assets::B2dDocument small = parsed(kMapSmall, "hud/small_tactmap.b2d");
+    const assets::B2dDocument big = parsed(kMapBig, "hud/big_tactmap.b2d");
+    const assets::B2dDocument pictures = parsed(kMapPictures, "Interface/FrontEndTacMaps.b2d");
+    REQUIRE(hud.add_map({small, big, pictures}, test_textures(), "TEST"));
+    hud.tactical_map().set_field({257, 257});
+    hud.set_ground([](float, float) { return std::optional<float>(7.0f); });
+}
+
+// Left click at a point of the HUD area (times factor = logical pixels of a w x h screen).
+void click_hud(ingame::Hud& hud, World& w, float x, float y) {
+    const float f = hud.scale().factor;
+    const int width = static_cast<int>(hud.scale().width * f), height = static_cast<int>(hud.scale().height * f);
+    Feed feed;
+    feed.sampler.set_view(width, height);
+    feed.sampler.set_cursor_area({0, 0, width, height});
+    feed.move(static_cast<int>(x * f), static_cast<int>(y * f));
+    feed.press(platform::MouseLeft);
+    ingame::HudContext ctx = w.ctx();
+    hud.tick_input(feed.frame(), ctx);
+    feed.release(platform::MouseLeft);
+    hud.tick_input(feed.frame(), ctx);
+}
+
+void f10(ingame::Hud& hud, World& w) {
+    input::ActionEvent e;
+    e.action = input::Action::TacMapCycle;
+    ingame::HudContext ctx = w.ctx();
+    CHECK(hud.on_action(e, ctx));
+}
+
+TEST("ui: ingame HUD tactical map cycles with F10 and follows its buttons, also scaled") {
+    for (const int screen : {640, 1280}) {
+        Built b(screen, screen * 3 / 4);
+        World w;
+        add_test_map(b.hud);
+        const ingame::TacticalMap& map = b.hud.tactical_map();
+        const float right = b.hud.scale().width;
+        const float f = b.hud.scale().factor;
+        CHECK(map.view() == ingame::MapView::Clock);
+        f10(b.hud, w);
+        CHECK(map.view() == ingame::MapView::Big);
+        CHECK(b.hud.over_hud(static_cast<int>((right - 100) * f), static_cast<int>(200 * f)));
+        f10(b.hud, w);
+        CHECK(map.view() == ingame::MapView::Small);
+        CHECK(!b.hud.over_hud(static_cast<int>((right - 100) * f), static_cast<int>(200 * f)));
+        f10(b.hud, w);
+        CHECK(map.view() == ingame::MapView::Clock);
+        Feed key;  // T, the engine's second key (F10 opens the internal menu by default)
+        key.key_down(platform::Key::T);
+        ingame::HudContext ctx = w.ctx();
+        b.hud.tick_input(key.frame(), ctx);
+        key.key_up(platform::Key::T);
+        b.hud.tick_input(key.frame(), ctx);
+        CHECK(map.view() == ingame::MapView::Big);
+        b.hud.tactical_map().set_view(ingame::MapView::Clock);
+
+        click_hud(b.hud, w, right - 238 + 170, 8);  // hs
+        CHECK(map.view() == ingame::MapView::Small);
+        click_hud(b.hud, w, right - 238 + 157, 8);  // sb
+        CHECK(map.view() == ingame::MapView::Big);
+        click_hud(b.hud, w, right - 360 + 279, 8);  // bs
+        CHECK(map.view() == ingame::MapView::Small);
+        click_hud(b.hud, w, right - 238 + 169, 8);  // h1
+        CHECK(map.view() == ingame::MapView::Clock);
+        click_hud(b.hud, w, right - 238 + 157, 8);  // hb
+        CHECK(map.view() == ingame::MapView::Big);
+        click_hud(b.hud, w, right - 360 + 291, 8);  // bh
+        CHECK(map.view() == ingame::MapView::Clock);
+    }
+}
+
+TEST("ui: ingame HUD tactical map orders the selection to a click on the big map") {
+    for (const int screen : {640, 1280}) {
+        Built b(screen, screen * 3 / 4);
+        World w;
+        add_test_map(b.hud);
+        const float left = b.hud.scale().width - 331;  // picture of the big map: (width - 331, 15), 320 x 320
+        f10(b.hud, w);
+        click_hud(b.hud, w, left + 100, 215);
+        CHECK_EQ(w.count(game::EventKind::OrderIssued), 0);  // nobody selected
+        w.list.select(w.a);
+        click_hud(b.hud, w, left + 100, 215);
+        const units::UnitOrder& order = w.list.find(w.a)->order;
+        CHECK(order.kind == units::OrderKind::Move);
+        CHECK_NEAR(order.point.x, 400.0f, 1.0f);
+        CHECK_NEAR(order.point.y, 480.0f, 1.0f);
+        CHECK_NEAR(order.point.z, 7.0f, 1e-4);
+        CHECK(w.list.find(w.b)->order.kind == units::OrderKind::None);
+    }
+}
+
+TEST("ui: ingame HUD tactical map draws picture, units and camera where they are") {
+    Built b;
+    World w;
+    add_test_map(b.hud);
+    w.list.find(w.a)->position = {400, 480, 0};
+    b.hud.tactical_map().set_camera({640, 590, 30}, {640, 640, 0});
+    f10(b.hud, w);
+    b.hud.update(w.list, w.status);
+    ui::RecordingCanvas canvas;
+    RecordingText text;
+    b.hud.draw(canvas, text);
+    const auto quads = canvas.quads();
+    const auto drawn = [&](const ui::RectF& r) {
+        return std::any_of(quads.begin(), quads.end(), [&](const ui::DrawCall& c) { return c.dst == r; });
+    };
+    CHECK(drawn(ui::RectF::xywh(309, 15, 320, 320)));  // picture
+    CHECK(drawn(ui::RectF::xywh(406, 212, 5, 5)));     // trooper piece centred on (409, 215)
+    CHECK(drawn(ui::RectF::xywh(453, 160, 31, 30)));   // camera centred on (469, 175)
+    CHECK_EQ(canvas.clip_depth(), 0);
+    CHECK_EQ(canvas.unbalanced_pops(), 0);
+    CHECK(std::any_of(text.drawn.begin(), text.drawn.end(), [](const auto& t) { return t.text == "00:00"; }));
+    // Small map: the window of 160 x 120 picture pixels around the camera, at (width - 238 + 67, 15).
+    f10(b.hud, w);
+    ui::RecordingCanvas small;
+    b.hud.draw(small, text);
+    const auto q = small.quads();
+    CHECK(std::any_of(q.begin(), q.end(), [](const ui::DrawCall& c) {
+        return c.dst == ui::RectF::xywh(469, 15, 160, 120) && c.uv.x0 == 48.0f / 256 && c.uv.y0 == 68.0f / 256;
+    }));
+    // A cinematic hides the map and F10 does nothing then.
+    b.hud.set_letterbox(true);
+    b.hud.update(w.list, w.status);
+    f10(b.hud, w);
+    CHECK(b.hud.tactical_map().view() == ingame::MapView::Small);
+    CHECK(!b.hud.over_hud(500, 50));
+}
+
+}  // namespace
+
 }  // namespace restta

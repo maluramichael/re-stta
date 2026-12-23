@@ -120,8 +120,10 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
                 ButtonState state;
             } kStates[] = {{100, ButtonState::Normal}, {101, ButtonState::Pressed}, {102, ButtonState::Hover}};
             for (const auto& s : kStates) {
+                // Untextured boxes are not drawn: map_button and pan_button have only those.
                 if (const assets::B2dBitmap* b = states->find_id(s.box))
-                    button->set_image(s.state, button_image(make_frame_box(doc, *b, textures)));
+                    if (const FrameBox box = make_frame_box(doc, *b, textures); box.drawn())
+                        button->set_image(s.state, button_image(box));
             }
         }
         // Sichtbar angelegt. Das Original versteckt die Knöpfe nach dem Anlegen (0x403610 ruft

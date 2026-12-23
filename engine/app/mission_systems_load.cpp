@@ -414,6 +414,13 @@ void MissionSystems::make_hud() {
     }
     if (const game_data::LocaleTable* loc = services_.locale)
         hud_->set_locale([loc](int line) { return std::string(loc->line(line)); });
+    if (const Status st = hud_->load_map(
+            *services_.files, [reg](std::string_view p) { return reg->get_id(p); }, scene_.map_name());
+        !st) {
+        log::warn("Tactical map: %s", st.error().c_str());
+    }
+    hud_->tactical_map().set_field({scene_.world().heightfield().points_x(), scene_.world().heightfield().points_y()});
+    hud_->set_ground([s = &scene_](float x, float y) { return s->ground_height(x, y); });
     if (const Status st = menu_.load(*services_.files, [reg](std::string_view p) { return reg->get_id(p); }); !st)
         log::warn("Pause menu: %s", st.error().c_str());
     if (const game_data::LocaleTable* loc = services_.locale)

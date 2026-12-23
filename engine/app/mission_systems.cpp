@@ -298,7 +298,9 @@ void MissionSystems::stage_d(const FrameTime& t) {
         if (!landed_) land_from_table("ohne launch_v im ersten Tick");
     }
     if (hud_) {
-        hud_->set_compass(scene_.camera_control().pose().yaw);
+        const input::CameraPose pose = scene_.camera_control().pose();
+        hud_->set_compass(pose.yaw);
+        hud_->tactical_map().set_camera(pose.eye, pose.target);
         hud_->update(rt_.units(), rt_.status());
     }
 }

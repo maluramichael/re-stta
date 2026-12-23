@@ -92,6 +92,9 @@ inline constexpr std::string_view kC3m4NodeBattle = "Battle";  // 0x578bac
 inline constexpr std::string_view kSignalC3m4ConsortSpawn = "c3m4_consort_spawn";
 // Befehle an Chengs Begleiter (0x226, 0x41c): a = 1.
 inline constexpr std::string_view kSignalC3m4Escort = "c3m4_escort";
+// Tactical map mark: a = 0 SS5, 1 the consort ramp (0x578200); b = 1 show, 0 hide; pos.
+inline constexpr std::string_view kSignalC3m4Marker = "c3m4_marker";
+inline constexpr vec3 kC3m4RampMark{1071.5f, 195.5f, 58.1f};
 
 // Bits +0x00.
 enum C3m4Event : uint32_t {
