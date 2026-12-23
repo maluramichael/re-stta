@@ -360,7 +360,7 @@ void Mixer::prepare_voice(Voice& v) {
     if (v.step == 0) v.step = 1;
 }
 
-void Mixer::mix_voice(Voice& v, int32_t* acc, int frames) const {
+void Mixer::mix_voice(Voice& v, int32_t* acc, int frames) {
     const int ch = v.src_channels;
     const bool stereo_out = device_channels_ == 2;
     const int32_t gl = v.gain_l, gr = v.gain_r, gm = v.gain_mono;
