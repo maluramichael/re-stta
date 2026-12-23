@@ -271,7 +271,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     });
 
     scene_.add_draw_hook([this](render::SceneSink& sink, const world::CameraView& view, const DrawTime& t) {
-        if (drawer_) drawer_->set_lamps(lamp_list_);
+        if (drawer_) drawer_->lamps().lamps.assign(lamp_list_.begin(), lamp_list_.end());
         if (drawer_) drawer_->draw(rt_.units, sink, view, t);
         if (projectiles_) projectiles_->draw(sink, view, t);
         if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
@@ -572,20 +572,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         weapons_->set_bodies(std::make_shared<units::ModelBodies>(
             *models_, [this](const units::Unit& u) { return drawer_->model_path(u); }));
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
-    lamps_.start(scene_.level().lamps);
-    drawer_->set_flare_textures(reg->get_id("sprites/effects/light.ppm"), reg->get_id("sprites/effects/fx_01.ppm"));
-    scene_.set_lamp_source(
-        [this](const DrawTime& t) -> std::span<const render::Lamp> {
-            lamp_list_.clear();
-            rt_.units.for_each([&](const units::Unit& u) {
-                if (!lamps_.lit(u)) return;
-                const float yaw = u.draw_yaw.at(t).rad;
-                lamp_list_.push_back(
-                    {u.draw_position.at(t) + vec3{0.0f, 0.0f, 2.0f}, vec2{std::cos(yaw), std::sin(yaw)}});
-            });
-            return lamp_list_;
-        },
-        reg->get_id("sprites/effects/torchlight.ppm"));
+    load_lamps();
     render::MeshLighting lighting;
     if (const units::LevelLight* ll = units::level_light(scene_.map_name())) {
         // Licht der Karte wie das Original (w7-strukturen, object_sample_rgb_4970c0, obj_fade_497250): Grundfarbe je
@@ -614,6 +601,25 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
                                          [reg](render::TextureId id) { return reg->is_alpha(id); },
                                          reg->get_id(game::kMineBlastTexture), reg->get_id(game::kMineBlinkTexture)});
     return Ok{};
+}
+
+void MissionSystems::load_lamps() {
+    gfx::TextureRegistry* reg = services_.textures;
+    lamps_.start(scene_.level().lamps);
+    drawer_->lamps().beam = reg->get_id("sprites/effects/light.ppm");
+    drawer_->lamps().glow = reg->get_id("sprites/effects/fx_01.ppm");
+    scene_.set_lamp_source(
+        [this](const DrawTime& t) -> std::span<const render::Lamp> {
+            lamp_list_.clear();
+            rt_.units.for_each([&](const units::Unit& u) {
+                if (!lamps_.lit(u)) return;
+                const float yaw = u.draw_yaw.at(t).rad;
+                lamp_list_.push_back(
+                    {u.draw_position.at(t) + vec3{0.0f, 0.0f, 2.0f}, vec2{std::cos(yaw), std::sin(yaw)}});
+            });
+            return lamp_list_;
+        },
+        reg->get_id("sprites/effects/torchlight.ppm"));
 }
 
 Status MissionSystems::load_sound(Diagnostics*) {

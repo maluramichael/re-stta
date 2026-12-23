@@ -69,6 +69,7 @@
 #include "core/math.h"
 #include "core/result.h"
 #include "game/anim/animation.h"
+#include "game/lamps_draw.h"
 #include "game/units/attr_table.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
@@ -206,10 +207,7 @@ public:
     void set_attributes(const AttrTable* attrs) { attrs_ = attrs; }
     // Licht der Modelle (Vorgabe: Grundfarbe 255, kein Licht, wie 0x53faa0 ohne Lichter).
     void set_lighting(const render::MeshLighting& lighting);
-    // Search lights of this frame (render/lighting.h): they light the models in their cone and draw a flare at the
-    // helmet with the textures light.ppm and fx_01.ppm (draw_anchor_quads_4087c0).
-    void set_lamps(std::span<const render::Lamp> lamps) { lamps_.assign(lamps.begin(), lamps.end()); }
-    void set_flare_textures(render::TextureId beam, render::TextureId glow) { beam_ = beam, glow_ = glow; }
+    game::LampLook& lamps() { return lamps_; }  // search lights of this frame (game/lamps_draw.h)
     // Textur mit Alpha (in der Engine TextureRegistry::is_alpha); leer: entscheidet der Renderer.
     void set_texture_alpha(std::function<bool(render::TextureId)> fn) { texture_alpha_ = std::move(fn); }
     // Auswahlmarkierung zeichnen (Vorgabe an).
@@ -285,9 +283,6 @@ private:
     const AttrTable* attrs_ = nullptr;
     std::vector<render::Light> lights_;
     render::MeshLighting lighting_;
-    std::vector<render::Lamp> lamps_;
-    std::vector<render::Light> unit_lights_;  // lights_ plus the lamps that reach the unit
-    render::TextureId beam_ = render::kNoTexture, glow_ = render::kNoTexture;
     anim::Pose pose_;  // Zwischenspeicher je Einheit in draw
     std::function<bool(render::TextureId)> texture_alpha_;
     bool markers_ = true;
@@ -295,10 +290,10 @@ private:
     std::vector<std::unique_ptr<Entry>> entries_;  // Index = UnitId - 1
     UnitDrawStats last_stats_;
     uint32_t loads_ = 0;
+    game::LampLook lamps_;
     MapLight map_light_;
     BugholeStateFn bughole_state_;
-    std::vector<UnitTypeCount> missing_;
-    std::vector<UnitTypeCount> without_;
+    std::vector<UnitTypeCount> missing_, without_;
     debug::Registration debug_reg_;
 };
 

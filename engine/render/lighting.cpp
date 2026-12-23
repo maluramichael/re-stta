@@ -20,7 +20,7 @@ std::optional<float> lamp_intensity(const Lamp& lamp, vec3 centre, float radius)
     if (!(d > 0.0f) || radius >= kLampRange) return std::nullopt;
     const float fade = d <= radius ? 1.0f : 1.0f - (d - radius) / (kLampRange - radius);
     const float cone = (to.x * lamp.direction.x + to.y * lamp.direction.y) / d;
-    if (!(fade > 0.0f && cone > kLampConeCos)) return std::nullopt;
+    if (fade <= 0.0f || cone <= kLampConeCos) return std::nullopt;
     return (cone - kLampConeCos) / (1.0f - kLampConeCos) * fade;
 }
 

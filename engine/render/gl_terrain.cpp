@@ -90,6 +90,8 @@ static_assert(sizeof(GpuVertex) == 32, "GpuVertex: 32 Byte erwartet");
 
 enum Attrib : GLuint { kAttrPos = 0, kAttrUv = 1, kAttrEdge = 2 };
 
+constexpr GLenum kTextureUnit0 = 0x84C0;  // GL_TEXTURE0 (1.3)
+
 // Höchstzahl Ecken je Kachel bei 16-Bit-Indizes.
 constexpr uint32_t kMaxTileVertices = 65536;
 
@@ -530,10 +532,10 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
         }
     }
     if (lamps > 0) {
-        g.ActiveTexture(GL_TEXTURE1);
+        g.ActiveTexture(kTextureUnit0 + 1);
         GLuint unit1 = 0;
         m.bind_texture(m.torch, blend_state(pass_desc(Pass::Layer1).blend, false), false, unit1);
-        g.ActiveTexture(GL_TEXTURE0);
+        g.ActiveTexture(kTextureUnit0);
     }
     g.Uniform1i(m.u_torch, 1);
 

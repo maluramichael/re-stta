@@ -201,6 +201,7 @@ private:
     std::unique_ptr<game::MineSystem> mines_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<game::CloakSystem> cloaks_;
+    void load_lamps();  // after drawer_: switch, ground texture and flare textures of the search lights
     game::LampSystem lamps_;
     std::vector<render::Lamp> lamp_list_;  // of the frame, filled before the terrain is drawn
     std::unique_ptr<game::MedevacSystem> medevac_;

@@ -9,7 +9,6 @@
 #include "world/units.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -595,39 +594,6 @@ void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tic
 namespace {
 // Colour of a target after the box of the sniper scope has closed (obj_track_update_46a700).
 constexpr vec4 kScopeGlow{200.0f, 255.0f, 200.0f, 255.0f};
-
-// The white glare at the helmet of a lamp (draw_anchor_quads_4087c0, additive): a ribbon of 1 m along the beam that
-// fades when seen along it, and a small upright quad. assumption: at the lamp position, the original takes the model
-// node "e" where there is one.
-void draw_flare(render::SceneSink& sink, const mat4& world_to_view, const render::Lamp& lamp, render::TextureId beam,
-                render::TextureId glow) {
-    const float* m = world_to_view.m;
-    const vec3 ahead{-m[2], -m[6], -m[10]};  // view direction in the world
-    const vec3 f{lamp.direction.x, lamp.direction.y, 0.0f};
-    const auto quad = [&](const std::array<vec3, 4>& p, render::Argb colour, float s_far, float t_far,
-                          render::TextureId texture) {
-        std::array<render::PolyVertex, 4> v{};
-        for (size_t i = 0; i < v.size(); ++i) {
-            const bool second = i == 1 || i == 2;
-            const bool far_side = i >= 2;
-            v[i] = {transform_point(world_to_view, p[i]), colour, far_side ? s_far : 0.0f, second ? t_far : 0.0f};
-        }
-        sink.submit_polygon(render::PolyKind::Additive, v, texture);
-    };
-    const vec3 across = cross(ahead, f);
-    if (length(across) > 0.0f) {
-        const vec3 side = normalize(across) * 0.3f;
-        const vec3 base = lamp.position + vec3{0.0f, 0.0f, 0.2f};
-        const float along = dot(ahead, f);
-        const auto grey = static_cast<uint32_t>((1.0f - along * along) * 255.0f);
-        quad({base + side, base - side, base + f - side * 1.5f, base + f + side * 1.5f}, 0xff000000u + grey * 0x10101u,
-             1.0f, 1.0f, beam);
-    }
-    const vec3 half = vec3{-ahead.y, ahead.x, 0.0f} * 0.16f;
-    const vec3 up{0.0f, 0.0f, 0.4f};
-    quad({lamp.position + half, lamp.position - half, lamp.position + up - half, lamp.position + up + half},
-         0xffffffffu, 0.5f, 0.5f, glow);
-}
 }  // namespace
 
 void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view,
@@ -647,6 +613,7 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         params.lighting.back_colour = l->sun_colour;
     }
 
+    std::vector<render::Light> unit_lights;  // lights_ plus the lamps that reach the unit
     units.for_each([&](const Unit& u) {
         ++st.units;
         Entry* e = entry(u.id);
@@ -688,13 +655,9 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         params.model_to_world = to_world;
         params.clip_mask = mask;
         params.opacity = u.opacity;
-        unit_lights_.assign(lights_.begin(), lights_.end());
-        for (const render::Lamp& l : lamps_) {
-            if (const std::optional<float> i = render::lamp_intensity(l, sphere.center, sphere.radius))
-                unit_lights_.push_back({transform_dir(view.world_to_view, normalize(sphere.center - l.position)), *i,
-                                        render::kLampColour});
-        }
-        params.lighting.lights = unit_lights_;
+        unit_lights.assign(lights_.begin(), lights_.end());
+        game::add_lamp_lights(unit_lights, lamps_, view.world_to_view, sphere.center, sphere.radius);
+        params.lighting.lights = unit_lights;
         params.lighting.ambient = lighting_.ambient;
         if (map_light_.ground && e->lit)
             params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
@@ -765,7 +728,7 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
     const auto by_type = [](const UnitTypeCount& a, const UnitTypeCount& b) { return a.type < b.type; };
     std::sort(missing_.begin(), missing_.end(), by_type);
     std::sort(without_.begin(), without_.end(), by_type);
-    for (const render::Lamp& l : lamps_) draw_flare(sink, view.world_to_view, l, beam_, glow_);
+    game::draw_flares(sink, view.world_to_view, lamps_);
     last_stats_ = st;
     if (stats) *stats = st;
 }
