@@ -15,13 +15,6 @@ using units::UnitList;
 
 namespace {
 
-// Platz der Bombe, der den Vorrat selbst zählt (ammo >= 0), sonst nullptr.
-units::WeaponState* counted_slot(Unit& u) {
-    const auto it = std::find_if(u.weapons.begin(), u.weapons.end(),
-                                 [](const units::WeaponState& w) { return w.type == kNovaBombType && w.ammo >= 0; });
-    return it == u.weapons.end() ? nullptr : &*it;
-}
-
 void push_bomb(EventQueue& events, UnitId owner, vec3 position, int32_t what) {
     GameEvent e;
     e.kind = EventKind::NovaBomb;
@@ -38,55 +31,32 @@ NovaBombSystem::NovaBombSystem() {
     if (debug::Registry* r = debug::active()) register_debug(*r);
 }
 
-bool NovaBombSystem::take(Unit& u) {
-    auto it = left_.find(u.id);
-    if (it == left_.end()) {
-        if (units::WeaponState* w = counted_slot(u)) {
-            if (w->ammo <= 0) return false;
-            --w->ammo;
-            return true;
-        }
-        it = left_.emplace(u.id, nova_bombs_carried(u)).first;
-    }
-    if (it->second <= 0) return false;
-    --it->second;
-    return true;
-}
-
 bool NovaBombSystem::lay(UnitList& units, EventQueue& events, UnitId unit, uint64_t tick) {
     Unit* u = units.find(unit);
-    if (!u || !u->alive() || nova_bombs_carried(*u) <= 0 || !take(*u)) return false;
+    if (!u || !u->alive()) return false;
+    const auto slot = std::find_if(u->tech.begin(), u->tech.end(),
+                                   [](const units::TechSlot& t) { return t.type == kNovaBombType && !t.used; });
+    if (slot == u->tech.end()) return false;
+    slot->used = true;
     ++laid_;
     push_bomb(events, u->id, u->position, kNovaBombLaid);
-    if (!held_) pending_.push_back({u->id, u->position, tick + kNovaBombFuseTicks});
+    if (held_)
+        lying_.push_back(u->position);
+    else
+        pending_.push_back({u->id, u->position, tick + kNovaBombFuseTicks});
     log::info("Nova-Bombe gelegt von Einheit %u bei (%.1f, %.1f, %.1f)%s", u->id, static_cast<double>(u->position.x),
               static_cast<double>(u->position.y), static_cast<double>(u->position.z), held_ ? ", ohne Zünder" : "");
     return true;
 }
 
-void NovaBombSystem::use_ordered(UnitList& units, EventQueue& events, uint64_t tick) {
-    std::vector<UnitId> users;
-    units.for_each([&](const Unit& u) {
-        if (u.alive() && u.order.kind == units::OrderKind::Attack && nova_bomb_in_hand(u)) users.push_back(u.id);
-    });
-    for (const UnitId id : users) {
-        (void)lay(units, events, id, tick);
-        // Ein Befehl gilt für eine Bombe, auch ohne Vorrat: sonst bliebe er stehen.
-        if (Unit* u = units.find(id)) {
-            u->order.kind = units::OrderKind::None;
-            u->order.target = units::kNoUnit;
-        }
-    }
-}
-
 void NovaBombSystem::detonate(UnitList& units, EventQueue& events, const Pending& bomb, uint64_t tick) {
-    std::vector<NovaBombHit> hits;
+    std::vector<AreaHit> hits;
     units.for_each([&](const Unit& u) {
         if (!u.alive() || u.has(units::UnitHidden)) return;
         const vec3 d = u.position + vec3{0.0f, 0.0f, kNovaBombHeight} - bomb.position;
         const float len = length(d);
         if (len > kNovaBombRadius) return;
-        NovaBombHit h;
+        AreaHit h;
         h.target = u.id;
         h.owner = bomb.owner;
         h.center = bomb.position;
@@ -96,7 +66,7 @@ void NovaBombSystem::detonate(UnitList& units, EventQueue& events, const Pending
     });
     // Erst sammeln: der Schadensweg darf Einheiten ändern.
     if (damage_)
-        for (const NovaBombHit& h : hits) damage_(units, events, h, tick);
+        for (const AreaHit& h : hits) damage_(units, events, h, tick);
     if (sound_) sound_(kNovaBombSound, bomb.position);
     ++detonated_;
     log::info("Nova-Bombe gezündet bei (%.1f, %.1f, %.1f), Einheiten im Umkreis %zu",
@@ -109,9 +79,7 @@ void NovaBombSystem::tick(UnitList& units, EventQueue& events, uint64_t tick) {
     events.read(cursor_, [&](const GameEvent& e) {
         if (e.kind != EventKind::ScriptSignal) return;
         if (e.text == kSignalNovaBombHold) held_ = e.a != 0;
-        if (e.text == kSignalNovaBombStock) left_[e.unit] = e.a;
     });
-    use_ordered(units, events, tick);
     for (size_t i = 0; i < pending_.size();) {
         if (pending_[i].due > tick) {
             ++i;
@@ -134,20 +102,15 @@ std::vector<std::string> NovaBombSystem::debug_lines() const {
                       static_cast<double>(p.position.z), static_cast<unsigned long long>(p.due));
         out.emplace_back(buf);
     }
-    for (const auto& [unit, left] : left_) {
-        std::snprintf(buf, sizeof buf, "nova_vorrat: einheit=%u bomben=%d", unit, left);
-        out.emplace_back(buf);
-    }
     return out;
 }
 
 void NovaBombSystem::register_debug(debug::Registry& registry) {
-    reg_ =
-        debug::Registration(registry, registry.add("nova", "nova: gelegte und gezündete Nova-Bomben, Vorrat der Träger",
-                                                   [this](const debug::Args&, debug::Output& out) {
-                                                       for (const std::string& l : debug_lines()) out.line(l);
-                                                       return debug::Outcome::done();
-                                                   }));
+    reg_ = debug::Registration(registry, registry.add("nova", "nova: gelegte und gezündete Nova-Bomben",
+                                                      [this](const debug::Args&, debug::Output& out) {
+                                                          for (const std::string& l : debug_lines()) out.line(l);
+                                                          return debug::Outcome::done();
+                                                      }));
 }
 
 }  // namespace restta::game

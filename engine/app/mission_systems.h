@@ -32,6 +32,7 @@
 #include "ai/formation_file.h"
 #include "app/mission_audio.h"
 #include "app/mission_scene.h"
+#include "app/mission_systems_tech.h"
 #include "audio/sound_system.h"
 #include "core/debug_commands.h"
 #include "core/files.h"
@@ -164,6 +165,7 @@ private:
     mission::GroundFn ground() const;
     void make_airstrikes();
     void make_mines();
+    void make_tech();
     // Sniper scope (game/sniper.h): input of the player while it is open, its picture and the view through it.
     void make_sniper();
     void make_cloaks();
@@ -245,6 +247,7 @@ private:
     std::unique_ptr<game::SpecialistSystem> specialists_;
     std::unique_ptr<game::AirstrikeSystem> airstrikes_;
     std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
+    MissionTech tech_;
     std::unique_ptr<game::MineSystem> mines_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<game::CloakSystem> cloaks_;

@@ -423,7 +423,9 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         const float spd = st[static_cast<size_t>(game::units::SoldierStat::Spd)];
         if (spd > 0.0f) u.max_speed = spd * kSpeedFromSpd;
         // Nachricht 0x23c je Waffe (Soldat +0x88, +0x8c); die Werte setzt game::WeaponSystem beim Ausrüsten.
-        // Technik (+0x90, +0x94, Nachricht 0x240) hat in der Laufzeiteinheit keinen Platz.
+        // Tech items (+0x90, +0x94, message 0x240), game/tech.h.
+        u.tech[0].type = s.equipment[game::units::kTech0];
+        u.tech[1].type = s.equipment[game::units::kTech1];
         u.weapons[0].type = s.equipment[game::units::kWeapon0];
         u.weapons[1].type = s.equipment[game::units::kWeapon1];
         u.flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;

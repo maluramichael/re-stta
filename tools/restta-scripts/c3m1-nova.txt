@@ -1,0 +1,19 @@
+# simtests: --mission C3M1 --seed 1
+# Nova bomb in C3M1 (RST-5860), player inputs only: select the lieutenant, tech button 1, click on the ground at the
+# Blast icon. They walk there, lay the bomb, it goes off 5 s later and the mission script ticks off objective 4.
+#   restta.exe ... --headless --background --nosound --mission C3M1 --seed 1 --speed 0 --ticks 20000 --script .../c3m1-nova.txt
+waitfor state "einsatz: C3M1 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 20000
+wait 900
+select leader
+wait 30
+click tech_1
+click world:931,70,16.5
+waitcmd "nova" "nova_gelegt: 1" 1800
+nova
+waitcmd "nova" "nova_gezündet: 1" 600
+wait 120
+nova
+team
+quit 0

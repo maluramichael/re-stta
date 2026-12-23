@@ -269,6 +269,14 @@ void Hud::draw_unit_face(Canvas& canvas) const {
         const RectF br = hud_rect(*b);
         draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
     }
+    if (info_.frame && info_.frame->visible())
+        for (size_t k = 0; k < current_tech_icons_.size(); ++k) {
+            const FrameBox* icon = current_tech_icons_[k];
+            const Button* b = buttons_[kTechButtonFirst + k];
+            if (!icon || !b) continue;
+            const RectF br = hud_rect(*b);
+            draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
+        }
 }
 
 void Hud::draw_unit_info_extras(Canvas& canvas) const {

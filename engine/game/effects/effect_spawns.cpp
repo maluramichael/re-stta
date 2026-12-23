@@ -148,9 +148,28 @@ void EffectSystem::blood(const GameEvent& e, const units::Unit& victim, const un
 }
 
 void EffectSystem::on_killed(const GameEvent& e, const units::UnitList& units) {
-    if (e.a != units::kBugholeType) return;
+    if (e.a != units::kBugholeType || e.b != 0) return;  // b = 1: closed by nerve gas, without explosion
     const units::Unit* hole = units.find(e.unit);
     bughole_destroyed(hole ? hole->position : e.pos);
+}
+
+void EffectSystem::nova_blast(vec3 at) {
+    // novabomb_message_4642e0: two particle effects and the camera shake {1.0 for 3 s, radius 200}. The sprites are
+    // assumption (the pow effects are not rebuilt).
+    spawn({0x22, 30.0f, 0.0f, 20.0f}, at + vec3{0.0f, 0.0f, 2.0f});
+    spawn({0x21, 16.0f}, at + vec3{0.0f, 0.0f, 8.0f});
+    rings_.push_back({at});
+    add_shake(at, 1.0f, 3.0, 200.0f);
+}
+
+void EffectSystem::gas_puff(vec3 at) {
+    // The cloud of nerve gas has a radius of 3 m in the original's particle effect; sprite and colour are assumption.
+    Particle* p = spawn({6, 1.2f, 0.0f, 0.0f}, at + vec3{random(-3.0f, 3.0f), random(-3.0f, 3.0f), random(0.0f, 1.0f)});
+    if (!p) return;
+    p->motion = Motion::Gas;
+    p->blend = Blend::Alpha;
+    p->colour = 0x8c60d040u;
+    p->velocity = {random(-0.3f, 0.3f), random(-0.3f, 0.3f), random(0.3f, 0.9f)};
 }
 
 void EffectSystem::bughole_destroyed(vec3 at) {

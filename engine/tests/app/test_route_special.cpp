@@ -86,12 +86,15 @@ TEST("app: Route, Minen legen zielt nur auf einen Punkt, Zünden und Tarnung hab
     check_rejected("cloak unit:Joe", "ohne Argumente");
 }
 
-TEST("app: Route, Nuke und Nova-Bombe: Waffe des Platzes in die Hand, Angriff auf den Boden") {
+TEST("app: Route, Nuke: Waffe in die Hand und Angriff; Technik: Knopf tech_N und Klick auf das Ziel") {
     CHECK(translated("nuke 2 640.5,480\n") == Strings({"order weapon 2", "order attack 640.5,480"}));
-    CHECK(translated("novabomb 1 100,200\n") == Strings({"order weapon 1", "order attack 100,200"}));
+    CHECK(translated("tech 1 100,200\n") == Strings({"click tech_1", "click world:100,200"}));
+    CHECK(translated("tech 2 unit:Joe\n") == Strings({"click tech_2", "click unit:Joe"}));
+    CHECK(translated("tech 2\n") == Strings({"click tech_2"}));
+    check_rejected("tech 3", "tech 1|2");
     check_rejected("nuke 3 1,2", "weapon");
     check_rejected("nuke 1", "Platz der Waffe");
-    check_rejected("novabomb 1 label:4", "Daten");
+    check_rejected("tech 1 label:4", "Daten");
     route::Plan p;
     translated("nuke 1 nearest:bug\n", &p);
     CHECK_EQ(p.helps.count(), 1);  // die Hilfe von attack nearest bleibt eine Hilfe, sie geht nicht verloren
@@ -132,7 +135,7 @@ TEST("app: Route, Benutzen ist der Linksklick auf das Ziel") {
 TEST("app: Route, die Verben der Spezialaktionen stehen in der Meldung des unbekannten Verbs") {
     for (const char* verb :
          {"heal", "repair", "snipe", "mines", "detonate", "cloak", "medevac", "airstrike", "artillery", "microrockets",
-          "nuke", "novabomb", "transport", "beacon", "squad", "use", "pickup", "pick"})
+          "tech", "nuke", "transport", "beacon", "squad", "use", "pickup", "pick"})
         check_rejected("dance", verb);
 }
 

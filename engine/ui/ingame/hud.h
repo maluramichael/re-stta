@@ -232,6 +232,8 @@ public:
     // Modus oder das Ziel passt nicht (special_aim), der Modus bleibt. target: Einheit unter dem Zeiger (kNoUnit ohne),
     // ground: Bodenpunkt unter dem Zeiger.
     bool give_special_target(game::units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx);
+    // The click after a tech button (pending() == Tech): the point for the nova bomb, the bug hole for the nerve gas.
+    bool give_tech_target(game::units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx);
     // The next click names a fallen soldier (Medevac) instead of a living unit.
     bool wants_fallen() const {
         return pending_ == PendingCommand::Special && pending_special_ == SpecialCommand::Medevac;
@@ -297,6 +299,7 @@ private:
     void on_hud_command(const input::ActionEvent& e, HudContext& ctx);
     void press(int id, HudContext& ctx);
     void press_command(int bit, HudContext& ctx);
+    void press_tech(int slot, HudContext& ctx);
     void set_behaviour(int level, HudContext& ctx);
     void select_slot(int slot, bool add, HudContext& ctx) const;
     void select_group(int group, HudContext& ctx) const;
@@ -369,6 +372,7 @@ private:
     SlotPortrait current_portrait_;
     TextureId current_face_tex_ = kNoTexture;
     float current_health_ = 0.0f, current_max_health_ = 0.0f;  // aktuelle Einheit, für den Lebensring
+    std::array<const FrameBox*, game::units::kTechSlots> current_tech_icons_{};
     std::array<const FrameBox*, 2> current_weapon_icons_{};
     float letterbox_ = 0.0f, letterbox_target_ = 0.0f;
     mission::EndView end_view_;  // Endsequenz (ENDGAME, ui/ingame/end_view.h); mit hud_hidden zeichnet draw nur sie
@@ -409,6 +413,7 @@ private:
     int formation_ = -1;
     PendingCommand pending_ = PendingCommand::None;
     SpecialCommand pending_special_ = SpecialCommand::CallRetrieval;  // gültig bei pending_ == Special
+    int pending_tech_ = 0;                                            // tech slot, valid with pending_ == Tech
     int pressed_command_ = -1;  // +0x2e3c: zuletzt gedrückter Befehlsknopf (Bit), rot hinterlegt
     int objective_line_ = -1;
     std::string objective_text_;

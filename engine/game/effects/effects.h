@@ -36,6 +36,7 @@ enum class Motion : uint8_t {
     Drop,   // blood drop: flies and falls (gib_blood_update_42eda0)
     Puff,   // hit puff: rises, jitters and shrinks (effect_entry_update_42f150)
     Smoke,  // emitter particle: slows down, shrinks and fades (particle_update_cb_4fd080)
+    Gas,    // nerve gas cloud: drifts up and fades
 };
 
 struct Particle {
@@ -111,6 +112,7 @@ struct EffectInput {
     const units::UnitList* units = nullptr;
     std::span<const ShotVisual> visuals;
     std::span<const Projectile> projectiles;
+    std::span<const vec3> gas_clouds;  // nerve gas of the tech items (game/tech.h)
 };
 
 class EffectSystem {
@@ -167,6 +169,8 @@ private:
     void blood(const GameEvent& e, const units::Unit& victim, const units::UnitList& units);
     void hit_puff(vec3 at);
     void bughole_destroyed(vec3 at);
+    void nova_blast(vec3 at);
+    void gas_puff(vec3 at);
     void rocket_smoke(std::span<const Projectile> projectiles);
     void emit(Emitter& e, float dt);
 

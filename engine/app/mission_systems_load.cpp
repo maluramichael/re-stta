@@ -158,12 +158,14 @@ void MissionSystems::make_combat() {
     make_cloaks();
     make_medevac();
     make_sniper();
+    make_tech();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     // Without sight the reach is almost nothing: the soldier walks on until he sees (WeaponSystem::no_sight).
     const float mine_reach = game::mine_throw_reach((*attr_)[game::kMineLayerType].stats.range);
     movement_->set_attack_range_source([this, mine_reach](const units::Unit& u) {
         if (u.order.kind == units::OrderKind::LayMines) return mine_reach;
+        if (u.order.kind == units::OrderKind::UseTech) return game::tech_reach(u);
         if (!weapons_) return 0.0f;
         return weapons_->no_sight(u) ? 0.1f : weapons_->attack_range(u);
     });
@@ -217,6 +219,8 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
         *models_, game::MineDrawer::Look{lighting, (*attr_)[game::kMineType].stats.size,
                                          [reg](render::TextureId id) { return reg->is_alpha(id); },
                                          reg->get_id(game::kMineBlastTexture), reg->get_id(game::kMineBlinkTexture)});
+    tech_.drawer = std::make_unique<game::TechDrawer>(
+        *models_, game::TechDrawer::Look{lighting, [reg](render::TextureId id) { return reg->is_alpha(id); }});
 }
 
 void MissionSystems::load_smoke_wave() {

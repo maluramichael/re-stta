@@ -1,5 +1,6 @@
-// Tests der Nova-Bombe (game/nova_bomb.h): Legen durch den Angriffsbefehl, Zünder, Treffer, Mission ohne Zünder,
-// Vorrat, Debug-Befehl; mit RESTTA_DATA Werte der Installation und der Exe. Paket w10-kapitel23.
+// Tests der Nova-Bombe (game/nova_bomb.h): Legen aus dem Technikplatz, Zünder, Treffer, Mission ohne Zünder,
+// Debug-Befehl; mit RESTTA_DATA Werte der Installation und der Exe. Paket w10-kapitel23. Der Weg dorthin (Technikknopf,
+// Befehl, Anmarsch) steht in test_tech.cpp.
 #include "test.h"
 
 #include "core/files.h"
@@ -29,21 +30,17 @@ struct Bombs {
     uint64_t tick = 0;
     uint64_t cursor = 0;
     std::vector<GameEvent> bombs;  // NovaBomb
-    std::vector<NovaBombHit> hits;
+    std::vector<AreaHit> hits;
     std::vector<int> sounds;
 
-    // ammo: Vorrat des Bombenplatzes, -1 ohne (wie die Engine ausrüstet).
-    explicit Bombs(int ammo = -1) : carrier(add({10, 20, 0}, ammo, kWithBomb)) {
-        system.set_damage([this](units::UnitList&, EventQueue&, const NovaBombHit& h, uint64_t) { hits.push_back(h); });
+    Bombs() : carrier(add({10, 20, 0}, kWithBomb)) {
+        system.set_damage([this](units::UnitList&, EventQueue&, const AreaHit& h, uint64_t) { hits.push_back(h); });
         system.set_sound([this](int effect, vec3) { sounds.push_back(effect); });
     }
-    UnitId add(vec3 pos, int ammo = -1, bool bomb = false) {
+    UnitId add(vec3 pos, bool bomb = false) {
         Unit u;
         u.place(pos, 0);
-        if (bomb) {
-            u.weapons[1].type = kNovaBombType;
-            u.weapons[1].ammo = ammo;
-        }
+        if (bomb) u.tech[1].type = kNovaBombType;
         return list.add(u);
     }
     void collect() {
@@ -58,14 +55,11 @@ struct Bombs {
             collect();
         }
     }
-    // Befehl des Spielers: Waffenplatz slot in die Hand, dann Angriff (auf eine Einheit oder den Boden).
-    void order(UnitId who, int slot = 1, UnitId target = kNoUnit) {
-        Unit& u = *list.find(who);
-        u.active_weapon = slot;
-        u.order.kind = units::OrderKind::Attack;
-        u.order.target = target;
-        u.order.point = {500, 500, 0};
-        step();
+    bool lay(UnitId who) {
+        events.begin_tick(tick);
+        const bool ok = system.lay(list, events, who, tick);
+        collect();
+        return ok;
     }
     void signal(std::string_view text, int32_t a, UnitId unit = kNoUnit) {
         GameEvent e;
@@ -90,17 +84,10 @@ TEST("game: Nova-Bombe wird am Ort des Trägers gelegt und zündet nach 5 s mit 
     const UnitId far = g.add({10, 20 + kNovaBombRadius + 1, 0});
     const UnitId dead = g.add({11, 20, 0});
     g.list.find(dead)->flags |= units::UnitDead;
-    g.order(g.carrier, 0);  // eine andere Waffe in der Hand: der Befehl bleibt den Waffen
-    CHECK_EQ(g.system.laid(), 0);
-    CHECK(g.list.find(g.carrier)->order.kind == units::OrderKind::Attack);
-    // Ein Schuss der Waffen mit der Bombe (von selbst, ohne Befehl) legt nichts.
-    g.list.find(g.carrier)->order.kind = units::OrderKind::None;
-    g.list.find(g.carrier)->active_weapon = 1;
-    g.events.push(EventKind::WeaponFired, g.carrier, kNoUnit, 1, kNovaBombType);
-    g.step();
-    CHECK_EQ(g.system.laid(), 0);
-    g.order(g.carrier);
-    CHECK(g.list.find(g.carrier)->order.kind == units::OrderKind::None);
+    CHECK(g.lay(g.carrier));
+    CHECK(g.list.find(g.carrier)->tech[1].used);
+    CHECK_EQ(nova_bombs_carried(*g.list.find(g.carrier)), 0);
+    CHECK(!g.lay(g.carrier));  // one item, one bomb
     REQUIRE(g.bombs.size() == 1);
     CHECK_EQ(g.bombs[0].unit, g.carrier);
     CHECK_EQ(g.bombs[0].a, static_cast<int32_t>(kNovaBombType));
@@ -129,32 +116,17 @@ TEST("game: Nova-Bombe wird am Ort des Trägers gelegt und zündet nach 5 s mit 
     CHECK_EQ(g.system.detonated(), 1);
 }
 
-TEST("game: Nova-Bombe ohne Vorrat ist ein Gegenstand, die Marke gibt dem Träger mehr") {
+TEST("game: Nova-Bombe nur aus einem unbenutzten Technikplatz eines lebenden Soldaten") {
     Bombs g;
-    CHECK_EQ(nova_bombs_carried(*g.list.find(g.carrier)), 1);
-    g.order(g.carrier);
-    g.order(g.carrier, 1, g.add({50, 20, 0}));  // die Bombe ist weg, der zweite Befehl ist trotzdem erledigt
-    CHECK_EQ(g.system.laid(), 1);
-    CHECK(g.list.find(g.carrier)->order.kind == units::OrderKind::None);
-    CHECK(!g.system.lay(g.list, g.events, g.carrier, g.tick));
-
-    Bombs h;
-    h.signal(kSignalNovaBombStock, 3, h.carrier);
-    for (int i = 0; i < 5; ++i) h.order(h.carrier);
-    CHECK_EQ(h.system.laid(), 3);
-}
-
-TEST("game: Nova-Bombe mit Vorrat verbraucht den Vorrat des Waffenplatzes") {
-    Bombs g(2);
-    CHECK_EQ(nova_bombs_carried(*g.list.find(g.carrier)), 2);
-    CHECK(g.system.lay(g.list, g.events, g.carrier, g.tick));
-    CHECK_EQ(g.list.find(g.carrier)->weapons[1].ammo, 1);
-    CHECK(g.system.lay(g.list, g.events, g.carrier, g.tick));
-    CHECK(!g.system.lay(g.list, g.events, g.carrier, g.tick));
+    Unit& u = *g.list.find(g.carrier);
+    u.tech[0].type = kNovaBombType;
+    CHECK_EQ(nova_bombs_carried(u), 2);
+    CHECK(g.lay(g.carrier));
+    CHECK(g.lay(g.carrier));
+    CHECK(!g.lay(g.carrier));
     CHECK_EQ(g.system.laid(), 2);
-    const UnitId other = g.add({0, 0, 0});
-    CHECK(!g.system.lay(g.list, g.events, other, g.tick));
-    CHECK(!g.system.lay(g.list, g.events, kNoUnit, g.tick));
+    CHECK(!g.lay(g.add({0, 0, 0})));
+    CHECK(!g.lay(kNoUnit));
 }
 
 TEST("game: Nova-Bombe in einer Mission ohne Zünder (C3M7) bleibt liegen") {
@@ -162,7 +134,7 @@ TEST("game: Nova-Bombe in einer Mission ohne Zünder (C3M7) bleibt liegen") {
     g.signal(kSignalNovaBombHold, 1);  // vom Skript in Create
     g.step();
     CHECK(g.system.held());
-    g.order(g.carrier);
+    CHECK(g.lay(g.carrier));
     g.step(static_cast<int>(kNovaBombFuseTicks) * 2);
     CHECK_EQ(g.count(kNovaBombLaid), 1);
     CHECK_EQ(g.count(kNovaBombDetonated), 0);
@@ -173,18 +145,17 @@ TEST("game: Nova-Bombe, Debug-Befehl nova") {
     debug::Registry registry;  // vor dem angemeldeten Objekt
     Bombs g;
     g.system.register_debug(registry);
-    g.order(g.carrier);
+    CHECK(g.lay(g.carrier));
     const debug::Handler* h = registry.find("nova");
     REQUIRE(h != nullptr);
     debug::Output out;
     CHECK((*h)(debug::Args{}, out).kind() == debug::Outcome::Kind::Done);
-    REQUIRE(out.lines().size() >= 6);
+    REQUIRE(out.lines().size() >= 5);
     CHECK_EQ(out.lines()[0], std::string("nova_gelegt: 1"));
     CHECK_EQ(out.lines()[1], std::string("nova_gezündet: 0"));
     CHECK_EQ(out.lines()[2], std::string("nova_zünder: an"));
     CHECK_EQ(out.lines()[3], std::string("nova_offen: 1"));
     CHECK(out.lines()[4].rfind("nova_bombe: träger=", 0) == 0);
-    CHECK(out.lines()[5].rfind("nova_vorrat: einheit=", 0) == 0);
 }
 
 TEST("game: Nova-Bombe, Werte der Installation und der Exe") {

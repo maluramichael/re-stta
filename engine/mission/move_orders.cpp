@@ -96,12 +96,14 @@ void keep_arrangement(const std::vector<Unit*>& group, const game::units::UnitOr
 bool MovementSystem::approaches(const Unit& u) const {
     if (!range_fn_ || u.kind != UnitKind::Soldier || u.side != game::units::Side::Human) return false;
     if (u.order.kind == OrderKind::LayMines) return true;  // to the point of the order
+    if (u.order.kind == OrderKind::UseTech) return true;   // nova bomb: the point, nerve gas: the hole
     return (u.order.kind == OrderKind::Attack || game::units::is_treatment(u.order.kind)) &&
            u.order.target != game::units::kNoUnit;
 }
 
 void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick) {
-    const bool at_point = u.order.kind == OrderKind::LayMines;
+    const bool at_point = u.order.kind == OrderKind::LayMines ||
+                          (u.order.kind == OrderKind::UseTech && u.order.target == game::units::kNoUnit);
     const Unit* t = at_point ? nullptr : units.find(u.order.target);
     const bool treat = game::units::is_treatment(u.order.kind);
     const float range = treat ? game::kTreatRange : range_fn_(u);
@@ -230,6 +232,7 @@ void MovementSystem::begin_order(Unit& u, UnitMove& m, const game::units::UnitLi
         case OrderKind::Heal:
         case OrderKind::Repair:
         case OrderKind::LayMines:
+        case OrderKind::UseTech:
         case OrderKind::Attack:
             if (approaches(u)) {
                 m.active = false;

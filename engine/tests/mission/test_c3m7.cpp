@@ -13,22 +13,27 @@ namespace {
 struct Run : chaptertest::Run<C3m7Script> {
     UnitId brain_unit = kNoUnit;
 
-    // bombs: Vorrat im Bombenplatz des Soldaten; -1 = Platz ohne Vorrat (so rüstet die Engine die Pflicht aus), 0 = der
-    // Soldat führt keine.
-    explicit Run(int bombs = -1, nav::NavMesh* mesh = nullptr) {
+    // bombs: nova bombs in the tech slots, two per soldier, the trooper first; the fourth soldier stays without.
+    explicit Run(int bombs = kC3m7Points, nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
         host.nodes = {{"RZone", {500, 900, 20}},
                       {"SS2", {600, 900, 20}},
                       {"SS3", {550, 960, 15}},
                       {"FakeT", {560, 940, 15}},
                       {"QUEEN", {540, 990, 10}}};
-        make_team({100, 100, 20}, 2);
-        if (bombs != 0) {
-            unit(trooper).weapons[1].type = game::kNovaBombType;
-            unit(trooper).weapons[1].ammo = bombs;
-        }
+        make_team({100, 100, 20}, 4);
+        if (bombs > 0) give_bombs(bombs);
         brain_unit = add(c3m7_values().brain_type, c3m7_values().brain_points[2], UnitKind::Bug);
         create();
+    }
+    void give_bombs(int bombs) {
+        for (const size_t i : {1u, 0u, 2u, 3u}) {
+            for (game::units::TechSlot& t : unit(team[i]).tech) {
+                if (bombs <= 0) return;
+                t.type = game::kNovaBombType;
+                --bombs;
+            }
+        }
     }
     // Der Träger legt eine Bombe (game::NovaBombSystem meldet b = gelegt).
     void bomb(vec3 where) {
@@ -62,10 +67,8 @@ TEST("mission: C3M7 Fabrik und Create legen an, was das Original anlegt") {
     CHECK_EQ(made->name(), std::string_view("C3M7"));
     Run r;
     CHECK_EQ(r.script.brain(2), r.brain_unit);
-    // Ein Platz ohne Vorrat: ergänzt auf die Pflichtzahl 6 und an das Nova-System gemeldet; die Mission hält die
-    // Zünder.
+    // Sechs Bomben in den Technikplätzen; die Mission hält die Zünder.
     CHECK_EQ(r.script.bombs_left(), kC3m7Points);
-    CHECK_EQ(r.count_signal(game::kSignalNovaBombStock, kC3m7Points), 1);
     CHECK_EQ(r.count_signal(game::kSignalNovaBombHold, 1), 1);
     CHECK_EQ(r.zone_count(RetrievalAction::Create, "RZone"), 1);
     CHECK_EQ(r.zones.front().b, kRetrievalZoneCall | kRetrievalZoneWalkIn);
@@ -129,30 +132,29 @@ TEST("mission: C3M7 Niederlage durch Bomben: Fehlzündung, Tod des Trägers, zu 
         CHECK_EQ(r.host.status().result_line, c3m7_values().no_bombs_line);
     }
     {
-        Run r;  // zwei Punkte gelegt, dann stirbt der Träger mit den übrigen vier
+        Run r;  // zwei Punkte gelegt, dann stirbt ein Träger: zu wenige für die übrigen vier
         r.plant(0);
         r.plant(1);
         CHECK_EQ(r.host.outcome, MissionOutcome::Running);
-        r.killed(r.trooper);
-        CHECK_EQ(r.script.bombs_left(), 0);
+        r.killed(r.lt);
+        CHECK_EQ(r.script.bombs_left(), 2);
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
         CHECK_EQ(r.host.status().result_line, c3m7_values().no_bombs_line);
     }
     {
         Run r;  // ein Tod ohne Bomben nach der ersten Bombe verliert nicht (Original: "< 6", 0x4e5e33)
         r.plant(0);
-        r.killed(r.lt);
+        r.killed(r.team[3]);
         CHECK_EQ(r.host.outcome, MissionOutcome::Running);
     }
     {
         Run r(7);  // eine Reserve: erst die zweite Fehlzündung verliert
-        CHECK_EQ(r.count_signal(game::kSignalNovaBombStock), 0);
         r.bomb({0, 0, 0});
         CHECK_EQ(r.host.outcome, MissionOutcome::Running);
         r.bomb({0, 0, 0});
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
     }
-    // Vier Bomben mit Vorrat, sechs Punkte: nichts wird ergänzt, die erste gelegte Bombe verliert.
+    // Vier Bomben, sechs Punkte: die erste gelegte Bombe verliert.
     Run r(4);
     CHECK_EQ(r.script.bombs_left(), 4);
     r.plant(0);

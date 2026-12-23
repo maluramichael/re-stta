@@ -87,6 +87,11 @@ void add_unit(Fnv& h, const game::units::Unit& u) {
         h.u32(w.shots);
     }
     h.i32(u.active_weapon);
+    for (const game::units::TechSlot& t : u.tech) {
+        h.i32(static_cast<int32_t>(t.type));
+        h.u32(t.used ? 1u : 0u);
+    }
+    h.i32(u.order.tech_slot);
 
     h.u32(static_cast<uint32_t>(u.anim));
     h.u64(u.anim_since_tick);

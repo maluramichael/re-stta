@@ -52,24 +52,13 @@ void C3m7Script::on_create(ScriptHost& host) {
 }
 
 void C3m7Script::count_bombs(ScriptHost& host) {
-    UnitId first = kNoUnit;
-    bool stocked = false;
     host.units().for_each([&](const Unit& u) {
         if (u.side != Side::Human || !u.alive()) return;
         const int n = game::nova_bombs_carried(u);
-        for (const game::units::WeaponState& w : u.weapons)
-            if (w.type == game::kNovaBombType && w.ammo >= 0) stocked = true;
         if (n <= 0) return;
         carried_[u.id] = n;
         bombs_ += n;
-        if (first == kNoUnit) first = u.id;
     });
-    if (first != kNoUnit && !stocked && bombs_ < kC3m7Points) {  // ABWEICHUNG, siehe Kopf
-        carried_[first] += kC3m7Points - bombs_;
-        bombs_ = kC3m7Points;
-        signal(host, game::kSignalNovaBombStock, {.a = carried_[first], .unit = first});
-        host.log("C3M7: Pflichtzahl der Nova-Bomben ergänzt");
-    }
 }
 
 // 0x93a (am Ende der Sequenz Intro): Ziel, Königin, Countdown.

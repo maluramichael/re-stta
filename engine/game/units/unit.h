@@ -84,6 +84,7 @@ struct Unit {
     bool unseen = false;
     float opacity = 1.0f;
     std::array<WeaponState, kWeaponSlots> weapons{};
+    std::array<TechSlot, kTechSlots> tech{};
     // Aktiver Waffenplatz 0..kWeaponSlots-1 (seit der Vorbereitung von Welle 9, Wunsch w8-hud): Markierung im HUD,
     // Waffenwahl über HUD und Tasten; die Zielwahl der Waffen bleibt in game::WeaponSystem.
     int32_t active_weapon = 0;

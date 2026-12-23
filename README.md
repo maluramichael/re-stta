@@ -21,7 +21,7 @@ The project started as a function by function rebuild of the original executable
 ## Status
 
 <!-- engine-status:start -->
-**Engine rewrite (`restta`): 154 of 186 game features with a passing test (83 %).** Files 12/12, Front end 12/14, Campaign 6/6, Missions 51/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 7/9, AI 4/5, Sequences 3/3, Retrieval 2/2, HUD 8/8, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 3/3, Platforms 1/2. As of 2026-12-23 22:55, details in [docs/engine-progress.md](docs/engine-progress.md).
+**Engine rewrite (`restta`): 157 of 188 game features with a passing test (84 %).** Files 12/12, Front end 12/14, Campaign 6/6, Missions 51/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 10/11, AI 4/5, Sequences 3/3, Retrieval 2/2, HUD 8/8, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 3/3, Platforms 1/2. As of 2026-12-24 01:35, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 ![Engine progress](docs/engine-progress.svg)
 <!-- engine-status:end -->
@@ -75,7 +75,7 @@ build/Release/restta.exe --data <game folder>
 
 - **Campaign:** with player inputs only, automated runs win the first three campaign missions (C1M2 to C1M4, 13 of 13 random seeds, [`tests/playthrough/`](tests/playthrough)). A debug script that also reads internal game state wins up to C1M6 (11 of 13 seeds). The last mission of chapter one has not been won, and chapters two and three have no full playthrough.
 - **Screens:** no pause menu in missions, no options screen in the main menu, no tactical map, no bug and equipment database, no soldier portraits in the menus.
-- **Combat:** no particle effects, explosions or ground marks yet. Nova bombs are missing or incomplete, and flying bugs, the tanker and the brain bug do not behave like the original yet.
+- **Combat:** no particle effects, explosions or ground marks yet. Flying bugs, the tanker and the brain bug do not behave like the original yet.
 - **Videos:** the intro movies are skipped, there is no Indeo 5 decoder.
 - **Known bug:** parts of the ground stay black during the landing flight of C2M1 and C2M2.
 

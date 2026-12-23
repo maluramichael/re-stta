@@ -437,6 +437,12 @@ void Hud::update_portraits(const units::UnitList& list, const units::Unit* cur) 
         if (type.empty() && cur && cur->has(units::UnitStrikeTeam)) type = type_name_of(cur->weapons[k].type);
         if (!type.empty()) current_weapon_icons_[k] = type_icon(type);
     }
+    // Tech items: an unused one shows its symbol; a used one disappears from the soldier (walkthrough and 0x4a73d0).
+    for (size_t k = 0; k < current_tech_icons_.size(); ++k) {
+        current_tech_icons_[k] = nullptr;
+        if (cur && cur->tech[k].type != units::kNoType && !cur->tech[k].used)
+            current_tech_icons_[k] = type_icon(type_name_of(cur->tech[k].type));
+    }
 }
 
 void Hud::update_letterbox() {
@@ -470,7 +476,10 @@ void Hud::update_unit_buttons(const units::Unit* cur) {
         if (Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + k)])
             b->enabled =
                 (enabled_ & kHudEquipment) && cur && cur->weapons[static_cast<size_t>(k)].type != units::kNoType;
-        if (Button* b = buttons_[static_cast<size_t>(kTechButtonFirst + k)]) b->enabled = false;  // Technik fehlt
+        if (Button* b = buttons_[static_cast<size_t>(kTechButtonFirst + k)])
+            b->enabled = (enabled_ & kHudEquipment) && cur &&
+                         cur->tech[static_cast<size_t>(k)].type != units::kNoType &&
+                         !cur->tech[static_cast<size_t>(k)].used;
     }
     for (int k = 0; k < kAggCount; ++k)
         if (Button* b = buttons_[static_cast<size_t>(kAggButtonFirst + k)]) {

@@ -93,8 +93,16 @@ void special_verb(const Special& s, const Args& a, Translation& t) {
     t.script.insert(t.script.begin(), "key " + std::string(s.key));
 }
 
-// nuke|novabomb SLOT X,Y: Waffe des Platzes in die Hand (Knopf weapon_1/2), Angriff auf den Boden bei X,Y. Die
-// Nova-Bombe zündet nach dem Angriffsbefehl mit der Bombe in der Hand, die Lage spielt keine Rolle (game/nova_bomb.h).
+// tech 1|2 [TARGET]: tech button tech_1/2 of the current soldier, then the click on the point (nova bomb) or the bug
+// hole (nerve gas); a booster needs no target (game/tech.h).
+void tech_verb(const Args& a, Translation& t) {
+    if (a.empty() || a.size() > 2 || (a[0] != "1" && a[0] != "2"))
+        return fail(t, "tech 1|2 [unit:NAME|world:X,Y[,Z]|X,Y]");
+    if (!append(t, "click", {"tech_" + a[0]})) return;
+    if (a.size() == 2) click_target(a[1], Aim::Any, t);
+}
+
+// nuke SLOT X,Y: Waffe des Platzes in die Hand (Knopf weapon_1/2), Angriff auf den Boden bei X,Y.
 void launch_verb(std::string_view verb, const Args& a, Translation& t) {
     if (a.size() != 2) return fail(t, std::string(verb) + " 1|2 X,Y: Platz der Waffe, Weltpunkt in m");
     if (!append(t, "weapon", {a[0]})) return;
@@ -164,8 +172,10 @@ bool translate_special(const debug::ParsedLine& line, Translation& out) {
         special_verb(s, line.args, out);
         return true;
     }
-    if (line.name == "nuke" || line.name == "novabomb")
+    if (line.name == "nuke")
         launch_verb(line.name, line.args, out);
+    else if (line.name == "tech")
+        tech_verb(line.args, out);
     else if (line.name == "transport")
         transport_verb(line.args, out);
     else if (line.name == "beacon")
@@ -186,7 +196,7 @@ bool translate_special(const debug::ParsedLine& line, Translation& out) {
 std::string special_verb_names() {
     std::string out;
     for (const Special& s : kSpecials) out += std::string(s.verb) + ", ";
-    return out + "nuke, novabomb, transport, beacon, squad, use, pickup, pick";
+    return out + "tech, nuke, transport, beacon, squad, use, pickup, pick";
 }
 
 }  // namespace restta::app::route

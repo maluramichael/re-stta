@@ -6,7 +6,6 @@
 #include "assets/b2d.h"
 #include "core/log.h"
 #include "game/campaign.h"
-#include "game/nova_bomb.h"
 #include "game/units/platoon_presets.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
@@ -265,6 +264,7 @@ void MissionSystems::tick_input(const input::InputFrame& in, const FrameTime& t)
 }
 
 void MissionSystems::stage_c(const FrameTime& t) {
+    tech_.tick(rt_.units(), rt_.events(), t);
     if (weapons_) weapons_->tick(rt_.units(), rt_.events(), t, t.tick);
     if (specialists_) specialists_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
     if (airstrikes_) airstrikes_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
@@ -315,8 +315,9 @@ void MissionSystems::stage_e(const FrameTime& t) {
         drawer_->tick(rt_.units(), t, t.tick);
     }
     if (effects_ && projectiles_)
-        effects_->tick({&rt_.events(), &rt_.units(), projectiles_->visuals(), projectiles_->projectiles()},
-                       static_cast<float>(t.seconds), t.tick);
+        effects_->tick(
+            {&rt_.events(), &rt_.units(), projectiles_->visuals(), projectiles_->projectiles(), tech_.clouds()},
+            static_cast<float>(t.seconds), t.tick);
     if (mod_scripts_) mod_scripts_->after_tick(rt_.events(), t.tick);
 }
 
@@ -332,6 +333,7 @@ void MissionSystems::draw_world(render::SceneSink& sink, const world::CameraView
     if (projectiles_) projectiles_->draw(sink, view, t);
     if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
     if (mines_ && mine_drawer_) mine_drawer_->draw(*mines_, sink, view, t);
+    tech_.draw(sink, view);
     if (effects_) effects_->draw(sink, view, t);
 }
 
@@ -615,7 +617,7 @@ void MissionSystems::equip(units::Unit& u) {
         // (Typ 203) in der Ausrüstung: NumHarnessClips (vermutet, w6-waffen).
         const units::Soldier& s = *soldiers_[u.platoon_slot];
         const bool harness = std::find(s.equipment.begin(), s.equipment.end(), units::TypeId{203}) != s.equipment.end();
-        const std::array<units::TypeId, 2> carried = game::runtime_weapons(s);
+        const std::array<units::TypeId, 2> carried{s.equipment[units::kWeapon0], s.equipment[units::kWeapon1]};
         if (weapons_->equip(u, std::span<const units::TypeId>(carried), harness) > 0) return;
     }
     (void)weapons_->equip(u);
@@ -629,9 +631,13 @@ std::optional<game::CombatValues> MissionSystems::combat_values(const units::Uni
         return std::nullopt;
     const units::AttrRecord* rec = attr_->find(u.type);
     game::CombatValues v = rec ? game::combat_values_from_attr(*rec) : game::CombatValues{};
-    const units::SoldierStats s = units::effective_stats(*soldiers_[u.platoon_slot], *attr_);
-    v.accuracy = s[static_cast<size_t>(units::SoldierStat::Acc)];
-    v.sight_range = s[static_cast<size_t>(units::SoldierStat::Range)];
+    const units::Soldier& soldier = *soldiers_[u.platoon_slot];
+    const units::SoldierStats s = units::effective_stats(soldier, *attr_);
+    // Targeting systems and binoculars of the tech slots (ABWEICHUNG, game/tech.h).
+    const auto [acc, range] =
+        game::tech_bonus(soldier.equipment[units::kTech0], soldier.equipment[units::kTech1], *attr_);
+    v.accuracy = s[static_cast<size_t>(units::SoldierStat::Acc)] + acc;
+    v.sight_range = s[static_cast<size_t>(units::SoldierStat::Range)] + range;
     v.armor = s[static_cast<size_t>(units::SoldierStat::Arm)];
     return v;
 }

@@ -77,7 +77,7 @@ Belegt (Disassembly, Aufrufer geprüft) und vermutet getrennt.
 
 ## Pflichtausrüstung beim Einsatzstart (#3251)
 
-Das Original ergänzt beim Einsatzstart nichts: `entry_limits_ok_529300` hat nur den Aufrufer `entry_28_message_528870` (sperrt LaunchTeam im Platoon Setup), `autoselect_squad_521ae0` nur `entry_2b_message_520b60` (Knopf AutoSelect). `game::complete_mandatory` läuft darum nur, wenn etwas fehlt (Läufe ohne Menü), und benutzt die Pflichtschritte von AutoSelect: Stückzahl wird erfüllt, Spezialisten kommen aus dem Zug, Träger werden bei Bedarf vorher aufgefüllt. ABWEICHUNG: Eine Nova-Bombe aus dem Technikplatz steht in der Einheit in einem Waffenplatz (`game::runtime_weapons`), weil Laufzeiteinheiten keine Technikplätze haben.
+Das Original ergänzt beim Einsatzstart nichts: `entry_limits_ok_529300` hat nur den Aufrufer `entry_28_message_528870` (sperrt LaunchTeam im Platoon Setup), `autoselect_squad_521ae0` nur `entry_2b_message_520b60` (Knopf AutoSelect). `game::complete_mandatory` läuft darum nur, wenn etwas fehlt (Läufe ohne Menü), und benutzt die Pflichtschritte von AutoSelect: Stückzahl wird erfüllt, Spezialisten kommen aus dem Zug, Träger werden bei Bedarf vorher aufgefüllt. Technik steht in eigenen Plätzen der Einheit (`docs/engine/tech-items.md`).
 
 ## Gutschrift für die Nachbesprechung (#3251)
 
@@ -106,7 +106,7 @@ Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest
 
 C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skript, sobald der Engineer den Knoten betritt (`0x913`, dann `0x272`; `c2m2.cpp`, `c2m4.cpp`), nicht über den Befehl Repair.
 
-Nicht gebaut (Minen und Medevac haben eigene Abschnitte): das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
+Nicht gebaut (Minen und Medevac haben eigene Abschnitte): das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), Die Booster 208/209 wirken über die Technikknöpfe (`docs/engine/tech-items.md`).
 
 ## Sonderbefehle: Angebot und Auslöser (RST-3857)
 

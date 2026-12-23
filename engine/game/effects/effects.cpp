@@ -47,6 +47,8 @@ int cells(float start, float step, float size, float lim) {
     return std::max(1, 1 + static_cast<int>(std::floor((lim - start - size) / step + 1e-3f)));
 }
 
+constexpr float kGasSeconds = 1.5f;
+
 }  // namespace
 
 UvRect frame_uv(uint8_t def, int frame) {
@@ -149,6 +151,12 @@ bool EffectSystem::advance(Particle& p, float dt) {
     if (p.motion == Motion::Puff) return drift(p, dt);
     if (p.motion == Motion::Drop) return fall(p, dt);
     if (p.motion == Motion::Smoke) return billow(p, dt);
+    if (p.motion == Motion::Gas) {
+        p.position += p.velocity * dt;
+        const auto a = static_cast<uint32_t>(std::max(0.0f, 1.0f - p.age / kGasSeconds) * 140.0f);
+        p.colour = (p.colour & 0x00ffffffu) | (a << 24);
+        return p.age < kGasSeconds;
+    }
     return p.frame < static_cast<float>(kSpriteDefs[p.def].frames);
 }
 
@@ -168,12 +176,15 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
         in.events->read(cursor_, [&](const GameEvent& e) {
             if (e.kind == EventKind::UnitDamaged) on_damage(e, *in.units);
             if (e.kind == EventKind::UnitKilled) on_killed(e, *in.units);
+            if (e.kind == EventKind::NovaBomb && e.b != 0) nova_blast(e.pos);  // b = 1: detonated
         });
     }
     for (const ShotVisual& v : in.visuals)
         if (v.created_tick == tick) on_shot(v);
     rocket_smoke(in.projectiles);
     for (Emitter& e : emitters_) emit(e, dt);
+    if (tick % 3 == 0)
+        for (const vec3 g : in.gas_clouds) gas_puff(g);
 }
 
 ShakeAngles EffectSystem::shake_at(vec3 eye) const {

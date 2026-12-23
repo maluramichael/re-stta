@@ -155,8 +155,10 @@ Weapons | Grenades and area damage | game: Granate, game: Geschoss mit Umkreis
 Weapons | Capture gun and capture ship | game: Fang
 Weapons | Melee and plasma attacks of the bugs | game: Waffen Nahkampf, game: Plasma-Bug
 Weapons | Pop-up targets in training | game: Waffen Klappziel, game: Klappziel zählt
-Weapons | Nova bombs and demolition charges | -
-Weapons | Mines, sensors and other placed equipment | -
+Weapons | Nova bombs | game: Nova-Bombe, game: Tech nova bomb
+Weapons | Mines and other placed equipment | mines:, game: Tech nerve gas
+Weapons | Tech items: targeting system, binoculars, booster | game: Tech targeting, game: Tech field binoculars, game: Tech combat booster
+Weapons | Spy camera of the scout suit | -
 
 AI | Bugs pick targets, chase and attack | ai: Bug, ai: ohne Gegner, ai: Ziel verloren, ai: Zustand 2
 # The original gives a soldier no new target when hit (0x413930, message 0x219): a special weapon in hand is swapped

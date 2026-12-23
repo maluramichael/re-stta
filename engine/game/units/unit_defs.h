@@ -46,6 +46,7 @@ enum class OrderKind : uint8_t {
     Heal,      // target heilen (Sanitäter, game/specialists.h)
     Repair,    // Panzerung von target reparieren (Combat Engineer)
     LayMines,  // throw mines at point (Combat Engineer, game/mines.h)
+    UseTech,   // use the tech item of slot tech_slot at point or on target (game/tech.h)
 };
 
 // Befehle, bei denen die Einheit an target herangeht und es behandelt.
@@ -74,6 +75,8 @@ constexpr const char* order_kind_name(OrderKind k) {
             return "Repair";
         case OrderKind::LayMines:
             return "LayMines";
+        case OrderKind::UseTech:
+            return "UseTech";
     }
     return "?";
 }
@@ -85,7 +88,15 @@ struct UnitOrder {
     int formation = -1;       // 0..3 (V, C, X, Z; input::Action::Formation), -1 ohne
     vec3 facing;              // Blickrichtung am Ziel, Nullvektor = keine
     uint32_t serial = 0;      // fortlaufend je erteiltem Befehl (Systeme erkennen daran einen neuen Befehl)
+    int tech_slot = -1;       // UseTech: 0 or 1
 };
+
+// Tech item of a soldier (+0x90, +0x94; message 0x240), game/tech.h.
+struct TechSlot {
+    TypeId type = kNoType;
+    bool used = false;  // bits 0x80, 0x100 of the soldier's +0x44
+};
+inline constexpr int kTechSlots = 2;
 
 // Was die Logik zeigen will; das Zeichnen wählt dazu die Animation des Modells (game/units/unit_draw).
 enum class UnitAnim : uint8_t { Idle, Walk, Run, Fire, Hit, Die, Dead, Special, Treat };

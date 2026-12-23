@@ -3,6 +3,7 @@
 #include "ui/ingame/hud.h"
 
 #include "core/log.h"
+#include "game/tech.h"
 #include "ui/ingame/hud_detail.h"
 
 #include <utility>
@@ -100,8 +101,10 @@ void Hud::press(int id, HudContext& ctx) {
         cmd.kind = mission::CommandKind::Weapon;
         cmd.weapon = id - kWeaponButtonFirst;
         issue(cmd, ctx, "waffe " + std::to_string(cmd.weapon + 1));
+    } else if (id >= kTechButtonFirst && id < kTechButtonFirst + units::kTechSlots) {
+        press_tech(id - kTechButtonFirst, ctx);  // 0x4a73d0, buttons 0x2c and 0x2d
     } else {
-        // tech_* (0x246 Technik der Einheit wechseln), is (0x734): nicht umgesetzt.
+        // is (0x734): nicht umgesetzt.
         log::info("HUD: Knopf %s ohne Wirkung (nicht umgesetzt)", std::string(button_name(id)).c_str());
     }
 }
@@ -207,6 +210,50 @@ int Hud::special_button(SpecialCommand c) const {
     for (int k = 0; k < kSpecialButtonCount; ++k)
         if (special_slot_[static_cast<size_t>(k)] == static_cast<int>(c)) return kSpecialButtonFirst + k;
     return -1;
+}
+
+void Hud::press_tech(int slot, HudContext& ctx) {
+    const units::Unit* cur = ctx.units.find(current_);
+    if (!cur || !game::tech_ready(*cur, slot)) return;  // used, empty, or an item without a button function
+    if (game::is_booster(cur->tech[static_cast<size_t>(slot)].type)) {
+        mission::Command cmd;
+        cmd.kind = mission::CommandKind::Tech;
+        cmd.units = {current_};
+        cmd.weapon = slot;
+        issue(cmd, ctx, "technik " + std::to_string(slot + 1));
+        return;
+    }
+    const bool cancel = pending_ == PendingCommand::Tech && pending_tech_ == slot;  // pressed again
+    clear_pending();
+    if (cancel) return;
+    pending_ = PendingCommand::Tech;
+    pending_tech_ = slot;
+    log::info("HUD: Technik %d, Ziel per Klick", slot + 1);
+}
+
+bool Hud::give_tech_target(units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx) {
+    if (pending_ != PendingCommand::Tech) return false;
+    const units::Unit* cur = ctx.units.find(current_);
+    if (!cur || !game::tech_ready(*cur, pending_tech_)) {
+        clear_pending();
+        return false;
+    }
+    mission::Command cmd;
+    cmd.kind = mission::CommandKind::Tech;
+    cmd.units = {current_};
+    cmd.weapon = pending_tech_;
+    if (cur->tech[static_cast<size_t>(pending_tech_)].type == game::kNerveGasType) {
+        const units::Unit* hole = ctx.units.find(target);
+        if (!hole || !hole->alive() || hole->type != units::kBugholeType) return false;  // the gas pointer wants a hole
+        cmd.target = target;
+        cmd.point = hole->position;
+    } else {
+        if (!ground) return false;
+        cmd.point = *ground;
+    }
+    clear_pending();
+    issue(cmd, ctx, "technik " + std::to_string(cmd.weapon + 1) + " Ziel");
+    return true;
 }
 
 bool Hud::press_special_std(int bit, HudContext& ctx) {

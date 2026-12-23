@@ -1,11 +1,10 @@
-// Tests zur Pflichtausrüstung beim Einsatzstart (game::complete_mandatory, game::runtime_weapons) und gegen die
+// Tests zur Pflichtausrüstung beim Einsatzstart (game::complete_mandatory) und gegen die
 // interface.txt der Installation (mit RESTTA_DATA).
 #include "test.h"
 
 #include "core/files.h"
 #include "core/random.h"
 #include "game/campaign.h"
-#include "game/nova_bomb.h"
 #include "game/units/loadout.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
@@ -98,18 +97,6 @@ TEST("game: Pflicht beim Einsatzstart: reicht das Team nicht, wird vorher aufgef
     CHECK(s[37].has_value());
     CHECK(s[38].has_value());
     CHECK(!s[0].has_value());
-}
-
-TEST("game: Nova-Bombe aus dem Technikplatz steht in einem Waffenplatz der Einheit") {
-    u::Soldier s;
-    s.equipment = {10, u::kNoType, u::kNoType, u::kNoType};
-    CHECK_EQ(game::runtime_weapons(s)[1], u::kNoType);
-    s.equipment = {10, 11, u::kNoType, game::kNovaBombType};
-    CHECK_EQ(game::runtime_weapons(s)[0], 10);
-    CHECK_EQ(game::runtime_weapons(s)[1], game::kNovaBombType);
-    s.equipment = {u::kNoType, 11, game::kNovaBombType, u::kNoType};
-    CHECK_EQ(game::runtime_weapons(s)[0], game::kNovaBombType);
-    CHECK_EQ(game::runtime_weapons(s)[1], 11);
 }
 
 TEST("game: Pflicht beim Einsatzstart der Installation: danach fehlt in keinem Einsatz etwas") {

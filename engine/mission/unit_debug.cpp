@@ -59,6 +59,8 @@ std::string_view order_name(game::units::OrderKind kind) {
             return "reparieren";
         case game::units::OrderKind::LayMines:
             return "minen legen";
+        case game::units::OrderKind::UseTech:
+            return "technik";
     }
     return "?";
 }

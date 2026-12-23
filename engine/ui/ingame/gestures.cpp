@@ -199,6 +199,10 @@ void MissionGestures::left_click(int x, int y, bool add, HudContext& ctx) {
         special_click(t, ctx);
         return;
     }
+    if (pending == PendingCommand::Tech) {
+        if (hud_->give_tech_target(id, picker_.ground_at(x, y), ctx)) last_ = "linksklick (Technik)";
+        return;
+    }
     if (pending != PendingCommand::None) {
         if (const std::optional<mission::Command> cmd = pending_command(pending, t)) {
             hud_->clear_pending();

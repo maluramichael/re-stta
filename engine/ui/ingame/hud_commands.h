@@ -142,7 +142,7 @@ int level_from_behaviour(game::units::Behaviour b);
 std::string_view behaviour_name(int level);
 
 // Was ein Klick auf die Karte als nächstes tun soll (Zeigermodus des Originals, st_UserInput +0x50/+0x68).
-enum class PendingCommand : uint8_t { None, Move, Attack, Guard, Special };
+enum class PendingCommand : uint8_t { None, Move, Attack, Guard, Special, Tech };
 std::string_view pending_name(PendingCommand p);
 
 }  // namespace restta::ui::ingame

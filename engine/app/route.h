@@ -24,7 +24,7 @@
 //   mines X,Y  detonate  cloak                   Spezialaktionen: Taste des Sonderbefehls, dann Klick auf das Ziel
 //   snipe  look DX,DY|unit:NAME|X,Y,Z [TICKS]    sniper scope: open it, move the mouse in it (click shoots, right
 //                                                click leaves)
-//   nuke|novabomb 1|2 X,Y  transport X,Y  beacon X,Y  pickup X,Y  squad store|select N
+//   tech 1|2 [TARGET]  nuke 1|2 X,Y  transport X,Y  beacon X,Y  pickup X,Y  squad store|select N
 //   use unit:NAME|world:X,Y,Z  pick unit:NAME [unit:NAME ...]
 //                                                weitere Spielereingaben (app/route_special.h, docs/autopilot.md 14)
 //   wait N                                       N Bilder bzw. im Zeitraffer Ticks warten

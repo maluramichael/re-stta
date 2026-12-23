@@ -27,6 +27,7 @@ enum class CommandKind : uint8_t {
     Behaviour,  // Verhaltensmodus behaviour setzen (kein Auftrag)
     Weapon,     // Waffe in der Hand wechseln: Platz weapon (Nachricht 0x246, HUD weapon_1/2; kein Auftrag, seit der
                 // Integration von Welle 9)
+    Tech,       // tech item of slot weapon (0 or 1) at point or on target (game/tech.h); the first unit that has one
     Use,        // bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit #3251, UnitUsed an das Skript)
 };
 
@@ -64,6 +65,62 @@ inline int use_target(game::units::UnitList& units, game::units::UnitId target,
     return 1;
 }
 
+// Behaviour: no order, the mode of the unit changes.
+inline void set_behaviour(game::units::Unit& u, game::units::Behaviour behaviour, game::EventQueue* events) {
+    u.behaviour = behaviour;
+    if (events) events->push(game::EventKind::ModeChanged, u.id, game::units::kNoUnit, static_cast<int32_t>(behaviour));
+}
+
+// Weapon: only an occupied slot; order and target stay (game::WeaponSystem reads Unit::active_weapon).
+inline bool take_in_hand(game::units::Unit& u, int slot) {
+    if (slot < 0 || slot >= game::units::kWeaponSlots ||
+        u.weapons[static_cast<size_t>(slot)].type == game::units::kNoType)
+        return false;
+    u.active_weapon = slot;
+    return true;
+}
+
+// Tech: the item decides whether an order follows (game::TechSystem); a booster leaves the running one.
+inline bool send_tech(const game::units::Unit& u, const Command& cmd, uint32_t serial, game::EventQueue* events) {
+    if (cmd.weapon < 0 || cmd.weapon >= game::units::kTechSlots) return false;
+    const game::units::TechSlot& t = u.tech[static_cast<size_t>(cmd.weapon)];
+    if (t.type == game::units::kNoType || t.used) return false;
+    if (events) {
+        game::GameEvent e;
+        e.kind = game::EventKind::TechCommand;
+        e.unit = u.id;
+        e.other = cmd.target;
+        e.a = cmd.weapon;
+        e.b = static_cast<int32_t>(serial);
+        e.pos = cmd.point;
+        events->push(std::move(e));
+    }
+    return true;
+}
+
+// The order a command leaves in the unit; None for the commands that are no order.
+inline game::units::OrderKind order_kind_of(CommandKind kind) {
+    using game::units::OrderKind;
+    switch (kind) {
+        case CommandKind::Move:
+            return OrderKind::Move;
+        case CommandKind::Attack:
+            return OrderKind::Attack;
+        case CommandKind::Stop:
+            return OrderKind::Stop;
+        case CommandKind::Hold:
+            return OrderKind::Hold;
+        case CommandKind::Follow:
+            return OrderKind::Follow;
+        case CommandKind::Behaviour:
+        case CommandKind::Weapon:
+        case CommandKind::Use:
+        case CommandKind::Tech:
+            break;
+    }
+    return OrderKind::None;
+}
+
 // Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
 // oder vom Skript gelenkte Einheiten. serial zählt je Aufruf eins weiter (Wert im Auftrag). events: je Einheit
 // OrderIssued bzw. bei Behaviour ModeChanged (nullptr: keine). Rückgabe: Zahl der Einheiten, die den Befehl bekamen.
@@ -79,42 +136,20 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         if (!u || !u->alive()) continue;
         if (cmd.from_player && (u->side != Side::Human || u->has(UnitScripted))) continue;
         if (cmd.kind == CommandKind::Behaviour) {
-            u->behaviour = cmd.behaviour;
-            if (events) events->push(game::EventKind::ModeChanged, id, kNoUnit, static_cast<int32_t>(cmd.behaviour));
+            set_behaviour(*u, cmd.behaviour, events);
             ++n;
             continue;
         }
         if (cmd.kind == CommandKind::Weapon) {
-            // Nur ein belegter Platz; Auftrag und Ziel bleiben (game::WeaponSystem liest Unit::active_weapon).
-            if (cmd.weapon < 0 || cmd.weapon >= kWeaponSlots ||
-                u->weapons[static_cast<size_t>(cmd.weapon)].type == kNoType)
-                continue;
-            u->active_weapon = cmd.weapon;
-            ++n;
+            if (take_in_hand(*u, cmd.weapon)) ++n;
+            continue;
+        }
+        if (cmd.kind == CommandKind::Tech) {
+            if (send_tech(*u, cmd, serial, events)) return 1;  // one item for one click
             continue;
         }
         UnitOrder o;
-        switch (cmd.kind) {
-            case CommandKind::Move:
-                o.kind = OrderKind::Move;
-                break;
-            case CommandKind::Attack:
-                o.kind = OrderKind::Attack;
-                break;
-            case CommandKind::Stop:
-                o.kind = OrderKind::Stop;
-                break;
-            case CommandKind::Hold:
-                o.kind = OrderKind::Hold;
-                break;
-            case CommandKind::Follow:
-                o.kind = OrderKind::Follow;
-                break;
-            case CommandKind::Behaviour:
-            case CommandKind::Weapon:
-            case CommandKind::Use:
-                break;
-        }
+        o.kind = order_kind_of(cmd.kind);
         o.point = cmd.point;
         o.target = cmd.target;
         o.formation = cmd.formation;

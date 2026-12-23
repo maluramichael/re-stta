@@ -12,32 +12,22 @@
 // Mit den Werten der Installation (st_db_attr.txt Zeile 196: HP 0, ARM 0, RANGE 150) rechnet fn_4a5280 damit keinen
 // Schaden; das System reicht die Treffer trotzdem an den Schadensweg weiter (set_damage), damit andere Werte wirken.
 //
-// Benutzen: 0x23b kommt aus dem Angriffsbefehl des Spielers mit der Bombe in der Hand (Waffe wählen, "attack", Ziel
-// oder Boden); die Lage des Ziels spielt keine Rolle, die Bombe bleibt beim Träger.
+// Benutzen: 0x23b vom Soldaten, sobald er auf 2 m am angeklickten Punkt ist (game/tech.h); die Bombe liegt dann an
+// seiner Lage.
 //
 // Abbildung auf die Engine: gelegt = NovaBomb mit b = 0, gezündet = b = 1 (a = Typ, unit = Träger, pos = Lage). Das
-// System liest den Auftrag der Einheiten (OrderKind::Attack mit der Bombe in der Hand: eine Bombe, dann ist der Auftrag
-// erledigt) und aus der Warteschlange die Marken
+// System liest aus der Warteschlange die Marke
 //   kSignalNovaBombHold        a = 1: die Bomben dieses Einsatzes zünden nicht (C3M7, "die Mission antwortet 1")
-//   kSignalNovaBombStock       unit hat a Bomben (C3M7, solange die Engine die Pflichtzahl nicht ausrüstet)
-// Es liest bewusst kein WeaponFired: Die Waffen kennen den Typ 0xc4 nicht und schießen mit ihm wie mit einem Gewehr von
-// selbst auf jeden Gegner in 150 m (HP 0, ohne Schaden), und auf den Boden schießen sie gar nicht. Darum in Phase C vor
-// den Waffen aufrufen.
-//
-// ABWEICHUNG: Vorrat. Im Original ist jede Bombe ein eigener Gegenstand. Die Engine kennt nur Waffenplätze (13.23): Ein
-// Platz mit Vorrat (WeaponState::ammo >= 0) zählt die Bomben selbst, ein Platz ohne Vorrat (-1) ist ein Gegenstand,
-// also eine Bombe. Das Modell und das Hindernis im Wegnetz (net_object_add_489930, 4 m) sind nicht nachgebildet.
+// ABWEICHUNG: das Hindernis im Wegnetz (net_object_add_489930, 4 m) ist nicht nachgebildet.
 #pragma once
 
 #include "core/debug_commands.h"
 #include "core/math.h"
 #include "game/events.h"
-#include "game/units/soldier.h"
 #include "game/units/unit.h"
 
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,48 +45,29 @@ inline constexpr float kNovaBombHeight = 2.0f;  // 0x55c358
 inline constexpr int kNovaBombSound = 0x2b6;
 
 inline constexpr std::string_view kSignalNovaBombHold = "nova_bomb_hold";
-inline constexpr std::string_view kSignalNovaBombStock = "nova_bomb_stock";
 
-// Unbenutzte Bomben einer Einheit nach ihren Waffenplätzen (count_type_c4_to_2a8_4e6910 zählt Gegenstände): Vorrat des
-// Platzes, ohne Vorrat eine.
+// Unbenutzte Bomben einer Einheit in ihren Technikplätzen (count_type_c4_to_2a8_4e6910 zählt Gegenstände).
 inline int nova_bombs_carried(const units::Unit& u) {
     int n = 0;
-    for (const units::WeaponState& w : u.weapons)
-        if (w.type == kNovaBombType) n += w.ammo < 0 ? 1 : w.ammo;
+    for (const units::TechSlot& t : u.tech)
+        if (t.type == kNovaBombType && !t.used) ++n;
     return n;
 }
 
-// Hält die Einheit die Bombe in der Hand (Unit::active_weapon, Waffenwahl des Spielers)?
-inline bool nova_bomb_in_hand(const units::Unit& u) {
-    return u.active_weapon >= 0 && u.active_weapon < units::kWeaponSlots &&
-           u.weapons[static_cast<size_t>(u.active_weapon)].type == kNovaBombType;
-}
-
-// Waffenplätze der Laufzeiteinheit eines Soldaten: Plätze 0 und 1 seiner Ausrüstung. Die Einheit hat keine
-// Technikplätze, darum kommt eine Nova-Bombe aus Platz 2 oder 3 in einen Waffenplatz, den leeren ersten, sonst den
-// zweiten (ABWEICHUNG: im Original bleiben beide Waffen). Zwei Bomben eines Soldaten werden ein Platz; die fehlenden
-// ergänzt C3M7 beim Create.
-inline std::array<units::TypeId, 2> runtime_weapons(const units::Soldier& s) {
-    std::array<units::TypeId, 2> w{s.equipment[0], s.equipment[1]};
-    if (s.equipment[2] == kNovaBombType || s.equipment[3] == kNovaBombType)
-        w[w[0] == units::kNoType ? 0 : 1] = kNovaBombType;
-    return w;
-}
-
-// Ein Treffer der Explosion, Argumente für fn_4a5280.
-struct NovaBombHit {
+// Ein Treffer im Umkreis (Explosion der Bombe, Wolke des Nervengases), Argumente für fn_4a5280.
+struct AreaHit {
     units::UnitId target = units::kNoUnit;
-    units::UnitId owner = units::kNoUnit;  // Träger beim Legen
-    vec3 center;                           // Lage der Bombe
-    float distance = 0.0f;                 // Lage des Ziels plus 2 m zur Bombe
+    units::UnitId owner = units::kNoUnit;  // wer den Gegenstand benutzt hat
+    units::TypeId source = kNovaBombType;
+    vec3 center;            // Lage der Bombe bzw. Wolke
+    float distance = 0.0f;  // Bombe: Lage des Ziels plus 2 m zur Bombe
     vec3 direction{0.0f, 0.0f, 1.0f};
 };
 
 class NovaBombSystem {
 public:
     // Schaden eines Treffers (in der Engine ProjectileSystem::apply_damage mit der Quelle kNovaBombType).
-    using Damage =
-        std::function<void(units::UnitList& units, EventQueue& events, const NovaBombHit& hit, uint64_t tick)>;
+    using Damage = std::function<void(units::UnitList& units, EventQueue& events, const AreaHit& hit, uint64_t tick)>;
     using Sound = std::function<void(int effect, vec3 position)>;
 
     struct Pending {
@@ -120,28 +91,25 @@ public:
     // unbenutzter Bombe.
     bool lay(units::UnitList& units, EventQueue& events, units::UnitId unit, uint64_t tick);
 
-    // Je Tick (Phase C, vor den Waffen): Marken lesen, Angriffsbefehle mit der Bombe in der Hand ausführen, fällige
-    // Bomben zünden.
+    // Je Tick (Phase C, nach TechSystem): Marken lesen, fällige Bomben zünden.
     void tick(units::UnitList& units, EventQueue& events, uint64_t tick);
 
     bool held() const { return held_; }
     int laid() const { return laid_; }
     int detonated() const { return detonated_; }
     const std::vector<Pending>& pending() const { return pending_; }
+    const std::vector<vec3>& lying() const { return lying_; }  // held bombs (C3M7): stay where they were laid
 
     std::vector<std::string> debug_lines() const;
     void register_debug(debug::Registry& registry);
 
 private:
-    // Eine Bombe aus dem Vorrat des Trägers nehmen: false, wenn keine mehr da ist.
-    bool take(units::Unit& u);
-    void use_ordered(units::UnitList& units, EventQueue& events, uint64_t tick);
     void detonate(units::UnitList& units, EventQueue& events, const Pending& bomb, uint64_t tick);
 
     Damage damage_;
     Sound sound_;
     std::vector<Pending> pending_;
-    std::map<units::UnitId, int> left_;  // Vorrat der Träger, deren Plätze ihn nicht zählen
+    std::vector<vec3> lying_;
     uint64_t cursor_ = 0;
     bool held_ = false;
     int laid_ = 0;
