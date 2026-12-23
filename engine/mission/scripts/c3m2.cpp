@@ -11,14 +11,6 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
-
 // Teleporter, die beim Betreten ihres Knotens aufleuchten, mit der Farbe (0x913, marker_spawn_color_4d73c0).
 constexpr struct {
     int number;
@@ -42,7 +34,7 @@ void C3m2Script::on_create(ScriptHost& host) {
         if (u.side == Side::Computer && static_cast<int>(u.type) == c3m2_values().brain_type && n < brains_.size())
             brains_[n++] = u.id;
     });
-    signal(host, kSignalC3m2Gate, {0});
+    signal(host, kSignalC3m2Gate, {.a = 0});
     spawn_interval_ = next_interval(host);
 }
 
@@ -99,15 +91,15 @@ void C3m2Script::on_temple(ScriptHost& host, int island) {
     const C3m2Island& t = c3m2_islands()[static_cast<size_t>(island)];
     const C3m2Values& v = c3m2_values();
     const uint32_t all = kC3m2BitTemple1 | (kC3m2BitTemple1 << 1) | (kC3m2BitTemple1 << 2);
-    if ((bits_ & all) == all) signal(host, kSignalC3m2Gate, {1});
+    if ((bits_ & all) == all) signal(host, kSignalC3m2Gate, {.a = 1});
     const std::optional<vec3> at = host.node_position(t.temple);
     host.play_effect(t.gong_effect, at);
     host.play_effect(v.gong_common_effect, at);
-    for (const vec3& flame : t.flames) signal(host, kSignalC3m2Flames, {island, 0, kNoUnit, flame});
+    for (const vec3& flame : t.flames) signal(host, kSignalC3m2Flames, {.a = island, .b = 0, .pos = flame});
     state_ = 3 + island;  // ohne c3m2_change_state_4d6d30, also ohne Logzeile
     // Der Teleporter der Insel (TP2, TP5, TP8) leuchtet einmal auf.
     on_teleporter(host, 2 + 3 * island, 0);
-    gong_time_ = 0.0f;
+    gong_time_ = 0.0;
 }
 
 void C3m2Script::on_teleporter(ScriptHost& host, int number, int colour) {
@@ -116,7 +108,7 @@ void C3m2Script::on_teleporter(ScriptHost& host, int number, int colour) {
     seen = true;
     const vec3 at = host.node_position(teleporter_note(number)).value_or(vec3{});
     host.play_effect(c3m2_values().teleport_effect, at);
-    signal(host, kSignalC3m2Teleport, {number, colour, kNoUnit, at});
+    signal(host, kSignalC3m2Teleport, {.a = number, .b = colour, .pos = at});
 }
 
 // 0x91c: Bug in der Nähe eines Tempels getötet -> zweimal in die Nachschubliste, seine Insel liefert.
@@ -133,7 +125,7 @@ void C3m2Script::on_bug_killed(ScriptHost& host, UnitId unit, int type) {
         if (static_cast<int>(queue_.size()) < v.queue_limit) {
             reinforcing_ = true;
             queue_.push_back(type);
-            spawn_time_ = 0.0f;
+            spawn_time_ = 0.0;
             queue_.push_back(type);
         }
     }
@@ -142,8 +134,8 @@ void C3m2Script::on_bug_killed(ScriptHost& host, UnitId unit, int type) {
 // Nachricht 8: Zeiten, Nachschub, Gong, Zustände.
 void C3m2Script::on_frame(ScriptHost& host, double seconds) {
     const C3m2Values& v = c3m2_values();
-    gong_time_ += static_cast<float>(seconds);
-    spawn_time_ += static_cast<float>(seconds);
+    gong_time_ = float32(gong_time_ + float32(seconds));
+    spawn_time_ = float32(spawn_time_ + float32(seconds));
     if (reinforcing_ && spawn_interval_ < spawn_time_) reinforce(host);
     if (state_ >= 3 && state_ <= 5 && v.gong_seconds < gong_time_) {
         const int gong = state_;
@@ -166,7 +158,7 @@ float C3m2Script::next_interval(ScriptHost& host) {
 }
 
 void C3m2Script::reinforce(ScriptHost& host) {
-    spawn_time_ = 0.0f;
+    spawn_time_ = 0.0;
     spawn_interval_ = next_interval(host);
     if (queue_.empty()) {
         reinforcing_ = false;

@@ -62,11 +62,11 @@ struct C2m3Values {
     vec3 bishop_inside;                  // 0x921 Tor B offen in Zustand 8
     std::array<vec3, 2> power_sounds;    // Orte der Töne 0xd2/0xd3 und 0xd4/0xd5
     std::array<vec3, 2> nuke;            // 0x5705a0, 0x5705ac (Radius 150)
-    float power_seconds{};               // 4 (Zustand 5: Töne)
-    float power_done_seconds{};          // 9
-    float countdown{};                   // 120 (0x42f00000), beide Uhren
+    double power_seconds{};              // 4 (Zustand 5: Töne)
+    double power_done_seconds{};         // 9
+    double countdown{};                  // 120 (0x42f00000), beide Uhren
     float warning{};                     // 10: Dialog 10
-    float nuke_seconds{};                // 20 (0x41a00000)
+    double nuke_seconds{};               // 20 (0x41a00000)
     int objective_ss2{};                 // 0x2e9
     int objective_ss3{};                 // 0x2ea
     int objective_ss4{};                 // 0x2eb
@@ -121,15 +121,23 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void door_command(ScriptHost& host, int door, bool open);
-    void door_done(ScriptHost& host, int door, bool open);  // 0x921
+    // Knoten (0x913) by group; false when the note is not one of the group.
+    bool approach_node(ScriptHost& host, std::string_view note);                              // SS1b, SS1c, SS2, SS3
+    bool power_node(ScriptHost& host, const game::units::Unit& unit, std::string_view note);  // SS4, D, SS4B, SS5, SS6
+    void bishop_node(ScriptHost& host, game::units::Unit& unit, std::string_view note);       // SS7, SS7B, SS7A, SS7C
+
+    void door_command(ScriptHost& host, int i, DoorMove direction);
+    void door_done(ScriptHost& host, int i, bool open);  // 0x921
     enum class DoorLink { Free, Blocked };
     static void set_door_link(ScriptHost& host, int i, DoorLink link);  // Kante des Tors (0x23d)
-    static void icon(ScriptHost& host, int slot, bool on, std::string_view note = {}, float lift = 0.0f);
-    void busy(ScriptHost& host, game::units::UnitId unit, bool on);
+    // Icon at the node note, lift metres higher; hide_icon removes it.
+    static void show_icon(ScriptHost& host, int slot, std::string_view note, float lift = 0.0f);
+    static void hide_icon(ScriptHost& host, int slot);
+    void take_over(ScriptHost& host, game::units::UnitId unit);  // the script controls the unit
+    static void hand_back(ScriptHost& host, game::units::UnitId unit);
 
     int state_ = 0;            // +0x138
-    float timer_ = 0.0f;       // +0x18
+    double timer_ = 0.0;       // +0x18 (float in the original)
     float nuke_left_ = 20.0f;  // +0x328
     bool nuke_ = false;        // +0x364
     int nuke_step_ = 0;

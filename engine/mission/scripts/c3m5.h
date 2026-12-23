@@ -45,26 +45,26 @@ inline constexpr int kC3m5SequenceCount = 3;
 std::span<const ChapterSequence> c3m5_sequences();
 
 struct C3m5Values {
-    vec3 cheng_at;             // 0x579310
-    vec3 cheng_facing;         // 0x579320
-    float perceive_seconds{};  // 0x55c8e0 75
-    float ss3_seconds{};       // 0x55c51c 120
-    float ss4_seconds{};       // 0x55c550 60
-    float nova_seconds{};      // 0x55c310 20
-    float attack_seconds{};    // 0x55c8dc 3.25
-    float lair_distance{};     // 0x55c8e4 25600 (Abstand² Cheng zum Consort)
-    int cheng_type{};          // 0x84
-    int consort_type{};        // 0x12
-    int plasma_type{};         // 0x15
-    int royal_type{};          // 0x17 Königswache
-    int objective_base{};      // 0x360
-    int lair_line{};           // 0x363
-    int cheng_dead_line{};     // 0x367
-    int consort_dead_line{};   // 0x368
-    int level_music{};         // Leveltabelle Eintrag 21 +0x74
-    int victory_music{};       // 8
-    int nova_sound{};          // 0x2b5
-    int beacon_sound{};        // 799
+    vec3 cheng_at;              // 0x579310
+    vec3 cheng_facing;          // 0x579320
+    double perceive_seconds{};  // 0x55c8e0 75
+    double ss3_seconds{};       // 0x55c51c 120
+    double ss4_seconds{};       // 0x55c550 60
+    double nova_seconds{};      // 0x55c310 20
+    double attack_seconds{};    // 0x55c8dc 3.25
+    float lair_distance{};      // 0x55c8e4 25600 (Abstand² Cheng zum Consort)
+    int cheng_type{};           // 0x84
+    int consort_type{};         // 0x12
+    int plasma_type{};          // 0x15
+    int royal_type{};           // 0x17 Königswache
+    int objective_base{};       // 0x360
+    int lair_line{};            // 0x363
+    int cheng_dead_line{};      // 0x367
+    int consort_dead_line{};    // 0x368
+    int level_music{};          // Leveltabelle Eintrag 21 +0x74
+    int victory_music{};        // 8
+    int nova_sound{};           // 0x2b5
+    int beacon_sound{};         // 799
 };
 const C3m5Values& c3m5_values();
 
@@ -136,8 +136,15 @@ private:
     void on_frame(ScriptHost& host, double seconds) override;
     std::string state_lines() const override;
 
+    // Whether an event restarts the phase timer since_ (+0x48).
+    enum class SinceTimer : uint8_t { Keep, Reset };
+
     void update(ScriptHost& host);
+    void update_stampede(ScriptHost& host);
+    void update_consort(ScriptHost& host);
     void event(ScriptHost& host, uint32_t bit);
+    SinceTimer stampede_event(ScriptHost& host, uint32_t bit);
+    SinceTimer retrieval_event(ScriptHost& host, uint32_t bit);
     void talk(ScriptHost& host, uint32_t bit, int dialogue, const char* line);
     bool perceives(ScriptHost& host) const;
     void fail(ScriptHost& host, int line);
@@ -145,7 +152,7 @@ private:
     int phase_ = 0;                                       // +0x54
     uint32_t events_ = 0;                                 // +0x00
     float since_ = 0.0f;                                  // +0x48
-    float talk_time_ = 0.0f;                              // +0x64
+    double talk_time_ = 0.0;                              // +0x64
     game::units::UnitId cheng_ = game::units::kNoUnit;    // +0x6c
     game::units::UnitId consort_ = game::units::kNoUnit;  // +0x70
     game::units::UnitId lair_ = game::units::kNoUnit;     // +0x74

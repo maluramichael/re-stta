@@ -125,7 +125,7 @@ public:
     struct Farm {
         uint32_t flags = 0;
         int state = 1;
-        float timer = 0.0f;
+        double timer = 0.0;
         std::array<game::units::UnitId, kSettlers> settlers{};  // kNoUnit: tot oder nie angelegt
         int count = 0;                                          // lebende Siedler (+0x34)
         int inside = 0;                                         // im Haus (+0x38)
@@ -160,25 +160,63 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void begin(ScriptHost& host);                             // c2m4_begin_mission_4c6bd0
-    void update(ScriptHost& host, float seconds);             // c2m4_update_4c6760
-    void say(ScriptHost& host, int number);                   // sample_stop_send_1713_4c7800
-    static void show(ScriptHost& host, int n);                // Zieltext 0x2fa + n
-    void show_farms(ScriptHost& host) const;                  // Zieltext 0x300 mit der Zahl der offenen Baken
-    static void wave(ScriptHost& host, int id);               // handles_notify_5b8374_4f1880
-    void bring_crew(ScriptHost& host);                        // 0x92c im Zustand 2
-    void wake_munroe(ScriptHost& host);                       // 0x927
-    void init_farm(ScriptHost& host, int i, bool retrieval);  // fn_4c7e50
-    void create_settlers(ScriptHost& host, int i);            // c2m4_farm_create_settlers_4c8a80
+    // Settlers, Munroe and the camera men before they appear (0x225, 0x226, 0x228).
+    static constexpr uint32_t kWaiting =
+        game::units::UnitNoSelect | game::units::UnitScripted | game::units::UnitHidden | game::units::UnitInvulnerable;
+    static constexpr uint32_t kBusy = game::units::UnitNoSelect | game::units::UnitScripted;
+
+    // A farm starts with new settlers or for the retrieval of those still alive.
+    enum class FarmInit : uint8_t { Arrival, Retrieval };
+    // Where release() sends a settler: to, after placing him at *from (nullptr: he stays where he is).
+    struct Walk {
+        vec3 to;
+        const vec3* from = nullptr;
+    };
+
+    void begin(ScriptHost& host);                               // c2m4_begin_mission_4c6bd0
+    void update(ScriptHost& host, double seconds);              // c2m4_update_4c6760
+    void once(ScriptHost& host, uint32_t b, const char* line);  // set the bit, log, timer to 0
+    void update_landing(ScriptHost& host);                      // state 1
+    void update_crew(ScriptHost& host);                         // state 2
+    void update_repair(ScriptHost& host);                       // state 3
+    void update_comms(ScriptHost& host);                        // state 4
+    void update_first_farm(ScriptHost& host);                   // state 5
+    void update_wave3(ScriptHost& host);                        // state 6
+    void update_retrieval(ScriptHost& host, double seconds);    // states 7 and 9
+    void start_farm_retrieval(ScriptHost& host);
+    void munroe_complaint(ScriptHost& host, double seconds);
+    void say(ScriptHost& host, int number);      // sample_stop_send_1713_4c7800
+    static void show(ScriptHost& host, int n);   // Zieltext 0x2fa + n
+    void show_farms(ScriptHost& host) const;     // Zieltext 0x300 mit der Zahl der offenen Baken
+    static void wave(ScriptHost& host, int id);  // handles_notify_5b8374_4f1880
+    void bring_crew(ScriptHost& host);           // 0x92c im Zustand 2
+    void wake_munroe(ScriptHost& host);          // 0x927
+    void enter_comms(ScriptHost& host);          // end of dialogue SS5
+    void greet_settlers(ScriptHost& host);       // end of dialogue SS8
+    void clear_for_retrieval(ScriptHost& host);  // end of dialogue SS9
+    void hole_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit);  // 0x918
+    void cameraman_killed(ScriptHost& host);
+    bool settler_killed(ScriptHost& host, game::units::UnitId id);  // false: no settler
+    void engineer_killed(ScriptHost& host, const game::units::Unit& unit);
+    void init_farm(ScriptHost& host, int i, FarmInit init);  // fn_4c7e50
+    void create_settlers(ScriptHost& host, int i);           // c2m4_farm_create_settlers_4c8a80
     void farm_event(ScriptHost& host, int i, uint32_t event);
-    void farm_update(ScriptHost& host, int i, float seconds);
+    void farm_frame(ScriptHost& host, int i, float dt);  // beacon, farm, dome of one farm on every frame
+    void check_beacon(ScriptHost& host, int i);          // a soldier of the strike team at HPadNe
+    void dome_timers(ScriptHost& host, int i, float dt);
+    void farm_update(ScriptHost& host, int i, double seconds);  // c2m4_farm_update_4c7f90
+    void farm_reception(ScriptHost& host, int i);               // farm state 0: Munroe receives the settlers
+    void farm_ship(ScriptHost& host, int i);                    // farm states 1 and 2: ship and door
+    void farm_unload(ScriptHost& host, int i);                  // farm state 1: settlers into the house
+    void farm_pickup(ScriptHost& host, int i);                  // farm state 2: settlers to the pad
+    void farm_settled(ScriptHost& host, int i);                 // farm states 0 and 1: takeoff, dome
     void farm_arrivals(ScriptHost& host, int i);
     // c2m4_farm_release_settler_4c8ca0: Ziel Haus, Landeplatz bzw. Munroe, from = Platz vorher (leer: bleibt).
-    void release(ScriptHost& host, Farm& f, vec3 to, const vec3* from, int& counter);
+    void release(ScriptHost& host, Farm& f, Walk walk, int& counter);
 
     uint32_t bits_ = 0;                                    // +0x00
     int state_ = 0;                                        // +0xd0
-    float timer_ = 0.0f;                                   // +0xc4
+    double timer_ = 0.0;                                   // +0xc4
     float quiet_ = 0.0f;                                   // +0x10c
     float complaint_ = 0.0f;                               // +0xc8
     int complaints_ = 0;                                   // +0x610

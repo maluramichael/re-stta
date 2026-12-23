@@ -12,13 +12,6 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
 bool zombie(const Unit& u) {
     const C3m1Values& v = c3m1_values();
     return static_cast<int>(u.type) >= v.zombie_first && static_cast<int>(u.type) <= v.zombie_last;
@@ -36,8 +29,8 @@ bool terran(const Unit& u) {
 void C3m1Script::on_create(ScriptHost& host) {
     const C3m1Values& v = c3m1_values();
     game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
-    block_node(host, kC3m1NodeHill, true);
-    signal(host, kSignalC3m1Object, {0, 1, kNoUnit, v.gate_point});
+    set_node_links(host, kC3m1NodeHill, Links::Blocked);
+    signal(host, kSignalC3m1Object, {.a = 0, .b = 1, .pos = v.gate_point});
     // Zombies sind bis zum Wecken nicht im Objektraster (Flag 0x400000 kommt erst mit 0x4d4c90): kein Ziel, tun nichts.
     // ABWEICHUNG: in der Engine als schlafend und unverwundbar (vermutet gleiche Wirkung).
     host.units().for_each([](Unit& u) {
@@ -45,9 +38,9 @@ void C3m1Script::on_create(ScriptHost& host) {
     });
     zone(host, RetrievalAction::Create, kC3m1NodeRZone, kRetrievalZoneCall | kRetrievalZoneWalkIn);
     if (const auto p = host.node_position(kC3m1NodeBlast))
-        signal(host, kSignalC3m1Marker, {kC3m1MarkerBlast, 1, kNoUnit, *p});
+        signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerBlast, .b = 1, .pos = *p});
     if (const auto p = host.node_position(kC3m1NodeSergeant))
-        signal(host, kSignalC3m1Marker, {kC3m1MarkerSergeant, 1, kNoUnit, *p});
+        signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerSergeant, .b = 1, .pos = *p});
     state_bits_ = 2;
     state_ = next_state_ = 1;  // 0x93a
     run_states(host);
@@ -95,7 +88,10 @@ void C3m1Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* u) 
         const int32_t index = static_cast<int32_t>(tags_.size());
         tags_.push_back({u->position, false});
         signal(host, kSignalC3m1Marker,
-               {kC3m1MarkerTag + index, 1, e.unit, {u->position.x, u->position.y, u->position.z + v.tag_icon_height}});
+               {.a = kC3m1MarkerTag + index,
+                .b = 1,
+                .unit = e.unit,
+                .pos = {u->position.x, u->position.y, u->position.z + v.tag_icon_height}});
     }
     if (sergeant_ != kNoUnit && e.unit == sergeant_) {
         state_bits_ |= kC3m1SergeantDead;
@@ -115,7 +111,7 @@ void C3m1Script::on_blast(ScriptHost& host, vec3 where) {
         return;
     }
     if (!(bits_ & kC3m1BitIntroDone)) return;
-    signal(host, kSignalC3m1Marker, {kC3m1MarkerBlast, 0});
+    signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerBlast, .b = 0});
     host.show_objective(v.objective_base + 1 + 4);  // locale_get_string_offset(0x32f, 4)
     bits_ |= kC3m1BitBlown;
 }
@@ -133,7 +129,7 @@ void C3m1Script::on_peatree_end(ScriptHost& host) {
     host.units().for_each([&](Unit& u) {
         if (!zombie(u) || !u.alive()) return;
         u.flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitInvulnerable);
-        signal(host, kSignalC3m1ZombieActive, {0, 0, u.id});
+        signal(host, kSignalC3m1ZombieActive, {.a = 0, .b = 0, .unit = u.id});
         host.log("C3M1: Activating Zombies");  // 0x575d2c
         ++zombies_open_;
     });
@@ -176,7 +172,7 @@ void C3m1Script::on_frame(ScriptHost& host, double seconds) {
         fail_left_ -= seconds;
         if (fail_left_ <= 1e-9) finish_once(host, MissionOutcome::Lost, "Mission failed");
     }
-    flash_time_ += static_cast<float>(seconds);
+    flash_time_ = float32(flash_time_ + float32(seconds));
     run_states(host);
     count_team(host);
     if (bits_ & kC3m1BitSergeantNode) collect_tags(host);
@@ -194,6 +190,12 @@ void C3m1Script::run_states(ScriptHost& host) {
 
 bool C3m1Script::step(ScriptHost& host) {
     if (state_bits_ & kC3m1Waiting) return false;
+    if (state_ <= 4) return step_opening(host);
+    if (state_ <= 8) return step_sergeant(host);
+    return step_closing(host);
+}
+
+bool C3m1Script::step_opening(ScriptHost& host) {
     switch (state_) {
         case 1:
             start(host, kC3m1SeqIntro);
@@ -202,7 +204,7 @@ bool C3m1Script::step(ScriptHost& host) {
         case 2:
             if (!(bits_ & kC3m1BitIntroDone)) return false;
             if (const auto p = host.node_position(kC3m1NodeBlast))
-                signal(host, kSignalC3m1Marker, {kC3m1MarkerBlast, 2, kNoUnit, *p});
+                signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerBlast, .b = 2, .pos = *p});
             enter(host, 3);
             return true;
         case 3:
@@ -214,16 +216,23 @@ bool C3m1Script::step(ScriptHost& host) {
             if (!(bits_ & kC3m1BitBughole)) return false;
             enter(host, 5);
             return true;
+        default:
+            return false;
+    }
+}
+
+bool C3m1Script::step_sergeant(ScriptHost& host) {
+    switch (state_) {
         case 5:
             host.show_objective(c3m1_values().objective_base + 1 + 5);
             play(host, 0);
             if (const auto p = host.node_position(kC3m1NodeSergeant))
-                signal(host, kSignalC3m1Marker, {kC3m1MarkerSergeant, 2, kNoUnit, *p});
+                signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerSergeant, .b = 2, .pos = *p});
             enter(host, 6);
             return true;
         case 6:
             if (!(bits_ & kC3m1BitSergeantNode)) return false;
-            signal(host, kSignalC3m1Marker, {kC3m1MarkerSergeant, 0});
+            signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerSergeant, .b = 0});
             start(host, kC3m1SeqPeatree, trigger_);
             enter(host, 7);
             return true;
@@ -234,9 +243,16 @@ bool C3m1Script::step(ScriptHost& host) {
         case 8:
             enter(host, 9);
             return true;
+        default:
+            return false;
+    }
+}
+
+bool C3m1Script::step_closing(ScriptHost& host) {
+    switch (state_) {
         case 9:
             if (flash_time_ > flash_interval_) {
-                flash_time_ = 0.0f;
+                flash_time_ = 0.0;
                 toggle_flash(host);
             }
             if (!(bits_ & kC3m1BitTagsDone)) return false;
@@ -292,7 +308,7 @@ void C3m1Script::collect_tags(ScriptHost& host) {
             Tag& t = tags_[i];
             if (t.collected || !(distance(t.pos, u.position) < v.tag_radius)) continue;
             t.collected = true;
-            signal(host, kSignalC3m1Marker, {kC3m1MarkerTag + static_cast<int32_t>(i), 0});
+            signal(host, kSignalC3m1Marker, {.a = kC3m1MarkerTag + static_cast<int32_t>(i), .b = 0});
             --zombies_open_;
             objective_count(host, v.tags_before_line, zombies_open_, v.tags_after_line);  // "%s (%d %s)" 0x56e440
             if (zombies_open_ < 1) bits_ |= kC3m1BitTagsDone;
@@ -302,7 +318,7 @@ void C3m1Script::collect_tags(ScriptHost& host) {
 
 void C3m1Script::toggle_flash(ScriptHost& host) {
     flash_on_ = !flash_on_;
-    signal(host, kSignalC3m1Flash, {flash_on_ ? 1 : 0});
+    signal(host, kSignalC3m1Flash, {.a = flash_on_ ? 1 : 0});
     if (flash_on_) {
         host.units().for_each([&](const Unit& u) {
             if (zombie(u) && u.alive()) host.log("C3M1: Flashing Zombies on Tact Map");  // 0x575d48
@@ -316,10 +332,10 @@ void C3m1Script::blow_up(ScriptHost& host) {
     const C3m1Values& v = c3m1_values();
     const vec3 blast = host.node_position(kC3m1NodeBlast).value_or(vec3{});
     host.play_effect(v.blast_effect, blast);
-    signal(host, kSignalC3m1Blast, {0, 0, kNoUnit, blast});
-    signal(host, kSignalC3m1Object, {1, 1, kNoUnit, v.gate_point});
-    signal(host, kSignalC3m1Object, {0, 0, kNoUnit, v.gate_point});
-    block_node(host, kC3m1NodeHill, false);
+    signal(host, kSignalC3m1Blast, {.a = 0, .b = 0, .pos = blast});
+    signal(host, kSignalC3m1Object, {.a = 1, .b = 1, .pos = v.gate_point});
+    signal(host, kSignalC3m1Object, {.a = 0, .b = 0, .pos = v.gate_point});
+    set_node_links(host, kC3m1NodeHill, Links::Open);
     // computer_spawn_markers_4d48f0: das erste Loch mit Datei-id 2 (in c3m1 das einzige).
     bughole(host, 2, {kBugholeActivate | kBugholeOnlyFirst});
     bughole(host, 2, {kBugholeWake | kBugholeOnlyFirst});

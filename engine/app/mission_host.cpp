@@ -131,12 +131,12 @@ void EngineMissionHost::set_loading_text(int locale_line) {
     game::transition_set_text1(*links_.kernel, tr, text, -1);
 }
 
-bool EngineMissionHost::begin_end_fade(float seconds) {
+bool EngineMissionHost::begin_end_fade(double seconds) {
     const TaskId f = links_.fade ? links_.fade() : TaskId{};
     if (!links_.kernel || !f || !links_.kernel->get(f)) return false;
     // input_dispatch_1014_5b7e88_4f2140(code): 0x1014 an die Blende, Ziel 0.0 (schwarz) in 0x5b7f10 Sekunden. Die
     // Rückmeldung FadeDone an den Einsatz (x = 1, y = code) ersetzt end_fade_done.
-    game::fade_start(*links_.kernel, f, TaskId{}, 1, 0, 0.0f, seconds);
+    game::fade_start(*links_.kernel, f, TaskId{}, 1, 0, 0.0f, static_cast<float>(seconds));
     end_fade_ = true;
     return true;
 }

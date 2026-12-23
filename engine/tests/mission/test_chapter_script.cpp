@@ -26,7 +26,6 @@ constexpr std::array<ChapterSequence, 2> kSequences = {{
 class Probe final : public ChapterScript {
 public:
     std::string_view name() const override { return "TEST"; }
-    using ChapterScript::block_node;
     using ChapterScript::bughole;
     using ChapterScript::countdown_start;
     using ChapterScript::countdown_stop;

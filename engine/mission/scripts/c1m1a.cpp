@@ -19,41 +19,23 @@
 // Ohne Gegenstück und darum nicht nachgebildet: 0x939 "Resurrect." (Testnachricht, reset_field74_after_4e8920_4e8d50),
 // 0xc13 "Scripted Sequence Dying" und 0x1413 "Sound finished" (nur Logzeilen; SoundFinished der Engine kommt für jeden
 // Ton, das Original bekommt vermutet nur die eigenen).
+// The events of fn_4e7bd0 (trigger) are in c1m1a_trigger.cpp.
 #include "mission/scripts/c1m1a.h"
 
 #include "core/files.h"
-#include "core/log.h"
 #include "game/airstrike.h"
-#include "nav/nav_mesh.h"
+#include "mission/scripts/script_support.h"
 
+#include <array>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
-#include <vector>
 
 namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
 using game::units::Behaviour;
-using game::units::kNoUnit;
 using game::units::OrderKind;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
-// Logzeile wie bt_log (ohne Zeilenumbruch).
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
 
 std::string dialogue_name(int number) {
     char buf[32];
@@ -72,6 +54,85 @@ vec3 rotate(vec4 q, vec3 v) {
     const vec3 u{q.x, q.y, q.z};
     const vec3 t = 2.0f * cross(u, v);
     return v + q.w * t + cross(u, t);
+}
+
+// Node with a stop exam (0x913 for SS4, SS5, SS7): the mode passed before (bits +0x04, 0 = none), the two objectives
+// it counts in, the event it triggers and the dialogue bit that must be set.
+struct StopNode {
+    std::string_view note;
+    uint32_t mode2;
+    int objective, retry_objective;
+    uint32_t issued;
+    uint32_t needed;
+};
+constexpr std::array<StopNode, 3> kStopNodes{{
+    {"SS4", 0, 2, 12, kBitStopIssuedSs4, kBitSs2},               // 0x56dd68
+    {"SS5", kBit2Stealth, 4, 13, kBitStopIssuedSs5, kBitSs4},    // 0x56fc4c
+    {"SS7", kBit2Aggressive, 6, 14, kBitStopIssuedSs7, kBitSs5}  // 0x56dd50
+}};
+
+bool stop_node_ready(const StopNode& s, uint32_t bits, uint32_t bits2, int objective) {
+    const bool mode_passed = s.mode2 == 0 || (bits2 & s.mode2);
+    const bool in_objective = objective == s.objective || objective == s.retry_objective;
+    return mode_passed && in_objective && !(bits & kBitDialogBusy) && !(bits & s.issued) && (bits & s.needed);
+}
+
+// Log line "End dialog" per SS number (0x57acb4 to 0x57aa00); empty for numbers without one.
+// ABWEICHUNG: Auszug in der Klammer gekürzt (13.15) für SS3 bis SS13.
+std::string_view end_dialogue_line(int number) {
+    static constexpr std::array<std::string_view, 15> kLines{
+        "",
+        "C1M1A: End dialog C1M1A_Dialogue_SS1 ()",     // 0x57acb4
+        "C1M1A: End dialog C1M1A_Dialogue_SS2 ()",     // 0x57ac88
+        "C1M1A: End dialog C1M1A_Dialogue_SS3 (...)",  // 0x57ac58
+        "C1M1A: End dialog C1M1A_Dialogue_SS4 (...)",  // 0x57ac20
+        "C1M1A: End dialog C1M1A_Dialogue_SS5 (...)",  // 0x57abec
+        "",
+        "C1M1A: End dialog C1M1A_Dialogue_SS7 (...)",   // 0x57abb4
+        "C1M1A: End dialog C1M1A_Dialogue_SS8 (...)",   // 0x57ab68
+        "C1M1A: End dialog C1M1A_Dialogue_SS9 (...)",   // 0x57ab38
+        "C1M1A: End dialog C1M1A_Dialogue_SS10 (...)",  // 0x57ab04
+        "C1M1A: End dialog C1M1A_Dialogue_SS11 (...)",  // 0x57aac4
+        "C1M1A: End dialog C1M1A_Dialogue_SS12 (...)",  // 0x57aa7c
+        "C1M1A: End dialog C1M1A_Dialogue_SS13 (...)",  // 0x57aa2c
+        "C1M1A: End dialog C1M1A_Dialogue_SS14 ()",     // 0x57aa00
+    };
+    if (number < 0 || number >= static_cast<int>(kLines.size())) return {};
+    return kLines[static_cast<size_t>(number)];
+}
+
+// Bits of a mode exam (states 4, 6, 8 of 0x4e7680): dialogue on passing, bit in +0x04, mode reached, mode number,
+// popup bits (busy, next event, done; state 8 does not use them).
+struct ModeExam {
+    uint32_t pass, pass2, goal;
+    int mode;
+    uint32_t busy, next, done;
+};
+ModeExam mode_exam(int state) {
+    if (state == 4)
+        return {kBitSs9, kBit2Stealth, kBitStealth, 0, kBitExamTimer | kBitPopup1Active, kBitPopup1, kBitPopup1Active};
+    if (state == 6)
+        return {kBitSs10,   kBit2Aggressive, kBitAggressive, 2, kBitExamTimer | kBitPopup2Done,
+                kBitPopup2, kBitPopup2Done};
+    return {kBitSs9, kBit2Berserk, kBitBerserk, 3, kBitExamTimer | kBitPopup2Done, kBitPopup2, kBitPopup2Done};
+}
+
+// list_foreach_others_48d950 mit link_dir_cb_4e8850: alle Kanten des Knotens mit der Notiz sperren bzw. öffnen
+// (link_set_dir_488240: 0 sperrt, 1 öffnet).
+// foreach_others_cb4e8850_4e8870: ORIGINAL: mit 0 ohne Wirkung (Rückgabe vor dem Aufruf), Mauern werden also weder in
+// begin_mission noch beim Neustart geschlossen (Test "mission: C1M1A Mauern ...").
+void walls(ScriptHost& host, std::string_view note, int arg) {
+    if (arg == 0) return;
+    set_node_links(host, note, Links::Open);
+}
+
+// 0x915 mit dem Punkt des Knotens SS1 (aus c1m1a_begin_mission_4e7ab0, ohne Richtung): Logzeilen, dann
+// dispatch_133_497b60("launch_v", Punkt, (1, 0, 0)) an UNIMAN und owner_flag28_set_send_733_4ae210 ans HUD.
+void dropship_landed(ScriptHost& host, vec3 position) {
+    host.log("C1M1A: Dropship landed");  // 0x57ae20
+    logf(host, "C1M1A: Landing position  (%f,%f,%f)", static_cast<double>(position.x), static_cast<double>(position.y),
+         static_cast<double>(position.z));  // 0x57adf8
+    signal(host, kSignalLaunch, {.pos = position});
 }
 
 }  // namespace
@@ -128,7 +189,7 @@ void C1m1aScript::create(ScriptHost& host) {
     find_special_units(host);
     // c1m1a_init_event_icons_4e82f0
     host.log("C1M1A: Initialise Event icons");  // 0x57b2e0
-    if (const auto ss1 = host.node_position("SS1")) signal(host, kSignalEventIcon, 0, 0, 0.0f, kNoUnit, *ss1);
+    if (const auto ss1 = host.node_position("SS1")) signal(host, kSignalEventIcon, {.pos = *ss1});
     host.status().objective = objective_;
 }
 
@@ -161,39 +222,15 @@ void C1m1aScript::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::DialogueFinished:
             on_dialogue_finished(host, e);
             break;
-        case EventKind::UnitKilled: {
-            const Unit* u = host.units().find(e.unit);
-            if (u && u->side == Side::Human) {
-                log_line(host, "C1M1A: Terran unit killed UnitID=%u", e.unit);  // 0x57ae38 (0x91a)
-                break;
-            }
-            // 0x91c: Typ 0x1b und Zustand 8 (sonst ohne Wirkung und ohne Logzeile).
-            if (e.a != c1m1a_values().worker_bug_type || objective_ != 8) break;
-            log_line(host, "C1M1A: Worker bug killed ID=%u", e.unit);  // 0x57ae60
-            if (!(bits_ & kBitSs14) && (bits_ & kBitSs7)) trigger(host, kBitSs14);
-            next_objective(host);
-            show_objective(host, objective_);
+        case EventKind::UnitKilled:
+            on_unit_killed(host, e);
             break;
-        }
         case EventKind::UnitAwake:
-            log_line(host, "C1M1A: Terran awake UnitID=%u", e.unit);
+            logf(host, "C1M1A: Terran awake UnitID=%u", e.unit);
             break;  // 0x57adb0 (0x927)
-        case EventKind::OrderIssued: {
-            const Unit* u = host.units().find(e.unit);
-            if (!u || u->side != Side::Human) break;
-            const auto serial = static_cast<uint32_t>(e.b);
-            if (e.a == static_cast<int32_t>(OrderKind::Move) && serial != last_move_serial_) {
-                // c1m1a_log_move_pressed_4e8380 (HUD-Rückruf 0x305c, nur Logzeile); vermutet: jeder Bewegungsbefehl.
-                last_move_serial_ = serial;
-                host.log("C1M1A: Move pressed");  // 0x57b300
-            } else if (e.a == static_cast<int32_t>(OrderKind::Stop) && serial != last_stop_serial_) {
-                // c1m1a_dispatch_93a_4e8360 (HUD-Rückruf 0x3058) -> 0x93a an die Mission.
-                last_stop_serial_ = serial;
-                host.log("C1M1A: Stop pressed");  // 0x57ad98
-                if (bits_ & kBitStopCheck) bits_ |= kBitStopped;
-            }
+        case EventKind::OrderIssued:
+            on_order_issued(host, e);
             break;
-        }
         case EventKind::UnitStopped:
             if (e.unit == player_) stop_event_ = true;
             break;
@@ -209,46 +246,73 @@ void C1m1aScript::on_event(ScriptHost& host, const GameEvent& e) {
     }
 }
 
+// 0x91a (a terran unit) and 0x91c (a bug of the type in GameEvent::a).
+void C1m1aScript::on_unit_killed(ScriptHost& host, const GameEvent& e) {
+    const Unit* u = host.units().find(e.unit);
+    if (u && u->side == Side::Human) {
+        logf(host, "C1M1A: Terran unit killed UnitID=%u", e.unit);  // 0x57ae38 (0x91a)
+        return;
+    }
+    // 0x91c: Typ 0x1b und Zustand 8 (sonst ohne Wirkung und ohne Logzeile).
+    if (e.a != c1m1a_values().worker_bug_type || objective_ != 8) return;
+    logf(host, "C1M1A: Worker bug killed ID=%u", e.unit);  // 0x57ae60
+    if (!(bits_ & kBitSs14) && (bits_ & kBitSs7)) trigger(host, kBitSs14);
+    next_objective(host);
+    show_objective(host, objective_);
+}
+
+// Move and stop buttons of the HUD (once per order).
+void C1m1aScript::on_order_issued(ScriptHost& host, const GameEvent& e) {
+    const Unit* u = host.units().find(e.unit);
+    if (!u || u->side != Side::Human) return;
+    const auto serial = static_cast<uint32_t>(e.b);
+    if (e.a == static_cast<int32_t>(OrderKind::Move) && serial != last_move_serial_) {
+        // c1m1a_log_move_pressed_4e8380 (HUD-Rückruf 0x305c, nur Logzeile); vermutet: jeder Bewegungsbefehl.
+        last_move_serial_ = serial;
+        host.log("C1M1A: Move pressed");  // 0x57b300
+    } else if (e.a == static_cast<int32_t>(OrderKind::Stop) && serial != last_stop_serial_) {
+        // c1m1a_dispatch_93a_4e8360 (HUD-Rückruf 0x3058) -> 0x93a an die Mission.
+        last_stop_serial_ = serial;
+        host.log("C1M1A: Stop pressed");  // 0x57ad98
+        if (bits_ & kBitStopCheck) bits_ |= kBitStopped;
+    }
+}
+
 // 0x913: Die Spielfigur betritt die Region eines Knotens mit Notiz (Vergleich _strcmpi). Das Original prüft zusätzlich
 // Flag 0x10000 der Einheit (Bedeutung offen) und Bit 0x10000 nur über die Kennung +0x68.
 void C1m1aScript::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
     if (unit == kNoUnit || unit != player_) return;
-    const auto is = [&](std::string_view n) { return files::iequals(note, n); };
-    if (is("SS2")) {  // 0x56ddb8
+    if (files::iequals(note, "SS2")) {  // 0x56ddb8
         if (objective_ == 2 && !(bits_ & kBitSs2) && (bits_ & kBitSs1)) trigger(host, kBitSs2);
-    } else if (is("SS4")) {  // 0x56dd68
-        if ((objective_ == 2 || objective_ == 12) && !(bits_ & kBitDialogBusy) && !(bits_ & kBitStopIssuedSs4) &&
-            (bits_ & kBitSs2)) {
-            trigger(host, kBitStopIssuedSs4);
+        return;
+    }
+    for (const StopNode& s : kStopNodes) {
+        if (!files::iequals(note, s.note)) continue;
+        if (stop_node_ready(s, bits_, bits2_, objective_)) {
+            trigger(host, s.issued);
             next_objective(host);
         }
-    } else if (is("SS5")) {  // 0x56fc4c
-        if ((bits2_ & kBit2Stealth) && (objective_ == 4 || objective_ == 13) && !(bits_ & kBitDialogBusy) &&
-            !(bits_ & kBitStopIssuedSs5) && (bits_ & kBitSs4)) {
-            trigger(host, kBitStopIssuedSs5);
-            next_objective(host);
-        }
-    } else if (is("SS7")) {  // 0x56dd50
-        if ((bits2_ & kBit2Aggressive) && (objective_ == 6 || objective_ == 14) && !(bits_ & kBitDialogBusy) &&
-            !(bits_ & kBitStopIssuedSs7) && (bits_ & kBitSs5)) {
-            trigger(host, kBitStopIssuedSs7);
-            next_objective(host);
-        }
-    } else if (is("SS8")) {  // 0x56fc48
+        return;
+    }
+    if (files::iequals(note, "SS8")) {  // 0x56fc48
         if ((bits2_ & kBit2Berserk) && objective_ == 9) bits2_ |= kBit2Ss8;
-    } else if (is("NoLook")) {  // 0x57aed4
-        if (objective_ == 2) {
-            host.log("C1M1A: Mouse look checking disabled");  // 0x57aeac
-            bits_ &= ~static_cast<uint32_t>(kBitMouseLook);
-            rmb_pending_ = false;
-            show_objective(host, 1);
-        }
-    } else if (is("Look")) {  // 0x57aea4
-        if (objective_ == 2) {
-            host.log("C1M1A: Mouse look checking enabled");  // 0x57ae80
-            signal(host, kSignalMouseLook, 1);               // obj_flag8_set_481270(1)
-            bits_ |= kBitMouseLook;
-        }
+        return;
+    }
+    on_look_node(host, note);
+}
+
+// Nodes "NoLook" and "Look" in objective 2: mouse look check off and on.
+void C1m1aScript::on_look_node(ScriptHost& host, std::string_view note) {
+    if (objective_ != 2) return;
+    if (files::iequals(note, "NoLook")) {                 // 0x57aed4
+        host.log("C1M1A: Mouse look checking disabled");  // 0x57aeac
+        bits_ &= ~static_cast<uint32_t>(kBitMouseLook);
+        rmb_pending_ = false;
+        show_objective(host, 1);
+    } else if (files::iequals(note, "Look")) {           // 0x57aea4
+        host.log("C1M1A: Mouse look checking enabled");  // 0x57ae80
+        signal(host, kSignalMouseLook, {.a = 1});        // obj_flag8_set_481270(1)
+        bits_ |= kBitMouseLook;
     }
 }
 
@@ -259,109 +323,84 @@ void C1m1aScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         for (const C1m1aDialogue& x : c1m1a_dialogues())
             if (e.text == dialogue_name(x.number)) d = &x;
     }
-    log_line(host, "C1M1A: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
+    logf(host, "C1M1A: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
     if (!d) return;
-    const auto end = [&] {
-        dialog_timer_ = 0.0f;
-        bits_ |= kBitDialogEnded;
-    };
-    const auto exam = [&] {
-        bits_ |= kBitExamTimer;
-        stop_timer_ = 0.0f;
-    };
-    switch (d->number) {
+    const std::string_view line = end_dialogue_line(d->number);
+    if (!line.empty()) host.log(line);
+    after_dialogue(host, d->number);
+    dialog_timer_ = 0.0f;
+    bits_ |= kBitDialogEnded;
+}
+
+// What the end of each dialogue does after its log line.
+void C1m1aScript::after_dialogue(ScriptHost& host, int number) {
+    switch (number) {
         case 1:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS1 ()");  // 0x57acb4
-            host.camera_release();                                // camera_control_end_4f1bc0
+            host.camera_release();  // camera_control_end_4f1bc0
             // Danach 0x11f mit der Spielfigur an UNIMAN (Bedeutung offen, vermutet Auswahl) und 0x629 an die Kamera.
-            signal(host, kSignalCameraYaw, 0, 0, c1m1a_values().camera_yaw_after_ss1);
+            signal(host, kSignalCameraYaw, {.value = c1m1a_values().camera_yaw_after_ss1});
             next_objective(host);
             timer_ = 0.0f;
-            end();
             break;
         case 2:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS2 ()");  // 0x57ac88
             show_objective(host, objective_);
-            end();
             break;
         case 3:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS3 (...)");  // 0x57ac58 ABWEICHUNG: Auszug gekürzt (13.15)
-            exam();
-            end();
+            start_exam();
             break;
         case 4:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS4 (...)");  // 0x57ac20 ABWEICHUNG: Auszug gekürzt (13.15)
-            walls(host, kC1m1aWall4, 1);
-            show_objective(host, objective_);
-            exam();
-            end();
+            open_wall_and_exam(host, kC1m1aWall4);
             break;
         case 5:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS5 (...)");  // 0x57abec ABWEICHUNG: Auszug gekürzt (13.15)
-            walls(host, kC1m1aWall5, 1);
-            show_objective(host, objective_);
-            exam();
-            end();
+            open_wall_and_exam(host, kC1m1aWall5);
             break;
         case 7:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS7 (...)");  // 0x57abb4 ABWEICHUNG: Auszug gekürzt (13.15)
             // c1m1a_open_bug_cage_4e8610, foreach_others_cb4e8850_1_4e8820 (Kanten um SS8 öffnen), Wall7 öffnen
             host.log("C1M1A: Open Bug cage");  // 0x57b374
-            signal(host, kSignalCageOpen, 0, 0, 0.0f, cage_);
-            set_node_links(host, "SS8", true);
-            walls(host, kC1m1aWall7, 1);
-            show_objective(host, objective_);
-            exam();
-            end();
+            signal(host, kSignalCageOpen, {.unit = cage_});
+            set_node_links(host, "SS8", Links::Open);
+            open_wall_and_exam(host, kC1m1aWall7);
             break;
         case 8:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS8 (...)");  // 0x57ab68 ABWEICHUNG: Auszug gekürzt (13.15)
             if (!(bits_ & kBitCompleted)) trigger(host, kBitCompleted);
-            end();
-            break;
-        case 9:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS9 (...)");  // 0x57ab38 ABWEICHUNG: Auszug gekürzt (13.15)
-            end();
-            break;
-        case 10:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS10 (...)");  // 0x57ab04 ABWEICHUNG: Auszug gekürzt (13.15)
-            end();
             break;
         case 11:
         case 12:
-            // ABWEICHUNG: Auszug in der Klammer gekürzt (13.15), 0x57aac4 bzw. 0x57aa7c.
-            host.log(d->number == 11 ? "C1M1A: End dialog C1M1A_Dialogue_SS11 (...)"
-                                     : "C1M1A: End dialog C1M1A_Dialogue_SS12 (...)");
             restart_objective(host);
-            if (bits_ & kBitPopup1Active) {
-                signal(host, kSignalPopTarget23b, c1m1a_values().poptarget_red, 0);
-                bits_ &= ~static_cast<uint32_t>(kBitPopup1Active);
-            }
-            end();
+            lower_red_popups(host);
             break;
         case 13:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS13 (...)");  // 0x57aa2c ABWEICHUNG: Auszug gekürzt (13.15)
-            if (bits_ & kBitPopup1Active) {
-                signal(host, kSignalPopTarget23b, c1m1a_values().poptarget_red, 0);
-                bits_ &= ~static_cast<uint32_t>(kBitPopup1Active);
-            }
+            lower_red_popups(host);
             bits_ |= kBitFailMission;
             halt_mission(host);
-            end();
-            break;
-        case 14:
-            host.log("C1M1A: End dialog C1M1A_Dialogue_SS14 ()");  // 0x57aa00
-            end();
             break;
         default:
-            end();
             break;
     }
 }
 
+// Opens the wall, shows the objective and starts the exam time (end of SS4, SS5, SS7).
+void C1m1aScript::open_wall_and_exam(ScriptHost& host, std::string_view wall) {
+    walls(host, wall, 1);
+    show_objective(host, objective_);
+    start_exam();
+}
+
+void C1m1aScript::start_exam() {
+    bits_ |= kBitExamTimer;
+    stop_timer_ = 0.0f;
+}
+
+// End of SS11 to SS13: the red popup targets go down when they were up.
+void C1m1aScript::lower_red_popups(ScriptHost& host) {
+    if (!(bits_ & kBitPopup1Active)) return;
+    signal(host, kSignalPopTarget23b, {.a = c1m1a_values().poptarget_red});
+    bits_ &= ~static_cast<uint32_t>(kBitPopup1Active);
+}
+
 // 0x931 "C1M1A: Camera Control End (%d)" (0x57ad64) mit dem Feld +0x68 der Kamerasteuerung; bei 2 die zweite Fahrt.
 void C1m1aScript::on_camera_end(ScriptHost& host) {
-    log_line(host, "C1M1A: Camera Control End (%d)", camera_tag_);
+    logf(host, "C1M1A: Camera Control End (%d)", camera_tag_);
     if (camera_tag_ != 2) return;
     camera_tag_ = 3;
     const auto keys = c1m1a_camera_keys();
@@ -370,22 +409,13 @@ void C1m1aScript::on_camera_end(ScriptHost& host) {
                      c1m1a_values().second_camera_seconds);
 }
 
-// 0x915 mit dem Punkt des Knotens SS1 (aus c1m1a_begin_mission_4e7ab0, ohne Richtung): Logzeilen, dann
-// dispatch_133_497b60("launch_v", Punkt, (1, 0, 0)) an UNIMAN und owner_flag28_set_send_733_4ae210 ans HUD.
-void C1m1aScript::on_dropship_landed(ScriptHost& host, vec3 position) {
-    host.log("C1M1A: Dropship landed");  // 0x57ae20
-    log_line(host, "C1M1A: Landing position  (%f,%f,%f)", static_cast<double>(position.x),
-             static_cast<double>(position.y), static_cast<double>(position.z));  // 0x57adf8
-    signal(host, kSignalLaunch, 0, 0, 0.0f, kNoUnit, position);
-}
-
 // Nachricht 8: Zeitzähler, Ende-Zeit des Dialogs, Zustandsmaschine, Abbruch nach SS13.
 void C1m1aScript::on_frame(ScriptHost& host, double seconds) {
-    timer_ = static_cast<float>(seconds + static_cast<double>(timer_));
+    timer_ = float32(seconds + timer_);
     if (bits_ & kBitDialogEnded) {
-        const double t = seconds + static_cast<double>(dialog_timer_);
-        dialog_timer_ = static_cast<float>(t);
-        if (t > static_cast<double>(c1m1a_values().dialog_clear_seconds)) {
+        const double t = seconds + dialog_timer_;
+        dialog_timer_ = float32(t);
+        if (t > c1m1a_values().dialog_clear_seconds) {
             host.log("C1M1A: Dialog timer cleared");  // 0x57af50
             bits_ &= ~static_cast<uint32_t>(kBitDialogBusy | kBitDialogEnded);
             dialog_timer_ = 0.0f;
@@ -402,7 +432,6 @@ void C1m1aScript::on_frame(ScriptHost& host, double seconds) {
 // Zustandsmaschine (0x4e7680)
 
 void C1m1aScript::update(ScriptHost& host, double seconds) {
-    const C1m1aValues& v = c1m1a_values();
     const int state = objective_;
     switch (state) {
         case 0:
@@ -410,7 +439,7 @@ void C1m1aScript::update(ScriptHost& host, double seconds) {
             return;
         case 1:
             if (bits_ & kBitSs1) return;
-            if (timer_ > v.first_dialog_seconds) trigger(host, kBitSs1);
+            if (timer_ > c1m1a_values().first_dialog_seconds) trigger(host, kBitSs1);
             return;
         case 2:
             if (bits_ & kBitMouseLook) get_rmb_event(host);
@@ -418,49 +447,13 @@ void C1m1aScript::update(ScriptHost& host, double seconds) {
         case 3:
         case 5:
         case 7:
-            // ORIGINAL: Zustand 7 prüft Bit 0x10000000 nicht; die Prüfzeit läuft dort schon während des Dialogs SS3
-            // und beginnt beim Wert, den Zustand 6 hinterlassen hat (Test "mission: C1M1A Zustand 7 ...").
-            if ((bits_ & kBitStopCheck) && (state == 7 || (bits_ & kBitExamTimer))) {
-                if (stop_timer_over(seconds, v.stop_seconds)) {
-                    stop_timer_ = 0.0f;
-                    player_failed(host);
-                } else if (bits_ & kBitStopped) {
-                    player_stopped(host);
-                }
-            }
-            if (!(bits_ & kBitStopCheck)) return;
-            if (speed_below_limit(host) || stop_event_) bits_ |= kBitStopped;
+            update_stop_exam(host, seconds, state);
             return;
         case 4:
         case 6:
-        case 8: {
-            const uint32_t pass = state == 6 ? kBitSs10 : kBitSs9;
-            const uint32_t pass2 = state == 4 ? kBit2Stealth : state == 6 ? kBit2Aggressive : kBit2Berserk;
-            const uint32_t goal = state == 4 ? kBitStealth : state == 6 ? kBitAggressive : kBitBerserk;
-            const int mode = state == 4 ? 0 : state == 6 ? 2 : 3;
-            if (bits_ & kBitExamTimer) {
-                if (stop_timer_over(seconds, v.mode_seconds)) {
-                    stop_timer_ = 0.0f;
-                    player_failed(host);
-                } else if (bits_ & kBitStopped) {
-                    trigger(host, pass);
-                    bits2_ |= pass2;
-                }
-            }
-            if (!(bits_ & goal) && mode_is(host, mode)) trigger(host, goal);
-            if (state == 8) {
-                if ((bits_ & kBitExamTimer) || !(bits_ & kBitBerserk)) return;
-                if (!mode_is(host, 3)) player_failed(host);
-                return;
-            }
-            const uint32_t busy = state == 4 ? (kBitExamTimer | kBitPopup1Active) : (kBitExamTimer | kBitPopup2Done);
-            const uint32_t next = state == 4 ? kBitPopup1 : kBitPopup2;
-            const uint32_t done = state == 4 ? kBitPopup1Active : kBitPopup2Done;
-            if (!(bits_ & busy) && (bits_ & goal) && !mode_is(host, mode)) trigger(host, next);
-            if (!(bits_ & done)) return;
-            if (timer_ > v.popup_fail_seconds) player_failed(host);
+        case 8:
+            update_mode_exam(host, seconds, state);
             return;
-        }
         case 9:
             if ((bits_ & kBitDialogBusy) || !(bits2_ & kBit2Ss8) || (bits_ & kBitSs8) || !(bits_ & kBitSs14)) return;
             trigger(host, kBitSs8);
@@ -470,111 +463,44 @@ void C1m1aScript::update(ScriptHost& host, double seconds) {
     }
 }
 
-// Ereignisse (0x4e7bd0)
-
-void C1m1aScript::log_play(ScriptHost& host, std::string_view line, uint32_t keep, uint32_t set, int number) {
-    host.log(line);
-    bits_ = (bits_ & keep) | set;
-    play(host, number);
-    timer_ = 0.0f;
+// States 3, 5, 7: the player must stop within the exam time.
+void C1m1aScript::update_stop_exam(ScriptHost& host, double seconds, int state) {
+    // ORIGINAL: Zustand 7 prüft Bit 0x10000000 nicht; die Prüfzeit läuft dort schon während des Dialogs SS3
+    // und beginnt beim Wert, den Zustand 6 hinterlassen hat (Test "mission: C1M1A Zustand 7 ...").
+    if ((bits_ & kBitStopCheck) && (state == 7 || (bits_ & kBitExamTimer))) {
+        if (stop_timer_over(seconds, c1m1a_values().stop_seconds)) {
+            stop_timer_ = 0.0f;
+            player_failed(host);
+        } else if (bits_ & kBitStopped) {
+            player_stopped(host);
+        }
+    }
+    if (!(bits_ & kBitStopCheck)) return;
+    if (speed_below_limit(host) || stop_event_) bits_ |= kBitStopped;
 }
 
-void C1m1aScript::trigger(ScriptHost& host, uint32_t ev) {
+// States 4, 6, 8: the player must reach a behaviour mode within the exam time, then the popup targets.
+void C1m1aScript::update_mode_exam(ScriptHost& host, double seconds, int state) {
     const C1m1aValues& v = c1m1a_values();
-    switch (ev) {
-        case kBitSs1:
-            log_play(host, "C1M1A: Play SS1 dialogue", 0xffffffffu, ev, 1);
-            return;  // 0x57b1f8
-        case kBitSs2:
-            log_play(host, "C1M1A: Play SS2 dialogue", 0xbfffffffu, ev, 2);
-            return;  // 0x57b1dc
-        case kBitSs4:
-            log_play(host, "C1M1A: Play SS4 dialogue", 0xbfffffffu, ev, 4);
-            return;  // 0x57b1c0
-        case kBitSs5:
-            log_play(host, "C1M1A: Play SS5 dialogue", 0xbfffffffu, ev, 5);
-            return;  // 0x57b1a4
-        case kBitSs7:
-            log_play(host, "C1M1A: Play SS7 dialogue", 0xbfffffffu, ev, 7);
-            return;  // 0x57b188
-        case kBitSs8:
-            log_play(host, "C1M1A: Play SS8 dialogue", 0xbfffffffu, ev, 8);
-            return;  // 0x57b16c
-        case kBitSs9:
-            log_play(host, "C1M1A: Play SS9 dialogue", 0xefffffffu, ev, 9);
-            return;  // 0x57b134
-        case kBitSs10:
-            log_play(host, "C1M1A: Play SS10 dialogue", 0xefffffffu, ev, 10);
-            return;  // 0x57b150
-        case kBitSs11:
-            log_play(host, "C1M1A: Play SS11 dialogue", 0xffffffffu, ev, 11);
-            return;  // 0x57b118
-        case kBitSs12:
-            log_play(host, "C1M1A: Play SS12 dialogue", 0xffffffffu, ev, 12);
-            return;  // 0x57b0fc
-        case kBitSs13:
-            log_play(host, "C1M1A: Play SS13 dialogue", 0xffffffffu, ev, 13);
-            return;  // 0x57b0e0
-        case kBitSs14:
-            log_play(host, "C1M1A: Play SS14 dialogue", 0xffffffffu, ev, 14);
-            return;  // 0x57b094
-        case kBitStopIssuedSs4:
-            host.log("C1M1A: Play SS3 dialgoue. Stop issued (SS4)");  // 0x57b0b0 (Schreibfehler wie im Original)
-            bits_ = (bits_ & 0xbfffffffu) | kBitStopCheck | kBitStopIssuedSs4;
-            play(host, 3);
-            show_objective(host, 3);
-            timer_ = 0.0f;
-            return;
-        case kBitStopIssuedSs5:
-            host.log("C1M1A: Play SS3 dialgoue. Stop issued (SS5)");  // 0x57b064
-            bits_ = (bits_ & 0xbfffffffu) | kBitStopCheck | kBitStopIssuedSs5;
-            play(host, 3);
-            show_objective(host, 5);
-            signal(host, kSignalPopTarget241, v.poptarget_blue, 1);  // send_241_to_computer_type_4e8b50
-            timer_ = 0.0f;
-            return;
-        case kBitStopIssuedSs7:
-            host.log("C1M1A: Play SS3 dialgoue. Stop issued (SS7)");  // 0x57b01c
-            bits_ = (bits_ & 0xbfffffffu) | kBitStopCheck | kBitStopIssuedSs7;
-            play(host, 3);
-            show_objective(host, 7);
-            timer_ = 0.0f;
-            return;
-        case kBitStealth:
-            host.log("C1M1A: Stealth mode");  // 0x57b04c
-            bits_ |= kBitStopped | kBitStealth;
-            return;
-        case kBitAggressive:
-            host.log("C1M1A: Aggressive mode");  // 0x57b004
-            bits_ |= kBitStopped | kBitAggressive;
-            return;
-        case kBitBerserk:
-            host.log("C1M1A: Berserk mode");  // 0x57afc8
-            bits_ |= kBitStopped | kBitBerserk;
-            return;
-        case kBitPopup1:
-            host.log("C1M1A: PopUp targets 1 activated");  // 0x57afe0
-            bits_ |= kBitPopup1 | kBitPopup1Active;
-            signal(host, kSignalPopTarget23b, v.poptarget_red, 1);  // send_23b_to_computer_type_4e8ae0
-            timer_ = 0.0f;
-            return;
-        case kBitPopup2:
-            host.log("C1M1A: PopUp targets 2 deactivated");  // 0x57afa4
-            bits_ |= kBitPopup2 | kBitPopup2Done;
-            signal(host, kSignalPopTarget241, v.poptarget_blue, 0);
-            signal(host, kSignalPopTarget23b, v.poptarget_blue, 0);
-            timer_ = 0.0f;
-            return;
-        case kBitCompleted:
-            host.log("C1M1A: Mission completed");  // 0x57af88
-            bits_ |= kBitCompleted;
-            host.finish(MissionOutcome::Won, "Mission completed");  // 0x924 mit 1 an den Einsatz
-            objective_ = 10;
-            timer_ = 0.0f;
-            return;
-        default:
-            return;  // das Original liefert nur einen Rückgabewert
+    const ModeExam m = mode_exam(state);
+    if (bits_ & kBitExamTimer) {
+        if (stop_timer_over(seconds, v.mode_seconds)) {
+            stop_timer_ = 0.0f;
+            player_failed(host);
+        } else if (bits_ & kBitStopped) {
+            trigger(host, m.pass);
+            bits2_ |= m.pass2;
+        }
     }
+    if (!(bits_ & m.goal) && mode_is(host, m.mode)) trigger(host, m.goal);
+    if (state == 8) {
+        if ((bits_ & kBitExamTimer) || !(bits_ & kBitBerserk)) return;
+        if (!mode_is(host, 3)) player_failed(host);
+        return;
+    }
+    if (!(bits_ & m.busy) && (bits_ & m.goal) && !mode_is(host, m.mode)) trigger(host, m.next);
+    if (!(bits_ & m.done)) return;
+    if (timer_ > v.popup_fail_seconds) player_failed(host);
 }
 
 // set_flag1_send_1713_4e8340: Sprechkopf mit dem STTH_DEF (Nachricht 0x1713), dann Bit 0.
@@ -597,8 +523,8 @@ std::string C1m1aScript::objective_text(const ScriptHost& host, int n) {
 
 // c1m1a_begin_mission_4e7ab0
 void C1m1aScript::begin_mission(ScriptHost& host) {
-    host.log("C1M1A: Begin mission");                                                // 0x57af70
-    if (const auto ss1 = host.node_position("SS1")) on_dropship_landed(host, *ss1);  // 0x915 an sich selbst
+    host.log("C1M1A: Begin mission");                                             // 0x57af70
+    if (const auto ss1 = host.node_position("SS1")) dropship_landed(host, *ss1);  // 0x915 an sich selbst
     // Spielfigur: Nachricht 0x71d an das HUD (0x5b7f08). Vermutet: der Leutnant bzw. die erste Einheit des
     // Strike-Teams; danach 0x423 mit 1 an sie (Bedeutung offen).
     player_ = kNoUnit;
@@ -615,7 +541,7 @@ void C1m1aScript::begin_mission(ScriptHost& host) {
     host.log("C1M1A: Enable Major Reid");  // 0x57b410
     if (Unit* r = host.units().find(reid_))
         r->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden);
-    set_node_links(host, "SS8", false);  // foreach_others_cb4e8850_0_4e88b0: Kanten um SS8 sperren
+    set_node_links(host, "SS8", Links::Blocked);  // foreach_others_cb4e8850_0_4e88b0: Kanten um SS8 sperren
     walls(host, kC1m1aWall4, 0);
     walls(host, kC1m1aWall5, 0);
     walls(host, kC1m1aWall7, 0);
@@ -631,7 +557,7 @@ void C1m1aScript::begin_mission(ScriptHost& host) {
 
 // c1m1a_next_objective_4e8710
 void C1m1aScript::next_objective(ScriptHost& host) {
-    log_line(host, "C1M1A: Curr objective %d (%s)", objective_, objective_text(host, objective_).c_str());  // 0x57b3f0
+    logf(host, "C1M1A: Curr objective %d (%s)", objective_, objective_text(host, objective_).c_str());  // 0x57b3f0
     switch (objective_) {
         case 1:
             objective_ = 2;
@@ -663,13 +589,13 @@ void C1m1aScript::next_objective(ScriptHost& host) {
         default:
             break;
     }
-    log_line(host, "C1M1A: Next objective %d (%s)", objective_, objective_text(host, objective_).c_str());  // 0x57b3d0
+    logf(host, "C1M1A: Next objective %d (%s)", objective_, objective_text(host, objective_).c_str());  // 0x57b3d0
 }
 
 // c1m1a_player_failed_objective_4e8680
 void C1m1aScript::player_failed(ScriptHost& host) {
-    log_line(host, "C1M1A: Player failed in objective %d (%s)", objective_,
-             objective_text(host, objective_).c_str());  // 0x57b3a4
+    logf(host, "C1M1A: Player failed in objective %d (%s)", objective_,
+         objective_text(host, objective_).c_str());  // 0x57b3a4
     uint32_t mask = 0;
     switch (failed_count_) {
         case 0:
@@ -717,18 +643,18 @@ void C1m1aScript::player_stopped(ScriptHost& host) {
 // c1m1a_get_rmb_event_4e8480. ORIGINAL: Solange ein Dialog läuft, schreibt das Original die Logzeile in jedem Bild.
 void C1m1aScript::get_rmb_event(ScriptHost& host) {
     if (!rmb_pending_) return;
-    log_line(host, "C1M1A: GetRMBEvent TRUE  (Hold=%f)", static_cast<double>(rmb_hold_));  // 0x57b330
+    logf(host, "C1M1A: GetRMBEvent TRUE  (Hold=%f)", static_cast<double>(rmb_hold_));  // 0x57b330
     if (bits_ & kBitDialogBusy) return;
     trigger(host, kBitSs9);
     bits_ &= ~static_cast<uint32_t>(kBitMouseLook);
     rmb_pending_ = false;
-    signal(host, kSignalMouseLook, 0);  // obj_flag8_set_481270(0)
+    signal(host, kSignalMouseLook, {.a = 0});  // obj_flag8_set_481270(0)
 }
 
 // fn_4e8920: letztes Ziel +0x50 neu starten.
 void C1m1aScript::restart_objective(ScriptHost& host) {
-    log_line(host, "C1M1A: Restart last objective %d (%s)", old_objective_,
-             objective_text(host, old_objective_).c_str());  // 0x57b42c
+    logf(host, "C1M1A: Restart last objective %d (%s)", old_objective_,
+         objective_text(host, old_objective_).c_str());  // 0x57b42c
     for (const C1m1aRestart& r : c1m1a_restarts()) {
         if (old_objective_ != r.first && old_objective_ != r.second) continue;
         // entity_position_dir_set_497c80: Spielfigur an Start und Richtung. Vermutet: der Weg wird verworfen.
@@ -738,12 +664,12 @@ void C1m1aScript::restart_objective(ScriptHost& host) {
             u->order = game::units::UnitOrder{};
             u->state = game::units::UnitState::Idle;
         }
-        signal(host, kSignalCameraYaw, 0, 0, r.camera_yaw);
+        signal(host, kSignalCameraYaw, {.value = r.camera_yaw});
         walls(host, r.wall, 0);
         bits_ &= r.keep_bits;
         if (r.objective == 14) {
             host.log("C1M1A: Close Bug cage");  // 0x57b454 (c1m1a_close_bug_cage_4e8a90)
-            signal(host, kSignalCageClose, 0, 0, 0.0f, cage_);
+            signal(host, kSignalCageClose, {.unit = cage_});
             respawn_worker_bug(host);
         }
         stop_count_ = r.stop_count;
@@ -792,51 +718,20 @@ void C1m1aScript::find_special_units(ScriptHost& host) {
     popup_red_ = count(v.poptarget_red);
     popup_green_ = count(v.poptarget_green);
     popup_blue_ = count(v.poptarget_blue);
-    log_line(host, "C1M1A: No Red   popup targets %d", popup_red_);    // 0x57b27c
-    log_line(host, "C1M1A: No Green popup targets %d", popup_green_);  // 0x57b258
-    log_line(host, "C1M1A: No Blue  popup targets %d", popup_blue_);   // 0x57b234
-    signal(host, kSignalPopTarget241, v.poptarget_red, 0);
-    signal(host, kSignalPopTarget241, v.poptarget_blue, 0);
-    signal(host, kSignalPopTarget242, v.poptarget_red, 0, v.poptarget_red_param);
-    signal(host, kSignalPopTarget242, v.poptarget_blue, 0, v.poptarget_blue_param);
-}
-
-void C1m1aScript::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, float value, UnitId unit,
-                         vec3 pos) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.value = value;
-    e.unit = unit;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
-// list_foreach_others_48d950 mit link_dir_cb_4e8850: alle Kanten des Knotens mit der Notiz sperren bzw. öffnen
-// (link_set_dir_488240: 0 sperrt, 1 öffnet).
-void C1m1aScript::set_node_links(ScriptHost& host, std::string_view note, bool open) {
-    nav::NavMesh* mesh = host.nav();
-    if (!mesh) return;
-    const nav::NodeIndex n = mesh->find_by_note(note);
-    if (n == nav::kNoIndex) return;
-    const std::vector<nav::LinkIndex> links = mesh->node(n).links;
-    for (const nav::LinkIndex l : links) mesh->set_link_blocked(l, !open);
-}
-
-// foreach_others_cb4e8850_4e8870: ORIGINAL: mit 0 ohne Wirkung (Rückgabe vor dem Aufruf), Mauern werden also weder in
-// begin_mission noch beim Neustart geschlossen (Test "mission: C1M1A Mauern ...").
-void C1m1aScript::walls(ScriptHost& host, std::string_view note, int arg) {
-    if (arg == 0) return;
-    set_node_links(host, note, true);
+    logf(host, "C1M1A: No Red   popup targets %d", popup_red_);    // 0x57b27c
+    logf(host, "C1M1A: No Green popup targets %d", popup_green_);  // 0x57b258
+    logf(host, "C1M1A: No Blue  popup targets %d", popup_blue_);   // 0x57b234
+    signal(host, kSignalPopTarget241, {.a = v.poptarget_red});
+    signal(host, kSignalPopTarget241, {.a = v.poptarget_blue});
+    signal(host, kSignalPopTarget242, {.a = v.poptarget_red, .value = v.poptarget_red_param});
+    signal(host, kSignalPopTarget242, {.a = v.poptarget_blue, .value = v.poptarget_blue_param});
 }
 
 // c1m1a_timer_over (text_4e.cpp): Prüfzeit +0x44 weiterzählen, als float speichern, ungerundet vergleichen.
-bool C1m1aScript::stop_timer_over(double seconds, float limit) {
-    const double s = seconds + static_cast<double>(stop_timer_);
-    stop_timer_ = static_cast<float>(s);
-    return s > static_cast<double>(limit);
+bool C1m1aScript::stop_timer_over(double seconds, double limit) {
+    const double s = seconds + stop_timer_;
+    stop_timer_ = float32(s);
+    return s > limit;
 }
 
 // speed_sq_below_limit_4e83a0: Geschwindigkeit der Spielfigur im Quadrat unter 0,125; ohne Figur nein. Einheit m/s
@@ -862,9 +757,8 @@ std::string C1m1aScript::debug_state() const {
                   "c1m1a_dialogzeit: %.2f\nc1m1a_anhalten: %d\nc1m1a_fehlversuche: %d\nc1m1a_altes_ziel: %d\n"
                   "c1m1a_spielfigur: %u\nc1m1a_reid: %u\nc1m1a_arbeiter: %u\nc1m1a_käfig: %u\n"
                   "c1m1a_klappziele: rot %d grün %d blau %d\nc1m1a_kamera: %d",
-                  bits_, bits2_, static_cast<double>(timer_), static_cast<double>(stop_timer_),
-                  static_cast<double>(dialog_timer_), stop_count_, failed_count_, old_objective_, player_, reid_,
-                  worker_, cage_, popup_red_, popup_green_, popup_blue_, camera_tag_);
+                  bits_, bits2_, timer_, stop_timer_, dialog_timer_, stop_count_, failed_count_, old_objective_,
+                  player_, reid_, worker_, cage_, popup_red_, popup_green_, popup_blue_, camera_tag_);
     return buf;
 }
 

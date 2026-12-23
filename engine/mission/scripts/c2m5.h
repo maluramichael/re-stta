@@ -33,6 +33,7 @@
 //        c2m5_unit      unit, b = Nachricht (0x244 Freiwilliger hält)
 #pragma once
 
+#include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/chapter_script.h"
 
 #include <array>
@@ -66,7 +67,7 @@ struct C2m5Values {
     float schmidt_clear{};                          // 10 m
     float wave_after{};                             // 15 s nach SS5
     float destruct_after{};                         // 120 s
-    float countdown{};                              // 60 s
+    double countdown{};                             // 60 s
     float fail_after{};                             // 10 s ("Auto Destruction Fail")
     float report_after{};                           // 10 s
     float leave_after{};                            // 35 s
@@ -118,17 +119,27 @@ private:
     std::string state_lines() const override;
 
     static void show(ScriptHost& host, int state);
-    static void icon(ScriptHost& host, int slot, bool on, std::string_view note = {});
+    static void icon(ScriptHost& host, int slot, Icon shown, std::string_view note = {});
     void request_volunteer(ScriptHost& host);  // c2m5_request_selected_volunteer_4bfc60
     void accept_volunteer(ScriptHost& host);   // 0x940
     void spawn_wave(ScriptHost& host);         // mission_create_warriors_bsw_4bf910
     void fail(ScriptHost& host, int line, float elapsed);
+    void advance_state(ScriptHost& host);
+    void schmidt_clear(ScriptHost& host);  // state 3 -> 4, sequence SS4
+    void group_joins(ScriptHost& host);    // state 1 -> 2
+    bool warriors_gone(ScriptHost& host) const;
+    void destruct_start(ScriptHost& host);  // state 5 -> 6, countdown 60 s
+    void boat_out(ScriptHost& host);        // state 0xb -> 0xc, RetOUT
+    void advance_end(ScriptHost& host);
+    void second_wave(ScriptHost& host);    // end 7
+    void destruct_fail(ScriptHost& host);  // end 8
+    void bishop_leaves(ScriptHost& host);  // end 10, sequence SS6
     static bool bugs_near(ScriptHost& host, game::units::UnitId unit, float radius);
     static void bishop_back(ScriptHost& host, game::units::UnitId bishop);
 
     int state_ = 0;              // +0x94
     int end_ = 0;                // +0x48
-    float timer_ = 0.0f;         // +0x10
+    double timer_ = 0.0;         // +0x10
     bool ss2_ = false;           // +0x20
     bool landed_music_ = false;  // Bit 0x20
     bool volunteered_ = false;   // Bit 1

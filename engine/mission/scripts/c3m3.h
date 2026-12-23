@@ -111,7 +111,7 @@ struct C3m3Values {
     int eggfall_sound{};                                 // 0x167
     int nova_sound{};                                    // 0x2b5
     int truck_lost_sound{};                              // 0x30e
-    float nova_seconds{};                                // 0x42fc0000 126 s
+    double nova_seconds{};                               // 0x42fc0000 126 s
     float truck_a_rate{};                                // 0x3f200000 0.625
     float truck_top_rate{};                              // 0x55c308 0.5
 };
@@ -219,9 +219,14 @@ private:
     void on_create(ScriptHost& host) override;
     void on_destroy(ScriptHost& host) override;
     void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
+    void cheng_at_node(ScriptHost& host, std::string_view note);
+    void squad_at_node(ScriptHost& host, const game::units::Unit& unit, std::string_view note);
     void on_landed(ScriptHost& host) override;
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
+    // Locale line of the debriefing if a special character died, -1 otherwise.
+    int loss_line(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit);
     void on_dialogue_end(ScriptHost& host, int dialogue) override;
+    void dialogue_effect(ScriptHost& host, int dialogue);
     void on_sequence_end(ScriptHost& host, int id) override;
     void on_retrieval_called(ScriptHost& host, bool first) override;
     void on_countdown(ScriptHost& host) override;
@@ -230,18 +235,28 @@ private:
     std::string state_lines() const override;
 
     void create_units(ScriptHost& host);
-    void update(ScriptHost& host, float seconds);  // 0x4d8e00
-    void event(ScriptHost& host, uint32_t bit);    // 0x4d9560
-    void talk(ScriptHost& host, int dialogue);     // set_flag1_send_1713_4e8340
+    void update(ScriptHost& host, double dt);  // 0x4d8e00
+    void phase_eggfall(ScriptHost& host, double dt);
+    void phase_students(ScriptHost& host, double dt);
+    void student_waves(ScriptHost& host, double dt);
+    void phase_retrieval(ScriptHost& host, double dt);
+    void technician_retrieval(ScriptHost& host, double dt);
+    void event(ScriptHost& host, uint32_t bit);  // 0x4d9560
+    // Parts of event(): true if the bit belongs to them.
+    bool cheng_event(ScriptHost& host, uint32_t bit);
+    bool academy_event(ScriptHost& host, uint32_t bit);
+    bool side_boat_event(ScriptHost& host, uint32_t bit);
+    bool final_event(ScriptHost& host, uint32_t bit);
+    void talk(ScriptHost& host, int dialogue);  // set_flag1_send_1713_4e8340
     static void show_phase(ScriptHost& host, int phase);
     void truck_event(ScriptHost& host, uint32_t bit);  // 0x4d9fd0
     enum class TruckControl : uint8_t { Off, On };
     void truck_mode(ScriptHost& host, TruckControl control);
     void attach_truck(ScriptHost& host, int sequence) const;  // 0x4dc0e0
     void detach_truck(ScriptHost& host, int sequence) const;  // 0x4dc160
-    void truck_ramp(ScriptHost& host, float seconds);         // 0x4dc700
+    void truck_ramp(ScriptHost& host, double dt);             // 0x4dc700
     void nova(ScriptHost& host);
-    void eggfall(ScriptHost& host, float seconds);  // 0x4db860
+    void eggfall(ScriptHost& host, double dt);  // 0x4db860
     static void hole_spawn(ScriptHost& host, game::units::UnitId hole, int count, int type);
     static void hole_open(ScriptHost& host, game::units::UnitId hole);
     static void wave(ScriptHost& host, int number);
@@ -253,14 +268,14 @@ private:
     uint32_t nova_bits_ = 0;                                           // +0x0c
     uint32_t truck_bits_ = 0;                                          // +0x10
     uint32_t zone_bits_ = 0;                                           // +0x14
-    float since_ = 0.0f;                                               // +0x9c
-    float call_time_ = 0.0f;                                           // +0xa0
-    float tech_time_ = 0.0f;                                           // +0xa4
-    float tech_step_ = 0.0f;                                           // +0xac
-    float student_step_ = 0.0f;                                        // +0xb0
-    float egg_time_ = 0.0f;                                            // +0xb4
-    float wave_time_ = 0.0f;                                           // +0xc0
-    float talk_time_ = 0.0f;                                           // +0xe0
+    double since_ = 0.0;                                               // +0x9c
+    double call_time_ = 0.0;                                           // +0xa0
+    double tech_time_ = 0.0;                                           // +0xa4
+    double tech_step_ = 0.0;                                           // +0xac
+    double student_step_ = 0.0;                                        // +0xb0
+    double egg_time_ = 0.0;                                            // +0xb4
+    double wave_time_ = 0.0;                                           // +0xc0
+    double talk_time_ = 0.0;                                           // +0xe0
     game::units::UnitId cheng_ = game::units::kNoUnit;                 // +0xf0
     game::units::UnitId truck_ = game::units::kNoUnit;                 // +0xf4
     std::array<game::units::UnitId, kC3m3Technicians> technicians_{};  // +0x100

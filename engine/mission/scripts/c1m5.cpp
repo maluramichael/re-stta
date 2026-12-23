@@ -28,65 +28,19 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/scripts/c1m26_events.h"
+#include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
-#include "nav/nav_mesh.h"
 
 #include <algorithm>
 #include <cstdio>
-#include <vector>
 
 namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
-
-constexpr std::string_view kRZone = "RZone";  // 0x56ddcc
-constexpr std::string_view kRWall = "RWall";  // 0x56ed5c
 // Erster Platz des Strike-Teams im Zug (misscont_create_units_4f00e0: Einträge 0x24 bis 0x38; mission/units.h).
 constexpr int kPlatoonStrikeTeamFirst = 36;
-
-bool starts_with(std::string_view s, std::string_view p) {
-    return s.size() >= p.size() && s.substr(0, p.size()) == p;
-}
-
-// Flag 0x10000 der Einheit (Knotenauslöser), vermutet wie in C1M4: menschliche, bewegliche Einheiten.
-bool human_mobile(const Unit& u) {
-    return u.side == Side::Human && (u.kind == UnitKind::Soldier || u.kind == UnitKind::Vehicle);
-}
-
-// Zähler der Zonen und Rückholung: Mitglieder des Strike-Teams (vermutet, Einzelheiten in c1m4.cpp).
-bool zone_member(const Unit& u) {
-    return u.alive() && u.has(game::units::UnitStrikeTeam);
-}
-
-nav::NodeIndex linked_rzone(const nav::NavMesh& mesh, nav::NodeIndex n) {
-    if (n == nav::kNoIndex) return nav::kNoIndex;
-    for (const nav::LinkIndex l : mesh.node(n).links) {
-        const nav::NodeIndex o = mesh.link(l).other(n);
-        if (o != nav::kNoIndex && files::iequals(mesh.node(o).note, kRZone)) return o;
-    }
-    return nav::kNoIndex;
-}
-
-// rzone_table_update_4f2b10: Region mit Saatknoten "RZone" bzw. "RWall" (dann dessen erste RZone).
-nav::NodeIndex zone_at(const nav::NavMesh& mesh, vec3 p) {
-    const auto r = mesh.region_at(p);
-    if (!r) return nav::kNoIndex;
-    const nav::NodeIndex seed = mesh.region(*r).node;
-    if (seed == nav::kNoIndex) return nav::kNoIndex;
-    const std::string& note = mesh.node(seed).note;
-    if (files::iequals(note, kRZone)) return seed;
-    if (files::iequals(note, kRWall)) return linked_rzone(mesh, seed);
-    return nav::kNoIndex;
-}
 
 std::string dialogue_name(int number) {
     char buf[32];
@@ -128,21 +82,16 @@ void C1m5Script::create(ScriptHost& host) {
     start_sequence(host, C1m5Sequence::DropShip);                   // +0x44
     send_bughole_control(host.events(), 2, {kC1HoleImmune, 1.0f});  // computer_state2_send_35b_4b8030
     host.play_effect(v.ambient_effect, c1m5_ambient_points()[0].pos);
-    sound_timer_ = 0.0f;
+    sound_timer_ = 0.0;
     sounds_started_ = 1;
-    signal(host, kSignalC1m5Icon, 0, 1, 0.0f, kNoUnit, v.icon_ss1.pos);  // Art 0 an 0x56ed98, Liste +0x110
-    signal(host, kSignalC1m5Icon, 1, 0, 0.0f, kNoUnit, v.icon_ss2.pos);  // Art 2 an 0x56ed88, verborgen
+    signal(host, kSignalC1m5Icon, {.a = 0, .b = 1, .pos = v.icon_ss1.pos});  // Art 0 an 0x56ed98, Liste +0x110
+    signal(host, kSignalC1m5Icon, {.a = 1, .b = 0, .pos = v.icon_ss2.pos});  // Art 2 an 0x56ed88, verborgen
     ss4_pos_ = host.node_position(kC1m5NodeSs4).value_or(vec3{});
-    signal(host, kSignalC1m5Icon, 2, 0, 0.0f, kNoUnit, ss4_pos_);      // Art 2 an SS4, verborgen
-    signal(host, kSignalC1m5Icon, 3, 0, 0.0f, kNoUnit, v.marker.pos);  // Liste +0x11c an 0x56ed78
+    signal(host, kSignalC1m5Icon, {.a = 2, .b = 0, .pos = ss4_pos_});      // Art 2 an SS4, verborgen
+    signal(host, kSignalC1m5Icon, {.a = 3, .b = 0, .pos = v.marker.pos});  // Liste +0x11c an 0x56ed78
     zones_[0].door = kC1m5NodeRDoor;
     zones_[1].door = kC1m5NodeCDoor;
-    if (nav::NavMesh* mesh = host.nav()) {
-        for (Zone& z : zones_) {
-            z.node = linked_rzone(*mesh, mesh->find_by_note(z.door));
-            if (z.node != nav::kNoIndex) z.pos = mesh->node(z.node).pos;
-        }
-    }
+    c1_find_zone_nodes(host, zones_);
     zones_[0].flags = kC1m5ZoneRetrieval;  // table_add_entry_4f2a80(Zone, 1, 0)
     zones_[1].flags = kC1m5ZoneFlag80;     // table_add_entry_4f2a80(Zone, 0, 0), table_set_flag80_4f33e0
     for (int z = 0; z < 2; ++z) zone_action(host, z, RetrievalAction::Create);
@@ -175,11 +124,11 @@ void C1m5Script::tick(ScriptHost& host, double seconds) {
 // Nachrichten
 
 void C1m5Script::on_event(ScriptHost& host, const GameEvent& e) {
+    c1_track_retrieval(e, zones_, retrieved_);  // RetrievalState, UnitRetrieved
     const C1m5Values& v = c1m5_values();
     switch (e.kind) {
         case EventKind::ScriptSignal:
-            if (e.text.size() > kSignalNodePrefix.size() && starts_with(e.text, kSignalNodePrefix))
-                on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()), e.pos);
+            if (const std::string_view note = c1_node_note(e.text); !note.empty()) on_node(host, e.unit, note, e.pos);
             break;
         case EventKind::SequenceEnded:
             if (e.a >= 0 && e.a < kC1m5SequenceCount) on_sequence_end(host, static_cast<C1m5Sequence>(e.a));
@@ -192,7 +141,7 @@ void C1m5Script::on_event(ScriptHost& host, const GameEvent& e) {
             landed_ = true;
             host.play_music(v.battle_music);  // 0x915: sound_stream_close_then_play_field_74_4f2330
             state_ = 1;
-            time_ = 0.0f;
+            time_ = 0.0;
             break;
         case EventKind::DropshipDone:
             host.log("Dropship complete!");  // 0x56dd54 (0x916)
@@ -200,20 +149,13 @@ void C1m5Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::RetrievalCalled:
             on_retrieval_called(host);
             break;
-        case EventKind::RetrievalState:
-            if (e.a >= 0 && e.a < static_cast<int32_t>(zones_.size())) zones_[static_cast<size_t>(e.a)].state = e.b;
-            break;
-        case EventKind::UnitRetrieved:
-            if (e.unit != kNoUnit && std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end())
-                retrieved_.push_back(e.unit);
-            break;
         case EventKind::CaptureCollected:
             // 0x91f mit a5 == 0x13 (Hopper): 0x936 an sich selbst (ohne Fall), Bit 1.
             if (e.a == v.hopper_type) bits_ |= kC1m5BitHopperCaptured;
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
-            if (u && u->side == Side::Human) {
+            if (u && u->side == game::units::Side::Human) {
                 on_terran_killed(host, e.unit);
             } else if (e.a == v.hopper_type) {
                 spawn_hopper(host);  // 0x91c mit a5 == 0x13: neuer Hopper (dispatch_113_computer_4b80b0)
@@ -230,15 +172,16 @@ void C1m5Script::on_event(ScriptHost& host, const GameEvent& e) {
 void C1m5Script::on_node(ScriptHost& host, UnitId unit, std::string_view note, vec3 node_pos) {
     const C1m5Values& v = c1m5_values();
     const Unit* u = host.units().find(unit);
-    if (!u || !human_mobile(*u)) return;
+    if (!u || !c1_human_mobile(*u)) return;
     const bool engineer = u->type == static_cast<game::units::TypeId>(v.engineer_type);
     if (files::iequals(note, kC1m5NodeSs1)) {
         if (ss1_ || busy_) return;
         ss1_ = true;
-        signal(host, kSignalC1m5Icon, 0, 0);  // list_remove_by_key_494b10(+0x100), list_delete_by_key_4f9c20(+0x110)
-        signal(host, kSignalC1m5Icon, 1, 1, 0.0f, kNoUnit, v.icon_ss2.pos);  // list_set_flag1, flag20/200 (+0x114)
-        host.log("[c1m5] Unit entering Fort Smith!");                        // 0x56eefc
-        play(host, 0);                                                       // 0x56edf0
+        // list_remove_by_key_494b10(+0x100), list_delete_by_key_4f9c20(+0x110)
+        signal(host, kSignalC1m5Icon, {.a = 0, .b = 0});
+        signal(host, kSignalC1m5Icon, {.a = 1, .b = 1, .pos = v.icon_ss2.pos});  // list_set_flag1, flag20/200 (+0x114)
+        host.log("[c1m5] Unit entering Fort Smith!");                            // 0x56eefc
+        play(host, 0);                                                           // 0x56edf0
         objective_ = 1;
         show_objective(host, objective_);
         // Wanzenlöcher (Computer, Typ 0x22) mit Antwort 3 auf 0x34e: 0x344 (wecken), dann 0x342.
@@ -248,12 +191,12 @@ void C1m5Script::on_node(ScriptHost& host, UnitId unit, std::string_view note, v
         if (ss2_ || busy_) return;
         if (!ss1_) {
             ss1_ = true;
-            signal(host, kSignalC1m5Icon, 0, 0);
+            signal(host, kSignalC1m5Icon, {.a = 0, .b = 0});
         }
         busy_ = true;
         ss2_ = true;
-        signal(host, kSignalC1m5Icon, 1, 0);
-        signal(host, kSignalC1m5Icon, 2, 1, 0.0f, kNoUnit, ss4_pos_);
+        signal(host, kSignalC1m5Icon, {.a = 1, .b = 0});
+        signal(host, kSignalC1m5Icon, {.a = 2, .b = 1, .pos = ss4_pos_});
         host.log("[c1m5] Unit entering SS2 (found engineers) !");          // 0x56eecc
         start_sequence(host, C1m5Sequence::Ss2, engineers_[0], capsule_);  // +0x4c mit +0x98 und +0xcc
         show_actors(host, C1m5Sequence::Ss2, kC1m5EngineerCount);
@@ -330,7 +273,7 @@ void C1m5Script::on_retrieval_called(ScriptHost& host) {
 
 // Mitglied des Strike-Teams, das lebt und nicht an Bord ist (UnitRetrieved gemeldet oder von der Rückholung verborgen).
 bool C1m5Script::outside(const Unit& u) const {
-    if (!zone_member(u) || u.has(game::units::UnitHidden)) return false;
+    if (!c1_zone_member(u) || u.has(game::units::UnitHidden)) return false;
     return std::find(retrieved_.begin(), retrieved_.end(), u.id) == retrieved_.end();
 }
 
@@ -347,7 +290,7 @@ void C1m5Script::on_sequence_end(ScriptHost& host, C1m5Sequence s) {
             objective_ = 7;
             break;
         case C1m5Sequence::Ss2:
-            time_ss2_ = 0.0f;
+            time_ss2_ = 0.0;
             bits_ |= kC1m5BitSs2Ended;
             seq_active_ = false;
             break;
@@ -373,33 +316,43 @@ void C1m5Script::on_sequence_command(ScriptHost& host, int message) {
 // Nachricht 8.
 void C1m5Script::on_frame(ScriptHost& host, double seconds) {
     const C1m5Values& v = c1m5_values();
-    time_ = static_cast<float>(seconds + static_cast<double>(time_));
-    time3_ = static_cast<float>(seconds + static_cast<double>(time3_));
-    time_ss2_ = static_cast<float>(seconds + static_cast<double>(time_ss2_));
-    update_zone_counts(host);
-    // Töne 0x95 nacheinander (frame_seconds_avg).
-    if (sounds_started_ < kC1m5AmbientCount) {
-        sound_timer_ = static_cast<float>(seconds + static_cast<double>(sound_timer_));
-        if (sound_timer_ > v.sound_interval) {
-            sound_timer_ = 0.0f;
-            host.play_effect(v.ambient_effect, c1m5_ambient_points()[static_cast<size_t>(sounds_started_)].pos);
-            ++sounds_started_;
-        }
-    }
+    time_ = float32(time_ + seconds);
+    time3_ = float32(time3_ + seconds);
+    time_ss2_ = float32(time_ss2_ + seconds);
+    c1_update_zone_counts(host, zones_);
+    update_ambient_sounds(host, seconds);
     if ((bits_ & kC1m5BitSs2Ended) && !(bits_ & kC1m5BitSs2Settled) && time_ss2_ > v.ss2_reset_seconds) {
         bits_ |= kC1m5BitSs2Settled;
         ss4_reached_ = 0;
     }
-    // Ziele 3 bis 7 (Sprungtabelle 0x4b7d54).
+    update_objective(host);
+    update_state(host);
+}
+
+// Töne 0x95 nacheinander (frame_seconds_avg).
+void C1m5Script::update_ambient_sounds(ScriptHost& host, double seconds) {
+    const C1m5Values& v = c1m5_values();
+    if (sounds_started_ >= kC1m5AmbientCount) return;
+    sound_timer_ = float32(sound_timer_ + seconds);
+    if (sound_timer_ > v.sound_interval) {
+        sound_timer_ = 0.0;
+        host.play_effect(v.ambient_effect, c1m5_ambient_points()[static_cast<size_t>(sounds_started_)].pos);
+        ++sounds_started_;
+    }
+}
+
+// Ziele 3 bis 7 (Sprungtabelle 0x4b7d54).
+void C1m5Script::update_objective(ScriptHost& host) {
+    const C1m5Values& v = c1m5_values();
     switch (objective_) {
         case 3:
             if (!bugs_near(host, ss4_pos_, v.family_radius) && ss2_ && !family_ && !busy_) found_family(host);
             break;
         case 4:
             if (!(bits_ & kC1m5BitHopperCaptured)) break;
-            signal(host, kSignalC1m5Icon, 3, 0);  // list_delete_by_key_4f9c20(+0x11c)
+            signal(host, kSignalC1m5Icon, {.a = 3, .b = 0});  // list_delete_by_key_4f9c20(+0x11c)
             objective_ = 5;
-            time_ = 0.0f;
+            time_ = 0.0;
             break;
         case 5:
             if (time_ <= v.objective5_seconds) break;
@@ -408,28 +361,35 @@ void C1m5Script::on_frame(ScriptHost& host, double seconds) {
             show_objective(host, objective_);
             zone_action(host, 0, RetrievalAction::Activate);  // table_entry_flag4_set_4f2d00(+0x120)
             break;
-        case 7: {
-            // missioncont_count_unit_4f3470 bzw. unit_count_flag_filter_497ba0: niemand mehr draußen.
-            if (retout_ || busy_) break;
-            int out = 0;
-            host.units().for_each([&](const Unit& u) {
-                if (outside(u)) ++out;
-            });
-            if (out > 0) break;
-            host.log("Unit entering R-Zone: Ret boat out!");  // 0x56ef20
-            busy_ = true;
-            start_sequence(host, C1m5Sequence::RetOut);  // +0x5c
-            retout_ = true;
-            host.play_music(v.victory_music);  // sound_stream_close_then_play_8_4f2350
-            state_ = 12;
-            time_ = 0.0f;
-            retout_flag_ = 1;
+        case 7:
+            check_retrieval_out(host);
             break;
-        }
         default:
             break;
     }
-    // Ablauf +0x10 (Bytetabelle 0x4b7d80).
+}
+
+// missioncont_count_unit_4f3470 bzw. unit_count_flag_filter_497ba0: niemand mehr draußen.
+void C1m5Script::check_retrieval_out(ScriptHost& host) {
+    if (retout_ || busy_) return;
+    int out = 0;
+    host.units().for_each([&](const Unit& u) {
+        if (outside(u)) ++out;
+    });
+    if (out > 0) return;
+    host.log("Unit entering R-Zone: Ret boat out!");  // 0x56ef20
+    busy_ = true;
+    start_sequence(host, C1m5Sequence::RetOut);  // +0x5c
+    retout_ = true;
+    host.play_music(c1m5_values().victory_music);  // sound_stream_close_then_play_8_4f2350
+    state_ = 12;
+    time_ = 0.0;
+    retout_flag_ = 1;
+}
+
+// Ablauf +0x10 (Bytetabelle 0x4b7d80).
+void C1m5Script::update_state(ScriptHost& host) {
+    const C1m5Values& v = c1m5_values();
     switch (state_) {
         case 1:
             if (time_ > v.dropship_seconds) state_ = 2;
@@ -447,13 +407,13 @@ void C1m5Script::on_frame(ScriptHost& host, double seconds) {
         case 11:
             if (time_ <= v.fail_seconds) break;
             host.finish(MissionOutcome::Lost, "Mission failed");  // 0x924 mit 2
-            time_ = 0.0f;
+            time_ = 0.0;
             state_ = 2;
             break;
         case 12:
             if (time_ <= v.objective5_seconds) break;
             host.finish(MissionOutcome::Won, "Mission completed");  // 0x924 mit 1 (und 5)
-            time_ = 0.0f;
+            time_ = 0.0;
             state_ = 2;
             break;
         default:
@@ -474,7 +434,7 @@ void C1m5Script::create_objects(ScriptHost& host) {
     const auto spawn = [&](int type, float z) {
         SpawnRequest req;
         req.type = static_cast<game::units::TypeId>(type);
-        req.side = Side::Human;
+        req.side = game::units::Side::Human;
         req.position = {0.0f, 0.0f, z};
         return host.spawn(req);
     };
@@ -508,7 +468,7 @@ void C1m5Script::spawn_hopper(ScriptHost& host) {
     const C1m5Values& v = c1m5_values();
     SpawnRequest req;
     req.type = static_cast<game::units::TypeId>(v.hopper_type);
-    req.side = Side::Computer;
+    req.side = game::units::Side::Computer;
     req.position = v.hopper_position;
     req.position.z = static_cast<float>(host.rng().next() % 100) + v.hopper_height;
     host.spawn(req);
@@ -516,18 +476,19 @@ void C1m5Script::spawn_hopper(ScriptHost& host) {
 
 // Ziel 3: "[c1m5] Unit entering SS4 (found family)!" (Zweig L_4b72f3).
 void C1m5Script::found_family(ScriptHost& host) {
-    signal(host, kSignalC1m5Icon, 2, 0);  // list_remove_by_key_494b10(+0x108), list_delete_by_key_4f9c20(+0x118)
+    // list_remove_by_key_494b10(+0x108), list_delete_by_key_4f9c20(+0x118)
+    signal(host, kSignalC1m5Icon, {.a = 2, .b = 0});
     busy_ = true;
     host.log("[c1m5] Unit entering SS4 (found family)!");               // 0x56ef48
     play(host, 2);                                                      // 0x56ee20
     start_sequence(host, C1m5Sequence::Ss4, engineers_[0], civilian_);  // +0x54 mit +0x98 und +0xbc
     show_actors(host, C1m5Sequence::Ss4, kC1m5ActorCount);
     family_ = true;
-    time_ = 0.0f;
+    time_ = 0.0;
     state_ = 6;
     flag_fc_ = 1;
-    send_bughole_control(host.events(), 2, {kC1HoleActivate});                     // computer_state2_send_342_4b8180
-    signal(host, kSignalC1m5Icon, 3, 1, 0.0f, kNoUnit, c1m5_values().marker.pos);  // flag20/200 (+0x11c)
+    send_bughole_control(host.events(), 2, {kC1HoleActivate});  // computer_state2_send_342_4b8180
+    signal(host, kSignalC1m5Icon, {.a = 3, .b = 1, .pos = c1m5_values().marker.pos});  // flag20/200 (+0x11c)
     objective_ = 4;
     spawn_hopper(host);
     spawn_hopper(host);
@@ -542,7 +503,7 @@ bool C1m5Script::bugs_near(ScriptHost& host, vec3 p, float radius) {
     bool near = false;
     const float r2 = radius * radius;
     host.units().for_each([&](const Unit& u) {
-        if (near || !u.alive() || u.side != Side::Computer || u.kind != UnitKind::Bug) return;
+        if (near || !u.alive() || u.side != game::units::Side::Computer || u.kind != UnitKind::Bug) return;
         const vec3 d = u.position - p;
         if (!(dot(d, d) > r2)) near = true;
     });
@@ -558,67 +519,18 @@ void C1m5Script::start_sequence(ScriptHost& host, C1m5Sequence s, UnitId unit, U
                                   unit, other);
 }
 
-// field30_exchangef_51cbf0: Wiedergaberate; die Engine meldet nur Änderungen.
+// field30_exchangef_51cbf0 (c1m45_zones.h).
 void C1m5Script::set_rate(ScriptHost& host, C1m5Sequence s, float rate) {
-    float& sent = sent_rate_[static_cast<size_t>(s)];
-    if (sent == rate) return;
-    sent = rate;
-    GameEvent e;
-    e.kind = EventKind::SequenceRate;
-    e.a = static_cast<int32_t>(s);
-    e.value = rate;
-    host.events().push(std::move(e));
+    c1_set_rate(host, sent_rate_[static_cast<size_t>(s)], static_cast<int32_t>(s), rate);
 }
 
-// Tabelle 0x5b8620 von MISSCONT: Spiegelung der Flags und RetrievalZone an die Rückholung (Name = Notiz der Tür, Lage =
-// Knoten RZone, Schalter des Eintrags nur bei Create).
+// Table 0x5b8620 of MISSCONT (c1m45_zones.h).
 void C1m5Script::zone_action(ScriptHost& host, int index, RetrievalAction a) {
-    Zone& z = zones_[static_cast<size_t>(index)];
-    switch (a) {
-        case RetrievalAction::Activate:
-            z.flags |= 0x4;
-            break;
-        case RetrievalAction::Deactivate:
-            z.flags &= ~0x4u;
-            break;
-        case RetrievalAction::Lock:
-            z.flags |= 0x10;
-            break;
-        case RetrievalAction::Unlock:
-            z.flags |= 0x20;
-            break;
-        case RetrievalAction::Create:
-            break;
-        default:
-            break;
-    }
-    (void)mission::retrieval_zone(host.events(), a, z.door, z.pos,
-                                  a == RetrievalAction::Create ? static_cast<int32_t>(z.flags) : 0);
+    c1_zone_action(host, zones_[static_cast<size_t>(index)], a);
 }
 
 void C1m5Script::zone_link_class(ScriptHost& host, int index, int cost_class) {
-    nav::NavMesh* mesh = host.nav();
-    const Zone& z = zones_[static_cast<size_t>(index)];
-    if (!mesh || z.node == nav::kNoIndex) return;
-    const std::vector<nav::LinkIndex> links = mesh->node(z.node).links;
-    for (const nav::LinkIndex l : links) {
-        const nav::NodeIndex o = mesh->link(l).other(z.node);
-        if (o != nav::kNoIndex && files::iequals(mesh->node(o).note, kRWall)) continue;
-        mesh->set_link_class(l, cost_class);
-    }
-}
-
-void C1m5Script::update_zone_counts(ScriptHost& host) {
-    const nav::NavMesh* mesh = host.nav();
-    for (Zone& z : zones_) z.count = 0;
-    if (!mesh) return;
-    host.units().for_each([&](const Unit& u) {
-        if (!zone_member(u)) return;
-        const nav::NodeIndex n = zone_at(*mesh, u.position);
-        if (n == nav::kNoIndex) return;
-        for (Zone& z : zones_)
-            if (z.node == n) ++z.count;
-    });
+    c1_zone_link_class(host, zones_[static_cast<size_t>(index)], cost_class);
 }
 
 void C1m5Script::play(ScriptHost& host, int index) {
@@ -631,20 +543,6 @@ void C1m5Script::show_objective(ScriptHost& host, int n) const {
     host.show_objective(c1m5_values().objective_base + 1 + n);
 }
 
-void C1m5Script::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, float value, UnitId unit,
-                        vec3 pos, UnitId other) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.value = value;
-    e.unit = unit;
-    e.other = other;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
 std::string C1m5Script::debug_state() const {
     char buf[896];
     std::snprintf(buf, sizeof buf,
@@ -654,13 +552,13 @@ std::string C1m5Script::debug_state() const {
                   "c1m5_pioniere: %u %u %u\nc1m5_familie_einheiten: %u %u\nc1m5_kapsel: %u\nc1m5_töne: %d\n"
                   "c1m5_grund: %d\nc1m5_zonen: rdoor 0x%02x/%d/%d cdoor 0x%02x/%d/%d\n"
                   "c1m5_sequenzen: init %d dropship %d ss2 %d ss3 %d ss4 %d retin %d retout %d",
-                  state_, bits_, static_cast<double>(time_), busy_ ? 1 : 0, seq_active_ ? 1 : 0, ss1_ ? 1 : 0,
-                  ss2_ ? 1 : 0, ss3_ ? 1 : 0, ss4_reached_, family_ ? 1 : 0, landed_ ? 1 : 0, retrieval_called_ ? 1 : 0,
-                  retout_ ? 1 : 0, static_cast<int>(retrieved_.size()), engineers_[0], engineers_[1], engineers_[2],
-                  civilian_, child_, capsule_, sounds_started_, failure_line_, zones_[0].flags, zones_[0].count,
-                  zones_[0].state, zones_[1].flags, zones_[1].count, zones_[1].state, running_[0] ? 1 : 0,
-                  running_[1] ? 1 : 0, running_[2] ? 1 : 0, running_[3] ? 1 : 0, running_[4] ? 1 : 0,
-                  running_[5] ? 1 : 0, running_[6] ? 1 : 0);
+                  state_, bits_, time_, busy_ ? 1 : 0, seq_active_ ? 1 : 0, ss1_ ? 1 : 0, ss2_ ? 1 : 0, ss3_ ? 1 : 0,
+                  ss4_reached_, family_ ? 1 : 0, landed_ ? 1 : 0, retrieval_called_ ? 1 : 0, retout_ ? 1 : 0,
+                  static_cast<int>(retrieved_.size()), engineers_[0], engineers_[1], engineers_[2], civilian_, child_,
+                  capsule_, sounds_started_, failure_line_, zones_[0].flags, zones_[0].count, zones_[0].state,
+                  zones_[1].flags, zones_[1].count, zones_[1].state, running_[0] ? 1 : 0, running_[1] ? 1 : 0,
+                  running_[2] ? 1 : 0, running_[3] ? 1 : 0, running_[4] ? 1 : 0, running_[5] ? 1 : 0,
+                  running_[6] ? 1 : 0);
     return buf;
 }
 

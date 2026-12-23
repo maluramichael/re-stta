@@ -75,7 +75,7 @@ void check_code(const test::ExeImage& exe) {
     const auto lef = test_mission::le32f;
     const C1m2Values& v = c1m2_values();
     // Zahlen im Code von fn_4b1a30.
-    CHECK(in_code(kHandler, kHandlerSize, lef(0, v.first_flyby_seconds)));
+    CHECK(in_code(kHandler, kHandlerSize, lef(0, static_cast<float>(v.first_flyby_seconds))));
     CHECK(in_code(kHandler, kHandlerSize, lef(0, v.flare_height)));
     CHECK(in_code(kHandler, kHandlerSize, lef(0, v.asthetic_point.x)));
     CHECK(in_code(kHandler, kHandlerSize, lef(0, v.asthetic_point.y)));

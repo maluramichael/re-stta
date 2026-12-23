@@ -8,6 +8,7 @@
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "mission/bughole_messages.h"
+#include "mission/script.h"
 
 #include <cstdint>
 #include <string>
@@ -15,6 +16,12 @@
 #include <utility>
 
 namespace restta::mission::scripts {
+
+// Note of the node from a mark "node:<note>" (0x913, MissionController); empty for any other text.
+inline std::string_view c1_node_note(std::string_view text) {
+    if (text.size() <= kSignalNodePrefix.size() || !text.starts_with(kSignalNodePrefix)) return {};
+    return text.substr(kSignalNodePrefix.size());
+}
 
 // Nachrichten an die Löcher als BugholeControl::b (Nummern wie in entry_b5_message_439d20).
 inline constexpr int32_t kC1HoleUnitAtHole = 0x113;  // value = Typ der neuen Einheit am Loch (UNIMAN, L_4e3124)

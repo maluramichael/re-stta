@@ -26,12 +26,14 @@
 // erupt_start_43afc0,
 //   Ende des Ausbruchs event_bug_spawn_439550 mit limit_scale_439c20.
 //
+// Anlegen: bughole_create.cpp; Nachrichten der Skripte: bughole_control.cpp.
+//
 #include "mission/bugholes.h"
 
 #include "core/files.h"
 #include "core/log.h"
 #include "data/scan.h"
-#include "mission/commands.h"
+#include "mission/float32.h"
 
 #include <cmath>
 #include <cstddef>
@@ -44,29 +46,23 @@ using game::units::kNoUnit;
 using game::units::Side;
 using game::units::TypeId;
 using game::units::Unit;
-using game::units::UnitHidden;
 using game::units::UnitId;
 using game::units::UnitInvulnerable;
 using game::units::UnitKind;
 using game::units::UnitList;
-using game::units::UnitNoSelect;
 
 namespace {
 
-constexpr double kRandScale = 1.0 / 32767.0;   // 0x55c4ac (3,0518509e-05 als float)
-constexpr float kPi = 3.14159274f;             // 0x40490fdb (spawn_pos_random_439940)
-constexpr uint32_t kInfluencePeriodMs = 2000;  // bughole_init_43cba0: timer_ms_add_e0_537530(target, 2000, ...)
-constexpr float kAlarmHoldSeconds = 40.0f;     // 0x55c4c4 (timer_step_43cf80)
-constexpr float kZoneHoldSeconds = 40.0f;      // 0x55c4c4 (tree_time_update_43f270)
-constexpr float kAlarmDecay = 0.2f;            // 0x55c32c
-constexpr float kHitBonus = 5.0f;              // 0x55c344 (Nachricht 6, Bit 0x10000)
-constexpr float kBurstAlarmCap = 8.0f;         // 0x55c380 (limit_scale_439c20)
-constexpr float kBurstScale = 0.125f;          // 0x55c55c
-constexpr float kAgeCap = 900.0f;              // 0x55c438 (Nachricht 0x213, +0xa4)
-constexpr int kMaxUberCandidates = 0x27;       // node_collect_4f1300
-constexpr uint32_t kHoleRing = 0x1000;         // fn_4395c0: Platz auf dem Ring der Zone, Setzer nicht gefunden
-constexpr float kFeatureRadius = 150.0f;       // link_pair_43ce60: Einheit +0x88 = 0x43160000
-constexpr float kDynamicRadius = 60.0f;        // reset_state_43ce30: Einheit +0x88 = 0x42700000
+constexpr double kRandScale = 1.0 / 32767.0;  // 0x55c4ac (3,0518509e-05 als float)
+constexpr float kPi = 3.14159274f;            // 0x40490fdb (spawn_pos_random_439940)
+constexpr float kAlarmHoldSeconds = 40.0f;    // 0x55c4c4 (timer_step_43cf80)
+constexpr float kZoneHoldSeconds = 40.0f;     // 0x55c4c4 (tree_time_update_43f270)
+constexpr float kAlarmDecay = 0.2f;           // 0x55c32c
+constexpr float kHitBonus = 5.0f;             // 0x55c344 (Nachricht 6, Bit 0x10000)
+constexpr float kBurstAlarmCap = 8.0f;        // 0x55c380 (limit_scale_439c20)
+constexpr float kBurstScale = 0.125f;         // 0x55c55c
+constexpr float kAgeCap = 900.0f;             // 0x55c438 (Nachricht 0x213, +0xa4)
+constexpr uint32_t kHoleRing = 0x1000;        // fn_4395c0: Platz auf dem Ring der Zone, Setzer nicht gefunden
 
 float dist_sq(vec3 a, vec3 b) {
     const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
@@ -81,31 +77,6 @@ bool countdown(uint32_t& left, uint32_t elapsed, uint32_t period) {
     }
     left = period;
     return true;
-}
-
-void note(Diagnostics* diag, std::string code, std::string text) {
-    if (diag) diag->push_back(Diagnostic{0, std::move(code), std::move(text)});
-}
-
-std::string format(const char* fmt, double a, double b) {
-    char buf[160];
-    std::snprintf(buf, sizeof buf, fmt, a, b);
-    return buf;
-}
-
-const char* designator_name(BugholeKey k) {
-    switch (k) {
-        case BugholeKey::Cage:
-            return "cage";
-        case BugholeKey::HopperCage:
-            return "hopper cage";
-        case BugholeKey::TrainingCage:
-            return "training cage";
-        case BugholeKey::Queen:
-            return "queen";
-        default:
-            return "?";
-    }
 }
 
 }  // namespace
@@ -226,274 +197,9 @@ Bughole* Bugholes::find_mut(UnitId hole) {
     return nullptr;
 }
 const Bughole* Bugholes::find(UnitId hole) const {
-    return const_cast<Bugholes*>(this)->find_mut(hole);
-}
-
-int Bugholes::create(const nav::NavMesh& nav, std::span<const MissionBughole> bh_files, const LevelEntry& level,
-                     UnitList& units, game::EventQueue* events, Diagnostics* diag) {
-    nav_ = &nav;
-    // fn_4edb00 direkt vor misscont_spawn_uber_bugholes_4f1330: Zähler 0x5b851c = 0, Grenze 0x5b8520 = Level +0xc4.
-    alive_bugs_ = 0;
-    bug_limit_ = level.unknown_c4;
-    view_distance_ = level.view_distance;
-    std::vector<UnitId> adopted;
-    const auto& nodes = nav.nodes();
-    int made = 0;
-
-    const auto make = [&](nav::NodeIndex ni) {
-        const nav::NavNode& n = nodes[ni];
-        // Einheit Typ 0x22 am Knoten: vorhandene übernehmen (anderes System hat sie schon angelegt), sonst anlegen.
-        Unit* hole_unit = nullptr;
-        units.for_each([&](Unit& u) {
-            if (hole_unit || u.kind != UnitKind::Structure || u.type != kBugholeUnitType) return;
-            for (const UnitId a : adopted)
-                if (a == u.id) return;
-            if (game::units::distance_xy(u.position, n.pos) < 0.5f) hole_unit = &u;
-        });
-        if (!hole_unit) {
-            Unit u;
-            u.kind = UnitKind::Structure;
-            u.type = kBugholeUnitType;
-            u.side = Side::Computer;
-            u.flags = game::units::UnitNoSelect;
-            u.label = n.note;
-            u.place(n.pos, 0.0f);
-            const UnitId id = units.add(std::move(u));
-            hole_unit = units.find(id);
-            if (events) events->push(game::EventKind::UnitCreated, id);
-        }
-        adopted.push_back(hole_unit->id);
-
-        BugholeSite site;
-        site.position = hole_unit->position;
-        site.note = n.note;
-        // bughole_init_43ca20 mit node_find_type9_43ce00: erster Nachbar vom Typ 9 ohne Bit 24.
-        for (const nav::LinkIndex l : n.links) {
-            const nav::NavNode& o = nodes[nav.link(l).other(ni)];
-            if (o.removed || o.type() != nav::kTypeBughole || (o.flags & kNodeBughole)) continue;
-            site.direction_node = o.pos;
-            break;
-        }
-        site.feature = params_.is_feature ? params_.is_feature(n) : n.objects.size() >= 2;
-        site.in_region = nav.region_at(site.position).has_value();
-        const BugholeFile* file = nullptr;
-        for (const MissionBughole& f : bh_files)
-            if (files::iequals(f.note, n.note)) {
-                file = &f.file;
-                break;
-            }
-        if (!file)
-            note(diag, "bughole.no_file",
-                 "Knoten " + std::to_string(n.id) + " Notiz [" + n.note + "]: keine bh-Datei, Vorgaben des Levels");
-        add(*hole_unit, site, file, level, diag);
-        ++made;
-    };
-
-    for (nav::NodeIndex i = 0; i < nodes.size(); ++i) {
-        const nav::NavNode& n = nodes[i];
-        if (n.removed || n.type() != nav::kTypeBughole || !(n.flags & kNodeBughole)) continue;
-        if (!(n.flags & kNodeUberBughole)) {
-            make(i);
-            continue;
-        }
-        // Uber-Loch (misscont_spawn_uber_bugholes_4f1330). In den 25 Einsätzen trägt kein Typ-9-Knoten Bit 26.
-        const std::optional<int32_t> k = parse_uber_note(n.note);
-        if (!k) {
-            note(diag, "misscont.uber_note",
-                 "[MISSCONT] Uber-bughole creation, failed to parse note string. Notiz [" + n.note + "]");
-            continue;
-        }
-        std::vector<nav::NodeIndex> cand;
-        for (const nav::LinkIndex l : n.links) {
-            const nav::NodeIndex o = nav.link(l).other(i);
-            if (!(nodes[o].flags & kNodeUberBughole) && static_cast<int>(cand.size()) < kMaxUberCandidates)
-                cand.push_back(o);
-        }
-        // Vergleich vorzeichenlos wie im Original (negative Zahl: zu wenig Kandidaten).
-        if (cand.size() < static_cast<uint32_t>(*k)) {
-            note(diag, "misscont.uber_nodes", "[MISSCONT] Uber-bughole creation, less than minimum number of nodes.");
-            continue;
-        }
-        for (int32_t left = *k; left != 0; --left) {
-            const uint32_t idx = static_cast<uint32_t>(rand_.next()) % static_cast<uint32_t>(cand.size());
-            // ORIGINAL (Nachbau 0x4f1330): Jedes der k Löcher entsteht am Uber-Knoten selbst; der gezogene Kandidat
-            // wird nur aus der Liste genommen.
-            make(i);
-            cand.erase(cand.begin() + idx);
-        }
-    }
-    return made;
-}
-
-Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFile* file, const LevelEntry& level,
-                       Diagnostics* diag) {
-    bug_limit_ = level.unknown_c4;
-    view_distance_ = level.view_distance;
-    Bughole h;
-    h.unit = hole_unit.id;
-    h.note = site.note;
-    h.position = hole_unit.position;
-    // bughole_init_43ca20: Richtung zum Richtungsknoten in der Ebene, normiert; ohne ihn Hopper-Loch.
-    if (site.direction_node) {
-        h.direction_node = *site.direction_node;
-        const vec3 d{site.direction_node->x - h.position.x, site.direction_node->y - h.position.y, 0.0f};
-        const float len = std::sqrt(d.x * d.x + d.y * d.y);
-        // ABWEICHUNG: Richtungsknoten genau auf dem Loch ergäbe im Original eine Division durch 0
-        // (vec3_normalize_53ca50).
-        h.direction = len > 0.0f ? vec3{d.x / len, d.y / len, 0.0f} : vec3{1.0f, 0.0f, 0.0f};
-    } else {
-        note(diag, "bughole.no_direction",
-             "[BUGHOLE] Bughole with no direction node found...Creating Hopper Bughole (" + site.note + ")");
-        h.direction = vec3{0.0f, 0.0f, 1.0f};
-        h.direction_node = h.position;
-        h.flags |= kHoleNoDirection;
-    }
-    if (site.feature) {
-        h.kind = HoleKind::Feature;  // link_pair_43ce60: offen, Radius 150, Netzobjekt "BUG"
-        h.state = HoleState::Open;
-        h.radius = kFeatureRadius;
-    } else {
-        h.kind = HoleKind::Dynamic;  // reset_state_43ce30: zu, Radius 60
-        h.state = HoleState::Closed;
-        h.radius = kDynamicRadius;
-    }
-    // bughole_init_43cba0
-    h.in_region = false;
-    if (!(h.flags & kHoleNoDirection)) {
-        h.in_region = site.in_region;
-        if (!h.in_region)
-            note(diag, "bughole.outside",
-                 format("[BUGHOLE] Bughole created outside BStar net: Pos[%f, %f].", h.position.x, h.position.y));
-    }
-    h.influence_left_ms = kInfluencePeriodMs;
-    h.threshold = 1.0f;
-    h.weights = {};
-    h.weights[kDefaultBugKind] = kDefaultBugPercent;  // Nachrichten 0x34a, 0x34b(0xd, 100)
-    h.weight_sum = kDefaultBugPercent;
-    h.num_workers = (!(h.flags & kHoleNoDirection) && h.kind == HoleKind::Feature) ? level.bughole_workers : 0;
-    h.centre_bugs = level.bughole_centrebugs - 1;
-    if (h.centre_bugs < 1) h.centre_bugs = 1;
-    h.mode_count = {0, level.unknown_b4, 0};
-    h.total_left = level.total_bugs;
-    h.mode_time_ms = {level.timer_b8_ms, level.timer_bc_ms, 20000};
-    h.id = 0;
-    h.fixed_type = ai::kWorkerBugType;  // +0x74 = 0x1b
-    h.mode = HoleMode::Passive;
-    // send_300_mission_text_43cf10: Datei bh_<Notiz>.txt
-    if (file) apply_file(h, *file, diag);
-    // Zeitgeber +0x20 mit der Zeit des Startmodus (timer_restart_43b2c0).
-    h.spawn_timer = h.mode_time_ms[static_cast<size_t>(h.mode)] != 0;
-    h.spawn_left_ms = static_cast<uint32_t>(h.mode_time_ms[static_cast<size_t>(h.mode)]);
-    if (!h.spawn_timer)
-        note(diag, "bughole.timer_zero",
-             "[BUGHOLE] Timer interval set to 0, not invalid but probably not a good thing. (" + h.note + ")");
-    // spawn_marker_43ae40 und tree_sum_9c_43f780: Platz der Mitte aus der Zone (vermutet: nur dieses Loch).
-    h.centre_room = h.centre_bugs;
-    // Ein Erzeugungspunkt hat kein Modell; ohne das Einheit-Bit 0x400000 findet ihn keine Zielwahl.
-    if (h.kind == HoleKind::SpawningPoint) hole_unit.flags |= UnitHidden | UnitNoSelect;
-    sync_shield(h, hole_unit);
-    switch (h.kind) {
-        case HoleKind::Feature:
-            // Spieler gilt zuerst als fern; near_check_toggle_43ac00 prüft dann sofort (hier im nächsten Tick).
-            if (!(h.flags & kHoleNoDirection)) h.flags |= kHoleFar;
-            log::debug("[BUGHOLE] Feature Object Bughole Created. (%s)", h.note.c_str());
-            break;
-        case HoleKind::Dynamic:
-            log::debug("[BUGHOLE] Dynamic Object Bughole Created. (%s)", h.note.c_str());
-            break;
-        case HoleKind::SpawningPoint:
-            log::debug("[BUGHOLE] Spawning Point Bughole Created. (%s)", h.note.c_str());
-            break;
-    }
-    holes_.push_back(std::move(h));
-    return holes_.back();
-}
-
-void Bugholes::apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) {
-    // bughole_read_key_43bae0; die Werte gelten wie die letzte wirksame Zeile (bughole_file.h).
-    for (size_t m = 0; m < 3; ++m) {
-        if (f.modes[m].count) h.mode_count[m] = *f.modes[m].count;        // 0x346
-        if (f.modes[m].time_ms) h.mode_time_ms[m] = *f.modes[m].time_ms;  // 0x345
-    }
-    if (f.replaces_bug_types) {  // 0x34a vor dem ersten bug_type
-        h.weights = {};
-        h.weight_sum = 0;
-    }
-    for (const BugholeBugType& t : f.bug_types) {  // 0x34b: Anteil setzen, Summe über alle 15 neu
-        if (t.kind < 0 || t.kind >= 15) continue;
-        h.weights[static_cast<size_t>(t.kind)] = t.percent;
-        int32_t sum = 0;
-        for (const int32_t w : h.weights) sum += w;
-        h.weight_sum = sum;
-    }
-    if (f.activated) {
-        if (*f.activated)
-            h.flags &= ~static_cast<uint32_t>(kBugholeInactive);
-        else
-            h.flags |= kBugholeInactive;
-    }
-    if (f.id) h.id = *f.id;
-    if (f.start_mode) h.mode = static_cast<HoleMode>(*f.start_mode);
-    h.flags |= f.flags_set;
-    if (f.threshold) h.threshold = *f.threshold;
-    if (f.num_workers) h.num_workers = *f.num_workers;
-    if (f.centre_bugs) h.centre_bugs = *f.centre_bugs;
-    if (f.total_bugs) h.total_left = *f.total_bugs;
-    // Bezeichner in Dateireihenfolge. ABWEICHUNG möglich: Zahlen hinter einem Bezeichner (z.B. num_workers nach
-    // spawning_point) wirken im Original danach; bughole_file.h hält nur den letzten Wert ohne Zeile.
-    for (const BugholeDesignator& d : f.designators) {
-        const std::string at = " (Zeile " + std::to_string(d.line) + ", " + h.note + ")";
-        switch (d.key) {
-            case BugholeKey::SpawningPoint:
-                if (h.kind == HoleKind::Feature) {
-                    note(diag, "bughole.designator",
-                         "[BUGHOLE] Cannot make a feature object bughole into a spawning point." + at);
-                    break;
-                }
-                h.kind = HoleKind::SpawningPoint;  // +0x10 = 2, +0xc = 2, Markierung weg, +0x124 = 0
-                h.state = HoleState::Open;
-                h.num_workers = 0;
-                break;
-            case BugholeKey::Cage:
-            case BugholeKey::HopperCage:
-            case BugholeKey::TrainingCage:
-            case BugholeKey::Queen: {
-                const uint32_t bit = d.key == BugholeKey::Cage           ? kHoleCage
-                                     : d.key == BugholeKey::HopperCage   ? kHoleHopperCage
-                                     : d.key == BugholeKey::TrainingCage ? kHoleTrainingCage
-                                                                         : kHoleQueen;
-                if (h.kind != HoleKind::Dynamic) {
-                    note(
-                        diag, "bughole.designator",
-                        std::string("[BUGHOLE] Designator ") + designator_name(d.key) + " not on dynamic bughole" + at);
-                    break;
-                }
-                if (h.flags & bit) {
-                    note(diag, "bughole.designator",
-                         std::string("[BUGHOLE] Designator ") + designator_name(d.key) + " used twice" + at);
-                    break;
-                }
-                h.flags |= bit;  // Käfige verändern nur Aussehen und Größe des Objekts (fn_43c3a0)
-                break;
-            }
-            case BugholeKey::Erupted:
-                if (h.kind != HoleKind::Dynamic) {
-                    note(diag, "bughole.designator", "[BUGHOLE] Bughole text file contains erupted, not dynamic" + at);
-                    break;
-                }
-                erupt(h, true);  // erupt_start_43afc0(p, 0, 1): sofort offen
-                break;
-            case BugholeKey::Wall:
-                if (h.kind != HoleKind::Feature) {
-                    note(diag, "bughole.designator", "[BUGHOLE] Identifier wall used on non-feature bughole" + at);
-                    break;
-                }
-                h.flags |= kHoleWall;  // nur Lage des Objekts
-                break;
-            default:
-                break;
-        }
-    }
+    for (const Bughole& h : holes_)
+        if (h.unit == hole) return &h;
+    return nullptr;
 }
 
 void Bugholes::switch_mode(Bughole& h, HoleMode m) {
@@ -509,7 +215,7 @@ void Bugholes::restart_spawn_timer(Bughole& h) {
     if (!h.spawn_timer) log::info("[BUGHOLE] Timer interval set to 0, not invalid but probably not a good thing.");
 }
 
-void Bugholes::erupt(Bughole& h, bool open_now) const {
+void Bugholes::erupt(Bughole& h, EruptStart start) const {
     // erupt_start_43afc0
     if (h.kind != HoleKind::Dynamic) {
         log::info("[BUGHOLE] Errupt message sent to non-dynamic bughole.");
@@ -519,12 +225,12 @@ void Bugholes::erupt(Bughole& h, bool open_now) const {
         log::info("[BUGHOLE] Errupt message sent to non-inert bughole.");
         return;
     }
-    if (open_now) {
+    if (start == EruptStart::Open) {
         h.state = HoleState::Open;  // Animation +0x48, kein Ereignis
         h.erupt_left = 0.0f;
     } else {
         h.state = HoleState::Erupting;  // Animation +0x44, Effekt 0x637, Ton 0x219
-        h.erupt_left = params_.erupt_seconds;
+        h.erupt_left = static_cast<float>(params_.erupt_seconds);
     }
     // fn_43c3a0 legt hier das Modell an und mit Bit 0x4000 den Tanker; ein Loch bricht nur einmal aus.
     if ((h.flags & kBugholeTanker) && params_.tanker_bug) h.tanker_due = true;
@@ -571,7 +277,7 @@ bool Bugholes::enemy_in_zone(const Bughole& h, const UnitList& units) const {
     return hit;
 }
 
-void Bugholes::update_zone(Bughole& h, const UnitList& units, float seconds) {
+void Bugholes::update_zone(Bughole& h, const UnitList& units, double seconds) {
     // Zone des Lochs: jeder Alarm setzt ihre Zeit +0x38 auf 0 (targets_start_43f070), erst nach mehr als 40 s ohne
     // neuen Alarm fällt Bit 0 in +0x20 wieder (tree_time_update_43f270, flags20_clear_43f180). Der Modus des Lochs
     // folgt diesem Bit (timer_slot_sync_43b400).
@@ -582,7 +288,7 @@ void Bugholes::update_zone(Bughole& h, const UnitList& units, float seconds) {
         return;
     }
     if (!h.zone_alert) return;
-    h.zone_quiet += seconds;
+    h.zone_quiet = static_cast<float>(h.zone_quiet + seconds);  // float wie im Original
     if (h.zone_quiet > kZoneHoldSeconds) h.zone_alert = false;
 }
 
@@ -611,7 +317,7 @@ float Bugholes::influence_sum(const Bughole& h, const UnitList& units) {
     return acc;
 }
 
-void Bugholes::near_check(Bughole& h, const UnitList& units, float seconds_avg) {
+void Bugholes::near_check(Bughole& h, const UnitList& units, double seconds_avg) {
     // near_check_toggle_43ac00: nah, solange der Spieler nah ist nur alle 10 s prüfen, fern in jedem Tick.
     if (!(h.flags & kHoleFar)) {
         h.near_time += seconds_avg;
@@ -749,176 +455,6 @@ void Bugholes::spawn_tanker(Bughole& h, UnitList& units, game::EventQueue& event
     log::info("[BUGHOLE] Tanker-Bug %u aus Loch %s", static_cast<unsigned>(id), h.note.c_str());
 }
 
-void Bugholes::order_move(UnitId unit, vec3 point, UnitList& units, game::EventQueue& events) {
-    Command cmd;
-    cmd.kind = CommandKind::Move;
-    cmd.units = {unit};  // nie leer: apply_command nähme sonst die Auswahl des Spielers
-    cmd.point = point;
-    cmd.from_player = false;
-    (void)apply_command(units, cmd, order_serial_, &events);
-}
-
-bool Bugholes::apply_message(Bughole& h, int32_t what, float value, vec3 pos, UnitList& units,
-                             game::EventQueue& events) {
-    if (what >= 0 && what <= static_cast<int32_t>(HoleMode::Special)) {
-        switch_mode(h, static_cast<HoleMode>(what));
-        return true;
-    }
-    const int32_t number = static_cast<int32_t>(value);
-    switch (what) {
-        case kHoleMsgUnitAtHole: {
-            // c1m6_change_state (L_4e3124): UNIMAN 0x113 mit Typ value an der Lage des Lochs, Blick zum Punkt +0xfc.
-            // ORIGINAL: +0xfc bis +0x104 sind 0, die Einheit blickt also zum Ursprung der Karte.
-            BugSpawnRequest r;
-            r.type = static_cast<TypeId>(number);
-            r.position = h.position;
-            r.yaw = std::atan2(-h.position.y, -h.position.x);
-            if (const Unit* hu = units.find(h.unit)) r.side = hu->side;
-            if (number > 0) make_bug(r, units, events);
-            return true;
-        }
-        case kHoleMsgSpawn:
-            spawn_bug(h, number > 0 ? static_cast<TypeId>(number) : kNoType, units, events);
-            return true;
-        case kHoleMsgActivate:
-            h.flags &= ~static_cast<uint32_t>(kBugholeInactive);
-            return true;
-        case kHoleMsgDeactivate:
-            h.flags |= kBugholeInactive;
-            return true;
-        case kHoleMsgWake:
-            wake(h.unit);
-            return true;
-        case kHoleMsgTime:
-            h.mode_time_ms[static_cast<size_t>(HoleMode::Special)] = number;
-            if (h.mode == HoleMode::Special) restart_spawn_timer(h);
-            return true;
-        case kHoleMsgCount:
-            h.mode_count[static_cast<size_t>(HoleMode::Special)] = number;
-            return true;
-        case kHoleMsgDestroy:
-            cleanup(h);
-            return true;
-        case kHoleMsgMode:
-            if (number < 0 || number > static_cast<int32_t>(HoleMode::Special)) return false;
-            switch_mode(h, static_cast<HoleMode>(number));
-            return true;
-        case kHoleMsgDormant:
-            set_dormant(h.unit, number != 0);
-            return true;
-        case kHoleMsgImmune:
-            if (number != 0)
-                h.flags |= kHoleImmune;
-            else
-                h.flags &= ~static_cast<uint32_t>(kHoleImmune);
-            if (Unit* u = units.find(h.unit)) sync_shield(h, *u);
-            return true;
-        case kHoleMsgRetreat:
-            // send_32c_to_targets_43b310(p, 1, 1, 1): jedes Kind bekommt 0x32c(1). Vermutet "zurück ins Loch"
-            // (dieselbe Nachricht geht an Arbeiter alarmierter Löcher und an alle Kinder, wenn der Spieler fern ist).
-            // ABWEICHUNG: Die Bugs laufen zum Loch und bleiben dort; ob sie im Original verschwinden, ist nicht
-            // gelesen.
-            for (const BugholeChild& c : h.children) order_move(c.unit, h.position, units, events);
-            return true;
-        case kHoleMsgTankerTo:
-            // c2m1: Antwort auf 0x35e (+0x1f8) bekommt 0x266 (Bewegungsbefehl) mit der Lage des Knotens SS13.
-            if (const Unit* t = units.find(h.tanker); t && t->alive()) order_move(h.tanker, pos, units, events);
-            return true;
-        default:
-            return false;
-    }
-}
-
-int Bugholes::control(int32_t id, const HoleMessage& message, UnitList& units, game::EventQueue& events) {
-    const int32_t what = message.what;
-    const int32_t number = what & ~(kHoleOnlyFirst | kHoleOnlyLast);
-    const Bughole* last = nullptr;
-    if (what & kHoleOnlyLast)
-        for (const Bughole& h : holes_)
-            if (h.id == id) last = &h;
-    int n = 0;
-    for (Bughole& h : holes_) {
-        if (h.id != id || h.state == HoleState::Destroyed || (last && &h != last)) continue;
-        if (!apply_message(h, number, message.value, message.pos, units, events)) break;
-        ++n;
-        if (what & kHoleOnlyFirst) break;
-    }
-    ++controls_;
-    last_control_ = what;
-    last_control_id_ = id;
-    last_control_holes_ = n;
-    log::info("[BUGHOLE] Steuerung id=%d nachricht=0x%x wert=%g: %d Löcher", id, static_cast<unsigned>(what),
-              static_cast<double>(message.value), n);
-    return n;
-}
-
-bool Bugholes::read_level_mark(const game::GameEvent& e, UnitList& units, game::EventQueue& events) {
-    // Marken je Level aus Welle 7 bis 9, Felder je Skript (Köpfe von mission/scripts/c*.h). Sie entfallen mit der
-    // Integration von Welle 10 (13.73); bis dahin versteht Bugholes beide Wege.
-    const std::string_view t = e.text;
-    const auto send = [&](int32_t id, int32_t what) { control(id, {what, e.value, e.pos}, units, events); };
-    if (t == "c1m4_bugholes" || t == "c1m5_bugholes") {
-        send(e.b, e.a);  // a = Nachricht, b = Datei-id
-    } else if (t == "c3m1_bugholes") {
-        send(e.b, e.a | kHoleOnlyFirst);
-    } else if (t == "c1m6_bugholes") {
-        if (e.b == 1) {  // 0x93a bis 0x93c: a = Datei-id 2, 3 oder 4
-            send(e.a, kHoleMsgWake);
-            send(e.a, kHoleMsgActivate);
-            if (e.a == 4) control(e.a, {kHoleMsgUnitAtHole, kTankerBugType, e.pos}, units, events);
-        } else if (e.b == 2) {  // 0x93b: Löcher mit der Datei-id 0 oder 1
-            send(0, kHoleMsgRetreat);
-            send(1, kHoleMsgRetreat);
-        }
-    } else if (t == "c2m1_bughole") {
-        send(e.a, e.b | kHoleOnlyLast);  // a = Datei-id, b = Nachricht; ein Loch je Datei-id
-    } else if (t == "c2m3_bughole" || t == "c2m4_bughole") {
-        send(e.a, e.b);  // a = Datei-id, b = Nachricht; alle Löcher (handles_notify_49b700)
-    } else if (t == "c2m7_bughole") {
-        send(2, e.a);  // alle Löcher mit der Datei-id 2
-    } else if (t == "c3m2_bugholes") {
-        send(0, e.a);  // das eine Loch von C3M2 hat keine Zeile "id"
-    } else if (t == "c3m3_hole") {
-        single_hole_message(e, units, events);
-    } else if (t == "c3m4_consort_spawn") {
-        spawn_consort(units, events);
-    } else {
-        return false;
-    }
-    return true;
-}
-
-void Bugholes::single_hole_message(const game::GameEvent& e, UnitList& units, game::EventQueue& events) {
-    Bughole* h = find_mut(e.unit);
-    if (!h || h->state == HoleState::Destroyed) return;
-    if (e.a == 0) {
-        // c3m3_assign_bug_holes_4dc8b0 schreibt die neue Datei-id (b) in die Liste 0x5b8374, aus der die Nachrichten
-        // nach Datei-id gehen.
-        h->id = e.b;
-    } else if (e.a == kHoleMsgSpawn) {
-        // repeat_341: b-mal 0x341 mit dem Typ value an ein Loch, das noch lebt.
-        const TypeId type = static_cast<TypeId>(static_cast<int32_t>(e.value));
-        for (int32_t i = 0; i < e.b && i < kBugholeMaxChildren; ++i)
-            if (!spawn_bug(*h, type, units, events)) break;
-    } else if (e.a == kHoleMsgActivate) {
-        apply_message(*h, kHoleMsgActivate, 0.0f, e.pos, units, events);
-        apply_message(*h, kHoleMsgWake, 0.0f, e.pos, units, events);
-    }
-}
-
-void Bugholes::spawn_consort(UnitList& units, game::EventQueue& events) {
-    // c3m4_consort_bug_holes_4dfc30 merkt die ersten drei Löcher mit der Datei-id 5 (Reihenfolge der Liste wie beim
-    // Anlegen vermutet), c3m4_send_341_random_consort_4dfcd0 schickt einem davon (rand() % Anzahl) 0x341 mit 0x12.
-    // ABWEICHUNG: ohne ein solches Loch geschieht nichts (das Original teilt durch 0).
-    std::array<Bughole*, kConsortHoles> pick{};
-    size_t n = 0;
-    for (Bughole& h : holes_)
-        if (h.id == kConsortHoleId && n < pick.size()) pick[n++] = &h;
-    if (n == 0) return;
-    Bughole& h = *pick[static_cast<uint32_t>(rand_.next()) % static_cast<uint32_t>(n)];
-    if (h.state != HoleState::Destroyed) spawn_bug(h, kConsortBugType, units, events);
-}
-
 void Bugholes::child_died(Bughole& h, const BugholeChild& c) {
     // Nachricht 0x349 (L_43a80c in entry_b5_message_439d20). ORIGINAL: Ein toter Bug zieht zuerst vom Modus ab, dann
     // von der Mitte, gleich in welchen Zähler er beim Anlegen kam; Arbeiter nur, wenn das Loch Arbeiter hat.
@@ -948,7 +484,7 @@ void Bugholes::cleanup(Bughole& h) {
     h.burst = 0;
 }
 
-void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t /*tick*/) {
+uint32_t Bugholes::elapsed_ms(const FrameTime& time) {
     uint32_t elapsed = 0;
     if (!have_total_) {
         elapsed = static_cast<uint32_t>(std::llround(time.ms));
@@ -957,157 +493,131 @@ void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& 
         elapsed = static_cast<uint32_t>(time.total_ms - last_total_ms_);
     }
     last_total_ms_ = time.total_ms;
-    const float secs = static_cast<float>(time.seconds_avg);  // frame_seconds_avg
+    return elapsed;
+}
+
+void Bugholes::on_event(const game::GameEvent& e, UnitList& units, game::EventQueue& events) {
+    if (e.kind == game::EventKind::BugholeControl) {
+        control(e.a, {e.b, e.value, e.pos}, units, events);
+        return;
+    }
+    if (e.kind == game::EventKind::ScriptSignal) {
+        if (e.text == kSignalBugholeMode) {
+            if (e.b >= 0 && e.b <= static_cast<int32_t>(HoleMode::Special))
+                control(e.a, {e.b, e.value, e.pos}, units, events);
+        } else {
+            read_level_mark(e, units, events);
+        }
+        return;
+    }
+    if (e.kind != game::EventKind::UnitDamaged) return;
+    Bughole* h = find_mut(e.unit);
+    if (!h) return;
+    h->flags |= kHoleHit;
+    const Unit* hu = units.find(h->unit);
+    if (hu && hu->health <= 0.0f && h->state != HoleState::Destroyed) cleanup(*h);
+}
+
+void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t /*tick*/) {
+    HoleStep step;
+    step.elapsed_ms = elapsed_ms(time);
+    step.seconds = float32(time.seconds_avg);  // frame_seconds_avg, float im Original
 
     // Treffer (Nachricht 0x219, L_43a473): Bit 0x10000 für den nächsten Einfluss; ist die Gesundheit danach <= 0,
     // Abbau. Das Original prüft die Gesundheit nur hier, nicht in jedem Bild.
     // Nachrichten der Skripte (BugholeControl und die Marken) kommen aus demselben Zeiger.
-    events.read(cursor_, [&](const game::GameEvent& e) {
-        if (e.kind == game::EventKind::BugholeControl) {
-            control(e.a, {e.b, e.value, e.pos}, units, events);
-            return;
-        }
-        if (e.kind == game::EventKind::ScriptSignal) {
-            if (e.text == kSignalBugholeMode) {
-                if (e.b >= 0 && e.b <= static_cast<int32_t>(HoleMode::Special))
-                    control(e.a, {e.b, e.value, e.pos}, units, events);
-            } else {
-                read_level_mark(e, units, events);
-            }
-            return;
-        }
-        if (e.kind != game::EventKind::UnitDamaged) return;
-        Bughole* h = find_mut(e.unit);
-        if (!h) return;
-        h->flags |= kHoleHit;
-        const Unit* hu = units.find(h->unit);
-        if (hu && hu->health <= 0.0f && h->state != HoleState::Destroyed) cleanup(*h);
-    });
+    events.read(cursor_, [&](const game::GameEvent& e) { on_event(e, units, events); });
 
-    for (Bughole& h : holes_) {
-        // Tod des Lochs (Einheit tot oder entfernt, UnitDead setzen die Waffen) und Tod der Kinder (0x349).
-        if (h.state != HoleState::Destroyed) {
-            const Unit* hu = units.find(h.unit);
-            if (!hu || !hu->alive()) cleanup(h);
-        }
-        for (size_t i = 0; i < h.children.size();) {
-            const BugholeChild c = h.children[i];
-            const Unit* u = units.find(c.unit);
-            if (!u || !u->alive())
-                child_died(h, c);
-            else
-                ++i;
-        }
-        if (h.state == HoleState::Destroyed) continue;
+    for (Bughole& h : holes_) tick_hole(h, units, events, step);
+}
 
-        // Zeitgeber (Nachricht 6), in der Reihenfolge ihres Anlegens: +0x24 Einfluss, +0x20 Erzeugen.
-        if (countdown(h.influence_left_ms, elapsed, kInfluencePeriodMs)) {
-            if (h.kind == HoleKind::Dynamic && !h.dormant() && h.radius > 0.0f) {
-                h.influence = influence_sum(h, units);
-                if (h.flags & kHoleHit) {
-                    h.influence += kHitBonus;
-                    h.flags &= ~static_cast<uint32_t>(kHoleHit);
-                }
-                if (!(h.influence < h.alarm)) {
-                    h.alarm_hold = 0.0f;
-                    h.alarm = h.influence;
-                }
-            }
-        }
-        if (h.spawn_timer &&
-            countdown(h.spawn_left_ms, elapsed, static_cast<uint32_t>(h.mode_time_ms[static_cast<size_t>(h.mode)]))) {
-            if (h.active() && h.state == HoleState::Open) spawn_bug(h, kNoType, units, events);
-        }
+void Bugholes::tick_hole(Bughole& h, UnitList& units, game::EventQueue& events, const HoleStep& step) {
+    reap(h, units);
+    if (h.state == HoleState::Destroyed) return;
+    run_timers(h, units, events, step.elapsed_ms);
+    // Nachricht 0x213 (je Bild).
+    step_alarm(h, step.seconds);
+    step_state(h, units, events, step.seconds);
+    if (h.tanker_due) {
+        h.tanker_due = false;
+        spawn_tanker(h, units, events);
+    }
+    if (Unit* hu = units.find(h.unit)) sync_shield(h, *hu);
+}
 
-        // Nachricht 0x213 (je Bild).
-        if (h.age < kAgeCap) h.age += secs;
-        if (h.alarm_hold < kAlarmHoldSeconds) {  // timer_step_43cf80
-            h.alarm_hold += secs;
-        } else {
-            h.alarm -= secs * kAlarmDecay;
-            if (h.alarm < h.influence) h.alarm = h.influence;
-        }
-        switch (h.state) {
-            case HoleState::Closed:
-                if (!h.dormant() && h.alarm > h.threshold) erupt(h, false);  // dispatch_123_cmp_43b3c0
-                break;
-            case HoleState::Erupting:
-                // Im Original Effekte am Loch (random_child_effect_43b130), dann das Ereignis der Animation.
-                h.erupt_left -= secs;
-                if (!(h.erupt_left > 0.0f)) finish_erupt(h, units, events);
-                break;
-            case HoleState::Open:
-                if (h.kind != HoleKind::SpawningPoint && !(h.flags & kHoleNoDirection)) near_check(h, units, secs);
-                // timer_slot_sync_43b400: passiv <-> alarmiert nach der Zone; speziell bleibt.
-                update_zone(h, units, secs);
-                if (h.mode == HoleMode::Passive && h.zone_alert)
-                    switch_mode(h, HoleMode::Alert);
-                else if (h.mode == HoleMode::Alert && !h.zone_alert)
-                    switch_mode(h, HoleMode::Passive);
-                break;
-            case HoleState::Destroyed:
-                break;
-        }
-        if (h.tanker_due) {
-            h.tanker_due = false;
-            spawn_tanker(h, units, events);
-        }
-        if (Unit* hu = units.find(h.unit)) sync_shield(h, *hu);
+void Bugholes::reap(Bughole& h, const UnitList& units) {
+    // Tod des Lochs (Einheit tot oder entfernt, UnitDead setzen die Waffen) und Tod der Kinder (0x349).
+    if (h.state != HoleState::Destroyed) {
+        const Unit* hu = units.find(h.unit);
+        if (!hu || !hu->alive()) cleanup(h);
+    }
+    for (size_t i = 0; i < h.children.size();) {
+        const BugholeChild c = h.children[i];
+        const Unit* u = units.find(c.unit);
+        if (!u || !u->alive())
+            child_died(h, c);
+        else
+            ++i;
     }
 }
 
-bool Bugholes::spawn(UnitId hole, TypeId type, UnitList& units, game::EventQueue& events) {
-    Bughole* h = find_mut(hole);
-    if (!h || h->state == HoleState::Destroyed) return false;
-    return spawn_bug(*h, type, units, events);
-}
-bool Bugholes::set_active(UnitId hole, bool active) {
-    Bughole* h = find_mut(hole);
-    if (!h) return false;
-    if (active)
-        h->flags &= ~static_cast<uint32_t>(kBugholeInactive);
-    else
-        h->flags |= kBugholeInactive;
-    return true;
-}
-bool Bugholes::wake(UnitId hole) {
-    // Nachricht 0x344: Schlaf aus, Modus speziell (timer_restart_slot_43b390(p, 2)), erupt_start_43afc0(p, x, 0).
-    Bughole* h = find_mut(hole);
-    if (!h || h->state == HoleState::Destroyed) return false;
-    h->flags &= ~static_cast<uint32_t>(kBugholeDormant);
-    switch_mode(*h, HoleMode::Special);
-    erupt(*h, false);
-    return true;
-}
-bool Bugholes::set_mode(UnitId hole, HoleMode mode) {
-    Bughole* h = find_mut(hole);
-    if (!h || h->state == HoleState::Destroyed) return false;
-    switch_mode(*h, mode);
-    return true;
-}
-int Bugholes::set_mode_by_id(int32_t id, HoleMode mode) {
-    int n = 0;
-    for (Bughole& h : holes_)
-        if (h.id == id && h.state != HoleState::Destroyed) {
-            switch_mode(h, mode);
-            ++n;
+void Bugholes::run_timers(Bughole& h, UnitList& units, game::EventQueue& events, uint32_t elapsed) {
+    // Zeitgeber (Nachricht 6), in der Reihenfolge ihres Anlegens: +0x24 Einfluss, +0x20 Erzeugen.
+    if (countdown(h.influence_left_ms, elapsed, kBugholeInfluencePeriodMs) && h.kind == HoleKind::Dynamic &&
+        !h.dormant() && h.radius > 0.0f) {
+        h.influence = influence_sum(h, units);
+        if (h.flags & kHoleHit) {
+            h.influence += kHitBonus;
+            h.flags &= ~static_cast<uint32_t>(kHoleHit);
         }
-    return n;
+        if (!(h.influence < h.alarm)) {
+            h.alarm_hold = 0.0f;
+            h.alarm = h.influence;
+        }
+    }
+    if (h.spawn_timer &&
+        countdown(h.spawn_left_ms, elapsed, static_cast<uint32_t>(h.mode_time_ms[static_cast<size_t>(h.mode)]))) {
+        if (h.active() && h.state == HoleState::Open) spawn_bug(h, kNoType, units, events);
+    }
 }
-bool Bugholes::set_dormant(UnitId hole, bool on) {
-    Bughole* h = find_mut(hole);
-    if (!h) return false;
-    if (on)
-        h->flags |= kBugholeDormant;
-    else
-        h->flags &= ~static_cast<uint32_t>(kBugholeDormant);
-    return true;
+
+void Bugholes::step_alarm(Bughole& h, double seconds) {
+    // Rechnung in float wie im Original: jede Operation auf float gerundet.
+    if (h.age < kAgeCap) h.age = static_cast<float>(h.age + seconds);
+    if (h.alarm_hold < kAlarmHoldSeconds) {  // timer_step_43cf80
+        h.alarm_hold = static_cast<float>(h.alarm_hold + seconds);
+    } else {
+        h.alarm = static_cast<float>(h.alarm - float32(seconds * kAlarmDecay));
+        if (h.alarm < h.influence) h.alarm = h.influence;
+    }
 }
-bool Bugholes::destroy(UnitId hole) {
-    Bughole* h = find_mut(hole);
-    if (!h) return false;
-    if (h->state != HoleState::Destroyed) cleanup(*h);
-    return true;
+
+void Bugholes::step_state(Bughole& h, UnitList& units, game::EventQueue& events, double seconds) {
+    switch (h.state) {
+        case HoleState::Closed:
+            if (!h.dormant() && h.alarm > h.threshold) erupt(h, EruptStart::Animated);  // dispatch_123_cmp_43b3c0
+            break;
+        case HoleState::Erupting:
+            // Im Original Effekte am Loch (random_child_effect_43b130), dann das Ereignis der Animation.
+            h.erupt_left = static_cast<float>(h.erupt_left - seconds);
+            if (!(h.erupt_left > 0.0f)) finish_erupt(h, units, events);
+            break;
+        case HoleState::Open:
+            step_open(h, units, seconds);
+            break;
+        case HoleState::Destroyed:
+            break;
+    }
+}
+
+void Bugholes::step_open(Bughole& h, const UnitList& units, double seconds) {
+    if (h.kind != HoleKind::SpawningPoint && !(h.flags & kHoleNoDirection)) near_check(h, units, seconds);
+    // timer_slot_sync_43b400: passiv <-> alarmiert nach der Zone; speziell bleibt.
+    update_zone(h, units, seconds);
+    if (h.mode == HoleMode::Passive && h.zone_alert)
+        switch_mode(h, HoleMode::Alert);
+    else if (h.mode == HoleMode::Alert && !h.zone_alert)
+        switch_mode(h, HoleMode::Passive);
 }
 
 void Bugholes::debug_lines(debug::Output& out) const {

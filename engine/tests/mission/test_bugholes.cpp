@@ -85,7 +85,7 @@ struct HoleCensus {
         Bugholes holes(rand, {}, params);
         EventQueue ev;
         restta::Diagnostics diag;
-        const int made = holes.create(net.mesh, files, lvl, units, &ev, &diag);
+        const int made = holes.create(net.mesh, files, lvl, {units, &ev, &diag});
         CHECK_EQ(made, nodes);
         CHECK_EQ(static_cast<int>(holes.holes().size()), nodes);
         CHECK_EQ(holes.bug_limit(), lvl.unknown_c4);
@@ -118,7 +118,7 @@ TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     const LevelEntry lvl = test_level();
     restta::Diagnostics diag;
     const UnitId fu = add_hole_unit(units, {0, 0, 0});
-    const Bughole& f = holes.add(*units.find(fu), site({0, 0, 0}, kFeature), nullptr, lvl, &diag);
+    const Bughole& f = holes.add(*units.find(fu), site({0, 0, 0}, kFeature), nullptr, {lvl, &diag});
     CHECK(f.kind == HoleKind::Feature);
     CHECK(f.state == HoleState::Open);
     CHECK_NEAR(f.radius, 150.0, 0.0);
@@ -143,7 +143,7 @@ TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     CHECK(diag.empty());
 
     const UnitId du = add_hole_unit(units, {100, 0, 0});
-    const Bughole& d = holes.add(*units.find(du), site({100, 0, 0}, kDynamic), nullptr, lvl, &diag);
+    const Bughole& d = holes.add(*units.find(du), site({100, 0, 0}, kDynamic), nullptr, {lvl, &diag});
     CHECK(d.kind == HoleKind::Dynamic);
     CHECK(d.state == HoleState::Closed);
     CHECK_NEAR(d.radius, 60.0, 0.0);
@@ -154,7 +154,7 @@ TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     BugholeSite s = site({200, 0, 0}, kFeature);
     s.direction_node.reset();
     const UnitId hu = add_hole_unit(units, {200, 0, 0});
-    const Bughole& h = holes.add(*units.find(hu), s, nullptr, lvl, &diag);
+    const Bughole& h = holes.add(*units.find(hu), s, nullptr, {lvl, &diag});
     CHECK((h.flags & restta::mission::kHoleNoDirection) != 0);
     CHECK_EQ(h.num_workers, 0);
     CHECK(!h.in_region);
@@ -172,7 +172,7 @@ TEST("mission: Wanzenloch Werte aus der Datei überschreiben die Vorgaben") {
         "passive = 3 2500\r\nalert = 5 800\r\nbug_type = hopper 25\r\nbug_type = warrior 75\r\ntotalbugs = 4\r\n"
         "startmode = 1\r\nid = 7\r\nthreshold = 2.5\r\nnum_workers = 3\r\ncentrebugs = 6\r\ndormant\r\n");
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    const Bughole& h = holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
+    const Bughole& h = holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, {lvl});
     CHECK_EQ(h.mode_count[0], 3);
     CHECK_EQ(h.mode_count[1], 5);
     CHECK_EQ(h.mode_time_ms[0], 2500);
@@ -193,7 +193,7 @@ TEST("mission: Wanzenloch Werte aus der Datei überschreiben die Vorgaben") {
     // bug_type = larva trifft keinen Namen: Verteilung leer (0x34a), Summe 0.
     const auto larva = file_of("bug_type = larva 100\n");
     const UnitId u2 = add_hole_unit(units, {50, 0, 0});
-    const Bughole& h2 = holes.add(*units.find(u2), site({50, 0, 0}, kDynamic), &larva, lvl);
+    const Bughole& h2 = holes.add(*units.find(u2), site({50, 0, 0}, kDynamic), &larva, {lvl});
     CHECK_EQ(h2.weight_sum, 0);
 }
 
@@ -205,7 +205,7 @@ TEST("mission: Wanzenloch Bezeichner spawning_point, erupted, Käfig nach Zustan
     restta::Diagnostics diag;
     const auto sp = file_of("spawning_point\nnum_workers = 4\n");
     const UnitId a = add_hole_unit(units, {0, 0, 0});
-    const Bughole& p = holes.add(*units.find(a), site({0, 0, 0}, kDynamic), &sp, lvl, &diag);
+    const Bughole& p = holes.add(*units.find(a), site({0, 0, 0}, kDynamic), &sp, {lvl, &diag});
     CHECK(p.kind == HoleKind::SpawningPoint);
     CHECK(p.state == HoleState::Open);
     CHECK_EQ(p.num_workers, 0);
@@ -213,14 +213,14 @@ TEST("mission: Wanzenloch Bezeichner spawning_point, erupted, Käfig nach Zustan
     // Feature-Loch kann kein Erzeugungspunkt werden (0x564380), Käfig nur am dynamischen Loch.
     const auto bad = file_of("spawning_point\ncage\n");
     const UnitId b = add_hole_unit(units, {50, 0, 0});
-    const Bughole& f = holes.add(*units.find(b), site({50, 0, 0}, kFeature), &bad, lvl, &diag);
+    const Bughole& f = holes.add(*units.find(b), site({50, 0, 0}, kFeature), &bad, {lvl, &diag});
     CHECK(f.kind == HoleKind::Feature);
     CHECK_EQ(diag.size(), 2u);
     // erupted: dynamisches Loch sofort offen (erupt_start_43afc0(p, 0, 1)).
     const auto er = file_of("erupted\ntraining_cage\ntraining_cage\n");
     diag.clear();
     const UnitId c = add_hole_unit(units, {100, 0, 0});
-    const Bughole& e = holes.add(*units.find(c), site({100, 0, 0}, kDynamic), &er, lvl, &diag);
+    const Bughole& e = holes.add(*units.find(c), site({100, 0, 0}, kDynamic), &er, {lvl, &diag});
     CHECK(e.state == HoleState::Open);
     CHECK((e.flags & restta::mission::kHoleTrainingCage) != 0);
     REQUIRE(diag.size() == 1);  // zweiter training_cage
@@ -233,7 +233,7 @@ TEST("mission: Wanzenloch Zeitgeber in ms erzeugt im Takt des Modus") {
     Bugholes holes(rand, {}, player_near());
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, {lvl});
     Runner r;
     // 1000 ms bei 30 Ticks je Sekunde: total_ms 33, 67, 100 ... erreicht 1000 in Tick 30 (Regel wie MsTimers).
     r.run(holes, units, 29);
@@ -274,7 +274,7 @@ TEST("mission: Wanzenloch Spieler fern: nur Arbeiter") {
     Bugholes holes(rand, {});  // ohne Kamera und ohne Menschen: fern
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, {lvl});
     Runner r;
     r.run(holes, units, 30);
     REQUIRE(r.spawned.size() == 1);
@@ -296,7 +296,7 @@ TEST("mission: Wanzenloch Grenzen totalbugs und Höchstzahl des Levels") {
     lvl.total_bugs = 2;
     lvl.timer_b8_ms = 100;
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), nullptr, {lvl});
     // Dynamisch und zu: der Zeitgeber erzeugt nichts.
     Runner r;
     r.run(holes, units, 30);
@@ -317,8 +317,8 @@ TEST("mission: Wanzenloch Grenzen totalbugs und Höchstzahl des Levels") {
     l2.bughole_centrebugs = 11;
     const UnitId a = add_hole_unit(units2, {0, 0, 0});
     const UnitId b = add_hole_unit(units2, {100, 0, 0});
-    holes2.add(*units2.find(a), site({0, 0, 0}, kDynamic), nullptr, l2);
-    holes2.add(*units2.find(b), site({100, 0, 0}, kDynamic), nullptr, l2);
+    holes2.add(*units2.find(a), site({0, 0, 0}, kDynamic), nullptr, {l2});
+    holes2.add(*units2.find(b), site({100, 0, 0}, kDynamic), nullptr, {l2});
     EventQueue ev;
     CHECK(holes2.spawn(a, kNoType, units2, ev));
     CHECK(!holes2.spawn(b, kNoType, units2, ev));
@@ -337,7 +337,7 @@ TEST("mission: Wanzenloch Grenzen totalbugs und Höchstzahl des Levels") {
     LevelEntry l3 = test_level();
     l3.unknown_c4 = 0;
     const UnitId c = add_hole_unit(units3, {0, 0, 0});
-    holes3.add(*units3.find(c), site({0, 0, 0}, kDynamic), nullptr, l3);
+    holes3.add(*units3.find(c), site({0, 0, 0}, kDynamic), nullptr, {l3});
     CHECK(!holes3.spawn(c, kNoType, units3, ev));
 }
 
@@ -349,7 +349,7 @@ TEST("mission: Wanzenloch Tod der Kinder zählt zuerst den Modus ab (ORIGINAL)")
     lvl.bughole_centrebugs = 2;  // Mitte 1
     const auto file = file_of("passive = 5 1000\n");
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, {lvl});
     EventQueue ev;
     CHECK(holes.spawn(u, kNoType, units, ev));  // Mitte
     CHECK(holes.spawn(u, kNoType, units, ev));  // Modus
@@ -379,7 +379,7 @@ TEST("mission: Wanzenloch Moduswechsel passiv, alarmiert, speziell") {
     Bugholes holes(rand, {}, player_near());
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, {lvl});
     Runner r;
     r.run(holes, units, 5);
     const Bughole& h = holes.holes()[0];
@@ -414,9 +414,9 @@ TEST("mission: Wanzenloch Skriptmarke 0x353 setzt den Modus der Löcher mit der 
     // Wie bh_3.txt von C1M2: Startmodus speziell ("special = 0 0" lässt die Zeit der Vorgabe, 20000 ms).
     const auto three = file_of("id = 3\nstartmode = 2\nspecial = 0 0\n");
     const UnitId a = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(a), site({0, 0, 0}, kFeature), &three, lvl);
+    holes.add(*units.find(a), site({0, 0, 0}, kFeature), &three, {lvl});
     const UnitId b = add_hole_unit(units, {500, 0, 0});
-    holes.add(*units.find(b), site({500, 0, 0}, kFeature), nullptr, lvl);
+    holes.add(*units.find(b), site({500, 0, 0}, kFeature), nullptr, {lvl});
     CHECK(holes.find(a)->mode == HoleMode::Special);
     CHECK_EQ(holes.find(a)->spawn_left_ms, 20000u);
     Runner r;
@@ -446,7 +446,7 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     const LevelEntry lvl = test_level();
     const auto file = file_of("passive = 6 1000\n");
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, {lvl});
     // Soldat in 30 m (außerhalb der Zone, im Radius 60): Einfluss 2 * (1 - 900/3600) + 1 = 2,5 > Schwelle 1.
     add_soldier(units, {30, 0, 0});
     Runner r;
@@ -472,7 +472,7 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     Bugholes holes2(rand2, {});
     const auto sleepy = file_of("dormant\n");
     const UnitId v = add_hole_unit(units2, {0, 0, 0});
-    holes2.add(*units2.find(v), site({0, 0, 0}, kDynamic), &sleepy, lvl);
+    holes2.add(*units2.find(v), site({0, 0, 0}, kDynamic), &sleepy, {lvl});
     add_soldier(units2, {5, 0, 0});
     Runner r2;
     r2.run(holes2, units2, 90);
@@ -488,7 +488,7 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     MsvcRand rand3(1);
     Bugholes holes3(rand3, {});
     const UnitId w = add_hole_unit(units3, {0, 0, 0});
-    holes3.add(*units3.find(w), site({0, 0, 0}, kDynamic), nullptr, lvl);
+    holes3.add(*units3.find(w), site({0, 0, 0}, kDynamic), nullptr, {lvl});
     Runner r3;
     r3.run(holes3, units3, 10);
     r3.events.push(EventKind::UnitDamaged, w);
@@ -504,7 +504,7 @@ TEST("mission: Wanzenloch Alarm hält 40 s und fällt dann mit 0,2 je s") {
     const LevelEntry lvl = test_level();
     const auto file = file_of("threshold = 100\n");  // nie ausbrechen
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, {lvl});
     const UnitId s = add_soldier(units, {0, 0, 0});  // Mitte: 2 + 1 = 3
     Runner r;
     r.run(holes, units, 60);
@@ -552,8 +552,8 @@ TEST("mission: Wanzenloch zerstört erzeugt nicht mehr") {
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
     const UnitId v = add_hole_unit(units, {500, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
-    holes.add(*units.find(v), site({500, 0, 0}, kFeature), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, {lvl});
+    holes.add(*units.find(v), site({500, 0, 0}, kFeature), nullptr, {lvl});
     Runner r;
     r.run(holes, units, 30);
     CHECK_EQ(r.spawned.size(), 2u);
@@ -568,7 +568,7 @@ TEST("mission: Wanzenloch zerstört erzeugt nicht mehr") {
 
     // Gesundheit zählt nur beim Treffer (Nachricht 0x219, L_43a473), nicht in jedem Bild.
     const UnitId w = add_hole_unit(units, {900, 0, 0});
-    holes.add(*units.find(w), site({900, 0, 0}, kDynamic), nullptr, lvl);
+    holes.add(*units.find(w), site({900, 0, 0}, kDynamic), nullptr, {lvl});
     units.find(w)->health = 0.0f;
     r.run(holes, units, 5);
     CHECK(holes.holes()[2].state == HoleState::Closed);
@@ -594,7 +594,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     Bugholes holes(rand, {});
     EventQueue ev;
     restta::Diagnostics diag;
-    const int n = holes.create(mesh, files, test_level(), units, &ev, &diag);
+    const int n = holes.create(mesh, files, test_level(), {units, &ev, &diag});
     CHECK_EQ(n, 3);
     REQUIRE(holes.holes().size() == 3);
     CHECK_EQ(holes.holes()[0].id, 11);
@@ -623,7 +623,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     MsvcRand rand2(5);
     Bugholes again(rand2, {});
     EventQueue ev2;
-    CHECK_EQ(again.create(mesh, files, test_level(), units, &ev2, nullptr), 3);
+    CHECK_EQ(again.create(mesh, files, test_level(), {units, &ev2, nullptr}), 3);
     CHECK_EQ(units.size(), 3u);
     CHECK(ev2.events().empty());
     CHECK_EQ(again.holes()[0].unit, holes.holes()[0].unit);
@@ -637,7 +637,7 @@ TEST("mission: Debug-Befehl bugs mit KI und Wanzenlöchern") {
     holes.set_ai(&ai);
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), nullptr, {lvl});
     EventQueue ev;
     CHECK(holes.spawn(u, kNoType, units, ev));
     FrameClock clock;

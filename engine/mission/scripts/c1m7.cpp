@@ -65,43 +65,24 @@
 // Engine), die Sprites für Seil und Funken (load_rope_fx01_sprites_4d2c60), die Nachricht 0x161d an 0x5b7ef0 und
 // fn_48f060 (Gruppe "Prog_0" zu 0x574cb8) in begin_mission (Bedeutung offen), die HUD-Schalter in Create
 // (owner_flag28 Bits 7 und 8, 0x737 bis 0x73b mit 0) und die Eingabesperre bei der Landung (set_input_locked_52cfe0).
+// The events of fn_4d1470 (trigger) are in c1m7_trigger.cpp, what the script does to units in c1m7_units.cpp.
 #include "mission/scripts/c1m7.h"
 
 #include "core/files.h"
-#include "core/log.h"
 #include "game/airstrike.h"
-#include "mission/commands.h"
-#include "mission/sequence_player.h"
+#include "mission/scripts/script_support.h"
+#include "mission/scripts/scripts.h"
 #include "nav/nav_mesh.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
-#include <cstdlib>
 #include <vector>
 
 namespace restta::mission::scripts {
 
 namespace {
-
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
-// Logzeile wie bt_log (ohne Zeilenumbruch).
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
 
 std::string dialogue_name(const C1m7Dialogue& d) {
     return "C1M7_Dialogue_" + std::string(d.tag);
@@ -111,11 +92,6 @@ vec3 rotate(vec4 q, vec3 v) {
     const vec3 u{q.x, q.y, q.z};
     const vec3 t = 2.0f * cross(u, v);
     return v + q.w * t + cross(u, t);
-}
-
-float dist_sq(vec3 a, vec3 b) {
-    const vec3 d = a - b;
-    return d.x * d.x + d.y * d.y + d.z * d.z;
 }
 
 // Gieren aus einer Blickrichtung (Unit::yaw, 0 = +x).
@@ -133,17 +109,44 @@ int bughole_wave(std::string_view label) {
     return w;
 }
 
-// Platz im Zug zu Gruppe und Platz in der Gruppe (Zugplätze 0..20 wie 0x5b7e90 +0x94 +500 .. +0x248).
-struct SlotGroup {
-    const char* fmt;
-    int first, count;
+// Node of 0x913 that triggers an event: the note, the event and the event that must have come before (0 = none).
+// SS3 (0x56dd80) and SS4 (0x56dd68) are compared in the original too, but without effect.
+struct NodeEvent {
+    std::string_view note;
+    uint32_t event;
+    uint32_t needed;
 };
-constexpr SlotGroup kSlotGroups[] = {
-    {"C1M7: Squad1 Slot=%d UnitID=%d set to non-passive", 0, 6},       // 0x575850, +500..+0x20c
-    {"C1M7: Squad2 Slot=%d UnitID=%d set to non-passive", 6, 6},       // 0x57581c, +0x20c..+0x224
-    {"C1M7: Squad3 Slot=%d UnitID=%d set to non-passive", 12, 6},      // 0x5757e8, +0x224..+0x23c
-    {"C1M7: Specialist Slot=%d UnitID=%d set to non-passive", 18, 3},  // 0x5757b0, +0x23c..+0x248
-};
+constexpr std::array<NodeEvent, 6> kNodeEvents{{
+    {"SS1", kC1m7BitSs1, 0},                  // 0x5690b8
+    {"SS2", kC1m7BitSs2, kC1m7BitSs1},        // 0x56ddb8
+    {"SS5", kC1m7BitTanker, kC1m7BitSs4},     // 0x56fc4c
+    {"SS6", kC1m7BitRescue, kC1m7BitTanker},  // 0x570d4c
+    {"SS7", kC1m7BitSs7, kC1m7BitRescue},     // 0x56dd50
+    {"SS8", kC1m7BitSpitters, kC1m7BitSs7b},  // 0x56fc48
+}};
+
+// c1m7_init_list_entries_74_4d0ec0: Kartenmarken an SS6 (+0x74) und 0x574ca8 (+0x78).
+void init_list_entries(ScriptHost& host) {
+    signal(host, kSignalC1m7Marker,
+           {.a = kC1m7MarkerDeSilvaMap, .b = 1, .pos = host.node_position("SS6").value_or(vec3{})});
+    signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerZimMap, .b = 1, .pos = c1m7_values().zim_beacon.p});
+}
+
+// c1m7_find_drip_nodes_4d31d0 mit c1m7_drip_node_found_4d3200: Tropfgeräusch 0x329 an jedem Knoten "Drip", 1,5 m
+// darüber.
+void find_drip_nodes(ScriptHost& host) {
+    host.log("C1M7: Find Drip Nodes");  // 0x575a44
+    nav::NavMesh* mesh = host.nav();
+    if (!mesh) return;
+    const C1m7Values& v = c1m7_values();
+    mesh->for_each_by_note(kC1m7Drip, [&](nav::NodeIndex n) {
+        host.log("C1M7: Drip Node found");  // 0x575a5c
+        vec3 p = mesh->node(n).pos;
+        p.z += v.drip_z;
+        host.play_effect(v.drip_sound, p);
+        return true;
+    });
+}
 
 }  // namespace
 
@@ -171,15 +174,15 @@ void C1m7Script::create(ScriptHost& host) {
     init_list_entries(host);
     protect_sigma5(host);
     protect_escorts(host);
-    wall_links(host, false);
+    wall_links(host, Links::Blocked);
     host.status().objective = state_;
 }
 
 // Destroy (Nachricht 2, 0x57522c): Peilsender-Ton stoppen; Sequenzen, Marken und Leuchtfeuer räumt die Engine.
 void C1m7Script::destroy(ScriptHost& host) {
     host.log("C1M7: Destroy");  // 0x57522c
-    if (beacon_playing_) signal(host, kSignalC1m7StopSound, c1m7_values().beacon_sound);
-    for (int m = 0; m < 4; ++m) signal(host, kSignalC1m7Marker, m, -1);
+    if (beacon_playing_) signal(host, kSignalC1m7StopSound, {.a = c1m7_values().beacon_sound});
+    for (int m = 0; m < 4; ++m) signal(host, kSignalC1m7Marker, {.a = m, .b = -1});
     camera_end(host);  // ABWEICHUNG: gehaltener Halt frei (Kopf)
 }
 
@@ -206,7 +209,7 @@ void C1m7Script::on_event(ScriptHost& host, const GameEvent& e) {
             on_unit_killed(host, e);
             break;
         case EventKind::UnitAwake:
-            log_line(host, "C1M7: Terran awake UnitID=%u", e.unit);
+            logf(host, "C1M7: Terran awake UnitID=%u", e.unit);
             break;  // 0x575100 (0x927)
         case EventKind::SequenceEnded: {
             const C1m7Sequence* q = c1m7_sequence(e.a);
@@ -236,30 +239,23 @@ void C1m7Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
     if (!running(host)) return;
     const Unit* u = host.units().find(unit);
     if (!u || !u->alive() || u->side != Side::Human || u->kind != game::units::UnitKind::Soldier) return;
-    const auto is = [&](std::string_view n) { return files::iequals(note, n); };
-    if (is("SS1")) {  // 0x5690b8
-        if (!(bits_ & kC1m7BitSs1)) trigger(host, kC1m7BitSs1);
-    } else if (is("SS2")) {  // 0x56ddb8
-        if (!(bits_ & kC1m7BitSs2) && (bits_ & kC1m7BitSs1)) trigger(host, kC1m7BitSs2);
-    } else if (is("SS3") || is("SS4")) {  // 0x56dd80, 0x56dd68: ohne Wirkung (eigener Vergleich im Original)
-    } else if (is("SS5")) {               // 0x56fc4c
-        if (!(bits_ & kC1m7BitTanker) && (bits_ & kC1m7BitSs4)) trigger(host, kC1m7BitTanker);
-    } else if (is("SS6")) {  // 0x570d4c
-        if (!(bits_ & kC1m7BitRescue) && (bits_ & kC1m7BitTanker)) trigger(host, kC1m7BitRescue);
-    } else if (is("SS7")) {  // 0x56dd50
-        if (!(bits_ & kC1m7BitSs7) && (bits_ & kC1m7BitRescue)) trigger(host, kC1m7BitSs7);
-    } else if (is("SS8")) {  // 0x56fc48
-        if (!(bits_ & kC1m7BitSpitters) && (bits_ & kC1m7BitSs7b)) trigger(host, kC1m7BitSpitters);
-    } else if (is(kC1m7RZone)) {
-        // Begleiter in der Rückholzone (Zustand 6, in_table_a8_4d35f0): zählen und löschen (0x114 an UNIMAN).
-        if (state_ != 6) return;
-        bool escort = false;
-        for (const UnitId id : escorts_) escort = escort || (id != kNoUnit && id == unit);
-        if (!escort) return;
-        log_line(host, "C1M7: Escort retrieved UnitID=%u", unit);  // 0x5751ec
-        ++escorts_retrieved_;
-        host.remove(unit);
+    for (const NodeEvent& n : kNodeEvents) {
+        if (!files::iequals(note, n.note)) continue;
+        if (!(bits_ & n.event) && (n.needed == 0 || (bits_ & n.needed))) trigger(host, n.event);
+        return;
     }
+    if (files::iequals(note, kC1m7RZone)) escort_in_zone(host, unit);
+}
+
+// Begleiter in der Rückholzone (Zustand 6, in_table_a8_4d35f0): zählen und löschen (0x114 an UNIMAN).
+void C1m7Script::escort_in_zone(ScriptHost& host, UnitId unit) {
+    if (state_ != 6) return;
+    bool escort = false;
+    for (const UnitId id : escorts_) escort = escort || (id != kNoUnit && id == unit);
+    if (!escort) return;
+    logf(host, "C1M7: Escort retrieved UnitID=%u", unit);  // 0x5751ec
+    ++escorts_retrieved_;
+    host.remove(unit);
 }
 
 // 0x1717: Logzeile 0x575038, dann nach dem STTH_DEF. Alle Wege setzen am Ende Bit 1 und +0x7c = 0.
@@ -269,70 +265,60 @@ void C1m7Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         for (const C1m7Dialogue& x : c1m7_dialogues())
             if (e.text == dialogue_name(x)) d = &x;
     }
-    log_line(host, "C1M7: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b,
-             d ? d->address : 0u);  // 0x575038
+    logf(host, "C1M7: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b,
+         d ? d->address : 0u);  // 0x575038
     if (!running(host)) return;
-    const auto end = [&] {
-        dialog_timer_ = 0.0f;
-        bits_ |= kC1m7DialogEnded;
-    };
-    if (!d) {
-        end();
-        return;
-    }
+    if (d) after_dialogue(host, d->number);
+    dialog_timer_ = 0.0f;
+    bits_ |= kC1m7DialogEnded;
+}
+
+// What the end of each dialogue does (SS9 and unknown ones only count the time).
+void C1m7Script::after_dialogue(ScriptHost& host, int number) {
     const C1m7Values& v = c1m7_values();
-    switch (d->number) {
+    switch (number) {
         case kC1m7Ss1:
             host.log("C1M7: End dialog C1M7_Dialogue_SS1 (DeSilva report)");  // 0x575000
             event_timer_ = 0.0f;
-            end();
-            return;
+            break;
         case kC1m7Ss2:
             host.log("C1M7: End dialog C1M7_Dialogue_SS2 (Barrie report)");  // 0x574fcc
             state_ = 2;
             show_objective(host, 2);
             event_timer_ = 0.0f;
-            end();
-            return;
+            break;
         case kC1m7Ss4: {
             host.log("C1M7: End dialog C1M7_Dialogue_SS4 (DeSilva distress call)");  // 0x574f90
             host.log("C1M7: DeSilva activates beacon");                              // 0x574f70
             const auto ss6 = host.node_position("SS6");
-            signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaIcon, 2, 0.0f, kNoUnit, ss6.value_or(vec3{}));
-            signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaMap, 2, 0.0f, kNoUnit, ss6.value_or(vec3{}));
+            signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerDeSilvaIcon, .b = 2, .pos = ss6.value_or(vec3{})});
+            signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerDeSilvaMap, .b = 2, .pos = ss6.value_or(vec3{})});
             // sound_entry_find_play_4b48b0(.., 0x31f, "SS6"): Ton am Knoten SS6, Griff nach +0x80.
             host.play_effect(v.beacon_sound, ss6);
             beacon_playing_ = true;
-            end();
-            return;
+            break;
         }
         case kC1m7Ss6:
             host.log("C1M7: End dialog C1M7_Dialogue_SS6 (DeSilva rescued)");  // 0x574f38
-            end();
-            return;
+            break;
         case kC1m7Ss7:
             host.log("C1M7: End dialog C1M7_Dialogue_SS7 (Zim distress call)");  // 0x574f00
-            end();
-            return;
+            break;
         case kC1m7Ss7b:
             host.log("C1M7: End dialog C1M7_Dialogue_SS7B (Barrie responds to Zim distress call)");  // 0x574eb4
             host.log("C1M7: Barrie activates beacon");                                               // 0x574e94
-            signal(host, kSignalC1m7Marker, kC1m7MarkerZimMap, 2, 0.0f, kNoUnit, v.zim_beacon.p);
+            signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerZimMap, .b = 2, .pos = v.zim_beacon.p});
             state_ = 3;
             show_objective(host, 3);
-            end();
-            return;
-        case kC1m7Ss8: {
+            break;
+        case kC1m7Ss8:
             host.log("C1M7: End dialog C1M7_Dialogue_SS8 (Cleared for retrieval)");  // 0x574e58
             if (!(bits_ & kC1m7BitShotDone)) trigger(host, kC1m7BitShotDone);
             // 0x917 an sich selbst mit dem Punkt der RZone (synchron, input_dispatch).
             if (host.node_position(kC1m7RZone)) on_boat_landed(host);
-            end();
-            return;
-        }
+            break;
         default:
-            end();
-            return;  // SS9 und unbekannte: nur Zähler
+            break;  // SS9 und unbekannte: nur Zähler
     }
 }
 
@@ -340,9 +326,9 @@ void C1m7Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
 // send_733_flag0_4adf00 (HUD, Wert 0x3fe66666 = 1,8; Bedeutung offen), Eingabe gesperrt, Zustand 1, Ziel 1.
 void C1m7Script::on_dropship_landed(ScriptHost& host, vec3 position) {
     host.log("C1M7: Dropship landed");  // 0x575168
-    log_line(host, "C1M7: Landing point (%f,%f,%f)", static_cast<double>(position.x), static_cast<double>(position.y),
-             static_cast<double>(position.z));  // 0x575148
-    signal(host, kSignalC1m7Launch, 0, 0, yaw_of(c1m7_values().landing_facing), kNoUnit, position);
+    logf(host, "C1M7: Landing point (%f,%f,%f)", static_cast<double>(position.x), static_cast<double>(position.y),
+         static_cast<double>(position.z));  // 0x575148
+    signal(host, kSignalC1m7Launch, {.pos = position, .value = yaw_of(c1m7_values().landing_facing)});
     state_ = 1;
     show_objective(host, 1);
 }
@@ -359,8 +345,8 @@ void C1m7Script::on_boat_landed(ScriptHost& host) {
 // frei, Ziel 1.
 void C1m7Script::on_sequence_end(ScriptHost& host, int32_t seq) {
     const C1m7Sequence* q = c1m7_sequence(seq);
-    log_line(host, "C1M7: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(seq),
-             q ? q->path_address : 0u);
+    logf(host, "C1M7: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(seq),
+         q ? q->path_address : 0u);
     if (seq != kC1m7SeqSs6) return;
     release_desilva(host);
     show_objective(host, 1);
@@ -371,7 +357,7 @@ void C1m7Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
     const C1m7Values& v = c1m7_values();
     if (u && u->side == Side::Human) {
         // 0x91a
-        log_line(host, "C1M7: Terran unit killed UnitID=%u", e.unit);  // 0x5750c4
+        logf(host, "C1M7: Terran unit killed UnitID=%u", e.unit);  // 0x5750c4
         if (e.unit == desilva_ && desilva_ != kNoUnit) {
             host.log("C1M7: Mission failed - special character killed.");  // 0x575090
             // set_string_copy_4f25b0(locale_get_string(0x2d0)): Text der Niederlage (Ergebnistext der
@@ -398,7 +384,7 @@ void C1m7Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
     // (0x5b8374 +8, +0xc) zählt hier die UnitList. Welle aus der Notiz des Knotens (vermutet).
     if (e.a == v.bughole_type && u) {
         const int wave = bughole_wave(u->label);
-        log_line(host, "C1M7: Bug hole destroyed wave=%d", wave);  // 0x5751c8
+        logf(host, "C1M7: Bug hole destroyed wave=%d", wave);  // 0x5751c8
         const auto left = [&](int w) {
             int n = 0;
             host.units().for_each([&](const Unit& x) {
@@ -421,11 +407,11 @@ void C1m7Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
 // Nachricht 8: Zeitzähler, Ende-Zeit des Dialogs, Zustände, Bergen.
 void C1m7Script::on_frame(ScriptHost& host, double seconds) {
     const C1m7Values& v = c1m7_values();
-    event_timer_ = static_cast<float>(seconds + static_cast<double>(event_timer_));
+    event_timer_ = float32(seconds + event_timer_);
     if (bits_ & kC1m7DialogEnded) {
-        const double t = seconds + static_cast<double>(dialog_timer_);
-        dialog_timer_ = static_cast<float>(t);
-        if (t > static_cast<double>(v.dialog_clear_seconds)) {
+        const double t = seconds + dialog_timer_;
+        dialog_timer_ = float32(t);
+        if (t > v.dialog_clear_seconds) {
             host.log("C1M7: Dialog timer cleared");  // 0x575210
             dialog_timer_ = 0.0f;
             bits_ &= ~static_cast<uint32_t>(kC1m7DialogBusy | kC1m7DialogEnded);
@@ -433,9 +419,9 @@ void C1m7Script::on_frame(ScriptHost& host, double seconds) {
     }
     update(host, seconds);
     if (bits_ & kC1m7BitHaul) {
-        const double t = seconds + static_cast<double>(haul_timer_);
-        haul_timer_ = static_cast<float>(t);
-        if (!(bits_ & kC1m7BitSecondShot) && t > static_cast<double>(v.second_shot_seconds)) {
+        const double t = seconds + haul_timer_;
+        haul_timer_ = float32(t);
+        if (!(bits_ & kC1m7BitSecondShot) && t > v.second_shot_seconds) {
             haul_timer_ = 0.0f;
             trigger(host, kC1m7BitSecondShot);
         }
@@ -448,230 +434,109 @@ void C1m7Script::on_frame(ScriptHost& host, double seconds) {
 // Zustandsmaschine (0x4d0f80)
 
 void C1m7Script::update(ScriptHost& host, double seconds) {
-    const C1m7Values& v = c1m7_values();
     switch (state_) {
         case 0:
             begin_mission(host);
             return;
-        case 1: {
-            if (!(bits_ & kC1m7BitCameraDone)) {
-                const double t = seconds + static_cast<double>(camera_timer_);
-                camera_timer_ = static_cast<float>(t);
-                if (t > static_cast<double>(v.camera2_seconds)) {
-                    if (!(bits_ & kC1m7BitCamera2)) {
-                        bits_ |= kC1m7BitCamera2;
-                        camera_shot(host, 5, v.second_camera_seconds);  // 0x574d04 / 0x574d60, Feld +0x68 = 5
-                        make_strike_team_non_passive(host);
-                    } else if (t > static_cast<double>(v.camera_end_seconds)) {
-                        bits_ |= kC1m7BitCameraDone;
-                        camera_end(host);  // camera_control_end_4f1bc0 (0x4d1032)
-                    }
-                }
-            }
-            if (!(bits_ & kC1m7BitSs1) && (bits_ & kC1m7BitCameraDone) && event_timer_ > v.ss1_seconds)
-                trigger(host, kC1m7BitSs1);
-            if (!(bits_ & (kC1m7DialogBusy | kC1m7BitSs2)) && (bits_ & kC1m7BitSs1) && event_timer_ > v.ss2_seconds)
-                trigger(host, kC1m7BitSs2);
+        case 1:
+            update_landing(host, seconds);
             return;
-        }
         case 2:
-            if (!(bits_ & (kC1m7DialogBusy | kC1m7BitCrash)) && (bits_ & kC1m7BitSs2) && event_timer_ > v.ss2_seconds)
-                trigger(host, kC1m7BitCrash);
-            if (!(bits_ & kC1m7BitSs4) && (bits_ & kC1m7BitCrash) && event_timer_ > v.ss4_seconds)
-                trigger(host, kC1m7BitSs4);
-            if (!(bits_ & kC1m7BitSs7) && (bits_ & kC1m7BitRescue) && event_timer_ > v.ss7_seconds)
-                trigger(host, kC1m7BitSs7);
-            if (!(bits_ & kC1m7BitSs7b) && (bits_ & kC1m7BitSs7) && event_timer_ > v.ss7b_seconds)
-                trigger(host, kC1m7BitSs7b);
+            update_crash_and_rescue(host);
             return;
         case 3:
-            if (!(bits_ & kC1m7BitPrepareHaul) && (bits_ & kC1m7BitSs7) && (bits_ & kC1m7BitSpitters)) {
-                const double t = seconds + static_cast<double>(zone_timer_);
-                zone_timer_ = static_cast<float>(t);
-                if (zone_query(host) == 0) trigger(host, kC1m7BitPrepareHaul);
-                if (zone_timer_ > v.zone_timer_seconds) zone_timer_ = 0.0f;
-            }
-            if (!(bits_ & kC1m7BitFoundZim) && (bits_ & kC1m7BitPrepareHaul)) trigger(host, kC1m7BitFoundZim);
-            if (!(bits_ & kC1m7BitHaul) && (bits_ & kC1m7BitPrepareHaul) && sigma5_in_place(host))
-                trigger(host, kC1m7BitHaul);
-            if (!(bits_ & kC1m7BitSs8) && (bits_ & kC1m7BitHaul) && event_timer_ > v.ss7b_seconds)
-                trigger(host, kC1m7BitSs8);
+            update_sigma5(host, seconds);
             return;
         case 4:
             state_ = 5;
             return;  // ORIGINAL: kein Weg setzt 4 (0x917 springt von 3 nach 5)
-        case 5: {
-            if (!(bits_ & kC1m7BitFlares)) {
-                const double t = seconds + static_cast<double>(flare_timer_);
-                flare_timer_ = static_cast<float>(t);
-                if (t > static_cast<double>(v.flares_seconds)) trigger(host, kC1m7BitFlares);
-            }
-            if (!(bits_ & kC1m7BitSs9) && (bits_ & kC1m7BitFlares) && camera_near_escort_target(host))
-                trigger(host, kC1m7BitSs9);
-            if (!(bits_ & kC1m7BitEscortsDone) && (bits_ & kC1m7BitBoatLanded) && player_troopers_left(host) == 0) {
-                host.log("C1M7: Player troopers retrieved");  // 0x5753bc
-                if (!(bits_ & kC1m7BitEscortLeave)) trigger(host, kC1m7BitEscortLeave);
-                state_ = 6;
-            }
+        case 5:
+            update_retrieval(host, seconds);
             return;
-        }
         case 6:
-            if (!(bits_ & kC1m7BitEscortsRetrieved) && (bits_ & kC1m7BitEscortLeave) && escorts_retrieved_ == 4) {
-                host.log("C1M7: Retrieval escort troopers retrieved");  // 0x575390
-                bits_ |= kC1m7BitEscortsRetrieved | kC1m7BitEscortsDone;
-            }
-            if (!(bits_ & kC1m7BitCompleted) && (bits_ & kC1m7BitEscortsDone) && event_timer_ > v.complete_seconds)
-                trigger(host, kC1m7BitCompleted);
+            update_escorts_leave(host);
             return;
         default:
             return;  // 7: angehalten bzw. gewonnen
     }
 }
 
-// Ereignisse (0x4d1470)
-
-void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
+// State 1: camera after the landing, then SS1 and SS2.
+void C1m7Script::update_landing(ScriptHost& host, double seconds) {
     const C1m7Values& v = c1m7_values();
-    switch (ev) {
-        case kC1m7BitSs1:
-            host.log("C1M7: Play SS1 dialogue");  // 0x57574c
-            bits_ |= ev;
-            play(host, kC1m7Ss1);
-            break;
-        case kC1m7BitSs2:
-            host.log("C1M7: Play SS2 dialogue");  // 0x575730
-            bits_ |= ev;
-            play(host, kC1m7Ss2);
-            break;
-        case kC1m7BitCrash:
-            // Ton 0x30f an der Kamera (global_5b7f18_get + 0x18) und Effekt 0x637 (Kamerawackeln vermutet: Art 0xf2
-            // fehlt, Felder 1,5, 2,0, 1, 250, 0x32) an 0x5b7ecc; hier Ton am Hörer und Marke.
-            host.log("C1M7: Play SS3 crash sound");  // 0x575714
-            bits_ |= ev;
-            host.play_effect(v.crash_sound);
-            break;
-        case kC1m7BitSs4:
-            host.log("C1M7: Play SS4 dialogue");  // 0x5756f8
-            bits_ |= ev;
-            play(host, kC1m7Ss4);
-            // 0x228 mit 1 an DeSilva: sichtbar (Visible, unit_message_427ad0 L_427cfa).
-            if (Unit* u = host.units().find(desilva_)) u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden);
-            break;
-        case kC1m7BitTanker:
-            host.log("C1M7: Tanker triggered (SS5)");  // 0x5756d8
-            bits_ |= ev;
-            wall_links(host, true);
-            sequence(host, kC1m7SeqSs5, rockwall_);  // 0x4d164a
-            break;
-        case kC1m7BitRescue:
-            host.log("C1M7: Rescue DeSilva triggered (SS6)");  // 0x5756b0
-            bits_ |= ev;
-            sequence(host, kC1m7SeqSs6, desilva_);  // 0x4d1687
-            // Die Kartenmarke +0x74 legt Create immer an (nie -1), der Zweig läuft also immer.
-            host.log("C1M7: DeSilva deactivates beacon");  // 0x57568c
-            signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaIcon, 0);
-            signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaMap, 0);
-            if (beacon_playing_) {
-                signal(host, kSignalC1m7StopSound, v.beacon_sound);  // sample_stop_4f4c70(+0x80), +0x80 = -1
-                beacon_playing_ = false;
-            }
-            break;
-        case kC1m7BitSs7:
-            host.log("C1M7: Play SS7 dialogue (Zim distress call)");  // 0x575618
-            bits_ |= ev;
-            play(host, kC1m7Ss7);
-            clear_sigma5_flags(host);
-            break;
-        case kC1m7BitSs7b:
-            host.log("C1M7: Play SS7B dialogue (Barrie responds to Zim distress call)");  // 0x575648
-            bits_ |= ev;
-            play(host, kC1m7Ss7b);
-            break;
-        case kC1m7BitSpitters:
-            host.log("C1M7: Spitters attacking Sigma5 triggered");  // 0x5755ec
-            bits_ |= ev;
-            spitters_attack(host);
-            return;  // ohne +0x48 = 0
-        case kC1m7BitFoundZim:
-            host.log("C1M7: Found Zima and Sigma5 troopers");  // 0x5755c4
-            bits_ |= ev;
-            // Marke +0x78 ist seit Create angelegt (nie -1), der Zweig läuft immer.
-            host.log("C1M7: Zim deactivates beacon");  // 0x5755a4
-            signal(host, kSignalC1m7Marker, kC1m7MarkerZimMap, 0);
-            return;
-        case kC1m7BitPrepareHaul:
-            host.log("C1M7: Prepare to haul brain");  // 0x575584
-            bits_ |= ev;
-            // units_collect_21c_4f1740 (Bedeutung offen), Kamera Halt 1 (7 s), Sigma 5 nicht mehr passiv, aufbrechen.
-            camera_shot(host, 1, v.haul_camera_seconds);
-            make_sigma5_non_passive(host);
-            enable_sigma5(host);
-            break;
-        case kC1m7BitHaul:
-            host.log("C1M7: Haul the brain away (SS8)");  // 0x575530
-            bits_ |= ev;
-            sigma5_begins_hauling(host);
-            break;
-        case kC1m7BitSecondShot:
-            host.log("C1M7: Set 2nd camera shot for hauling sequence");  // 0x575554
-            bits_ |= ev;
-            camera_shot(host, 2, v.haul_camera_seconds);
-            make_sigma5_non_passive(host);
-            return;
-        case kC1m7BitShotDone:
-            host.log("C1M7: Camera shot for hauling sequence finished");  // 0x5754fc
-            bits_ |= ev;
-            // units_set_flag_800000_4f17d0 (Bedeutung offen), camera_control_end_4f1bc0 (0x4d18be).
-            camera_end(host);
-            return;
-        case kC1m7BitSs8:
-            host.log("C1M7: Play SS8 dialogue (Cleared for retrieval)");  // 0x5754a4
-            bits_ |= ev;
-            play(host, kC1m7Ss8);
-            zone(host, RetrievalAction::Activate);  // table_entry_flag4_set_4f2d00(+0x13c)
-            break;
-        case kC1m7BitFlares: {
-            host.log("C1M7: Create flares for retrieval");  // 0x5754d8
-            bits_ |= ev;
-            create_flares(host, 2, 3);
-            // net_object_add_489930 an den Punkten 2 und 3 (Radius 2, leere Notiz), tree_rebuild_4897a0.
-            if (nav::NavMesh* mesh = host.nav()) {
-                for (int i = 2; i <= 3; ++i) mesh->add_dynamic_object(c1m7_flares()[i].p, v.flare_net_radius, "");
-            }
-            return;
-        }
-        case kC1m7BitSs9:
-            host.log("C1M7: Play SS9 dialogue (Rouch necks dialogue)");  // 0x575454 (Schreibfehler wie im Original)
-            bits_ |= ev;
-            play(host, kC1m7Ss9);
-            return;
-        case kC1m7BitBoatLanded:
-            host.log("C1M7: Retrieval boat landed");  // 0x575484
-            bits_ |= ev;
-            return;
-        case kC1m7BitEscortLeave:
-            host.log("C1M7: Retrieval escort leave");  // 0x575434
-            bits_ |= ev;
-            zone(host, RetrievalAction::Deactivate);      // table_entry_deactivate_4f2da0(+0x13c)
-            camera_shot(host, 3, v.haul_camera_seconds);  // c1m7_set_5b859c_mode80_4d3460, ohne Freigabe (Kopf)
-            make_escorts_non_passive(host);
-            send_escorts_to_retrieval_zone(host);
-            host.log("C1M7: Play victory music");  // 0x575418
-            host.play_music(v.victory_music);
-            break;
-        case kC1m7BitCompleted:
-            host.log("C1M7: Mission completed");  // 0x5753fc
-            bits_ |= ev;
-            // 0x924 mit 1 an den Einsatz (dritter Wert 3, Bedeutung offen; C1M6 schickt 0).
-            host.finish(MissionOutcome::Won, "Mission completed");
-            finished_ = true;
-            state_ = 7;
-            camera_end(host);  // ABWEICHUNG: Halt 3 frei (Kopf)
-            break;
-        default:
-            return;
+    if (!(bits_ & kC1m7BitCameraDone)) landing_camera(host, seconds);
+    if (!(bits_ & kC1m7BitSs1) && (bits_ & kC1m7BitCameraDone) && event_timer_ > v.ss1_seconds)
+        trigger(host, kC1m7BitSs1);
+    if (!(bits_ & (kC1m7DialogBusy | kC1m7BitSs2)) && (bits_ & kC1m7BitSs1) && event_timer_ > v.ss2_seconds)
+        trigger(host, kC1m7BitSs2);
+}
+
+// State 1: second shot after 4 s, camera free after 5.25 s (time in the state +0x60).
+void C1m7Script::landing_camera(ScriptHost& host, double seconds) {
+    const C1m7Values& v = c1m7_values();
+    const double t = seconds + camera_timer_;
+    camera_timer_ = float32(t);
+    if (!(t > v.camera2_seconds)) return;
+    if (!(bits_ & kC1m7BitCamera2)) {
+        bits_ |= kC1m7BitCamera2;
+        camera_shot(host, 5, v.second_camera_seconds);  // 0x574d04 / 0x574d60, Feld +0x68 = 5
+        make_strike_team_non_passive(host);
+    } else if (t > v.camera_end_seconds) {
+        bits_ |= kC1m7BitCameraDone;
+        camera_end(host);  // camera_control_end_4f1bc0 (0x4d1032)
     }
-    event_timer_ = 0.0f;
+}
+
+// State 2: crash, SS4, SS7 and SS7B after their times.
+void C1m7Script::update_crash_and_rescue(ScriptHost& host) {
+    const C1m7Values& v = c1m7_values();
+    if (!(bits_ & (kC1m7DialogBusy | kC1m7BitCrash)) && (bits_ & kC1m7BitSs2) && event_timer_ > v.ss2_seconds)
+        trigger(host, kC1m7BitCrash);
+    if (!(bits_ & kC1m7BitSs4) && (bits_ & kC1m7BitCrash) && event_timer_ > v.ss4_seconds) trigger(host, kC1m7BitSs4);
+    if (!(bits_ & kC1m7BitSs7) && (bits_ & kC1m7BitRescue) && event_timer_ > v.ss7_seconds) trigger(host, kC1m7BitSs7);
+    if (!(bits_ & kC1m7BitSs7b) && (bits_ & kC1m7BitSs7) && event_timer_ > v.ss7b_seconds) trigger(host, kC1m7BitSs7b);
+}
+
+// State 3: no spitters near the zone, Sigma 5 hauls the brain, SS8.
+void C1m7Script::update_sigma5(ScriptHost& host, double seconds) {
+    const C1m7Values& v = c1m7_values();
+    if (!(bits_ & kC1m7BitPrepareHaul) && (bits_ & kC1m7BitSs7) && (bits_ & kC1m7BitSpitters)) {
+        const double t = seconds + zone_timer_;
+        zone_timer_ = float32(t);
+        if (zone_query(host) == 0) trigger(host, kC1m7BitPrepareHaul);
+        if (zone_timer_ > v.zone_timer_seconds) zone_timer_ = 0.0f;
+    }
+    if (!(bits_ & kC1m7BitFoundZim) && (bits_ & kC1m7BitPrepareHaul)) trigger(host, kC1m7BitFoundZim);
+    if (!(bits_ & kC1m7BitHaul) && (bits_ & kC1m7BitPrepareHaul) && sigma5_in_place(host)) trigger(host, kC1m7BitHaul);
+    if (!(bits_ & kC1m7BitSs8) && (bits_ & kC1m7BitHaul) && event_timer_ > v.ss7b_seconds) trigger(host, kC1m7BitSs8);
+}
+
+// State 5: flares 2 and 3, SS9 near the escort target, all troopers retrieved.
+void C1m7Script::update_retrieval(ScriptHost& host, double seconds) {
+    const C1m7Values& v = c1m7_values();
+    if (!(bits_ & kC1m7BitFlares)) {
+        const double t = seconds + flare_timer_;
+        flare_timer_ = float32(t);
+        if (t > v.flares_seconds) trigger(host, kC1m7BitFlares);
+    }
+    if (!(bits_ & kC1m7BitSs9) && (bits_ & kC1m7BitFlares) && camera_near_escort_target(host))
+        trigger(host, kC1m7BitSs9);
+    if (!(bits_ & kC1m7BitEscortsDone) && (bits_ & kC1m7BitBoatLanded) && player_troopers_left(host) == 0) {
+        host.log("C1M7: Player troopers retrieved");  // 0x5753bc
+        if (!(bits_ & kC1m7BitEscortLeave)) trigger(host, kC1m7BitEscortLeave);
+        state_ = 6;
+    }
+}
+
+// State 6: four escorts in the zone, then the victory after 4 s.
+void C1m7Script::update_escorts_leave(ScriptHost& host) {
+    const C1m7Values& v = c1m7_values();
+    if (!(bits_ & kC1m7BitEscortsRetrieved) && (bits_ & kC1m7BitEscortLeave) && escorts_retrieved_ == 4) {
+        host.log("C1M7: Retrieval escort troopers retrieved");  // 0x575390
+        bits_ |= kC1m7BitEscortsRetrieved | kC1m7BitEscortsDone;
+    }
+    if (!(bits_ & kC1m7BitCompleted) && (bits_ & kC1m7BitEscortsDone) && event_timer_ > v.complete_seconds)
+        trigger(host, kC1m7BitCompleted);
 }
 
 // set_flag1_send_1713_4e8340: Sprechkopf mit dem STTH_DEF (Nachricht 0x1713), dann Bit 0.
@@ -738,64 +603,12 @@ void C1m7Script::create_in_game_units(ScriptHost& host) {
     }
 }
 
-// c1m7_find_troopers_cb_4d0cf0 für jede Einheit (Nachricht 0x12b an UNIMAN): DeSilva über den Typ, Zim über das Label,
-// "Troop%i" über die ersten 5 Zeichen und sscanf, "Escort" in Reihenfolge der Einheiten.
-void C1m7Script::find_troopers(ScriptHost& host) {
-    const C1m7Values& v = c1m7_values();
-    std::vector<UnitId> ids;
-    host.units().for_each([&](const Unit& u) {
-        if (u.side == Side::Human && u.kind != game::units::UnitKind::Object) ids.push_back(u.id);
-    });
-    for (const UnitId id : ids) {
-        Unit* u = host.units().find(id);
-        if (!u) continue;
-        if (u->type == static_cast<game::units::TypeId>(v.desilva_type)) {
-            desilva_ = id;
-            u->flags |= game::units::UnitAsleep;  // 0x225 mit 1 (SetDormant, L_427bf8)
-            unit_message(host, id, 0x41c, 0xc0000);
-            unit_message(host, id, 0x226, 1);
-            u->flags |= game::units::UnitHidden;  // 0x228 mit 0 (Visible aus, L_427cfa)
-            continue;
-        }
-        if (files::iequals(u->label, kC1m7Zim)) {
-            zim_ = id;
-            continue;
-        }
-        if (u->label.size() >= kC1m7Troop.size() &&
-            files::iequals(std::string_view(u->label).substr(0, kC1m7Troop.size()), kC1m7Troop)) {
-            // crt_sscanf("Troop%i"): Zahl nach "Troop" mit Basis wie %i ("Troop01" ist 1, oktal); +0x8c + i * 4
-            // (i = 1..5 -> +0x90..+0xa0, i = 0 ist der Platz von Zim). ABWEICHUNG: Das Original schreibt ohne
-            // Grenzprüfung; Nummern außerhalb 0..5 werden übergangen.
-            const int i = static_cast<int>(std::strtol(u->label.c_str() + kC1m7Troop.size(), nullptr, 0));
-            log_line(host, "C1M7: Found Sigma5 trooper <%s> UnitID=%u", u->label.c_str(), id);  // 0x575314
-            if (i == 0)
-                zim_ = id;
-            else if (i >= 1 && i <= 5)
-                troops_[i - 1] = id;
-            continue;
-        }
-        if (files::iequals(u->label, kC1m7Escort)) {
-            // ABWEICHUNG: höchstens vier Begleiter (+0xa8..+0xb4); das Original zählt +0xb8 ohne Grenze weiter.
-            if (escort_count_ >= 4) continue;
-            escorts_[escort_count_++] = id;
-            log_line(host, "C1M7: Found Escort trooper UnitID=%u", id);  // 0x5752e4
-        }
-    }
-}
-
 // c1m7_init_event_icons_4d0e50: Symbol Art 2 an SS6 (+0x6c), Art 0 an RZone (+0x70).
 void C1m7Script::init_event_icons(ScriptHost& host) {
     host.log("C1M7: Initialise Event icons");  // 0x575354
-    signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaIcon, 1, 0.0f, kNoUnit,
-           host.node_position("SS6").value_or(vec3{}));
-    signal(host, kSignalC1m7Marker, kC1m7MarkerRZoneIcon, 1, 0.0f, kNoUnit, rzone_);
-}
-
-// c1m7_init_list_entries_74_4d0ec0: Kartenmarken an SS6 (+0x74) und 0x574ca8 (+0x78).
-void C1m7Script::init_list_entries(ScriptHost& host) {
-    signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaMap, 1, 0.0f, kNoUnit,
-           host.node_position("SS6").value_or(vec3{}));
-    signal(host, kSignalC1m7Marker, kC1m7MarkerZimMap, 1, 0.0f, kNoUnit, c1m7_values().zim_beacon.p);
+    signal(host, kSignalC1m7Marker,
+           {.a = kC1m7MarkerDeSilvaIcon, .b = 1, .pos = host.node_position("SS6").value_or(vec3{})});
+    signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerRZoneIcon, .b = 1, .pos = rzone_});
 }
 
 // c1m7_set_retrieval_zone_4d0f30: Knoten "RZone" merken (+0x13c, Lage +0x38), table_add_entry_4f2a80(Knoten, 1, 1)
@@ -810,266 +623,23 @@ void C1m7Script::set_retrieval_zone(ScriptHost& host) {
     zone(host, RetrievalAction::Create);
 }
 
-// c1m7_protect_sigma5_4d1d40: 0x423 mit 1 an Zim und die fünf Soldaten (vermutet: unverwundbar).
-void C1m7Script::protect_sigma5(ScriptHost& host) {
-    host.log("C1M7: Protect Sigma 5");  // 0x575780
-    const auto protect = [&](UnitId id) {
-        if (Unit* u = host.units().find(id)) u->flags |= game::units::UnitInvulnerable;
-    };
-    protect(zim_);
-    for (const UnitId id : troops_) protect(id);
-}
-
-// c1m7_protect_escorts_4d1dc0
-void C1m7Script::protect_escorts(ScriptHost& host) {
-    host.log("C1M7: Protect escorts");  // 0x575798
-    for (const UnitId id : escorts_)
-        if (Unit* u = host.units().find(id)) u->flags |= game::units::UnitInvulnerable;
-}
-
-// c1m7_make_strike_team_non_passive_4d1e10: 0x260 an jede Einheit der 21 Zugplätze, Logzeile je Gruppe.
-void C1m7Script::make_strike_team_non_passive(ScriptHost& host) {
-    host.log("C1M7: Make Strike team non-passive");  // 0x575884
-    for (const SlotGroup& g : kSlotGroups) {
-        for (int i = 0; i < g.count; ++i) {
-            UnitId id = kNoUnit;
-            host.units().for_each([&](const Unit& u) {
-                if (id == kNoUnit && u.has(game::units::UnitStrikeTeam) && strike_team_place(u) == g.first + i)
-                    id = u.id;
-            });
-            if (id == kNoUnit) continue;
-            log_line(host, g.fmt, i, id);
-            unit_message(host, id, 0x260);
-        }
-    }
-}
-
-// c1m7_make_sigma5_non_passive_4d33e0
-void C1m7Script::make_sigma5_non_passive(ScriptHost& host) {
-    host.log("C1M7: Make Sigma5 non-passive");  // 0x575aac
-    if (alive(host, zim_)) unit_message(host, zim_, 0x260);
-    for (const UnitId id : troops_)
-        if (host.units().find(id)) unit_message(host, id, 0x260);
-}
-
-// c1m7_escorts_non_passive_4d34a0
-void C1m7Script::make_escorts_non_passive(ScriptHost& host) {
-    host.log("C1M7: Make Escorts non-passive");  // 0x575acc
-    for (const UnitId id : escorts_)
-        if (host.units().find(id)) unit_message(host, id, 0x260);
-}
-
-// c1m7_enable_sigma5_4d1c00: Zim und die Soldaten aufwecken (0x225 mit 0), Steuerblock 0x20 mit 4, Laufen (0x266) zu
-// 0x574be8 bzw. 0x574b28 + i, nicht mehr passiv (0x260). Flags +0x18 &= 0xefbfffff | 0x200000: Bedeutung offen.
-void C1m7Script::enable_sigma5(ScriptHost& host) {
-    host.log("C1M7: Enable Sigma5");  // 0x575768
-    const auto enable = [&](UnitId id, vec3 target) {
-        Unit* u = host.units().find(id);
-        if (!u) return;
-        unit_message(host, id, game::kUnitControlCostClass, 4);
-        u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
-        move(host, id, target);
-        unit_message(host, id, 0x260);
-    };
-    enable(zim_, c1m7_values().zim_target.p);
-    for (int i = 0; i < 5; ++i) enable(troops_[i], c1m7_sigma5_targets()[static_cast<size_t>(i)].p);
-}
-
-// c1m7_enable_escorts_4d2180: aufwecken, sichtbar (0x228 mit 1), laufen zu 0x574ab8 + i.
-void C1m7Script::enable_escorts(ScriptHost& host) {
-    host.log("C1M7: Enable escorts");  // 0x5758a8
-    for (int i = 0; i < escort_count_; ++i) {
-        Unit* u = host.units().find(escorts_[i]);
-        if (!u) continue;
-        u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden);
-        move(host, escorts_[i], c1m7_escort_targets()[static_cast<size_t>(i)].p);
-    }
-}
-
-// c1m7_send_escorts_to_retrieval_zone_4d2230
-void C1m7Script::send_escorts_to_retrieval_zone(ScriptHost& host) {
-    host.log("C1M7: Send escorts to retrieval zone");  // 0x5758c0
-    for (int i = 0; i < escort_count_; ++i)
-        if (host.units().find(escorts_[i])) move(host, escorts_[i], rzone_);
-}
-
-// c1m7_sigma5_begins_hauling_brain_4d22b0: 0x232 mit der Richtung (0, 1, 0) an die Soldaten; Ton 0x183 an Soldat 0,
-// 0x18c an Soldat 1, y von Soldat 1 nach +0xfc.
-// ABWEICHUNG: 0x232 startet im Original eine Trage-Animation, die die Soldaten in die Richtung bewegt (L_427ea6 mit
-// wounded_pow_load_42bef0; ihr Tempo ist offen). Die Engine hat sie nicht, ohne Ersatz stünden Sigma 5 und das Gehirn
-// still. Hier läuft jeder in der Richtung bis zur y-Lage des Ausgangs von Zim (0x574bf8), so langsam, dass der Weg die
-// Kamerafahrt des Bergens dauert (30 s, 0x55c3bc; vermutet). Für den Sieg ohne Bedeutung.
-void C1m7Script::sigma5_begins_hauling(ScriptHost& host) {
-    const C1m7Values& v = c1m7_values();
-    host.log("C1M7: Sigma5 begins hauling brain to exit");  // 0x5758e8
-    for (int i = 0; i < 5; ++i) {
-        Unit* u = host.units().find(troops_[i]);
-        if (!u) continue;
-        unit_message(host, troops_[i], 0x232, 0, 0.0f, v.haul_direction.p);
-        const float way = v.zim_exit.p.y - u->position.y;
-        if (way > 0.0f) {
-            u->max_speed = way / v.shot_end_seconds;
-            move(host, troops_[i], vec3{u->position.x, v.zim_exit.p.y, u->position.z});
-        }
-        if (i == 0) host.play_effect(v.haul_sound_a, u->position);
-        if (i == 1) {
-            brain_y_ = u->position.y;
-            host.play_effect(v.haul_sound_b, u->position);
-        }
-    }
-}
-
-// clear_unit_flags_ee7fffff_4d1bb0: Flags +0x18 &= 0xee7fffff an Zim und den Soldaten (direkt, keine Nachricht). Das
-// löscht Bit 0x1000000 (schlafen, gesetzt von 0x225 in unit_message_427ad0) und die Bits 0x10000000 und 0x800000
-// (Bedeutung offen, Marke kSignalC1m7UnitFlags).
-void C1m7Script::clear_sigma5_flags(ScriptHost& host) {
-    const auto clear = [&](UnitId id) {
-        Unit* u = host.units().find(id);
-        if (!u) return;
-        u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
-        signal(host, kSignalC1m7UnitFlags, static_cast<int32_t>(0xee7fffffu), 0, 0.0f, id);
-    };
-    clear(zim_);
-    for (const UnitId id : troops_) clear(id);
-}
-
-// fn_4d2330: Modell flare.pow (Maßstab 2) je Punkt first..last, Licht (Radius 60, Farbe 0xffffc8ff) und Partikel
-// (Punkt + (0, 0, 1,5625), Richtung 0x574c58) über die Marke.
-void C1m7Script::create_flares(ScriptHost& host, int first, int last) {
-    for (int i = first; i <= last; ++i) {
-        const vec3 p = c1m7_flares()[static_cast<size_t>(i)].p;
-        SpawnRequest req;
-        req.model = std::string(kC1m7FlarePath);
-        req.position = p;
-        req.flags = game::units::UnitNoSelect;
-        flares_[i] = host.spawn(req);
-        signal(host, kSignalC1m7Flare, i, 0, 60.0f, flares_[i], p);
-    }
-}
-
-// c1m7_find_drip_nodes_4d31d0 mit c1m7_drip_node_found_4d3200: Tropfgeräusch 0x329 an jedem Knoten "Drip", 1,5 m
-// darüber.
-void C1m7Script::find_drip_nodes(ScriptHost& host) {
-    host.log("C1M7: Find Drip Nodes");  // 0x575a44
-    nav::NavMesh* mesh = host.nav();
-    if (!mesh) return;
-    const C1m7Values& v = c1m7_values();
-    mesh->for_each_by_note(kC1m7Drip, [&](nav::NodeIndex n) {
-        host.log("C1M7: Drip Node found");  // 0x575a5c
-        vec3 p = mesh->node(n).pos;
-        p.z += v.drip_z;
-        host.play_effect(v.drip_sound, p);
-        return true;
-    });
-}
-
 // c1m7_wall_links_4d32d0: alle Kanten der Knoten "Wall" sperren (0) bzw. öffnen (1) (links_dir_ptr_4d3310 mit
 // link_set_dir_488240).
-void C1m7Script::wall_links(ScriptHost& host, bool enable) {
-    log_line(host, "C1M7: %s Wall links", enable ? "Enabling" : "Disabling");  // 0x575a7c, 0x575aa0, 0x575a94
+void C1m7Script::wall_links(ScriptHost& host, Links links) {
+    const bool enable = links == Links::Open;
+    logf(host, "C1M7: %s Wall links", enable ? "Enabling" : "Disabling");  // 0x575a7c, 0x575aa0, 0x575a94
     nav::NavMesh* mesh = host.nav();
     if (!mesh) return;
     mesh->for_each_by_note(kC1m7Wall, [&](nav::NodeIndex n) {
-        const std::vector<nav::LinkIndex> links = mesh->node(n).links;
-        for (const nav::LinkIndex l : links) mesh->set_link_blocked(l, !enable);
+        const std::vector<nav::LinkIndex> of_node = mesh->node(n).links;
+        for (const nav::LinkIndex l : of_node) mesh->set_link_blocked(l, !enable);
         return true;
     });
-}
-
-// c1m7_spitters_attack_sigma_4d34f0: Spucker (Typ 0x18, Computer) höchstens 110 m (Quadrat 12100) um 0x574c98 laufen
-// je nach x zum Knoten "Right" (x größer) bzw. "Left" (Nachricht 0x317; hier Befehl Move, vermutet).
-void C1m7Script::spitters_attack(ScriptHost& host) {
-    const C1m7Values& v = c1m7_values();
-    const vec3 left = host.node_position(kC1m7Left).value_or(vec3{});
-    const vec3 right = host.node_position(kC1m7Right).value_or(vec3{});
-    int n_left = 0, n_right = 0;
-    std::vector<std::pair<UnitId, bool>> moves;
-    host.units().for_each([&](const Unit& u) {
-        if (u.side != Side::Computer || u.type != static_cast<game::units::TypeId>(v.spitbug_type)) return;
-        if (dist_sq(v.spitter_centre.p, u.position) > v.spitter_dist_sq) return;
-        const bool r = v.spitter_centre.p.x < u.position.x;
-        (r ? n_right : n_left)++;
-        moves.emplace_back(u.id, r);
-    });
-    for (const auto& [id, r] : moves) {
-        unit_message(host, id, 0x317, 0, 0.0f, r ? right : left);
-        move(host, id, r ? right : left);
-    }
-    log_line(host, "C1M7: Left  spitters attack Sigma5 = %d", n_left);   // 0x575b18
-    log_line(host, "C1M7: Right spitters attack Sigma5 = %d", n_right);  // 0x575aec
-}
-
-// release_npc_88_c0_4d3270: DeSilva wach (0x225 mit 0), Flags |= 0xc00000, Zugplatz (unit_slot_assign_4f1fa0 mit
-// +0xc0), Bit 0 in +0x04. Vermutet: sie gehört danach zum Strike-Team.
-void C1m7Script::release_desilva(ScriptHost& host) {
-    Unit* u = host.units().find(desilva_);
-    if (!u) return;
-    u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden);
-    u->flags |= game::units::UnitStrikeTeam;
-    bits2_ |= 1u;
-}
-
-// c1m7_units_fade_421_4d2570 mit c1m7_light_fade_4d27d0: Zim und die Soldaten blenden am Ausgang (y 1260) über 15 m aus
-// (0x421, Deckkraft (1260 - y) / 15, unter 0 auf 0). Zim bei Deckkraft unter 0 löst 0x40000 aus, über y 1230 einmal
-// Ton 0x183. Das Gehirn folgt der y-Bewegung von Soldat 1 und schickt Zim zum Ausgang, sobald es 17 m vor y 1258 ist.
-// ABWEICHUNG: Die Engine zeichnet noch keine Deckkraft je Einheit (UnitControl 0x421 ohne Leser); bei Deckkraft 0 wird
-// die Einheit bzw. das Gehirn verborgen, damit sie nicht am Ausgang stehen bleiben.
-void C1m7Script::units_fade(ScriptHost& host) {
-    const C1m7Values& v = c1m7_values();
-    if (Unit* z = host.units().find(zim_)) {
-        const float f = v.exit_y - z->position.y;
-        if (f < v.ss4_seconds) {  // 0x55c4e4 (15) ist hier eine Strecke
-            float a = f * v.fade_scale;
-            if (a < 0.0f) {
-                a = 0.0f;
-                if (!(bits_ & kC1m7BitShotDone)) trigger(host, kC1m7BitShotDone);
-            }
-            if (a != zim_fade_) unit_message(host, zim_, 0x421, 0, a);
-            zim_fade_ = a;
-            if (a <= 0.0f) z->flags |= game::units::UnitHidden;
-        }
-        if (!(bits_ & kC1m7BitExitSound) && z->position.y > v.exit_sound_y) {
-            bits_ |= kC1m7BitExitSound;
-            host.play_effect(v.haul_sound_a, z->position);
-        }
-    }
-    float troop1_y = 0.0f;
-    for (int i = 0; i < 5; ++i) {
-        Unit* u = host.units().find(troops_[i]);
-        if (!u) continue;
-        const float f = v.exit_y - u->position.y;
-        if (f < v.ss4_seconds) {
-            float a = f * v.fade_scale;
-            if (a < 0.0f) a = 0.0f;
-            if (a != fade_[i]) unit_message(host, troops_[i], 0x421, 1, a);
-            fade_[i] = a;
-            if (a <= 0.0f) u->flags |= game::units::UnitHidden;
-        }
-        if (i == 1) troop1_y = u->position.y;
-    }
-    // c1m7_light_fade_4d27d0(Gehirn, y von Soldat 1 - +0xfc).
-    if (Unit* b = host.units().find(brain_)) {
-        b->place(vec3{b->position.x, b->position.y + (troop1_y - brain_y_), b->position.z}, b->yaw);
-        const float f = v.brain_exit_y - b->position.y;
-        if (f < v.ss7b_seconds) {                              // 0x55c6b8 (17) als Strecke
-            brain_fade_ = std::max(0.0f, f * (1.0f / 17.0f));  // 0x55c8a0
-            if (brain_fade_ <= 0.0f) b->flags |= game::units::UnitHidden;
-            if (!(bits_ & kC1m7BitZimExit)) send_zim_to_exit(host);
-        }
-    }
-    brain_y_ = troop1_y;
-}
-
-// c1m7_send_zim_to_exit_4d2900
-void C1m7Script::send_zim_to_exit(ScriptHost& host) {
-    host.log("C1M7: Send Zim to exit");  // 0x575964
-    bits_ |= kC1m7BitZimExit;
-    if (host.units().find(zim_)) move(host, zim_, c1m7_values().zim_exit.p);
 }
 
 // camera_control_setup_4f18b0(Augpunkt, Drehung, ...) mit einem Halt; ohne zweiten Halt (Nullzeiger) bzw. mit gleichem
 // Halt bleibt die Kamera stehen.
-void C1m7Script::camera_shot(ScriptHost& host, int key, float seconds) {
+void C1m7Script::camera_shot(ScriptHost& host, int key, double seconds) {
     const C1m7CameraKey& k = c1m7_camera_keys()[static_cast<size_t>(key)];
     const vec3 target = c1m7_camera_target(k, kC1m7CameraTargetDistance);
     host.camera_move(target, k.eye, target, k.eye, seconds);
@@ -1081,12 +651,6 @@ void C1m7Script::camera_end(ScriptHost& host) {
     if (!camera_held_) return;
     camera_held_ = false;
     host.camera_release();
-}
-
-// table_instance_new_1f_51ba50(Definition, Darsteller, self): SequenceStart mit dem Index der Tabelle als Kennung.
-void C1m7Script::sequence(ScriptHost& host, int32_t seq, UnitId actor) {
-    if (const C1m7Sequence* q = c1m7_sequence(seq))
-        (void)start_sequence(host.events(), q->index, q->path, q->flags, actor);
 }
 
 // Rückholzone über MISSCONT (Knoten "RZone", Lage +0x38); ohne Knoten keine Zone.
@@ -1105,119 +669,10 @@ void C1m7Script::halt_mission(ScriptHost& host) {
     camera_end(host);  // ABWEICHUNG: gehaltener Halt frei (Kopf)
 }
 
-// grid_zone_query_4d1f90: lebende Spucker (Typ 0x18) im Umkreis von 40 m um 0x574c68 und 0x574c78 (Raster der Welt,
-// global_5b7ff4_get mit Radius 0x42200000); Zahl nach +0xc4. 0 ohne Zim. Die Rückrufe 0x4d2040/0x4d20e0 schicken
-// Spucker nahe 0x574c88 zusätzlich zu Zufallspunkten (0x33d, rand()); das fehlt hier.
-// Verborgene zählen nicht: Ein vom Fangschiff abgeholter Bug bleibt in der Engine lebend und verborgen in der Liste
-// (ProjectileSystem::collect), im Original ist er aus der Welt (vermutet 0x114 mit der Nachricht 2 der Klasse 0xba).
-// Sonst bliebe die Zone nach einem Schuss mit dem Fanggewehr für immer besetzt.
-int C1m7Script::zone_query(ScriptHost& host) {
-    if (!host.units().find(zim_)) return 0;
-    const C1m7Values& v = c1m7_values();
-    spitters_near_ = 0;
-    for (const vec3 c : {v.zone_a.p, v.zone_b.p}) {
-        for (const UnitId id : host.units().within_xy(c, v.zone_radius, game::units::side_mask(Side::Computer))) {
-            const Unit* u = host.units().find(id);
-            if (u && !u->has(game::units::UnitHidden) && u->type == static_cast<game::units::TypeId>(v.spitbug_type))
-                ++spitters_near_;
-        }
-    }
-    return spitters_near_ != 0 ? 1 : 0;
-}
-
-// c1m7_check_velocity_distance_4d2470: jeder vorhandene Sigma-5-Soldat steht (Geschwindigkeit im Quadrat höchstens
-// 0,125) und ist höchstens 4 m (Quadrat 16) von seinem Ziel entfernt. ABWEICHUNG: Das Original ruft send_11a ohne
-// Kennung (Register aus dem Aufrufer, je Durchlauf derselbe Soldat, vermutet Fehler); hier je Soldat sein Ziel. Die
-// Logzeilen "Velocity" und "Distance" (0x575948, 0x57592c) schreibt es in jedem Bild; hier nicht (Log würde je Tick
-// zehn Zeilen bekommen).
-bool C1m7Script::sigma5_in_place(ScriptHost& host) const {
-    const C1m7Values& v = c1m7_values();
-    for (int i = 0; i < 5; ++i) {
-        const Unit* u = host.units().find(troops_[i]);
-        if (!u) continue;
-        const vec3 s = u->velocity;
-        if (s.x * s.x + s.y * s.y + s.z * s.z > v.stop_speed_sq) return false;
-        if (dist_sq(u->position, c1m7_sigma5_targets()[static_cast<size_t>(i)].p) > v.target_dist_sq) return false;
-    }
-    return true;
-}
-
-// near_574ab8_4d3360: Kamera (global_5b7f18 +0x18, Augpunkt) höchstens 40 m (Quadrat 1600) von Begleiterziel 0, über
-// ScriptHost::camera_look (Augpunkt). ABWEICHUNG nur ohne Kamera (Tests): Ersatz ist die erste lebende, sichtbare
-// Einheit des Strike-Teams, der die Kamera in der Engine folgt (13.9).
-bool C1m7Script::camera_near_escort_target(ScriptHost& host) {
-    if (const auto look = host.camera_look())
-        return dist_sq(look->eye, c1m7_escort_targets()[0].p) <= c1m7_values().escort_near_dist_sq;
-    bool near = false;
-    bool found = false;
-    host.units().for_each([&](const Unit& u) {
-        if (found || !u.alive() || !u.has(game::units::UnitStrikeTeam) || u.has(game::units::UnitHidden)) return;
-        found = true;
-        near = dist_sq(u.position, c1m7_escort_targets()[0].p) <= c1m7_values().escort_near_dist_sq;
-    });
-    return near;
-}
-
-// unit_count_flag_filter_497ba0(Partei, 0x1004000, 0x10000000): lebende Soldaten der 21 Zugplätze im Feld, die noch
-// nicht zurückgeholt sind. Hier: lebende Einheiten mit UnitStrikeTeam, die weder UnitRetrieved gemeldet noch
-// UnitHidden haben (die Rückholung setzt beides, retrieval.h).
-int C1m7Script::player_troopers_left(ScriptHost& host) const {
-    int n = 0;
-    host.units().for_each([&](const Unit& u) {
-        if (!u.alive() || !u.has(game::units::UnitStrikeTeam) || u.has(game::units::UnitHidden)) return;
-        if (std::find(retrieved_.begin(), retrieved_.end(), u.id) != retrieved_.end()) return;
-        ++n;
-    });
-    return n;
-}
-
-// Nachricht 0x266 an eine Einheit: Auftrag Art 3 mit Zielpunkt im KI-Zustand der Terraner (0x415314, Sprungtabelle
-// 0x4163d0 Eintrag 0x17); vermutet laufen. Als Befehl Move des Skripts (mission/commands.h, from_player = false), nie
-// mit leerer Liste (apply_command nähme sonst die Auswahl des Spielers).
-void C1m7Script::move(ScriptHost& host, UnitId unit, vec3 point) {
-    if (unit == kNoUnit) return;
-    Command cmd;
-    cmd.kind = CommandKind::Move;
-    cmd.units = {unit};
-    cmd.point = point;
-    cmd.from_player = false;
-    apply_command(host.units(), cmd, order_serial_, &host.events());
-}
-
-void C1m7Script::unit_message(ScriptHost& host, UnitId unit, int32_t msg, int32_t value, float f, vec3 pos) {
-    if (unit == kNoUnit) return;
-    GameEvent e;
-    e.kind = EventKind::UnitControl;
-    e.unit = unit;
-    e.a = msg;
-    e.b = value;
-    e.value = f;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
-void C1m7Script::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, float value, UnitId unit,
-                        vec3 pos) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.value = value;
-    e.unit = unit;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
 // global_5b7e84_get() != 0: der Einsatz läuft noch (vermutet: Zeiger der Steuerung, nach 0x924 bzw. dem Tod des
 // Leutnants leer). Hier: kein eigener Ausgang und MissionStatus::outcome läuft.
 bool C1m7Script::running(ScriptHost& host) const {
     return !finished_ && host.status().outcome == MissionOutcome::Running;
-}
-
-bool C1m7Script::alive(ScriptHost& host, UnitId id) {
-    const Unit* u = host.units().find(id);
-    return u && u->alive();
 }
 
 std::string C1m7Script::debug_state() const {
@@ -1227,10 +682,10 @@ std::string C1m7Script::debug_state() const {
                   "c1m7_desilva: %u\nc1m7_zim: %u\nc1m7_sigma5: %u %u %u %u %u\nc1m7_begleiter: %d (%u %u %u %u)\n"
                   "c1m7_begleiter_zurück: %d\nc1m7_spucker_nahe: %d\nc1m7_felswand: %u\nc1m7_gehirn: %u\n"
                   "c1m7_kamerahalt: %d\nc1m7_zone: %s\nc1m7_an_bord: %zu",
-                  state_, bits_, bits2_, static_cast<double>(event_timer_), static_cast<double>(dialog_timer_),
-                  desilva_, zim_, troops_[0], troops_[1], troops_[2], troops_[3], troops_[4], escort_count_,
-                  escorts_[0], escorts_[1], escorts_[2], escorts_[3], escorts_retrieved_, spitters_near_, rockwall_,
-                  brain_, camera_held_ ? 1 : 0, rzone_found_ ? "RZone" : "-", retrieved_.size());
+                  state_, bits_, bits2_, event_timer_, dialog_timer_, desilva_, zim_, troops_[0], troops_[1],
+                  troops_[2], troops_[3], troops_[4], escort_count_, escorts_[0], escorts_[1], escorts_[2], escorts_[3],
+                  escorts_retrieved_, spitters_near_, rockwall_, brain_, camera_held_ ? 1 : 0,
+                  rzone_found_ ? "RZone" : "-", retrieved_.size());
     return buf;
 }
 

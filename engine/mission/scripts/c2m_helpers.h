@@ -11,6 +11,12 @@
 
 namespace restta::mission::scripts {
 
+// Direction of a door command: 0x23b opens, 0x23c closes.
+enum class DoorMove : uint8_t { Close, Open };
+
+// An icon of the tactical map is shown or hidden (C2M1, C2M3, C2M5, C2M7).
+enum class Icon : uint8_t { Hide, Show };
+
 // Spiegel eines Tors der Klasse 0xc1 (fn_46f6c0): Die Engine hat keine Türklasse; das Skript führt Zustand und Dauer
 // der Animation selbst und erzeugt daraus die Meldung 0x921 (event_door_921_46f500, offen bzw. zu).
 struct C2Door {
@@ -20,7 +26,7 @@ struct C2Door {
     double left = 0.0;
 
     // 0x23b (open) bzw. 0x23c: false, wenn zerstört oder schon in dieser Richtung.
-    bool command(bool open, double seconds);
+    bool command(DoorMove move, double seconds);
     // Zeit weiterführen; ist die Bewegung fertig: true = offen, false = zu.
     std::optional<bool> step(double seconds);
 };

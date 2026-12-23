@@ -40,11 +40,14 @@ std::string_view outcome_text(MissionOutcome outcome) {
     return "?";
 }
 
-MissionController::MissionController(const LevelEntry& level, game::units::UnitList& units, game::EventQueue& events,
-                                     MsvcRand& rng, Links links)
-    : level_(level), units_(units), events_(events), rng_(rng), links_(std::move(links)) {
-    status_.level = std::string(level.name);
-    cursor_ = events_.next_seq();
+MissionController::MissionController(const Sim& sim, Links links)
+    : level_(sim.level),
+      units_(sim.units),
+      events_(sim.events),
+      rng_(sim.rng),
+      links_(std::move(links)),
+      cursor_(sim.events.next_seq()) {
+    status_.level = std::string(level_.name);
     if (debug::Registry* r = debug::active()) register_debug(*r);
 }
 
@@ -138,29 +141,22 @@ void MissionController::check_nodes() {
 
 // Eigene Leser der Ereignisse: Tod des Leutnants, Ende eines Dialogs (MissionStatus::dialogue).
 void MissionController::read_events() {
-    events_.read(cursor_, [&](const GameEvent& e) {
-        switch (e.kind) {
-            case EventKind::UnitKilled: {
-                const Unit* u = units_.find(e.unit);
-                if (u && u->has(game::units::UnitLeader) && status_.outcome == MissionOutcome::Running) {
-                    char line[96];
-                    std::snprintf(line, sizeof line, "Missionssteuerung: Leutnant tot (Einheit %u)", e.unit);
-                    log(line);
-                    finish(MissionOutcome::LieutenantDead, "Lieutenant killed");
-                }
-                break;
-            }
-            case EventKind::DialogueFinished:
-                if (status_.dialogue == e.text) {
-                    status_.dialogue.clear();
-                    status_.dialogue_number = -1;
-                    status_.dialogue_def = DialogueDef{};
-                }
-                break;
-            default:
-                break;
-        }
-    });
+    events_.read(cursor_, [&](const GameEvent& e) { on_event(e); });
+}
+
+void MissionController::on_event(const GameEvent& e) {
+    if (e.kind == EventKind::UnitKilled) {
+        const Unit* u = units_.find(e.unit);
+        if (!u || !u->has(game::units::UnitLeader) || status_.outcome != MissionOutcome::Running) return;
+        char line[96];
+        std::snprintf(line, sizeof line, "Missionssteuerung: Leutnant tot (Einheit %u)", e.unit);
+        log(line);
+        finish(MissionOutcome::LieutenantDead, "Lieutenant killed");
+    } else if (e.kind == EventKind::DialogueFinished && status_.dialogue == e.text) {
+        status_.dialogue.clear();
+        status_.dialogue_number = -1;
+        status_.dialogue_def = DialogueDef{};
+    }
 }
 
 MissionController::StrikeTeam MissionController::strike_team() const {
@@ -265,15 +261,14 @@ void MissionController::play_effect(int effect, std::optional<vec3> position) {
     log(line);
 }
 
-void MissionController::camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) {
+void MissionController::camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) {
     if (links_.camera_move) {
         links_.camera_move(target_from, eye_from, target_to, eye_to, seconds);
         return;
     }
-    camera_left_ = static_cast<double>(seconds);
+    camera_left_ = seconds;
     char line[128];
-    std::snprintf(line, sizeof line, "Missionssteuerung: Kamerafahrt %.1f s ohne Einhänger",
-                  static_cast<double>(seconds));
+    std::snprintf(line, sizeof line, "Missionssteuerung: Kamerafahrt %.1f s ohne Einhänger", seconds);
     log(line);
 }
 

@@ -145,11 +145,11 @@ inline constexpr int kC1m3FireCount = 4;
 std::span<const vec3> c1m3_fires();
 
 struct C1m3Values {
-    float dialog_clear_seconds{};                    // 0x55c358 2.0: Bits 0 und 1 nach dem Ende eines Dialogs
-    float ss1a_seconds{};                            // 0x55c3b0 4.0
-    float completed_seconds{};                       // 0x55c844 24.0: nach "Play retrieval out"
-    float retrieval_seconds{};                       // 0x43520000 210.0 im Code von fn_4b3d30 (Uhr der Taktikkarte)
-    float timer_min_seconds{};                       // 0x55c848 52.5: c1m3_timer_reset_4b4e90 (Resurrect)
+    double dialog_clear_seconds{};                   // 0x55c358 2.0: Bits 0 und 1 nach dem Ende eines Dialogs
+    double ss1a_seconds{};                           // 0x55c3b0 4.0
+    double completed_seconds{};                      // 0x55c844 24.0: nach "Play retrieval out"
+    double retrieval_seconds{};                      // 0x43520000 210.0 im Code von fn_4b3d30 (Uhr der Taktikkarte)
+    double timer_min_seconds{};                      // 0x55c848 52.5: c1m3_timer_reset_4b4e90 (Resurrect)
     float rand_scale{};                              // 0x55c4ac
     float effect_period_min{};                       // 0x55c3ec 10.0
     float explosion_height{};                        // 0x55c310 20.0
@@ -221,6 +221,9 @@ public:
     float retrieval_left() const { return retrieval_left_; }
 
 private:
+    void spawn_wounded(ScriptHost& host);       // c1m3_create_in_game_units_4b4070
+    void find_special_units(ScriptHost& host);  // c1m3_find_special_units_4b41a0
+    void init_markers(ScriptHost& host);        // c1m3_init_event_icons_4b4270, list_slots_init_4b4330
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_landed(ScriptHost& host);                                       // 0x915
     void wake_wounded(ScriptHost& host);                                    // 0x41fce0 für die Verwundeten
@@ -235,38 +238,38 @@ private:
     void on_frame(ScriptHost& host, double seconds);                        // 8
     void update(ScriptHost& host);                                          // 0x4b3ba0
     void trigger(ScriptHost& host, uint32_t ev);                            // 0x4b3d30
+    bool trigger_dialogue(ScriptHost& host, uint32_t ev);                   // 0x4b3d30 bits 0x4 to 0x80
+    bool trigger_retrieval(ScriptHost& host, uint32_t ev);                  // 0x4b3d30 bits 0x100 to 0x1000
     void begin_mission(ScriptHost& host);                                   // 0x4b3cb0
-    void camp_fire(ScriptHost& host);                                       // 0x4b4490
+    static void camp_fire(ScriptHost& host);                                // 0x4b4490
     void halt(ScriptHost& host);                                            // 0x4b4f10
     void ambient(ScriptHost& host, double seconds);                         // 0x4b4f60
     int on_ground(ScriptHost& host) const;                                  // unit_count_flag_filter_497ba0
     int slot_of(game::units::UnitId unit) const;                            // find_slot_tablecc_4b4460
     void show_count(ScriptHost& host, int count) const;                     // "%s (%d %s)" mit Zeile des Zustands
     void play(ScriptHost& host, int number);
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     static int rand(ScriptHost& host) { return host.rng().next(); }
-    float rand_unit(ScriptHost& host);
-    bool rand_even(ScriptHost& host) { return (rand(host) & 1) == 0; }
+    static float rand_unit(ScriptHost& host);
+    static bool rand_even(ScriptHost& host) { return (rand(host) & 1) == 0; }
 
     // Datenblock (0x170 Byte im Original), Offsets im Kommentar.
     uint32_t bits_ = 0;                              // +0x00
     uint32_t joined_ = 0;                            // +0x04 Verwundete im Strike-Team (Bit je Platz)
     vec3 landing_point_, landing_direction_;         // +0x24, +0x30
     std::optional<vec3> rzone_;                      // +0x3c, Knoten +0x16c
-    float timer_ = 0.0f;                             // +0x4c
+    double timer_ = 0.0;                             // +0x4c
     float stopped_at_ = 0.0f;                        // +0x58 Uhr beim Halt
     int state_ = 0;                                  // +0x5c
     int saved_state_ = 0;                            // +0x60
-    float dialog_timer_ = 0.0f;                      // +0xb4
+    double dialog_timer_ = 0.0;                      // +0xb4
     std::array<game::units::UnitId, 6> troopers_{};  // +0xcc
     int trooper_count_ = 0;                          // +0xe4
     int troopers_left_ = 0;                          // +0xe8
     std::array<bool, 6> icon_{};                     // +0x84 Ereignissymbole
     int plasma_left_ = 0;                            // +0x104
     std::array<game::units::UnitId, 3> plasma_{};    // +0x10c
-    float effect_delay_ = 0.0f;                      // +0x124
-    float effect_timer_ = 0.0f;                      // +0x128
+    double effect_delay_ = 0.0;                      // +0x124
+    double effect_timer_ = 0.0;                      // +0x128
 
     // Engine: Uhr der Taktikkarte (im Original HUD), Zeiger, Einheiten an Bord, ret_in gestartet.
     bool retrieval_running_ = false;

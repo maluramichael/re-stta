@@ -84,6 +84,8 @@ public:
     ~Autopilot();
     Autopilot(const Autopilot&) = delete;
     Autopilot& operator=(const Autopilot&) = delete;
+    Autopilot(Autopilot&&) = delete;
+    Autopilot& operator=(Autopilot&&) = delete;
 
     // Befehle oben an reg anmelden (die Engine über debug::active(), Tests mit eigenem Register).
     void register_debug(debug::Registry& reg);
@@ -96,6 +98,12 @@ public:
 private:
     debug::Outcome select(const debug::Args& args, debug::Output& out);
     debug::Outcome order(const debug::Args& args, debug::Output& out);
+    debug::Outcome formation(const debug::Args& args, debug::Output& out);
+    debug::Outcome move(const debug::Args& args, debug::Output& out);
+    debug::Outcome attack(const debug::Args& args, debug::Output& out);  // "attack" and "follow"
+    debug::Outcome stop(const debug::Args& args, debug::Output& out);    // "stop" and "hold"
+    debug::Outcome behaviour(const debug::Args& args, debug::Output& out);
+    debug::Outcome weapon(const debug::Args& args, debug::Output& out);
     debug::Outcome treat(const debug::Args& args, debug::Output& out);
     debug::Outcome airstrike(const debug::Args& args, debug::Output& out);
     debug::Outcome mines(const debug::Args& args, debug::Output& out);
@@ -111,6 +119,11 @@ private:
     // Ziel eines Befehls. Fehler: Schreibweise, nie vergebene Kennung, unbekanntes Label. kNoUnit mit Grund in why:
     // niemand da, den ein Spieler anklicken könnte.
     Result<game::units::UnitId> target(std::string_view word, std::string& why) const;
+    Result<game::units::UnitId> target_unit(std::string_view digits, std::string& why) const;
+    Result<game::units::UnitId> target_label(std::string_view label, std::string& why) const;
+    Result<game::units::UnitId> target_nearest(std::string_view kind_word, std::string& why) const;
+    // Adds the units one word of "select" means to wanted; the text of the error without it.
+    std::optional<std::string> add_selection(std::string_view item, std::vector<game::units::UnitId>& wanted) const;
     // Bodenpunkt aus "X,Y" bzw. "X,Y,Z".
     Result<vec3> ground_point(std::string_view word) const;
     // Befehl an die Senke, Ausgabe der betroffenen und übergangenen Einheiten der Auswahl.

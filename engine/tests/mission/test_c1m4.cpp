@@ -314,8 +314,8 @@ void check_exe_code(const test::ExeImage& exe, const C1m4Values& v) {
     };
     const auto f2u = test_mission::float_bits;
     // mov dword ptr [esi + 0x70], imm32
-    CHECK(has(with_imm({0xc7, 0x46, 0x70}, f2u(v.trucks_delay_seconds))));
-    CHECK(has(with_imm({0xc7, 0x46, 0x70}, f2u(v.lost_truck_seconds))));
+    CHECK(has(with_imm({0xc7, 0x46, 0x70}, f2u(static_cast<float>(v.trucks_delay_seconds)))));
+    CHECK(has(with_imm({0xc7, 0x46, 0x70}, f2u(static_cast<float>(v.lost_truck_seconds)))));
     CHECK(has(push_imm(static_cast<uint32_t>(v.objective_base))));
     CHECK(has(push_imm(static_cast<uint32_t>(v.failure_line))));
     CHECK(has(push_imm(static_cast<uint32_t>(v.fence_effect))));

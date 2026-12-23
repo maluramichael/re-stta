@@ -12,33 +12,15 @@
 #include "game/airstrike.h"
 #include "mission/commands.h"
 #include "mission/scripts/c1m1a.h"
+#include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
 
-#include <cstdarg>
 #include <cstdio>
 #include <vector>
 
 namespace restta::mission::scripts {
 
 namespace {
-
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
-
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
 
 std::string dialogue_name(int number) {
     char buf[32];
@@ -66,12 +48,48 @@ vec3 camera_target(vec3 eye, vec4 q) {
 }
 
 // Einheit auf Platz slot des Strike-Teams (Zugplatz +0x1f4 + 4 * slot), kNoUnit ohne.
-UnitId slot_unit(const ScriptHost& host, int slot) {
+UnitId slot_unit(ScriptHost& host, int slot) {
     UnitId id = kNoUnit;
-    const_cast<ScriptHost&>(host).units().for_each([&](const Unit& u) {
+    host.units().for_each([&](const Unit& u) {
         if (id == kNoUnit && u.side == Side::Human && strike_team_place(u) == slot) id = u.id;
     });
     return id;
+}
+
+// Bits a repeated exercise clears (c1m1d_stage_advance_4ec8c0 and clear_state_bits_4ecb50): exam time, condition
+// and the instruction of the state, in states 6 and 7 also the squads.
+uint32_t retry_keep_mask(int state) {
+    uint32_t keep = ~static_cast<uint32_t>(kC1m1dBitExam | kC1m1dBitCondition);
+    switch (state) {
+        case 2:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs2);
+            break;
+        case 3:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs4);
+            break;
+        case 4:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs6);
+            break;
+        case 5:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs7);
+            break;
+        case 6:
+        case 7:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs9 | kC1m1dBitSquad1Set | kC1m1dBitSquad2Set);
+            break;
+        case 8:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs11);
+            break;
+        case 9:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs12);
+            break;
+        case 10:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs13);
+            break;
+        default:
+            break;
+    }
+    return keep;
 }
 
 }  // namespace
@@ -131,12 +149,12 @@ void C1m1dScript::on_event(ScriptHost& host, const GameEvent& e) {
             break;
         case EventKind::SequenceEnded:
             // 0xc13: nur die Logzeile. ABWEICHUNG: Kennung und 0 statt der Zeiger auf Task und Daten der Sequenz.
-            log_line(host, "C1M1D: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
-                     0u);  // 0x57c604
+            logf(host, "C1M1D: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
+                 0u);  // 0x57c604
             break;
         case EventKind::ScriptSignal:
             if (e.text == kSignalCamera) {
-                log_line(host, "C1M1D: Camera Control End (%d)", 0);  // 0x57c664 (Feld +0x68 der Kamera, vermutet 0)
+                logf(host, "C1M1D: Camera Control End (%d)", 0);  // 0x57c664 (Feld +0x68 der Kamera, vermutet 0)
             } else if (e.text == kSignalC1m1dMessage && e.a == 0x939) {
                 host.log("C1M1D: Resurrect.");  // 0x57c684
                 resurrect(host);
@@ -147,11 +165,11 @@ void C1m1dScript::on_event(ScriptHost& host, const GameEvent& e) {
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
-            if (u && u->side == Side::Human) log_line(host, "C1M1D: Terran unit killed UnitID=%u", e.unit);  // 0x57c698
+            if (u && u->side == Side::Human) logf(host, "C1M1D: Terran unit killed UnitID=%u", e.unit);  // 0x57c698
             break;
         }
         case EventKind::UnitAwake:
-            log_line(host, "C1M1D: Terran awake UnitID=%u", e.unit);
+            logf(host, "C1M1D: Terran awake UnitID=%u", e.unit);
             break;  // 0x57c644
         default:
             break;
@@ -166,7 +184,7 @@ void C1m1dScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         for (const C1m1dDialogue& x : c1m1d_dialogues())
             if (e.text == dialogue_name(x.number)) d = &x;
     }
-    log_line(host, "C1M1D: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
+    logf(host, "C1M1D: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
     if (!d) return;
     const auto end = [&] {
         dialog_timer_ = 0.0f;
@@ -181,7 +199,7 @@ void C1m1dScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         return;
     }
     // ABWEICHUNG: Auszug in der Klammer gekürzt (13.15), 0x57c554 bis 0x57c148.
-    log_line(host, "C1M1D: End dialog C1M1D_Dialogue_SS%d (...)", d->number);
+    logf(host, "C1M1D: End dialog C1M1D_Dialogue_SS%d (...)", d->number);
     switch (d->number) {
         case 2:
         case 4:
@@ -225,11 +243,11 @@ void C1m1dScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
 // Nachricht 8: Zeit +0x3c, Dialogzeit +0x54, Zustand, Abbruch nach SS17.
 void C1m1dScript::on_frame(ScriptHost& host, double seconds) {
     const C1m1dValues& v = c1m1d_values();
-    timer_ = static_cast<float>(seconds + static_cast<double>(timer_));
+    timer_ = float32(seconds + timer_);
     if (bits_ & kC1m1dBitDialogEnded) {
-        const double t = seconds + static_cast<double>(dialog_timer_);
-        dialog_timer_ = static_cast<float>(t);
-        if (t > static_cast<double>(v.dialog_clear_seconds)) {
+        const double t = seconds + dialog_timer_;
+        dialog_timer_ = float32(t);
+        if (t > v.dialog_clear_seconds) {
             host.log("C1M1D: Dialog timer cleared");  // 0x57c714
             dialog_timer_ = 0.0f;
             bits_ &= ~static_cast<uint32_t>(kC1m1dBitDialogBusy | kC1m1dBitDialogEnded);
@@ -251,7 +269,7 @@ void C1m1dScript::condition(bool ok) {
         bits_ &= ~static_cast<uint32_t>(kC1m1dBitCondition);
 }
 
-bool C1m1dScript::exam(ScriptHost& host, uint32_t instruction, uint32_t praise, float limit) {
+bool C1m1dScript::exam(ScriptHost& host, uint32_t instruction, uint32_t praise, double limit) {
     const C1m1dValues& v = c1m1d_values();
     if (!(bits_ & instruction) && timer_ > v.instruction_seconds) trigger(host, instruction);
     const uint32_t b = bits_;
@@ -276,77 +294,77 @@ void C1m1dScript::update(ScriptHost& host) {
             if (!(bits_ & kC1m1dBitSs1) && timer_ > v.first_dialog_seconds) trigger(host, kC1m1dBitSs1);
             return;
         case 2:  // Trupp 1 wählen
-            if (!exam(host, kC1m1dBitSs2, kC1m1dBitSs3, v.exam_seconds)) return;
-            condition(squad_selected(host, 1));
+            if (exam(host, kC1m1dBitSs2, kC1m1dBitSs3, v.exam_seconds)) condition(squad_selected(host, 1));
             return;
         case 3:  // Trupp 1 in Spearhead
-            if (!exam(host, kC1m1dBitSs4, kC1m1dBitSs5, v.exam_seconds)) return;
-            if (!squad_selected(host, 1)) {
-                condition(false);
-                take_hud();
-                return;
-            }
-            if (hud(v.hud_spearhead)) condition(true);
+            if (exam(host, kC1m1dBitSs4, kC1m1dBitSs5, v.exam_seconds)) squad_formation(host, 1, v.hud_spearhead);
             return;
         case 4:  // Trupp 2 wählen
-            if (!exam(host, kC1m1dBitSs6, kC1m1dBitSs3, v.exam_seconds)) return;
-            condition(squad_selected(host, 2));
+            if (exam(host, kC1m1dBitSs6, kC1m1dBitSs3, v.exam_seconds)) condition(squad_selected(host, 2));
             return;
         case 5:  // Trupp 2 in ArrowHead
-            if (!exam(host, kC1m1dBitSs7, kC1m1dBitSs8, v.exam_seconds)) return;
-            if (!squad_selected(host, 2)) {
-                condition(false);
-                take_hud();
-                return;
-            }
-            if (hud(v.hud_arrowhead)) condition(true);
+            if (exam(host, kC1m1dBitSs7, kC1m1dBitSs8, v.exam_seconds)) squad_formation(host, 2, v.hud_arrowhead);
             return;
         case 6:
-        case 7: {  // beide Trupps in ihrer Formation
-            if (!(bits_ & kC1m1dBitSs9) && timer_ > v.instruction_seconds) trigger(host, kC1m1dBitSs9);
-            const uint32_t b = bits_;
-            if (!(b & kC1m1dBitSs9)) return;
-            if (b & kC1m1dBitExam) {
-                if (timer_ <= v.exam_seconds) {
-                    if ((b & kC1m1dBitSquad1Set) && (b & kC1m1dBitSquad2Set) && !(b & kC1m1dBitSs10))
-                        trigger(host, kC1m1dBitSs10);
-                } else {
-                    fail_step(host);
-                }
-            }
-            if (!(bits_ & kC1m1dBitSquad1Set) && squad_selected(host, 1) && hud(v.hud_arrowhead)) {
-                host.log("C1M1D: Squad1 set");  // 0x57c748
-                bits_ |= kC1m1dBitSquad1Set;
-            }
-            if (!(bits_ & kC1m1dBitSquad2Set) && squad_selected(host, 2) && hud(v.hud_spearhead)) {
-                host.log("C1M1D: Squad2 set");  // 0x57c734
-                bits_ |= kC1m1dBitSquad2Set;
-            }
+        case 7:  // beide Trupps in ihrer Formation
+            both_formations(host);
             return;
-        }
         case 8:  // Sprengtrupp ins Zielfeld (30 s)
             if (!exam(host, kC1m1dBitSs11, kC1m1dBitSs3, v.rect_exam_seconds)) return;
             condition(false);
             if (specials_in_rect(host)) condition(true);
             return;
         case 9:  // die drei wählen und als Trupp 7 speichern
-            if (!exam(host, kC1m1dBitSs12, kC1m1dBitSs5, v.exam_seconds)) return;
-            if (!specials_selected(host)) {
-                condition(false);
-                return;
-            }
-            if (hud(v.hud_group7)) condition(true);
+            if (exam(host, kC1m1dBitSs12, kC1m1dBitSs5, v.exam_seconds)) specials_formation(host, v.hud_group7);
             return;
         case 10:  // Trupp 7 in ExtendedLine
-            if (!exam(host, kC1m1dBitSs13, kC1m1dBitSs14, v.exam_seconds)) return;
-            if (!specials_selected(host)) {
-                condition(false);
-                return;
-            }
-            if (hud(v.hud_extended_line)) condition(true);
+            if (exam(host, kC1m1dBitSs13, kC1m1dBitSs14, v.exam_seconds)) specials_formation(host, v.hud_extended_line);
             return;
         default:
             return;  // 11 angehalten
+    }
+}
+
+// States 3 and 5: the squad selected and in the formation of the HUD bit; without the squad the HUD bits go.
+void C1m1dScript::squad_formation(ScriptHost& host, int squad, uint32_t formation) {
+    if (!squad_selected(host, squad)) {
+        condition(false);
+        take_hud();
+        return;
+    }
+    if (hud(formation)) condition(true);
+}
+
+// States 9 and 10: the three specials selected and the HUD bit (group 7 stored, ExtendedLine).
+void C1m1dScript::specials_formation(ScriptHost& host, uint32_t mask) {
+    if (!specials_selected(host)) {
+        condition(false);
+        return;
+    }
+    if (hud(mask)) condition(true);
+}
+
+// States 6 and 7: squad 1 in ArrowHead and squad 2 in Spearhead, each noted once.
+void C1m1dScript::both_formations(ScriptHost& host) {
+    const C1m1dValues& v = c1m1d_values();
+    if (!(bits_ & kC1m1dBitSs9) && timer_ > v.instruction_seconds) trigger(host, kC1m1dBitSs9);
+    const uint32_t b = bits_;
+    if (!(b & kC1m1dBitSs9)) return;
+    if (b & kC1m1dBitExam) {
+        if (timer_ <= v.exam_seconds) {
+            if ((b & kC1m1dBitSquad1Set) && (b & kC1m1dBitSquad2Set) && !(b & kC1m1dBitSs10))
+                trigger(host, kC1m1dBitSs10);
+        } else {
+            fail_step(host);
+        }
+    }
+    if (!(bits_ & kC1m1dBitSquad1Set) && squad_selected(host, 1) && hud(v.hud_arrowhead)) {
+        host.log("C1M1D: Squad1 set");  // 0x57c748
+        bits_ |= kC1m1dBitSquad1Set;
+    }
+    if (!(bits_ & kC1m1dBitSquad2Set) && squad_selected(host, 2) && hud(v.hud_spearhead)) {
+        host.log("C1M1D: Squad2 set");  // 0x57c734
+        bits_ |= kC1m1dBitSquad2Set;
     }
 }
 
@@ -363,7 +381,7 @@ void C1m1dScript::trigger(ScriptHost& host, uint32_t ev) {
     }
     const int n = dialogue_of_bit(ev);
     if (n == 0) return;
-    log_line(host, "C1M1D: Play SS%d dialogue", n);  // 0x57c950 bis 0x57c790
+    logf(host, "C1M1D: Play SS%d dialogue", n);  // 0x57c950 bis 0x57c790
     // Anweisungen löschen die Bedingung und die HUD-Bits und zeigen den Zieltext der Übung; Lob löscht die Prüfzeit.
     // SS1 und die Fehlversuche SS15 bis SS17 setzen nur ihr Bit.
     switch (ev) {
@@ -446,9 +464,8 @@ void C1m1dScript::deploy_squads(ScriptHost& host) {
             const UnitId id = slot_unit(host, squad * v.squad_size + i);
             Unit* u = host.units().find(id);
             if (!u) continue;
-            log_line(host,
-                     squad == 0 ? "C1M1D: Deploying squad 1 trooper (%3u)" : "C1M1D: Deploying squad 2 trooper (%3u)",
-                     id);  // 0x57ca0c, 0x57c9e4
+            logf(host, squad == 0 ? "C1M1D: Deploying squad 1 trooper (%3u)" : "C1M1D: Deploying squad 2 trooper (%3u)",
+                 id);  // 0x57ca0c, 0x57c9e4
             Command c;
             c.kind = CommandKind::Move;
             c.units = {id};
@@ -499,39 +516,7 @@ void C1m1dScript::fail_step(ScriptHost& host) {
     else if (fail_count_ == 2)
         trigger(host, kC1m1dBitSs17);
     const int n = fail_count_++;
-    if (n < 2) {
-        uint32_t keep = ~static_cast<uint32_t>(kC1m1dBitExam | kC1m1dBitCondition);
-        switch (state_) {
-            case 2:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs2);
-                break;
-            case 3:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs4);
-                break;
-            case 4:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs6);
-                break;
-            case 5:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs7);
-                break;
-            case 6:
-            case 7:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs9 | kC1m1dBitSquad1Set | kC1m1dBitSquad2Set);
-                break;
-            case 8:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs11);
-                break;
-            case 9:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs12);
-                break;
-            case 10:
-                keep &= ~static_cast<uint32_t>(kC1m1dBitSs13);
-                break;
-            default:
-                break;
-        }
-        bits_ &= keep;
-    }
+    if (n < 2) bits_ &= retry_keep_mask(state_);
     timer_ = 0.0f;
 }
 
@@ -573,37 +558,7 @@ void C1m1dScript::resurrect(ScriptHost& host) {
     (void)host;
     state_ = halted_state_;
     fail_count_ = 0;
-    uint32_t keep = ~static_cast<uint32_t>(kC1m1dBitExam | kC1m1dBitCondition);
-    switch (state_) {
-        case 2:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs2);
-            break;
-        case 3:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs4);
-            break;
-        case 4:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs6);
-            break;
-        case 5:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs7);
-            break;
-        case 6:
-        case 7:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs9 | kC1m1dBitSquad1Set | kC1m1dBitSquad2Set);
-            break;
-        case 8:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs11);
-            break;
-        case 9:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs12);
-            break;
-        case 10:
-            keep &= ~static_cast<uint32_t>(kC1m1dBitSs13);
-            break;
-        default:
-            break;
-    }
-    bits_ &= keep;
+    bits_ &= retry_keep_mask(state_);
 }
 
 // c1m1d_halt_mission_4ecbd0
@@ -615,11 +570,11 @@ void C1m1dScript::halt_mission(ScriptHost& host) {
 
 // group_flag_800000_consistent_4ec850: alle Soldaten des Trupps gewählt, alle übrigen der 21 Plätze nicht. Ein Trupp
 // ohne Soldaten gilt als gewählt (wie im Original).
-bool C1m1dScript::squad_selected(const ScriptHost& host, int squad) {
+bool C1m1dScript::squad_selected(ScriptHost& host, int squad) {
     const int size = c1m1d_values().squad_size;
     const int first = (squad - 1) * size;
     bool ok = true;
-    const_cast<ScriptHost&>(host).units().for_each([&](const Unit& u) {
+    host.units().for_each([&](const Unit& u) {
         if (u.side != Side::Human || strike_team_place(u) < 0 || strike_team_place(u) > 20) return;
         const bool in = strike_team_place(u) >= first && strike_team_place(u) < first + size;
         if (in != u.selected()) ok = false;
@@ -629,28 +584,28 @@ bool C1m1dScript::squad_selected(const ScriptHost& host, int squad) {
 
 // three_units_flag_800000_4ec550: die drei Sonderfiguren gewählt und genau drei Einheiten des Spielers gewählt (Flag
 // 0x10000, ohne 0x1004000 und 0xc8; vermutet: Mensch, lebend, kein Objekt).
-bool C1m1dScript::specials_selected(const ScriptHost& host) const {
+bool C1m1dScript::specials_selected(ScriptHost& host) const {
     int found = 0;
     for (const UnitId id : specials_) {
-        const Unit* u = const_cast<ScriptHost&>(host).units().find(id);
+        const Unit* u = host.units().find(id);
         if (!u) continue;
         if (!u->selected()) return false;
         ++found;
     }
     if (found != 3) return false;
     int selected = 0;
-    const_cast<ScriptHost&>(host).units().for_each([&](const Unit& u) {
+    host.units().for_each([&](const Unit& u) {
         if (u.side == Side::Human && u.alive() && u.kind != UnitKind::Object && u.selected()) ++selected;
     });
     return selected == 3;
 }
 
 // three_units_in_rect_4ec5f0: die drei Sonderfiguren mit x in [270, 310] und y in [180, 200] (Grenzen eingeschlossen).
-bool C1m1dScript::specials_in_rect(const ScriptHost& host) const {
+bool C1m1dScript::specials_in_rect(ScriptHost& host) const {
     const C1m1dValues& v = c1m1d_values();
     int found = 0;
     for (const UnitId id : specials_) {
-        const Unit* u = const_cast<ScriptHost&>(host).units().find(id);
+        const Unit* u = host.units().find(id);
         if (!u) continue;
         const vec3 p = u->position;
         if (p.x < v.rect_min.x || p.x > v.rect_max.x || p.y < v.rect_min.y || p.y > v.rect_max.y) return false;
@@ -665,8 +620,8 @@ std::string C1m1dScript::debug_state() const {
                   "c1m1d_zustand: %d\nc1m1d_bits: 0x%08x\nc1m1d_hud_bits: 0x%x\nc1m1d_zeit: %.2f\n"
                   "c1m1d_dialogzeit: %.2f\nc1m1d_fehlversuche: %d\nc1m1d_reid: %u\nc1m1d_sonderfiguren: %u %u %u\n"
                   "c1m1d_gelandet: %s",
-                  state_, bits_, hud_bits_, static_cast<double>(timer_), static_cast<double>(dialog_timer_),
-                  fail_count_, reid_, specials_[0], specials_[1], specials_[2], landed_ ? "ja" : "nein");
+                  state_, bits_, hud_bits_, timer_, dialog_timer_, fail_count_, reid_, specials_[0], specials_[1],
+                  specials_[2], landed_ ? "ja" : "nein");
     return buf;
 }
 

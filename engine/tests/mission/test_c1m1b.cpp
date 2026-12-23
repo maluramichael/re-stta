@@ -366,7 +366,7 @@ void check_values(const test::ExeImage& exe) {
     const auto le32 = test_mission::le32;
     const auto f32bits = test_mission::float_bits;
     // 0x4e8df0: push 0x44160000 (600.0), push 0x1770 (6000), push 0x8000000 (Ladegruppe), Zieltexte, Waffentypen.
-    CHECK(in_code(0x4e8df0, 2334, le32(0x68, f32bits(v.timer_seconds))));
+    CHECK(in_code(0x4e8df0, 2334, le32(0x68, f32bits(static_cast<float>(v.timer_seconds)))));
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, static_cast<uint32_t>(v.ss2_delay_ms))));
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, v.sound_group)));
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, static_cast<uint32_t>(v.line_ss2))));

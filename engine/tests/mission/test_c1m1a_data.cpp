@@ -85,8 +85,8 @@ void check_values(const test::ExeImage& exe) {
     CHECK(in_code(0x4e81b0, 0xf0, {0x6a, static_cast<uint8_t>(v.poptarget_red)}));
     CHECK(in_code(0x4e81b0, 0xf0, {0x6a, static_cast<uint8_t>(v.poptarget_green)}));
     CHECK(in_code(0x4e81b0, 0xf0, {0x6a, static_cast<uint8_t>(v.poptarget_blue)}));
-    CHECK(in_code(0x4e7ab0, 0x120, le(0x68, v.first_camera_seconds)));
-    CHECK(in_code(0x4e6b20, 2903, le(0x68, v.second_camera_seconds)));
+    CHECK(in_code(0x4e7ab0, 0x120, le(0x68, static_cast<float>(v.first_camera_seconds))));
+    CHECK(in_code(0x4e6b20, 2903, le(0x68, static_cast<float>(v.second_camera_seconds))));
     CHECK(in_code(0x4e6b20, 2903, {0x83, 0x7d, 0x18, static_cast<uint8_t>(v.worker_bug_type)}));
     // Namen und Pfade.
     CHECK_EQ(exe.cstring(0x57b354), std::string(kC1m1aCagePath));
@@ -226,7 +226,7 @@ TEST("mission: C1M1A Zieltexte stehen in der Locale") {
     MissionController::Links l;
     l.log = [&](std::string_view s) { lines.emplace_back(s); };
     l.locale_text = [&](int line) { return std::string(loc->line(line)); };
-    const MissionController c(level, units, events, rng, std::move(l));
+    const MissionController c({level, units, events, rng}, std::move(l));
     CHECK_EQ(c.locale_text(0x263), std::string(loc->line(0x261, 1)));
 }
 
@@ -255,7 +255,7 @@ TEST("mission: C1M1A Knotenauslöser im Wegnetz von c1m1a") {
     MsvcRand rng;
     MissionController::Links l;
     l.log = [](std::string_view) {};
-    MissionController c(level, units, events, rng, std::move(l));
+    MissionController c({level, units, events, rng}, std::move(l));
     c.set_nav(&mesh);
     Unit u;
     u.side = Side::Human;
@@ -382,7 +382,7 @@ TEST("mission: C1M1A mit Steuerung und Wegnetz von c1m1a bis zum Sieg (Vorgaben 
     std::vector<std::string> lines;
     MissionController::Links l;
     l.log = [&](std::string_view s) { lines.emplace_back(s); };
-    MissionController c(*level, units, events, rng, std::move(l));
+    MissionController c({*level, units, events, rng}, std::move(l));
     c.set_nav(&mesh);
     Unit cadet;
     cadet.side = Side::Human;

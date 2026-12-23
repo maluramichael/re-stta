@@ -134,6 +134,11 @@ struct CameraLook {
 
 class ScriptHost {
 public:
+    ScriptHost() = default;
+    ScriptHost(const ScriptHost&) = default;
+    ScriptHost& operator=(const ScriptHost&) = default;
+    ScriptHost(ScriptHost&&) = default;
+    ScriptHost& operator=(ScriptHost&&) = default;
     virtual ~ScriptHost() = default;
 
     // Zustand
@@ -162,7 +167,7 @@ public:
     virtual void play_effect(int effect, std::optional<vec3> position = std::nullopt) = 0;
     // Skriptfahrt der Kamera (camera_control_setup_4f18b0: Ziel und Auge von, nach, Dauer in s); Ende als
     // GameEvent ScriptSignal mit text "camera".
-    virtual void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) = 0;
+    virtual void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) = 0;
     virtual void camera_release() = 0;  // camera_control_end_4f1bc0
     // Pose der Kamera halten, ohne die Eingabe zu sperren und ohne Kinobalken (ENDGAME: orbit_camera_update_4ed6e0
     // setzt die Pose des Kameraknotens je Bild direkt; Esc bleibt frei). Vorgabe: Skriptfahrt ohne Dauer.
@@ -202,6 +207,11 @@ public:
 
 class MissionScript {
 public:
+    MissionScript() = default;
+    MissionScript(const MissionScript&) = default;
+    MissionScript& operator=(const MissionScript&) = default;
+    MissionScript(MissionScript&&) = default;
+    MissionScript& operator=(MissionScript&&) = default;
     virtual ~MissionScript() = default;
     virtual std::string_view name() const = 0;  // "C1M1A"
     // Nach dem Anlegen aller Einheiten (Ende der Ladeschritte, Create des Skripts im Original).

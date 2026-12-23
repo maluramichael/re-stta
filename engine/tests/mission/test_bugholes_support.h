@@ -167,7 +167,7 @@ inline restta::game::GameEvent mark_event(const char* text, int32_t a, int32_t b
 inline UnitId add_hole_at(Bugholes& holes, UnitList& units, const char* text, const BugholeSite& where) {
     const auto file = file_of(text);
     const UnitId u = add_hole_unit(units, where.position);
-    holes.add(*units.find(u), where, &file, test_level());
+    holes.add(*units.find(u), where, &file, {test_level()});
     return u;
 }
 

@@ -106,7 +106,7 @@ void check_values(const test::ExeImage& exe) {
     CHECK_EQ(exe.f32(0x55c47c), v.full_turn);
     CHECK_EQ(exe.f32(0x55c52c), v.near_offset);
     CHECK_EQ(exe.f32(0x55c318), v.wake_distance_sq);
-    CHECK(in_code(kEvents, kEventsSize, lef(0x68, v.retrieval_seconds)));
+    CHECK(in_code(kEvents, kEventsSize, lef(0x68, static_cast<float>(v.retrieval_seconds))));
     CHECK(in_code(kEvents, kEventsSize, {0x6a, static_cast<uint8_t>(v.retrieval_music)}));
     CHECK(in_code(0x4b4f60, 1020, lef(0, v.flare_height)));
     CHECK(in_code(0x4b4490, 1054, lef(0x68, v.fire_light_radius)));

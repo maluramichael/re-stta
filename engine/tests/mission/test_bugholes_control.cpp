@@ -344,7 +344,7 @@ TEST("mission: C1M2 Datei-id 3 ist ein Loch, bh_sample.txt keins (fünf Löcher)
     UnitList units;
     MsvcRand rand(1);
     Bugholes holes(rand, {}, params);
-    CHECK_EQ(holes.create(net.mesh, net.files, *lvl, units, nullptr, nullptr), 5);
+    CHECK_EQ(holes.create(net.mesh, net.files, *lvl, {units, nullptr, nullptr}), 5);
     const Bughole* three = nullptr;
     for (const Bughole& h : holes.holes()) {
         CHECK(h.id == 0 || h.id == 3);
@@ -375,7 +375,7 @@ TEST("mission: C2M1 Löcher nach Datei-id, Erzeugungspunkte und Tanker-Welle") {
     Bugholes holes(rand, {}, params);
     // 19 Knoten, 13 bh-Dateien: mehrere Knoten teilen sich T_1, 2_2, 4_1 und 5_1; für 2_1 (id 5) gibt es keinen
     // Knoten, die Nachrichten an die Datei-id 5 treffen niemanden.
-    CHECK_EQ(holes.create(net.mesh, net.files, *lvl, units, nullptr, nullptr), 19);
+    CHECK_EQ(holes.create(net.mesh, net.files, *lvl, {units, nullptr, nullptr}), 19);
     std::map<int, int> by_id;
     for (const Bughole& h : holes.holes()) ++by_id[h.id];
     const std::map<int, int> expected{{0, 3}, {1, 1}, {2, 1}, {3, 1},  {4, 1},  {6, 2},

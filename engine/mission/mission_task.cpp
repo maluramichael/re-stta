@@ -62,6 +62,7 @@
 #include "game/flow.h"
 #include "game/transition.h"
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <string>
@@ -114,23 +115,17 @@ int loading_text_line(int done, int n) {
     return stage <= 1 ? kFirstLoadingLine : kFirstLoadingLine - 1 + stage;
 }
 
+// Name in the log line at the end of a mission, in the order of MissionOutcome.
+constexpr std::array<std::string_view, 6> kOutcomeNames = {"läuft",       "gewonnen", "verloren",
+                                                           "abgebrochen", "Neustart", "Leutnant tot"};
+
 std::string_view outcome_name(MissionOutcome o) {
-    switch (o) {
-        case MissionOutcome::Running:
-            return "läuft";
-        case MissionOutcome::Won:
-            return "gewonnen";
-        case MissionOutcome::Lost:
-            return "verloren";
-        case MissionOutcome::Aborted:
-            return "abgebrochen";
-        case MissionOutcome::Restart:
-            return "Neustart";
-        case MissionOutcome::LieutenantDead:
-            return "Leutnant tot";
-    }
-    return "?";
+    const auto i = static_cast<size_t>(o);
+    return i < kOutcomeNames.size() ? kOutcomeNames[i] : "?";
 }
+
+// Whether the end writes the line of the original and waits for the closing fade; an abort while loading has no world.
+enum class EndKind : uint8_t { Played, LoadAbort };
 
 std::string_view original_end_line(MissionOutcome o) {
     switch (o) {
@@ -156,6 +151,8 @@ public:
     ~MissionTask() override { unhook(); }  // falls der Kern ohne Destroy abbaut; der Host lebt länger (Header)
     MissionTask(const MissionTask&) = delete;
     MissionTask& operator=(const MissionTask&) = delete;
+    MissionTask(MissionTask&&) = delete;
+    MissionTask& operator=(MissionTask&&) = delete;
 
     int64_t on_message(TaskKernel& k, Msg msg, const MsgArgs& args) override {
         (void)k;
@@ -184,7 +181,7 @@ private:
     // Gesperrt (bis die Wurzel nach TransitionNext entsperrt) oder schon beendet: keine Eingabe, kein Ende.
     bool active() const { return !ended_ && !kernel_.is_blocked(id()); }
     void check_outcome();
-    void end(MissionOutcome o, bool original_line);
+    void end(MissionOutcome o, EndKind kind);
     // Schlussblende fertig (oder keine): Ergebnis an die Wurzel.
     void poll_end_fade();
     void finish_now();
@@ -234,8 +231,8 @@ void MissionTask::on_create() {
 }
 
 bool MissionTask::load(const LevelEntry& level) {
-    using clock = std::chrono::steady_clock;
-    const auto t0 = clock::now();
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::now();
     const int n = scene_->load_step_count() > 0 ? scene_->load_step_count() : 0;
     const TaskId tr = host_.transition();
     // Werte des Originals: Flag A = 10 (feste Zahl der Abschnitte von fn_4edb00), Flag B = 0, Text 1 = 0x415, dann je
@@ -276,7 +273,7 @@ bool MissionTask::load(const LevelEntry& level) {
             return false;
         }
     }
-    const double secs = std::chrono::duration<double>(clock::now() - t0).count();
+    const double secs = std::chrono::duration<double>(Clock::now() - t0).count();
     char line[160];
     std::snprintf(line, sizeof line, "Einsatz geladen: %.*s, %d Schritte, %.2f s", static_cast<int>(level.name.size()),
                   level.name.data(), n, secs);
@@ -290,7 +287,7 @@ void MissionTask::abort_load(std::string_view reason) {
     // Das Ende kommt nach dem Entsperren durch die Wurzel: ein Einhänger in der letzten Welt-Phase (läuft erst, wenn
     // die Wurzel die Welt fortsetzt), keine Eingabe, kein Zeichnen. Er geht in Destroy wieder ab.
     hooks_.push_back(host_.add_world_phase(kWorldPhaseCount - 1, [this](const FrameTime&) {
-        if (active()) end(MissionOutcome::Aborted, false);
+        if (active()) end(MissionOutcome::Aborted, EndKind::LoadAbort);
     }));
 }
 
@@ -342,24 +339,24 @@ void MissionTask::unhook() {
 // letzte Welt-Phase sieht den Zustand nach allen Phasen des Ticks.
 void MissionTask::check_outcome() {
     const MissionOutcome o = scene_->outcome();
-    if (o != MissionOutcome::Running) end(o, true);
+    if (o != MissionOutcome::Running) end(o, EndKind::Played);
 }
 
-void MissionTask::end(MissionOutcome o, bool original_line) {
+void MissionTask::end(MissionOutcome o, EndKind kind) {
     if (ended_) return;
     ended_ = true;
     result_ = outcome_result(o);
-    if (original_line) host_.log_line(original_end_line(o));
+    if (kind == EndKind::Played) host_.log_line(original_end_line(o));
     char line[160];
     std::snprintf(line, sizeof line, "Einsatz beendet: %s, %.*s, Ergebnis %lld", level_.empty() ? "?" : level_.c_str(),
                   static_cast<int>(outcome_name(o).size()), outcome_name(o).data(), static_cast<long long>(result_));
     host_.log_line(line);
     // Schlussblende wie input_dispatch_1014_5b7e88_4f2140(code): auf Schwarz in 0x5b7f10 = 1.0 s, Ende erst danach
-    // (FadeDone, L_4ef820). Ein Abbruch beim Laden (original_line false) hat keine Welt zu verdunkeln und endet sofort.
+    // (FadeDone, L_4ef820). Ein Abbruch beim Laden (EndKind::LoadAbort) hat keine Welt zu verdunkeln und endet sofort.
     // ABWEICHUNG: Bei 2 (Ziele verfehlt) und 3 (Leutnant tot) zeigt das Original vorher den Bildschirm 0x35 (Handler
     // 0x530d80, Musik 2) und blendet erst nach dessen Ende ab; den Bildschirm gibt es noch nicht, darum gleich die
     // Blende.
-    if (original_line && host_.begin_end_fade(kEndFadeSeconds)) {
+    if (kind == EndKind::Played && host_.begin_end_fade(kEndFadeSeconds)) {
         fading_ = true;
         return;
     }

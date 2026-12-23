@@ -525,7 +525,7 @@ TEST("mission: C1M2 Zieltext nach dem DropShip nennt fünf Löcher, bh_sample is
     host.locale = &*loc;
     MsvcRand rand(1);
     Bugholes holes(rand, {});
-    CHECK_EQ(holes.create(mesh, bh, *level, host.units(), &host.events()), 5);
+    CHECK_EQ(holes.create(mesh, bh, *level, {host.units(), &host.events()}), 5);
     C1m2Script script;
     script.create(host);
     CHECK_EQ(script.bugholes_left(), 5);

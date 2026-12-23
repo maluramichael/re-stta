@@ -31,6 +31,9 @@ enum BugholeStateFlag : uint32_t {
     kHoleWall = 0x20000000,         // wall
 };
 
+// Takt des Einflusses +0x24 (bughole_init_43cba0: timer_ms_add_e0_537530(target, 2000, ...)).
+inline constexpr uint32_t kBugholeInfluencePeriodMs = 2000;
+
 const char* hole_kind_name(HoleKind k);
 const char* hole_state_name(HoleState s);
 const char* hole_mode_name(HoleMode m);
@@ -72,17 +75,17 @@ struct Bughole {
     int32_t burst = 0;                      // +0xc4 (limit_scale_439c20)
     bool spawn_timer = false;               // +0x20 läuft
     uint32_t spawn_left_ms = 0;
-    uint32_t influence_left_ms = 2000;                  // +0x24
-    double near_time = 0.0;                             // +0xdc
-    float erupt_left = 0.0f;                            // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
-    float age = 0.0f;                                   // +0xa4 (höchstens 900 s)
-    bool zone_alert = false;                            // Bit 0 in +0x20 der Zone
-    float zone_quiet = 0.0f;                            // Zeit der Zone seit dem letzten Alarm (+0x38)
-    std::vector<BugholeChild> children;                 // +0x148
-    int32_t spawned = 0;                                // erzeugte Bugs (Debug)
-    game::units::UnitId tanker = game::units::kNoUnit;  // +0x1f8: Antwort auf 0x35e
-    bool tanker_due = false;                            // Ausbruch eines Tanker-Lochs, Tanker folgt im Tick
-    bool shielded = false;                              // UnitInvulnerable der Einheit stammt von hier
+    uint32_t influence_left_ms = kBugholeInfluencePeriodMs;  // +0x24
+    double near_time = 0.0;                                  // +0xdc
+    float erupt_left = 0.0f;                                 // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
+    float age = 0.0f;                                        // +0xa4 (höchstens 900 s)
+    bool zone_alert = false;                                 // Bit 0 in +0x20 der Zone
+    float zone_quiet = 0.0f;                                 // Zeit der Zone seit dem letzten Alarm (+0x38)
+    std::vector<BugholeChild> children;                      // +0x148
+    int32_t spawned = 0;                                     // erzeugte Bugs (Debug)
+    game::units::UnitId tanker = game::units::kNoUnit;       // +0x1f8: Antwort auf 0x35e
+    bool tanker_due = false;                                 // Ausbruch eines Tanker-Lochs, Tanker folgt im Tick
+    bool shielded = false;                                   // UnitInvulnerable der Einheit stammt von hier
 
     bool active() const { return (flags & kBugholeInactive) == 0; }
     bool dormant() const { return (flags & kBugholeDormant) != 0; }

@@ -49,6 +49,42 @@ std::string vec_text(vec3 v) {
     return b;
 }
 
+// The row of the start table, as the command "start" shows it.
+void print_entry(const StartPlacement* entry, debug::Output& out) {
+    if (!entry) {
+        out.print("art: -");
+        out.print("quelle: keine Zeile in der Tabelle");
+        return;
+    }
+    const StartPlacement& s = *entry;
+    const std::string_view kind = kind_name(s.kind);
+    out.print("art: %.*s", static_cast<int>(kind.size()), kind.data());
+    out.print("knoten: %.*s", static_cast<int>(s.node.empty() ? 1 : s.node.size()),
+              s.node.empty() ? "-" : s.node.data());
+    out.print("punkt: %s", has_point(s) ? vec_text(s.point).c_str() : "-");
+    out.print("formation: %.*s", static_cast<int>(s.formation.empty() ? 1 : s.formation.size()),
+              s.formation.empty() ? "-" : s.formation.data());
+    if (s.source)
+        out.print("quelle: 0x%x", s.source);
+    else
+        out.print("quelle: vermutet");
+}
+
+// Where the team was put down, as far as it was.
+void print_landing(const std::optional<StartLanding>& landing, const std::string& source, const StartPlacement* entry,
+                   debug::Output& out) {
+    if (landing && landing->landed) {
+        out.print("lage: %s", vec_text(landing->position).c_str());
+        out.print("blick: %s", vec_text(landing->facing).c_str());
+        out.print("ort: %s", landing->how.empty() ? "-" : landing->how.c_str());
+        out.print("abgesetzt: %s", source.empty() ? "-" : source.c_str());
+    } else {
+        out.print("lage: -");
+        out.print("blick: %s", entry ? vec_text(entry->facing).c_str() : "-");
+        out.print("abgesetzt: %s", landing ? "nein" : "-");
+    }
+}
+
 }  // namespace
 
 const StartPlacement* find_start_placement(std::string_view level) {
@@ -133,33 +169,8 @@ void StartDebug::register_debug(debug::Registry& registry) {
 debug::Outcome StartDebug::cmd_start(const debug::Args& args, debug::Output& out) const {
     (void)args;
     out.print("level: %s", level_.c_str());
-    if (!entry_) {
-        out.print("art: -");
-        out.print("quelle: keine Zeile in der Tabelle");
-    } else {
-        const StartPlacement& s = *entry_;
-        const std::string_view kind = kind_name(s.kind);
-        out.print("art: %.*s", static_cast<int>(kind.size()), kind.data());
-        out.print("knoten: %.*s", static_cast<int>(s.node.empty() ? 1 : s.node.size()),
-                  s.node.empty() ? "-" : s.node.data());
-        out.print("punkt: %s", has_point(s) ? vec_text(s.point).c_str() : "-");
-        out.print("formation: %.*s", static_cast<int>(s.formation.empty() ? 1 : s.formation.size()),
-                  s.formation.empty() ? "-" : s.formation.data());
-        if (s.source)
-            out.print("quelle: 0x%x", s.source);
-        else
-            out.print("quelle: vermutet");
-    }
-    if (landing_ && landing_->landed) {
-        out.print("lage: %s", vec_text(landing_->position).c_str());
-        out.print("blick: %s", vec_text(landing_->facing).c_str());
-        out.print("ort: %s", landing_->how.empty() ? "-" : landing_->how.c_str());
-        out.print("abgesetzt: %s", landing_source_.empty() ? "-" : landing_source_.c_str());
-    } else {
-        out.print("lage: -");
-        out.print("blick: %s", entry_ ? vec_text(entry_->facing).c_str() : "-");
-        out.print("abgesetzt: %s", landing_ ? "nein" : "-");
-    }
+    print_entry(entry_, out);
+    print_landing(landing_, landing_source_, entry_, out);
     const StrikeTeamCheck c = check_strike_team(units_, nav_, {});
     out.print("strike-team: %d Einheiten, im wegnetz %d", c.units, c.in_nav);
     return debug::Outcome::done();

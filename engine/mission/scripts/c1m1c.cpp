@@ -11,36 +11,18 @@
 #include "mission/commands.h"
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m1a.h"
+#include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
 #include "world/terrain_file.h"
 #include "world/world.h"
 
-#include <cstdarg>
 #include <cstdio>
 #include <string_view>
 
 namespace restta::mission::scripts {
 
 namespace {
-
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
-
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
 
 std::string dialogue_name(int number) {
     char buf[32];
@@ -135,7 +117,6 @@ void C1m1cScript::tick(ScriptHost& host, double seconds) {
 // Nachrichten
 
 void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
-    const C1m1cValues& v = c1m1c_values();
     switch (e.kind) {
         case EventKind::ScriptSignal:
             if (e.text.size() > kSignalNodePrefix.size() &&
@@ -147,22 +128,11 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::DialogueFinished:
             on_dialogue_finished(host, e);
             break;
-        case EventKind::UnitKilled: {
-            const Unit* u = host.units().find(e.unit);
-            if (u && u->side == Side::Human) {
-                // 0x91a: Eintrag des Ausgeschiedenen als tot markieren (+0x164).
-                for (C1m1cOut& o : outs_)
-                    if (o.unit == e.unit) o.dead = true;
-                break;
-            }
-            if (e.a == v.bughole_type)
-                bits_ |= kC1m1cBitBugholeDestroyed;  // 0x918
-            else if (in_range(e.a, v.bug_first, v.bug_last))
-                on_bug_killed(host, e.unit);
+        case EventKind::UnitKilled:
+            on_unit_killed(host, e);
             break;
-        }
         case EventKind::UnitAwake:
-            log_line(host, "C1M1C: Terran awake UnitID=%u", e.unit);
+            logf(host, "C1M1C: Terran awake UnitID=%u", e.unit);
             break;  // 0x57bd54
         case EventKind::BugCaptured:
             on_captured(host, e.unit);
@@ -181,13 +151,29 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
             break;
         case EventKind::SequenceEnded:
             // 0xc13: nur die Logzeile. ABWEICHUNG: Kennung und 0 statt der Zeiger auf Task und Daten der Sequenz.
-            log_line(host, "C1M1C: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
-                     0u);  // 0x57babc
+            logf(host, "C1M1C: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
+                 0u);  // 0x57babc
             if (e.a == kC1m1cSequenceRetBoat && sequence_started_) sequence_ended_ = true;
             break;
         default:
             break;
     }
+}
+
+// 0x91a (a terran unit), 0x918 (the bughole) and 0x91c (a bug).
+void C1m1cScript::on_unit_killed(ScriptHost& host, const GameEvent& e) {
+    const C1m1cValues& v = c1m1c_values();
+    const Unit* u = host.units().find(e.unit);
+    if (u && u->side == Side::Human) {
+        // 0x91a: Eintrag des Ausgeschiedenen als tot markieren (+0x164).
+        for (C1m1cOut& o : outs_)
+            if (o.unit == e.unit) o.dead = true;
+        return;
+    }
+    if (e.a == v.bughole_type)
+        bits_ |= kC1m1cBitBugholeDestroyed;  // 0x918
+    else if (in_range(e.a, v.bug_first, v.bug_last))
+        on_bug_killed(host, e.unit);
 }
 
 // 0x935 (L_4ea2f6): Rückholzone öffnen, Zustand 4, ohne SS10 und ohne Zieltext; 0x939 Resurrect.
@@ -208,7 +194,7 @@ void C1m1cScript::on_message(ScriptHost& host, int msg) {
 void C1m1cScript::on_captured(ScriptHost& host, UnitId unit) {
     const C1m1cValues& v = c1m1c_values();
     captured_.insert(unit);
-    log_line(host, "C1M1C: Bug unit Captured UnitID=%u", unit);  // 0x57bdbc
+    logf(host, "C1M1C: Bug unit Captured UnitID=%u", unit);  // 0x57bdbc
     if (!(bits_ & (kC1m1cBitPickup | kC1m1cBitSs3))) {
         bits_ |= kC1m1cBitSs3;
         play(host, 3);
@@ -220,7 +206,7 @@ void C1m1cScript::on_captured(ScriptHost& host, UnitId unit) {
 void C1m1cScript::on_collected(ScriptHost& host, UnitId unit) {
     const C1m1cValues& v = c1m1c_values();
     captured_.insert(unit);
-    log_line(host, "C1M1C: Bug unit pickup UnitID=%u", unit);  // 0x57bd74
+    logf(host, "C1M1C: Bug unit pickup UnitID=%u", unit);  // 0x57bd74
     if (!(bits_ & kC1m1cBitPickup) && !(bits_ & kC1m1cBitSs9)) {
         bits_ |= kC1m1cBitPickup | kC1m1cBitSs9;
         host.show_objective(v.line_pickup);
@@ -232,7 +218,7 @@ void C1m1cScript::on_collected(ScriptHost& host, UnitId unit) {
 // 0x27c und Bit 0x1000000.
 void C1m1cScript::on_bug_killed(ScriptHost& host, UnitId unit) {
     const C1m1cValues& v = c1m1c_values();
-    log_line(host, "C1M1C: Bug unit killed UnitID=%u", unit);  // 0x57bd98
+    logf(host, "C1M1C: Bug unit killed UnitID=%u", unit);  // 0x57bd98
     if (!(bits_ & (kC1m1cBitPickup | kC1m1cBitSs2))) {
         bits_ |= kC1m1cBitSs2;
         play(host, 2);
@@ -267,7 +253,7 @@ void C1m1cScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         for (const C1m1cDialogue& x : c1m1c_dialogues())
             if (e.text == dialogue_name(x.number)) d = &x;
     }
-    log_line(host, "C1M1C: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
+    logf(host, "C1M1C: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
     const auto end = [&] {
         dialog_timer_ = 0.0f;
         bits_ |= kC1m1cBitDialogEnded;
@@ -276,7 +262,7 @@ void C1m1cScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         end();
         return;
     }
-    if (d->number != 7) log_line(host, "C1M1C: End dialog C1M1C_Dialogue_SS%d ()", d->number);  // 0x57bce4 bis 0x57bb2c
+    if (d->number != 7) logf(host, "C1M1C: End dialog C1M1C_Dialogue_SS%d ()", d->number);  // 0x57bce4 bis 0x57bb2c
     switch (d->number) {
         case 1:
             // send_1213_to_5b7ffc_52cf50(0, 0.5) und die Sequenzteile (0x4eae20) ohne Gegenstück.
@@ -312,21 +298,10 @@ void C1m1cScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
 // Nachricht 8.
 void C1m1cScript::on_frame(ScriptHost& host, double seconds) {
     const C1m1cValues& v = c1m1c_values();
-    timer_ = static_cast<float>(seconds + static_cast<double>(timer_));
+    timer_ = float32(seconds + timer_);
     // Ohne abgeholten Bug: hat keiner der Zugplätze 0 bis 5 im Spiel ein Fanggewehr (Typ 186, 187), ist die Übung
     // verloren (Ergebnistext 0x2b0). global_5b7e84 (vermutet "Einsatz läuft") gilt hier immer.
-    if (!(bits_ & kC1m1cBitPickup)) {
-        bool armed = false;
-        host.units().for_each([&](const Unit& u) {
-            if (armed || u.side != Side::Human || strike_team_place(u) < 0 || strike_team_place(u) >= v.capture_slots)
-                return;
-            if (is_out(u.id)) return;
-            for (int w = 0; w < 2; ++w)
-                if (in_range(static_cast<int>(u.weapons[static_cast<size_t>(w)].type), v.capture_first, v.capture_last))
-                    armed = true;
-        });
-        if (!armed) fail(host, v.line_failed_capture);
-    }
+    if (!(bits_ & kC1m1cBitPickup) && !capture_rifle_left(host)) fail(host, v.line_failed_capture);
     // L_4e9f48: abgeholt, Wanzenloch und Arbeiter erledigt: SS10 (einmal), Zone öffnen, Zustand 4, Zieltext
     // locale_get_string_offset(0x277, 4) = 0x27c.
     if ((bits_ & kC1m1cBitPickup) && (bits_ & kC1m1cBitBugholeDestroyed) && (bits_ & kC1m1cBitWorkersDead) &&
@@ -344,9 +319,9 @@ void C1m1cScript::on_frame(ScriptHost& host, double seconds) {
     }
     if (!(bits_ & kC1m1cBitBugholeDestroyed)) touch(host);
     if (bits_ & kC1m1cBitDialogEnded) {
-        const double t = seconds + static_cast<double>(dialog_timer_);
-        dialog_timer_ = static_cast<float>(t);
-        if (t > static_cast<double>(v.dialog_clear_seconds)) {
+        const double t = seconds + dialog_timer_;
+        dialog_timer_ = float32(t);
+        if (t > v.dialog_clear_seconds) {
             host.log("C1M1C: Dialog timer cleared");  // 0x57bde0
             dialog_timer_ = 0.0f;
             bits_ &= ~static_cast<uint32_t>(kC1m1cBitDialogBusy | kC1m1cBitDialogEnded);
@@ -355,32 +330,29 @@ void C1m1cScript::on_frame(ScriptHost& host, double seconds) {
     update(host);
 }
 
+// Whether one of the platoon places 0 to 5 in the game still carries a capture rifle.
+bool C1m1cScript::capture_rifle_left(ScriptHost& host) const {
+    const C1m1cValues& v = c1m1c_values();
+    bool armed = false;
+    host.units().for_each([&](const Unit& u) {
+        if (armed || u.side != Side::Human || strike_team_place(u) < 0 || strike_team_place(u) >= v.capture_slots)
+            return;
+        if (is_out(u.id)) return;
+        for (int w = 0; w < 2; ++w)
+            if (in_range(static_cast<int>(u.weapons[static_cast<size_t>(w)].type), v.capture_first, v.capture_last))
+                armed = true;
+    });
+    return armed;
+}
+
 // Zustände (0x4ea5d0)
 
 void C1m1cScript::update(ScriptHost& host) {
     const C1m1cValues& v = c1m1c_values();
     switch (state_) {
-        case 0: {
-            // Alle 21 Zugplätze an den Start (Verliererplatz + 35 m in x, Blick (1, 0, 0), Nachricht 0x24b),
-            // Kamerafahrt camera_control_setup_4f18b0 in 25 s, HUD (owner_flag28_set_send_733_4ae210, Engine),
-            // Zustand 1.
-            next_loser_ = 0;
-            for (int slot = 0; slot < 21; ++slot) {
-                UnitId id = kNoUnit;
-                host.units().for_each([&](const Unit& u) {
-                    if (id == kNoUnit && u.side == Side::Human && strike_team_place(u) == slot) id = u.id;
-                });
-                if (id == kNoUnit) continue;
-                const vec3 p = loser(next_loser_++);
-                move(host, id, {p.x + v.start_offset_x, p.y, p.z}, v.start_facing);
-            }
-            next_loser_ = 0;
-            host.camera_move(camera_target(v.camera_eye_from, v.camera_rotation_from), v.camera_eye_from,
-                             camera_target(v.camera_eye_to, v.camera_rotation_to), v.camera_eye_to, v.camera_seconds);
-            state_ = 1;
-            timer_ = 0.0f;
+        case 0:
+            begin(host);
             return;
-        }
         case 1:
             if (!(bits_ & kC1m1cBitSs1) && timer_ > v.first_dialog_seconds) {
                 bits_ |= kC1m1cBitSs1;
@@ -398,6 +370,27 @@ void C1m1cScript::update(ScriptHost& host) {
     }
 }
 
+// State 0: alle 21 Zugplätze an den Start (Verliererplatz + 35 m in x, Blick (1, 0, 0), Nachricht 0x24b),
+// Kamerafahrt camera_control_setup_4f18b0 in 25 s, HUD (owner_flag28_set_send_733_4ae210, Engine), Zustand 1.
+void C1m1cScript::begin(ScriptHost& host) {
+    const C1m1cValues& v = c1m1c_values();
+    next_loser_ = 0;
+    for (int slot = 0; slot < 21; ++slot) {
+        UnitId id = kNoUnit;
+        host.units().for_each([&](const Unit& u) {
+            if (id == kNoUnit && u.side == Side::Human && strike_team_place(u) == slot) id = u.id;
+        });
+        if (id == kNoUnit) continue;
+        const vec3 p = loser(next_loser_++);
+        move(host, id, {p.x + v.start_offset_x, p.y, p.z}, v.start_facing);
+    }
+    next_loser_ = 0;
+    host.camera_move(camera_target(v.camera_eye_from, v.camera_rotation_from), v.camera_eye_from,
+                     camera_target(v.camera_eye_to, v.camera_rotation_to), v.camera_eye_to, v.camera_seconds);
+    state_ = 1;
+    timer_ = 0.0f;
+}
+
 // c1m1c_units_touched_4ea910: Soldaten der Partei Mensch in Listenreihenfolge.
 // ORIGINAL: Die Schleife endet an der ersten Einheit, deren Typ nicht zwischen 92 und 142 liegt (while statt if).
 // ABWEICHUNG: Das Original schreibt bei jedem Treffer zusätzlich +0x160 des Eintrags 18 (hinter der Liste, in die
@@ -413,74 +406,98 @@ void C1m1cScript::touch(ScriptHost& host) {
         Unit* h = host.units().find(hid);
         if (!h) continue;
         if (!in_range(static_cast<int>(h->type), v.terran_first, v.terran_last)) return;
-        // Ein Soldat am Symbol eines Ausgeschiedenen befreit ihn (Symbol weg, +0x160 = 1).
-        for (int k = 0; k < out_count_; ++k) {
-            C1m1cOut& o = outs_[static_cast<size_t>(k)];
-            if (length(o.pos - h->position) < v.marker_radius && o.unit != hid) {
-                if (o.icon) signal(host, kSignalC1m1cIcon, v.marker_icon, 0, o.unit, o.pos);
-                o.icon = false;
-                o.pos = {};
-                o.rescued = true;
-            }
-        }
+        free_outs_at(host, hid, h->position);
         if (is_out(hid)) continue;
-        std::vector<UnitId> bugs;
-        host.units().for_each([&](const Unit& u) {
-            if (u.side == Side::Computer && bug_active(u) &&
-                in_range(static_cast<int>(u.type), v.bug_first, v.bug_last))
-                bugs.push_back(u.id);
-        });
-        for (const UnitId bid : bugs) {
-            const Unit* b = host.units().find(bid);
-            if (!b || !(length(b->position - h->position) < v.touch_radius)) continue;
-            log_line(host, "C1M1C: Terran unit[ID=%u] touched by bug[ID=%u]", hid, bid);  // 0x57bed0
-            if (hid == lead) {
-                // Spielfigur: SS7 (einmal), Zähler +0x148, beim zweiten Mal verloren; alle zurück an den Start.
-                if (!(bits_ & kC1m1cBitSs7)) {
-                    bits_ |= kC1m1cBitSs7;
-                    play(host, 7);
-                }
-                ++leader_touches_;
-                bits_ |= kC1m1cBitLeaderTouched;
-                if (leader_touches_ > 1) fail(host, v.line_failed_leader);
-                if (out_count_ < static_cast<int>(outs_.size())) outs_[static_cast<size_t>(out_count_)].unit = hid;
-                next_loser_ = 0;
-                for (const UnitId id : humans) {
-                    Unit* u = host.units().find(id);
-                    if (!u) continue;
-                    const vec3 p = loser(next_loser_++);
-                    move(host, id, {p.x + v.start_offset_x, p.y, p.z}, {});  // 0x266
-                    u->flags &= ~static_cast<uint32_t>(game::units::UnitSelected);
-                }
-                return;
-            }
-            // Anderer Soldat: SS4, SS5 oder SS6 (Folge +0x140 mit rand), auf den nächsten Verliererplatz, Symbol.
-            if (!(bits_ & kC1m1cBitDialogBusy)) {
-                const bool even = (host.rng().next() & 1) == 0;
-                if (cycle_ == 4) {
-                    play(host, even ? 6 : 5);
-                    cycle_ = even ? 6 : 5;
-                } else if (cycle_ == 5) {
-                    play(host, even ? 6 : 4);
-                    cycle_ = even ? 6 : 4;
-                } else if (cycle_ == 6) {
-                    play(host, even ? 5 : 4);
-                    cycle_ = even ? 5 : 4;
-                }
-            }
-            move(host, hid, loser(next_loser_++), {});  // 0x266
-            h->flags &= ~static_cast<uint32_t>(game::units::UnitSelected);
-            const vec3 icon_pos{h->position.x, h->position.y, h->position.z + v.icon_height};
-            if (out_count_ < static_cast<int>(outs_.size())) {
-                C1m1cOut& o = outs_[static_cast<size_t>(out_count_)];
-                o.icon = true;
-                o.pos = h->position;
-                o.unit = hid;
-                ++out_count_;
-                signal(host, kSignalC1m1cIcon, v.marker_icon, 1, hid, icon_pos);
-            }
-            break;
+        const UnitId bid = touching_bug(host, *h);
+        if (bid == kNoUnit) continue;
+        logf(host, "C1M1C: Terran unit[ID=%u] touched by bug[ID=%u]", hid, bid);  // 0x57bed0
+        if (hid == lead) {
+            leader_touched(host, hid, humans);
+            return;
         }
+        soldier_touched(host, hid, *h);
+    }
+}
+
+// Ein Soldat am Symbol eines Ausgeschiedenen befreit ihn (Symbol weg, +0x160 = 1).
+void C1m1cScript::free_outs_at(ScriptHost& host, UnitId soldier, vec3 position) {
+    const C1m1cValues& v = c1m1c_values();
+    for (int k = 0; k < out_count_; ++k) {
+        C1m1cOut& o = outs_[static_cast<size_t>(k)];
+        if (length(o.pos - position) < v.marker_radius && o.unit != soldier) {
+            if (o.icon) signal(host, kSignalC1m1cIcon, {.a = v.marker_icon, .unit = o.unit, .pos = o.pos});
+            o.icon = false;
+            o.pos = {};
+            o.rescued = true;
+        }
+    }
+}
+
+// The first active bug in list order within the touch radius of the soldier, kNoUnit without one.
+UnitId C1m1cScript::touching_bug(ScriptHost& host, const Unit& soldier) const {
+    const C1m1cValues& v = c1m1c_values();
+    std::vector<UnitId> bugs;
+    host.units().for_each([&](const Unit& u) {
+        if (u.side == Side::Computer && bug_active(u) && in_range(static_cast<int>(u.type), v.bug_first, v.bug_last))
+            bugs.push_back(u.id);
+    });
+    for (const UnitId bid : bugs) {
+        const Unit* b = host.units().find(bid);
+        if (b && length(b->position - soldier.position) < v.touch_radius) return bid;
+    }
+    return kNoUnit;
+}
+
+// Spielfigur: SS7 (einmal), Zähler +0x148, beim zweiten Mal verloren; alle zurück an den Start.
+void C1m1cScript::leader_touched(ScriptHost& host, UnitId lead, const std::vector<UnitId>& humans) {
+    const C1m1cValues& v = c1m1c_values();
+    if (!(bits_ & kC1m1cBitSs7)) {
+        bits_ |= kC1m1cBitSs7;
+        play(host, 7);
+    }
+    ++leader_touches_;
+    bits_ |= kC1m1cBitLeaderTouched;
+    if (leader_touches_ > 1) fail(host, v.line_failed_leader);
+    if (out_count_ < static_cast<int>(outs_.size())) outs_[static_cast<size_t>(out_count_)].unit = lead;
+    next_loser_ = 0;
+    for (const UnitId id : humans) {
+        Unit* u = host.units().find(id);
+        if (!u) continue;
+        const vec3 p = loser(next_loser_++);
+        move(host, id, {p.x + v.start_offset_x, p.y, p.z}, {});  // 0x266
+        u->flags &= ~static_cast<uint32_t>(game::units::UnitSelected);
+    }
+}
+
+// Anderer Soldat: SS4, SS5 oder SS6 (Folge +0x140 mit rand), auf den nächsten Verliererplatz, Symbol.
+void C1m1cScript::soldier_touched(ScriptHost& host, UnitId soldier, Unit& h) {
+    const C1m1cValues& v = c1m1c_values();
+    if (!(bits_ & kC1m1cBitDialogBusy)) play_out_dialogue(host);
+    move(host, soldier, loser(next_loser_++), {});  // 0x266
+    h.flags &= ~static_cast<uint32_t>(game::units::UnitSelected);
+    const vec3 icon_pos{h.position.x, h.position.y, h.position.z + v.icon_height};
+    if (out_count_ < static_cast<int>(outs_.size())) {
+        C1m1cOut& o = outs_[static_cast<size_t>(out_count_)];
+        o.icon = true;
+        o.pos = h.position;
+        o.unit = soldier;
+        ++out_count_;
+        signal(host, kSignalC1m1cIcon, {.a = v.marker_icon, .b = 1, .unit = soldier, .pos = icon_pos});
+    }
+}
+
+// Next dialogue of the sequence SS4, SS5, SS6 (+0x140): one of the two others, chosen by rand.
+void C1m1cScript::play_out_dialogue(ScriptHost& host) {
+    const bool even = (host.rng().next() & 1) == 0;
+    if (cycle_ == 4) {
+        play(host, even ? 6 : 5);
+        cycle_ = even ? 6 : 5;
+    } else if (cycle_ == 5) {
+        play(host, even ? 6 : 4);
+        cycle_ = even ? 6 : 4;
+    } else if (cycle_ == 6) {
+        play(host, even ? 5 : 4);
+        cycle_ = even ? 5 : 4;
     }
 }
 
@@ -489,7 +506,7 @@ void C1m1cScript::touch(ScriptHost& host) {
 // Rückholung), Symbol an der RZone (list_entry_add_flags_400_4f78f0), table_entry_flag4_set_4f2d00 (Activate),
 // missioncont_unlock_rzone_4f3180 (Unlock), Zustand 4. Ohne Knoten RZone ruft das Original beides mit Eintrag 0.
 void C1m1cScript::open_zone(ScriptHost& host) {
-    signal(host, kSignalC1m1cZoneIcon, 1, 0, kNoUnit, rzone_);
+    signal(host, kSignalC1m1cZoneIcon, {.a = 1, .pos = rzone_});
     if (has_zone_) {
         (void)retrieval_zone(host.events(), RetrievalAction::Activate, kC1m1cNodeRZone, rzone_);
         (void)retrieval_zone(host.events(), RetrievalAction::Unlock, kC1m1cNodeRZone, rzone_);
@@ -513,7 +530,7 @@ void C1m1cScript::ret_boat(ScriptHost& host) {
         bits_ |= kC1m1cBitSs11;
         play(host, 11);
     }
-    if (static_cast<double>(timer_) > v.retboat_seconds && state_ != 5) {
+    if (timer_ > v.retboat_seconds && state_ != 5) {
         // Die Datei führt die Kamera (Komponente "CAM", Befehl 1 1), darum kSequenceCamera (Entscheidung 13.28).
         (void)start_sequence(host.events(), kC1m1cSequenceRetBoat, kC1m1cRetSse, game::kSequenceCamera);
         sequence_started_ = true;
@@ -558,7 +575,7 @@ void C1m1cScript::resurrect(ScriptHost& host) {
     }
     for (int k = 0; k < out_count_; ++k) {
         C1m1cOut& o = outs_[static_cast<size_t>(k)];
-        if (o.icon) signal(host, kSignalC1m1cIcon, v.marker_icon, 0, o.unit, o.pos);
+        if (o.icon) signal(host, kSignalC1m1cIcon, {.a = v.marker_icon, .unit = o.unit, .pos = o.pos});
         o.icon = false;
         o.pos = {};
         o.rescued = false;
@@ -588,17 +605,6 @@ void C1m1cScript::move(ScriptHost& host, UnitId unit, vec3 point, vec3 facing) {
     apply_command(host.units(), c, serial_, &host.events());
 }
 
-void C1m1cScript::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, UnitId unit, vec3 pos) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.unit = unit;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
 // ABWEICHUNG: Mehr als 18 Plätze liest das Original hinter der Liste (+0x11c ...); hier bleibt es beim letzten Platz.
 vec3 C1m1cScript::loser(int index) const {
     if (index < 0) index = 0;
@@ -624,9 +630,9 @@ int C1m1cScript::slot_state(UnitId unit) const {
 }
 
 // HUD 0x71d (Spielfigur). Vermutet wie in C1M1A: der Leutnant, sonst der erste Soldat des Strike-Teams.
-UnitId C1m1cScript::leader(const ScriptHost& host) {
+UnitId C1m1cScript::leader(ScriptHost& host) {
     UnitId lead = kNoUnit, first = kNoUnit;
-    const_cast<ScriptHost&>(host).units().for_each([&](const Unit& u) {
+    host.units().for_each([&](const Unit& u) {
         if (u.side != Side::Human || u.kind == UnitKind::Object) return;
         if (lead == kNoUnit && u.has(game::units::UnitLeader)) lead = u.id;
         if (first == kNoUnit && u.has(game::units::UnitStrikeTeam)) first = u.id;
@@ -644,9 +650,8 @@ std::string C1m1cScript::debug_state() const {
                   "c1m1c_draußen: %d\nc1m1c_symbole: %d\nc1m1c_nächster_platz: %d\nc1m1c_spielfigur_berührt: %d\n"
                   "c1m1c_an_bord: %zu\nc1m1c_gefangen: %zu\nc1m1c_zone: %s\nc1m1c_zonenzustand: %d\n"
                   "c1m1c_sequenz: %s\nc1m1c_retboat: %s\nc1m1c_folge: %d\nc1m1c_reid: %u",
-                  state_, bits_, static_cast<double>(timer_), static_cast<double>(dialog_timer_), out, out_count_,
-                  next_loser_, leader_touches_, retrieved_.size(), captured_.size(), has_zone_ ? "RZone" : "-",
-                  zone_state_,
+                  state_, bits_, timer_, dialog_timer_, out, out_count_, next_loser_, leader_touches_,
+                  retrieved_.size(), captured_.size(), has_zone_ ? "RZone" : "-", zone_state_,
                   sequence_ended_     ? "beendet"
                   : sequence_started_ ? "läuft"
                                       : "-",

@@ -125,6 +125,8 @@ public:
     ~Retrieval();
     Retrieval(const Retrieval&) = delete;
     Retrieval& operator=(const Retrieval&) = delete;
+    Retrieval(Retrieval&&) = delete;
+    Retrieval& operator=(Retrieval&&) = delete;
 
     // Je Tick in Phase D nach dem Abspieler der Sequenzen.
     void tick(double seconds);

@@ -64,33 +64,17 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/scripts/c1m26_events.h"
+#include "mission/scripts/script_support.h"
+#include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
 
 #include <algorithm>
-#include <cstdarg>
 #include <cstdio>
 #include <vector>
 
 namespace restta::mission::scripts {
 
 namespace {
-
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
 
 std::string dialogue_name(int number) {
     char buf[32];
@@ -117,11 +101,11 @@ void C1m6Script::create(ScriptHost& host) {
     // collect_type_22_by_34e_4e3430: Wanzenlöcher nach ihrer Antwort auf 0x34e in drei Listen (Modus 2 höchstens 5,
     // Modus 3 höchstens 15, Modus 4 eines); hier hält sie das Wanzenloch-System (BugholeControl, c1m6.h). Dazu
     // Festungsmauern (Typ 0x41) Flags &= 0xff9fffff.
-    signal(host, kSignalC1m6Fortwalls, 0);
+    signal(host, kSignalC1m6Fortwalls, {.a = 0});
     const auto ss3 = host.node_position("SS3");  // 0x56dd80
-    signal(host, kSignalC1m6Marker, kC1m6MarkerIcon, 1, 0.0f, kNoUnit, ss3.value_or(vec3{}));
-    signal(host, kSignalC1m6Marker, kC1m6MarkerSs3, 1, 0.0f, kNoUnit, ss3.value_or(vec3{}));
-    signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 1, 0.0f, kNoUnit, v.marker_point);
+    signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerIcon, .b = 1, .pos = ss3.value_or(vec3{})});
+    signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerSs3, .b = 1, .pos = ss3.value_or(vec3{})});
+    signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerPoint, .b = 1, .pos = v.marker_point});
     // foreach_result_488110("RZone") -> +0x13c; nur mit Knoten table_add_entry_4f2a80(Knoten, 1, 0).
     if (const auto rz = host.node_position(kC1m6RZone)) {
         rzone_ = *rz;
@@ -134,8 +118,7 @@ void C1m6Script::create(ScriptHost& host) {
 
 // Destroy (Nachricht 2): Tongruppe 0x400 frei, Sequenzen frei, Zeitgeber löschen (Engine); hier nur der Ton 0x9e.
 void C1m6Script::destroy(ScriptHost& host) {
-    if (beacon_playing_) signal(host, kSignalC1m6Sound, c1m6_values().beacon_sound, 0);
-    beacon_playing_ = false;
+    stop_beacon(host);
 }
 
 void C1m6Script::tick(ScriptHost& host, double seconds) {
@@ -150,13 +133,11 @@ void C1m6Script::tick(ScriptHost& host, double seconds) {
 void C1m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
         case EventKind::ScriptSignal:
-            if (e.text.size() > kSignalNodePrefix.size() &&
-                e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0)
-                on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
+            if (const std::string_view note = c1_node_note(e.text); !note.empty()) on_node(host, e.unit, note);
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
-            if (u && u->side == Side::Human) on_terran_killed(host, e.unit);
+            if (u && u->side == game::units::Side::Human) on_terran_killed(host, e.unit);
             break;
         }
         case EventKind::DialogueFinished:
@@ -239,25 +220,25 @@ void C1m6Script::on_message(ScriptHost& host, int32_t msg, int32_t b, UnitId uni
 // (Probelauf Welle 9). Darum hier nur lebende Soldaten der Partei Human.
 void C1m6Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
     const Unit* u = host.units().find(unit);
-    if (!u || !u->alive() || u->side != Side::Human || u->kind != game::units::UnitKind::Soldier) return;
+    if (!u || !u->alive() || u->side != game::units::Side::Human || u->kind != game::units::UnitKind::Soldier) return;
     const auto is = [&](std::string_view n) { return files::iequals(note, n); };
     if (is("SS1")) {  // 0x5690b8
         bits_ |= kC1m6BitSs1;
     } else if (is("SS2")) {  // 0x56ddb8
         bits_ |= kC1m6BitSs2;
-        signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 0);
+        signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerPoint, .b = 0});
     } else if (is("SS9")) {  // 0x579f80
         bits_ |= kC1m6BitSs9;
-        signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 0);
+        signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerPoint, .b = 0});
     } else if (is("SS3")) {  // 0x56dd80
         const bool owen = unit == roles_[2] && roles_[2] != kNoUnit;
         if (!(bits_ & kC1m6BitSs3)) {
-            signal(host, kSignalC1m6Marker, kC1m6MarkerIcon, 0);
-            signal(host, kSignalC1m6Marker, kC1m6MarkerSs3, 0);
+            signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerIcon, .b = 0});
+            signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerSs3, .b = 0});
             ss3_unit_ = unit;
             bits_ |= kC1m6BitSs3;
             if ((bits_ & kC1m6BitSs4) && owen) bits_ |= kC1m6BitOwenAtSs3;
-            signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 0);
+            signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerPoint, .b = 0});
         } else if ((bits_ & kC1m6BitSs4) && owen) {
             bits_ |= kC1m6BitOwenAtSs3;
         }
@@ -278,9 +259,9 @@ void C1m6Script::on_terran_killed(ScriptHost& host, UnitId unit) {
 // 0x91f (L_4e2f14): gefangener Bug abgeholt (Klasse 0xba, entry_ba_message_50de30), nur Typ 0x10 und nur einmal.
 void C1m6Script::on_capture_collected(ScriptHost& host, int32_t type) {
     if (type != c1m6_values().capture_type || (bits_ & kC1m6BitCaptured)) return;
-    signal(host, kSignalC1m6Platoon, 0xb0);  // slot_default_b0_4b1680(Zug)
+    signal(host, kSignalC1m6Platoon, {.a = 0xb0});  // slot_default_b0_4b1680(Zug)
     bits_ |= kC1m6BitCaptured;
-    signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 0);  // list_delete_by_key_4f9c20(+0x130)
+    signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerPoint, .b = 0});  // list_delete_by_key_4f9c20(+0x130)
 }
 
 // 0xc13: Ende einer Sequenz.
@@ -317,7 +298,7 @@ void C1m6Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             if (e.text == dialogue_name(d.number)) number = d.number;
     }
     if (number == 1) host.camera_release();  // camera_control_end_4f1bc0
-    dialog_timer_ = 0.0f;
+    dialog_timer_ = 0.0;
     bits_ |= kC1m6BitDialogEnded;
 }
 
@@ -330,14 +311,14 @@ void C1m6Script::on_frame(ScriptHost& host, double seconds) {
             bits_ |= kC1m6BitTimer;
         }
     }
-    owen_timer_ = static_cast<float>(seconds + static_cast<double>(owen_timer_));
+    owen_timer_ = float32(owen_timer_ + seconds);
     update(host);
     if (bits_ & kC1m6BitDialogEnded) {
-        const double t = seconds + static_cast<double>(dialog_timer_);
-        dialog_timer_ = static_cast<float>(t);
-        if (t > static_cast<double>(c1m6_values().dialog_clear_seconds)) {
+        const double t = seconds + dialog_timer_;  // compared unrounded, stored as float
+        dialog_timer_ = float32(t);
+        if (t > c1m6_values().dialog_clear_seconds) {
             const uint32_t old = bits_;
-            dialog_timer_ = 0.0f;
+            dialog_timer_ = 0.0;
             bits_ &= ~static_cast<uint32_t>(kC1m6BitDialogBusy | kC1m6BitDialogEnded);
             if (old & kC1m6BitDialogQueued) {
                 bits_ &= ~static_cast<uint32_t>(kC1m6BitDialogQueued);
@@ -350,7 +331,21 @@ void C1m6Script::on_frame(ScriptHost& host, double seconds) {
 // Zustandsmaschine (0x4e35f0)
 
 void C1m6Script::update(ScriptHost& host) {
-    const C1m6Values& v = c1m6_values();
+    if (state_ <= 4)
+        update_opening(host);
+    else if (state_ == 5)
+        update_capture(host);
+    else if (state_ <= 8)
+        update_search(host);
+    else if (state_ <= 0xc)
+        update_beacon(host);
+    else if (state_ <= 0xf)
+        update_owen(host);
+    else
+        update_retrieval(host);
+}
+
+void C1m6Script::update_opening(ScriptHost& host) {
     switch (state_) {
         case 0:
             // ORIGINAL: Kein Weg setzt Zustand 0 (Create wechselt sofort nach 1).
@@ -378,30 +373,38 @@ void C1m6Script::update(ScriptHost& host) {
                 change_state(host, 5);
                 return;
             }
-            start_timer(v.timers.state4_ms);
+            start_timer(c1m6_values().timers.state4_ms);
             return;
-        case 5:
-            if (bits_ & kC1m6BitCaptured) {
-                signal(host, kSignalC1m6Marker, kC1m6MarkerSs3, 2);
-                say(host, 6);
-                change_state(host, 6);  // 0x936 an global_5b7ec8 davor: Bedeutung offen
-            }
-            if (bits_ & kC1m6BitSs2) {
-                bits_ |= kC1m6BitNoCapture;
-                change_state(host, 7);
-            }
-            if (bits_ & kC1m6BitSs3) {
-                sequence(host, kC1m6SeqS3, ss3_unit_);        // +0x38
-                signal(host, kSignalC1m6Sound, v.speech, 1);  // sound_stream_close_all_4f5230, Sprache 0x9f
-                change_state(host, 9);
-            }
-            if (bits_ & kC1m6BitSs4) {
-                if (beacon_playing_) signal(host, kSignalC1m6Sound, v.beacon_sound, 0);
-                beacon_playing_ = false;
-                sequence(host, kC1m6SeqS4, ss4_unit_);  // +0x3c
-                change_state(host, 0xc);
-            }
+        default:
             return;
+    }
+}
+
+void C1m6Script::update_capture(ScriptHost& host) {
+    const C1m6Values& v = c1m6_values();
+    if (bits_ & kC1m6BitCaptured) {
+        signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerSs3, .b = 2});
+        say(host, 6);
+        change_state(host, 6);  // 0x936 an global_5b7ec8 davor: Bedeutung offen
+    }
+    if (bits_ & kC1m6BitSs2) {
+        bits_ |= kC1m6BitNoCapture;
+        change_state(host, 7);
+    }
+    if (bits_ & kC1m6BitSs3) {
+        sequence(host, kC1m6SeqS3, ss3_unit_);                    // +0x38
+        signal(host, kSignalC1m6Sound, {.a = v.speech, .b = 1});  // sound_stream_close_all_4f5230, Sprache 0x9f
+        change_state(host, 9);
+    }
+    if (bits_ & kC1m6BitSs4) {
+        stop_beacon(host);
+        sequence(host, kC1m6SeqS4, ss4_unit_);  // +0x3c
+        change_state(host, 0xc);
+    }
+}
+
+void C1m6Script::update_search(ScriptHost& host) {
+    switch (state_) {
         case 6:
             if (bits_ & kC1m6BitSs2) {
                 bits_ |= kC1m6BitNoCapture;
@@ -421,6 +424,14 @@ void C1m6Script::update(ScriptHost& host) {
             sequence(host, kC1m6SeqS4, ss4_unit_);
             change_state(host, 0xc);
             return;
+        default:
+            return;
+    }
+}
+
+void C1m6Script::update_beacon(ScriptHost& host) {
+    const C1m6Values& v = c1m6_values();
+    switch (state_) {
         case 9:
             if (bits_ & kC1m6BitS3Done) change_state(host, 10);
             return;
@@ -435,8 +446,7 @@ void C1m6Script::update(ScriptHost& host) {
             return;
         case 0xb:
             if (bits_ & kC1m6BitSs4) {
-                if (beacon_playing_) signal(host, kSignalC1m6Sound, v.beacon_sound, 0);
-                beacon_playing_ = false;
+                stop_beacon(host);
                 sequence(host, kC1m6SeqS4, ss4_unit_);
                 change_state(host, 0xc);
             }
@@ -444,10 +454,18 @@ void C1m6Script::update(ScriptHost& host) {
         case 0xc:
             if (bits_ & kC1m6BitS4Done) change_state(host, 0xd);
             return;
+        default:
+            return;
+    }
+}
+
+void C1m6Script::update_owen(ScriptHost& host) {
+    const C1m6Values& v = c1m6_values();
+    switch (state_) {
         case 0xd:
             if (bits_ & kC1m6BitTimer) {
                 on_message(host, 0x93a, 0, kNoUnit);  // input_dispatch(self, 0x93a)
-                owen_timer_ = 0.0f;
+                owen_timer_ = 0.0;
                 change_state(host, 0xe);
                 return;
             }
@@ -456,13 +474,13 @@ void C1m6Script::update(ScriptHost& host) {
         case 0xe:
             if (bits_ & kC1m6BitOwenAtSs3) {
                 say(host, 3);
-                owen_timer_ = 0.0f;
+                owen_timer_ = 0.0;
                 change_state(host, 0xf);
                 bits_ &= ~static_cast<uint32_t>(kC1m6BitTimer);
                 return;
             }
             if (bits_ & kC1m6BitOwenDead) {
-                signal(host, kSignalC1m6Fortwalls, 1);
+                signal(host, kSignalC1m6Fortwalls, {.a = 1});
                 say(host, 3);
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
@@ -475,17 +493,25 @@ void C1m6Script::update(ScriptHost& host) {
                 if (host.units().find(roles_[2]))
                     host.events().push(game::EventKind::UnitControl, roles_[2], kNoUnit, kC1m6OwenMessage,
                                        kC1m6OwenMessageValue);
-                signal(host, kSignalC1m6Fortwalls, 1);
+                signal(host, kSignalC1m6Fortwalls, {.a = 1});
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
                 return;
             }
             if (bits_ & kC1m6BitOwenDead) {
-                signal(host, kSignalC1m6Fortwalls, 1);
+                signal(host, kSignalC1m6Fortwalls, {.a = 1});
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
             }
             return;
+        default:
+            return;
+    }
+}
+
+void C1m6Script::update_retrieval(ScriptHost& host) {
+    const C1m6Values& v = c1m6_values();
+    switch (state_) {
         case 0x10:
             if (bits_ & kC1m6BitTimer) {
                 say(host, 5);
@@ -512,8 +538,9 @@ void C1m6Script::update(ScriptHost& host) {
         case 0x12:
             if (strike_team_in_field(host) == 0) bits_ |= kC1m6BitRetrieved;  // check_units_set_flag2000_4e3db0
             if (bits_ & kC1m6BitRetrieved) {
-                if (!(bits_ & kC1m6BitOwenDead)) signal(host, kSignalC1m6Platoon, 0xac);  // slot_default_ac_4b1650
-                owen_timer_ = 0.0f;
+                if (!(bits_ & kC1m6BitOwenDead))
+                    signal(host, kSignalC1m6Platoon, {.a = 0xac});  // slot_default_ac_4b1650
+                owen_timer_ = 0.0;
                 sequence(host, kC1m6SeqRetOut, kNoUnit);  // +0x44
                 change_state(host, 0x13);
                 host.play_music(v.victory_music);  // sound_stream_close_then_play_8_4f2350
@@ -532,9 +559,15 @@ void C1m6Script::update(ScriptHost& host) {
     }
 }
 
+// Stops sound 0x9e if it plays (sample_stop_4f4c70 on +0x118).
+void C1m6Script::stop_beacon(ScriptHost& host) {
+    if (beacon_playing_) signal(host, kSignalC1m6Sound, {.a = c1m6_values().beacon_sound, .b = 0});
+    beacon_playing_ = false;
+}
+
 // c1m6_change_state_4e3580
 void C1m6Script::change_state(ScriptHost& host, int state) {
-    log_line(host, "C1M6 Changed State [%d]", state);  // 0x57a040
+    logf(host, "C1M6 Changed State [%d]", state);  // 0x57a040
     state_ = state;
     bits_ &= ~static_cast<uint32_t>(kC1m6BitTimer);
     const auto table = c1m6_state_table();
@@ -592,7 +625,7 @@ void C1m6Script::zone(ScriptHost& host, RetrievalAction action) {
 void C1m6Script::capture_failed(ScriptHost& host) {
     bits_ |= kC1m6BitNoCapture;
     say(host, 7);
-    signal(host, kSignalC1m6Marker, kC1m6MarkerSs3, 2);
+    signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerSs3, .b = 2});
     host.show_objective(c1m6_values().capture_failed_line);  // send_72b_4add70(locale_get_string(0x2b9))
     change_state(host, 8);
 }
@@ -609,7 +642,7 @@ void C1m6Script::bugholes(ScriptHost& host, int mode) {
     if (mode != 3) return;
     std::vector<UnitId> gone;
     host.units().for_each([&](const Unit& u) {
-        if (u.side != Side::Computer) return;
+        if (u.side != game::units::Side::Computer) return;
         if (u.type == static_cast<game::units::TypeId>(v.hopper_type) ||
             u.type == static_cast<game::units::TypeId>(v.capture_type))
             gone.push_back(u.id);  // 0x114 an UNIMAN
@@ -656,29 +689,15 @@ bool C1m6Script::capture_weapon_left(ScriptHost& host, UnitId dying) {
     return found;
 }
 
-void C1m6Script::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, float value, UnitId unit,
-                        vec3 pos) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.value = value;
-    e.unit = unit;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
 std::string C1m6Script::debug_state() const {
     char buf[640];
     std::snprintf(buf, sizeof buf,
                   "c1m6_zustand: %d\nc1m6_wert_08: %d\nc1m6_bits: 0x%08x\nc1m6_zeitgeber: %s %.2f\nc1m6_zeit: %.2f\n"
                   "c1m6_dialogzeit: %.2f\nc1m6_vorgemerkt: %d\nc1m6_rollen: %u %u %u\nc1m6_ss3: %u\nc1m6_ss4: %u\n"
                   "c1m6_gelandet: %d\nc1m6_zone: %s %d %.0f\nc1m6_an_bord: %zu",
-                  state_, state_value_, bits_, timer_active_ ? "läuft" : "aus", timer_left_,
-                  static_cast<double>(owen_timer_), static_cast<double>(dialog_timer_), queued_, roles_[0], roles_[1],
-                  roles_[2], ss3_unit_, ss4_unit_, landed_ ? 1 : 0, rzone_found_ ? "RZone" : "-", zone_state_,
-                  static_cast<double>(zone_count_), retrieved_.size());
+                  state_, state_value_, bits_, timer_active_ ? "läuft" : "aus", timer_left_, owen_timer_, dialog_timer_,
+                  queued_, roles_[0], roles_[1], roles_[2], ss3_unit_, ss4_unit_, landed_ ? 1 : 0,
+                  rzone_found_ ? "RZone" : "-", zone_state_, static_cast<double>(zone_count_), retrieved_.size());
     return buf;
 }
 

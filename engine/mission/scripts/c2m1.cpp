@@ -21,13 +21,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
 using game::units::UnitAnim;
-using game::units::UnitId;
-using game::units::UnitKind;
 
 constexpr float kHalfPi = 1.5707963f;
 constexpr uint32_t kBishopOutOfTeam = game::units::UnitNoSelect | game::units::UnitScripted;
@@ -41,6 +35,13 @@ constexpr std::array<std::array<std::string_view, 3>, 3> kDoorNodes = {{
 }};
 constexpr std::array<std::string_view, 3> kDoorPoints = {"DoorPoint1", "DoorPoint2", "DoorPoint3"};  // c2m1_init.sse
 constexpr std::array<std::string_view, 2> kBridgeNodes = {"B1", "B2"};  // 0x574734, 0x574730
+
+// Carries a living member of the strike team a flame thrower (0x9e..0x9f)?
+bool flame_in_team(ScriptHost& host) {
+    const C2m1Values& v = c2m1_values();
+    return c2m_team_has_weapon(host, static_cast<game::units::TypeId>(v.flame_first),
+                               static_cast<game::units::TypeId>(v.flame_last));
+}
 
 }  // namespace
 
@@ -74,7 +75,7 @@ void C2m1Script::on_create(ScriptHost& host) {
     start(host, kC2m1SeqDropShip, bishop_);
     for (int id = 1; id <= 4; ++id) one_hole(host, id, {kBugholeDeactivate});
     for (const auto& names : kDoorNodes)
-        for (const std::string_view n : names) block_node(host, n, true);
+        for (const std::string_view n : names) set_node_links(host, n, Links::Blocked);
 }
 
 void C2m1Script::on_destroy(ScriptHost& host) {
@@ -86,7 +87,7 @@ void C2m1Script::on_landed(ScriptHost& host) {
     host.log("Dropship landed!");     // 0x570cc4 (0x915)
     host.log("Disembark finished!");  // 0x57461c (0xc1c)
     move(host, bishop_, c2m1_values().bishop_disembark);
-    join_in_ = c2m1_values().disembark_seconds;
+    join_in_ = static_cast<float>(c2m1_values().disembark_seconds);
 }
 
 // Nachricht 6: Bishop hält, Flags |= 0x10600000 (Strike-Team), Salut, Dialog 0, Zieltext 0x2d3, Symbole SS2 und SS3.
@@ -96,97 +97,119 @@ void C2m1Script::join_bishop(ScriptHost& host) {
         u->flags &= ~kBishopOutOfTeam;
         u->flags |= game::units::UnitStrikeTeam;
     }
-    signal(host, kSignalC2m1Unit, {0, 0x27e, bishop_});
+    signal(host, kSignalC2m1Unit, {.b = 0x27e, .unit = bishop_});
     play(host, 0);
     objective(host, c2m1_values().objective_start);
     vec3 ss2 = node(host, "SS2");
     ss2.z += 1.5f;
-    icon(host, 0, true, ss2);
-    icon(host, 2, true, node(host, "SS3"));
+    icon(host, 0, Icon::Show, ss2);
+    icon(host, 2, Icon::Show, node(host, "SS3"));
 }
 
 // Knoten (0x913)
 
 void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;  // +0x18 & 0x10000
-    const C2m1Values& v = c2m1_values();
     const bool bishop = unit.id == bishop_;
-    const auto late_wave = [&]() {
-        if (state_ != 5 || late_wave_) return;
-        late_wave_ = true;
-        wave_ = 7;
-    };
     if (is(note, "SS11") || is(note, "SS12") || is(note, "SS13")) {
-        if (first_gate_) {
-            if (is(note, "SS11")) late_wave();  // nur SS11 hat den späten Zweig
-            return;
-        }
-        first_gate_ = true;
-        second_wave(host, is(note, "SS11") ? 0 : (is(note, "SS12") ? 1 : 2));
-        host.log("2nd Wave Bugs!");  // 0x5746d4
-        if (state_ != 0) return;
-        state_ = 1;
-        objective(host, c2m_team_has_weapon(host, static_cast<game::units::TypeId>(v.flame_first),
-                                            static_cast<game::units::TypeId>(v.flame_last))
-                            ? v.objective_doors
-                            : v.objective_noflame);
+        node_gate(host, note);
     } else if (is(note, "SS2")) {
-        if ((state_ != 0 && state_ != 1 && state_ != 2) || ss2_) {
-            late_wave();
-            return;
-        }
-        ss2_ = true;
-        play(host, 1);
-        icon(host, 0, false);
-        if (state_ != 2) state_ = 1;
-        if (c2m_team_has_weapon(host, static_cast<game::units::TypeId>(v.flame_first),
-                                static_cast<game::units::TypeId>(v.flame_last))) {
-            objective(host, v.objective_mounds);
-            icon(host, 1, true, {284.0f, 864.0f, 25.7f});
-        } else {
-            objective(host, v.objective_noflame);
-        }
+        node_ss2(host);
     } else if (is(note, "SS3")) {
-        if (bishop && !bishop_out_ && state_ == 2) {
-            bishop_out_ = true;
-            icon(host, 0, false);
-            icon(host, 1, false);
-            icon(host, 2, false);
-            // Flags &= 0xef1fffff: Bishop gehört nicht mehr zum Trupp des Spielers, bis er zurückkommt.
-            if (Unit* u = host.units().find(bishop_)) {
-                u->flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam | game::units::UnitSelected);
-                u->flags |= kBishopOutOfTeam;
-            }
-            halt(host, bishop_);
-            // 0x4cc63a: Steuerblock 0x20 mit 4 an den Beweger, die Kanten durch das Haupttor haben Klasse 4.
-            cost_class(host, bishop_, 4);
-            door_command(host, 0, true);
-            for (int i = 0; i < 3; ++i) {
-                const C2Door::State s = doors_[static_cast<size_t>(i + 1)].state;
-                if (s != C2Door::State::Open && s != C2Door::State::Destroyed) set_wall(host, i, true);
-            }
-        } else if (bishop && state_ == 4 && !bishop_back_) {
-            bishop_back_ = true;
-            door_command(host, 0, false);
-            if (Unit* u = host.units().find(bishop_)) {  // Flags |= 0x10e00000
-                u->flags &= ~kBishopOutOfTeam;
-                u->flags |= game::units::UnitStrikeTeam;
-            }
-            halt(host, bishop_);
-            cost_class(host, bishop_, 1);  // 0x4cc88d
-        }
+        node_ss3(host, bishop);
     } else if (is(note, "BASE")) {
         if (!bishop || base_) return;
-        door_command(host, 0, false);
+        door_command(host, 0, DoorMove::Close);
         base_ = true;
     } else if (is(note, "STB1") || is(note, "STB2")) {
-        const bool one = is(note, "STB1");
-        bool& done = one ? stb1_ : stb2_;
-        if (done || state_ != 5) return;
-        done = true;
-        signal(host, kSignalC2m1Unit, {0, 0x31b, tankers_[one ? 1 : 0]});
-        bugs_move(host, "SS3", 300.0f);  // grid_visit_radius300_4cfe60 (0x32c)
+        node_stb(host, note);
     }
+}
+
+// The late branch of SS11 and SS2 in state 5 (wave 7).
+void C2m1Script::late_wave() {
+    if (state_ != 5 || late_wave_) return;
+    late_wave_ = true;
+    wave_ = 7;
+}
+
+void C2m1Script::node_gate(ScriptHost& host, std::string_view note) {
+    const C2m1Values& v = c2m1_values();
+    if (first_gate_) {
+        if (is(note, "SS11")) late_wave();  // nur SS11 hat den späten Zweig
+        return;
+    }
+    first_gate_ = true;
+    second_wave(host, is(note, "SS11") ? 0 : (is(note, "SS12") ? 1 : 2));
+    host.log("2nd Wave Bugs!");  // 0x5746d4
+    if (state_ != 0) return;
+    state_ = 1;
+    objective(host, flame_in_team(host) ? v.objective_doors : v.objective_noflame);
+}
+
+void C2m1Script::node_ss2(ScriptHost& host) {
+    const C2m1Values& v = c2m1_values();
+    if ((state_ != 0 && state_ != 1 && state_ != 2) || ss2_) {
+        late_wave();
+        return;
+    }
+    ss2_ = true;
+    play(host, 1);
+    icon(host, 0, Icon::Hide);
+    if (state_ != 2) state_ = 1;
+    if (flame_in_team(host)) {
+        objective(host, v.objective_mounds);
+        icon(host, 1, Icon::Show, {284.0f, 864.0f, 25.7f});
+    } else {
+        objective(host, v.objective_noflame);
+    }
+}
+
+void C2m1Script::node_ss3(ScriptHost& host, bool bishop) {
+    if (bishop && !bishop_out_ && state_ == 2)
+        bishop_leaves(host);
+    else if (bishop && state_ == 4 && !bishop_back_)
+        bishop_returns(host);
+}
+
+void C2m1Script::bishop_leaves(ScriptHost& host) {
+    bishop_out_ = true;
+    icon(host, 0, Icon::Hide);
+    icon(host, 1, Icon::Hide);
+    icon(host, 2, Icon::Hide);
+    // Flags &= 0xef1fffff: Bishop gehört nicht mehr zum Trupp des Spielers, bis er zurückkommt.
+    if (Unit* u = host.units().find(bishop_)) {
+        u->flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam | game::units::UnitSelected);
+        u->flags |= kBishopOutOfTeam;
+    }
+    halt(host, bishop_);
+    // 0x4cc63a: Steuerblock 0x20 mit 4 an den Beweger, die Kanten durch das Haupttor haben Klasse 4.
+    cost_class(host, bishop_, 4);
+    door_command(host, 0, DoorMove::Open);
+    for (int i = 0; i < 3; ++i) {
+        const C2Door::State s = doors_[static_cast<size_t>(i + 1)].state;
+        if (s != C2Door::State::Open && s != C2Door::State::Destroyed) set_wall(host, i, C2m1Wall::Targetable);
+    }
+}
+
+void C2m1Script::bishop_returns(ScriptHost& host) {
+    bishop_back_ = true;
+    door_command(host, 0, DoorMove::Close);
+    if (Unit* u = host.units().find(bishop_)) {  // Flags |= 0x10e00000
+        u->flags &= ~kBishopOutOfTeam;
+        u->flags |= game::units::UnitStrikeTeam;
+    }
+    halt(host, bishop_);
+    cost_class(host, bishop_, 1);  // 0x4cc88d
+}
+
+void C2m1Script::node_stb(ScriptHost& host, std::string_view note) {
+    const bool one = is(note, "STB1");
+    bool& done = one ? stb1_ : stb2_;
+    if (done || state_ != 5) return;
+    done = true;
+    signal(host, kSignalC2m1Unit, {.b = 0x31b, .unit = tankers_[one ? 1 : 0]});
+    bugs_move(host, "SS3", 300.0f);  // grid_visit_radius300_4cfe60 (0x32c)
 }
 
 // Höchste Kostenklasse der Wegsuche für eine Einheit (UnitControl wie c1m7).
@@ -208,16 +231,17 @@ Unit* C2m1Script::door_unit(ScriptHost& host, int i) {
 
 // Marke und Einheit zu einem Tor: Das Tor der Klasse 0xc1 bewegt sich selbst (Spur 0x23b bzw. 0x23c), hier fährt die
 // Animation der Einheit mit (Special offen, Idle zu).
-void C2m1Script::door_command(ScriptHost& host, int i, bool open) {
-    if (!doors_[static_cast<size_t>(i)].command(open, kC2DoorSeconds)) return;
+void C2m1Script::door_command(ScriptHost& host, int i, DoorMove direction) {
+    if (!doors_[static_cast<size_t>(i)].command(direction, kC2DoorSeconds)) return;
+    const bool open = direction == DoorMove::Open;
     if (Unit* u = door_unit(host, i)) u->set_anim(open ? UnitAnim::Special : UnitAnim::Idle, host.events().tick());
     const vec3 pos = i == 0 ? c2m1_values().main_door : c2m1_values().doors[static_cast<size_t>(i - 1)];
-    signal(host, kSignalC2m1Door, {i, open ? 0x23b : 0x23c, kNoUnit, pos});
+    signal(host, kSignalC2m1Door, {.a = i, .b = open ? 0x23b : 0x23c, .pos = pos});
     if (open) return;  // Schließen sperrt sofort (0x46f3c0, 0x922), Öffnen erst am Ende der Animation
     if (i == 0)
         block_main_link(host, !open);
     else
-        for (const std::string_view n : kDoorNodes[static_cast<size_t>(i - 1)]) block_node(host, n, true);
+        for (const std::string_view n : kDoorNodes[static_cast<size_t>(i - 1)]) set_node_links(host, n, Links::Blocked);
 }
 
 // SSC2M1INIT (0x509190) gibt dem Haupttor per 0x23d die Kante zwischen den Knoten "SS3" und "D"
@@ -240,19 +264,19 @@ void C2m1Script::door_done(ScriptHost& host, int i, bool open) {
         if (open && state_ == 4) move(host, bishop_, node(host, "SS3"));
         if (!open && state_ == 2) {
             state_ = 3;
-            timer_ = 0.0f;
+            timer_ = 0.0;
         }
         if (open && state_ == 2) move(host, bishop_, c2m1_values().bishop_inside);
         return;
     }
     if (!open) {
-        set_wall(host, i - 1, true);
+        set_wall(host, i - 1, C2m1Wall::Targetable);
         return;
     }
     enter_ss3_state(host);
     variant_ = i - 1;
-    for (const std::string_view n : kDoorNodes[static_cast<size_t>(i - 1)]) block_node(host, n, false);
-    set_wall(host, i - 1, false);
+    for (const std::string_view n : kDoorNodes[static_cast<size_t>(i - 1)]) set_node_links(host, n, Links::Open);
+    set_wall(host, i - 1, C2m1Wall::Hidden);
 }
 
 // 0x23e: Tor zerstört.
@@ -266,28 +290,28 @@ void C2m1Script::door_destroyed(ScriptHost& host, int i) {
         u->flags |= game::units::UnitHidden;
     }
     const vec3 pos = c2m1_values().doors[static_cast<size_t>(i - 1)];
-    signal(host, kSignalC2m1Door, {i, 0x23e, kNoUnit, pos});
+    signal(host, kSignalC2m1Door, {.a = i, .b = 0x23e, .pos = pos});
     host.play_effect(c2m1_values().door_effect, pos);
     bugs_move(host, "SS3");
     enter_ss3_state(host);
     const auto& names = kDoorNodes[static_cast<size_t>(i - 1)];
-    block_node(host, names[0], false);
-    block_node(host, names[1], true);
-    block_node(host, names[2], true);
-    set_wall(host, i - 1, false);
+    set_node_links(host, names[0], Links::Open);
+    set_node_links(host, names[1], Links::Blocked);
+    set_node_links(host, names[2], Links::Blocked);
+    set_wall(host, i - 1, C2m1Wall::Hidden);
 }
 
 void C2m1Script::enter_ss3_state(ScriptHost& host) {
     if (state_ != 1) return;
     state_ = 2;
     objective(host, c2m1_values().objective_ss3);
-    icon(host, 2, true, node(host, "SS3"));
+    icon(host, 2, Icon::Show, node(host, "SS3"));
 }
 
-void C2m1Script::set_wall(ScriptHost& host, int i, bool target) {
+void C2m1Script::set_wall(ScriptHost& host, int i, C2m1Wall wall) {
     Unit* u = host.units().find(walls_[static_cast<size_t>(i)]);
     if (!u || !u->alive()) return;
-    if (target)
+    if (wall == C2m1Wall::Targetable)
         u->flags &= ~kWallOff;
     else
         u->flags |= kWallOff;
@@ -335,16 +359,16 @@ void C2m1Script::mound_destroyed(ScriptHost& host, int index, vec3 pos) {
         else if (state_ == 2)
             objective(host, v.objective_ss3);
     }
-    icon(host, 1, false);
+    icon(host, 1, Icon::Hide);
     C2Door& d = doors_[static_cast<size_t>(index + 1)];
     if (d.state != C2Door::State::Destroyed) {
         d.usable = true;
         if (Unit* u = door_unit(host, index + 1)) u->flags |= game::units::UnitUsable;  // 0x24f liefert Modus 4
-        signal(host, kSignalC2m1Door, {index + 1, 0x241, kNoUnit, v.doors[static_cast<size_t>(index)]});
+        signal(host, kSignalC2m1Door, {.a = index + 1, .b = 0x241, .pos = v.doors[static_cast<size_t>(index)]});
     }
     host.units().for_each([&](const Unit& u) {
         if (u.alive() && u.type == static_cast<game::units::TypeId>(v.twin_type) && distance(u.position, pos) <= 15.0f)
-            signal(host, kSignalC2m1Turret, {0, 0x1c1e, u.id});
+            signal(host, kSignalC2m1Turret, {.b = 0x1c1e, .unit = u.id});
     });
 }
 
@@ -358,7 +382,7 @@ void C2m1Script::second_wave(ScriptHost& host, int variant) {
     variant_ = variant;
     wave_pending_ = true;
     wave_ = 5;
-    timer_ = 0.0f;
+    timer_ = 0.0;
     bugs_move(host, variant_node());
     one_hole(host, 1, {kBugholeActivate});
     one_hole(host, 2, {kBugholeActivate});
@@ -367,7 +391,7 @@ void C2m1Script::second_wave(ScriptHost& host, int variant) {
 void C2m1Script::third_wave(ScriptHost& host) {
     wave_pending_ = true;
     wave_ = 6;
-    timer_ = 0.0f;
+    timer_ = 0.0;
     for (int id = 1; id <= 4; ++id) {
         one_hole(host, id, {kBugholeActivate});
         one_hole(host, id, {kBugholeCount, 20.0f});
@@ -384,7 +408,7 @@ void C2m1Script::third_wave(ScriptHost& host) {
 void C2m1Script::fourth_wave(ScriptHost& host) {
     const C2m1Values& v = c2m1_values();
     wave_pending_ = true;
-    timer_ = 0.0f;
+    timer_ = 0.0;
     for (size_t i = 0; i < tankers_.size(); ++i) {
         SpawnRequest req;
         req.type = static_cast<game::units::TypeId>(v.tanker_type);
@@ -392,7 +416,7 @@ void C2m1Script::fourth_wave(ScriptHost& host) {
         req.position = v.tankers[i];
         req.yaw = v.tanker_yaw[i];
         tankers_[i] = host.spawn(req);
-        signal(host, kSignalC2m1Unit, {4, 0x319, tankers_[i]});
+        signal(host, kSignalC2m1Unit, {.a = 4, .b = 0x319, .unit = tankers_[i]});
     }
     for (int id = 1; id <= 2; ++id) {
         one_hole(host, id, {kBugholeActivate});
@@ -415,7 +439,7 @@ void C2m1Script::retrieval_open(ScriptHost& host) {
     zone(host, RetrievalAction::Activate, "RZone");
     countdown_start(host, v.retrieval_countdown, kSignalC2m1Countdown);
     host.play_effect(v.nuke_effect, v.nuke_centre);  // Ton 0x31e an der Basis (Instanz c2m2Base)
-    nuke_left_ = v.nuke_seconds;
+    nuke_left_ = static_cast<float>(v.nuke_seconds);
     fourth_wave(host);
     host.log("4TH WAVE BUGS!");  // 0x5746ec
 }
@@ -427,7 +451,7 @@ void C2m1Script::on_countdown(ScriptHost& host) {
         nuke_ = true;
     } else if (state_ == 4) {
         play(host, 3);
-        timer_ = 0.0f;
+        timer_ = 0.0;
         door_again_ = false;
     }
 }
@@ -448,7 +472,7 @@ void C2m1Script::on_sequence_end(ScriptHost& host, int id) {
     if (id == kC2m1SeqRetIn) zone(host, RetrievalAction::Unlock, "RZone");
     if (id == kC2m1SeqDropShip) {
         wave_ = 2;
-        timer_ = 0.0f;
+        timer_ = 0.0;
     }
 }
 
@@ -473,25 +497,37 @@ void C2m1Script::use_door(ScriptHost& host, int i) {
     if (i < 1 || i > 3) return;
     const C2Door& d = doors_[static_cast<size_t>(i)];
     if (!d.usable || d.state == C2Door::State::Destroyed) return;
-    door_command(host, i, d.state == C2Door::State::Closed || d.state == C2Door::State::Closing);
+    door_command(
+        host, i,
+        d.state == C2Door::State::Closed || d.state == C2Door::State::Closing ? DoorMove::Open : DoorMove::Close);
 }
 
 // Je Bild (Nachricht 8)
 
 void C2m1Script::on_frame(ScriptHost& host, double seconds) {
-    const C2m1Values& v = c2m1_values();
     const float dt = static_cast<float>(seconds);
-    timer_ += dt;
+    frame_timers(host, dt);
+    frame_state(host, dt);
+    frame_nuke(host, dt);
+    frame_waves(host);
+}
+
+void C2m1Script::frame_timers(ScriptHost& host, float dt) {
+    timer_ = float32(timer_ + dt);
     if (join_in_ >= 0.0f) {
         join_in_ -= dt;
         if (join_in_ < 0.0f) join_bishop(host);
     }
     for (int i = 0; i < 4; ++i)
         if (const auto done = doors_[static_cast<size_t>(i)].step(dt)) door_done(host, i, *done);
+}
+
+void C2m1Script::frame_state(ScriptHost& host, float dt) {
+    const C2m1Values& v = c2m1_values();
     if (state_ == 3) {
         if (timer_ > v.defend_after && !defend_started_) {
             defend_started_ = true;
-            timer_ = 0.0f;
+            timer_ = 0.0;
             state_ = 4;
             door_again_ = true;  // erst der Ablauf der Uhr gibt die 30 s frei
             objective(host, v.objective_defend);
@@ -502,25 +538,11 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
     } else if (state_ == 4) {
         if (timer_ > v.door_again && !door_again_) {
             door_again_ = true;
-            door_command(host, 0, true);
+            door_command(host, 0, DoorMove::Open);
         }
         if (main_closed_) retrieval_open(host);
     } else if (state_ == 5) {
-        // Tanker schmelzen die Brücken: B1 hängt an Tanker 2, B2 an Tanker 1.
-        for (size_t b = 0; b < 2; ++b) {
-            const Unit* t = host.units().find(tankers_[1 - b]);
-            if (t && t->alive()) bridge_time_[b] += dt;
-            if (bridge_time_[b] > v.bridge_block[b] && !bridge_blocked_[b]) {
-                bridge_blocked_[b] = true;
-                block_node(host, kBridgeNodes[b], true);
-            }
-            if (bridge_time_[b] > v.bridge_melt[b] && !bridge_melted_[b]) {
-                bridge_melted_[b] = true;
-                signal(host, kSignalC2m1Bridge, {static_cast<int32_t>(b) + 1});
-                signal(host, kSignalC2m1Unit, {0, 0x31b, tankers_[1 - b]});
-                host.play_effect(v.bridge_effect[b], v.bridge_sound[b]);
-            }
-        }
+        frame_bridges(host, dt);
         if (team_in_field(host) == 0 && !sequence_running(kC2m1SeqRetOut) && !finished()) {
             start(host, kC2m1SeqRetOut);
             state_ = 6;
@@ -528,15 +550,40 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
             host.play_music(v.victory_music);
         }
     }
-    if (nuke_) {
-        nuke_left_ -= dt;
-        constexpr std::array<float, 5> kSteps = {15.0f, 13.0f, 11.0f, 9.0f, 7.0f};
-        while (nuke_step_ < 5 && nuke_left_ < kSteps[static_cast<size_t>(nuke_step_)]) {
-            signal(host, kSignalC2m1Nuke, {nuke_step_, 0, kNoUnit, v.nuke_centre, 150.0f});
-            ++nuke_step_;
+}
+
+// Tanker schmelzen die Brücken: B1 hängt an Tanker 2, B2 an Tanker 1.
+void C2m1Script::frame_bridges(ScriptHost& host, float dt) {
+    const C2m1Values& v = c2m1_values();
+    for (size_t b = 0; b < 2; ++b) {
+        const Unit* t = host.units().find(tankers_[1 - b]);
+        if (t && t->alive()) bridge_time_[b] += dt;
+        if (bridge_time_[b] > v.bridge_block[b] && !bridge_blocked_[b]) {
+            bridge_blocked_[b] = true;
+            set_node_links(host, kBridgeNodes[b], Links::Blocked);
+        }
+        if (bridge_time_[b] > v.bridge_melt[b] && !bridge_melted_[b]) {
+            bridge_melted_[b] = true;
+            signal(host, kSignalC2m1Bridge, {.a = static_cast<int32_t>(b) + 1});
+            signal(host, kSignalC2m1Unit, {.b = 0x31b, .unit = tankers_[1 - b]});
+            host.play_effect(v.bridge_effect[b], v.bridge_sound[b]);
         }
     }
-    // Wellensteuerung +0x24
+}
+
+void C2m1Script::frame_nuke(ScriptHost& host, float dt) {
+    if (!nuke_) return;
+    nuke_left_ -= dt;
+    constexpr std::array<float, 5> kSteps = {15.0f, 13.0f, 11.0f, 9.0f, 7.0f};
+    while (nuke_step_ < 5 && nuke_left_ < kSteps[static_cast<size_t>(nuke_step_)]) {
+        signal(host, kSignalC2m1Nuke, {.a = nuke_step_, .pos = c2m1_values().nuke_centre, .value = 150.0f});
+        ++nuke_step_;
+    }
+}
+
+// Wellensteuerung +0x24
+void C2m1Script::frame_waves(ScriptHost& host) {
+    const C2m1Values& v = c2m1_values();
     if (wave_ == 2 && timer_ > 25.0f) {
         wave_ = 3;
     } else if (wave_ == 5 && wave_pending_ && timer_ > v.wave2_seconds) {
@@ -570,11 +617,11 @@ void C2m1Script::one_hole(ScriptHost& host, int id, const HoleMessage& message) 
 }
 
 void C2m1Script::bugs_move(ScriptHost& host, std::string_view note, float radius) {
-    signal(host, kSignalC2m1BugsMove, {static_cast<int32_t>(radius), 0, kNoUnit, node(host, note)});
+    signal(host, kSignalC2m1BugsMove, {.a = static_cast<int32_t>(radius), .pos = node(host, note)});
 }
 
-void C2m1Script::icon(ScriptHost& host, int slot, bool on, vec3 pos) {
-    signal(host, kSignalC2m1Icon, {slot, on ? 1 : 0, kNoUnit, pos});
+void C2m1Script::icon(ScriptHost& host, int slot, Icon shown, vec3 pos) {
+    signal(host, kSignalC2m1Icon, {.a = slot, .b = shown == Icon::Show ? 1 : 0, .pos = pos});
 }
 
 std::string C2m1Script::state_lines() const {
@@ -582,10 +629,9 @@ std::string C2m1Script::state_lines() const {
     std::snprintf(buf, sizeof buf,
                   "c2m1_zustand: %d\nc2m1_welle: %d\nc2m1_zeit: %.1f\nc2m1_hügel: %d\n"
                   "c2m1_tore: %d %d %d %d (bedienbar %d %d %d)\nc2m1_bishop: %u\nc2m1_sprengung: %d\n",
-                  state_, wave_, static_cast<double>(timer_), mounds_, static_cast<int>(doors_[0].state),
-                  static_cast<int>(doors_[1].state), static_cast<int>(doors_[2].state),
-                  static_cast<int>(doors_[3].state), doors_[1].usable ? 1 : 0, doors_[2].usable ? 1 : 0,
-                  doors_[3].usable ? 1 : 0, bishop_, nuke_ ? 1 : 0);
+                  state_, wave_, timer_, mounds_, static_cast<int>(doors_[0].state), static_cast<int>(doors_[1].state),
+                  static_cast<int>(doors_[2].state), static_cast<int>(doors_[3].state), doors_[1].usable ? 1 : 0,
+                  doors_[2].usable ? 1 : 0, doors_[3].usable ? 1 : 0, bishop_, nuke_ ? 1 : 0);
     return buf;
 }
 

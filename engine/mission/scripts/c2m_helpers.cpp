@@ -1,15 +1,17 @@
 // Was nur Skripte von Kapitel 2 brauchen, siehe c2m_helpers.h.
 #include "mission/scripts/c2m_helpers.h"
 
+#include "mission/scripts/script_support.h"
+
 #include <algorithm>
 
 namespace restta::mission::scripts {
 
 using game::units::TypeId;
-using game::units::Unit;
 
-bool C2Door::command(bool open, double seconds) {
+bool C2Door::command(DoorMove move, double seconds) {
     if (state == State::Destroyed) return false;
+    const bool open = move == DoorMove::Open;
     const bool opening = state == State::Open || state == State::Opening;
     if (opening == open) return false;
     state = open ? State::Opening : State::Closing;
