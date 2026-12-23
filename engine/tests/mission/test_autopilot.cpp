@@ -530,7 +530,7 @@ TEST("mission: autopilot snipe only for a selected MISt") {
     CHECK(w.call("order snipe"));
     CHECK(w.said("einheiten: 0"));
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
-    for (const int mist : {124, 125}) {
+    for (const units::TypeId mist : {units::TypeId{124}, units::TypeId{125}}) {
         w.unit(2).type = mist;
         CHECK(w.call("order snipe"));
         CHECK(w.said("einheiten: 1"));
