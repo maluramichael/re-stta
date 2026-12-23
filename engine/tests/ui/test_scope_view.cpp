@@ -4,6 +4,7 @@
 #include "ui/canvas.h"
 #include "ui/ingame/hud.h"
 #include "ui/ingame/scope_view.h"
+#include "ui/text.h"
 
 #include <algorithm>
 #include <string>
@@ -19,19 +20,6 @@ namespace {
 constexpr float kWidth = 640.0f, kHeight = 480.0f;
 constexpr ScopeTextures kTextures{1, 2, 3};
 
-class Lines final : public TextRenderer {
-public:
-    mutable std::vector<std::string> drawn;
-    int width(FontId, std::string_view text) const override { return static_cast<int>(text.size()); }
-    int line_height(FontId) const override { return 10; }
-    std::vector<std::string_view> wrap(FontId, std::string_view text, float) const override { return {text}; }
-    float draw(Canvas&, std::string_view text, float, float, const TextStyle&) const override {
-        drawn.emplace_back(text);
-        return 0.0f;
-    }
-    float draw_block(Canvas&, std::string_view, const RectF&, const TextStyle&) const override { return 0.0f; }
-};
-
 std::vector<DrawCall> with_texture(const RecordingCanvas& canvas, TextureId id) {
     std::vector<DrawCall> out;
     for (const DrawCall& c : canvas.quads())
@@ -39,7 +27,8 @@ std::vector<DrawCall> with_texture(const RecordingCanvas& canvas, TextureId id) 
     return out;
 }
 
-RecordingCanvas drawn(const Scope& scope, int rounds, Lines& text) {
+RecordingCanvas drawn(const Scope& scope, int rounds) {
+    const FontSet text;  // no fonts loaded: draws nothing
     RecordingCanvas canvas;
     draw_scope(canvas, text, kTextures, {scope, {rounds, 12}, 0.0, kWidth, kHeight});
     return canvas;
@@ -47,12 +36,11 @@ RecordingCanvas drawn(const Scope& scope, int rounds, Lines& text) {
 
 }  // namespace
 
-TEST("ui: sniper scope covers the screen with the mirrored frame, crosshair red or green, one cartridge per round") {
+TEST("ui: sniper scope covers the screen with the mirrored frame, red crosshair, numbers, one cartridge per round") {
     Scope scope;
     scope.target = 42;
     scope.aim = {1.5f, 2.5f, 3.5f};
-    Lines text;
-    const RecordingCanvas idle = drawn(scope, 5, text);
+    const RecordingCanvas idle = drawn(scope, 5);
     const auto frame = with_texture(idle, kTextures.frame);
     REQUIRE(frame.size() == 4);
     CHECK_NEAR(frame.front().dst.x0, 0.0f, 1e-4f);
@@ -64,13 +52,18 @@ TEST("ui: sniper scope covers the screen with the mirrored frame, crosshair red 
     CHECK_NEAR(sight.front().dst.x0, 260.0f, 1e-3f);
     CHECK_NEAR(sight.front().dst.y1, 290.0f, 1e-3f);
     CHECK_EQ(with_texture(idle, kTextures.rounds).size(), size_t{5});
-    REQUIRE(text.drawn.size() == 5);
-    CHECK_EQ(text.drawn[0], std::string("3.5000"));
-    CHECK_EQ(text.drawn[2], std::string("00000042"));
-    const size_t without_box = idle.quads().size();
+    const std::vector<std::string> numbers = scope_numbers(scope);
+    REQUIRE(numbers.size() == 5);
+    CHECK_EQ(numbers[0], std::string("3.5000"));
+    CHECK_EQ(numbers[2], std::string("00000042"));
+}
+
+TEST("ui: sniper scope with a target: green crosshair and the box of four lines") {
+    Scope scope;
+    const size_t without_box = drawn(scope, 5).quads().size();
     scope.crosshair = game::SniperSystem::Crosshair::Enemy;
     scope.box = vec2{0.25f, 0.1f};
-    const RecordingCanvas enemy = drawn(scope, 5, text);
+    const RecordingCanvas enemy = drawn(scope, 5);
     CHECK_EQ(with_texture(enemy, kTextures.sight).front().colour, 0xff00ff00u);
     CHECK_EQ(enemy.quads().size(), without_box + 4);
 }

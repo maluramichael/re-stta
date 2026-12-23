@@ -13,7 +13,7 @@ constexpr int kLayerLines = 285;  // ticks and box vanish behind the black frame
 constexpr int kLayerFrame = 290;
 constexpr int kLayerPicture = 295;
 
-constexpr Argb kWhite = 0xffffffff;
+constexpr Argb kRoundColour = render::argb(255, 255, 255, 255);
 constexpr Argb kBlack = 0xff000000;
 constexpr Argb kSightIdle = 0xffff0000;
 constexpr Argb kSightEnemy = 0xff00ff00;
@@ -101,7 +101,7 @@ struct Painter {
             canvas.quad(texture,
                         {x - kRoundHalfWidth * w, kRoundY * h - kRoundHalfHeight * h, x + kRoundHalfWidth * w,
                          kRoundY * h + kRoundHalfHeight * h},
-                        kRoundUv, kWhite);
+                        kRoundUv, kRoundColour);
         }
     }
 

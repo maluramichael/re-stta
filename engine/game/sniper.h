@@ -54,8 +54,8 @@ inline constexpr float kScopeWheelStep = 0.2f;               // 20 * 0.01
 inline constexpr float kScopeKeyStep = 0.1f;                 // per frame, here per tick
 inline constexpr float kScopeRange = 500.0f;                 // RANGE of type 192
 inline constexpr float kScopeHeadFactor = 3.0f;              // 0x55c340
-inline constexpr float kScopeLockSeconds = 0.5f;             // steady on the target until the box closes in
-inline constexpr float kScopeGlowSeconds = 0.5f;             // glow of the target afterwards
+inline constexpr double kScopeLockSeconds = 0.5;             // steady on the target until the box closes in
+inline constexpr double kScopeGlowSeconds = 0.5;             // glow of the target afterwards
 inline constexpr float kScopeBoxPerSecond = 0.78125f;        // 500 * 0.0015625, share of the width
 inline constexpr float kScopeBoxDownPerSecond = 0.5859375f;  // 375 * 0.0015625, share of the width as well
 inline constexpr int kScopeShotSound = 0x2db;                // or the next one
@@ -101,11 +101,11 @@ public:
         float pitch = 0.0f;  // up positive
         Crosshair crosshair = Crosshair::Idle;
         units::UnitId target = units::kNoUnit;
-        float steady = 0.0f;  // seconds on the same target
+        double steady = 0.0;  // seconds on the same target
         // Box that closes in, as shares of the width from the left (x) and from the top (y); empty while there is none.
         std::optional<vec2> box;
         bool locked = false;  // the box has closed
-        float glow = 0.0f;    // seconds the target still glows
+        double glow = 0.0;    // seconds the target still glows
         vec3 aim;             // where the line of the shot ends
         int restore_slot = 0;
     };
@@ -138,7 +138,7 @@ public:
     std::optional<Eye> eye(const units::UnitList& units) const;
     SniperRifle::Clip clip(const units::UnitList& units) const;
     // Unit that glows because the box has closed on it.
-    units::UnitId glowing() const { return scope_ && scope_->glow > 0.0f ? scope_->target : units::kNoUnit; }
+    units::UnitId glowing() const { return scope_ && scope_->glow > 0.0 ? scope_->target : units::kNoUnit; }
 
     void register_debug(debug::Registry& registry);
     std::vector<std::string> debug_lines() const;
@@ -161,7 +161,7 @@ private:
     SniperRifle::Hit line(const units::UnitList& units, const units::Unit& soldier) const;
     void shoot(units::Unit& soldier, const Step& step);
     void track(const units::Unit& soldier, const Step& step);
-    void close_box(float seconds);
+    void close_box(double seconds);
     debug::Outcome look(const debug::Args& args, debug::Output& out);
     // Point of the word "unit:ID", "unit:LABEL" or "X,Y,Z".
     std::optional<vec3> point_of(const std::string& word) const;

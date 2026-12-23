@@ -194,10 +194,11 @@ void SniperSystem::shoot(Unit& soldier, const Step& step) {
               static_cast<double>(target->health));
 }
 
-void SniperSystem::close_box(float seconds) {
+void SniperSystem::close_box(double seconds) {
+    const float share = static_cast<float>(seconds);
     Scope& s = *scope_;
-    s.box->x += kScopeBoxPerSecond * seconds;
-    s.box->y += kScopeBoxDownPerSecond * seconds;
+    s.box->x += kScopeBoxPerSecond * share;
+    s.box->y += kScopeBoxDownPerSecond * share;
     if (s.box->x < kHalf) return;
     s.box.reset();
     s.locked = true;
@@ -206,7 +207,6 @@ void SniperSystem::close_box(float seconds) {
 
 void SniperSystem::track(const Unit& soldier, const Step& step) {
     Scope& s = *scope_;
-    const float seconds = static_cast<float>(step.seconds);
     const SniperRifle::Hit hit = line(step.units, soldier);
     s.aim = hit.at;
     const Unit* target = step.units.find(hit.unit);
@@ -214,17 +214,17 @@ void SniperSystem::track(const Unit& soldier, const Step& step) {
     s.crosshair = id != units::kNoUnit && id == s.target ? Crosshair::Enemy : Crosshair::Idle;
     if (s.crosshair == Crosshair::Idle) {
         s.target = id;
-        s.steady = s.glow = 0.0f;
+        s.steady = s.glow = 0.0;
         s.locked = false;
         s.box.reset();
         return;
     }
-    if (s.box) return close_box(seconds);
+    if (s.box) return close_box(step.seconds);
     if (s.locked) {
-        s.glow = std::max(s.glow - seconds, 0.0f);
+        s.glow = std::max(s.glow - step.seconds, 0.0);
         return;
     }
-    s.steady += seconds;
+    s.steady += step.seconds;
     if (s.steady > kScopeLockSeconds) s.box = vec2{};
 }
 
