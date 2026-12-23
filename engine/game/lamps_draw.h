@@ -4,6 +4,7 @@
 
 #include "render/lighting.h"
 #include "render/scene_sink.h"
+#include "world/frustum.h"
 
 #include <vector>
 
@@ -15,8 +16,8 @@ struct LampLook {
 };
 
 // Appends one directional light per lamp that reaches the bounding sphere of a model.
-void add_lamp_lights(std::vector<render::Light>& out, const LampLook& look, const mat4& world_to_view, vec3 centre,
-                     float radius);
+void add_lamp_lights(std::vector<render::Light>& out, const LampLook& look, const mat4& world_to_view,
+                     const world::Sphere& model);
 
 // The white glare at every lamp (draw_anchor_quads_4087c0, additive).
 void draw_flares(render::SceneSink& sink, const mat4& world_to_view, const LampLook& look);

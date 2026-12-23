@@ -656,7 +656,7 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         params.clip_mask = mask;
         params.opacity = u.opacity;
         unit_lights.assign(lights_.begin(), lights_.end());
-        game::add_lamp_lights(unit_lights, lamps_, view.world_to_view, sphere.center, sphere.radius);
+        game::add_lamp_lights(unit_lights, lamps_, view.world_to_view, sphere);
         params.lighting.lights = unit_lights;
         params.lighting.ambient = lighting_.ambient;
         if (map_light_.ground && e->lit)
