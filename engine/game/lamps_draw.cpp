@@ -46,7 +46,8 @@ void add_lamp_lights(std::vector<render::Light>& out, const LampLook& look, cons
                      const world::Sphere& model) {
     for (const render::Lamp& l : look.lamps) {
         if (const std::optional<float> i = render::lamp_intensity(l, model.center, model.radius))
-            out.push_back({transform_dir(world_to_view, normalize(model.center - l.position)), *i, render::kLampColour});
+            out.push_back(
+                {transform_dir(world_to_view, normalize(model.center - l.position)), *i, render::kLampColour});
     }
 }
 
