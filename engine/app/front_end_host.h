@@ -142,7 +142,7 @@ public:
     // then).
     ui::TextureId image(std::string_view game_path) override;
 
-    // ---------------------------------------------------------------- Spielstände (13.14)
+    // Spielstände (13.14)
     void set_save_root(const SaveRoot& root);
     const std::optional<SaveRoot>& save_root() const { return save_root_; }
     // Startschalter --mission bzw. --sweep: Wahl ohne Front End (wie mission_selected samt 0x5bb1a4, Logzeile mit
