@@ -1,6 +1,7 @@
 // Tests für ui/cursor.h und ui/cursor_table.h: Exe-Tabelle 0x565e98, Animation in Ticks, Zeichnen über
 // RecordingCanvas, Tooltip mit Verzögerung, Einblenden und Rahmen aus common/common.b2d.
 #include "exe_image.h"
+#include "input_feed.h"
 #include "test.h"
 
 #include "assets/b2d.h"
@@ -18,8 +19,6 @@
 #include <vector>
 
 using namespace restta;
-using restta::platform::Event;
-using restta::platform::EventType;
 
 namespace {
 
@@ -32,27 +31,7 @@ uint32_t float_bits(float f) {
 }
 
 // Eingabe über den echten InputSampler (Fenster 640x480 = Cursorbereich, Abbildung 1:1).
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void left(bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = platform::MouseLeft;
-        sampler.on_event(e);
-    }
+struct Feed : test_ui::InputFeed {
     void tick(ui::MouseCursor& c) { c.tick(sampler.end_tick(kTick), kTick); }
 };
 

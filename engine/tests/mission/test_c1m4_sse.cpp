@@ -1,6 +1,7 @@
 // Kleine Leser der Sequenzdateien für die Datentests von C1M4 und C1M5 (test_c1m4.cpp, test_c1m5.cpp). Sie lesen nur,
 // was die Tabellen der Skripte belegen; der Leser der Engine (world/sse_file.h) gehört zum Abspieler.
 #include "test.h"
+#include "test_c1m45_sse.h"
 
 #include "core/math.h"
 #include "core/text.h"
@@ -31,7 +32,6 @@ void for_each_line(std::string_view data, Fn&& fn) {
 
 }  // namespace
 
-// Die Datei führt die Kamera: Komponente "Camera" mit einem Befehl "1 1" (Befehl 1, Wert 1).
 bool sse_camera_on(std::string_view data) {
     bool found = false;
     for_each_line(data, [&](std::string_view component, std::string_view line) {
@@ -44,7 +44,6 @@ bool sse_camera_on(std::string_view data) {
     return found;
 }
 
-// Lage des ersten Lageschlüssels "P<n>=Zeit ... x y z" der Komponente, in m (Datei: cm).
 std::optional<vec3> sse_position(std::string_view data, std::string_view name) {
     std::optional<vec3> out;
     for_each_line(data, [&](std::string_view component, std::string_view line) {

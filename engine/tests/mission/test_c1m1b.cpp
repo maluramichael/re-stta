@@ -3,7 +3,10 @@
 // Tod der Klappziele, falsche Waffe, Ende einer Sequenz, Zeit). Mit RESTTA_DATA: Tabellen, Logmarken und
 // Code-Konstanten gegen die Exe, Zieltexte in der Locale, Knotenauslöser im Wegnetz von c1m1b. Paket
 // w7-skripte-training, umgestellt auf die gemeinsamen Ereignisse in w8-training (Ergebnistext über set_result_text).
+#include "dialogue_check.h"
 #include "test.h"
+#include "test_c1_run.h"
+#include "test_exe_code.h"
 
 #include "core/files.h"
 #include "exe_image.h"
@@ -25,88 +28,25 @@
 #include <string>
 #include <vector>
 
-using namespace restta;
-using namespace restta::mission;
 using namespace restta::mission::scripts;
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
 
 namespace {
 
-constexpr double kTick = 1.0 / 30;
-
-class FakeHost final : public ScriptHost {
+class FakeHost final : public c1test::HostBase {
 public:
-    game::units::UnitList& units() override { return units_; }
-    game::EventQueue& events() override { return events_; }
-    MsvcRand& rng() override { return rng_; }
-    const LevelEntry& level() const override { return level_; }
-    MissionStatus& status() override { return status_; }
-    nav::NavMesh* nav() override { return nullptr; }
-    world::World* world() override { return nullptr; }
-    uint64_t tick() const override { return events_.tick(); }
+    FakeHost() : HostBase({6, "C1M1B"}) {}
     UnitId spawn(const SpawnRequest& req) override {
         Unit u;
         u.type = req.type;
         u.side = req.side;
         u.place(req.position, req.yaw);
-        return units_.add(u);
+        return units().add(u);
     }
-    bool remove(UnitId id) override { return units_.remove(id); }
-    std::optional<vec3> node_position(std::string_view note) const override {
-        for (const auto& [k, v] : nodes)
-            if (files::iequals(k, note)) return v;
-        return std::nullopt;
-    }
-    void show_objective(int line) override {
-        status_.objective_line = line;
-        objective_lines.push_back(line);
-    }
-    void play_dialogue(int number, std::string_view name, const DialogueDef& def) override {
-        dialogues.push_back(number);
-        dialogue_names.emplace_back(name);
-        last_def = def;
-    }
-    void play_music(int track) override { music.push_back(track); }
-    void play_effect(int, std::optional<vec3>) override {}
-    void camera_move(vec3, vec3, vec3, vec3, float) override {}
-    void camera_release() override {}
-    void set_hud_enabled(uint32_t b) override { status_.hud_enabled = b; }
-    void log(std::string_view line) override { lines.emplace_back(line); }
-    void finish(MissionOutcome o, std::string_view reason) override {
-        if (outcome != MissionOutcome::Running) return;
-        outcome = o;
-        outcome_reason = std::string(reason);
-    }
-
-    LevelEntry level_{6, "C1M1B"};
-    game::units::UnitList units_;
-    game::EventQueue events_;
-    MsvcRand rng_{1};
-    MissionStatus status_;
-    std::map<std::string, vec3> nodes;
-    std::vector<int> objective_lines;
-    std::vector<int> dialogues;
-    std::vector<std::string> dialogue_names;
-    DialogueDef last_def;
-    std::vector<int> music;
-    std::vector<std::string> lines;
-    MissionOutcome outcome = MissionOutcome::Running;
-    std::string outcome_reason;
 };
 
-struct Run {
-    FakeHost host;
-    C1m1bScript script;
+struct Run : c1test::SeenRun<FakeHost, C1m1bScript> {
     UnitId cadet = kNoUnit;
     std::vector<UnitId> targets;
-    uint64_t tick_no = 0;
-    std::vector<GameEvent> seen;  // alle Ereignisse ab Create (Marken des Skripts)
-    uint64_t cursor = 0;
 
     Run() {
         host.nodes = {{"LZ", {103.873077f, 288.335083f, 7.686274f}}, {"SS13", {402.0f, 170.0f, 7.7f}}};
@@ -114,35 +54,24 @@ struct Run {
         c.side = Side::Human;
         c.flags = game::units::UnitLeader | game::units::UnitStrikeTeam;
         c.place({0.0f, 0.0f, 0.0f}, 0);
-        cadet = host.units_.add(c);
+        cadet = host.units().add(c);
         for (const int t : {0x2c, 0x2c, 0x2b, 0x2a, 0x2a, 0x2a}) {
             Unit p;
             p.side = Side::Computer;
             p.kind = game::units::UnitKind::Structure;
             p.type = static_cast<game::units::TypeId>(t);
             p.place({200.0f + static_cast<float>(targets.size()), 100.0f, 5.0f}, 0);
-            targets.push_back(host.units_.add(p));
+            targets.push_back(host.units().add(p));
         }
         script.create(host);
         collect();
     }
-    void collect() {
-        host.events_.read(cursor, [&](const GameEvent& e) { seen.push_back(e); });
-    }
-    void step(int n = 1) {
-        for (int i = 0; i < n; ++i) {
-            host.events_.begin_tick(++tick_no);
-            script.tick(host, kTick);
-            collect();
-        }
-    }
-    void seconds(double s) { step(static_cast<int>(std::lround(s * 30.0))); }
     void finish_dialogue(int number) {
         GameEvent e;
         e.kind = EventKind::DialogueFinished;
         e.a = number;
         e.text = "C1M1B_Dialogue_SS" + std::to_string(number);
-        host.events_.push(e);
+        host.events().push(e);
         step();
     }
     void node(std::string_view note, UnitId unit = kNoUnit) {
@@ -150,14 +79,14 @@ struct Run {
         e.kind = EventKind::ScriptSignal;
         e.unit = unit == kNoUnit ? cadet : unit;
         e.text = std::string(kSignalNodePrefix) + std::string(note);
-        host.events_.push(e);
+        host.events().push(e);
         step();
     }
     // Klappziel zerstört (game/projectiles.cpp: UnitKilled mit a = Typ).
     void kill(UnitId id) {
-        Unit* u = host.units_.find(id);
+        Unit* u = host.units().find(id);
         u->flags |= game::units::UnitDead;
-        host.events_.push(EventKind::UnitKilled, id, cadet, static_cast<int32_t>(u->type));
+        host.events().push(EventKind::UnitKilled, id, cadet, static_cast<int32_t>(u->type));
         step();
     }
     void wrong_weapon(int weapon) {
@@ -168,22 +97,8 @@ struct Run {
         e.other = cadet;
         e.a = 0x932;
         e.b = weapon;
-        host.events_.push(e);
+        host.events().push(e);
         step();
-    }
-    int count(std::string_view line) const {
-        return static_cast<int>(std::count(host.lines.begin(), host.lines.end(), std::string(line)));
-    }
-    int signals(std::string_view text) const {
-        int n = 0;
-        for (const GameEvent& e : seen) n += (e.kind == EventKind::ScriptSignal && e.text == text) ? 1 : 0;
-        return n;
-    }
-    const GameEvent* last_signal(std::string_view text) const {
-        const GameEvent* r = nullptr;
-        for (const GameEvent& e : seen)
-            if (e.kind == EventKind::ScriptSignal && e.text == text) r = &e;
-        return r;
     }
 };
 
@@ -261,7 +176,7 @@ TEST("mission: C1M1B Ablauf von der Landung bis Mission completed (Won)") {
     CHECK(r.host.outcome == MissionOutcome::Won);
     CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
     CHECK_EQ(r.script.state(), static_cast<int>(kC1m1bStateDone));
-    CHECK(r.host.status_.objective == kC1m1bStateDone);
+    CHECK(r.host.status().objective == kC1m1bStateDone);
     const std::string dbg = r.script.debug_state();
     CHECK(dbg.find("c1m1b_zustand: 3") != std::string::npos);
     CHECK(dbg.find("c1m1b_klappziele: 0") != std::string::npos);
@@ -301,7 +216,7 @@ TEST("mission: C1M1B Zeit abgelaufen: SS7, dann Niederlage mit Ergebnistext 0x27
     CHECK(r.host.outcome == MissionOutcome::Lost);
     CHECK_EQ(r.host.outcome_reason, std::string("Mission failed"));
     // Ergebnistext über ScriptHost::set_result_text (Vorgabe setzt MissionStatus::result_line), keine Marke mehr.
-    CHECK_EQ(r.host.status_.result_line, 0x276);
+    CHECK_EQ(r.host.status().result_line, 0x276);
     CHECK_EQ(r.signals("c1m1b_result_text"), 0);
     CHECK_EQ(r.script.state(), static_cast<int>(kC1m1bStateDone));
     // Nach Ablauf zählt die Zeit nicht weiter, ein zweites Ablaufen gibt es nicht.
@@ -344,7 +259,7 @@ TEST("mission: C1M1B Knoten: SS13 einmal, SS2 ohne Wirkung, LZ vor dem Ende der 
     r.node("SS13", r.targets[0]);
     CHECK_EQ(r.host.dialogues.size(), n + 1);
     // Tod und Wecken eines Terraners: nur Logzeilen.
-    r.host.events_.push(EventKind::UnitAwake, r.cadet);
+    r.host.events().push(EventKind::UnitAwake, r.cadet);
     r.step();
     CHECK_EQ(r.count("C1M1B: Terran awake UnitID=1"), 1);
 }
@@ -356,7 +271,7 @@ TEST("mission: C1M1B Resurrect (0x939) zählt die Neustarts, landet neu, SS8 bei
     e.kind = EventKind::ScriptSignal;
     e.text = std::string(kSignalC1m1bMessage);
     e.a = 0x939;
-    r.host.events_.push(e);
+    r.host.events().push(e);
     r.step();
     CHECK_EQ(r.script.restarts(), 1);
     CHECK_EQ(r.signals(kSignalLaunch), 2);
@@ -373,7 +288,7 @@ TEST("mission: C1M1B Ende einer Sequenz (SequenceEnded, 0xc13) schreibt nur die 
     e.kind = EventKind::SequenceEnded;
     e.a = 3;
     e.text = "Export/SSE/irgendwas.SSE";
-    r.host.events_.push(e);
+    r.host.events().push(e);
     r.step();
     CHECK_EQ(r.count("C1M1B: Scripted Sequence Dying (pSSTask=00000003) (pSSDef=00000000)"), 1);
     CHECK_EQ(r.host.dialogues.size(), dialogues);
@@ -385,24 +300,20 @@ TEST("mission: C1M1B Ende einer Sequenz (SequenceEnded, 0xc13) schreibt nur die 
     }
 }
 
-TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+namespace {
+
+void check_tables(const test::ExeImage& exe) {
     const auto dialogues = c1m1b_dialogues();
     REQUIRE(dialogues.size() == static_cast<size_t>(kC1m1bDialogueCount));
     for (size_t i = 0; i < dialogues.size(); ++i) {
         const C1m1bDialogue& d = dialogues[i];
         CHECK_EQ(d.number, static_cast<int>(i) + 1);
         CHECK_EQ(d.address, 0x57b4a0u + static_cast<uint32_t>(i) * 24);
-        CHECK_EQ(exe.i32(d.address + 0x00), d.def.head);
-        CHECK_EQ(exe.i32(d.address + 0x04), d.def.speech);
-        CHECK_EQ(exe.i32(d.address + 0x08), d.def.text_line);
-        CHECK_EQ(exe.i32(d.address + 0x0c), d.def.unknown_0c);
-        CHECK_EQ(exe.i32(d.address + 0x10), d.def.unknown_10);
-        CHECK_EQ(exe.i32(d.address + 0x14), d.def.unknown_14);
+        test_mission::check_dialogue_head(exe, d.address, d.def);
     }
+}
+
+void check_marks(const test::ExeImage& exe) {
     // Logmarken (wörtlich, mit dem Zeilenumbruch von bt_log); "End dialog" in Tabellenreihenfolge, leere Klammer.
     const struct {
         uint32_t address;
@@ -432,6 +343,9 @@ TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         {0x57b608, "C1M1B: End dialog C1M1B_Dialogue_SS13 ()"},
     };
     for (const auto& m : marks) CHECK_EQ(exe.cstring(m.address), std::string(m.text) + "\n");
+}
+
+void check_values(const test::ExeImage& exe) {
     // Notizen und Typname-freie Bezeichner.
     CHECK_EQ(exe.cstring(0x5753e0), std::string(kC1m1bNodeLz));
     CHECK_EQ(exe.cstring(0x574718), std::string(kC1m1bNodeSs13));
@@ -448,22 +362,9 @@ TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK_EQ(f64(0x55c8f8), v.warn_seconds[0]);
     CHECK_EQ(f64(0x55c8f0), v.warn_seconds[1]);
     CHECK_EQ(f64(0x55c8e8), v.warn_seconds[2]);
-    const auto in_code = [&](uint32_t start, size_t len, std::vector<uint8_t> pattern) {
-        const auto b = exe.bytes(start, len);
-        if (b.size() < pattern.size()) return false;
-        return std::search(b.begin(), b.end(), pattern.begin(), pattern.end()) != b.end();
-    };
-    const auto le32 = [](uint8_t prefix, uint32_t u) {
-        std::vector<uint8_t> p;
-        if (prefix) p.push_back(prefix);
-        for (int i = 0; i < 4; ++i) p.push_back(static_cast<uint8_t>(u >> (8 * i)));
-        return p;
-    };
-    const auto f32bits = [](float f) {
-        uint32_t u;
-        std::memcpy(&u, &f, 4);
-        return u;
-    };
+    const test_mission::CodeIn in_code{exe};
+    const auto le32 = test_mission::le32;
+    const auto f32bits = test_mission::float_bits;
     // 0x4e8df0: push 0x44160000 (600.0), push 0x1770 (6000), push 0x8000000 (Ladegruppe), Zieltexte, Waffentypen.
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, f32bits(v.timer_seconds))));
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, static_cast<uint32_t>(v.ss2_delay_ms))));
@@ -488,6 +389,18 @@ TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK_EQ(exe.cstring(exe.u32(entry + 4)), std::string("C1M1B"));
     CHECK_EQ(exe.i32(entry), 6);
     CHECK_EQ(exe.i32(entry + 0x74), 10);
+}
+
+}  // namespace
+
+TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    check_tables(exe);
+    check_marks(exe);
+    check_values(exe);
 }
 
 TEST("mission: C1M1B Zieltexte stehen in der Locale") {

@@ -214,59 +214,66 @@ TEST("mission: Sequenz ohne Datei endet sofort, Stop ohne Ende-Meldung, Schleife
     CHECK_EQ(l.count(EventKind::SequenceEnded), 0);
 }
 
-TEST("mission: Sequenz Objekte, Landung, Nachrichten und Kamera nur mit kSequenceCamera") {
-    for (const bool with_flag : {true, false}) {
-        Rig r;
-        r.texts["a.sse"] = ship_text();
-        (void)start_sequence(r.q, 2, "a.sse", with_flag ? game::kSequenceCamera : 0);
-        r.step();
-        // Beim Anlegen: Landungsschiff mit Modell und Label, Komponente gebunden.
-        REQUIRE(r.spawned.size() == 1u);
-        CHECK_EQ(r.spawned[0].model, std::string("Export/Pows/Dropship.pow"));
-        CHECK_EQ(r.spawned[0].label, std::string("DS_1"));
-        CHECK(r.spawned[0].side == units::Side::Computer);
-        CHECK((r.spawned[0].flags & units::UnitNoSelect) != 0);
-        const units::UnitId ship = r.units.find_label("DS_1")->id;
-        // SetUnitMode bleibt ohne Wirkung (ORIGINAL, siehe Tabelle); StopTrucks und PickupTrucks bei 1600.
-        CHECK_EQ(r.count(EventKind::SequenceMessage), 0);
-        for (int i = 0; i < 10; ++i) r.step();
-        const auto msg = r.of(EventKind::SequenceMessage);
-        REQUIRE(msg.size() == 2u);
-        CHECK_EQ(msg[0].a, 0x93a);
-        CHECK_EQ(msg[0].text, std::string("StopTrucks"));
-        CHECK_EQ(msg[1].a, 0x93c);
-        // Das Schiff folgt der Komponente: nach 10 Ticks 1600 Einheiten, also ein Drittel des Wegs (Kurve ohne
-        // Tangenten: 3u²(1-u) + u³ = 7/27).
-        const units::Unit* u = r.units.find(ship);
-        REQUIRE(u != nullptr);
-        CHECK_NEAR(u->position.x, 100.0 * 7.0 / 27.0, 1e-3);
-        // Tür zu bei 2400: DropshipLanded mit dem Schiff und Ton 0x2fe.
-        for (int i = 0; i < 5; ++i) r.step();
-        REQUIRE(r.count(EventKind::DropshipLanded) == 1);
-        const GameEvent landed = r.of(EventKind::DropshipLanded)[0];
-        CHECK_EQ(landed.unit, ship);
-        CHECK_NEAR(landed.pos.x, 50.0, 1e-3);
-        CHECK(std::any_of(r.effects.begin(), r.effects.end(), [](const auto& e) { return e.first == 0x2fe; }));
-        // DropShipDie bei 4000: Modell entfernt, DropshipDone.
-        for (int i = 0; i < 10; ++i) r.step();
-        CHECK(r.units.find(ship) == nullptr);
-        REQUIRE(r.count(EventKind::DropshipDone) == 1);
-        CHECK_EQ(r.of(EventKind::DropshipDone)[0].unit, ship);
-        CHECK_EQ(r.run_until_end(2, 20), 5);
-        CHECK_EQ(r.count(EventKind::SequenceEnded), 1);
-        if (with_flag) {
-            // Kamera je Tick mit Auge = Komponente Camera (in m) und Ziel = Komponente Camera Target; zuletzt frei.
-            REQUIRE(r.cameras.size() > 10u);
-            REQUIRE(r.cameras[3].has_value());
-            CHECK_NEAR(r.cameras[3]->eye.y, -10.0, 1e-4);
-            CHECK_NEAR(r.cameras[3]->eye.z, 5.0, 1e-4);
-            CHECK_NEAR(r.cameras[3]->target.x, 1.0, 1e-4);
-            CHECK_NEAR(r.cameras[3]->target.y, 2.0, 1e-4);
-            CHECK(!r.cameras.back().has_value());
-        } else {
-            CHECK(r.cameras.empty());
-        }
+namespace {
+
+// Landungsschiff aus ship_text(): Objekte, Landung und Nachrichten; Kamera nur mit kSequenceCamera.
+void check_ship_sequence(bool with_flag) {
+    Rig r;
+    r.texts["a.sse"] = ship_text();
+    (void)start_sequence(r.q, 2, "a.sse", with_flag ? game::kSequenceCamera : 0);
+    r.step();
+    // Beim Anlegen: Landungsschiff mit Modell und Label, Komponente gebunden.
+    REQUIRE(r.spawned.size() == 1u);
+    CHECK_EQ(r.spawned[0].model, std::string("Export/Pows/Dropship.pow"));
+    CHECK_EQ(r.spawned[0].label, std::string("DS_1"));
+    CHECK(r.spawned[0].side == units::Side::Computer);
+    CHECK((r.spawned[0].flags & units::UnitNoSelect) != 0);
+    const units::UnitId ship = r.units.find_label("DS_1")->id;
+    // SetUnitMode bleibt ohne Wirkung (ORIGINAL, siehe Tabelle); StopTrucks und PickupTrucks bei 1600.
+    CHECK_EQ(r.count(EventKind::SequenceMessage), 0);
+    for (int i = 0; i < 10; ++i) r.step();
+    const auto msg = r.of(EventKind::SequenceMessage);
+    REQUIRE(msg.size() == 2u);
+    CHECK_EQ(msg[0].a, 0x93a);
+    CHECK_EQ(msg[0].text, std::string("StopTrucks"));
+    CHECK_EQ(msg[1].a, 0x93c);
+    // Das Schiff folgt der Komponente: nach 10 Ticks 1600 Einheiten, also ein Drittel des Wegs (Kurve ohne
+    // Tangenten: 3u²(1-u) + u³ = 7/27).
+    const units::Unit* u = r.units.find(ship);
+    REQUIRE(u != nullptr);
+    CHECK_NEAR(u->position.x, 100.0 * 7.0 / 27.0, 1e-3);
+    // Tür zu bei 2400: DropshipLanded mit dem Schiff und Ton 0x2fe.
+    for (int i = 0; i < 5; ++i) r.step();
+    REQUIRE(r.count(EventKind::DropshipLanded) == 1);
+    const GameEvent landed = r.of(EventKind::DropshipLanded)[0];
+    CHECK_EQ(landed.unit, ship);
+    CHECK_NEAR(landed.pos.x, 50.0, 1e-3);
+    CHECK(std::any_of(r.effects.begin(), r.effects.end(), [](const auto& e) { return e.first == 0x2fe; }));
+    // DropShipDie bei 4000: Modell entfernt, DropshipDone.
+    for (int i = 0; i < 10; ++i) r.step();
+    CHECK(r.units.find(ship) == nullptr);
+    REQUIRE(r.count(EventKind::DropshipDone) == 1);
+    CHECK_EQ(r.of(EventKind::DropshipDone)[0].unit, ship);
+    CHECK_EQ(r.run_until_end(2, 20), 5);
+    CHECK_EQ(r.count(EventKind::SequenceEnded), 1);
+    if (with_flag) {
+        // Kamera je Tick mit Auge = Komponente Camera (in m) und Ziel = Komponente Camera Target; zuletzt frei.
+        REQUIRE(r.cameras.size() > 10u);
+        REQUIRE(r.cameras[3].has_value());
+        CHECK_NEAR(r.cameras[3]->eye.y, -10.0, 1e-4);
+        CHECK_NEAR(r.cameras[3]->eye.z, 5.0, 1e-4);
+        CHECK_NEAR(r.cameras[3]->target.x, 1.0, 1e-4);
+        CHECK_NEAR(r.cameras[3]->target.y, 2.0, 1e-4);
+        CHECK(!r.cameras.back().has_value());
+    } else {
+        CHECK(r.cameras.empty());
     }
+}
+
+}  // namespace
+
+TEST("mission: Sequenz Objekte, Landung, Nachrichten und Kamera nur mit kSequenceCamera") {
+    for (const bool with_flag : {true, false}) check_ship_sequence(with_flag);
 }
 
 TEST("mission: sequence runs at the place of its start (0x51cb70)") {
@@ -327,6 +334,65 @@ TEST("mission: Sequenz Rückholboot meldet die Landung und bleibt, zwei Sequenze
     CHECK_EQ(r.count(EventKind::DropshipDone), 0);
 }
 
+namespace {
+
+// Destruktor mitten in einer Sequenz: kein Einhänger und kein Ereignis (Abbau des Einsatzes, Kopf des Headers),
+// nur der Darsteller ist wieder frei.
+void check_destructor_mid_sequence(const std::string& text) {
+    Rig d;
+    d.texts["a.sse"] = text;
+    const units::Unit c;
+    const units::UnitId third = d.units.add(c);
+    (void)start_sequence(d.q, 1, "a.sse", game::kSequenceCamera, third);
+    d.step();
+    d.step();
+    const size_t before = d.cameras.size();
+    REQUIRE(before > 0u);
+    CHECK(d.cameras.back().has_value());
+    CHECK(d.units.find(third)->has(units::UnitScripted));
+    const uint64_t events = d.q.next_seq();
+    const size_t removed = d.removed.size(), spawned = d.spawned.size(), effects = d.effects.size();
+    d.player.reset();
+    CHECK_EQ(d.cameras.size(), before);
+    CHECK_EQ(d.q.next_seq(), events);
+    CHECK_EQ(d.removed.size(), removed);
+    CHECK_EQ(d.spawned.size(), spawned);
+    CHECK_EQ(d.effects.size(), effects);
+    CHECK(!d.units.find(third)->has(units::UnitScripted));
+}
+
+// Ohne Kamera-Einhänger (Vorbereitung): nichts stürzt ab.
+void check_without_camera_hook(const std::string& text) {
+    Rig n(false);
+    n.texts["a.sse"] = text;
+    (void)start_sequence(n.q, 1, "a.sse", game::kSequenceCamera);
+    n.step();
+    CHECK_EQ(n.run_until_end(1, 30), 3);
+}
+
+// Debug "sequences": Zeilen "schlüssel: wert" bzw. je Sequenz eine Zeile.
+void check_debug_sequences(debug::Registry& reg) {
+    Rig g;
+    g.texts["a.sse"] = ship_text();
+    (void)start_sequence(g.q, 4, "a.sse", game::kSequenceCamera);
+    g.step();
+    g.step();
+    g.player->register_debug(reg);
+    const debug::Handler* h = reg.find("sequences");
+    REQUIRE(h != nullptr);
+    debug::Output out;
+    (void)(*h)(debug::Args{}, out);
+    REQUIRE(out.lines().size() == 4u);
+    CHECK_EQ(out.lines()[0], std::string("sequenzen: 1"));
+    CHECK_EQ(out.lines()[1],
+             std::string("sequenz 4: pfad=a.sse zeit=0.03/1.00 s rate=1.00 kamera=führt schleife=nein"));
+    CHECK_EQ(out.lines()[2], std::string("  objekt SSC1M4SS1 Task: einheit=-"));
+    CHECK_EQ(out.lines()[3],
+             std::string("  objekt SSDropShipM ShipTask: einheit=1 art=objekt licht=welt lage=(0.3, 0.0, 0.0)"));
+}
+
+}  // namespace
+
 TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Rig r;
@@ -352,53 +418,9 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     CHECK(!r.units.find(actor)->has(units::UnitScripted));  // wieder frei
     CHECK(r.units.find(second)->has(units::UnitScripted));  // war vorher gesetzt (ohne Komponente Trooper02)
     CHECK(r.spawned.empty());                               // NichtDa ist keine Klasse
-
-    // Destruktor mitten in einer Sequenz: kein Einhänger und kein Ereignis (Abbau des Einsatzes, Kopf des Headers),
-    // nur der Darsteller ist wieder frei.
-    Rig d;
-    d.texts["a.sse"] = r.texts["a.sse"];
-    const units::Unit c;
-    const units::UnitId third = d.units.add(c);
-    (void)start_sequence(d.q, 1, "a.sse", game::kSequenceCamera, third);
-    d.step();
-    d.step();
-    const size_t before = d.cameras.size();
-    REQUIRE(before > 0u);
-    CHECK(d.cameras.back().has_value());
-    CHECK(d.units.find(third)->has(units::UnitScripted));
-    const uint64_t events = d.q.next_seq();
-    const size_t removed = d.removed.size(), spawned = d.spawned.size(), effects = d.effects.size();
-    d.player.reset();
-    CHECK_EQ(d.cameras.size(), before);
-    CHECK_EQ(d.q.next_seq(), events);
-    CHECK_EQ(d.removed.size(), removed);
-    CHECK_EQ(d.spawned.size(), spawned);
-    CHECK_EQ(d.effects.size(), effects);
-    CHECK(!d.units.find(third)->has(units::UnitScripted));
-    // Ohne Kamera-Einhänger (Vorbereitung): nichts stürzt ab.
-    Rig n(false);
-    n.texts["a.sse"] = r.texts["a.sse"];
-    (void)start_sequence(n.q, 1, "a.sse", game::kSequenceCamera);
-    n.step();
-    CHECK_EQ(n.run_until_end(1, 30), 3);
-    // Debug "sequences": Zeilen "schlüssel: wert" bzw. je Sequenz eine Zeile.
-    Rig g;
-    g.texts["a.sse"] = ship_text();
-    (void)start_sequence(g.q, 4, "a.sse", game::kSequenceCamera);
-    g.step();
-    g.step();
-    g.player->register_debug(reg);
-    const debug::Handler* h = reg.find("sequences");
-    REQUIRE(h != nullptr);
-    debug::Output out;
-    (void)(*h)(debug::Args{}, out);
-    REQUIRE(out.lines().size() == 4u);
-    CHECK_EQ(out.lines()[0], std::string("sequenzen: 1"));
-    CHECK_EQ(out.lines()[1],
-             std::string("sequenz 4: pfad=a.sse zeit=0.03/1.00 s rate=1.00 kamera=führt schleife=nein"));
-    CHECK_EQ(out.lines()[2], std::string("  objekt SSC1M4SS1 Task: einheit=-"));
-    CHECK_EQ(out.lines()[3],
-             std::string("  objekt SSDropShipM ShipTask: einheit=1 art=objekt licht=welt lage=(0.3, 0.0, 0.0)"));
+    check_destructor_mid_sequence(r.texts["a.sse"]);
+    check_without_camera_hook(r.texts["a.sse"]);
+    check_debug_sequences(reg);
 }
 
 TEST("mission: Sequenz C1M2 DropShip.SSE der Installation") {
@@ -491,48 +513,66 @@ TEST("mission: Sequenz Rückholboote und Transporter der Installation") {
     }
 }
 
+namespace {
+
+// Ticks bis SequenceEnded (-1: nicht innerhalb von want + 5). ssc1m5ss4 "Pause" hält die Sequenz an, bis die Mission
+// die Rate wieder setzt.
+int ticks_to_end(Rig& r, int want) {
+    int n = -1;
+    for (int t = 1; t <= want + 5 && n < 0; ++t) {
+        if (!r.player->running().empty() && r.player->running()[0].rate == 0.0) {
+            GameEvent go;
+            go.kind = EventKind::SequenceRate;
+            go.a = 1;
+            go.value = 1.0f;
+            r.q.push(go);
+        }
+        r.step();
+        if (r.count(EventKind::SequenceEnded) > 0) n = t;
+    }
+    return n;
+}
+
+// Alle Sequenzen eines Kapitels nacheinander bis zum Ende; hält die Nachrichten an die Mission je Datei fest.
+struct Chapter1Run {
+    const files::FileSystem& fs;
+    std::string dir;
+    std::map<std::string, std::vector<int>> messages;
+    int files = 0;
+
+    void play(const char* level, const std::string& name) {
+        const std::string path = std::string("export/sse/") + level + "/" + name;
+        auto f = world::load_sse(fs, path);
+        REQUIRE(f.ok());
+        Rig r;
+        r.fs = std::make_unique<files::FileSystem>(dir);
+        (void)start_sequence(r.q, 1, path, game::kSequenceCamera);
+        r.step();
+        const int want = static_cast<int>((f->length + 159) / 160);
+        const int n = ticks_to_end(r, want);
+        if (n != want) test::fail(__FILE__, __LINE__, path + ": Ende nach " + std::to_string(n) + " Ticks");
+        if (r.count(EventKind::SequenceEnded) != 1) test::fail(__FILE__, __LINE__, path + ": SequenceEnded");
+        if (!r.cameras.empty() && r.cameras.back().has_value()) test::fail(__FILE__, __LINE__, path + ": Kamera");
+        for (const GameEvent& e : r.of(EventKind::SequenceMessage))
+            messages[std::string(level) + "/" + name].push_back(e.a);
+        ++files;
+    }
+};
+
+}  // namespace
+
 TEST("mission: Sequenz alle Sequenzen von Kapitel 1 laufen bis zum Ende") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    std::map<std::string, std::vector<int>> messages;
-    int files = 0;
-    for (const char* level : {"c1m1c", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6", "c1m7"}) {
-        for (const std::string& name : fs.list(std::string("export/sse/") + level)) {
-            const std::string path = std::string("export/sse/") + level + "/" + name;
-            auto f = world::load_sse(fs, path);
-            REQUIRE(f.ok());
-            Rig r;
-            r.fs = std::make_unique<files::FileSystem>(dir);
-            (void)start_sequence(r.q, 1, path, game::kSequenceCamera);
-            r.step();
-            const int want = static_cast<int>((f->length + 159) / 160);
-            // ssc1m5ss4 "Pause" hält die Sequenz an, bis die Mission die Rate wieder setzt.
-            int n = -1;
-            for (int t = 1; t <= want + 5 && n < 0; ++t) {
-                if (!r.player->running().empty() && r.player->running()[0].rate == 0.0) {
-                    GameEvent go;
-                    go.kind = EventKind::SequenceRate;
-                    go.a = 1;
-                    go.value = 1.0f;
-                    r.q.push(go);
-                }
-                r.step();
-                if (r.count(EventKind::SequenceEnded) > 0) n = t;
-            }
-            if (n != want) test::fail(__FILE__, __LINE__, path + ": Ende nach " + std::to_string(n) + " Ticks");
-            if (r.count(EventKind::SequenceEnded) != 1) test::fail(__FILE__, __LINE__, path + ": SequenceEnded");
-            if (!r.cameras.empty() && r.cameras.back().has_value()) test::fail(__FILE__, __LINE__, path + ": Kamera");
-            for (const GameEvent& e : r.of(EventKind::SequenceMessage))
-                messages[std::string(level) + "/" + name].push_back(e.a);
-            ++files;
-        }
-    }
-    CHECK_EQ(files, 39);
+    Chapter1Run run{fs, dir, {}, 0};
+    for (const char* level : {"c1m1c", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6", "c1m7"})
+        for (const std::string& name : fs.list(std::string("export/sse/") + level)) run.play(level, name);
+    CHECK_EQ(run.files, 39);
     // Nachrichten an die Mission aus den Sequenzklassen (Bericht w8-sequenzen).
-    CHECK(messages["c1m2/ss2b.sse"] == std::vector<int>{0x93a});
-    CHECK(messages["c1m5/ss2.sse"] == std::vector<int>{0x93a});
-    CHECK(messages["c1m5/ss4.sse"] == std::vector<int>{0x93b});
-    CHECK(messages["c1m6/c1m6initialize.sse"] == (std::vector<int>{0x93d, 0x93d}));
-    CHECK(messages["c1m6/c1m6s4.sse"] == (std::vector<int>{0x93d, 0x93f, 0x93e}));
+    CHECK(run.messages["c1m2/ss2b.sse"] == std::vector<int>{0x93a});
+    CHECK(run.messages["c1m5/ss2.sse"] == std::vector<int>{0x93a});
+    CHECK(run.messages["c1m5/ss4.sse"] == std::vector<int>{0x93b});
+    CHECK(run.messages["c1m6/c1m6initialize.sse"] == (std::vector<int>{0x93d, 0x93d}));
+    CHECK(run.messages["c1m6/c1m6s4.sse"] == (std::vector<int>{0x93d, 0x93f, 0x93e}));
 }

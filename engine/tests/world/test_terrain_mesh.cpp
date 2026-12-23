@@ -115,8 +115,109 @@ float cross_z(vec3 a, vec3 b, vec3 c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
+using Cells = std::vector<std::array<uint32_t, 2>>;
+
+// Eine Karte mit ihrem Netz und der Attrappe, die die Texturen vergeben hat.
+struct BatchCase {
+    const MapFile& m;
+    const Heightfield& f;
+    const render::TerrainBatch& b;
+    const FakeTextures& tex;
+};
+
+// Ecken einer Kachel: Lage, Höhe, UV, Farbe, Randbyte; Hüllkasten der Kachel.
+void check_tile_vertices(const Heightfield& f, const render::TerrainBatch& b, const render::TerrainTile& t,
+                         const Cells& cells) {
+    vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+    for (size_t c = 0; c < cells.size(); ++c) {
+        const uint32_t cx = cells[c][0], cy = cells[c][1];
+        const uint32_t orient = surface_orientation(f.cell_surface(cx, cy));
+        for (int i = 0; i < 5; ++i)
+            for (int j = 0; j < 5; ++j) {
+                const render::TerrainVertex& v = b.vertices[t.first_vertex + c * 25 + static_cast<size_t>(i * 5 + j)];
+                const uint32_t gx = cx * 4 + static_cast<uint32_t>(j), gy = cy * 4 + static_cast<uint32_t>(i);
+                CHECK_EQ(v.pos.x, static_cast<float>(gx) * f.step() + f.offset().x);
+                CHECK_EQ(v.pos.y, static_cast<float>(gy) * f.step() + f.offset().y);
+                CHECK_EQ(v.pos.z, f.point_height(gx, gy) + f.offset().z);
+                CHECK(v.uv_detail == surface_uv(orient, i, j));
+                // Großtextur: u = (x & 7)/8 + j/32, v = 1 - (y & 7)/8 - i/32 (fn_543820, D3D
+                // 0x1000dc80/0x1000d970).
+                CHECK_EQ(v.uv_base.x, static_cast<float>((cx & 7) * 4 + static_cast<uint32_t>(j)) / 32.0f);
+                CHECK_EQ(v.uv_base.y, 1.0f - static_cast<float>((cy & 7) * 4 + static_cast<uint32_t>(i)) / 32.0f);
+                CHECK_EQ(v.colour, f.point_colour(gx, gy));
+                CHECK_EQ(v.edge_fade, f.edge_fade(gx, gy));
+                lo = {std::min(lo.x, v.pos.x), std::min(lo.y, v.pos.y), std::min(lo.z, v.pos.z)};
+                hi = {std::max(hi.x, v.pos.x), std::max(hi.y, v.pos.y), std::max(hi.z, v.pos.z)};
+            }
+    }
+    CHECK(t.box_min == lo);
+    CHECK(t.box_max == hi);
+}
+
+// detail zerlegt den Bereich von base genau, jede Textur ein Aufruf.
+void check_detail_order(const render::TerrainTile& t) {
+    uint32_t at = t.base.first_index;
+    std::set<render::TextureId> seen;
+    for (const render::TerrainDraw& d : t.detail) {
+        CHECK_EQ(d.first_index, at);
+        CHECK(d.index_count > 0);
+        CHECK_EQ(d.index_count % 3, 0u);
+        CHECK(seen.insert(d.texture).second);  // jede Textur ein Aufruf
+        at += d.index_count;
+    }
+    CHECK_EQ(at, t.base.first_index + t.base.index_count);
+}
+
+// Gezeichnete Dreiecke einer Kachel: innerhalb einer Zelle, von oben gegen den Uhrzeigersinn, Textur der Zelle.
+std::vector<Tri> drawn_triangles(const BatchCase& bc, const render::TerrainTile& t, const Cells& cells) {
+    const render::TerrainBatch& b = bc.b;
+    std::vector<Tri> got;
+    for (const render::TerrainDraw& d : t.detail) {
+        for (uint32_t k = d.first_index; k < d.first_index + d.index_count; k += 3) {
+            const uint32_t i0 = b.indices[k], i1 = b.indices[k + 1], i2 = b.indices[k + 2];
+            CHECK(i0 < t.vertex_count && i1 < t.vertex_count && i2 < t.vertex_count);
+            if (i0 >= t.vertex_count || i1 >= t.vertex_count || i2 >= t.vertex_count) continue;
+            CHECK(i0 / 25 == i1 / 25 && i0 / 25 == i2 / 25);  // Dreieck innerhalb einer Zelle
+            const auto& cell = cells[i0 / 25];
+            const uint32_t mat = surface_material(bc.f.cell_surface(cell[0], cell[1]));
+            CHECK_EQ(d.texture, bc.tex.ids.at(surface_texture_path(bc.m.map, bc.m.materials[mat])));
+            const vec3 a = b.vertices[t.first_vertex + i0].pos, bb = b.vertices[t.first_vertex + i1].pos,
+                       c = b.vertices[t.first_vertex + i2].pos;
+            CHECK(cross_z(a, bb, c) > 0.0f);
+            got.push_back(tri_of(a, bb, c));
+        }
+    }
+    return got;
+}
+
+// Dreiecke der Zellen nach square_triangles, Ecken umgekehrt.
+std::vector<Tri> grid_triangles(const Heightfield& f, const Cells& cells) {
+    std::vector<Tri> want;
+    for (const auto& cell : cells)
+        for (uint32_t sy = cell[1] * 4; sy < cell[1] * 4 + 4; ++sy)
+            for (uint32_t sx = cell[0] * 4; sx < cell[0] * 4 + 4; ++sx)
+                for (const auto& st : f.square_triangles(sx, sy)) want.push_back(tri_of(st[0], st[2], st[1]));
+    return want;
+}
+
+// Jede Datei genau einmal angefragt, und genau die gebrauchten.
+void check_requested_once(const MapFile& m, const Heightfield& f, const FakeTextures& tex) {
+    std::set<std::string> expect;
+    for (uint32_t cy = 0; cy < m.terrain.cells_y; ++cy)
+        for (uint32_t cx = 0; cx < m.terrain.cells_x; ++cx) {
+            expect.insert(big_texture_path(m.map, cx, cy));
+            expect.insert(surface_texture_path(m.map, m.materials[surface_material(f.cell_surface(cx, cy))]));
+        }
+    CHECK_EQ(tex.count.size(), expect.size());
+    for (const auto& [path, n] : tex.count) {
+        CHECK_EQ(n, 1);
+        CHECK(expect.count(path) == 1);
+    }
+}
+
 // Alle Abnahmeprüfungen ohne Daten an einer Karte.
 void check_batch(const MapFile& m, const Heightfield& f, const render::TerrainBatch& b, const FakeTextures& tex) {
+    const BatchCase bc{m, f, b, tex};
     const uint32_t tx = (m.terrain.cells_x + 7) / 8, ty = (m.terrain.cells_y + 7) / 8;
     CHECK_EQ(b.cells_x, m.terrain.cells_x);
     CHECK_EQ(b.cells_y, m.terrain.cells_y);
@@ -137,90 +238,25 @@ void check_batch(const MapFile& m, const Heightfield& f, const render::TerrainBa
         CHECK_EQ(t.vertex_count, static_cast<uint32_t>(cells.size() * 25));
         CHECK(t.vertex_count <= 65536u);
         next_vertex += t.vertex_count;
-
-        // Ecken: Lage, Höhe, UV, Farbe, Randbyte.
-        vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
-        for (size_t c = 0; c < cells.size(); ++c) {
-            const uint32_t cx = cells[c][0], cy = cells[c][1];
-            const uint32_t orient = surface_orientation(f.cell_surface(cx, cy));
-            for (int i = 0; i < 5; ++i)
-                for (int j = 0; j < 5; ++j) {
-                    const render::TerrainVertex& v =
-                        b.vertices[t.first_vertex + c * 25 + static_cast<size_t>(i * 5 + j)];
-                    const uint32_t gx = cx * 4 + static_cast<uint32_t>(j), gy = cy * 4 + static_cast<uint32_t>(i);
-                    CHECK_EQ(v.pos.x, static_cast<float>(gx) * f.step() + f.offset().x);
-                    CHECK_EQ(v.pos.y, static_cast<float>(gy) * f.step() + f.offset().y);
-                    CHECK_EQ(v.pos.z, f.point_height(gx, gy) + f.offset().z);
-                    CHECK(v.uv_detail == surface_uv(orient, i, j));
-                    // Großtextur: u = (x & 7)/8 + j/32, v = 1 - (y & 7)/8 - i/32 (fn_543820, D3D
-                    // 0x1000dc80/0x1000d970).
-                    CHECK_EQ(v.uv_base.x, static_cast<float>((cx & 7) * 4 + static_cast<uint32_t>(j)) / 32.0f);
-                    CHECK_EQ(v.uv_base.y, 1.0f - static_cast<float>((cy & 7) * 4 + static_cast<uint32_t>(i)) / 32.0f);
-                    CHECK_EQ(v.colour, f.point_colour(gx, gy));
-                    CHECK_EQ(v.edge_fade, f.edge_fade(gx, gy));
-                    lo = {std::min(lo.x, v.pos.x), std::min(lo.y, v.pos.y), std::min(lo.z, v.pos.z)};
-                    hi = {std::max(hi.x, v.pos.x), std::max(hi.y, v.pos.y), std::max(hi.z, v.pos.z)};
-                }
-        }
-        CHECK(t.box_min == lo);
-        CHECK(t.box_max == hi);
+        check_tile_vertices(f, b, t, cells);
 
         // Indizes: base umfasst den Bereich der Kachel, detail zerlegt ihn genau.
         CHECK_EQ(t.base.first_index, next_index);
         CHECK_EQ(t.base.index_count, static_cast<uint32_t>(cells.size() * 32 * 3));
         next_index += t.base.index_count;
         CHECK_EQ(t.base.texture, tex.ids.at(big_texture_path(m.map, t.tile_x * 8, t.tile_y * 8)));
-        uint32_t at = t.base.first_index;
-        std::set<render::TextureId> seen;
-        for (const render::TerrainDraw& d : t.detail) {
-            CHECK_EQ(d.first_index, at);
-            CHECK(d.index_count > 0);
-            CHECK_EQ(d.index_count % 3, 0u);
-            CHECK(seen.insert(d.texture).second);  // jede Textur ein Aufruf
-            at += d.index_count;
-        }
-        CHECK_EQ(at, t.base.first_index + t.base.index_count);
+        check_detail_order(t);
 
         // Dreiecke: gleich square_triangles (Ecken umgekehrt), von oben gegen den Uhrzeigersinn, Textur der Zelle.
-        std::vector<Tri> got, want;
-        for (const render::TerrainDraw& d : t.detail) {
-            for (uint32_t k = d.first_index; k < d.first_index + d.index_count; k += 3) {
-                const uint32_t i0 = b.indices[k], i1 = b.indices[k + 1], i2 = b.indices[k + 2];
-                CHECK(i0 < t.vertex_count && i1 < t.vertex_count && i2 < t.vertex_count);
-                if (i0 >= t.vertex_count || i1 >= t.vertex_count || i2 >= t.vertex_count) continue;
-                CHECK(i0 / 25 == i1 / 25 && i0 / 25 == i2 / 25);  // Dreieck innerhalb einer Zelle
-                const auto& cell = cells[i0 / 25];
-                const uint32_t mat = surface_material(f.cell_surface(cell[0], cell[1]));
-                CHECK_EQ(d.texture, tex.ids.at(surface_texture_path(m.map, m.materials[mat])));
-                const vec3 a = b.vertices[t.first_vertex + i0].pos, bb = b.vertices[t.first_vertex + i1].pos,
-                           c = b.vertices[t.first_vertex + i2].pos;
-                CHECK(cross_z(a, bb, c) > 0.0f);
-                got.push_back(tri_of(a, bb, c));
-            }
-        }
-        for (const auto& cell : cells)
-            for (uint32_t sy = cell[1] * 4; sy < cell[1] * 4 + 4; ++sy)
-                for (uint32_t sx = cell[0] * 4; sx < cell[0] * 4 + 4; ++sx)
-                    for (const auto& st : f.square_triangles(sx, sy)) want.push_back(tri_of(st[0], st[2], st[1]));
+        std::vector<Tri> got = drawn_triangles(bc, t, cells);
+        std::vector<Tri> want = grid_triangles(f, cells);
         std::sort(got.begin(), got.end());
         std::sort(want.begin(), want.end());
         CHECK(got == want);
     }
     CHECK_EQ(next_vertex, static_cast<uint32_t>(b.vertices.size()));
     CHECK_EQ(next_index, static_cast<uint32_t>(b.indices.size()));
-
-    // Jede Datei genau einmal angefragt, und genau die gebrauchten.
-    std::set<std::string> expect;
-    for (uint32_t cy = 0; cy < m.terrain.cells_y; ++cy)
-        for (uint32_t cx = 0; cx < m.terrain.cells_x; ++cx) {
-            expect.insert(big_texture_path(m.map, cx, cy));
-            expect.insert(surface_texture_path(m.map, m.materials[surface_material(f.cell_surface(cx, cy))]));
-        }
-    CHECK_EQ(tex.count.size(), expect.size());
-    for (const auto& [path, n] : tex.count) {
-        CHECK_EQ(n, 1);
-        CHECK(expect.count(path) == 1);
-    }
+    check_requested_once(m, f, tex);
 }
 
 }  // namespace
@@ -334,7 +370,7 @@ TEST("world: Terrainnetz Material ohne Verweis nimmt die Textur der vorigen Zell
     CHECK_EQ(pow_error, 1u);  // einmal je Material
     const render::TextureId t0 = tex.ids.at("Export/Terrain/testmap/tsource/_0.ppm");
     const render::TextureId t2 = tex.ids.at("Export/Terrain/testmap/tsource/_2.ppm");
-    CHECK(tex.ids.count("Export/Terrain/testmap/tsource/_1.ppm") == 0);
+    CHECK(!tex.ids.contains("Export/Terrain/testmap/tsource/_1.ppm"));
     // Textur je Zelle aus den Zeichenaufrufen: Zelle 0 kNoTexture (ABWEICHUNG), Zelle 2 die von Zelle 1.
     std::map<uint32_t, render::TextureId> cell_tex;
     for (const auto& d : b.tiles[0].detail)
@@ -369,7 +405,7 @@ TEST("world: Terrainnetz Diagnosen für fehlende Dateien und Material außerhalb
     CHECK_EQ(outside, 2u);
     CHECK_EQ(b.tiles[1].base.texture, render::kNoTexture);
     for (const auto& [path, n] : tex.count) CHECK_EQ(n, 1);
-    CHECK(tex.count.count("Export/Terrain/testmap/tsource/obj.ppm") == 0);
+    CHECK(!tex.count.contains("Export/Terrain/testmap/tsource/obj.ppm"));
 }
 
 TEST("world: Terrainnetz Fehler bei leerem oder fremdem Höhenfeld") {
@@ -445,30 +481,16 @@ TEST("world: Terrainnetz Konstanten gegen die Exe") {
     CHECK_EQ(exe.cstring(0x5ad4d0).rfind("POW ERROR: The terrain pow file [%s] has a missing texture", 0), size_t{0});
 }
 
-TEST("world: Terrainnetz aller 25 Karten") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const char* const maps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
-                                "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
-                                "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
-    const files::FileSystem fs(dir);
-    double total = 0.0, slowest = 0.0;
-    size_t requests = 0, tiles = 0, vertices = 0, diagnostics = 0, no_ref = 0;
-    for (const char* name : maps) {
-        auto mr = load_map_file(fs, name);
-        if (!mr) test::fail(__FILE__, __LINE__, std::string(name) + ": " + mr.error());
-        REQUIRE(mr.ok());
-        const MapFile& m = *mr;
-        Heightfield f;
-        REQUIRE(f.build(heightfield_desc(m.terrain)).ok());
-        for (uint32_t i = 0; i < m.terrain.terrain_materials && i < m.materials.size(); ++i)
-            no_ref += surface_texture_path(m.map, m.materials[i]).empty() ? 1u : 0u;
+namespace {
 
-        // Attrappe: Kennung nur für vorhandene Dateien (files::FileSystem::find), sonst kNoTexture.
-        std::map<std::string, int> count;
-        std::set<std::string> lower;
-        render::TextureId next = 1;
-        const TextureLookup lookup = [&](std::string_view p) {
+// Attrappe: Kennung nur für vorhandene Dateien (files::FileSystem::find), sonst kNoTexture.
+struct FileTextures {
+    const files::FileSystem& fs;
+    std::map<std::string, int> count;
+    std::set<std::string> lower;
+    render::TextureId next = 1;
+    TextureLookup lookup() {
+        return [this](std::string_view p) {
             const std::string s(p);
             ++count[s];
             std::string l = s;
@@ -477,46 +499,89 @@ TEST("world: Terrainnetz aller 25 Karten") {
             lower.insert(l);
             return fs.find(s) ? next++ : render::kNoTexture;
         };
-        Diagnostics diag;
-        const auto t0 = std::chrono::steady_clock::now();
-        auto br = build_terrain_batch(m, f, lookup, &diag);
-        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        total += sec;
-        slowest = std::max(slowest, sec);
-        if (!br) test::fail(__FILE__, __LINE__, std::string(name) + ": " + br.error());
-        REQUIRE(br.ok());
-        const render::TerrainBatch& b = *br;
-        const size_t want_tiles = static_cast<size_t>((m.terrain.cells_x + 7) / 8) * ((m.terrain.cells_y + 7) / 8);
-        CHECK_EQ(b.tiles.size(), want_tiles);
-        CHECK_EQ(b.vertices.size(), static_cast<size_t>(m.terrain.cells_x) * m.terrain.cells_y * 25);
-        for (const auto& t : b.tiles) {
-            CHECK(t.vertex_count <= 65536u);
-            for (uint32_t k = t.base.first_index; k < t.base.first_index + t.base.index_count; ++k)
-                if (b.indices[k] >= t.vertex_count) {
-                    test::fail(__FILE__, __LINE__, std::string(name) + ": Index außerhalb der Kachel");
-                    break;
-                }
-        }
-        // Jede Datei genau einmal angefragt (auch ohne Groß-/Kleinschreibung), jede vorhanden oder als Diagnose.
-        CHECK_EQ(lower.size(), count.size());
-        for (const auto& [path, n] : count) {
-            CHECK_EQ(n, 1);
-            if (!fs.find(path)) {
-                bool listed = false;
-                for (const auto& d : diag) listed = listed || d.text.find(path) != std::string::npos;
-                CHECK(listed);
-            }
-        }
-        for (const auto& d : diag) std::printf("             %s: %s %s\n", name, d.code.c_str(), d.text.c_str());
-        requests += count.size();
-        tiles += b.tiles.size();
-        vertices += b.vertices.size();
-        diagnostics += diag.size();
     }
+};
+
+struct BatchTotals {
+    double total = 0.0, slowest = 0.0;
+    size_t requests = 0, tiles = 0, vertices = 0, diagnostics = 0, no_ref = 0;
+};
+
+// Höchstens 65536 Ecken je Kachel, jeder Index innerhalb seiner Kachel.
+void check_tile_indices(const render::TerrainBatch& b, const char* name) {
+    for (const auto& t : b.tiles) {
+        CHECK(t.vertex_count <= 65536u);
+        for (uint32_t k = t.base.first_index; k < t.base.first_index + t.base.index_count; ++k)
+            if (b.indices[k] >= t.vertex_count) {
+                test::fail(__FILE__, __LINE__, std::string(name) + ": Index außerhalb der Kachel");
+                break;
+            }
+    }
+}
+
+// Jede Datei genau einmal angefragt (auch ohne Groß-/Kleinschreibung), jede vorhanden oder als Diagnose.
+void check_requests(const FileTextures& tex, const Diagnostics& diag) {
+    CHECK_EQ(tex.lower.size(), tex.count.size());
+    for (const auto& [path, n] : tex.count) {
+        CHECK_EQ(n, 1);
+        if (!tex.fs.find(path)) {
+            bool listed = false;
+            for (const auto& d : diag) listed = listed || d.text.find(path) != std::string::npos;
+            CHECK(listed);
+        }
+    }
+}
+
+// Netz einer Karte der Installation bauen und prüfen; Summen für die Ausgabe.
+void check_map_batch(const files::FileSystem& fs, const char* name, BatchTotals& totals) {
+    auto mr = load_map_file(fs, name);
+    if (!mr) test::fail(__FILE__, __LINE__, std::string(name) + ": " + mr.error());
+    REQUIRE(mr.ok());
+    const MapFile& m = *mr;
+    Heightfield f;
+    REQUIRE(f.build(heightfield_desc(m.terrain)).ok());
+    for (uint32_t i = 0; i < m.terrain.terrain_materials && i < m.materials.size(); ++i)
+        totals.no_ref += surface_texture_path(m.map, m.materials[i]).empty() ? 1u : 0u;
+
+    FileTextures tex{fs};
+    const TextureLookup lookup = tex.lookup();
+    Diagnostics diag;
+    const auto t0 = std::chrono::steady_clock::now();
+    auto br = build_terrain_batch(m, f, lookup, &diag);
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    totals.total += sec;
+    totals.slowest = std::max(totals.slowest, sec);
+    if (!br) test::fail(__FILE__, __LINE__, std::string(name) + ": " + br.error());
+    REQUIRE(br.ok());
+    const render::TerrainBatch& b = *br;
+    const size_t want_tiles = static_cast<size_t>((m.terrain.cells_x + 7) / 8) * ((m.terrain.cells_y + 7) / 8);
+    CHECK_EQ(b.tiles.size(), want_tiles);
+    CHECK_EQ(b.vertices.size(), static_cast<size_t>(m.terrain.cells_x) * m.terrain.cells_y * 25);
+    check_tile_indices(b, name);
+    check_requests(tex, diag);
+    for (const auto& d : diag) std::printf("             %s: %s %s\n", name, d.code.c_str(), d.text.c_str());
+    totals.requests += tex.count.size();
+    totals.tiles += b.tiles.size();
+    totals.vertices += b.vertices.size();
+    totals.diagnostics += diag.size();
+}
+
+}  // namespace
+
+TEST("world: Terrainnetz aller 25 Karten") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const char* const maps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
+                                "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
+                                "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
+    const files::FileSystem fs(dir);
+    BatchTotals totals;
+    for (const char* name : maps) check_map_batch(fs, name, totals);
     std::printf(
         "             25 Karten: %zu Kacheln, %zu Ecken, %zu Texturen, %zu Diagnosen, %zu Terrainmaterialien "
         "ohne Verweis; Bauzeit %.3f s (langsamste Karte %.3f s)\n",
-        tiles, vertices, requests, diagnostics, no_ref, total, slowest);
+        totals.tiles, totals.vertices, totals.requests, totals.diagnostics, totals.no_ref, totals.total,
+        totals.slowest);
 }
 
 namespace {

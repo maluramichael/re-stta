@@ -20,20 +20,32 @@ static_assert(mission::kAutopilotFormations == ui::ingame::kFormCount,
 
 namespace {
 
-units::Unit make(units::UnitKind kind, units::Side side, float x, float y, uint32_t flags = 0,
-                 units::TypeId type = units::kNoType) {
+constexpr bool kDevCommands = true;  // Autopilot mit --dev
+constexpr bool kLineNumbers = true;  // Runner meldet Zeilennummern
+
+// Was make() von einer Einheit wissen muss.
+struct UnitSpec {
+    units::UnitKind kind = units::UnitKind::Soldier;
+    units::Side side = units::Side::Human;
+    float x = 0.0f;
+    float y = 0.0f;
+    uint32_t flags = 0;
+    units::TypeId type = units::kNoType;
+};
+
+units::Unit make(const UnitSpec& s) {
     units::Unit u;
-    u.kind = kind;
-    u.side = side;
-    u.type = type;
-    u.flags = flags;
+    u.kind = s.kind;
+    u.side = s.side;
+    u.type = s.type;
+    u.flags = s.flags;
     u.health = u.max_health = 100.0f;
-    u.place({x, y, 0.0f}, 0.0f);
+    u.place({s.x, s.y, 0.0f}, 0.0f);
     return u;
 }
 
 units::Unit soldier(float x, float y, uint32_t extra = 0) {
-    return make(units::UnitKind::Soldier, units::Side::Human, x, y, units::UnitStrikeTeam | extra);
+    return make({units::UnitKind::Soldier, units::Side::Human, x, y, units::UnitStrikeTeam | extra});
 }
 
 // Ein Einsatz im Kleinen: Strike-Team 1 (Leutnant), 2, 3 (tot), 4 (verborgen); 5 Major (nicht im Team); Gegner 6 nahes
@@ -59,18 +71,18 @@ struct World {
         list.add(soldier(2, 0));
         list.add(soldier(4, 0, units::UnitDead));
         list.add(soldier(6, 0, units::UnitHidden));
-        units::Unit major = make(units::UnitKind::Soldier, units::Side::Human, 1, 5);
+        units::Unit major = make({units::UnitKind::Soldier, units::Side::Human, 1, 5});
         major.label = "Major";
         major.squad = 2;
         list.add(major);
         const auto hole = [&](float x) {
-            return make(units::UnitKind::Structure, units::Side::Computer, x, 0, units::UnitNoSelect,
-                        mission::kTypeBughole);
+            return make(
+                {units::UnitKind::Structure, units::Side::Computer, x, 0, units::UnitNoSelect, mission::kTypeBughole});
         };
         list.add(hole(40));
         list.add(hole(90));
-        list.add(make(units::UnitKind::Bug, units::Side::Computer, 20, 0, 0, 13));
-        units::Unit target = make(units::UnitKind::Structure, units::Side::Computer, 10, 10, units::UnitNoSelect, 42);
+        list.add(make({units::UnitKind::Bug, units::Side::Computer, 20, 0, 0, 13}));
+        units::Unit target = make({units::UnitKind::Structure, units::Side::Computer, 10, 10, units::UnitNoSelect, 42});
         target.label = "Ziel1";
         list.add(target);
         pilot.register_debug(reg);
@@ -119,7 +131,7 @@ TEST("mission: autopilot meldet seine Befehle an, Entwicklerbefehle nur mit --de
         units::UnitList list;
         game::EventQueue events;
         mission::DirectCommandSink sink(list, &events);
-        mission::Autopilot pilot(list, sink, events, nullptr, nullptr, true);
+        mission::Autopilot pilot(list, sink, events, nullptr, nullptr, kDevCommands);
         pilot.register_debug(reg);
         CHECK(!reg.list().empty());
     }
@@ -243,7 +255,7 @@ TEST("mission: autopilot order attack auf Wanzenloch, nächsten Gegner und Boden
 
 TEST("mission: autopilot gleiche Labels, nearest vom Ort der Auswahl") {
     World w;
-    units::Unit twin = make(units::UnitKind::Structure, units::Side::Computer, 11, 11, 0, 42);
+    units::Unit twin = make({units::UnitKind::Structure, units::Side::Computer, 11, 11, 0, 42});
     twin.label = "Ziel1";
     const units::UnitId second = w.list.add(twin);
     w.unit(9).flags |= units::UnitDead;
@@ -295,7 +307,7 @@ TEST("mission: autopilot follow, stop, hold und Verhalten") {
 
 TEST("mission: autopilot order use klickt ein bedienbares Tor, ohne Auswahl, sonst nichts") {
     World w;
-    units::Unit gate = make(units::UnitKind::Object, units::Side::Computer, 30, 30, units::UnitNoSelect);
+    units::Unit gate = make({units::UnitKind::Object, units::Side::Computer, 30, 30, units::UnitNoSelect});
     gate.label = "DoorPoint1";
     const units::UnitId id = w.list.add(gate);
     CHECK(w.call("order use label:DoorPoint1"));
@@ -342,8 +354,8 @@ TEST("mission: autopilot tut bei gesperrter Eingabe nichts") {
 
 TEST("mission: autopilot nearest fighter übergeht Arbeiter und Fangbug") {
     World w;
-    const units::UnitId worker = w.list.add(make(units::UnitKind::Bug, units::Side::Computer, 5, 0, 0, 27));
-    const units::UnitId capture = w.list.add(make(units::UnitKind::Bug, units::Side::Computer, 6, 0, 0, 16));
+    const units::UnitId worker = w.list.add(make({units::UnitKind::Bug, units::Side::Computer, 5, 0, 0, 27}));
+    const units::UnitId capture = w.list.add(make({units::UnitKind::Bug, units::Side::Computer, 6, 0, 0, 16}));
     CHECK(w.call("nearest bug"));
     CHECK(w.said("kennung: " + std::to_string(worker)));  // die Arbeiterin steht am nächsten, kämpft aber nie
     CHECK(w.call("nearest fighter"));
@@ -460,7 +472,7 @@ TEST("mission: autopilot teleport und god wirken nur mit --dev und merken sich d
 
 TEST("mission: autopilot waitcmd wartet auf die Ausgabe und läuft ab") {
     World w;
-    debug::Runner runner(w.reg, "Skript", true);
+    debug::Runner runner(w.reg, "Skript", kLineNumbers);
     runner.add_text("select team\norder move 20,0\nwaitcmd \"team\" \"in_bewegung: 0\" 100\norder stop\n");
     debug::Output out;
     for (int i = 0; i < 3; ++i) CHECK(runner.step(out) == debug::Runner::State::Waiting);
@@ -470,7 +482,7 @@ TEST("mission: autopilot waitcmd wartet auf die Ausgabe und läuft ab") {
     CHECK(runner.step(out) == debug::Runner::State::Idle);
     CHECK(w.unit(1).order.kind == units::OrderKind::Stop);
 
-    debug::Runner never(w.reg, "Skript", true);
+    debug::Runner never(w.reg, "Skript", kLineNumbers);
     never.add_line("waitcmd \"nearest bug\" \"kennung: -\" 2");
     debug::Output err;
     (void)never.step(err);

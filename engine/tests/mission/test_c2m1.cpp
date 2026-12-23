@@ -111,9 +111,10 @@ TEST("mission: C2M1 ohne Flammenwerfer anderer Zieltext an SS2") {
     CHECK_EQ(g.host.status().objective_line, 0x2d6);
 }
 
-TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückholung") {
-    Game g;
-    prepare(g);
+namespace {
+
+// Landung, SS2, Hügel schmelzen und Tor 1 bedienen: Zustand 2.
+void win_to_door(Game& g) {
     land(g);
     g.node("SS2", g.lt);
     CHECK_EQ(g.script.state(), 1);
@@ -129,7 +130,10 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 2);
     CHECK_EQ(g.host.status().objective_line, 0x2d7);
-    // Bishop geht an SS3 hinein: Haupttor auf, Torwände 2 und 3 werden angreifbar, Tor 1 steht offen.
+}
+
+// Bishop geht an SS3 hinein: Haupttor auf, Torwände 2 und 3 werden angreifbar, Tor 1 steht offen.
+void win_bishop_inside(Game& g) {
     g.node("SS3", g.lt);  // nur Bishop zählt
     CHECK(g.script.door(0).state == C2Door::State::Closed);
     g.node("SS3", g.script.bishop());
@@ -149,6 +153,10 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     g.node("BASE", g.script.bishop());
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 3);
+}
+
+// Verteidigung: 180 s, dann Bishop zurück zu SS3 und Haupttor zu (Zustand 5).
+void win_defend(Game& g) {
     g.seconds(5.1);
     CHECK_EQ(g.script.state(), 4);
     CHECK_EQ(g.host.status().objective_line, 0x2d8);
@@ -168,6 +176,10 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 5);
+}
+
+// Vierte Welle, Rückholung und Sieg.
+void win_retrieve(Game& g) {
     CHECK_EQ(g.count_line("4TH WAVE BUGS!"), 1);
     CHECK_EQ(g.host.spawns.size(), 6u);  // zwei Tanker
     // ORIGINAL: Loch 7 bekommt in der vierten Welle nichts, Loch 6 doppelt.
@@ -185,6 +197,17 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     g.end_sequence(kC2m1SeqRetOut);
     CHECK(g.host.outcome == MissionOutcome::Won);
     CHECK_EQ(g.host.outcome_reason, std::string("Mission completed"));
+}
+
+}  // namespace
+
+TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückholung") {
+    Game g;
+    prepare(g);
+    win_to_door(g);
+    win_bishop_inside(g);
+    win_defend(g);
+    win_retrieve(g);
 }
 
 TEST("mission: C2M1 zerstörte Torwand sprengt das Tor, offene Tore überleben") {

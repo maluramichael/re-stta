@@ -97,13 +97,18 @@ input::InputFrame key_press(input::Key k) {
     return frame_with({down});
 }
 
-std::vector<std::string> g_log;
+// Mitgeschriebene Logzeilen; lebt bis zum Programmende, weil die Senke nach einem Abbruch eingehängt bleiben kann.
+std::vector<std::string>& captured_log() {
+    static std::vector<std::string> lines;
+    return lines;
+}
+
 void capture(log::Level, const char* text, void*) {
-    g_log.emplace_back(text);
+    captured_log().emplace_back(text);
 }
 
 bool logged(const std::string& needle) {
-    for (const std::string& l : g_log)
+    for (const std::string& l : captured_log())
         if (l.find(needle) != std::string::npos) return true;
     return false;
 }
@@ -176,7 +181,7 @@ TEST("ui: Filmbildschirm: andere Tasten brechen nicht ab, ein Klick schon (ABWEI
 }
 
 TEST("ui: Filmbildschirm überspringt ohne Ausgabe oder bei Fehlstart") {
-    g_log.clear();
+    captured_log().clear();
     const log::Level level = log::level();
     log::set_level(log::Level::Info);  // "Video übersprungen" ist eine Info-Zeile, die Tests laufen mit Warn
     log::set_sink(&capture, nullptr);

@@ -3,26 +3,14 @@
 #include "test.h"
 
 #include "ai/bug_ai.h"
-#include "core/frame_clock.h"
+#include "bug_ai_bench.h"
 #include "core/random.h"
-#include "game/events.h"
 #include "game/units/unit.h"
 
 namespace {
 
-using restta::FrameClock;
-using restta::MsvcRand;
-using restta::vec3;
-using restta::ai::BugAi;
+using namespace bug_ai_bench;
 using restta::ai::BugAiParams;
-using restta::game::EventQueue;
-using restta::game::units::kNoUnit;
-using restta::game::units::OrderKind;
-using restta::game::units::Side;
-using restta::game::units::Unit;
-using restta::game::units::UnitId;
-using restta::game::units::UnitKind;
-using restta::game::units::UnitList;
 
 UnitId add(UnitList& units, UnitKind kind, vec3 pos) {
     Unit u;
@@ -37,20 +25,6 @@ UnitId add(UnitList& units, UnitKind kind, vec3 pos) {
     u.place(pos, 0.0f);
     return units.add(u);
 }
-
-struct Runner {
-    FrameClock clock;
-    EventQueue events;
-    uint64_t tick = 0;
-    void run(BugAi& ai, UnitList& units, int n) {
-        for (int i = 0; i < n; ++i) {
-            ++tick;
-            events.begin_tick(tick);
-            clock.begin_tick(static_cast<double>(tick) / 30.0);
-            ai.tick(units, events, clock.time(), tick);
-        }
-    }
-};
 
 void hit(UnitList& units, UnitId victim, UnitId by, uint64_t tick) {
     units.find(victim)->last_attacker = by;

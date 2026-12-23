@@ -1,3 +1,4 @@
+#include "pdo_writer.h"
 #include "test.h"
 
 #include "assets/anim_keys.h"
@@ -18,23 +19,7 @@ using namespace restta::assets;
 
 namespace {
 
-// Kleiner Schreiber für selbst gebaute Modelle: Werte anhängen, Offsets nachträglich eintragen.
-struct Bytes {
-    std::vector<uint8_t> b;
-    size_t here() const { return b.size(); }
-    void u32(uint32_t v) {
-        const size_t o = b.size();
-        b.resize(o + 4);
-        store_le32(b.data() + o, v);
-    }
-    void f32(float v) { u32(std::bit_cast<uint32_t>(v)); }
-    void name(const char* s, size_t n) {
-        const size_t o = b.size();
-        b.resize(o + n, 0);
-        std::memcpy(b.data() + o, s, std::strlen(s));
-    }
-    void set(size_t at, uint32_t v) { store_le32(b.data() + at, v); }
-};
+using test::pdo::Writer;
 
 // Feldlagen im selbst gebauten Minimalmodell, damit die Fehlertests gezielt Werte verbiegen können.
 struct Layout {
@@ -45,10 +30,7 @@ struct Layout {
     size_t triangle = 0;           // Dreieck von Knoten 1
 };
 
-// Aufbau wie box.pdo (eigene Werte): eine Animation, zwei Knoten (Wurzel und ein Kind mit Geometrie), ein Abschnitt.
-std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
-    Layout l;
-    Bytes w;
+void write_header(Writer& w) {
     w.u32(0);  // Längenwort, am Ende gesetzt
     w.name("probe", kPdoNameBytes);
     w.u32(1);  // Animationen
@@ -61,7 +43,9 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.f32(2.0f);                                        // Radius
     for (const float v : {1.0f, 2.0f, 3.0f}) w.f32(v);  // Ausdehnung
     REQUIRE(w.here() == kPdoHeaderBytes);
+}
 
+void write_animation(Writer& w, Layout& l) {
     w.name("idle", kPdoAnimationNameBytes);
     w.u32(30);
     w.u32(9600);
@@ -77,14 +61,18 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.set(l.track0_offset, static_cast<uint32_t>(w.here()));
     w.u32(pack_key(3, 7));
     w.u32(pack_key(4, 8));
+}
 
+void write_level(Writer& w, Layout& l) {
     w.u32(2);  // Abschnitt: Knotenzahl
     w.u32(5);
     w.u32(0);
     l.level_node_offset = w.here();
     w.u32(0);
     w.set(l.level_node_offset, static_cast<uint32_t>(w.here()));
+}
 
+void write_nodes(Writer& w, Layout& l) {
     const size_t nodes = w.here();
     for (int j = 0; j < 2; ++j) {
         w.u32(j == 0 ? 1 : 0);            // Kinder
@@ -105,7 +93,9 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     }
     l.node1 = nodes + kPdoNodeBytes;
     REQUIRE(w.here() == nodes + 2 * kPdoNodeBytes);
+}
 
+void write_geometry(Writer& w, Layout& l) {
     w.set(l.node1 + 0x64, static_cast<uint32_t>(w.here()));
     const float verts[3][2] = {{0, 0}, {1, 0}, {0, 1}};
     for (const auto& v : verts) {
@@ -124,6 +114,17 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.u32(1);
     w.u32(2);
     w.u32(0);
+}
+
+// Aufbau wie box.pdo (eigene Werte): eine Animation, zwei Knoten (Wurzel und ein Kind mit Geometrie), ein Abschnitt.
+std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
+    Layout l;
+    Writer w;
+    write_header(w);
+    write_animation(w, l);
+    write_level(w, l);
+    write_nodes(w, l);
+    write_geometry(w, l);
     w.set(0, static_cast<uint32_t>(w.here()));
     if (layout) *layout = l;
     return w.b;
@@ -245,6 +246,73 @@ TEST("assets: pdo Fehlerdateien") {
     CHECK_EQ(ok_count, 0);
 }
 
+namespace {
+
+// Zählungen über alle Modelle der Installation.
+struct PdoCounts {
+    int files_total = 0, parsed = 0, bad_times = 0, bad_inv = 0, bad_level = 0;
+    uint32_t max_pos = 0, max_rot = 0, max_mat = 0;
+    size_t keys = 0;
+};
+
+// Schlüssel einer Spur: größte Indizes, Zeiten streng steigend, Kehrwert der Dauer.
+void check_track(const PdoTrack& tr, const KeyPools& pools, PdoCounts& n) {
+    n.keys += tr.keys.size();
+    for (size_t i = 0; i < tr.keys.size(); ++i) {
+        const uint32_t k = tr.keys[i];
+        n.max_pos = pos_index(k) > n.max_pos ? pos_index(k) : n.max_pos;
+        n.max_rot = rot_index(k) > n.max_rot ? rot_index(k) : n.max_rot;
+        if (pos_index(k) >= pools.pos.size() || rot_index(k) >= pools.rot.size()) continue;
+        const RotKey& cur = pools.rot[rot_index(k)];
+        if (i + 1 >= tr.keys.size()) {
+            if (cur.inv_duration != 0.0f) ++n.bad_inv;  // letzter Schlüssel: Kehrwert 0
+            continue;
+        }
+        if (rot_index(tr.keys[i + 1]) >= pools.rot.size()) continue;
+        const RotKey& next = pools.rot[rot_index(tr.keys[i + 1])];
+        if (!(next.time > cur.time)) ++n.bad_times;  // Zeiten je Spur steigen streng
+        const double expect = 1.0 / (static_cast<double>(next.time) - cur.time);
+        if (std::fabs(cur.inv_duration - expect) > 1e-5 * std::fabs(expect)) ++n.bad_inv;
+    }
+}
+
+// Gemeinsame Daten der Installation.
+struct PdoShared {
+    const files::FileSystem& fs;
+    const KeyPools& pools;
+    const MaterialNames& mats;
+};
+
+void check_installed_pdo(const PdoShared& shared, const std::string& name, PdoCounts& n) {
+    const files::FileSystem& fs = shared.fs;
+    const KeyPools& pools = shared.pools;
+    const MaterialNames& mats = shared.mats;
+    ++n.files_total;
+    const auto file = fs.read_all("export/pows/" + name);
+    REQUIRE(file.has_value());
+    auto r = parse_pdo(*file);
+    if (!r.ok()) {
+        test::fail(__FILE__, __LINE__, name + ": " + r.error());
+        return;
+    }
+    // Ende = Dateigröße = Längenwort (parse_pdo verlangt Ende = Wort).
+    if (load_le32(file->data()) != file->size()) test::fail(__FILE__, __LINE__, name + ": Wort ungleich Dateigröße");
+    const PdoModel& m = *r;
+    auto refs = check_references(m, pools.pos.size(), pools.rot.size(), mats.paths.size());
+    if (!refs.ok()) test::fail(__FILE__, __LINE__, name + ": " + refs.error());
+    for (const PdoLevel& l : m.levels) {
+        if (l.node_count != m.node_count) ++n.bad_level;
+        for (const PdoNode& node : l.nodes)
+            for (const PdoTriangle& t : node.triangles) n.max_mat = t.material > n.max_mat ? t.material : n.max_mat;
+    }
+    for (const PdoAnimation& a : m.animations) {
+        for (const PdoTrack& tr : a.tracks) check_track(tr, pools, n);
+    }
+    ++n.parsed;
+}
+
+}  // namespace
+
 TEST("assets: alle pdo der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
@@ -253,62 +321,22 @@ TEST("assets: alle pdo der Installation") {
     REQUIRE(pools.ok());
     auto mats = load_materials(fs);
     REQUIRE(mats.ok());
-    REQUIRE(pools->pos.size() == 6913 && pools->rot.size() == 44768 && mats->paths.size() == 407);
+    REQUIRE(pools->pos.size() == 6913);
+    REQUIRE(pools->rot.size() == 44768);
+    REQUIRE(mats->paths.size() == 407);
 
-    int files_total = 0, parsed = 0, bad_times = 0, bad_inv = 0, bad_level = 0;
-    uint32_t max_pos = 0, max_rot = 0, max_mat = 0;
-    size_t keys = 0;
+    const PdoShared shared{fs, *pools, *mats};
+    PdoCounts n;
     for (const std::string& name : fs.list("export/pows")) {
-        if (!ends_with_ci(name, ".pdo")) continue;
-        ++files_total;
-        const auto file = fs.read_all("export/pows/" + name);
-        REQUIRE(file.has_value());
-        auto r = parse_pdo(*file);
-        if (!r.ok()) {
-            test::fail(__FILE__, __LINE__, name + ": " + r.error());
-            continue;
-        }
-        // Ende = Dateigröße = Längenwort (parse_pdo verlangt Ende = Wort).
-        if (load_le32(file->data()) != file->size())
-            test::fail(__FILE__, __LINE__, name + ": Wort ungleich Dateigröße");
-        const PdoModel& m = *r;
-        auto refs = check_references(m, pools->pos.size(), pools->rot.size(), mats->paths.size());
-        if (!refs.ok()) test::fail(__FILE__, __LINE__, name + ": " + refs.error());
-        for (const PdoLevel& l : m.levels) {
-            if (l.node_count != m.node_count) ++bad_level;
-            for (const PdoNode& n : l.nodes)
-                for (const PdoTriangle& t : n.triangles) max_mat = t.material > max_mat ? t.material : max_mat;
-        }
-        for (const PdoAnimation& a : m.animations) {
-            for (const PdoTrack& tr : a.tracks) {
-                keys += tr.keys.size();
-                for (size_t i = 0; i < tr.keys.size(); ++i) {
-                    const uint32_t k = tr.keys[i];
-                    max_pos = pos_index(k) > max_pos ? pos_index(k) : max_pos;
-                    max_rot = rot_index(k) > max_rot ? rot_index(k) : max_rot;
-                    if (pos_index(k) >= pools->pos.size() || rot_index(k) >= pools->rot.size()) continue;
-                    const RotKey& cur = pools->rot[rot_index(k)];
-                    if (i + 1 < tr.keys.size()) {
-                        if (rot_index(tr.keys[i + 1]) >= pools->rot.size()) continue;
-                        const RotKey& next = pools->rot[rot_index(tr.keys[i + 1])];
-                        if (!(next.time > cur.time)) ++bad_times;  // Zeiten je Spur steigen streng
-                        const double expect = 1.0 / (static_cast<double>(next.time) - cur.time);
-                        if (std::fabs(cur.inv_duration - expect) > 1e-5 * std::fabs(expect)) ++bad_inv;
-                    } else if (cur.inv_duration != 0.0f) {
-                        ++bad_inv;  // letzter Schlüssel: Kehrwert 0
-                    }
-                }
-            }
-        }
-        ++parsed;
+        if (ends_with_ci(name, ".pdo")) check_installed_pdo(shared, name, n);
     }
-    CHECK_EQ(files_total, 322);
-    CHECK_EQ(parsed, 322);
-    CHECK_EQ(bad_times, 0);
-    CHECK_EQ(bad_inv, 0);
-    CHECK_EQ(bad_level, 0);
-    CHECK_EQ(max_pos, 6912u);  // jeder Pool passt genau
-    CHECK_EQ(max_rot, 44767u);
-    CHECK_EQ(max_mat, 406u);
-    CHECK_EQ(keys, size_t{297995});
+    CHECK_EQ(n.files_total, 322);
+    CHECK_EQ(n.parsed, 322);
+    CHECK_EQ(n.bad_times, 0);
+    CHECK_EQ(n.bad_inv, 0);
+    CHECK_EQ(n.bad_level, 0);
+    CHECK_EQ(n.max_pos, 6912u);  // jeder Pool passt genau
+    CHECK_EQ(n.max_rot, 44767u);
+    CHECK_EQ(n.max_mat, 406u);
+    CHECK_EQ(n.keys, size_t{297995});
 }

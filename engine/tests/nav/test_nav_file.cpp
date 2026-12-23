@@ -52,7 +52,11 @@ bool same_values(const NavFile& a, const NavFile& b) {
     return true;
 }
 
-const char* const kSmall =
+// Zeilenende LF statt CRLF beim Schreiben.
+constexpr bool kLf = false;
+
+// "/" "/" statt eines Doppelstrichs: die Fußzeile ist Dateiinhalt, kein Kommentar.
+constexpr const char* kSmall =
     "// Generated network file\r\n"
     "\r\n"
     "N 5 65536 (1.500000,-2.250000,3.000000) 2.000000\r\n"
@@ -64,7 +68,8 @@ const char* const kSmall =
     "\tL 7 5 4 11.000000 0\r\n"
     "\r\n"
     "\r\n"
-    "// Nodes = 2, Links = 2, FConnections=1\r\n";
+    "/"
+    "/ Nodes = 2, Links = 2, FConnections=1\r\n";
 
 }  // namespace
 
@@ -131,16 +136,18 @@ TEST("nav: Schreiben im Format von 0x48c5d0") {
     Diagnostics diag;
     const NavFile f = parse_ok(kSmall, diag);
     CHECK_EQ(write_nav_file(f), std::string(kSmall));
-    const std::string lf = write_nav_file(f, false);
+    const std::string lf = write_nav_file(f, kLf);
     CHECK(lf.find('\r') == std::string::npos);
-    CHECK(lf.rfind("\n\n// Nodes = 2, Links = 2, FConnections=1\n") != std::string::npos);
+    CHECK(lf.rfind("\n\n/"
+                   "/ Nodes = 2, Links = 2, FConnections=1\n") != std::string::npos);
     // Zähler der Fußzeile kommen aus den Daten, nicht aus der gelesenen Fußzeile (wie 0x48c5d0).
     NavFile g = f;
     g.footer.nodes = 99;
     g.nodes[0].objects.push_back("Zweites");
-    CHECK(write_nav_file(g).find("// Nodes = 2, Links = 2, FConnections=2") != std::string::npos);
+    CHECK(write_nav_file(g).find("/"
+                                 "/ Nodes = 2, Links = 2, FConnections=2") != std::string::npos);
     Diagnostics d2;
-    const NavFile back = parse_ok(write_nav_file(g, false), d2);
+    const NavFile back = parse_ok(write_nav_file(g, kLf), d2);
     CHECK(d2.empty());
     CHECK(same_values(g, back));
 }
@@ -159,7 +166,7 @@ TEST("nav: %f rundet die Mitte vom Betrag her auf") {
     l.weight = -9.9999999f;  // als float -10.0
     n.links.push_back(l);
     f.nodes.push_back(n);
-    const std::string s = write_nav_file(f, false);
+    const std::string s = write_nav_file(f, kLf);
     CHECK(s.find("N 1 0 (280.289063,-280.289063,0.007813) 1.000000\n") != std::string::npos);
     CHECK(s.find("\tL 1 1 0 -10.000000 1\n") != std::string::npos);
     NavFile g;
@@ -167,7 +174,7 @@ TEST("nav: %f rundet die Mitte vom Betrag her auf") {
     m.pos = {-0.0000001f, -0.9999999f, 1048576.5f};
     m.radius = 0.0001234f;
     g.nodes.push_back(m);
-    const std::string t = write_nav_file(g, false);
+    const std::string t = write_nav_file(g, kLf);
     CHECK(t.find("N 0 0 (-0.000000,-1.000000,1048576.500000) 0.000123\n") != std::string::npos);
 }
 
@@ -208,7 +215,8 @@ TEST("nav: Fehlerzeilen ergeben Diagnosen statt Abbruch") {
         "N 2 0 (0,0,0) 1\n"                   // 15
         "*\n"                                 // 16 Ende
         "N 3 0 (0,0,0) 1\n"                   // nicht mehr gelesen
-        "// Nodes = 9, Links = 9, FConnections=9\n";
+        "/"
+        "/ Nodes = 9, Links = 9, FConnections=9\n";
     Diagnostics diag;
     const NavFile f = parse_ok(text, diag);
     CHECK(has_code(diag, "bstar.orphan", 1));
@@ -239,7 +247,10 @@ TEST("nav: Fehlerzeilen ergeben Diagnosen statt Abbruch") {
 
 TEST("nav: Fußzeile weicht ab") {
     Diagnostics diag;
-    const NavFile f = parse_ok("N 1 0 (0,0,0) 1\n// Nodes = 2, Links = 0, FConnections=0", diag);
+    const NavFile f = parse_ok(
+        "N 1 0 (0,0,0) 1\n/"
+        "/ Nodes = 2, Links = 0, FConnections=0",
+        diag);
     CHECK(f.footer.present);
     CHECK_EQ(f.footer.nodes, 2);
     REQUIRE(diag.size() == 1u);
@@ -259,75 +270,99 @@ TEST("nav: Zusammenhang der Kanten") {
     CHECK_EQ(chk.size(), static_cast<size_t>(2));
 }
 
-TEST("nav: alle 25 Wegnetze der Installation") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
+namespace {
+
+// Summen über alle Wegnetze der Installation.
+struct NetworkStats {
     int files_found = 0;
     long nodes = 0, links = 0, objects = 0;
     int text_diff_lines = 0;
     std::map<int, int> types;
     std::map<uint32_t, int> link_flags;
     int max_class = 0;
+};
+
+// Text: Zeilen, die zwischen gelesenem und geschriebenem Text verschieden sind.
+int count_diff_lines(const std::string& orig, const std::string& written) {
+    int diff = 0;
+    size_t a = 0, b = 0;
+    while (a < orig.size() || b < written.size()) {
+        size_t ea = orig.find('\n', a), eb = written.find('\n', b);
+        if (ea == std::string::npos) ea = orig.size();
+        if (eb == std::string::npos) eb = written.size();
+        if (orig.compare(a, ea - a, written, b, eb - b) != 0) ++diff;
+        a = ea + 1;
+        b = eb + 1;
+    }
+    return diff;
+}
+
+void count_types(const NavFile& f, NetworkStats& s) {
+    for (const FileNode& n : f.nodes) {
+        ++s.types[node_type(n.flags)];
+        for (const FileLink& l : n.links) {
+            ++s.link_flags[l.flags];
+            if (l.cost_class > s.max_class) s.max_class = l.cost_class;
+        }
+    }
+}
+
+// Ein Wegnetz lesen, prüfen, zählen und im Rundlauf schreiben.
+void check_network(const std::string& path, const std::string& text, NetworkStats& s) {
+    ++s.files_found;
+    Diagnostics diag;
+    const NavFile f = parse_ok(text, diag);
+    if (!diag.empty()) test::fail(__FILE__, __LINE__, path + dump(diag));
+    CHECK(f.footer.present);
+    CHECK_EQ(f.footer.nodes, f.count_nodes());
+    CHECK_EQ(f.footer.links, f.count_links());
+    CHECK_EQ(f.footer.fconnections, f.count_objects());
+    s.nodes += f.count_nodes();
+    s.links += f.count_links();
+    s.objects += f.count_objects();
+    Diagnostics chk;
+    check_nav_file(f, chk);
+    if (!chk.empty()) test::fail(__FILE__, __LINE__, path + dump(chk));
+    count_types(f, s);
+
+    // Rundlauf: lesen, schreiben, lesen ergibt dieselben Werte.
+    const std::string written = write_nav_file(f);
+    Diagnostics d2;
+    const NavFile back = parse_ok(written, d2);
+    CHECK(d2.empty());
+    if (!same_values(f, back)) test::fail(__FILE__, __LINE__, path + ": Rundlauf mit Wertunterschied");
+
+    // Text: Zeile für Zeile gleich, bis auf von Hand geänderte Zahlen.
+    s.text_diff_lines += count_diff_lines(text, written);
+}
+
+}  // namespace
+
+TEST("nav: alle 25 Wegnetze der Installation") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    NetworkStats s;
     for (const std::string& m : fs.list("missions")) {
         const std::string path = "missions/" + m + "/bstarnetwork.txt";
         const auto text = fs.read_text(path);
         if (!text) continue;
-        ++files_found;
-        Diagnostics diag;
-        const NavFile f = parse_ok(*text, diag);
-        if (!diag.empty()) test::fail(__FILE__, __LINE__, path + dump(diag));
-        CHECK(f.footer.present);
-        CHECK_EQ(f.footer.nodes, f.count_nodes());
-        CHECK_EQ(f.footer.links, f.count_links());
-        CHECK_EQ(f.footer.fconnections, f.count_objects());
-        nodes += f.count_nodes();
-        links += f.count_links();
-        objects += f.count_objects();
-        Diagnostics chk;
-        check_nav_file(f, chk);
-        if (!chk.empty()) test::fail(__FILE__, __LINE__, path + dump(chk));
-        for (const FileNode& n : f.nodes) {
-            ++types[node_type(n.flags)];
-            for (const FileLink& l : n.links) {
-                ++link_flags[l.flags];
-                if (l.cost_class > max_class) max_class = l.cost_class;
-            }
-        }
-
-        // Rundlauf: lesen, schreiben, lesen ergibt dieselben Werte.
-        const std::string written = write_nav_file(f);
-        Diagnostics d2;
-        const NavFile back = parse_ok(written, d2);
-        CHECK(d2.empty());
-        if (!same_values(f, back)) test::fail(__FILE__, __LINE__, path + ": Rundlauf mit Wertunterschied");
-
-        // Text: Zeile für Zeile gleich, bis auf von Hand geänderte Zahlen.
-        size_t a = 0, b = 0;
-        const std::string& orig = *text;
-        while (a < orig.size() || b < written.size()) {
-            size_t ea = orig.find('\n', a), eb = written.find('\n', b);
-            if (ea == std::string::npos) ea = orig.size();
-            if (eb == std::string::npos) eb = written.size();
-            if (orig.compare(a, ea - a, written, b, eb - b) != 0) ++text_diff_lines;
-            a = ea + 1;
-            b = eb + 1;
-        }
+        check_network(path, *text, s);
     }
-    CHECK_EQ(files_found, 25);
-    CHECK_EQ(nodes, 30808L);
-    CHECK_EQ(links, 77780L);
-    CHECK_EQ(objects, 1482L);
+    CHECK_EQ(s.files_found, 25);
+    CHECK_EQ(s.nodes, 30808L);
+    CHECK_EQ(s.links, 77780L);
+    CHECK_EQ(s.objects, 1482L);
     // Der Text ist gleich bis auf fünf N-Zeilen, die der Schreiber so nicht erzeugt (vermutet von Hand geändert): vier
     // in c3m2 mit Radius "1.2" statt "1.200000", eine in c1m5 mit z = 33.581766 (als float 33.581764).
-    CHECK_EQ(text_diff_lines, 5);
+    CHECK_EQ(s.text_diff_lines, 5);
     // Typverteilung aus ki-missionen.md 2.2.
     const std::map<int, int> expect_types = {{0, 7222}, {1, 20899}, {2, 216}, {5, 335}, {6, 12},  {7, 54},   {8, 86},
                                              {9, 619},  {10, 150},  {11, 16}, {12, 16}, {13, 63}, {14, 428}, {32, 692}};
-    CHECK(types == expect_types);
+    CHECK(s.types == expect_types);
     const std::map<uint32_t, int> expect_flags = {{0u, 59818}, {4u, 148}, {256u, 17814}};
-    CHECK(link_flags == expect_flags);
-    CHECK(max_class <= 6);
+    CHECK(s.link_flags == expect_flags);
+    CHECK(s.max_class <= 6);
 }
 
 TEST("nav: Wegnetz ohne lesbare N-Zeile ist ein Fehler, load_nav_file") {

@@ -211,7 +211,7 @@ TEST("data: units/st_db_attr.txt") {
         CHECK(text::parse_int(f[0], type));
         if (type == expected_type) ++expected_type;  // Typen zählen von 0 an hoch
         for (const auto& field : f) {
-            double d;
+            double d = 0.0;
             CHECK(text::parse_double(field, d));  // alle Felder Zahlen, auch die großen Masken über int32
         }
         ++rows;

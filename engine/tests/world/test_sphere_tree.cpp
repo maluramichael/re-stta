@@ -48,6 +48,22 @@ double dist(vec3 a, vec3 b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// Brute Force je Blatt: außen vor einer Ebene -> unsichtbar (-1), sonst Maske = Ebenen, die die Kugel schneidet.
+std::vector<int64_t> frustum_masks_brute_force(const Scene& sc, const Frustum& f) {
+    std::vector<int64_t> want(sc.spheres.size(), -1);
+    for (uint32_t i = 0; i < sc.spheres.size(); ++i) {
+        uint32_t m = 0;
+        bool out = false;
+        for (int k = 0; k < f.plane_count(); ++k) {
+            const Side s = classify(f.plane(k), sc.spheres[i]);
+            if (s == Side::Outside) out = true;
+            if (s == Side::Intersect) m |= 1u << k;
+        }
+        if (!out) want[i] = m;
+    }
+    return want;
+}
+
 }  // namespace
 
 TEST("world: Kugeln zusammenfassen wie 0x54a520") {
@@ -239,18 +255,7 @@ TEST("world: Pyramidenabfrage gleich Brute Force mit Ebenenmaske") {
         cam.near_m = 1.0f;
         cam.far_m = 200.0f + frand(r) * 600.0f;
         const Frustum f = Frustum::from_camera(cam);
-        // Brute Force je Blatt: außen vor einer Ebene -> unsichtbar, sonst Maske = Ebenen, die die Kugel schneidet.
-        std::vector<int64_t> want(sc.spheres.size(), -1);
-        for (uint32_t i = 0; i < sc.spheres.size(); ++i) {
-            uint32_t m = 0;
-            bool out = false;
-            for (int k = 0; k < f.plane_count(); ++k) {
-                const Side s = classify(f.plane(k), sc.spheres[i]);
-                if (s == Side::Outside) out = true;
-                if (s == Side::Intersect) m |= 1u << k;
-            }
-            if (!out) want[i] = m;
-        }
+        const std::vector<int64_t> want = frustum_masks_brute_force(sc, f);
         std::vector<int64_t> got(sc.spheres.size(), -1);
         int dup = 0;
         sc.tree.visit_frustum(f, [&](uint32_t leaf, uint32_t mask) {

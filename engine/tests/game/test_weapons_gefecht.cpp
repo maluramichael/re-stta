@@ -35,29 +35,21 @@ constexpr TypeId kBughole = 34;
 constexpr TypeId kRocketLauncher = 170;
 constexpr float kWarriorSpeed = 13.9f;  // SPD 50 mal 0,2777778
 
-AttrRecord& row(AttrTable& t, TypeId id) {
-    t.present[static_cast<size_t>(id)] = true;
-    AttrRecord& r = t.rows[static_cast<size_t>(id)];
-    r.id = id;
-    return r;
-}
-
-// Zahlen wie st_db_attr.txt (der Datentest unten nimmt die Datei selbst).
-AttrTable make_attr() {
-    AttrTable t;
-    AttrRecord& mi = row(t, kSoldier);
+// Soldat, Krieger mit Klaue, Smart Rifle mit Munition.
+void add_soldier_and_warrior(AttrTable& t) {
+    AttrRecord& mi = attr_row(t, kSoldier);
     mi.stats.acc = 20;
     mi.stats.range = 80;
     mi.stats.size = 1.1f;
     mi.stats.hp = 50;
     mi.flags = kFlagTerran;
-    AttrRecord& w = row(t, kWarrior);
+    AttrRecord& w = attr_row(t, kWarrior);
     w.stats.hp = 35;
     w.stats.arm = 30;
     w.stats.size = 1.4f;
     w.flags = kFlagArachnid;
     w.links = {kClaw};
-    AttrRecord& c = row(t, kClaw);
+    AttrRecord& c = attr_row(t, kClaw);
     c.flags = kFlagWeapon;
     c.stats.hp = -8;
     c.stats.arm = -8;
@@ -65,53 +57,56 @@ AttrTable make_attr() {
     c.stats.spd = 0.5f;
     c.stats.size = 1.2f;
     c.stats.ammo = -1;
-    AttrRecord& sr = row(t, kRifle);
-    sr.flags = kFlagPlayerItem | kFlagWeapon;
-    sr.stats.hp = -6;
-    sr.stats.arm = -6;
-    sr.stats.range = 30;
-    sr.stats.spd = 10;
-    sr.stats.ammo = -1;
-    sr.num_clips = 5;
-    sr.links = {7};
-    AttrRecord& bullets = row(t, 7);
+    add_smart_rifle(t);
+    AttrRecord& bullets = attr_row(t, kSmartRifleBullets);
     bullets.flags = kFlagAmmo;
     bullets.stats.ammo = 150;
-    AttrRecord& gl = row(t, kLauncher);
+}
+
+// Granatwerfer und Raketenwerfer mit Munition und Geschoss.
+void add_launchers(AttrTable& t) {
+    AttrRecord& gl = attr_row(t, kLauncher);
     gl.flags = kFlagPlayerItem | kFlagWeapon;
     gl.stats.range = 80;
     gl.stats.spd = 0.5f;
     gl.stats.ammo = -1;
     gl.num_clips = 4;
     gl.links = {2};
-    AttrRecord& ga = row(t, 2);
+    AttrRecord& ga = attr_row(t, 2);
     ga.flags = kFlagAmmo;
     ga.stats.ammo = 2;
     ga.links = {80};
-    AttrRecord& gr = row(t, 80);
+    AttrRecord& gr = attr_row(t, 80);
     gr.flags = kFlagProjectile | kFlagInstantDamage;
     gr.stats.hp = -50;
     gr.stats.arm = -30;
     gr.stats.range = 15;
     gr.stats.spd = 40;
-    AttrRecord& rl = row(t, kRocketLauncher);
+    AttrRecord& rl = attr_row(t, kRocketLauncher);
     rl.flags = kFlagPlayerItem | kFlagWeapon;
     rl.stats.range = 150;
     rl.stats.spd = 0.33f;
     rl.stats.ammo = -1;
     rl.num_clips = 5;
     rl.links = {4};
-    AttrRecord& ra = row(t, 4);
+    AttrRecord& ra = attr_row(t, 4);
     ra.flags = kFlagAmmo;
     ra.stats.ammo = 2;
     ra.links = {83};
-    AttrRecord& rocket = row(t, 83);
+    AttrRecord& rocket = attr_row(t, 83);
     rocket.flags = kFlagProjectile | kFlagInstantDamage;
     rocket.stats.hp = -95;
     rocket.stats.arm = -80;
     rocket.stats.range = 7;
     rocket.stats.spd = 150;
-    row(t, kBughole).stats.hp = 150;
+}
+
+// Zahlen wie st_db_attr.txt (der Datentest unten nimmt die Datei selbst).
+AttrTable make_attr() {
+    AttrTable t;
+    add_soldier_and_warrior(t);
+    add_launchers(t);
+    attr_row(t, kBughole).stats.hp = 150;
     return t;
 }
 
@@ -134,23 +129,21 @@ struct Fight {
     explicit Fight(AttrTable a = make_attr(), WeaponMods m = {})
         : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
 
-    UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius) {
-        return units.add(make_unit({type, kind, side, pos, health, radius}));
-    }
+    UnitId add(const UnitSpec& spec) { return units.add(make_unit(spec)); }
     UnitId soldier(vec3 pos, std::vector<TypeId> list = {kRifle}, float health = 50.0f) {
-        const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos, health, 1.1f);
+        const UnitId id = add({kSoldier, UnitKind::Soldier, Side::Human, pos, health, 1.1f});
         weapons.equip(*units.find(id), list);
         return id;
     }
     UnitId warrior(vec3 pos) {
-        const UnitId id = add(kWarrior, UnitKind::Bug, Side::Computer, pos, 35.0f, 1.4f);
+        const UnitId id = add({kWarrior, UnitKind::Bug, Side::Computer, pos, 35.0f, 1.4f});
         weapons.equip(*units.find(id));
         return id;
     }
     // Bug mit den Werten seiner Attributzeile (Gesundheit, Größe, Tempo in km/h).
     UnitId bug(TypeId type, vec3 pos) {
         const AttrRecord& r = attr[type];
-        const UnitId id = add(type, UnitKind::Bug, Side::Computer, pos, r.stats.hp, r.stats.size);
+        const UnitId id = add({type, UnitKind::Bug, Side::Computer, pos, r.stats.hp, r.stats.size});
         at(id).max_speed = r.stats.spd * 0.2777778f;
         at(id).yaw = 3.14159265f;
         weapons.equip(*units.find(id));
@@ -308,7 +301,7 @@ TEST("game: Gefecht Granatwerfer feuert nie von selbst, getroffen greift der Tr�
 TEST("game: Gefecht Befehl mit Granatwerfer ist ein Schuss, Berserker nimmt das Gewehr") {
     Fight f;
     const UnitId lead = f.soldier({0, 0, 0}, {kLauncher, kRifle});
-    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f);
+    const UnitId hole = f.add({kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f});
     f.at(lead).order.kind = OrderKind::Attack;
     f.at(lead).order.target = hole;
     f.step(150);
@@ -325,7 +318,7 @@ TEST("game: Gefecht leere Waffe wechselt auf die nächste mit Munition") {
     a.rows[7].stats.ammo = 1;  // 5 Magazine zu einem Schuss
     Fight f(std::move(a));
     const UnitId s = f.soldier({0, 0, 0}, {kRifle, kRifle});
-    f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f);
+    f.add({kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f});
     f.step(90);
     CHECK_EQ(f.at(s).active_weapon, 1);
     CHECK_EQ(f.at(s).weapons[0].ammo, 0);
@@ -384,7 +377,7 @@ TEST("game: Gefecht ENDGAME, Strike-Team auf einem Wanzenloch") {
     // stellt das Strike-Team an den Knoten H_1 (13.25 e), dort liegt das Wanzenloch H_1: Die Gewehre beschießen es
     // (Ziel ohne Befehl, cmd_allowed_for_type_429d40). Niemand im Team nimmt Schaden, Sonderwaffen schweigen.
     Fight f;
-    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {0, 0, 0}, 150.0f, 5.0f);
+    const UnitId hole = f.add({kBughole, UnitKind::Structure, Side::Computer, {0, 0, 0}, 150.0f, 5.0f});
     std::vector<UnitId> team;
     team.push_back(f.soldier({0, 0, 0}, {kLauncher}, 139.0f));
     for (int i = 1; i < 8; ++i) {
@@ -402,7 +395,7 @@ TEST("game: Gefecht ENDGAME, Strike-Team auf einem Wanzenloch") {
 TEST("game: Gefecht Rakete nur auf Befehl, ab 30 m, zwei Raketen zerstören ein Wanzenloch") {
     Fight f;
     const UnitId s = f.soldier({0, 0, 0}, {kRocketLauncher});
-    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {45, 0, 0}, 150.0f, 5.0f);
+    const UnitId hole = f.add({kBughole, UnitKind::Structure, Side::Computer, {45, 0, 0}, 150.0f, 5.0f});
     CHECK_NEAR(f.at(s).weapons[0].min_range, 30.0f, 0.0f);
     CHECK_NEAR(f.weapons.make_weapon(172).min_range, 50.0f, 0.0f);
     f.step(120);
@@ -416,7 +409,7 @@ TEST("game: Gefecht Rakete nur auf Befehl, ab 30 m, zwei Raketen zerstören ein 
     CHECK(!f.at(hole).alive());
     CHECK_NEAR(f.at(s).health, 50.0f, 0.0f);
     // Unter 30 m kein Schuss (zu nah).
-    const UnitId near_hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f);
+    const UnitId near_hole = f.add({kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f});
     f.at(s).order.kind = OrderKind::Attack;
     f.at(s).order.target = near_hole;
     f.step(120);

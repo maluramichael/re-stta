@@ -372,6 +372,137 @@ TEST("game: anim Zeitbasis 4800 in der Exe") {
     CHECK_EQ(f(0x55c30c), 1.0f);
 }
 
+namespace {
+
+// Zählstand über alle Modelle der Installation; pools und pose sind der Arbeitsstand der Abtastung.
+struct AnimCensus {
+    int models = 0, with_anims = 0, animations = 0, bad_tree = 0, nan = 0, not_ortho = 0, not_unit = 0, outside = 0;
+    int wrong_index = 0;
+    double worst = 0.0;
+    std::string worst_where;
+    const KeyPools* pools = nullptr;
+    Pose pose;
+};
+
+bool has_pdo_extension(const std::string& name) {
+    if (name.size() < 4) return false;
+    std::string ext = name.substr(name.size() - 4);
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](char c) { return static_cast<char>(std::tolower(c)); });
+    return ext == ".pdo";
+}
+
+// Vorordnung über die Kinderzahl wie 0x541200: trägt den Elter jedes Knotens in parent ein; false, wenn die
+// Kinderzahlen über das Ende laufen oder Knoten übrig bleiben.
+bool preorder_parents(const assets::PdoLevel& lv, std::vector<int>& parent) {
+    const size_t n = lv.nodes.size();
+    size_t next = 0;
+    bool ok = true;
+    auto walk = [&](auto&& self, size_t idx, int up) -> void {
+        parent[idx] = up;
+        for (uint32_t c = 0; c < lv.nodes[idx].child_count && ok; ++c) {
+            if (++next >= n) {
+                ok = false;
+                return;
+            }
+            self(self, next, static_cast<int>(idx));
+        }
+    };
+    walk(walk, 0, -1);
+    return ok && next + 1 == n;
+}
+
+// Belege für den Kopf von animation.h: Wurzel 0, Elter vor Kind, Vorordnung über die Kinderzahl wie 0x541200,
+// Knochen (+0x04) und Spurindex (+0x08) gleich dem Knotenindex.
+void census_tree(const assets::PdoLevel& lv, AnimCensus& c) {
+    const size_t n = lv.nodes.size();
+    if (n == 0 || lv.nodes[0].parent != -1) ++c.bad_tree;
+    std::vector<int> parent(n, -2);
+    if (!preorder_parents(lv, parent)) ++c.bad_tree;
+    for (size_t j = 0; j < n; ++j) {
+        if (parent[j] != lv.nodes[j].parent) ++c.bad_tree;
+        if (j > 0 && lv.nodes[j].parent >= static_cast<int>(j)) ++c.bad_tree;
+        if (lv.nodes[j].bone != j || lv.nodes[j].unknown_08 != j) ++c.wrong_index;
+    }
+}
+
+bool all_finite(const mat4& x) {
+    bool finite = true;
+    for (const float v : x.m) finite = finite && std::isfinite(v);
+    return finite;
+}
+
+// Drehteil nicht orthonormal (normierte Drehungen ergeben orthonormale).
+bool not_orthonormal(const mat4& x) {
+    const vec3 c0 = transform_dir(x, {1, 0, 0}), c1 = transform_dir(x, {0, 1, 0}), c2 = transform_dir(x, {0, 0, 1});
+    return std::fabs(length(c0) - 1) > 2e-3f || std::fabs(length(c1) - 1) > 2e-3f ||
+           std::fabs(length(c2) - 1) > 2e-3f || std::fabs(dot(c0, c1)) > 2e-3f || std::fabs(dot(c1, c2)) > 2e-3f ||
+           std::fabs(dot(c0, c2)) > 2e-3f;
+}
+
+// Eine abgetastete Pose; bound: Rahmen der Lagen, where: Modell und Animation vor der Knotennummer.
+void census_pose(const Pose& pose, float bound, const std::string& where, AnimCensus& c) {
+    for (size_t j = 0; j < pose.nodes.size(); ++j) {
+        const mat4& x = pose.nodes[j];
+        if (!all_finite(x)) {
+            ++c.nan;
+            continue;
+        }
+        if (not_orthonormal(x)) ++c.not_ortho;
+        if (bound > 0.0f) {
+            const double ratio = length(origin(x)) / bound;
+            if (ratio > c.worst) {
+                c.worst = ratio;
+                c.worst_where = where + std::to_string(j);
+            }
+            if (ratio > 16.0) ++c.outside;
+        }
+    }
+}
+
+// Abgetastete Drehungen normiert.
+void census_tracks(const assets::PdoAnimation& anim, float t, float scale, AnimCensus& c) {
+    for (const assets::PdoTrack& track : anim.tracks) {
+        if (track.keys.empty()) continue;
+        const NodeTransform s = sample_track(track.keys, *c.pools, t, scale, {});
+        if (std::fabs(length(s.rot) - 1.0f) > 1e-3f) ++c.not_unit;
+    }
+}
+
+// Animation a an 17 Zeitpunkten in jedem Abschnitt.
+void census_animation(const PdoModel& m, size_t a, const std::string& name, AnimCensus& c) {
+    // Rahmen der Lagen: Radius bzw. größte Halbachse.
+    const float bound = std::max({m.radius, std::fabs(m.extent.x), std::fabs(m.extent.y), std::fabs(m.extent.z)});
+    ++c.animations;
+    const float len = static_cast<float>(m.animations[a].length_ticks);
+    const std::string where = name + " " + m.animations[a].name + " Knoten ";
+    for (size_t level = 0; level < m.levels.size(); ++level) {
+        for (int i = 0; i <= 16; ++i) {
+            const float t = len * static_cast<float>(i) / 16.0f;
+            sample_pose(m, level, static_cast<int>(a), t, *c.pools, c.pose);
+            census_pose(c.pose, bound, where, c);
+            if (level == 0) census_tracks(m.animations[a], t, m.scale, c);
+        }
+    }
+}
+
+void census_file(const files::FileSystem& fs, const std::string& name, AnimCensus& c) {
+    if (!has_pdo_extension(name)) return;
+    const auto file = fs.read_all("export/pows/" + name);
+    REQUIRE(file.has_value());
+    auto r = assets::parse_pdo(*file);
+    if (!r.ok()) {
+        test::fail(__FILE__, __LINE__, name + ": " + r.error());
+        return;
+    }
+    const PdoModel& m = *r;
+    ++c.models;
+    if (!m.animations.empty()) ++c.with_anims;
+    for (const assets::PdoLevel& lv : m.levels) census_tree(lv, c);
+    for (size_t a = 0; a < m.animations.size(); ++a) census_animation(m, a, name, c);
+}
+
+}  // namespace
+
 TEST("game: anim alle Animationen der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
@@ -379,107 +510,18 @@ TEST("game: anim alle Animationen der Installation") {
     auto pools = assets::load_key_pools(fs);
     REQUIRE(pools.ok());
 
-    int models = 0, with_anims = 0, animations = 0, bad_tree = 0, nan = 0, not_ortho = 0, not_unit = 0, outside = 0;
-    int wrong_index = 0;
-    double worst = 0.0;
-    std::string worst_where;
-    Pose pose;
-    for (const std::string& name : fs.list("export/pows")) {
-        if (name.size() < 4) continue;
-        std::string ext = name.substr(name.size() - 4);
-        std::transform(ext.begin(), ext.end(), ext.begin(), [](char c) { return static_cast<char>(std::tolower(c)); });
-        if (ext != ".pdo") continue;
-        const auto file = fs.read_all("export/pows/" + name);
-        REQUIRE(file.has_value());
-        auto r = assets::parse_pdo(*file);
-        if (!r.ok()) {
-            test::fail(__FILE__, __LINE__, name + ": " + r.error());
-            continue;
-        }
-        const PdoModel& m = *r;
-        ++models;
-        if (!m.animations.empty()) ++with_anims;
-        // Belege für den Kopf von animation.h: Wurzel 0, Elter vor Kind, Vorordnung über die Kinderzahl wie 0x541200,
-        // Knochen (+0x04) und Spurindex (+0x08) gleich dem Knotenindex.
-        for (const assets::PdoLevel& lv : m.levels) {
-            const size_t n = lv.nodes.size();
-            if (n == 0 || lv.nodes[0].parent != -1) ++bad_tree;
-            std::vector<int> parent(n, -2);
-            size_t next = 0;
-            bool ok = true;
-            auto walk = [&](auto&& self, size_t idx, int up) -> void {
-                parent[idx] = up;
-                for (uint32_t c = 0; c < lv.nodes[idx].child_count && ok; ++c) {
-                    if (++next >= n) {
-                        ok = false;
-                        return;
-                    }
-                    self(self, next, static_cast<int>(idx));
-                }
-            };
-            walk(walk, 0, -1);
-            if (!ok || next + 1 != n) ++bad_tree;
-            for (size_t j = 0; j < n; ++j) {
-                if (parent[j] != lv.nodes[j].parent) ++bad_tree;
-                if (j > 0 && lv.nodes[j].parent >= static_cast<int>(j)) ++bad_tree;
-                if (lv.nodes[j].bone != j || lv.nodes[j].unknown_08 != j) ++wrong_index;
-            }
-        }
-        // Rahmen der Lagen: Radius bzw. größte Halbachse.
-        const float bound = std::max({m.radius, std::fabs(m.extent.x), std::fabs(m.extent.y), std::fabs(m.extent.z)});
-        for (size_t a = 0; a < m.animations.size(); ++a) {
-            ++animations;
-            const float len = static_cast<float>(m.animations[a].length_ticks);
-            for (size_t level = 0; level < m.levels.size(); ++level) {
-                for (int i = 0; i <= 16; ++i) {
-                    const float t = len * static_cast<float>(i) / 16.0f;
-                    sample_pose(m, level, static_cast<int>(a), t, *pools, pose);
-                    for (size_t j = 0; j < pose.nodes.size(); ++j) {
-                        const mat4& x = pose.nodes[j];
-                        bool finite = true;
-                        for (const float v : x.m) finite = finite && std::isfinite(v);
-                        if (!finite) {
-                            ++nan;
-                            continue;
-                        }
-                        // Drehteil orthonormal (normierte Drehungen ergeben das).
-                        const vec3 c0 = transform_dir(x, {1, 0, 0}), c1 = transform_dir(x, {0, 1, 0}),
-                                   c2 = transform_dir(x, {0, 0, 1});
-                        if (std::fabs(length(c0) - 1) > 2e-3f || std::fabs(length(c1) - 1) > 2e-3f ||
-                            std::fabs(length(c2) - 1) > 2e-3f || std::fabs(dot(c0, c1)) > 2e-3f ||
-                            std::fabs(dot(c1, c2)) > 2e-3f || std::fabs(dot(c0, c2)) > 2e-3f)
-                            ++not_ortho;
-                        if (bound > 0.0f) {
-                            const double ratio = length(origin(x)) / bound;
-                            if (ratio > worst) {
-                                worst = ratio;
-                                worst_where = name + " " + m.animations[a].name + " Knoten " + std::to_string(j);
-                            }
-                            if (ratio > 16.0) ++outside;
-                        }
-                    }
-                    // Abgetastete Drehungen normiert.
-                    if (level == 0) {
-                        const auto& tracks = m.animations[a].tracks;
-                        for (size_t j = 0; j < tracks.size(); ++j) {
-                            if (tracks[j].keys.empty()) continue;
-                            const NodeTransform s = sample_track(tracks[j].keys, *pools, t, m.scale, {});
-                            if (std::fabs(length(s.rot) - 1.0f) > 1e-3f) ++not_unit;
-                        }
-                    }
-                }
-            }
-        }
-    }
-    std::printf("  game: anim: %d PDO, %d mit Animationen, %d Animationen, größte Lage %.3f x Rahmen (%s)\n", models,
-                with_anims, animations, worst, worst_where.c_str());
-    CHECK_EQ(models, 322);
-    CHECK_EQ(with_anims, 322);
-    CHECK_EQ(animations, 4048);
-    CHECK_EQ(bad_tree, 0);
-    CHECK_EQ(wrong_index, 0);
-    CHECK_EQ(nan, 0);
-    CHECK_EQ(not_ortho, 0);
-    CHECK_EQ(not_unit, 0);
-    CHECK_EQ(outside, 0);
+    AnimCensus c;
+    c.pools = &*pools;
+    for (const std::string& name : fs.list("export/pows")) census_file(fs, name, c);
+    std::printf("  game: anim: %d PDO, %d mit Animationen, %d Animationen, größte Lage %.3f x Rahmen (%s)\n", c.models,
+                c.with_anims, c.animations, c.worst, c.worst_where.c_str());
+    CHECK_EQ(c.models, 322);
+    CHECK_EQ(c.with_anims, 322);
+    CHECK_EQ(c.animations, 4048);
+    CHECK_EQ(c.bad_tree, 0);
+    CHECK_EQ(c.wrong_index, 0);
+    CHECK_EQ(c.nan, 0);
+    CHECK_EQ(c.not_ortho, 0);
+    CHECK_EQ(c.not_unit, 0);
+    CHECK_EQ(c.outside, 0);
 }

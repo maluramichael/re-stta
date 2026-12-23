@@ -24,36 +24,19 @@ using namespace restta::game::units;
 
 namespace {
 
-AttrRecord& row(AttrTable& t, TypeId id) {
-    t.present[static_cast<size_t>(id)] = true;
-    AttrRecord& r = t.rows[static_cast<size_t>(id)];
-    r.id = id;
-    return r;
-}
-
-// Erfundene Werte nach dem Muster von st_db_attr.txt (Typen und Klassen wie im Typkatalog der Exe).
-AttrTable make_attr() {
-    AttrTable t;
-    AttrRecord& mi = row(t, 122);  // Soldat
-    mi.stats.acc = 100;            // trifft immer: 100 + 40 >= rand() % 100 + 1
+// Soldat und seine Waffen: Smart Rifle, Leichtgewehr, Revolver, Flammenwerfer mit ihrer Munition.
+void add_soldier_and_guns(AttrTable& t) {
+    AttrRecord& mi = attr_row(t, 122);  // Soldat
+    mi.stats.acc = 100;                 // trifft immer: 100 + 40 >= rand() % 100 + 1
     mi.stats.range = 80;
     mi.stats.size = 1.1f;
     mi.stats.hp = 50;
     mi.flags = kFlagTerran;
-    AttrRecord& sr = row(t, 190);  // Smart Rifle, Klasse 0xa0
-    sr.flags = kFlagPlayerItem | kFlagWeapon;
-    sr.stats.hp = -6;
-    sr.stats.arm = -6;
-    sr.stats.range = 30;
-    sr.stats.spd = 10;
-    sr.stats.ammo = -1;
-    sr.num_clips = 5;
-    sr.num_harness_clips = 10;
-    sr.links = {7};
-    AttrRecord& bullet = row(t, 7);
+    add_smart_rifle(t).num_harness_clips = 10;  // Smart Rifle 190, Klasse 0xa0
+    AttrRecord& bullet = attr_row(t, kSmartRifleBullets);
     bullet.flags = kFlagAmmo | kFlagProjectile;
     bullet.stats.ammo = 150;
-    AttrRecord& lr = row(t, 167);  // Leichtgewehr, Klasse 0x9c
+    AttrRecord& lr = attr_row(t, 167);  // Leichtgewehr, Klasse 0x9c
     lr.flags = kFlagPlayerItem | kFlagWeapon;
     lr.stats.hp = -7.5f;
     lr.stats.arm = -5;
@@ -62,7 +45,7 @@ AttrTable make_attr() {
     lr.stats.ammo = -5;
     lr.num_clips = 5;
     lr.links = {0};
-    AttrRecord& revolver = row(t, 185);  // Revolver, Klasse 0xa1, mit Magazin wie das Leichtgewehr
+    AttrRecord& revolver = attr_row(t, 185);  // Revolver, Klasse 0xa1, mit Magazin wie das Leichtgewehr
     revolver.flags = kFlagPlayerItem | kFlagWeapon;
     revolver.stats.hp = -10;
     revolver.stats.range = 20;
@@ -70,10 +53,10 @@ AttrTable make_attr() {
     revolver.stats.ammo = -1;
     revolver.num_clips = 1;
     revolver.links = {0};
-    AttrRecord& cell = row(t, 0);
+    AttrRecord& cell = attr_row(t, 0);
     cell.flags = kFlagAmmo;
     cell.stats.ammo = 75;
-    AttrRecord& flame = row(t, 158);  // Flammenwerfer, Klasse 0xa2 (Werte wie st_db_attr.txt)
+    AttrRecord& flame = attr_row(t, 158);  // Flammenwerfer, Klasse 0xa2 (Werte wie st_db_attr.txt)
     flame.flags = kFlagPlayerItem | kFlagWeapon;
     flame.stats.hp = -15;
     flame.stats.arm = -5;
@@ -82,26 +65,30 @@ AttrTable make_attr() {
     flame.stats.ammo = -4;
     flame.num_clips = 5;
     flame.links = {1};
-    AttrRecord& tank = row(t, 1);
+    AttrRecord& tank = attr_row(t, 1);
     tank.flags = kFlagAmmo;
     tank.stats.ammo = 100;
+}
+
+// Bugs mit ihren Waffen und das rote Klappziel.
+void add_bugs(AttrTable& t) {
     AttrRecord& tanker =
-        row(t, 25);  // Tanker (Typ 25, Klasse 0x97) mit seiner Flamme 193, Klasse 0xa4 (Werte wie st_db_attr.txt)
+        attr_row(t, 25);  // Tanker (Typ 25, Klasse 0x97) mit seiner Flamme 193, Klasse 0xa4 (Werte wie st_db_attr.txt)
     tanker.flags = kFlagArachnid;
     tanker.stats.range = 50;
     tanker.links = {193};
-    AttrRecord& breath = row(t, 193);
+    AttrRecord& breath = attr_row(t, 193);
     breath.flags = kFlagWeapon;
     breath.stats.hp = -17.5f;
     breath.stats.arm = -15;
     breath.stats.range = 50;
-    AttrRecord& warrior = row(t, 26);
+    AttrRecord& warrior = attr_row(t, 26);
     warrior.flags = kFlagArachnid;
     warrior.stats.hp = 35;
     warrior.stats.range = 50;
     warrior.stats.size = 1.4f;
     warrior.links = {148};
-    AttrRecord& claw = row(t, 148);  // Klaue, Klasse 0xa6
+    AttrRecord& claw = attr_row(t, 148);  // Klaue, Klasse 0xa6
     claw.flags = kFlagWeapon;
     claw.stats.hp = -8;
     claw.stats.arm = -8;
@@ -109,66 +96,47 @@ AttrTable make_attr() {
     claw.stats.spd = 0.5f;
     claw.stats.size = 1.2f;
     claw.stats.ammo = -1;
-    AttrRecord& worker = row(t, 27);
+    AttrRecord& worker = attr_row(t, 27);
     worker.flags = kFlagArachnid;
     worker.stats.hp = 10;
     worker.stats.size = 0.61f;
-    AttrRecord& red = row(t, 44);  // Klappziel rot, Klasse 0xf7
+    AttrRecord& red = attr_row(t, 44);  // Klappziel rot, Klasse 0xf7
     red.stats.hp = 40;
-    AttrRecord& gl = row(t, 160);  // Granatwerfer, Klasse 0x9b
+}
+
+// Granatwerfer mit Munition und Granate.
+void add_grenade_launcher(AttrTable& t) {
+    AttrRecord& gl = attr_row(t, 160);  // Granatwerfer, Klasse 0x9b
     gl.flags = kFlagPlayerItem | kFlagWeapon;
     gl.stats.range = 80;
     gl.stats.spd = 1;
     gl.stats.ammo = -1;
     gl.num_clips = 2;
     gl.links = {2};
-    AttrRecord& gammo = row(t, 2);
+    AttrRecord& gammo = attr_row(t, 2);
     gammo.flags = kFlagAmmo;
     gammo.stats.ammo = 4;
     gammo.links = {80};
-    AttrRecord& grenade = row(t, 80);
+    AttrRecord& grenade = attr_row(t, 80);
     grenade.flags = kFlagProjectile | kFlagInstantDamage;
     grenade.stats.hp = -50;
     grenade.stats.arm = -30;
     grenade.stats.range = 15;  // Umkreis wie st_db_attr (seit Welle 8 explodiert die Granate am Zielpunkt)
     grenade.stats.spd = 40;
+}
+
+// Erfundene Werte nach dem Muster von st_db_attr.txt (Typen und Klassen wie im Typkatalog der Exe).
+AttrTable make_attr() {
+    AttrTable t;
+    add_soldier_and_guns(t);
+    add_bugs(t);
+    add_grenade_launcher(t);
     return t;
 }
 
-struct Fixture {
-    AttrTable attr = make_attr();
-    WeaponMods mods;
-    TypeCatalog catalog{type_table()};
-    MsvcRand rng{1};
-    ProjectileSystem proj{attr, mods};
-    WeaponSystem weapons{catalog, attr, mods, rng, proj};
-    UnitList units;
-    EventQueue events;
-    FrameTime time;
-    uint64_t tick = 0;
-    std::vector<GameEvent> log;  // alle Ereignisse in Reihenfolge
-    uint64_t cursor = 0;
+struct Fixture : WeaponFixture {
+    explicit Fixture(uint32_t seed = 1) : WeaponFixture(make_attr()) { rng.seed(seed); }
 
-    explicit Fixture(uint32_t seed = 1) { rng.seed(seed); }
-
-    UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
-        return units.add(make_unit({type, kind, side, pos, health}));
-    }
-    Unit& at(UnitId id) { return *units.find(id); }
-    void step(int n = 1) {
-        for (int i = 0; i < n; ++i) {
-            ++tick;
-            events.begin_tick(tick);
-            proj.tick(units, events, time, tick);     // Phase A
-            weapons.tick(units, events, time, tick);  // Phase C
-            events.read(cursor, [this](const GameEvent& e) { log.push_back(e); });
-        }
-    }
-    int count(EventKind k) const {
-        int n = 0;
-        for (const GameEvent& e : log) n += e.kind == k;
-        return n;
-    }
     std::vector<uint64_t> fire_ticks() const {
         std::vector<uint64_t> out;
         for (const GameEvent& e : log)
@@ -178,7 +146,7 @@ struct Fixture {
 };
 
 UnitId add_soldier(Fixture& f, vec3 pos, TypeId weapon = 190) {
-    const UnitId id = f.add(122, UnitKind::Soldier, Side::Human, pos);
+    const UnitId id = f.add({122, UnitKind::Soldier, Side::Human, pos});
     const TypeId w[] = {weapon};
     f.weapons.equip(f.at(id), w);
     return id;
@@ -191,7 +159,7 @@ UnitId add_soldier(Fixture& f, vec3 pos, TypeId weapon = 190) {
 TEST("game: Waffen ausrüsten aus Typ, Verweis und Ausrüstung") {
     Fixture f;
     // Katalog +0x10: Typ 122 hat die Smart Rifle 190 als Vorgabe.
-    const UnitId s = f.add(122, UnitKind::Soldier, Side::Human, {0, 0, 0});
+    const UnitId s = f.add({122, UnitKind::Soldier, Side::Human, {0, 0, 0}});
     CHECK_EQ(f.weapons.equip(f.at(s)), 1);
     const WeaponState& w = f.at(s).weapons[0];
     CHECK_EQ(w.type, 190);
@@ -203,16 +171,16 @@ TEST("game: Waffen ausrüsten aus Typ, Verweis und Ausrüstung") {
     REQUIRE(rt != nullptr);
     CHECK_NEAR(rt->interval, 0.1f, 1e-7f);  // 1 / SPD
     // Kampfgeschirr: NumHarnessClips.
-    CHECK_EQ(f.weapons.make_weapon(190, true).ammo, 1500);
+    CHECK_EQ(f.weapons.make_weapon(190, kWithHarness).ammo, 1500);
     // Bug: Verweis mit Flag 0x8 (Klaue), unbegrenzt.
-    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {5, 0, 0});
+    const UnitId b = f.add({26, UnitKind::Bug, Side::Computer, {5, 0, 0}});
     CHECK_EQ(f.weapons.equip(f.at(b)), 1);
     CHECK_EQ(f.at(b).weapons[0].type, 148);
     CHECK_EQ(f.at(b).weapons[0].ammo, -1);
     // Ohne Waffe: Arbeiter-Bug, Klappziel.
-    const UnitId worker = f.add(27, UnitKind::Bug, Side::Computer, {6, 0, 0});
+    const UnitId worker = f.add({27, UnitKind::Bug, Side::Computer, {6, 0, 0}});
     CHECK_EQ(f.weapons.equip(f.at(worker)), 0);
-    const UnitId target = f.add(44, UnitKind::Structure, Side::Computer, {7, 0, 0});
+    const UnitId target = f.add({44, UnitKind::Structure, Side::Computer, {7, 0, 0}});
     CHECK_EQ(f.weapons.equip(f.at(target)), 0);
     // Ausrüstung aus dem Zug: Leichtgewehr, Strahl mit Takt SPD = 0.
     const TypeId lr[] = {167, kNoType};
@@ -280,7 +248,7 @@ TEST("game: Waffen ausrüsten mit Daten für die Soldatentypen des Trainings") {
 TEST("game: Waffen Schuss im Takt der Waffe") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});
-    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    const UnitId b = f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f});
     f.step(30);
     // 1 / SPD = 0.1 s. Zeit seit dem Schuss als float in Schritten von (float)(1/30): nach dem dritten Tick ist sie
     // 0.1000000052, das ist nicht kleiner als 0.1f, also feuert die Waffe jeden dritten Tick; der erste Tick feuert
@@ -308,7 +276,7 @@ TEST("game: Waffen Schuss im Takt der Waffe") {
 TEST("game: Waffen Strahl des Leichtgewehrs mit Dauerschaden") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0}, 167);
-    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    const UnitId b = f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f});
     f.step(30);
     // Takt SPD = 0: jeder Tick; Schaden HP -7.5 mal Bildzeit (SPD 0, ohne Flag 0x100), Munition 5 je Sekunde.
     CHECK_EQ(f.at(s).weapons[0].shots, 30u);
@@ -352,7 +320,7 @@ TEST("game: Waffen Plasmagewehr: Mindestabstand 1,5 wie die Smart Rifle (#3858)"
 TEST("game: Waffen Revolver ohne Munitionsverbrauch, Mindestabstand 1,0 (#3858)") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0}, 185);
-    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    const UnitId b = f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f});
     CHECK_EQ(f.at(s).weapons[0].ammo, -1);
     CHECK_NEAR(f.at(s).weapons[0].min_range, 1.0f, 0.0f);
     f.step(90);
@@ -369,7 +337,7 @@ TEST("game: Waffen Revolver ohne Munitionsverbrauch, Mindestabstand 1,0 (#3858)"
 TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 1,5") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0}, 158);
-    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    const UnitId b = f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f});
     CHECK_EQ(f.at(s).weapons[0].ammo, 500);
     CHECK_NEAR(f.at(s).weapons[0].min_range, 1.5f, 0.0f);  // 0x3fc00000 bei 0x45fbb0
     CHECK_NEAR(f.weapons.runtime(s, 0)->interval, 0.0f, 0.0f);
@@ -390,11 +358,11 @@ TEST("game: Waffen Flammenwerfer ohne Takt, Munition je Sekunde, Mindestabstand 
 
 TEST("game: Waffen Flamme des Tankers: bis RANGE mal 0,5, ohne Wurf, Kegel und Mindestabstand (#3858)") {
     Fixture f;
-    const UnitId t = f.add(25, UnitKind::Bug, Side::Computer, {0, 0, 0});
+    const UnitId t = f.add({25, UnitKind::Bug, Side::Computer, {0, 0, 0}});
     CHECK_EQ(f.weapons.equip(f.at(t)), 1);
     CHECK_NEAR(f.at(t).weapons[0].range, 25.0f, 0.0f);  // 50 * 0x55c308
     CHECK_NEAR(f.at(t).weapons[0].min_range, 0.0f, 0.0f);
-    const UnitId s = f.add(122, UnitKind::Soldier, Side::Human, {30, 0, 0}, 1000.0f);
+    const UnitId s = f.add({122, UnitKind::Soldier, Side::Human, {30, 0, 0}, 1000.0f});
     f.at(t).order.kind = OrderKind::Attack;  // Bugs wählen ihr Ziel sonst in der KI (ai/bug_ai)
     f.at(t).order.target = s;
     f.step(30);
@@ -429,12 +397,12 @@ TEST("game: Waffen Flamme des Tankers: bis RANGE mal 0,5, ohne Wurf, Kegel und M
 
 TEST("game: Waffen Flamme trifft alle Gegner am Strahl, keinen Kameraden (#3858)") {
     Fixture f;
-    const UnitId t = f.add(25, UnitKind::Bug, Side::Computer, {0, 0, 0});
+    const UnitId t = f.add({25, UnitKind::Bug, Side::Computer, {0, 0, 0}});
     CHECK_EQ(f.weapons.equip(f.at(t)), 1);
-    const UnitId aim = f.add(122, UnitKind::Soldier, Side::Human, {10, 0, 0}, 1000.0f);
-    const UnitId beside = f.add(122, UnitKind::Soldier, Side::Human, {6, 2.5f, 0}, 1000.0f);  // neben dem Strahl
-    const UnitId wide = f.add(122, UnitKind::Soldier, Side::Human, {10, 4.0f, 0}, 1000.0f);   // außerhalb von Radius 3
-    const UnitId bug = f.add(25, UnitKind::Bug, Side::Computer, {5, 2.0f, 0}, 1000.0f);
+    const UnitId aim = f.add({122, UnitKind::Soldier, Side::Human, {10, 0, 0}, 1000.0f});
+    const UnitId beside = f.add({122, UnitKind::Soldier, Side::Human, {6, 2.5f, 0}, 1000.0f});  // neben dem Strahl
+    const UnitId wide = f.add({122, UnitKind::Soldier, Side::Human, {10, 4.0f, 0}, 1000.0f});  // außerhalb von Radius 3
+    const UnitId bug = f.add({25, UnitKind::Bug, Side::Computer, {5, 2.0f, 0}, 1000.0f});
     f.at(t).order.kind = OrderKind::Attack;
     f.at(t).order.target = aim;
     f.step(10);
@@ -447,7 +415,7 @@ TEST("game: Waffen Flamme trifft alle Gegner am Strahl, keinen Kameraden (#3858)
 TEST("game: Waffen außer Reichweite und zu nah kein Schuss") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});
-    const UnitId far = f.add(26, UnitKind::Bug, Side::Computer, {40, 0, 0});
+    const UnitId far = f.add({26, UnitKind::Bug, Side::Computer, {40, 0, 0}});
     f.step(10);
     // Erfasst (RANGE des Soldaten 80), aber außer Reichweite der Waffe (30): Bit 4, kein Schuss.
     CHECK_EQ(f.at(s).target, far);
@@ -475,7 +443,7 @@ TEST("game: Waffen Sichtlinie über den Strahltest") {
         return length(b - a) * (5.0f - a.x) / (b.x - a.x);
     });
     const UnitId s = add_soldier(f, {0, 0, 0});
-    f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0});
+    f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}});
     f.step(5);
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);
     CHECK((f.weapons.runtime(s, 0)->last_check & FireNoSight) != 0);
@@ -483,8 +451,8 @@ TEST("game: Waffen Sichtlinie über den Strahltest") {
     // Eine Einheit dazwischen versperrt die Sicht ebenso (fn_4a6340, Kugelbaum).
     Fixture g;
     add_soldier(g, {0, 0, 0});
-    g.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0});
-    g.add(122, UnitKind::Soldier, Side::Human, {5, 0, 0});
+    g.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}});
+    g.add({122, UnitKind::Soldier, Side::Human, {5, 0, 0}});
     g.step(3);
     CHECK_EQ(g.count(EventKind::WeaponFired), 0);
 }
@@ -501,7 +469,7 @@ TEST("game: Waffen Sichtlinie auf den Schneehügel: sein Kartenobjekt versperrt 
         return std::nullopt;
     });
     const UnitId s = add_soldier(f, {0, 0, 0}, 158);  // nur die Flammenwerfer 0x9e/0x9f dürfen auf Typ 0x1e feuern
-    const UnitId m = f.add(30, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f);
+    const UnitId m = f.add({30, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f});
     f.at(s).order.kind = OrderKind::Attack;
     f.at(s).order.target = m;
     f.step(5);
@@ -514,7 +482,7 @@ TEST("game: Waffen Fehlschuss setzt die Abklingzeit nicht zurück (ORIGINAL)") {
     Fixture f;
     f.attr.rows[122].stats.acc = -40;  // trunc(-40) + 40 = 0 < rand() % 100 + 1: jeder Wurf verfehlt
     const UnitId s = add_soldier(f, {0, 0, 0});
-    const UnitId b = f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0});
+    const UnitId b = f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}});
     f.step(30);
     // Ohne Rücksetzen der Zeit feuert die Waffe nach dem ersten Fehlschuss in jedem Tick wieder.
     CHECK_EQ(f.at(s).weapons[0].shots, 30u);
@@ -529,7 +497,7 @@ TEST("game: Waffen ohne Munition kein Schuss") {
     Fixture f;
     f.attr.rows[7].stats.ammo = 0;  // leere Magazine (ohne NumClips gälten 5 Magazine, mode_value_42e260)
     const UnitId s = add_soldier(f, {0, 0, 0});
-    f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0});
+    f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}});
     CHECK_EQ(f.at(s).weapons[0].ammo, 0);
     f.step(3);
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);
@@ -549,7 +517,7 @@ TEST("game: Waffen Verhaltensmodi") {
         Fixture f;
         const UnitId s = add_soldier(f, {0, 0, 0});
         f.at(s).behaviour = m;
-        f.add(27, UnitKind::Bug, Side::Computer, {10, 0, 0});
+        f.add({27, UnitKind::Bug, Side::Computer, {10, 0, 0}});
         f.step(3);
         const bool fires = m == Behaviour::Aggressive || m == Behaviour::Berserk;
         CHECK_EQ(f.count(EventKind::WeaponFired) > 0, fires);
@@ -573,7 +541,7 @@ TEST("game: Waffen Verhaltensmodi") {
         u.order.kind = OrderKind::Move;
         u.order.point = {c.dist, 50, 0};
         u.yaw = 0.0f;  // Blick nach +x zum Gegner (unterwegs dreht die Waffe die Einheit nicht)
-        f.add(26, UnitKind::Bug, Side::Computer, {c.dist, 0, 0});
+        f.add({26, UnitKind::Bug, Side::Computer, {c.dist, 0, 0}});
         f.step(2);
         CHECK_EQ(f.count(EventKind::WeaponFired) > 0, c.fires);
     }
@@ -581,7 +549,7 @@ TEST("game: Waffen Verhaltensmodi") {
     // Getarnte Gegner erfasst eine Einheit nur bis zur halben RANGE (Antwort 0x250 = 0.5): 50 m > 80 * 0.5.
     Fixture g;
     const UnitId s = add_soldier(g, {0, 0, 0});
-    const UnitId enemy = g.add(122, UnitKind::Soldier, Side::Computer, {50, 0, 0});
+    const UnitId enemy = g.add({122, UnitKind::Soldier, Side::Computer, {50, 0, 0}});
     g.at(enemy).behaviour = Behaviour::Stealth;
     g.step(1);
     CHECK_EQ(g.at(s).target, kNoUnit);
@@ -596,7 +564,7 @@ TEST("game: Waffen Verhaltensmodi") {
 TEST("game: Waffen Auftrag Attack") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});
-    const UnitId worker = f.add(27, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1.0f);
+    const UnitId worker = f.add({27, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1.0f});
     Unit& u = f.at(s);
     u.behaviour = Behaviour::Stealth;  // ohne Auftrag kein Ziel (Typ 27) ...
     f.step(2);
@@ -611,7 +579,7 @@ TEST("game: Waffen Auftrag Attack") {
     CHECK(f.at(s).order.kind == OrderKind::None);
     CHECK_EQ(f.at(s).target, kNoUnit);
     // Eigene Partei ist kein Ziel, auch nicht mit Auftrag.
-    const UnitId friend_id = f.add(122, UnitKind::Soldier, Side::Human, {10, 5, 0});
+    const UnitId friend_id = f.add({122, UnitKind::Soldier, Side::Human, {10, 5, 0}});
     f.at(s).order.kind = OrderKind::Attack;
     f.at(s).order.target = friend_id;
     const int before = f.count(EventKind::WeaponFired);
@@ -623,9 +591,9 @@ TEST("game: Waffen Auftrag Attack") {
 
 TEST("game: Waffen Nahkampf der Bugs") {
     Fixture f;
-    const UnitId bug = f.add(26, UnitKind::Bug, Side::Computer, {0, 0, 0}, 35.0f);
+    const UnitId bug = f.add({26, UnitKind::Bug, Side::Computer, {0, 0, 0}, 35.0f});
     f.weapons.equip(f.at(bug));
-    const UnitId soldier = f.add(122, UnitKind::Soldier, Side::Human, {4.0f, 0, 0}, 50.0f);
+    const UnitId soldier = f.add({122, UnitKind::Soldier, Side::Human, {4.0f, 0, 0}, 50.0f});
     Unit& b = f.at(bug);
     b.order.kind = OrderKind::Attack;
     b.order.target = soldier;
@@ -667,16 +635,16 @@ TEST("game: Waffen Nahkampf der Bugs") {
 TEST("game: Waffen Klappziele aufklappen, treffen, zählen") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});
-    const UnitId t1 = f.add(44, UnitKind::Structure, Side::Computer, {10, 0, 0}, 40.0f);
-    const UnitId t2 = f.add(44, UnitKind::Structure, Side::Computer, {10, 8, 0}, 40.0f);
+    const UnitId t1 = f.add({44, UnitKind::Structure, Side::Computer, {10, 0, 0}, 40.0f});
+    const UnitId t2 = f.add({44, UnitKind::Structure, Side::Computer, {10, 8, 0}, 40.0f});
     // Wie C1M1A beim Anlegen: Aufklappen bei Nähe sperren (0x241 mit 0).
-    CHECK_EQ(f.weapons.enable_targets(f.units, 44, false), 2);
+    CHECK_EQ(f.weapons.enable_targets(f.units, 44, kTargetsOff), 2);
     f.step(3);
     CHECK(!f.weapons.target_raised(t1));
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);  // abgeklappt: kein Ziel
     CHECK_EQ(f.at(t1).anim, UnitAnim::Special);
     // 0x23b mit 1 (Ereignis 0x1000000 des Skripts): aufklappen.
-    CHECK_EQ(f.weapons.raise_targets(f.units, 44, true, f.tick), 2);
+    CHECK_EQ(f.weapons.raise_targets(f.units, 44, kTargetsUp, f.tick), 2);
     CHECK(f.weapons.target_raised(t1));
     CHECK_EQ(f.at(t1).anim, UnitAnim::Idle);
     f.step(420);
@@ -691,7 +659,7 @@ TEST("game: Waffen Klappziele aufklappen, treffen, zählen") {
         }
     CHECK(!f.weapons.target_raised(t1));
     // Steuerung über Marken des Skripts (ScriptSignal, a = Typ, b = 0/1), gelesen im nächsten Tick.
-    const UnitId t3 = f.add(44, UnitKind::Structure, Side::Computer, {10, -8, 0}, 40.0f);
+    const UnitId t3 = f.add({44, UnitKind::Structure, Side::Computer, {10, -8, 0}, 40.0f});
     GameEvent lock;  // ohne Sperre klappte t3 auf, weil der Soldat näher als 30 m steht
     lock.kind = EventKind::ScriptSignal;
     lock.text = std::string(kSignalPopEnable);
@@ -709,13 +677,13 @@ TEST("game: Waffen Klappziele aufklappen, treffen, zählen") {
     f.step(1);
     CHECK(f.weapons.target_raised(t3));
     // Passende Waffe: kein Signal 0x932.
-    for (const GameEvent& e : f.log) CHECK(!(e.kind == EventKind::ScriptSignal && e.a == 0x932));
+    for (const GameEvent& e : f.log) CHECK(e.kind != EventKind::ScriptSignal || e.a != 0x932);
 }
 
 TEST("game: Waffen Klappziele bei Nähe und nach 30 Sekunden") {
     Fixture f;
-    const UnitId t = f.add(44, UnitKind::Structure, Side::Computer, {0, 0, 0}, 40.0f);
-    const UnitId s = f.add(122, UnitKind::Soldier, Side::Human, {40, 0, 0});  // ohne Waffe
+    const UnitId t = f.add({44, UnitKind::Structure, Side::Computer, {0, 0, 0}, 40.0f});
+    const UnitId s = f.add({122, UnitKind::Soldier, Side::Human, {40, 0, 0}});  // ohne Waffe
     f.step(2);
     CHECK(!f.weapons.target_raised(t));
     f.at(s).behaviour = Behaviour::Stealth;  // getarnt: Antwort 0x255 ist 0, das Ziel bleibt unten
@@ -731,7 +699,7 @@ TEST("game: Waffen Klappziele bei Nähe und nach 30 Sekunden") {
     f.step(20);  // 0x55c3bc = 30 s ohne Nähe: abgeklappt
     CHECK(!f.weapons.target_raised(t));
     // Gesperrt (0x241 mit 0): keine Reaktion auf Nähe.
-    f.weapons.enable_targets(f.units, 44, false);
+    f.weapons.enable_targets(f.units, 44, kTargetsOff);
     f.at(s).place({5, 0, 0}, 0.0f);
     f.step(3);
     CHECK(!f.weapons.target_raised(t));
@@ -740,13 +708,13 @@ TEST("game: Waffen Klappziele bei Nähe und nach 30 Sekunden") {
 TEST("game: Waffen Klappziel meldet falsche Waffe") {
     Fixture f;
     f.attr.rows[122].stats.acc = 100;
-    const UnitId s = f.add(122, UnitKind::Soldier, Side::Human, {0, 0, 0});
+    const UnitId s = f.add({122, UnitKind::Soldier, Side::Human, {0, 0, 0}});
     const TypeId gl[] = {160};
     f.weapons.equip(f.at(s), gl);
-    const UnitId t = f.add(44, UnitKind::Structure, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId t = f.add({44, UnitKind::Structure, Side::Computer, {20, 0, 0}, 40.0f});
     f.at(t).height = 3.0f;  // Zielpunkt 2.5 m über der Lage (0x24d) liegt im Zylinder
-    f.weapons.enable_targets(f.units, 44, false);
-    f.weapons.raise_targets(f.units, 44, true, f.tick);
+    f.weapons.enable_targets(f.units, 44, kTargetsOff);
+    f.weapons.raise_targets(f.units, 44, kTargetsUp, f.tick);
     f.at(s).order.kind = OrderKind::Attack;  // Granaten nur auf Befehl (first_entry_type_in_set_42cfa0)
     f.at(s).order.target = t;
     f.step(30);  // Granate fliegt 40 m/s, trifft nach rund 0.5 s
@@ -765,7 +733,7 @@ TEST("game: Waffen Debug-Befehl weapons") {
     f.weapons.register_debug(reg);
     const UnitId s = add_soldier(f, {0, 0, 0});
     f.at(s).label = "Cadet";
-    f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f);
+    f.add({26, UnitKind::Bug, Side::Computer, {10, 0, 0}, 1000.0f});
     f.step(4);
     const debug::Handler* h = reg.find("weapons");
     REQUIRE(h != nullptr);

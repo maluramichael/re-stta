@@ -83,6 +83,15 @@ struct Stage : seqtest::StageBase {
         e.a = id;
         q.push(std::move(e));
     }
+    // SequenceAttach bzw. SequenceDetach (13.73): a = Kennung der Sequenz, b = Index der Namensliste.
+    void bind(EventKind kind, int index, units::UnitId unit, int id) {
+        GameEvent e;
+        e.kind = kind;
+        e.a = id;
+        e.b = index;
+        e.unit = unit;
+        q.push(std::move(e));
+    }
 };
 
 // Eintrag mit zwei Lageschlüsseln (cm, von (x0, y0) bei 0 nach (x1, y1) bei length) und ohne Befehle.
@@ -322,6 +331,34 @@ TEST("mission: Sequenz bindet für das Skript (C1M4 Transporter): fahren, Blick 
     CHECK(!s.units.find(truck)->has(units::UnitScripted));
 }
 
+namespace {
+
+// Eine Sequenz mit "Eng01" bis "Eng03" nimmt die Liste von C1M5.
+void attach_by_c1m5_list(Stage& s, units::UnitId eng) {
+    s.texts["e.sse"] =
+        def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Eng03", 4800, 700, 800, 700, 800});
+    (void)start_sequence(s.q, 6, "e.sse");
+    s.bind(EventKind::SequenceAttach, 2, eng, 6);
+    s.step();
+    CHECK_NEAR(s.units.find(eng)->position.x, 7.0, 1e-4);
+}
+
+// C3M3 bindet den Lastwagen mit Index 0 an "Truck" (ohne alte Marke).
+void attach_c3m3_lorry(Stage& s) {
+    s.texts["l.sse"] =
+        def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Truck", 4800, 300, 400, 300, 400});
+    units::Unit l;
+    l.kind = units::UnitKind::Vehicle;
+    const units::UnitId lorry = s.units.add(l);
+    (void)start_sequence(s.q, 9, "l.sse");
+    s.bind(EventKind::SequenceAttach, 0, lorry, 9);
+    s.step();
+    CHECK(s.units.find(lorry)->has(units::UnitScripted));
+    CHECK_NEAR(s.units.find(lorry)->position.x, 3.0, 1e-4);
+}
+
+}  // namespace
+
 TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zusammen mit der alten Marke") {
     Stage s;
     s.texts["t.sse"] = def(9600, 3) + "[C0]\nName=Scene Root\n" +
@@ -332,19 +369,9 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     const units::UnitId truck = s.units.add(t);
     const units::UnitId eng = s.actor("Pionier");
     (void)start_sequence(s.q, 4, "t.sse");
-    const auto send = [&](EventKind kind, int index, units::UnitId unit, int id) {
-        GameEvent e;
-        e.kind = kind;
-        e.a = id;
-        e.b = index;
-        e.unit = unit;
-        s.q.push(std::move(e));
-    };
-    const auto attach = [&](int index, units::UnitId unit, int id = 4) {
-        send(EventKind::SequenceAttach, index, unit, id);
-    };
+    const auto attach = [&](int index, units::UnitId unit) { s.bind(EventKind::SequenceAttach, index, unit, 4); };
     const auto detach = [&](int index, units::UnitId unit, int id = 4) {
-        send(EventKind::SequenceDetach, index, unit, id);
+        s.bind(EventKind::SequenceDetach, index, unit, id);
     };
     // Index 1 der Namensliste, die zur Sequenz passt: MITransport13 (C1M4); Index 1 von C1M5 ist "Eng02".
     attach(1, truck);
@@ -367,24 +394,8 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     const float y = s.units.find(truck)->position.y;
     s.steps(5);
     CHECK_NEAR(s.units.find(truck)->position.y, y, 1e-4);
-    // Eine Sequenz mit "Eng01" bis "Eng03" nimmt die Liste von C1M5.
-    s.texts["e.sse"] =
-        def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Eng03", 4800, 700, 800, 700, 800});
-    (void)start_sequence(s.q, 6, "e.sse");
-    attach(2, eng, 6);
-    s.step();
-    CHECK_NEAR(s.units.find(eng)->position.x, 7.0, 1e-4);
-    // C3M3 bindet den Lastwagen mit Index 0 an "Truck" (ohne alte Marke).
-    s.texts["l.sse"] =
-        def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Truck", 4800, 300, 400, 300, 400});
-    units::Unit l;
-    l.kind = units::UnitKind::Vehicle;
-    const units::UnitId lorry = s.units.add(l);
-    (void)start_sequence(s.q, 9, "l.sse");
-    attach(0, lorry, 9);
-    s.step();
-    CHECK(s.units.find(lorry)->has(units::UnitScripted));
-    CHECK_NEAR(s.units.find(lorry)->position.x, 3.0, 1e-4);
+    attach_by_c1m5_list(s, eng);
+    attach_c3m3_lorry(s);
 }
 
 TEST("mission: Sequenz Anhalten, Türen, Kapsel und Entfernen (C1M5)") {
@@ -430,122 +441,136 @@ TEST("mission: Sequenz Anhalten, Türen, Kapsel und Entfernen (C1M5)") {
     CHECK(d.messages().empty());
 }
 
-TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Punkten, Meldungen am Ende") {
-    {
-        Stage s;
-        s.texts["init.sse"] = def(160, 5) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC2M3INIT\" \"T\" \" \"\n" +
-                              line_component({1, "GenericDoor_1", 160, 100, 0, 100, 0}) +
-                              line_component({2, "GenericDoor_2", 160, 200, 0, 200, 0}) +
-                              line_component({3, "GenericDoor_3", 160, 300, 0, 300, 0}) +
-                              line_component({4, "PowerStationDoor_1", 160, 400, 0, 400, 0});
-        (void)start_sequence(s.q, 0, "init.sse");
-        s.steps(3);
-        REQUIRE(s.spawned.size() == 4u);
-        CHECK_EQ(s.spawned[0].model, std::string("Export/Pows/c2m3_baseDoor.pow"));
-        CHECK_EQ(s.spawned[3].model, std::string("Export/Pows/c2m3powrstatndoor.pow"));
-        const auto m = s.messages();
-        REQUIRE(m.size() == 4u);
-        for (const GameEvent& e : m) CHECK_EQ(e.a, 0x93c);
-        CHECK_EQ(m[3].b, 1);
-        CHECK_EQ(m[3].unit, s.spawned_ids[3]);
-        CHECK(s.removed.empty());
-    }
-    {
-        // SSC3M1SS1: Soldaten nach Platz an Point01.., am Ende frei und 0x93b; SSC2M6SS3 hält an.
-        Stage s;
-        s.texts["intro.sse"] = def(320, 3) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC3M1SS1\" \"T\" \" \"\n" +
-                               line_component({1, "Point01", 320, 1000, 0, 1000, 0}) +
-                               line_component({2, "Point03", 320, 3000, 0, 3000, 0});
-        units::Unit a;
-        a.flags = units::UnitStrikeTeam;
-        a.platoon_slot = 38;  // Platz 2 des Zugs
-        const units::UnitId id = s.units.add(a);
-        (void)start_sequence(s.q, 0, "intro.sse");
-        s.step();
-        CHECK_NEAR(s.units.find(id)->position.x, 30.0, 1e-4);
-        CHECK(s.units.find(id)->has(units::UnitScripted));
-        s.steps(4);
-        CHECK(!s.units.find(id)->has(units::UnitScripted));
-        REQUIRE(s.messages().size() == 1u);
-        CHECK_EQ(s.messages()[0].a, 0x93b);
+namespace {
 
-        s.texts["p.sse"] = def(160, 1) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC2M6SS3\" \"T\" \" \"\n";
-        (void)start_sequence(s.q, 1, "p.sse");
-        s.steps(10);
-        REQUIRE(s.player->running().size() == 1u);
-        CHECK_EQ(s.player->running()[0].rate, 0.0);
-        s.signal("c2m6_transports", 0, 0, units::kNoUnit);  // a = 0: nichts
-        s.step();
-        CHECK_EQ(s.player->running()[0].rate, 0.0);
-        s.signal("c2m6_transports", 1, 0, units::kNoUnit);  // Marke des Skripts C2M6 (0xc19)
-        s.steps(3);
-        CHECK(s.player->running().empty());
-    }
-    {
-        // SSC3M1SS2: Peatree zum Ansehen verschwindet am Ende, der Soldat kommt mit 0x93d dazu.
-        Stage s;
-        s.texts["pea.sse"] = def(320, 3) +
-                             "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"SSC3M1SS2\" \"T\" \" \"\n"
-                             "N1=160\nN1C0=8 \"T\" \"Talk\" \" \"\n" +
-                             line_component({1, "Point01", 320, 0, 0, 0, 0}) +
-                             line_component({2, "Sgt_Peatree", 320, 500, 500, 500, 500});
-        const units::UnitId lt = s.actor("Leutnant");
-        (void)start_sequence(s.q, 0, "pea.sse", 0, lt);
-        s.step();
-        REQUIRE(s.spawned.size() == 1u);
-        CHECK_EQ(static_cast<int>(s.spawned[0].type), 0x81);
-        const units::UnitId shown = s.spawned_ids[0];
-        s.steps(4);
-        CHECK(s.units.find(shown) == nullptr);
-        REQUIRE(s.spawned.size() == 2u);
-        CHECK_EQ(static_cast<int>(s.spawned[1].type), 0x7a);
-        const units::Unit* real = s.units.find(s.spawned_ids[1]);
-        REQUIRE(real != nullptr);
-        CHECK(real->has(units::UnitStrikeTeam));
-        CHECK(!real->has(units::UnitScripted));
-        const auto m = s.messages();
-        REQUIRE(m.size() == 2u);
-        CHECK_EQ(m[0].a, 0x940);
-        CHECK_EQ(m[1].a, 0x93d);
-        CHECK_EQ(m[1].unit, real->id);
-        // Die Meldung kommt vor dem Ende der Sequenz an (c3m1 legt sonst selbst einen zweiten Sergeant an).
-        size_t message_at = 0, ended_at = 0;
-        for (size_t i = 0; i < s.got.size(); ++i) {
-            if (s.got[i].kind == EventKind::SequenceMessage && s.got[i].a == 0x93d) message_at = i;
-            if (s.got[i].kind == EventKind::SequenceEnded) ended_at = i;
-        }
-        CHECK(message_at < ended_at);
-        // Abbruch: keine Meldung und kein neuer Soldat.
-        Stage x;
-        x.texts["pea.sse"] = s.texts["pea.sse"];
-        (void)start_sequence(x.q, 0, "pea.sse");
-        x.step();
-        x.stop(0);
-        x.step();
-        CHECK_EQ(x.spawned.size(), size_t{1});
-        CHECK_EQ(x.removed.size(), size_t{1});
-        for (const GameEvent& e : x.messages()) CHECK_EQ(e.a, 0x940);  // nur Talk aus dem ersten Schritt
-    }
-    {
-        // SSC3M7SS1: Zug an "CAM TARG" absetzen (launch_v), am Ende 0x93a.
-        Stage s;
-        s.texts["i.sse"] = def(160, 2) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC3M7SS1\" \"T\" \" \"\n" +
-                           line_component({1, "CAM TARG", 160, 700, 800, 700, 800});
-        (void)start_sequence(s.q, 0, "i.sse");
-        s.steps(3);
-        const auto launch = std::find_if(s.got.begin(), s.got.end(), [](const GameEvent& e) {
-            return e.kind == EventKind::ScriptSignal && e.text == "launch_v";
-        });
-        REQUIRE(launch != s.got.end());
-        CHECK_NEAR(launch->pos.x, 7.0, 1e-4);
-        REQUIRE(s.messages().size() == 1u);
-        CHECK_EQ(s.messages()[0].a, 0x93a);
-    }
+// SSC2M3INIT: vier Türen, je Tür 0x93c.
+void check_c2m3_doors() {
+    Stage s;
+    s.texts["init.sse"] = def(160, 5) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC2M3INIT\" \"T\" \" \"\n" +
+                          line_component({1, "GenericDoor_1", 160, 100, 0, 100, 0}) +
+                          line_component({2, "GenericDoor_2", 160, 200, 0, 200, 0}) +
+                          line_component({3, "GenericDoor_3", 160, 300, 0, 300, 0}) +
+                          line_component({4, "PowerStationDoor_1", 160, 400, 0, 400, 0});
+    (void)start_sequence(s.q, 0, "init.sse");
+    s.steps(3);
+    REQUIRE(s.spawned.size() == 4u);
+    CHECK_EQ(s.spawned[0].model, std::string("Export/Pows/c2m3_baseDoor.pow"));
+    CHECK_EQ(s.spawned[3].model, std::string("Export/Pows/c2m3powrstatndoor.pow"));
+    const auto m = s.messages();
+    REQUIRE(m.size() == 4u);
+    for (const GameEvent& e : m) CHECK_EQ(e.a, 0x93c);
+    CHECK_EQ(m[3].b, 1);
+    CHECK_EQ(m[3].unit, s.spawned_ids[3]);
+    CHECK(s.removed.empty());
 }
 
-TEST("mission: Sequenz alle .sse der Installation laufen zu Ende, ohne Statisten oder gefesselte Einheiten") {
-    if (test::data_dir().empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(test::data_dir());
+// SSC3M1SS1: Soldaten nach Platz an Point01.., am Ende frei und 0x93b; SSC2M6SS3 hält an.
+void check_c3m1_points_and_c2m6_hold() {
+    Stage s;
+    s.texts["intro.sse"] = def(320, 3) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC3M1SS1\" \"T\" \" \"\n" +
+                           line_component({1, "Point01", 320, 1000, 0, 1000, 0}) +
+                           line_component({2, "Point03", 320, 3000, 0, 3000, 0});
+    units::Unit a;
+    a.flags = units::UnitStrikeTeam;
+    a.platoon_slot = 38;  // Platz 2 des Zugs
+    const units::UnitId id = s.units.add(a);
+    (void)start_sequence(s.q, 0, "intro.sse");
+    s.step();
+    CHECK_NEAR(s.units.find(id)->position.x, 30.0, 1e-4);
+    CHECK(s.units.find(id)->has(units::UnitScripted));
+    s.steps(4);
+    CHECK(!s.units.find(id)->has(units::UnitScripted));
+    REQUIRE(s.messages().size() == 1u);
+    CHECK_EQ(s.messages()[0].a, 0x93b);
+
+    s.texts["p.sse"] = def(160, 1) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC2M6SS3\" \"T\" \" \"\n";
+    (void)start_sequence(s.q, 1, "p.sse");
+    s.steps(10);
+    REQUIRE(s.player->running().size() == 1u);
+    CHECK_EQ(s.player->running()[0].rate, 0.0);
+    s.signal("c2m6_transports", 0, 0, units::kNoUnit);  // a = 0: nichts
+    s.step();
+    CHECK_EQ(s.player->running()[0].rate, 0.0);
+    s.signal("c2m6_transports", 1, 0, units::kNoUnit);  // Marke des Skripts C2M6 (0xc19)
+    s.steps(3);
+    CHECK(s.player->running().empty());
+}
+
+// SSC3M1SS2: Peatree zum Ansehen verschwindet am Ende, der Soldat kommt mit 0x93d dazu.
+void check_c3m1_peatree() {
+    Stage s;
+    s.texts["pea.sse"] = def(320, 3) +
+                         "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"SSC3M1SS2\" \"T\" \" \"\n"
+                         "N1=160\nN1C0=8 \"T\" \"Talk\" \" \"\n" +
+                         line_component({1, "Point01", 320, 0, 0, 0, 0}) +
+                         line_component({2, "Sgt_Peatree", 320, 500, 500, 500, 500});
+    const units::UnitId lt = s.actor("Leutnant");
+    (void)start_sequence(s.q, 0, "pea.sse", 0, lt);
+    s.step();
+    REQUIRE(s.spawned.size() == 1u);
+    CHECK_EQ(static_cast<int>(s.spawned[0].type), 0x81);
+    const units::UnitId shown = s.spawned_ids[0];
+    s.steps(4);
+    CHECK(s.units.find(shown) == nullptr);
+    REQUIRE(s.spawned.size() == 2u);
+    CHECK_EQ(static_cast<int>(s.spawned[1].type), 0x7a);
+    const units::Unit* real = s.units.find(s.spawned_ids[1]);
+    REQUIRE(real != nullptr);
+    CHECK(real->has(units::UnitStrikeTeam));
+    CHECK(!real->has(units::UnitScripted));
+    const auto m = s.messages();
+    REQUIRE(m.size() == 2u);
+    CHECK_EQ(m[0].a, 0x940);
+    CHECK_EQ(m[1].a, 0x93d);
+    CHECK_EQ(m[1].unit, real->id);
+    // Die Meldung kommt vor dem Ende der Sequenz an (c3m1 legt sonst selbst einen zweiten Sergeant an).
+    size_t message_at = 0, ended_at = 0;
+    for (size_t i = 0; i < s.got.size(); ++i) {
+        if (s.got[i].kind == EventKind::SequenceMessage && s.got[i].a == 0x93d) message_at = i;
+        if (s.got[i].kind == EventKind::SequenceEnded) ended_at = i;
+    }
+    CHECK(message_at < ended_at);
+    // Abbruch: keine Meldung und kein neuer Soldat.
+    Stage x;
+    x.texts["pea.sse"] = s.texts["pea.sse"];
+    (void)start_sequence(x.q, 0, "pea.sse");
+    x.step();
+    x.stop(0);
+    x.step();
+    CHECK_EQ(x.spawned.size(), size_t{1});
+    CHECK_EQ(x.removed.size(), size_t{1});
+    for (const GameEvent& e : x.messages()) CHECK_EQ(e.a, 0x940);  // nur Talk aus dem ersten Schritt
+}
+
+// SSC3M7SS1: Zug an "CAM TARG" absetzen (launch_v), am Ende 0x93a.
+void check_c3m7_launch() {
+    Stage s;
+    s.texts["i.sse"] = def(160, 2) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC3M7SS1\" \"T\" \" \"\n" +
+                       line_component({1, "CAM TARG", 160, 700, 800, 700, 800});
+    (void)start_sequence(s.q, 0, "i.sse");
+    s.steps(3);
+    const auto launch = std::find_if(s.got.begin(), s.got.end(), [](const GameEvent& e) {
+        return e.kind == EventKind::ScriptSignal && e.text == "launch_v";
+    });
+    REQUIRE(launch != s.got.end());
+    CHECK_NEAR(launch->pos.x, 7.0, 1e-4);
+    REQUIRE(s.messages().size() == 1u);
+    CHECK_EQ(s.messages()[0].a, 0x93a);
+}
+
+}  // namespace
+
+TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Punkten, Meldungen am Ende") {
+    check_c2m3_doors();
+    check_c3m1_points_and_c2m6_hold();
+    check_c3m1_peatree();
+    check_c3m7_launch();
+}
+
+namespace {
+
+// Alle .sse unter export/sse (oben und eine Ebene darunter).
+std::vector<std::string> installed_sequences(const files::FileSystem& fs) {
     std::vector<std::string> paths;
     const auto is_sse = [](const std::string& n) {
         return n.size() > 4 && files::iequals(std::string_view(n).substr(n.size() - 4), ".sse");
@@ -555,25 +580,38 @@ TEST("mission: Sequenz alle .sse der Installation laufen zu Ende, ohne Statisten
         for (const std::string& file : fs.list("export/sse/" + name))
             if (is_sse(file)) paths.push_back("export/sse/" + name + "/" + file);
     }
-    CHECK_EQ(paths.size(), size_t{135});
-    for (const std::string& path : paths) {
-        Stage s(true);
-        const units::UnitId a = s.actor("erster"), b = s.actor("zweiter");
-        (void)start_sequence(s.q, 1, path, game::kSequenceCamera, a, b);
+    return paths;
+}
+
+// Eine Sequenz der Installation bis zum Ende abspielen; danach läuft nichts mehr, die Kamera ist frei und keine
+// Einheit bleibt gefesselt.
+void play_installed_to_end(const std::string& path) {
+    Stage s(true);
+    const units::UnitId a = s.actor("erster"), b = s.actor("zweiter");
+    (void)start_sequence(s.q, 1, path, game::kSequenceCamera, a, b);
+    s.step();
+    int limit = 20000;
+    while (!s.player->running().empty() && limit-- > 0) {
+        if (s.player->running()[0].rate == 0.0) s.rate(1, 1.0f);
         s.step();
-        int limit = 20000;
-        while (!s.player->running().empty() && limit-- > 0) {
-            if (s.player->running()[0].rate == 0.0) s.rate(1, 1.0f);
-            s.step();
-            // Schleifen enden nie: nach einer Länge abbrechen.
-            if (!s.player->running().empty() &&
-                static_cast<double>(s.tick) * 160.0 > s.player->running()[0].length + 3200.0)
-                s.stop(1);
-        }
-        if (!s.player->running().empty()) test::fail(__FILE__, __LINE__, path + ": läuft weiter");
-        if (!s.cameras.empty() && s.cameras.back().has_value()) test::fail(__FILE__, __LINE__, path + ": Kamera");
-        s.units.for_each([&](const units::Unit& u) {
-            if (u.has(units::UnitScripted)) test::fail(__FILE__, __LINE__, path + ": Einheit bleibt gefesselt");
-        });
+        // Schleifen enden nie: nach einer Länge abbrechen.
+        if (!s.player->running().empty() &&
+            static_cast<double>(s.tick) * 160.0 > s.player->running()[0].length + 3200.0)
+            s.stop(1);
     }
+    if (!s.player->running().empty()) test::fail(__FILE__, __LINE__, path + ": läuft weiter");
+    if (!s.cameras.empty() && s.cameras.back().has_value()) test::fail(__FILE__, __LINE__, path + ": Kamera");
+    s.units.for_each([&](const units::Unit& u) {
+        if (u.has(units::UnitScripted)) test::fail(__FILE__, __LINE__, path + ": Einheit bleibt gefesselt");
+    });
+}
+
+}  // namespace
+
+TEST("mission: Sequenz alle .sse der Installation laufen zu Ende, ohne Statisten oder gefesselte Einheiten") {
+    if (test::data_dir().empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(test::data_dir());
+    const std::vector<std::string> paths = installed_sequences(fs);
+    CHECK_EQ(paths.size(), size_t{135});
+    for (const std::string& path : paths) play_installed_to_end(path);
 }

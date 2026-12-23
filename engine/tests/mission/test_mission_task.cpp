@@ -61,6 +61,10 @@ struct Bench;
 class FakeScene : public MissionScene {
 public:
     explicit FakeScene(Bench& b);
+    FakeScene(const FakeScene&) = delete;
+    FakeScene& operator=(const FakeScene&) = delete;
+    FakeScene(FakeScene&&) = delete;
+    FakeScene& operator=(FakeScene&&) = delete;
     ~FakeScene() override;
     int load_step_count() const override;
     std::string_view load_step_name(int step) const override;
@@ -126,8 +130,8 @@ struct Bench : FlowHost, MissionHost {
     std::map<uint32_t, TickFn> tick_hooks;
     std::vector<int> texts;  // set_loading_text je Aufruf
     int fades_started = 0;
-    int fade_left = -1;  // Ticks bis end_fade_done, -1 ohne Blende
-    float fade_seconds = 0.0f;
+    int fade_left = -1;         // Ticks bis end_fade_done, -1 ohne Blende
+    double fade_seconds = 0.0;  // Dauer aus begin_end_fade
     uint32_t next_handle = 1;
 
     TaskKernel k;
@@ -148,6 +152,9 @@ struct Bench : FlowHost, MissionHost {
     }
     Bench(const Bench&) = delete;
     Bench& operator=(const Bench&) = delete;
+    Bench(Bench&&) = delete;
+    Bench& operator=(Bench&&) = delete;
+    ~Bench() override = default;
 
     void start() const { REQUIRE(flow->start()); }
 
@@ -211,11 +218,11 @@ struct Bench : FlowHost, MissionHost {
         return next_handle++;
     }
     void set_loading_text(int line) override { texts.push_back(line); }
-    bool begin_end_fade(float seconds) override {
+    bool begin_end_fade(float duration) override {
         calls.push_back("fade_start");
         if (!with_fade) return false;
         ++fades_started;
-        fade_seconds = seconds;
+        fade_seconds = duration;
         fade_left = fade_ticks;
         return true;
     }

@@ -124,6 +124,49 @@ TEST("app: Durchlauf: Liste der Level in Reihenfolge der Leveltabelle, Training 
     CHECK(app::sweep_levels({}, training).empty());
 }
 
+namespace {
+
+// Ein Einsatz m von three_levels() im Durchlauf über drei Level: Start, vier Ticks, Ende im fünften.
+void check_level_run(Sweep& s, const Probe& p, size_t m) {
+    const std::string name = three_levels()[m].name;
+    s.mission_created(name);
+    CHECK(s.state() == Sweep::State::Loading);
+    CHECK(p.has("Durchlauf: Start " + std::to_string(m + 1) + "/3 " + name));
+    u::UnitList units;
+    fill_units(units);
+    game::EventQueue events;
+    // Vier Ticks laufen weiter, der fünfte beendet.
+    for (int t = 1; t <= 4; ++t) {
+        events.begin_tick(static_cast<uint64_t>(t));
+        CHECK(!s.tick(units, events, mission::MissionOutcome::Running, nav_right));
+        CHECK(s.state() == Sweep::State::Running);
+        CHECK_EQ(s.ticks(), t);
+    }
+    events.begin_tick(5);
+    const bool restart = s.tick(units, events, mission::MissionOutcome::Running, nav_right);
+    CHECK(p.has("Durchlauf: " + name +
+                " fertig, 5 Ticks, Einheiten 4 (Strike-Team 2, davon im Wegnetz 1), Bugs 1, Schaden 0, Tote 0, "
+                "Fehler 0"));
+    if (m < 2) {
+        CHECK(restart);  // Ende mit Neustart verlangen
+        CHECK(s.state() == Sweep::State::Ending);
+        REQUIRE(p.selected.size() == m + 2);  // nächster Level vor dem Abbau gewählt
+        CHECK_EQ(p.selected.back(), three_levels()[m + 1].name);
+        // Schlussblende: die Welt läuft weiter, der Durchlauf zählt nicht mehr.
+        CHECK(!s.tick(units, events, mission::MissionOutcome::Running, nav_right));
+        CHECK_EQ(s.ticks(), 5);
+        s.scene_closed(true);
+        CHECK(s.state() == Sweep::State::Waiting);
+        CHECK_EQ(p.quits, 0);
+    } else {
+        CHECK(!restart);  // nach dem letzten kein Neustart, sondern Programmende
+        CHECK(s.state() == Sweep::State::Done);
+        CHECK_EQ(p.quits, 1);
+    }
+}
+
+}  // namespace
+
 TEST("app: Durchlauf über drei Level: Start, N Ticks, Ende mit Neustart, nach dem letzten Programmende") {
     Probe p;
     Sweep s(three_levels(), 5, p.hooks());
@@ -133,43 +176,7 @@ TEST("app: Durchlauf über drei Level: Start, N Ticks, Ende mit Neustart, nach d
     CHECK_EQ(p.selected[0], std::string("C1M1A T"));  // wie --mission mit Training
     CHECK(s.state() == Sweep::State::Waiting);
 
-    for (size_t m = 0; m < 3; ++m) {
-        const std::string name = three_levels()[m].name;
-        s.mission_created(name);
-        CHECK(s.state() == Sweep::State::Loading);
-        CHECK(p.has("Durchlauf: Start " + std::to_string(m + 1) + "/3 " + name));
-        u::UnitList units;
-        fill_units(units);
-        game::EventQueue events;
-        // Vier Ticks laufen weiter, der fünfte beendet.
-        for (int t = 1; t <= 4; ++t) {
-            events.begin_tick(static_cast<uint64_t>(t));
-            CHECK(!s.tick(units, events, mission::MissionOutcome::Running, nav_right));
-            CHECK(s.state() == Sweep::State::Running);
-            CHECK_EQ(s.ticks(), t);
-        }
-        events.begin_tick(5);
-        const bool restart = s.tick(units, events, mission::MissionOutcome::Running, nav_right);
-        CHECK(p.has("Durchlauf: " + name +
-                    " fertig, 5 Ticks, Einheiten 4 (Strike-Team 2, davon im Wegnetz 1), Bugs 1, Schaden 0, Tote 0, "
-                    "Fehler 0"));
-        if (m < 2) {
-            CHECK(restart);  // Ende mit Neustart verlangen
-            CHECK(s.state() == Sweep::State::Ending);
-            REQUIRE(p.selected.size() == m + 2);  // nächster Level vor dem Abbau gewählt
-            CHECK_EQ(p.selected.back(), three_levels()[m + 1].name);
-            // Schlussblende: die Welt läuft weiter, der Durchlauf zählt nicht mehr.
-            CHECK(!s.tick(units, events, mission::MissionOutcome::Running, nav_right));
-            CHECK_EQ(s.ticks(), 5);
-            s.scene_closed(true);
-            CHECK(s.state() == Sweep::State::Waiting);
-            CHECK_EQ(p.quits, 0);
-        } else {
-            CHECK(!restart);  // nach dem letzten kein Neustart, sondern Programmende
-            CHECK(s.state() == Sweep::State::Done);
-            CHECK_EQ(p.quits, 1);
-        }
-    }
+    for (size_t m = 0; m < 3; ++m) check_level_run(s, p, m);
     CHECK(p.has("Durchlauf: 3 von 3 Einsätzen gelaufen"));
     CHECK_EQ(s.finished(), size_t{3});
     CHECK(!s.active());
@@ -391,6 +398,10 @@ class SweepScene final : public mission::MissionScene {
 public:
     SweepScene(SweepBench& b, const mission::LevelEntry& level, bool fail_load);
     ~SweepScene() override;
+    SweepScene(const SweepScene&) = delete;
+    SweepScene& operator=(const SweepScene&) = delete;
+    SweepScene(SweepScene&&) = delete;
+    SweepScene& operator=(SweepScene&&) = delete;
     int load_step_count() const override { return 2; }
     std::string_view load_step_name(int step) const override { return step == 0 ? "Karte" : "Skript"; }
     Status load_step(int step, Diagnostics*) override {
@@ -431,20 +442,44 @@ struct SweepBench {
           runner(kernel, ft, mt, clock),
           flow(kernel, ft, clock, flow_host, game::FlowOptions{false, true}),
           fail_level(std::move(fail)) {
+        load_levels();
+        runner.configure(app::LoopConfig{});
+        runner.start(0.0);
+        app::connect_training_flag(front, flow_host);
+        link_flow();
+        link_mission_host();
+        register_tasks();
+        start_sweep(ticks);
+    }
+    ~SweepBench() {
+        sweep->halt();
+        flow.shutdown();
+        kernel.flush();
+    }
+    SweepBench(const SweepBench&) = delete;
+    SweepBench& operator=(const SweepBench&) = delete;
+    SweepBench(SweepBench&&) = delete;
+    SweepBench& operator=(SweepBench&&) = delete;
+
+    // Die drei Level des Durchlaufs aus der Leveltabelle.
+    void load_levels() {
         const auto table = mission::level_table();
         for (const std::string_view name : {"C1M1A", "C1M2", "C1M3"}) {
             const mission::LevelEntry* e = mission::level_by_name(table, name);
             REQUIRE(e != nullptr);
             levels.push_back(*e);
         }
-        runner.configure(app::LoopConfig{});
-        runner.start(0.0);
-        app::connect_training_flag(front, flow_host);
+    }
+    // Einhänger der Ablaufsteuerung wie in app::Engine.
+    void link_flow() {
         app::FlowLinks& fl = flow_host.links();
         fl.display = &display;
         fl.set_world_paused = [this](bool p) { runner.set_world_paused(p); };
         fl.settle_clock = [this] { runner.settle(now); };
         fl.request_quit = [this] { runner.request_quit(); };
+    }
+    // Einhänger des MissionHost der Engine, mit make_scene wie app::Engine::make_scene mit --sweep.
+    void link_mission_host() {
         app::EngineMissionHost::Links& l = host.links();
         l.levels = [this] { return std::span<const mission::LevelEntry>(levels); };
         l.add_phase = [this](app::Phase p, app::PhaseFn fn) { return runner.add_phase(p, std::move(fn)); };
@@ -482,6 +517,9 @@ struct SweepBench {
             });
             return s;
         };
+    }
+    // Eingabephase und Task-Klassen (Front End nur als Attrappe).
+    void register_tasks() {
         runner.add_phase(app::Phase::Input, [this](const FrameTime& t) {
             const input::InputFrame in = sampler.end_tick(t.seconds);
             if (receiver) {
@@ -499,7 +537,9 @@ struct SweepBench {
         input::register_input_task_class(kernel);
         mission::register_mission_class(kernel, host);
         flow.register_classes();
-
+    }
+    // Durchlauf über alle Level mit ticks Ticks je Einsatz.
+    void start_sweep(int ticks) {
         SweepHooks h;
         h.log = [this](std::string_view line) { lines.emplace_back(line); };
         h.errors = [] { return uint64_t{0}; };
@@ -507,13 +547,6 @@ struct SweepBench {
         h.quit = [this] { runner.request_quit(); };
         sweep = std::make_unique<Sweep>(app::sweep_levels(levels, mission::training_levels()), ticks, std::move(h));
     }
-    ~SweepBench() {
-        sweep->halt();
-        flow.shutdown();
-        kernel.flush();
-    }
-    SweepBench(const SweepBench&) = delete;
-    SweepBench& operator=(const SweepBench&) = delete;
 
     struct IdleTask final : Task {
         int64_t on_message(TaskKernel&, Msg, const MsgArgs&) override { return 0; }

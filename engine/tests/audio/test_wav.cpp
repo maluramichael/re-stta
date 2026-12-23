@@ -1,6 +1,7 @@
 // WAV-Leser: selbst gebaute Dateien (PCM 8/16, MS ADPCM, ungerade data-Länge ohne Füllbyte, Blöcke nach data,
 // ohne fact, kaputte Köpfe) und mit RESTTA_DATA alle WAV der Installation.
 #include "test.h"
+#include "wav_builder.h"
 
 #include "audio/adpcm.h"
 #include "audio/wav.h"
@@ -18,26 +19,23 @@ using namespace restta::audio;
 
 namespace {
 
-void put16(std::vector<uint8_t>& v, int x) {
-    v.push_back(static_cast<uint8_t>(x & 0xff));
-    v.push_back(static_cast<uint8_t>((x >> 8) & 0xff));
-}
-void put32(std::vector<uint8_t>& v, uint32_t x) {
-    uint8_t b[4];
-    store_le32(b, x);
-    v.insert(v.end(), b, b + 4);
-}
+using test::wav::fmt_pcm;
+using test::wav::put16;
+using test::wav::put32;
+
+// Füllbyte nach ungerader Blocklänge.
+enum class Pad : bool { No, Yes };
 
 // RIFF-Datei aus Blöcken; pad_before_data: Füllbyte bei ungerader Länge nur vor data (wie RIFF verlangt).
 struct WavBuilder {
     std::vector<uint8_t> bytes{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'};
 
-    WavBuilder& chunk(const char* id, const std::vector<uint8_t>& body, bool pad = true,
+    WavBuilder& chunk(const char* id, const std::vector<uint8_t>& body, Pad pad = Pad::Yes,
                       uint32_t size_field = 0xffffffff) {
         bytes.insert(bytes.end(), id, id + 4);
         put32(bytes, size_field == 0xffffffff ? static_cast<uint32_t>(body.size()) : size_field);
         bytes.insert(bytes.end(), body.begin(), body.end());
-        if (pad && (body.size() & 1)) bytes.push_back(0);
+        if (pad == Pad::Yes && (body.size() & 1)) bytes.push_back(0);
         return *this;
     }
     std::vector<uint8_t> done() {
@@ -46,29 +44,26 @@ struct WavBuilder {
     }
 };
 
-std::vector<uint8_t> fmt_pcm(int channels, int rate, int bits) {
-    std::vector<uint8_t> f;
-    put16(f, 1);
-    put16(f, channels);
-    put32(f, static_cast<uint32_t>(rate));
-    put32(f, static_cast<uint32_t>(rate * channels * bits / 8));
-    put16(f, channels * bits / 8);
-    put16(f, bits);
-    return f;
-}
-
 // fmt wie in der Installation: 50 Byte, sieben Standardpaare.
-std::vector<uint8_t> fmt_adpcm(int channels, int rate, int block_align, int num_coefs = 7, int spb = -1) {
+struct AdpcmFmt {
+    int channels = 1;
+    int rate = 11025;
+    int block_align = 16;
+    int num_coefs = 7;
+    int spb = -1;  // Samples je Block; -1: aus block_align
+};
+
+std::vector<uint8_t> fmt_adpcm(const AdpcmFmt& a) {
     std::vector<uint8_t> f;
     put16(f, 2);
-    put16(f, channels);
-    put32(f, static_cast<uint32_t>(rate));
+    put16(f, a.channels);
+    put32(f, static_cast<uint32_t>(a.rate));
     put32(f, 0);
-    put16(f, block_align);
+    put16(f, a.block_align);
     put16(f, 4);
     put16(f, 32);
-    put16(f, spb >= 0 ? spb : adpcm::frames_in_block(static_cast<size_t>(block_align), channels));
-    put16(f, num_coefs);
+    put16(f, a.spb >= 0 ? a.spb : adpcm::frames_in_block(static_cast<size_t>(a.block_align), a.channels));
+    put16(f, a.num_coefs);
     for (int i = 0; i < 7; ++i) {
         put16(f, adpcm::kStandardCoefs[static_cast<size_t>(i)].c1);
         put16(f, adpcm::kStandardCoefs[static_cast<size_t>(i)].c2);
@@ -149,7 +144,8 @@ TEST("audio: WAV MS ADPCM wie in der Installation, fact begrenzt") {
     }
     auto rest = adpcm_mono_block(-50, -60, 3);
     data.insert(data.end(), rest.begin(), rest.end());
-    auto file = WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16)).chunk("fact", u32le(45)).chunk("data", data).done();
+    auto file =
+        WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16})).chunk("fact", u32le(45)).chunk("data", data).done();
     auto info = parse_wav(file);
     REQUIRE(info.ok());
     CHECK_EQ(info->format, uint16_t{2});
@@ -186,11 +182,11 @@ TEST("audio: WAV ungerade data-Länge ohne Füllbyte, Blöcke nach data ignorier
     store_le32(smpl.data() + 28, 1);            // eine Schleife
     store_le32(smpl.data() + 36 + 12, 124096);  // Ende passt nicht zu fact (wie moanwind.wav)
     auto file = WavBuilder()
-                    .chunk("fmt ", fmt_adpcm(1, 22050, 32))
+                    .chunk("fmt ", fmt_adpcm({1, 22050, 32}))
                     .chunk("fact", u32le(10))
-                    .chunk("data", block, /*pad=*/false)
+                    .chunk("data", block, Pad::No)
                     .chunk("smpl", smpl)
-                    .chunk("LIST", {1, 2, 3}, true, 0x7ffffff0)
+                    .chunk("LIST", {1, 2, 3}, Pad::Yes, 0x7ffffff0)
                     .done();
     Diagnostics diag;
     auto info = parse_wav(file, &diag);
@@ -209,9 +205,9 @@ TEST("audio: WAV Blöcke vor data mit Füllbyte, ohne fact, data über das Ende"
     // Unbekannter Block ungerader Länge vor data mit Füllbyte; kein fact; data meldet mehr, als die Datei hat.
     auto block = adpcm_mono_block(1, 2, 9);  // 16 Byte = ein voller Block
     auto file = WavBuilder()
-                    .chunk("fmt ", fmt_adpcm(1, 44100, 16))
+                    .chunk("fmt ", fmt_adpcm({1, 44100, 16}))
                     .chunk("junk", {9, 9, 9})
-                    .chunk("data", block, false, 1000)
+                    .chunk("data", block, Pad::No, 1000)
                     .done();
     Diagnostics diag;
     auto info = parse_wav(file, &diag);
@@ -231,7 +227,7 @@ TEST("audio: WAV fact größer als data, Restblock kürzer als Kopf") {
     auto data = adpcm_mono_block(0, 0, 9);
     data.insert(data.end(), {0, 16, 0, 0, 0});
     auto file =
-        WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16)).chunk("fact", u32le(100)).chunk("data", data).done();
+        WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16})).chunk("fact", u32le(100)).chunk("data", data).done();
     Diagnostics diag;
     auto pcm = decode_wav(file, &diag);
     REQUIRE(pcm.ok());
@@ -240,7 +236,8 @@ TEST("audio: WAV fact größer als data, Restblock kürzer als Kopf") {
     CHECK(!has_code(diag, "wav-fact-plus-1"));
 
     // Genau ein Frame mehr in fact (227 Dateien der Installation): eigene Kennung, kein erfundenes Sample.
-    auto one = WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16)).chunk("fact", u32le(21)).chunk("data", data).done();
+    auto one =
+        WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16})).chunk("fact", u32le(21)).chunk("data", data).done();
     Diagnostics d1;
     auto p1 = decode_wav(one, &d1);
     REQUIRE(p1.ok());
@@ -259,7 +256,7 @@ TEST("audio: WAV MS ADPCM stereo") {
     put16(b, 400);
     put16(b, -400);
     b.insert(b.end(), {0x1F, 0x1F, 0x1F, 0x1F});  // links +1, rechts -1
-    auto file = WavBuilder().chunk("fmt ", fmt_adpcm(2, 22050, 18)).chunk("fact", u32le(6)).chunk("data", b).done();
+    auto file = WavBuilder().chunk("fmt ", fmt_adpcm({2, 22050, 18})).chunk("fact", u32le(6)).chunk("data", b).done();
     auto pcm = decode_wav(file);
     REQUIRE(pcm.ok());
     CHECK_EQ(pcm->channels, 2);
@@ -269,7 +266,7 @@ TEST("audio: WAV MS ADPCM stereo") {
 }
 
 TEST("audio: WAV kaputte Köpfe liefern Fehler") {
-    const auto good_fmt = fmt_adpcm(1, 11025, 16);
+    const auto good_fmt = fmt_adpcm({1, 11025, 16});
     const auto block = adpcm_mono_block(0, 0, 9);
     auto bad = [](const std::vector<uint8_t>& f) { return !parse_wav(f).ok() && !decode_wav(f).ok(); };
 
@@ -284,11 +281,11 @@ TEST("audio: WAV kaputte Köpfe liefern Fehler") {
     auto ieee = fmt_pcm(1, 11025, 32);
     ieee[0] = 3;  // IEEE float
     CHECK(bad(WavBuilder().chunk("fmt ", ieee).chunk("data", block).done()));
-    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 7)).chunk("data", block).done()));          // Block = Kopf
-    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16, 0)).chunk("data", block).done()));      // 0 Paare
-    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16, 9)).chunk("data", block).done()));      // 9 > Platz
-    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16, 7, 21)).chunk("data", block).done()));  // spb > 20
-    CHECK(bad(WavBuilder().chunk("fmt ", good_fmt, true, 4000).done()));  // fmt über das Ende
+    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 7})).chunk("data", block).done()));      // Block = Kopf
+    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16, 0})).chunk("data", block).done()));  // 0 Paare
+    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16, 9})).chunk("data", block).done()));  // 9 > Platz
+    CHECK(bad(WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16, 7, 21})).chunk("data", block).done()));  // spb > 20
+    CHECK(bad(WavBuilder().chunk("fmt ", good_fmt, Pad::Yes, 4000).done()));  // fmt über das Ende
 
     // Kaputter Block mitten in den Daten (Prädiktor 9): Stille statt Abbruch, Länge bleibt.
     auto data = block;
@@ -313,7 +310,7 @@ TEST("audio: WAV jede gekürzte und verfälschte Fassung ohne Absturz") {
         data.insert(data.end(), b.begin(), b.end());
     }
     const auto file =
-        WavBuilder().chunk("fmt ", fmt_adpcm(1, 11025, 16)).chunk("fact", u32le(60)).chunk("data", data).done();
+        WavBuilder().chunk("fmt ", fmt_adpcm({1, 11025, 16})).chunk("fact", u32le(60)).chunk("data", data).done();
     size_t ok_prefixes = 0;
     for (size_t n = 0; n <= file.size(); ++n) {
         std::vector<uint8_t> cut(file.begin(), file.begin() + static_cast<ptrdiff_t>(n));
@@ -342,15 +339,58 @@ TEST("audio: WAV jede gekürzte und verfälschte Fassung ohne Absturz") {
 
 namespace {
 
-void collect_wavs(const files::FileSystem& fs, const std::string& dir, std::vector<std::string>& out) {
-    for (const auto& name : fs.list(dir)) {
-        const std::string path = dir + "/" + name;
-        if (fs.is_dir(path)) {
-            collect_wavs(fs, path, out);
-        } else if (name.size() > 4 && files::iequals(name.substr(name.size() - 4), ".wav")) {
-            out.push_back(path);
-        }
+// Zählungen über alle WAV der Installation.
+struct WavCounts {
+    size_t equal_fact = 0, fact_plus_1 = 0, adpcm_files = 0, odd_no_pad = 0, standard_coefs = 0, other_diag = 0;
+    double seconds = 0;
+};
+
+bool has_standard_coefs(const WavInfo& info) {
+    bool std_coefs = info.coefs.size() == 7;
+    for (size_t i = 0; std_coefs && i < 7; ++i)
+        std_coefs = info.coefs[i].c1 == adpcm::kStandardCoefs[i].c1 && info.coefs[i].c2 == adpcm::kStandardCoefs[i].c2;
+    return std_coefs;
+}
+
+// Eine Datei der Installation lesen, dekodieren und zählen.
+void check_installed_wav(const files::FileSystem& fs, const std::string& path, WavCounts& n) {
+    auto bytes = fs.read_all(path);
+    if (!bytes) {
+        test::fail(__FILE__, __LINE__, path + ": nicht lesbar");
+        return;
     }
+    Diagnostics diag;
+    auto info = parse_wav(*bytes, &diag);
+    if (!info) {
+        test::fail(__FILE__, __LINE__, path + ": " + info.error());
+        return;
+    }
+    auto pcm = decode_wav(*info, *bytes, &diag);
+    if (!pcm) {
+        test::fail(__FILE__, __LINE__, path + ": " + pcm.error());
+        return;
+    }
+    for (const auto& d : diag)
+        if (d.code != "wav-fact-plus-1") {
+            ++n.other_diag;
+            test::fail(__FILE__, __LINE__, path + ": " + d.code + " " + d.text);
+        }
+    // fact begrenzt; mehr als die Blöcke tragen gibt es nicht.
+    CHECK(info->has_fact);
+    CHECK_EQ(pcm->frames(), std::min<size_t>(info->fact_frames, info->data_frames()));
+    if (pcm->frames() == info->fact_frames)
+        ++n.equal_fact;
+    else if (pcm->frames() + 1 == info->fact_frames)
+        ++n.fact_plus_1;
+    else
+        test::fail(__FILE__, __LINE__,
+                   path + ": " + std::to_string(pcm->frames()) + " Frames, fact " + std::to_string(info->fact_frames));
+    if (info->format == 2) ++n.adpcm_files;
+    // Ungerade data-Länge und direkt dahinter ein Block statt Füllbyte 0.
+    const size_t end = info->data_offset + info->data_size;
+    if ((info->data_size & 1) && end < bytes->size() && (*bytes)[end] != 0) ++n.odd_no_pad;
+    if (has_standard_coefs(*info)) ++n.standard_coefs;
+    n.seconds += static_cast<double>(pcm->frames()) / pcm->rate;
 }
 
 }  // namespace
@@ -360,64 +400,20 @@ TEST("audio: alle WAV der Installation dekodiert, Frames gleich fact (oder fact 
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
     std::vector<std::string> wavs;
-    collect_wavs(fs, "sound", wavs);
+    test::wav::collect_wavs(fs, "sound", wavs);
     CHECK_EQ(wavs.size(), size_t{1050});  // ton-video.md 2.1/2.2
-    size_t equal_fact = 0, fact_plus_1 = 0, adpcm_files = 0, odd_no_pad = 0, standard_coefs = 0, other_diag = 0;
-    double seconds = 0;
-    for (const auto& path : wavs) {
-        auto bytes = fs.read_all(path);
-        if (!bytes) {
-            test::fail(__FILE__, __LINE__, path + ": nicht lesbar");
-            continue;
-        }
-        Diagnostics diag;
-        auto info = parse_wav(*bytes, &diag);
-        if (!info) {
-            test::fail(__FILE__, __LINE__, path + ": " + info.error());
-            continue;
-        }
-        auto pcm = decode_wav(*info, *bytes, &diag);
-        if (!pcm) {
-            test::fail(__FILE__, __LINE__, path + ": " + pcm.error());
-            continue;
-        }
-        for (const auto& d : diag)
-            if (d.code != "wav-fact-plus-1") {
-                ++other_diag;
-                test::fail(__FILE__, __LINE__, path + ": " + d.code + " " + d.text);
-            }
-        // fact begrenzt; mehr als die Blöcke tragen gibt es nicht.
-        CHECK(info->has_fact);
-        CHECK_EQ(pcm->frames(), std::min<size_t>(info->fact_frames, info->data_frames()));
-        if (pcm->frames() == info->fact_frames)
-            ++equal_fact;
-        else if (pcm->frames() + 1 == info->fact_frames)
-            ++fact_plus_1;
-        else
-            test::fail(
-                __FILE__, __LINE__,
-                path + ": " + std::to_string(pcm->frames()) + " Frames, fact " + std::to_string(info->fact_frames));
-        if (info->format == 2) ++adpcm_files;
-        // Ungerade data-Länge und direkt dahinter ein Block statt Füllbyte 0.
-        const size_t end = info->data_offset + info->data_size;
-        if ((info->data_size & 1) && end < bytes->size() && (*bytes)[end] != 0) ++odd_no_pad;
-        bool std_coefs = info->coefs.size() == 7;
-        for (size_t i = 0; std_coefs && i < 7; ++i)
-            std_coefs =
-                info->coefs[i].c1 == adpcm::kStandardCoefs[i].c1 && info->coefs[i].c2 == adpcm::kStandardCoefs[i].c2;
-        if (std_coefs) ++standard_coefs;
-        seconds += static_cast<double>(pcm->frames()) / pcm->rate;
-    }
+    WavCounts n;
+    for (const auto& path : wavs) check_installed_wav(fs, path, n);
     std::printf(
         "    %zu WAV: %zu mit Frames = fact, %zu mit fact = Frames + 1; %zu MS ADPCM, %zu ungerade data ohne "
         "Füllbyte, %.1f s\n",
-        wavs.size(), equal_fact, fact_plus_1, adpcm_files, odd_no_pad, seconds);
-    CHECK_EQ(equal_fact + fact_plus_1, wavs.size());
+        wavs.size(), n.equal_fact, n.fact_plus_1, n.adpcm_files, n.odd_no_pad, n.seconds);
+    CHECK_EQ(n.equal_fact + n.fact_plus_1, wavs.size());
     // Gemessen 30.11.: bei 227 Dateien nennt fact einen Frame mehr, als die Blöcke tragen (ACM: ebenso).
-    CHECK_EQ(fact_plus_1, size_t{227});
-    CHECK_EQ(adpcm_files, wavs.size());
-    CHECK_EQ(standard_coefs, wavs.size());
-    CHECK_EQ(odd_no_pad, size_t{187});
-    CHECK_EQ(other_diag, size_t{0});
-    CHECK_NEAR(seconds, 8704.0, 1.0);  // Gesamtdauer laut fact (ton-video.md 2.2)
+    CHECK_EQ(n.fact_plus_1, size_t{227});
+    CHECK_EQ(n.adpcm_files, wavs.size());
+    CHECK_EQ(n.standard_coefs, wavs.size());
+    CHECK_EQ(n.odd_no_pad, size_t{187});
+    CHECK_EQ(n.other_diag, size_t{0});
+    CHECK_NEAR(n.seconds, 8704.0, 1.0);  // Gesamtdauer laut fact (ton-video.md 2.2)
 }

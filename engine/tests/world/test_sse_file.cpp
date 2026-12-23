@@ -52,6 +52,59 @@ bool has_code(const Diagnostics& d, const std::string& code) {
     return false;
 }
 
+bool is_sse(const std::string& name) {
+    return name.size() > 4 && files::iequals(name.substr(name.size() - 4), ".sse");
+}
+
+// Alle .sse unter export/sse, direkt oder eine Ebene tiefer.
+std::vector<std::string> sse_paths(const files::FileSystem& fs) {
+    std::vector<std::string> paths;
+    for (const std::string& sub : fs.list("export/sse")) {
+        const std::string d = "export/sse/" + sub;
+        if (fs.is_dir(d)) {
+            for (const std::string& name : fs.list(d))
+                if (is_sse(name)) paths.push_back(d + "/" + name);
+        } else if (is_sse(sub)) {
+            paths.push_back(d);
+        }
+    }
+    return paths;
+}
+
+struct SseCounts {
+    std::map<int, int> ops;         // Befehle je Nummer
+    std::set<std::string> classes;  // erste Argumente von Befehl 7
+    size_t diagnostics = 0;
+};
+
+// Eine Datei laden, ohne Diagnose; Length und NumComponents unabhängig im Text gezählt; Befehle zählen.
+void count_sse_file(const files::FileSystem& fs, const std::string& p, SseCounts& counts) {
+    Diagnostics diag;
+    auto r = load_sse(fs, p, &diag);
+    if (!r) {
+        test::fail(__FILE__, __LINE__, p + ": " + r.error());
+        return;
+    }
+    counts.diagnostics += diag.size();
+    for (const Diagnostic& d : diag) test::fail(__FILE__, __LINE__, p + ": " + d.text);
+    // Unabhängige Zählung im Text: Length= und NumComponents= stehen nur in [Definition].
+    const std::string text = *fs.read_text(p);
+    const auto value = [&](const char* key) {
+        const size_t at = text.find(std::string("\n") + key + "=");
+        return at == std::string::npos
+                   ? -1L
+                   : std::strtol(text.c_str() + at + std::char_traits<char>::length(key) + 2, nullptr, 10);
+    };
+    CHECK_EQ(static_cast<long>(r->length), value("Length"));
+    CHECK_EQ(static_cast<long>(r->components.size()), value("NumComponents"));
+    for (const SseComponent& c : r->components)
+        for (const SseCommandKey& k : c.commands)
+            for (const SseCommand& cmd : k.commands) {
+                ++counts.ops[cmd.op];
+                if (cmd.op == 7 && !cmd.args.empty()) counts.classes.insert(cmd.args[0]);
+            }
+}
+
 }  // namespace
 
 TEST("world: sse liest Definition, Komponenten, Schlüssel und Befehle wie 0x51ad50") {
@@ -191,57 +244,22 @@ TEST("world: sse Datentest über alle 135 Dateien der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    std::vector<std::string> paths;
-    for (const std::string& sub : fs.list("export/sse")) {
-        const std::string d = "export/sse/" + sub;
-        if (fs.is_dir(d)) {
-            for (const std::string& name : fs.list(d))
-                if (name.size() > 4 && files::iequals(name.substr(name.size() - 4), ".sse"))
-                    paths.push_back(d + "/" + name);
-        } else if (sub.size() > 4 && files::iequals(sub.substr(sub.size() - 4), ".sse")) {
-            paths.push_back(d);
-        }
-    }
+    const std::vector<std::string> paths = sse_paths(fs);
     CHECK_EQ(paths.size(), size_t{135});
-    std::map<int, int> ops;
-    std::set<std::string> classes;
-    size_t diagnostics = 0;
-    for (const std::string& p : paths) {
-        Diagnostics diag;
-        auto r = load_sse(fs, p, &diag);
-        if (!r) {
-            test::fail(__FILE__, __LINE__, p + ": " + r.error());
-            continue;
-        }
-        diagnostics += diag.size();
-        for (const Diagnostic& d : diag) test::fail(__FILE__, __LINE__, p + ": " + d.text);
-        // Unabhängige Zählung im Text: Length= und NumComponents= stehen nur in [Definition].
-        const std::string text = *fs.read_text(p);
-        const auto value = [&](const char* key) {
-            const size_t at = text.find(std::string("\n") + key + "=");
-            return at == std::string::npos
-                       ? -1L
-                       : std::strtol(text.c_str() + at + std::char_traits<char>::length(key) + 2, nullptr, 10);
-        };
-        CHECK_EQ(static_cast<long>(r->length), value("Length"));
-        CHECK_EQ(static_cast<long>(r->components.size()), value("NumComponents"));
-        for (const SseComponent& c : r->components)
-            for (const SseCommandKey& k : c.commands)
-                for (const SseCommand& cmd : k.commands) {
-                    ++ops[cmd.op];
-                    if (cmd.op == 7 && !cmd.args.empty()) classes.insert(cmd.args[0]);
-                }
-    }
-    CHECK_EQ(diagnostics, size_t{0});
+    SseCounts counts;
+    for (const std::string& p : paths) count_sse_file(fs, p, counts);
+    CHECK_EQ(counts.diagnostics, size_t{0});
     // Zählung mit einem eigenen Skript über die Installation (Bericht w8-sequenzen): nur die Befehle 1, 3, 7, 8.
+    std::map<int, int>& ops = counts.ops;
     CHECK_EQ(ops.size(), size_t{4});
     CHECK_EQ(ops[1], 99);
     CHECK_EQ(ops[3], 88);
     CHECK_EQ(ops[7], 180);
     CHECK_EQ(ops[8], 1118);
-    CHECK(classes.count("SSDropShipM") == 1);
-    CHECK(classes.count("SSRetrievalBoat") == 1);
-    CHECK(classes.count("ssc1m4TRUCKDROPIN") == 1);  // in der Exe nicht angemeldet (Abspieler: unbekannte Klasse)
+    CHECK(counts.classes.count("SSDropShipM") == 1);
+    CHECK(counts.classes.count("SSRetrievalBoat") == 1);
+    CHECK(counts.classes.count("ssc1m4TRUCKDROPIN") ==
+          1);  // in der Exe nicht angemeldet (Abspieler: unbekannte Klasse)
 
     // C1M2 DropShip: Länge, Kamera mit Ziel, erste Lage der Kamera in m.
     auto d = load_sse(fs, "Export/SSE/c1m2/DropShip.SSE");

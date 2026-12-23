@@ -1,3 +1,4 @@
+#include "riff_builder.h"
 #include "test.h"
 
 #include "core/binary.h"
@@ -14,51 +15,14 @@ using namespace restta::video;
 
 namespace {
 
-// Baut RIFF-Bytes für synthetische AVIs.
-struct Riff {
-    std::vector<uint8_t> b;
-
-    void u8(uint8_t v) { b.push_back(v); }
-    void u16(uint16_t v) {
-        u8(static_cast<uint8_t>(v));
-        u8(static_cast<uint8_t>(v >> 8));
-    }
-    void u32(uint32_t v) {
-        u16(static_cast<uint16_t>(v));
-        u16(static_cast<uint16_t>(v >> 16));
-    }
-    void id(const char* s) {
-        for (int i = 0; i < 4; ++i) u8(static_cast<uint8_t>(s[i]));
-    }
-    // Beginnt einen Chunk, liefert die Position seiner Daten.
-    size_t begin(const char* cid) {
-        id(cid);
-        u32(0);
-        return b.size();
-    }
-    size_t begin_list(const char* type) {
-        const size_t d = begin("LIST");
-        id(type);
-        return d;
-    }
-    // Schließt einen Chunk: Länge eintragen, Füllbyte nach ungerader Länge (pad = false lässt es weg).
-    void end(size_t data, bool pad = true) {
-        const size_t size = b.size() - data;
-        store_le32(&b[data - 4], static_cast<uint32_t>(size));
-        if (pad && (size & 1)) u8(0);
-    }
-    void chunk(const char* cid, const std::vector<uint8_t>& data, bool pad = true) {
-        const size_t d = begin(cid);
-        b.insert(b.end(), data.begin(), data.end());
-        end(d, pad);
-    }
-};
+using test::avi::Pad;
+using test::avi::Riff;
 
 enum class IndexMode { Relative, Absolute, None };
 
 struct Options {
     IndexMode index = IndexMode::Relative;
-    bool pad = true;        // Füllbyte nach ungeraden Chunks in movi
+    Pad pad = Pad::Yes;     // Füllbyte nach ungeraden Chunks in movi
     bool rec_list = false;  // Chunks in LIST rec, mit JUNK in movi
     bool pcm16 = false;     // Ton als PCM mit strf von 16 Byte (WAVEFORMAT ohne cbSize, wie Hasbro) statt MS ADPCM
 };
@@ -77,19 +41,16 @@ std::vector<Payload> payloads() {
             {"00dc", {40, 41, 42, 43, 44, 45, 46}}};
 }
 
-std::vector<uint8_t> make_avi(const Options& o = {}) {
-    Riff r;
-    const size_t riff = r.begin("RIFF");
-    r.id("AVI ");
-
-    const size_t hdrl = r.begin_list("hdrl");
+void write_avih(Riff& r) {
     const size_t avih = r.begin("avih");
     for (const uint32_t v : {40000u, 0u, 0u, kAvifHasIndex, 3u, 0u, 2u, 4096u, 32u, 16u, 0u, 0u, 0u, 0u}) r.u32(v);
     r.end(avih);
+}
 
-    // Strom 0: Video, strh mit 64 Byte (rcFrame als 4 x int32, wie die Videos der Installation)
-    size_t strl = r.begin_list("strl");
-    size_t strh = r.begin("strh");
+// Strom 0: Video, strh mit 64 Byte (rcFrame als 4 x int32, wie die Videos der Installation)
+void write_video_strl(Riff& r) {
+    const size_t strl = r.begin_list("strl");
+    const size_t strh = r.begin("strh");
     r.id("vids");
     r.id("IV50");
     for (const uint32_t v : {0u}) r.u32(v);  // flags
@@ -98,7 +59,7 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
     for (const uint32_t v : {0u, 1u, 25u, 0u, 3u, 4096u, 10000u, 0u}) r.u32(v);
     for (const uint32_t v : {0u, 0u, 32u, 16u}) r.u32(v);
     r.end(strh);
-    size_t strf = r.begin("strf");
+    const size_t strf = r.begin("strf");
     r.u32(40);
     r.u32(32);
     r.u32(16);
@@ -109,20 +70,12 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
     r.end(strf);
     r.chunk("strn", {'v', 'i', 'd', 0});
     r.end(strl);
+}
 
-    // Strom 1: MS ADPCM stereo, strh mit 56 Byte (rcFrame als 4 x int16)
-    strl = r.begin_list("strl");
-    strh = r.begin("strh");
-    r.id("auds");
-    r.u32(0);  // handler: vier Nullbyte wie in der Installation
-    r.u32(0);
-    r.u16(0);
-    r.u16(0);
-    for (const uint32_t v : {1u, 2048u, 44359u, 0u, 2u, 2048u, 10000u, 2048u}) r.u32(v);
-    for (int i = 0; i < 4; ++i) r.u16(0);
-    r.end(strh);
-    strf = r.begin("strf");
-    if (o.pcm16) {
+// strf des Tons: PCM mit 16 Byte (WAVEFORMAT ohne cbSize) oder MS ADPCM mit sieben Koeffizientenpaaren.
+void write_audio_strf(Riff& r, bool pcm16) {
+    const size_t strf = r.begin("strf");
+    if (pcm16) {
         r.u16(kWaveFormatPcm);
         r.u16(2);
         r.u32(22050);
@@ -146,16 +99,27 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
         }
     }
     r.end(strf);
+}
+
+// Strom 1: MS ADPCM stereo, strh mit 56 Byte (rcFrame als 4 x int16)
+void write_audio_strl(Riff& r, bool pcm16) {
+    const size_t strl = r.begin_list("strl");
+    const size_t strh = r.begin("strh");
+    r.id("auds");
+    r.u32(0);  // handler: vier Nullbyte wie in der Installation
+    r.u32(0);
+    r.u16(0);
+    r.u16(0);
+    for (const uint32_t v : {1u, 2048u, 44359u, 0u, 2u, 2048u, 10000u, 2048u}) r.u32(v);
+    for (int i = 0; i < 4; ++i) r.u16(0);
+    r.end(strh);
+    write_audio_strf(r, pcm16);
     r.end(strl);
-    r.end(hdrl);
+}
 
-    const size_t junk = r.begin("JUNK");
-    for (int i = 0; i < 12; ++i) r.u8(0);
-    r.end(junk);
-
+// movi mit den Chunks aus payloads(); heads erhält die Lage jedes Chunkkopfs, Rückgabe: Lage der Kennung "movi".
+size_t write_movi(Riff& r, const Options& o, std::vector<size_t>& heads) {
     const size_t movi = r.begin_list("movi");
-    const size_t movi_id = movi;  // Position der Kennung "movi"
-    std::vector<size_t> heads;
     size_t rec = 0;
     if (o.rec_list) {
         r.chunk("JUNK", {0, 0, 0});
@@ -167,19 +131,40 @@ std::vector<uint8_t> make_avi(const Options& o = {}) {
     }
     if (o.rec_list) r.end(rec);
     r.end(movi);
+    return movi;
+}
 
-    if (o.index != IndexMode::None) {
-        const size_t idx = r.begin("idx1");
-        const auto pl = payloads();
-        for (size_t i = 0; i < pl.size(); ++i) {
-            r.id(pl[i].id);
-            const bool video = pl[i].id[2] == 'd';
-            r.u32(video ? (i == 1 ? 0x12u : 0x02u) : 0u);
-            r.u32(static_cast<uint32_t>(o.index == IndexMode::Relative ? heads[i] - movi_id : heads[i]));
-            r.u32(static_cast<uint32_t>(pl[i].data.size()));
-        }
-        r.end(idx);
+void write_idx1(Riff& r, const Options& o, const std::vector<size_t>& heads, size_t movi_id) {
+    const size_t idx = r.begin("idx1");
+    const auto pl = payloads();
+    for (size_t i = 0; i < pl.size(); ++i) {
+        r.id(pl[i].id);
+        const bool video = pl[i].id[2] == 'd';
+        r.u32(video ? (i == 1 ? 0x12u : 0x02u) : 0u);
+        r.u32(static_cast<uint32_t>(o.index == IndexMode::Relative ? heads[i] - movi_id : heads[i]));
+        r.u32(static_cast<uint32_t>(pl[i].data.size()));
     }
+    r.end(idx);
+}
+
+std::vector<uint8_t> make_avi(const Options& o = {}) {
+    Riff r;
+    const size_t riff = r.begin("RIFF");
+    r.id("AVI ");
+
+    const size_t hdrl = r.begin_list("hdrl");
+    write_avih(r);
+    write_video_strl(r);
+    write_audio_strl(r, o.pcm16);
+    r.end(hdrl);
+
+    const size_t junk = r.begin("JUNK");
+    for (int i = 0; i < 12; ++i) r.u8(0);
+    r.end(junk);
+
+    std::vector<size_t> heads;
+    const size_t movi_id = write_movi(r, o, heads);  // Position der Kennung "movi"
+    if (o.index != IndexMode::None) write_idx1(r, o, heads, movi_id);
     r.end(riff);
     return r.b;
 }
@@ -294,7 +279,7 @@ TEST("video: AVI synthetisch, idx1 ab Dateianfang") {
 
 TEST("video: AVI ohne idx1, Durchlauf durch movi mit LIST rec") {
     for (const bool rec : {false, true}) {
-        auto r = open_bytes(make_avi({IndexMode::None, true, rec}));
+        auto r = open_bytes(make_avi({IndexMode::None, Pad::Yes, rec}));
         REQUIRE(r.ok());
         CHECK(r->diagnostics().empty());
         CHECK(r->index_source() == IndexSource::MoviScan);
@@ -346,100 +331,116 @@ TEST("video: AVI ohne strf bleibt lesbar") {
 
 TEST("video: AVI ohne Füllbyte nach ungeraden Chunks") {
     // Mit idx1: die Offsets stimmen, nur der Index zählt.
-    auto r = open_bytes(make_avi({IndexMode::Relative, false}));
+    auto r = open_bytes(make_avi({IndexMode::Relative, Pad::No}));
     REQUIRE(r.ok());
     CHECK(r->index_source() == IndexSource::Idx1Relative);
     check_payloads(*r);
     // Ohne idx1: der Durchlauf erkennt das fehlende Füllbyte am Kopf direkt hinter den Daten.
-    auto s = open_bytes(make_avi({IndexMode::None, false}));
+    auto s = open_bytes(make_avi({IndexMode::None, Pad::No}));
     REQUIRE(s.ok());
     CHECK(has_code(*s, "avi-pad"));
     check_payloads(*s);
 }
 
+namespace {
+
+constexpr size_t kRiffSizeAt = 4;
+
+// RIFF-Länge über das Dateiende: gekürzt, Meldung, sonst wie gehabt.
+void check_riff_length_past_end(const std::vector<uint8_t>& good) {
+    auto bytes = good;
+    store_le32(&bytes[kRiffSizeAt], 0x7ffffff0u);
+    auto r = open_bytes(bytes);
+    REQUIRE(r.ok());
+    CHECK(has_code(*r, "avi-len"));
+    check_payloads(*r);
+}
+
+// idx1 mit Länge über das Ende und ohne Vielfaches von 16: angehängte Bytes ergeben keinen Eintrag.
+void check_idx1_length_past_end(const std::vector<uint8_t>& good) {
+    auto bytes = good;
+    bytes.insert(bytes.end(), {1, 2, 3, 4, 5});
+    // idx1 steht am Ende: Länge um 5 erhöhen, RIFF-Länge passend.
+    const size_t idx1 = bytes.size() - 5 - 5 * 16 - 8;
+    REQUIRE(bytes[idx1] == 'i');
+    store_le32(&bytes[idx1 + 4], 5 * 16 + 5 + 100);
+    store_le32(&bytes[kRiffSizeAt], static_cast<uint32_t>(bytes.size() - 8));
+    auto r = open_bytes(bytes);
+    REQUIRE(r.ok());
+    CHECK(has_code(*r, "avi-len"));
+    CHECK(has_code(*r, "avi-idx1"));
+    check_payloads(*r);
+}
+
+// Ein Indexeintrag zeigt hinter movi: wird verworfen, die anderen bleiben.
+void check_index_entry_past_movi(const std::vector<uint8_t>& good) {
+    auto bytes = good;
+    const size_t idx1 = bytes.size() - 5 * 16 - 8;
+    store_le32(&bytes[idx1 + 8 + 4 * 16 + 8], 0x00ffffffu);
+    auto r = open_bytes(bytes);
+    REQUIRE(r.ok());
+    CHECK(has_code(*r, "avi-idx1"));
+    CHECK_EQ(r->index().size(), size_t{4});
+    CHECK_EQ(r->chunk_count(0), size_t{2});
+}
+
+// Indexeintrag mit fremder Kennung an der Stelle: read_chunk meldet Fehler statt falscher Daten.
+void check_index_entry_wrong_id(const std::vector<uint8_t>& good) {
+    auto bytes = good;
+    const size_t idx1 = bytes.size() - 5 * 16 - 8;
+    const uint32_t first = load_le32(&bytes[idx1 + 8 + 8]);
+    store_le32(&bytes[idx1 + 8 + 2 * 16 + 8], first);  // dritter Eintrag (00dc) zeigt auf den ersten (01wb)
+    store_le32(&bytes[idx1 + 8 + 2 * 16 + 12], 2);
+    auto r = open_bytes(bytes);
+    REQUIRE(r.ok());
+    std::vector<uint8_t> out;
+    CHECK(!r->read_chunk(r->index()[2], out).ok());
+    CHECK(out.empty());
+    CHECK(r->read_chunk(r->index()[1], out).ok());
+}
+
+// idx1 passt nirgends: Durchlauf durch movi.
+void check_idx1_unusable(const std::vector<uint8_t>& good) {
+    auto bytes = good;
+    const size_t idx1 = bytes.size() - 5 * 16 - 8;
+    for (int i = 0; i < 5; ++i) store_le32(&bytes[idx1 + 8 + static_cast<size_t>(i) * 16 + 8], 3);
+    auto r = open_bytes(bytes);
+    REQUIRE(r.ok());
+    CHECK(r->index_source() == IndexSource::MoviScan);
+    CHECK(has_code(*r, "avi-idx1"));
+    check_payloads(*r);
+}
+
+// cbSize des ADPCM-strf über das Ende von strf: extra wird auf das Vorhandene gekürzt, Meldung.
+void check_strf_cbsize_past_end(const std::vector<uint8_t>& good) {
+    auto bytes = good;
+    size_t at = 0;
+    for (size_t i = 0; i + 4 <= bytes.size(); ++i) {
+        if (bytes[i] == 0x02 && bytes[i + 1] == 0 && bytes[i + 2] == 2 && load_le32(&bytes[i + 4]) == 44100) {
+            at = i;
+            break;
+        }
+    }
+    REQUIRE(at != 0);
+    bytes[at + 16] = 200;
+    auto r = open_bytes(bytes);
+    REQUIRE(r.ok());
+    CHECK(has_code(*r, "avi-strf"));
+    REQUIRE(r->streams()[1].audio.has_value());
+    CHECK_EQ(r->streams()[1].audio->extra.size(), size_t{32});
+    CHECK_EQ(r->streams()[1].audio->coef_count, 7);
+}
+
+}  // namespace
+
 TEST("video: AVI mit kaputten Längen") {
     const std::vector<uint8_t> good = make_avi();
-    const size_t riff_size_at = 4;
-
-    // RIFF-Länge über das Dateiende: gekürzt, Meldung, sonst wie gehabt.
-    {
-        auto bytes = good;
-        store_le32(&bytes[riff_size_at], 0x7ffffff0u);
-        auto r = open_bytes(bytes);
-        REQUIRE(r.ok());
-        CHECK(has_code(*r, "avi-len"));
-        check_payloads(*r);
-    }
-    // idx1 mit Länge über das Ende und ohne Vielfaches von 16: angehängte Bytes ergeben keinen Eintrag.
-    {
-        auto bytes = good;
-        bytes.insert(bytes.end(), {1, 2, 3, 4, 5});
-        // idx1 steht am Ende: Länge um 5 erhöhen, RIFF-Länge passend.
-        const size_t idx1 = bytes.size() - 5 - 5 * 16 - 8;
-        REQUIRE(bytes[idx1] == 'i');
-        store_le32(&bytes[idx1 + 4], 5 * 16 + 5 + 100);
-        store_le32(&bytes[riff_size_at], static_cast<uint32_t>(bytes.size() - 8));
-        auto r = open_bytes(bytes);
-        REQUIRE(r.ok());
-        CHECK(has_code(*r, "avi-len"));
-        CHECK(has_code(*r, "avi-idx1"));
-        check_payloads(*r);
-    }
-    // Ein Indexeintrag zeigt hinter movi: wird verworfen, die anderen bleiben.
-    {
-        auto bytes = good;
-        const size_t idx1 = bytes.size() - 5 * 16 - 8;
-        store_le32(&bytes[idx1 + 8 + 4 * 16 + 8], 0x00ffffffu);
-        auto r = open_bytes(bytes);
-        REQUIRE(r.ok());
-        CHECK(has_code(*r, "avi-idx1"));
-        CHECK_EQ(r->index().size(), size_t{4});
-        CHECK_EQ(r->chunk_count(0), size_t{2});
-    }
-    // Indexeintrag mit fremder Kennung an der Stelle: read_chunk meldet Fehler statt falscher Daten.
-    {
-        auto bytes = good;
-        const size_t idx1 = bytes.size() - 5 * 16 - 8;
-        const uint32_t first = load_le32(&bytes[idx1 + 8 + 8]);
-        store_le32(&bytes[idx1 + 8 + 2 * 16 + 8], first);  // dritter Eintrag (00dc) zeigt auf den ersten (01wb)
-        store_le32(&bytes[idx1 + 8 + 2 * 16 + 12], 2);
-        auto r = open_bytes(bytes);
-        REQUIRE(r.ok());
-        std::vector<uint8_t> out;
-        CHECK(!r->read_chunk(r->index()[2], out).ok());
-        CHECK(out.empty());
-        CHECK(r->read_chunk(r->index()[1], out).ok());
-    }
-    // idx1 passt nirgends: Durchlauf durch movi.
-    {
-        auto bytes = good;
-        const size_t idx1 = bytes.size() - 5 * 16 - 8;
-        for (int i = 0; i < 5; ++i) store_le32(&bytes[idx1 + 8 + static_cast<size_t>(i) * 16 + 8], 3);
-        auto r = open_bytes(bytes);
-        REQUIRE(r.ok());
-        CHECK(r->index_source() == IndexSource::MoviScan);
-        CHECK(has_code(*r, "avi-idx1"));
-        check_payloads(*r);
-    }
-    // cbSize des ADPCM-strf über das Ende von strf: extra wird auf das Vorhandene gekürzt, Meldung.
-    {
-        auto bytes = good;
-        size_t at = 0;
-        for (size_t i = 0; i + 4 <= bytes.size(); ++i) {
-            if (bytes[i] == 0x02 && bytes[i + 1] == 0 && bytes[i + 2] == 2 && load_le32(&bytes[i + 4]) == 44100) {
-                at = i;
-                break;
-            }
-        }
-        REQUIRE(at != 0);
-        bytes[at + 16] = 200;
-        auto r = open_bytes(bytes);
-        REQUIRE(r.ok());
-        CHECK(has_code(*r, "avi-strf"));
-        REQUIRE(r->streams()[1].audio.has_value());
-        CHECK_EQ(r->streams()[1].audio->extra.size(), size_t{32});
-        CHECK_EQ(r->streams()[1].audio->coef_count, 7);
-    }
+    check_riff_length_past_end(good);
+    check_idx1_length_past_end(good);
+    check_index_entry_past_movi(good);
+    check_index_entry_wrong_id(good);
+    check_idx1_unusable(good);
+    check_strf_cbsize_past_end(good);
 }
 
 TEST("video: AVI kaputt liefert Fehlertexte") {
@@ -505,89 +506,107 @@ TEST("video: AVI Kürzungen und verdorbene Felder ohne Absturz") {
     CHECK(opened > 0);
 }
 
+namespace {
+
+// Erwartete Werte eines Videos der Installation.
+struct InstalledAvi {
+    const char* path;
+    uint32_t frames, width, height, rate, scale;
+    uint16_t audio_tag, audio_bits;
+    uint32_t audio_rate;
+    size_t audio_chunks, keyframes;
+};
+
+void check_installed_video_stream(const AviFile& f, const InstalledAvi& e, int vi) {
+    const AviStream& v = f.streams()[0];
+    CHECK(v.handler == fourcc("IV50"));
+    CHECK_EQ(v.length, e.frames);
+    CHECK_EQ(v.rate, e.rate);
+    CHECK_EQ(v.scale, e.scale);
+    CHECK_EQ(v.frame_left, 0);  // strh mit 64 Byte: rcFrame als 4 x int32
+    CHECK_EQ(static_cast<uint32_t>(v.frame_right), e.width);
+    CHECK_EQ(static_cast<uint32_t>(v.frame_bottom), e.height);
+    REQUIRE(v.video.has_value());
+    CHECK(v.video->compression == fourcc("IV50"));
+    CHECK_EQ(static_cast<uint32_t>(v.video->width), e.width);
+    CHECK_EQ(static_cast<uint32_t>(v.video->height), e.height);
+    CHECK_EQ(f.chunk_count(vi), size_t{e.frames});
+    size_t keys = 0;
+    for (size_t i = 0; i < f.chunk_count(vi); ++i) keys += f.chunk(vi, i)->keyframe() ? 1 : 0;
+    CHECK_EQ(keys, e.keyframes);
+    CHECK(f.chunk(vi, 0)->keyframe());
+}
+
+void check_installed_audio_stream(const AviFile& f, const InstalledAvi& e, int ai) {
+    const AviStream& a = f.streams()[1];
+    REQUIRE(a.audio.has_value());
+    CHECK_EQ(a.audio->format_tag, e.audio_tag);
+    CHECK_EQ(a.audio->channels, 2);
+    CHECK_EQ(a.audio->sample_rate, e.audio_rate);
+    CHECK_EQ(a.audio->bits_per_sample, e.audio_bits);
+    CHECK_EQ(f.chunk_count(ai), e.audio_chunks);
+    if (e.audio_tag == kWaveFormatPcm) {
+        CHECK_EQ(a.format.size(), size_t{16});  // WAVEFORMAT ohne cbSize
+        CHECK_EQ(a.audio->block_align, 4);
+    } else {
+        CHECK_EQ(a.format.size(), size_t{50});
+        CHECK_EQ(a.audio->block_align, 2048);
+        CHECK_EQ(a.audio->samples_per_block, 2036);
+        CHECK_EQ(a.audio->coef_count, 7);
+        CHECK_EQ(a.audio->coefs[5][0], 460);
+        CHECK_EQ(a.audio->coefs[5][1], -208);
+    }
+}
+
+// Erster und letzter Chunk des Stroms s lesbar.
+void check_first_and_last_chunk(AviFile& f, int s) {
+    for (const size_t n : {size_t{0}, f.chunk_count(s) - 1}) {
+        auto c = f.read_chunk(s, n);
+        if (!c.ok()) test::fail(__FILE__, __LINE__, c.error());
+        REQUIRE(c.ok());
+        CHECK_EQ(c->size(), size_t{f.chunk(s, n)->size});
+    }
+}
+
+void check_installed_avi(const files::FileSystem& fs, const InstalledAvi& e) {
+    auto r = AviFile::open(fs, e.path);
+    if (!r.ok()) test::fail(__FILE__, __LINE__, r.error());
+    REQUIRE(r.ok());
+    AviFile& f = *r;
+    CHECK(f.diagnostics().empty());
+    for (const Diagnostic& d : f.diagnostics()) test::fail(__FILE__, __LINE__, std::string(e.path) + ": " + d.text);
+    CHECK(f.index_source() == IndexSource::Idx1Relative);
+    CHECK_EQ(f.header().total_frames, e.frames);
+    CHECK_EQ(f.header().flags & kAvifHasIndex, kAvifHasIndex);
+    CHECK_EQ(f.header().width, e.width);
+    CHECK_EQ(f.header().height, e.height);
+    REQUIRE(f.streams().size() == 2);
+
+    const int vi = f.find_stream(StreamType::Video);
+    const int ai = f.find_stream(StreamType::Audio);
+    REQUIRE(vi == 0);
+    REQUIRE(ai == 1);
+    check_installed_video_stream(f, e, vi);
+    check_installed_audio_stream(f, e, ai);
+
+    // Erster und letzter Chunk je Strom lesbar; Ton-Chunks des ADPCM-Tons sind ganze Blöcke.
+    for (const int s : {vi, ai}) check_first_and_last_chunk(f, s);
+    const uint32_t align = f.streams()[1].audio->block_align;
+    for (size_t n = 0; n < f.chunk_count(ai); ++n) CHECK_EQ(f.chunk(ai, n)->size % align, 0u);
+}
+
+}  // namespace
+
 // Die drei Videos der Installation (ton-video.md 2.7): Ströme, Formate, Bildzahlen.
 TEST("video: AVI der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
 
-    struct Expect {
-        const char* path;
-        uint32_t frames, width, height, rate, scale;
-        uint16_t audio_tag, audio_bits;
-        uint32_t audio_rate;
-        size_t audio_chunks, keyframes;
-    };
-    const Expect expect[] = {
+    const InstalledAvi expect[] = {
         {"fmv/hasbro logo.avi", 223, 640, 480, 30, 1, kWaveFormatPcm, 16, 22050, 8, 223},
         {"fmv/bluetongue logo.avi", 379, 640, 344, 2997, 100, kWaveFormatMsAdpcm, 4, 44100, 27, 26},
         {"fmv/starship troopers.avi", 1973, 640, 256, 25, 1, kWaveFormatMsAdpcm, 4, 44100, 165, 132},
     };
-    for (const Expect& e : expect) {
-        auto r = AviFile::open(fs, e.path);
-        if (!r.ok()) test::fail(__FILE__, __LINE__, r.error());
-        REQUIRE(r.ok());
-        AviFile& f = *r;
-        CHECK(f.diagnostics().empty());
-        for (const Diagnostic& d : f.diagnostics()) test::fail(__FILE__, __LINE__, std::string(e.path) + ": " + d.text);
-        CHECK(f.index_source() == IndexSource::Idx1Relative);
-        CHECK_EQ(f.header().total_frames, e.frames);
-        CHECK_EQ(f.header().flags & kAvifHasIndex, kAvifHasIndex);
-        CHECK_EQ(f.header().width, e.width);
-        CHECK_EQ(f.header().height, e.height);
-        REQUIRE(f.streams().size() == 2);
-
-        const int vi = f.find_stream(StreamType::Video);
-        const int ai = f.find_stream(StreamType::Audio);
-        REQUIRE(vi == 0);
-        REQUIRE(ai == 1);
-        const AviStream& v = f.streams()[0];
-        CHECK(v.handler == fourcc("IV50"));
-        CHECK_EQ(v.length, e.frames);
-        CHECK_EQ(v.rate, e.rate);
-        CHECK_EQ(v.scale, e.scale);
-        CHECK_EQ(v.frame_left, 0);  // strh mit 64 Byte: rcFrame als 4 x int32
-        CHECK_EQ(static_cast<uint32_t>(v.frame_right), e.width);
-        CHECK_EQ(static_cast<uint32_t>(v.frame_bottom), e.height);
-        REQUIRE(v.video.has_value());
-        CHECK(v.video->compression == fourcc("IV50"));
-        CHECK_EQ(static_cast<uint32_t>(v.video->width), e.width);
-        CHECK_EQ(static_cast<uint32_t>(v.video->height), e.height);
-        CHECK_EQ(f.chunk_count(vi), size_t{e.frames});
-        size_t keys = 0;
-        for (size_t i = 0; i < f.chunk_count(vi); ++i) keys += f.chunk(vi, i)->keyframe() ? 1 : 0;
-        CHECK_EQ(keys, e.keyframes);
-        CHECK(f.chunk(vi, 0)->keyframe());
-
-        const AviStream& a = f.streams()[1];
-        REQUIRE(a.audio.has_value());
-        CHECK_EQ(a.audio->format_tag, e.audio_tag);
-        CHECK_EQ(a.audio->channels, 2);
-        CHECK_EQ(a.audio->sample_rate, e.audio_rate);
-        CHECK_EQ(a.audio->bits_per_sample, e.audio_bits);
-        CHECK_EQ(f.chunk_count(ai), e.audio_chunks);
-        if (e.audio_tag == kWaveFormatPcm) {
-            CHECK_EQ(a.format.size(), size_t{16});  // WAVEFORMAT ohne cbSize
-            CHECK_EQ(a.audio->block_align, 4);
-        } else {
-            CHECK_EQ(a.format.size(), size_t{50});
-            CHECK_EQ(a.audio->block_align, 2048);
-            CHECK_EQ(a.audio->samples_per_block, 2036);
-            CHECK_EQ(a.audio->coef_count, 7);
-            CHECK_EQ(a.audio->coefs[5][0], 460);
-            CHECK_EQ(a.audio->coefs[5][1], -208);
-        }
-
-        // Erster und letzter Chunk je Strom lesbar; Ton-Chunks des ADPCM-Tons sind ganze Blöcke.
-        for (const int s : {vi, ai}) {
-            for (const size_t n : {size_t{0}, f.chunk_count(s) - 1}) {
-                auto c = f.read_chunk(s, n);
-                if (!c.ok()) test::fail(__FILE__, __LINE__, c.error());
-                REQUIRE(c.ok());
-                CHECK_EQ(c->size(), size_t{f.chunk(s, n)->size});
-            }
-        }
-        const uint32_t align = a.audio->block_align;
-        for (size_t n = 0; n < f.chunk_count(ai); ++n) CHECK_EQ(f.chunk(ai, n)->size % align, 0u);
-    }
+    for (const InstalledAvi& e : expect) check_installed_avi(fs, e);
 }

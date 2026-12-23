@@ -12,6 +12,8 @@ using restta::platform::Key;
 
 namespace {
 
+constexpr bool kKeepAnchor = true;  // Auswahl vom alten Anker bis zur neuen Stelle
+
 // Eingabe über den echten Sampler, ein Takt je tick().
 struct Field {
     InputSampler sampler;
@@ -183,7 +185,7 @@ TEST("input: TextEdit Markierung mit Umschalt, Ersetzen, Löschen") {
 
     // Pfeil ohne Umschalt hebt die Markierung auf, der Anker folgt dem Cursor.
     f.edit.set_text("abc");
-    f.edit.set_cursor(1, true);  // Anker bleibt bei 3
+    f.edit.set_cursor(1, kKeepAnchor);  // Anker bleibt bei 3
     CHECK(f.edit.has_selection());
     f.tap(Key::Left);
     CHECK_EQ(f.edit.cursor(), 0);

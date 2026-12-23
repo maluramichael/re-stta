@@ -2,6 +2,8 @@
 // Arbeitspaket 5 "Startschalter und Startablauf". Bis Welle 3 lagen sie in tests/app/test_command_line.cpp.
 #include "test.h"
 
+#include "log_capture.h"
+
 #include "app/startup.h"
 #include "core/log.h"
 #include "core/profile.h"
@@ -19,48 +21,15 @@ using restta::app::StopStep;
 namespace {
 
 // Fängt Logzeilen ab Stufe Info, solange das Objekt lebt.
-struct LogCapture {
-    LogCapture() : before(restta::log::level()) {
-        restta::log::set_sink(
-            [](restta::log::Level, const char* t, void* u) { static_cast<std::vector<std::string>*>(u)->push_back(t); },
-            &lines);
-        restta::log::set_level(restta::log::Level::Info);
-        restta::log::set_echo(false);
-    }
-    ~LogCapture() {
-        restta::log::set_echo(true);
-        restta::log::set_level(before);
-        restta::log::set_sink(nullptr, nullptr);
-    }
-    // Texte in [BTPROFILE]-Zeilen, in Reihenfolge.
-    std::vector<std::string> markers() const {
-        std::vector<std::string> out;
-        const std::string head = "[BTPROFILE]: [";
-        for (const std::string& l : lines) {
-            if (l.rfind(head, 0) != 0) continue;
-            const size_t end = l.find("]->");
-            if (end != std::string::npos) out.push_back(l.substr(head.size(), end - head.size()));
-        }
-        return out;
-    }
-    bool has(std::string_view text) const {
-        for (const std::string& l : lines)
-            if (l == text) return true;
-        return false;
-    }
-    size_t index(std::string_view text) const {
-        for (size_t i = 0; i < lines.size(); ++i)
-            if (lines[i] == text) return i;
-        return lines.size();
-    }
+using restta::test_app::LogCapture;
 
-    std::vector<std::string> lines;
-    restta::log::Level before;
-};
-
-double g_fake_now = 0.0;
+// Zeit der Attrappe für den Profiler, gestellt vom Test.
+double& fake_clock() {
+    static double now = 0.0;
+    return now;
+}
 double fake_now() {
-    return g_fake_now;
+    return fake_clock();
 }
 
 }  // namespace
@@ -72,13 +41,13 @@ TEST("app: Profiler-Marke im Format von profile_checkpoint 0x534c10") {
     CHECK_EQ(restta::format_checkpoint("X", 0.0, 0.0),
              std::string("[BTPROFILE]: [X]-> ET=[0.000000], DT=[0.000000], %0.000000"));
 
-    g_fake_now = 10.0;
+    fake_clock() = 10.0;
     restta::Profiler p(&fake_now);
-    g_fake_now = 11.0;
+    fake_clock() = 11.0;
     LogCapture cap;
     const std::string line = p.checkpoint("ROOT: %s", "Done");
     CHECK_EQ(line, std::string("[BTPROFILE]: [ROOT: Done]-> ET=[1.000000], DT=[1.000000], %100.000000"));
-    g_fake_now = 11.5;
+    fake_clock() = 11.5;
     p.checkpoint("B");
     REQUIRE(cap.lines.size() == 2);
     CHECK_EQ(cap.lines[1], std::string("[BTPROFILE]: [B]-> ET=[1.500000], DT=[0.500000], %33.333333"));
@@ -103,17 +72,7 @@ TEST("app: Startablauf mit Logmarken in der Reihenfolge von start-schleife.md 3.
     o.no_movies = true;
     REQUIRE(s.start(o));
     CHECK(s.started());
-    const std::vector<std::string> want = {"ROOT: Sound Init",
-                                           "START",
-                                           "PRECACHE",
-                                           "ROOT: START",
-                                           "ROOT: Load Fonts",
-                                           "ROOT: Platman Init",
-                                           "ROOT: Transition controller",
-                                           "ROOT: Input task",
-                                           "ROOT: First task created",
-                                           "ROOT: Done",
-                                           "CREATEGAME"};
+    const std::vector<std::string> want = restta::test_app::root_markers();
     const std::vector<std::string> got = cap.markers();
     CHECK_EQ(got.size(), want.size());
     for (size_t i = 0; i < want.size() && i < got.size(); ++i) CHECK_EQ(got[i], want[i]);

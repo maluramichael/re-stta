@@ -13,6 +13,8 @@ using namespace restta;
 
 namespace {
 
+constexpr bool kLineNumbers = true;  // Echo mit Zeilennummer wie die Befehle eines Skripts
+
 struct Bench {
     debug::Registry reg;
     std::vector<std::string> said;  // Argumente von "say" in Reihenfolge
@@ -47,10 +49,25 @@ struct Bench {
         int failed_line = 0;
         std::string error;  // leer: durchgelaufen
     };
+    // Einen Befehlsschritt ausführen; false bei einem Zerlegefehler (steht dann in r).
+    bool run_command(const debug::Script::Step& step, Result& r) {
+        auto p = debug::parse_line(step.text);
+        if (!p) {
+            r.failed_line = step.line;
+            r.error = p.error();
+            return false;
+        }
+        if (p->name.empty()) return true;
+        const debug::Handler* h = reg.find(p->name);
+        REQUIRE(h != nullptr);
+        (void)(*h)(p->args, out);
+        return true;
+    }
+
     Result run(debug::Script& s, int max_steps = 1000) {
         Result r;
         for (int i = 0; i < max_steps; ++i) {
-            const debug::Script::Step step = s.next(reg, out, true);
+            const debug::Script::Step step = s.next(reg, out, kLineNumbers);
             switch (step.kind) {
                 case debug::Script::Kind::Done:
                     return r;
@@ -61,19 +78,9 @@ struct Bench {
                     r.failed_line = step.line;
                     r.error = step.text;
                     return r;
-                case debug::Script::Kind::Command: {
-                    auto p = debug::parse_line(step.text);
-                    if (!p) {
-                        r.failed_line = step.line;
-                        r.error = p.error();
-                        return r;
-                    }
-                    if (p->name.empty()) break;
-                    const debug::Handler* h = reg.find(p->name);
-                    REQUIRE(h != nullptr);
-                    (void)(*h)(p->args, out);
+                case debug::Script::Kind::Command:
+                    if (!run_command(step, r)) return r;
                     break;
-                }
             }
         }
         r.error = "zu viele Schritte";
@@ -201,10 +208,10 @@ TEST("core: debug_script Fehler der Bedingung und kaputte Befehlszeilen") {
         CHECK_EQ(r.failed_line, 2);
         CHECK(r.error.find("Bedingung: ") == 0);
         // Der Fehler bleibt bis clear().
-        CHECK(s.next(b.reg, b.out, true).kind == debug::Script::Kind::Failed);
+        CHECK(s.next(b.reg, b.out, kLineNumbers).kind == debug::Script::Kind::Failed);
         s.clear();
         CHECK(!s.pending());
-        CHECK(s.next(b.reg, b.out, true).kind == debug::Script::Kind::Done);
+        CHECK(s.next(b.reg, b.out, kLineNumbers).kind == debug::Script::Kind::Done);
     }
     // Eine kaputte gewöhnliche Zeile meldet erst der Abarbeiter, wenn er sie erreicht.
     Bench b;
@@ -247,14 +254,14 @@ TEST("core: debug_script run_query und waitcmd") {
     debug::add_waitcmd(b.reg);
 
     // Sofort erfüllt.
-    debug::Runner now(b.reg, "Skript", true);
+    debug::Runner now(b.reg, "Skript", kLineNumbers);
     now.add_text("waitcmd \"get\" \"wert: 0;\"\nsay a\n");
     debug::Output out;
     CHECK(now.step(out) == debug::Runner::State::Idle);
     CHECK_EQ(b.joined(), std::string("a"));
 
     // Wartet, bis die Ausgabe passt.
-    debug::Runner later(b.reg, "Skript", true);
+    debug::Runner later(b.reg, "Skript", kLineNumbers);
     later.add_text("waitcmd \"get\" \"wert: 2;\" 50\nsay b\n");
     for (int i = 0; i < 4; ++i) CHECK(later.step(out) == debug::Runner::State::Waiting);
     b.value = 2;
@@ -262,7 +269,7 @@ TEST("core: debug_script run_query und waitcmd") {
     CHECK_EQ(b.joined(), std::string("a b"));
 
     // Zeitüberschreitung.
-    debug::Runner never(b.reg, "Skript", true);
+    debug::Runner never(b.reg, "Skript", kLineNumbers);
     never.add_text("waitcmd \"get\" \"wert: 7;\" 3\n");
     debug::Output err;
     debug::Runner::State state = never.step(err);
@@ -273,7 +280,7 @@ TEST("core: debug_script run_query und waitcmd") {
     // Falsche Aufrufe scheitern sofort.
     for (const char* bad :
          {"waitcmd \"get\"", "waitcmd \"get\" \"x\" 0", "waitcmd \"get\" \"x\" y", "waitcmd \"gibtsnicht\" \"x\""}) {
-        debug::Runner r(b.reg, "Skript", true);
+        debug::Runner r(b.reg, "Skript", kLineNumbers);
         r.add_line(bad);
         debug::Output o;
         CHECK(r.step(o) == debug::Runner::State::Failed);

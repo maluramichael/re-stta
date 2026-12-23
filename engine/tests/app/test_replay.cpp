@@ -10,6 +10,10 @@ using namespace restta;
 
 namespace {
 
+// Laufender Einsatz (Parameter in_mission von ReplayControl::filter) als benannter Wert.
+constexpr bool kInMission = true;
+constexpr bool kOutsideMission = false;
+
 using Frame = input::InputFrameData;
 
 // Zufällige Takte
@@ -30,8 +34,8 @@ void random_keys(MsvcRand& r, std::array<bool, 256>& set) {
     for (int i = range(r, 1, 5); i > 0; --i) set[static_cast<size_t>(range(r, 0, 255))] = true;
 }
 
-// Ändert einige Felder von f; über viele Aufrufe jedes Feld, auch zurück auf die Vorgabe.
-void mutate(MsvcRand& r, Frame& f) {
+// Teil von mutate: Tasten, Tastendrücke und Umschalter.
+void mutate_keys(MsvcRand& r, Frame& f) {
     if (chance(r, 20)) random_keys(r, f.down);
     if (chance(r, 20)) random_keys(r, f.pressed);
     if (chance(r, 20)) random_keys(r, f.released);
@@ -42,6 +46,10 @@ void mutate(MsvcRand& r, Frame& f) {
                 static_cast<input::Key>(range(r, 0, 255)));  // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
     }
     if (chance(r, 15)) f.mods = static_cast<uint8_t>(range(r, 0, 7));
+}
+
+// Teil von mutate: Maus.
+void mutate_mouse(MsvcRand& r, Frame& f) {
     if (chance(r, 40)) {
         f.mouse.x = chance(r, 90) ? range(r, 0, 1023) : wide(r);
         f.mouse.y = chance(r, 90) ? range(r, 0, 767) : wide(r);
@@ -54,6 +62,10 @@ void mutate(MsvcRand& r, Frame& f) {
     if (chance(r, 20)) f.mouse.buttons = static_cast<uint8_t>(range(r, 0, 255));
     if (chance(r, 15)) f.mouse.pressed = static_cast<uint8_t>(range(r, 0, 31));
     if (chance(r, 15)) f.mouse.released = static_cast<uint8_t>(range(r, 0, 31));
+}
+
+// Teil von mutate: Text, Taktlänge, Cursorbereich und Schalter.
+void mutate_state(MsvcRand& r, Frame& f) {
     if (chance(r, 15)) {
         f.text.clear();
         // Jedes Byte, auch 0, Zeilenende, Leerzeichen und '#'.
@@ -64,6 +76,14 @@ void mutate(MsvcRand& r, Frame& f) {
     if (chance(r, 8)) f.yz_swapped = !f.yz_swapped;
     if (chance(r, 8)) f.focus_lost = !f.focus_lost;
     if (chance(r, 8)) f.focused = !f.focused;
+}
+
+// Ändert einige Felder von f; über viele Aufrufe jedes Feld, auch zurück auf die Vorgabe. Reihenfolge der Ziehungen
+// wie zuvor in einer Funktion: Tasten, Maus, Rest.
+void mutate(MsvcRand& r, Frame& f) {
+    mutate_keys(r, f);
+    mutate_mouse(r, f);
+    mutate_state(r, f);
 }
 
 app::InputLog random_log(uint32_t seed) {
@@ -398,31 +418,31 @@ TEST("app: Wiederholung ersetzt bis end_tick und gibt danach durch") {
     CHECK(rc.replaying());  // schon vor dem Einsatz, damit auch das Laden im Zeitraffer läuft
 
     const input::InputFrame live = frame_of(at(1, 1));
-    CHECK_EQ(rc.filter(live, false, 1).mouse().x, 1);
+    CHECK_EQ(rc.filter(live, kOutsideMission, 1).mouse().x, 1);
     rc.mission_started(header("C1M2", 9));
-    CHECK_EQ(rc.filter(live, false, 2).mouse().x, 1);  // lädt noch
+    CHECK_EQ(rc.filter(live, kOutsideMission, 2).mouse().x, 1);  // lädt noch
 
-    const input::InputFrame t1 = rc.filter(live, true, 3);
+    const input::InputFrame t1 = rc.filter(live, kInMission, 3);
     CHECK_EQ(t1.mouse().x, 0);  // kein Eintrag vor Takt 2: Vorgaben
-    const input::InputFrame t2 = rc.filter(live, true, 4);
+    const input::InputFrame t2 = rc.filter(live, kInMission, 4);
     CHECK_EQ(t2.mouse().x, 300);
     CHECK_EQ(static_cast<int>(t2.mouse().pressed), 1);
-    const input::InputFrame t3 = rc.filter(live, true, 5);
+    const input::InputFrame t3 = rc.filter(live, kInMission, 5);
     CHECK_EQ(static_cast<int>(t3.mouse().pressed), 0);  // Takt ohne Eintrag: gehalten ohne Kante
     CHECK_EQ(static_cast<int>(t3.mouse().buttons), 1);
-    CHECK_EQ(static_cast<int>(rc.filter(live, true, 6).mouse().released), 1);
-    CHECK_EQ(rc.filter(live, true, 7).mouse().x, 300);
+    CHECK_EQ(static_cast<int>(rc.filter(live, kInMission, 6).mouse().released), 1);
+    CHECK_EQ(rc.filter(live, kInMission, 7).mouse().x, 300);
     CHECK(rc.replaying());
-    CHECK_EQ(rc.filter(live, true, 8).mouse().x, 300);  // Takt 6 = end_tick
+    CHECK_EQ(rc.filter(live, kInMission, 8).mouse().x, 300);  // Takt 6 = end_tick
     CHECK(!rc.replaying());
-    const input::InputFrame after = rc.filter(live, true, 9);
+    const input::InputFrame after = rc.filter(live, kInMission, 9);
     CHECK_EQ(after.mouse().x, 1);
     CHECK(!after.focus_lost());  // am Ende war nichts gehalten
 
     // Ein Neustart wird nicht noch einmal wiederholt.
     rc.mission_ended();
     rc.mission_started(header("C1M2", 9));
-    CHECK_EQ(rc.filter(live, true, 20).mouse().x, 1);
+    CHECK_EQ(rc.filter(live, kInMission, 20).mouse().x, 1);
 }
 
 TEST("app: gehaltene Taste am Ende der Wiederholung gibt focus_lost") {

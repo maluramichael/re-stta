@@ -49,12 +49,15 @@ struct Tree {
     }
 };
 
-std::vector<ui::DebugLayer> one_layer(const ui::UiRoot& root, bool input = true, bool closing = false) {
+// Zustand der Ebene: nimmt Eingabe, ohne Eingabe (Ladebildschirm) oder Bildschirm schließt (mit Eingabe).
+enum class LayerState { Input, NoInput, Closing };
+
+std::vector<ui::DebugLayer> one_layer(const ui::UiRoot& root, LayerState state = LayerState::Input) {
     ui::DebugLayer l;
     l.title = "Front End 0x23 MainMenuScreen";
     l.root = &root;
-    l.input = input;
-    l.closing = closing;
+    l.input = state != LayerState::NoInput;
+    l.closing = state == LayerState::Closing;
     return {l};
 }
 
@@ -113,8 +116,10 @@ TEST("ui: resolve_click Fehler ohne Klickpunkt") {
     CHECK(err("SelectOption").find("nicht anklickbar") != std::string::npos);  // Rahmen trifft nie
     CHECK(err("0x99").find("nicht gefunden") != std::string::npos);
     // Ebene ohne Eingabe bzw. Bildschirm schließt.
-    CHECK(ui::resolve_click(one_layer(t.root, false), "Training").error.find("ohne Eingabe") != std::string::npos);
-    CHECK(ui::resolve_click(one_layer(t.root, true, true), "Training").error.find("schließt") != std::string::npos);
+    CHECK(ui::resolve_click(one_layer(t.root, LayerState::NoInput), "Training").error.find("ohne Eingabe") !=
+          std::string::npos);
+    CHECK(ui::resolve_click(one_layer(t.root, LayerState::Closing), "Training").error.find("schließt") !=
+          std::string::npos);
 }
 
 TEST("ui: resolve_click weicht einer verdeckten Mitte aus") {
@@ -130,9 +135,10 @@ TEST("ui: resolve_click weicht einer verdeckten Mitte aus") {
 
 TEST("ui: resolve_click nimmt das erste klickbare Widget über alle Ebenen") {
     // Oberste Ebene ohne Eingabe (Ladebildschirm) hat denselben Namen; geklickt wird auf der Ebene mit Eingabe.
-    Tree top, below;
-    std::vector<ui::DebugLayer> layers = one_layer(top.root, false);
-    layers.push_back(one_layer(below.root, true)[0]);
+    const Tree top;
+    const Tree below;
+    std::vector<ui::DebugLayer> layers = one_layer(top.root, LayerState::NoInput);
+    layers.push_back(one_layer(below.root, LayerState::Input)[0]);
     const ui::ClickPoint p = ui::resolve_click(layers, "Training");
     REQUIRE(p.ok);
     CHECK_EQ(p.layer, size_t{1});

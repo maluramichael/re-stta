@@ -193,6 +193,31 @@ TEST("app: --click und --key ergeben Ereignisse nach ihrem Bild und Loslassen im
     CHECK(e32[0].type == EventType::MouseUp);
 }
 
+namespace {
+
+// --click auf (x, y) im Fenster der Anzeige d und über die Cursor-Abbildung zurück auf den logischen Pixel.
+void check_click_roundtrip(const restta::render::Display& d, int x, int y) {
+    const restta::render::DisplayRect v = d.viewport();
+    const restta::input::Rect view{v.x, v.y, v.width, v.height};
+    const restta::input::Rect area{0, 0, 640, 480};
+    // Bei kleineren Fenstern fallen mehrere logische Pixel auf ein Fensterpixel; geprüft wird dort nur der Rand.
+    const bool exact = v.width >= 640 && v.height >= 480;
+    CommandLine cl;
+    cl.clicks.push_back({x, y, 1});
+    const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
+    REQUIRE(e.size() == 2);
+    const restta::input::Point p = restta::input::window_to_game(e[1].x, e[1].y, view, area);
+    if (exact) {
+        CHECK_EQ(p.x, x);
+        CHECK_EQ(p.y, y);
+    } else {
+        CHECK(p.x >= x - 2 && p.x <= x + 2);
+        CHECK(p.y >= y - 2 && p.y <= y + 2);
+    }
+}
+
+}  // namespace
+
 TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit Briefkasten") {
     // Fensterpixel aus dem Briefkasten der Anzeige, zurück über die Cursor-Abbildung der Eingabe wie in
     // Engine::on_input (Briefkasten der Anzeige, Bereich der logischen Fläche).
@@ -200,26 +225,8 @@ TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit 
     for (const auto& s : sizes) {
         restta::render::Display d;
         d.set_window_size(s[0], s[1]);
-        const restta::render::DisplayRect v = d.viewport();
-        const restta::input::Rect view{v.x, v.y, v.width, v.height};
-        const restta::input::Rect area{0, 0, 640, 480};
-        // Bei kleineren Fenstern fallen mehrere logische Pixel auf ein Fensterpixel; geprüft wird dort nur der Rand.
-        const bool exact = v.width >= 640 && v.height >= 480;
         for (const int x : {0, 1, 319, 320, 638, 639}) {
-            for (const int y : {0, 1, 239, 240, 478, 479}) {
-                CommandLine cl;
-                cl.clicks.push_back({x, y, 1});
-                const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
-                REQUIRE(e.size() == 2);
-                const restta::input::Point p = restta::input::window_to_game(e[1].x, e[1].y, view, area);
-                if (exact) {
-                    CHECK_EQ(p.x, x);
-                    CHECK_EQ(p.y, y);
-                } else {
-                    CHECK(p.x >= x - 2 && p.x <= x + 2);
-                    CHECK(p.y >= y - 2 && p.y <= y + 2);
-                }
-            }
+            for (const int y : {0, 1, 239, 240, 478, 479}) check_click_roundtrip(d, x, y);
         }
     }
 }
@@ -241,20 +248,27 @@ TEST("app: Debug-Schnittstelle --script und --debug-dir") {
     CHECK_EQ(c.warnings.size(), size_t{1});
 }
 
+namespace {
+
+// logical_to_window für (x, 318) trifft den Fensterpunkt, an dem --click drückt.
+void check_logical_to_window(const restta::render::Display& d, int x) {
+    CommandLine cl;
+    cl.clicks.push_back({x, 318, 1});
+    const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
+    REQUIRE(e.size() == 2);
+    int wx = -1, wy = -1;
+    restta::app::logical_to_window(d, x, 318, wx, wy);
+    CHECK_EQ(wx, e[0].x);
+    CHECK_EQ(wy, e[0].y);
+}
+
+}  // namespace
+
 TEST("app: logical_to_window gleich dem Punkt von --click") {
     for (const auto& s : {std::pair{640, 480}, std::pair{1280, 720}, std::pair{333, 250}}) {
         restta::render::Display d;
         d.set_window_size(s.first, s.second);
-        for (const int x : {0, 112, 639}) {
-            CommandLine cl;
-            cl.clicks.push_back({x, 318, 1});
-            const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
-            REQUIRE(e.size() == 2);
-            int wx = -1, wy = -1;
-            restta::app::logical_to_window(d, x, 318, wx, wy);
-            CHECK_EQ(wx, e[0].x);
-            CHECK_EQ(wy, e[0].y);
-        }
+        for (const int x : {0, 112, 639}) check_logical_to_window(d, x);
     }
 }
 

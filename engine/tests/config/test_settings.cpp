@@ -211,6 +211,37 @@ TEST("config: unbekannte Sprache des Originals ergibt eng (ORIGINAL)") {
     CHECK(!config::normalize_language("en").has_value());
 }
 
+namespace {
+
+struct DiagCounts {
+    int bad = 0, missing = 0, unknown = 0;
+};
+
+// Zählt die Diagnosen zur kaputten restta.ini und prüft ihre Zeilen.
+DiagCounts count_broken_ini_diag(const Diagnostics& diag) {
+    DiagCounts c;
+    for (const Diagnostic& x : diag) {
+        c.bad += x.code == "settings.bad_value";
+        c.missing += x.code == "settings.missing";
+        c.unknown += x.code == "settings.unknown_key";
+        // Seit Welle 4 mit Zeile (data::Ini::line_of): kaputte und unbekannte Schlüssel haben eine, fehlende nicht.
+        if (x.code == "settings.missing")
+            CHECK_EQ(x.line, 0);
+        else
+            CHECK(x.line > 0);
+    }
+    // Zeilen genau: Language steht in Zeile 3, Colour in 5, Width in 7, unknown_38 in 16.
+    for (const Diagnostic& x : diag) {
+        if (x.text.find("[Game] Language") != std::string::npos) CHECK_EQ(x.line, 3);
+        if (x.text.find("[Game] Colour") != std::string::npos) CHECK_EQ(x.line, 5);
+        if (x.text.find("[Display] Width") != std::string::npos) CHECK_EQ(x.line, 7);
+        if (x.text.find("[Options] unknown_38") != std::string::npos) CHECK_EQ(x.line, 16);
+    }
+    return c;
+}
+
+}  // namespace
+
 TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     const char* text =
         "; Test\r\n"
@@ -248,29 +279,12 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     CHECK_EQ(s.options.volume_speech, 0.5f);
     CHECK_EQ(s.options.unknown_38, d.options.unknown_38);
     // Kaputt: Language, SkipIntro, Width, Height, MaxFps, level_18, volume_music, unknown_38.
-    int bad = 0, missing = 0, unknown = 0;
-    for (const Diagnostic& x : diag) {
-        bad += x.code == "settings.bad_value";
-        missing += x.code == "settings.missing";
-        unknown += x.code == "settings.unknown_key";
-        // Seit Welle 4 mit Zeile (data::Ini::line_of): kaputte und unbekannte Schlüssel haben eine, fehlende nicht.
-        if (x.code == "settings.missing")
-            CHECK_EQ(x.line, 0);
-        else
-            CHECK(x.line > 0);
-    }
-    // Zeilen genau: Language steht in Zeile 3, Colour in 5, Width in 7, unknown_38 in 16.
-    for (const Diagnostic& x : diag) {
-        if (x.text.find("[Game] Language") != std::string::npos) CHECK_EQ(x.line, 3);
-        if (x.text.find("[Game] Colour") != std::string::npos) CHECK_EQ(x.line, 5);
-        if (x.text.find("[Display] Width") != std::string::npos) CHECK_EQ(x.line, 7);
-        if (x.text.find("[Options] unknown_38") != std::string::npos) CHECK_EQ(x.line, 16);
-    }
-    CHECK_EQ(bad, 8);
+    const DiagCounts c = count_broken_ini_diag(diag);
+    CHECK_EQ(c.bad, 8);
     // Fehlend: MenuKey, CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync, MouseCapture, unknown_14,
     // flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
-    CHECK_EQ(missing, 15);
-    CHECK_EQ(unknown, 1);
+    CHECK_EQ(c.missing, 15);
+    CHECK_EQ(c.unknown, 1);
     CHECK(has_text(diag, "[Game] Colour"));
     CHECK(has_text(diag, "[Display] Width"));
 }
@@ -592,7 +606,14 @@ namespace {
 
 // Unabhängige Gegenprobe zu RegistrySource: dieselbe Suche wie bts_open/bts_read in src/setup/setup.c, direkt über
 // die W-API, nur lesend (KEY_READ). BTS_PREFS des Setups nennt den Treiber fest.
-bool bts_read(const wchar_t* sub, const wchar_t* name, void* out, DWORD size, DWORD* got) {
+// Zielpuffer einer Abfrage; got erhält die gelesene Größe (darf nullptr sein).
+struct RegBuffer {
+    void* out;
+    DWORD size;
+    DWORD* got;
+};
+
+bool bts_read(const wchar_t* sub, const wchar_t* name, const RegBuffer& buf) {
     for (int i = 0; i < 2; ++i) {
         wchar_t path[300];
         BOOL wow = FALSE;
@@ -605,22 +626,22 @@ bool bts_read(const wchar_t* sub, const wchar_t* name, void* out, DWORD size, DW
             wsprintfW(path, L"SOFTWARE\\BTS\\%s", sub);
         }
         if (RegOpenKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
-        DWORD s = size;
-        const bool ok = RegQueryValueExW(k, name, nullptr, nullptr, static_cast<BYTE*>(out), &s) == ERROR_SUCCESS;
+        DWORD s = buf.size;
+        const bool ok = RegQueryValueExW(k, name, nullptr, nullptr, static_cast<BYTE*>(buf.out), &s) == ERROR_SUCCESS;
         RegCloseKey(k);
         if (ok) {
-            if (got) *got = s;
+            if (buf.got) *buf.got = s;
             return true;
         }
     }
     return false;
 }
 
-const wchar_t* kPrefs = L"SPPD\\v1.00.000\\Display\\{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}\\Preferences";
+constexpr const wchar_t* kPrefs = L"SPPD\\v1.00.000\\Display\\{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}\\Preferences";
 
 void compare_dword(const wchar_t* name, const std::optional<uint32_t>& got, const char* label) {
     DWORD v = 0, n = 0;
-    const bool have = bts_read(kPrefs, name, &v, sizeof v, &n);
+    const bool have = bts_read(kPrefs, name, {&v, sizeof v, &n});
     CHECK_EQ(got.has_value(), have);
     if (have && got) CHECK_EQ(*got, static_cast<uint32_t>(v));
     if (got) std::printf("    %s = %u\n", label, *got);
@@ -634,7 +655,7 @@ TEST("config: Registry des Originals wie bts_read (nur lesen)") {
 
     uint8_t blob[256] = {};
     DWORD n = 0;
-    const bool have_options = bts_read(L"Stuff", L"Options", blob, sizeof blob, &n);
+    const bool have_options = bts_read(L"Stuff", L"Options", {blob, sizeof blob, &n});
     CHECK_EQ(v.options.has_value(), have_options);
     if (have_options && v.options) {
         CHECK_EQ(v.options->size(), static_cast<size_t>(n));
@@ -653,7 +674,7 @@ TEST("config: Registry des Originals wie bts_read (nur lesen)") {
     }
 
     wchar_t loc[64] = {};
-    const bool have_loc = bts_read(L"Locale", L"CurrentLocale", loc, sizeof loc - sizeof(wchar_t), nullptr);
+    const bool have_loc = bts_read(L"Locale", L"CurrentLocale", {loc, sizeof loc - sizeof(wchar_t), nullptr});
     CHECK_EQ(v.current_locale.has_value(), have_loc);
     if (have_loc && v.current_locale) {
         std::string narrow;

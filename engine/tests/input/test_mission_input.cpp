@@ -2,6 +2,7 @@
 // über InputSampler, Kamera über CameraControl mit einer CameraWorld-Attrappe, Aktionen über einen ActionSink.
 #include "test.h"
 
+#include "fake_camera_world.h"
 #include "input/mission_input.h"
 
 #include <cmath>
@@ -29,33 +30,7 @@ constexpr double kEps = 1e-5;
 constexpr int kW = 800;
 constexpr int kH = 600;
 
-// Attrappe der Welt: zwei Gruppen mit fester Richtung; follow zählt nur.
-class FakeWorld : public CameraWorld {
-public:
-    int count = 2;
-    std::vector<vec3> directions{{0, 1, 0}, {1, 0, 0}};
-    int follow_calls = 0;
-    double last_dt = -1;
-
-    int next_group(int current, bool& created) override {
-        if (count == 0) {
-            count = 1;
-            created = true;
-            return 0;
-        }
-        return current + 1 < count ? current + 1 : 0;
-    }
-    bool group_direction(int group, vec3& out) const override {
-        if (group < 0 || group >= static_cast<int>(directions.size())) return false;
-        out = directions[static_cast<size_t>(group)];
-        return true;
-    }
-    void follow(CameraPose& pose, uint32_t, int, double dt) override {
-        ++follow_calls;
-        last_dt = dt;
-        pose.eye = pose.target + vec3{0, 0, pose.distance};
-    }
-};
+using FakeWorld = camera_test::FakeCameraWorld;
 
 // Ereignisse eines Takts sammeln, dann end_tick. Anzeige kW x kH, Cursorbereich gleich groß: Fensterpunkt = Cursor.
 class Feed {
@@ -344,6 +319,72 @@ TEST("input: on_screen_edge Randbreite 1 Pixel") {
     CHECK(on_screen_edge(638, 479, 640, 480));
 }
 
+namespace {
+
+// Bit 0 an: Rand links, Bewegung -5, 2 ergibt edge_pan(-5, 2, dt).
+void check_edge_pan_like_by_hand() {
+    Rig r;
+    r.input.set_edge_pan(true);
+    CameraControl ref;  // gleiche Folge von Hand: Maus (0x62a), Tastatur (0x630), Fortschreiben
+    FakeWorld ref_world;
+    Feed f;
+    f.move(0, 300).delta(-5, 2);
+    r.tick(f.end());
+    ref.edge_pan(-5, 2, kTick);
+    ref.set_shift(false);
+    ref.tick(kTick, ref_world);
+    CHECK(r.camera.free_mode());
+    CHECK(same_pose(r.camera.pose(), ref.pose()));
+    CHECK(r.camera.pose().target.x != 50.0f || r.camera.pose().target.y != 50.0f);  // geschwenkt
+    CHECK_NEAR(r.camera.pose().distance, 0.0, kEps);
+}
+
+// Linke oder rechte Taste gehalten: kein Schwenk; die Mitte zählt nicht.
+void check_edge_pan_buttons() {
+    Rig r;
+    r.input.set_edge_pan(true);
+    Feed f;
+    f.move(0, 300).button_down(MouseLeft).delta(-5, 0);
+    r.tick(f.end());
+    CHECK(!r.camera.free_mode());
+    f.button_up(MouseLeft).button_down(MouseRight).delta(-5, 0);
+    r.tick(f.end());
+    CHECK(!r.camera.free_mode());
+    f.button_up(MouseRight).button_down(MouseMiddle).delta(-5, 0);
+    r.tick(f.end());
+    CHECK(r.camera.free_mode());
+}
+
+// ORIGINAL: Cursor auf dem Rand ohne Bewegung schaltet den freien Modus ein (Abstand 0, Ziel auf den Augpunkt),
+// ohne zu schwenken.
+void check_edge_pan_on_border_without_motion() {
+    {
+        Rig r;
+        r.input.set_edge_pan(true);
+        Feed f;
+        r.tick(f.end());  // Cursor (0, 0) ohne Bewegung liegt auf dem Rand
+        CHECK(r.camera.free_mode());
+        CHECK_NEAR(r.camera.pose().distance, 0.0, kEps);
+    }
+    {
+        Rig r;
+        r.input.set_edge_pan(true);
+        Feed f;
+        f.move(400, 300);
+        r.tick(f.end());
+        CHECK(!r.camera.free_mode());
+        const vec3 eye = r.camera.pose().eye;
+        f.move(0, 300);
+        r.tick(f.end());
+        CHECK(r.camera.free_mode());
+        CHECK_NEAR(r.camera.pose().target.x, eye.x, kEps);
+        CHECK_NEAR(r.camera.pose().target.y, eye.y, kEps);
+        CHECK_NEAR(r.camera.pose().target.z, eye.z, kEps);
+    }
+}
+
+}  // namespace
+
 TEST("input: MissionInput Bildrand schwenkt nur nach der belegten Regel") {
     // Vorgabe wie die Anlage (st[0] = 0x40): Bit 0 aus, kein Schwenk am Rand.
     {
@@ -355,23 +396,7 @@ TEST("input: MissionInput Bildrand schwenkt nur nach der belegten Regel") {
         CHECK(!r.camera.free_mode());
         CHECK_NEAR(r.camera.pose().distance, 32.5, kEps);
     }
-    // Bit 0 an: Rand links, Bewegung -5, 2 ergibt edge_pan(-5, 2, dt).
-    {
-        Rig r;
-        r.input.set_edge_pan(true);
-        CameraControl ref;  // gleiche Folge von Hand: Maus (0x62a), Tastatur (0x630), Fortschreiben
-        FakeWorld ref_world;
-        Feed f;
-        f.move(0, 300).delta(-5, 2);
-        r.tick(f.end());
-        ref.edge_pan(-5, 2, kTick);
-        ref.set_shift(false);
-        ref.tick(kTick, ref_world);
-        CHECK(r.camera.free_mode());
-        CHECK(same_pose(r.camera.pose(), ref.pose()));
-        CHECK(r.camera.pose().target.x != 50.0f || r.camera.pose().target.y != 50.0f);  // geschwenkt
-        CHECK_NEAR(r.camera.pose().distance, 0.0, kEps);
-    }
+    check_edge_pan_like_by_hand();
     // Innen, knapp neben dem Rand: nichts.
     for (const auto& p : {std::pair{1, 300}, std::pair{798, 300}, std::pair{400, 1}, std::pair{400, 598}}) {
         Rig r;
@@ -402,46 +427,8 @@ TEST("input: MissionInput Bildrand schwenkt nur nach der belegten Regel") {
         b.tick(fb.end());
         CHECK(same_pose(a.camera.pose(), b.camera.pose()));
     }
-    // Linke oder rechte Taste gehalten: kein Schwenk; die Mitte zählt nicht.
-    {
-        Rig r;
-        r.input.set_edge_pan(true);
-        Feed f;
-        f.move(0, 300).button_down(MouseLeft).delta(-5, 0);
-        r.tick(f.end());
-        CHECK(!r.camera.free_mode());
-        f.button_up(MouseLeft).button_down(MouseRight).delta(-5, 0);
-        r.tick(f.end());
-        CHECK(!r.camera.free_mode());
-        f.button_up(MouseRight).button_down(MouseMiddle).delta(-5, 0);
-        r.tick(f.end());
-        CHECK(r.camera.free_mode());
-    }
-    // ORIGINAL: Cursor auf dem Rand ohne Bewegung schaltet den freien Modus ein (Abstand 0, Ziel auf den Augpunkt),
-    // ohne zu schwenken.
-    {
-        Rig r;
-        r.input.set_edge_pan(true);
-        Feed f;
-        r.tick(f.end());  // Cursor (0, 0) ohne Bewegung liegt auf dem Rand
-        CHECK(r.camera.free_mode());
-        CHECK_NEAR(r.camera.pose().distance, 0.0, kEps);
-    }
-    {
-        Rig r;
-        r.input.set_edge_pan(true);
-        Feed f;
-        f.move(400, 300);
-        r.tick(f.end());
-        CHECK(!r.camera.free_mode());
-        const vec3 eye = r.camera.pose().eye;
-        f.move(0, 300);
-        r.tick(f.end());
-        CHECK(r.camera.free_mode());
-        CHECK_NEAR(r.camera.pose().target.x, eye.x, kEps);
-        CHECK_NEAR(r.camera.pose().target.y, eye.y, kEps);
-        CHECK_NEAR(r.camera.pose().target.z, eye.z, kEps);
-    }
+    check_edge_pan_buttons();
+    check_edge_pan_on_border_without_motion();
 }
 
 TEST("input: MissionInput Ziffernblock 1 bis 9 mit und ohne Gruppe") {

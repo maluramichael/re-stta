@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -291,6 +292,40 @@ std::vector<std::string> installation_ini_files(const restta::files::FileSystem&
     return out;
 }
 
+// Zähler je Dateiart und längster Wert der zeilenweise gelesenen Dateien.
+struct IniFileStats {
+    int b2d = 0, locale = 0, mtext = 0, iface = 0, sound = 0, plt = 0;
+    size_t longest_read_section = 0;  // Werte, die über ini_read_section 0x403820 gelesen werden (Puffer 1000)
+    std::string longest_path;
+};
+
+void track_longest_value(const Ini& ini, const std::string& p, IniFileStats& st) {
+    for (auto s : ini.sections()) {
+        for (auto k : ini.keys(s)) {
+            const size_t n = ini.get(s, k)->size();
+            if (n > st.longest_read_section) {
+                st.longest_read_section = n;
+                st.longest_path = p;
+            }
+        }
+    }
+}
+
+void count_kind(const std::string& p, IniFileStats& st) {
+    if (p.size() > 4 && restta::files::iequals(std::string_view(p).substr(p.size() - 4), ".b2d"))
+        ++st.b2d;
+    else if (p.find("localedata.") != std::string::npos)
+        ++st.locale;
+    else if (p.find("missiontext.") != std::string::npos)
+        ++st.mtext;
+    else if (p.find("interface.txt") != std::string::npos)
+        ++st.iface;
+    else if (p.find("sounddef") != std::string::npos)
+        ++st.sound;
+    else
+        ++st.plt;
+}
+
 }  // namespace
 
 TEST("data: Ini liest alle INI-Dateien der Installation") {
@@ -298,9 +333,7 @@ TEST("data: Ini liest alle INI-Dateien der Installation") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const restta::files::FileSystem fs(dir);
     const auto paths = installation_ini_files(fs);
-    int b2d = 0, locale = 0, mtext = 0, iface = 0, sound = 0, plt = 0;
-    size_t longest_read_section = 0;  // Werte, die über ini_read_section 0x403820 gelesen werden (Puffer 1000)
-    std::string longest_path;
+    IniFileStats st;
     for (const auto& p : paths) {
         const auto text = fs.read_text(p);
         REQUIRE(text);
@@ -309,44 +342,23 @@ TEST("data: Ini liest alle INI-Dateien der Installation") {
         const bool by_lines = p.find("localedata.") != std::string::npos ||
                               p.find("missiontext.") != std::string::npos ||
                               p.find("interface.txt") != std::string::npos;
-        if (by_lines) {
-            for (auto s : ini.sections()) {
-                for (auto k : ini.keys(s)) {
-                    const size_t n = ini.get(s, k)->size();
-                    if (n > longest_read_section) {
-                        longest_read_section = n;
-                        longest_path = p;
-                    }
-                }
-            }
-        }
-        if (p.size() > 4 && restta::files::iequals(std::string_view(p).substr(p.size() - 4), ".b2d"))
-            ++b2d;
-        else if (p.find("localedata.") != std::string::npos)
-            ++locale;
-        else if (p.find("missiontext.") != std::string::npos)
-            ++mtext;
-        else if (p.find("interface.txt") != std::string::npos)
-            ++iface;
-        else if (p.find("sounddef") != std::string::npos)
-            ++sound;
-        else
-            ++plt;
+        if (by_lines) track_longest_value(ini, p, st);
+        count_kind(p, st);
     }
     std::printf(
         "    %d .b2d, %d localedata, %d missiontext, %d interface.txt, %d sounddef.txt, %d .plt; "
         "längster Wert über ini_read_section: %zu Zeichen (%s)\n",
-        b2d, locale, mtext, iface, sound, plt, longest_read_section, longest_path.c_str());
-    CHECK_EQ(b2d, 14);
-    CHECK(locale >= 4);  // eng, ger, spa, fre; die Testinstallation hat dazu localedata.eng.orig (Sicherung)
+        st.b2d, st.locale, st.mtext, st.iface, st.sound, st.plt, st.longest_read_section, st.longest_path.c_str());
+    CHECK_EQ(st.b2d, 14);
+    CHECK(st.locale >= 4);  // eng, ger, spa, fre; die Testinstallation hat dazu localedata.eng.orig (Sicherung)
     for (const char* ext : {"eng", "ger", "spa", "fre"}) CHECK(fs.exists(std::string("locale/localedata.") + ext));
     // Befund: 49, nicht 50 (dateien-formate.md 5): missions/endgame hat nur missiontext.eng, kein interface.txt.
-    CHECK_EQ(mtext, 49);
-    CHECK_EQ(iface, 24);
-    CHECK_EQ(sound, 1);
-    CHECK(plt >= 2);
+    CHECK_EQ(st.mtext, 49);
+    CHECK_EQ(st.iface, 24);
+    CHECK_EQ(st.sound, 1);
+    CHECK(st.plt >= 2);
     // Die Kürzung auf 999 Zeichen (ORIGINAL in for_each_line) trifft keine Datei der Installation.
-    CHECK(longest_read_section <= 999);
+    CHECK(st.longest_read_section <= 999);
 
     // localedata.eng: line0 bis line1001 lückenlos (dateien-formate.md 2.4).
     const auto loc = fs.read_text("Locale/LocaleData.eng");
@@ -376,9 +388,18 @@ std::vector<char>& api_buffer() {
     return b;
 }
 
-std::string api_string(const char* section, const char* key, const char* def, size_t size, const std::string& file) {
+// Eine Abfrage an GetPrivateProfileStringA: Abschnitt, Schlüssel, Vorgabe und Puffergröße.
+struct ApiQuery {
+    const char* section;
+    const char* key;
+    const char* def;
+    size_t size;
+};
+
+std::string api_string(const std::string& file, const ApiQuery& q) {
     auto& b = api_buffer();
-    const DWORD n = GetPrivateProfileStringA(section, key, def, b.data(), static_cast<DWORD>(size), file.c_str());
+    const DWORD n =
+        GetPrivateProfileStringA(q.section, q.key, q.def, b.data(), static_cast<DWORD>(q.size), file.c_str());
     return std::string(b.data(), n);
 }
 
@@ -395,108 +416,176 @@ struct DiffStats {
     int files = 0, sections = 0, keys = 0, calls = 0, mismatches = 0;
 };
 
-void report(DiffStats& st, const std::string& file, const std::string& what, const std::string& api,
-            const std::string& mine) {
-    if (++st.mismatches <= 30) {
-        auto show = [](const std::string& s) {
-            std::string r;
-            for (const unsigned char c : s.substr(0, 80)) {
-                char b[8];
-                if (c < 32 || c >= 127) {
-                    std::snprintf(b, sizeof b, "\\x%02x", c);
-                    r += b;
-                } else {
-                    r += static_cast<char>(c);
-                }
-            }
-            return r;
-        };
-        test::fail(__FILE__, __LINE__, file + ": " + what + ": API '" + show(api) + "' eigen '" + show(mine) + "'");
+// Steuerzeichen als \xNN, höchstens 80 Zeichen.
+std::string printable(const std::string& s) {
+    std::string r;
+    for (const unsigned char c : s.substr(0, 80)) {
+        char b[8];
+        if (c < 32 || c >= 127) {
+            std::snprintf(b, sizeof b, "\\x%02x", c);
+            r += b;
+        } else {
+            r += static_cast<char>(c);
+        }
     }
+    return r;
+}
+
+// where: Datei und Abfrage ("datei: was").
+void report(DiffStats& st, const std::string& where, const std::string& api, const std::string& mine) {
+    if (++st.mismatches <= 30)
+        test::fail(__FILE__, __LINE__, where + ": API '" + printable(api) + "' eigen '" + printable(mine) + "'");
+}
+
+std::string upper_ascii(std::string s) {
+    for (char& c : s) c = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+    return s;
+}
+
+// Vergleicht eine Datei mit der API und zählt in st.
+class ApiComparer {
+public:
+    ApiComparer(const std::string& file, const Ini& ini, DiffStats& st)
+        : file_(file), label_(file.substr(file.find_last_of('\\') + 1)), ini_(ini), st_(st) {}
+
+    void check(const std::string& what, const std::string& api, const std::string& mine) {
+        ++st_.calls;
+        if (api != mine) report(st_, label_ + ": " + what, api, mine);
+    }
+    std::string api(const ApiQuery& q) const { return api_string(file_, q); }
+
+    // Schlüsselliste und jeder Wert mit großem Puffer, mit 0x400 und 1000, dazu GetPrivateProfileIntA.
+    void compare_keys(const std::string& sec) {
+        check("Schlüssel [" + sec + "]", api({sec.c_str(), nullptr, "", api_buffer().size()}), listing(ini_.keys(sec)));
+        for (const auto key_view : ini_.keys(sec)) {
+            const std::string key(key_view);
+            if (key.empty() || key.find('\0') != std::string::npos) continue;
+            ++st_.keys;
+            const std::string what = "[" + sec + "] " + key;
+            check(what, api({sec.c_str(), key.c_str(), "DEF", 65536}), ini_.get_string(sec, key, "DEF", 65536));
+            check(what + " (0x400)", api({sec.c_str(), key.c_str(), "DEF", 0x400}), ini_.get_string(sec, key, "DEF"));
+            check(what + " (1000)", api({sec.c_str(), key.c_str(), "DEF", 1000}),
+                  ini_.get_string(sec, key, "DEF", 1000));
+            check(what + " (Int)",
+                  std::to_string(
+                      static_cast<int32_t>(GetPrivateProfileIntA(sec.c_str(), key.c_str(), -7, file_.c_str()))),
+                  std::to_string(ini_.get_int(sec, key, -7)));
+        }
+    }
+
+    // Abfragen in anderer Schreibung, mit Leerzeichen, fehlende Namen und Vorgaben.
+    void compare_variants(const std::string& sec, const std::string& key) {
+        const std::string upper_sec = upper_ascii(sec), upper_key = upper_ascii(key);
+        const std::pair<std::string, std::string> variants[] = {
+            {upper_sec, upper_key}, {"  " + sec + " ", " " + key + "  "},
+            {"\t" + sec, key},      {sec, key + "\t"},
+            {sec, "__fehlt__"},     {"__fehlt__", key},
+        };
+        for (const auto& [s, k] : variants)
+            check("Abfrage [" + s + "] " + k, api({s.c_str(), k.c_str(), "DEF", 65536}),
+                  ini_.get_string(s, k, "DEF", 65536));
+        for (const char* def : {"def  ", "  d e f  ", "\"q\"", "def\t", "def\x01", ""}) {
+            check(std::string("Vorgabe '") + def + "'", api({sec.c_str(), "__fehlt__", def, 65536}),
+                  ini_.get_string(sec, "__fehlt__", def, 65536));
+        }
+        check("Vorgabe (5)", api({sec.c_str(), "__fehlt__", "longdefault", 5}),
+              ini_.get_string(sec, "__fehlt__", "longdefault", 5));
+    }
+
+private:
+    const std::string& file_;
+    std::string label_;
+    const Ini& ini_;
+    DiffStats& st_;
+};
+
+bool is_duplicate(const std::vector<std::string>& seen, const std::string& sec) {
+    bool dup = false;
+    for (const auto& s : seen) dup = dup || restta::files::iequals(s, sec);
+    return dup;
 }
 
 // Vergleicht eine Datei mit der API: Abschnittsliste, Schlüsselliste je Abschnitt, jeder Wert mit großem Puffer, mit
 // 0x400 und 1000, GetPrivateProfileIntA, dazu Abfragen in anderer Schreibung, mit Leerzeichen und fehlende Namen.
 void compare_with_api(const std::string& file, const Ini& ini, DiffStats& st) {
     ++st.files;
-    const std::string label = file.substr(file.find_last_of('\\') + 1);
-    auto check = [&](const std::string& what, const std::string& api, const std::string& mine) {
-        ++st.calls;
-        if (api != mine) report(st, label, what, api, mine);
-    };
-    check("Abschnittsliste", api_string(nullptr, nullptr, "", api_buffer().size(), file), listing(ini.sections()));
+    ApiComparer cmp(file, ini, st);
+    cmp.check("Abschnittsliste", cmp.api({nullptr, nullptr, "", api_buffer().size()}), listing(ini.sections()));
     std::vector<std::string> seen;
     for (const auto sec_view : ini.sections()) {
         const std::string sec(sec_view);
         if (sec.empty() || sec.find('\0') != std::string::npos) continue;  // leerer Name bringt die API zum Absturz
-        bool dup = false;
-        for (const auto& s : seen) dup = dup || restta::files::iequals(s, sec);
-        if (dup) continue;
+        if (is_duplicate(seen, sec)) continue;
         seen.push_back(sec);
         ++st.sections;
-        check("Schlüssel [" + sec + "]", api_string(sec.c_str(), nullptr, "", api_buffer().size(), file),
-              listing(ini.keys(sec)));
-        for (const auto key_view : ini.keys(sec)) {
-            const std::string key(key_view);
-            if (key.empty() || key.find('\0') != std::string::npos) continue;
-            ++st.keys;
-            const std::string what = "[" + sec + "] " + key;
-            check(what, api_string(sec.c_str(), key.c_str(), "DEF", 65536, file),
-                  ini.get_string(sec, key, "DEF", 65536));
-            check(what + " (0x400)", api_string(sec.c_str(), key.c_str(), "DEF", 0x400, file),
-                  ini.get_string(sec, key, "DEF"));
-            check(what + " (1000)", api_string(sec.c_str(), key.c_str(), "DEF", 1000, file),
-                  ini.get_string(sec, key, "DEF", 1000));
-            check(
-                what + " (Int)",
-                std::to_string(static_cast<int32_t>(GetPrivateProfileIntA(sec.c_str(), key.c_str(), -7, file.c_str()))),
-                std::to_string(ini.get_int(sec, key, -7)));
-        }
+        cmp.compare_keys(sec);
         // Abfragen in anderer Form, nur am ersten Schlüssel (die Regeln hängen nicht am Inhalt).
         const auto keys = ini.keys(sec);
         const std::string key = keys.empty() ? std::string("x") : std::string(keys.front());
         if (key.empty() || key.find('\0') != std::string::npos) continue;
-        std::string upper_sec = sec, upper_key = key;
-        for (char& c : upper_sec) c = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
-        for (char& c : upper_key) c = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
-        const std::pair<std::string, std::string> variants[] = {
-            {upper_sec, upper_key}, {"  " + sec + " ", " " + key + "  "},
-            {"\t" + sec, key},      {sec, key + "\t"},
-            {sec, "__fehlt__"},     {"__fehlt__", key},
-        };
-        for (const auto& [s, k] : variants) {
-            check("Abfrage [" + s + "] " + k, api_string(s.c_str(), k.c_str(), "DEF", 65536, file),
-                  ini.get_string(s, k, "DEF", 65536));
-        }
-        for (const char* def : {"def  ", "  d e f  ", "\"q\"", "def\t", "def\x01", ""}) {
-            check(std::string("Vorgabe '") + def + "'", api_string(sec.c_str(), "__fehlt__", def, 65536, file),
-                  ini.get_string(sec, "__fehlt__", def, 65536));
-        }
-        check("Vorgabe (5)", api_string(sec.c_str(), "__fehlt__", "longdefault", 5, file),
-              ini.get_string(sec, "__fehlt__", "longdefault", 5));
+        cmp.compare_variants(sec, key);
     }
 }
 
 bool write_file(const std::string& path, const std::string& content) {
-    std::FILE* f = std::fopen(path.c_str(), "wb");
+    std::ofstream f(path, std::ios::binary);
     if (!f) return false;
-    std::fwrite(content.data(), 1, content.size(), f);
-    std::fclose(f);
+    f.write(content.data(), static_cast<std::streamsize>(content.size()));
     return true;
+}
+
+// Zeilenregeln: Kommentare, Anführungszeichen, Leerraum, kaputte Abschnittsköpfe.
+std::string syntax_case() {
+    return "; kommentar=x\r\n[Sec]\r\n  Key  =  value with  spaces  \r\nkey=second\r\nq1=\"quoted\"\r\nq2=\"a\" 1 "
+           "\"b\"\r\n"
+           "q3='single'\r\nq4=\"open\r\nq5=\"\r\nq6=\"\"\r\nq7= \" spaced \" "
+           "\r\nq8='mixed\"\r\nq9='\"x\"'\r\nqa=\"a\"b\"\r\n"
+           "qb=''\r\nnoeq\r\nnoeq=later\r\n;c=commented\r\n  ;d=commented2\r\n#h=hash\r\ne=\r\n=novalkey\r\n"
+           "tab\t=\tv\t\r\nvt\x0b=\x0bv\x0b\r\nff\x0c=v\r\na b = c d \r\neq=a=b\r\na;b=1\r\n"
+           "[ sp ]\r\nk=sp\r\n[sec]\r\nkey=dupsection\r\nonly2=x\r\n[br]oken\r\nk=broken\r\n[nobr\r\nk=nobr\r\n"
+           "[x]y]\r\nk=xyy\r\n[]\r\nk=emptysec\r\n  [T]\r\nt=1\r\n[U] =x\r\nu=1\r\n;[V]\r\nv=1\r\n[W]junk=5\r\nw=1\r\n"
+           "[ X Y ]\r\nxy=1\r\n[\tT1\t]\r\nk=1\r\n[\x01T2\x01]\r\nk=2\r\n";
+}
+
+// Zahlen für GetPrivateProfileIntA.
+std::string int_case() {
+    return "[S]\r\na=12abc\r\nb=-1\r\nc=+3\r\nd=  42  \r\ne=abc\r\nf=0x10\r\ng=4294967295\r\nh=3758161984\r\n"
+           "i=99999999999\r\nj=\"7\"\r\nk=\r\nl=- 5\r\nm=010\r\nn=0b11\r\no=0o17\r\nq=-2147483648\r\nr=2147483648\r\n"
+           "s=--5\r\nt=+-5\r\nu=1e3\r\nv=0X1f\r\nw=0xg\r\nx=12 34\r\ny=\t9\r\nz=-0x10\r\naa=\" 5\"\r\nab=0x\r\nac=-\r\n"
+           "ad=0xFFFFFFFFF\r\nae=+0b101\r\naf=0b102\r\nag=0o19\r\nah=\"\x01\x02-5\"\r\nai=0x7fffffff\r\naj=\"\"\r\n"
+           "ak=0B11\r\nal=-0\r\nam=00x5\r\nao='-0x1f'\r\nap=0xABCdef\r\naq=0b\r\nar=0o\r\n";
+}
+
+// Steuerzeichen vor, in und nach Schlüssel und Wert.
+std::string control_char_case() {
+    std::string t = "[S]\r\n";
+    for (const int c0 : {0, 1, 2, 8, 9, 0x0b, 0x0c, 0x0e, 0x10, 0x1a, 0x1b, 0x1f, 0x20, 0x7f, 0x85, 0xa0, 0xff}) {
+        char k[8];
+        std::snprintf(k, sizeof k, "k%02x", c0);
+        const char ch = static_cast<char>(c0);
+        t += std::string(1, ch) + k + ch + '=' + ch + 'v' + ch + "\r\n";
+    }
+    return t;
+}
+
+// Lange Zahlen, Werte, Schlüssel und Abschnittsnamen.
+std::string long_value_case() {
+    std::string t = "[S]\r\n";
+    for (const int len : {28, 29, 30, 254, 255, 256, 257, 1000, 1024, 5000})
+        t += "z" + std::to_string(len) + "=" + std::string(static_cast<size_t>(len - 1), '0') + "7\r\n";
+    for (const int len : {999, 1000, 1023, 1024, 1025, 4000, 40000}) {
+        std::string v;
+        for (int i = 0; i < len; ++i) v += static_cast<char>('a' + i % 26);
+        t += "v" + std::to_string(len) + "=" + v + "\r\n";
+        t += "w" + std::to_string(len) + "=\"" + v + "\"\r\n";
+    }
+    t += "after=ok\r\n" + std::string(300, 'k') + "=long\r\n[" + std::string(300, 's') + "]\r\nk=long\r\n";
+    return t;
 }
 
 std::vector<std::string> synthetic_cases() {
     std::vector<std::string> c;
-    c.push_back(
-        "; kommentar=x\r\n[Sec]\r\n  Key  =  value with  spaces  \r\nkey=second\r\nq1=\"quoted\"\r\nq2=\"a\" 1 "
-        "\"b\"\r\n"
-        "q3='single'\r\nq4=\"open\r\nq5=\"\r\nq6=\"\"\r\nq7= \" spaced \" "
-        "\r\nq8='mixed\"\r\nq9='\"x\"'\r\nqa=\"a\"b\"\r\n"
-        "qb=''\r\nnoeq\r\nnoeq=later\r\n;c=commented\r\n  ;d=commented2\r\n#h=hash\r\ne=\r\n=novalkey\r\n"
-        "tab\t=\tv\t\r\nvt\x0b=\x0bv\x0b\r\nff\x0c=v\r\na b = c d \r\neq=a=b\r\na;b=1\r\n"
-        "[ sp ]\r\nk=sp\r\n[sec]\r\nkey=dupsection\r\nonly2=x\r\n[br]oken\r\nk=broken\r\n[nobr\r\nk=nobr\r\n"
-        "[x]y]\r\nk=xyy\r\n[]\r\nk=emptysec\r\n  [T]\r\nt=1\r\n[U] =x\r\nu=1\r\n;[V]\r\nv=1\r\n[W]junk=5\r\nw=1\r\n"
-        "[ X Y ]\r\nxy=1\r\n[\tT1\t]\r\nk=1\r\n[\x01T2\x01]\r\nk=2\r\n");
+    c.push_back(syntax_case());
     c.push_back("[S]\na=1\rb=2\r\nc=3\n\rd=4\r\re=5\n");
     c.push_back("[S]\ra=1\rb=2\r");
     c.push_back("[S]\r\na=1\rb=2\r\nc=3");
@@ -510,35 +599,9 @@ std::vector<std::string> synthetic_cases() {
         "c=3\r\n");
     c.push_back("a=before\r\n[S]\r\na=in\r\n");
     c.push_back("[S]\r\nlat=\xe4\xf6\xfc\x92\x81\x8d\x8f\x90\x9d\xff\r\n\xc4K=upper\r\n");
-    c.push_back(
-        "[S]\r\na=12abc\r\nb=-1\r\nc=+3\r\nd=  42  \r\ne=abc\r\nf=0x10\r\ng=4294967295\r\nh=3758161984\r\n"
-        "i=99999999999\r\nj=\"7\"\r\nk=\r\nl=- 5\r\nm=010\r\nn=0b11\r\no=0o17\r\nq=-2147483648\r\nr=2147483648\r\n"
-        "s=--5\r\nt=+-5\r\nu=1e3\r\nv=0X1f\r\nw=0xg\r\nx=12 34\r\ny=\t9\r\nz=-0x10\r\naa=\" 5\"\r\nab=0x\r\nac=-\r\n"
-        "ad=0xFFFFFFFFF\r\nae=+0b101\r\naf=0b102\r\nag=0o19\r\nah=\"\x01\x02-5\"\r\nai=0x7fffffff\r\naj=\"\"\r\n"
-        "ak=0B11\r\nal=-0\r\nam=00x5\r\nao='-0x1f'\r\nap=0xABCdef\r\naq=0b\r\nar=0o\r\n");
-    {
-        std::string t = "[S]\r\n";
-        for (const int c0 : {0, 1, 2, 8, 9, 0x0b, 0x0c, 0x0e, 0x10, 0x1a, 0x1b, 0x1f, 0x20, 0x7f, 0x85, 0xa0, 0xff}) {
-            char k[8];
-            std::snprintf(k, sizeof k, "k%02x", c0);
-            const char ch = static_cast<char>(c0);
-            t += std::string(1, ch) + k + ch + '=' + ch + 'v' + ch + "\r\n";
-        }
-        c.push_back(t);
-    }
-    {
-        std::string t = "[S]\r\n";
-        for (const int len : {28, 29, 30, 254, 255, 256, 257, 1000, 1024, 5000})
-            t += "z" + std::to_string(len) + "=" + std::string(static_cast<size_t>(len - 1), '0') + "7\r\n";
-        for (const int len : {999, 1000, 1023, 1024, 1025, 4000, 40000}) {
-            std::string v;
-            for (int i = 0; i < len; ++i) v += static_cast<char>('a' + i % 26);
-            t += "v" + std::to_string(len) + "=" + v + "\r\n";
-            t += "w" + std::to_string(len) + "=\"" + v + "\"\r\n";
-        }
-        t += "after=ok\r\n" + std::string(300, 'k') + "=long\r\n[" + std::string(300, 's') + "]\r\nk=long\r\n";
-        c.push_back(t);
-    }
+    c.push_back(int_case());
+    c.push_back(control_char_case());
+    c.push_back(long_value_case());
     c.push_back("\xef\xbb\xbf[S]\r\na=1\xc3\xa4\r\n");
     c.push_back(
         "\xef\xbb\xbf"
@@ -567,7 +630,7 @@ TEST("data: Ini gegen GetPrivateProfileStringA (synthetische Fälle)") {
         std::string v(70000, 'a');
         v.back() = 'z';
         REQUIRE(write_file(path, "[S]\r\nv=" + v + "\r\n"));
-        const std::string api = api_string("S", "v", "DEF", 100000, path);
+        const std::string api = api_string(path, {"S", "v", "DEF", 100000});
         CHECK_EQ(api.size(), size_t{70000 % 65536});
         CHECK_EQ(Ini::parse("[S]\r\nv=" + v + "\r\n").get_string("S", "v", "DEF", 100000), v);
     }

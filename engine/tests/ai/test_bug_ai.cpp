@@ -3,8 +3,8 @@
 #include "test.h"
 
 #include "ai/bug_ai.h"
+#include "bug_ai_bench.h"
 #include "core/debug_commands.h"
-#include "core/frame_clock.h"
 #include "core/random.h"
 #include "game/events.h"
 #include "game/units/unit.h"
@@ -14,20 +14,11 @@
 
 namespace {
 
-using restta::FrameClock;
-using restta::MsvcRand;
-using restta::vec3;
-using restta::ai::BugAi;
+using namespace bug_ai_bench;
 using restta::ai::BugAiState;
 using restta::game::EventKind;
-using restta::game::EventQueue;
-using restta::game::units::kNoUnit;
-using restta::game::units::OrderKind;
-using restta::game::units::Side;
-using restta::game::units::Unit;
-using restta::game::units::UnitId;
-using restta::game::units::UnitKind;
-using restta::game::units::UnitList;
+
+constexpr bool kModeAbove1 = false;  // excluded_target_type: Modus über 1 (mode_le_1 falsch)
 
 UnitId add_bug(UnitList& units, vec3 pos, int16_t type = 0x1a, float weapon_range = 2.0f) {
     Unit u;
@@ -54,20 +45,49 @@ UnitId add_soldier(UnitList& units, vec3 pos, int16_t type = 0x5a) {
     return units.add(u);
 }
 
-// Läuft n Ticks der Spiel-Uhr (30 Hz wie app/tick_runner) und gibt den letzten Tick zurück.
-struct Runner {
-    FrameClock clock;
-    EventQueue events;
-    uint64_t tick = 0;
-    void run(BugAi& ai, UnitList& units, int n) {
-        for (int i = 0; i < n; ++i) {
-            ++tick;
-            events.begin_tick(tick);
-            clock.begin_tick(static_cast<double>(tick) / 30.0);
-            ai.tick(units, events, clock.time(), tick);
-        }
-    }
+struct SeedTrace {
+    std::vector<std::string> orders;
+    uint32_t state = 0;
 };
+
+// Wanderaufträge "ausführen" (die Bewegung fehlt hier): Ziel erreicht, Auftrag None.
+void complete_moves(UnitList& units, int k) {
+    units.for_each([&](Unit& u) {
+        if (u.kind == UnitKind::Bug && u.order.kind == OrderKind::Move && k % 7 == 0) {
+            u.position = u.order.point;
+            u.order.kind = OrderKind::None;
+        }
+    });
+}
+
+// Aufträge des letzten Ticks als Text: Einheit, Art, Zielpunkt in Hundertsteln.
+void record_orders(const Runner& r, const UnitList& units, std::vector<std::string>& orders) {
+    for (const auto& e : r.events.events())
+        if (e.kind == EventKind::OrderIssued && e.tick == r.tick) {
+            const Unit* u = units.find(e.unit);
+            orders.push_back(std::to_string(e.unit) + ":" + std::to_string(e.a) + ":" +
+                             std::to_string(static_cast<int>(u->order.point.x * 100)) + "," +
+                             std::to_string(static_cast<int>(u->order.point.y * 100)));
+        }
+}
+
+SeedTrace run_seed(uint32_t seed) {
+    UnitList units;
+    MsvcRand rand(seed);
+    BugAi ai(rand);
+    for (int i = 0; i < 4; ++i) add_bug(units, {static_cast<float>(i) * 30.0f, 0, 0});
+    const UnitId s = add_soldier(units, {200, 200, 0});
+    Runner r;
+    SeedTrace t;
+    for (int k = 0; k < 400; ++k) {
+        r.run(ai, units, 1);
+        complete_moves(units, k);
+        if (k == 200) units.find(s)->position = {35, 5, 0};  // ein Soldat kommt in Sicht
+        record_orders(r, units, t.orders);
+    }
+    t.state = rand.state();
+    return t;
+}
 
 }  // namespace
 
@@ -249,8 +269,8 @@ TEST("ai: ausgeschlossene Zieltypen wie target_find_nearest_423260") {
     for (int t = 0x39; t <= 0x3b; ++t) CHECK(excluded_target_type(static_cast<int16_t>(t)));
     CHECK(excluded_target_type(0x10));
     CHECK(excluded_target_type(0x1b));
-    CHECK(!excluded_target_type(0x10, false));
-    CHECK(!excluded_target_type(0x1b, false));
+    CHECK(!excluded_target_type(0x10, kModeAbove1));
+    CHECK(!excluded_target_type(0x1b, kModeAbove1));
 
     UnitList units;
     const UnitId bug = add_bug(units, {0, 0, 0});
@@ -319,40 +339,7 @@ TEST("ai: Arbeiter-Bug kämpft nicht und bleibt stehen (C1M1A Käfig)") {
 }
 
 TEST("ai: gleiche Saat gleicher Ablauf, andere Saat anderer") {
-    struct Trace {
-        std::vector<std::string> orders;
-        uint32_t state = 0;
-    };
-    const auto run = [](uint32_t seed) {
-        UnitList units;
-        MsvcRand rand(seed);
-        BugAi ai(rand);
-        for (int i = 0; i < 4; ++i) add_bug(units, {static_cast<float>(i) * 30.0f, 0, 0});
-        const UnitId s = add_soldier(units, {200, 200, 0});
-        Runner r;
-        Trace t;
-        for (int k = 0; k < 400; ++k) {
-            r.run(ai, units, 1);
-            // Wanderaufträge "ausführen" (die Bewegung fehlt hier): Ziel erreicht, Auftrag None.
-            units.for_each([&](Unit& u) {
-                if (u.kind == UnitKind::Bug && u.order.kind == OrderKind::Move && k % 7 == 0) {
-                    u.position = u.order.point;
-                    u.order.kind = OrderKind::None;
-                }
-            });
-            if (k == 200) units.find(s)->position = {35, 5, 0};  // ein Soldat kommt in Sicht
-            for (const auto& e : r.events.events())
-                if (e.kind == EventKind::OrderIssued && e.tick == r.tick) {
-                    const Unit* u = units.find(e.unit);
-                    t.orders.push_back(std::to_string(e.unit) + ":" + std::to_string(e.a) + ":" +
-                                       std::to_string(static_cast<int>(u->order.point.x * 100)) + "," +
-                                       std::to_string(static_cast<int>(u->order.point.y * 100)));
-                }
-        }
-        t.state = rand.state();
-        return t;
-    };
-    const Trace a = run(42), b = run(42), c = run(43);
+    const SeedTrace a = run_seed(42), b = run_seed(42), c = run_seed(43);
     CHECK(a.orders.size() > 8);
     CHECK(a.orders == b.orders);
     CHECK_EQ(a.state, b.state);

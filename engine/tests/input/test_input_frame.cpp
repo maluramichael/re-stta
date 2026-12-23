@@ -11,6 +11,8 @@ using restta::platform::Key;
 namespace {
 
 constexpr double kTick = 1.0 / 30.0;
+constexpr bool kRepeat = true;    // Wiederholung des Systems bei gehaltener Taste
+constexpr bool kRelative = true;  // Spielcursor folgt der Rohbewegung
 
 Event key_down(Key k, bool repeat = false) {
     Event e;
@@ -65,7 +67,7 @@ TEST("input: Kanten ab, gehalten, los") {
     CHECK(!f.released(Key::A));
     CHECK(f.presses().empty());
 
-    s.on_event(key_down(Key::A, true));  // Wiederholung des Systems: keine neue Kante
+    s.on_event(key_down(Key::A, kRepeat));  // Wiederholung des Systems: keine neue Kante
     f = s.end_tick(kTick);
     CHECK(f.down(Key::A));
     CHECK(!f.pressed(Key::A));
@@ -121,7 +123,7 @@ TEST("input: ungültige und doppelte Ereignisse") {
     CHECK(!f.down(Key::Unknown));
     CHECK(!f.pressed(Key::Unknown));
     // Erstes Ereignis einer schon gehaltenen Taste mit repeat (z.B. nach Fokusgewinn): gehalten, ohne Kante.
-    s.on_event(key_down(Key::W, true));
+    s.on_event(key_down(Key::W, kRepeat));
     f = s.end_tick(kTick);
     CHECK(f.down(Key::W));
     CHECK(!f.pressed(Key::W));
@@ -197,7 +199,7 @@ TEST("input: clear_keys verwirft Kanten, gehaltene Tasten bleiben stumm") {
     CHECK(f.presses().empty());
     CHECK(f.shift());  // Umschalt bleibt gehalten
     // ABWEICHUNG zum Original: auch im nächsten Takt kein neuer Druck der gehaltenen Taste.
-    s.on_event(key_down(Key::Enter, true));
+    s.on_event(key_down(Key::Enter, kRepeat));
     f = s.end_tick(kTick);
     CHECK(!f.pressed(Key::Enter));
     CHECK(!f.down(Key::Enter));
@@ -211,26 +213,33 @@ TEST("input: clear_keys verwirft Kanten, gehaltene Tasten bleiben stumm") {
     CHECK(f.down(Key::Enter));
 }
 
+namespace {
+
+// Y drücken und loslassen mit Layout (1 = Deutsch) und Schalter (1 = an).
+void check_yz_swap(int layout, int on) {
+    InputSampler s;
+    s.set_layout(layout ? Layout::German : Layout::English);
+    s.set_yz_swap(on != 0);
+    s.on_event(key_down(Key::Y));
+    InputFrame f = s.end_tick(kTick);
+    const bool swapped = layout == 1 && on == 1;
+    CHECK_EQ(f.yz_swapped(), swapped);
+    CHECK_EQ(f.down(Key::Z), swapped);
+    CHECK_EQ(f.pressed(Key::Z), swapped);
+    CHECK_EQ(f.down(Key::Y), !swapped);
+    REQUIRE(f.presses().size() == 1);
+    CHECK(f.presses()[0] == (swapped ? Key::Z : Key::Y));
+    s.on_event(key_up(Key::Y));
+    f = s.end_tick(kTick);
+    CHECK_EQ(f.released(Key::Z), swapped);
+    CHECK_EQ(f.released(Key::Y), !swapped);
+}
+
+}  // namespace
+
 TEST("input: Y/Z-Tausch nur bei Deutsch und eingeschaltet") {
     for (int layout = 0; layout < 2; ++layout) {
-        for (int on = 0; on < 2; ++on) {
-            InputSampler s;
-            s.set_layout(layout ? Layout::German : Layout::English);
-            s.set_yz_swap(on != 0);
-            s.on_event(key_down(Key::Y));
-            InputFrame f = s.end_tick(kTick);
-            const bool swapped = layout == 1 && on == 1;
-            CHECK_EQ(f.yz_swapped(), swapped);
-            CHECK_EQ(f.down(Key::Z), swapped);
-            CHECK_EQ(f.pressed(Key::Z), swapped);
-            CHECK_EQ(f.down(Key::Y), !swapped);
-            REQUIRE(f.presses().size() == 1);
-            CHECK(f.presses()[0] == (swapped ? Key::Z : Key::Y));
-            s.on_event(key_up(Key::Y));
-            f = s.end_tick(kTick);
-            CHECK_EQ(f.released(Key::Z), swapped);
-            CHECK_EQ(f.released(Key::Y), !swapped);
-        }
+        for (int on = 0; on < 2; ++on) check_yz_swap(layout, on);
     }
 }
 
@@ -359,7 +368,7 @@ TEST("input: Spielcursor aus Rohbewegung wie das Original") {
     CHECK_EQ(f.mouse().x, 5);
     CHECK_EQ(f.mouse().y, 478);
     // Faktor
-    s.set_relative_cursor(true, 0.5);
+    s.set_relative_cursor(kRelative, 0.5);
     s.on_event(delta(3, 0));
     s.on_event(delta(1, 0));
     f = s.end_tick(kTick);

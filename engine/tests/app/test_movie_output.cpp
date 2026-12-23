@@ -55,12 +55,16 @@ public:
     }
 };
 
-std::vector<std::string> g_log;
+// Logzeilen der Senke capture; statisch, weil die Senke nach einem Abbruch eingehängt bleiben kann.
+std::vector<std::string>& log_lines() {
+    static std::vector<std::string> captured;
+    return captured;
+}
 void capture(log::Level, const char* text, void*) {
-    g_log.emplace_back(text);
+    log_lines().emplace_back(text);
 }
 bool logged(const std::string& needle) {
-    for (const std::string& l : g_log)
+    for (const std::string& l : log_lines())
         if (l.find(needle) != std::string::npos) return true;
     return false;
 }
@@ -92,7 +96,7 @@ TEST("app: Filmausgabe ohne Datei liefert false und zeichnet schwarz") {
     {
         app::EngineMovieOutput out(fs, &textures, nullptr);
         debug::set_active(nullptr);
-        g_log.clear();
+        log_lines().clear();
         log::set_sink(&capture, nullptr);
         CHECK(!out.start("FMV/Hasbro Logo.avi"));
         log::set_sink(nullptr, nullptr);

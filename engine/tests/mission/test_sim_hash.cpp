@@ -39,19 +39,11 @@ uint64_t hash_of(const units::UnitList& list) {
     return sim_hash(list, 0x1234u, 17);
 }
 
-}  // namespace
+using Change = std::pair<const char*, std::function<void(units::Unit&)>>;
 
-TEST("mission: sim_hash gleicher Zustand gleicher Wert") {
-    const units::UnitList a = sample(), b = sample();
-    CHECK_EQ(hash_of(a), hash_of(b));
-    CHECK(hash_of(a) != 0);
-    CHECK(sim_hash(a, 0x1235u, 17) != hash_of(a));
-    CHECK(sim_hash(a, 0x1234u, 18) != hash_of(a));
-}
-
-TEST("mission: sim_hash jede Änderung eines Felds der Logik gibt einen anderen Wert") {
-    using Change = std::pair<const char*, std::function<void(units::Unit&)>>;
-    const std::vector<Change> changes = {
+// Je ein Feld der Logik und eine Änderung daran.
+std::vector<Change> field_changes() {
+    return {
         {"type", [](units::Unit& u) { u.type = 4; }},
         {"kind", [](units::Unit& u) { u.kind = units::UnitKind::Vehicle; }},
         {"side", [](units::Unit& u) { u.side = units::Side::Computer; }},
@@ -96,21 +88,36 @@ TEST("mission: sim_hash jede Änderung eines Felds der Logik gibt einen anderen 
         {"anim", [](units::Unit& u) { u.anim = units::UnitAnim::Walk; }},
         {"anim_since_tick", [](units::Unit& u) { u.anim_since_tick = 5; }},
     };
+}
+
+// Änderung c an Einheit id der Probe: anderer Wert, bei Einheit 1 auch kein schon gesehener.
+void check_change(const Change& c, units::UnitId id, std::set<uint64_t>& seen) {
+    units::UnitList list = sample();
+    units::Unit* u = list.find(id);
+    REQUIRE(u != nullptr);
+    const uint64_t before = hash_of(list);
+    c.second(*u);
+    const uint64_t after = hash_of(list);
+    // Einheit 2 hat manche Werte schon (side): dort darf der Wert gleich bleiben.
+    if (id == 1 && after == before) test::fail(__FILE__, __LINE__, std::string("ohne Wirkung: ") + c.first);
+    if (id == 1 && !seen.insert(after).second) test::fail(__FILE__, __LINE__, std::string("Wert doppelt: ") + c.first);
+}
+
+}  // namespace
+
+TEST("mission: sim_hash gleicher Zustand gleicher Wert") {
+    const units::UnitList a = sample(), b = sample();
+    CHECK_EQ(hash_of(a), hash_of(b));
+    CHECK(hash_of(a) != 0);
+    CHECK(sim_hash(a, 0x1235u, 17) != hash_of(a));
+    CHECK(sim_hash(a, 0x1234u, 18) != hash_of(a));
+}
+
+TEST("mission: sim_hash jede Änderung eines Felds der Logik gibt einen anderen Wert") {
+    const std::vector<Change> changes = field_changes();
     std::set<uint64_t> seen = {hash_of(sample())};
-    for (const Change& c : changes) {
-        for (const units::UnitId id : {units::UnitId{1}, units::UnitId{2}}) {
-            units::UnitList list = sample();
-            units::Unit* u = list.find(id);
-            REQUIRE(u != nullptr);
-            const uint64_t before = hash_of(list);
-            c.second(*u);
-            const uint64_t after = hash_of(list);
-            // Einheit 2 hat manche Werte schon (side): dort darf der Wert gleich bleiben.
-            if (id == 1 && after == before) test::fail(__FILE__, __LINE__, std::string("ohne Wirkung: ") + c.first);
-            if (id == 1 && !seen.insert(after).second)
-                test::fail(__FILE__, __LINE__, std::string("Wert doppelt: ") + c.first);
-        }
-    }
+    for (const Change& c : changes)
+        for (const units::UnitId id : {units::UnitId{1}, units::UnitId{2}}) check_change(c, id, seen);
 }
 
 TEST("mission: sim_hash Zwischenbilder zählen nicht, Anlegen und Entfernen schon") {

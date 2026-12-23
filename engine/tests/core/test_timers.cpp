@@ -20,6 +20,11 @@ using restta::TimerRepeat;
 
 namespace {
 
+constexpr bool kPause = true;
+constexpr bool kRun = false;
+constexpr bool kBlock = true;
+constexpr bool kUnblock = false;
+
 struct Hit {
     TaskId to;
     Msg msg;
@@ -108,9 +113,9 @@ TEST("core: FrameTimers ohne TimerRepeat einmal, TimerPaused nie") {
     s.rig.hits.clear();
     const uint32_t p = ft.add(t, 1, TimerRepeat | TimerPaused);
     CHECK(run_frames(s, ft, 3).empty());
-    ft.set_paused(p, false);
+    ft.set_paused(p, kRun);
     CHECK_EQ(run_frames(s, ft, 2), (std::vector<int>{1, 2}));
-    ft.set_paused(p, true);
+    ft.set_paused(p, kPause);
     CHECK(run_frames(s, ft, 2).empty());
 }
 
@@ -163,9 +168,9 @@ TEST("core: FrameTimers gesperrtes Ziel verliert die Nachricht, Zeitgeber läuft
     FrameTimers ft;
     ft.add(t, 1, 0);            // einmalig
     ft.add(t, 2, TimerRepeat);  // zählt weiter
-    s.k.set_blocked(t, true);
+    s.k.set_blocked(t, kBlock);
     CHECK(run_frames(s, ft, 3).empty());
-    s.k.set_blocked(t, false);
+    s.k.set_blocked(t, kUnblock);
     // Der einmalige ist verbraucht (Aufruf 1, verloren); der wiederholende hat bei 2 ausgelöst (verloren), stand nach 3
     // auf 1 und kommt im ersten Aufruf nach dem Entsperren (insgesamt 4.), danach wieder zwei später.
     CHECK_EQ(run_frames(s, ft, 3), (std::vector<int>{1, 3}));
@@ -230,16 +235,16 @@ TEST("core: MsTimers einmalig, Pause und gesperrter Empfänger") {
     s.rig.hits.clear();
     const uint32_t h = mt.add(t, 100, TimerRepeat);
     // Gesperrt: bekommt nichts und die Restzeit steht (0x5377d0 prüft die Sperre vor dem Zählen).
-    s.k.set_blocked(t, true);
+    s.k.set_blocked(t, kBlock);
     CHECK(run_ms(s, mt, 3, 60).empty());
-    s.k.set_blocked(t, false);
+    s.k.set_blocked(t, kUnblock);
     CHECK(run_ms(s, mt, 1, 50).empty());
     CHECK_EQ(run_ms(s, mt, 1, 50), (std::vector<int>{1}));
     // Pausiert: ebenso.
     s.rig.hits.clear();
-    mt.set_paused(h, true);
+    mt.set_paused(h, kPause);
     CHECK(run_ms(s, mt, 3, 60).empty());
-    mt.set_paused(h, false);
+    mt.set_paused(h, kRun);
     CHECK(run_ms(s, mt, 1, 50).empty());
     CHECK_EQ(run_ms(s, mt, 1, 50), (std::vector<int>{1}));
 }

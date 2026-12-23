@@ -2,6 +2,7 @@
 #include "test.h"
 
 #include "exe_image.h"
+#include "fake_camera_world.h"
 #include "input/camera_control.h"
 
 #include <cmath>
@@ -20,38 +21,7 @@ namespace {
 constexpr double kTick = 1.0 / 30.0;
 constexpr double kEps = 1e-5;
 
-// Attrappe der Welt: Gruppen 0..count-1, Richtung je Gruppe, follow zählt Aufrufe und setzt den Augpunkt wie eine
-// Kreisbahn (für die Tests genügt: Augpunkt = Ziel + (0, 0, Abstand)).
-class FakeWorld : public CameraWorld {
-public:
-    int count = 2;
-    std::vector<vec3> directions{{0, 1, 0}, {1, 0, 0}};
-    int follow_calls = 0;
-    uint32_t last_flags = 0;
-    int last_group = -2;
-    double last_dt = 0;
-
-    int next_group(int current, bool& created) override {
-        if (count == 0) {
-            count = 1;
-            created = true;
-            return 0;
-        }
-        return current + 1 < count ? current + 1 : 0;
-    }
-    bool group_direction(int group, vec3& out) const override {
-        if (group < 0 || group >= static_cast<int>(directions.size())) return false;
-        out = directions[static_cast<size_t>(group)];
-        return true;
-    }
-    void follow(CameraPose& pose, uint32_t flags, int group, double dt) override {
-        ++follow_calls;
-        last_flags = flags;
-        last_group = group;
-        last_dt = dt;
-        pose.eye = pose.target + vec3{0, 0, pose.distance};
-    }
-};
+using FakeWorld = camera_test::FakeCameraWorld;
 
 // Winkel gleich bis auf Vielfache von 2pi.
 bool same_angle(double a, double b, double eps = kEps) {

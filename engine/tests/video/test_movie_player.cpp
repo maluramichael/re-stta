@@ -4,6 +4,7 @@
 // zuvor" annimmt, dazu PCM-Ton mit bekannten Samples) für Bildtakt, Ende, Ringpuffer und Unterlauf.
 // Mit RESTTA_DATA: alle drei Filme der Installation vollständig mit advance(1/30), Bilder und Ton gegen einen direkten
 // Lauf von AviFile und dem ADPCM-Blockdekoder (ohne Bild-Dekoder seit 04.12.2026).
+#include "riff_builder.h"
 #include "test.h"
 
 #include "audio/adpcm.h"
@@ -23,38 +24,7 @@ using namespace restta::video;
 
 namespace {
 
-// RIFF-Bytes für kleine Test-AVIs.
-struct Riff {
-    std::vector<uint8_t> b;
-
-    void u8(uint8_t v) { b.push_back(v); }
-    void u16(uint16_t v) {
-        u8(static_cast<uint8_t>(v));
-        u8(static_cast<uint8_t>(v >> 8));
-    }
-    void u32(uint32_t v) {
-        u16(static_cast<uint16_t>(v));
-        u16(static_cast<uint16_t>(v >> 16));
-    }
-    void id(const char* s) {
-        for (int i = 0; i < 4; ++i) u8(static_cast<uint8_t>(s[i]));
-    }
-    size_t begin(const char* cid) {
-        id(cid);
-        u32(0);
-        return b.size();
-    }
-    size_t begin_list(const char* type) {
-        const size_t d = begin("LIST");
-        id(type);
-        return d;
-    }
-    void end(size_t data) {
-        const size_t size = b.size() - data;
-        store_le32(&b[data - 4], static_cast<uint32_t>(size));
-        if (size & 1) u8(0);
-    }
-};
+using test::avi::Riff;
 
 struct MovieSpec {
     bool video = true;
@@ -69,72 +39,73 @@ struct MovieSpec {
     std::vector<std::vector<int16_t>> audio_chunks;  // PCM 16 Bit, Kanäle verschränkt
 };
 
-std::vector<uint8_t> make_movie(const MovieSpec& s) {
-    Riff r;
-    const size_t riff = r.begin("RIFF");
-    r.id("AVI ");
-    const size_t hdrl = r.begin_list("hdrl");
+void write_movie_avih(Riff& r, const MovieSpec& s) {
     const size_t avih = r.begin("avih");
     const uint32_t streams = (s.video ? 1u : 0u) + (s.audio ? 1u : 0u);
     for (const uint32_t v : {40000u, 0u, 0u, kAvifHasIndex, s.length, 0u, streams, 4096u,
                              static_cast<uint32_t>(s.width), static_cast<uint32_t>(s.height), 0u, 0u, 0u, 0u})
         r.u32(v);
     r.end(avih);
-    if (s.video) {
-        const size_t strl = r.begin_list("strl");
-        const size_t strh = r.begin("strh");
-        r.id("vids");
-        r.id(s.handler);
-        r.u32(0);
-        r.u16(0);
-        r.u16(0);
-        for (const uint32_t v : {0u, s.scale, s.rate, 0u, s.length, 4096u, 10000u, 0u}) r.u32(v);
-        for (const uint32_t v : {0u, 0u, static_cast<uint32_t>(s.width), static_cast<uint32_t>(s.height)}) r.u32(v);
-        r.end(strh);
-        const size_t strf = r.begin("strf");
-        r.u32(40);
-        r.u32(static_cast<uint32_t>(s.width));
-        r.u32(static_cast<uint32_t>(s.height));
-        r.u16(1);
-        r.u16(24);
-        r.id(s.handler);
-        for (const uint32_t v : {0u, 0u, 0u, 0u, 0u}) r.u32(v);
-        r.end(strf);
-        r.end(strl);
-    }
+}
+
+void write_movie_video_strl(Riff& r, const MovieSpec& s) {
+    const size_t strl = r.begin_list("strl");
+    const size_t strh = r.begin("strh");
+    r.id("vids");
+    r.id(s.handler);
+    r.u32(0);
+    r.u16(0);
+    r.u16(0);
+    for (const uint32_t v : {0u, s.scale, s.rate, 0u, s.length, 4096u, 10000u, 0u}) r.u32(v);
+    for (const uint32_t v : {0u, 0u, static_cast<uint32_t>(s.width), static_cast<uint32_t>(s.height)}) r.u32(v);
+    r.end(strh);
+    const size_t strf = r.begin("strf");
+    r.u32(40);
+    r.u32(static_cast<uint32_t>(s.width));
+    r.u32(static_cast<uint32_t>(s.height));
+    r.u16(1);
+    r.u16(24);
+    r.id(s.handler);
+    for (const uint32_t v : {0u, 0u, 0u, 0u, 0u}) r.u32(v);
+    r.end(strf);
+    r.end(strl);
+}
+
+void write_movie_audio_strl(Riff& r, const MovieSpec& s) {
     uint32_t audio_frames = 0;
     for (const auto& c : s.audio_chunks) audio_frames += static_cast<uint32_t>(c.size() / s.channels);
-    if (s.audio) {
-        const size_t strl = r.begin_list("strl");
-        const size_t strh = r.begin("strh");
-        r.id("auds");
-        r.u32(0);
-        r.u32(0);
-        r.u16(0);
-        r.u16(0);
-        const uint32_t align = 2u * s.channels;
-        for (const uint32_t v : {0u, align, s.audio_rate * align, 0u, audio_frames, 4096u, 10000u, align}) r.u32(v);
-        for (int i = 0; i < 4; ++i) r.u16(0);
-        r.end(strh);
-        const size_t strf = r.begin("strf");
-        r.u16(kWaveFormatPcm);
-        r.u16(s.channels);
-        r.u32(s.audio_rate);
-        r.u32(s.audio_rate * align);
-        r.u16(static_cast<uint16_t>(align));
-        r.u16(16);
-        r.end(strf);
-        r.end(strl);
-    }
-    r.end(hdrl);
+    const size_t strl = r.begin_list("strl");
+    const size_t strh = r.begin("strh");
+    r.id("auds");
+    r.u32(0);
+    r.u32(0);
+    r.u16(0);
+    r.u16(0);
+    const uint32_t align = 2u * s.channels;
+    for (const uint32_t v : {0u, align, s.audio_rate * align, 0u, audio_frames, 4096u, 10000u, align}) r.u32(v);
+    for (int i = 0; i < 4; ++i) r.u16(0);
+    r.end(strh);
+    const size_t strf = r.begin("strf");
+    r.u16(kWaveFormatPcm);
+    r.u16(s.channels);
+    r.u32(s.audio_rate);
+    r.u32(s.audio_rate * align);
+    r.u16(static_cast<uint16_t>(align));
+    r.u16(16);
+    r.end(strf);
+    r.end(strl);
+}
 
-    struct Entry {
-        std::string id;
-        size_t head;
-        uint32_t size;
-        uint32_t flags;
-    };
-    std::vector<Entry> entries;
+// Eintrag in idx1: Kennung, Lage des Chunkkopfs, Größe, Flags.
+struct IndexEntry {
+    std::string id;
+    size_t head;
+    uint32_t size;
+    uint32_t flags;
+};
+
+// movi mit Ton- und leeren Videochunks im Wechsel; Rückgabe: Lage der Kennung "movi".
+size_t write_movie_movi(Riff& r, const MovieSpec& s, std::vector<IndexEntry>& entries) {
     const size_t movi = r.begin_list("movi");
     const char* vid = "00dc";
     const char* aid = s.video ? "01wb" : "00wb";
@@ -153,8 +124,23 @@ std::vector<uint8_t> make_movie(const MovieSpec& s) {
         }
     }
     r.end(movi);
+    return movi;
+}
+
+std::vector<uint8_t> make_movie(const MovieSpec& s) {
+    Riff r;
+    const size_t riff = r.begin("RIFF");
+    r.id("AVI ");
+    const size_t hdrl = r.begin_list("hdrl");
+    write_movie_avih(r, s);
+    if (s.video) write_movie_video_strl(r, s);
+    if (s.audio) write_movie_audio_strl(r, s);
+    r.end(hdrl);
+
+    std::vector<IndexEntry> entries;
+    const size_t movi = write_movie_movi(r, s, entries);
     const size_t idx = r.begin("idx1");
-    for (const Entry& e : entries) {
+    for (const IndexEntry& e : entries) {
         r.id(e.id.c_str());
         r.u32(e.flags);
         r.u32(static_cast<uint32_t>(e.head - movi));

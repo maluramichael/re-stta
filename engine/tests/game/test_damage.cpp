@@ -14,6 +14,11 @@ using namespace restta::game::units;
 
 namespace {
 
+// Dritter Parameter von apply_hit und Art der Einheit bei low_health.
+constexpr bool kNoPartial = true;
+constexpr bool kUsesHealth = true;
+constexpr bool kUsesArmor = false;
+
 constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
 
 DamageSource weapon(float range = 10, float speed = 2, uint32_t extra = 0) {
@@ -173,7 +178,7 @@ TEST("game: Panzerung und Gesundheit wie float_pair_step_4a5660") {
     CHECK_EQ(v.armor, 3.0f);
     CHECK_EQ(v.health, 18.0f);
     v = {2, 10, 0, 0};
-    apply_hit(v, -4, 1, true);  // dritter Parameter des Originals ungleich 0: ohne Anteil
+    apply_hit(v, -4, 1, kNoPartial);  // dritter Parameter des Originals ungleich 0: ohne Anteil
     CHECK_EQ(v.health, 10.0f);
     // ORIGINAL: NaN-Panzerung gilt als !(P > 0), NaN-Gesundheit wird 0.
     v = {kNaN, 5, 0, 0};
@@ -186,12 +191,12 @@ TEST("game: Panzerung und Gesundheit wie float_pair_step_4a5660") {
 }
 
 TEST("game: wenig Leben ab 0.2 wie low_health_notify_42c760 (NaN zählt)") {
-    CHECK(!low_health(Vitals{2, 0, 10, 0}, false));  // 0.2 ist nicht wenig
-    CHECK(low_health(Vitals{1.9f, 0, 10, 0}, false));
-    CHECK(!low_health(Vitals{0, 5, 0, 10}, true));
-    CHECK(low_health(Vitals{0, 1, 10, 10}, true));
-    CHECK(low_health(Vitals{0, 0, 0, 0}, false));   // ORIGINAL: 0 / 0 = NaN meldet sofort
-    CHECK(!low_health(Vitals{1, 0, 0, 0}, false));  // 1 / 0 = unendlich
+    CHECK(!low_health(Vitals{2, 0, 10, 0}, kUsesArmor));  // 0.2 ist nicht wenig
+    CHECK(low_health(Vitals{1.9f, 0, 10, 0}, kUsesArmor));
+    CHECK(!low_health(Vitals{0, 5, 0, 10}, kUsesHealth));
+    CHECK(low_health(Vitals{0, 1, 10, 10}, kUsesHealth));
+    CHECK(low_health(Vitals{0, 0, 0, 0}, kUsesArmor));   // ORIGINAL: 0 / 0 = NaN meldet sofort
+    CHECK(!low_health(Vitals{1, 0, 0, 0}, kUsesArmor));  // 1 / 0 = unendlich
     CHECK(low_health_uses_health(96));
     CHECK(low_health_uses_health(123));
     CHECK(low_health_uses_health(213));

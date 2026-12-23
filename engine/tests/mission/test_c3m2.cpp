@@ -1,22 +1,13 @@
 // Tests des Missionsskripts C3M2 (mission/scripts/c3m2.h): Sieg nur mit Ereignissen, die Spieler und Systeme erzeugen
 // (Sequenzende, Tod der Bugs, Ruf, Einsteigen), Tempel und Nachschub; mit RESTTA_DATA Tabellen gegen die Exe,
 // Sequenzen und Knoten. Paket w9-skripte-c3.
-#include "test_chapter_host.h"
+#include "test_c3_names.h"
 
 #include "mission/script_registry.h"
 #include "mission/scripts/c3m2.h"
 #include "mission/scripts/scripts.h"
 #include "mission/teleporter.h"
 #include "world/terrain_file.h"
-
-using namespace restta;
-using namespace restta::mission;
-using namespace restta::mission::scripts;
-using game::EventKind;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::UnitId;
-using game::units::UnitKind;
 
 namespace {
 

@@ -1,19 +1,10 @@
 // Tests des Missionsskripts C3M5 (mission/scripts/c3m5.h): Sieg und Niederlagen nur mit Ereignissen, die Spieler und
 // Systeme erzeugen; mit RESTTA_DATA Tabellen gegen die Exe, Sequenzen und Knoten. Paket w9-skripte-c3.
-#include "test_chapter_host.h"
+#include "test_c3_names.h"
 
 #include "mission/bughole_file.h"
 #include "mission/scripts/c3m5.h"
 #include "mission/scripts/scripts.h"
-
-using namespace restta;
-using namespace restta::mission;
-using namespace restta::mission::scripts;
-using game::EventKind;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::UnitId;
-using game::units::UnitKind;
 
 namespace {
 

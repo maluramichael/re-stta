@@ -55,10 +55,10 @@ float expected_height(const HeightfieldDesc& d, float x, float y) {
     const uint32_t px = d.cells_x * 4 + 1;
     const uint32_t sx = static_cast<uint32_t>(x / d.step), sy = static_cast<uint32_t>(y / d.step);
     const float fx = x / d.step - static_cast<float>(sx), fy = y / d.step - static_cast<float>(sy);
-    auto P = [&](uint32_t gx, uint32_t gy) {
+    auto point = [&](uint32_t gx, uint32_t gy) {
         return vec3{static_cast<float>(gx) * d.step, static_cast<float>(gy) * d.step, d.heights[gy * px + gx]};
     };
-    const vec3 a = P(sx, sy), b = P(sx + 1, sy), c = P(sx + 1, sy + 1), dd = P(sx, sy + 1);
+    const vec3 a = point(sx, sy), b = point(sx + 1, sy), c = point(sx + 1, sy + 1), dd = point(sx, sy + 1);
     vec3 t0, t1, t2;
     if (((sx + sy) % 2) == 0) {
         if (fy >= fx) {
@@ -83,6 +83,32 @@ float expected_height(const HeightfieldDesc& d, float x, float y) {
     }
     const vec3 n = cross(t1 - t0, t2 - t0);
     return t0.z - (n.x * (x - t0.x) + n.y * (y - t0.y)) / n.z;
+}
+
+// Höhe am Gitterpunkt (gx, gy) gleich der Eingabe.
+void check_grid_point(const Heightfield& h, const HeightfieldDesc& d, uint32_t gx, uint32_t gy) {
+    const auto z = h.height_at(static_cast<float>(gx) * 5.0f, static_cast<float>(gy) * 5.0f);
+    REQUIRE(z.has_value());
+    CHECK_NEAR(*z, d.heights[gy * h.points_x() + gx], 1e-4);
+}
+
+// Mitte des Quadrats (sx, sy) im Schachbrett mit Schritt 4 liegt auf 0.
+void check_square_centre_flat(const Heightfield& h, uint32_t sx, uint32_t sy) {
+    const auto z = h.height_at(static_cast<float>(sx) * 4.0f + 2.0f, static_cast<float>(sy) * 4.0f + 2.0f);
+    REQUIRE(z.has_value());
+    CHECK_NEAR(*z, 0.0f, 1e-5);
+}
+
+// Oberflächen-UV aller 8 Ausrichtungen an einem Gitterpunkt (Spalte col, Zeile row).
+void check_surface_uv(int row, int col) {
+    const float n = static_cast<float>(col) * 0.25f, m = static_cast<float>(row) * 0.25f;
+    const vec2 want[8] = {{n, 1 - m},     {1 - m, 1 - n}, {n, m},     {1 - m, n},
+                          {1 - n, 1 - m}, {m, 1 - n},     {1 - n, m}, {m, n}};
+    for (uint32_t o = 0; o < 8; ++o) {
+        const vec2 got = surface_uv(o, row, col);
+        CHECK_NEAR(got.x, want[o].x, 1e-6);
+        CHECK_NEAR(got.y, want[o].y, 1e-6);
+    }
 }
 
 }  // namespace
@@ -138,13 +164,8 @@ TEST("world: Höhenfeld prüft Größen") {
 TEST("world: Höhe an Gitterpunkten gleich Eingabe") {
     const HeightfieldDesc d = make_desc(7, 5, 11);
     const Heightfield h = make_field(d);
-    for (uint32_t gy = 0; gy < h.points_y(); ++gy) {
-        for (uint32_t gx = 0; gx < h.points_x(); ++gx) {
-            const auto z = h.height_at(static_cast<float>(gx) * 5.0f, static_cast<float>(gy) * 5.0f);
-            REQUIRE(z.has_value());
-            CHECK_NEAR(*z, d.heights[gy * h.points_x() + gx], 1e-4);
-        }
-    }
+    for (uint32_t gy = 0; gy < h.points_y(); ++gy)
+        for (uint32_t gx = 0; gx < h.points_x(); ++gx) check_grid_point(h, d, gx, gy);
 }
 
 TEST("world: Höhe zwischen Punkten liegt auf der Dreiecksebene") {
@@ -175,13 +196,8 @@ TEST("world: Diagonale wechselt im Schachbrett") {
     for (uint32_t y = 0; y < 9; ++y)
         for (uint32_t x = 0; x < 9; ++x) d.heights[y * 9 + x] = ((x + y) & 1u) ? 10.0f : 0.0f;
     const Heightfield h = make_field(d);
-    for (uint32_t sy = 0; sy < 8; ++sy) {
-        for (uint32_t sx = 0; sx < 8; ++sx) {
-            const auto z = h.height_at(static_cast<float>(sx) * 4.0f + 2.0f, static_cast<float>(sy) * 4.0f + 2.0f);
-            REQUIRE(z.has_value());
-            CHECK_NEAR(*z, 0.0f, 1e-5);
-        }
-    }
+    for (uint32_t sy = 0; sy < 8; ++sy)
+        for (uint32_t sx = 0; sx < 8; ++sx) check_square_centre_flat(h, sx, sy);
     // Auf der Diagonale (fx = fy bzw. fy = 1 - fx) gewinnt wie im Original das Dreieck mit >= (Dreieck 1).
     const HeightfieldDesc e = make_desc(1, 1, 5, 4.0f);
     const Heightfield g = make_field(e);
@@ -328,18 +344,8 @@ TEST("world: Zellwerte und Höhenbereich") {
 TEST("world: Oberflächen-UV für alle 8 Ausrichtungen") {
     // Erwartung je Ausrichtung als Abbildung von (N, M) = (Spalte, Zeile) · 0.25 auf (u, v), aus der Regel in
     // welt-terrain.md 3.2 von Hand ausgeschrieben.
-    for (int row = 0; row <= 4; ++row) {
-        for (int col = 0; col <= 4; ++col) {
-            const float N = static_cast<float>(col) * 0.25f, M = static_cast<float>(row) * 0.25f;
-            const vec2 want[8] = {{N, 1 - M},     {1 - M, 1 - N}, {N, M},     {1 - M, N},
-                                  {1 - N, 1 - M}, {M, 1 - N},     {1 - N, M}, {M, N}};
-            for (uint32_t o = 0; o < 8; ++o) {
-                const vec2 got = surface_uv(o, row, col);
-                CHECK_NEAR(got.x, want[o].x, 1e-6);
-                CHECK_NEAR(got.y, want[o].y, 1e-6);
-            }
-        }
-    }
+    for (int row = 0; row <= 4; ++row)
+        for (int col = 0; col <= 4; ++col) check_surface_uv(row, col);
 }
 
 namespace {

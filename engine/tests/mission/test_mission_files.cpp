@@ -58,7 +58,7 @@ std::string to_lf(std::string s) {
 }
 
 // Kleine Platzierung im Aufbau der Installation (Zahlen erfunden).
-const char* const kSample =
+constexpr const char* kSample =
     "#+------------------+\r\n"
     "#+ Info Fields      +\r\n"
     "I 3 2 92\r\n"
@@ -377,7 +377,8 @@ TEST("mission: PLParser Zeilen über 0x100 Zeichen und Nullbyte (ORIGINAL)") {
     const UnitData w = unit_ok(std::string(256, 'X') + "\nRank=8\n", &d2);
     CHECK_EQ(*w.rank, 8);
     CHECK_EQ(d2.size(), 1u);
-    // Schnitt mitten in der Zeile: "XXX...Rank" hat kein '=', der Rest "=4" hat einen leeren Schlüssel.
+    // Schnitt mitten in der Zeile: "X...XRank" (252 Zeichen X und Rank) hat kein '=', der Rest "=4" hat einen leeren
+    // Schlüssel.
     Diagnostics d3;
     const UnitData x = unit_ok(std::string(252, 'X') + "Rank=4\n", &d3);
     CHECK(x.stopped);
@@ -396,9 +397,11 @@ TEST("mission: PLParser Zeilen über 0x100 Zeichen und Nullbyte (ORIGINAL)") {
 TEST("mission: Bugdaten group_dist wird als group gelesen (ORIGINAL)") {
     Diagnostics d;
     const BugData b = bug_ok(
-        "//*******************************\r\n"
+        "/"
+        "/*******************************\r\n"
         "//\tKommentar\r\n"
-        "//*******************************\r\n"
+        "/"
+        "/*******************************\r\n"
         "\r\n"
         "group = 1\r\n"
         "group_dist = 10",
@@ -606,6 +609,45 @@ bool is_mission_data_file(std::string_view name) {
     return true;
 }
 
+// Zeilen unabhängig vom Parser zählen: erstes Zeichen ohne Leerraum davor ist P bzw. F.
+void count_command_lines(const std::string& text, int& p_lines, int& f_lines) {
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos) nl = text.size();
+        const std::string_view ln = std::string_view(text).substr(pos, nl - pos);
+        const size_t first = ln.find_first_not_of(" \t\r");
+        if (first != std::string_view::npos && ln[first] == 'P') ++p_lines;
+        if (first != std::string_view::npos && ln[first] == 'F') ++f_lines;
+        pos = nl + 1;
+    }
+}
+
+// Zählt, was der PLParser in den Datendateien findet.
+struct DataFileTally {
+    int files_read = 0;
+    int commands = 0;
+    std::map<std::string, int> codes;
+    std::set<std::string> skipped_in;
+
+    void read(const files::FileSystem& fs, const std::string& path, const std::string& name) {
+        const auto text = fs.read_text(path);
+        REQUIRE(text.has_value());
+        add(name, *text);
+    }
+    void add(const std::string& name, const std::string& text) {
+        ++files_read;
+        Diagnostics d;
+        const UnitData u = unit_ok(text, &d);
+        CHECK(!u.stopped);
+        commands += static_cast<int>(u.commands.size());
+        for (const Diagnostic& x : d) {
+            ++codes[x.code];
+            if (x.code == "plparser.skipped") skipped_in.insert(name);
+        }
+    }
+};
+
 }  // namespace
 
 TEST("mission: alle Platzierungen der Installation (977 P, 112 F)") {
@@ -625,17 +667,7 @@ TEST("mission: alle Platzierungen der Installation (977 P, 112 F)") {
         CHECK_EQ(text.has_value(), expected);
         if (!text) continue;
         ++files_read;
-        // Zeilen unabhängig vom Parser zählen: erstes Zeichen ohne Leerraum davor.
-        size_t pos = 0;
-        while (pos < text->size()) {
-            size_t nl = text->find('\n', pos);
-            if (nl == std::string::npos) nl = text->size();
-            const std::string_view ln = std::string_view(*text).substr(pos, nl - pos);
-            const size_t first = ln.find_first_not_of(" \t\r");
-            if (first != std::string_view::npos && ln[first] == 'P') ++p_lines;
-            if (first != std::string_view::npos && ln[first] == 'F') ++f_lines;
-            pos = nl + 1;
-        }
+        count_command_lines(*text, p_lines, f_lines);
         Diagnostics d;
         const Placement p = placement_ok(*text, &d);
         units += static_cast<int>(p.units.size());
@@ -710,31 +742,18 @@ TEST("mission: alle 69 Datendateien der Installation mit dem PLParser") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    int files_read = 0;
-    int commands = 0;
-    std::map<std::string, int> codes;
-    std::set<std::string> skipped_in;
+    DataFileTally t;
     for (const std::string& m : fs.list("missions")) {
         for (const std::string& name : fs.list("missions/" + m)) {
             if (!is_mission_data_file(name)) continue;
-            const auto text = fs.read_text("missions/" + m + "/" + name);
-            REQUIRE(text.has_value());
-            ++files_read;
-            Diagnostics d;
-            const UnitData u = unit_ok(*text, &d);
-            CHECK(!u.stopped);
-            commands += static_cast<int>(u.commands.size());
-            for (const Diagnostic& x : d) {
-                ++codes[x.code];
-                if (x.code == "plparser.skipped") skipped_in.insert(name);
-            }
+            t.read(fs, "missions/" + m + "/" + name, name);
         }
     }
-    CHECK_EQ(files_read, 69);
-    CHECK_EQ(commands, 296);
+    CHECK_EQ(t.files_read, 69);
+    CHECK_EQ(t.commands, 296);
     // Nur Zeilen der Bugdateien ("group = 1", "brain_bughole_group = 12") werden übergangen, kein Invalid command.
-    CHECK_EQ(codes["plparser.skipped"], 40);
-    CHECK_EQ(static_cast<int>(codes.size()), 1);
-    for (const std::string& n : skipped_in)
+    CHECK_EQ(t.codes["plparser.skipped"], 40);
+    CHECK_EQ(static_cast<int>(t.codes.size()), 1);
+    for (const std::string& n : t.skipped_in)
         CHECK(files::iequals(n.substr(0, 5), "rhino") || files::iequals(n.substr(0, 5), "brain"));
 }

@@ -51,7 +51,7 @@ public:
     int rate() const override { return rate_; }
     int channels() const override { return channels_; }
     int read(int16_t* out, int max_frames) override {
-        ++reads;
+        ++reads_;
         int n = max_frames;  // weniger als verlangt heißt Ende, also nur am Schluss kürzen
         if (n > total_ - pos_) n = total_ - pos_;
         for (int i = 0; i < n; ++i)
@@ -60,10 +60,11 @@ public:
         pos_ += n;
         return n;
     }
-    int reads = 0;
+    int reads() const { return reads_; }
 
 private:
     int rate_, channels_, total_, pos_ = 0;
+    int reads_ = 0;
 };
 
 }  // namespace
@@ -309,7 +310,7 @@ TEST("audio: Mischer spielt Ströme") {
     }
     for (int i = 0; i < 5000; ++i) CHECK_EQ(out[static_cast<size_t>(i)], static_cast<int16_t>(i % 30000));
     for (size_t i = 5000; i < out.size(); ++i) CHECK_EQ(out[i], int16_t{0});
-    CHECK(st->reads > 1);
+    CHECK(st->reads() > 1);
     const auto ended = m.take_ended();
     REQUIRE(ended.size() == 1u);
     CHECK_EQ(ended[0], id);

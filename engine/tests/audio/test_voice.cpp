@@ -2,6 +2,7 @@
 // Regel des Originals bei einem zweiten Dialog (0x530700, 0x1713), mit RESTTA_DATA die Sprachdateien von C1M1A.
 #include "exe_image.h"
 #include "test.h"
+#include "wav_builder.h"
 
 #include "audio/sound_def.h"
 #include "audio/sound_system.h"
@@ -20,37 +21,9 @@ using namespace restta;
 
 namespace {
 
-void put16(std::vector<uint8_t>& b, uint32_t v) {
-    b.push_back(static_cast<uint8_t>(v));
-    b.push_back(static_cast<uint8_t>(v >> 8));
-}
-void put32(std::vector<uint8_t>& b, uint32_t v) {
-    put16(b, v & 0xffff);
-    put16(b, v >> 16);
-}
-void put_tag(std::vector<uint8_t>& b, const char* t) {
-    b.insert(b.end(), t, t + 4);
-}
-
 // PCM 16 Bit mono mit konstantem Wert.
 std::vector<uint8_t> pcm_wav(int frames, int rate, int16_t value = 1000) {
-    const uint32_t data = static_cast<uint32_t>(frames * 2);
-    std::vector<uint8_t> b;
-    put_tag(b, "RIFF");
-    put32(b, 36 + data);
-    put_tag(b, "WAVE");
-    put_tag(b, "fmt ");
-    put32(b, 16);
-    put16(b, 1);
-    put16(b, 1);
-    put32(b, static_cast<uint32_t>(rate));
-    put32(b, static_cast<uint32_t>(rate * 2));
-    put16(b, 2);
-    put16(b, 16);
-    put_tag(b, "data");
-    put32(b, data);
-    for (int i = 0; i < frames; ++i) put16(b, static_cast<uint16_t>(value));
-    return b;
+    return test::wav::pcm_wav({frames, rate, 1, value});
 }
 
 // Attrappe: Längen je Effekt, kein Gerät (start liefert immer kNoChannel), zählt Absenken und Stoppen.
@@ -89,7 +62,7 @@ int ticks_until_finished(audio::Voice& v, int limit = 100000) {
     return -1;
 }
 
-const audio::SpeechLine kEnd{audio::kSpeechEndHead, -1, 0};
+constexpr audio::SpeechLine kEnd{audio::kSpeechEndHead, -1, 0};
 
 }  // namespace
 

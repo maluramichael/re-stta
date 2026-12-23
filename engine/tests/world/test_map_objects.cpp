@@ -2,6 +2,7 @@
 // über render::RecordingSceneSink. Belege im Kopf von world/map_objects.h.
 #include "test.h"
 
+#include "model_parts.h"
 #include "render/projection.h"
 #include "render/scene_sink.h"
 #include "render/scene_state.h"
@@ -11,7 +12,6 @@
 
 #include <array>
 #include <cmath>
-#include <deque>
 #include <string>
 #include <vector>
 
@@ -23,70 +23,15 @@ namespace {
 constexpr int kW = 640;
 constexpr int kH = 480;
 
-// Kugel um Punkte: Mitte der Hülle, Radius bis zum weitesten Punkt.
-Sphere sphere_around(const std::vector<vec3>& pts) {
-    vec3 lo = pts[0], hi = pts[0];
-    for (const vec3& p : pts) {
-        lo = {std::fmin(lo.x, p.x), std::fmin(lo.y, p.y), std::fmin(lo.z, p.z)};
-        hi = {std::fmax(hi.x, p.x), std::fmax(hi.y, p.y), std::fmax(hi.z, p.z)};
-    }
-    Sphere s;
-    s.center = (lo + hi) * 0.5f;
-    for (const vec3& p : pts) s.radius = std::fmax(s.radius, distance(p, s.center));
-    return s;
-}
+using test_parts::Tri;
 
-struct Tri {
-    std::array<uint32_t, 3> idx;
-    uint32_t flags = 1;
-    int32_t material = 0;
-};
+vec2 part_uv(size_t i) {
+    return {0.1f * static_cast<float>(i), 0.05f * static_cast<float>(i)};
+}
 
 // Teil mit Normalen (gegen den Uhrzeigersinn) und gültigem Knotenbaum (Blätter zuerst, Wurzel zuletzt).
 ModelPart make_part(const std::vector<vec3>& pos, const std::vector<Tri>& tris, uint32_t index = 0) {
-    ModelPart p;
-    p.index = index;
-    p.loaded = true;
-    for (size_t i = 0; i < pos.size(); ++i) {
-        ModelVertex v;
-        v.pos = pos[i];
-        v.uv = {0.1f * static_cast<float>(i), 0.05f * static_cast<float>(i)};
-        p.vertices.push_back(v);
-        p.normals.push_back({0, 0, 1});
-    }
-    std::deque<int32_t> open;
-    for (size_t f = 0; f < tris.size(); ++f) {
-        ModelFace face;
-        face.index = tris[f].idx;
-        face.flags = tris[f].flags;
-        face.material = tris[f].material;
-        const vec3 a = pos[face.index[0]], b = pos[face.index[1]], c = pos[face.index[2]];
-        face.normal = normalize(cross(b - a, c - a));
-        p.faces.push_back(face);
-        ModelNode n;
-        n.self = static_cast<int32_t>(f);
-        n.face = static_cast<int32_t>(f);
-        n.sphere = sphere_around({a, b, c});
-        p.nodes.push_back(n);
-        open.push_back(n.self);
-    }
-    while (open.size() > 1) {
-        const int32_t a = open.front();
-        open.pop_front();
-        const int32_t b = open.front();
-        open.pop_front();
-        ModelNode n;
-        n.self = static_cast<int32_t>(p.nodes.size());
-        n.child[0] = a;
-        n.child[1] = b;
-        n.sphere = merge_spheres(p.nodes[static_cast<size_t>(a)].sphere, p.nodes[static_cast<size_t>(b)].sphere);
-        p.nodes[static_cast<size_t>(a)].parent = n.self;
-        p.nodes[static_cast<size_t>(b)].parent = n.self;
-        p.nodes.push_back(n);
-        open.push_back(n.self);
-    }
-    p.bounds = sphere_around(pos);
-    return p;
+    return test_parts::make_part(pos, tris, {index, part_uv, test_parts::ParentLinks::Set});
 }
 
 Instance make_instance(uint32_t model, vec3 at, float yaw = 0.0f, float scale = 1.0f) {
@@ -113,6 +58,45 @@ std::vector<vec3> plate(float h) {
 }
 std::vector<Tri> plate_tris(int32_t material) {
     return {{{0, 1, 2}, 1, material}, {{0, 2, 3}, 1, material}};
+}
+
+// Ecken eines gezeichneten Dreiecks: die Farbe (Basis 0xff102030 + Eckpunkt) nennt den Eckpunkt, Lage im Sichtraum
+// und UV wie im Modell. Liefert die Eckpunkte.
+std::array<uint32_t, 3> check_corners(const render::RecordingSceneSink::Polygon& p, const Model& model,
+                                      const std::vector<vec3>& pos, const mat4& mv) {
+    std::array<uint32_t, 3> idx{};
+    for (size_t i = 0; i < 3; ++i) {
+        idx[i] = p.vertices[i].colour - 0xff102030u;
+        REQUIRE(idx[i] < pos.size());
+        const vec3 want = transform_point(mv, pos[idx[i]]);
+        CHECK_NEAR(p.vertices[i].pos.x, want.x, 1e-3);
+        CHECK_NEAR(p.vertices[i].pos.y, want.y, 1e-3);
+        CHECK_NEAR(p.vertices[i].pos.z, want.z, 1e-3);
+        CHECK_EQ(p.vertices[i].u, model.parts[0].vertices[idx[i]].uv.x);
+        CHECK_EQ(p.vertices[i].v, model.parts[0].vertices[idx[i]].uv.y);
+    }
+    return idx;
+}
+
+// Detailstufe aus der Tiefe dist: unter 30 m Teil 0 (zwei Flächen), sonst Teil 1 mit eigenen Farben.
+void check_lod_part(const Model& model, const Instance& inst, const std::vector<render::TextureId>& tex, float dist) {
+    const CameraView view = look_at_view({0, -dist, 0.0f}, {0, 0, 0}, kW, kH);
+    render::RecordingSceneSink sink;
+    // Von der Seite gesehen ist die Platte (Normale +z) Rückseite; Bit 31 für den Test setzen.
+    Model m2 = model;
+    for (ModelPart& p : m2.parts)
+        for (ModelFace& f : p.faces) f.flags |= kFaceTwoSided;
+    const InstanceDraw d = draw_instance(sink, view, m2, inst, 0x6a, view.frustum.full_mask(), tex);
+    if (dist < 30.0f) {
+        CHECK_EQ(d.level, 0u);
+        CHECK_EQ(sink.polygons.size(), size_t{2});
+        if (!sink.polygons.empty()) CHECK_EQ(sink.polygons[0].texture, 1u);
+        return;
+    }
+    CHECK_EQ(d.level, 1u);
+    REQUIRE(sink.polygons.size() == 1);
+    CHECK_EQ(sink.polygons[0].texture, 2u);
+    CHECK_EQ(sink.polygons[0].vertices[0].colour, 0xffaa0000u);
 }
 
 }  // namespace
@@ -291,18 +275,7 @@ TEST("world: map_objects Instanz zeichnen: Sichtraum, Farben, Rückseiten, beids
     for (const auto& p : sink.polygons) {
         CHECK(p.kind == render::PolyKind::World);
         REQUIRE(p.vertices.size() == 3);
-        // Welche Fläche: über die Farbe (Basis + Eckpunkt).
-        std::array<uint32_t, 3> idx{};
-        for (size_t i = 0; i < 3; ++i) {
-            idx[i] = p.vertices[i].colour - 0xff102030u;
-            REQUIRE(idx[i] < pos.size());
-            const vec3 want = transform_point(mv, pos[idx[i]]);
-            CHECK_NEAR(p.vertices[i].pos.x, want.x, 1e-3);
-            CHECK_NEAR(p.vertices[i].pos.y, want.y, 1e-3);
-            CHECK_NEAR(p.vertices[i].pos.z, want.z, 1e-3);
-            CHECK_EQ(p.vertices[i].u, model.parts[0].vertices[idx[i]].uv.x);
-            CHECK_EQ(p.vertices[i].v, model.parts[0].vertices[idx[i]].uv.y);
-        }
+        const std::array<uint32_t, 3> idx = check_corners(p, model, pos, mv);
         seen.push_back(idx);
         const bool lower = idx[0] >= 4;
         CHECK_EQ(p.texture, lower ? 8u : 7u);
@@ -332,25 +305,7 @@ TEST("world: map_objects Instanz zeichnen: Detailstufe wählt Teil und Farben") 
     inst.colours[1] = {0xffaa0000u, 0xffaa0001u, 0xffaa0002u, 0xffaa0003u};
     const std::vector<render::TextureId> tex = {1, 2};
     // Tiefe 20 m (400 < 800): Teil 0; Tiefe 40 m (1600): Teil 1.
-    for (const float dist : {20.0f, 40.0f}) {
-        const CameraView view = look_at_view({0, -dist, 0.0f}, {0, 0, 0}, kW, kH);
-        render::RecordingSceneSink sink;
-        // Von der Seite gesehen ist die Platte (Normale +z) Rückseite; Bit 31 für den Test setzen.
-        Model m2 = model;
-        for (ModelPart& p : m2.parts)
-            for (ModelFace& f : p.faces) f.flags |= kFaceTwoSided;
-        const InstanceDraw d = draw_instance(sink, view, m2, inst, 0x6a, view.frustum.full_mask(), tex);
-        if (dist < 30.0f) {
-            CHECK_EQ(d.level, 0u);
-            CHECK_EQ(sink.polygons.size(), size_t{2});
-            if (!sink.polygons.empty()) CHECK_EQ(sink.polygons[0].texture, 1u);
-        } else {
-            CHECK_EQ(d.level, 1u);
-            REQUIRE(sink.polygons.size() == 1);
-            CHECK_EQ(sink.polygons[0].texture, 2u);
-            CHECK_EQ(sink.polygons[0].vertices[0].colour, 0xffaa0000u);
-        }
-    }
+    for (const float dist : {20.0f, 40.0f}) check_lod_part(model, inst, tex, dist);
     // Nah (unter 10 m) und Klasse mit Bit 0x20: im Original NearBlend, hier gezählt und als World gezeichnet.
     const CameraView near_view = look_at_view({0, -6, 3}, {0, 0, 0}, kW, kH);
     render::RecordingSceneSink sn;

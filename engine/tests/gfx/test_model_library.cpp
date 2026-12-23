@@ -1,5 +1,6 @@
 // Tests für gfx::ModelLibrary: erfundene Modelle im Temp-Ordner (aus Bytes gebaut), Attrappen für Textursuche und
 // Low-Res-Schalter; mit RESTTA_DATA alle Modelle der Installation. Paket w5-modellbib.
+#include "../assets/pdo_writer.h"
 #include "test.h"
 
 #include "assets/anim_keys.h"
@@ -21,28 +22,9 @@ using namespace restta::gfx;
 
 namespace {
 
-struct Writer {
-    std::vector<uint8_t> b;
-    size_t here() const { return b.size(); }
-    void u32(uint32_t v) {
-        const size_t o = b.size();
-        b.resize(o + 4);
-        store_le32(b.data() + o, v);
-    }
-    void f32(float v) { u32(std::bit_cast<uint32_t>(v)); }
-    void name(const char* s, size_t n) {
-        const size_t o = b.size();
-        b.resize(o + n, 0);
-        std::memcpy(b.data() + o, s, std::strlen(s));
-    }
-    void set(size_t at, uint32_t v) { store_le32(b.data() + at, v); }
-};
+using test::pdo::Writer;
 
-// Modell "name": Wurzel und ein Knoten mit einem Dreieck je Eintrag in materials (Ecken (0,0,0), (1,0,0), (0,1,0)),
-// eine Animation mit den gepackten Schlüsseln keys an Knoten 1.
-std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& materials,
-                               const std::vector<uint32_t>& keys = {}) {
-    Writer w;
+void write_pdo_header(Writer& w, const char* name) {
     w.u32(0);
     w.name(name, assets::kPdoNameBytes);
     w.u32(1);
@@ -54,6 +36,10 @@ std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& ma
     w.u32(0);
     w.f32(1.5f);
     for (int i = 0; i < 3; ++i) w.f32(0.5f);
+}
+
+// Animation "idle" mit den Schlüsseln keys an Knoten 1.
+void write_pdo_animation(Writer& w, const std::vector<uint32_t>& keys) {
     w.name("idle", assets::kPdoAnimationNameBytes);
     w.u32(30);
     w.u32(4800);
@@ -67,53 +53,62 @@ std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& ma
     w.u32(0);
     if (!keys.empty()) w.set(keys_at, static_cast<uint32_t>(w.here()));
     for (const uint32_t k : keys) w.u32(k);
+}
+
+// Abschnitt mit Wurzel und Knoten "Body"; Rückgabe: Lage des Knotensatzes 1.
+size_t write_pdo_level(Writer& w, size_t triangles) {
     w.u32(2);
     w.u32(1);
     w.u32(0);
     const size_t level_at = w.here();
     w.u32(0);
     w.set(level_at, static_cast<uint32_t>(w.here()));
-    size_t rec[2];
+    size_t body = 0;
     for (int j = 0; j < 2; ++j) {
-        rec[j] = w.here();
+        body = w.here();
         w.u32(j == 0 ? 1 : 0);
         w.u32(static_cast<uint32_t>(j));
         w.u32(0);
         w.name(j == 0 ? "Scene Root" : "Body", assets::kPdoNodeNameBytes);
-        w.u32(0);
-        w.u32(0);
-        w.u32(0);
-        w.u32(0);
-        w.u32(0);
+        for (int k = 0; k < 5; ++k) w.u32(0);
         w.u32(j == 0 ? 0 : 3);
-        w.u32(j == 0 ? 0 : static_cast<uint32_t>(materials.size()));
+        w.u32(j == 0 ? 0 : static_cast<uint32_t>(triangles));
         for (int k = 0; k < 16; ++k) w.u32(0);  // +0x3c..+0x78
     }
-    w.set(rec[1] + 0x64, static_cast<uint32_t>(w.here()));
-    const float verts[3][2] = {{0, 0}, {1, 0}, {0, 1}};
-    for (const auto& v : verts) {
-        w.f32(v[0]);
-        w.f32(v[1]);
-        w.f32(0.0f);
-        w.f32(0.0f);
-        w.f32(0.0f);
-        w.f32(1.0f);
+    return body;
+}
+
+// Ecken (0,0,0), (1,0,0), (0,1,0) und ein Dreieck je Material am Knotensatz body.
+void write_pdo_geometry(Writer& w, size_t body, const std::vector<uint32_t>& materials) {
+    w.set(body + 0x64, static_cast<uint32_t>(w.here()));
+    const float corners[3][2] = {{0, 0}, {1, 0}, {0, 1}};
+    for (const auto& c : corners) {
+        w.f32s({c[0], c[1], 0.0f});  // Lage
+        w.f32s({0.0f, 0.0f, 1.0f});  // Normale
         w.u32(0x00ffffff);
-        w.f32(v[0]);
-        w.f32(v[1]);
+        w.f32s({c[0], c[1]});  // UV
     }
-    if (!materials.empty()) w.set(rec[1] + 0x68, static_cast<uint32_t>(w.here()));
+    if (!materials.empty()) w.set(body + 0x68, static_cast<uint32_t>(w.here()));
     for (const uint32_t m : materials) {
         w.u32(m);
-        w.f32(0.0f);
-        w.f32(0.0f);
-        w.f32(1.0f);
+        w.f32s({0.0f, 0.0f, 1.0f});
         w.u32(0);
         w.u32(0);
         w.u32(1);
         w.u32(2);
         w.u32(0);
     }
+}
+
+// Modell "name": Wurzel und ein Knoten mit einem Dreieck je Eintrag in materials (Ecken (0,0,0), (1,0,0), (0,1,0)),
+// eine Animation mit den gepackten Schlüsseln keys an Knoten 1.
+std::vector<uint8_t> build_pdo(const char* name, const std::vector<uint32_t>& materials,
+                               const std::vector<uint32_t>& keys = {}) {
+    Writer w;
+    write_pdo_header(w, name);
+    write_pdo_animation(w, keys);
+    const size_t body = write_pdo_level(w, materials.size());
+    write_pdo_geometry(w, body, materials);
     w.set(0, static_cast<uint32_t>(w.here()));
     return w.b;
 }
@@ -325,6 +320,60 @@ TEST("gfx: Modell gemeinsame Daten einmal laden") {
     CHECK(!none.load("export/pows/probe.pow").ok());
 }
 
+namespace {
+
+// Zählungen über alle Modelle der Installation.
+struct ModelCounts {
+    int loaded = 0, failed = 0;
+    size_t used_materials = 0, expected_calls = 0, max_pos = 0, max_rot = 0;
+    std::vector<bool> material_used;
+};
+
+// Jeder Materialindex eines Dreiecks hat eine Textur aus der Suche; zählt die erwarteten Anfragen der Attrappe.
+void count_model_materials(const LoadedModel& m, const std::string& name, size_t material_count, ModelCounts& n) {
+    std::vector<bool> in_model(material_count);  // alle false
+    for (const assets::PdoLevel& level : m.model.levels) {
+        for (const assets::PdoNode& node : level.nodes) {
+            for (const assets::PdoTriangle& t : node.triangles) {
+                if (m.texture(t.material) == render::kNoTexture)
+                    test::fail(__FILE__, __LINE__, name + ": Material ohne Textur " + std::to_string(t.material));
+                if (!in_model[t.material]) ++n.expected_calls;
+                in_model[t.material] = true;
+                if (!n.material_used[t.material]) ++n.used_materials;
+                n.material_used[t.material] = true;
+            }
+        }
+    }
+}
+
+// Alle Schlüsselindizes in den Pools.
+void count_model_keys(const LoadedModel& m, ModelCounts& n) {
+    for (const assets::PdoAnimation& a : m.model.animations) {
+        for (const assets::PdoTrack& tr : a.tracks) {
+            for (const uint32_t k : tr.keys) {
+                n.max_pos = std::max<size_t>(n.max_pos, assets::pos_index(k));
+                n.max_rot = std::max<size_t>(n.max_rot, assets::rot_index(k));
+            }
+        }
+    }
+}
+
+void load_installed_model(ModelLibrary& lib, const std::string& name, Diagnostics& diag, ModelCounts& n) {
+    auto id = lib.load("Export/Pows/" + name.substr(0, name.size() - 4) + ".pow", 1.0f, &diag);
+    if (!id) {
+        ++n.failed;
+        test::fail(__FILE__, __LINE__, name + ": " + id.error());
+        return;
+    }
+    ++n.loaded;
+    const LoadedModel* m = lib.get(*id);
+    REQUIRE(m != nullptr);
+    count_model_materials(*m, name, lib.materials().paths.size(), n);
+    count_model_keys(*m, n);
+}
+
+}  // namespace
+
 TEST("gfx: alle Modelle der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
@@ -338,54 +387,21 @@ TEST("gfx: alle Modelle der Installation") {
     CHECK_EQ(lib.key_pools().rot.size(), 44768u);
     CHECK_EQ(lib.materials().paths.size(), 407u);
 
-    int loaded = 0, failed = 0;
-    size_t used_materials = 0, expected_calls = 0, max_pos = 0, max_rot = 0;
-    std::vector<bool> material_used(lib.materials().paths.size(), false);
+    ModelCounts n;
+    n.material_used.assign(lib.materials().paths.size(), false);
     for (const std::string& name : fs.list("export/pows")) {
         if (name.size() < 4 || !files::iequals(std::string_view(name).substr(name.size() - 4), ".pdo")) continue;
-        auto id = lib.load("Export/Pows/" + name.substr(0, name.size() - 4) + ".pow", 1.0f, &diag);
-        if (!id) {
-            ++failed;
-            test::fail(__FILE__, __LINE__, name + ": " + id.error());
-            continue;
-        }
-        ++loaded;
-        const LoadedModel* m = lib.get(*id);
-        REQUIRE(m != nullptr);
-        // Jeder Materialindex eines Dreiecks hat eine Textur aus der Suche.
-        std::vector<bool> in_model(lib.materials().paths.size(), false);
-        for (const assets::PdoLevel& level : m->model.levels) {
-            for (const assets::PdoNode& node : level.nodes) {
-                for (const assets::PdoTriangle& t : node.triangles) {
-                    if (m->texture(t.material) == render::kNoTexture) {
-                        test::fail(__FILE__, __LINE__, name + ": Material ohne Textur " + std::to_string(t.material));
-                    }
-                    if (!in_model[t.material]) ++expected_calls;
-                    in_model[t.material] = true;
-                    if (!material_used[t.material]) ++used_materials;
-                    material_used[t.material] = true;
-                }
-            }
-        }
-        // Alle Schlüsselindizes in den Pools.
-        for (const assets::PdoAnimation& a : m->model.animations) {
-            for (const assets::PdoTrack& tr : a.tracks) {
-                for (const uint32_t k : tr.keys) {
-                    max_pos = std::max<size_t>(max_pos, assets::pos_index(k));
-                    max_rot = std::max<size_t>(max_rot, assets::rot_index(k));
-                }
-            }
-        }
+        load_installed_model(lib, name, diag, n);
     }
-    CHECK_EQ(loaded, 322);
-    CHECK_EQ(failed, 0);
+    CHECK_EQ(n.loaded, 322);
+    CHECK_EQ(n.failed, 0);
     CHECK_EQ(lib.size(), 322u);
-    CHECK(max_pos < lib.key_pools().pos.size());
-    CHECK(max_rot < lib.key_pools().rot.size());
+    CHECK(n.max_pos < lib.key_pools().pos.size());
+    CHECK(n.max_rot < lib.key_pools().rot.size());
     // Diagnosen: keine (Name im Kopf gleich Dateiname, jede Textur gefunden).
     for (const Diagnostic& d : diag) test::fail(__FILE__, __LINE__, d.code + ": " + d.text);
     // Die Suche lief genau einmal je benutztem Material und Modell (Zählung der Attrappe).
-    CHECK_EQ(tex.calls.size(), expected_calls);
-    CHECK(used_materials > 0 && used_materials <= lib.materials().paths.size());
+    CHECK_EQ(tex.calls.size(), n.expected_calls);
+    CHECK(n.used_materials > 0 && n.used_materials <= lib.materials().paths.size());
     CHECK_EQ(lib.release_all(), 322u);
 }

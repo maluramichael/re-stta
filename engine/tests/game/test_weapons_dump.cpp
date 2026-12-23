@@ -9,6 +9,7 @@
 #include "game/units/type_catalog.h"
 #include "game/units/weapon_mods.h"
 #include "game/weapons.h"
+#include "weapon_test_support.h"
 
 #include <cmath>
 
@@ -23,33 +24,26 @@ constexpr TypeId kRifle = 190;
 constexpr TypeId kBullets = 7;
 constexpr TypeId kDump = 29;  // ST_UNIT_TYPE_PE_AMMO_DUMP, Klasse 0xbe
 
-AttrRecord& row(AttrTable& t, TypeId id) {
-    t.present[static_cast<size_t>(id)] = true;
-    AttrRecord& r = t.rows[static_cast<size_t>(id)];
-    r.id = id;
-    return r;
-}
-
 // Werte wie st_db_attr.txt: Depot ContextSensitiveValue 10000, SIZE 5; Munition 7: 150 je Magazin, Preis 50.
 AttrTable make_attr() {
     AttrTable t;
-    AttrRecord& mi = row(t, kSoldier);
+    AttrRecord& mi = attr_row(t, kSoldier);
     mi.stats.acc = 20;
     mi.stats.size = 1.1f;
     mi.stats.hp = 50;
     mi.flags = kFlagTerran;
-    AttrRecord& sr = row(t, kRifle);
+    AttrRecord& sr = attr_row(t, kRifle);
     sr.flags = kFlagPlayerItem | kFlagWeapon;
     sr.stats.range = 30;
     sr.stats.spd = 10;
     sr.stats.ammo = -1;
     sr.num_clips = 5;
     sr.links = {kBullets};
-    AttrRecord& b = row(t, kBullets);
+    AttrRecord& b = attr_row(t, kBullets);
     b.flags = kFlagAmmo;
     b.stats.ammo = 150;
     b.context_value = 50;
-    AttrRecord& d = row(t, kDump);
+    AttrRecord& d = attr_row(t, kDump);
     d.context_value = 10000;
     d.stats.size = 5;
     d.stats.hp = 200;

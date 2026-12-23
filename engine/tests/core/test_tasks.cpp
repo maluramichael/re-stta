@@ -44,16 +44,23 @@ struct World {
 class Probe : public Task {
 public:
     explicit Probe(World& w) : w_(w) { ++w_.constructed; }
+    Probe(const Probe&) = delete;
+    Probe& operator=(const Probe&) = delete;
+    Probe(Probe&&) = delete;
+    Probe& operator=(Probe&&) = delete;
     ~Probe() override { ++w_.destructed; }
     int64_t on_message(TaskKernel& k, Msg msg, const MsgArgs& args) override {
         w_.log.push_back({task_class(), msg, args.a, args.b, args.task});
         if (w_.hook) return w_.hook(k, *this, msg, args);
         return 0;
     }
-    int touched = 0;
+    // Schreibt in das Objekt, damit ein Zugriff nach dem Löschen auffällt (ASan).
+    void touch() { touched_ = 1; }
+    int touched() const { return touched_; }
 
 private:
     World& w_;
+    int touched_ = 0;
 };
 
 void register_probes(TaskKernel& k, World& w, std::initializer_list<TaskClass> classes) {
@@ -62,6 +69,80 @@ void register_probes(TaskKernel& k, World& w, std::initializer_list<TaskClass> c
 
 bool same(const Event& e, TaskClass who, Msg msg) {
     return e.who == who && e.msg == msg;
+}
+
+constexpr bool kBlock = true;
+constexpr bool kUnblock = false;
+
+// Stresstest: Rückruf, der ChildEnded und Destroy zählt und Tasks der Klasse 4 sich beim Anlegen beenden lässt.
+std::function<int64_t(TaskKernel&, Probe&, Msg, const MsgArgs&)> stress_hook(size_t& child_ended, size_t& destroys) {
+    return [&child_ended, &destroys](TaskKernel& kk, Probe& self, Msg m, const MsgArgs& a) -> int64_t {
+        if (m == Msg::ChildEnded) {
+            ++child_ended;
+            if (kk.get(a.task) != nullptr) test::fail(__FILE__, __LINE__, "ChildEnded mit lebendem Kind");
+            if (a.a < 1 || a.a > 4) test::fail(__FILE__, __LINE__, "ChildEnded mit falscher Klasse");
+        }
+        if (m == Msg::Destroy) ++destroys;
+        // Ab und zu beendet sich ein Task selbst beim Anlegen oder schickt sich etwas.
+        if (m == Msg::Create && self.task_class() == 4) kk.finish(self.id(), 0);
+        return 0;
+    };
+}
+
+void stress_spawn(TaskKernel& k, restta::MsvcRand& rng, std::vector<TaskId>& known, std::vector<TaskId>& seen) {
+    TaskId parent{};
+    if (!known.empty() && rng.next() % 4 != 0) parent = known[static_cast<size_t>(rng.next()) % known.size()];
+    const TaskClass cls = static_cast<TaskClass>(1 + rng.next() % 4);
+    const TaskId id = k.spawn(cls, parent);
+    if (parent && !k.get(parent)) {
+        CHECK(!id);
+    } else if (id) {
+        known.push_back(id);
+        seen.push_back(id);
+    }
+}
+
+// Ein zufälliger Schritt: spawn, finish, destroy_now oder Sperre.
+void stress_step(TaskKernel& k, restta::MsvcRand& rng, std::vector<TaskId>& known, std::vector<TaskId>& seen) {
+    const int op = rng.next() % 10;
+    if (op < 5 || known.empty()) {
+        stress_spawn(k, rng, known, seen);
+    } else if (op < 8) {
+        k.finish(known[static_cast<size_t>(rng.next()) % known.size()], rng.next() % 5);
+    } else if (op < 9) {
+        k.destroy_now(known[static_cast<size_t>(rng.next()) % known.size()], 1);
+    } else {
+        k.set_blocked(known[static_cast<size_t>(rng.next()) % known.size()], rng.next() % 2 == 0);
+    }
+}
+
+// Veraltete Ids aussortieren.
+void drop_stale(const TaskKernel& k, std::vector<TaskId>& known) {
+    for (size_t j = 0; j < known.size();) {
+        if (!k.get(known[j])) {
+            known[j] = known.back();
+            known.pop_back();
+        } else {
+            ++j;
+        }
+    }
+}
+
+// Alles beenden: Tasks ohne Elter (oder mit beendetem Elter) über die Warteschlange.
+void finish_free_tasks(TaskKernel& k, const std::vector<TaskId>& known) {
+    for (const TaskId id : known) {
+        const Task* t = k.get(id);
+        if (t && !k.get(t->parent())) k.finish(id, 0);
+    }
+}
+
+void check_all_stale(const TaskKernel& k, const std::vector<TaskId>& seen) {
+    for (const TaskId id : seen) {
+        if (k.get(id) != nullptr) {
+            test::fail(__FILE__, __LINE__, "veraltete Id liefert Task");
+            break;
+        }
+    }
 }
 
 }  // namespace
@@ -167,7 +248,7 @@ TEST("core: TaskKernel gesperrter Task nimmt nur Destroy und Arten ab 0x13") {
     w.hook = [](TaskKernel&, Probe&, Msg m, const MsgArgs&) -> int64_t { return m == Msg::FadeGet ? 42 : 1; };
     const TaskId root = k.spawn(1, {});
     const TaskId t = k.spawn(2, root);
-    k.set_blocked(t, true);
+    k.set_blocked(t, kBlock);
     CHECK(k.is_blocked(t));
     CHECK(!k.is_blocked(root));
     w.log.clear();
@@ -194,24 +275,24 @@ TEST("core: TaskKernel Sperre wirkt auf den Teilbaum und zählt (ORIGINAL)") {
     const TaskId a = k.spawn(1, {});
     const TaskId b = k.spawn(2, a);
     const TaskId c = k.spawn(3, b);
-    k.set_blocked(a, true);
+    k.set_blocked(a, kBlock);
     CHECK(k.is_blocked(a) && k.is_blocked(b) && k.is_blocked(c));
     // Kinder, die nach dem Sperren entstehen, sind frei (0x5379f0 setzt +0x28 = 0).
     const TaskId d = k.spawn(3, b);
     CHECK(!k.is_blocked(d));
     // Zähler (0x538300 / 0x538310): zweimal gesperrt braucht zweimal entsperren, darunter nicht unter 0.
-    k.set_blocked(b, true);
-    k.set_blocked(a, false);
+    k.set_blocked(b, kBlock);
+    k.set_blocked(a, kUnblock);
     CHECK(!k.is_blocked(a));
     CHECK(k.is_blocked(b));
     CHECK(k.is_blocked(c));
     CHECK(!k.is_blocked(d));
-    k.set_blocked(b, false);
+    k.set_blocked(b, kUnblock);
     CHECK(!k.is_blocked(b) && !k.is_blocked(c));
-    k.set_blocked(b, false);  // schon 0, bleibt 0
-    k.set_blocked(b, true);
+    k.set_blocked(b, kUnblock);  // schon 0, bleibt 0
+    k.set_blocked(b, kBlock);
     CHECK(k.is_blocked(b));
-    k.set_blocked(b, false);
+    k.set_blocked(b, kUnblock);
     CHECK(!k.is_blocked(b));
     CHECK(!k.is_blocked(TaskId{}));
 }
@@ -222,7 +303,7 @@ TEST("core: TaskKernel gesperrter Elter verpasst ChildEnded (ORIGINAL)") {
     register_probes(k, w, {1, 2});
     const TaskId p = k.spawn(1, {});
     const TaskId c = k.spawn(2, p);
-    k.set_blocked(p, true);  // sperrt auch c; Destroy kommt trotzdem an
+    k.set_blocked(p, kBlock);  // sperrt auch c; Destroy kommt trotzdem an
     w.log.clear();
     k.finish(c, 5);
     k.flush();
@@ -325,7 +406,7 @@ TEST("core: TaskKernel broadcast erreicht den Teilbaum in Vorordnung") {
     CHECK(same(w.log[2], 3, Msg::GraphicsReload));
     CHECK(same(w.log[3], 4, Msg::GraphicsReload));
     // Gesperrte im Teilbaum bekommen nur passes_block-Arten.
-    k.set_blocked(c1, true);
+    k.set_blocked(c1, kBlock);
     w.log.clear();
     k.broadcast(r, Msg::QuitKey);
     CHECK_EQ(w.log.size(), size_t{2});
@@ -348,7 +429,7 @@ TEST("core: TaskKernel Beenden im eigenen on_message") {
         if (self.task_class() == 2 && m == Msg::FadeSet) {
             kk.destroy_now(self.id(), 11);
             // Objekt lebt bis zum Ende des äußeren Aufrufs weiter, die Id ist aber schon veraltet.
-            self.touched = 1;
+            self.touch();
             destructed_inside = w.destructed;
             CHECK(kk.get(self.id()) == nullptr);
         }
@@ -416,66 +497,21 @@ TEST("core: TaskKernel Stresstest 10000 spawn/finish") {
     std::vector<TaskId> seen;
     size_t child_ended = 0;
     size_t destroys = 0;
-    w.hook = [&](TaskKernel& kk, Probe& self, Msg m, const MsgArgs& a) -> int64_t {
-        if (m == Msg::ChildEnded) {
-            ++child_ended;
-            if (kk.get(a.task) != nullptr) test::fail(__FILE__, __LINE__, "ChildEnded mit lebendem Kind");
-            if (a.a < 1 || a.a > 4) test::fail(__FILE__, __LINE__, "ChildEnded mit falscher Klasse");
-        }
-        if (m == Msg::Destroy) ++destroys;
-        // Ab und zu beendet sich ein Task selbst beim Anlegen oder schickt sich etwas.
-        if (m == Msg::Create && self.task_class() == 4) kk.finish(self.id(), 0);
-        return 0;
-    };
+    w.hook = stress_hook(child_ended, destroys);
     for (int i = 0; i < 10000; ++i) {
-        const int op = rng.next() % 10;
-        if (op < 5 || known.empty()) {
-            TaskId parent{};
-            if (!known.empty() && rng.next() % 4 != 0) parent = known[static_cast<size_t>(rng.next()) % known.size()];
-            const TaskClass cls = static_cast<TaskClass>(1 + rng.next() % 4);
-            const TaskId id = k.spawn(cls, parent);
-            if (parent && !k.get(parent)) {
-                CHECK(!id);
-            } else if (id) {
-                known.push_back(id);
-                seen.push_back(id);
-            }
-        } else if (op < 8) {
-            k.finish(known[static_cast<size_t>(rng.next()) % known.size()], rng.next() % 5);
-        } else if (op < 9) {
-            k.destroy_now(known[static_cast<size_t>(rng.next()) % known.size()], 1);
-        } else {
-            k.set_blocked(known[static_cast<size_t>(rng.next()) % known.size()], rng.next() % 2 == 0);
-        }
+        stress_step(k, rng, known, seen);
         if (rng.next() % 3 == 0) k.flush();
-        // veraltete Ids aussortieren
-        for (size_t j = 0; j < known.size();) {
-            if (!k.get(known[j])) {
-                known[j] = known.back();
-                known.pop_back();
-            } else {
-                ++j;
-            }
-        }
+        drop_stale(k, known);
         if (k.live_count() != known.size()) {
             test::fail(__FILE__, __LINE__, "live_count passt nicht zu den lebenden Ids");
             break;
         }
     }
-    // Alles beenden: Tasks ohne Elter (oder mit beendetem Elter) über die Warteschlange.
-    for (const TaskId id : known) {
-        const Task* t = k.get(id);
-        if (t && !k.get(t->parent())) k.finish(id, 0);
-    }
+    finish_free_tasks(k, known);
     k.flush();
     CHECK_EQ(k.live_count(), size_t{0});
     CHECK_EQ(w.constructed, w.destructed);
     CHECK(destroys > 1000);
     CHECK(child_ended > 100);
-    for (const TaskId id : seen) {
-        if (k.get(id) != nullptr) {
-            test::fail(__FILE__, __LINE__, "veraltete Id liefert Task");
-            break;
-        }
-    }
+    check_all_stale(k, seen);
 }

@@ -300,6 +300,15 @@ int adopt_file_stats(game_data::PlatoonFile& gen, const game_data::PlatoonFile& 
     return matched;
 }
 
+// Zusatzwaffen (Vorlagen 1 und 3): Platz 0 jedes Soldaten 36..47 trägt den Typ der Tabelle.
+void check_extra_weapons(const game_data::PlatoonFile& p, const TypeCatalog& types) {
+    for (const PresetWeapon& wp : preset_extra_weapons()) {
+        const auto& u = p.units[static_cast<size_t>(wp.slot)];
+        REQUIRE(u.has_value());
+        CHECK_EQ(u->type_names[3], std::string(types.name_of(wp.item)));
+    }
+}
+
 }  // namespace
 
 TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
@@ -317,14 +326,7 @@ TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
         CHECK_EQ(p->platoon_name, std::string("OCS Team"));  // kurzer Beleg
         CHECK_EQ(p->lieutenant, std::string("Johnny"));
         check_round_trip(*p, types, "Vorlage " + std::to_string(w));
-        // Zusatzwaffen (Vorlagen 1 und 3): Platz 0 jedes Soldaten 36..47 trägt den Typ der Tabelle.
-        if (platoon_presets()[static_cast<size_t>(w)].extra_weapons) {
-            for (const PresetWeapon& wp : preset_extra_weapons()) {
-                const auto& u = p->units[static_cast<size_t>(wp.slot)];
-                REQUIRE(u.has_value());
-                CHECK_EQ(u->type_names[3], std::string(types.name_of(wp.item)));
-            }
-        }
+        if (platoon_presets()[static_cast<size_t>(w)].extra_weapons) check_extra_weapons(*p, types);
     }
     MsvcRand rng(7);
     Diagnostics d;
@@ -405,6 +407,16 @@ std::string name_file_text(const test::ExeImage& exe) {
     return out;
 }
 
+// Alle count Paare aus Vor- und Nachname einer Liste, dahinter nichts mehr.
+void check_recruit_names(const NameFile& names, bool female, int count) {
+    for (int i = 0; i < count; ++i) {
+        const auto name = names.recruit(female, i, count - 1 - i);
+        REQUIRE(name.has_value());
+        CHECK(name->find(' ') != std::string::npos);
+    }
+    CHECK(!names.recruit(female, count, 0).has_value());
+}
+
 }  // namespace
 
 TEST("game: Namensdatei, Vorlagennamen und Rekruten (erfunden)") {
@@ -469,14 +481,6 @@ TEST("game: Kampagnenzug mit der Namensdatei der Installation ohne \"Name\" (RES
         seen.insert(u->name);
     }
     CHECK_EQ(seen.size(), 19u);  // alle verschieden
-    for (int female = 0; female < 2; ++female) {
-        const int count = female ? 47 : 79;
-        for (int i = 0; i < count; ++i) {
-            const auto name = names.recruit(female != 0, i, count - 1 - i);
-            REQUIRE(name.has_value());
-            CHECK(name->find(' ') != std::string::npos);
-        }
-        CHECK(!names.recruit(female != 0, count, 0).has_value());
-    }
+    for (int female = 0; female < 2; ++female) check_recruit_names(names, female != 0, female ? 47 : 79);
     check_round_trip(p, types, "Kampagnenzug mit Namen");
 }

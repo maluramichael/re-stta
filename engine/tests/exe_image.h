@@ -1,12 +1,9 @@
 // Nur für Tests: die Original-Exe einer Installation als Quelle zum Gegenprüfen der Exe-Tabellen im Repo
 // (Entscheidung 13.1, docs/engine/architektur.md 15). Das Spiel selbst liest die Exe nie.
 //
-// Nutzung in einem Datentest:
-//   const std::string dir = test::data_dir();
-//   if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-//   const test::ExeImage exe(dir);
-//   if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-//   CHECK_EQ(exe.u32(0x58e9f0 + 4), tabelle[0].feld);
+// Nutzung in einem Datentest: den Spielordner aus test::data_dir() holen und ohne ihn per SKIP aussteigen, darüber
+// ein test::ExeImage anlegen und ohne Nvidia-Stand (is_nvidia() falsch) ebenfalls per SKIP aussteigen, dann Werte
+// gegenprüfen, etwa CHECK_EQ mit exe.u32(0x58e9f0 + 4) und tabelle[0].feld.
 //
 // Adressen sind virtuelle Adressen des Nvidia-Stands (Basis 0x400000), wie in symbols/ und den Docs.
 #pragma once

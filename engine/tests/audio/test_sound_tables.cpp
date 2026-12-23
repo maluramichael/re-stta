@@ -113,12 +113,9 @@ TEST("audio: Mischrate aus der Qualität (0x4f3ab0)") {
     CHECK_EQ(audio::sound_rate_for_quality(7), 44100);
 }
 
-TEST("audio: Tontabellen gleich der Exe (0x597c78, 0x59e218, 0x5a3398)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+namespace {
 
+void check_effect_table(const test::ExeImage& exe) {
     for (int i = 0; i < audio::kEffectCount; ++i) {
         const uint32_t e = kEffectTable + kEntrySize * static_cast<uint32_t>(i);
         const audio::EffectDef& d = audio::effect_table()[static_cast<size_t>(i)];
@@ -130,7 +127,9 @@ TEST("audio: Tontabellen gleich der Exe (0x597c78, 0x59e218, 0x5a3398)") {
     // Hinter dem letzten Eintrag beginnt kein weiterer (0x59e1f8 bis 0x59e218 ist 0).
     for (uint32_t o = 0; o < kEntrySize; o += 4)
         CHECK_EQ(exe.u32(kEffectTable + kEntrySize * audio::kEffectCount + o), 0u);
+}
 
+void check_music_table(const test::ExeImage& exe) {
     for (int i = 0; i < audio::kMusicTableSize; ++i) {
         const uint32_t e = kMusicTable + kEntrySize * static_cast<uint32_t>(i);
         const audio::MusicDef& d = audio::music_table()[static_cast<size_t>(i)];
@@ -143,31 +142,47 @@ TEST("audio: Tontabellen gleich der Exe (0x597c78, 0x59e218, 0x5a3398)") {
         CHECK_EQ(exe.u32(e + 8), d.stream_kind);
         for (uint32_t o = 0x0c; o < kEntrySize; o += 4) CHECK_EQ(exe.u32(e + o), 0u);
     }
+}
 
-    for (int g = 0; g < audio::kVoiceGroupCount; ++g) {
-        const uint32_t table = exe.u32(kVoiceGroups + 4u * static_cast<uint32_t>(g));
-        CHECK_EQ(table, kVoiceTables[g]);
-        if (g == audio::kRuntimeVoiceGroup) {
-            CHECK(exe.bytes(table, kEntrySize).empty());  // BSS: keine Daten in der Datei
-            continue;
-        }
-        REQUIRE(!exe.bytes(table, kEntrySize * audio::kVoiceEntries).empty());
-        for (int j = 0; j < audio::kVoiceEntries; ++j) {
-            const uint32_t e = table + kEntrySize * static_cast<uint32_t>(j);
-            const std::string_view path = audio::voice_path(g, j);
-            if (path.empty()) {
-                CHECK_EQ(exe.u32(e), 0u);
-                CHECK_EQ(exe.u32(e + 4), 0u);
-            } else {
-                CHECK_EQ(exe.cstring(exe.u32(e)), std::string(path));
-                uint32_t mode = 0;
-                for (const audio::VoiceDef& v : audio::voice_group(g))
-                    if (v.entry == j) mode = v.mode;
-                CHECK_EQ(exe.u32(e + 4), mode);
-            }
-            for (uint32_t o = 0x08; o < kEntrySize; o += 4) CHECK_EQ(exe.u32(e + o), 0u);
-        }
+// Ein Eintrag j der Sprachgruppe g ab table.
+void check_voice_entry(const test::ExeImage& exe, int g, uint32_t table, int j) {
+    const uint32_t e = table + kEntrySize * static_cast<uint32_t>(j);
+    const std::string_view path = audio::voice_path(g, j);
+    if (path.empty()) {
+        CHECK_EQ(exe.u32(e), 0u);
+        CHECK_EQ(exe.u32(e + 4), 0u);
+    } else {
+        CHECK_EQ(exe.cstring(exe.u32(e)), std::string(path));
+        uint32_t mode = 0;
+        for (const audio::VoiceDef& v : audio::voice_group(g))
+            if (v.entry == j) mode = v.mode;
+        CHECK_EQ(exe.u32(e + 4), mode);
     }
+    for (uint32_t o = 0x08; o < kEntrySize; o += 4) CHECK_EQ(exe.u32(e + o), 0u);
+}
+
+void check_voice_group(const test::ExeImage& exe, int g) {
+    const uint32_t table = exe.u32(kVoiceGroups + 4u * static_cast<uint32_t>(g));
+    CHECK_EQ(table, kVoiceTables[g]);
+    if (g == audio::kRuntimeVoiceGroup) {
+        CHECK(exe.bytes(table, kEntrySize).empty());  // BSS: keine Daten in der Datei
+        return;
+    }
+    REQUIRE(!exe.bytes(table, kEntrySize * audio::kVoiceEntries).empty());
+    for (int j = 0; j < audio::kVoiceEntries; ++j) check_voice_entry(exe, g, table, j);
+}
+
+}  // namespace
+
+TEST("audio: Tontabellen gleich der Exe (0x597c78, 0x59e218, 0x5a3398)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+
+    check_effect_table(exe);
+    check_music_table(exe);
+    for (int g = 0; g < audio::kVoiceGroupCount; ++g) check_voice_group(exe, g);
 }
 
 TEST("audio: Pfade der Tontabellen liegen in der Installation") {

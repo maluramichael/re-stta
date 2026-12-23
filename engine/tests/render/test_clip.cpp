@@ -14,8 +14,12 @@ using namespace restta::render;
 
 namespace {
 
-PolyVertex pv(float x, float y, float z, Argb c = 0xffffffff, float u = 0, float v = 0) {
-    return {{x, y, z}, c, u, v};
+PolyVertex pv(vec3 pos, Argb c, float u, float v) {
+    return {pos, c, u, v};
+}
+
+PolyVertex pv(float x, float y, float z) {
+    return pv({x, y, z}, 0xffffffff, 0, 0);
 }
 
 bool vnear(vec3 a, vec3 b, float eps = 1e-5f) {
@@ -127,10 +131,10 @@ TEST("render: Polygon ganz außen und zu klein") {
 TEST("render: Polygon schneidet Farbe und UV mit") {
     auto clipper = std::make_unique<PolygonClipper>();
     const std::vector<PolyVertex> q = {
-        pv(-1, 0, -1, argb(0, 0, 0, 0), 0.0f, 0.0f),
-        pv(1, 0, -1, argb(255, 255, 255, 255), 1.0f, 0.0f),
-        pv(1, 1, -1, argb(255, 255, 255, 255), 1.0f, 1.0f),
-        pv(-1, 1, -1, argb(0, 0, 0, 0), 0.0f, 1.0f),
+        pv({-1, 0, -1}, argb(0, 0, 0, 0), 0.0f, 0.0f),
+        pv({1, 0, -1}, argb(255, 255, 255, 255), 1.0f, 0.0f),
+        pv({1, 1, -1}, argb(255, 255, 255, 255), 1.0f, 1.0f),
+        pv({-1, 1, -1}, argb(0, 0, 0, 0), 0.0f, 1.0f),
     };
     const Plane right = plane_through({1, 0, 0}, {0, 0, 0});
     const auto r = clipper->clip(q, {&right, 1}, 1);

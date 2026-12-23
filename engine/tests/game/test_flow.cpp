@@ -12,6 +12,8 @@
 #include "game/transition.h"
 
 #include <memory>
+#include <ranges>
+#include <source_location>
 #include <string>
 #include <vector>
 
@@ -150,8 +152,8 @@ struct Harness {
     // Zuletzt angelegter, noch lebender Task der Klasse.
     TaskId live(TaskClass cls) const {
         const auto c = creates(cls);
-        for (auto it = c.rbegin(); it != c.rend(); ++it)
-            if (k.get(it->id)) return it->id;
+        for (const Rec& e : std::views::reverse(c))
+            if (k.get(e.id)) return e.id;
         return {};
     }
     void end(TaskClass cls, int64_t result) {
@@ -180,19 +182,21 @@ std::string show(const Calls& c) {
     return s;
 }
 
-void check_calls(const Calls& got, const Calls& want, const char* file, int line) {
-    if (got != want) test::fail(file, line, "Aufrufe " + show(got) + " != " + show(want));
+// Vergleich der Aufrufe; meldet die Zeile des Aufrufers.
+void check_calls(const Calls& got, const Calls& want, std::source_location at = std::source_location::current()) {
+    if (got != want)
+        test::fail(at.file_name(), static_cast<int>(at.line()), "Aufrufe " + show(got) + " != " + show(want));
 }
-#define CHECK_CALLS(got, ...) check_calls((got), Calls{__VA_ARGS__}, __FILE__, __LINE__)
 
 }  // namespace
 
 TEST("game: Flow Art 1 Reihenfolge und Marken (nomovies)") {
     Harness h(false);
     REQUIRE(h.flow.root());
-    CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
-                "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
-                "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done");
+    check_calls(h.host.calls,
+                {"mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound", "mark:ROOT: Platman Init",
+                 "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
+                 "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done"});
     REQUIRE(h.flow.fade());
     CHECK(h.k.get(h.flow.fade())->parent() == h.flow.root());
     CHECK(h.flow.input_task());
@@ -212,9 +216,10 @@ TEST("game: Flow Art 1 mit Filmen: Front End mit Modus 4 (Filmbildschirm 0x32)")
     // Seit der Vorbereitung von Welle 7 (Entscheidung 13.17): wie das Original Modus 4; die Filme spielt (oder
     // überspringt) der Filmbildschirm im Front End, die Wurzel schreibt nur "[ROOT]: Play movies!".
     const Harness h(true);
-    CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
-                "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
-                "log:[ROOT]: Play movies!", "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done");
+    check_calls(h.host.calls,
+                {"mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound", "mark:ROOT: Platman Init",
+                 "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task", "log:[ROOT]: Play movies!",
+                 "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done"});
     const auto fe = h.creates(kFrontEndClass);
     REQUIRE(fe.size() == 1);
     CHECK_EQ(fe[0].a, kFrontEndMovies);
@@ -240,8 +245,8 @@ TEST("game: Flow Front End Ergebnis 1: Benutzerauflösung, Rundruf, Übergang, E
     h.end(kFrontEndClass, kFrontEndStartMission);
     // Moduswechsel-Reihenfolge wie change_resolution_640x480_402e80; GraphicsReload an den ganzen Baum (Wurzel lädt
     // Schriften, Blende ihr Bild, Eingabe bekommt es auch); danach legt der Übergang an und schließt die Tonströme.
-    CHECK_CALLS(h.host.calls, "log:Changing to user defined resolution of 640x480 for the game.", "display_game",
-                "center", "fonts", "fade_image", "settle", "streams_close");
+    check_calls(h.host.calls, {"log:Changing to user defined resolution of 640x480 for the game.", "display_game",
+                               "center", "fonts", "fade_image", "settle", "streams_close"});
     CHECK_EQ(h.count(kInputTaskClass, Msg::GraphicsReload), size_t{1});
     const TaskId t = h.flow.transition();
     REQUIRE(t);
@@ -264,7 +269,7 @@ TEST("game: Flow Front End Ergebnis 1: Benutzerauflösung, Rundruf, Übergang, E
     // Ausgeblendet: Welt läuft, Sperre gelöst, Blende auf 1.0 in 0,4 s ohne Rückmeldung, Tonstrom.
     h.host.calls.clear();
     REQUIRE(h.run_until([&] { return h.has("play_stream"); }));
-    CHECK_CALLS(h.host.calls, "pause:0", "play_stream");
+    check_calls(h.host.calls, {"pause:0", "play_stream"});
     CHECK(!h.flow.transition());
     CHECK(!h.k.get(t));
     CHECK(!h.k.is_blocked(m[0].id));
@@ -291,10 +296,10 @@ TEST("game: Flow Einsatz Ergebnis 4: Front-End-Auflösung, dann wie Front End 1"
     h.to_mission();
     h.host.calls.clear();
     h.end(kMissionClass, kMissionRestart);
-    CHECK_CALLS(h.host.calls, "log:Changing to default resolution of 640x480 for the front end.", "display_front_end",
-                "center", "log:>Informing all tasks of a VRAM flush...", "fonts", "fade_image", "log:>Purged.",
-                "log:Changing to user defined resolution of 640x480 for the game.", "display_game", "center", "fonts",
-                "fade_image", "settle", "streams_close");
+    check_calls(h.host.calls, {"log:Changing to default resolution of 640x480 for the front end.", "display_front_end",
+                               "center", "log:>Informing all tasks of a VRAM flush...", "fonts", "fade_image",
+                               "log:>Purged.", "log:Changing to user defined resolution of 640x480 for the game.",
+                               "display_game", "center", "fonts", "fade_image", "settle", "streams_close"});
     REQUIRE(h.flow.transition());
     CHECK_EQ(transition_state(h.k, h.flow.transition())->origin, int64_t{kFrontEndClass});
     REQUIRE(h.run_until([&] { return h.creates(kMissionClass).size() == 2; }));
@@ -328,9 +333,9 @@ TEST("game: Flow Einsatz Ergebnis 3 und 2: Stil 1 bzw. 2, Blende 4 s, Front End 
     for (const int64_t r : {3, 2}) {
         Harness h;
         const TransitionState st = mission_ends(h, r);
-        CHECK_CALLS(h.host.calls, "log:Changing to default resolution of 640x480 for the front end.",
-                    "display_front_end", "center", "log:>Informing all tasks of a VRAM flush...", "fonts", "fade_image",
-                    "log:>Purged.", "streams_close");
+        check_calls(h.host.calls, {"log:Changing to default resolution of 640x480 for the front end.",
+                                   "display_front_end", "center", "log:>Informing all tasks of a VRAM flush...",
+                                   "fonts", "fade_image", "log:>Purged.", "streams_close"});
         CHECK_EQ(st.origin, int64_t{kMissionClass});
         CHECK_EQ(st.result, r);
         CHECK_EQ(st.style, r == 3 ? int64_t{1} : int64_t{2});
@@ -432,7 +437,7 @@ TEST("game: Flow Art 8, QuitKey, GraphicsReload, fremde Herkunft") {
 
     h.host.calls.clear();
     h.k.send(h.flow.root(), Msg::GraphicsReload);
-    CHECK_CALLS(h.host.calls, "fonts");
+    check_calls(h.host.calls, {"fonts"});
 
     // TransitionShown und TransitionNext mit anderer Herkunft: nichts außer dem Löschen des Übergangs bei 0x1114.
     h.end(kFrontEndClass, kFrontEndStartMission);
@@ -447,7 +452,7 @@ TEST("game: Flow Art 8, QuitKey, GraphicsReload, fremde Herkunft") {
 
     h.host.calls.clear();
     h.k.send(h.flow.root(), Msg::QuitKey);
-    CHECK_CALLS(h.host.calls, "log:Alt-F4 has been pressed!...Exiting...");
+    check_calls(h.host.calls, {"log:Alt-F4 has been pressed!...Exiting..."});
     CHECK(h.k.get(h.flow.root()));  // über die Warteschlange
     h.k.flush();
     CHECK(!h.flow.root());
@@ -524,12 +529,26 @@ TEST("game: Flow --mission: Start ohne Front End direkt in den Einsatz wie nach 
     REQUIRE(h.flow.root());
     // Wurzel Create: Blende und Eingabe wie immer, dann statt Front End der Wechsel wie
     // change_resolution_640x480_402e80 (Benutzerauflösung, Rundruf, Übergang von 0x22), Marken bis "ROOT: Done".
-    CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
-                "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
-                "log:[ROOT]: Startschalter --mission: Einsatz ohne Front End",
-                "log:Changing to user defined resolution of 640x480 for the game.", "display_game", "center", "fonts",
-                "fade_image", "settle", "streams_close", "mark:ROOT: First task created", "bind_sound", "settle",
-                "mark:ROOT: Done");
+    check_calls(h.host.calls, {"mark:ROOT: START",
+                               "fonts",
+                               "mark:ROOT: Load Fonts",
+                               "init_sound",
+                               "mark:ROOT: Platman Init",
+                               "fade_image",
+                               "mark:ROOT: Transition controller",
+                               "mark:ROOT: Input task",
+                               "log:[ROOT]: Startschalter --mission: Einsatz ohne Front End",
+                               "log:Changing to user defined resolution of 640x480 for the game.",
+                               "display_game",
+                               "center",
+                               "fonts",
+                               "fade_image",
+                               "settle",
+                               "streams_close",
+                               "mark:ROOT: First task created",
+                               "bind_sound",
+                               "settle",
+                               "mark:ROOT: Done"});
     CHECK(h.creates(kFrontEndClass).empty());
     CHECK(h.flow.fade());
     CHECK(h.flow.input_task());

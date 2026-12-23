@@ -1,6 +1,7 @@
 // 3D-Hörer an der Kamera (audio/listener.h): Lage und Richtung aus der Sichtmatrix des Einsatzes (Welt in m, z oben,
 // Sichtraum mit Blick entlang -z, x rechts, y oben; world/camera.h), Zustand wie 0x5ba06c, Weitergabe an den Mischer.
 #include "test.h"
+#include "wav_builder.h"
 
 #include "audio/listener.h"
 #include "audio/sound_def.h"
@@ -18,38 +19,6 @@
 using namespace restta;
 
 namespace {
-
-void put16(std::vector<uint8_t>& b, uint32_t v) {
-    b.push_back(static_cast<uint8_t>(v));
-    b.push_back(static_cast<uint8_t>(v >> 8));
-}
-void put32(std::vector<uint8_t>& b, uint32_t v) {
-    put16(b, v & 0xffff);
-    put16(b, v >> 16);
-}
-void put_tag(std::vector<uint8_t>& b, const char* t) {
-    b.insert(b.end(), t, t + 4);
-}
-
-std::vector<uint8_t> pcm_wav(int frames, int rate, int16_t value) {
-    const uint32_t data = static_cast<uint32_t>(frames * 2);
-    std::vector<uint8_t> b;
-    put_tag(b, "RIFF");
-    put32(b, 36 + data);
-    put_tag(b, "WAVE");
-    put_tag(b, "fmt ");
-    put32(b, 16);
-    put16(b, 1);
-    put16(b, 1);
-    put32(b, static_cast<uint32_t>(rate));
-    put32(b, static_cast<uint32_t>(rate * 2));
-    put16(b, 2);
-    put16(b, 16);
-    put_tag(b, "data");
-    put32(b, data);
-    for (int i = 0; i < frames; ++i) put16(b, static_cast<uint16_t>(value));
-    return b;
-}
 
 bool near3(const vec3& a, const vec3& b, float eps = 1e-5f) {
     return std::fabs(a.x - b.x) <= eps && std::fabs(a.y - b.y) <= eps && std::fabs(a.z - b.z) <= eps;
@@ -133,7 +102,7 @@ TEST("audio: ListenerTracker gibt den Hörer an den Mischer") {
     std::string def = "[SoundEffectRunTimeBindingData]\r\n";
     for (int n = 0; n < audio::kSoundDefCount; ++n) def += "File" + std::to_string(n) + "=200,255,1,0,10000   ;T\r\n";
     REQUIRE(fs.write_text(audio::kSoundDefPath, def));
-    REQUIRE(fs.write_all(audio::effect_def(id)->path, pcm_wav(20000, 44100, 10000)));
+    REQUIRE(fs.write_all(audio::effect_def(id)->path, test::wav::pcm_wav({20000, 44100, 1, 10000})));
 
     audio::ListenerTracker off;
     audio::SoundSystem not_ready;

@@ -27,6 +27,10 @@ using restta::config::Settings;
 
 namespace {
 
+// Hintergrundmodus (Parameter background) als benannter Wert.
+constexpr bool kBackground = true;
+constexpr bool kForeground = false;
+
 struct NoLegacy final : restta::config::LegacySource {
     int calls = 0;
     restta::config::LegacyValues values;
@@ -294,11 +298,11 @@ TEST("app: Launcher liest restta.ini ohne zu schreiben und speichert über den C
     const auto yes = [](const std::string&) { return true; };
 
     // Hintergrundmodus ohne --settings: weder lesen noch schreiben (Handbuch 18).
-    CHECK(!restta::app::launcher_settings_location(dir, "", "", true, yes).has_value());
-    const auto background = restta::app::launcher_settings_location(dir, "", dir + "sub/x.ini", true, yes);
+    CHECK(!restta::app::launcher_settings_location(dir, "", "", kBackground, yes).has_value());
+    const auto background = restta::app::launcher_settings_location(dir, "", dir + "sub/x.ini", kBackground, yes);
     REQUIRE(background.has_value());
     CHECK_EQ(background->file, std::string("x.ini"));
-    const auto location = restta::app::launcher_settings_location(dir, "", "", false, yes);
+    const auto location = restta::app::launcher_settings_location(dir, "", "", kForeground, yes);
     REQUIRE(location.has_value());
     CHECK_EQ(location->file, std::string(restta::config::kSettingsFile));
 

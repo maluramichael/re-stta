@@ -20,6 +20,8 @@ using namespace restta::world;
 
 namespace {
 
+constexpr bool kBruteForce = true;  // raycast_instance ohne Baum
+
 float frand(MsvcRand& r) {
     return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
 }
@@ -228,7 +230,7 @@ TEST("world: Instanz-Strahltest über Kehrmatrix, nur Teil 0") {
     CHECK_EQ(h->colour[0], inst.colours[0][h->vertex[0]]);
     // Brute Force gleich.
     float best_b = 100.0f * 100.0f;
-    const auto hb = raycast_instance(model, inst, down, best_b, true);
+    const auto hb = raycast_instance(model, inst, down, best_b, kBruteForce);
     REQUIRE(hb.has_value());
     CHECK_EQ(hb->dist_sq, h->dist_sq);
     // Zu kurz: kein Treffer.

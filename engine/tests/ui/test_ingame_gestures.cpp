@@ -6,6 +6,7 @@
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "input/input_frame.h"
+#include "input_feed.h"
 #include "mission/commands.h"
 #include "mission/script.h"
 #include "ui/ingame/gestures.h"
@@ -23,8 +24,6 @@ namespace {
 
 namespace units = game::units;
 namespace ingame = ui::ingame;
-using platform::Event;
-using platform::EventType;
 
 // WorldPicker-Attrappe: jede Einheit steht an einem festen Bildschirmpunkt (Trefferradius 6 Pixel), der Boden liegt
 // überall bei (x, y, 0).
@@ -53,52 +52,16 @@ public:
 // CommandSink-Attrappe: zeichnet auf und gibt an DirectCommandSink weiter.
 class RecordingSink final : public mission::CommandSink {
 public:
-    RecordingSink(units::UnitList& list, game::EventQueue& events) : direct_(list, &events) {}
+    RecordingSink(units::UnitList& list, game::EventQueue& events) : direct(list, &events) {}
     std::vector<mission::Command> issued;
     void issue(const mission::Command& cmd) override {
         issued.push_back(cmd);
-        direct_.issue(cmd);
+        direct.issue(cmd);
     }
-
-private:
-    mission::DirectCommandSink direct_;
+    mission::DirectCommandSink direct;
 };
 
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-    void move(int nx, int ny, bool delta = false) {
-        if (delta) {
-            Event d;
-            d.type = EventType::MouseDelta;
-            d.dx = nx - x;
-            d.dy = ny - y;
-            sampler.on_event(d);
-        }
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void button(uint8_t b, bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = b;
-        sampler.on_event(e);
-    }
-    void key(platform::Key k, bool down) {
-        Event e;
-        e.type = down ? EventType::KeyDown : EventType::KeyUp;
-        e.key = k;
-        sampler.on_event(e);
-    }
-    input::InputFrame frame() { return sampler.end_tick(1.0 / 30.0); }
-};
+using Feed = test_ui::InputFeed;
 
 struct Scene {
     units::UnitList list;
@@ -135,9 +98,9 @@ struct Scene {
     // Klick: Drücken in einem Tick, Loslassen im nächsten.
     void click(Feed& f, int x, int y, uint8_t button = platform::MouseLeft) {
         f.move(x, y);
-        f.button(button, true);
+        f.press(button);
         tick(f);
-        f.button(button, false);
+        f.release(button);
         tick(f);
     }
     int count(game::EventKind k) const {
@@ -167,9 +130,9 @@ TEST("ui: ingame Gesten Klick wählt, Umschalt fügt hinzu") {
     CHECK_EQ(s.count(game::EventKind::SelectionChanged), 1);
     s.click(f, 141, 99);
     CHECK(s.list.selected() == std::vector<units::UnitId>{s.b});
-    f.key(platform::Key::LeftShift, true);
+    f.key_down(platform::Key::LeftShift);
     s.click(f, 100, 100);
-    f.key(platform::Key::LeftShift, false);
+    f.key_up(platform::Key::LeftShift);
     CHECK((s.list.selected() == std::vector<units::UnitId>{s.a, s.b}));
     CHECK_EQ(s.count(game::EventKind::SelectionChanged), 3);
     CHECK(s.sink.issued.empty());
@@ -183,7 +146,7 @@ TEST("ui: ingame Gesten Rahmen wählt mehrere") {
     Scene s;
     Feed f;
     f.move(90, 90);
-    f.button(platform::MouseLeft, true);
+    f.press(platform::MouseLeft);
     s.tick(f);
     f.move(150, 95);
     s.tick(f);
@@ -195,7 +158,7 @@ TEST("ui: ingame Gesten Rahmen wählt mehrere") {
     ui::RecordingCanvas canvas;
     s.gestures.draw(canvas);
     CHECK_EQ(canvas.quads().size(), size_t{4});
-    f.button(platform::MouseLeft, false);
+    f.release(platform::MouseLeft);
     s.tick(f);
     CHECK(!s.gestures.drag_rect().has_value());
     // a und b, nicht Reid (nicht wählbar) und nicht der Bug.
@@ -203,10 +166,10 @@ TEST("ui: ingame Gesten Rahmen wählt mehrere") {
     CHECK(s.sink.issued.empty());
     // Fläche bis 16 (0x55c568) ist ein Klick: 4 x 4 Pixel neben allen Einheiten mit Auswahl bewegt.
     f.move(400, 400);
-    f.button(platform::MouseLeft, true);
+    f.press(platform::MouseLeft);
     s.tick(f);
     f.move(404, 404);
-    f.button(platform::MouseLeft, false);
+    f.release(platform::MouseLeft);
     s.tick(f);
     REQUIRE(s.sink.issued.size() == 1);
     CHECK(s.sink.issued[0].kind == mission::CommandKind::Move);
@@ -272,24 +235,24 @@ TEST("ui: ingame Gesten Drehen meldet CameraRotated und gibt keinen Befehl") {
     Feed f;
     s.click(f, 100, 100);
     f.move(320, 240);
-    f.button(platform::MouseRight, true);
+    f.press(platform::MouseRight);
     s.tick(f);
     for (int i = 1; i <= 10; ++i) {
-        f.move(320 + 12 * i, 240, true);
+        f.move_with_delta(320 + 12 * i, 240);
         s.tick(f);
     }
     CHECK(s.gestures.rotating());
-    f.button(platform::MouseRight, false);
+    f.release(platform::MouseRight);
     s.tick(f);
     CHECK_EQ(s.count(game::EventKind::CameraRotated), 1);  // einmal je Ziehen
     CHECK(s.sink.issued.empty());
     CHECK(!s.gestures.rotating());
     // Ein zweites Ziehen meldet wieder.
-    f.button(platform::MouseRight, true);
+    f.press(platform::MouseRight);
     s.tick(f);
-    f.move(f.x + 20, f.y + 5, true);
+    f.move_with_delta(f.x + 20, f.y + 5);
     s.tick(f);
-    f.button(platform::MouseRight, false);
+    f.release(platform::MouseRight);
     s.tick(f);
     CHECK_EQ(s.count(game::EventKind::CameraRotated), 2);
 }
@@ -316,11 +279,11 @@ TEST("ui: ingame Gesten Klicks auf das HUD gehen an das HUD") {
     const ui::RectF r = hud.button(ingame::kCommandButtonFirst)->screen_rect();
     ingame::HudContext ctx{s.list, s.sink, s.events};
     f.move(static_cast<int>(r.x0) + 5, static_cast<int>(r.y0) + 5);
-    f.button(platform::MouseLeft, true);
+    f.press(platform::MouseLeft);
     const input::InputFrame down = f.frame();
     hud.tick_input(down, ctx);
     s.gestures.tick(down, s.list, s.sink, s.events);
-    f.button(platform::MouseLeft, false);
+    f.release(platform::MouseLeft);
     const input::InputFrame up = f.frame();
     hud.tick_input(up, ctx);
     s.gestures.tick(up, s.list, s.sink, s.events);
@@ -335,9 +298,9 @@ TEST("ui: ingame Gesten Klicks auf das HUD gehen an das HUD") {
     // Attack-Knopf, dann Rechtsklick: bricht ab.
     const ui::RectF ra = hud.button(ingame::kCommandButtonFirst + 2)->screen_rect();
     f.move(static_cast<int>(ra.x0) + 5, static_cast<int>(ra.y0) + 5);
-    f.button(platform::MouseLeft, true);
+    f.press(platform::MouseLeft);
     hud.tick_input(f.frame(), ctx);
-    f.button(platform::MouseLeft, false);
+    f.release(platform::MouseLeft);
     hud.tick_input(f.frame(), ctx);
     CHECK(hud.pending() == ingame::PendingCommand::Attack);
     s.click(f, 500, 200, platform::MouseRight);

@@ -95,6 +95,22 @@ void run_tick(game::EventQueue& q, app::MissionAudio& audio, uint64_t tick, Fn&&
 
 constexpr mission::DialogueDef kSS1{14, 65, 908, -1, -1, 0};  // wie 0x57a728
 
+// Erster Tick von "Ereignisse zu Effekten": Schuss, hörbarer Treffer und Ereignisse ohne Regel.
+void push_effect_events(game::EventQueue& q) {
+    game::GameEvent f;
+    f.kind = game::EventKind::WeaponFired;
+    f.b = 0x2a;
+    f.pos = vec3{1, 2, 0};
+    q.push(f);
+    game::GameEvent h;
+    h.kind = game::EventKind::ProjectileHit;
+    h.pos = vec3{0, 10, 0};  // 10 m, Reichweite 50: hörbar
+    q.push(h);
+    q.push(game::EventKind::UnitKilled, 7, game::units::kNoUnit, 98);  // Typ 98: keine Regel greift
+    q.push(game::EventKind::OrderIssued, 7);                           // keine Regel: stumm
+    q.push(game::EventKind::SelectionChanged, game::units::kNoUnit, game::units::kNoUnit, 1);
+}
+
 }  // namespace
 
 TEST("app: MissionAudio STTH_DEF als Zeilen") {
@@ -112,7 +128,8 @@ TEST("app: MissionAudio Ereignisse zu Effekten") {
     const int shot = find_effect(audio::kModePositional);
     const int hit = find_effect(audio::kModePositional, 1);
     const int death = find_effect(audio::kModePositional, 2);
-    REQUIRE(shot >= 0 && hit >= 0 && death >= 0);
+    const bool all_found = shot >= 0 && hit >= 0 && death >= 0;
+    REQUIRE(all_found);
     write_sounddef(fs, {{hit, Col{50.0f}}});
     for (const int id : {shot, hit, death}) REQUIRE(fs.write_all(audio::effect_def(id)->path, pcm_wav(40000, 44100)));
     audio::SoundSystem snd;
@@ -133,20 +150,7 @@ TEST("app: MissionAudio Ereignisse zu Effekten") {
     audio.begin();
     audio.update_listener(vec3{0, 0, 0}, mat4::look_at(vec3{0, 0, 0}, vec3{0, 10, 0}, vec3{0, 0, 1}));
 
-    run_tick(q, audio, 1, [&] {
-        game::GameEvent f;
-        f.kind = game::EventKind::WeaponFired;
-        f.b = 0x2a;
-        f.pos = vec3{1, 2, 0};
-        q.push(f);
-        game::GameEvent h;
-        h.kind = game::EventKind::ProjectileHit;
-        h.pos = vec3{0, 10, 0};  // 10 m, Reichweite 50: hörbar
-        q.push(h);
-        q.push(game::EventKind::UnitKilled, 7, game::units::kNoUnit, 98);  // Typ 98: keine Regel greift
-        q.push(game::EventKind::OrderIssued, 7);                           // keine Regel: stumm
-        q.push(game::EventKind::SelectionChanged, game::units::kNoUnit, game::units::kNoUnit, 1);
-    });
+    run_tick(q, audio, 1, [&] { push_effect_events(q); });
     CHECK_EQ(audio.effects_last_tick(), 2);
     CHECK_EQ(audio.requests_last_tick(), 2);
     CHECK_EQ(audio.culled_last_tick(), 0);
@@ -423,6 +427,10 @@ struct RuleRig {
         audio->begin();
     }
     ~RuleRig() { snd.shutdown(); }
+    RuleRig(const RuleRig&) = delete;
+    RuleRig& operator=(const RuleRig&) = delete;
+    RuleRig(RuleRig&&) = delete;
+    RuleRig& operator=(RuleRig&&) = delete;
     game::units::UnitId add(int type, game::units::UnitKind kind, vec3 pos, int slot = -1) {
         game::units::Unit u;
         u.type = static_cast<game::units::TypeId>(type);
@@ -446,6 +454,13 @@ struct RuleRig {
         f.b = weapon_type;
         f.pos = muzzle;
         q.push(f);
+    }
+    // Ein Tick: Schuss aus (0.5, 0, 1) und Treffer auf target an at.
+    void shot_hits(game::units::UnitId shooter, int weapon_type, game::units::UnitId target, vec3 at) {
+        step([&] {
+            fire(shooter, weapon_type, {0.5f, 0, 1});
+            damage(target, shooter, at);
+        });
     }
     void damage(game::units::UnitId target, game::units::UnitId shooter, vec3 at) {
         game::GameEvent d;
@@ -478,32 +493,20 @@ TEST("app: MissionAudio Regeln Smart Rifle: Treffer je Zieltyp, Kanal belegt, Fe
     const auto plasma = r.add(21, game::units::UnitKind::Bug, {0, 10, 0});
     const auto rhino = r.add(22, game::units::UnitKind::Bug, {0, -10, 0});
     // Treffer auf einen Warrior: Moritaloop 718 (ohne Zufall die erste Variante) an der Mündung.
-    r.step([&] {
-        r.fire(shooter, rifle, {0.5f, 0, 1});
-        r.damage(warrior, shooter, {10, 0, 1});
-    });
+    r.shot_hits(shooter, rifle, warrior, {10, 0, 1});
     CHECK_EQ(r.audio->cue(Cue::Shot).played, 1u);
     CHECK_EQ(r.audio->last_cue_sound(), 718);
     CHECK_EQ(r.audio->effects_last_tick(), 1);
     // Zweiter Treffer, solange der Ton der Waffe läuft (Mischer ohne Gerät): belegt (+0x168 != -1).
-    r.step([&] {
-        r.fire(shooter, rifle, {0.5f, 0, 1});
-        r.damage(warrior, shooter, {10, 0, 1});
-    });
+    r.shot_hits(shooter, rifle, warrior, {10, 0, 1});
     CHECK_EQ(r.audio->cue(Cue::Shot).played, 1u);
     CHECK_EQ(r.audio->cue(Cue::Shot).busy, 1u);
     r.snd.stop_all();
     // Plasma-Bug: plashit 578; Rhino: ricochet 757 am Treffpunkt.
-    r.step([&] {
-        r.fire(shooter, rifle, {0.5f, 0, 1});
-        r.damage(plasma, shooter, {0, 10, 1});
-    });
+    r.shot_hits(shooter, rifle, plasma, {0, 10, 1});
     CHECK_EQ(r.audio->last_cue_sound(), 578);
     r.snd.stop_all();
-    r.step([&] {
-        r.fire(shooter, rifle, {0.5f, 0, 1});
-        r.damage(rhino, shooter, {0, -10, 1});
-    });
+    r.shot_hits(shooter, rifle, rhino, {0, -10, 1});
     CHECK_EQ(r.audio->last_cue_sound(), 757);
     CHECK_EQ(r.audio->cue(Cue::Shot).played, 3u);
     // Fehlschuss (kein UnitDamaged): Querschläger, auch wenn der Kanal der Waffe belegt ist.
@@ -516,10 +519,7 @@ TEST("app: MissionAudio Regeln Smart Rifle: Treffer je Zieltyp, Kanal belegt, Fe
     r.audio->set_rng(&rng);
     for (int i = 0; i < 20; ++i) {
         r.snd.stop_all();
-        r.step([&] {
-            r.fire(shooter, rifle, {0.5f, 0, 1});
-            r.damage(warrior, shooter, {10, 0, 1});
-        });
+        r.shot_hits(shooter, rifle, warrior, {10, 0, 1});
         CHECK(r.audio->last_cue_sound() >= 718 && r.audio->last_cue_sound() <= 722);
     }
     // Andere Waffenklassen bleiben stumm.

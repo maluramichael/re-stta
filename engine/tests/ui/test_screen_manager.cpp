@@ -6,6 +6,7 @@
 #include "core/files.h"
 #include "game/fade.h"
 #include "input/input_frame.h"
+#include "input_feed.h"
 #include "ui/button.h"
 #include "ui/screen_manager.h"
 
@@ -15,8 +16,6 @@
 #include <vector>
 
 using namespace restta;
-using restta::platform::Event;
-using restta::platform::EventType;
 
 namespace {
 
@@ -45,16 +44,20 @@ struct Journal {
 
 class Probe : public ui::Screen {
 public:
-    Probe(int kind, Journal& j, std::string name) : Screen(kind), j_(j), name_(std::move(name)) {}
-    ~Probe() override { j_.lines.push_back(name_ + ":tot"); }
+    Probe(int kind, Journal& j, std::string name) : Screen(kind), journal(j), label(std::move(name)) {}
+    ~Probe() override { journal.lines.push_back(label + ":tot"); }
+    Probe(const Probe&) = delete;
+    Probe& operator=(const Probe&) = delete;
+    Probe(Probe&&) = delete;
+    Probe& operator=(Probe&&) = delete;
 
     void on_open() override {
-        j_.lines.push_back(name_ + ":open");
+        journal.lines.push_back(label + ":open");
         if (with_button) ui().emplace<ui::Button>(ui::RectF::xywh(100, 100, 40, 40), 7);
     }
-    void on_close() override { j_.lines.push_back(name_ + ":close"); }
+    void on_close() override { journal.lines.push_back(label + ":close"); }
     void on_child_closed(int child_kind, int64_t result) override {
-        j_.lines.push_back(name_ + ":kind " + std::to_string(child_kind) + " ergebnis " + std::to_string(result));
+        journal.lines.push_back(label + ":kind " + std::to_string(child_kind) + " ergebnis " + std::to_string(result));
     }
     void on_widget(const ui::WidgetEvent& e) override {
         if (e.type == ui::UiEvent::Click) clicks.push_back(e.widget->id);
@@ -71,32 +74,12 @@ public:
     int presses_seen = 0;
     std::vector<int> clicks;
     std::function<void(Probe&)> on_tick;
-
-private:
-    Journal& j_;
-    std::string name_;
+    Journal& journal;
+    std::string label;
 };
 
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void left(bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = platform::MouseLeft;
-        sampler.on_event(e);
-    }
+// Takt in float wie die Bildschirme (kTick), nicht 1.0 / 30.0 wie test_ui::InputFeed::frame.
+struct Feed : test_ui::InputFeed {
     input::InputFrame frame() { return sampler.end_tick(kTick); }
 };
 

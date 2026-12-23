@@ -12,6 +12,10 @@ using namespace restta::render;
 
 namespace {
 
+// Nebel für polygon_vertex.
+constexpr bool kFogOn = true;
+constexpr bool kFogOff = false;
+
 ProjectionTerms layer_terms(int index, float cx = 0.0f, float cy = 0.0f) {
     ViewParams v;
     apply_update(v, depth_layer_update(index, cx, cy));
@@ -146,13 +150,13 @@ TEST("render: Bildschirmvertex (x87_physical_vertex)") {
 TEST("render: Vertices der Polygonarten") {
     const ProjectionTerms t = layer_terms(6, 320.0f, 240.0f);
     const PolyVertex far_v{{0, 0, -400.0f}, argb(255, 10, 20, 30), 0.25f, 0.75f};
-    const ScreenVertex a = polygon_vertex(t, far_v, true);
+    const ScreenVertex a = polygon_vertex(t, far_v, kFogOn);
     CHECK_EQ(a.colour, far_v.colour);
     CHECK_EQ(int(a.fog), int(fog_factor(a.depth)));
     CHECK(a.fog < 255);
     CHECK_EQ(a.u, 0.25f);
     CHECK_EQ(a.v, 0.75f);
-    CHECK_EQ(int(polygon_vertex(t, far_v, false).fog), 255);
+    CHECK_EQ(int(polygon_vertex(t, far_v, kFogOff).fog), 255);
 
     const ScreenVertex b = additive_vertex(t, far_v);
     CHECK_EQ(int(b.fog), 255);

@@ -9,6 +9,13 @@
 
 using namespace restta;
 
+namespace {
+
+constexpr bool kLineNumbers = true;  // Echo der Befehle mit Zeilennummer (Skriptdatei)
+constexpr bool kNoLineNumbers = false;
+
+}  // namespace
+
 TEST("core: debug parse_line Wörter, Anführungszeichen und Kommentar") {
     auto r = debug::parse_line("  waitfor   text \"Welcome back, Lt\"  600 # Kommentar \"x\"\r");
     REQUIRE(r.ok());
@@ -140,7 +147,7 @@ TEST("core: debug Output teilt Zeilen, Fehler mit Vorsatz") {
 
 TEST("core: debug Runner führt bis zum Warten aus und wartet Bilder") {
     Bench b;
-    debug::Runner r(b.reg, "Skript", true);
+    debug::Runner r(b.reg, "Skript", kLineNumbers);
     r.add_text("echo a\n# Kommentar\n\nwait 2\necho b\n");
     debug::Output out;
     CHECK(r.step(out) == debug::Runner::State::Waiting);
@@ -162,7 +169,7 @@ TEST("core: debug Runner führt bis zum Warten aus und wartet Bilder") {
 
 TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
     const Bench b;
-    debug::Runner r(b.reg, "Skript", true);
+    debug::Runner r(b.reg, "Skript", kLineNumbers);
     r.add_text("until 3\necho nie\n");
     debug::Output out;
     CHECK(r.step(out) == debug::Runner::State::Waiting);
@@ -176,7 +183,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
 
     // Bedingung erfüllt: weiter im selben Bild.
     Bench b2;
-    debug::Runner r2(b2.reg, "Live", false);
+    debug::Runner r2(b2.reg, "Live", kNoLineNumbers);
     r2.add_text("until\necho ok");
     debug::Output out2;
     CHECK(r2.step(out2) == debug::Runner::State::Waiting);
@@ -188,7 +195,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
     // Unbekannter Befehl, Fehler des Handlers, Zerlegefehler.
     for (const char* line : {"gibtsnicht 1", "bad", "echo \"offen"}) {
         const Bench b3;
-        debug::Runner r3(b3.reg, "Skript", true);
+        debug::Runner r3(b3.reg, "Skript", kLineNumbers);
         r3.add_text(std::string("echo vorher\n") + line + "\necho nachher");
         debug::Output out3;
         CHECK(r3.step(out3) == debug::Runner::State::Failed);
@@ -198,7 +205,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
 
     // quit beendet mit Code, Rest bleibt liegen.
     const Bench b4;
-    debug::Runner r4(b4.reg, "Skript", true);
+    debug::Runner r4(b4.reg, "Skript", kLineNumbers);
     r4.add_text("quit 7\necho nie");
     debug::Output out4;
     CHECK(r4.step(out4) == debug::Runner::State::Quit);
@@ -207,7 +214,7 @@ TEST("core: debug Runner Zeitüberschreitung, Fehler und quit") {
 
     // abandon: Engine endet, Skript wartet noch.
     const Bench b5;
-    debug::Runner r5(b5.reg, "Skript", true);
+    debug::Runner r5(b5.reg, "Skript", kLineNumbers);
     r5.add_text("until\necho x");
     debug::Output out5;
     r5.step(out5);

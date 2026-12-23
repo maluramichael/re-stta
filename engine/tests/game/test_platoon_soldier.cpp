@@ -51,13 +51,8 @@ struct Save {
     game_data::PlatoonFile file;
 };
 
-}  // namespace
-
-TEST("game: alle Spielstände laufen über Soldier byte-gleich rund (RESTTA_DATA)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-
+// Alle .plt-Dateien unter platoons, gelesen und geparst.
+std::vector<Save> load_saves(const files::FileSystem& fs) {
     std::vector<Save> saves;
     for (const std::string& name : fs.list("platoons")) {
         if (name.size() < 4 || !files::iequals(std::string_view(name).substr(name.size() - 4), ".plt")) continue;
@@ -72,46 +67,66 @@ TEST("game: alle Spielstände laufen über Soldier byte-gleich rund (RESTTA_DATA
         CHECK(d.empty());
         saves.push_back({name, std::move(*bytes), std::move(*p)});
     }
-    REQUIRE(!saves.empty());
+    return saves;
+}
 
-    // Attrappe des Typkatalogs aus allen Typnamen aller Dateien.
-    NumberedLookup types;
+// Attrappe des Typkatalogs aus allen Typnamen aller Dateien.
+void add_type_names(NumberedLookup& types, const std::vector<Save>& saves) {
     for (const Save& s : saves) {
         for (const auto& u : s.file.units)
             if (u)
                 for (const std::string& t : u->type_names) types.add(t);
         for (const std::string& t : s.file.upgrades) types.add(t);
     }
+}
+
+// Ein Spielstand über Soldier und zurück, Felder und Bytes gleich; Rückgabe: Zahl seiner Einheiten.
+int round_trip(const Save& s, const NumberedLookup& types) {
+    int units = 0;
+    Diagnostics d;
+    PlatoonSoldiers soldiers = soldiers_from_platoon(s.file, types, &d);
+    for (const auto& x : d) test::fail(__FILE__, __LINE__, s.name + " lesen: " + x.code + " " + x.text);
+    for (const auto& so : soldiers) units += so ? 1 : 0;
+
+    game_data::PlatoonFile copy = s.file;
+    for (auto& u : copy.units) u.reset();  // nur aus den Soldaten neu füllen
+    int female_asked = 0;
+    Diagnostics w;
+    soldiers_to_platoon(
+        soldiers, copy, types,
+        [&](int) {
+            ++female_asked;
+            return false;
+        },
+        &w);
+    for (const auto& x : w) test::fail(__FILE__, __LINE__, s.name + " schreiben: " + x.code + " " + x.text);
+    CHECK_EQ(female_asked, 0);  // die Ersatzregel der Plätze 54..56 greift bei den Dateien nicht
+    if (!(copy == s.file)) {
+        test::fail(__FILE__, __LINE__, s.name + ": Felder nach dem Rundlauf verschieden");
+        return units;
+    }
+    const std::vector<uint8_t> again = game_data::write_platoon(copy, s.file.created);
+    CHECK_EQ(again.size(), s.bytes.size());
+    if (again != s.bytes) test::fail(__FILE__, __LINE__, s.name + ": Bytes nach dem Rundlauf verschieden");
+    return units;
+}
+
+}  // namespace
+
+TEST("game: alle Spielstände laufen über Soldier byte-gleich rund (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+
+    const std::vector<Save> saves = load_saves(fs);
+    REQUIRE(!saves.empty());
+
+    NumberedLookup types;
+    add_type_names(types, saves);
     REQUIRE(types.size() <= static_cast<size_t>(game_data::kUnitTypeCount));
 
     int units = 0;
-    for (const Save& s : saves) {
-        Diagnostics d;
-        PlatoonSoldiers soldiers = soldiers_from_platoon(s.file, types, &d);
-        for (const auto& x : d) test::fail(__FILE__, __LINE__, s.name + " lesen: " + x.code + " " + x.text);
-        for (const auto& so : soldiers) units += so ? 1 : 0;
-
-        game_data::PlatoonFile copy = s.file;
-        for (auto& u : copy.units) u.reset();  // nur aus den Soldaten neu füllen
-        int female_asked = 0;
-        Diagnostics w;
-        soldiers_to_platoon(
-            soldiers, copy, types,
-            [&](int) {
-                ++female_asked;
-                return false;
-            },
-            &w);
-        for (const auto& x : w) test::fail(__FILE__, __LINE__, s.name + " schreiben: " + x.code + " " + x.text);
-        CHECK_EQ(female_asked, 0);  // die Ersatzregel der Plätze 54..56 greift bei den Dateien nicht
-        if (!(copy == s.file)) {
-            test::fail(__FILE__, __LINE__, s.name + ": Felder nach dem Rundlauf verschieden");
-            continue;
-        }
-        const std::vector<uint8_t> again = game_data::write_platoon(copy, s.file.created);
-        CHECK_EQ(again.size(), s.bytes.size());
-        if (again != s.bytes) test::fail(__FILE__, __LINE__, s.name + ": Bytes nach dem Rundlauf verschieden");
-    }
+    for (const Save& s : saves) units += round_trip(s, types);
     CHECK(units > 0);
     std::printf("    %zu Spielstände, %d Einheiten, %zu Typnamen\n", saves.size(), units, types.size());
 }

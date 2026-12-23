@@ -17,7 +17,6 @@ using restta::MsgArgs;
 using restta::Task;
 using restta::TaskId;
 using restta::TaskKernel;
-using restta::TimerRepeat;
 using namespace restta::game;
 
 namespace {

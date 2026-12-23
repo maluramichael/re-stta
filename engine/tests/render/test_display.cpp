@@ -19,6 +19,18 @@ Display display_for(int window_w, int window_h, DisplayOptions options = {}) {
     return d;
 }
 
+// Erstes Fenster (in der Reihenfolge der Prüfung), in dem das Bildrechteck übersteht, als "BxH"; sonst leer.
+std::string first_clipped_window(int logical_w, int logical_h) {
+    for (int w = 320; w <= 3840; w += 31) {
+        for (int h = 240; h <= 2160; h += 29) {
+            const DisplayRect r = image_rect(w, h, logical_w, logical_h, {});
+            if (r.x < 0 || r.y < 0 || r.x + r.width > w || r.y + r.height > h)
+                return std::to_string(w) + "x" + std::to_string(h);
+        }
+    }
+    return {};
+}
+
 }  // namespace
 
 TEST("render: Anzeige beginnt mit 640x480 wie das Front End") {
@@ -91,15 +103,10 @@ TEST("render: unter Faktor 1 gebrochen, MaxScale und ohne ganzzahlig") {
 
 TEST("render: Skalierung schneidet nie ab, Bildrechteck immer im Fenster") {
     for (const int logical_w : {640, 800, 1024}) {
-        const int logical_h = logical_w * 3 / 4;
-        for (int w = 320; w <= 3840; w += 31) {
-            for (int h = 240; h <= 2160; h += 29) {
-                const DisplayRect r = image_rect(w, h, logical_w, logical_h, {});
-                if (r.x < 0 || r.y < 0 || r.x + r.width > w || r.y + r.height > h) {
-                    test::fail(__FILE__, __LINE__, std::to_string(w) + "x" + std::to_string(h));
-                    return;
-                }
-            }
+        const std::string clipped = first_clipped_window(logical_w, logical_w * 3 / 4);
+        if (!clipped.empty()) {
+            test::fail(__FILE__, __LINE__, clipped);
+            return;
         }
     }
 }

@@ -274,56 +274,72 @@ TEST("mission: bh Schlüssel- und Typtabelle gegen die Exe (0x563b40, 0x563b98)"
     }
 }
 
-TEST("mission: bh alle 238 Dateien der Installation, Diagnosen genau gezählt") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
+namespace {
+
+// Zählt, was die bh-Dateien ergeben: Typen, Diagnosen und unbekannte Schlüssel.
+struct BhTally {
     int files_read = 0;
     int bug_type_lines = 0;
     std::map<std::string, int> codes;
     std::map<std::string, int> unknown_keys;
     std::map<int, int> kinds;
+
+    void read(const files::FileSystem& fs, const std::string& path) {
+        const auto text = fs.read_text(path);
+        REQUIRE(text.has_value());
+        add(*text);
+    }
+    void add(const std::string& text) {
+        Diagnostics d;
+        const BugholeFile f = parse_ok(text, &d);
+        ++files_read;
+        for (const BugholeBugType& t : f.bug_types) ++kinds[t.kind];
+        for (const Diagnostic& x : d) {
+            ++codes[x.code];
+            if (x.code == "bughole.unknown") {
+                std::string k = x.text.substr(std::string("[BUGHOLE] Fail to recognise string: ").size());
+                k = k.substr(0, k.find_first_of(" ="));
+                ++unknown_keys[k];
+            }
+        }
+        bug_type_lines += static_cast<int>(f.bug_types.size());
+    }
+};
+
+}  // namespace
+
+TEST("mission: bh alle 238 Dateien der Installation, Diagnosen genau gezählt") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    BhTally t;
     for (const std::string& m : fs.list("missions")) {
         for (const std::string& name : fs.list("missions/" + m)) {
             if (name.size() < 7 || !files::iequals(name.substr(0, 3), "bh_")) continue;
-            const auto text = fs.read_text("missions/" + m + "/" + name);
-            REQUIRE(text.has_value());
-            Diagnostics d;
-            const BugholeFile f = parse_ok(*text, &d);
-            ++files_read;
-            for (const BugholeBugType& t : f.bug_types) ++kinds[t.kind];
-            for (const Diagnostic& x : d) {
-                ++codes[x.code];
-                if (x.code == "bughole.unknown") {
-                    std::string k = x.text.substr(std::string("[BUGHOLE] Fail to recognise string: ").size());
-                    k = k.substr(0, k.find_first_of(" ="));
-                    ++unknown_keys[k];
-                }
-            }
-            bug_type_lines += static_cast<int>(f.bug_types.size());
+            t.read(fs, "missions/" + m + "/" + name);
         }
     }
-    CHECK_EQ(files_read, 238);
+    CHECK_EQ(t.files_read, 238);
     // Typen (ki-missionen.md 2.6: warrior 160, royalwarrior 58, cherrybomber 25). Mit den 3 Zeilen larva und der
     // Zeile worker sind es die 281 bug_type-Zeilen aus 2.6.
-    CHECK_EQ(kinds[13], 160);
-    CHECK_EQ(kinds[10], 58);
-    CHECK_EQ(kinds[4], 25);
-    CHECK_EQ(bug_type_lines, 277);
+    CHECK_EQ(t.kinds[13], 160);
+    CHECK_EQ(t.kinds[10], 58);
+    CHECK_EQ(t.kinds[4], 25);
+    CHECK_EQ(t.bug_type_lines, 277);
     // Erwartete Diagnosen, sonst keine:
     // - bughole.no_effect: 19 x "startmode 2" ohne '=', 1 x "special 0 0", 3 x "bug_type = larva"
     // - bughole.worker: c1m2/bh_sample.txt
     // - bughole.unknown: Schlüssel, die das Original nicht kennt (ki-missionen.md 2.6), und 14 Reste der
     //   Klebe-Regel (13 x "\r" aus CRLF-Leerzeilen am Dateiende, 1 x leer aus einer LF-Datei)
-    CHECK_EQ(codes["bughole.no_effect"], 23);
-    CHECK_EQ(codes["bughole.worker"], 1);
-    CHECK_EQ(codes["bughole.unknown"], 31);
-    CHECK_EQ(static_cast<int>(codes.size()), 3);
-    CHECK_EQ(unknown_keys["\\r"], 13);
-    CHECK_EQ(unknown_keys[""], 1);
-    CHECK_EQ(unknown_keys["bugcentre"], 5);
-    CHECK_EQ(unknown_keys["bugtotal"], 5);
+    CHECK_EQ(t.codes["bughole.no_effect"], 23);
+    CHECK_EQ(t.codes["bughole.worker"], 1);
+    CHECK_EQ(t.codes["bughole.unknown"], 31);
+    CHECK_EQ(static_cast<int>(t.codes.size()), 3);
+    CHECK_EQ(t.unknown_keys["\\r"], 13);
+    CHECK_EQ(t.unknown_keys[""], 1);
+    CHECK_EQ(t.unknown_keys["bugcentre"], 5);
+    CHECK_EQ(t.unknown_keys["bugtotal"], 5);
     for (const char* k :
          {"bug_limit", "reserve_bug_limit", "reserve_timer", "normal_timer", "proximity_radius", "visible", "hp"})
-        CHECK_EQ(unknown_keys[k], 1);
+        CHECK_EQ(t.unknown_keys[k], 1);
 }

@@ -3,6 +3,7 @@
 #include "test.h"
 
 #include "core/files.h"
+#include "model_parts.h"
 #include "render/scene_sink.h"
 #include "render/scene_state.h"
 #include "world/map_objects.h"
@@ -13,7 +14,6 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
-#include <deque>
 #include <string>
 #include <vector>
 
@@ -26,80 +26,36 @@ constexpr int kW = 640;
 constexpr int kH = 480;
 constexpr float kGrid = 1.0f;  // Höhe des erfundenen Gitters
 
-Sphere sphere_around(const std::vector<vec3>& pts) {
-    vec3 lo = pts[0], hi = pts[0];
-    for (const vec3& p : pts) {
-        lo = {std::fmin(lo.x, p.x), std::fmin(lo.y, p.y), std::fmin(lo.z, p.z)};
-        hi = {std::fmax(hi.x, p.x), std::fmax(hi.y, p.y), std::fmax(hi.z, p.z)};
-    }
-    Sphere s;
-    s.center = (lo + hi) * 0.5f;
-    for (const vec3& p : pts) s.radius = std::fmax(s.radius, distance(p, s.center));
-    return s;
+using test_parts::Tri;
+
+vec2 part_uv(size_t i) {
+    return {0.125f * static_cast<float>(i), 0.25f};
 }
 
-struct Tri {
-    std::array<uint32_t, 3> idx;
-    uint32_t flags = 1;
-    int32_t material = 0;
+// Teil mit Normalen (gegen den Uhrzeigersinn) und gültigem Knotenbaum, ohne Eintrag der Elternknoten.
+ModelPart make_part(const std::vector<vec3>& pos, const std::vector<Tri>& tris) {
+    return test_parts::make_part(pos, tris, {0, part_uv, test_parts::ParentLinks::Unset});
+}
+
+// Lage einer Instanz: Ort, Drehung um z und Basis der Eckpunktfarben (Basis + Eckpunkt).
+struct Placement {
+    vec3 at;
+    float yaw = 0.0f;
+    uint32_t colour = 0;
 };
 
-// Teil mit Normalen (gegen den Uhrzeigersinn) und gültigem Knotenbaum (Blätter zuerst, Wurzel zuletzt).
-ModelPart make_part(const std::vector<vec3>& pos, const std::vector<Tri>& tris) {
-    ModelPart p;
-    p.loaded = true;
-    for (size_t i = 0; i < pos.size(); ++i) {
-        ModelVertex v;
-        v.pos = pos[i];
-        v.uv = {0.125f * static_cast<float>(i), 0.25f};
-        p.vertices.push_back(v);
-        p.normals.push_back({0, 0, 1});
-    }
-    std::deque<int32_t> open;
-    for (size_t f = 0; f < tris.size(); ++f) {
-        ModelFace face;
-        face.index = tris[f].idx;
-        face.flags = tris[f].flags;
-        face.material = tris[f].material;
-        const vec3 a = pos[face.index[0]], b = pos[face.index[1]], c = pos[face.index[2]];
-        face.normal = normalize(cross(b - a, c - a));
-        p.faces.push_back(face);
-        ModelNode n;
-        n.self = static_cast<int32_t>(f);
-        n.face = static_cast<int32_t>(f);
-        n.sphere = sphere_around({a, b, c});
-        p.nodes.push_back(n);
-        open.push_back(n.self);
-    }
-    while (open.size() > 1) {
-        const int32_t a = open.front();
-        open.pop_front();
-        const int32_t b = open.front();
-        open.pop_front();
-        ModelNode n;
-        n.self = static_cast<int32_t>(p.nodes.size());
-        n.child[0] = a;
-        n.child[1] = b;
-        n.sphere = merge_spheres(p.nodes[static_cast<size_t>(a)].sphere, p.nodes[static_cast<size_t>(b)].sphere);
-        p.nodes.push_back(n);
-        open.push_back(n.self);
-    }
-    p.bounds = sphere_around(pos);
-    return p;
-}
-
-Instance make_instance(const std::string& name, uint32_t model, const Model& m, vec3 at, float yaw, uint32_t colour) {
+Instance make_instance(const std::string& name, uint32_t model, const Model& m, const Placement& place) {
     Instance inst;
     inst.name = name;
     inst.class_name = m.class_name;
     inst.model = model;
-    inst.to_world = mat4::translate(at) * mat4::rotate_z(yaw);
+    inst.to_world = mat4::translate(place.at) * mat4::rotate_z(place.yaw);
     inst.to_local = inverse(inst.to_world);
     inst.scale = max_axis_length(inst.to_world);
     for (const ModelPart& p : m.parts) {
         std::vector<uint32_t> c;
         c.reserve(p.vertices.size());
-        for (size_t i = 0; i < p.vertices.size(); ++i) c.push_back(colour + static_cast<uint32_t>(i));
+        for (size_t i = 0; i < p.vertices.size(); ++i) c.push_back(place.colour + static_cast<uint32_t>(i));
         inst.colours.push_back(c);
     }
     return inst;
@@ -145,9 +101,9 @@ MapFile test_map() {
                                   {{{0, 1, 2}, 1, 1}, {{0, 2, 3}, 1, 1}, {{0, 3, 4}, 1, 1}, {{0, 4, 1}, 1, 1}}));
     sky.bounds = sky.parts[0].bounds;
     m.models = {bridge, sky};
-    m.instances.push_back(make_instance("BridgeA", 0, bridge, {10, 10, 0}, 0.0f, 0xff100000u));
-    m.instances.push_back(make_instance("BridgeB", 0, bridge, {30, 30, -10}, 0.0f, 0xff200000u));
-    m.instances.push_back(make_instance("SkyA", 1, sky, {20, 20, 0}, 0.0f, 0xff300000u));
+    m.instances.push_back(make_instance("BridgeA", 0, bridge, {{10, 10, 0}, 0.0f, 0xff100000u}));
+    m.instances.push_back(make_instance("BridgeB", 0, bridge, {{30, 30, -10}, 0.0f, 0xff200000u}));
+    m.instances.push_back(make_instance("SkyA", 1, sky, {{20, 20, 0}, 0.0f, 0xff300000u}));
     return m;
 }
 
@@ -183,9 +139,88 @@ int visible_polygons(const render::RecordingSceneSink& s, const CameraView& view
     return n;
 }
 
-const char* const kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
-                             "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
-                             "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
+constexpr const char* kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
+                                 "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
+                                 "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
+
+// Dreieck von Brücke A in der Ansicht va: Eckpunkte über die Farbe (Basis 0xff100000 + Eckpunkt), Lage im Sichtraum,
+// Clip-Maske nur mit Ebenen der Pyramide.
+void check_bridge_a_polygon(const render::RecordingSceneSink::Polygon& p, const ModelPart& part, const mat4& mv,
+                            const CameraView& va) {
+    CHECK(p.kind == render::PolyKind::World);
+    for (size_t i = 0; i < 3; ++i) {
+        const uint32_t idx = p.vertices[i].colour - 0xff100000u;  // Farben der Instanz A: Basis + Eckpunkt
+        REQUIRE(idx < part.vertices.size());
+        const vec3 want = transform_point(mv, part.vertices[idx].pos);
+        CHECK_NEAR(p.vertices[i].pos.x, want.x, 1e-3);
+        CHECK_NEAR(p.vertices[i].pos.y, want.y, 1e-3);
+        CHECK_NEAR(p.vertices[i].pos.z, want.z, 1e-3);
+    }
+    CHECK_EQ(p.clip_mask & ~va.frustum.full_mask(), 0u);
+}
+
+// Bodenhöhe auf den Brücken von c1m1a liegt über dem Gitter.
+void check_c1m1a_bridges(const World& w) {
+    for (uint32_t i = 0; i < w.map().instances.size(); ++i) {
+        const Instance& inst = w.map().instances[i];
+        if (w.map().models[inst.model].class_name != "Bridge") continue;
+        // Höchste nach oben zeigende Fläche von Teil 0: ihr Schwerpunkt liegt auf der Fahrbahn.
+        const ModelPart& p = w.map().models[inst.model].parts[0];
+        vec3 deck{};
+        float top = -1e9f;
+        for (const ModelFace& f : p.faces) {
+            const vec3 a = affine_point(inst.to_world, p.vertices[f.index[0]].pos);
+            const vec3 b = affine_point(inst.to_world, p.vertices[f.index[1]].pos);
+            const vec3 c3 = affine_point(inst.to_world, p.vertices[f.index[2]].pos);
+            const vec3 mid = (a + b + c3) / 3.0f;
+            if (normalize(cross(b - a, c3 - a)).z > 0.9f && mid.z > top) {
+                top = mid.z;
+                deck = mid;
+            }
+        }
+        REQUIRE(top > -1e9f);
+        const float grid = w.heightfield().height_at(deck.x, deck.y).value_or(0.0f);
+        const float g = w.ground_height(deck.x, deck.y).value_or(0.0f);
+        std::printf("             c1m1a Brücke %s: Boden %.2f m, Gitter %.2f m\n", inst.name.c_str(), g, grid);
+        CHECK_NEAR(g, deck.z, 0.05);
+        CHECK(g > grid + 1.0f);
+    }
+}
+
+// c1m1a: Startpose über objects_centre, weite Ansicht wie restta_mapshot, Brücken.
+void check_c1m1a(const World& w) {
+    // Ansicht wie die Startpose (Entscheidung 13.9): Ziel über objects_centre auf Bodenhöhe, 32,5 m schräg von
+    // oben. In c1m1a (Halle mit Wänden ringsum) liegt die Mitte auf freiem Boden: draw liefert Polygone der großen
+    // Hallenteile, die im Bild aber ganz außerhalb liegen (Befund zu 13.9 im Bericht).
+    const vec3 c = w.objects_centre();
+    const auto ground = w.ground_height(c.x, c.y);
+    REQUIRE(ground.has_value());
+    const vec3 target{c.x, c.y, *ground};
+    const CameraView view = look_at_view(target + vec3{0, -28.5f, 15.6f}, target, kW, kH);
+    render::RecordingSceneSink sink;
+    WorldDrawStats ds;
+    w.draw(sink, view, &ds);
+    std::printf(
+        "             c1m1a Startpose: Mitte (%.1f, %.1f, %.1f), %u Instanzen gezeichnet, %u verworfen, "
+        "%u Polygone, %d mit Ecke im Bild\n",
+        c.x, c.y, *ground, ds.instances_drawn, ds.instances_culled, ds.polygons, visible_polygons(sink, view));
+    CHECK(ds.polygons > 0u);
+    CHECK(ds.instances_drawn > 0u);
+    CHECK(!ds.sky);  // c1m1a hat keinen Himmel
+    CHECK(all_polygons(sink));
+    // Ansicht wie die Vorgabe von restta_mapshot: 160 m, Nicken 0,45, Richtung -2,2 rad gegen +x.
+    const float hd = 160.0f * std::cos(0.45f);
+    const CameraView wide = look_at_view(
+        target + vec3{hd * std::cos(-2.2f), hd * std::sin(-2.2f), 160.0f * std::sin(0.45f)}, target, kW, kH);
+    render::RecordingSceneSink sw;
+    w.draw(sw, wide, &ds);
+    const int seen = visible_polygons(sw, wide);
+    std::printf("             c1m1a weit: %u Instanzen gezeichnet, %u verworfen, %u Polygone, %d mit Ecke im Bild\n",
+                ds.instances_drawn, ds.instances_culled, ds.polygons, seen);
+    CHECK(ds.instances_drawn > 10u);
+    CHECK(seen > 50);
+    check_c1m1a_bridges(w);
+}
 
 }  // namespace
 
@@ -340,7 +375,7 @@ TEST("world: World raycast Normale über die Kehrmatrix (ORIGINAL triangle_hit_n
     wall.parts.push_back(make_part({{0, -2, 0}, {0, 2, 0}, {0, 0, 4}}, {{{0, 1, 2}, 1, -1}}));
     wall.bounds = wall.parts[0].bounds;
     m.models = {wall};
-    m.instances.push_back(make_instance("WallA", 0, wall, {20, 20, 0}, kPi * 0.5f, 0xff000000u));
+    m.instances.push_back(make_instance("WallA", 0, wall, {{20, 20, 0}, kPi * 0.5f, 0xff000000u}));
     World w;
     REQUIRE(w.load(std::move(m), TextureLookup{}));
     const auto h = w.raycast(Ray{{20, 30, 2}, {0, -1, 0}}, 50.0f);
@@ -376,19 +411,7 @@ TEST("world: World draw zeichnet nur sichtbare, nicht versteckte Instanzen, ohne
     REQUIRE(sa.polygons.size() == 7);
     const mat4 mv = va.world_to_view * m.instances[0].to_world;
     const ModelPart& part = m.models[0].parts[0];
-    for (size_t k = 0; k < 3; ++k) {
-        const auto& p = sa.polygons[k];
-        CHECK(p.kind == render::PolyKind::World);
-        for (size_t i = 0; i < 3; ++i) {
-            const uint32_t idx = p.vertices[i].colour - 0xff100000u;  // Farben der Instanz A: Basis + Eckpunkt
-            REQUIRE(idx < part.vertices.size());
-            const vec3 want = transform_point(mv, part.vertices[idx].pos);
-            CHECK_NEAR(p.vertices[i].pos.x, want.x, 1e-3);
-            CHECK_NEAR(p.vertices[i].pos.y, want.y, 1e-3);
-            CHECK_NEAR(p.vertices[i].pos.z, want.z, 1e-3);
-        }
-        CHECK_EQ(p.clip_mask & ~va.frustum.full_mask(), 0u);
-    }
+    for (size_t k = 0; k < 3; ++k) check_bridge_a_polygon(sa.polygons[k], part, mv, va);
     CHECK_EQ(sa.polygons[0].texture, 1u);                  // deck.ppm
     CHECK_EQ(sa.polygons[2].texture, render::kNoTexture);  // Material ohne Verweis
     for (size_t k = 3; k < 7; ++k) {
@@ -444,63 +467,7 @@ TEST("world: World lädt alle 25 Karten, c1m1a zeichnet über objects_centre") {
         std::printf("             %-8s %3zu Modelle, %4zu Instanzen, Himmel %s, %3zu Objekttexturen\n", name,
                     w.map().models.size(), w.map().instances.size(), sky ? "ja  " : "nein", tex.asked.size());
         CHECK(!tex.asked.empty());
-        if (std::string(name) != "c1m1a") continue;
-        // Ansicht wie die Startpose (Entscheidung 13.9): Ziel über objects_centre auf Bodenhöhe, 32,5 m schräg von
-        // oben. In c1m1a (Halle mit Wänden ringsum) liegt die Mitte auf freiem Boden: draw liefert Polygone der großen
-        // Hallenteile, die im Bild aber ganz außerhalb liegen (Befund zu 13.9 im Bericht).
-        const vec3 c = w.objects_centre();
-        const auto ground = w.ground_height(c.x, c.y);
-        REQUIRE(ground.has_value());
-        const vec3 target{c.x, c.y, *ground};
-        const CameraView view = look_at_view(target + vec3{0, -28.5f, 15.6f}, target, kW, kH);
-        render::RecordingSceneSink sink;
-        WorldDrawStats ds;
-        w.draw(sink, view, &ds);
-        std::printf(
-            "             c1m1a Startpose: Mitte (%.1f, %.1f, %.1f), %u Instanzen gezeichnet, %u verworfen, "
-            "%u Polygone, %d mit Ecke im Bild\n",
-            c.x, c.y, *ground, ds.instances_drawn, ds.instances_culled, ds.polygons, visible_polygons(sink, view));
-        CHECK(ds.polygons > 0u);
-        CHECK(ds.instances_drawn > 0u);
-        CHECK(!ds.sky);  // c1m1a hat keinen Himmel
-        CHECK(all_polygons(sink));
-        // Ansicht wie die Vorgabe von restta_mapshot: 160 m, Nicken 0,45, Richtung -2,2 rad gegen +x.
-        const float hd = 160.0f * std::cos(0.45f);
-        const CameraView wide = look_at_view(
-            target + vec3{hd * std::cos(-2.2f), hd * std::sin(-2.2f), 160.0f * std::sin(0.45f)}, target, kW, kH);
-        render::RecordingSceneSink sw;
-        w.draw(sw, wide, &ds);
-        const int seen = visible_polygons(sw, wide);
-        std::printf(
-            "             c1m1a weit: %u Instanzen gezeichnet, %u verworfen, %u Polygone, %d mit Ecke im Bild\n",
-            ds.instances_drawn, ds.instances_culled, ds.polygons, seen);
-        CHECK(ds.instances_drawn > 10u);
-        CHECK(seen > 50);
-        // Bodenhöhe auf der Brücke von c1m1a liegt über dem Gitter.
-        for (uint32_t i = 0; i < w.map().instances.size(); ++i) {
-            const Instance& inst = w.map().instances[i];
-            if (w.map().models[inst.model].class_name != "Bridge") continue;
-            // Höchste nach oben zeigende Fläche von Teil 0: ihr Schwerpunkt liegt auf der Fahrbahn.
-            const ModelPart& p = w.map().models[inst.model].parts[0];
-            vec3 deck{};
-            float top = -1e9f;
-            for (const ModelFace& f : p.faces) {
-                const vec3 a = affine_point(inst.to_world, p.vertices[f.index[0]].pos);
-                const vec3 b = affine_point(inst.to_world, p.vertices[f.index[1]].pos);
-                const vec3 c3 = affine_point(inst.to_world, p.vertices[f.index[2]].pos);
-                const vec3 mid = (a + b + c3) / 3.0f;
-                if (normalize(cross(b - a, c3 - a)).z > 0.9f && mid.z > top) {
-                    top = mid.z;
-                    deck = mid;
-                }
-            }
-            REQUIRE(top > -1e9f);
-            const float grid = w.heightfield().height_at(deck.x, deck.y).value_or(0.0f);
-            const float g = w.ground_height(deck.x, deck.y).value_or(0.0f);
-            std::printf("             c1m1a Brücke %s: Boden %.2f m, Gitter %.2f m\n", inst.name.c_str(), g, grid);
-            CHECK_NEAR(g, deck.z, 0.05);
-            CHECK(g > grid + 1.0f);
-        }
+        if (std::string(name) == "c1m1a") check_c1m1a(w);
     }
     CHECK_EQ(with_sky, 19);
     CHECK_EQ(without_sky, 6);

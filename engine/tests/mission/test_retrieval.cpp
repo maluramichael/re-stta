@@ -82,114 +82,129 @@ void step(EventQueue& q, Retrieval& r, uint64_t& tick) {
     r.tick(1.0 / 30.0);
 }
 
-}  // namespace
-
-TEST("mission: Rückholung C1M2, Leutnant fern, nah, Zone belegt, gesperrt, offen, Einsteigen") {
+// Ablauf C1M2: Leutnant 60 m vor der RZone, drei Soldaten 50 m um sie herum.
+struct C1m2Run {
     UnitList list;
     EventQueue q;
     uint64_t tick = 0;
-    const UnitId lt = add_soldier(list, offset(kRZone, 60.0f), units::UnitLeader, 36);
-    const UnitId s1 = add_soldier(list, offset(kRZone, 0.0f, 50.0f), 0, 37);
-    const UnitId s2 = add_soldier(list, offset(kRZone, 0.0f, -50.0f), 0, 38);
-    const UnitId s3 = add_soldier(list, offset(kRZone, -50.0f), 0, 39);
-    Retrieval r(list, q);
+    UnitId lt = add_soldier(list, offset(kRZone, 60.0f), units::UnitLeader, 36);
+    UnitId s1 = add_soldier(list, offset(kRZone, 0.0f, 50.0f), 0, 37);
+    UnitId s2 = add_soldier(list, offset(kRZone, 0.0f, -50.0f), 0, 38);
+    UnitId s3 = add_soldier(list, offset(kRZone, -50.0f), 0, 39);
+    Retrieval r{list, q};
     uint64_t cur = q.next_seq();
+    UnitId bug = kNoUnit;  // Bug in der Zone, ab c1m2_blocked
 
-    restta::mission::retrieval_zone(q, RetrievalAction::Create, "RZone", kRZone, restta::mission::kRetrievalZoneCall);
-    step(q, r, tick);
-    REQUIRE(r.zones().size() == 1u);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Off);
-    CHECK(!r.zones()[0].active);
-    CHECK(!r.call_enabled());
-    CHECK(!r.zone_command_enabled());
-    auto st = take(q, cur, EventKind::RetrievalState);
+    void next() { step(q, r, tick); }
+};
+
+// Angelegt: Off, Ruf und COM10 zu.
+void c1m2_created(C1m2Run& f) {
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Create, "RZone", kRZone, restta::mission::kRetrievalZoneCall);
+    f.next();
+    REQUIRE(f.r.zones().size() == 1u);
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Off);
+    CHECK(!f.r.zones()[0].active);
+    CHECK(!f.r.call_enabled());
+    CHECK(!f.r.zone_command_enabled());
+    auto st = take(f.q, f.cur, EventKind::RetrievalState);
     REQUIRE(st.size() == 1u);
     CHECK_EQ(st[0].a, 0);
     CHECK_EQ(st[0].b, static_cast<int32_t>(RetrievalZoneState::Off));
+}
 
-    // Aktiv, Leutnant 60 m weg: Waiting, Ruf zu, COM10 frei.
-    restta::mission::retrieval_zone(q, RetrievalAction::Activate, "RZone", kRZone);
-    step(q, r, tick);
-    CHECK(r.zones()[0].active);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Waiting);
-    CHECK(!r.call_enabled());
-    CHECK(r.zone_command_enabled());
-    st = take(q, cur, EventKind::RetrievalState);
+// Aktiv, Leutnant 60 m weg: Waiting, Ruf zu, COM10 frei.
+void c1m2_waiting(C1m2Run& f) {
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Activate, "RZone", kRZone);
+    f.next();
+    CHECK(f.r.zones()[0].active);
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Waiting);
+    CHECK(!f.r.call_enabled());
+    CHECK(f.r.zone_command_enabled());
+    auto st = take(f.q, f.cur, EventKind::RetrievalState);
     REQUIRE(st.size() == 1u);
     CHECK_EQ(st[0].b, static_cast<int32_t>(RetrievalZoneState::Waiting));
+}
 
-    // Leutnant 30 m (außerhalb der Zone): Ready, Ruf frei, gemeldet genau einmal.
-    move(list, lt, offset(kRZone, 30.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Ready);
-    CHECK(r.call_enabled());
-    st = take(q, cur, EventKind::RetrievalState);
+// Leutnant 30 m (außerhalb der Zone): Ready, Ruf frei, gemeldet genau einmal.
+void c1m2_ready(C1m2Run& f) {
+    move(f.list, f.lt, offset(kRZone, 30.0f));
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Ready);
+    CHECK(f.r.call_enabled());
+    auto st = take(f.q, f.cur, EventKind::RetrievalState);
     REQUIRE(st.size() == 1u);
     CHECK_EQ(st[0].b, static_cast<int32_t>(RetrievalZoneState::Ready));
-    step(q, r, tick);
-    CHECK(take(q, cur, EventKind::RetrievalState).empty());
+    f.next();
+    CHECK(take(f.q, f.cur, EventKind::RetrievalState).empty());
+}
 
-    // Ein Soldat auf der Landefläche (Zähler +8 zählt Terraner, 0x10000): Blocked, Ruf zu.
-    move(list, s1, offset(kRZone, 2.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Blocked);
-    CHECK(!r.call_enabled());
-    CHECK_EQ(r.zones()[0].inside, 1);
-    st = take(q, cur, EventKind::RetrievalState);
+// Ein Soldat auf der Landefläche (Zähler +8 zählt Terraner, 0x10000): Blocked, Ruf zu.
+void c1m2_blocked(C1m2Run& f) {
+    move(f.list, f.s1, offset(kRZone, 2.0f));
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Blocked);
+    CHECK(!f.r.call_enabled());
+    CHECK_EQ(f.r.zones()[0].inside, 1);
+    auto st = take(f.q, f.cur, EventKind::RetrievalState);
     REQUIRE(st.size() == 1u);
     CHECK_EQ(st[0].b, static_cast<int32_t>(RetrievalZoneState::Blocked));
     CHECK_EQ(st[0].value, 1.0f);  // Zähler +8
     // Ein Bug in der Zone sperrt nicht (nur Terraner zählen); Soldat geht hinaus: wieder Ready.
-    move(list, s1, offset(kRZone, 0.0f, 25.0f));
-    const UnitId bug = add_bug(list, offset(kRZone, -1.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Ready);
-    CHECK(r.call_enabled());
+    move(f.list, f.s1, offset(kRZone, 0.0f, 25.0f));
+    f.bug = add_bug(f.list, offset(kRZone, -1.0f));
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Ready);
+    CHECK(f.r.call_enabled());
     // Steht der Leutnant selbst in der Zone, ist sie belegt.
-    move(list, lt, offset(kRZone, 1.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Blocked);
-    move(list, lt, offset(kRZone, 30.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Ready);
+    move(f.list, f.lt, offset(kRZone, 1.0f));
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Blocked);
+    move(f.list, f.lt, offset(kRZone, 30.0f));
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Ready);
+}
 
-    // Ruf und Boot werden nur gemerkt, die Zone bleibt Ready (das Skript sperrt bzw. öffnet).
-    q.push(EventKind::RetrievalCalled, lt);
+// Ruf und Boot werden nur gemerkt, die Zone bleibt Ready (das Skript sperrt bzw. öffnet).
+void c1m2_locked(C1m2Run& f) {
+    f.q.push(EventKind::RetrievalCalled, f.lt);
     GameEvent boat;
     boat.kind = EventKind::RetrievalBoatLanded;
     boat.pos = kRZone;
-    q.push(boat);
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Ready);
-    CHECK(r.call_enabled());
+    f.q.push(boat);
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Ready);
+    CHECK(f.r.call_enabled());
 
     // Lock: Locked ("Awaiting Retrieval"), Ruf und COM10 zu.
-    restta::mission::retrieval_zone(q, RetrievalAction::Lock, "RZone", kRZone);
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Locked);
-    CHECK(r.zones()[0].locked);
-    CHECK(!r.call_enabled());
-    CHECK(!r.zone_command_enabled());
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Lock, "RZone", kRZone);
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Locked);
+    CHECK(f.r.zones()[0].locked);
+    CHECK(!f.r.call_enabled());
+    CHECK(!f.r.zone_command_enabled());
+}
 
-    // Unlock: Mitglieder in der Zone gehen sofort an Bord, je Einheit UnitRetrieved, draußen zählt herunter.
-    CHECK_EQ(r.strike_team_outside(), 4);
-    move(list, s1, offset(kRZone, 1.0f));
-    move(list, s2, offset(kRZone, -2.0f, 1.0f));
-    list.select(s1);
-    take(q, cur, EventKind::UnitRetrieved);
-    restta::mission::retrieval_zone(q, RetrievalAction::Unlock, "RZone", kRZone);
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Open);
-    CHECK(!r.call_enabled());
-    CHECK(r.zone_command_enabled());
-    std::vector<GameEvent> got = take(q, cur, EventKind::UnitRetrieved);
+// Unlock: Mitglieder in der Zone gehen sofort an Bord, je Einheit UnitRetrieved, draußen zählt herunter.
+void c1m2_unlocked(C1m2Run& f) {
+    CHECK_EQ(f.r.strike_team_outside(), 4);
+    move(f.list, f.s1, offset(kRZone, 1.0f));
+    move(f.list, f.s2, offset(kRZone, -2.0f, 1.0f));
+    f.list.select(f.s1);
+    take(f.q, f.cur, EventKind::UnitRetrieved);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Unlock, "RZone", kRZone);
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Open);
+    CHECK(!f.r.call_enabled());
+    CHECK(f.r.zone_command_enabled());
+    auto got = take(f.q, f.cur, EventKind::UnitRetrieved);
     REQUIRE(got.size() == 2u);
-    CHECK_EQ(got[0].unit, s1);
-    CHECK_EQ(got[1].unit, s2);
+    CHECK_EQ(got[0].unit, f.s1);
+    CHECK_EQ(got[1].unit, f.s2);
     CHECK_EQ(got[0].a, 0);
-    CHECK_EQ(r.strike_team_outside(), 2);
-    CHECK_EQ(r.zones()[0].retrieved, 2);
-    const Unit* u1 = list.find(s1);
+    CHECK_EQ(f.r.strike_team_outside(), 2);
+    CHECK_EQ(f.r.zones()[0].retrieved, 2);
+    const Unit* u1 = f.list.find(f.s1);
     CHECK(u1->has(units::UnitHidden));
     CHECK(u1->has(units::UnitNoSelect));
     CHECK(u1->has(units::UnitInvulnerable));
@@ -197,23 +212,160 @@ TEST("mission: Rückholung C1M2, Leutnant fern, nah, Zone belegt, gesperrt, offe
     CHECK(u1->alive());
     CHECK(u1->order.kind == units::OrderKind::None);
     // Der Bug in der Zone steigt nicht ein.
-    CHECK(!list.find(bug)->has(units::UnitHidden));
+    CHECK(!f.list.find(f.bug)->has(units::UnitHidden));
+}
 
-    // Offen: wer jetzt hineingeht, steigt im nächsten Tick ein (4f3470 je Bild im Zustand 5), auch der Leutnant.
-    move(list, s3, offset(kRZone, 0.5f, 0.5f));
-    step(q, r, tick);
-    got = take(q, cur, EventKind::UnitRetrieved);
+// Offen: wer jetzt hineingeht, steigt im nächsten Tick ein (4f3470 je Bild im Zustand 5), auch der Leutnant.
+void c1m2_walk_in(C1m2Run& f) {
+    move(f.list, f.s3, offset(kRZone, 0.5f, 0.5f));
+    f.next();
+    auto got = take(f.q, f.cur, EventKind::UnitRetrieved);
     REQUIRE(got.size() == 1u);
-    CHECK_EQ(got[0].unit, s3);
-    CHECK_EQ(r.strike_team_outside(), 1);
-    move(list, lt, kRZone);
-    step(q, r, tick);
-    CHECK_EQ(take(q, cur, EventKind::UnitRetrieved).size(), 1u);
-    CHECK_EQ(r.strike_team_outside(), 0);
-    CHECK_EQ(r.zones()[0].retrieved, 4);
+    CHECK_EQ(got[0].unit, f.s3);
+    CHECK_EQ(f.r.strike_team_outside(), 1);
+    move(f.list, f.lt, kRZone);
+    f.next();
+    CHECK_EQ(take(f.q, f.cur, EventKind::UnitRetrieved).size(), 1u);
+    CHECK_EQ(f.r.strike_team_outside(), 0);
+    CHECK_EQ(f.r.zones()[0].retrieved, 4);
     // Ein zweites Mal gibt es kein UnitRetrieved.
-    step(q, r, tick);
-    CHECK(take(q, cur, EventKind::UnitRetrieved).empty());
+    f.next();
+    CHECK(take(f.q, f.cur, EventKind::UnitRetrieved).empty());
+}
+
+// Lagen der RZone-Nachbarn der Türen im Wegnetz von C1M4 (Knoten 3306, 3509, 3486).
+constexpr vec3 kRDoor{383.28f, 126.16f, 18.60f};
+constexpr vec3 kT1Door{605.54f, 158.34f, 23.83f};
+constexpr vec3 kT2Door{608.22f, 134.71f, 23.83f};
+
+// Drei Zonen wie C1M4: Leutnant 300 m vor RDOOR, zwei Soldaten an T1DOOR.
+struct C1m4Doors {
+    UnitList list;
+    EventQueue q;
+    uint64_t tick = 0;
+    UnitId lt = add_soldier(list, offset(kRDoor, 300.0f), units::UnitLeader, 36);
+    UnitId s1 = add_soldier(list, offset(kT1Door, 1.0f), 0, 37);
+    UnitId s2 = add_soldier(list, offset(kT1Door, -1.0f), 0, 38);
+    Retrieval r{list, q};
+    uint64_t cur = q.next_seq();
+
+    void next() { step(q, r, tick); }
+};
+
+void c1m4_doors_created(C1m4Doors& f) {
+    using restta::mission::kRetrievalZoneCall;
+    using restta::mission::kRetrievalZoneSilent;
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Create, "RDOOR", kRDoor, kRetrievalZoneCall);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Create, "T1DOOR", kT1Door, kRetrievalZoneSilent);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Create, "T2DOOR", kT2Door, kRetrievalZoneSilent);
+    f.next();
+    REQUIRE(f.r.zones().size() == 3u);
+    CHECK_EQ(f.r.zones()[1].flags, static_cast<uint32_t>(kRetrievalZoneSilent));
+}
+
+// StopTrucks: T1 und T2 aktiv. T1 belegt, T2 leer: T2 sperrt sich, T1 erst, wenn die Soldaten gehen.
+void c1m4_trucks(C1m4Doors& f) {
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Activate, "T1DOOR", kT1Door);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Activate, "T2DOOR", kT2Door);
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Off);
+    CHECK(f.r.zones()[1].state == RetrievalZoneState::Blocked);
+    CHECK(f.r.zones()[2].state == RetrievalZoneState::Locked);
+    CHECK_EQ(f.r.zones()[1].inside, 2);
+    move(f.list, f.s1, offset(kT1Door, 0.0f, 40.0f));
+    move(f.list, f.s2, offset(kT1Door, 0.0f, 45.0f));
+    f.next();
+    CHECK(f.r.zones()[1].state == RetrievalZoneState::Locked);
+    // CargoShipsLand: offen; betretende Soldaten an einer Tür mit 0x80 steigen nicht ein.
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Unlock, "T1DOOR", kT1Door);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Unlock, "T2DOOR", kT2Door);
+    f.next();
+    CHECK(f.r.zones()[1].state == RetrievalZoneState::Open);
+    move(f.list, f.s1, kT1Door);
+    f.next();
+    CHECK(take(f.q, f.cur, EventKind::UnitRetrieved).empty());
+}
+
+// PickupTrucksGone: Rückholzone an, Türen aus.
+void c1m4_retrieval(C1m4Doors& f) {
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Activate, "RDOOR", kRDoor);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Deactivate, "T1DOOR", kT1Door);
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Deactivate, "T2DOOR", kT2Door);
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Waiting);
+    CHECK(f.r.zones()[1].state == RetrievalZoneState::Off);
+    CHECK(f.r.zones()[2].state == RetrievalZoneState::Off);
+    CHECK(!f.r.call_enabled());
+    move(f.list, f.lt, offset(kRDoor, 25.0f));
+    f.next();
+    CHECK(f.r.zones()[0].state == RetrievalZoneState::Ready);
+    CHECK(f.r.call_enabled());
+    // Ende von RetIn: Unlock, wer in der Zone steht, steigt ein; wer hineingeht auch.
+    move(f.list, f.s1, offset(kRDoor, 1.0f));
+    restta::mission::retrieval_zone(f.q, RetrievalAction::Unlock, "RDOOR", kRDoor);
+    f.next();
+    auto got = take(f.q, f.cur, EventKind::UnitRetrieved);
+    REQUIRE(got.size() == 1u);
+    CHECK_EQ(got[0].unit, f.s1);
+    CHECK_EQ(got[0].a, 0);
+    move(f.list, f.s2, kRDoor);
+    move(f.list, f.lt, kRDoor);
+    f.next();
+    CHECK_EQ(f.r.strike_team_outside(), 0);
+}
+
+// Eine Zone, die ein Skript von mission nennt: RZone-Region im Wegnetz, Ausdehnung, Nachbarn RWall.
+void check_zone_node(const restta::nav::NavMesh& nav, const char* mission, const char* note) {
+    using restta::nav::NodeIndex;
+    const NodeIndex n = restta::mission::retrieval_zone_node(nav, note, vec3{});
+    REQUIRE(n != restta::nav::kNoIndex);
+    const auto& node = nav.node(n);
+    CHECK(restta::files::iequals(node.note, "RZone"));
+    CHECK_EQ(static_cast<int>(node.type()), static_cast<int>(restta::nav::kTypeRegion));
+    REQUIRE(node.region != restta::nav::kNoIndex);
+    const auto at = nav.region_at(node.pos);
+    CHECK(at.has_value() && *at == node.region);
+    CHECK(restta::mission::retrieval_zone_contains(nav, n, node.pos));
+    // Ausdehnung der Region und der angrenzenden RWall in der Ebene (für den Ersatzradius ohne Wegnetz).
+    float reach = 0.0f;
+    int walls = 0;
+    for (const NodeIndex k : nav.region(node.region).corners)
+        reach = std::max(reach, restta::game::units::distance_xy(nav.node(k).pos, node.pos));
+    float wall_reach = 0.0f;
+    for (const auto l : node.links) {
+        const NodeIndex o = nav.link(l).other(n);
+        if (!restta::files::iequals(nav.node(o).note, "RWall")) continue;
+        ++walls;
+        CHECK(restta::mission::retrieval_zone_contains(nav, n, nav.node(o).pos));
+        if (nav.node(o).region == restta::nav::kNoIndex) continue;
+        for (const NodeIndex k : nav.region(nav.node(o).region).corners)
+            wall_reach = std::max(wall_reach, restta::game::units::distance_xy(nav.node(k).pos, node.pos));
+    }
+    std::printf("    %s %s: Knoten %d (%.2f, %.2f, %.2f), Region bis %.1f m, %d RWall bis %.1f m\n", mission, note,
+                node.id, static_cast<double>(node.pos.x), static_cast<double>(node.pos.y),
+                static_cast<double>(node.pos.z), static_cast<double>(reach), walls, static_cast<double>(wall_reach));
+    CHECK(reach > 0.0f);
+    // Befund: Die RZone von C1M7 ist eine große Region (Ring bis 56 m, eine Kante, keine RWall); dort steigt
+    // man beim Betreten ein (Schalter 3), der Leutnant ruft nicht. Alle anderen liegen unter 10 m.
+    if (std::string(mission) == "c1m7")
+        CHECK(reach > Retrieval::kLeaderRange);
+    else
+        CHECK(reach < 10.0f);
+    // 40 m neben dem Knoten liegt man nicht mehr in der Zone.
+    CHECK(!restta::mission::retrieval_zone_contains(nav, n, vec3{node.pos.x + 40.0f, node.pos.y, node.pos.z}));
+}
+
+}  // namespace
+
+TEST("mission: Rückholung C1M2, Leutnant fern, nah, Zone belegt, gesperrt, offen, Einsteigen") {
+    C1m2Run f;
+    c1m2_created(f);
+    c1m2_waiting(f);
+    c1m2_ready(f);
+    c1m2_blocked(f);
+    c1m2_locked(f);
+    c1m2_unlocked(f);
+    c1m2_walk_in(f);
 }
 
 TEST("mission: Rückholung, toter Leutnant gibt den Ruf nicht frei (ABWEICHUNG)") {
@@ -359,72 +511,11 @@ TEST("mission: Rückholung, offene Tür ohne 0x80 lässt betretende Einheiten ge
 }
 
 TEST("mission: Rückholung, drei Zonen wie C1M4 (RDOOR, T1DOOR, T2DOOR)") {
-    UnitList list;
-    EventQueue q;
-    uint64_t tick = 0;
-    // Lagen der RZone-Nachbarn der Türen im Wegnetz von C1M4 (Knoten 3306, 3509, 3486).
-    const vec3 rdoor{383.28f, 126.16f, 18.60f};
-    const vec3 t1{605.54f, 158.34f, 23.83f};
-    const vec3 t2{608.22f, 134.71f, 23.83f};
-    const UnitId lt = add_soldier(list, offset(rdoor, 300.0f), units::UnitLeader, 36);
-    const UnitId s1 = add_soldier(list, offset(t1, 1.0f), 0, 37);
-    const UnitId s2 = add_soldier(list, offset(t1, -1.0f), 0, 38);
-    Retrieval r(list, q);
-    uint64_t cur = q.next_seq();
-    using restta::mission::kRetrievalZoneCall;
-    using restta::mission::kRetrievalZoneSilent;
-    restta::mission::retrieval_zone(q, RetrievalAction::Create, "RDOOR", rdoor, kRetrievalZoneCall);
-    restta::mission::retrieval_zone(q, RetrievalAction::Create, "T1DOOR", t1, kRetrievalZoneSilent);
-    restta::mission::retrieval_zone(q, RetrievalAction::Create, "T2DOOR", t2, kRetrievalZoneSilent);
-    step(q, r, tick);
-    REQUIRE(r.zones().size() == 3u);
-    CHECK_EQ(r.zones()[1].flags, static_cast<uint32_t>(kRetrievalZoneSilent));
+    C1m4Doors f;
+    c1m4_doors_created(f);
 
-    // StopTrucks: T1 und T2 aktiv. T1 belegt, T2 leer: T2 sperrt sich, T1 erst, wenn die Soldaten gehen.
-    restta::mission::retrieval_zone(q, RetrievalAction::Activate, "T1DOOR", t1);
-    restta::mission::retrieval_zone(q, RetrievalAction::Activate, "T2DOOR", t2);
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Off);
-    CHECK(r.zones()[1].state == RetrievalZoneState::Blocked);
-    CHECK(r.zones()[2].state == RetrievalZoneState::Locked);
-    CHECK_EQ(r.zones()[1].inside, 2);
-    move(list, s1, offset(t1, 0.0f, 40.0f));
-    move(list, s2, offset(t1, 0.0f, 45.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[1].state == RetrievalZoneState::Locked);
-    // CargoShipsLand: offen; betretende Soldaten an einer Tür mit 0x80 steigen nicht ein.
-    restta::mission::retrieval_zone(q, RetrievalAction::Unlock, "T1DOOR", t1);
-    restta::mission::retrieval_zone(q, RetrievalAction::Unlock, "T2DOOR", t2);
-    step(q, r, tick);
-    CHECK(r.zones()[1].state == RetrievalZoneState::Open);
-    move(list, s1, t1);
-    step(q, r, tick);
-    CHECK(take(q, cur, EventKind::UnitRetrieved).empty());
-    // PickupTrucksGone: Rückholzone an, Türen aus.
-    restta::mission::retrieval_zone(q, RetrievalAction::Activate, "RDOOR", rdoor);
-    restta::mission::retrieval_zone(q, RetrievalAction::Deactivate, "T1DOOR", t1);
-    restta::mission::retrieval_zone(q, RetrievalAction::Deactivate, "T2DOOR", t2);
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Waiting);
-    CHECK(r.zones()[1].state == RetrievalZoneState::Off);
-    CHECK(r.zones()[2].state == RetrievalZoneState::Off);
-    CHECK(!r.call_enabled());
-    move(list, lt, offset(rdoor, 25.0f));
-    step(q, r, tick);
-    CHECK(r.zones()[0].state == RetrievalZoneState::Ready);
-    CHECK(r.call_enabled());
-    // Ende von RetIn: Unlock, wer in der Zone steht, steigt ein; wer hineingeht auch.
-    move(list, s1, offset(rdoor, 1.0f));
-    restta::mission::retrieval_zone(q, RetrievalAction::Unlock, "RDOOR", rdoor);
-    step(q, r, tick);
-    auto got = take(q, cur, EventKind::UnitRetrieved);
-    REQUIRE(got.size() == 1u);
-    CHECK_EQ(got[0].unit, s1);
-    CHECK_EQ(got[0].a, 0);
-    move(list, s2, rdoor);
-    move(list, lt, rdoor);
-    step(q, r, tick);
-    CHECK_EQ(r.strike_team_outside(), 0);
+    c1m4_trucks(f);
+    c1m4_retrieval(f);
 }
 
 TEST("mission: Rückholung, gleiche Notiz an zwei Lagen: Aktion trifft die nächste Zone") {
@@ -579,52 +670,12 @@ TEST("mission: Rückholung, Zonen der Skripte im Wegnetz von C1M1C und C1M2 bis 
         {"c1m5", {"RDoor", "CDoor"}}, {"c1m6", {"RZone"}}, {"c1m7", {"RZone"}},
     };
     using restta::nav::NavMesh;
-    using restta::nav::NodeIndex;
     for (const Case& c : cases) {
         auto nf = restta::nav::load_nav_file(fs, c.mission);
         REQUIRE(nf.ok());
         auto mesh = NavMesh::build(*nf);
         REQUIRE(mesh.ok());
-        for (const char* note : c.notes) {
-            const NodeIndex n = restta::mission::retrieval_zone_node(*mesh, note, vec3{});
-            REQUIRE(n != restta::nav::kNoIndex);
-            const auto& node = mesh->node(n);
-            CHECK(restta::files::iequals(node.note, "RZone"));
-            CHECK_EQ(static_cast<int>(node.type()), static_cast<int>(restta::nav::kTypeRegion));
-            REQUIRE(node.region != restta::nav::kNoIndex);
-            const auto at = mesh->region_at(node.pos);
-            CHECK(at.has_value() && *at == node.region);
-            CHECK(restta::mission::retrieval_zone_contains(*mesh, n, node.pos));
-            // Ausdehnung der Region und der angrenzenden RWall in der Ebene (für den Ersatzradius ohne Wegnetz).
-            float reach = 0.0f;
-            int walls = 0;
-            for (const NodeIndex k : mesh->region(node.region).corners)
-                reach = std::max(reach, restta::game::units::distance_xy(mesh->node(k).pos, node.pos));
-            float wall_reach = 0.0f;
-            for (const auto l : node.links) {
-                const NodeIndex o = mesh->link(l).other(n);
-                if (!restta::files::iequals(mesh->node(o).note, "RWall")) continue;
-                ++walls;
-                CHECK(restta::mission::retrieval_zone_contains(*mesh, n, mesh->node(o).pos));
-                if (mesh->node(o).region == restta::nav::kNoIndex) continue;
-                for (const NodeIndex k : mesh->region(mesh->node(o).region).corners)
-                    wall_reach = std::max(wall_reach, restta::game::units::distance_xy(mesh->node(k).pos, node.pos));
-            }
-            std::printf("    %s %s: Knoten %d (%.2f, %.2f, %.2f), Region bis %.1f m, %d RWall bis %.1f m\n", c.mission,
-                        note, node.id, static_cast<double>(node.pos.x), static_cast<double>(node.pos.y),
-                        static_cast<double>(node.pos.z), static_cast<double>(reach), walls,
-                        static_cast<double>(wall_reach));
-            CHECK(reach > 0.0f);
-            // Befund: Die RZone von C1M7 ist eine große Region (Ring bis 56 m, eine Kante, keine RWall); dort steigt
-            // man beim Betreten ein (Schalter 3), der Leutnant ruft nicht. Alle anderen liegen unter 10 m.
-            if (std::string(c.mission) == "c1m7")
-                CHECK(reach > Retrieval::kLeaderRange);
-            else
-                CHECK(reach < 10.0f);
-            // 40 m neben dem Knoten liegt man nicht mehr in der Zone.
-            CHECK(
-                !restta::mission::retrieval_zone_contains(*mesh, n, vec3{node.pos.x + 40.0f, node.pos.y, node.pos.z}));
-        }
+        for (const char* note : c.notes) check_zone_node(*mesh, c.mission, note);
     }
 }
 

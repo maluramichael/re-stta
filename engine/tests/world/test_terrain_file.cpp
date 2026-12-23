@@ -125,9 +125,16 @@ struct Geo {
     std::vector<std::array<uint32_t, 3>> faces;
 };
 
+// Name und Klasse eines Modells bzw. einer Instanz (je char[20] in FOBJ und FOBI).
+struct Names {
+    std::string_view name;
+    std::string_view cls;
+};
+
+constexpr float kModelRadiusCm = 5000.0f;  // Modellkugel jedes erfundenen FOBJ
+
 // FOBJ mit Kugelbaum: je Fläche ein Blatt, dann paarweise von vorn zusammengefasst, Wurzel zuletzt.
-std::vector<uint8_t> fobj(std::string_view model, std::string_view cls, uint32_t parts, uint32_t index, const Geo& g,
-                          float model_radius_cm = 5000.0f) {
+std::vector<uint8_t> fobj(const Names& model, uint32_t parts, uint32_t index, const Geo& g) {
     struct N {
         int32_t face;
         Sphere s;
@@ -158,11 +165,11 @@ std::vector<uint8_t> fobj(std::string_view model, std::string_view cls, uint32_t
         q.push_back(id);
     }
     W w;
-    w.chars(model, 20).chars(cls, 20).u32(7).u32(parts).u32(index).u32(0).u32(0).zeros(16);
+    w.chars(model.name, 20).chars(model.cls, 20).u32(7).u32(parts).u32(index).u32(0).u32(0).zeros(16);
     w.u32(static_cast<uint32_t>(g.pos.size())).u32(static_cast<uint32_t>(g.faces.size())).u32(3).u32(1);
     w.u32(static_cast<uint32_t>(nodes.size()));
-    w.f32(100).f32(200).f32(300).f32(400);           // Teilkugel (cm)
-    w.f32(10).f32(20).f32(30).f32(model_radius_cm);  // Modellkugel (cm)
+    w.f32(100).f32(200).f32(300).f32(400);          // Teilkugel (cm)
+    w.f32(10).f32(20).f32(30).f32(kModelRadiusCm);  // Modellkugel (cm)
     for (const vec3& p : g.pos) w.f32(p.x).f32(p.y).f32(p.z).f32(0.25f).f32(0.75f);
     for (size_t i = 0; i < g.pos.size(); ++i) w.f32(0).f32(0).f32(1);
     for (const auto& f : g.faces) w.i32(-1).f32(0).f32(0).f32(1).u32(0x80000001u).u32(f[0]).u32(f[1]).u32(f[2]);
@@ -174,21 +181,33 @@ std::vector<uint8_t> fobj(std::string_view model, std::string_view cls, uint32_t
     return w.b;
 }
 
+// Kehrmatrix in der FOBI: aus der Matrix gerechnet oder die Einheitsmatrix.
+enum class StoredInverse { Computed, Identity };
+
+struct FobiSpec {
+    std::string_view name;
+    std::string_view cls;
+    uint32_t id = 0;
+    mat4 to_world;
+    std::vector<uint32_t> colours;
+    uint32_t parts = 1;
+    StoredInverse inverse_kind = StoredInverse::Computed;
+};
+
 // FOBI mit Matrix (Engine-Form, Verschiebung in m) und Farben je Teil.
-std::vector<uint8_t> fobi(std::string_view name, std::string_view cls, uint32_t id, const mat4& to_world,
-                          const std::vector<uint32_t>& colours, uint32_t parts = 1, bool own_inverse = true) {
-    const mat4 inv = own_inverse ? inverse(to_world) : mat4{};
+std::vector<uint8_t> fobi(const FobiSpec& f) {
+    const mat4 inv = f.inverse_kind == StoredInverse::Computed ? inverse(f.to_world) : mat4{};
     W w;
-    w.chars(name, 20).chars(cls, 20).u32(7).u32(parts).u32(id);
+    w.chars(f.name, 20).chars(f.cls, 20).u32(7).u32(f.parts).u32(f.id);
     // Datei: dieselben 16 Werte, Verschiebung in cm (matrix_from_file stellt nur die Einheit um).
-    for (int i = 0; i < 16; ++i) w.f32(i >= 12 && i <= 14 ? to_world.m[i] * 100.0f : to_world.m[i]);
+    for (int i = 0; i < 16; ++i) w.f32(i >= 12 && i <= 14 ? f.to_world.m[i] * 100.0f : f.to_world.m[i]);
     for (int i = 0; i < 16; ++i) w.f32(i >= 12 && i <= 14 ? inv.m[i] * 100.0f : inv.m[i]);
-    for (const uint32_t c : colours) w.u32(c);
+    for (const uint32_t c : f.colours) w.u32(c);
     return w.b;
 }
 
-const Geo kQuad{{{0, 0, 0}, {1000, 0, 0}, {1000, 1000, 0}, {0, 1000, 0}}, {{0, 1, 2}, {0, 2, 3}}};
-const Geo kTri{{{0, 0, 0}, {500, 0, 0}, {0, 500, 0}}, {{0, 1, 2}}};
+const Geo quad_geo{{{0, 0, 0}, {1000, 0, 0}, {1000, 1000, 0}, {0, 1000, 0}}, {{0, 1, 2}, {0, 2, 3}}};
+const Geo tri_geo{{{0, 0, 0}, {500, 0, 0}, {0, 500, 0}}, {{0, 1, 2}}};
 
 std::vector<SynBlock> sample_blocks() {
     const mat4 box1 = mat4::translate({50.0f, 10.0f, 2.0f});
@@ -197,14 +216,15 @@ std::vector<SynBlock> sample_blocks() {
     return {
         {"TERR", {{"TERI", teri()}, {"TZFD", tzfd()}, {"TSUR", tsur()}}},
         {"FOBF",
-         {{"FOBJ", fobj("Box01", "Building", 1, 0, kQuad)},
-          {"FOBI", fobi("Box01", "Building", 1, box1, {1, 2, 3, 4})},
-          {"FOBI", fobi("Box02", "Building", 2, box2, {5, 6, 7, 8})}}},
-        {"FOBF", {{"FOBJ", fobj("Sky01", "sky", 1, 0, kTri)}, {"FOBI", fobi("Sky01", "sky", 3, mat4{}, {9, 9, 9})}}},
+         {{"FOBJ", fobj({"Box01", "Building"}, 1, 0, quad_geo)},
+          {"FOBI", fobi({"Box01", "Building", 1, box1, {1, 2, 3, 4}})},
+          {"FOBI", fobi({"Box02", "Building", 2, box2, {5, 6, 7, 8}})}}},
         {"FOBF",
-         {{"FOBJ", fobj("Tower", "Tree", 2, 1, kTri)},
-          {"FOBJ", fobj("Tower", "Tree", 2, 0, kQuad)},
-          {"FOBI", fobi("Tower01", "Tree", 4, tower, {11, 12, 13, 14, 21, 22, 23}, 2)}}},
+         {{"FOBJ", fobj({"Sky01", "sky"}, 1, 0, tri_geo)}, {"FOBI", fobi({"Sky01", "sky", 3, mat4{}, {9, 9, 9}})}}},
+        {"FOBF",
+         {{"FOBJ", fobj({"Tower", "Tree"}, 2, 1, tri_geo)},
+          {"FOBJ", fobj({"Tower", "Tree"}, 2, 0, quad_geo)},
+          {"FOBI", fobi({"Tower01", "Tree", 4, tower, {11, 12, 13, 14, 21, 22, 23}, 2})}}},
         {"MATF",
          {{"MATS", mats(0, "_0.bmp", "tsource/_0.ppm")},
           {"MATS", mats(20, "_1.bmp", "tsource/_1.ppm", 2)},
@@ -227,17 +247,8 @@ std::vector<uint8_t> bytes_of(std::string_view s) {
     return {s.begin(), s.end()};
 }
 
-}  // namespace
-
-TEST("world: terrain.ter Felder, Einheiten und Matrizen") {
-    Diagnostics diag;
-    auto r = parse(sample_blocks(), &diag);
-    if (!r) test::fail(__FILE__, __LINE__, r.error());
-    REQUIRE(r.ok());
-    const MapFile& m = *r;
-    CHECK(diag.empty());
-    for (const Diagnostic& d : diag) test::fail(__FILE__, __LINE__, d.code + ": " + d.text);
-
+// Gitter und Zellen der Beispielkarte.
+void check_sample_terrain(const MapFile& m) {
     const TerrainFile& t = m.terrain;
     CHECK_EQ(t.level, 2u);
     CHECK_EQ(t.cells_x, kCellsX);
@@ -252,7 +263,10 @@ TEST("world: terrain.ter Felder, Einheiten und Matrizen") {
     CHECK_EQ(t.surface.size(), 2u);
     CHECK_EQ(surface_orientation(t.surface[0]), 1u);
     CHECK(t.colours.empty());  // ohne dobjsample.dat
+}
 
+// MATS der Beispielkarte.
+void check_sample_materials(const MapFile& m) {
     REQUIRE(m.materials.size() == 3u);
     CHECK_EQ(m.materials[1].id, 20u);
     CHECK_EQ(m.materials[1].name, std::string("_1.bmp"));
@@ -264,8 +278,10 @@ TEST("world: terrain.ter Felder, Einheiten und Matrizen") {
     // Längen wie in den Karten: 0x164 Byte mit einem Verweis, 0x268 mit zweien.
     CHECK_EQ(mats(0, "a", "b").size(), size_t{0x164});
     CHECK_EQ(mats(0, "a", "b", 2).size(), size_t{0x268});
+}
 
-    // Modelle in der Reihenfolge des Anlegens; Teile nach FOBJ+0x30 einsortiert.
+// Modelle der Beispielkarte in der Reihenfolge des Anlegens; Teile nach FOBJ+0x30 einsortiert.
+void check_sample_models(const MapFile& m) {
     REQUIRE(m.models.size() == 3u);
     CHECK_EQ(m.models[0].name, std::string("Box01"));
     CHECK_EQ(m.models[1].class_name, std::string("sky"));
@@ -289,8 +305,10 @@ TEST("world: terrain.ter Felder, Einheiten und Matrizen") {
     CHECK_EQ(q.nodes[2].child[0], 0);
     CHECK_EQ(q.nodes[2].parent, -1);
     CHECK(q.nodes[2].sphere.radius > 9.0f && q.nodes[2].sphere.radius < 11.0f);  // in m
+}
 
-    // Instanzen: Box02 gehört zum Modell ihres Blocks (Box01), obwohl ihr Name anders ist.
+// Instanzen der Beispielkarte: Box02 gehört zum Modell ihres Blocks (Box01), obwohl ihr Name anders ist.
+void check_sample_instances(const MapFile& m) {
     REQUIRE(m.instances.size() == 4u);
     CHECK_EQ(m.instances[1].name, std::string("Box02"));
     CHECK_EQ(m.instances[1].model, 0u);
@@ -303,6 +321,146 @@ TEST("world: terrain.ter Felder, Einheiten und Matrizen") {
     REQUIRE(m.instances[3].colours.size() == 2u);
     CHECK_EQ(m.instances[3].colours[0].size(), 4u);
     CHECK_EQ(m.instances[3].colours[1][2], 23u);
+}
+
+void check_cell_material_diagnostics() {
+    auto blocks = sample_blocks();
+    blocks[0].entries[0].data = teri(kCellsX, kCellsY, 3);
+    blocks[0].entries[2].data = tsur({2u, 7u});
+    Diagnostics d;
+    REQUIRE(parse(blocks, &d).ok());
+    CHECK_EQ(std::count_if(d.begin(), d.end(), [](const Diagnostic& x) { return x.code == "0x5ad4d0"; }), 2);
+}
+
+void check_fobj_too_long() {
+    auto blocks = sample_blocks();
+    blocks[1].entries[0].data.push_back(0);  // ein Byte zu lang: Diagnose, Teil bleibt
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(has_text(d, "nach der Formel"));
+    CHECK(r->models[0].parts[0].loaded);
+}
+
+void check_fobj_too_short() {
+    auto blocks = sample_blocks();
+    auto& data = blocks[1].entries[0].data;
+    data.resize(data.size() - 4);  // zu kurz: Teil übergangen
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(!r->models[0].parts[0].loaded);
+    CHECK(r->models[0].parts[0].faces.empty());
+}
+
+void check_fobj_vertex_index() {
+    auto blocks = sample_blocks();
+    Geo g = quad_geo;
+    g.faces[1][2] = 9;  // Eckpunkt außerhalb
+    blocks[1].entries[0].data = fobj({"Box01", "Building"}, 1, 0, g);
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(has_text(d, "Eckpunktindex"));
+    CHECK(!r->models[0].parts[0].loaded);
+}
+
+void check_fobj_tree_loop() {
+    auto blocks = sample_blocks();
+    auto& data = blocks[1].entries[0].data;
+    // Wurzel (Knoten 2) zeigt auf sich selbst: Lauf würde nicht enden.
+    const size_t root = data.size() - kFobjNodeSize;
+    put32(data, root + 0x1c, 2);
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(has_text(d, "Kugelbaum"));
+    CHECK(r->models[0].parts[0].loaded);
+    CHECK(r->models[0].parts[0].nodes.empty());
+}
+
+void check_fobj_part_index() {
+    auto blocks = sample_blocks();
+    blocks[3].entries[0].data = fobj({"Tower", "Tree"}, 2, 5, tri_geo);
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(has_text(d, "Teilindex"));
+    CHECK(!r->models[2].parts[1].loaded);
+}
+
+void check_fobi_parts_and_colours() {
+    auto blocks = sample_blocks();
+    blocks[1].entries[1].data = fobi({"Box01", "Building", 1, mat4{}, {1, 2, 3, 4}, 3});
+    blocks[1].entries[2].data = fobi({"Box02", "Building", 2, mat4{}, {5, 6}});
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(has_text(d, "3 Teile"));
+    CHECK_EQ(r->instances[0].colours.size(), 1u);
+    CHECK(has_text(d, "kürzer als 0xb4"));
+    CHECK_EQ(r->instances[1].colours[0][1], 6u);
+    CHECK_EQ(r->instances[1].colours[0][3], 0u);
+}
+
+void check_fobi_unequal_scale() {
+    auto blocks = sample_blocks();
+    blocks[1].entries[1].data = fobi({"Box01", "Building", 1, mat4::scale({1.0f, 1.5f, 1.0f}), {1, 2, 3, 4}});
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(has_code(d, "0x5ad5e0"));
+    CHECK(has_code(d, "0x5ad57c"));
+    CHECK_NEAR(r->instances[0].scale, 1.5f, 1e-6);
+}
+
+// Gleichmäßig 1.05: Achsen gleich (keine 0x5ad5e0), aber Werte über 1.0001 (0x5ad57c).
+void check_fobi_uniform_scale() {
+    auto blocks = sample_blocks();
+    blocks[1].entries[1].data = fobi({"Box01", "Building", 1, mat4::scale({1.05f, 1.05f, 1.05f}), {1, 2, 3, 4}});
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK(!has_code(d, "0x5ad5e0"));
+    CHECK(has_code(d, "0x5ad57c"));
+}
+
+// Nullmatrix: Skalierung 1 (fn_546480 bei Achslänge 0).
+void check_fobi_zero_matrix() {
+    auto blocks = sample_blocks();
+    mat4 zero;
+    for (float& v : zero.m) v = 0.0f;
+    blocks[1].entries[1].data = fobi({"Box01", "Building", 1, zero, {1, 2, 3, 4}, 1, StoredInverse::Identity});
+    auto r = parse(blocks, nullptr);
+    REQUIRE(r.ok());
+    CHECK_EQ(r->instances[0].scale, 1.0f);
+}
+
+void check_fobi_without_fobj() {
+    auto blocks = sample_blocks();
+    blocks.insert(blocks.begin() + 1, SynBlock{"FOBF", {{"FOBI", fobi({"Lost", "Tree", 9, mat4{}, {}})}}});
+    Diagnostics d;
+    auto r = parse(blocks, &d);
+    REQUIRE(r.ok());
+    CHECK_EQ(r->instances.size(), 4u);
+    CHECK(has_text(d, "kein FOBJ davor"));
+}
+
+}  // namespace
+
+TEST("world: terrain.ter Felder, Einheiten und Matrizen") {
+    Diagnostics diag;
+    auto r = parse(sample_blocks(), &diag);
+    if (!r) test::fail(__FILE__, __LINE__, r.error());
+    REQUIRE(r.ok());
+    const MapFile& m = *r;
+    CHECK(diag.empty());
+    for (const Diagnostic& d : diag) test::fail(__FILE__, __LINE__, d.code + ": " + d.text);
+
+    check_sample_terrain(m);
+    check_sample_materials(m);
+    check_sample_models(m);
+    check_sample_instances(m);
 }
 
 TEST("world: Höhenfeld und Kugelbaum aus der Kartendatei") {
@@ -366,122 +524,21 @@ TEST("world: terrain.ter Fehler bei unbrauchbarer Datei") {
 
 TEST("world: terrain.ter Diagnosen für Überstandenes") {
     // Terrainzelle auf Material ohne Textur und außerhalb der Tabelle (0x5ad4d0).
-    {
-        auto blocks = sample_blocks();
-        blocks[0].entries[0].data = teri(kCellsX, kCellsY, 3);
-        blocks[0].entries[2].data = tsur({2u, 7u});
-        Diagnostics d;
-        REQUIRE(parse(blocks, &d).ok());
-        CHECK_EQ(std::count_if(d.begin(), d.end(), [](const Diagnostic& x) { return x.code == "0x5ad4d0"; }), 2);
-    }
+    check_cell_material_diagnostics();
     // FOBJ: falsche Länge, Index außerhalb, kaputter Baum, Teilindex außerhalb.
-    {
-        auto blocks = sample_blocks();
-        blocks[1].entries[0].data.push_back(0);  // ein Byte zu lang: Diagnose, Teil bleibt
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(has_text(d, "nach der Formel"));
-        CHECK(r->models[0].parts[0].loaded);
-    }
-    {
-        auto blocks = sample_blocks();
-        auto& data = blocks[1].entries[0].data;
-        data.resize(data.size() - 4);  // zu kurz: Teil übergangen
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(!r->models[0].parts[0].loaded);
-        CHECK(r->models[0].parts[0].faces.empty());
-    }
-    {
-        auto blocks = sample_blocks();
-        Geo g = kQuad;
-        g.faces[1][2] = 9;  // Eckpunkt außerhalb
-        blocks[1].entries[0].data = fobj("Box01", "Building", 1, 0, g);
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(has_text(d, "Eckpunktindex"));
-        CHECK(!r->models[0].parts[0].loaded);
-    }
-    {
-        auto blocks = sample_blocks();
-        auto& data = blocks[1].entries[0].data;
-        // Wurzel (Knoten 2) zeigt auf sich selbst: Lauf würde nicht enden.
-        const size_t root = data.size() - kFobjNodeSize;
-        put32(data, root + 0x1c, 2);
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(has_text(d, "Kugelbaum"));
-        CHECK(r->models[0].parts[0].loaded);
-        CHECK(r->models[0].parts[0].nodes.empty());
-    }
-    {
-        auto blocks = sample_blocks();
-        blocks[3].entries[0].data = fobj("Tower", "Tree", 2, 5, kTri);
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(has_text(d, "Teilindex"));
-        CHECK(!r->models[2].parts[1].loaded);
-    }
+    check_fobj_too_long();
+    check_fobj_too_short();
+    check_fobj_vertex_index();
+    check_fobj_tree_loop();
+    check_fobj_part_index();
     // FOBI: mehr Teile als das Modell, Farben zu kurz.
-    {
-        auto blocks = sample_blocks();
-        blocks[1].entries[1].data = fobi("Box01", "Building", 1, mat4{}, {1, 2, 3, 4}, 3);
-        blocks[1].entries[2].data = fobi("Box02", "Building", 2, mat4{}, {5, 6});
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(has_text(d, "3 Teile"));
-        CHECK_EQ(r->instances[0].colours.size(), 1u);
-        CHECK(has_text(d, "kürzer als 0xb4"));
-        CHECK_EQ(r->instances[1].colours[0][1], 6u);
-        CHECK_EQ(r->instances[1].colours[0][3], 0u);
-    }
+    check_fobi_parts_and_colours();
     // Achsen ungleich skaliert (0x5ad5e0) und nicht orthonormal (0x5ad57c); Skalierung ist die größte Achse.
-    {
-        auto blocks = sample_blocks();
-        blocks[1].entries[1].data = fobi("Box01", "Building", 1, mat4::scale({1.0f, 1.5f, 1.0f}), {1, 2, 3, 4});
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(has_code(d, "0x5ad5e0"));
-        CHECK(has_code(d, "0x5ad57c"));
-        CHECK_NEAR(r->instances[0].scale, 1.5f, 1e-6);
-    }
-    {
-        // Gleichmäßig 1.05: Achsen gleich (keine 0x5ad5e0), aber Werte über 1.0001 (0x5ad57c).
-        auto blocks = sample_blocks();
-        blocks[1].entries[1].data = fobi("Box01", "Building", 1, mat4::scale({1.05f, 1.05f, 1.05f}), {1, 2, 3, 4});
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK(!has_code(d, "0x5ad5e0"));
-        CHECK(has_code(d, "0x5ad57c"));
-    }
-    {
-        // Nullmatrix: Skalierung 1 (fn_546480 bei Achslänge 0).
-        auto blocks = sample_blocks();
-        mat4 zero;
-        for (float& v : zero.m) v = 0.0f;
-        blocks[1].entries[1].data = fobi("Box01", "Building", 1, zero, {1, 2, 3, 4}, 1, false);
-        auto r = parse(blocks, nullptr);
-        REQUIRE(r.ok());
-        CHECK_EQ(r->instances[0].scale, 1.0f);
-    }
+    check_fobi_unequal_scale();
+    check_fobi_uniform_scale();
+    check_fobi_zero_matrix();
     // FOBI ohne FOBJ davor wird übergangen.
-    {
-        auto blocks = sample_blocks();
-        blocks.insert(blocks.begin() + 1, SynBlock{"FOBF", {{"FOBI", fobi("Lost", "Tree", 9, mat4{}, {})}}});
-        Diagnostics d;
-        auto r = parse(blocks, &d);
-        REQUIRE(r.ok());
-        CHECK_EQ(r->instances.size(), 4u);
-        CHECK(has_text(d, "kein FOBJ davor"));
-    }
+    check_fobi_without_fobj();
 }
 
 TEST("world: Modelle über Blöcke zusammengeführt, höchstens 500") {
@@ -490,11 +547,12 @@ TEST("world: Modelle über Blöcke zusammengeführt, höchstens 500") {
     {
         const std::vector<SynBlock> blocks = {
             {"TERR", {{"TERI", teri()}, {"TZFD", tzfd()}, {"TSUR", tsur()}}},
-            {"FOBF", {{"FOBJ", fobj("M", "Tree", 2, 0, kQuad)}}},
+            {"FOBF", {{"FOBJ", fobj({"M", "Tree"}, 2, 0, quad_geo)}}},
             {"FOBF",
-             {{"FOBJ", fobj("M", "Tree", 2, 1, kTri)},
-              {"FOBI", fobi("M1", "Tree", 1, mat4{}, {1, 2, 3, 4, 5, 6, 7}, 2)}}},
-            {"FOBF", {{"FOBJ", fobj("M", "Rock", 1, 0, kTri)}, {"FOBI", fobi("M2", "Rock", 2, mat4{}, {1, 2, 3})}}},
+             {{"FOBJ", fobj({"M", "Tree"}, 2, 1, tri_geo)},
+              {"FOBI", fobi({"M1", "Tree", 1, mat4{}, {1, 2, 3, 4, 5, 6, 7}, 2})}}},
+            {"FOBF",
+             {{"FOBJ", fobj({"M", "Rock"}, 1, 0, tri_geo)}, {"FOBI", fobi({"M2", "Rock", 2, mat4{}, {1, 2, 3}})}}},
         };
         Diagnostics d;
         auto r = parse(blocks, &d);
@@ -510,8 +568,8 @@ TEST("world: Modelle über Blöcke zusammengeführt, höchstens 500") {
         for (int i = 0; i < 502; ++i) {
             const std::string name = "M" + std::to_string(i);
             blocks.push_back({"FOBF",
-                              {{"FOBJ", fobj(name, "Rock", 1, 0, kTri)},
-                               {"FOBI", fobi(name, "Rock", static_cast<uint32_t>(i), mat4{}, {1, 2, 3})}}});
+                              {{"FOBJ", fobj({name, "Rock"}, 1, 0, tri_geo)},
+                               {"FOBI", fobi({name, "Rock", static_cast<uint32_t>(i), mat4{}, {1, 2, 3}})}}});
         }
         Diagnostics d;
         auto r = parse(blocks, &d);

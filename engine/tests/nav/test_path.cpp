@@ -3,6 +3,7 @@
 #include "core/files.h"
 #include "core/random.h"
 #include "nav/path.h"
+#include "nav_test_net.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,36 +22,12 @@ namespace {
 
 constexpr uint32_t kCorner = 0x10000u;  // Typ 1
 constexpr uint32_t kSeed = 0x0u;        // Typ 0
+constexpr bool kBlock = true;           // set_link_blocked: sperren
+constexpr bool kOpen = false;           // set_link_blocked: öffnen
 
-// Handnetz: jede Kante unter beiden Knoten, wie der Schreiber 0x48c5d0.
-struct Net {
-    NavFile file;
-    int line = 1;
-
-    void node(int32_t id, uint32_t flags, float x, float y, float z = 0.0f, float radius = 2.0f) {
-        FileNode n;
-        n.id = id;
-        n.flags = flags;
-        n.pos = {x, y, z};
-        n.radius = radius;
-        n.line = line++;
-        file.nodes.push_back(n);
-    }
-    FileNode& get(int32_t id) {
-        for (FileNode& n : file.nodes) {
-            if (n.id == id) return n;
-        }
-        REQUIRE(false);
-        return file.nodes.front();
-    }
-    void link(int32_t a, int32_t b, uint32_t flags = 0, float w = 1.0f, int32_t cls = 1) {
-        get(a).links.push_back(FileLink{a, b, flags, w, cls});
-        get(b).links.push_back(FileLink{b, a, flags, w, cls});
-    }
-    void ring(std::initializer_list<int32_t> ids) {
-        const std::vector<int32_t> v(ids);
-        for (size_t i = 0; i < v.size(); ++i) link(v[i], v[(i + 1) % v.size()], 256);
-    }
+// Handnetz mit Radius 2 je Knoten.
+struct Net : test_net::NetBuilder {
+    Net() : NetBuilder(2.0f) {}
 };
 
 NavMesh build(const NavFile& f) {
@@ -69,7 +46,8 @@ PathQuery query(const NavMesh& m, int32_t from_id, int32_t to_id) {
     PathQuery q;
     q.start = m.find_id(from_id);
     q.goal = m.find_id(to_id);
-    REQUIRE(q.start != kNoIndex && q.goal != kNoIndex);
+    const bool both_known = q.start != kNoIndex && q.goal != kNoIndex;
+    REQUIRE(both_known);
     return q;
 }
 
@@ -135,26 +113,26 @@ bool valid_path(const NavMesh& m, const PathQuery& q, const std::vector<NodeInde
 // Drei Quadrate: A (0..10, 0..10), B (10..20, 0..10), C (10..20, 10..20) über B. Saatknoten 100, 101, 102.
 Net three_squares() {
     Net n;
-    n.node(100, kSeed, 5, 5);
-    n.node(101, kSeed, 15, 5);
-    n.node(102, kSeed, 15, 15);
-    n.node(1, kCorner, 0, 0);
-    n.node(2, kCorner, 10, 0);
-    n.node(3, kCorner, 10, 10);
-    n.node(4, kCorner, 0, 10);
-    n.node(5, kCorner, 20, 0);
-    n.node(6, kCorner, 20, 10);
-    n.node(7, kCorner, 20, 20);
-    n.node(8, kCorner, 10, 20);
+    n.node(100, kSeed, {5, 5});
+    n.node(101, kSeed, {15, 5});
+    n.node(102, kSeed, {15, 15});
+    n.node(1, kCorner, {0, 0});
+    n.node(2, kCorner, {10, 0});
+    n.node(3, kCorner, {10, 10});
+    n.node(4, kCorner, {0, 10});
+    n.node(5, kCorner, {20, 0});
+    n.node(6, kCorner, {20, 10});
+    n.node(7, kCorner, {20, 20});
+    n.node(8, kCorner, {10, 20});
     n.ring({1, 2, 3, 4});
-    n.link(2, 5, 256);
-    n.link(5, 6, 256);
-    n.link(6, 3, 256);
-    n.link(6, 7, 256);
-    n.link(7, 8, 256);
-    n.link(8, 3, 256);
-    n.link(100, 101, 0, 10.0f);
-    n.link(101, 102, 0, 10.0f);
+    n.link(2, 5, {256});
+    n.link(5, 6, {256});
+    n.link(6, 3, {256});
+    n.link(6, 7, {256});
+    n.link(7, 8, {256});
+    n.link(8, 3, {256});
+    n.link(100, 101, {0, 10.0f});
+    n.link(101, 102, {0, 10.0f});
     return n;
 }
 
@@ -162,13 +140,13 @@ Net three_squares() {
 
 TEST("nav: find_path Kette, Kosten wie fn_48b3c0 (Start- und Zielpunkt, Gewichte dazwischen)") {
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 10, 0);
-    n.node(3, kSeed, 20, 0);
-    n.node(4, kSeed, 30, 0);
-    n.link(1, 2, 0, 50.0f);
-    n.link(2, 3, 0, 7.0f);
-    n.link(3, 4, 0, 50.0f);
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {10, 0});
+    n.node(3, kSeed, {20, 0});
+    n.node(4, kSeed, {30, 0});
+    n.link(1, 2, {0, 50.0f});
+    n.link(2, 3, {0, 7.0f});
+    n.link(3, 4, {0, 50.0f});
     const NavMesh m = build(n.file);
     PathQuery q = query(m, 1, 4);
     q.from = vec3{1, 0, 0};
@@ -190,9 +168,9 @@ TEST("nav: find_path Kette, Kosten wie fn_48b3c0 (Start- und Zielpunkt, Gewichte
 
 TEST("nav: find_path Start gleich Ziel, kein Weg, Knoten außerhalb") {
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 10, 0);
-    n.node(3, kSeed, 50, 0);
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {10, 0});
+    n.node(3, kSeed, {50, 0});
     n.link(1, 2);
     const NavMesh m = build(n.file);
     PathResult r = find_path(m, query(m, 2, 2));
@@ -211,10 +189,10 @@ TEST("nav: ORIGINAL Ziel beim ersten Auftauchen mit Manhattan-h ist nicht immer 
     // S (0,0), A (-1,0) hinter dem Start, B (5,-3) schräg, G (10,0). f(A) = 1 + 11 = 12, f(B) = 5,83 + 8 = 13,83:
     // A kommt zuerst dran und entdeckt G. Weg über A kostet 1 + 11 = 12, über B 2 * 5,83 = 11,66.
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, -1, 0);
-    n.node(3, kSeed, 5, -3);
-    n.node(4, kSeed, 10, 0);
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {-1, 0});
+    n.node(3, kSeed, {5, -3});
+    n.node(4, kSeed, {10, 0});
     n.link(1, 2);
     n.link(1, 3);
     n.link(2, 4);
@@ -234,11 +212,11 @@ TEST("nav: ORIGINAL offene Liste: gleiches f kommt vor die gleichen, wenn das le
     // Nachbarn von S in Kantenreihenfolge: X (f 20), Y (f 30), Z (f 20). X wird angehängt, Y angehängt, Z kommt vor X
     // (letztes f 30 > 20). Z wird zuerst erweitert und entdeckt G.
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 0, 5);
-    n.node(3, kSeed, -10, 0);
-    n.node(4, kSeed, 0, -5);
-    n.node(5, kSeed, 10, 0);
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {0, 5});
+    n.node(3, kSeed, {-10, 0});
+    n.node(4, kSeed, {0, -5});
+    n.node(5, kSeed, {10, 0});
     n.link(1, 2);
     n.link(1, 3);
     n.link(1, 4);
@@ -250,10 +228,10 @@ TEST("nav: ORIGINAL offene Liste: gleiches f kommt vor die gleichen, wenn das le
     CHECK_EQ(ids(m, r.nodes), (std::vector<int32_t>{1, 4, 5}));
     // Ohne Y hängt Z hinter X an (letztes f 20 ist nicht größer): dann gewinnt X.
     Net n2;
-    n2.node(1, kSeed, 0, 0);
-    n2.node(2, kSeed, 0, 5);
-    n2.node(4, kSeed, 0, -5);
-    n2.node(5, kSeed, 10, 0);
+    n2.node(1, kSeed, {0, 0});
+    n2.node(2, kSeed, {0, 5});
+    n2.node(4, kSeed, {0, -5});
+    n2.node(5, kSeed, {10, 0});
     n2.link(1, 2);
     n2.link(1, 4);
     n2.link(2, 5);
@@ -268,16 +246,16 @@ TEST("nav: find_path besserer Weg zu einem offenen Knoten (0x48b1e0)") {
     // S -> M teuer direkt (Abstand 10 vom Start), S -> K -> M billig über Gewicht 1. f(K) = 1,41 + 30 kommt vor
     // f(M) = 10 + 22; K verbessert den offenen Eintrag von M auf 2,41 + 22. Danach M -> P -> G.
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 0, 10);  // M
-    n.node(3, kSeed, 1, 1);   // K
-    n.node(4, kSeed, 2, 30);  // G
-    n.node(5, kSeed, 2, 25);  // P vor G
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {0, 10});  // M
+    n.node(3, kSeed, {1, 1});   // K
+    n.node(4, kSeed, {2, 30});  // G
+    n.node(5, kSeed, {2, 25});  // P vor G
     n.link(1, 2);
     n.link(1, 3);
-    n.link(3, 2, 0, 1.0f);
-    n.link(2, 5, 0, 1.0f);
-    n.link(5, 4, 0, 1.0f);
+    n.link(3, 2, {0, 1.0f});
+    n.link(2, 5, {0, 1.0f});
+    n.link(5, 4, {0, 1.0f});
     const NavMesh m = build(n.file);
     const PathQuery q = query(m, 1, 4);
     const PathResult r = find_path(m, q);
@@ -287,13 +265,13 @@ TEST("nav: find_path besserer Weg zu einem offenen Knoten (0x48b1e0)") {
 
 TEST("nav: find_path gesperrte Kanten und Kostenklasse (vorzeichenlos)") {
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 5, 0);
-    n.node(3, kSeed, 10, 0);
-    n.node(4, kSeed, 5, 5);
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {5, 0});
+    n.node(3, kSeed, {10, 0});
+    n.node(4, kSeed, {5, 5});
     n.link(1, 2);
-    n.link(2, 3, 4);  // Feld 3 = 4: gesperrt (fn_48b3c0 prüft +0x14 & 4)
-    n.link(1, 4, 0, 1.0f, 3);
+    n.link(2, 3, {4});  // Feld 3 = 4: gesperrt (fn_48b3c0 prüft +0x14 & 4)
+    n.link(1, 4, {0, 1.0f, 3});
     n.link(4, 3);
     NavMesh m = build(n.file);
     PathQuery q = query(m, 1, 3);
@@ -307,7 +285,7 @@ TEST("nav: find_path gesperrte Kanten und Kostenklasse (vorzeichenlos)") {
     const LinkIndex l23 = m.link_between(m.find_id(2), m.find_id(3));
     REQUIRE(l23 != kNoIndex);
     CHECK(m.link(l23).blocked());
-    m.set_link_blocked(l23, false);
+    m.set_link_blocked(l23, kOpen);
     q.max_cost_class = 1;
     r = find_path(m, q);
     REQUIRE(r.found);
@@ -322,11 +300,11 @@ TEST("nav: find_path gesperrte Kanten und Kostenklasse (vorzeichenlos)") {
 
 TEST("nav: find_path min_width und Typbits sperren Knoten") {
     Net n;
-    n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 5, 0, 0, 0.5f);  // schmal
-    n.node(3, kSeed, 10, 0);
-    n.node(4, kCorner, 5, 5);  // Eckpunkt (Typ 1): nie begehbar
-    n.node(5, kSeed, 5, -5);
+    n.node(1, kSeed, {0, 0});
+    n.node(2, kSeed, {5, 0, 0}, 0.5f);  // schmal
+    n.node(3, kSeed, {10, 0});
+    n.node(4, kCorner, {5, 5});  // Eckpunkt (Typ 1): nie begehbar
+    n.node(5, kSeed, {5, -5});
     n.link(1, 2);
     n.link(2, 3);
     n.link(1, 4);
@@ -427,7 +405,7 @@ TEST("nav: Portalpunkt um den Radius gekürzt, letztes Portal mit Zielstrecke (0
     CHECK_NEAR(p->x, 10.0, 1e-5);
     CHECK_NEAR(p->y, 5.0, 1e-5);
     // Gesperrtes Portal zählt nicht.
-    m.set_link_blocked(m.link_between(a, b), true);
+    m.set_link_blocked(m.link_between(a, b), kBlock);
     CHECK(!portal_point(m, a, b, {5, 5, 0}, 1.0f).has_value());
 }
 
@@ -447,7 +425,7 @@ TEST("nav: trace_segment folgt offenen Portalen und hält an Wänden") {
     end = trace_segment(m, {2, 2, 0}, {8, 8, 0});
     REQUIRE(end.has_value());
     CHECK_EQ(m.region(*end).node, a);
-    m.set_link_blocked(m.link_between(a, b), true);
+    m.set_link_blocked(m.link_between(a, b), kBlock);
     CHECK(!trace_segment(m, {5, 5, 0}, {15, 5, 0}).has_value());
     const LineOfSight los = mesh_line_of_sight(m);
     CHECK(!los({5, 5, 0}, {15, 5, 0}).has_value());
@@ -506,76 +484,106 @@ TEST("nav: follow_route Portal für Portal, Weiterschalten, Ankunft (0x49d030)")
     CHECK(s.steer == Steer::Arrive);
 }
 
+namespace {
+
+// Summen über alle Netze der Installation.
+struct SearchStats {
+    int nets = 0;
+    long searches = 0, found = 0, not_shortest = 0;
+    double worst = 1.0;
+};
+
+// Kleine Netze: alle Paare (rohe Gewalt), sonst 150 Paare per MsvcRand mit fester Saat.
+std::vector<std::pair<NodeIndex, NodeIndex>> search_pairs(const std::vector<NodeIndex>& seeds, int net) {
+    std::vector<std::pair<NodeIndex, NodeIndex>> pairs;
+    if (seeds.size() <= 40) {
+        for (const NodeIndex x : seeds)
+            for (const NodeIndex y : seeds) pairs.emplace_back(x, y);
+    } else {
+        MsvcRand rnd(static_cast<uint32_t>(net));
+        for (int i = 0; i < 150; ++i) {
+            const NodeIndex x = seeds[static_cast<size_t>(rnd.next()) % seeds.size()];
+            const NodeIndex y = seeds[static_cast<size_t>(rnd.next()) % seeds.size()];
+            pairs.emplace_back(x, y);
+        }
+    }
+    return pairs;
+}
+
+// Suchen auf einem Netz; PathSearch behält die Marken über viele Läufe wie im Original.
+struct NetSearch {
+    const NavMesh& m;
+    SearchStats& s;
+    PathSearch search;
+    int found = 0, total = 0;
+
+    // Eine Suche gegen Breitensuche, gültige Folge, Dijkstra und frischen Zustand.
+    void check(const PathQuery& q) {
+        const PathResult r = search.find(m, q);
+        ++s.searches;
+        ++total;
+        CHECK_EQ(r.found, reachable(m, q));
+        if (!r.found) return;
+        ++s.found;
+        ++found;
+        CHECK(valid_path(m, q, r.nodes));
+        const double cost = path_cost(m, r.nodes, q);
+        const double best = shortest_cost(m, q);
+        CHECK(cost + 1e-3 >= best);
+        if (cost > best + 1e-3) {
+            ++s.not_shortest;
+            if (best > 0.0) s.worst = std::max(s.worst, cost / best);
+        }
+        // Gleiches Ergebnis wie mit frischem Zustand.
+        if (total % 37 == 0) CHECK_EQ(find_path(m, q).nodes, r.nodes);
+    }
+};
+
+void check_net_searches(const files::FileSystem& fs, const std::string& mission, SearchStats& s) {
+    Diagnostics diag;
+    auto file = load_nav_file(fs, mission, &diag);
+    REQUIRE(file.ok());
+    auto built = NavMesh::build(*file, &diag);
+    REQUIRE(built.ok());
+    const NavMesh m = built.take();
+    ++s.nets;
+    std::vector<NodeIndex> seeds;
+    m.for_each_of_type(kTypeRegion, [&](NodeIndex n) {
+        seeds.push_back(n);
+        return true;
+    });
+    if (seeds.size() < 2) {
+        std::printf("             %-8s %4zu Regionen, keine Paare\n", mission.c_str(), seeds.size());
+        return;
+    }
+    const std::vector<std::pair<NodeIndex, NodeIndex>> pairs = search_pairs(seeds, s.nets);
+    NetSearch net{m, s};
+    for (const auto& [x, y] : pairs) {
+        for (int variant = 0; variant < 3; ++variant) {
+            PathQuery q;
+            q.start = x;
+            q.goal = y;
+            q.max_cost_class = variant == 1 ? 7u : kDefaultMaxCostClass;
+            q.min_width = variant == 2 ? 1.1f : 0.0f;  // SIZE der Soldaten
+            net.check(q);
+        }
+    }
+    std::printf("             %-8s %4zu Regionen, %4d von %4d Suchen mit Weg\n", mission.c_str(), seeds.size(),
+                net.found, net.total);
+}
+
+}  // namespace
+
 TEST("nav: Wegsuche auf allen Netzen der Installation gegen eigene Breitensuche und Dijkstra") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    int nets = 0;
-    long searches = 0, found = 0, not_shortest = 0;
-    double worst = 1.0;
+    SearchStats s;
     for (const std::string& mission : fs.list("missions")) {
         if (!fs.exists("missions/" + mission + "/bstarnetwork.txt")) continue;
-        Diagnostics diag;
-        auto file = load_nav_file(fs, mission, &diag);
-        REQUIRE(file.ok());
-        auto built = NavMesh::build(*file, &diag);
-        REQUIRE(built.ok());
-        const NavMesh m = built.take();
-        ++nets;
-        std::vector<NodeIndex> seeds;
-        m.for_each_of_type(kTypeRegion, [&](NodeIndex n) {
-            seeds.push_back(n);
-            return true;
-        });
-        if (seeds.size() < 2) {
-            std::printf("             %-8s %4zu Regionen, keine Paare\n", mission.c_str(), seeds.size());
-            continue;
-        }
-        // Kleine Netze: alle Paare (rohe Gewalt), sonst 150 Paare per MsvcRand mit fester Saat.
-        std::vector<std::pair<NodeIndex, NodeIndex>> pairs;
-        if (seeds.size() <= 40) {
-            for (const NodeIndex x : seeds)
-                for (const NodeIndex y : seeds) pairs.emplace_back(x, y);
-        } else {
-            MsvcRand rnd(static_cast<uint32_t>(nets));
-            for (int i = 0; i < 150; ++i) {
-                const NodeIndex x = seeds[static_cast<size_t>(rnd.next()) % seeds.size()];
-                const NodeIndex y = seeds[static_cast<size_t>(rnd.next()) % seeds.size()];
-                pairs.emplace_back(x, y);
-            }
-        }
-        PathSearch search;  // Marken über viele Läufe wie im Original
-        int net_found = 0, net_total = 0;
-        for (const auto& [x, y] : pairs) {
-            for (int variant = 0; variant < 3; ++variant) {
-                PathQuery q;
-                q.start = x;
-                q.goal = y;
-                q.max_cost_class = variant == 1 ? 7u : kDefaultMaxCostClass;
-                q.min_width = variant == 2 ? 1.1f : 0.0f;  // SIZE der Soldaten
-                const PathResult r = search.find(m, q);
-                ++searches;
-                ++net_total;
-                CHECK_EQ(r.found, reachable(m, q));
-                if (!r.found) continue;
-                ++found;
-                ++net_found;
-                CHECK(valid_path(m, q, r.nodes));
-                const double cost = path_cost(m, r.nodes, q);
-                const double best = shortest_cost(m, q);
-                CHECK(cost + 1e-3 >= best);
-                if (cost > best + 1e-3) {
-                    ++not_shortest;
-                    if (best > 0.0) worst = std::max(worst, cost / best);
-                }
-                // Gleiches Ergebnis wie mit frischem Zustand.
-                if (net_total % 37 == 0) CHECK_EQ(find_path(m, q).nodes, r.nodes);
-            }
-        }
-        std::printf("             %-8s %4zu Regionen, %4d von %4d Suchen mit Weg\n", mission.c_str(), seeds.size(),
-                    net_found, net_total);
+        check_net_searches(fs, mission, s);
     }
-    CHECK_EQ(nets, 25);
-    std::printf("             %ld Suchen, %ld mit Weg, davon %ld nicht kürzest (höchstens %.3f-fach)\n", searches,
-                found, not_shortest, worst);
+    CHECK_EQ(s.nets, 25);
+    std::printf("             %ld Suchen, %ld mit Weg, davon %ld nicht kürzest (höchstens %.3f-fach)\n", s.searches,
+                s.found, s.not_shortest, s.worst);
 }

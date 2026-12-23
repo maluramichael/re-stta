@@ -69,10 +69,15 @@ std::vector<uint8_t> ppm(bool alpha, int size, uint8_t value = 0x80) {
     return v;
 }
 
+// Art des PPM: P6 ohne oder P7 mit Alpha.
+enum class Ppm { Rgb, Alpha };
+
 // Spielordner im Temp-Ordner mit den angegebenen Dateien (Schreibweise auf der Platte wie übergeben).
 struct Dir {
     explicit Dir(const char* name) : fs(test::temp_dir(name)) {}
-    void add(std::string_view path, bool alpha = false, int size = 8) { REQUIRE(fs.write_all(path, ppm(alpha, size))); }
+    void add(std::string_view path, Ppm kind = Ppm::Rgb, int size = 8) {
+        REQUIRE(fs.write_all(path, ppm(kind == Ppm::Alpha, size)));
+    }
     files::FileSystem fs;
 };
 
@@ -109,7 +114,7 @@ TEST("gfx: Kennungen ab 1 fortlaufend") {
 
 TEST("gfx: Entdoppeln verschiedener Schreibweisen eines Pfads") {
     Dir d("gfx_dedup");
-    d.add("Interface/Textures/Bild.ppm", true);
+    d.add("Interface/Textures/Bild.ppm", Ppm::Alpha);
     MockBackend be;
     TextureRegistry reg(d.fs, &be, lazy());
     const TextureId id = reg.get_id("interface/textures/bild.ppm");
@@ -128,8 +133,8 @@ TEST("gfx: Entdoppeln verschiedener Schreibweisen eines Pfads") {
 
 TEST("gfx: Low-Res-Regel nur mit 'effects' in der Schreibweise des Aufrufs") {
     Dir d("gfx_lowres");
-    d.add("sprites/effects/x.ppm", false, 16);
-    d.add("sprites/effects/x_l.ppm", false, 8);
+    d.add("sprites/effects/x.ppm", Ppm::Rgb, 16);
+    d.add("sprites/effects/x_l.ppm", Ppm::Rgb, 8);
     d.add("interface/a.ppm");
     MockBackend be;
     TextureRegistry reg(d.fs, &be, lazy());  // Vorgabe wie SPPD_Create: alle aus, Effekte an
@@ -162,8 +167,8 @@ TEST("gfx: Low-Res-Regel nur mit 'effects' in der Schreibweise des Aufrufs") {
 
 TEST("gfx: Alpha-Flag aus dem Kopf ohne Laden") {
     Dir d("gfx_alpha");
-    d.add("p7.ppm", true, 32);
-    d.add("p6.ppm", false, 32);
+    d.add("p7.ppm", Ppm::Alpha, 32);
+    d.add("p6.ppm", Ppm::Rgb, 32);
     MockBackend be;
     TextureRegistry reg(d.fs, &be, lazy());
     const TextureId a = reg.get_id("p7.ppm");
@@ -181,8 +186,8 @@ TEST("gfx: Alpha-Flag aus dem Kopf ohne Laden") {
 
 TEST("gfx: Fallback auf die volle Datei, wenn _l fehlt") {
     Dir d("gfx_fallback");
-    d.add("sprites/effects/terrain.ppm", true, 16);  // ohne Zwilling wie terrain_c3m4.ppm
-    d.add("sprites/effects/other.ppm", false, 16);
+    d.add("sprites/effects/terrain.ppm", Ppm::Alpha, 16);  // ohne Zwilling wie terrain_c3m4.ppm
+    d.add("sprites/effects/other.ppm", Ppm::Rgb, 16);
     MockBackend be;
     TextureRegistry reg(d.fs, &be, lazy());
     const TextureId id = reg.get_id("sprites/effects/terrain.ppm");
@@ -249,9 +254,9 @@ TEST("gfx: Schalter geben den alten Wert zurück") {
 
 TEST("gfx: Mip-Stufen beim Laden wie 0x100105c0") {
     Dir d("gfx_mips");
-    d.add("a.ppm", false, 64);
-    d.add("b.ppm", false, 64);
-    d.add("c.ppm", false, 4);
+    d.add("a.ppm", Ppm::Rgb, 64);
+    d.add("b.ppm", Ppm::Rgb, 64);
+    d.add("c.ppm", Ppm::Rgb, 4);
     MockBackend be;
     TextureRegistry reg(d.fs, &be, lazy());
     const TextureId a = reg.get_id("a.ppm");
@@ -357,7 +362,7 @@ TEST("gfx: force_load wie SPPD_ForceTextureL2") {
 
 TEST("gfx: Backend lehnt ab, ohne Backend nur Namen") {
     Dir d("gfx_backend");
-    d.add("a.ppm", true);
+    d.add("a.ppm", Ppm::Alpha);
     MockBackend be;
     be.fail = true;
     TextureRegistry reg(d.fs, &be, lazy());
@@ -443,31 +448,44 @@ TEST("gfx: Installation, Effekte mit _l, nur terrain_c3m4 fällt auf die volle D
     CHECK_EQ(reg.state(t), TextureState::Ready);
 }
 
+namespace {
+
+struct AlphaCount {
+    int count = 0;
+    int alpha = 0;
+};
+
+// Jede PPM des Ordners anmelden: Alpha-Flag und Breite gleich dem Dateikopf.
+void check_folder_alpha(const files::FileSystem& fs, TextureRegistry& reg, const char* folder, AlphaCount& n) {
+    for (const std::string& name : fs.list(folder)) {
+        if (name.size() < 4 || !files::iequals(std::string_view(name).substr(name.size() - 4), ".ppm")) continue;
+        const std::string path = std::string(folder) + "/" + name;
+        const auto data = fs.read_all(path);
+        REQUIRE(data.has_value());
+        const auto h = assets::read_ppm_header(*data);
+        REQUIRE(h.ok());
+        const TextureId id = reg.get_id(path);
+        CHECK_EQ(reg.is_alpha(id), h->alpha);
+        CHECK_EQ(reg.info(id)->width, h->width);
+        ++n.count;
+        if (h->alpha) ++n.alpha;
+    }
+}
+
+}  // namespace
+
 TEST("gfx: Installation, Alpha-Flag gleich dem Dateikopf, Hauptmenü-Hintergrund lädt") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
     MockBackend be;
     TextureRegistry reg(fs, &be, lazy());
-    int count = 0, alpha = 0;
-    for (const char* folder : {"interface/textures", "hud/textures", "fonts/textures"}) {
-        for (const std::string& n : fs.list(folder)) {
-            if (n.size() < 4 || !files::iequals(std::string_view(n).substr(n.size() - 4), ".ppm")) continue;
-            const std::string path = std::string(folder) + "/" + n;
-            const auto data = fs.read_all(path);
-            REQUIRE(data.has_value());
-            const auto h = assets::read_ppm_header(*data);
-            REQUIRE(h.ok());
-            const TextureId id = reg.get_id(path);
-            CHECK_EQ(reg.is_alpha(id), h->alpha);
-            CHECK_EQ(reg.info(id)->width, h->width);
-            ++count;
-            if (h->alpha) ++alpha;
-        }
-    }
-    CHECK(count > 0);
-    CHECK(alpha > 0);
-    CHECK_EQ(reg.size(), size_t(count));
+    AlphaCount n;
+    for (const char* folder : {"interface/textures", "hud/textures", "fonts/textures"})
+        check_folder_alpha(fs, reg, folder, n);
+    CHECK(n.count > 0);
+    CHECK(n.alpha > 0);
+    CHECK_EQ(reg.size(), size_t(n.count));
     CHECK(be.created.empty());
 
     // Größtes Stück des Rahmens StarshipTroopersBackground (interface.b2d, B4 nb106, UId 29): 256x256, 6 Stufen.

@@ -13,6 +13,10 @@ using namespace restta::render;
 
 namespace {
 
+// Schalter von Durchgang 5 (Feld +0xc) für blend_state und blend_state_from_flags.
+constexpr bool kPass5On = true;
+constexpr bool kPass5Off = false;
+
 ScreenVertex sv(float x, float y, float depth = 0.5f, float rhw = 1.0f) {
     ScreenVertex v;
     v.x = x;
@@ -22,10 +26,19 @@ ScreenVertex sv(float x, float y, float depth = 0.5f, float rhw = 1.0f) {
     return v;
 }
 
+// Alle 13 Durchgänge mit einem Stand des Schalters von Durchgang 5.
+void check_pass_flags(const uint32_t (&flags)[kPassCount], const BlendMode (&modes)[kPassCount], bool pass5) {
+    for (int i = 0; i < kPassCount; ++i) {
+        const auto s = blend_state_from_flags(flags[i], pass5);
+        REQUIRE(s.has_value());
+        CHECK(*s == blend_state(modes[i], pass5));
+    }
+}
+
 }  // namespace
 
 TEST("render: Mischart 0 und 1, ONE/ZERO mit Tiefe") {
-    const BlendState s1 = blend_state(BlendMode::Opaque1, false);
+    const BlendState s1 = blend_state(BlendMode::Opaque1, kPass5Off);
     CHECK(s1.src == BlendFactor::One);
     CHECK(s1.dst == BlendFactor::Zero);
     CHECK(s1.depth_write);
@@ -36,14 +49,14 @@ TEST("render: Mischart 0 und 1, ONE/ZERO mit Tiefe") {
     CHECK(s1.mipmaps);
     CHECK(!s1.square_fog_colour);
     // Mischart 1 hängt nicht am Schalter von Durchgang 5.
-    CHECK(blend_state(BlendMode::Opaque1, true) == s1);
+    CHECK(blend_state(BlendMode::Opaque1, kPass5On) == s1);
     // Mischart 0 ohne Durchgang 5 ist gleich Mischart 1.
-    CHECK(blend_state(BlendMode::Opaque0, false) == s1);
+    CHECK(blend_state(BlendMode::Opaque0, kPass5Off) == s1);
 }
 
 TEST("render: Mischart 0 multipliziert mit Durchgang 5 (ORIGINAL)") {
     // feature_set_render_state_100093a0: SRCBLEND 9 (DESTCOLOR), solange Feld +0xc von Durchgang 5 gesetzt ist.
-    const BlendState s = blend_state(BlendMode::Opaque0, true);
+    const BlendState s = blend_state(BlendMode::Opaque0, kPass5On);
     CHECK(s.src == BlendFactor::DstColor);
     CHECK(s.dst == BlendFactor::Zero);
     CHECK(s.depth_write);
@@ -52,7 +65,7 @@ TEST("render: Mischart 0 multipliziert mit Durchgang 5 (ORIGINAL)") {
 }
 
 TEST("render: Mischart 2 und 3, additiv ohne Tiefe schreiben") {
-    const BlendState s2 = blend_state(BlendMode::Additive2, true);
+    const BlendState s2 = blend_state(BlendMode::Additive2, kPass5On);
     CHECK(s2.src == BlendFactor::One);
     CHECK(s2.dst == BlendFactor::One);
     CHECK(!s2.depth_write);
@@ -64,18 +77,18 @@ TEST("render: Mischart 2 und 3, additiv ohne Tiefe schreiben") {
     CHECK(s2.mipmaps);
     CHECK(!s2.square_fog_colour);
 
-    const BlendState s3 = blend_state(BlendMode::Additive3, false);
+    const BlendState s3 = blend_state(BlendMode::Additive3, kPass5Off);
     CHECK(s3.src == BlendFactor::One);
     CHECK(s3.dst == BlendFactor::One);
     CHECK(!s3.depth_write);
     CHECK_EQ(int(s3.zbias), 16);
     CHECK_EQ(s3.depth_offset, 0.0f);
     CHECK(s3.wrap == TextureWrap::Clamp);
-    CHECK(blend_state(BlendMode::Additive3, true) == s3);
+    CHECK(blend_state(BlendMode::Additive3, kPass5On) == s3);
 }
 
 TEST("render: Mischart 6, 7 und 8, Alpha") {
-    const BlendState s6 = blend_state(BlendMode::Alpha6, true);
+    const BlendState s6 = blend_state(BlendMode::Alpha6, kPass5On);
     CHECK(s6.src == BlendFactor::SrcAlpha);
     CHECK(s6.dst == BlendFactor::OneMinusSrcAlpha);
     CHECK(s6.depth_write);
@@ -86,7 +99,7 @@ TEST("render: Mischart 6, 7 und 8, Alpha") {
     CHECK(s6.mipmaps);
     CHECK(s6.square_fog_colour);
 
-    const BlendState s7 = blend_state(BlendMode::Alpha7, true);
+    const BlendState s7 = blend_state(BlendMode::Alpha7, kPass5On);
     CHECK(s7.src == BlendFactor::SrcAlpha);
     CHECK(s7.dst == BlendFactor::OneMinusSrcAlpha);
     CHECK(!s7.depth_write);
@@ -96,7 +109,7 @@ TEST("render: Mischart 6, 7 und 8, Alpha") {
     CHECK(s7.filter == TextureFilter::Linear);
     CHECK(!s7.square_fog_colour);
 
-    const BlendState s8 = blend_state(BlendMode::Screen8, true);
+    const BlendState s8 = blend_state(BlendMode::Screen8, kPass5On);
     CHECK(s8.src == BlendFactor::SrcAlpha);
     CHECK(s8.dst == BlendFactor::OneMinusSrcAlpha);
     CHECK(s8.depth_write);
@@ -115,26 +128,20 @@ TEST("render: Mischart aus Durchgangsflags") {
         BlendMode::Opaque1, BlendMode::Additive2, BlendMode::Opaque0, BlendMode::Alpha7,    BlendMode::Additive3,
         BlendMode::Opaque1, BlendMode::Additive2, BlendMode::Opaque0, BlendMode::Additive3, BlendMode::Alpha6,
         BlendMode::Screen8, BlendMode::Alpha7,    BlendMode::Alpha6};
-    for (int pass5 = 0; pass5 < 2; ++pass5) {
-        for (int i = 0; i < kPassCount; ++i) {
-            const auto s = blend_state_from_flags(flags[i], pass5 != 0);
-            REQUIRE(s.has_value());
-            CHECK(*s == blend_state(modes[i], pass5 != 0));
-        }
-    }
+    for (int pass5 = 0; pass5 < 2; ++pass5) check_pass_flags(flags, modes, pass5 != 0);
     // Mischart 6 nimmt die Faktoren aus Byte 1 und 2 (hier ONE/ONE statt SRCALPHA/INVSRCALPHA).
-    const auto custom = blend_state_from_flags(0x020206, false);
+    const auto custom = blend_state_from_flags(0x020206, kPass5Off);
     REQUIRE(custom.has_value());
     CHECK(custom->src == BlendFactor::One);
     CHECK(custom->dst == BlendFactor::One);
     CHECK(custom->wrap == TextureWrap::Repeat);
     CHECK(custom->square_fog_colour);
     // Mischarten, die das Original nicht setzt, und Faktoren ohne Gegenstück.
-    CHECK(!blend_state_from_flags(4, false).has_value());
-    CHECK(!blend_state_from_flags(5, false).has_value());
-    CHECK(!blend_state_from_flags(9, false).has_value());
-    CHECK(!blend_state_from_flags(0x0b0506, false).has_value());
-    CHECK(!blend_state_from_flags(0x000006, false).has_value());
+    CHECK(!blend_state_from_flags(4, kPass5Off).has_value());
+    CHECK(!blend_state_from_flags(5, kPass5Off).has_value());
+    CHECK(!blend_state_from_flags(9, kPass5Off).has_value());
+    CHECK(!blend_state_from_flags(0x0b0506, kPass5Off).has_value());
+    CHECK(!blend_state_from_flags(0x000006, kPass5Off).has_value());
 }
 
 TEST("render: D3DBLEND-Werte") {
@@ -165,9 +172,9 @@ TEST("render: Nebelfarbe quadriert bei Mischart 6 (ORIGINAL)") {
     // Grundfarbe 0xca6138: 202 -> 160, 97 -> 37, 56 -> 12.
     CHECK_EQ(square_fog_colour(kDefaultFogColour), argb(0, 160, 37, 12));
     CHECK_EQ(square_fog_colour(0xffffffffu), 0xffffffffu);
-    CHECK_EQ(effective_fog_colour(blend_state(BlendMode::Alpha6, true), kDefaultFogColour), argb(0, 160, 37, 12));
-    CHECK_EQ(effective_fog_colour(blend_state(BlendMode::Alpha7, true), kDefaultFogColour), kDefaultFogColour);
-    CHECK_EQ(effective_fog_colour(blend_state(BlendMode::Opaque1, true), kDefaultFogColour), kDefaultFogColour);
+    CHECK_EQ(effective_fog_colour(blend_state(BlendMode::Alpha6, kPass5On), kDefaultFogColour), argb(0, 160, 37, 12));
+    CHECK_EQ(effective_fog_colour(blend_state(BlendMode::Alpha7, kPass5On), kDefaultFogColour), kDefaultFogColour);
+    CHECK_EQ(effective_fog_colour(blend_state(BlendMode::Opaque1, kPass5On), kDefaultFogColour), kDefaultFogColour);
 }
 
 TEST("render: Briefkasten") {

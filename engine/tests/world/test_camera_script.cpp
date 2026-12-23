@@ -61,6 +61,16 @@ bool near3(vec3 a, vec3 b, float eps) {
     return std::fabs(a.x - b.x) <= eps && std::fabs(a.y - b.y) <= eps && std::fabs(a.z - b.z) <= eps;
 }
 
+// Setzt das aktive Debug-Register beim Verlassen des Tests zurück.
+struct ActiveGuard {
+    ActiveGuard() = default;
+    ActiveGuard(const ActiveGuard&) = delete;
+    ActiveGuard& operator=(const ActiveGuard&) = delete;
+    ActiveGuard(ActiveGuard&&) = delete;
+    ActiveGuard& operator=(ActiveGuard&&) = delete;
+    ~ActiveGuard() { debug::set_active(nullptr); }
+};
+
 }  // namespace
 
 TEST("world: Skriptfahrt Halte von C1M1A ohne Rollen") {
@@ -77,9 +87,9 @@ TEST("world: Skriptfahrt C1M1A Anfang, Mitte und Ende wie camera_control_update_
     const auto keys = mission::scripts::c1m1a_camera_keys();
     const auto& a = keys[0];
     const auto& b = keys[1];
-    const float seconds = 10.0f;  // c1m1a_begin_mission_4e7ab0: erste Fahrt 10 s
     CHECK(!cam.script_active());
-    cam.begin_script(key_target(a), a.eye, key_target(b), b.eye, seconds);
+    cam.begin_script(key_target(a), a.eye, key_target(b), b.eye,
+                     10.0f);  // c1m1a_begin_mission_4e7ab0: erste Fahrt 10 s
     CHECK(cam.script_active());
 
     input::CameraPose pose;
@@ -171,9 +181,7 @@ TEST("world: Skriptfahrt ohne Dauer endet im ersten Schritt auf der Pose von (OR
 TEST("world: Skriptfahrt Debug-Befehl camera") {
     debug::Registry reg;
     debug::set_active(&reg);
-    struct ActiveGuard {  // auch bei REQUIRE: aktives Register vor reg zurücksetzen (ein restta_tests für alle)
-        ~ActiveGuard() { debug::set_active(nullptr); }
-    } guard;
+    const ActiveGuard guard{};  // auch bei REQUIRE: aktives Register vor reg zurücksetzen (ein restta_tests für alle)
     {
         const Heightfield field = flat_field();
         GameCamera cam(field);

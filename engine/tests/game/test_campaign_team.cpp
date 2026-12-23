@@ -3,6 +3,8 @@
 // neuen Kampagnenzug gegen die interface.txt der Einsätze von Kapitel 1.
 #include "test.h"
 
+#include "campaign_test_support.h"
+
 #include "core/files.h"
 #include "core/random.h"
 #include "game/campaign.h"
@@ -183,32 +185,26 @@ TEST("game: Team AutoSelect besetzt Führerplätze mit Pflicht-Spezialisten (Sch
 TEST("game: Team AutoSelect auf dem neuen Zug erfüllt die Pflicht der Einsätze von Kapitel 1 (Daten)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, st_promote.txt, interface.txt)");
-    const files::FileSystem fs(dir);
-    auto attr = u::load_db_attr(fs);
-    auto promote = u::load_promote(fs);
-    REQUIRE(attr.ok());
-    REQUIRE(promote.ok());
-    const u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
-    const u::TypeCatalog types{u::type_table()};
-    const u::PresetContext pc{*attr, *promote, catalog, types, {}};
+    const game::InstalledCampaign in(dir);
+    const u::PresetContext pc = in.presets();
     MsvcRand rng(1);
     const std::tm now{};
     const game_data::PlatoonFile fresh = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, pc, rng, now);
-    const u::LoadoutContext loadout{*attr, catalog, {}};
-    const u::PlatoonUpgrades upgrades = game::platoon_upgrades(fresh, types);
+    const u::LoadoutContext loadout = in.loadout();
+    const u::PlatoonUpgrades upgrades = game::platoon_upgrades(fresh, in.types);
     for (const char* level : {"c1m2", "c1m3", "c1m4", "c1m5", "c1m6", "c1m7"}) {
-        auto mi = game_data::load_mission_interface(fs, level);
+        auto mi = game_data::load_mission_interface(in.fs, level);
         REQUIRE(mi.ok());
-        const game_data::InterfaceTable it = game_data::resolve_mission_interface(*mi, types, nullptr);
+        const game_data::InterfaceTable it = game_data::resolve_mission_interface(*mi, in.types, nullptr);
         const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit(level);
         REQUIRE(lim != nullptr);
         const game::TeamContext ctx{loadout, it, upgrades, lim->max_units, lim->leader_94};
-        u::PlatoonSoldiers p = u::soldiers_from_platoon(fresh, types);
+        u::PlatoonSoldiers p = u::soldiers_from_platoon(fresh, in.types);
         int before = 0;
         for (const auto& s : p) before += s ? 1 : 0;
         Diagnostics diag;
         game::auto_select(p, ctx, &diag);
-        const game::LaunchCheck c = game::check_launch(p, it, *attr, lim->max_units, lim->leader_94);
+        const game::LaunchCheck c = game::check_launch(p, it, in.attr, lim->max_units, lim->leader_94);
         if (!c.ok || !diag.empty())
             std::printf("    %s: %zu fehlen, %zu Hinweise, %d/%d + %d/%d\n", level, c.missing.size(), diag.size(),
                         c.strike, c.max_units, c.leaders, c.max_leaders);
@@ -219,7 +215,7 @@ TEST("game: Team AutoSelect auf dem neuen Zug erfüllt die Pflicht der Einsätze
         CHECK_EQ(after, before);  // niemand geht verloren
         // Zweimal hintereinander bleibt der Start frei.
         game::auto_select(p, ctx);
-        CHECK(game::check_launch(p, it, *attr, lim->max_units, lim->leader_94).ok);
+        CHECK(game::check_launch(p, it, in.attr, lim->max_units, lim->leader_94).ok);
     }
 }
 

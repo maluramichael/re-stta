@@ -11,6 +11,7 @@
 #include "game/units/unit.h"
 #include "input/bindings.h"
 #include "input/input_frame.h"
+#include "input_feed.h"
 #include "mission/commands.h"
 #include "mission/script.h"
 #include "ui/canvas.h"
@@ -27,8 +28,6 @@ namespace {
 
 namespace units = game::units;
 namespace ingame = ui::ingame;
-using platform::Event;
-using platform::EventType;
 
 // Kleine erfundene B2D-Datei mit den Rahmen, die das HUD braucht (Größen wie hud.b2d, wenige Knöpfe).
 constexpr std::string_view kTestB2d =
@@ -87,35 +86,7 @@ ui::TextureLookup test_textures() {
     return [](std::string_view) { return kTex; };
 }
 
-// Eingabe über InputSampler wie in tests/ui/test_button.cpp.
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void button(uint8_t b, bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = b;
-        sampler.on_event(e);
-    }
-    void key(platform::Key k, bool down) {
-        Event e;
-        e.type = down ? EventType::KeyDown : EventType::KeyUp;
-        e.key = k;
-        sampler.on_event(e);
-    }
-    input::InputFrame frame() { return sampler.end_tick(1.0 / 30.0); }
-};
+using Feed = test_ui::InputFeed;
 
 // Erfundenes Strike-Team: Einheiten in den Plätzen 0 und 1, eine gegnerische Zielscheibe.
 struct World {
@@ -160,7 +131,7 @@ struct World {
 struct Built {
     assets::B2dDocument doc, head;
     ingame::Hud hud;
-    Built(int w = 640, int h = 480) {
+    explicit Built(int w = 640, int h = 480) {
         auto d = assets::parse_b2d(kTestB2d);
         REQUIRE(d.ok());
         doc = d.take();
@@ -179,16 +150,20 @@ ui::RectF rect_of(const ingame::Hud& hud, int id) {
 }
 
 // Linksklick in die Mitte des Knopfs: Drücken in einem Tick, Loslassen im nächsten (wie click der Debug-Schnittstelle).
-void click_button(ingame::Hud& hud, World& w, int id, bool ctrl = false) {
+// Taste, die beim Klick gehalten wird.
+enum class Modifier { None, Ctrl };
+
+void click_button(ingame::Hud& hud, World& w, int id, Modifier mod = Modifier::None) {
+    const bool ctrl = mod == Modifier::Ctrl;
     const ui::RectF r = rect_of(hud, id);
     Feed f;
     f.move(static_cast<int>((r.x0 + r.x1) / 2), static_cast<int>((r.y0 + r.y1) / 2));
-    if (ctrl) f.key(platform::Key::LeftCtrl, true);
-    f.button(platform::MouseLeft, true);
+    if (ctrl) f.key_down(platform::Key::LeftCtrl);
+    f.press(platform::MouseLeft);
     ingame::HudContext ctx = w.ctx();
     hud.tick_input(f.frame(), ctx);
-    f.button(platform::MouseLeft, false);
-    if (ctrl) f.key(platform::Key::LeftCtrl, false);
+    f.release(platform::MouseLeft);
+    if (ctrl) f.key_up(platform::Key::LeftCtrl);
     hud.tick_input(f.frame(), ctx);
 }
 
@@ -375,9 +350,9 @@ TEST("ui: ingame HUD Platz- und Gruppenknöpfe wählen") {
     CHECK_EQ(w.count(game::EventKind::SelectionChanged), 1);
     // Strg schaltet um (L_4a8651: 0x120 bzw. 0x11f).
     b.hud.update(w.list, w.status);
-    click_button(b.hud, w, ingame::kSlotButtonFirst, true);
+    click_button(b.hud, w, ingame::kSlotButtonFirst, Modifier::Ctrl);
     CHECK((w.list.selected() == std::vector<units::UnitId>{w.a, w.b}));
-    click_button(b.hud, w, ingame::kSlotButtonFirst + 1, true);
+    click_button(b.hud, w, ingame::kSlotButtonFirst + 1, Modifier::Ctrl);
     CHECK(w.list.selected() == std::vector<units::UnitId>{w.a});
     // group_1 wählt die Plätze 1..6 und 19.
     w.list.clear_selection();

@@ -314,95 +314,128 @@ int ppm_width(const files::FileSystem& fs, const std::string& path) {
     return h.ok() ? h->width : 0;
 }
 
+// Zählungen über alle B2D der Installation.
+struct B2dCounts {
+    size_t sum_t = 0, sum_f = 0, sum_b = 0, sum_pb = 0;
+    size_t paths = 0, missing_paths = 0, uv_checked = 0, uv_bad = 0;
+    size_t invisible = 0, visible = 0, bad_refs = 0, max_name = 0, unknown_uid = 0;
+    std::map<std::string, int> widths;  // Texturbreite je Pfad
+};
+
+// Befund: interface.b2d, Rahmen MissionResults ([F70]), verweist mit 8 Bildern auf UId 261, die es nicht gibt; das
+// Original zeichnet sie nicht (+0x30 bleibt 0, fn_53a030). Sonst keine Diagnostic.
+void check_b2d_diagnostics(const Expect& e, const Diagnostics& d, B2dCounts& n) {
+    for (const Diagnostic& x : d) {
+        if (x.code == "b2d.uid" && std::string_view(e.path) == "interface/interface.b2d") {
+            ++n.unknown_uid;
+            continue;
+        }
+        test::fail(__FILE__, __LINE__, std::string(e.path) + ": " + x.code + " " + x.text);
+    }
+}
+
+void check_b2d_textures(const files::FileSystem& fs, const Expect& e, const B2dDocument& doc, B2dCounts& n) {
+    for (const B2dTexture& t : doc.textures) {
+        ++n.paths;
+        if (!fs.exists(doc.texture_path(t))) {
+            ++n.missing_paths;
+            test::fail(__FILE__, __LINE__, std::string(e.path) + ": Textur fehlt: " + doc.texture_path(t));
+        }
+    }
+}
+
+// Eine geladene Datei der Installation.
+struct B2dFile {
+    const files::FileSystem& fs;
+    const Expect& e;
+    const B2dDocument& doc;
+};
+
+// UV-Prüfung (oberflaeche.md 2.2): bei Bildern mit Textur und u > 0 gilt sx / Texturbreite == u.
+void check_b2d_bitmap_uv(const B2dFile& file, const B2dFrame& f, B2dCounts& n) {
+    const files::FileSystem& fs = file.fs;
+    const Expect& e = file.e;
+    const B2dDocument& doc = file.doc;
+    for (const B2dBitmap& bm : f.bitmaps) {
+        n.max_name = std::max(n.max_name, bm.name.size());
+        const B2dTexture* t = doc.find_texture(bm.texture_uid);
+        if (!t || !(bm.u > 0.0f)) continue;
+        const std::string p = doc.texture_path(*t);
+        auto it = n.widths.find(p);
+        if (it == n.widths.end()) it = n.widths.emplace(p, ppm_width(fs, p)).first;
+        ++n.uv_checked;
+        if (it->second <= 0 || std::fabs(static_cast<double>(bm.src_x) / it->second - bm.u) >= 0.0005) {
+            ++n.uv_bad;
+            test::fail(__FILE__, __LINE__, std::string(e.path) + ": UV passt nicht: " + f.name + "/" + bm.name);
+        }
+    }
+}
+
+// Jeder sichtbare Knopf verweist auf einen Rahmen derselben Datei mit den Bildern 100 und 101.
+void check_b2d_buttons(const Expect& e, const B2dDocument& doc, const B2dFrame& f, B2dCounts& n) {
+    for (const B2dButton& k : f.buttons) {
+        n.max_name = std::max({n.max_name, k.control.size(), k.frame.size()});
+        if (k.invisible()) {
+            ++n.invisible;
+            continue;
+        }
+        ++n.visible;
+        const B2dFrame* s = doc.find_frame(k.frame);
+        if (!s || !s->find_id(100) || !s->find_id(101)) {
+            ++n.bad_refs;
+            test::fail(__FILE__, __LINE__, std::string(e.path) + ": Knopf ohne Zustandsrahmen: " + k.frame);
+        }
+    }
+}
+
+void check_b2d_file(const files::FileSystem& fs, const Expect& e, B2dCounts& n) {
+    Diagnostics d;
+    auto r = load_b2d(fs, e.path, &d);
+    REQUIRE(r.ok());
+    const B2dDocument& doc = *r;
+    check_b2d_diagnostics(e, d, n);
+    size_t b = 0, pb = 0;
+    for (const B2dFrame& f : doc.frames) {
+        b += f.bitmaps.size();
+        pb += f.buttons.size();
+        n.max_name = std::max(n.max_name, f.name.size());
+    }
+    CHECK_EQ(doc.textures.size(), e.t);
+    CHECK_EQ(doc.frames.size(), e.f);
+    CHECK_EQ(b, e.b);
+    CHECK_EQ(pb, e.pb);
+    n.sum_t += doc.textures.size();
+    n.sum_f += doc.frames.size();
+    n.sum_b += b;
+    n.sum_pb += pb;
+
+    check_b2d_textures(fs, e, doc, n);
+    for (const B2dFrame& f : doc.frames) {
+        check_b2d_bitmap_uv({fs, e, doc}, f, n);
+        check_b2d_buttons(e, doc, f, n);
+    }
+}
+
 }  // namespace
 
 TEST("assets: B2D alle 14 Dateien der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    size_t sum_t = 0, sum_f = 0, sum_b = 0, sum_pb = 0;
-    size_t paths = 0, missing_paths = 0, uv_checked = 0, uv_bad = 0;
-    size_t invisible = 0, visible = 0, bad_refs = 0, max_name = 0, unknown_uid = 0;
-    std::map<std::string, int> widths;
-    for (const Expect& e : kFiles) {
-        Diagnostics d;
-        auto r = load_b2d(fs, e.path, &d);
-        REQUIRE(r.ok());
-        const B2dDocument& doc = *r;
-        // Befund: interface.b2d, Rahmen MissionResults ([F70]), verweist mit 8 Bildern auf UId 261, die es nicht
-        // gibt; das Original zeichnet sie nicht (+0x30 bleibt 0, fn_53a030). Sonst keine Diagnostic.
-        for (const Diagnostic& x : d) {
-            if (x.code == "b2d.uid" && std::string_view(e.path) == "interface/interface.b2d") {
-                ++unknown_uid;
-                continue;
-            }
-            test::fail(__FILE__, __LINE__, std::string(e.path) + ": " + x.code + " " + x.text);
-        }
-        size_t b = 0, pb = 0;
-        for (const B2dFrame& f : doc.frames) {
-            b += f.bitmaps.size();
-            pb += f.buttons.size();
-            max_name = std::max(max_name, f.name.size());
-        }
-        CHECK_EQ(doc.textures.size(), e.t);
-        CHECK_EQ(doc.frames.size(), e.f);
-        CHECK_EQ(b, e.b);
-        CHECK_EQ(pb, e.pb);
-        sum_t += doc.textures.size();
-        sum_f += doc.frames.size();
-        sum_b += b;
-        sum_pb += pb;
-
-        for (const B2dTexture& t : doc.textures) {
-            ++paths;
-            if (!fs.exists(doc.texture_path(t))) {
-                ++missing_paths;
-                test::fail(__FILE__, __LINE__, std::string(e.path) + ": Textur fehlt: " + doc.texture_path(t));
-            }
-        }
-        // UV-Prüfung (oberflaeche.md 2.2): bei Bildern mit Textur und u > 0 gilt sx / Texturbreite == u.
-        for (const B2dFrame& f : doc.frames) {
-            for (const B2dBitmap& bm : f.bitmaps) {
-                max_name = std::max(max_name, bm.name.size());
-                const B2dTexture* t = doc.find_texture(bm.texture_uid);
-                if (!t || !(bm.u > 0.0f)) continue;
-                const std::string p = doc.texture_path(*t);
-                auto it = widths.find(p);
-                if (it == widths.end()) it = widths.emplace(p, ppm_width(fs, p)).first;
-                ++uv_checked;
-                if (it->second <= 0 || std::fabs(static_cast<double>(bm.src_x) / it->second - bm.u) >= 0.0005) {
-                    ++uv_bad;
-                    test::fail(__FILE__, __LINE__, std::string(e.path) + ": UV passt nicht: " + f.name + "/" + bm.name);
-                }
-            }
-            // Jeder sichtbare Knopf verweist auf einen Rahmen derselben Datei mit den Bildern 100 und 101.
-            for (const B2dButton& k : f.buttons) {
-                max_name = std::max({max_name, k.control.size(), k.frame.size()});
-                if (k.invisible()) {
-                    ++invisible;
-                    continue;
-                }
-                ++visible;
-                const B2dFrame* s = doc.find_frame(k.frame);
-                if (!s || !s->find_id(100) || !s->find_id(101)) {
-                    ++bad_refs;
-                    test::fail(__FILE__, __LINE__, std::string(e.path) + ": Knopf ohne Zustandsrahmen: " + k.frame);
-                }
-            }
-        }
-    }
-    CHECK_EQ(sum_t, size_t{341});
-    CHECK_EQ(sum_f, size_t{233});
-    CHECK_EQ(sum_b, size_t{2856});
-    CHECK_EQ(sum_pb, size_t{285});
-    CHECK_EQ(paths, size_t{341});
-    CHECK_EQ(missing_paths, size_t{0});
-    CHECK_EQ(uv_checked, size_t{2008});
-    CHECK_EQ(uv_bad, size_t{0});
-    CHECK_EQ(invisible, size_t{23});
-    CHECK_EQ(visible, size_t{262});
-    CHECK_EQ(bad_refs, size_t{0});
-    CHECK_EQ(unknown_uid, size_t{8});
+    B2dCounts n;
+    for (const Expect& e : kFiles) check_b2d_file(fs, e, n);
+    CHECK_EQ(n.sum_t, size_t{341});
+    CHECK_EQ(n.sum_f, size_t{233});
+    CHECK_EQ(n.sum_b, size_t{2856});
+    CHECK_EQ(n.sum_pb, size_t{285});
+    CHECK_EQ(n.paths, size_t{341});
+    CHECK_EQ(n.missing_paths, size_t{0});
+    CHECK_EQ(n.uv_checked, size_t{2008});
+    CHECK_EQ(n.uv_bad, size_t{0});
+    CHECK_EQ(n.invisible, size_t{23});
+    CHECK_EQ(n.visible, size_t{262});
+    CHECK_EQ(n.bad_refs, size_t{0});
+    CHECK_EQ(n.unknown_uid, size_t{8});
     // Kein Name erreicht die 0x40-Byte-Puffer des Originals (ABWEICHUNG in b2d.cpp greift in den Daten nicht).
-    CHECK(max_name < 0x40);
+    CHECK(n.max_name < 0x40);
 }

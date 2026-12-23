@@ -32,113 +32,72 @@ constexpr TypeId kHopperClaw = 145;  // ST_UNIT_TYPE_WEAPON_BUG_CLAW_HOPPER, Kla
 constexpr TypeId kRifle = 190;       // Smart Rifle, Klasse 0xa0
 constexpr TypeId kBughole = 34;      // ST_UNIT_TYPE_PE_BUGHOLE
 constexpr TypeId kPlasmaBug = 21;    // ST_UNIT_TYPE_BUG_PLASMA (nicht fangbar)
+// Ziel gefangen (dritter Parameter von weapon_may_target).
+constexpr bool kCaptured = true;
+constexpr bool kNotCaptured = false;
 
-AttrRecord& row(AttrTable& t, TypeId id) {
-    t.present[static_cast<size_t>(id)] = true;
-    AttrRecord& r = t.rows[static_cast<size_t>(id)];
-    r.id = id;
-    return r;
-}
-
+// Werte wie st_db_attr.txt: Soldat mit Fanggewehr, Netz, Hopper mit Klaue, Smart Rifle, Wanzenloch, Plasma-Bug.
 AttrTable make_attr() {
     AttrTable t;
-    AttrRecord& mi = row(t, kSoldier);
+    AttrRecord& mi = attr_row(t, kSoldier);
     mi.stats.acc = 20;
     mi.stats.range = 80;
     mi.stats.size = 1.1f;
     mi.stats.hp = 50;
     mi.flags = kFlagTerran;
-    AttrRecord& gun = row(t, kCaptureGun);
+    AttrRecord& gun = attr_row(t, kCaptureGun);
     gun.flags = kFlagPlayerItem | kFlagWeapon;
     gun.stats.range = 80;
     gun.stats.spd = 0.2f;  // Takt 1 / SPD = 5 s
     gun.stats.ammo = -1;
     gun.num_clips = 5;
     gun.links = {kCaptureAmmo};
-    AttrRecord& ammo = row(t, kCaptureAmmo);
+    AttrRecord& ammo = attr_row(t, kCaptureAmmo);
     ammo.flags = kFlagAmmo;
     ammo.stats.ammo = 2;
     ammo.links = {kNet, 90};
-    AttrRecord& net = row(t, kNet);
+    AttrRecord& net = attr_row(t, kNet);
     net.flags = kFlagProjectile;
     net.stats.hp = 1000;  // Gesundheit des Netzes, verliert 1 % je Sekunde: 100 s
     net.stats.spd = 30;   // Flug mit 2 · SPD = 60 m/s
-    AttrRecord& hop = row(t, kHopper);
+    AttrRecord& hop = attr_row(t, kHopper);
     hop.flags = kFlagArachnid;
     hop.stats.hp = 40;
     hop.stats.range = 80;
     hop.stats.size = 1.25f;
     hop.links = {kHopperClaw};
-    AttrRecord& claw = row(t, kHopperClaw);
+    AttrRecord& claw = attr_row(t, kHopperClaw);
     claw.flags = kFlagWeapon;
     claw.stats.hp = -8;
     claw.stats.arm = -8;
     claw.stats.range = 2;
     claw.stats.spd = 0.5f;
     claw.stats.size = 1.2f;
-    AttrRecord& sr = row(t, kRifle);
-    sr.flags = kFlagPlayerItem | kFlagWeapon;
-    sr.stats.hp = -6;
-    sr.stats.arm = -6;
-    sr.stats.range = 30;
-    sr.stats.spd = 10;
-    sr.stats.ammo = -1;
-    sr.num_clips = 5;
-    sr.links = {7};
-    AttrRecord& bullet = row(t, 7);
+    add_smart_rifle(t);
+    AttrRecord& bullet = attr_row(t, kSmartRifleBullets);
     bullet.flags = kFlagAmmo;
     bullet.stats.ammo = 150;
-    AttrRecord& hole = row(t, kBughole);
-    hole.stats.hp = 150;
-    AttrRecord& plasma = row(t, kPlasmaBug);
+    attr_row(t, kBughole).stats.hp = 150;
+    AttrRecord& plasma = attr_row(t, kPlasmaBug);
     plasma.flags = kFlagArachnid;
     plasma.stats.hp = 300;
     return t;
 }
 
-struct Fixture {
-    AttrTable attr = make_attr();
-    WeaponMods mods;
-    TypeCatalog catalog{type_table()};
-    MsvcRand rng{1};
-    ProjectileSystem proj{attr, mods};
-    WeaponSystem weapons{catalog, attr, mods, rng, proj};
-    UnitList units;
-    EventQueue events;
-    FrameTime time;
-    uint64_t tick = 0;
-    std::vector<GameEvent> log;
-    uint64_t cursor = 0;
+struct Fixture : WeaponFixture {
+    Fixture() : WeaponFixture(make_attr()) {}
 
-    UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
-        return units.add(make_unit({type, kind, side, pos, health}));
-    }
     UnitId soldier(vec3 pos, TypeId weapon) {
-        const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos);
+        const UnitId id = add({kSoldier, UnitKind::Soldier, Side::Human, pos});
         const TypeId w[] = {weapon};
         weapons.equip(*units.find(id), w);
         return id;
     }
-    Unit& at(UnitId id) { return *units.find(id); }
     // Das Fanggewehr ist eine Sonderwaffe: Es schießt nur auf einen Befehl, einen Schuss je Befehl.
     void attack(UnitId who, UnitId target) {
         Unit& u = at(who);
         u.order.kind = OrderKind::Attack;
         u.order.target = target;
-    }
-    void step(int n = 1) {
-        for (int i = 0; i < n; ++i) {
-            ++tick;
-            events.begin_tick(tick);
-            proj.tick(units, events, time, tick);     // Phase A
-            weapons.tick(units, events, time, tick);  // Phase C
-            events.read(cursor, [this](const GameEvent& e) { log.push_back(e); });
-        }
-    }
-    int count(EventKind k) const {
-        int n = 0;
-        for (const GameEvent& e : log) n += e.kind == k;
-        return n;
     }
     const GameEvent* first(EventKind k) const {
         for (const GameEvent& e : log)
@@ -160,7 +119,7 @@ struct Fixture {
 TEST("game: Fang Fanggewehr fängt einen Hopper (BugCaptured)") {
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId h = f.add({kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f});
     f.weapons.equip(f.at(h));
     // Takt 1 / SPD = 5 s, Mindestabstand 3 m (0x46bcef), feste Treffsicherheit 100 (0x46bcea).
     REQUIRE(f.weapons.runtime(s, 0) != nullptr);
@@ -204,12 +163,12 @@ TEST("game: Fang Fanggewehr fängt einen Hopper (BugCaptured)") {
 TEST("game: Fang gefangener Bug greift nicht an") {
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {15, 0, 0}, 40.0f);
+    const UnitId h = f.add({kHopper, UnitKind::Bug, Side::Computer, {15, 0, 0}, 40.0f});
     f.weapons.equip(f.at(h));
     f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     // Ein Soldat direkt neben dem gefangenen Bug, der Bug hat ihn als Ziel (KI) und einen Befehl.
-    const UnitId v = f.add(kSoldier, UnitKind::Soldier, Side::Human, {17, 0, 0}, 50.0f);
+    const UnitId v = f.add({kSoldier, UnitKind::Soldier, Side::Human, {17, 0, 0}, 50.0f});
     Unit& bug = f.at(h);
     bug.target = v;
     bug.order.kind = OrderKind::Attack;
@@ -225,9 +184,9 @@ TEST("game: Fang gefangener Bug greift nicht an") {
     (void)s;
     // Gegenprobe: ein freier Hopper schlägt zu.
     Fixture g;
-    const UnitId h2 = g.add(kHopper, UnitKind::Bug, Side::Computer, {0, 0, 0}, 40.0f);
+    const UnitId h2 = g.add({kHopper, UnitKind::Bug, Side::Computer, {0, 0, 0}, 40.0f});
     g.weapons.equip(g.at(h2));
-    const UnitId v2 = g.add(kSoldier, UnitKind::Soldier, Side::Human, {2, 0, 0}, 50.0f);
+    const UnitId v2 = g.add({kSoldier, UnitKind::Soldier, Side::Human, {2, 0, 0}, 50.0f});
     g.at(h2).target = v2;
     g.step(1);
     CHECK_EQ(g.weapons.counters().melee, 1u);
@@ -237,7 +196,7 @@ TEST("game: Fang gefangener Bug greift nicht an") {
 TEST("game: Fang Abholen über die Sequenz des Fangschiffs (CaptureCollected)") {
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId h = f.add({kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f});
     f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     // Ohne Fang keine Anforderung.
@@ -292,7 +251,7 @@ TEST("game: Fang Abholen über die Sequenz des Fangschiffs (CaptureCollected)") 
 TEST("game: Fang Abholen über die Nummer 0x91f und über einen Befehl auf den Bug") {
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId h = f.add({kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f});
     f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     // Befehl Attack des Spielers auf den gefangenen Bug: Anforderung (vermutet HUD Modus 9), der Befehl entfällt.
@@ -312,7 +271,7 @@ TEST("game: Fang Abholen über die Nummer 0x91f und über einen Befehl auf den B
     // Sequenz endet ohne Abholen: wieder anforderbar.
     Fixture g;
     const UnitId gunner2 = g.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h2 = g.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId h2 = g.add({kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f});
     g.attack(gunner2, h2);
     REQUIRE(g.step_until_captured(30));
     const int32_t seq = g.weapons.request_pickup(g.units, g.events, h2);
@@ -328,7 +287,7 @@ TEST("game: Fang Abholen über die Nummer 0x91f und über einen Befehl auf den B
 TEST("game: Fang Netz vergeht nach 100 s, dann kein Abholen") {
     Fixture f;
     const UnitId gunner = f.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId h = f.add({kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f});
     f.attack(gunner, h);
     REQUIRE(f.step_until_captured(30));
     // Gesundheit 1000, Verlust HP · 0.01 = 10 je Sekunde (0x452814): nach 100 s weg.
@@ -348,29 +307,29 @@ TEST("game: Fang Zielwahl nach Waffe (cmd_allowed_for_type_429d40)") {
     for (int32_t t = 0; t < kTypeCount; ++t) {
         const bool want =
             t == 0xd || t == 0xf || (t >= 0x10 && t <= 0x14) || t == 0x17 || t == 0x18 || (t >= 0x1a && t <= 0x1c);
-        CHECK_EQ(weapon_may_target(0xba, t, false), want);
-        CHECK_EQ(weapon_may_target(0xbb, t, false), want);
+        CHECK_EQ(weapon_may_target(0xba, t, kNotCaptured), want);
+        CHECK_EQ(weapon_may_target(0xbb, t, kNotCaptured), want);
         CHECK_EQ(capturable_bug_type(t), want);
     }
     // Gefangene sind für keine Waffe Ziel.
-    CHECK(!weapon_may_target(kRifle, kHopper, true));
-    CHECK(!weapon_may_target(0xba, kHopper, true));
+    CHECK(!weapon_may_target(kRifle, kHopper, kCaptured));
+    CHECK(!weapon_may_target(0xba, kHopper, kCaptured));
     // Übrige Waffen: alles außer 0x1e; 0x9e und 0x9f auch 0x1e; Wanzenloch 0x22 für alle außer Fanggewehr und 200.
-    CHECK(weapon_may_target(kRifle, kBughole, false));
-    CHECK(weapon_may_target(160, kBughole, false));
-    CHECK(!weapon_may_target(kRifle, 0x1e, false));
-    CHECK(weapon_may_target(0x9e, 0x1e, false));
-    CHECK(weapon_may_target(0x9f, 0x1e, false));
-    CHECK(!weapon_may_target(0xa0, 0x1e, false));
-    CHECK(!weapon_may_target(0xba, kBughole, false));
-    CHECK(!weapon_may_target(200, kBughole, false));
-    CHECK(!weapon_may_target(200, 0x35, false));  // Kulisse
-    CHECK(weapon_may_target(200, kHopper, false));
+    CHECK(weapon_may_target(kRifle, kBughole, kNotCaptured));
+    CHECK(weapon_may_target(160, kBughole, kNotCaptured));
+    CHECK(!weapon_may_target(kRifle, 0x1e, kNotCaptured));
+    CHECK(weapon_may_target(0x9e, 0x1e, kNotCaptured));
+    CHECK(weapon_may_target(0x9f, 0x1e, kNotCaptured));
+    CHECK(!weapon_may_target(0xa0, 0x1e, kNotCaptured));
+    CHECK(!weapon_may_target(0xba, kBughole, kNotCaptured));
+    CHECK(!weapon_may_target(200, kBughole, kNotCaptured));
+    CHECK(!weapon_may_target(200, 0x35, kNotCaptured));  // Kulisse
+    CHECK(weapon_may_target(200, kHopper, kNotCaptured));
     // Im Lauf: Fanggewehr feuert nicht auf Wanzenloch und Plasma-Bug.
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
-    f.add(kBughole, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f);
-    f.add(kPlasmaBug, UnitKind::Bug, Side::Computer, {12, 5, 0}, 300.0f);
+    f.add({kBughole, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f});
+    f.add({kPlasmaBug, UnitKind::Bug, Side::Computer, {12, 5, 0}, 300.0f});
     f.step(30);
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);
     CHECK_EQ(f.at(s).target, kNoUnit);
@@ -381,7 +340,7 @@ TEST("game: Fang Debug-Befehl weapons zeigt den Fangzustand") {
     Fixture f;
     f.weapons.register_debug(reg);
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
-    const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    const UnitId h = f.add({kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f});
     f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     const debug::Handler* hd = reg.find("weapons");

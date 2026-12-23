@@ -5,7 +5,10 @@
 // Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Knoten im Wegnetz,
 // Bugs in der Platzierung, Pfade der Sequenzen unter export/sse/ und das Kartenobjekt "retBoat" von c1m1c. Paket
 // w7-skripte-training, umgestellt auf die gemeinsamen Ereignisse in w8-training (Entscheidung 13.27).
+#include "dialogue_check.h"
 #include "test.h"
+#include "test_c1_run.h"
+#include "test_exe_code.h"
 
 #include "core/files.h"
 #include "exe_image.h"
@@ -32,93 +35,26 @@
 #include <string>
 #include <vector>
 
-using namespace restta;
-using namespace restta::mission;
 using namespace restta::mission::scripts;
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
 using game::units::OrderKind;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
 using game::units::UnitKind;
 
 namespace {
 
-constexpr double kTick = 1.0 / 30;
-
-class FakeHost final : public ScriptHost {
+class FakeHost final : public c1test::HostBase {
 public:
-    game::units::UnitList& units() override { return units_; }
-    game::EventQueue& events() override { return events_; }
-    MsvcRand& rng() override { return rng_; }
-    const LevelEntry& level() const override { return level_; }
-    MissionStatus& status() override { return status_; }
-    nav::NavMesh* nav() override { return nullptr; }
-    world::World* world() override { return world_; }
-    uint64_t tick() const override { return events_.tick(); }
+    FakeHost() : HostBase({7, "C1M1C"}) {}
     UnitId spawn(const SpawnRequest&) override { return kNoUnit; }
-    bool remove(UnitId id) override { return units_.remove(id); }
-    std::optional<vec3> node_position(std::string_view note) const override {
-        for (const auto& [k, v] : nodes)
-            if (files::iequals(k, note)) return v;
-        return std::nullopt;
-    }
     void show_objective(int line) override { objective_lines.push_back(line); }
-    void play_dialogue(int number, std::string_view name, const DialogueDef& def) override {
-        dialogues.push_back(number);
-        dialogue_names.emplace_back(name);
-        last_def = def;
-    }
-    void play_music(int track) override { music.push_back(track); }
-    void play_effect(int, std::optional<vec3>) override {}
-    void camera_move(vec3, vec3 eye_from, vec3, vec3 eye_to, float seconds) override {
-        camera_eyes.push_back(eye_from);
-        camera_eyes.push_back(eye_to);
-        camera_seconds = seconds;
-    }
-    void camera_release() override { ++releases; }
-    void set_hud_enabled(uint32_t b) override { status_.hud_enabled = b; }
-    void log(std::string_view line) override { lines.emplace_back(line); }
-    void finish(MissionOutcome o, std::string_view reason) override {
-        if (outcome != MissionOutcome::Running) return;
-        outcome = o;
-        outcome_reason = std::string(reason);
-    }
-
-    LevelEntry level_{7, "C1M1C"};
-    world::World* world_ = nullptr;
-    game::units::UnitList units_;
-    game::EventQueue events_;
-    MsvcRand rng_{1};
-    MissionStatus status_;
-    std::map<std::string, vec3> nodes;
-    std::vector<int> objective_lines;
-    std::vector<int> dialogues;
-    std::vector<std::string> dialogue_names;
-    DialogueDef last_def;
-    std::vector<int> music;
-    std::vector<vec3> camera_eyes;
-    float camera_seconds = 0.0f;
-    int releases = 0;
-    std::vector<std::string> lines;
-    MissionOutcome outcome = MissionOutcome::Running;
-    std::string outcome_reason;
 };
 
-const vec3 kRZone{522.1f, 91.5f, 6.8f};
+constexpr vec3 kRZone{522.1f, 91.5f, 6.8f};
 
 // Vier Soldaten (Platz 0 Leutnant mit Fanggewehr 186, Platz 1 Fanggewehr 187), drei Psycho-Arbeiter, ein Wanzenloch.
-struct Run {
-    FakeHost host;
-    C1m1cScript script;
+struct Run : c1test::SeenRun<FakeHost, C1m1cScript> {
     std::vector<UnitId> soldiers;
     std::vector<UnitId> workers;
     UnitId bughole = kNoUnit;
-    uint64_t tick_no = 0;
-    std::vector<GameEvent> seen;  // alle Ereignisse ab Create
-    uint64_t cursor = 0;
 
     explicit Run(bool capture_weapons = true) {
         host.nodes = {{"START", {89.2f, 132.5f, 4.4f}}, {"LZ", {50.6f, 155.9f, 4.4f}}, {"RZone", kRZone}};
@@ -132,7 +68,7 @@ struct Run {
             u.flags = game::units::UnitStrikeTeam | (s == 0 ? game::units::UnitLeader : 0u);
             u.weapons[0].type = capture_weapons && s < 2 ? static_cast<game::units::TypeId>(186 + s) : 190;
             u.place({100.0f, 100.0f + 10.0f * static_cast<float>(s), 5.0f}, 0);
-            soldiers.push_back(host.units_.add(u));
+            soldiers.push_back(host.units().add(u));
         }
         for (int i = 0; i < 3; ++i) {
             Unit b;
@@ -141,31 +77,16 @@ struct Run {
             b.type = 0x1c;
             b.max_speed = 4.0f;
             b.place({400.0f + 10.0f * static_cast<float>(i), 400.0f, 3.0f}, 0);
-            workers.push_back(host.units_.add(b));
+            workers.push_back(host.units().add(b));
         }
         Unit h;
         h.side = Side::Computer;
         h.kind = UnitKind::Structure;
         h.type = 34;
         h.place({500.0f, 163.0f, 6.8f}, 0);
-        bughole = host.units_.add(h);
+        bughole = host.units().add(h);
         script.create(host);
         collect();
-    }
-    void collect() {
-        host.events_.read(cursor, [&](const GameEvent& e) { seen.push_back(e); });
-    }
-    void step(int n = 1) {
-        for (int i = 0; i < n; ++i) {
-            host.events_.begin_tick(++tick_no);
-            script.tick(host, kTick);
-            collect();
-        }
-    }
-    void seconds(double s) { step(static_cast<int>(std::lround(s * 30.0))); }
-    void push(GameEvent e) {
-        host.events_.push(std::move(e));
-        step();
     }
     void finish_dialogue(int number) {
         GameEvent e;
@@ -176,28 +97,30 @@ struct Run {
         push(e);
     }
     void kill(UnitId id) {
-        Unit* u = host.units_.find(id);
+        Unit* u = host.units().find(id);
         u->flags |= game::units::UnitDead;
-        host.events_.push(EventKind::UnitKilled, id, soldiers[0], static_cast<int32_t>(u->type));
+        host.events().push(EventKind::UnitKilled, id, soldiers[0], static_cast<int32_t>(u->type));
         step();
     }
     // Fanggerät (game/weapons, 0x91d): unit = Bug, other = Schütze, a = Typ des Bugs.
     void capture(UnitId bug) {
-        host.events_.push(EventKind::BugCaptured, bug, soldiers[0], static_cast<int32_t>(host.units_.find(bug)->type));
+        host.events().push(EventKind::BugCaptured, bug, soldiers[0],
+                           static_cast<int32_t>(host.units().find(bug)->type));
         step();
     }
     // Fangschiff holt den Bug ab (0x91f): unit = Bug, a = Typ.
     void collected(UnitId bug) {
-        host.events_.push(EventKind::CaptureCollected, bug, kNoUnit, static_cast<int32_t>(host.units_.find(bug)->type));
+        host.events().push(EventKind::CaptureCollected, bug, kNoUnit,
+                           static_cast<int32_t>(host.units().find(bug)->type));
         step();
     }
     // Rückholung meldet den Zustand der Zone 0 bzw. eine Einheit an Bord.
     void zone_state(RetrievalZoneState s) {
-        host.events_.push(EventKind::RetrievalState, kNoUnit, kNoUnit, 0, static_cast<int32_t>(s));
+        host.events().push(EventKind::RetrievalState, kNoUnit, kNoUnit, 0, static_cast<int32_t>(s));
         step();
     }
     void retrieved(UnitId unit) {
-        host.events_.push(EventKind::UnitRetrieved, unit, kNoUnit, 0);
+        host.events().push(EventKind::UnitRetrieved, unit, kNoUnit, 0);
         step();
     }
     // Nachricht ohne eigene Art (0x935, 0x939).
@@ -215,27 +138,6 @@ struct Run {
         e.text = std::string(kSignalNodePrefix) + std::string(note);
         push(e);
     }
-    int count(std::string_view line) const {
-        return static_cast<int>(std::count(host.lines.begin(), host.lines.end(), std::string(line)));
-    }
-    int signals(std::string_view text) const {
-        int n = 0;
-        for (const GameEvent& e : seen) n += (e.kind == EventKind::ScriptSignal && e.text == text) ? 1 : 0;
-        return n;
-    }
-    const GameEvent* last_signal(std::string_view text) const {
-        const GameEvent* r = nullptr;
-        for (const GameEvent& e : seen)
-            if (e.kind == EventKind::ScriptSignal && e.text == text) r = &e;
-        return r;
-    }
-    std::vector<GameEvent> of_kind(EventKind kind) const {
-        std::vector<GameEvent> r;
-        for (const GameEvent& e : seen)
-            if (e.kind == kind) r.push_back(e);
-        return r;
-    }
-    int last_dialogue() const { return host.dialogues.empty() ? 0 : host.dialogues.back(); }
     void start() {
         step();
         seconds(5.1);
@@ -261,11 +163,11 @@ TEST("mission: C1M1C Create: Verliererplätze, Zieltext 0x279, Rückholzone RZon
     CHECK_NEAR(r.script.losers()[8].y, 147.0f, 1e-4f);
     CHECK_NEAR(r.script.losers()[9].y, 154.0f, 1e-4f);  // hinter loser9 je 7 m
     CHECK_NEAR(r.script.losers()[17].y, 210.0f, 1e-4f);
-    CHECK_NEAR(r.host.units_.find(r.workers[0])->max_speed, 2.0f, 1e-6f);
+    CHECK_NEAR(r.host.units().find(r.workers[0])->max_speed, 2.0f, 1e-6f);
     REQUIRE(r.host.music.size() == 1u);
     CHECK_EQ(r.host.music[0], 10);
     // table_add_entry_4f2a80(RZone, 1, 0): genau eine Zone, angelegt, nicht aktiv.
-    const auto zones = r.of_kind(EventKind::RetrievalZone);
+    const auto zones = r.events(EventKind::RetrievalZone);
     REQUIRE(zones.size() == 1u);
     CHECK_EQ(zones[0].a, static_cast<int32_t>(RetrievalAction::Create));
     CHECK_EQ(zones[0].b, kC1m1cZoneFlags);
@@ -274,16 +176,16 @@ TEST("mission: C1M1C Create: Verliererplätze, Zieltext 0x279, Rückholzone RZon
     // Erstes Bild: alle Soldaten an den Start (Verliererplatz + 35 m), Kamerafahrt 25 s, Zustand 1.
     r.step();
     CHECK_EQ(r.script.state(), 1);
-    const Unit* s0 = r.host.units_.find(r.soldiers[0]);
-    const Unit* s3 = r.host.units_.find(r.soldiers[3]);
+    const Unit* s0 = r.host.units().find(r.soldiers[0]);
+    const Unit* s3 = r.host.units().find(r.soldiers[3]);
     CHECK(s0->order.kind == OrderKind::Move);
     CHECK_NEAR(s0->order.point.x, 79.0f, 1e-4f);
     CHECK_NEAR(s3->order.point.y, 132.0f, 1e-4f);
     CHECK_NEAR(s0->order.facing.x, 1.0f, 1e-6f);
-    REQUIRE(r.host.camera_eyes.size() == 2u);
-    CHECK_NEAR(r.host.camera_eyes[0].x, 95.656f, 1e-3f);
-    CHECK_NEAR(r.host.camera_eyes[1].y, 193.204f, 1e-3f);
-    CHECK_NEAR(r.host.camera_seconds, 25.0f, 1e-6f);
+    REQUIRE(r.host.cameras.size() == 1u);
+    CHECK_NEAR(r.host.cameras[0].eye_from.x, 95.656f, 1e-3f);
+    CHECK_NEAR(r.host.cameras[0].eye_to.y, 193.204f, 1e-3f);
+    CHECK_NEAR(r.host.cameras[0].seconds, 25.0f, 1e-6f);
     const auto s = make_c1m1c();
     REQUIRE(s != nullptr);
     CHECK(s->name() == std::string_view("C1M1C"));
@@ -295,16 +197,14 @@ TEST("mission: C1M1C ohne Knoten RZone keine Rückholzone") {
     script.create(host);
     uint64_t cursor = 0;
     int zones = 0;
-    host.events_.read(cursor, [&](const GameEvent& e) { zones += e.kind == EventKind::RetrievalZone ? 1 : 0; });
+    host.events().read(cursor, [&](const GameEvent& e) { zones += e.kind == EventKind::RetrievalZone ? 1 : 0; });
     CHECK_EQ(zones, 0);
     CHECK(script.debug_state().find("c1m1c_zone: -") != std::string::npos);
 }
 
-TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeiter, Rückholung, Boot bis zum Sieg") {
-    Run r;
-    r.start();
-    CHECK_EQ(r.count("C1M1C: End dialog C1M1C_Dialogue_SS1 ()"), 1);
-    CHECK_EQ(r.host.releases, 1);
+namespace {
+
+void capture_and_pickup(Run& r) {
     // Erster toter Bug: SS2.
     r.kill(r.workers[0]);
     CHECK_EQ(r.count("C1M1C: Bug unit killed UnitID=5"), 1);
@@ -325,6 +225,9 @@ TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeit
     CHECK_EQ(r.host.objective_lines.back(), 0x27b);
     CHECK((r.script.bits() & kC1m1cBitPickup) != 0u);
     r.finish_dialogue(9);
+}
+
+void bughole_and_workers(Run& r) {
     // Wanzenloch zerstört (UnitKilled Typ 34), letzter Arbeiter tot.
     r.kill(r.bughole);
     CHECK((r.script.bits() & kC1m1cBitBugholeDestroyed) != 0u);
@@ -334,7 +237,7 @@ TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeit
     CHECK_EQ(r.script.state(), 4);
     CHECK_EQ(r.last_dialogue(), 10);
     CHECK_EQ(r.host.objective_lines.back(), 0x27c);
-    const auto zones = r.of_kind(EventKind::RetrievalZone);
+    const auto zones = r.events(EventKind::RetrievalZone);
     REQUIRE(zones.size() == 3u);
     CHECK_EQ(zones[1].a, static_cast<int32_t>(RetrievalAction::Activate));
     CHECK_EQ(zones[2].a, static_cast<int32_t>(RetrievalAction::Unlock));
@@ -343,6 +246,9 @@ TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeit
     REQUIRE(icon != nullptr);
     CHECK_NEAR(icon->pos.y, kRZone.y, 1e-4f);
     r.finish_dialogue(10);
+}
+
+void board_soldiers(Run& r) {
     // Die Rückholung meldet die offene Zone; die Soldaten gehen an Bord (UnitRetrieved).
     r.zone_state(RetrievalZoneState::Open);
     CHECK_EQ(r.script.zone_state(), static_cast<int>(RetrievalZoneState::Open));
@@ -352,11 +258,14 @@ TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeit
     r.retrieved(r.soldiers.back());
     CHECK_EQ(r.last_dialogue(), 11);
     r.finish_dialogue(11);
+}
+
+void retboat_to_win(Run& r) {
     // 10 s nach SS11 die Sequenz des Rückholboots mit Kamera, Zustand 5.
     r.seconds(9.0);
-    CHECK(r.of_kind(EventKind::SequenceStart).empty());
-    for (int i = 0; i < 60 && r.of_kind(EventKind::SequenceStart).empty(); ++i) r.step();
-    const auto starts = r.of_kind(EventKind::SequenceStart);
+    CHECK(r.events(EventKind::SequenceStart).empty());
+    for (int i = 0; i < 60 && r.events(EventKind::SequenceStart).empty(); ++i) r.step();
+    const auto starts = r.events(EventKind::SequenceStart);
     REQUIRE(starts.size() == 1u);
     CHECK_EQ(starts[0].a, kC1m1cSequenceRetBoat);
     CHECK_EQ(starts[0].text, std::string(kC1m1cRetSse));
@@ -389,7 +298,20 @@ TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeit
     auto built = nav::NavMesh::build(*file);
     REQUIRE(built.ok());
     const nav::NavMesh mesh = built.take();
-    for (const GameEvent& z : r.of_kind(EventKind::RetrievalZone)) CHECK(mesh.find_by_note(z.text) != nav::kNoIndex);
+    for (const GameEvent& z : r.events(EventKind::RetrievalZone)) CHECK(mesh.find_by_note(z.text) != nav::kNoIndex);
+}
+
+}  // namespace
+
+TEST("mission: C1M1C Ablauf mit Ereignissen: fangen, abholen, Wanzenloch, Arbeiter, Rückholung, Boot bis zum Sieg") {
+    Run r;
+    r.start();
+    CHECK_EQ(r.count("C1M1C: End dialog C1M1C_Dialogue_SS1 ()"), 1);
+    CHECK_EQ(r.host.releases, 1);
+    capture_and_pickup(r);
+    bughole_and_workers(r);
+    board_soldiers(r);
+    retboat_to_win(r);
 }
 
 TEST("mission: C1M1C ein gefangener Arbeiter zählt nicht als lebend und berührt niemanden (vermutet 0x21c)") {
@@ -399,10 +321,10 @@ TEST("mission: C1M1C ein gefangener Arbeiter zählt nicht als lebend und berühr
     r.finish_dialogue(3);
     r.seconds(2.5);
     // Gefangener Bug neben der Spielfigur: kein Berühren.
-    r.host.units_.find(r.workers[0])->position = r.host.units_.find(r.soldiers[0])->position;
+    r.host.units().find(r.workers[0])->position = r.host.units().find(r.soldiers[0])->position;
     r.step();
     CHECK_EQ(r.script.leader_touches(), 0);
-    r.host.units_.find(r.workers[0])->position = {400.0f, 400.0f, 3.0f};
+    r.host.units().find(r.workers[0])->position = {400.0f, 400.0f, 3.0f};
     // Die beiden anderen sterben vor dem Abholen: der letzte setzt Bit 0x1000000.
     r.kill(r.workers[1]);
     CHECK((r.script.bits() & kC1m1cBitWorkersDead) == 0u);
@@ -430,13 +352,13 @@ TEST("mission: C1M1C 0x935 öffnet die Zone ohne SS10 und ohne Zieltext; alte Ma
     CHECK_EQ(r.script.state(), 4);
     CHECK_EQ(r.host.objective_lines.size(), objectives);
     CHECK(std::count(r.host.dialogues.begin(), r.host.dialogues.end(), 10) == 0);
-    const auto zones = r.of_kind(EventKind::RetrievalZone);
+    const auto zones = r.events(EventKind::RetrievalZone);
     REQUIRE(zones.size() == 3u);
     CHECK_EQ(zones[2].a, static_cast<int32_t>(RetrievalAction::Unlock));
     // RetrievalCalled ("call retrieval", 0x928) wertet C1M1C nicht aus.
-    r.host.events_.push(EventKind::RetrievalCalled, r.soldiers[0]);
+    r.host.events().push(EventKind::RetrievalCalled, r.soldiers[0]);
     r.step();
-    CHECK(r.of_kind(EventKind::SequenceStart).empty());
+    CHECK(r.events(EventKind::SequenceStart).empty());
 }
 
 TEST("mission: C1M1C Bug berührt Soldaten: Verliererplatz, Symbol, SS4/5/6 und danach SS8; Befreien am Symbol") {
@@ -444,8 +366,8 @@ TEST("mission: C1M1C Bug berührt Soldaten: Verliererplatz, Symbol, SS4/5/6 und 
     r.start();
     r.seconds(2.5);  // Dialog frei
     // Bug 2 m neben Soldat 2.
-    Unit* bug = r.host.units_.find(r.workers[0]);
-    const Unit* s2 = r.host.units_.find(r.soldiers[2]);
+    Unit* bug = r.host.units().find(r.workers[0]);
+    const Unit* s2 = r.host.units().find(r.soldiers[2]);
     bug->position = s2->position + vec3{2.0f, 0.0f, 0.0f};
     r.step();
     CHECK_EQ(r.count("C1M1C: Terran unit[ID=3] touched by bug[ID=5]"), 1);
@@ -468,7 +390,7 @@ TEST("mission: C1M1C Bug berührt Soldaten: Verliererplatz, Symbol, SS4/5/6 und 
     r.seconds(2.5);
     CHECK_EQ(r.last_dialogue(), 8);
     // Ein anderer Soldat am Symbol befreit ihn (Anzeige 4), das Symbol verschwindet.
-    r.host.units_.find(r.soldiers[3])->position = s2->position;
+    r.host.units().find(r.soldiers[3])->position = s2->position;
     r.step();
     CHECK_EQ(r.script.slot_state(r.soldiers[2]), 4);
     CHECK_EQ(r.last_signal(kSignalC1m1cIcon)->b, 0);
@@ -477,18 +399,18 @@ TEST("mission: C1M1C Bug berührt Soldaten: Verliererplatz, Symbol, SS4/5/6 und 
 TEST("mission: C1M1C Spielfigur berührt: SS7, alle zurück an den Start, Ende von SS7 verliert (Lost, 0x282)") {
     Run r;
     r.start();
-    Unit* bug = r.host.units_.find(r.workers[0]);
-    bug->position = r.host.units_.find(r.soldiers[0])->position + vec3{0.0f, 1.0f, 0.0f};
+    Unit* bug = r.host.units().find(r.workers[0]);
+    bug->position = r.host.units().find(r.soldiers[0])->position + vec3{0.0f, 1.0f, 0.0f};
     r.step();
     CHECK_EQ(r.last_dialogue(), 7);
     CHECK_EQ(r.script.leader_touches(), 1);
     CHECK((r.script.bits() & kC1m1cBitLeaderTouched) != 0u);
-    CHECK_NEAR(r.host.units_.find(r.soldiers[1])->order.point.x, 79.0f, 1e-4f);
+    CHECK_NEAR(r.host.units().find(r.soldiers[1])->order.point.x, 79.0f, 1e-4f);
     CHECK(r.host.outcome == MissionOutcome::Running);
     r.finish_dialogue(7);
     CHECK_EQ(r.count("C1M1C: End dialog C1M1C_Dialogue_SS7 ()"), 1);
     CHECK(r.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, 0x282);  // set_result_text statt Marke
+    CHECK_EQ(r.host.status().result_line, 0x282);  // set_result_text statt Marke
     for (const std::string_view old : kOldSignals) CHECK_EQ(r.signals(old), 0);
 }
 
@@ -496,17 +418,17 @@ TEST("mission: C1M1C ohne Fanggewehr auf den Plätzen 0 bis 5 sofort verloren (L
     Run r(false);
     r.step();
     CHECK(r.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, 0x2b0);
+    CHECK_EQ(r.host.status().result_line, 0x2b0);
 }
 
 TEST("mission: C1M1C Resurrect (0x939): Ausgeschiedene zurück, Tote bleiben draußen") {
     Run r;
     r.start();
     r.seconds(2.5);
-    Unit* bug = r.host.units_.find(r.workers[0]);
-    bug->position = r.host.units_.find(r.soldiers[2])->position;
+    Unit* bug = r.host.units().find(r.workers[0]);
+    bug->position = r.host.units().find(r.soldiers[2])->position;
     r.step();
-    bug->position = r.host.units_.find(r.soldiers[3])->position;
+    bug->position = r.host.units().find(r.soldiers[3])->position;
     r.step();
     bug->position = {400.0f, 400.0f, 3.0f};
     CHECK_EQ(r.script.out_count(), 2);
@@ -517,24 +439,20 @@ TEST("mission: C1M1C Resurrect (0x939): Ausgeschiedene zurück, Tote bleiben dra
     CHECK_EQ(r.script.slot_state(r.soldiers[3]), 2);
 }
 
-TEST("mission: C1M1C Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+namespace {
+
+void check_tables(const test::ExeImage& exe) {
     const auto dialogues = c1m1c_dialogues();
     REQUIRE(dialogues.size() == static_cast<size_t>(kC1m1cDialogueCount));
     for (size_t i = 0; i < dialogues.size(); ++i) {
         const C1m1cDialogue& d = dialogues[i];
         CHECK_EQ(d.number, static_cast<int>(i) + 1);
         CHECK_EQ(d.address, 0x57b9a0u + static_cast<uint32_t>(i) * 24);
-        CHECK_EQ(exe.i32(d.address + 0x00), d.def.head);
-        CHECK_EQ(exe.i32(d.address + 0x04), d.def.speech);
-        CHECK_EQ(exe.i32(d.address + 0x08), d.def.text_line);
-        CHECK_EQ(exe.i32(d.address + 0x0c), d.def.unknown_0c);
-        CHECK_EQ(exe.i32(d.address + 0x10), d.def.unknown_10);
-        CHECK_EQ(exe.i32(d.address + 0x14), d.def.unknown_14);
+        test_mission::check_dialogue_head(exe, d.address, d.def);
     }
+}
+
+void check_marks(const test::ExeImage& exe) {
     const struct {
         uint32_t address;
         const char* text;
@@ -560,6 +478,9 @@ TEST("mission: C1M1C Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         std::snprintf(want, sizeof want, "C1M1C: End dialog C1M1C_Dialogue_SS%d ()\n", n);
         CHECK_EQ(exe.cstring(0x57bce4u - static_cast<uint32_t>(n - 1) * 0x2c), std::string(want));
     }
+}
+
+void check_values(const test::ExeImage& exe) {
     CHECK_EQ(exe.cstring(0x57be30), std::string(kC1m1cNodeStart));
     CHECK_EQ(exe.cstring(0x5605a4), std::string(kC1m1cNodeStartCaps));
     CHECK_EQ(exe.cstring(0x5753e0), std::string(kC1m1cNodeLz));
@@ -588,22 +509,13 @@ TEST("mission: C1M1C Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         CHECK_EQ(exe.f32(0x57b980 + 4 * static_cast<uint32_t>(i)), (&v.camera_rotation_from.x)[i]);
         CHECK_EQ(exe.f32(0x57b990 + 4 * static_cast<uint32_t>(i)), (&v.camera_rotation_to.x)[i]);
     }
-    const auto in_code = [&](uint32_t start, size_t len, std::vector<uint8_t> pattern) {
-        const auto b = exe.bytes(start, len);
-        if (b.size() < pattern.size()) return false;
-        return std::search(b.begin(), b.end(), pattern.begin(), pattern.end()) != b.end();
-    };
-    const auto le32 = [](uint8_t prefix, uint32_t u) {
-        std::vector<uint8_t> p;
-        if (prefix) p.push_back(prefix);
-        for (int i = 0; i < 4; ++i) p.push_back(static_cast<uint8_t>(u >> (8 * i)));
-        return p;
-    };
-    const auto bits = [](float f) {
-        uint32_t u;
-        std::memcpy(&u, &f, 4);
-        return u;
-    };
+}
+
+void check_code(const test::ExeImage& exe) {
+    const C1m1cValues& v = c1m1c_values();
+    const test_mission::CodeIn in_code{exe};
+    const auto le32 = test_mission::le32;
+    const auto bits = test_mission::float_bits;
     // 0x4e9b10: Ladegruppe, Zieltexte, Ergebnistexte, Fanggewehre, Plätze und Abstände der Verlierer.
     CHECK(in_code(0x4e9b10, 2750, le32(0x68, v.sound_group)));
     for (const int line : {v.line_start, v.line_captured, v.line_pickup, v.line_workers, v.line_retrieval_base,
@@ -632,6 +544,19 @@ TEST("mission: C1M1C Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK_EQ(exe.cstring(exe.u32(entry + 4)), std::string("C1M1C"));
     CHECK_EQ(exe.i32(entry), 7);
     CHECK_EQ(exe.i32(entry + 0x74), 10);
+}
+
+}  // namespace
+
+TEST("mission: C1M1C Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    check_tables(exe);
+    check_marks(exe);
+    check_values(exe);
+    check_code(exe);
 }
 
 TEST("mission: C1M1C Zieltexte, Knoten im Wegnetz und Psycho-Arbeiter in der Platzierung von c1m1c") {
@@ -716,7 +641,7 @@ TEST("mission: C1M1C Start der Boot-Sequenz verbirgt das Kartenobjekt retBoat de
     REQUIRE(found);
     CHECK_EQ(w.instance_flags(boat) & world::kInstanceHidden, 0u);
     Run r;
-    r.host.world_ = &w;
+    r.host.world_ptr = &w;
     r.start();
     r.message(0x935);  // Zone offen, Zustand 4
     for (const UnitId s : r.soldiers) r.retrieved(s);

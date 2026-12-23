@@ -104,49 +104,64 @@ TEST("game_data: Missionstext Pfad und Laden") {
     CHECK_EQ(MissionText{}.objectives, std::string("\n"));  // Ersatz bei fehlender Datei wie im Original
 }
 
+namespace {
+
+// Summen über alle missiontext.* der Installation.
+struct MissionTextStats {
+    int files_read = 0;
+    int diags = 0;
+    int files_with_diag = 0;
+    std::map<std::string, int> by_code;
+    std::string absent;
+};
+
+// Eine Datei: jeder Abschnitt mit Zeilenumbruch am Anfang und Ende, unter dem Puffer, ohne Überlauf.
+void check_mission_text(const files::FileSystem& fs, const std::string& m, Language l, MissionTextStats& st) {
+    Diagnostics d;
+    auto t = load_mission_text(fs, m, l, &d);
+    REQUIRE(t.ok());
+    ++st.files_read;
+    st.diags += static_cast<int>(d.size());
+    for (int i = 0; i < kMissionSectionCount; ++i) {
+        const std::string& s = t->section(static_cast<MissionSection>(i));
+        CHECK(!s.empty() && s.front() == '\n' && s.back() == '\n');
+        CHECK(s.size() < kMissionTextBuffer);
+    }
+    CHECK_EQ(count_code(d, "mission_text.overflow"), 0);
+    CHECK_EQ(count_code(d, "mission_text.long"), 0);
+    if (!d.empty()) {
+        ++st.files_with_diag;
+        for (const auto& x : d) ++st.by_code[x.code];
+    }
+}
+
+}  // namespace
+
 TEST("game_data: alle missiontext.* der Installation") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
     const auto missions = fs.list("missions");
     REQUIRE(!missions.empty());
-    int files_read = 0;
-    int diags = 0;
-    int files_with_diag = 0;
-    std::map<std::string, int> by_code;
-    std::string absent;
+    MissionTextStats st;
     for (const auto& m : missions) {
         if (!fs.is_dir("missions/" + m)) continue;
         for (const Language l : {Language::English, Language::German, Language::Spanish, Language::French}) {
             const std::string path = mission_text_path(m, l);
             if (!fs.exists(path)) {
-                if (l == Language::English || l == Language::German) absent += " " + path;
+                if (l == Language::English || l == Language::German) st.absent += " " + path;
                 continue;
             }
-            Diagnostics d;
-            auto t = load_mission_text(fs, m, l, &d);
-            REQUIRE(t.ok());
-            ++files_read;
-            diags += static_cast<int>(d.size());
-            for (int i = 0; i < kMissionSectionCount; ++i) {
-                const std::string& s = t->section(static_cast<MissionSection>(i));
-                CHECK(!s.empty() && s.front() == '\n' && s.back() == '\n');
-                CHECK(s.size() < kMissionTextBuffer);
-            }
-            CHECK_EQ(count_code(d, "mission_text.overflow"), 0);
-            CHECK_EQ(count_code(d, "mission_text.long"), 0);
-            if (!d.empty()) {
-                ++files_with_diag;
-                for (const auto& x : d) ++by_code[x.code];
-            }
+            check_mission_text(fs, m, l, st);
         }
     }
     // architektur.md 16: 49 Dateien (25 eng, 24 ger; missions/endgame ohne .ger).
-    CHECK_EQ(files_read, 49);
-    std::printf("    %d missiontext.* gelesen, fehlend:%s\n", files_read, absent.empty() ? " keine" : absent.c_str());
+    CHECK_EQ(st.files_read, 49);
+    std::printf("    %d missiontext.* gelesen, fehlend:%s\n", st.files_read,
+                st.absent.empty() ? " keine" : st.absent.c_str());
     // Befund 30.11.: die .ger-Dateien haben leere Werte mitten im Abschnitt; das Original endet dort, der Rest fehlt
     // im Briefing (mission_text.ignored).
-    std::printf("    %d Diagnosen in %d Dateien:", diags, files_with_diag);
-    for (const auto& [code, n] : by_code) std::printf(" %s %d", code.c_str(), n);
+    std::printf("    %d Diagnosen in %d Dateien:", st.diags, st.files_with_diag);
+    for (const auto& [code, n] : st.by_code) std::printf(" %s %d", code.c_str(), n);
     std::printf("\n");
 }

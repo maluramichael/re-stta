@@ -12,6 +12,7 @@
 #include "game/units/unit.h"
 #include "input/bindings.h"
 #include "input/input_frame.h"
+#include "input_feed.h"
 #include "mission/commands.h"
 #include "mission/script.h"
 #include "ui/canvas.h"
@@ -28,8 +29,6 @@ namespace {
 
 namespace units = game::units;
 namespace ingame = ui::ingame;
-using platform::Event;
-using platform::EventType;
 
 // Erfundene B2D-Datei: die vier Pflichtrahmen, command_11 bis command_15, weapon_1/2 und Box 1000 in UnitInfo, dazu
 // commands_std (Box 10 bis 12), commands_unique (Box 12), ammo_bar, white32 (Lage und Größen wie hud.b2d).
@@ -91,28 +90,7 @@ ui::TextureLookup test_textures() {
     return [](std::string_view) { return kTex; };
 }
 
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void button(uint8_t b, bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = b;
-        sampler.on_event(e);
-    }
-    input::InputFrame frame() { return sampler.end_tick(1.0 / 30.0); }
-};
+using Feed = test_ui::InputFeed;
 
 // Leutnant in Platz 0 (UnitLeader), ein Soldat in Platz 1; Quelle der Sonderbefehle mit Schaltern wie in
 // app/mission_systems.cpp (call retrieval nur am Leutnant).
@@ -190,18 +168,25 @@ void click_button(ingame::Hud& hud, World& w, int id) {
     f.sampler.set_view(hud.width(), hud.height());
     f.sampler.set_cursor_area(input::Rect{0, 0, hud.width(), hud.height()});
     f.move(static_cast<int>((r.x0 + r.x1) / 2), static_cast<int>((r.y0 + r.y1) / 2));
-    f.button(platform::MouseLeft, true);
+    f.press(platform::MouseLeft);
     ingame::HudContext ctx = w.ctx();
     hud.tick_input(f.frame(), ctx);
-    f.button(platform::MouseLeft, false);
+    f.release(platform::MouseLeft);
     hud.tick_input(f.frame(), ctx);
 }
 
-bool act(ingame::Hud& hud, World& w, input::Action a, int x, int y = 0) {
+// Aktion mit ihren beiden Werten (ActionEvent::a und ::b).
+struct HudAct {
+    input::Action action{};
+    int a = 0;
+    int b = 0;
+};
+
+bool act(ingame::Hud& hud, World& w, const HudAct& step) {
     input::ActionEvent e;
-    e.action = a;
-    e.a = x;
-    e.b = y;
+    e.action = step.action;
+    e.a = step.a;
+    e.b = step.b;
     ingame::HudContext ctx = w.ctx();
     return hud.on_action(e, ctx);
 }
@@ -311,8 +296,8 @@ TEST("ui: ingame HUD ohne Bit oder ohne Quelle kein Sonderbefehl") {
     CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::CallRetrieval), -1);
     CHECK(!usable(b.hud, ingame::kSpecialButtonFirst));
     click_button(b.hud, w, ingame::kSpecialButtonFirst);
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, ingame::kSpecialCallRetrieval));
-    CHECK(act(b.hud, w, input::Action::HudCommand, 1, 13));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, ingame::kSpecialCallRetrieval}));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 1, 13}));
     CHECK_EQ(w.count(game::EventKind::RetrievalCalled), 0);
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
     // ORIGINAL: Am Leutnant steht das Bild trotzdem gesperrt in command_14 (Referenzbild 3175-d3d-off-95s.png).
@@ -353,14 +338,14 @@ TEST("ui: ingame HUD Strg+R ruft die Rückholung wie 0x727 mit a = 0") {
     w.list.select(w.leader);
     b.hud.update(w.list, w.status);
     // Ein anderer Index (0 "heal") hat keinen Knopf.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 0));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 0}));
     CHECK_EQ(w.count(game::EventKind::RetrievalCalled), 0);
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, ingame::kSpecialCallRetrieval));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, ingame::kSpecialCallRetrieval}));
     const auto called = w.all(game::EventKind::RetrievalCalled);
     REQUIRE(called.size() == 1);
     CHECK_EQ(called[0].unit, w.leader);
     // Taste mit a = 1 und b = 13 drückt command_14 wie ein Befehlsknopf.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 1, 13));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 1, 13}));
     CHECK_EQ(w.count(game::EventKind::RetrievalCalled), 2);
 }
 
@@ -430,9 +415,9 @@ TEST("ui: ingame HUD HudState bei Formation 3 und gespeicherter Gruppe 2") {
     World w;
     w.list.select(w.leader);
     b.hud.update(w.list, w.status);
-    CHECK(act(b.hud, w, input::Action::HudSlot, 2));   // F3: 0x731(2), L_4a8030
-    CHECK(act(b.hud, w, input::Action::SquadAlt, 2));  // Alt+2: "Group 2 stored", L_4a7a91
-    CHECK(act(b.hud, w, input::Action::SquadAlt, 0));  // n = 0 setzt kein Bit (nur 1..9)
+    CHECK(act(b.hud, w, {input::Action::HudSlot, 2}));   // F3: 0x731(2), L_4a8030
+    CHECK(act(b.hud, w, {input::Action::SquadAlt, 2}));  // Alt+2: "Group 2 stored", L_4a7a91
+    CHECK(act(b.hud, w, {input::Action::SquadAlt, 0}));  // n = 0 setzt kein Bit (nur 1..9)
     const auto hs = w.all(game::EventKind::HudState);
     REQUIRE(hs.size() == 2);
     CHECK_EQ(hs[0].a, 0x4);    // Formation 3: 1 << (3 - 1)
@@ -440,7 +425,7 @@ TEST("ui: ingame HUD HudState bei Formation 3 und gespeicherter Gruppe 2") {
     CHECK_EQ(b.hud.hud_state(), 0x204u);
     CHECK(has_line(b.hud.debug_lines(), "hudstate: 0x00000204"));
     // Jeder Druck meldet seine Bits erneut (das Skript nimmt sie mit owner_flags3060_take_4ae310).
-    CHECK(act(b.hud, w, input::Action::HudSlot, 2));
+    CHECK(act(b.hud, w, {input::Action::HudSlot, 2}));
     REQUIRE(w.all(game::EventKind::HudState).size() == 3);
     CHECK_EQ(w.all(game::EventKind::HudState)[2].a, 0x4);
 }
@@ -492,6 +477,65 @@ TEST("ui: ingame HUD zusammengesetzter Zieltext verdrängt die Zeile") {
     CHECK(has_line(b.hud.debug_lines(), "zieltext_quelle: zeile"));
 }
 
+namespace {
+
+// Teil des Munitions-TEST: Balken, Markierung der aktiven Waffe und Leer-Symbol im Bild.
+void check_ammo_drawing(const ingame::Hud& hud, const NoText& text) {
+    ui::RecordingCanvas canvas;
+    hud.draw(canvas, text);
+    const auto quads = canvas.quads();
+    // Balken: Mitte von Box 1000 (42 + 20, 47 + 3) minus halbe Bildgröße, Breite 40 · 0,25, u gekürzt.
+    const ui::DrawCall* bar = find_quad(quads, 0.25f, 0.5f, 0xffffffffu);
+    REQUIRE(bar != nullptr);
+    CHECK_NEAR(bar->dst.x0, 42.0, 1e-4);
+    CHECK_NEAR(bar->dst.y0, 47.0, 1e-4);
+    CHECK_NEAR(bar->dst.width(), 10.0, 1e-4);
+    CHECK_NEAR(bar->dst.height(), 6.0, 1e-4);
+    CHECK_NEAR(bar->uv.width(), 0.05, 1e-5);
+    CHECK_NEAR(bar->uv.y1, 0.525, 1e-5);
+    // Aktive Waffe: white32 in 0xffffa800 eine Einheit links oben vor weapon_1, 32 x 32.
+    const ui::RectF w1 = hud.button(ingame::kWeaponButtonFirst)->screen_rect();
+    const ui::DrawCall* mark = find_quad(quads, 0.0f, 0.0f, ingame::kActiveWeaponColour);
+    REQUIRE(mark != nullptr);
+    CHECK_NEAR(mark->dst.x0, w1.x0 - 1.0f, 1e-4);
+    CHECK_NEAR(mark->dst.y0, w1.y0 - 1.0f, 1e-4);
+    CHECK_NEAR(mark->dst.width(), 32.0, 1e-4);
+    // Leer-Symbol (MiscIcons Box 4) auf weapon_2, nicht auf weapon_1.
+    const ui::RectF w2 = hud.button(ingame::kWeaponButtonFirst + 1)->screen_rect();
+    int empties = 0;
+    for (const ui::DrawCall& q : quads)
+        if (std::abs(q.uv.x0 - 0.6f) < 1e-4f && std::abs(q.uv.y0 - 0.0f) < 1e-4f) {
+            ++empties;
+            CHECK_NEAR(q.dst.x0, w2.x0, 1e-4);
+            CHECK_NEAR(q.dst.y0, w2.y0, 1e-4);
+        }
+    CHECK_EQ(empties, 1);
+}
+
+// Teil des Munitions-TEST: unbegrenzte, leere und fehlende Waffe.
+void check_unlimited_ammo(Built& b, World& w, units::Unit& u, const NoText& text) {
+    // Unbegrenzte Munition: voller Balken, kein Leer-Symbol; leere erste Waffe ohne Balken.
+    u.weapons[0].ammo = -1;
+    u.weapons[1].type = units::kNoType;
+    b.hud.update(w.list, w.status);
+    CHECK_NEAR(b.hud.ammo_fraction(), 1.0, 1e-6);
+    CHECK(!b.hud.weapon_empty(1));
+    u.weapons[0].ammo = 0;
+    b.hud.update(w.list, w.status);
+    CHECK_NEAR(b.hud.ammo_fraction(), 0.0, 1e-6);
+    CHECK(b.hud.weapon_empty(0));
+    ui::RecordingCanvas canvas2;
+    b.hud.draw(canvas2, text);
+    CHECK(find_quad(canvas2.quads(), 0.25f, 0.5f, 0xffffffffu) == nullptr);
+    // Ohne Waffe weder Balken noch Markierung.
+    u.weapons[0].type = units::kNoType;
+    b.hud.update(w.list, w.status);
+    CHECK_EQ(b.hud.active_weapon(), -1);
+    CHECK(has_line(b.hud.debug_lines(), "munition: -"));
+}
+
+}  // namespace
+
 TEST("ui: ingame HUD Munitionsbalken, aktive Waffe und Leer-Symbol") {
     Built b;
     World w;
@@ -515,36 +559,8 @@ TEST("ui: ingame HUD Munitionsbalken, aktive Waffe und Leer-Symbol") {
     CHECK(has_line(b.hud.debug_lines(), "munition: anteil 0.250 aktiv 1"));
     CHECK(has_line(b.hud.debug_lines(), "munition_2: 0/10 leer"));
 
-    ui::RecordingCanvas canvas;
     const NoText text;
-    b.hud.draw(canvas, text);
-    const auto quads = canvas.quads();
-    // Balken: Mitte von Box 1000 (42 + 20, 47 + 3) minus halbe Bildgröße, Breite 40 · 0,25, u gekürzt.
-    const ui::DrawCall* bar = find_quad(quads, 0.25f, 0.5f, 0xffffffffu);
-    REQUIRE(bar != nullptr);
-    CHECK_NEAR(bar->dst.x0, 42.0, 1e-4);
-    CHECK_NEAR(bar->dst.y0, 47.0, 1e-4);
-    CHECK_NEAR(bar->dst.width(), 10.0, 1e-4);
-    CHECK_NEAR(bar->dst.height(), 6.0, 1e-4);
-    CHECK_NEAR(bar->uv.width(), 0.05, 1e-5);
-    CHECK_NEAR(bar->uv.y1, 0.525, 1e-5);
-    // Aktive Waffe: white32 in 0xffffa800 eine Einheit links oben vor weapon_1, 32 x 32.
-    const ui::RectF w1 = b.hud.button(ingame::kWeaponButtonFirst)->screen_rect();
-    const ui::DrawCall* mark = find_quad(quads, 0.0f, 0.0f, ingame::kActiveWeaponColour);
-    REQUIRE(mark != nullptr);
-    CHECK_NEAR(mark->dst.x0, w1.x0 - 1.0f, 1e-4);
-    CHECK_NEAR(mark->dst.y0, w1.y0 - 1.0f, 1e-4);
-    CHECK_NEAR(mark->dst.width(), 32.0, 1e-4);
-    // Leer-Symbol (MiscIcons Box 4) auf weapon_2, nicht auf weapon_1.
-    const ui::RectF w2 = b.hud.button(ingame::kWeaponButtonFirst + 1)->screen_rect();
-    int empties = 0;
-    for (const ui::DrawCall& q : quads)
-        if (std::abs(q.uv.x0 - 0.6f) < 1e-4f && std::abs(q.uv.y0 - 0.0f) < 1e-4f) {
-            ++empties;
-            CHECK_NEAR(q.dst.x0, w2.x0, 1e-4);
-            CHECK_NEAR(q.dst.y0, w2.y0, 1e-4);
-        }
-    CHECK_EQ(empties, 1);
+    check_ammo_drawing(b.hud, text);
 
     // Waffe 2 in der Hand (Unit::active_weapon): Balken und Markierung folgen; ein leerer Platz zählt nicht.
     u->weapons[1].ammo = 5;
@@ -558,24 +574,7 @@ TEST("ui: ingame HUD Munitionsbalken, aktive Waffe und Leer-Symbol") {
     CHECK_EQ(b.hud.active_weapon(), 0);
     u->active_weapon = 0;
 
-    // Unbegrenzte Munition: voller Balken, kein Leer-Symbol; leere erste Waffe ohne Balken.
-    u->weapons[0].ammo = -1;
-    u->weapons[1].type = units::kNoType;
-    b.hud.update(w.list, w.status);
-    CHECK_NEAR(b.hud.ammo_fraction(), 1.0, 1e-6);
-    CHECK(!b.hud.weapon_empty(1));
-    u->weapons[0].ammo = 0;
-    b.hud.update(w.list, w.status);
-    CHECK_NEAR(b.hud.ammo_fraction(), 0.0, 1e-6);
-    CHECK(b.hud.weapon_empty(0));
-    ui::RecordingCanvas canvas2;
-    b.hud.draw(canvas2, text);
-    CHECK(find_quad(canvas2.quads(), 0.25f, 0.5f, 0xffffffffu) == nullptr);
-    // Ohne Waffe weder Balken noch Markierung.
-    u->weapons[0].type = units::kNoType;
-    b.hud.update(w.list, w.status);
-    CHECK_EQ(b.hud.active_weapon(), -1);
-    CHECK(has_line(b.hud.debug_lines(), "munition: -"));
+    check_unlimited_ammo(b, w, *u, text);
 }
 
 TEST("ui: ingame HUD Sonderbefehle aus der Installation (RESTTA_DATA)") {
@@ -666,7 +665,7 @@ TEST("ui: ingame HUD Sonderbefehle der Spieler: Taste wählt den Zeigermodus, de
     CHECK_EQ(ingame::original_special_index(ingame::SpecialCommand::CallRetrieval), 12);
     // Taste H: 0x727(0, 0) findet den Sonderbefehl 0, der Knopf liegt in command_14 (Index aufsteigend).
     CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::Heal), ingame::kSpecialButtonFirst);
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 0));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 0}));
     CHECK(b.hud.pending() == ingame::PendingCommand::Special);
     CHECK(b.hud.pending_special() == ingame::SpecialCommand::Heal);
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);  // noch kein Ziel
@@ -685,19 +684,19 @@ TEST("ui: ingame HUD Sonderbefehle der Spieler: Taste wählt den Zeigermodus, de
     CHECK_EQ(healed[0].other, w.trooper);
     CHECK_EQ(healed[0].b, 1);
     // Abbrechen (Leertaste, Esc) verwirft den Modus ohne Ereignis.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 0));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 0}));
     CHECK(b.hud.pending() == ingame::PendingCommand::Special);
-    CHECK(act(b.hud, w, input::Action::CancelCommand, 0));
+    CHECK(act(b.hud, w, {input::Action::CancelCommand, 0}));
     CHECK(b.hud.pending() == ingame::PendingCommand::None);
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
     // Ein Befehl ohne Ziel (Cloak, Taste J: 0x727(0, 10)) wirkt sofort.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 10));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 10}));
     CHECK(b.hud.pending() == ingame::PendingCommand::None);
     const auto cloak = w.all(game::EventKind::SpecialCommand);
     REQUIRE(cloak.size() == 2);
     CHECK_EQ(cloak[1].a, static_cast<int32_t>(ingame::SpecialCommand::Cloak));
     // Ein Sonderbefehl, den die Einheit nicht hat (Repair, Taste H sendet auch 0x727(0, 1)): nichts.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 1));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 1}));
     CHECK(b.hud.pending() == ingame::PendingCommand::None);
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 2);
 }
@@ -713,7 +712,7 @@ TEST("ui: ingame HUD Sonderbefehle mit Punkt oder Einheit als Ziel") {
     b.hud.update(w.list, w.status);
     ingame::HudContext ctx = w.ctx();
     // LayMines (6) will einen Punkt der Karte: eine Einheit allein genügt nicht.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 6));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 6}));
     CHECK(b.hud.pending_special() == ingame::SpecialCommand::LayMines);
     CHECK(!b.hud.give_special_target(w.trooper, std::nullopt, ctx));
     CHECK(b.hud.give_special_target(w.trooper, vec3{10, 20, 1}, ctx));  // Punkt unter dem Zeiger
@@ -722,7 +721,7 @@ TEST("ui: ingame HUD Sonderbefehle mit Punkt oder Einheit als Ziel") {
     CHECK_EQ(events[0].other, units::kNoUnit);
     CHECK_NEAR(events[0].pos.x, 10, 1e-6);
     // Airstrike (13): Einheit oder Punkt, die Einheit geht vor.
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 13));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 13}));
     CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::Airstrike), ingame::kSpecialButtonFirst + 1);
     CHECK(usable(b.hud, ingame::kSpecialButtonFirst + 1));
     CHECK(b.hud.pending() == ingame::PendingCommand::Special);
@@ -730,7 +729,7 @@ TEST("ui: ingame HUD Sonderbefehle mit Punkt oder Einheit als Ziel") {
     events = w.all(game::EventKind::SpecialCommand);
     REQUIRE(events.size() == 2);
     CHECK_EQ(events[1].other, w.trooper);
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 13));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 13}));
     CHECK(b.hud.give_special_target(units::kNoUnit, vec3{30, 40, 2}, ctx));
     events = w.all(game::EventKind::SpecialCommand);
     REQUIRE(events.size() == 3);
@@ -751,7 +750,7 @@ TEST("ui: ingame HUD Luftschlag ohne Vorrat steht gesperrt in der Leiste") {
     b.hud.update(w.list, w.status);
     CHECK(has_line(b.hud.debug_lines(), "sonderbefehl: airstrike knopf command_14 gesperrt"));
     CHECK(!usable(b.hud, ingame::kSpecialButtonFirst));
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 13));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 13}));
     CHECK(b.hud.pending() == ingame::PendingCommand::None);
     CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
     // Mit Vorrat gibt die Quelle das Bit, der Knopf ist frei.
@@ -772,7 +771,7 @@ TEST("ui: ingame HUD Medevac takes the fallen, without a boat the press answers 
     b.hud.update(w.list, w.status);
     ingame::HudContext ctx = w.ctx();
     CHECK(!b.hud.wants_fallen());
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 7));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 7}));
     CHECK(b.hud.wants_fallen());
     w.list.find(w.leader)->flags |= units::UnitDead;
     CHECK(b.hud.give_special_target(w.leader, std::nullopt, ctx));
@@ -783,7 +782,7 @@ TEST("ui: ingame HUD Medevac takes the fallen, without a boat the press answers 
 
     spent = w.extra;
     b.hud.update(w.list, w.status);
-    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 7));
+    CHECK(act(b.hud, w, {input::Action::HudCommand, 0, 7}));
     CHECK(b.hud.pending() == ingame::PendingCommand::None);
     events = w.all(game::EventKind::SpecialCommand);
     REQUIRE(events.size() == 2);

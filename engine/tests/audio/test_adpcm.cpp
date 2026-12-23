@@ -1,6 +1,7 @@
 // MS-ADPCM-Blockdekoder: von Hand nachgerechnete Blöcke, Rundlauf mit eigenem Kodierer im Test und (nur Windows)
 // unabhängige Gegenprobe mit dem ACM des Systems (msacm32, Codec msadp32.acm), ohne und mit Spieldateien.
 #include "test.h"
+#include "wav_builder.h"
 
 #include "audio/adpcm.h"
 #include "audio/wav.h"
@@ -13,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -31,10 +33,7 @@ using namespace restta::audio;
 
 namespace {
 
-void put16(std::vector<uint8_t>& v, int x) {
-    v.push_back(static_cast<uint8_t>(x & 0xff));
-    v.push_back(static_cast<uint8_t>((x >> 8) & 0xff));
-}
+using test::wav::put16;
 
 // Mono-Blockkopf: Prädiktor, Delta, Sample 1, Sample 2.
 std::vector<uint8_t> mono_head(int pred, int delta, int s1, int s2) {
@@ -45,9 +44,15 @@ std::vector<uint8_t> mono_head(int pred, int delta, int s1, int s2) {
     return b;
 }
 
-int decode(const std::vector<uint8_t>& block, int channels, int16_t* out, int max_frames, int spb = 0) {
+// Ziel des Dekoders: höchstens max_frames Frames nach out.
+struct Target {
+    int16_t* out;
+    int max_frames;
+};
+
+int decode(const std::vector<uint8_t>& block, int channels, Target to, int spb = 0) {
     return adpcm::decode_block(block.data(), block.size(), channels, spb, adpcm::kStandardCoefs.data(),
-                               static_cast<int>(adpcm::kStandardCoefs.size()), out, max_frames);
+                               static_cast<int>(adpcm::kStandardCoefs.size()), to.out, to.max_frames);
 }
 
 // eigener Kodierer (nur für den Rundlauf)
@@ -58,10 +63,23 @@ struct EncState {
     int c1, c2, delta, s1, s2;
 };
 
-// Kodiert frames Frames (verschränkt) als einen Block mit festem Prädiktor; recon erhält die Rekonstruktion des
-// Kodierers, die der Dekoder bitgleich liefern muss.
-std::vector<uint8_t> encode_block(const int16_t* x, int frames, int channels, int pred, int delta0,
-                                  std::vector<int16_t>& recon) {
+// Eingabe des Kodierers: frames Frames (verschränkt), fester Prädiktor, Anfangsdelta.
+struct EncodeInput {
+    const int16_t* x;
+    int frames;
+    int channels;
+    int pred;
+    int delta0;
+};
+
+// Kodiert die Eingabe als einen Block mit festem Prädiktor; recon erhält die Rekonstruktion des Kodierers, die der
+// Dekoder bitgleich liefern muss.
+std::vector<uint8_t> encode_block(const EncodeInput& in, std::vector<int16_t>& recon) {
+    const int16_t* x = in.x;
+    const int frames = in.frames;
+    const int channels = in.channels;
+    const int pred = in.pred;
+    const int delta0 = in.delta0;
     std::vector<uint8_t> b;
     EncState st[2];
     b.reserve(static_cast<size_t>(channels) * 8);
@@ -121,7 +139,7 @@ TEST("audio: ADPCM Mono-Block von Hand nachgerechnet") {
     b.push_back(0x12);
     b.push_back(0xF8);
     int16_t out[8] = {};
-    REQUIRE(decode(b, 1, out, 8) == 6);
+    REQUIRE(decode(b, 1, {out, 8}) == 6);
     const int16_t want[6] = {50, 100, 116, 148, 132, 4};
     for (int i = 0; i < 6; ++i) CHECK_EQ(out[i], want[i]);
     CHECK_EQ(adpcm::frames_in_block(b.size(), 1), 6);
@@ -131,7 +149,7 @@ TEST("audio: ADPCM Mono-Block von Hand nachgerechnet") {
     //   7: 2*160 - 10 + 7*47 = 639, Delta 47*614/256 = 112
     auto c = mono_head(1, 20, 10, 0);
     c.push_back(0x77);
-    REQUIRE(decode(c, 1, out, 8) == 4);
+    REQUIRE(decode(c, 1, {out, 8}) == 4);
     CHECK_EQ(out[2], 160);
     CHECK_EQ(out[3], 639);
 }
@@ -142,12 +160,12 @@ TEST("audio: ADPCM Vorhersage rundet ab") {
     auto b = mono_head(3, 16, -3, 0);
     b.push_back(0x00);  // Nibble 0: Sample = Vorhersage
     int16_t out[4] = {};
-    REQUIRE(decode(b, 1, out, 4) == 4);
+    REQUIRE(decode(b, 1, {out, 4}) == 4);
     CHECK_EQ(out[2], -3);
     // Positiv: 3*192/256 = 2,25 -> 2.
     auto c = mono_head(3, 16, 3, 0);
     c.push_back(0x00);
-    REQUIRE(decode(c, 1, out, 4) == 4);
+    REQUIRE(decode(c, 1, {out, 4}) == 4);
     CHECK_EQ(out[2], 2);
 }
 
@@ -156,12 +174,12 @@ TEST("audio: ADPCM Begrenzung auf int16") {
     auto b = mono_head(1, 16, 30000, 0);
     b.push_back(0x08);
     int16_t out[4] = {};
-    REQUIRE(decode(b, 1, out, 4) == 4);
+    REQUIRE(decode(b, 1, {out, 4}) == 4);
     CHECK_EQ(out[2], 32767);
     CHECK_EQ(out[3], 32767);
     auto c = mono_head(1, 16, -30000, 0);
     c.push_back(0x00);
-    REQUIRE(decode(c, 1, out, 4) == 4);
+    REQUIRE(decode(c, 1, {out, 4}) == 4);
     CHECK_EQ(out[2], -32768);
 }
 
@@ -180,7 +198,7 @@ TEST("audio: ADPCM Stereo-Kopf verschränkt, oberes Nibble links") {
     // L (256, 0): 1000 + 3*16 = 1048 (Delta 16); 1048 - 2*16 = 1016.
     // R (0, 0):   Vorhersage 0: 0 + 1*32 = 32 (Delta 32*230/256 = 28); 0 + 2*28 = 56.
     int16_t out[8] = {};
-    REQUIRE(decode(b, 2, out, 4) == 4);
+    REQUIRE(decode(b, 2, {out, 4}) == 4);
     const int16_t want[8] = {900, -900, 1000, -1000, 1048, 32, 1016, 56};
     for (int i = 0; i < 8; ++i) CHECK_EQ(out[i], want[i]);
 }
@@ -191,49 +209,56 @@ TEST("audio: ADPCM Grenzen: max_frames, samples_per_block, kaputte Blöcke") {
     b.push_back(0xF8);
     int16_t out[8];
     std::fill(out, out + 8, int16_t{0x5555});
-    CHECK_EQ(decode(b, 1, out, 3), 3);  // nur 3 Frames geschrieben
+    CHECK_EQ(decode(b, 1, {out, 3}), 3);  // nur 3 Frames geschrieben
     CHECK_EQ(out[2], 116);
     CHECK_EQ(out[3], 0x5555);
-    CHECK_EQ(decode(b, 1, out, 8, 5), 5);  // wSamplesPerBlock begrenzt
-    CHECK_EQ(decode(b, 1, out, 1), 1);
+    CHECK_EQ(decode(b, 1, {out, 8}, 5), 5);  // wSamplesPerBlock begrenzt
+    CHECK_EQ(decode(b, 1, {out, 1}), 1);
     CHECK_EQ(out[0], 50);
-    CHECK_EQ(decode(b, 1, out, 0), 0);
+    CHECK_EQ(decode(b, 1, {out, 0}), 0);
 
     // Gekürzter Block: nur Kopf -> 2 Frames; Kopf unvollständig -> kaputt.
     auto head = mono_head(0, 16, 7, 8);
-    CHECK_EQ(decode(head, 1, out, 8), 2);
+    CHECK_EQ(decode(head, 1, {out, 8}), 2);
     CHECK_EQ(out[0], 8);
     CHECK_EQ(out[1], 7);
     head.pop_back();
-    CHECK_EQ(decode(head, 1, out, 8), adpcm::kBadBlock);
+    CHECK_EQ(decode(head, 1, {out, 8}), adpcm::kBadBlock);
     // Prädiktorindex 7 bei sieben Paaren.
     auto bad = mono_head(7, 16, 0, 0);
-    CHECK_EQ(decode(bad, 1, out, 8), adpcm::kBadBlock);
+    CHECK_EQ(decode(bad, 1, {out, 8}), adpcm::kBadBlock);
     // Kanäle außer 1 und 2.
-    CHECK_EQ(decode(b, 3, out, 8), adpcm::kBadBlock);
+    CHECK_EQ(decode(b, 3, {out, 8}), adpcm::kBadBlock);
     CHECK_EQ(adpcm::frames_in_block(256, 1), 500);
     CHECK_EQ(adpcm::frames_in_block(2048, 2), 2036);
     CHECK_EQ(adpcm::frames_in_block(13, 2), 0);
 }
 
+namespace {
+
+// Rundlauf für eine Kanalzahl und einen Prädiktor.
+void check_round_trip(int channels, int pred) {
+    const int frames = 500;
+    auto x = sine(frames, channels, 37.0, 12000.0);
+    std::vector<int16_t> recon;
+    auto block = encode_block({x.data(), frames, channels, pred, 64}, recon);
+    CHECK_EQ(static_cast<int>(block.size()),
+             static_cast<int>(adpcm::header_size(channels)) + (frames - 2) * channels / 2);
+    std::vector<int16_t> out(static_cast<size_t>(frames * channels));
+    REQUIRE(decode(block, channels, {out.data(), frames}) == frames);
+    CHECK(out == recon);  // bitgleich zur Rekonstruktion des Kodierers
+    if (pred == 1) {      // ein gut passender Prädiktor folgt dem Sinus eng
+        double err = 0;
+        for (size_t i = 0; i < out.size(); ++i) err += std::fabs(static_cast<double>(out[i]) - x[i]);
+        CHECK(err / static_cast<double>(out.size()) < 400.0);
+    }
+}
+
+}  // namespace
+
 TEST("audio: ADPCM Rundlauf mit eigenem Kodierer") {
     for (int channels = 1; channels <= 2; ++channels) {
-        for (int pred = 0; pred < 7; ++pred) {
-            const int frames = 500;
-            auto x = sine(frames, channels, 37.0, 12000.0);
-            std::vector<int16_t> recon;
-            auto block = encode_block(x.data(), frames, channels, pred, 64, recon);
-            CHECK_EQ(static_cast<int>(block.size()),
-                     static_cast<int>(adpcm::header_size(channels)) + (frames - 2) * channels / 2);
-            std::vector<int16_t> out(static_cast<size_t>(frames * channels));
-            REQUIRE(decode(block, channels, out.data(), frames) == frames);
-            CHECK(out == recon);  // bitgleich zur Rekonstruktion des Kodierers
-            if (pred == 1) {      // ein gut passender Prädiktor folgt dem Sinus eng
-                double err = 0;
-                for (size_t i = 0; i < out.size(); ++i) err += std::fabs(static_cast<double>(out[i]) - x[i]);
-                CHECK(err / static_cast<double>(out.size()) < 400.0);
-            }
-        }
+        for (int pred = 0; pred < 7; ++pred) check_round_trip(channels, pred);
     }
 }
 
@@ -244,7 +269,9 @@ namespace {
 
 // Wandelt src mit dem ACM von Format from nach Format to (je ganze WAVEFORMATEX samt Erweiterung).
 std::optional<std::vector<uint8_t>> acm_convert(const std::vector<uint8_t>& from, const std::vector<uint8_t>& to,
-                                                const uint8_t* src, size_t size, std::string& why) {
+                                                std::span<const uint8_t> src_bytes, std::string& why) {
+    const uint8_t* src = src_bytes.data();
+    const size_t size = src_bytes.size();
     std::vector<uint8_t> f = from, t = to;  // ACM will veränderbare Zeiger
     HACMSTREAM has = nullptr;
     MMRESULT mr = acmStreamOpen(&has, nullptr, reinterpret_cast<LPWAVEFORMATEX>(f.data()),
@@ -352,9 +379,9 @@ TEST("audio: ADPCM bitgleich zum ACM (selbst kodiert)") {
             x[i] = static_cast<int16_t>(std::clamp(v, -32768, 32767));
         }
         std::string why;
-        auto enc = acm_convert(pcm_fmt, adpcm_fmt, reinterpret_cast<const uint8_t*>(x.data()), x.size() * 2, why);
+        auto enc = acm_convert(pcm_fmt, adpcm_fmt, {reinterpret_cast<const uint8_t*>(x.data()), x.size() * 2}, why);
         if (!enc) SKIP("ACM kodiert nicht: " + why);
-        auto dec = acm_convert(adpcm_fmt, pcm_fmt, enc->data(), enc->size(), why);
+        auto dec = acm_convert(adpcm_fmt, pcm_fmt, *enc, why);
         REQUIRE(dec.has_value());
         const auto acm = to_i16(*dec);
 
@@ -387,32 +414,17 @@ TEST("audio: ADPCM bitgleich zum ACM (selbst kodiert)") {
     }
 }
 
-namespace {
-
-void collect_wavs(const files::FileSystem& fs, const std::string& dir, std::vector<std::string>& out) {
-    for (const auto& name : fs.list(dir)) {
-        const std::string path = dir + "/" + name;
-        if (fs.is_dir(path)) {
-            collect_wavs(fs, path, out);
-        } else if (name.size() > 4 && files::iequals(name.substr(name.size() - 4), ".wav")) {
-            out.push_back(path);
-        }
-    }
-}
-
-}  // namespace
-
 TEST("audio: ADPCM bitgleich zum ACM (Spieldateien)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
     std::vector<std::string> wavs;
-    collect_wavs(fs, "sound", wavs);
+    test::wav::collect_wavs(fs, "sound", wavs);
     REQUIRE(!wavs.empty());
 
     size_t compared = 0, identical = 0, tail_files = 0;
-    for (size_t i = 0; i < wavs.size(); ++i) {
-        auto bytes = fs.read_all(wavs[i]);
+    for (const std::string& path : wavs) {
+        auto bytes = fs.read_all(path);
         REQUIRE(bytes.has_value());
         auto info = parse_wav(*bytes);
         REQUIRE(info.ok());
@@ -434,10 +446,10 @@ TEST("audio: ADPCM bitgleich zum ACM (Spieldateien)") {
         REQUIRE(fmt != nullptr);
         const std::vector<uint8_t> src_fmt(fmt, fmt + fmt_size);
         std::string why;
-        auto dec = acm_convert(src_fmt, pcm16_format(info->channels, info->rate), bytes->data() + info->data_offset,
-                               info->data_size, why);
+        auto dec = acm_convert(src_fmt, pcm16_format(info->channels, info->rate),
+                               {bytes->data() + info->data_offset, info->data_size}, why);
         if (!dec) {
-            test::fail(__FILE__, __LINE__, wavs[i] + ": " + why);
+            test::fail(__FILE__, __LINE__, path + ": " + why);
             continue;
         }
         const auto acm = to_i16(*dec);
@@ -449,7 +461,7 @@ TEST("audio: ADPCM bitgleich zum ACM (Spieldateien)") {
         else
             test::fail(
                 __FILE__, __LINE__,
-                wavs[i] + ": " + std::to_string(diff) + " Samples verschieden, erstes bei " + std::to_string(first));
+                path + ": " + std::to_string(diff) + " Samples verschieden, erstes bei " + std::to_string(first));
         // Länge: der ACM kennt fact nicht und dekodiert alle Blöcke samt gekürztem Restblock, genau data_frames().
         // Das belegt auch die 227 Dateien mit fact = Frames + 1: Auch der ACM findet den letzten Frame nicht.
         CHECK_EQ(acm.size(), info->data_frames() * static_cast<size_t>(info->channels));

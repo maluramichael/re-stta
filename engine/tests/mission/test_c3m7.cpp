@@ -1,21 +1,12 @@
 // Tests des Missionsskripts C3M7 (mission/scripts/c3m7.h): Sieg und Niederlagen nur mit Ereignissen, die Spieler und
 // Systeme erzeugen (Sequenzende, Knoten, Nova-Bomben, Einsteigen); mit RESTTA_DATA Tabellen gegen die Exe, Sequenzen
 // und Knoten. Paket w9-skripte-c3.
-#include "test_chapter_host.h"
+#include "test_c3_names.h"
 
 #include "game/nova_bomb.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c3m7.h"
 #include "mission/scripts/scripts.h"
-
-using namespace restta;
-using namespace restta::mission;
-using namespace restta::mission::scripts;
-using game::EventKind;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::UnitId;
-using game::units::UnitKind;
 
 namespace {
 

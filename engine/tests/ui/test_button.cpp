@@ -4,43 +4,14 @@
 #include <memory>
 #include <vector>
 
-#include "input/input_frame.h"
+#include "input_feed.h"
 #include "ui/button.h"
 
 using namespace restta;
-using restta::platform::Event;
-using restta::platform::EventType;
 
 namespace {
 
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void left(bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = platform::MouseLeft;
-        sampler.on_event(e);
-    }
-    void window_focus_lost() {
-        Event e;
-        e.type = EventType::FocusLost;
-        sampler.on_event(e);
-    }
-    input::InputFrame frame() { return sampler.end_tick(1.0 / 30.0); }
-};
+using Feed = test_ui::InputFeed;
 
 // Meldungen an den Bildschirm; UiEvent::Pointer (0x82e, je Takt Art 4 und als Fokus Art 3) getrennt gezählt.
 struct Events {
@@ -63,9 +34,9 @@ struct Events {
 };
 
 // Drei Bilder wie ein B2D-Knopfrahmen (Boxen 100, 101, 102 untereinander in einer Textur).
-const ui::ButtonImage kNormal{11, ui::RectF{0.5f, 0.0f, 0.65625f, 0.15625f}, 40, 40};
-const ui::ButtonImage kPressed{11, ui::RectF{0.5f, 0.34375f, 0.65625f, 0.5f}, 40, 40};
-const ui::ButtonImage kHover{11, ui::RectF{0.5f, 0.171875f, 0.65625f, 0.328125f}, 40, 40};
+constexpr ui::ButtonImage kNormal{11, ui::RectF{0.5f, 0.0f, 0.65625f, 0.15625f}, 40, 40};
+constexpr ui::ButtonImage kPressed{11, ui::RectF{0.5f, 0.34375f, 0.65625f, 0.5f}, 40, 40};
+constexpr ui::ButtonImage kHover{11, ui::RectF{0.5f, 0.171875f, 0.65625f, 0.328125f}, 40, 40};
 
 ui::Button& add_button(ui::UiRoot& root, ui::ButtonMode mode = ui::ButtonMode::ClickOnRelease) {
     ui::Button& b = root.emplace<ui::Button>(ui::RectF::xywh(100, 100, 40, 40), 7, mode);
@@ -81,6 +52,13 @@ ui::DrawCall only_quad(const ui::UiRoot& root) {
     const std::vector<ui::DrawCall> q = c.quads();
     if (q.size() != 1) return ui::DrawCall{};
     return q[0];
+}
+
+// Zeiger über den Knopf aus add_button, linke Taste drücken, ein Takt.
+void press_on_button(ui::UiRoot& root, Feed& in) {
+    in.move(110, 110);
+    in.left(true);
+    root.update(in.frame());
 }
 
 }  // namespace
@@ -130,9 +108,7 @@ TEST("ui: Knopf ohne Klick beim Loslassen daneben") {
     ev.attach(root);
     ui::Button& b = add_button(root);
     Feed in;
-    in.move(110, 110);
-    in.left(true);
-    root.update(in.frame());
+    press_on_button(root, in);
     CHECK(b.state() == ui::ButtonState::Pressed);
     in.move(300, 300);  // Verlassen: bleibt gedrückt und gefangen (ohne Flag 0x400)
     root.update(in.frame());
@@ -290,9 +266,7 @@ TEST("ui: Knopf zweimal zeichnen ändert nichts") {
     ev.attach(root);
     ui::Button& b = add_button(root);
     Feed in;
-    in.move(110, 110);
-    in.left(true);
-    root.update(in.frame());
+    press_on_button(root, in);
     const ui::ButtonState s = b.state();
     const size_t n = ev.list.size();
     ui::RecordingCanvas c1, c2;
@@ -362,9 +336,7 @@ TEST("ui: Knopf verstecken und Fensterfokus verlieren") {
     ev.attach(root);
     ui::Button& b = add_button(root);
     Feed in;
-    in.move(110, 110);
-    in.left(true);
-    root.update(in.frame());
+    press_on_button(root, in);
     REQUIRE(root.focus() == &b);
     b.set_visible(false);  // 0x830: Fokus mit Zwang abgeben, Normalzustand
     CHECK(root.focus() == nullptr);

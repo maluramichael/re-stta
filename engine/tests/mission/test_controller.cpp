@@ -189,12 +189,13 @@ TEST("mission: Steuerung Leutnant tot ergibt LieutenantDead, Strike-Team gezähl
     CHECK_EQ(c.strike_team().alive, 0);
 }
 
-TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
-    Fixture f;
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
-    ProbeScript* s = attach(c);
+namespace {
+
+// Was das Skript beim Anlegen ohne Einhänger der Engine ruft.
+struct DefaultSpawns {
     UnitId spawned = kNoUnit, object = kNoUnit;
-    s->on_create = [&](ScriptHost& h) {
+
+    void create(ScriptHost& h) {
         SpawnRequest bug;
         bug.type = 0x1b;
         bug.side = Side::Computer;
@@ -212,17 +213,19 @@ TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
         h.play_effect(3);
         CHECK(h.locale_text(0x263).empty());
         CHECK(!h.node_position("SS1"));  // ohne Wegnetz
-    };
-    c.create();
-    // spawn: Einheit in der Liste mit Lage, Typ, Label; Objekt ohne Typ.
-    const Unit* u = f.units.find(spawned);
+    }
+};
+
+// spawn: Einheit in der Liste mit Lage, Typ, Label; Objekt ohne Typ. Ziel, Dialog, HUD im Zustand, der Rest im Log.
+void check_defaults_after_create(const Fixture& f, MissionController& c, const DefaultSpawns& spawns) {
+    const Unit* u = f.units.find(spawns.spawned);
     REQUIRE(u != nullptr);
     CHECK_EQ(u->type, 0x1b);
     CHECK(u->side == Side::Computer);
     CHECK(u->kind == game::units::UnitKind::Bug);
     CHECK_EQ(u->label, std::string("Worker"));
     CHECK_EQ(u->position.y, 2.0f);
-    const Unit* o = f.units.find(object);
+    const Unit* o = f.units.find(spawns.object);
     REQUIRE(o != nullptr);
     CHECK(o->kind == game::units::UnitKind::Object);
     CHECK_EQ(c.status().objective_line, 0x263);
@@ -231,20 +234,16 @@ TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
     CHECK(f.logged("Missionssteuerung: Musik 10 ohne Einhänger"));
     CHECK(f.logged("Missionssteuerung: Effekt 3 ohne Einhänger"));
     CHECK(f.logged("Missionssteuerung: Zieltext Zeile 611 ohne Einhänger"));
-    // Ereignisse: UnitCreated, ObjectiveChanged, DialogueStarted.
-    s->cursor = 0;
-    f.next_tick();
-    c.tick(1.0 / 30);
-    CHECK_EQ(count_kind(s->seen, EventKind::UnitCreated), 2);
-    CHECK_EQ(count_kind(s->seen, EventKind::ObjectiveChanged), 1);
-    CHECK_EQ(count_kind(s->seen, EventKind::DialogueStarted), 1);
-    // Kamera endet nach 0,5 s, der Dialog nach 3 s (13.11) mit DialogueFinished a = 1.
+}
+
+// Kamera endet nach 0,5 s, der Dialog nach 3 s (13.11) mit DialogueFinished a = 1.
+void check_default_endings(Fixture& f, MissionController& c, ProbeScript& s) {
     int camera_tick = -1, dialogue_tick = -1;
     for (int t = 2; t <= 120 && dialogue_tick < 0; ++t) {
-        s->seen.clear();
+        s.seen.clear();
         f.next_tick();
         c.tick(1.0 / 30);
-        for (const GameEvent& e : s->seen) {
+        for (const GameEvent& e : s.seen) {
             if (e.kind == EventKind::ScriptSignal && e.text == kSignalCamera) camera_tick = t;
             if (e.kind == EventKind::DialogueFinished) {
                 dialogue_tick = t;
@@ -256,21 +255,91 @@ TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
     CHECK_EQ(camera_tick, 15);    // 0,5 s = 15 Ticks nach dem Anlegen
     CHECK_EQ(dialogue_tick, 90);  // 3 s = 90 Ticks
     CHECK(c.status().dialogue.empty());
-    // remove ohne Einhänger: aus der Liste, UnitRemoved.
-    CHECK(c.remove(spawned));
-    CHECK(f.units.find(spawned) == nullptr);
-    CHECK(!c.remove(spawned));
-    // camera_release bricht die Vorgabefahrt ohne Ende-Meldung ab.
+}
+
+// camera_release bricht die Vorgabefahrt ohne Ende-Meldung ab.
+void check_release_without_signal(Fixture& f, MissionController& c, ProbeScript& s) {
     c.camera_move({}, {}, {}, {}, 0.1f);
     c.camera_release();
-    s->seen.clear();
+    s.seen.clear();
     for (int t = 0; t < 10; ++t) {
         f.next_tick();
         c.tick(1.0 / 30);
     }
-    CHECK(std::none_of(s->seen.begin(), s->seen.end(), [](const GameEvent& e) {
+    CHECK(std::none_of(s.seen.begin(), s.seen.end(), [](const GameEvent& e) {
         return e.kind == EventKind::ScriptSignal && e.text == kSignalCamera;
     }));
+}
+
+// Zwei Quadrate nebeneinander, Saatknoten 100 (A, Notiz SS2, Bit 25) und 101 (B, Notiz Plain, ohne Bit 25).
+nav::NavMesh two_squares_mesh() {
+    nav::NavFile file;
+    int line = 1;
+    const auto node = [&](int32_t id, uint32_t flags, float x, float y, std::string note = {}) {
+        nav::FileNode n;
+        n.id = id;
+        n.flags = flags;
+        n.pos = {x, y, 0.0f};
+        n.radius = 0.75f;
+        n.note = std::move(note);
+        n.line = line++;
+        file.nodes.push_back(n);
+    };
+    const auto get = [&](int32_t id) -> nav::FileNode& {
+        for (nav::FileNode& n : file.nodes)
+            if (n.id == id) return n;
+        REQUIRE(false);
+        return file.nodes.front();
+    };
+    const auto link = [&](int32_t a, int32_t b, uint32_t flags) {
+        get(a).links.push_back(nav::FileLink{a, b, flags, 1.0f, 1});
+        get(b).links.push_back(nav::FileLink{b, a, flags, 1.0f, 1});
+    };
+    node(100, MissionController::kTriggerNodeFlag, 5, 5, "SS2");
+    node(101, 0, 15, 5, "Plain");
+    node(1, 0x10000, 0, 0);
+    node(2, 0x10000, 10, 0);
+    node(3, 0x10000, 10, 10);
+    node(4, 0x10000, 0, 10);
+    node(5, 0x10000, 20, 0);
+    node(6, 0x10000, 20, 10);
+    link(1, 2, 256);  // Ring von A wie tests/nav/test_nav_mesh.cpp (two_squares)
+    link(2, 3, 256);
+    link(3, 4, 256);
+    link(4, 1, 256);
+    link(2, 5, 0);
+    link(5, 6, 0);
+    link(6, 3, 0);
+    link(100, 101, 0);
+    auto built = nav::NavMesh::build(file);
+    REQUIRE(built.ok());
+    return built.take();
+}
+
+}  // namespace
+
+TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
+    Fixture f;
+    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    ProbeScript* s = attach(c);
+    DefaultSpawns spawns;
+    s->on_create = [&](ScriptHost& h) { spawns.create(h); };
+    c.create();
+    check_defaults_after_create(f, c, spawns);
+    const UnitId spawned = spawns.spawned;
+    // Ereignisse: UnitCreated, ObjectiveChanged, DialogueStarted.
+    s->cursor = 0;
+    f.next_tick();
+    c.tick(1.0 / 30);
+    CHECK_EQ(count_kind(s->seen, EventKind::UnitCreated), 2);
+    CHECK_EQ(count_kind(s->seen, EventKind::ObjectiveChanged), 1);
+    CHECK_EQ(count_kind(s->seen, EventKind::DialogueStarted), 1);
+    check_default_endings(f, c, *s);
+    // remove ohne Einhänger: aus der Liste, UnitRemoved.
+    CHECK(c.remove(spawned));
+    CHECK(f.units.find(spawned) == nullptr);
+    CHECK(!c.remove(spawned));
+    check_release_without_signal(f, c, *s);
 }
 
 TEST("mission: Steuerung Einhänger der Engine werden gerufen") {
@@ -335,48 +404,7 @@ TEST("mission: Steuerung Einhänger der Engine werden gerufen") {
 }
 
 TEST("mission: Steuerung Knotenauslöser beim Betreten einer Region mit Bit 25") {
-    // Zwei Quadrate nebeneinander, Saatknoten 100 (A, Notiz SS2, Bit 25) und 101 (B, Notiz Plain, ohne Bit 25).
-    nav::NavFile file;
-    int line = 1;
-    const auto node = [&](int32_t id, uint32_t flags, float x, float y, std::string note = {}) {
-        nav::FileNode n;
-        n.id = id;
-        n.flags = flags;
-        n.pos = {x, y, 0.0f};
-        n.radius = 0.75f;
-        n.note = std::move(note);
-        n.line = line++;
-        file.nodes.push_back(n);
-    };
-    const auto get = [&](int32_t id) -> nav::FileNode& {
-        for (nav::FileNode& n : file.nodes)
-            if (n.id == id) return n;
-        REQUIRE(false);
-        return file.nodes.front();
-    };
-    const auto link = [&](int32_t a, int32_t b, uint32_t flags) {
-        get(a).links.push_back(nav::FileLink{a, b, flags, 1.0f, 1});
-        get(b).links.push_back(nav::FileLink{b, a, flags, 1.0f, 1});
-    };
-    node(100, MissionController::kTriggerNodeFlag, 5, 5, "SS2");
-    node(101, 0, 15, 5, "Plain");
-    node(1, 0x10000, 0, 0);
-    node(2, 0x10000, 10, 0);
-    node(3, 0x10000, 10, 10);
-    node(4, 0x10000, 0, 10);
-    node(5, 0x10000, 20, 0);
-    node(6, 0x10000, 20, 10);
-    link(1, 2, 256);  // Ring von A wie tests/nav/test_nav_mesh.cpp (two_squares)
-    link(2, 3, 256);
-    link(3, 4, 256);
-    link(4, 1, 256);
-    link(2, 5, 0);
-    link(5, 6, 0);
-    link(6, 3, 0);
-    link(100, 101, 0);
-    auto built = nav::NavMesh::build(file);
-    REQUIRE(built.ok());
-    nav::NavMesh mesh = built.take();
+    nav::NavMesh mesh = two_squares_mesh();
     REQUIRE(mesh.regions().size() == 2);
 
     Fixture f;

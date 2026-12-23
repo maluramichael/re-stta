@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -302,6 +303,46 @@ void collect_ppm(const files::FileSystem& fs, const std::string& dir, std::vecto
     }
 }
 
+// Zählungen über alle PPM der Installation.
+struct PpmCounts {
+    int total = 0, rgb = 0, rgba = 0, comment = 0, exact = 0, square = 0, errors = 0, mip_ok = 0;
+    std::map<int, int> sizes;  // Kantenlänge -> Anzahl (nur quadratische)
+};
+
+void count_installed_ppm(const files::FileSystem& fs, const std::string& path, PpmCounts& n) {
+    ++n.total;
+    const auto data = fs.read_all(path);
+    if (!data) {
+        ++n.errors;
+        test::fail(__FILE__, __LINE__, "nicht lesbar: " + path);
+        return;
+    }
+    const auto header = read_ppm_header(*data);
+    auto img = decode_ppm(*data);
+    if (!header || !img) {
+        ++n.errors;
+        test::fail(__FILE__, __LINE__, path + ": " + (header ? img.error() : header.error()));
+        return;
+    }
+    const bool alpha = img->format == PixelFormat::Rgba8;
+    CHECK(alpha == header->alpha);
+    if (alpha)
+        ++n.rgba;
+    else
+        ++n.rgb;
+    if (std::memchr(data->data(), '#', header->data_offset)) ++n.comment;
+    if (data->size() == header->data_offset + img->pixels.size()) ++n.exact;
+    if (img->width == img->height) {
+        ++n.square;
+        ++n.sizes[img->width];
+    }
+    const int count = original_mip_count(img->width);
+    const auto mips = build_mips(*img, count);
+    if (static_cast<int>(mips.size()) == count &&
+        (count == 0 || (mips.back().width == img->width >> count && mips.back().height == img->height >> count)))
+        ++n.mip_ok;
+}
+
 }  // namespace
 
 TEST("assets: alle PPM der Installation") {
@@ -311,65 +352,32 @@ TEST("assets: alle PPM der Installation") {
     std::vector<std::string> paths;
     collect_ppm(fs, "", paths);
 
-    int total = 0, rgb = 0, rgba = 0, comment = 0, exact = 0, square = 0, errors = 0, mip_ok = 0;
-    std::map<int, int> sizes;  // Kantenlänge -> Anzahl (nur quadratische)
-    for (const auto& path : paths) {
-        ++total;
-        const auto data = fs.read_all(path);
-        if (!data) {
-            ++errors;
-            test::fail(__FILE__, __LINE__, "nicht lesbar: " + path);
-            continue;
-        }
-        const auto header = read_ppm_header(*data);
-        auto img = decode_ppm(*data);
-        if (!header || !img) {
-            ++errors;
-            test::fail(__FILE__, __LINE__, path + ": " + (header ? img.error() : header.error()));
-            continue;
-        }
-        const bool alpha = img->format == PixelFormat::Rgba8;
-        CHECK(alpha == header->alpha);
-        if (alpha)
-            ++rgba;
-        else
-            ++rgb;
-        if (std::memchr(data->data(), '#', header->data_offset)) ++comment;
-        if (data->size() == header->data_offset + img->pixels.size()) ++exact;
-        if (img->width == img->height) {
-            ++square;
-            ++sizes[img->width];
-        }
-        const int count = original_mip_count(img->width);
-        const auto mips = build_mips(*img, count);
-        if (static_cast<int>(mips.size()) == count &&
-            (count == 0 || (mips.back().width == img->width >> count && mips.back().height == img->height >> count)))
-            ++mip_ok;
-    }
+    PpmCounts n;
+    for (const auto& path : paths) count_installed_ppm(fs, path, n);
 
     std::printf(
         "    PPM: %d Dateien, %d RGB (P6), %d RGBA (P7), %d mit Kommentar, %d mit Größe exakt, %d quadratisch, "
         "%d Fehler, %d Mip-Ketten ok\n",
-        total, rgb, rgba, comment, exact, square, errors, mip_ok);
+        n.total, n.rgb, n.rgba, n.comment, n.exact, n.square, n.errors, n.mip_ok);
     std::printf("    Größen:");
-    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) std::printf(" %d²=%d", it->first, it->second);
+    for (const auto& [edge, files_of_size] : std::views::reverse(n.sizes)) std::printf(" %d²=%d", edge, files_of_size);
     std::printf("\n");
 
     // Zahlen aus docs/engine/grafik-assets.md 2.1 und docs/engine/renderer.md 2.1.
-    CHECK_EQ(total, 5558);
-    CHECK_EQ(rgb, 4864);
-    CHECK_EQ(rgba, 694);
-    CHECK_EQ(comment, 859);
-    CHECK_EQ(errors, 0);
-    CHECK_EQ(exact, total);
-    CHECK_EQ(square, total);
-    CHECK_EQ(mip_ok, total);
-    CHECK_EQ(sizes[128], 3001);
-    CHECK_EQ(sizes[64], 1199);
-    CHECK_EQ(sizes[32], 767);
-    CHECK_EQ(sizes[256], 520);
-    CHECK_EQ(sizes[16], 48);
-    CHECK_EQ(sizes[8], 13);
-    CHECK_EQ(sizes[4], 10);
-    CHECK_EQ(sizes.size(), size_t{7});
+    CHECK_EQ(n.total, 5558);
+    CHECK_EQ(n.rgb, 4864);
+    CHECK_EQ(n.rgba, 694);
+    CHECK_EQ(n.comment, 859);
+    CHECK_EQ(n.errors, 0);
+    CHECK_EQ(n.exact, n.total);
+    CHECK_EQ(n.square, n.total);
+    CHECK_EQ(n.mip_ok, n.total);
+    CHECK_EQ(n.sizes[128], 3001);
+    CHECK_EQ(n.sizes[64], 1199);
+    CHECK_EQ(n.sizes[32], 767);
+    CHECK_EQ(n.sizes[256], 520);
+    CHECK_EQ(n.sizes[16], 48);
+    CHECK_EQ(n.sizes[8], 13);
+    CHECK_EQ(n.sizes[4], 10);
+    CHECK_EQ(n.sizes.size(), size_t{7});
 }

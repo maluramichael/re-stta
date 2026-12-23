@@ -106,31 +106,31 @@ MouseFrame at(int x, int y, uint8_t buttons = 0) {
 }  // namespace
 
 TEST("input: HoverTimer 0.15 s, dann Deckkraft 10 je Sekunde") {
-    constexpr double dt = 1.0 / 30.0;
+    constexpr double kDt = 1.0 / 30.0;
     HoverTimer h;
     h.on_mouse(at(100, 100));
-    h.tick(dt);  // erste Meldung ist eine Änderung (vorher 0, 0)
+    h.tick(kDt);  // erste Meldung ist eine Änderung (vorher 0, 0)
     CHECK(!h.visible());
     CHECK_EQ(h.hover_seconds(), 0.0);
     // 0.15 s = 4.5 Takte: sichtbar erst beim 5. unveränderten Takt (echt größer).
     for (int i = 1; i <= 4; ++i) {
         h.on_mouse(at(100, 100));
-        h.tick(dt);
+        h.tick(kDt);
         CHECK(!h.visible());
     }
     h.on_mouse(at(100, 100));
-    h.tick(dt);
+    h.tick(kDt);
     CHECK(h.visible());
     CHECK_EQ(h.alpha(), 0.0f);  // im Takt des Erscheinens kein Anstieg
     h.on_mouse(at(100, 100));
-    h.tick(dt);
+    h.tick(kDt);
     CHECK_NEAR(h.alpha(), 1.0 / 3.0, 1e-5);
     h.on_mouse(at(100, 100));
-    h.tick(dt);
+    h.tick(kDt);
     CHECK_NEAR(h.alpha(), 2.0 / 3.0, 1e-5);
     for (int i = 0; i < 3; ++i) {
         h.on_mouse(at(100, 100));
-        h.tick(dt);
+        h.tick(kDt);
     }
     CHECK_EQ(h.alpha(), 1.0f);  // gekappt
 }

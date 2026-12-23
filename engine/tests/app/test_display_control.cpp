@@ -72,6 +72,16 @@ TEST("app: Anzeige: Startschalter gehen für den Lauf vor restta.ini") {
 // Hintergrundbetrieb als benannte Werte statt bool-Literal am Aufruf (tools/sauber.py)
 static constexpr bool kVisible = false;
 static constexpr bool kBackground = true;
+// Die übrigen Eingänge von CaptureArm::update ebenso.
+static constexpr bool kAllowed = true;
+static constexpr bool kForbidden = false;
+static constexpr bool kPlaying = true;
+static constexpr bool kInMenu = false;
+static constexpr bool kFullscreen = true;
+static constexpr bool kForeground = true;
+static constexpr bool kNotForeground = false;
+static constexpr bool kMinimized = true;
+static constexpr bool kNotMinimized = false;
 
 TEST("app: Startfenster ohne eigene Größe: größtes Vielfaches von 640x480, --res und eigene Größe gewinnen") {
     config::DisplaySettings d;  // Vorgabe 640x480
@@ -104,23 +114,23 @@ TEST("app: Startfenster ohne eigene Größe: größtes Vielfaches von 640x480, -
 TEST("app: Fenstermodus beim Start: --mode vor --fullscreen vor Mode, im Hintergrund immer Fenster") {
     config::DisplaySettings d;
     app::CommandLine cl;
-    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Windowed);
+    CHECK(app::start_window_mode(d, cl, kVisible) == WindowMode::Windowed);
     d.mode = ScreenMode::Borderless;
-    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Borderless);
+    CHECK(app::start_window_mode(d, cl, kVisible) == WindowMode::Borderless);
     cl.fullscreen = true;
-    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Fullscreen);
+    CHECK(app::start_window_mode(d, cl, kVisible) == WindowMode::Fullscreen);
     cl.mode = ScreenMode::Window;
-    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Windowed);
+    CHECK(app::start_window_mode(d, cl, kVisible) == WindowMode::Windowed);
     cl.mode = ScreenMode::Fullscreen;
-    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Fullscreen);
-    CHECK(app::start_window_mode(d, cl, true) == WindowMode::Windowed);
+    CHECK(app::start_window_mode(d, cl, kVisible) == WindowMode::Fullscreen);
+    CHECK(app::start_window_mode(d, cl, kBackground) == WindowMode::Windowed);
 }
 
 TEST("app: Fenster eines Laufs: Größe, Hintergrund ohne Aktivierung, kopflos unsichtbar") {
     config::DisplaySettings d;
     d.mode = ScreenMode::Fullscreen;
     app::CommandLine cl;
-    platform::WindowConfig wc = app::start_window_config(d, cl, false);
+    platform::WindowConfig wc = app::start_window_config(d, cl, kVisible);
     CHECK_EQ(wc.width, 640);
     CHECK_EQ(wc.height, 480);
     CHECK(!wc.fullscreen);  // den Modus stellt DisplayControl ein
@@ -129,7 +139,7 @@ TEST("app: Fenster eines Laufs: Größe, Hintergrund ohne Aktivierung, kopflos u
     cl.res_width = 1920;
     cl.res_height = 1080;
     cl.headless = true;
-    wc = app::start_window_config(d, cl, true);
+    wc = app::start_window_config(d, cl, kBackground);
     CHECK_EQ(wc.width, 1920);
     CHECK_EQ(wc.height, 1080);
     CHECK(!wc.activate);
@@ -160,7 +170,7 @@ TEST("app: Mausfang: erst nach Klick ins Bild scharf, frei bei Fokusverlust und 
     const render::DisplayRect image{160, 0, 960, 720};
     CaptureArm arm;
     const auto step = [&](bool playing, bool fullscreen = false) {
-        return arm.update(true, playing, fullscreen, true, false, false);
+        return arm.update(kAllowed, playing, fullscreen, kForeground, kNotMinimized, kVisible);
     };
     CHECK(!step(true));                        // Titelleiste bleibt greifbar
     arm.on_event(mouse_down(20, 100), image);  // Klick auf den Rand
@@ -187,13 +197,13 @@ TEST("app: Mausfang: erst nach Klick ins Bild scharf, frei bei Fokusverlust und 
     CHECK(step(true));
     // Vollbild: ohne Klick.
     CaptureArm full;
-    CHECK(full.update(true, true, true, true, false, false));
-    CHECK(!full.update(true, false, true, true, false, false));
+    CHECK(full.update(kAllowed, kPlaying, kFullscreen, kForeground, kNotMinimized, kVisible));
+    CHECK(!full.update(kAllowed, kInMenu, kFullscreen, kForeground, kNotMinimized, kVisible));
     // Nie im Hintergrund, nie ohne Erlaubnis, nie ohne Vordergrund oder minimiert.
-    CHECK(!full.update(true, true, true, true, false, true));
-    CHECK(!full.update(false, true, true, true, false, false));
-    CHECK(!full.update(true, true, true, false, false, false));
-    CHECK(!full.update(true, true, true, true, true, false));
+    CHECK(!full.update(kAllowed, kPlaying, kFullscreen, kForeground, kNotMinimized, kBackground));
+    CHECK(!full.update(kForbidden, kPlaying, kFullscreen, kForeground, kNotMinimized, kVisible));
+    CHECK(!full.update(kAllowed, kPlaying, kFullscreen, kNotForeground, kNotMinimized, kVisible));
+    CHECK(!full.update(kAllowed, kPlaying, kFullscreen, kForeground, kMinimized, kVisible));
 }
 
 TEST("app: Fangrechteck ist das Bild im Fensterinhalt") {

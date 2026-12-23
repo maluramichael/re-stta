@@ -11,6 +11,10 @@ using namespace restta::render;
 
 namespace {
 
+// Bit 0 der Fläche: beidseitig sichtbar (face_visible).
+constexpr bool kTwoSided = true;
+constexpr bool kOneSided = false;
+
 bool vnear(vec3 a, vec3 b, float eps = 1e-5f) {
     return near_equal(a.x, b.x, eps) && near_equal(a.y, b.y, eps) && near_equal(a.z, b.z, eps);
 }
@@ -96,11 +100,11 @@ TEST("render: Augpunkt im Modellraum") {
 
 TEST("render: Rückseitentest") {
     const vec3 n{0, 0, 1}, v0{0, 0, 0};
-    CHECK(face_visible(n, v0, {0, 0, 5}, false));
-    CHECK(!face_visible(n, v0, {0, 0, -5}, false));
-    CHECK(face_visible(n, v0, {0, 0, -5}, true));   // beidseitig (Bit 0)
-    CHECK(!face_visible(n, v0, {3, 4, 0}, false));  // in der Ebene: 0 gilt als Rückseite
-    CHECK(face_visible(n, {1, 1, 1}, {0, 0, 1.5f}, false));
+    CHECK(face_visible(n, v0, {0, 0, 5}, kOneSided));
+    CHECK(!face_visible(n, v0, {0, 0, -5}, kOneSided));
+    CHECK(face_visible(n, v0, {0, 0, -5}, kTwoSided));  // beidseitig (Bit 0)
+    CHECK(!face_visible(n, v0, {3, 4, 0}, kOneSided));  // in der Ebene: 0 gilt als Rückseite
+    CHECK(face_visible(n, {1, 1, 1}, {0, 0, 1.5f}, kOneSided));
     const float nan = std::numeric_limits<float>::quiet_NaN();
-    CHECK(!face_visible(n, v0, {nan, 0, 0}, false));
+    CHECK(!face_visible(n, v0, {nan, 0, 0}, kOneSided));
 }

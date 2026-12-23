@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+using namespace restta::game;
 using restta::FrameTimers;
 using restta::Msg;
 using restta::MsgArgs;
@@ -17,7 +18,6 @@ using restta::Task;
 using restta::TaskClass;
 using restta::TaskId;
 using restta::TaskKernel;
-using namespace restta::game;
 
 namespace {
 

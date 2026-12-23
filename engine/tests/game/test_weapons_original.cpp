@@ -42,14 +42,6 @@ constexpr TypeId kSpitWeapon = 155;
 constexpr TypeId kSpit = 78;
 constexpr TypeId kBughole = 34;
 constexpr float kBodyRadius = 1.1f;  // Hüllkreis eines Soldaten (SIZE 1,1 aus st_db_attr)
-constexpr bool kWithHarness = true;  // Kampfgeschirr in der Ausrüstung: mehr Magazine
-
-AttrRecord& row(AttrTable& t, TypeId id) {
-    t.present[static_cast<size_t>(id)] = true;
-    AttrRecord& r = t.rows[static_cast<size_t>(id)];
-    r.id = id;
-    return r;
-}
 
 // Werte einer Klaue.
 struct ClawStats {
@@ -61,7 +53,7 @@ struct ClawStats {
 };
 
 void claw(AttrTable& t, TypeId id, const ClawStats& stats) {
-    AttrRecord& c = row(t, id);
+    AttrRecord& c = attr_row(t, id);
     c.flags = stats.flags;
     c.stats.hp = stats.hp;
     c.stats.arm = stats.arm;
@@ -75,13 +67,13 @@ void claw(AttrTable& t, TypeId id, const ClawStats& stats) {
 // 0x200 wirft um, 0x400 stößt zurück).
 AttrTable make_attr() {
     AttrTable t;
-    AttrRecord& mi = row(t, kSoldier);
+    AttrRecord& mi = attr_row(t, kSoldier);
     mi.stats.acc = 100;
     mi.stats.range = 80;
     mi.stats.size = 1.1f;
     mi.stats.hp = 50;
     mi.flags = kFlagTerran | 0x200 | kFlagMark400;
-    AttrRecord& sr = row(t, kRifle);
+    AttrRecord& sr = attr_row(t, kRifle);
     sr.flags = kFlagPlayerItem | kFlagWeapon | 0x200;
     sr.stats.hp = -6;
     sr.stats.arm = -6;
@@ -89,11 +81,11 @@ AttrTable make_attr() {
     sr.stats.spd = 10;
     sr.stats.ammo = -1;
     sr.links = {kBullets};
-    AttrRecord& bullets = row(t, kBullets);
+    AttrRecord& bullets = attr_row(t, kBullets);
     bullets.flags = kFlagAmmo;
     bullets.stats.ammo = 150;
     for (const TypeId bug : {kWarrior, kHopper, kSpitter}) {
-        AttrRecord& r = row(t, bug);
+        AttrRecord& r = attr_row(t, bug);
         r.flags = kFlagArachnid | 0x200 | kFlagMark400;
         r.stats.hp = 40;
         r.stats.size = 1.4f;
@@ -106,12 +98,12 @@ AttrTable make_attr() {
     claw(t, kHopperClaw, {-35, -10, 2, 2, kFlagWeapon | kFlagInstantDamage | 0x200});
     claw(t, kRhinoClaw, {-30, -30, 2.5f, 5, kFlagWeapon | 0x200 | kFlagMark400});
     claw(t, kSpitWeapon, {0, 0, 30, 0, kFlagWeapon | kFlagInstantDamage | 0x200});
-    AttrRecord& spit = row(t, kSpit);
+    AttrRecord& spit = attr_row(t, kSpit);
     spit.flags = kFlagProjectile | kFlagInstantDamage | 0x200;
     spit.stats.hp = -16;
     spit.stats.arm = -16;
     spit.stats.range = 4;
-    row(t, kBughole).stats.hp = 150;
+    attr_row(t, kBughole).stats.hp = 150;
     return t;
 }
 
@@ -549,7 +541,7 @@ TEST("game: Original C1M1A verkleinert die Klappziele, an denen der Soldat anhä
     // c1m1a_find_special_units_4e81b0: 0x242 mit 0,065 an die blauen Klappziele (Typ 42). Mit dem Faktor 0,1 aus
     // ST_WeaponMods braucht die Smart Rifle so rund 44 statt 667 Treffer, ein angehaltener Soldat kommt also weiter.
     Fight f;
-    AttrRecord& blue = row(f.attr, 42);
+    AttrRecord& blue = attr_row(f.attr, 42);
     blue.stats.hp = 40;
     const UnitId t = f.add({42, UnitKind::Structure, Side::Computer, {10, 0, 0}, 40.0f, kBodyRadius});
     GameEvent scale;
@@ -584,7 +576,7 @@ TEST("game: Original Magazine ohne Angabe, Anzüge und Pioniere mit Geschirr") {
     for (const int32_t t : {0x5c, 0x5f, 0x62, 0x65, 0x68, 0x6b, 0x74, 0x75}) CHECK(carries_harness_clips(t));
     for (const int32_t t : {0x5b, 0x60, 0x66, 0x6c, 0x73, static_cast<int32_t>(kSoldier)})
         CHECK(!carries_harness_clips(t));
-    row(f.attr, 0x62).flags = kFlagTerran;
+    attr_row(f.attr, 0x62).flags = kFlagTerran;
     const UnitId marauder = f.add({0x62, UnitKind::Soldier, Side::Human, {0, 0, 0}, 50.0f, kBodyRadius});
     const TypeId list[] = {kRifle};
     f.weapons.equip(f.at(marauder), list);

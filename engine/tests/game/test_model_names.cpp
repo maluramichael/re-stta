@@ -16,6 +16,9 @@ using namespace restta::game::units;
 namespace {
 
 constexpr uint32_t kFlagFemale = 0x2;  // Attributsatz +0x94 Bit 1: weiblich (0x523f00, Klassenfunktionen)
+// Geschlecht für anims und setup_model_path.
+constexpr bool kFemale = true;
+constexpr bool kMale = false;
 
 const TypeEntry& type(int i) {
     return type_table()[static_cast<size_t>(i)];
@@ -63,9 +66,9 @@ TEST("game: Modellnamen, Formate 0x56b980 und 0x56b960, Endung pdo") {
 
 TEST("game: Modellnamen, Ausrüstungsbildschirm und Einsatz wie 0x523f00 und 0x42d7d0") {
     // 122 (tcap, Bits 7) mit 156 (wcc, Bits 0xc): gemeinsam 4, ein Modell h3.
-    CHECK_EQ(setup_model_path(type(122), false), std::string("Export/POWs/tcapmahsetup.pow"));
-    CHECK_EQ(setup_model_path(type(123), true), std::string("Export/POWs/tcapfehsetup.pow"));
-    CHECK(setup_model_path(type(118), false).empty());  // Funker ohne Modellkürzel
+    CHECK_EQ(setup_model_path(type(122), kMale), std::string("Export/POWs/tcapmahsetup.pow"));
+    CHECK_EQ(setup_model_path(type(123), kFemale), std::string("Export/POWs/tcapfehsetup.pow"));
+    CHECK(setup_model_path(type(118), kMale).empty());  // Funker ohne Modellkürzel
     CHECK_EQ(common_mount_bits(type(122), type(156)), 4u);
     const auto one = setup_weapon_paths(type(122), type(156), 0);
     REQUIRE(one.size() == 1);
@@ -83,31 +86,84 @@ TEST("game: Modellnamen, Ausrüstungsbildschirm und Einsatz wie 0x523f00 und 0x4
 }
 
 TEST("game: Modellnamen, Animationsmodelle der Klassenfunktionen") {
-    CHECK_EQ(anims(122, false), std::string("Export/POWs/tcapmamanims.pow"));
-    CHECK_EQ(anims(123, true), std::string("Export/POWs/tcapfemanims.pow"));
-    CHECK_EQ(anims(92, false), std::string("Export/POWs/tcom1manims.pow"));  // Anzugstufe 0/1 ohne Geschlecht
-    CHECK_EQ(anims(93, true), std::string("Export/POWs/tcom1manims.pow"));
-    CHECK_EQ(anims(97, true), std::string("Export/POWs/tcom3femanims.pow"));
-    CHECK_EQ(anims(116, false), std::string("Export/POWs/tengineermanims.pow"));
-    CHECK_EQ(anims(134, false), std::string("Export/POWs/tensigndesilanims.pow"));
-    CHECK_EQ(anims(136, true), std::string("Export/POWs/tzombieafeanims.pow"));
-    CHECK_EQ(anims(142, false), std::string("Export/POWs/tchild1manims.pow"));
+    CHECK_EQ(anims(122, kMale), std::string("Export/POWs/tcapmamanims.pow"));
+    CHECK_EQ(anims(123, kFemale), std::string("Export/POWs/tcapfemanims.pow"));
+    CHECK_EQ(anims(92, kMale), std::string("Export/POWs/tcom1manims.pow"));  // Anzugstufe 0/1 ohne Geschlecht
+    CHECK_EQ(anims(93, kFemale), std::string("Export/POWs/tcom1manims.pow"));
+    CHECK_EQ(anims(97, kFemale), std::string("Export/POWs/tcom3femanims.pow"));
+    CHECK_EQ(anims(116, kMale), std::string("Export/POWs/tengineermanims.pow"));
+    CHECK_EQ(anims(134, kMale), std::string("Export/POWs/tensigndesilanims.pow"));
+    CHECK_EQ(anims(136, kFemale), std::string("Export/POWs/tzombieafeanims.pow"));
+    CHECK_EQ(anims(142, kMale), std::string("Export/POWs/tchild1manims.pow"));
     // ORIGINAL: Zivilist 3 weiblich (115) nimmt trotzdem "ma" (entry_e5_message_40a2b0, Fall 1).
-    CHECK_EQ(anims(115, true), std::string("Export/POWs/tcivil3mamanims.pow"));
+    CHECK_EQ(anims(115, kFemale), std::string("Export/POWs/tcivil3mamanims.pow"));
     // Typen ohne eigenen Fall nehmen den Ersatztyp der Klasse mit "ma": Funker 118 (Klasse 200, ohne Kürzel) wie 122,
     // Oberst Cheng 132 (Klasse 205) wie 126.
     const auto r118 = anims_rule(118, type(118).class_id);
     REQUIRE(r118.has_value());
     CHECK_EQ(r118->model_type, TypeId{122});
     CHECK(r118->sex == SexPart::Male);
-    CHECK_EQ(anims(118, true), std::string("Export/POWs/tcapmamanims.pow"));
-    CHECK_EQ(anims(132, false), std::string("Export/POWs/tpsykermamanims.pow"));
+    CHECK_EQ(anims(118, kFemale), std::string("Export/POWs/tcapmamanims.pow"));
+    CHECK_EQ(anims(132, kMale), std::string("Export/POWs/tpsykermamanims.pow"));
     // Klassen ohne Modell aus dem Katalog.
     CHECK(!anims_rule(13, type(13).class_id));    // Bug
     CHECK(!anims_rule(156, type(156).class_id));  // Waffe
     CHECK(!anims_rule(0, 0));
-    CHECK(anims_model_path(AnimsRule{kNoType, SexPart::None, kSuffixAnims}, type_table(), false).empty());
+    CHECK(anims_model_path(AnimsRule{kNoType, SexPart::None, kSuffixAnims}, type_table(), kMale).empty());
 }
+
+namespace {
+
+// Zählt die geprüften Namen; jeder muss als .pdo in fs liegen.
+struct FileCheck {
+    const files::FileSystem* fs = nullptr;
+    int checked = 0;
+    void expect(const std::string& pow) {
+        REQUIRE(!pow.empty());
+        const std::string pdo = model_file_path(pow);
+        if (!fs->exists(pdo)) test::fail(__FILE__, __LINE__, "fehlt: " + pdo);
+        ++checked;
+    }
+};
+
+// Soldaten im Ausrüstungsbildschirm: wirksamer Typ ist Grundtyp (116, 117, 122, 123), Anzug (Flag 4) oder
+// Spezialist (Flag 0x10 ohne Waffenflag 8; bei Waffen heißt 0x10 "nur für Spezialisten").
+std::vector<int> setup_soldiers(const AttrTable& attr) {
+    const auto t = type_table();
+    std::vector<int> soldiers;
+    for (int i = 0; i < kTypeCount; ++i) {
+        const uint32_t f = attr[static_cast<TypeId>(i)].flags;
+        const bool base = i == 116 || i == 117 || i == 122 || i == 123;
+        if ((f & kFlagWeapon) == 0 && (base || (f & (kFlagSuit | kFlagSpecialist)) != 0) &&
+            !t[static_cast<size_t>(i)].model.empty())
+            soldiers.push_back(i);
+    }
+    return soldiers;
+}
+
+// Ausrüstbare Waffen: (Flags & 9) == 9 (row_check_4b1050) mit Modellkürzel.
+std::vector<int> setup_weapons(const AttrTable& attr) {
+    const auto t = type_table();
+    std::vector<int> weapons;
+    for (int i = 0; i < kTypeCount; ++i)
+        if ((attr[static_cast<TypeId>(i)].flags & 9u) == 9u && !t[static_cast<size_t>(i)].model.empty())
+            weapons.push_back(i);
+    return weapons;
+}
+
+// Modelle der Waffe we in der Hand von ue: Ausrüstungsbildschirm und Einsatz.
+void expect_weapon_files(FileCheck& fc, const TypeEntry& ue, const TypeEntry& we, int32_t rank) {
+    for (const std::string& p : setup_weapon_paths(ue, we, rank)) fc.expect(p);
+    // Gemeinsame Bits 8 lädt der Einsatz als Paar (Art 1/2, unten); einen Namen ohne Hand gibt es dafür nicht.
+    const uint32_t common = common_mount_bits(ue, we);
+    if (common != 0 && common != 8) fc.expect(mission_weapon_path(ue, we, rank, WeaponHand::Single));
+    if ((we.mount_bits & 8u) != 0) {
+        fc.expect(mission_weapon_path(ue, we, rank, WeaponHand::Left));
+        fc.expect(mission_weapon_path(ue, we, rank, WeaponHand::Right));
+    }
+}
+
+}  // namespace
 
 TEST("game: Modellnamen, jeder erzeugte Name liegt in export/pows") {
     const std::string dir = test::data_dir();
@@ -116,46 +172,17 @@ TEST("game: Modellnamen, jeder erzeugte Name liegt in export/pows") {
     const auto attr = load_db_attr(fs);
     REQUIRE(attr.ok());
     const auto t = type_table();
-    auto flags = [&](int i) { return (*attr)[static_cast<TypeId>(i)].flags; };
-    auto female = [&](int i) { return (flags(i) & kFlagFemale) != 0; };
-    int checked = 0;
-    auto expect_file = [&](const std::string& pow) {
-        REQUIRE(!pow.empty());
-        const std::string pdo = model_file_path(pow);
-        if (!fs.exists(pdo)) test::fail(__FILE__, __LINE__, "fehlt: " + pdo);
-        ++checked;
-    };
-    // Soldaten im Ausrüstungsbildschirm: wirksamer Typ ist Grundtyp (116, 117, 122, 123), Anzug (Flag 4) oder
-    // Spezialist (Flag 0x10 ohne Waffenflag 8; bei Waffen heißt 0x10 "nur für Spezialisten").
-    std::vector<int> soldiers;
-    for (int i = 0; i < kTypeCount; ++i) {
-        const uint32_t f = flags(i);
-        const bool base = i == 116 || i == 117 || i == 122 || i == 123;
-        if ((f & kFlagWeapon) == 0 && (base || (f & (kFlagSuit | kFlagSpecialist)) != 0) &&
-            !t[static_cast<size_t>(i)].model.empty())
-            soldiers.push_back(i);
-    }
+    auto female = [&](int i) { return ((*attr)[static_cast<TypeId>(i)].flags & kFlagFemale) != 0; };
+    FileCheck fc{&fs};
+    const std::vector<int> soldiers = setup_soldiers(*attr);
     CHECK_EQ(soldiers.size(), static_cast<size_t>(28));
-    // Ausrüstbare Waffen: (Flags & 9) == 9 (row_check_4b1050) mit Modellkürzel.
-    std::vector<int> weapons;
-    for (int i = 0; i < kTypeCount; ++i)
-        if ((flags(i) & 9u) == 9u && !t[static_cast<size_t>(i)].model.empty()) weapons.push_back(i);
+    const std::vector<int> weapons = setup_weapons(*attr);
     CHECK(weapons.size() >= 20);
     for (const int u : soldiers) {
         const TypeEntry& ue = t[static_cast<size_t>(u)];
-        expect_file(setup_model_path(ue, female(u)));
-        for (const int w : weapons) {
-            const TypeEntry& we = t[static_cast<size_t>(w)];
-            const int32_t rank = (*attr)[static_cast<TypeId>(w)].rank;
-            for (const std::string& p : setup_weapon_paths(ue, we, rank)) expect_file(p);
-            // Gemeinsame Bits 8 lädt der Einsatz als Paar (Art 1/2, unten); einen Namen ohne Hand gibt es dafür nicht.
-            const uint32_t common = common_mount_bits(ue, we);
-            if (common != 0 && common != 8) expect_file(mission_weapon_path(ue, we, rank, WeaponHand::Single));
-            if ((we.mount_bits & 8u) != 0) {
-                expect_file(mission_weapon_path(ue, we, rank, WeaponHand::Left));
-                expect_file(mission_weapon_path(ue, we, rank, WeaponHand::Right));
-            }
-        }
+        fc.expect(setup_model_path(ue, female(u)));
+        for (const int w : weapons)
+            expect_weapon_files(fc, ue, t[static_cast<size_t>(w)], (*attr)[static_cast<TypeId>(w)].rank);
     }
     // Animationsmodelle aller Typen mit Regel.
     int with_rule = 0;
@@ -163,8 +190,8 @@ TEST("game: Modellnamen, jeder erzeugte Name liegt in export/pows") {
         const auto r = anims_rule(static_cast<TypeId>(i), t[static_cast<size_t>(i)].class_id);
         if (!r) continue;
         ++with_rule;
-        expect_file(anims_model_path(*r, t, female(r->model_type)));
+        fc.expect(anims_model_path(*r, t, female(r->model_type)));
     }
     CHECK_EQ(with_rule, 51);  // Klassen 200 bis 205, 213, 229: Typen 92 bis 128, 132 bis 142, 211 bis 213
-    CHECK(checked > 100);
+    CHECK(fc.checked > 100);
 }

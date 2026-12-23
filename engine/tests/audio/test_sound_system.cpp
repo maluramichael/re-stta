@@ -1,6 +1,7 @@
 // Tonsystem (audio/sound_system.h): Regeln mit erfundenen Daten (sounddef.txt und kleine PCM-Dateien an den Pfaden
 // der echten Exe-Tabellen in einem Temp-Ordner) und mit den Dateien der Installation (RESTTA_DATA).
 #include "test.h"
+#include "wav_builder.h"
 
 #include "audio/sound_def.h"
 #include "audio/sound_system.h"
@@ -30,37 +31,9 @@ struct Def {
     int max_instances = 10000;
 };
 
-void put16(std::vector<uint8_t>& b, uint32_t v) {
-    b.push_back(static_cast<uint8_t>(v));
-    b.push_back(static_cast<uint8_t>(v >> 8));
-}
-void put32(std::vector<uint8_t>& b, uint32_t v) {
-    put16(b, v & 0xffff);
-    put16(b, v >> 16);
-}
-void put_tag(std::vector<uint8_t>& b, const char* t) {
-    b.insert(b.end(), t, t + 4);
-}
-
 // PCM 16 Bit mit konstantem Wert.
 std::vector<uint8_t> pcm_wav(int frames, int16_t value, int rate = 44100, int channels = 1) {
-    const uint32_t data = static_cast<uint32_t>(frames * channels * 2);
-    std::vector<uint8_t> b;
-    put_tag(b, "RIFF");
-    put32(b, 36 + data);
-    put_tag(b, "WAVE");
-    put_tag(b, "fmt ");
-    put32(b, 16);
-    put16(b, 1);
-    put16(b, static_cast<uint32_t>(channels));
-    put32(b, static_cast<uint32_t>(rate));
-    put32(b, static_cast<uint32_t>(rate * channels * 2));
-    put16(b, static_cast<uint32_t>(channels * 2));
-    put16(b, 16);
-    put_tag(b, "data");
-    put32(b, data);
-    for (int i = 0; i < frames * channels; ++i) put16(b, static_cast<uint16_t>(value));
-    return b;
+    return test::wav::pcm_wav({frames, rate, channels, value});
 }
 
 void write_sounddef(files::FileSystem& fs, const std::map<int, Def>& defs) {
@@ -165,7 +138,7 @@ TEST("audio: SoundSystem Priorität nur bei positionierten Effekten") {
     const int q = find_effect(audio::kModePositional, 1);                  // 50, ohne Schleife
     const int l = find_effect(audio::kModePositional | audio::kModeLoop);  // 50, Schleife -> 230
     const int f = find_effect(audio::kModeFlat);                           // 250, aber 2D -> FMOD-Vorgabe
-    REQUIRE(p >= 0 && q >= 0 && l >= 0 && f >= 0);
+    REQUIRE(std::min({p, q, l, f}) >= 0);
     const std::set<std::string_view> paths = {audio::effect_def(p)->path, audio::effect_def(q)->path,
                                               audio::effect_def(l)->path, audio::effect_def(f)->path};
     REQUIRE(paths.size() == 4u);

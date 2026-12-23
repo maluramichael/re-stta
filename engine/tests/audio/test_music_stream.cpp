@@ -2,6 +2,7 @@
 // ohne fact, kaputter Block, PCM 8 und 16) gegen decode_wav, Schleife, Ende, Weg durch den Mischer; mit RESTTA_DATA
 // alle Musikstücke der Installation als Strom gleich decode_wav und die Nahtstelle der Schleife.
 #include "test.h"
+#include "wav_builder.h"
 
 #include "audio/adpcm.h"
 #include "audio/mixer.h"
@@ -24,30 +25,13 @@ using namespace restta::audio;
 
 namespace {
 
-void put16(std::vector<uint8_t>& v, int x) {
-    v.push_back(static_cast<uint8_t>(x & 0xff));
-    v.push_back(static_cast<uint8_t>((x >> 8) & 0xff));
-}
-void put32(std::vector<uint8_t>& v, uint32_t x) {
-    uint8_t b[4];
-    store_le32(b, x);
-    v.insert(v.end(), b, b + 4);
-}
-void chunk(std::vector<uint8_t>& f, const char* id, const std::vector<uint8_t>& body) {
-    f.insert(f.end(), id, id + 4);
-    put32(f, static_cast<uint32_t>(body.size()));
-    f.insert(f.end(), body.begin(), body.end());
-    if (body.size() & 1) f.push_back(0);
-}
-std::vector<uint8_t> riff(const std::vector<uint8_t>& fmt, const std::vector<uint8_t>* fact,
-                          const std::vector<uint8_t>& data) {
-    std::vector<uint8_t> f{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'};
-    chunk(f, "fmt ", fmt);
-    if (fact) chunk(f, "fact", *fact);
-    chunk(f, "data", data);
-    store_le32(f.data() + 4, static_cast<uint32_t>(f.size() - 8));
-    return f;
-}
+using test::wav::put16;
+using test::wav::put32;
+using test::wav::riff;
+
+// MusicStream: mit Schleife oder einmal.
+constexpr bool kLoop = true;
+constexpr bool kOnce = false;
 
 enum class Fact { None, Exact, Less, PlusOne };
 
@@ -118,13 +102,7 @@ std::vector<uint8_t> make_adpcm(const AdpcmSpec& s) {
 }
 
 std::vector<uint8_t> make_pcm(int channels, int bits, int frames, uint32_t seed) {
-    std::vector<uint8_t> fmt;
-    put16(fmt, 1);
-    put16(fmt, channels);
-    put32(fmt, 11025);
-    put32(fmt, static_cast<uint32_t>(11025 * channels * bits / 8));
-    put16(fmt, channels * bits / 8);
-    put16(fmt, bits);
+    const std::vector<uint8_t> fmt = test::wav::fmt_pcm(channels, 11025, bits);
     MsvcRand rnd(seed);
     std::vector<uint8_t> data(static_cast<size_t>(frames * channels * bits / 8));
     for (auto& x : data) x = static_cast<uint8_t>(rnd.next() & 0xff);
@@ -157,7 +135,7 @@ std::vector<int16_t> read_all(MusicStream& s, const std::vector<int>& sizes, siz
     return out;
 }
 
-const std::vector<int> kSizes[] = {{1}, {7}, {1012}, {4096}, {1, 1026, 3, 500, 2036, 17, 999}};
+const std::vector<int> read_patterns[] = {{1}, {7}, {1012}, {4096}, {1, 1026, 3, 500, 2036, 17, 999}};
 
 // Strom ohne Schleife gleich decode_wav, danach 0 und finished; mit Schleife immer volle Stücke und zyklisch gleich.
 void check_against_decode(const std::vector<uint8_t>& file, uint32_t expect_bad = 0) {
@@ -168,8 +146,8 @@ void check_against_decode(const std::vector<uint8_t>& file, uint32_t expect_bad 
     REQUIRE(data.ok());
     CHECK_EQ((*data)->frames, ref->frames());
     const size_t ch = static_cast<size_t>(ref->channels);
-    for (const auto& sizes : kSizes) {
-        MusicStream s(*data, false);
+    for (const auto& sizes : read_patterns) {
+        MusicStream s(*data, kOnce);
         CHECK_EQ(s.rate(), ref->rate);
         CHECK_EQ(s.channels(), ref->channels);
         bool short_read = false;
@@ -182,8 +160,8 @@ void check_against_decode(const std::vector<uint8_t>& file, uint32_t expect_bad 
         CHECK_EQ(s.loops(), 0u);
         CHECK_EQ(s.bad_blocks(), expect_bad);
     }
-    for (const auto& sizes : kSizes) {
-        MusicStream s(*data, true);
+    for (const auto& sizes : read_patterns) {
+        MusicStream s(*data, kLoop);
         const size_t want = ref->frames() * 5 / 2 + 3;
         bool short_read = false;
         const auto got = read_all(s, sizes, want, &short_read);
@@ -237,7 +215,7 @@ TEST("audio: Musikstrom Fehler beim Lesen") {
     const files::FileSystem fs(test::temp_dir("music_none"));
     CHECK(!load_music(fs, "sound/music/fehlt.wav").ok());
     // Strom ohne Daten liefert nie etwas, auch mit Schleife.
-    MusicStream s(nullptr, true);
+    MusicStream s(nullptr, kLoop);
     int16_t tmp[4] = {};
     CHECK_EQ(s.read(tmp, 2), 0);
     CHECK(s.finished());
@@ -253,7 +231,7 @@ TEST("audio: Musikstrom laden über die Dateischicht") {
     CHECK((*data)->file == bytes);
     CHECK_EQ((*data)->info.channels, 2);
     // Zwei Ströme teilen dieselben Daten und laufen unabhängig.
-    MusicStream a(*data, false), b(*data, false);
+    MusicStream a(*data, kOnce), b(*data, kOnce);
     std::vector<int16_t> x(200), y(200);
     CHECK_EQ(a.read(x.data(), 100), 100);
     CHECK_EQ(b.read(y.data(), 100), 100);
@@ -276,58 +254,65 @@ TEST("audio: Musikstrom Stimme für den Mischer") {
     CHECK_EQ(w.priority, 255);
 }
 
+namespace {
+
+// Ein Durchlauf von "Musikstrom im Mischer": Strom und PcmBuffer gehen denselben Weg durch den Mischer.
+void check_stream_matches_pcm_voice(bool loop) {
+    const auto file = make_adpcm({2, 22050, 1024, 5, 200, Fact::Exact, -1, 16});
+    auto data = parse_music(std::span<const uint8_t>(file));
+    REQUIRE(data.ok());
+    auto pcm = decode_wav(file);
+    REQUIRE(pcm.ok());
+    auto shared_pcm = std::make_shared<const PcmBuffer>(pcm.take());
+
+    Mixer ma, mb;
+    ma.configure(44100, 2);
+    mb.configure(44100, 2);
+    const VoiceId ia = ma.start(music_voice(std::make_shared<MusicStream>(*data, loop)));
+    VoiceStart vb;
+    vb.pcm = shared_pcm;
+    vb.bus = Bus::Music;
+    vb.priority = 255;
+    vb.loop = loop;
+    const VoiceId ib = mb.start(vb);
+    REQUIRE(ia != kNoVoice);
+    REQUIRE(ib != kNoVoice);
+
+    const size_t frames = shared_pcm->frames() * 2 * 3 + 1000;  // drei Durchläufe auf Geräterate
+    std::vector<int16_t> a(frames * 2), b(frames * 2);
+    const int chunk_sizes[] = {256, 1000, 37, 4096};
+    size_t pos = 0;
+    for (int k = 0; pos < frames; ++k) {
+        const int n = static_cast<int>(std::min<size_t>(static_cast<size_t>(chunk_sizes[k % 4]), frames - pos));
+        ma.render(a.data() + pos * 2, n);
+        mb.render(b.data() + pos * 2, n);
+        pos += static_cast<size_t>(n);
+    }
+    CHECK(a == b);
+    bool nonzero = false;
+    for (const int16_t x : a) nonzero = nonzero || x != 0;
+    CHECK(nonzero);
+    const auto ended = ma.take_ended();
+    if (loop) {
+        CHECK(ended.empty());
+        CHECK(ma.playing(ia));
+        // Lautstärke nur über den Mischer: Bus Musik auf 0 macht den Strom stumm.
+        ma.set_bus_volume(Bus::Music, 0.0f);
+        std::vector<int16_t> quiet(2048);
+        ma.render(quiet.data(), 1024);
+        CHECK(std::all_of(quiet.begin(), quiet.end(), [](int16_t x) { return x == 0; }));
+    } else {
+        REQUIRE(ended.size() == 1);
+        CHECK_EQ(ended[0], ia);
+        CHECK(!ma.playing(ia));
+    }
+}
+
+}  // namespace
+
 TEST("audio: Musikstrom im Mischer gleich PCM-Stimme, Ende und Bus") {
     // 22050 Hz auf ein 44100-Hz-Gerät: der Mischer resampelt, Strom und PcmBuffer gehen denselben Weg.
-    for (const bool loop : {false, true}) {
-        const auto file = make_adpcm({2, 22050, 1024, 5, 200, Fact::Exact, -1, 16});
-        auto data = parse_music(std::span<const uint8_t>(file));
-        REQUIRE(data.ok());
-        auto pcm = decode_wav(file);
-        REQUIRE(pcm.ok());
-        auto shared_pcm = std::make_shared<const PcmBuffer>(pcm.take());
-
-        Mixer ma, mb;
-        ma.configure(44100, 2);
-        mb.configure(44100, 2);
-        const VoiceId ia = ma.start(music_voice(std::make_shared<MusicStream>(*data, loop)));
-        VoiceStart vb;
-        vb.pcm = shared_pcm;
-        vb.bus = Bus::Music;
-        vb.priority = 255;
-        vb.loop = loop;
-        const VoiceId ib = mb.start(vb);
-        REQUIRE(ia != kNoVoice);
-        REQUIRE(ib != kNoVoice);
-
-        const size_t frames = shared_pcm->frames() * 2 * 3 + 1000;  // drei Durchläufe auf Geräterate
-        std::vector<int16_t> a(frames * 2), b(frames * 2);
-        const int chunk_sizes[] = {256, 1000, 37, 4096};
-        size_t pos = 0;
-        for (int k = 0; pos < frames; ++k) {
-            const int n = static_cast<int>(std::min<size_t>(static_cast<size_t>(chunk_sizes[k % 4]), frames - pos));
-            ma.render(a.data() + pos * 2, n);
-            mb.render(b.data() + pos * 2, n);
-            pos += static_cast<size_t>(n);
-        }
-        CHECK(a == b);
-        bool nonzero = false;
-        for (const int16_t x : a) nonzero = nonzero || x != 0;
-        CHECK(nonzero);
-        const auto ended = ma.take_ended();
-        if (loop) {
-            CHECK(ended.empty());
-            CHECK(ma.playing(ia));
-            // Lautstärke nur über den Mischer: Bus Musik auf 0 macht den Strom stumm.
-            ma.set_bus_volume(Bus::Music, 0.0f);
-            std::vector<int16_t> quiet(2048);
-            ma.render(quiet.data(), 1024);
-            CHECK(std::all_of(quiet.begin(), quiet.end(), [](int16_t x) { return x == 0; }));
-        } else {
-            REQUIRE(ended.size() == 1);
-            CHECK_EQ(ended[0], ia);
-            CHECK(!ma.playing(ia));
-        }
-    }
+    for (const bool loop : {false, true}) check_stream_matches_pcm_voice(loop);
 }
 
 TEST("audio: Musikstücke der Installation als Strom") {
@@ -355,7 +340,7 @@ TEST("audio: Musikstücke der Installation als Strom") {
 
         // Ohne Schleife: ganzer Strom gleich decode_wav, in Stücken wie der Mischer (kStreamChunk + 2).
         {
-            MusicStream s(*data, false);
+            MusicStream s(*data, kOnce);
             bool short_read = false;
             const auto got = read_all(s, {1026, 1024, 2}, n + 10000, &short_read);
             CHECK(short_read);
@@ -365,7 +350,7 @@ TEST("audio: Musikstücke der Installation als Strom") {
         }
         // Mit Schleife: über die Naht hinweg folgt auf den letzten Frame genau der erste.
         constexpr size_t kAfter = 4096;
-        MusicStream s(*data, true);
+        MusicStream s(*data, kLoop);
         const auto got = read_all(s, {1026}, n + kAfter);
         REQUIRE(got.size() == (n + kAfter) * ch);
         CHECK(std::equal(pcm.samples.begin(), pcm.samples.end(), got.begin()));

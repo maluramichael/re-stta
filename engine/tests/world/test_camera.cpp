@@ -78,15 +78,44 @@ bool finite(const mat4& m) {
     return true;
 }
 
-input::CameraPose pose_at(const Heightfield& field, vec3 target, float yaw, float pitch, float distance) {
-    GameCamera cam(field);
+// Orbit um das Ziel; pose_at legt den Augpunkt fest.
+input::CameraPose orbit(vec3 target, float yaw, float pitch, float distance) {
     input::CameraPose p;
     p.target = target;
     p.yaw = yaw;
     p.pitch = pitch;
     p.distance = distance;
+    return p;
+}
+
+input::CameraPose pose_at(const Heightfield& field, input::CameraPose p) {
+    GameCamera cam(field);
     cam.follow(p, 0, -1, 1.0 / 30.0);
     return p;
+}
+
+// follow für ein Gieren mit drei Abständen: Ziel in der Bildmitte, Abstand, Boden, Grenzen, Blickwinkel.
+void check_follow(GameCamera& cam, const Heightfield& field, const Box& b, float yaw) {
+    for (const float distance : {15.0f, 32.5f, 50.0f}) {
+        input::CameraPose pose;
+        pose.target = {120.0f, 100.0f, hills(120.0f, 100.0f)};
+        pose.yaw = yaw;
+        pose.distance = distance;
+        cam.follow(pose, 0, -1, 1.0 / 30.0);
+        const CameraView cv = make_camera_view(pose, kW, kH);
+        const render::ScreenVertex c = project(cv, pose.target);
+        CHECK_NEAR(c.x, 320.0, 1e-2);
+        CHECK_NEAR(c.y, 240.0, 1e-2);
+        CHECK_NEAR(restta::distance(pose.eye, pose.target), distance, 1e-3);
+        const std::optional<float> g = field.height_at(pose.eye.x, pose.eye.y);
+        REQUIRE(g.has_value());
+        CHECK(pose.eye.z >= *g + kCameraGroundClearance - 1e-4f);
+        CHECK(in_bounds(pose.target, b, kCameraBoundsMargin));
+        CHECK(in_bounds(pose.eye, b, kCameraBoundsMargin));
+        // Blickwinkel aus dem Orbit (0x47bd50): Blickgieren = Gieren + pi, Blicknicken = pi/2 - Nicken.
+        CHECK_NEAR(pose.look_yaw, yaw + kPi, 1e-5);
+        CHECK_NEAR(pose.look_pitch, kPi / 2 - pose.pitch, 1e-4);
+    }
 }
 
 }  // namespace
@@ -95,7 +124,7 @@ TEST("world: Kamera Konvention Bildmitte, rechts, oben, Tiefe, hinter der Kamera
     const Heightfield field = make_field(10, 10, [](float, float) { return 3.0f; });
     for (const float yaw : {kPi, 0.3f, -2.0f, 4.5f}) {
         for (const float pitch : {0.5f, 0.2f, 1.2f}) {
-            const input::CameraPose pose = pose_at(field, {100.0f, 100.0f, 3.0f}, yaw, pitch, 32.5f);
+            const input::CameraPose pose = pose_at(field, orbit({100.0f, 100.0f, 3.0f}, yaw, pitch, 32.5f));
             const CameraView cv = make_camera_view(pose, kW, kH);
             const vec3 f = cv.forward;
             const vec3 right = normalize(cross(f, kUp));
@@ -125,7 +154,7 @@ TEST("world: Kamera Konvention Bildmitte, rechts, oben, Tiefe, hinter der Kamera
 TEST("world: Kamera Ränder der Fläche liegen auf den Seitenebenen") {
     // Ein Punkt auf der linken bzw. oberen Ebene landet auf dem Rand der Fläche (x = 0 bzw. y = 0).
     const Heightfield field = make_field(10, 10, [](float, float) { return 0.0f; });
-    const input::CameraPose pose = pose_at(field, {100.0f, 100.0f, 0.0f}, kPi, 0.5f, 32.5f);
+    const input::CameraPose pose = pose_at(field, orbit({100.0f, 100.0f, 0.0f}, kPi, 0.5f, 32.5f));
     for (const auto& [w, h] : {std::pair{640, 480}, std::pair{1024, 576}, std::pair{800, 600}}) {
         const CameraView cv = make_camera_view(pose, w, h);
         const render::ViewDerived d = render::derive_view(cv.view);
@@ -244,8 +273,9 @@ TEST("world: Kamera Sichtpyramide in Welt und Sichtraum gleich (1000 Punkte)") {
     };
     int inside = 0, outside = 0, skipped = 0, compared = 0;
     for (int k = 0; k < 4; ++k) {
-        const input::CameraPose pose = pose_at(field, {100.0f, 100.0f, hills(100.0f, 100.0f)}, frand(-6.0f, 6.0f),
-                                               frand(0.0f, 1.5707964f), frand(15.0f, 50.0f));
+        // Die drei frand-Aufrufe bleiben Argumente eines Aufrufs (Auswertungsreihenfolge wie bisher).
+        const input::CameraPose pose = pose_at(field, orbit({100.0f, 100.0f, hills(100.0f, 100.0f)}, frand(-6.0f, 6.0f),
+                                                            frand(0.0f, 1.5707964f), frand(15.0f, 50.0f)));
         const CameraView cv = make_camera_view(pose, kW, kH);
         bool ok = false;
         const mat4 to_world = inverse(cv.world_to_view, &ok);
@@ -287,28 +317,7 @@ TEST("world: Kamera follow Ziel in der Bildmitte, Abstand, Boden, Grenzen") {
     const Heightfield field = make_field(12, 10, hills);
     GameCamera cam(field);
     const Box b = cam.bounds();
-    for (const float yaw : {kPi, 0.0f, 1.0f, -2.2f, 5.0f}) {
-        for (const float distance : {15.0f, 32.5f, 50.0f}) {
-            input::CameraPose pose;
-            pose.target = {120.0f, 100.0f, hills(120.0f, 100.0f)};
-            pose.yaw = yaw;
-            pose.distance = distance;
-            cam.follow(pose, 0, -1, 1.0 / 30.0);
-            const CameraView cv = make_camera_view(pose, kW, kH);
-            const render::ScreenVertex c = project(cv, pose.target);
-            CHECK_NEAR(c.x, 320.0, 1e-2);
-            CHECK_NEAR(c.y, 240.0, 1e-2);
-            CHECK_NEAR(restta::distance(pose.eye, pose.target), distance, 1e-3);
-            const std::optional<float> g = field.height_at(pose.eye.x, pose.eye.y);
-            REQUIRE(g.has_value());
-            CHECK(pose.eye.z >= *g + kCameraGroundClearance - 1e-4f);
-            CHECK(in_bounds(pose.target, b, kCameraBoundsMargin));
-            CHECK(in_bounds(pose.eye, b, kCameraBoundsMargin));
-            // Blickwinkel aus dem Orbit (0x47bd50): Blickgieren = Gieren + pi, Blicknicken = pi/2 - Nicken.
-            CHECK_NEAR(pose.look_yaw, yaw + kPi, 1e-5);
-            CHECK_NEAR(pose.look_pitch, kPi / 2 - pose.pitch, 1e-4);
-        }
-    }
+    for (const float yaw : {kPi, 0.0f, 1.0f, -2.2f, 5.0f}) check_follow(cam, field, b, yaw);
 }
 
 TEST("world: Kamera hebt den Augpunkt an, Blickwinkel bleiben (ORIGINAL)") {

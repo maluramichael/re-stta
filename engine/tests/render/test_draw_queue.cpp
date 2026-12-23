@@ -45,21 +45,26 @@ bool same(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
     return a == b;
 }
 
-// Eine Fläche in jeden Durchgang, Textur = Index + 1.
-void fill_all_passes(DrawQueue& q) {
-    for (int i = 0; i < kPassCount; ++i) {
-        const Pass p = static_cast<Pass>(i);
-        const auto v = poly(4, static_cast<float>(i));
-        if (pass_desc(p).sorted) {
-            REQUIRE(q.submit_sorted(static_cast<TextureId>(i + 1), v, zs(4, -5.0f), SortParams{1.0f, 0.01f}));
-        } else {
-            REQUIRE(q.submit(p, static_cast<TextureId>(i + 1), v));
-        }
-    }
+// Schalter für DrawQueue::enable_pass.
+constexpr bool kPassOn = true;
+constexpr bool kPassOff = false;
+
+// Eine Fläche in Durchgang i, Textur = Index + 1.
+bool submit_pass_face(DrawQueue& q, int i) {
+    const Pass p = static_cast<Pass>(i);
+    const auto v = poly(4, static_cast<float>(i));
+    if (pass_desc(p).sorted)
+        return q.submit_sorted(static_cast<TextureId>(i + 1), v, zs(4, -5.0f), SortParams{1.0f, 0.01f});
+    return q.submit(p, static_cast<TextureId>(i + 1), v);
 }
 
-const std::vector<int> kAllUnsorted{0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 8, 10};
-const std::vector<int> kNoHud{0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 8};
+// Eine Fläche in jeden Durchgang, Textur = Index + 1.
+void fill_all_passes(DrawQueue& q) {
+    for (int i = 0; i < kPassCount; ++i) REQUIRE(submit_pass_face(q, i));
+}
+
+const std::vector<int> all_unsorted{0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 8, 10};
+const std::vector<int> no_hud{0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 8};
 
 }  // namespace
 
@@ -198,7 +203,7 @@ TEST("render: Texturen in Reihenfolge der ersten Nutzung") {
 TEST("render: ausgeschaltete Pässe verwerfen beim Flush") {
     DrawQueue q;
     CHECK(q.pass_enabled(Pass::World));
-    q.enable_pass(Pass::World, false);
+    q.enable_pass(Pass::World, kPassOff);
     REQUIRE(q.submit(Pass::World, 1, poly(4)));
     REQUIRE(q.submit(Pass::Additive, 1, poly(4)));
     DrawList out;
@@ -206,25 +211,25 @@ TEST("render: ausgeschaltete Pässe verwerfen beim Flush") {
     CHECK(same(passes_of(out), std::vector<int>{8}));
     CHECK_EQ(q.pending_vertices(Pass::World), 0u);
     // Wieder an: nichts nachgeliefert, der Inhalt ist weg.
-    q.enable_pass(Pass::World, true);
+    q.enable_pass(Pass::World, kPassOn);
     out.clear();
     q.flush(FlushKind::All, out);
     CHECK(out.batches.empty());
 
     // Maßgeblich ist der Zustand beim Flush, nicht beim Sammeln.
     REQUIRE(q.submit(Pass::World, 1, poly(4)));
-    q.enable_pass(Pass::World, false);
+    q.enable_pass(Pass::World, kPassOff);
     q.flush(FlushKind::All, out);
     CHECK(out.batches.empty());
-    q.enable_pass(Pass::World, true);
+    q.enable_pass(Pass::World, kPassOn);
 
     // Sortierter Pass ebenso.
     REQUIRE(q.submit_sorted(1, poly(4), zs(4, -3.0f), SortParams{1.0f, 0.1f}));
-    q.enable_pass(Pass::AlphaSorted, false);
+    q.enable_pass(Pass::AlphaSorted, kPassOff);
     q.flush(FlushKind::Alpha, out);
     CHECK(out.batches.empty());
     CHECK_EQ(q.pending_vertices(Pass::AlphaSorted), 0u);
-    q.enable_pass(Pass::AlphaSorted, true);
+    q.enable_pass(Pass::AlphaSorted, kPassOn);
     q.flush(FlushKind::Alpha, out);
     CHECK(out.batches.empty());
 }
@@ -235,10 +240,10 @@ TEST("render: Flush-Arten liefern genau ihre Pässe") {
         fill_all_passes(q);
         DrawList out;
         q.flush(FlushKind::All, out);
-        CHECK(same(passes_of(out), kAllUnsorted));
+        CHECK(same(passes_of(out), all_unsorted));
         CHECK_EQ(q.pending_vertices(Pass::AlphaSorted), 4u);  // nicht betroffen
         q.flush(FlushKind::Alpha, out);                       // an dieselbe Liste angehängt
-        std::vector<int> expect = kAllUnsorted;
+        std::vector<int> expect = all_unsorted;
         expect.push_back(12);
         CHECK(same(passes_of(out), expect));
         // Bereiche bleiben nach dem Anhängen gültig.
@@ -254,7 +259,7 @@ TEST("render: Flush-Arten liefern genau ihre Pässe") {
         fill_all_passes(q);
         DrawList out;
         q.flush(FlushKind::NoHud, out);
-        CHECK(same(passes_of(out), kNoHud));
+        CHECK(same(passes_of(out), no_hud));
         CHECK_EQ(q.pending_vertices(Pass::Hud), 4u);
         out.clear();
         q.flush(FlushKind::Hud, out);
@@ -282,7 +287,7 @@ TEST("render: Flush-Arten liefern genau ihre Pässe") {
         fill_all_passes(q);
         DrawList out;
         q.flush(FlushKind::EndScene, out);
-        std::vector<int> expect = kAllUnsorted;
+        std::vector<int> expect = all_unsorted;
         expect.push_back(12);
         CHECK(same(passes_of(out), expect));
         for (int i = 0; i < kPassCount; ++i) CHECK_EQ(q.pending_vertices(static_cast<Pass>(i)), 0u);
@@ -344,7 +349,7 @@ TEST("render: Schalter Pass 5 macht Mischart 0 zur Multiplikation") {
     // Ausgeschaltet beim Flush: keine Multiplikation, auch wenn beim Sammeln noch an.
     out.clear();
     fill();
-    q.enable_pass(Pass::Layer5, false);
+    q.enable_pass(Pass::Layer5, kPassOff);
     q.flush(FlushKind::All, out);
     REQUIRE(out.batches.size() == 4u);
     for (const DrawBatch& b : out.batches) CHECK(!b.multiply);
@@ -380,9 +385,9 @@ TEST("render: Flag 0x1000000 zeichnet volle Batches sofort") {
     q.clear();
 
     // Beim Überlauf ausgeschaltet: sofort verworfen, nicht nachgeliefert.
-    q.enable_pass(Pass::Layer5, false);
+    q.enable_pass(Pass::Layer5, kPassOff);
     for (int i = 0; i < 251; ++i) REQUIRE(q.submit(Pass::Layer5, 1, poly(4)));
-    q.enable_pass(Pass::Layer5, true);
+    q.enable_pass(Pass::Layer5, kPassOn);
     out.clear();
     q.flush(FlushKind::All, out);
     REQUIRE(out.batches.size() == 1u);

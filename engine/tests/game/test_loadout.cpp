@@ -27,23 +27,29 @@ struct World {
     AttrTable attr;
     LoadoutCatalog catalog;
 
-    void add(TypeId id, uint32_t flags, uint32_t hardpoints, int grade = 1, int cls = 0) {
+    // Typ mit Rang 1 und Klasse 0.
+    void add(TypeId id, uint32_t flags, uint32_t hardpoints) {
         AttrRecord& r = attr.rows[static_cast<size_t>(id)];
         r.id = id;
         r.flags = flags;
-        r.grade_needed = grade;
-        r.class_index = cls;
+        r.grade_needed = 1;
+        r.class_index = 0;
         attr.present[static_cast<size_t>(id)] = true;
         catalog.types[static_cast<size_t>(id)].hardpoints = hardpoints;
+    }
+    // Anzug der Klasse cls.
+    void add_suit(TypeId id, int cls) {
+        add(id, kFlagSuit, 15);
+        attr.rows[static_cast<size_t>(id)].class_index = cls;
     }
 
     World() {
         add(kBase, kFlagTerran, 15);
         add(123, kFlagTerran, 15);
-        add(kSuit0, kFlagSuit, 15, 1, 0);
-        add(kSuit1, kFlagSuit, 15, 1, 1);
-        add(kSuit2, kFlagSuit, 15, 1, 2);
-        add(kSuitBad, kFlagSuit, 15, 1, 4);
+        add_suit(kSuit0, 0);
+        add_suit(kSuit1, 1);
+        add_suit(kSuit2, 2);
+        add_suit(kSuitBad, 4);
         add(kSpec, kFlagSpecialist, 15);
         for (int b = 0; b < 4; ++b) add(kItemBit[b], kFlagPlayerItem | kFlagWeapon, 1u << b);
         add(kSpecItem, kFlagPlayerItem | kFlagWeapon | kFlagSpecialist, 1);

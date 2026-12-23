@@ -16,6 +16,8 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <fstream>
+#include <memory>
 #endif
 
 using namespace restta::data;
@@ -23,7 +25,7 @@ using namespace restta::data;
 namespace {
 
 uint32_t float_bits(float f) {
-    uint32_t b;
+    uint32_t b = 0;
     std::memcpy(&b, &f, sizeof b);
     return b;
 }
@@ -110,69 +112,74 @@ TEST("data: scan_i32_wrap liest %d mit Überlauf als Bitmuster") {
     CHECK(in.empty());
 }
 
+namespace {
+
+struct FloatCase {
+    const char* text;
+    bool ok;
+    uint32_t bits;
+    size_t used;
+};
+// Werte aus msvcrt.dll, wo nicht anders vermerkt.
+constexpr FloatCase kFloatCases[] = {
+    {"1.5", true, 0x3fc00000u, 3},
+    {"0.1", true, 0x3dcccccdu, 3},
+    {"-.5", true, 0xbf000000u, 3},
+    {"1.e2", true, 0x42c80000u, 4},
+    {"  +2.5e+1x", true, 0x41c80000u, 9},
+    {"1E5", true, 0x47c35000u, 3},
+    {"1.5E-3", true, 0x3ac49ba6u, 6},
+    {"-0", true, 0x80000000u, 2},
+    {"00000.000001", true, 0x358637bdu, 12},
+    // ORIGINAL: 'e' nach Ziffern wird auch ohne Exponentziffern verbraucht (UCRT: Fehler).
+    {"1e", true, 0x3f800000u, 2},
+    {"1e+", true, 0x3f800000u, 3},
+    {"1e-", true, 0x3f800000u, 3},
+    {"1ex", true, 0x3f800000u, 2},
+    // Kein inf, nan, Hex (UCRT liest sie), kein 'd' als Exponent, Dezimalzeichen immer '.'.
+    {"inf", false, 0, 0},
+    {"nan", false, 0, 0},
+    {"0x1p3", true, 0x00000000u, 1},
+    {"1d5", true, 0x3f800000u, 1},
+    {"2,5", true, 0x40000000u, 1},
+    {".", false, 0, 0},
+    {".e1", false, 0, 0},
+    {"e5", false, 0, 0},
+    {"-e5", false, 0, 0},
+    {"", false, 0, 0},
+    {"  ", false, 0, 0},
+    // Grenzen: Überlauf zu inf, Gleichstand bei FLT_MAX bleibt unten.
+    {"1e39", true, 0x7f800000u, 4},
+    {"-1e39", true, 0xff800000u, 5},
+    {"3.4028235e38", true, 0x7f7fffffu, 12},
+    {"3.4028236e38", true, 0x7f800000u, 12},
+    {"340282356779733661637539395458142568448", true, 0x7f7fffffu, 39},
+    {"1e99999999999", true, 0x7f800000u, 13},
+    {"1e-99999999999", true, 0x00000000u, 14},
+    // ORIGINAL: Gleichstand rundet zur Null hin (UCRT: zur geraden Zahl, 0x4b800002 usw.).
+    {"16777217", true, 0x4b800000u, 8},
+    {"16777219", true, 0x4b800001u, 8},
+    {"-16777219", true, 0xcb800001u, 9},
+    {"9420049.5", true, 0x4b0fbd11u, 9},
+    {"1.5e10", true, 0x505f8475u, 6},
+    // ORIGINAL: mehr als 24 Ziffern werden gekürzt, das Ergebnis liegt dann auf dem Gleichstand (UCRT 0x3f800001).
+    {"1.0000000596046447753906250001", true, 0x3f800000u, 30},
+    {"16777219.00000000000000006", true, 0x4b800001u, 26},
+    // ORIGINAL: unnormalisierte Werte doppelt gerundet (UCRT: 1e-45 -> 1, 2.2e-45 -> 2, 1.1754943e-38 -> 0x800000).
+    {"1e-45", true, 0x00000000u, 5},
+    {"-1e-45", true, 0x80000000u, 6},
+    {"1.4e-45", true, 0x00000001u, 7},
+    {"2.2e-45", true, 0x00000001u, 7},
+    {"2.9e-45", true, 0x00000002u, 7},
+    {"1.1754943e-38", true, 0x007fffffu, 13},
+    {"1e-40", true, 0x000116c2u, 5},
+    {"1.2e-38", true, 0x0082ab1eu, 7},
+};
+
+}  // namespace
+
 TEST("data: scan_float liest %f wie die CRT des Originals") {
-    struct Case {
-        const char* text;
-        bool ok;
-        uint32_t bits;
-        size_t used;
-    };
-    // Werte aus msvcrt.dll, wo nicht anders vermerkt.
-    const Case cases[] = {
-        {"1.5", true, 0x3fc00000u, 3},
-        {"0.1", true, 0x3dcccccdu, 3},
-        {"-.5", true, 0xbf000000u, 3},
-        {"1.e2", true, 0x42c80000u, 4},
-        {"  +2.5e+1x", true, 0x41c80000u, 9},
-        {"1E5", true, 0x47c35000u, 3},
-        {"1.5E-3", true, 0x3ac49ba6u, 6},
-        {"-0", true, 0x80000000u, 2},
-        {"00000.000001", true, 0x358637bdu, 12},
-        // ORIGINAL: 'e' nach Ziffern wird auch ohne Exponentziffern verbraucht (UCRT: Fehler).
-        {"1e", true, 0x3f800000u, 2},
-        {"1e+", true, 0x3f800000u, 3},
-        {"1e-", true, 0x3f800000u, 3},
-        {"1ex", true, 0x3f800000u, 2},
-        // Kein inf, nan, Hex (UCRT liest sie), kein 'd' als Exponent, Dezimalzeichen immer '.'.
-        {"inf", false, 0, 0},
-        {"nan", false, 0, 0},
-        {"0x1p3", true, 0x00000000u, 1},
-        {"1d5", true, 0x3f800000u, 1},
-        {"2,5", true, 0x40000000u, 1},
-        {".", false, 0, 0},
-        {".e1", false, 0, 0},
-        {"e5", false, 0, 0},
-        {"-e5", false, 0, 0},
-        {"", false, 0, 0},
-        {"  ", false, 0, 0},
-        // Grenzen: Überlauf zu inf, Gleichstand bei FLT_MAX bleibt unten.
-        {"1e39", true, 0x7f800000u, 4},
-        {"-1e39", true, 0xff800000u, 5},
-        {"3.4028235e38", true, 0x7f7fffffu, 12},
-        {"3.4028236e38", true, 0x7f800000u, 12},
-        {"340282356779733661637539395458142568448", true, 0x7f7fffffu, 39},
-        {"1e99999999999", true, 0x7f800000u, 13},
-        {"1e-99999999999", true, 0x00000000u, 14},
-        // ORIGINAL: Gleichstand rundet zur Null hin (UCRT: zur geraden Zahl, 0x4b800002 usw.).
-        {"16777217", true, 0x4b800000u, 8},
-        {"16777219", true, 0x4b800001u, 8},
-        {"-16777219", true, 0xcb800001u, 9},
-        {"9420049.5", true, 0x4b0fbd11u, 9},
-        {"1.5e10", true, 0x505f8475u, 6},
-        // ORIGINAL: mehr als 24 Ziffern werden gekürzt, das Ergebnis liegt dann auf dem Gleichstand (UCRT 0x3f800001).
-        {"1.0000000596046447753906250001", true, 0x3f800000u, 30},
-        {"16777219.00000000000000006", true, 0x4b800001u, 26},
-        // ORIGINAL: unnormalisierte Werte doppelt gerundet (UCRT: 1e-45 -> 1, 2.2e-45 -> 2, 1.1754943e-38 -> 0x800000).
-        {"1e-45", true, 0x00000000u, 5},
-        {"-1e-45", true, 0x80000000u, 6},
-        {"1.4e-45", true, 0x00000001u, 7},
-        {"2.2e-45", true, 0x00000001u, 7},
-        {"2.9e-45", true, 0x00000002u, 7},
-        {"1.1754943e-38", true, 0x007fffffu, 13},
-        {"1e-40", true, 0x000116c2u, 5},
-        {"1.2e-38", true, 0x0082ab1eu, 7},
-    };
-    for (const Case& c : cases) {
+    for (const FloatCase& c : kFloatCases) {
         const FloatResult r = read_float(c.text);
         if (r.ok != c.ok || (c.ok && (r.bits != c.bits || r.used != c.used))) {
             test::fail(__FILE__, __LINE__,
@@ -362,6 +369,9 @@ const Msvcrt& msvcrt() {
     return m;
 }
 
+// FILE der UCRT, mit fclose geschlossen.
+using FilePtr = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+
 std::string random_text(restta::MsvcRand& rnd, std::string_view alphabet, int max_len) {
     std::string s;
     const int n = rnd.next() % (max_len + 1);
@@ -402,6 +412,71 @@ std::string random_number(restta::MsvcRand& rnd) {
     if (rnd.next() % 5 == 0) s += "x.e+-1 "[rnd.next() % 7];
     return s;
 }
+
+// Feste Eingaben für den Vergleich mit msvcrt.dll: Grenzfälle der Leseregeln und der Rundung.
+constexpr const char* kFloatSamples[] = {
+    "1.5",
+    "1e",
+    "1e+",
+    "1e-",
+    "1ex",
+    ".",
+    "-.5",
+    ".e1",
+    "1.e2",
+    "inf",
+    "nan",
+    "0x1p3",
+    "1e39",
+    "-1e39",
+    "1e-46",
+    "1e-45",
+    "7e-46",
+    "8e-46",
+    "-0",
+    "3.4028235e38",
+    "3.4028236e38",
+    "340282356779733661637539395458142568448",
+    "1.17549435e-38",
+    "0.1",
+    "16777217",
+    "  +2.5e+1x",
+    "1e99999999999",
+    "1e-99999999999",
+    "00000.000001",
+    "1.00000005960464477539062",
+    "1.0000000596046447753906250001",
+    "infinity",
+    "-e5",
+    "e5",
+    "1E5",
+    "1.5E-3",
+    "1d5",
+    "2,5",
+    "16777219.0",
+    "167772170e-1",
+    "1e-40",
+    "1.2e-38",
+    "1.1754942e-38",
+    "1.1754943e-38",
+    "5e-39",
+    "2.2e-45",
+    "4.3e-45",
+    "1.4e-45",
+    "33554435",
+    "16777219.00000000000000006",
+    "16777219.0000000000000006",
+    "0.000000000000000000001234567890123456789012",
+    "123456789012345678901234567",
+    "9999999999999999999999999",
+    "1e4096",
+    "1e-4096",
+    "1e5200",
+    "1e5201",
+    "1e-5201",
+    "0e99999",
+    "0.0e-99999",
+};
 
 }  // namespace
 
@@ -465,68 +540,7 @@ TEST("data: scan_float gegen sscanf %f (msvcrt.dll)") {
         }
         if (mine.ok && read_float(s).bits != mine.bits) ++original_differs;
     };
-    for (const char* s : {"1.5",
-                          "1e",
-                          "1e+",
-                          "1e-",
-                          "1ex",
-                          ".",
-                          "-.5",
-                          ".e1",
-                          "1.e2",
-                          "inf",
-                          "nan",
-                          "0x1p3",
-                          "1e39",
-                          "-1e39",
-                          "1e-46",
-                          "1e-45",
-                          "7e-46",
-                          "8e-46",
-                          "-0",
-                          "3.4028235e38",
-                          "3.4028236e38",
-                          "340282356779733661637539395458142568448",
-                          "1.17549435e-38",
-                          "0.1",
-                          "16777217",
-                          "  +2.5e+1x",
-                          "1e99999999999",
-                          "1e-99999999999",
-                          "00000.000001",
-                          "1.00000005960464477539062",
-                          "1.0000000596046447753906250001",
-                          "infinity",
-                          "-e5",
-                          "e5",
-                          "1E5",
-                          "1.5E-3",
-                          "1d5",
-                          "2,5",
-                          "16777219.0",
-                          "167772170e-1",
-                          "1e-40",
-                          "1.2e-38",
-                          "1.1754942e-38",
-                          "1.1754943e-38",
-                          "5e-39",
-                          "2.2e-45",
-                          "4.3e-45",
-                          "1.4e-45",
-                          "33554435",
-                          "16777219.00000000000000006",
-                          "16777219.0000000000000006",
-                          "0.000000000000000000001234567890123456789012",
-                          "123456789012345678901234567",
-                          "9999999999999999999999999",
-                          "1e4096",
-                          "1e-4096",
-                          "1e5200",
-                          "1e5201",
-                          "1e-5201",
-                          "0e99999",
-                          "0.0e-99999"})
-        compare(s);
+    for (const char* s : kFloatSamples) compare(s);
     {
         // ORIGINAL: Die CRT des Originals begrenzt den Zahlentext auf 0x15d Zeichen (conv_fp in 0x54fe69), msvcrt.dll
         // liest weiter (gemessen: 400 Ziffern ganz). Wert und Ende vergleichen, wo beide gleich weit lesen.
@@ -616,23 +630,22 @@ TEST("data: text_mode gegen fopen rt (msvcrt.dll, UCRT)") {
         std::string raw = random_text(rnd, "a\r\n\x1a\r\nb", 40);
         if (i == 0) raw = std::string(5000, '\r') + "\n" + std::string(5000, 'x') + "\r";  // über Puffergrenzen
         const std::string path = dir + "t" + std::to_string(i) + ".txt";
-        std::FILE* f = std::fopen(path.c_str(), "wb");
+        std::ofstream f(path, std::ios::binary);
         REQUIRE(f);
-        std::fwrite(raw.data(), 1, raw.size(), f);
-        std::fclose(f);
+        f.write(raw.data(), static_cast<std::streamsize>(raw.size()));
+        f.close();
         std::string got_ms, got_ucrt;
         char buf[4096];
         if (void* mf = ms.fopen(path.c_str(), "rt")) {
-            for (size_t n; (n = ms.fread(buf, 1, sizeof buf, mf)) > 0;) got_ms.append(buf, n);
+            for (size_t n = 0; (n = ms.fread(buf, 1, sizeof buf, mf)) > 0;) got_ms.append(buf, n);
             ms.fclose(mf);
         }
-        if (std::FILE* uf = std::fopen(path.c_str(), "rt")) {
+        if (const FilePtr uf{std::fopen(path.c_str(), "rt"), &std::fclose}) {
             size_t n = 0;
             do {
-                n = std::fread(buf, 1, sizeof buf, uf);
+                n = std::fread(buf, 1, sizeof buf, uf.get());
                 got_ucrt.append(buf, n);
-            } while (n > 0 && std::feof(uf) == 0 && std::ferror(uf) == 0);
-            std::fclose(uf);
+            } while (n > 0 && std::feof(uf.get()) == 0 && std::ferror(uf.get()) == 0);
         }
         const std::string mine = text_mode(raw);
         if ((mine != got_ms || mine != got_ucrt) && ++mismatches <= 5)
@@ -641,13 +654,72 @@ TEST("data: text_mode gegen fopen rt (msvcrt.dll, UCRT)") {
     CHECK_EQ(mismatches, 0);
 }
 
+namespace {
+
 // Gleich oder ein Bit Abstand: msvcrt.dll rundet in wenigen Fällen anders als das Original (detail::FloatRounding).
-static bool same_float(float a, float b) {
+bool same_float(float a, float b) {
     uint32_t x = 0, y = 0;
     std::memcpy(&x, &a, 4);
     std::memcpy(&y, &b, 4);
     return x == y || x + 1 == y || y + 1 == x;
 }
+
+// N-Format der Wegnetz-Datei (0x48c040): Rückgabewert und Werte des Scanners gegen sscanf.
+void compare_n_format(const Msvcrt& ms, const std::string& s, int& mismatches) {
+    char c = 0, mc = 0;
+    int32_t a = 0, b = 0, ma = 0, mb = 0;
+    float x = 0, y = 0, z = 0, r = 0, mx = 0, my = 0, mz = 0, mr = 0;
+    const int want = ms.sscanf(s.c_str(), " %c %d %d ( %f , %f , %f ) %f ", &mc, &ma, &mb, &mx, &my, &mz, &mr);
+    Scanner sc(s);
+    sc.space()
+        .chr(c)
+        .i32(a)
+        .i32(b)
+        .space()
+        .literal('(')
+        .f32(x)
+        .space()
+        .literal(',')
+        .f32(y)
+        .space()
+        .literal(',')
+        .f32(z)
+        .space()
+        .literal(')')
+        .f32(r)
+        .space();
+    bool same = sc.result() == want;
+    const int n = sc.fields();
+    if (same && n >= 1) same = c == mc;
+    if (same && n >= 2) same = a == ma;
+    if (same && n >= 3) same = b == mb;
+    if (same && n >= 4) same = same_float(x, mx);
+    if (same && n >= 5) same = same_float(y, my);
+    if (same && n >= 6) same = same_float(z, mz);
+    if (same && n >= 7) same = same_float(r, mr);
+    if (!same && ++mismatches <= 10)
+        test::fail(__FILE__, __LINE__,
+                   "N-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " + std::to_string(sc.result()));
+}
+
+// Format mit Wort und Literal am Ende.
+void compare_word_format(const Msvcrt& ms, const std::string& s, int& mismatches) {
+    char buf[64];
+    int32_t a = 0, ma = 0;
+    const int want = ms.sscanf(s.c_str(), " %d %s =", &ma, buf);
+    std::string w;
+    Scanner sc(s);
+    sc.space().i32(a).word(w).space().literal('=');
+    bool same = sc.result() == want;
+    if (same && sc.fields() >= 1) same = a == ma;
+    if (same && sc.fields() >= 2) same = w == buf;
+    if (!same && ++mismatches <= 10)
+        test::fail(
+            __FILE__, __LINE__,
+            "Wort-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " + std::to_string(sc.result()));
+}
+
+}  // namespace
 
 // Rückgabewert (auch -1) und Werte des Scanners gegen sscanf aus msvcrt.dll, mit dem N-Format der Wegnetz-Datei
 // (0x48c040) und einem Format mit Wort und Literal am Ende.
@@ -658,58 +730,8 @@ TEST("data: Scanner gegen sscanf (msvcrt.dll)") {
     int mismatches = 0;
     for (int i = 0; i < 100000; ++i) {
         const std::string s = random_text(rnd, " \t\r\nNL()+-.,=ab0123456789e", 24);
-        {
-            char c = 0, mc = 0;
-            int32_t a = 0, b = 0, ma = 0, mb = 0;
-            float x = 0, y = 0, z = 0, r = 0, mx = 0, my = 0, mz = 0, mr = 0;
-            const int want = ms.sscanf(s.c_str(), " %c %d %d ( %f , %f , %f ) %f ", &mc, &ma, &mb, &mx, &my, &mz, &mr);
-            Scanner sc(s);
-            sc.space()
-                .chr(c)
-                .i32(a)
-                .i32(b)
-                .space()
-                .literal('(')
-                .f32(x)
-                .space()
-                .literal(',')
-                .f32(y)
-                .space()
-                .literal(',')
-                .f32(z)
-                .space()
-                .literal(')')
-                .f32(r)
-                .space();
-            bool same = sc.result() == want;
-            const int n = sc.fields();
-            if (same && n >= 1) same = c == mc;
-            if (same && n >= 2) same = a == ma;
-            if (same && n >= 3) same = b == mb;
-            if (same && n >= 4) same = same_float(x, mx);
-            if (same && n >= 5) same = same_float(y, my);
-            if (same && n >= 6) same = same_float(z, mz);
-            if (same && n >= 7) same = same_float(r, mr);
-            if (!same && ++mismatches <= 10)
-                test::fail(__FILE__, __LINE__,
-                           "N-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " +
-                               std::to_string(sc.result()));
-        }
-        {
-            char buf[64];
-            int32_t a = 0, ma = 0;
-            const int want = ms.sscanf(s.c_str(), " %d %s =", &ma, buf);
-            std::string w;
-            Scanner sc(s);
-            sc.space().i32(a).word(w).space().literal('=');
-            bool same = sc.result() == want;
-            if (same && sc.fields() >= 1) same = a == ma;
-            if (same && sc.fields() >= 2) same = w == buf;
-            if (!same && ++mismatches <= 10)
-                test::fail(__FILE__, __LINE__,
-                           "Wort-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " +
-                               std::to_string(sc.result()));
-        }
+        compare_n_format(ms, s, mismatches);
+        compare_word_format(ms, s, mismatches);
     }
     CHECK_EQ(mismatches, 0);
 }

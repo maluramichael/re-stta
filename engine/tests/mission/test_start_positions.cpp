@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -274,15 +275,24 @@ TEST("mission: Debug-Befehl start") {
     CHECK_EQ(out.lines()[1], std::string("art: -"));
 }
 
-// ---- Mit Spieldaten ------------------------------------------------------------------------------------------
+namespace {
 
-TEST("mission: Belege der Startplätze in der Exe (Daten)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    // Jede Quelle ist ein Push (68 imm32) einer Zeichenkette: Formation, Knoten oder Pfad einer Skriptsequenz des
-    // Levels.
+// Push (68 imm32) an va.
+bool pushes(const test::ExeImage& exe, uint32_t va, uint32_t imm) {
+    const auto b = exe.bytes(va, 5);
+    return b.size() == 5 && b[0] == 0x68 && exe.u32(va + 1) == imm;
+}
+
+// Bytes an va wie erwartet.
+void check_bytes(const test::ExeImage& exe, uint32_t va, std::span<const uint8_t> want) {
+    const auto got = exe.bytes(va, want.size());
+    REQUIRE(got.size() == want.size());
+    for (size_t i = 0; i < want.size(); ++i) CHECK_EQ(int(got[i]), int(want[i]));
+}
+
+// Jede Quelle ist ein Push (68 imm32) einer Zeichenkette: Formation, Knoten oder Pfad einer Skriptsequenz des
+// Levels.
+void check_start_sources(const test::ExeImage& exe) {
     for (const StartPlacement& s : start_placements()) {
         if (!s.source) continue;
         const std::string name(s.level);
@@ -298,38 +308,40 @@ TEST("mission: Belege der Startplätze in der Exe (Daten)") {
         // Skriptlandungen pushen "launch_v" (0x57513c).
         if (s.kind == StartKind::ScriptLanding) CHECK_EQ(exe.u32(s.source + 1), 0x57513cu);
     }
+}
+
+}  // namespace
+
+// ---- Mit Spieldaten ------------------------------------------------------------------------------------------
+
+TEST("mission: Belege der Startplätze in der Exe (Daten)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    check_start_sources(exe);
     CHECK_EQ(exe.cstring(0x57513c), std::string("launch_v"));
     // Knoten der Nachricht 0x915 bzw. aus Create: SS1 (C1M1A), LZ (C1M1B, C1M7, C1M1C).
-    const auto pushes = [&](uint32_t va, uint32_t imm) {
-        const auto b = exe.bytes(va, 5);
-        return b.size() == 5 && b[0] == 0x68 && exe.u32(va + 1) == imm;
-    };
-    CHECK(pushes(0x4e7ac0, 0x5690b8));
+    CHECK(pushes(exe, 0x4e7ac0, 0x5690b8));
     CHECK_EQ(exe.cstring(0x5690b8), std::string("SS1"));
-    CHECK(pushes(0x4e8e56, 0x5753e0));
-    CHECK(pushes(0x4d1393, 0x5753e0));
-    CHECK(pushes(0x4e9c6a, 0x5753e0));
+    CHECK(pushes(exe, 0x4e8e56, 0x5753e0));
+    CHECK(pushes(exe, 0x4d1393, 0x5753e0));
+    CHECK(pushes(exe, 0x4e9c6a, 0x5753e0));
     CHECK_EQ(exe.cstring(0x5753e0), std::string("LZ"));
     // C1M1A L_4e724c: nach dem Push von "launch_v" schreibt mov [esp+0x24], 1.0 das y der Blickrichtung (0, 1, 0).
-    const auto mov = exe.bytes(0x4e725a + 5, 8);
-    REQUIRE(mov.size() == 8u);
     const uint8_t want_mov[8] = {0xc7, 0x44, 0x24, 0x24, 0x00, 0x00, 0x80, 0x3f};
-    for (size_t i = 0; i < 8; ++i) CHECK_EQ(int(mov[i]), int(want_mov[i]));
+    check_bytes(exe, 0x4e725a + 5, want_mov);
     // C1M1B c1m1b_launch_v_start_4e9760: sub esp,0xc; push esi; lea eax,[esp+4] (Vektor am Anfang der Lokalen); push
     // edi; drei Pushes; dann mov [esp+0x14], 1.0 (x), mov [esp+0x18], 0 (y), mov [esp+0x1c], 0 (z): Blick (1, 0, 0).
-    const auto b_head = exe.bytes(0x4e9760, 13);
     const uint8_t want_head[13] = {0x83, 0xec, 0x0c, 0x56, 0x8b, 0x74, 0x24, 0x18, 0x8d, 0x44, 0x24, 0x04, 0x57};
-    REQUIRE(b_head.size() == 13u);
-    for (size_t i = 0; i < 13; ++i) CHECK_EQ(int(b_head[i]), int(want_head[i]));
-    const auto b_mov = exe.bytes(0x4e9775 + 5, 24);
+    check_bytes(exe, 0x4e9760, want_head);
     const uint8_t want_b[24] = {0xc7, 0x44, 0x24, 0x14, 0x00, 0x00, 0x80, 0x3f, 0xc7, 0x44, 0x24, 0x18,
                                 0x00, 0x00, 0x00, 0x00, 0xc7, 0x44, 0x24, 0x1c, 0x00, 0x00, 0x00, 0x00};
-    REQUIRE(b_mov.size() == 24u);
-    for (size_t i = 0; i < 24; ++i) CHECK_EQ(int(b_mov[i]), int(want_b[i]));
+    check_bytes(exe, 0x4e9775 + 5, want_b);
     CHECK_EQ(find_start_placement("C1M1B")->facing.x, 1.0f);
     // C3M5: Lage und Richtung der Nachricht 0x915 aus c3m5_begin_mission_4e1220 (Pushes 0x4e122f, 0x4e1234).
-    CHECK(pushes(0x4e1234, 0x5792f0));
-    CHECK(pushes(0x4e122f, 0x579300));
+    CHECK(pushes(exe, 0x4e1234, 0x5792f0));
+    CHECK(pushes(exe, 0x4e122f, 0x579300));
     const StartPlacement* c3m5 = find_start_placement("C3M5");
     REQUIRE(c3m5);
     CHECK_EQ(exe.f32(0x5792f0), c3m5->point.x);
@@ -341,10 +353,10 @@ TEST("mission: Belege der Startplätze in der Exe (Daten)") {
     // SSDropShipLeave (Klasse 0xf4, "SSDropShipLeave" 0x589f08): Push 0xf4 in den Skripten (Kopf der Tabelle).
     const uint32_t leave[] = {0x4ea383, 0x4b2ad9, 0x4b61f8, 0x4b7b79, 0x4e2db5, 0x4cd552, 0x4c3e50, 0x4bc72b, 0x4c5e45,
                               0x4c5f1d, 0x4bf11b, 0x4b8d3c, 0x4c1d4a, 0x4d69dc, 0x4d85fd, 0x4dd80d, 0x4dd87b, 0x4e4afd};
-    for (const uint32_t va : leave) CHECK(pushes(va, 0xf4));
+    for (const uint32_t va : leave) CHECK(pushes(exe, va, 0xf4));
     CHECK_EQ(exe.cstring(0x589f08), std::string("SSDropShipLeave"));
     // Die übrigen Pushes von "launch_v" (Kopf der Tabelle).
-    for (const uint32_t va : {0x4e4828u, 0x50fc31u}) CHECK(pushes(va, 0x57513c));
+    for (const uint32_t va : {0x4e4828u, 0x50fc31u}) CHECK(pushes(exe, va, 0x57513c));
 }
 
 namespace {
@@ -360,17 +372,56 @@ struct SseComponent {
     std::vector<std::pair<double, std::string>> commands;  // Zeit, Text
 };
 
+// Eine Zeile ab pos ohne \r und Leerzeichen am Ende; pos rückt hinter das Zeilenende.
+std::string next_line(std::string_view text, size_t& pos) {
+    size_t end = text.find('\n', pos);
+    if (end == std::string_view::npos) end = text.size();
+    std::string line(text.substr(pos, end - pos));
+    pos = end + 1;
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    return line;
+}
+
+bool numbered(const std::string& line, char kind) {
+    return line.size() > 1 && line[0] == kind && line[1] >= '0' && line[1] <= '9';
+}
+
+// P<k>=Zeit plus sechs Tangentenwerte plus x y z (cm).
+void read_key(SseComponent& c, const std::string& line) {
+    const char* p = line.c_str() + line.find('=') + 1;
+    double v[10];
+    char* e = nullptr;
+    int n = 0;
+    for (; n < 10; ++n) {
+        v[n] = std::strtod(p, &e);
+        if (e == p) break;
+        p = e;
+    }
+    if (n == 10) c.keys.push_back({v[0], v[7] / 100.0, v[8] / 100.0, v[9] / 100.0});
+}
+
+// N<k>=Zeit bzw. N<k>C<j>=Befehl zur Zeit von N<k>.
+void read_command(SseComponent& c, std::vector<std::pair<int, double>>& times, const std::string& line) {
+    const size_t eq = line.find('=');
+    const size_t cpos = line.find('C');
+    const int k = std::atoi(line.c_str() + 1);
+    if (cpos != std::string::npos && cpos < eq) {
+        double t = 0;
+        for (const auto& [kk, tt] : times)
+            if (kk == k) t = tt;
+        c.commands.emplace_back(t, line.substr(eq + 1));
+    } else {
+        times.emplace_back(k, std::strtod(line.c_str() + eq + 1, nullptr));
+    }
+}
+
 std::vector<SseComponent> read_sse(std::string_view text) {
     std::vector<SseComponent> out;
     std::vector<std::pair<int, double>> times;  // N<k>=Zeit der aktuellen Komponente
     bool inside = false;                        // in einem Abschnitt [C<n>] ([Definition] beendet ihn)
     size_t pos = 0;
     while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        std::string line(text.substr(pos, end - pos));
-        pos = end + 1;
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        const std::string line = next_line(text, pos);
         if (!line.empty() && line[0] == '[') {
             inside = line.size() > 2 && line[1] == 'C';
             if (inside) out.emplace_back();
@@ -381,29 +432,10 @@ std::vector<SseComponent> read_sse(std::string_view text) {
         SseComponent& c = out.back();
         if (line.rfind("Name=", 0) == 0) {
             c.name = line.substr(5);
-        } else if (line.size() > 1 && line[0] == 'P' && line[1] >= '0' && line[1] <= '9') {
-            const char* p = line.c_str() + line.find('=') + 1;
-            double v[10];
-            char* e = nullptr;
-            int n = 0;
-            for (; n < 10; ++n) {
-                v[n] = std::strtod(p, &e);
-                if (e == p) break;
-                p = e;
-            }
-            if (n == 10) c.keys.push_back({v[0], v[7] / 100.0, v[8] / 100.0, v[9] / 100.0});
-        } else if (line.size() > 1 && line[0] == 'N' && line[1] >= '0' && line[1] <= '9') {
-            const size_t eq = line.find('=');
-            const size_t cpos = line.find('C');
-            const int k = std::atoi(line.c_str() + 1);
-            if (cpos != std::string::npos && cpos < eq) {
-                double t = 0;
-                for (const auto& [kk, tt] : times)
-                    if (kk == k) t = tt;
-                c.commands.emplace_back(t, line.substr(eq + 1));
-            } else {
-                times.emplace_back(k, std::strtod(line.c_str() + eq + 1, nullptr));
-            }
+        } else if (numbered(line, 'P')) {
+            read_key(c, line);
+        } else if (numbered(line, 'N')) {
+            read_command(c, times, line);
         }
     }
     return out;
@@ -423,6 +455,110 @@ SseKey at_time(const std::vector<SseKey>& keys, double t) {
     return a;
 }
 
+// Komponente und Stelle je Level; "DoorOpen" = Zeit des ersten Befehls mit DoorOpen, "P0" = erster Schlüssel,
+// "Ende" = letzter Schlüssel.
+struct Want {
+    const char* level;
+    const char* component;
+    const char* where;
+};
+constexpr Want kWants[] = {
+    {"C1M2", "Dropship01", "DoorOpen"},
+    {"C1M3", "Trooper01", "P0"},
+    {"C1M4", "Dropship01", "DoorOpen"},
+    {"C1M5", "Dropship01", "DoorOpen"},
+    {"C1M6", "Dropship01", "DoorOpen"},
+    {"C2M1", "Dropship01", "DoorOpen"},
+    {"C2M2", "Dropship01", "DoorOpen"},
+    {"C2M3", "Dropship01", "DoorOpen"},
+    {"C2M4", "Dropship01", "DoorOpen"},
+    {"C2M5", "Dropship01", "DoorOpen"},
+    {"C2M6", "Dropship01", "DoorOpen"},
+    {"C2M7", "DS10 Point", "DoorOpen"},
+    {"C3M1", "Point01", "Ende"},
+    {"C3M2", "Dropship01", "DoorOpen"},
+    {"C3M3", "Dropship01", "DoorOpen"},
+    {"C3M4", "Dropship01", "DoorOpen"},
+    {"C3M6", "Dropship-Cargo01", "DoorOpen"},
+};
+
+std::string_view as_text(const std::vector<uint8_t>& bytes) {
+    return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+}
+
+// Die letzte Komponente mit diesem Namen; nullptr ohne.
+const SseComponent* find_component(const std::vector<SseComponent>& comps, std::string_view name) {
+    const SseComponent* c = nullptr;
+    for (const SseComponent& x : comps)
+        if (x.name == name) c = &x;
+    return c;
+}
+
+// Stelle w.where der Komponente; DoorOpen ohne Befehl: CHECK schlägt fehl, erster Schlüssel.
+SseKey key_of(const SseComponent& c, std::string_view where) {
+    SseKey k = c.keys.front();
+    if (where == "Ende") k = c.keys.back();
+    if (where == "DoorOpen") {
+        bool found = false;
+        for (const auto& [t, cmd] : c.commands) {
+            if (cmd.find("DoorOpen") == std::string::npos) continue;
+            k = at_time(c.keys, t);
+            found = true;
+            break;
+        }
+        CHECK(found);
+    }
+    return k;
+}
+
+// Punkt des Startplatzes von w.level gegen die Sequenz; false, wenn Datei oder Komponente fehlt.
+bool check_want(const files::FileSystem& fs, const test::ExeImage& exe, const Want& w) {
+    const StartPlacement* s = find_start_placement(w.level);
+    REQUIRE(s);
+    const std::string path = exe.cstring(exe.u32(s->source + 1));
+    auto bytes = fs.read_all(path);
+    if (!bytes) {
+        CHECK_EQ(std::string(w.level) + ": " + path + " fehlt", std::string());
+        return false;
+    }
+    const std::vector<SseComponent> comps = read_sse(as_text(*bytes));
+    const SseComponent* c = find_component(comps, w.component);
+    if (!c || c->keys.empty()) {
+        CHECK_EQ(std::string(w.level) + ": " + w.component + " fehlt", std::string());
+        return false;
+    }
+    const SseKey k = key_of(*c, w.where);
+    CHECK_NEAR(k.x, s->point.x, 0.01);
+    CHECK_NEAR(k.y, s->point.y, 0.01);
+    CHECK_NEAR(k.z, s->point.z, 0.01);
+    return true;
+}
+
+// C3M7: "CAM TARG" P0 aus C3m7_Intro.SSE.
+void check_c3m7_intro(const files::FileSystem& fs, const test::ExeImage& exe) {
+    const StartPlacement* c3m7 = find_start_placement("C3M7");
+    auto intro = fs.read_all(exe.cstring(exe.u32(0x4e5741 + 1)));
+    REQUIRE(intro);
+    for (const SseComponent& x : read_sse(as_text(*intro))) {
+        if (x.name != "CAM TARG") continue;
+        REQUIRE(!x.keys.empty());
+        CHECK_NEAR(x.keys.front().x, c3m7->point.x, 0.01);
+        CHECK_NEAR(x.keys.front().y, c3m7->point.y, 0.01);
+        CHECK_NEAR(x.keys.front().z, c3m7->point.z, 0.01);
+    }
+}
+
+// Abnahmelauf Welle 6: Landung am Knoten SS1 (201.8, 280.0, 9.6); die Logzeile der Brücke nennt die Lage des Knotens,
+// die Einheit steht 2 m tiefer auf dem Hallenboden (Höhenfeld 7,578, test_units.cpp).
+void check_c1m1a_start(const ResolvedStart& r, const nav::NavMesh& net, int plain_in_nav) {
+    CHECK_NEAR(r.position.x, 201.8, 0.05);
+    CHECK_NEAR(r.position.y, 280.0, 0.05);
+    CHECK_NEAR(r.position.z, net.node(net.find_by_note("SS1")).pos.z - 2.0f, 1e-3);
+    CHECK_NEAR(net.node(net.find_by_note("SS1")).pos.z, 9.6, 0.05);
+    CHECK_EQ(r.how, std::string("knoten SS1"));
+    CHECK_EQ(plain_in_nav, 12);
+}
+
 }  // namespace
 
 TEST("mission: Punkte der Startplätze aus den Skriptsequenzen (Daten)") {
@@ -431,81 +567,11 @@ TEST("mission: Punkte der Startplätze aus den Skriptsequenzen (Daten)") {
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
     const files::FileSystem fs(dir);
-    // Komponente und Stelle je Level; "DoorOpen" = Zeit des ersten Befehls mit DoorOpen, "P0" = erster Schlüssel,
-    // "Ende" = letzter Schlüssel.
-    struct Want {
-        const char* level;
-        const char* component;
-        const char* where;
-    };
-    const Want wants[] = {
-        {"C1M2", "Dropship01", "DoorOpen"},
-        {"C1M3", "Trooper01", "P0"},
-        {"C1M4", "Dropship01", "DoorOpen"},
-        {"C1M5", "Dropship01", "DoorOpen"},
-        {"C1M6", "Dropship01", "DoorOpen"},
-        {"C2M1", "Dropship01", "DoorOpen"},
-        {"C2M2", "Dropship01", "DoorOpen"},
-        {"C2M3", "Dropship01", "DoorOpen"},
-        {"C2M4", "Dropship01", "DoorOpen"},
-        {"C2M5", "Dropship01", "DoorOpen"},
-        {"C2M6", "Dropship01", "DoorOpen"},
-        {"C2M7", "DS10 Point", "DoorOpen"},
-        {"C3M1", "Point01", "Ende"},
-        {"C3M2", "Dropship01", "DoorOpen"},
-        {"C3M3", "Dropship01", "DoorOpen"},
-        {"C3M4", "Dropship01", "DoorOpen"},
-        {"C3M6", "Dropship-Cargo01", "DoorOpen"},
-    };
     int checked = 0;
-    for (const Want& w : wants) {
-        const StartPlacement* s = find_start_placement(w.level);
-        REQUIRE(s);
-        const std::string path = exe.cstring(exe.u32(s->source + 1));
-        auto bytes = fs.read_all(path);
-        if (!bytes) {
-            CHECK_EQ(std::string(w.level) + ": " + path + " fehlt", std::string());
-            continue;
-        }
-        const std::vector<SseComponent> comps =
-            read_sse(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
-        const SseComponent* c = nullptr;
-        for (const SseComponent& x : comps)
-            if (x.name == w.component) c = &x;
-        if (!c || c->keys.empty()) {
-            CHECK_EQ(std::string(w.level) + ": " + w.component + " fehlt", std::string());
-            continue;
-        }
-        SseKey k = c->keys.front();
-        if (std::string_view(w.where) == "Ende") k = c->keys.back();
-        if (std::string_view(w.where) == "DoorOpen") {
-            bool found = false;
-            for (const auto& [t, cmd] : c->commands) {
-                if (cmd.find("DoorOpen") == std::string::npos) continue;
-                k = at_time(c->keys, t);
-                found = true;
-                break;
-            }
-            CHECK(found);
-        }
-        CHECK_NEAR(k.x, s->point.x, 0.01);
-        CHECK_NEAR(k.y, s->point.y, 0.01);
-        CHECK_NEAR(k.z, s->point.z, 0.01);
-        ++checked;
-    }
+    for (const Want& w : kWants)
+        if (check_want(fs, exe, w)) ++checked;
     CHECK_EQ(checked, 17);
-    // C3M7: "CAM TARG" P0 aus C3m7_Intro.SSE.
-    const StartPlacement* c3m7 = find_start_placement("C3M7");
-    auto intro = fs.read_all(exe.cstring(exe.u32(0x4e5741 + 1)));
-    REQUIRE(intro);
-    for (const SseComponent& x :
-         read_sse(std::string_view(reinterpret_cast<const char*>(intro->data()), intro->size()))) {
-        if (x.name != "CAM TARG") continue;
-        REQUIRE(!x.keys.empty());
-        CHECK_NEAR(x.keys.front().x, c3m7->point.x, 0.01);
-        CHECK_NEAR(x.keys.front().y, c3m7->point.y, 0.01);
-        CHECK_NEAR(x.keys.front().z, c3m7->point.z, 0.01);
-    }
+    check_c3m7_intro(fs, exe);
 }
 
 TEST("mission: Startplatz aller 25 Einsätze im Wegnetz und auf der Karte (Daten)") {
@@ -557,16 +623,7 @@ TEST("mission: Startplatz aller 25 Einsätze im Wegnetz und auf der Karte (Daten
         std::printf("             %-8s %-14s (%7.1f, %7.1f, %6.1f) im Wegnetz %2d/12 (ohne Prüfung %2d)\n",
                     name.c_str(), r->how.c_str(), static_cast<double>(r->position.x),
                     static_cast<double>(r->position.y), static_cast<double>(r->position.z), c.in_nav, cp.in_nav);
-        if (name == "C1M1A") {
-            // Abnahmelauf Welle 6: Landung am Knoten SS1 (201.8, 280.0, 9.6); die Logzeile der Brücke nennt die Lage
-            // des Knotens, die Einheit steht 2 m tiefer auf dem Hallenboden (Höhenfeld 7,578, test_units.cpp).
-            CHECK_NEAR(r->position.x, 201.8, 0.05);
-            CHECK_NEAR(r->position.y, 280.0, 0.05);
-            CHECK_NEAR(r->position.z, net->node(net->find_by_note("SS1")).pos.z - 2.0f, 1e-3);
-            CHECK_NEAR(net->node(net->find_by_note("SS1")).pos.z, 9.6, 0.05);
-            CHECK_EQ(r->how, std::string("knoten SS1"));
-            CHECK_EQ(cp.in_nav, 12);
-        }
+        if (name == "C1M1A") check_c1m1a_start(*r, *net, cp.in_nav);
         ++levels;
     }
     CHECK_EQ(levels, 25);

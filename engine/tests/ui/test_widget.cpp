@@ -5,46 +5,17 @@
 #include <vector>
 
 #include "input/input_frame.h"
+#include "input_feed.h"
 #include "ui/canvas.h"
 #include "ui/widget.h"
 
 using namespace restta;
-using restta::platform::Event;
-using restta::platform::EventType;
 using restta::platform::Key;
 
 namespace {
 
 // Liefert Plattform-Ereignisse an einen InputSampler und schließt je Takt ein InputFrame ab.
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void mouse(uint8_t button, bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = button;
-        sampler.on_event(e);
-    }
-    void key(Key k, bool down) {
-        Event e;
-        e.type = down ? EventType::KeyDown : EventType::KeyUp;
-        e.key = k;
-        sampler.on_event(e);
-    }
-    input::InputFrame frame() { return sampler.end_tick(1.0 / 30.0); }
-};
+using Feed = test_ui::InputFeed;
 
 // Widget, das jeden Rückruf mitschreibt.
 struct Probe : ui::Widget {
@@ -76,9 +47,13 @@ struct Probe : ui::Widget {
     }
 };
 
-std::unique_ptr<Probe> probe(std::vector<std::string>& log, const char* name, float x, float y, float w, float h,
-                             int id = -1) {
-    return std::make_unique<Probe>(log, name, ui::RectF::xywh(x, y, w, h), id);
+// Lage und Größe eines Probe-Widgets.
+struct Box {
+    float x, y, w, h;
+};
+
+std::unique_ptr<Probe> probe(std::vector<std::string>& log, const char* name, Box box, int id = -1) {
+    return std::make_unique<Probe>(log, name, ui::RectF::xywh(box.x, box.y, box.w, box.h), id);
 }
 
 }  // namespace
@@ -128,9 +103,9 @@ TEST("ui: RecordingCanvas zeichnet Aufrufe auf") {
 TEST("ui: Treffertest oberstes Kind gewinnt") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 0, 0, 100, 100));
-    Probe& b = root.add(probe(log, "b", 50, 50, 100, 100));
-    Probe& c = a.add(probe(log, "c", 10, 10, 20, 20));
+    Probe& a = root.add(probe(log, "a", {0, 0, 100, 100}));
+    Probe& b = root.add(probe(log, "b", {50, 50, 100, 100}));
+    Probe& c = a.add(probe(log, "c", {10, 10, 20, 20}));
     CHECK(root.hit_test(60, 60) == &b);  // zuletzt eingefügt liegt oben
     CHECK(root.hit_test(40, 40) == &a);
     CHECK(root.hit_test(15, 15) == &c);  // Kinder vor dem Elter
@@ -138,7 +113,7 @@ TEST("ui: Treffertest oberstes Kind gewinnt") {
     CHECK(root.hit_test(200, 200) == nullptr);
     CHECK(c.screen_rect() == ui::RectF::xywh(10, 10, 20, 20));
     // Kind von b liegt über a, auch wo b selbst a verdeckt.
-    Probe& d = b.add(probe(log, "d", 0, 0, 10, 10));
+    Probe& d = b.add(probe(log, "d", {0, 0, 10, 10}));
     CHECK(root.hit_test(55, 55) == &d);
     CHECK(d.screen_rect() == ui::RectF::xywh(50, 50, 10, 10));
 }
@@ -146,9 +121,9 @@ TEST("ui: Treffertest oberstes Kind gewinnt") {
 TEST("ui: Treffertest überspringt unsichtbare und inaktive") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 0, 0, 100, 100));
-    Probe& b = root.add(probe(log, "b", 0, 0, 100, 100));
-    Probe& c = b.add(probe(log, "c", 10, 10, 20, 20));
+    Probe& a = root.add(probe(log, "a", {0, 0, 100, 100}));
+    Probe& b = root.add(probe(log, "b", {0, 0, 100, 100}));
+    Probe& c = b.add(probe(log, "c", {10, 10, 20, 20}));
     CHECK(root.hit_test(15, 15) == &c);
     c.enabled = false;  // ohne Bit 2
     CHECK(root.hit_test(15, 15) == &b);
@@ -162,7 +137,7 @@ TEST("ui: Treffertest überspringt unsichtbare und inaktive") {
     // Eine Gruppe trifft nie selbst, nur ihre Kinder.
     ui::Group& g = root.emplace<ui::Group>(ui::RectF::xywh(0, 0, 100, 100));
     CHECK(root.hit_test(50, 50) == &a);
-    Probe& e = g.add(probe(log, "e", 40, 40, 20, 20));
+    Probe& e = g.add(probe(log, "e", {40, 40, 20, 20}));
     CHECK(root.hit_test(50, 50) == &e);
 }
 
@@ -171,17 +146,17 @@ TEST("ui: Treffertest halboffen und am Elter beschnitten (ORIGINAL)") {
     // Punkt im beschnittenen Rechteck, x >= links und x < rechts.
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& p = root.add(probe(log, "p", 100, 100, 50, 50));
-    Probe& c = p.add(probe(log, "c", 30, 30, 50, 50));  // ragt rechts unten aus dem Elter
+    Probe& p = root.add(probe(log, "p", {100, 100, 50, 50}));
+    Probe& c = p.add(probe(log, "c", {30, 30, 50, 50}));  // ragt rechts unten aus dem Elter
     CHECK(root.hit_test(140, 140) == &c);
     CHECK(root.hit_test(160, 160) == nullptr);  // im Kind, aber außerhalb des Elters
     CHECK(root.hit_test(150, 120) == nullptr);  // rechte Kante des Elters
     CHECK(root.hit_test(149.9f, 120) == &p);
-    Probe& z = root.add(probe(log, "z", 300, 300, 0, 10));
-    const Probe& zc = z.add(probe(log, "zc", 0, 0, 10, 10));  // Elter ohne Breite verbirgt seine Kinder
+    Probe& z = root.add(probe(log, "z", {300, 300, 0, 10}));
+    const Probe& zc = z.add(probe(log, "zc", {0, 0, 10, 10}));  // Elter ohne Breite verbirgt seine Kinder
     CHECK(root.hit_test(305, 305) == nullptr);
     (void)zc;
-    Probe& edge = root.add(probe(log, "edge", 620, 460, 40, 40));  // ragt über die Anzeige hinaus
+    Probe& edge = root.add(probe(log, "edge", {620, 460, 40, 40}));  // ragt über die Anzeige hinaus
     CHECK(root.hit_test(630, 470) == &edge);
     CHECK(root.hit_test(645, 470) == nullptr);
 }
@@ -189,8 +164,8 @@ TEST("ui: Treffertest halboffen und am Elter beschnitten (ORIGINAL)") {
 TEST("ui: Hover meldet Verlassen vor Betreten") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    root.add(probe(log, "a", 0, 0, 100, 100));
-    root.add(probe(log, "b", 100, 0, 100, 100));
+    root.add(probe(log, "a", {0, 0, 100, 100}));
+    root.add(probe(log, "b", {100, 0, 100, 100}));
     Feed in;
     in.move(10, 10);
     root.update(in.frame());
@@ -218,14 +193,14 @@ TEST("ui: Ereignisarten in der Reihenfolge des Originals") {
     // Art 3 (Tastatur) nur an den Fokus. Die Spielcursor-Abbildung ist bei 640x480 ohne Rand die Identität.
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 0, 0, 100, 100));
+    Probe& a = root.add(probe(log, "a", {0, 0, 100, 100}));
     Feed in;
     in.move(10, 10);
-    in.mouse(platform::MouseRight, true);
-    in.mouse(platform::MouseLeft, true);
-    in.mouse(platform::MouseLeft, false);
-    in.mouse(platform::MouseRight, false);
-    in.mouse(platform::MouseMiddle, true);  // erzeugt keine Art
+    in.press(platform::MouseRight);
+    in.press(platform::MouseLeft);
+    in.release(platform::MouseLeft);
+    in.release(platform::MouseRight);
+    in.press(platform::MouseMiddle);  // erzeugt keine Art
     const input::InputFrame f = in.frame();
     CHECK_EQ(f.mouse().x, 10);
     CHECK_EQ(f.mouse().y, 10);
@@ -236,7 +211,7 @@ TEST("ui: Ereignisarten in der Reihenfolge des Originals") {
     // Mit Fokus: erst der Fokus, Tastatur zuletzt und nur an ihn.
     REQUIRE(root.set_focus(&a));
     log.clear();
-    in.key(Key::A, true);
+    in.key_down(Key::A);
     root.update(in.frame());
     const std::vector<std::string> want2 = {"a:p4", "a:p3"};
     CHECK(log == want2);
@@ -245,8 +220,8 @@ TEST("ui: Ereignisarten in der Reihenfolge des Originals") {
 TEST("ui: Zustellung erst an den Fokus, dann an den Treffer") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& f = root.add(probe(log, "f", 0, 0, 50, 50));
-    root.add(probe(log, "h", 100, 100, 50, 50));
+    Probe& f = root.add(probe(log, "f", {0, 0, 50, 50}));
+    root.add(probe(log, "h", {100, 100, 50, 50}));
     REQUIRE(root.set_focus(&f));
     log.clear();
     Feed in;
@@ -273,8 +248,8 @@ TEST("ui: Zustellung erst an den Fokus, dann an den Treffer") {
 TEST("ui: Fokusablehnung ohne Zwang") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 0, 0, 10, 10));
-    Probe& b = root.add(probe(log, "b", 20, 0, 10, 10));
+    Probe& a = root.add(probe(log, "a", {0, 0, 10, 10}));
+    Probe& b = root.add(probe(log, "b", {20, 0, 10, 10}));
     REQUIRE(root.set_focus(&a));
     CHECK(root.set_focus(&a));  // schon Fokus: nichts
     a.refuse = true;
@@ -297,12 +272,12 @@ TEST("ui: Fokusablehnung ohne Zwang") {
 TEST("ui: Drücken ins Leere gibt den Fokus mit Zwang ab") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 0, 0, 10, 10));
+    Probe& a = root.add(probe(log, "a", {0, 0, 10, 10}));
     a.refuse = true;
     REQUIRE(root.set_focus(&a));
     Feed in;
     in.move(300, 300);
-    in.mouse(platform::MouseLeft, true);
+    in.press(platform::MouseLeft);
     log.clear();
     root.update(in.frame());
     CHECK(root.focus() == nullptr);
@@ -310,8 +285,8 @@ TEST("ui: Drücken ins Leere gibt den Fokus mit Zwang ab") {
     CHECK(log == want);
     // Rechts ins Leere nimmt den Fokus nicht.
     REQUIRE(root.set_focus(&a));
-    in.mouse(platform::MouseLeft, false);
-    in.mouse(platform::MouseRight, true);
+    in.release(platform::MouseLeft);
+    in.press(platform::MouseRight);
     root.update(in.frame());
     CHECK(root.focus() == &a);
 }
@@ -319,9 +294,9 @@ TEST("ui: Drücken ins Leere gibt den Fokus mit Zwang ab") {
 TEST("ui: Zerstören gibt den Fokus mit Zwang ab") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& p = root.add(probe(log, "p", 0, 0, 100, 100));
-    Probe& c = p.add(probe(log, "c", 10, 10, 20, 20));
-    Probe& other = root.add(probe(log, "o", 200, 0, 10, 10));
+    Probe& p = root.add(probe(log, "p", {0, 0, 100, 100}));
+    Probe& c = p.add(probe(log, "c", {10, 10, 20, 20}));
+    Probe& other = root.add(probe(log, "o", {200, 0, 10, 10}));
     c.refuse = true;
     REQUIRE(root.set_focus(&c));
     Feed in;
@@ -337,7 +312,7 @@ TEST("ui: Zerstören gibt den Fokus mit Zwang ab") {
     REQUIRE(root.widgets().children().size() == 1u);
     CHECK(root.widgets().children()[0].get() == &other);
     // Zerstören über den Elter geht denselben Weg.
-    Probe& q = other.add(probe(log, "q", 0, 0, 5, 5));
+    Probe& q = other.add(probe(log, "q", {0, 0, 5, 5}));
     REQUIRE(root.set_focus(&q));
     log.clear();
     other.destroy_child(q);
@@ -349,13 +324,13 @@ TEST("ui: Zerstören gibt den Fokus mit Zwang ab") {
 TEST("ui: Zerstören im Takt wird aufgeschoben") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 0, 0, 100, 100));
-    root.add(probe(log, "b", 0, 0, 100, 100));
-    Probe& top = root.add(probe(log, "t", 0, 0, 100, 100));
+    Probe& a = root.add(probe(log, "a", {0, 0, 100, 100}));
+    root.add(probe(log, "b", {0, 0, 100, 100}));
+    Probe& top = root.add(probe(log, "t", {0, 0, 100, 100}));
     top.destroy_on_pointer = true;
     Feed in;
     in.move(10, 10);
-    in.mouse(platform::MouseLeft, true);
+    in.press(platform::MouseLeft);
     root.update(in.frame());
     // t bekam Art 4 und hat sich zerstört; Art 6 geht schon an das nächste Widget darunter.
     const std::vector<std::string> want = {"t:enter", "t:p4", "b:p6"};
@@ -367,10 +342,10 @@ TEST("ui: Zerstören im Takt wird aufgeschoben") {
 TEST("ui: Zeichnen in Baumreihenfolge ohne unsichtbare") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& a = root.add(probe(log, "a", 10, 10, 100, 100, 1));
-    a.add(probe(log, "a1", 5, 5, 10, 10, 2));
-    Probe& b = root.add(probe(log, "b", 200, 0, 10, 10, 3));
-    b.add(probe(log, "b1", 1, 1, 2, 2, 4));
+    Probe& a = root.add(probe(log, "a", {10, 10, 100, 100}, 1));
+    a.add(probe(log, "a1", {5, 5, 10, 10}, 2));
+    Probe& b = root.add(probe(log, "b", {200, 0, 10, 10}, 3));
+    b.add(probe(log, "b1", {1, 1, 2, 2}, 4));
     ui::RecordingCanvas c;
     root.draw(c);
     std::vector<ui::DrawCall> q = c.quads();
@@ -391,8 +366,8 @@ TEST("ui: Zeichnen in Baumreihenfolge ohne unsichtbare") {
 TEST("ui: Verstecken gibt den Fokus mit Zwang ab") {
     std::vector<std::string> log;
     ui::UiRoot root;
-    Probe& p = root.add(probe(log, "p", 0, 0, 100, 100));
-    Probe& c = p.add(probe(log, "c", 0, 0, 10, 10));
+    Probe& p = root.add(probe(log, "p", {0, 0, 100, 100}));
+    Probe& c = p.add(probe(log, "c", {0, 0, 10, 10}));
     c.refuse = true;
     REQUIRE(root.set_focus(&c));
     log.clear();

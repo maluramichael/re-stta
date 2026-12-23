@@ -106,10 +106,10 @@ bool has_code(const Diagnostics& d, std::string_view code) {
 class FakeTypes : public UnitTypeLookup {
 public:
     std::optional<int> index_of(std::string_view name) const override {
-        static const std::map<std::string, int, std::less<>> kTypes = {
+        static const std::map<std::string, int, std::less<>> types = {
             {"TYP_SOLDAT", 0}, {"TYP_GEWEHR", 1}, {"TYP_PANZER", 2}};
-        const auto it = kTypes.find(name);
-        if (it == kTypes.end()) return std::nullopt;
+        const auto it = types.find(name);
+        if (it == types.end()) return std::nullopt;
         return it->second;
     }
     std::string_view name_of(int) const override { return {}; }

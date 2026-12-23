@@ -4,6 +4,8 @@
 // Viereck der Blende und der FrontEndHost der Engine (app/front_end_host.h) ohne Einhänger der Integration.
 #include "test.h"
 
+#include "log_capture.h"
+
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
 #include "app/startup.h"
@@ -36,56 +38,12 @@ using app::StartupOptions;
 
 namespace {
 
-// Fängt Logzeilen ab Stufe Info, solange das Objekt lebt.
-struct LogCapture {
-    LogCapture() : before(log::level()) {
-        log::set_sink(
-            [](log::Level, const char* t, void* u) { static_cast<std::vector<std::string>*>(u)->push_back(t); },
-            &lines);
-        log::set_level(log::Level::Info);
-        log::set_echo(false);
-    }
-    ~LogCapture() {
-        log::set_echo(true);
-        log::set_level(before);
-        log::set_sink(nullptr, nullptr);
-    }
-    std::vector<std::string> markers() const {
-        std::vector<std::string> out;
-        const std::string head = "[BTPROFILE]: [";
-        for (const std::string& l : lines) {
-            if (l.rfind(head, 0) != 0) continue;
-            const size_t end = l.find("]->");
-            if (end != std::string::npos) out.push_back(l.substr(head.size(), end - head.size()));
-        }
-        return out;
-    }
-    size_t count(std::string_view text) const {
-        size_t n = 0;
-        for (const std::string& l : lines) n += l == text;
-        return n;
-    }
-    size_t count_prefix(std::string_view prefix) const {
-        size_t n = 0;
-        for (const std::string& l : lines) n += l.rfind(prefix, 0) == 0;
-        return n;
-    }
-    // Index der ersten Zeile mit text bzw. der Marke name.
-    size_t index(std::string_view text) const {
-        for (size_t i = 0; i < lines.size(); ++i)
-            if (lines[i] == text) return i;
-        return lines.size();
-    }
-    size_t marker_index(std::string_view name) const {
-        const std::string want = "[BTPROFILE]: [" + std::string(name) + "]->";
-        for (size_t i = 0; i < lines.size(); ++i)
-            if (lines[i].rfind(want, 0) == 0) return i;
-        return lines.size();
-    }
+using test_app::LogCapture;
+using test_app::root_markers;
 
-    std::vector<std::string> lines;
-    log::Level before;
-};
+// Art des gewählten Einsatzes (Parameter training).
+constexpr bool kTraining = true;
+constexpr bool kCampaign = false;
 
 // Kern, Zeitgeber, Uhr, FlowHost und Startablauf wie in app::Engine, ohne Fenster.
 struct Rig {
@@ -150,18 +108,6 @@ struct FakeFrontEnd final : Task {
     }
 };
 
-const std::vector<std::string> kRootMarkers = {"ROOT: Sound Init",
-                                               "START",
-                                               "PRECACHE",
-                                               "ROOT: START",
-                                               "ROOT: Load Fonts",
-                                               "ROOT: Platman Init",
-                                               "ROOT: Transition controller",
-                                               "ROOT: Input task",
-                                               "ROOT: First task created",
-                                               "ROOT: Done",
-                                               "CREATEGAME"};
-
 }  // namespace
 
 TEST("app: Wurzel aus der Ablaufsteuerung im Startablauf, Marken und Filme genau einmal") {
@@ -181,8 +127,8 @@ TEST("app: Wurzel aus der Ablaufsteuerung im Startablauf, Marken und Filme genau
 
     // Marken in der Reihenfolge von start-schleife.md 3.2, jede genau einmal.
     const std::vector<std::string> got = cap.markers();
-    CHECK_EQ(got.size(), kRootMarkers.size());
-    for (size_t i = 0; i < kRootMarkers.size() && i < got.size(); ++i) CHECK_EQ(got[i], kRootMarkers[i]);
+    CHECK_EQ(got.size(), root_markers().size());
+    for (size_t i = 0; i < root_markers().size() && i < got.size(); ++i) CHECK_EQ(got[i], root_markers()[i]);
     // Filme: genau eine Zeile "[ROOT]: Play movies!"; die Filme selbst spielt seit der Vorbereitung von Welle 7 der
     // Filmbildschirm des Front Ends (Modus 4, Entscheidung 13.17), die Wurzel schreibt keine Zeile je Film mehr.
     CHECK_EQ(cap.count("[ROOT]: Play movies!"), size_t{1});
@@ -214,7 +160,7 @@ TEST("app: Wurzel mit nomovies schreibt keine Filmzeilen") {
     REQUIRE(rig.start());
     CHECK_EQ(cap.count("[ROOT]: Play movies!"), size_t{0});
     CHECK_EQ(cap.count_prefix("Video übersprungen"), size_t{0});
-    CHECK_EQ(cap.markers().size(), kRootMarkers.size());
+    CHECK_EQ(cap.markers().size(), root_markers().size());
 }
 
 TEST("app: ohne Ablaufsteuerung scheitert der Start") {
@@ -399,7 +345,7 @@ TEST("app: FrontEndHost der Engine ohne Einhänger der Integration") {
     host.stop_music();
     CHECK(!host.draw_surface());  // ohne Canvas nichts
 
-    host.mission_selected("C1M1A", true);
+    host.mission_selected("C1M1A", kTraining);
     REQUIRE(host.selection().has_value());
     CHECK_EQ(host.selection()->level, std::string("C1M1A"));
     CHECK(host.selection()->training);
@@ -525,16 +471,16 @@ TEST("app: Sieg im Training führt in die Trainingsauswahl (Modus 3), in der Kam
     REQUIRE(t.rig.start());
     CHECK_EQ(t.mode, game::kFrontEndMainMenu);
     // Training C1M1A gewonnen (Ergebnis 1): 0x5bb1a4 = 1 aus der Wahl, die Wurzel legt die Trainingsauswahl an.
-    CHECK_EQ(t.play("C1M1A", true, game::kMissionWon), game::kFrontEndTraining);
+    CHECK_EQ(t.play("C1M1A", kTraining, game::kMissionWon), game::kFrontEndTraining);
     CHECK(t.rig.host.campaign_fresh_start());
     // Danach das nächste Training (C1M1B, Trainingsauswahl wie 13.18): wieder zurück in die Trainingsauswahl.
-    CHECK_EQ(t.play("C1M1B", true, game::kMissionWon), game::kFrontEndTraining);
+    CHECK_EQ(t.play("C1M1B", kTraining, game::kMissionWon), game::kFrontEndTraining);
     // Kampagne C1M2 gewonnen: 0x5bb1a4 = 0, Kampagne mit der Nachbesprechung (Modus 1); ohne inplay.plt ist die
     // Kampagnenstufe -1, also nicht die letzte (0x18).
-    CHECK_EQ(t.play("C1M2", false, game::kMissionWon), game::kFrontEndCampaign);
+    CHECK_EQ(t.play("C1M2", kCampaign, game::kMissionWon), game::kFrontEndCampaign);
     CHECK(!t.rig.host.campaign_fresh_start());
     // Niederlage im Training: Hauptmenü (Tabelle 3.7), unabhängig von 0x5bb1a4.
-    CHECK_EQ(t.play("C1M1A", true, game::kMissionLost), game::kFrontEndMainMenu);
+    CHECK_EQ(t.play("C1M1A", kTraining, game::kMissionLost), game::kFrontEndMainMenu);
 }
 
 TEST("app: --mission und --sweep zeigen keine Filme, auch ohne nomovies (start_mission)") {

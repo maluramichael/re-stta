@@ -19,6 +19,10 @@ using restta::app::TickRunner;
 
 namespace {
 
+// Kopflos (Parameter headless) als benannter Wert.
+constexpr bool kHeadless = true;
+constexpr bool kWithWindow = false;
+
 constexpr double kStep = 1.0 / 30.0;
 
 struct Rig {
@@ -96,10 +100,10 @@ PictureNeed need(const char* line) {
 }  // namespace
 
 TEST("app: Speed Faktor 1, 4 und 0 ergeben dieselbe Tickfolge mit denselben Aufrufen after_tick") {
-    const Result real = run_with(1, false, 200);
-    const Result four = run_with(4, false, 200);
-    const Result max = run_with(0, false, 200);
-    const Result headless = run_with(0, true, 200);
+    const Result real = run_with(1, kWithWindow, 200);
+    const Result four = run_with(4, kWithWindow, 200);
+    const Result max = run_with(0, kWithWindow, 200);
+    const Result headless = run_with(0, kHeadless, 200);
     REQUIRE(real.log.size() == 401);  // after_tick(0) vor dem ersten Tick, dann je Tick Eingabe und after_tick
     CHECK_EQ(real.log[0], std::string("a0"));
     CHECK_EQ(real.log[1], std::string("t1"));
@@ -281,9 +285,9 @@ TEST("app: Speed ohne Schalter bleibt die Schleife wie bisher") {
 TEST("app: Speed Schlusszeile und Zeilen für state") {
     CHECK_EQ(restta::app::speed_summary(3000, 30.0, 8.0),
              std::string("Speed-Modus: 100.00 s Spielzeit in 8.00 s (12.5-fach, 3000 Ticks)"));
-    CHECK_EQ(restta::app::speed_state_text(1, false), std::string());
-    CHECK_EQ(restta::app::speed_state_text(0, true), std::string("speed: 0\nkopflos: ja\n"));
-    CHECK_EQ(restta::app::speed_state_text(4, false), std::string("speed: 4\nkopflos: nein\n"));
+    CHECK_EQ(restta::app::speed_state_text(1, kWithWindow), std::string());
+    CHECK_EQ(restta::app::speed_state_text(0, kHeadless), std::string("speed: 0\nkopflos: ja\n"));
+    CHECK_EQ(restta::app::speed_state_text(4, kWithWindow), std::string("speed: 4\nkopflos: nein\n"));
 }
 
 TEST("app: Speed welcher Befehl ein Bild braucht") {

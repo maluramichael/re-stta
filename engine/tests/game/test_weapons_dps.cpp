@@ -14,8 +14,7 @@ using namespace restta::game::units;
 
 namespace {
 
-constexpr TypeId kSmartRifle = 190;  // Klasse 0xa0, HP -6, ARM -6, SPD 10, kein Flag 0x100
-constexpr TypeId kSpit = 78;         // Speichel des Spuckers, HP -16, ARM -16, Flag 0x100 (Sofortschaden)
+constexpr TypeId kSpit = 78;  // Speichel des Spuckers, HP -16, ARM -16, Flag 0x100 (Sofortschaden)
 constexpr TypeId kSpitbug = 24;
 constexpr TypeId kSoldier = 122;
 

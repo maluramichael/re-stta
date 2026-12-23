@@ -4,6 +4,8 @@
 // selbst bleiben im Test und kommen nicht ins Repo).
 #include "test.h"
 
+#include "campaign_test_support.h"
+
 #include "core/files.h"
 #include "core/random.h"
 #include "exe_image.h"
@@ -30,6 +32,7 @@ using namespace restta;
 namespace u = restta::game::units;
 using restta::game::CampaignResult;
 using restta::game::CampaignTables;
+using restta::game::InstalledCampaign;
 
 namespace {
 
@@ -707,37 +710,8 @@ TEST("game: Kampagne nach C1M7 folgt C2M1, mit Nachschub und Aufrüstungen") {
 
 namespace {
 
-// Die Tabellen der Installation für die Tests, die die echten Daten brauchen.
-struct Installed {
-    files::FileSystem fs;
-    u::AttrTable attr;
-    u::PromoteTable promote;
-    u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
-    u::TypeCatalog types{u::type_table()};
-
-    explicit Installed(const std::string& dir) : fs(dir) {
-        auto a = u::load_db_attr(fs);
-        auto p = u::load_promote(fs);
-        REQUIRE(a.ok());
-        REQUIRE(p.ok());
-        attr = *a;
-        promote = *p;
-    }
-    CampaignTables tables() const { return CampaignTables{attr, promote, catalog, types, {}}; }
-    u::PresetContext presets() const { return u::PresetContext{attr, promote, catalog, types, {}}; }
-    u::LoadoutContext loadout() const { return u::LoadoutContext{attr, catalog, {}}; }
-    // Die Soldaten des Zuges für den Einsatz level mit der Zusammenstellung der Oberfläche in it.
-    u::PlatoonSoldiers team_of(const game_data::PlatoonFile& file, const char* level,
-                               game_data::InterfaceTable& it) const {
-        auto mi = game_data::load_mission_interface(fs, level);
-        REQUIRE(mi.ok());
-        it = game_data::resolve_mission_interface(*mi, types, nullptr);
-        return u::soldiers_from_platoon(file, types);
-    }
-};
-
 // C2M1 verlangt einen Flammenwerfer: ohne ihn kein Start, AutoSelect verteilt ihn.
-void check_flame_start(const Installed& in, const game_data::PlatoonFile& after) {
+void check_flame_start(const InstalledCampaign& in, const game_data::PlatoonFile& after) {
     game_data::InterfaceTable it{};
     u::PlatoonSoldiers t = in.team_of(after, "C2M1", it);
     const auto flame = in.types.index_of("ST_UNIT_TYPE_WEAPON_FLAME_0");
@@ -763,7 +737,7 @@ void check_flame_start(const Installed& in, const game_data::PlatoonFile& after)
 TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, st_promote.txt, interface.txt)");
-    const Installed in(dir);
+    const InstalledCampaign in(dir);
     const CampaignTables tables = in.tables();
 
     // Neuer Zug, für C1M7 aufgestellt, Einsatz gewonnen, ein Soldat gefallen.

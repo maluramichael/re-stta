@@ -83,7 +83,7 @@ assets::B2dDocument sample_doc() {
     return doc;
 }
 
-const ui::NameId kNames[] = {{"eins", 1}, {"Zwei", 2}, {"Drei", 3}, {"Eins", 99}};
+constexpr ui::NameId kNames[] = {{"eins", 1}, {"Zwei", 2}, {"Drei", 3}, {"Eins", 99}};
 
 ui::FrameSpec leiste_spec() {
     ui::FrameSpec spec;
@@ -311,7 +311,7 @@ TEST("ui: ScreenManager build_frame lädt die Datei einmal, fehlende Datei und f
 namespace {
 
 // Knopfkennungen aus docs/engine/oberflaeche.md 2.6 (Front-End-Tabelle 0x58bb28, nur die hier gebrauchten Namen).
-const ui::NameId kMenuNames[] = {
+constexpr ui::NameId kMenuNames[] = {
     {"ContinueGame", 0x00}, {"NewGame", 0x01},  {"LoadGame", 0x02},  {"GameOptions", 0x03},
     {"ExitGame", 0x04},     {"Training", 0x05}, {"TR_CANCEL", 0x92}, {"TR_1", 0x93},
     {"TR_2", 0x94},         {"TR_3", 0x95},     {"TR_4", 0x96},

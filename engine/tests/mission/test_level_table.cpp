@@ -56,7 +56,8 @@ TEST("mission: Leveltabelle hat 25 Einträge, Skriptklassen 5 bis 29 je genau ei
     REQUIRE(t.size() == static_cast<size_t>(mission::kLevelCount));
     std::array<int, 30> seen{};
     for (const auto& e : t) {
-        REQUIRE(e.script_class >= 5 && e.script_class <= 29);
+        REQUIRE(e.script_class >= 5);
+        REQUIRE(e.script_class <= 29);
         ++seen[static_cast<size_t>(e.script_class)];
     }
     for (int c = 5; c <= 29; ++c) CHECK_EQ(seen[static_cast<size_t>(c)], 1);
@@ -219,7 +220,8 @@ TEST("mission: Levelnamen der Trainingsknöpfe gleich der Exe (0x58bf4c, 0x4af39
         REQUIRE(exe_bytes_are(exe, target, {0xa1}));  // mov eax, [slot]
         const uint32_t slot = exe.u32(target + 1);
         // slot ist das Namensfeld (+0x04) eines Eintrags der Leveltabelle.
-        REQUIRE(slot >= kTable + 4 && (slot - kTable - 4) % kEntrySize == 0);
+        REQUIRE(slot >= kTable + 4);
+        REQUIRE((slot - kTable - 4) % kEntrySize == 0);
         const int index = static_cast<int>((slot - kTable - 4) / kEntrySize);
         REQUIRE(index < mission::kLevelCount);
         CHECK_EQ(index, mission::level_index(t, tr[static_cast<size_t>(k)]));
@@ -240,7 +242,8 @@ TEST("mission: title_line gleich dem Titel der Exe (Locale/LocaleData.eng)") {
     for (int i = 0; i < mission::kLevelCount; ++i) {
         const auto& e = t[static_cast<size_t>(i)];
         const auto title = exe_string_at(exe, entry_va(i) + 0x08);
-        REQUIRE(title.has_value() && !title->empty());
+        REQUIRE(title.has_value());
+        REQUIRE(!title->empty());
         // Erste Zeile mit genau diesem Text, -1 ohne Treffer.
         int first = -1;
         for (int n = 0; n < game_data::LocaleTable::kLineCount && first < 0; ++n)

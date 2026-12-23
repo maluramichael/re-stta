@@ -23,9 +23,8 @@ struct Fake {
     explicit Fake(const char* name, const std::string& script) {
         const std::string dir = test::temp_dir(name);
         const std::string path = dir + "skript.txt";
-        if (std::FILE* f = std::fopen(path.c_str(), "wb")) {
-            std::fwrite(script.data(), 1, script.size(), f);
-            std::fclose(f);
+        if (std::ofstream out(path, std::ios::binary); out) {
+            out.write(script.data(), static_cast<std::streamsize>(script.size()));
         }
         DebugConsole::Config c;
         c.script_path = path;

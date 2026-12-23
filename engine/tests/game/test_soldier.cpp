@@ -24,6 +24,10 @@ using namespace restta::game::units;
 
 namespace {
 
+// Geschlecht für save_slot.
+constexpr bool kFemale = true;
+constexpr bool kMale = false;
+
 std::string upper(std::string_view s) {
     std::string u(s);
     for (char& c : u)
@@ -459,29 +463,29 @@ TEST("game: Regeln des Schreibers je Platz wie fn_4afa00") {
     s.flags = 0xfffffffbu;  // alles außer Bit 2
     s.base = kNoType;
     Diagnostics d;
-    auto u = save_slot(s, 53, true, types, &d);
+    auto u = save_slot(s, 53, kFemale, types, &d);
     REQUIRE(u.has_value());
     CHECK_EQ(s.flags, 0x21au);  // bleibt am Soldaten
     CHECK_EQ(u->flags, 0x21au);
     CHECK_EQ(s.base, kNoType);  // Platz 53: kein Ersatz
     CHECK(has_code(d, kSoldierDiagSaveNoBase));
     CHECK(d.front().text.rfind("Unit53: ", 0) == 0);
-    u = save_slot(s, 54, false, types);
+    u = save_slot(s, 54, kMale, types);
     CHECK_EQ(s.base, TypeId{116});
     CHECK_EQ(u->type_names[0], std::string("TYPE_116"));
     s.base = kNoType;
-    save_slot(s, 56, true, types);
+    save_slot(s, 56, kFemale, types);
     CHECK_EQ(s.base, TypeId{117});
     s.base = 122;
-    save_slot(s, 55, true, types);
+    save_slot(s, 55, kFemale, types);
     CHECK_EQ(s.base, TypeId{122});
     // Bit 2 oder leerer Name: Platz leer, Soldat unverändert.
     s.flags = kSoldierNotSaved | 0x1;
-    CHECK(!save_slot(s, 0, false, types).has_value());
+    CHECK(!save_slot(s, 0, kMale, types).has_value());
     CHECK_EQ(s.flags, kSoldierNotSaved | 0x1u);
     s.flags = 0x1;
     s.name.clear();
-    CHECK(!save_slot(s, 0, false, types).has_value());
+    CHECK(!save_slot(s, 0, kMale, types).has_value());
     CHECK_EQ(s.flags, 0x1u);
 }
 

@@ -76,16 +76,60 @@ constexpr Row kRows[] = {
 };
 // clang-format on
 
+constexpr bool kShift = true;  // Umschalt gehalten
+constexpr bool kNoShift = false;
+
+uint32_t le16(const std::vector<uint8_t>& d, size_t o) {
+    return o + 2 <= d.size() ? uint32_t(d[o] | d[o + 1] << 8) : 0u;
+}
+uint32_t le32(const std::vector<uint8_t>& d, size_t o) {
+    return o + 4 <= d.size() ? (le16(d, o) | le16(d, o + 2) << 16) : 0u;
+}
+
+// Dateiposition einer Adresse über die Abschnittstabelle hinter dem PE-Kopf bei pe; 0, wenn kein Abschnitt passt.
+size_t file_offset(const std::vector<uint8_t>& d, uint32_t pe, uint32_t va) {
+    const uint32_t sections = le16(d, pe + 6), opt_size = le16(d, pe + 20), image_base = le32(d, pe + 24 + 28);
+    for (uint32_t i = 0; i < sections; ++i) {
+        const size_t s = pe + 24 + opt_size + i * 40;
+        const uint32_t vaddr = le32(d, s + 12), raw_size = le32(d, s + 16), raw_ptr = le32(d, s + 20);
+        const uint32_t rva = va - image_base;
+        if (rva >= vaddr && rva + 0x400 <= vaddr + raw_size) return raw_ptr + (rva - vaddr);
+    }
+    return 0;
+}
+
+// Abweichung einer Zeichentabelle der Exe: Tabelle (0 US, 1 US Umschalt, 2 DE, 3 DE Umschalt), Code, Wert der Exe.
+struct Diff {
+    int table, code, exe;
+    bool operator<(const Diff& o) const {
+        return table != o.table ? table < o.table : code != o.code ? code < o.code : exe < o.exe;
+    }
+};
+
+// Abweichungen der vier Tabellen der Exe ab base von char_for.
+std::set<Diff> table_diffs(const std::vector<uint8_t>& d, size_t base) {
+    std::set<Diff> found;
+    for (int t = 0; t < 4; ++t) {
+        const Layout l = t < 2 ? Layout::English : Layout::German;
+        const bool shift = (t & 1) != 0;
+        for (int k = 0; k < 256; ++k) {
+            const int exe_value = d[base + size_t(t) * 0x100 + size_t(k)];
+            if (exe_value != char_for(l, static_cast<Key>(k), shift)) found.insert({t, k, exe_value});
+        }
+    }
+    return found;
+}
+
 }  // namespace
 
 TEST("input: Zeichentabellen US und DE je Taste") {
     std::set<int> listed;
     for (const Row& r : kRows) {
         listed.insert(key_index(r.key));
-        CHECK_EQ(int(char_for(Layout::English, r.key, false)), int(r.us));
-        CHECK_EQ(int(char_for(Layout::English, r.key, true)), int(r.us_shift));
-        CHECK_EQ(int(char_for(Layout::German, r.key, false)), int(r.de));
-        CHECK_EQ(int(char_for(Layout::German, r.key, true)), int(r.de_shift));
+        CHECK_EQ(int(char_for(Layout::English, r.key, kNoShift)), int(r.us));
+        CHECK_EQ(int(char_for(Layout::English, r.key, kShift)), int(r.us_shift));
+        CHECK_EQ(int(char_for(Layout::German, r.key, kNoShift)), int(r.de));
+        CHECK_EQ(int(char_for(Layout::German, r.key, kShift)), int(r.de_shift));
         CHECK_EQ(types_char(Layout::English, r.key), r.us != 0 && r.us_shift != 0);
         CHECK_EQ(types_char(Layout::German, r.key), r.de != 0 && r.de_shift != 0);
     }
@@ -93,13 +137,13 @@ TEST("input: Zeichentabellen US und DE je Taste") {
     for (int k = 0; k < 256; ++k) {
         if (listed.contains(k)) continue;
         for (const Layout l : {Layout::English, Layout::German}) {
-            CHECK_EQ(int(char_for(l, static_cast<Key>(k), false)), 0);
-            CHECK_EQ(int(char_for(l, static_cast<Key>(k), true)), 0);
+            CHECK_EQ(int(char_for(l, static_cast<Key>(k), kNoShift)), 0);
+            CHECK_EQ(int(char_for(l, static_cast<Key>(k), kShift)), 0);
         }
     }
-    CHECK_EQ(int(char_for(Layout::German, Key::Kp7, false)), 0);
-    CHECK_EQ(int(char_for(Layout::English, Key::KpDivide, false)), 0);
-    CHECK_EQ(int(char_for(Layout::English, Key::KpEnter, true)), 0);
+    CHECK_EQ(int(char_for(Layout::German, Key::Kp7, kNoShift)), 0);
+    CHECK_EQ(int(char_for(Layout::English, Key::KpDivide, kNoShift)), 0);
+    CHECK_EQ(int(char_for(Layout::English, Key::KpEnter, kShift)), 0);
 }
 
 TEST("input: Sprache aus dem Locale-Index") {
@@ -157,32 +201,14 @@ TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
     const std::optional<std::vector<uint8_t>> exe = fs.read_all("StarshipTroopers.exe");
     if (!exe) SKIP("StarshipTroopers.exe fehlt");
     const std::vector<uint8_t>& d = *exe;
-    auto u16 = [&](size_t o) { return o + 2 <= d.size() ? uint32_t(d[o] | d[o + 1] << 8) : 0u; };
-    auto u32 = [&](size_t o) { return o + 4 <= d.size() ? uint32_t(u16(o) | u16(o + 2) << 16) : 0u; };
-    const uint32_t pe = u32(0x3c);
-    REQUIRE(pe != 0 && u32(pe) == 0x4550);  // "PE\0\0"
-    const uint32_t sections = u16(pe + 6), opt_size = u16(pe + 20), image_base = u32(pe + 24 + 28);
-    // Dateiposition einer Adresse über die Abschnittstabelle.
-    auto file_offset = [&](uint32_t va) -> size_t {
-        for (uint32_t i = 0; i < sections; ++i) {
-            const size_t s = pe + 24 + opt_size + i * 40;
-            const uint32_t vaddr = u32(s + 12), raw_size = u32(s + 16), raw_ptr = u32(s + 20);
-            const uint32_t rva = va - image_base;
-            if (rva >= vaddr && rva + 0x400 <= vaddr + raw_size) return raw_ptr + (rva - vaddr);
-        }
-        return 0;
-    };
-    const size_t base = file_offset(0x560c40);
+    const uint32_t pe = le32(d, 0x3c);
+    REQUIRE(pe != 0);
+    REQUIRE(le32(d, pe) == 0x4550);  // "PE\0\0"
+    const size_t base = file_offset(d, pe, 0x560c40);
     if (base == 0 || base + 0x400 > d.size() || d[base + 2] != '1' || d[base + 0x10] != 'q')
         SKIP("Exe ist nicht der Nvidia-Stand (Tabelle nicht bei 0x560c40)");
 
-    // Bekannte Abweichungen: Tabelle (0 US, 1 US Umschalt, 2 DE, 3 DE Umschalt), Code, Wert der Exe.
-    struct Diff {
-        int table, code, exe;
-        bool operator<(const Diff& o) const {
-            return table != o.table ? table < o.table : code != o.code ? code < o.code : exe < o.exe;
-        }
-    };
+    // Bekannte Abweichungen (Diff: Tabelle, Code, Wert der Exe).
     // clang-format off
     const std::set<Diff> expected = {
         {1, 0x27, ';'},  {1, 0x28, 0},                                                    // US Umschalt
@@ -193,15 +219,7 @@ TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
         {3, 0x56, 0},
     };
     // clang-format on
-    std::set<Diff> found;
-    for (int t = 0; t < 4; ++t) {
-        const Layout l = t < 2 ? Layout::English : Layout::German;
-        const bool shift = (t & 1) != 0;
-        for (int k = 0; k < 256; ++k) {
-            const int exe_value = d[base + size_t(t) * 0x100 + size_t(k)];
-            if (exe_value != char_for(l, static_cast<Key>(k), shift)) found.insert({t, k, exe_value});
-        }
-    }
+    const std::set<Diff> found = table_diffs(d, base);
     for (const Diff& f : found)
         if (!expected.contains(f))
             CHECK_EQ(std::to_string(f.table) + ":" + std::to_string(f.code), std::string("erwartet"));

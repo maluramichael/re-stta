@@ -5,51 +5,16 @@
 #include <vector>
 
 #include "input/input_frame.h"
+#include "input_feed.h"
 #include "ui/button.h"
 #include "ui/editbox.h"
 
 using namespace restta;
-using restta::platform::Event;
-using restta::platform::EventType;
 using restta::platform::Key;
 
 namespace {
 
-struct Feed {
-    input::InputSampler sampler;
-    int x = 0, y = 0;
-
-    void move(int nx, int ny) {
-        x = nx;
-        y = ny;
-        Event e;
-        e.type = EventType::MouseMove;
-        e.x = nx;
-        e.y = ny;
-        sampler.on_event(e);
-    }
-    void left(bool down) {
-        Event e;
-        e.type = down ? EventType::MouseDown : EventType::MouseUp;
-        e.x = x;
-        e.y = y;
-        e.button = platform::MouseLeft;
-        sampler.on_event(e);
-    }
-    void key(Key k, bool down) {
-        Event e;
-        e.type = down ? EventType::KeyDown : EventType::KeyUp;
-        e.key = k;
-        sampler.on_event(e);
-    }
-    void text(uint32_t codepoint) {
-        Event e;
-        e.type = EventType::Text;
-        e.codepoint = codepoint;
-        sampler.on_event(e);
-    }
-    input::InputFrame frame() { return sampler.end_tick(1.0 / 30.0); }
-};
+using Feed = test_ui::InputFeed;
 
 struct Events {
     std::vector<ui::UiEvent> list;
@@ -80,9 +45,9 @@ struct Fixture {
     }
     // Taste drücken (ein Takt) und loslassen (nächster Takt).
     void tap(Key k) {
-        in.key(k, true);
+        in.key_down(k);
         tick();
-        in.key(k, false);
+        in.key_up(k);
         tick();
     }
     void type(const char* keys) {
@@ -146,7 +111,7 @@ TEST("ui: Eingabefeld Cursor, Anker und Umschalt") {
     CHECK_EQ(f.box->cursor(), 3);
     CHECK_EQ(f.box->anchor(), 3);
     // Umschalt hält den Anker: Markierung von 1 bis 3.
-    f.in.key(Key::LeftShift, true);
+    f.in.key_down(Key::LeftShift);
     f.tick();
     f.tap(Key::Left);
     f.tap(Key::Left);
@@ -157,7 +122,7 @@ TEST("ui: Eingabefeld Cursor, Anker und Umschalt") {
     CHECK_EQ(f.box->text(), std::string("aEd"));
     CHECK_EQ(f.box->cursor(), 2);
     CHECK_EQ(f.box->anchor(), 2);
-    f.in.key(Key::LeftShift, false);
+    f.in.key_up(Key::LeftShift);
     f.tick();
     f.tap(Key::Home);
     CHECK_EQ(f.box->cursor(), 0);
@@ -184,11 +149,11 @@ TEST("ui: Eingabefeld Rücktaste und Entf") {
     f.tap(Key::Delete);  // am Ende: nichts
     CHECK_EQ(f.box->text(), std::string("bcd"));
     // Markierung löschen.
-    f.in.key(Key::LeftShift, true);
+    f.in.key_down(Key::LeftShift);
     f.tick();
     f.tap(Key::Left);
     f.tap(Key::Left);
-    f.in.key(Key::LeftShift, false);
+    f.in.key_up(Key::LeftShift);
     f.tick();
     f.tap(Key::Delete);
     CHECK_EQ(f.box->text(), std::string("b"));

@@ -1,7 +1,8 @@
 // Einheiten des Einsatzes anlegen (mission/units.h; Paket w6-einsatzeinheiten): Typbereiche, Platzierung,
 // Kartenobjekte, Wanzenlöcher an Knoten, Strike-Team, Absetzen in Formation, Quelle der Kameragruppen, Debug-Befehle
-// und mit RESTTA_DATA C1M1A und alle 25 Einsätze der Installation.
+// und Bug-Daten der Platzierung; mit RESTTA_DATA in test_units_data.cpp.
 #include "test.h"
+#include "test_units_support.h"
 
 #include "ai/formation_file.h"
 #include "core/debug_commands.h"
@@ -41,11 +42,6 @@ namespace units = restta::game::units;
 
 namespace {
 
-const units::TypeCatalog& catalog() {
-    static const units::TypeCatalog c(units::type_table());
-    return c;
-}
-
 // Attributtabelle mit wenigen Zeilen: HP, SIZE, Flags.
 units::AttrTable small_attr() {
     units::AttrTable t;
@@ -67,12 +63,6 @@ units::AttrTable small_attr() {
     return t;
 }
 
-int count_type(const units::UnitList& list, units::TypeId type) {
-    int n = 0;
-    list.for_each([&](const units::Unit& u) { n += u.type == type ? 1 : 0; });
-    return n;
-}
-
 units::Soldier soldier(const char* name, units::TypeId base, int slot) {
     units::Soldier s;
     s.name = name;
@@ -83,6 +73,148 @@ units::Soldier soldier(const char* name, units::TypeId base, int slot) {
     return s;
 }
 
+constexpr bool kUnquoted = false;  // Wort ohne Anführungszeichen (debug::Args::push)
+
+// Platzierung: zwei Bugs, einer mit Datendatei (Label, schläft, unsichtbar, HPScale).
+MissionFiles two_bugs_with_data_file() {
+    MissionFiles files;
+    files.mission = "C9M9";
+    Placement pl;
+    PlacementUnit a;
+    a.type_name = "ST_UNIT_TYPE_BUG_WARRIOR";
+    a.type = 15;
+    a.owner_mask = 2;
+    a.position = {10.0f, 20.0f, 99.0f};
+    a.facing = {0.0f, -1.0f, 0.0f};
+    a.data_file = 0;
+    // b: dieselbe Datendatei, aber am Dateiende angelegt (runs_hp_scale false): ORIGINAL ohne HPScale.
+    PlacementUnit b = a;
+    b.position = {30.0f, 20.0f, 1.0f};
+    b.runs_hp_scale = false;
+    pl.units = {a, b};
+    files.placement = pl;
+    MissionDataFile df;
+    df.found = true;
+    df.unit.label = "Bossbug";
+    df.unit.dormant = true;
+    df.unit.visible = false;
+    df.unit.hp_scale = 0.5f;
+    files.data_files.push_back(df);
+    return files;
+}
+
+// Kartenobjekte: zwei rote, ein blaues Klappziel, ein Haus.
+std::vector<MapFeature> four_features() {
+    return {{"Target Red", "TR1", {5, 5, 0}, 0},
+            {"Building", "H", {6, 6, 0}, 1},
+            {"Target Blue", "TB1", {7, 5, 0}, 2},
+            {"Target Red", "TR2", {9, 5, 0}, 3}};
+}
+
+// Wegnetz: ein Typ-9-Knoten mit Schalter 0x1000000, einer ohne, ein normaler Knoten.
+nav::NavMesh typ9_net() {
+    const char* net_text =
+        "N 1 17367040 (100,100,0) 3\r\n\tA 1 1_1\r\n"
+        "N 2 589824 (120,100,0) 3\r\n\tA 2 2_1\r\n"
+        "N 3 65536 (140,100,0) 3\r\n";
+    auto nf = nav::parse_nav_file(net_text);
+    REQUIRE(nf.ok());
+    auto net = nav::NavMesh::build(*nf);
+    REQUIRE(net.ok());
+    return net.take();
+}
+
+// Zug: Platz 36 (Leutnant), 40 (weiblich), Platz 10 außerhalb des Strike-Teams.
+units::PlatoonSoldiers three_soldiers() {
+    units::PlatoonSoldiers platoon{};
+    platoon[36] = soldier("Rico", 122, 36);
+    platoon[40] = soldier("Dizzy", 123, 40);
+    platoon[10] = soldier("Reserve", 122, 10);
+    return platoon;
+}
+
+void check_spawn_counts(const SpawnReport& r, const units::UnitList& list, const Diagnostics& diag) {
+    CHECK_EQ(r.placement, 2);
+    CHECK_EQ(r.features, 3);
+    CHECK_EQ(r.bugholes, 1);
+    CHECK_EQ(r.strike_team, 2);
+    CHECK_EQ(r.failed, 0);
+    CHECK_EQ(list.size(), 8u);
+    CHECK(diag.empty());
+    CHECK_EQ(r.per_type[15], 2);
+    CHECK_EQ(r.per_type[kTypeTargetRed], 2);
+    CHECK_EQ(r.per_type[kTypeTargetBlue], 1);
+    CHECK_EQ(r.per_type[kTypeBughole], 1);
+    CHECK_EQ(r.per_type[122] + r.per_type[123], 2);
+}
+
+// Reihenfolge wie fn_4edb00: Platzierung, Kartenobjekte (Regelreihenfolge: rot vor blau), Knoten, Zug.
+void check_placed_bugs(const units::UnitList& list) {
+    const units::Unit* u1 = list.find(1);
+    REQUIRE(u1);
+    CHECK(u1->type == 15);
+    CHECK(u1->kind == units::UnitKind::Bug);
+    CHECK(u1->side == units::Side::Computer);
+    CHECK_EQ(u1->label, std::string("Bossbug"));
+    CHECK(u1->has(units::UnitAsleep));
+    CHECK(u1->has(units::UnitHidden));
+    CHECK_NEAR(u1->health, 35.0f, 1e-5);  // HPScale 0.5 auf HP 70
+    CHECK_NEAR(u1->max_health, 70.0f, 1e-5);
+    CHECK_NEAR(u1->radius, 1.22f, 1e-6);     // SIZE
+    CHECK_NEAR(u1->position.z, 4.0f, 1e-6);  // Bodenhöhe statt z der Datei
+    CHECK_NEAR(u1->yaw, -1.5707963, 1e-6);
+    CHECK_NEAR(u1->draw_position.current().x, 10.0f, 1e-6);
+    const units::Unit* u2 = list.find(2);
+    REQUIRE(u2);
+    CHECK_NEAR(u2->health, 70.0f, 1e-5);          // ORIGINAL: letzte Einheit der Datei ohne plparse_scale_493570
+    CHECK_EQ(u2->label, std::string("Bossbug"));  // übrige Schlüssel der Datendatei wirken trotzdem
+    CHECK(u2->has(units::UnitAsleep | units::UnitHidden));
+}
+
+void check_features_and_hole(const units::UnitList& list) {
+    CHECK(list.find(3)->type == kTypeTargetRed);
+    CHECK(list.find(4)->type == kTypeTargetRed);
+    CHECK(list.find(5)->type == kTypeTargetBlue);
+    CHECK(list.find(5)->has(units::UnitNoSelect));
+    CHECK(list.find(5)->side == units::Side::Computer);
+    const units::Unit* hole = list.find(6);
+    REQUIRE(hole);
+    CHECK(hole->type == kTypeBughole);
+    CHECK_EQ(hole->label, std::string("1_1"));
+    CHECK_NEAR(hole->position.x, 100.0f, 1e-6);
+}
+
+void check_spawned_team(const units::UnitList& list, const SpawnReport& r) {
+    const units::Unit* lt = list.find(7);
+    REQUIRE(lt);
+    CHECK(lt->type == 122);
+    CHECK_EQ(lt->platoon_slot, 36);
+    CHECK(lt->has(units::UnitStrikeTeam | units::UnitCameraGroup | units::UnitLeader));
+    CHECK_NEAR(lt->health, 90.0f, 1e-5);  // Werteblock des Soldaten (0x233)
+    CHECK_EQ(lt->weapons[0].type, 190);
+    CHECK_NEAR(lt->position.x, 0.0f, 1e-6);  // Lage (0, 0) wie 0x4f00e0
+    CHECK_NEAR(lt->position.z, 4.0f, 1e-6);
+    CHECK_NEAR(lt->yaw, 1.5707963, 1e-6);
+    const units::Unit* fem = list.find(8);
+    REQUIRE(fem);
+    CHECK(!fem->has(units::UnitLeader));
+    CHECK(fem->has(units::UnitStrikeTeam));
+    // Modell aus dem Typkatalog (Animationsmodell, weiblich aus Flag 2).
+    CHECK(!lt->model.empty());
+    CHECK(fem->model != lt->model);
+    REQUIRE(r.names.size() == 2u);
+    CHECK_EQ(r.names[0].second, std::string("Rico"));
+}
+
+// Logzeilen: je Soldat wie 0x5854a0, dann Zählung je Typ und Summe.
+void check_spawn_log(const std::vector<std::string>& log) {
+    REQUIRE(!log.empty());
+    CHECK_EQ(log[0], std::string("MISSCONT: Creating Unit [36]: [Rico],[36]"));
+    CHECK_EQ(log[1], std::string("MISSCONT: Creating Unit [40]: [Dizzy],[40]"));
+    bool summary = false;
+    for (const std::string& l : log) summary |= l.find("MISSCONT: 8 units created") == 0;
+    CHECK(summary);
+}
 }  // namespace
 
 // ---- Ohne Spieldaten -------------------------------------------------------------------------------------------
@@ -116,55 +248,16 @@ TEST("mission: Einheiten Typbereiche und Parteien") {
 
 TEST("mission: Einheiten aus Platzierung, Kartenobjekten, Knoten und Zug") {
     const units::AttrTable attr = small_attr();
-    // Platzierung: zwei Bugs, einer mit Datendatei (Label, schläft, unsichtbar, HPScale).
-    MissionFiles files;
-    files.mission = "C9M9";
-    Placement pl;
-    PlacementUnit a;
-    a.type_name = "ST_UNIT_TYPE_BUG_WARRIOR";
-    a.type = 15;
-    a.owner_mask = 2;
-    a.position = {10.0f, 20.0f, 99.0f};
-    a.facing = {0.0f, -1.0f, 0.0f};
-    a.data_file = 0;
-    // b: dieselbe Datendatei, aber am Dateiende angelegt (runs_hp_scale false): ORIGINAL ohne HPScale.
-    PlacementUnit b = a;
-    b.position = {30.0f, 20.0f, 1.0f};
-    b.runs_hp_scale = false;
-    pl.units = {a, b};
-    files.placement = pl;
-    MissionDataFile df;
-    df.found = true;
-    df.unit.label = "Bossbug";
-    df.unit.dormant = true;
-    df.unit.visible = false;
-    df.unit.hp_scale = 0.5f;
-    files.data_files.push_back(df);
-    // Kartenobjekte: zwei rote, ein blaues Klappziel, ein Haus.
-    std::vector<MapFeature> features = {{"Target Red", "TR1", {5, 5, 0}, 0},
-                                        {"Building", "H", {6, 6, 0}, 1},
-                                        {"Target Blue", "TB1", {7, 5, 0}, 2},
-                                        {"Target Red", "TR2", {9, 5, 0}, 3}};
-    // Wegnetz: ein Typ-9-Knoten mit Schalter 0x1000000, einer ohne, ein normaler Knoten.
-    const char* net_text =
-        "N 1 17367040 (100,100,0) 3\r\n\tA 1 1_1\r\n"
-        "N 2 589824 (120,100,0) 3\r\n\tA 2 2_1\r\n"
-        "N 3 65536 (140,100,0) 3\r\n";
-    auto nf = nav::parse_nav_file(net_text);
-    REQUIRE(nf.ok());
-    auto net = nav::NavMesh::build(*nf);
-    REQUIRE(net.ok());
-    // Zug: Platz 36 (Leutnant), 40 (weiblich), Platz 10 außerhalb des Strike-Teams.
-    units::PlatoonSoldiers platoon{};
-    platoon[36] = soldier("Rico", 122, 36);
-    platoon[40] = soldier("Dizzy", 123, 40);
-    platoon[10] = soldier("Reserve", 122, 10);
+    const MissionFiles files = two_bugs_with_data_file();
+    const std::vector<MapFeature> features = four_features();
+    const nav::NavMesh net = typ9_net();
+    const units::PlatoonSoldiers platoon = three_soldiers();
 
     std::vector<std::string> log;
     Diagnostics diag;
     SpawnContext ctx{catalog(), attr};
     ctx.platoon = platoon;
-    ctx.nav = &*net;
+    ctx.nav = &net;
     ctx.files = &files;
     ctx.features = features;
     ctx.ground = [](float x, float) -> std::optional<float> {
@@ -176,76 +269,11 @@ TEST("mission: Einheiten aus Platzierung, Kartenobjekten, Knoten und Zug") {
 
     units::UnitList list;
     const SpawnReport r = spawn_mission_units(list, ctx);
-    CHECK_EQ(r.placement, 2);
-    CHECK_EQ(r.features, 3);
-    CHECK_EQ(r.bugholes, 1);
-    CHECK_EQ(r.strike_team, 2);
-    CHECK_EQ(r.failed, 0);
-    CHECK_EQ(list.size(), 8u);
-    CHECK(diag.empty());
-    CHECK_EQ(r.per_type[15], 2);
-    CHECK_EQ(r.per_type[kTypeTargetRed], 2);
-    CHECK_EQ(r.per_type[kTypeTargetBlue], 1);
-    CHECK_EQ(r.per_type[kTypeBughole], 1);
-    CHECK_EQ(r.per_type[122] + r.per_type[123], 2);
-
-    // Reihenfolge wie fn_4edb00: Platzierung, Kartenobjekte (Regelreihenfolge: rot vor blau), Knoten, Zug.
-    const units::Unit* u1 = list.find(1);
-    REQUIRE(u1);
-    CHECK(u1->type == 15);
-    CHECK(u1->kind == units::UnitKind::Bug);
-    CHECK(u1->side == units::Side::Computer);
-    CHECK_EQ(u1->label, std::string("Bossbug"));
-    CHECK(u1->has(units::UnitAsleep));
-    CHECK(u1->has(units::UnitHidden));
-    CHECK_NEAR(u1->health, 35.0f, 1e-5);  // HPScale 0.5 auf HP 70
-    CHECK_NEAR(u1->max_health, 70.0f, 1e-5);
-    CHECK_NEAR(u1->radius, 1.22f, 1e-6);     // SIZE
-    CHECK_NEAR(u1->position.z, 4.0f, 1e-6);  // Bodenhöhe statt z der Datei
-    CHECK_NEAR(u1->yaw, -1.5707963, 1e-6);
-    CHECK_NEAR(u1->draw_position.current().x, 10.0f, 1e-6);
-    const units::Unit* u2 = list.find(2);
-    REQUIRE(u2);
-    CHECK_NEAR(u2->health, 70.0f, 1e-5);          // ORIGINAL: letzte Einheit der Datei ohne plparse_scale_493570
-    CHECK_EQ(u2->label, std::string("Bossbug"));  // übrige Schlüssel der Datendatei wirken trotzdem
-    CHECK(u2->has(units::UnitAsleep | units::UnitHidden));
-    CHECK(list.find(3)->type == kTypeTargetRed);
-    CHECK(list.find(4)->type == kTypeTargetRed);
-    CHECK(list.find(5)->type == kTypeTargetBlue);
-    CHECK(list.find(5)->has(units::UnitNoSelect));
-    CHECK(list.find(5)->side == units::Side::Computer);
-    const units::Unit* hole = list.find(6);
-    REQUIRE(hole);
-    CHECK(hole->type == kTypeBughole);
-    CHECK_EQ(hole->label, std::string("1_1"));
-    CHECK_NEAR(hole->position.x, 100.0f, 1e-6);
-    const units::Unit* lt = list.find(7);
-    REQUIRE(lt);
-    CHECK(lt->type == 122);
-    CHECK_EQ(lt->platoon_slot, 36);
-    CHECK(lt->has(units::UnitStrikeTeam | units::UnitCameraGroup | units::UnitLeader));
-    CHECK_NEAR(lt->health, 90.0f, 1e-5);  // Werteblock des Soldaten (0x233)
-    CHECK_EQ(lt->weapons[0].type, 190);
-    CHECK_NEAR(lt->position.x, 0.0f, 1e-6);  // Lage (0, 0) wie 0x4f00e0
-    CHECK_NEAR(lt->position.z, 4.0f, 1e-6);
-    CHECK_NEAR(lt->yaw, 1.5707963, 1e-6);
-    const units::Unit* fem = list.find(8);
-    REQUIRE(fem);
-    CHECK(!fem->has(units::UnitLeader));
-    CHECK(fem->has(units::UnitStrikeTeam));
-    // Modell aus dem Typkatalog (Animationsmodell, weiblich aus Flag 2).
-    CHECK(!lt->model.empty());
-    CHECK(fem->model != lt->model);
-    REQUIRE(r.names.size() == 2u);
-    CHECK_EQ(r.names[0].second, std::string("Rico"));
-
-    // Logzeilen: je Soldat wie 0x5854a0, dann Zählung je Typ und Summe.
-    REQUIRE(!log.empty());
-    CHECK_EQ(log[0], std::string("MISSCONT: Creating Unit [36]: [Rico],[36]"));
-    CHECK_EQ(log[1], std::string("MISSCONT: Creating Unit [40]: [Dizzy],[40]"));
-    bool summary = false;
-    for (const std::string& l : log) summary |= l.find("MISSCONT: 8 units created") == 0;
-    CHECK(summary);
+    check_spawn_counts(r, list, diag);
+    check_placed_bugs(list);
+    check_features_and_hole(list);
+    check_spawned_team(list, r);
+    check_spawn_log(log);
 }
 
 TEST("mission: Einheit für das Skript (spawn_unit)") {
@@ -347,31 +375,31 @@ TEST("mission: Quelle der Kameragruppen aus der UnitList") {
     CHECK_NEAR(m[1].position.x, 50.0f, 1e-6);
 }
 
-TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
-    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
-    const units::AttrTable attr = small_attr();
-    units::PlatoonSoldiers platoon{};
-    platoon[36] = soldier("Johnny", 122, 36);
-    SpawnContext ctx{catalog(), attr};
-    ctx.platoon = platoon;
-    ctx.log = [](std::string_view) {};
+namespace {
+
+// Strike-Team (Johnny) und Klappziel "Reid", abgesetzt bei (100, 100).
+struct DebugScene {
+    units::AttrTable attr = small_attr();
     units::UnitList list;
     SpawnReport report;
-    spawn_strike_team(list, ctx, &report);
+};
+
+void spawn_debug_scene(DebugScene& s) {
+    units::PlatoonSoldiers platoon{};
+    platoon[36] = soldier("Johnny", 122, 36);
+    SpawnContext ctx{catalog(), s.attr};
+    ctx.platoon = platoon;
+    ctx.log = [](std::string_view) {};
+    spawn_strike_team(s.list, ctx, &s.report);
     SpawnRequest req;
     req.type = kTypeTargetRed;
     req.position = {120.0f, 100.0f, 0.0f};
     req.label = "Reid";
-    spawn_unit(list, req, ctx);
-    land_strike_team(list, {100.0f, 100.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, nullptr, {});
+    spawn_unit(s.list, req, ctx);
+    land_strike_team(s.list, {100.0f, 100.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, nullptr, {});
+}
 
-    UnitDebug dbg(list, catalog());
-    dbg.set_names(report.names);
-    dbg.register_debug(reg);
-    REQUIRE(reg.find("units") != nullptr);
-    REQUIRE(reg.find("unit") != nullptr);
-
-    debug::Output out;
+void check_units_command(const debug::Registry& reg, debug::Output& out) {
     const debug::Args none;
     CHECK((*reg.find("units"))(none, out).kind() == debug::Outcome::Kind::Done);
     REQUIRE(out.lines().size() == 5u);
@@ -383,10 +411,12 @@ TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
     CHECK_EQ(out.lines()[2], std::string("mensch: 1 lebend, 0 tot"));
     CHECK_EQ(out.lines()[3], std::string("computer: 1 lebend, 0 tot"));
     CHECK_EQ(out.lines()[4], std::string("gesamt: 2"));
+}
 
+void check_unit_command(const debug::Registry& reg, debug::Output& out) {
     out.clear();
     debug::Args reid;
-    reid.push("reid", false);
+    reid.push("reid", kUnquoted);
     CHECK((*reg.find("unit"))(reid, out).kind() == debug::Outcome::Kind::Done);
     bool has_type = false, has_label = false;
     for (const std::string& l : out.lines()) {
@@ -396,8 +426,40 @@ TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
     CHECK(has_type);
     CHECK(has_label);
     debug::Args missing;
-    missing.push("Gibtsnicht", false);
+    missing.push("Gibtsnicht", kUnquoted);
     CHECK((*reg.find("unit"))(missing, out).kind() == debug::Outcome::Kind::Failed);
+}
+
+// Hinter der Kamera.
+void check_behind_camera(const world::CameraView& view, const input::CameraPose& pose) {
+    std::string error;
+    units::UnitList behind;
+    units::Unit far;
+    far.label = "Hinten";
+    far.place(pose.eye + (pose.eye - pose.target) * 2.0f, 0.0f);
+    behind.add(far);
+    UnitDebug dbg2(behind, catalog());
+    dbg2.set_view_source([&view]() -> std::optional<world::CameraView> { return view; });
+    CHECK(!dbg2.resolve("Hinten", error).has_value());
+    CHECK(error.find("hinter der Kamera") != std::string::npos);
+}
+
+}  // namespace
+
+TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
+    DebugScene s;
+    spawn_debug_scene(s);
+
+    UnitDebug dbg(s.list, catalog());
+    dbg.set_names(s.report.names);
+    dbg.register_debug(reg);
+    REQUIRE(reg.find("units") != nullptr);
+    REQUIRE(reg.find("unit") != nullptr);
+
+    debug::Output out;
+    check_units_command(reg, out);
+    check_unit_command(reg, out);
 
     // Klickziel ohne Ansicht: Fehler.
     std::string error;
@@ -429,275 +491,7 @@ TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
     // Reid liegt 20 m rechts (+x) bei Gieren pi: im Bild links oder rechts, jedenfalls nicht in der Mitte.
     const std::optional<debug::Point> pr = reg.resolve_target("unit:Reid", error, known);
     if (pr) CHECK(std::abs(pr->x - 320) > 20);
-    // Hinter der Kamera.
-    units::UnitList behind;
-    units::Unit far;
-    far.label = "Hinten";
-    far.place(pose.eye + (pose.eye - pose.target) * 2.0f, 0.0f);
-    behind.add(far);
-    UnitDebug dbg2(behind, catalog());
-    dbg2.set_view_source([&view]() -> std::optional<world::CameraView> { return view; });
-    error.clear();
-    CHECK(!dbg2.resolve("Hinten", error).has_value());
-    CHECK(error.find("hinter der Kamera") != std::string::npos);
-}
-
-// ---- Mit Spieldaten ------------------------------------------------------------------------------------------
-
-namespace {
-
-struct Mission {
-    std::optional<MissionFiles> files;
-    std::optional<nav::NavMesh> net;
-    std::vector<MapFeature> features;
-    std::optional<world::Heightfield> field;
-};
-
-Mission load_mission(const files::FileSystem& fs, const LevelEntry& level, Diagnostics* diag) {
-    Mission m;
-    auto mf = load_mission_files(fs, level, catalog(), diag);
-    if (mf.ok()) m.files = mf.take();
-    auto nf = nav::load_nav_file(fs, level.name);
-    if (nf.ok()) {
-        auto net = nav::NavMesh::build(*nf);
-        if (net.ok()) m.net = net.take();
-    }
-    auto map = world::load_map_file(fs, level.name);
-    if (map.ok()) {
-        m.features = map_features(*map);
-        world::Heightfield h;
-        if (h.build(world::heightfield_desc(map->terrain)).ok()) m.field = std::move(h);
-    }
-    return m;
-}
-
-}  // namespace
-
-TEST("mission: C1M1A legt Strike-Team, Klappziele und keine Sonderfigur Reid an (Daten)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = units::load_db_attr(fs);
-    REQUIRE(attr.ok());
-    const LevelEntry* level = level_by_name(level_table(), "C1M1A");
-    REQUIRE(level);
-    Diagnostics diag;
-    Mission m = load_mission(fs, *level, &diag);
-    REQUIRE(m.files.has_value());
-    CHECK(!m.files->placement.has_value());  // c1m1a hat keine placement.txt
-    REQUIRE(m.net.has_value());
-    REQUIRE(m.field.has_value());
-
-    // Strike-Team aus training.plt (Zug des Trainings, CurrentLevel C1M1A).
-    auto plt = game_data::load_platoon(fs, game_data::kSlotTraining);
-    REQUIRE(plt.ok());
-    const units::PlatoonSoldiers soldiers = units::soldiers_from_platoon(*plt, catalog());
-    int expected_team = 0;
-    for (int s = kStrikeTeamFirstSlot; s < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++s)
-        expected_team += soldiers[static_cast<size_t>(s)] ? 1 : 0;
-
-    std::vector<std::string> log;
-    SpawnContext ctx{catalog(), *attr};
-    ctx.platoon = soldiers;
-    ctx.nav = &*m.net;
-    ctx.files = &*m.files;
-    ctx.features = m.features;
-    const world::Heightfield& field = *m.field;
-    ctx.ground = [&field](float x, float y) { return field.height_at(x, y); };
-    ctx.log = [&](std::string_view l) { log.emplace_back(l); };
-    units::UnitList list;
-    const SpawnReport r = spawn_mission_units(list, ctx);
-    CHECK_EQ(r.failed, 0);
-    CHECK_EQ(r.placement, 0);
-    CHECK_EQ(r.bugholes, 0);  // c1m1a hat keine Typ-9-Knoten
-    CHECK_EQ(r.strike_team, expected_team);
-    CHECK_EQ(r.strike_team, 1);  // training.plt: nur Unit36, der Leutnant
-    // Klappziele des Schießstands aus den Kartenobjekten (c1m1a_find_special_units_4e81b0 zählt 0x2c, 0x2b, 0x2a).
-    int red = 0, green = 0, blue = 0;
-    for (const MapFeature& f : m.features) {
-        red += f.class_name == "Target Red" ? 1 : 0;
-        green += f.class_name == "Target Green" ? 1 : 0;
-        blue += f.class_name == "Target Blue" ? 1 : 0;
-    }
-    CHECK_EQ(red, 6);  // Zahl der Kartenobjekte in c1m1a (Messung 3.12.)
-    CHECK_EQ(green, 0);
-    CHECK_EQ(blue, 6);
-    CHECK_EQ(count_type(list, kTypeTargetRed), red);
-    CHECK_EQ(count_type(list, kTypeTargetGreen), green);
-    CHECK_EQ(count_type(list, kTypeTargetBlue), blue);
-    // Leutnant.
-    const units::Unit* lt = nullptr;
-    list.for_each([&](const units::Unit& u) {
-        if (u.has(units::UnitLeader)) lt = &u;
-    });
-    REQUIRE(lt);
-    CHECK_EQ(lt->platoon_slot, 36);
-    CHECK_EQ(std::string(catalog().name_of(lt->type)), std::string("ST_UNIT_TYPE_TERRAN_MI_0"));
-    CHECK(lt->has(units::UnitStrikeTeam | units::UnitCameraGroup));
-    CHECK(lt->health > 0.0f);
-    REQUIRE(r.names.size() == 1u);
-    CHECK_EQ(log[0].substr(0, 29), std::string("MISSCONT: Creating Unit [36]:"));
-    // Major Reid gibt es in C1M1A nicht (kein Label "Reid"; c1m1a_special_unit_reid_4e82a0 findet nichts).
-    CHECK(list.find_label("Reid") == nullptr);
-
-    // Absetzen am Knoten SS1 mit Launch_V (c1m1a_begin_mission_4e7ab0, 0x915, dispatch_133_497b60).
-    const nav::NodeIndex ss1 = m.net->find_by_note("SS1");
-    REQUIRE(ss1 != nav::kNoIndex);
-    auto ff = ai::load_formation_file(fs);
-    REQUIRE(ff.ok());
-    // Die Exe übergibt "launch_v", die Datei heißt "Launch_V": genaue Suche findet nichts, find_formation schon.
-    CHECK(ff->find(kLandingFormation) == nullptr);
-    const ai::Formation* launch = find_formation(*ff, kLandingFormation);
-    REQUIRE(launch);
-    CHECK_EQ(launch->name, std::string("Launch_V"));
-    CHECK_EQ(land_strike_team(list, m.net->node(ss1).pos, {0.0f, 1.0f, 0.0f}, launch, ctx.ground), 1);
-    CHECK_NEAR(lt->position.x, m.net->node(ss1).pos.x, 1e-4);
-    CHECK_NEAR(lt->position.y, m.net->node(ss1).pos.y, 1e-4);
-    CHECK_NEAR(lt->yaw, 1.5707963, 1e-4);
-    // Der Knoten liegt 2 m über dem Hallenboden (Messung: Knoten z 9,578, Höhenfeld 7,578); der Leutnant steht auf dem
-    // Boden.
-    CHECK_NEAR(lt->position.z, m.net->node(ss1).pos.z - 2.0f, 1e-3);
-
-    // Kamera folgt dem Strike-Team: Ziel 2 m über dem Leutnant.
-    world::GameCamera cam(field);
-    cam.set_members(camera_members(list));
-    input::CameraControl control;
-    control.tick(1.0 / 30.0, cam);
-    CHECK_NEAR(control.pose().target.x, lt->position.x, 1e-3);
-    CHECK_NEAR(control.pose().target.y, lt->position.y, 1e-3);
-    CHECK_NEAR(control.pose().target.z, lt->position.z + 2.0f, 1e-3);
-
-    // Strike-Team aus Vorlage 0, wenn training.plt fehlt (platoon_new_preset_4af160): Zahl der belegten Plätze 36..56.
-    auto promote = units::load_promote(fs);
-    REQUIRE(promote.ok());
-    const units::LoadoutCatalog loadout = units::loadout_catalog(units::type_table());
-    const units::PresetContext pctx{*attr, *promote, loadout, catalog(), {}};
-    MsvcRand rng(1);
-    const std::tm now{};
-    auto preset = units::new_platoon_from_preset(0, pctx, rng, now);
-    REQUIRE(preset.ok());
-    CHECK_EQ(std::string(preset->current_level), std::string("C1M1A"));
-    const units::PlatoonSoldiers preset_soldiers = units::soldiers_from_platoon(*preset, catalog());
-    int preset_team = 0;
-    for (int s = kStrikeTeamFirstSlot; s < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++s)
-        preset_team += preset_soldiers[static_cast<size_t>(s)] ? 1 : 0;
-    SpawnContext pc = ctx;
-    pc.platoon = preset_soldiers;
-    units::UnitList plist;
-    CHECK_EQ(spawn_strike_team(plist, pc), preset_team);
-    CHECK_EQ(preset_team, 1);
-    int leaders = 0;
-    plist.for_each([&](const units::Unit& u) { leaders += u.has(units::UnitLeader) ? 1 : 0; });
-    CHECK_EQ(leaders, 1);
-    // Führer aller vier Trainingsvorlagen (best_slot_le6_4affd0) ist Platz 36 = kLieutenantSlot.
-    for (int w = 0; w < units::kPresetCount; ++w) {
-        MsvcRand r2(1);
-        auto p = units::new_platoon_from_preset(w, pctx, r2, now);
-        REQUIRE(p.ok());
-        CHECK_EQ(units::preset_leader_slot(units::soldiers_from_platoon(*p, catalog())), kLieutenantSlot);
-    }
-}
-
-TEST("mission: C1M1D hat Major Reid aus der Platzierung (Daten)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = units::load_db_attr(fs);
-    REQUIRE(attr.ok());
-    const LevelEntry* level = level_by_name(level_table(), "C1M1D");
-    REQUIRE(level);
-    Mission m = load_mission(fs, *level, nullptr);
-    REQUIRE(m.files.has_value());
-    SpawnContext ctx{catalog(), *attr};
-    ctx.files = &*m.files;
-    ctx.log = [](std::string_view) {};
-    units::UnitList list;
-    spawn_placement(list, ctx);
-    const units::Unit* reid = list.find_label("Reid");
-    REQUIRE(reid);
-    // c1m1a_special_unit_reid_4e82a0 prüft zusätzlich Flag 0x10000 (Terraner) im Attributsatz.
-    CHECK((attr->rows[static_cast<size_t>(reid->type)].flags & units::kFlagTerran) != 0);
-    CHECK(reid->kind == units::UnitKind::Soldier);
-}
-
-TEST("mission: alle 25 Einsätze legen ihre Einheiten an, Zahl je Typ (Daten)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = units::load_db_attr(fs);
-    REQUIRE(attr.ok());
-    auto plt = game_data::load_platoon(fs, game_data::kSlotTraining);
-    REQUIRE(plt.ok());
-    const units::PlatoonSoldiers soldiers = units::soldiers_from_platoon(*plt, catalog());
-    int levels = 0, total = 0;
-    for (const LevelEntry& level : level_table()) {
-        Diagnostics diag;
-        Mission m = load_mission(fs, level, &diag);
-        REQUIRE(m.files.has_value());
-        REQUIRE(m.net.has_value());
-        REQUIRE(m.field.has_value());
-        MsvcRand rng(1);
-        Diagnostics sd;
-        SpawnContext ctx{catalog(), *attr};
-        ctx.platoon = soldiers;
-        ctx.nav = &*m.net;
-        ctx.files = &*m.files;
-        ctx.features = m.features;
-        const world::Heightfield& field = *m.field;
-        ctx.ground = [&field](float x, float y) { return field.height_at(x, y); };
-        ctx.rng = &rng;
-        ctx.diag = &sd;
-        ctx.log = [](std::string_view) {};
-        units::UnitList list;
-        const SpawnReport r = spawn_mission_units(list, ctx);
-        const std::string name(level.name);
-        CHECK_EQ(name + " failed " + std::to_string(r.failed), name + " failed 0");
-        CHECK_EQ(name + " diag " + std::to_string(sd.size()), name + " diag 0");
-        // Erwartung je Typ aus den Quellen: P-Zeilen, Kartenobjekte der sieben Klassen, Typ-9-Knoten mit 0x1000000,
-        // Strike-Team (wirksamer Typ).
-        std::map<int, int> expect;
-        if (m.files->placement)
-            for (const PlacementUnit& pu : m.files->placement->units) ++expect[pu.type];
-        for (const FeatureRule& rule : feature_rules())
-            for (const MapFeature& f : m.features)
-                if (f.class_name == rule.class_name) ++expect[rule.type];
-        m.net->for_each_of_type(nav::kTypeBughole, [&](nav::NodeIndex i) {
-            if (m.net->node(i).flags & 0x1000000u) ++expect[kTypeBughole];
-            return true;
-        });
-        for (int s = kStrikeTeamFirstSlot; s < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++s)
-            if (soldiers[static_cast<size_t>(s)]) ++expect[soldiers[static_cast<size_t>(s)]->effective_type()];
-        int sum = 0;
-        for (const auto& [type, n] : expect) {
-            CHECK_EQ(name + " Typ " + std::to_string(type) + ": " +
-                         std::to_string(count_type(list, static_cast<units::TypeId>(type))),
-                     name + " Typ " + std::to_string(type) + ": " + std::to_string(n));
-            sum += n;
-        }
-        CHECK_EQ(static_cast<int>(list.size()), sum);
-        CHECK_EQ(r.total(), sum);
-        // Bauwerke der Platzierung stehen auf der Höhe der Zeile (Schneehügel von C2M1, Brüstungen auf Objekten).
-        std::map<units::UnitId, float> placed_z;
-        for (const auto& [index, id] : r.placement_units) {
-            const float z = m.files->placement->units[index].position.z;
-            if (z != 0.0f) placed_z[id] = z;
-        }
-        // Jede übrige Einheit liegt auf dem Boden, wo es einen gibt, und lebt (auch Twin50/80 und Spezialisten).
-        list.for_each([&](const units::Unit& u) {
-            const std::optional<float> g = field.height_at(u.position.x, u.position.y);
-            const auto fixed = placed_z.find(u.id);
-            if (fixed != placed_z.end() && u.kind == units::UnitKind::Structure)
-                CHECK_NEAR(u.position.z, fixed->second, 1e-4);
-            else if (g)
-                CHECK_NEAR(u.position.z, *g, 1e-4);
-            if (!(u.health > 0.0f))
-                CHECK_EQ(name + " ohne Gesundheit: " + std::string(catalog().name_of(u.type)), std::string());
-        });
-        ++levels;
-        total += static_cast<int>(list.size());
-    }
-    CHECK_EQ(levels, 25);
-    CHECK(total > 977);  // mehr als alle P-Zeilen der Installation (ki-missionen.md 2.3)
+    check_behind_camera(view, pose);
 }
 
 // ---- Seit w7-einsatzstart ------------------------------------------------------------------------------------
@@ -753,41 +547,4 @@ TEST("mission: Bug-Daten der Platzierung an die angelegten Bugs (apply_placement
     CHECK_NEAR(list.find(got[1].first)->position.x, 40.0, 1e-6);
     // Ohne Rückruf nichts.
     CHECK_EQ(apply_placement_bug_data(list, files, report, {}), 0);
-}
-
-TEST("mission: Bug-Daten der Platzierung in C2M2 (Daten)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = units::load_db_attr(fs);
-    REQUIRE(attr.ok());
-    const LevelEntry* level = level_by_name(level_table(), "C2M2");
-    REQUIRE(level);
-    Mission m = load_mission(fs, *level, nullptr);
-    REQUIRE(m.files.has_value());
-    REQUIRE(m.files->placement.has_value());
-    // Erwartung: Einheiten der Platzierung mit Bugdaten (Gehirn brain.txt, Rhinos rhino_*.txt).
-    int expected = 0;
-    for (const auto& d : m.files->unit_bug_data) expected += d ? 1 : 0;
-    CHECK(expected >= 10);  // c2m2/placement.txt: 14 F-Zeilen hinter BUG_-Zeilen (Zählung 3.12.)
-    SpawnContext ctx{catalog(), *attr};
-    ctx.files = &*m.files;
-    ctx.log = [](std::string_view) {};
-    units::UnitList list;
-    SpawnReport report;
-    spawn_placement(list, ctx, &report);
-    int brains = 0;
-    const int n = apply_placement_bug_data(list, *m.files, report, [&](units::Unit& u, const BugData& d) {
-        // Jede versorgte Einheit ist ein Bug; Daten wie die der gleichen Platzierungszeile.
-        CHECK(u.kind == units::UnitKind::Bug);
-        CHECK(bug_type_reads_bug_data(u.type));
-        if (d.brain_bughole_group) ++brains;
-    });
-    CHECK_EQ(n, expected);
-    for (const auto& [index, id] : report.placement_units) {
-        const units::Unit* u = list.find(id);
-        REQUIRE(u);
-        CHECK_EQ(int(u->type), m.files->placement->units[index].type);
-    }
-    std::printf("             C2M2: %d Bugs mit Daten, davon %d mit brain_bughole_group\n", n, brains);
 }

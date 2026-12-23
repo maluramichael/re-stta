@@ -74,6 +74,9 @@
 
 namespace {
 
+constexpr bool kTraining = true;      // make_mission_result: Trainingseinsatz
+constexpr bool kIntegerScale = true;  // re::fit: nur ganzzahlige Faktoren, wenn sie passen
+
 restta::Result<int> half(int v) {
     if (v % 2) return restta::Error{"ungerade"};
     return v / 2;
@@ -282,7 +285,7 @@ TEST("schnittstellen: Header der Welle 7 übersetzen, Vorgaben") {
     st.level = "C1M1A";
     st.outcome = mission::MissionOutcome::Won;
     CHECK_EQ(st.dialogue_number, -1);
-    const mission::MissionResult r = mission::make_mission_result(units, st, true);
+    const mission::MissionResult r = mission::make_mission_result(units, st, kTraining);
     CHECK_EQ(r.level, std::string("C1M1A"));
     CHECK(r.outcome == mission::MissionOutcome::Won);
     CHECK(r.training);
@@ -366,8 +369,8 @@ TEST("schnittstellen: Header der Welle 9 übersetzen, Vorgaben") {
     CHECK(d.borders == config::BorderStyle::Blur);
     CHECK(d.mouse_capture);
     // Ganzzahlige Skalierung aus common/ (Handbuch 5): 1920x1080 mit 640x480 ergibt 2, 1280x720 bleibt gebrochen.
-    CHECK_NEAR(re::fit(1920, 1080, 640, 480, true).scale, 2.0f, 1e-6f);
-    CHECK_NEAR(re::fit(1280, 720, 640, 480, true).scale, 1.5f, 1e-6f);
+    CHECK_NEAR(re::fit(1920, 1080, 640, 480, kIntegerScale).scale, 2.0f, 1e-6f);
+    CHECK_NEAR(re::fit(1280, 720, 640, 480, kIntegerScale).scale, 1.5f, 1e-6f);
     // Einheit: Schadensmeldung, aktive Waffe, Höchstvorrat.
     const game::units::Unit u;
     CHECK_EQ(u.last_attacker, game::units::kNoUnit);

@@ -6,6 +6,111 @@
 
 #include "test_bugholes_support.h"
 
+namespace {
+
+// Kamera im Ursprung: der Spieler ist nah an Löchern dort.
+restta::mission::BugholeParams player_near() {
+    restta::mission::BugholeParams params;
+    params.camera_point = [] { return std::optional<vec3>(vec3{0, 0, 0}); };
+    return params;
+}
+
+// Netz: Loch 1 (Typ 9, Bit 24) mit Richtungsknoten 2 (Typ 9 ohne Bit 24); Uber-Knoten 3 (Bits 24 und 26, Notiz
+// "0 2 0") mit drei Nachbarn ohne Bit 26; Knoten 7 mit Bits 24 und 26 und kaputter Notiz.
+restta::nav::NavMesh uber_net() {
+    restta::nav::NavFile nf;
+    const auto node = [&](int32_t id, uint32_t flags, vec3 pos, std::string note, const std::vector<int32_t>& links) {
+        restta::nav::FileNode n;
+        n.id = id;
+        n.flags = flags;
+        n.pos = pos;
+        n.radius = 1.0f;
+        n.note = std::move(note);
+        for (const int32_t to : links) {
+            restta::nav::FileLink l;
+            l.from = id;
+            l.to = to;
+            l.weight = 1.0f;
+            n.links.push_back(l);
+        }
+        nf.nodes.push_back(n);
+    };
+    const uint32_t t9 = 9u << 16;
+    node(1, t9 | 0x1000000u, {0, 0, 0}, "1_1", {2});
+    node(2, t9, {0, 10, 0}, "", {1});
+    node(3, t9 | 0x5000000u, {100, 0, 0}, "0 2 0", {4, 5, 6});
+    node(4, 1u << 16, {110, 0, 0}, "", {3});
+    node(5, 1u << 16, {100, 10, 0}, "", {3});
+    node(6, 1u << 16, {90, 0, 0}, "", {3});
+    node(7, t9 | 0x5000000u, {200, 0, 0}, "B_1", {});
+    restta::Diagnostics nd;
+    auto mesh = restta::nav::NavMesh::build(nf, &nd);
+    REQUIRE(mesh.ok());
+    return mesh.take();
+}
+
+// Was alle Löcher der Einsätze zusammen ergeben.
+struct HoleCensus {
+    int total = 0, with_file = 0, missions = 0;
+    std::map<std::string, int> codes;
+    std::map<int, int> kinds;
+    std::vector<std::string> details;
+    int zero_weights = 0, guessed_features = 0;
+
+    // Diagnosen, Arten und leere Verteilungen eines Einsatzes zählen.
+    void count(const LevelEntry& lvl, const restta::Diagnostics& diag, const Bugholes& holes) {
+        for (const auto& d : diag) {
+            ++codes[d.code];
+            if (d.code == "bughole.designator" || d.code == "bughole.outside")
+                details.push_back(std::string(lvl.name) + ": " + d.text);
+        }
+        for (const Bughole& h : holes.holes()) {
+            ++kinds[static_cast<int>(h.kind)];
+            if (h.weight_sum == 0) details.push_back(std::string(lvl.name) + ": Verteilung leer bei " + h.note);
+            zero_weights += h.weight_sum == 0;
+        }
+    }
+    void add_mission(const restta::files::FileSystem& fs, const LevelEntry& lvl) {
+        const MissionNet net = load_mission_net(fs, lvl.name);
+        const int nodes = net.nodes;
+        const auto& files = net.files;
+        restta::mission::BugholeParams params;
+        params.is_feature = restta::mission::bughole_feature_check(net.map);
+        for (const auto& n : net.mesh.nodes())
+            if (n.type() == restta::nav::kTypeBughole && (n.flags & restta::mission::kNodeBughole) &&
+                n.objects.size() >= 2)
+                ++guessed_features;
+        UnitList units;
+        MsvcRand rand(1);
+        Bugholes holes(rand, {}, params);
+        EventQueue ev;
+        restta::Diagnostics diag;
+        const int made = holes.create(net.mesh, files, lvl, units, &ev, &diag);
+        CHECK_EQ(made, nodes);
+        CHECK_EQ(static_cast<int>(holes.holes().size()), nodes);
+        CHECK_EQ(holes.bug_limit(), lvl.unknown_c4);
+        count(lvl, diag, holes);
+        total += made;
+        with_file += static_cast<int>(files.size());
+        ++missions;
+        run_with_soldiers(holes, units, lvl);
+    }
+    // Einen Soldaten neben jedes Loch und 20 s laufen lassen: keine Grenze überschritten.
+    static void run_with_soldiers(Bugholes& holes, UnitList& units, const LevelEntry& lvl) {
+        for (const Bughole& h : holes.holes()) add_soldier(units, {h.position.x + 5.0f, h.position.y, h.position.z});
+        Runner r;
+        r.run(holes, units, 600);
+        CHECK(holes.alive_bugs() <= holes.bug_limit());
+        for (const Bughole& h : holes.holes()) {
+            CHECK(static_cast<int>(h.children.size()) <= restta::mission::kBugholeMaxChildren);
+            CHECK(h.centre_alive <= h.centre_room);
+        }
+        if (lvl.unknown_c4 == 0) CHECK(r.spawned.empty());
+    }
+};
+
+}  // namespace
+
 TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     UnitList units;
     MsvcRand rand(1);
@@ -125,9 +230,7 @@ TEST("mission: Wanzenloch Bezeichner spawning_point, erupted, Käfig nach Zustan
 TEST("mission: Wanzenloch Zeitgeber in ms erzeugt im Takt des Modus") {
     UnitList units;
     MsvcRand rand(1);
-    restta::mission::BugholeParams params;
-    params.camera_point = [] { return std::optional<vec3>(vec3{0, 0, 0}); };  // Spieler nah
-    Bugholes holes(rand, {}, params);
+    Bugholes holes(rand, {}, player_near());
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
     holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
@@ -273,9 +376,7 @@ TEST("mission: Wanzenloch Tod der Kinder zählt zuerst den Modus ab (ORIGINAL)")
 TEST("mission: Wanzenloch Moduswechsel passiv, alarmiert, speziell") {
     UnitList units;
     MsvcRand rand(1);
-    restta::mission::BugholeParams params;
-    params.camera_point = [] { return std::optional<vec3>(vec3{0, 0, 0}); };
-    Bugholes holes(rand, {}, params);
+    Bugholes holes(rand, {}, player_near());
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
     holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
@@ -447,9 +548,7 @@ TEST("mission: Typverteilung wie weighted_pick_439bd0, Summe 0 ergibt warrior (A
 TEST("mission: Wanzenloch zerstört erzeugt nicht mehr") {
     UnitList units;
     MsvcRand rand(1);
-    restta::mission::BugholeParams params;
-    params.camera_point = [] { return std::optional<vec3>(vec3{0, 0, 0}); };
-    Bugholes holes(rand, {}, params);
+    Bugholes holes(rand, {}, player_near());
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
     const UnitId v = add_hole_unit(units, {500, 0, 0});
@@ -485,36 +584,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     CHECK(!parse_uber_note("1 3").has_value());
     CHECK(!parse_uber_note("B_1").has_value());
 
-    // Netz: Loch 1 (Typ 9, Bit 24) mit Richtungsknoten 2 (Typ 9 ohne Bit 24); Uber-Knoten 3 (Bits 24 und 26, Notiz
-    // "0 2 0") mit drei Nachbarn ohne Bit 26; Knoten 7 mit Bits 24 und 26 und kaputter Notiz.
-    restta::nav::NavFile nf;
-    const auto node = [&](int32_t id, uint32_t flags, vec3 pos, std::string note, const std::vector<int32_t>& links) {
-        restta::nav::FileNode n;
-        n.id = id;
-        n.flags = flags;
-        n.pos = pos;
-        n.radius = 1.0f;
-        n.note = std::move(note);
-        for (const int32_t to : links) {
-            restta::nav::FileLink l;
-            l.from = id;
-            l.to = to;
-            l.weight = 1.0f;
-            n.links.push_back(l);
-        }
-        nf.nodes.push_back(n);
-    };
-    const uint32_t t9 = 9u << 16;
-    node(1, t9 | 0x1000000u, {0, 0, 0}, "1_1", {2});
-    node(2, t9, {0, 10, 0}, "", {1});
-    node(3, t9 | 0x5000000u, {100, 0, 0}, "0 2 0", {4, 5, 6});
-    node(4, 1u << 16, {110, 0, 0}, "", {3});
-    node(5, 1u << 16, {100, 10, 0}, "", {3});
-    node(6, 1u << 16, {90, 0, 0}, "", {3});
-    node(7, t9 | 0x5000000u, {200, 0, 0}, "B_1", {});
-    restta::Diagnostics nd;
-    auto mesh = restta::nav::NavMesh::build(nf, &nd);
-    REQUIRE(mesh.ok());
+    const restta::nav::NavMesh mesh = uber_net();
 
     std::vector<restta::mission::MissionBughole> files(1);
     files[0].note = "1_1";
@@ -524,7 +594,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     Bugholes holes(rand, {});
     EventQueue ev;
     restta::Diagnostics diag;
-    const int n = holes.create(*mesh, files, test_level(), units, &ev, &diag);
+    const int n = holes.create(mesh, files, test_level(), units, &ev, &diag);
     CHECK_EQ(n, 3);
     REQUIRE(holes.holes().size() == 3);
     CHECK_EQ(holes.holes()[0].id, 11);
@@ -553,7 +623,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     MsvcRand rand2(5);
     Bugholes again(rand2, {});
     EventQueue ev2;
-    CHECK_EQ(again.create(*mesh, files, test_level(), units, &ev2, nullptr), 3);
+    CHECK_EQ(again.create(mesh, files, test_level(), units, &ev2, nullptr), 3);
     CHECK_EQ(units.size(), 3u);
     CHECK(ev2.events().empty());
     CHECK_EQ(again.holes()[0].unit, holes.holes()[0].unit);
@@ -594,68 +664,22 @@ TEST("mission: alle Wanzenlöcher der 25 Einsätze werden aus ihren bh-Dateien a
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const restta::files::FileSystem fs(dir);
-    int total = 0, with_file = 0, missions = 0;
-    std::map<std::string, int> codes;
-    std::map<int, int> kinds;
-    std::vector<std::string> details;
-    int zero_weights = 0, guessed_features = 0;
-    for (const LevelEntry& lvl : restta::mission::level_table()) {
-        const MissionNet net = load_mission_net(fs, lvl.name);
-        const int nodes = net.nodes;
-        const auto& files = net.files;
-        restta::mission::BugholeParams params;
-        params.is_feature = restta::mission::bughole_feature_check(net.map);
-        for (const auto& n : net.mesh.nodes())
-            if (n.type() == restta::nav::kTypeBughole && (n.flags & restta::mission::kNodeBughole) &&
-                n.objects.size() >= 2)
-                ++guessed_features;
-        UnitList units;
-        MsvcRand rand(1);
-        Bugholes holes(rand, {}, params);
-        EventQueue ev;
-        restta::Diagnostics diag;
-        const int made = holes.create(net.mesh, files, lvl, units, &ev, &diag);
-        CHECK_EQ(made, nodes);
-        CHECK_EQ(static_cast<int>(holes.holes().size()), nodes);
-        CHECK_EQ(holes.bug_limit(), lvl.unknown_c4);
-        for (const auto& d : diag) {
-            ++codes[d.code];
-            if (d.code == "bughole.designator" || d.code == "bughole.outside")
-                details.push_back(std::string(lvl.name) + ": " + d.text);
-        }
-        for (const Bughole& h : holes.holes()) {
-            ++kinds[static_cast<int>(h.kind)];
-            if (h.weight_sum == 0) details.push_back(std::string(lvl.name) + ": Verteilung leer bei " + h.note);
-            zero_weights += h.weight_sum == 0;
-        }
-        total += made;
-        with_file += static_cast<int>(files.size());
-        ++missions;
-        // Einen Soldaten neben jedes Loch und 20 s laufen lassen: keine Grenze überschritten.
-        for (const Bughole& h : holes.holes()) add_soldier(units, {h.position.x + 5.0f, h.position.y, h.position.z});
-        Runner r;
-        r.run(holes, units, 600);
-        CHECK(holes.alive_bugs() <= holes.bug_limit());
-        for (const Bughole& h : holes.holes()) {
-            CHECK(static_cast<int>(h.children.size()) <= restta::mission::kBugholeMaxChildren);
-            CHECK(h.centre_alive <= h.centre_room);
-        }
-        if (lvl.unknown_c4 == 0) CHECK(r.spawned.empty());
-    }
-    CHECK_EQ(missions, 25);
-    CHECK_EQ(total, 318);      // Typ-9-Knoten mit Bit 24 in allen 25 Wegnetzen (Zählung 3.12.)
-    CHECK_EQ(with_file, 318);  // jeder hat seine bh-Datei
-    CHECK_EQ(codes["bughole.no_file"], 0);
-    CHECK_EQ(codes["misscont.uber_note"], 0);
-    std::printf("    Wanzenlöcher: %d (feature %d, dynamisch %d, erzeugungspunkt %d); Diagnosen:", total, kinds[0],
-                kinds[1], kinds[2]);
-    for (const auto& [c, n] : codes) std::printf(" %s=%d", c.c_str(), n);
-    std::printf("; Verteilung leer: %d; Feature nach Faustregel: %d\n", zero_weights, guessed_features);
-    for (const std::string& d : details) std::printf("    %s\n", d.c_str());
+    HoleCensus census;
+    for (const LevelEntry& lvl : restta::mission::level_table()) census.add_mission(fs, lvl);
+    CHECK_EQ(census.missions, 25);
+    CHECK_EQ(census.total, 318);      // Typ-9-Knoten mit Bit 24 in allen 25 Wegnetzen (Zählung 3.12.)
+    CHECK_EQ(census.with_file, 318);  // jeder hat seine bh-Datei
+    CHECK_EQ(census.codes["bughole.no_file"], 0);
+    CHECK_EQ(census.codes["misscont.uber_note"], 0);
+    std::printf("    Wanzenlöcher: %d (feature %d, dynamisch %d, erzeugungspunkt %d); Diagnosen:", census.total,
+                census.kinds[0], census.kinds[1], census.kinds[2]);
+    for (const auto& [c, n] : census.codes) std::printf(" %s=%d", c.c_str(), n);
+    std::printf("; Verteilung leer: %d; Feature nach Faustregel: %d\n", census.zero_weights, census.guessed_features);
+    for (const std::string& d : census.details) std::printf("    %s\n", d.c_str());
     // Mit der Karte (Klassen "Bug Hole" und "BugHoleClosed") ist jeder Bezeichner im passenden Zustand; die Faustregel
     // "zwei F-Objekte" hält die beiden Eiersäcke (Klasse "Egg Fall", einer davon C3M2 1_1) fälschlich für
     // Feature-Löcher.
-    CHECK_EQ(codes["bughole.designator"], 0);
-    CHECK_EQ(kinds[0], 106);
-    CHECK_EQ(guessed_features, 108);
+    CHECK_EQ(census.codes["bughole.designator"], 0);
+    CHECK_EQ(census.kinds[0], 106);
+    CHECK_EQ(census.guessed_features, 108);
 }
