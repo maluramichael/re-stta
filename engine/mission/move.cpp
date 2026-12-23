@@ -57,6 +57,7 @@
 
 #include "core/log.h"
 #include "core/text.h"
+#include "game/rhino_charge.h"
 #include "game/specialists.h"
 #include "nav/obstacles.h"
 #include "world/ground_height.h"
@@ -377,7 +378,12 @@ MoveParams MovementSystem::params_base(const Unit& u) const {
     if (attr_ && game::units::valid_type(u.type)) {
         if (const game::units::AttrRecord* rec = attr_->find(u.type)) {
             const float spd = u.max_speed > 0.0f ? u.max_speed / kSpeedFromSpd : -1.0f;
-            return move_params_from_attr(*rec, spd);
+            MoveParams p = move_params_from_attr(*rec, spd);
+            if (u.charging) {
+                p.max_speed *= game::kChargeSpeedFactor;
+                p.acceleration *= game::kChargeForceFactor;
+            }
+            return p;
         }
     }
     return default_move_params(u);

@@ -192,6 +192,7 @@ struct Unit {
     float radius = 0.5f;     // Hüllkreis in der Ebene, m
     float height = 2.0f;     // m
     float max_speed = 0.0f;  // m/s
+    bool charging = false;   // rhino charge (game/rhino_charge.h): set by the bug AI, faster and striking
 
     UnitState state = UnitState::Idle;
     Behaviour behaviour = Behaviour::Normal;

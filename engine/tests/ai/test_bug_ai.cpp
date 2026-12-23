@@ -400,3 +400,23 @@ TEST("ai: Debug-Befehl bugs listet Zustand, Ziel, Abstand und Auftrag") {
     CHECK(out.lines()[1].rfind(want, 0) == 0);
     CHECK(out.lines()[1].find("auftrag=Attack") != std::string::npos);
 }
+
+TEST("ai: a rhino charges a target farther than 30 m until it is within both sizes + 10 m") {
+    UnitList units;
+    MsvcRand rand(1);
+    restta::ai::BugAiParams p;
+    p.sight_range = 100.0f;
+    BugAi ai(rand, nullptr, {}, p);
+    const UnitId rhino = add_bug(units, {0, 0, 0}, 0x16);
+    const UnitId other = add_bug(units, {0, 100, 0});
+    add_soldier(units, {40, 0, 0});
+    add_soldier(units, {40, 100, 0});
+    Runner r;
+    r.run(ai, units, 1);
+    CHECK(units.find(rhino)->charging);
+    CHECK(!units.find(other)->charging);  // only the rhino has a charge weapon
+    units.find(rhino)->position = {30.5f, 0, 0};
+    r.run(ai, units, 1);
+    CHECK(!units.find(rhino)->charging);
+    CHECK(ai.brain(rhino)->state == BugAiState::Attack);
+}

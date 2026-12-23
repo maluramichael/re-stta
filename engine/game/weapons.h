@@ -64,6 +64,7 @@
 #include "core/random.h"
 #include "game/events.h"
 #include "game/projectiles.h"
+#include "game/rhino_charge.h"
 #include "game/units/attr_table.h"
 #include "game/units/hit_volume.h"
 #include "game/units/type_catalog.h"
@@ -282,6 +283,7 @@ private:
         float left = 0.0f;  // s bis zum Ende von "attack2"
     };
     std::vector<Burst> bursts_;
+    RhinoCharge charge_;
     std::unordered_map<units::UnitId, float> dumps_;      // Munitionsdepot -> Rest des Vorrats (+0x36c)
     std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;

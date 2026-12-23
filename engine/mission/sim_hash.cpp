@@ -59,6 +59,7 @@ void add_unit(Fnv& h, const game::units::Unit& u) {
     h.f32(u.radius);
     h.f32(u.height);
     h.f32(u.max_speed);
+    h.u32(u.charging ? 1u : 0u);
 
     h.u32(static_cast<uint32_t>(u.state));
     h.u32(static_cast<uint32_t>(u.behaviour));

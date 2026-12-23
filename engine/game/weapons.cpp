@@ -1365,6 +1365,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     last_tick_ = tick;
     const float dt = static_cast<float>(time.seconds_avg);
     tick_bursts(units, events, dt, tick);
+    charge_.tick({units, events, attr_, catalog_, projectiles_, dt, tick});
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units);

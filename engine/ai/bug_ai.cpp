@@ -1,5 +1,6 @@
 #include "ai/bug_ai.h"
 
+#include "game/rhino_charge.h"
 #include "game/weapon_table.h"
 #include "nav/nav_mesh.h"
 
@@ -289,6 +290,14 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
             case BugAiState::Approach:
                 // Zustand 2: kleinsten Abstand merken; nahe dran (unter Radius + Radius + 10) folgt im Original der
                 // Satz nach vorn (leap_forward_436080) und Zustand 3.
+                // Rhino: charges while still closing or well away, else it chooses anew (no leap for it).
+                if (u.type == game::kRhinoType) {
+                    if (d < rr || (d2 > b.min_dist_sq && d < rr + params_.leave_extra)) {
+                        b.state = BugAiState::Attack;
+                        continue;
+                    }
+                    u.charging = true;
+                }
                 if (d2 < b.min_dist_sq) b.min_dist_sq = d2;
                 if (d < rr) b.state = BugAiState::Wait;
                 order(events, u, b, OrderKind::Move, t->position, kNoUnit);
@@ -329,7 +338,9 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
     elapsed_s_ = static_cast<float>(time.seconds);
 
     units.for_each([&](Unit& u) {
-        if (u.kind != UnitKind::Bug || !u.alive()) return;
+        if (u.kind != UnitKind::Bug) return;
+        u.charging = false;
+        if (!u.alive()) return;
         if (u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden)) return;
         BugBrain& b = brain_for(u);
         if (b.retain > 0.0f) b.retain -= elapsed_s_;

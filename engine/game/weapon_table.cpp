@@ -46,6 +46,8 @@
 // Felder ohne Eintrag in einer Klasse (Melee: kein Mindestabstand) sind 0.
 #include "game/weapon_table.h"
 
+#include "game/rhino_charge.h"
+
 #include <array>
 #include <initializer_list>
 
@@ -137,7 +139,7 @@ constexpr std::array<WeaponClassEntry, 21> kClasses = {{
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 
-constexpr std::array<WeaponConstant, 40> kConstants = {{
+constexpr std::array<WeaponConstant, 42> kConstants = {{
     {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},                     // ADD EAX,0x28 bei 0x42d750
     {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},                          // push 0x3f7c1c82
     {"kTankerFlameRangeFactor", 0x55c308, ConstantKind::F32, kTankerFlameRangeFactor},  // FMUL bei 0x46c31c
@@ -181,6 +183,9 @@ constexpr std::array<WeaponConstant, 40> kConstants = {{
     {"kSpitSpeed", 0x45d2b3, ConstantKind::F32, kSpitSpeed},                          // push 0x41500000
     {"kHopperPassDistance", 0x55c4e4, ConstantKind::F32, kHopperPassDistance},        // 0x4305a0
     {"kSpitLifetimeMs", 0x451e6b, ConstantKind::U32, kSpitLifetimeSeconds * 1000.0},  // push 10000
+    // Rhino charge (game/rhino_charge.h).
+    {"kChargeSpeedFactor", 0x55c3b0, ConstantKind::F32, kChargeSpeedFactor},        // FMUL bei 0x4361e0 Zustand 2
+    {"kChargeMemorySeconds", 0x55c340, ConstantKind::F32, kChargeMemorySeconds},    // timers_age_45b500
 }};
 
 constexpr double ticks(double t) {
