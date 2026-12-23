@@ -172,18 +172,19 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     scene_.add_load_hook(S::Script, [this](Diagnostics* d) { return load_script(d); });
 
     // Phase Input: HUD-Knöpfe, dann Gesten (architektur.md 14 Verbindungen 2); die Belegung (Tasten) über das HUD.
-    scene_.add_input_hook([this](const input::InputFrame& in, const FrameTime&) {
+    scene_.add_input_hook([this](const input::InputFrame& in, const FrameTime& t) {
         if (mod_scripts_) {
             for (const platform::Key k : in.presses())
                 if (const std::string_view name = key_name(k); !name.empty()) mod_scripts_->key(std::string(name));
         }
         if (!hud_ || !gestures_) return;
+        if (scope_open()) return steer_scope(in, t.tick);
         ui::ingame::HudContext ctx{rt_.units, rt_.commands, rt_.events};
         hud_->tick_input(in, ctx);
         gestures_->tick(in, rt_.units, rt_.commands, rt_.events);
     });
     scene_.set_action_sink([this](const input::ActionEvent& e) {
-        if (!hud_) return;
+        if (!hud_ || scope_action(e)) return;
         ui::ingame::HudContext ctx{rt_.units, rt_.commands, rt_.events};
         if (!hud_->on_action(e, ctx)) log::debug("Einsatz: Aktion %u ohne Empfänger", static_cast<unsigned>(e.action));
     });
@@ -204,6 +205,9 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (specialists_) specialists_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
         if (airstrikes_) airstrikes_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
         if (mines_) mines_->tick({rt_.units, rt_.events, t.seconds, t.tick});
+        if (sniper_) sniper_->tick({rt_.units, rt_.events, t.seconds, t.tick});
+        scope_seconds_ += t.seconds;
+        present_scope();
     });
     rt_.add(MissionStage::D, [this](const FrameTime& t) {
         if (controller_) {
@@ -253,6 +257,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 MissionSystems::~MissionSystems() {
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
+    if (scope_shown_ && services_.capture_mouse) services_.capture_mouse(false);
     if (mod_scripts_) mod_scripts_->mission_end(mission_outcome_text_en(rt_.outcome()));
     mod_scripts_.reset();
     if (controller_) controller_->destroy();
@@ -314,6 +319,75 @@ void MissionSystems::make_mines() {
         if (audio_) (void)audio_->play_effect(effect, at);
     };
     mines_->set_hooks(std::move(h));
+}
+
+// The sniper scope of the MISt (phase C after the weapons).
+void MissionSystems::make_sniper() {
+    constexpr units::TypeId kMist = 124;
+    sniper_ = std::make_unique<game::SniperSystem>(*weapons_, *projectiles_, rt_.rng, (*attr_)[kMist].stats.size);
+    sniper_->set_sound([this](int effect, vec3 at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    });
+    scope_textures_ =
+        ui::ingame::load_scope_textures([t = services_.textures](std::string_view p) { return t->get_id(p); });
+    scene_.set_eye_view([this] { return scope_view(); });
+}
+
+void MissionSystems::steer_scope(const input::InputFrame& in, uint64_t tick) {
+    const input::MouseFrame& m = in.mouse();
+    scope_input_.dx = m.dx;
+    scope_input_.dy = m.dy;
+    scope_input_.wheel = m.wheel;
+    scope_input_.shoot = (m.pressed & platform::MouseLeft) != 0;
+    scope_input_.leave = scope_input_.leave || (m.pressed & platform::MouseRight) != 0;
+    sniper_->steer(rt_.units, scope_input_, tick);
+    if (in.focus_lost()) scope_input_ = {};
+    present_scope();
+}
+
+// Keypad and Esc arrive as actions (state_input_messages_47dfe0, state_reset_47ca20); every other command is silent
+// while the scope is open. Without a command of the HUD the bindings report Esc as the menu key.
+bool MissionSystems::scope_action(const input::ActionEvent& e) {
+    if (!scope_open()) return false;
+    if (e.action == input::Action::KeypadPlusHeld) scope_input_.zoom_in = e.a != 0;
+    if (e.action == input::Action::KeypadMinusHeld) scope_input_.zoom_out = e.a != 0;
+    if (e.action == input::Action::CancelCommand || e.action == input::Action::GameMenu) scope_input_.leave = true;
+    return true;
+}
+
+std::optional<EngineMissionScene::EyeView> MissionSystems::scope_view() const {
+    const std::optional<game::SniperSystem::Eye> eye = sniper_ ? sniper_->eye(rt_.units) : std::nullopt;
+    if (!eye) return std::nullopt;
+    constexpr float kQuarterTurn = restta::kPi * 0.5f;
+    const float heading = std::atan2(eye->direction.y, eye->direction.x);
+    EngineMissionScene::EyeView view;
+    view.pose.eye = eye->position;
+    view.pose.target = eye->position + eye->direction;
+    view.pose.distance = 0.0f;
+    view.pose.look_yaw = heading - kQuarterTurn;
+    view.pose.look_pitch = kQuarterTurn + std::asin(std::clamp(eye->direction.z, -1.0f, 1.0f));
+    view.pose.yaw = view.pose.look_yaw - restta::kPi;  // the compass reads the angle of the orbit camera
+    view.pose.pitch = kQuarterTurn - view.pose.look_pitch;
+    view.fov = game::scope_fov(sniper_->scope()->zoom);
+    return view;
+}
+
+void MissionSystems::present_scope() {
+    const bool open = scope_open();
+    if (drawer_)
+        drawer_->set_scope_units(open ? sniper_->scope()->unit : units::kNoUnit,
+                                 open ? sniper_->glowing() : units::kNoUnit);
+    if (open == scope_shown_) return;
+    scope_shown_ = open;
+    scope_input_ = {};
+    if (services_.capture_mouse) services_.capture_mouse(open);
+    if (!hud_) return;
+    if (!open) return hud_->set_scope({});
+    hud_->set_scope([this](ui::Canvas& canvas, const ui::TextRenderer& text, float width, float height) {
+        if (!scope_open()) return;
+        ui::ingame::draw_scope(canvas, text, scope_textures_,
+                               {*sniper_->scope(), sniper_->clip(rt_.units), scope_seconds_, width, height});
+    });
 }
 
 mission::GroundFn MissionSystems::ground() const {
@@ -404,6 +478,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     make_airstrikes();
     make_mines();
+    make_sniper();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     // Without sight the reach is almost nothing: the soldier walks on until he sees (WeaponSystem::no_sight).
@@ -964,7 +1039,7 @@ void MissionSystems::make_sequences_and_retrieval() {
 
 namespace {
 
-// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal, Combat Engineer Repair and the mines.
+// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal, Combat Engineer Repair and the mines, MISt Snipe.
 uint32_t special_bits_of_type(const units::Unit& u) {
     using ui::ingame::special_bit;
     using ui::ingame::SpecialCommand;
@@ -974,6 +1049,7 @@ uint32_t special_bits_of_type(const units::Unit& u) {
         bits |= special_bit(*kind == units::OrderKind::Heal ? SpecialCommand::Heal : SpecialCommand::Repair);
     if (game::lays_mines(u.type))
         bits |= special_bit(SpecialCommand::LayMines) | special_bit(SpecialCommand::DetonateMines);
+    if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
     return bits;
 }
 
@@ -1023,9 +1099,14 @@ static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialComm
 static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
 static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::SpecialCommand::LayMines));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
+static_assert(game::kSpecialSnipe == static_cast<int32_t>(ui::ingame::SpecialCommand::Snipe));
 static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));
 
 void MissionSystems::set_view_locked(bool locked) {
+    if (locked && sniper_) {
+        sniper_->close(rt_.units);  // the view belongs to the sequence
+        present_scope();
+    }
     if (services_.set_input_enabled) (void)services_.set_input_enabled(!locked);
     if (hud_) hud_->set_letterbox(locked);
 }
@@ -1077,7 +1158,7 @@ void MissionSystems::set_special_mode(int32_t command, units::UnitId unit, bool 
 
 void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) {
     if (hud_ && hud_->built()) hud_->draw(canvas, text);
-    if (gestures_) gestures_->draw(canvas);
+    if (gestures_ && !scope_open()) gestures_->draw(canvas);
     if (!mod_scripts_) return;
     for (const mods::ModDraw& d : mod_scripts_->draws()) {
         const float x = static_cast<float>(d.x), y = static_cast<float>(d.y);

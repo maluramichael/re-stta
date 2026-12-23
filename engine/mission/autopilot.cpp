@@ -9,6 +9,7 @@
 #include "core/text.h"
 #include "game/airstrike.h"
 #include "game/mines.h"
+#include "game/sniper.h"
 #include "game/specialists.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
@@ -138,7 +139,7 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate";
+    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe";
 
 }  // namespace
 
@@ -440,6 +441,8 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         return airstrike(args, out);
     } else if (files::iequals(verb, "mines") || files::iequals(verb, "detonate")) {
         return mines(args, out);
+    } else if (files::iequals(verb, "snipe")) {
+        return snipe(args, out);
     } else {
         return usage();
     }
@@ -534,6 +537,24 @@ debug::Outcome Autopilot::mines(const debug::Args& args, debug::Output& out) {
     out.line(lay ? "befehl: minen legen" : "befehl: minen zünden");
     out.print("einheiten: %d", n);
     if (n > 0) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// The scope like key N: the event of the HUD for a selected MISt, game::SniperSystem does the rest.
+debug::Outcome Autopilot::snipe(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 1) return debug::Outcome::failed(kOrderUsage);
+    if (locked(out)) return debug::Outcome::done();
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialSnipe;
+    e.b = 1;
+    for (const UnitId s : units_.selected())
+        if (const Unit* u = units_.find(s); u && u->alive() && !u->has(units::UnitScripted) && game::snipes(u->type))
+            e.unit = s;
+    const bool any = e.unit != units::kNoUnit;
+    out.line("befehl: zielfernrohr");
+    out.print("einheiten: %d", any ? 1 : 0);
+    if (any) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 

@@ -186,7 +186,7 @@ void ProjectileSystem::set_armor(const Unit& u, float armor) {
 
 DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events, TypeId source_type, UnitId shooter,
                                             vec3 source_position, Unit& target, float distance, vec3 at, vec3 dir,
-                                            float frame_seconds, uint64_t tick) {
+                                            float frame_seconds, uint64_t tick, float factor) {
     DamageResult r;
     if (!target.alive()) return r;
     const DamageSource src = DamageSource::from_attr(attr_[source_type], source_position);
@@ -199,6 +199,8 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     if (!compute_hit(src, dst, distance, &at, dir == vec3{} ? nullptr : &dir, nullptr, mods_, frame_seconds,
                      invulnerable_, hit))
         return r;
+    hit.d_health *= factor;
+    hit.d_armor *= factor;
     r.d_health = hit.d_health;
     r.d_armor = hit.d_armor;
     if (target.has(UnitInvulnerable)) hit.apply = false;  // Skript (UnitFlag), wie der Spielschalter +0x80

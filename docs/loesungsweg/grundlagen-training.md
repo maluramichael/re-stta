@@ -75,7 +75,7 @@ Alle Tasten sind in `engine/input/bindings.cpp:50-150` (Nachbau der Tabelle der 
 | H | Heilen oder Reparieren (je nach Einheit) |
 | Strg+H | Medevac |
 | L, D | Minen legen, zünden |
-| N | Snipe (MIST) |
+| N | Snipe (MIST): Zielfernrohr auf, Linksklick schießt, Rechtsklick verlässt es |
 | J | Tarnung (MIST) |
 | Q | Schild (Power Shield, Force Shield) |
 | K, Strg+E, E | Psi: Gedanken lenken, Wanzen spüren, Spionagekamera |

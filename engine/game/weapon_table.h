@@ -39,6 +39,8 @@ enum class FireKind : uint8_t {
     Phlegm,   // Schleim der Larve (Klasse 0xa5, larval_phlegm_message_461110): in der Angriffsanimation gespuckt,
               // trifft das Ziel erst nach dem Flug
     Psychic,  // Psychokinese des Brain Bugs (Klasse 0xdb, entry_db_on_message_466ef0): Schaden direkt am Ziel
+    Scope,    // sniper rifle (class 0xec, sniper_message_469b30): never fires by itself, only from the scope
+              // (game/sniper.h)
 };
 
 // Abklingzeit der Klasse: Wert, mit dem attack_check_flags_42d650 die Zeit seit dem letzten Schuss vergleicht.
@@ -75,6 +77,8 @@ const WeaponClassEntry& weapon_class(int32_t class_id);
 inline constexpr int32_t kPopTargetClass = 0xf7;
 // Revolver (Typ 185): bucht keine Munition.
 inline constexpr int32_t kRevolverClass = 0xa1;
+// Sniper rifle (class 0xec), only used from the scope.
+inline constexpr int32_t kSniperRifleType = 0xc0;
 
 // Einzelwerte mit Adresse
 // Treffer: rand() % 100 + 1 <= trunc(Treffsicherheit) + 40 (attack_check_flags_42d650: ADD EAX,0x28 bei 0x42d750,

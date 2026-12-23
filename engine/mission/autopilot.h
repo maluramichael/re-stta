@@ -96,6 +96,7 @@ private:
     debug::Outcome treat(const debug::Args& args, debug::Output& out);
     debug::Outcome airstrike(const debug::Args& args, debug::Output& out);
     debug::Outcome mines(const debug::Args& args, debug::Output& out);
+    debug::Outcome snipe(const debug::Args& args, debug::Output& out);
     debug::Outcome use(const debug::Args& args, debug::Output& out);
     debug::Outcome team(const debug::Args& args, debug::Output& out) const;
     debug::Outcome nearest(const debug::Args& args, debug::Output& out) const;

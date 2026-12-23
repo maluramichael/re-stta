@@ -36,7 +36,7 @@ struct Special {
 // Airstrike, F = 16 Artillery, Y = 15 MicroRocket.
 constexpr std::array kSpecials = {
     Special{"heal", "H", Aim::Any},         Special{"repair", "H", Aim::Any},
-    Special{"snipe", "N", Aim::Any},        Special{"mines", "L", Aim::Point},
+    Special{"snipe", "N", Aim::None},       Special{"mines", "L", Aim::Point},
     Special{"detonate", "D", Aim::None},    Special{"cloak", "J", Aim::None},
     Special{"medevac", "Ctrl+H", Aim::Any}, Special{"airstrike", "Ctrl+A", Aim::Any},
     Special{"artillery", "F", Aim::Any},    Special{"microrockets", "Y", Aim::Any},

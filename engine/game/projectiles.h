@@ -206,9 +206,10 @@ public:
     // Schaden eines Treffers von Quelle src (Waffe oder Geschoss, Attributsatz) mit Abstand distance zum
     // Explosionszentrum (Sofortschüsse 0) auf target. shooter ist der Träger (Ereignisse, killer). frame_seconds wie
     // frame_seconds_avg (Dauerschaden bei SPD 0). Einzige Stelle, die Gesundheit, Tod und killer schreibt.
+    // factor scales HP and ARM of the source (head shot of the sniper).
     DamageResult apply_damage(units::UnitList& units, EventQueue& events, units::TypeId source_type,
                               units::UnitId shooter, vec3 source_position, units::Unit& target, float distance, vec3 at,
-                              vec3 dir, float frame_seconds, uint64_t tick);
+                              vec3 dir, float frame_seconds, uint64_t tick, float factor = 1.0f);
 
     uint32_t launch(const LaunchParams& p, uint64_t tick);
     void add_visual(const ShotVisual& v) { visuals_.push_back(v); }

@@ -131,7 +131,7 @@ Welt `desert`, Sektor 15, Skriptklasse 20.
 
 **Gefahren und Verluste.** **Bishop, Chaplin oder Kursov** tot: verloren (Locale 0x324 bis 0x326, `c2m6.cpp:206-219`).
 
-**Spezialaktionen.** Snipe (N) und Tarnung (J) des MIST-Soldaten sind in der Engine ohne Wirkung (#3857); das Skript verlangt sie nicht. Rückholung Strg+R.
+**Spezialaktionen.** Snipe (N) des MIST-Soldaten öffnet das Zielfernrohr (RST-5681), Tarnung (J) ist in der Engine ohne Wirkung (#3857); das Skript verlangt sie nicht. Rückholung Strg+R.
 
 **Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m6.cpp:88`), kein Lauf. #3859 (`c2m6_hud` ohne Leser; `c2m6_transports` wird gelesen, `engine/mission/sequence_class_table.h:160-162`), #3857.
 
@@ -151,6 +151,6 @@ Welt `jungle`, Sektor 01, Skriptklasse 21.
 
 **Gefahren und Verluste.** Bishop stirbt: nach 5 s verloren (`c2m7.cpp:330-338`, `:247-249`). Der Kopfkommentar `c2m7.h:21` begrenzt das auf die Zeit vor Hollands Tod; der Code prüft aber das Bit `Cleared`, und das setzt nur das Ende der Sequenz SS7 (Weg B, `c2m7.cpp:332`, `:381`). Auf Weg A verliert Bishops Tod daher bis zum Sieg immer. **Nicht belegt:** ob das Original `Cleared` auch auf Weg A setzt. Der Kopf `c2m7.h:1-2` nennt als Welt "ice", `level_table.cpp:75` "jungle".
 
-**Spezialaktionen.** Snipe (N) auf den Brain Bug ist Taktik, kein Skriptziel (#3857). Dog Tags: nichts setzt das Flag 8 am Gefallenen (`docs/anleitung-abgleich.md` Abschnitt 2.1, Nr 13). Rückholung Strg+R.
+**Spezialaktionen.** Snipe (N, Zielfernrohr, RST-5681) auf den Brain Bug ist Taktik, kein Skriptziel. Dog Tags: nichts setzt das Flag 8 am Gefallenen (`docs/anleitung-abgleich.md` Abschnitt 2.1, Nr 13). Rückholung Strg+R.
 
 **Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m7.cpp:72`), kein Lauf. #3859 (`c2m7_zombies` ohne Leser). **Nicht belegt:** wie die Rückholzone nach der zerstörten Brücke erreicht wird; ob ruhende Zombies angreifen.

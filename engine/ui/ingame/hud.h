@@ -155,8 +155,8 @@ enum class SpecialCommand : uint8_t {
     // Seit Aufgabe 6 (docs/autopilot.md 14): die übrigen Boxen von commands_unique (hud/hud.b2d), Bild und Index im
     // Original siehe original_special_index. Das Original bietet sie je Einheit über die Maske +0xdc4 an
     // (slot_flags_collect_4acf70); die Engine bietet Heal und Repair je Typ an (game/specialists.h), LayMines und
-    // DetonateMines dem Combat Engineer (game/mines.h), Airstrike dem Leutnant (game/airstrike.h), die übrigen nur
-    // ein Skript (HudSpecialMode).
+    // DetonateMines dem Combat Engineer (game/mines.h), Airstrike dem Leutnant (game/airstrike.h), Snipe dem MISt
+    // (game/sniper.h), die übrigen nur ein Skript (HudSpecialMode).
     Heal = 4,
     Repair,
     SenseBug,
@@ -177,10 +177,11 @@ enum class SpecialCommand : uint8_t {
 inline constexpr int kSpecialCommandCount = 20;
 // Was der Klick nach dem Sonderbefehl treffen muss. ABGELEITET aus den Zeigerbildern (sprites/cursor: heal, repair,
 // airstrike, artillery, microrockets, medivac, mind_control, lay_mine, docs/engine/eingabe.md 2.2); der Zeigermodus
-// des Originals (mode_select_47e220) ist nicht je Befehl gelesen. Snipe und SpyCam sind vermutet.
+// des Originals (mode_select_47e220) ist nicht je Befehl gelesen. SpyCam ist vermutet. Snipe hat
+// kein Ziel: command_buttons_update_4a98f0 (L_4aa507) öffnet das Zielfernrohr (game/sniper.h).
 enum class SpecialAim : uint8_t {
-    None,    // wirkt sofort (Cloak, DetonateMines, die Schilde, SenseBug, PsychicShadow)
-    Unit,    // eine Einheit (Heal, Repair, Medevac, ControlMind, Snipe)
+    None,    // wirkt sofort (Snipe, Cloak, DetonateMines, die Schilde, SenseBug, PsychicShadow)
+    Unit,    // eine Einheit (Heal, Repair, Medevac, ControlMind)
     Ground,  // ein Punkt der Karte (LayMines, SpyCam)
     Either,  // Einheit oder Punkt (Airstrike, Artillery, MicroRocket)
 };
@@ -275,6 +276,10 @@ public:
     void set_locale(LocaleText text) { locale_ = std::move(text); }
     // Gieren der Kamera für den Kompass (Bogenmaß); von der Integration je Tick gesetzt.
     void set_compass(float yaw) { compass_yaw_ = yaw; }
+    // Open sniper scope: draws its picture on the HUD area (width, height) instead of the HUD, only the compass stays.
+    // Empty: the HUD again.
+    using ScopePainter = std::function<void(Canvas& canvas, const TextRenderer& text, float width, float height)>;
+    void set_scope(ScopePainter painter) { scope_painter_ = std::move(painter); }
 
     // ---------------------------------------------------------------- Ergänzung w7-hud-ton
     // Sprechkopf, wie ihn der Ton gerade zeigt (audio::Voice: Zeile und Deckkraft, fn_530700 +0x30, +0x44, +0x38).
@@ -416,6 +421,7 @@ private:
     bool integer_scale_ = true;
     float max_scale_ = 0.0f;
     HudScale scale_;
+    ScopePainter scope_painter_;
     std::vector<std::pair<Widget*, RectF>> design_rects_;
     StrikeSlots strike_slots_;
     std::array<const FrameBox*, kSlotCount> slot_type_icon_{};

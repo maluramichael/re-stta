@@ -591,6 +591,11 @@ void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tic
     });
 }
 
+namespace {
+// Colour of a target after the box of the sniper scope has closed (obj_track_update_46a700).
+constexpr vec4 kScopeGlow{200.0f, 255.0f, 200.0f, 255.0f};
+}  // namespace
+
 void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view,
                       const DrawTime& time, UnitDrawStats* stats) {
     UnitDrawStats st;
@@ -612,7 +617,7 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         ++st.units;
         Entry* e = entry(u.id);
         if (e) e->drawn = false;
-        if (u.has(UnitHidden)) {
+        if (u.has(UnitHidden) || u.id == eye_unit_) {
             ++st.hidden;
             return;
         }
@@ -651,6 +656,7 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         params.lighting.ambient = lighting_.ambient;
         if (map_light_.ground && e->lit)
             params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
+        if (u.id == glow_unit_) params.lighting.ambient = kScopeGlow;
         const render::MeshDrawStats ms =
             render::draw_mesh(sink, level, pose_.nodes, e->loaded->material_textures, params);
         st.polygons += ms.submitted;

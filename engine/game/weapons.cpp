@@ -34,11 +34,6 @@ namespace {
 constexpr float kMuzzleHeight = 1.2f;
 // Takt einer Nahkampfwaffe ohne Eintrag in bug_timing (keine in den Daten).
 constexpr float kMeleeIntervalSeconds = 1.0f;
-// ABWEICHUNG (nur ohne Modelle, sonst gelten die Dreiecke wie in fn_4a6340): Halbbreite des Rumpfzylinders, der die
-// Sicht versperrt, aus den Modellen gemessen (Test "game: Sicht Rumpf der Modelle"): Soldaten fest, Bugs nach ihrer
-// Größe, weil ihre Modelle mit SIZE geladen werden.
-constexpr float kSoldierBodyHalfWidth = 0.3f;
-constexpr float kOtherBodyHalfWidthPerRadius = 0.75f;
 // Feueranimation bleibt so viele Ticks nach dem letzten Schuss stehen (vermutet).
 constexpr uint64_t kFireAnimTicks = 10;
 // Munitionsdepot (Integration Welle 9, Nachbau src/re/game/text_46.cpp unit_refill_in_range_46d0d0 und
@@ -521,9 +516,7 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
             const float r = std::max(u.radius, aim->radius);
             if (ox * ox + oy * oy <= r * r) return;
         }
-        const float body =
-            u.kind == UnitKind::Soldier ? kSoldierBodyHalfWidth : u.radius * kOtherBodyHalfWidthPerRadius;
-        blocked = segment_cylinder(from, to, {u.position, body, u.position.z, u.position.z + u.height}).has_value();
+        blocked = segment_cylinder(from, to, units::body_cylinder(u)).has_value();
     });
     return blocked;
 }
@@ -813,6 +806,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     WeaponState& w = u.weapons[static_cast<size_t>(slot)];
     WeaponRuntime& rt = units_[u.id].slots[static_cast<size_t>(slot)];
     const WeaponClassEntry& c = weapon_class(rt.class_id);
+    if (c.kind == FireKind::Scope) return;  // only from the scope (game/sniper_rifle.h)
     ++counters_.attempts;
 
     // Integration Welle 9: Wer unterwegs zum Kämpfen angehalten hat (dispatch_by_mode64_429e90, update_halt), steht und
@@ -971,6 +965,8 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             }
             break;
         }
+        case FireKind::Scope:
+            break;  // returned above
         case FireKind::Psychic: {
             // 0x466ef0 Nachricht 0x23b: Richtung waagerecht normiert, z = 0.3, Effekt am Ziel.
             vec3 push{d.x, d.y, 0.0f};
@@ -1404,7 +1400,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
         if (s.retain > 0.0f) s.retain -= dt;  // unit_command_update_424f70: +0x84 -= Bildzeit
         // Liegen und Zucken (Zustand 6/7 bzw. 9/10): kein Ziel, kein Schuss, kein Drehen.
         const Step step{units, events, dt, tick};
-        if (update_reaction(step, u, s)) {
+        if (update_reaction(step, u, s) && u.id != scope_user_) {
             engage(step, u, s);
             apply_reactions(units, tick);  // Treffer dieser Einheit wirken sofort
         }

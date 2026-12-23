@@ -238,6 +238,40 @@ void EngineMissionScene::report_end() {
     if (services_.ended) services_.ended(*this);
 }
 
+void EngineMissionScene::leave_eye_view() {
+    if (!pose_before_eye_) return;
+    control_.cut(*pose_before_eye_);
+    pose_before_eye_.reset();
+    input_.state().special_mode = 0;
+    view_settings_.fov = world::MissionViewSettings{}.fov;
+    fov_.reset(view_settings_.fov);
+}
+
+bool EngineMissionScene::eye_view_tick(const input::InputFrame& in, const FrameTime& t, const input::ActionSink& sink) {
+    const std::optional<EyeView> view = eye_source_ ? eye_source_() : std::nullopt;
+    if (!view) {
+        leave_eye_view();
+        return false;
+    }
+    constexpr int kScopeMode = 0xf;  // user input +0x50
+    const bool first = !pose_before_eye_;
+    if (first) pose_before_eye_ = control_.pose();
+    // The bindings still run (keypad, cancel), what they do to the camera goes to a copy.
+    input::CameraControl resting = control_;
+    input_.state().special_mode = kScopeMode;
+    const render::Display& d = services_.renderer->display();
+    input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), resting, *camera_, sink);
+    view_settings_.fov = view->fov;
+    if (first) {
+        control_.cut(view->pose);
+        fov_.reset(view->fov);
+    } else {
+        control_.set_pose(view->pose);
+        fov_.store(t.tick, view->fov);
+    }
+    return true;
+}
+
 void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTime& t) {
     const render::Display& d = services_.renderer->display();
     const float before = control_.pose().distance;
@@ -250,6 +284,7 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
             log::debug("Einsatz: Aktion %u", static_cast<unsigned>(e.action));
     };
     if (camera_->script_active()) {
+        leave_eye_view();
         // Skriptfahrt (Integration Welle 7, world/camera_script.cpp): step_script statt follow, die Eingabe der Kamera
         // ruht (die Engine sperrt sie über set_input_enabled). Beim Beginn ein Sprung, danach Zwischenbilder. Das Ende
         // der Fahrt meldet ScriptSignal "camera" (0x931), das Skript liest es in Phase D.
@@ -266,8 +301,7 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
             e.text = std::string(mission::kSignalCamera);
             runtime_.events.push(std::move(e));
         }
-    } else {
-        script_ride_ = false;
+    } else if (script_ride_ = false; !eye_view_tick(in, t, sink)) {
         input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), control_, *camera_, sink);
     }
     control_.publish(pose_, t.tick);
@@ -277,7 +311,7 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
     // (architektur.md 3). Sonst liefe die Simulation kopflos anders als mit Fenster und eine Wiederholung wiche ab.
     last_view_ = world::make_camera_view(control_.pose(), d.logical_width(), d.logical_height(), view_settings_);
     has_view_ = true;
-    if (control_.pose().distance != before)
+    if (!pose_before_eye_ && control_.pose().distance != before)
         log::info("Kamera: Abstand %.1f -> %.1f (Tick %u)", before, control_.pose().distance, t.tick);
 }
 
@@ -306,7 +340,9 @@ void EngineMissionScene::draw(const DrawTime& t) {
     render::Renderer& r = *services_.renderer;
     const render::Display& d = r.display();
     const input::CameraPose pose = pose_.at(t);
-    const world::CameraView cv = world::make_camera_view(pose, d.logical_width(), d.logical_height(), view_settings_);
+    world::MissionViewSettings settings = view_settings_;
+    settings.fov = fov_.at(t);
+    const world::CameraView cv = world::make_camera_view(pose, d.logical_width(), d.logical_height(), settings);
     render::RendererSceneSink sink(r, services_.terrain);
     // Ansichtsknoten view_draw 0x5363c0 mit den Zeichenrückrufen aus fn_4edb00 (render/scene_sink.h).
     sink.set_view(cv.view);

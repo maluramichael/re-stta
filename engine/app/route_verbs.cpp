@@ -136,6 +136,24 @@ void verb_drag(const Args& a, Translation& t) {
     emit(t, std::move(line));
 }
 
+// Hand on the mouse in the sniper scope (game/sniper.h): counts, a figure by its name or a point of the map.
+void verb_look(const Args& a, Translation& t) {
+    constexpr int kMaxLookTicks = 1000;
+    if (a.empty() || a.size() > 2) return fail(t, "look DX,DY|unit:NAME|X,Y,Z [TICKS]");
+    const bool map_point = is_decimal_list(a[0], 3, 3);
+    if (!map_point && !debug::parse_point(a[0])) {
+        const Classified c = classify_target(a[0]);
+        if (c.kind != Target::Unit) return fail(t, "look: DX,DY, unit:NAME oder X,Y,Z. " + c.reason);
+    }
+    std::string line = "look " + a[0];
+    if (a.size() == 2) {
+        const auto ticks = a.integer(1);
+        if (!ticks || *ticks < 1 || *ticks > kMaxLookTicks) return fail(t, "look: TICKS von 1 bis 1000");
+        line += " " + a[1];
+    }
+    emit(t, std::move(line));
+}
+
 void verb_key(const Args& a, Translation& t) {
     if (a.empty() || a.size() > 2) return fail(t, "key NAME [TICKS]");
     if (!key_from_name(a[0])) return fail(t, "key: unbekannte Taste '" + a[0] + "'");
@@ -326,6 +344,7 @@ constexpr std::array kVerbs = {
     Verb{"attack", verb_attack}, Verb{"formation", verb_formation}, Verb{"behaviour", verb_behaviour},
     Verb{"weapon", verb_weapon}, Verb{"hold", verb_hold},           Verb{"stop", verb_stop},
     Verb{"step", verb_step},     Verb{"shot", verb_shot},           Verb{"echo", verb_echo},
+    Verb{"look", verb_look},
 };
 
 struct Forbidden {

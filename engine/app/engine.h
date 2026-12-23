@@ -298,6 +298,10 @@ private:
     std::vector<ClassRegistrar> registrars_;
     InputReceiver input_receiver_;
     Startup startup_;
+    // Sniper scope: no cursor, the motion of the mouse stays in the window.
+    void set_mouse_captured(bool on);
+    void apply_mouse_capture();  // the F10 menu sets the mouse free
+    bool mouse_captured_ = false;
     bool own_cursor_ = false;
     bool start_mission_ = false;  // --mission gültig: Wurzel ohne Front End (Startschritt CommandLine)
     bool purge_pending_ = false;  // Szene eines Einsatzes abgebaut: Texturen beim nächsten GraphicsReload frei

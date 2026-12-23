@@ -494,6 +494,7 @@ void Engine::link_services() {
         ms.renderer = &renderer_;
         ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
         ms.input_enabled = [this] { return mission_host_.input_enabled(); };
+        ms.capture_mouse = [this](bool on) { set_mouse_captured(on); };
         ms.dev = command_line_.dev;
         ms.mods = &mods_;
         scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
@@ -612,6 +613,18 @@ void Engine::set_own_cursor(bool on) {
     if (!window_.is_open()) return;  // open_window setzt den Modus
     window_.set_cursor_mode(on ? platform::CursorMode::Hidden : platform::CursorMode::Normal);
     log::info("Systemzeiger %s", on ? "versteckt (eigener Zeiger der Oberfläche)" : "sichtbar");
+}
+
+void Engine::set_mouse_captured(bool on) {
+    mouse_captured_ = on;
+    apply_mouse_capture();
+}
+
+void Engine::apply_mouse_capture() {
+    if (!window_.is_open() || background_) return;  // a hidden window never takes the mouse of the desktop
+    const platform::CursorMode free = own_cursor_ ? platform::CursorMode::Hidden : platform::CursorMode::Normal;
+    const bool menu = menu_ && menu_->is_open();
+    window_.set_cursor_mode(mouse_captured_ && !menu ? platform::CursorMode::Captured : free);
 }
 
 bool Engine::load_settings() {
@@ -1003,6 +1016,7 @@ bool Engine::menu_event(const platform::Event& e) {
         } else {
             loop_.set_world_paused(menu_paused_before_);
         }
+        if (mouse_captured_) apply_mouse_capture();
     }
     if (const auto next = menu_->take_changes(settings_)) {
         settings_ = *next;
@@ -1169,7 +1183,7 @@ void Engine::draw_cursor() {
     // Eigene Ebene nach der Blende der Wurzel: Der Zeiger liegt auf Ebene 900 (Tabelle 0x560990, Eintrag 2) vor den
     // Bildschirmen (300) und ihrer Blende. Ob das Original den Zeiger auch über der Blende der Wurzel zeichnet, ist
     // offen (Bericht w4-zusammenbau); hier liegt er darüber, wo die Tiefe es zulässt.
-    if (!renderer_.ready() || !own_cursor_ || !front_end_.links().canvas) return;
+    if (!renderer_.ready() || !own_cursor_ || mouse_captured_ || !front_end_.links().canvas) return;
     cursor_.draw(canvas_);
     cursor_.draw_tooltip(canvas_, fonts_);
     renderer_.flush_hud();

@@ -40,6 +40,7 @@
 #include "game/mines.h"
 #include "game/mines_draw.h"
 #include "game/projectiles.h"
+#include "game/sniper.h"
 #include "game/specialists.h"
 #include "game/units/attr_table.h"
 #include "game/units/soldier.h"
@@ -67,6 +68,7 @@
 #include "nav/nav_mesh.h"
 #include "ui/ingame/gestures.h"
 #include "ui/ingame/hud.h"
+#include "ui/ingame/scope_view.h"
 
 #include <functional>
 #include <memory>
@@ -91,6 +93,8 @@ struct MissionSystemsServices {
     // Ist die Eingabe frei (EngineMissionHost::input_enabled)? Sperrt Autopilot-Befehle während Kamerafahrten wie die
     // Eingabe eines Spielers (Integration Welle 9, w9-autopilot); leer: immer frei.
     std::function<bool()> input_enabled;
+    // Sniper scope open: hide the cursor of the game and take the raw motion of the mouse alone. Empty: no effect.
+    std::function<void(bool on)> capture_mouse;
     // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
     bool dev = false;
     // Aktive Mods (mods/mod_set.h): ihre Lua-Skripte laufen je Einsatz. nullptr: ohne.
@@ -142,6 +146,13 @@ private:
     mission::GroundFn ground() const;
     void make_airstrikes();
     void make_mines();
+    // Sniper scope (game/sniper.h): input of the player while it is open, its picture and the view through it.
+    void make_sniper();
+    bool scope_open() const { return sniper_ && sniper_->scope().has_value(); }
+    void steer_scope(const input::InputFrame& in, uint64_t tick);
+    bool scope_action(const input::ActionEvent& e);
+    std::optional<EngineMissionScene::EyeView> scope_view() const;
+    void present_scope();  // HUD, cursor and drawer follow the state of the scope
     void register_nodes_command();
     void start_mod_scripts();  // nach Create des Skripts
     // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
@@ -182,6 +193,11 @@ private:
     std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
     std::unique_ptr<game::MineSystem> mines_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
+    std::unique_ptr<game::SniperSystem> sniper_;
+    game::ScopeInput scope_input_;  // keypad and cancel, until the next steer_scope
+    ui::ingame::ScopeTextures scope_textures_;
+    double scope_seconds_ = 0.0;
+    bool scope_shown_ = false;
     std::unique_ptr<ai::BugAi> bug_ai_;
     std::unique_ptr<mission::Bugholes> bugholes_;
     std::unique_ptr<mission::MissionController> controller_;

@@ -523,3 +523,18 @@ TEST("mission: autopilot mines and detonate only for a selected Combat Engineer"
     CHECK(!w.call("order mines"));
     CHECK(!w.call("order detonate 1,2"));
 }
+
+TEST("mission: autopilot snipe only for a selected MISt") {
+    World w;
+    CHECK(w.call("select unit:2"));
+    CHECK(w.call("order snipe"));
+    CHECK(w.said("einheiten: 0"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
+    for (const int mist : {124, 125}) {
+        w.unit(2).type = mist;
+        CHECK(w.call("order snipe"));
+        CHECK(w.said("einheiten: 1"));
+    }
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 2);
+    CHECK(!w.call("order snipe unit:3"));
+}
