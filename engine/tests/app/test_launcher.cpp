@@ -36,7 +36,7 @@ struct Rig {
     std::string root, game, ini;
 
     explicit Rig(const char* name, const std::string& content = {}, std::vector<std::string> args = {},
-                 std::string folder = {}) {
+                 const std::string& folder = {}) {
         root = test::temp_dir(name);
         game = folder.empty() ? fake_game(root) : folder;
         ini = rl::join_path(root, "restta.ini");

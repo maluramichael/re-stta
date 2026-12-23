@@ -379,6 +379,7 @@ std::vector<rl::ModConflict> Launcher::mod_conflicts() {
     for (const rl::Mod& m : mods.list()) lines.push_back({ansi(m.folder), m.enabled});
     const mods::ModSet set = mods::build_mods(ansi(mods.dir()), lines, model.value("Game/Language"));
     std::vector<rl::ModConflict> out;
+    out.reserve(set.conflicts.size() + set.mods.size());
     for (const mods::ModConflict& c : set.conflicts) out.push_back({rl::from_ansi(c.what), c.winner, c.loser});
     // A note without a loser is shown as it is: a script the engine cannot load, e.g. a missing file.
     for (const mods::ModInfo& m : set.mods)
