@@ -40,7 +40,7 @@ namespace restta::audio {
 #pragma warning(disable : 4324)
 #endif
 template <typename T, uint32_t N>
-class SpscQueue {
+class SpscQueue {  // NOLINT(clang-analyzer-optin.performance.Padding): own cache lines on purpose
     static_assert(N >= 2 && (N & (N - 1)) == 0, "N muss eine Zweierpotenz sein");
     static_assert(std::atomic<uint32_t>::is_always_lock_free, "Ringpuffer braucht sperrfreie Atomics");
 
@@ -124,6 +124,13 @@ constexpr int voice_index(VoiceId id) {
     return id < 0 ? -1 : static_cast<int>(id & 0xfff);
 }
 
+// What the audio thread really mixed on the video bus: device frames with a video voice and the loudest sample after
+// all volumes (0 with a volume of zero).
+struct MixedVideo {
+    uint64_t frames = 0;
+    int peak = 0;
+};
+
 class Mixer {
 public:
     Mixer();
@@ -162,6 +169,9 @@ public:
     std::vector<VoiceId> take_ended();
     // Befehle, die wegen vollem Überlauf verworfen wurden (nur, wenn der Ton-Thread lange nicht rendert).
     uint64_t dropped_commands() const { return dropped_; }
+
+    // Returns the video bus counters and resets them.
+    MixedVideo take_mixed_video() { return {video_frames_.exchange(0), video_peak_.exchange(0)}; }
 
     // ---------------- Ton-Thread
     // Übernimmt alle anstehenden Befehle, mischt frames Frames (device_channels() verschränkt) nach out.
@@ -220,6 +230,8 @@ private:
     uint64_t dropped_ = 0;
 
     // Ton-Thread
+    std::atomic<uint64_t> video_frames_{0};  // written by render, read and reset by take_mixed_video
+    std::atomic<int> video_peak_{0};
     std::unique_ptr<Voice[]> voices_;
     float mix_bus_[kBusCount] = {1.0f, 1.0f, 1.0f, 1.0f};
     float mix_master_ = 1.0f;

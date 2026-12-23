@@ -244,6 +244,10 @@ public:
 - Videos: Start mit Logos und Intro, Escape/Leertaste überspringen, `nomovies` überspringt alles.
 - Vergleich mit dem Original: Original mit `debuglog` starten (`btlog.log` hat die SOUND-Zeilen der Init, "Allocated DIALOGUE/SAY Channel", Fehler beim Laden), Neubau loggt dieselben Ereignisse mit Effekt-ID; Ereignisfolgen vergleichen. Ton aufnehmen (WASAPI-Loopback auf dem Build-Rechner) bei festen Szenen (Klick im Menü, Explosion in bekanntem Abstand) und Pegel/Panorama vergleichen, daraus Dämpfungskurve und Panorama des Originals ableiten (Abschnitt 3.6 Annahme prüfen). Die Kanalanzeige `sound_debug_draw_4f5440` des Originals zeigt Lautstärke und Priorität je Kanal; wie man sie einschaltet, ist offen.
 
+### 5.4 Filmton im echten Spielablauf (RST-5610)
+
+Grüne Tests belegen nicht, dass das Spiel selbst Ton abspielt. Prüfung: echte Exe außerhalb aller Bildschirme starten, `restta.exe --background --data <Spielordner> --settings <ini mit [Game] SkipIntro=0> --ticks 6000`, in `restta.log` steht je Film `Filmton: x s übergeben, y s gemischt, Spitze n` (`app/movie_output.cpp`, Zähler im Mischer). Gemessen am 23.12.2026: 7,43 / 12,60 / 78,90 s, übergeben gleich gemischt, Spitze 32552 bis 32768. Der Hintergrundmodus mischt und nullt erst die Ausgabe, `--headless` öffnet kein Tongerät und taugt dafür nicht. Weitere Filme hat das Spiel nicht (`FMV/`, drei Dateien); die Kamerafahrten im Einsatz sind Skript mit Sprache aus dem Tonsystem, in C1M1A kurz belegt (12,4 s von 12,6 s Dialog SS1 gemischt, Spitze 17405). Das Bild der Filme bleibt schwarz (kein Indeo-5-Dekoder).
+
 ## 6. Arbeitspakete
 
 | Nr | Titel | Umfang | Größe | Abnahme |
