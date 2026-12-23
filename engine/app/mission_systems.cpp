@@ -869,7 +869,7 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
     if (nav_) {
         static const std::vector<mission::MissionBughole> kNone;
         const std::vector<mission::MissionBughole>& bh = files_ ? files_->bugholes : kNone;
-        const int n = bugholes_->create(*nav_, bh, scene_.level(), rt_.units, &rt_.events, diag);
+        const int n = bugholes_->create(*nav_, bh, scene_.level(), {rt_.units, &rt_.events, diag});
         log::info("Wanzenlöcher %s: %d, Grenze lebender Bugs %d", scene_.map_name().c_str(), n, bugholes_->bug_limit());
     }
     ctx.diag = nullptr;  // diag lebt nur im Ladeschritt
@@ -967,12 +967,12 @@ Status MissionSystems::load_script(Diagnostics*) {
     // Kinobalken bis camera_release (camera_control_flag1_set_4f19e0, camera_control_end_4f1bc0). Das Ende der Fahrt
     // meldet die Szene je Tick mit ScriptSignal "camera" (EngineMissionScene::camera_tick).
     if (scene_.camera()) {
-        l.camera_move = [this](vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) {
+        l.camera_move = [this](vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) {
             if (world::GameCamera* cam = scene_.camera())
-                cam->begin_script(target_from, eye_from, target_to, eye_to, seconds);
+                cam->begin_script(target_from, eye_from, target_to, eye_to, static_cast<float>(seconds));
             // Vorbereitung Welle 10 (Audit, 13.74): Sperre über den Besitzer der Ansicht.
             if (view_lock_.acquire(mission::ViewOwner::ScriptCamera)) set_view_locked(true);
-            log::info("Kamerafahrt des Skripts: %.1f s, Eingabe gesperrt", static_cast<double>(seconds));
+            log::info("Kamerafahrt des Skripts: %.1f s, Eingabe gesperrt", seconds);
         };
         l.camera_release = [this]() {
             world::GameCamera* cam = scene_.camera();
@@ -1000,8 +1000,8 @@ Status MissionSystems::load_script(Diagnostics*) {
         const input::CameraPose& p = scene_.camera_control().pose();
         return mission::CameraLook{p.target, p.eye};
     };
-    controller_ =
-        std::make_unique<mission::MissionController>(scene_.level(), rt_.units, rt_.events, rt_.rng, std::move(l));
+    controller_ = std::make_unique<mission::MissionController>(
+        mission::MissionController::Sim{scene_.level(), rt_.units, rt_.events, rt_.rng}, std::move(l));
     controller_->set_nav(nav_ ? &*nav_ : nullptr);
     controller_->set_world(&scene_.world());
     bridge_cursor_ = rt_.events.next_seq();

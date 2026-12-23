@@ -171,6 +171,9 @@ private:
 
     void run_states(ScriptHost& host);
     bool step(ScriptHost& host);              // fn_4d4170, true: gleich noch einmal
+    bool step_opening(ScriptHost& host);      // states 1 to 4: intro, blast, bughole
+    bool step_sergeant(ScriptHost& host);     // states 5 to 8: Sergeant Peatree
+    bool step_closing(ScriptHost& host);      // states 9 to 12: tags, retrieval, victory
     void enter(ScriptHost& host, int state);  // 0x4d4b00
     void count_team(ScriptHost& host);        // 0x4d40d0
     void collect_tags(ScriptHost& host);      // 0x4d4e70
@@ -185,7 +188,7 @@ private:
     int team_ = -1;            // +0x30
     bool failing_ = false;     // +0x74 Zeitgeber "niemand mehr im Feld"
     double fail_left_ = 0.0;
-    float flash_time_ = 0.0f;                              // +0x78
+    double flash_time_ = 0.0;                              // +0x78
     float flash_interval_ = 0.0f;                          // +0x198
     bool flash_on_ = false;                                // +0x204
     game::units::UnitId sergeant_ = game::units::kNoUnit;  // +0x180

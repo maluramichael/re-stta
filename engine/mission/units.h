@@ -62,6 +62,7 @@
 #include "game/units/unit.h"
 #include "mission/mission_files.h"
 #include "mission/script.h"
+#include "mission/unit_debug.h"
 #include "world/camera.h"
 #include "world/terrain_file.h"
 
@@ -160,10 +161,13 @@ struct SpawnReport {
 };
 
 // Neue Einheit eines Typs mit den Werten aus Typkatalog und st_db_attr (Kopf), Lage über Unit::place (z aus ground,
-// wenn gesetzt und auf der Karte, sonst p.z), ohne sie in eine Liste zu legen. Modell: Animationsmodell des Typs
-// (game::units::anims_rule), sonst leer (unit_draw wählt aus dem Typkatalog). Structure bekommt UnitNoSelect.
-game::units::Unit make_unit(game::units::TypeId type, game::units::Side side, vec3 p, float yaw,
-                            const SpawnContext& ctx);
+// wenn gesetzt und auf der Karte, sonst pose.position.z), ohne sie in eine Liste zu legen. Modell: Animationsmodell des
+// Typs (game::units::anims_rule), sonst leer (unit_draw wählt aus dem Typkatalog). Structure bekommt UnitNoSelect.
+struct UnitPose {
+    vec3 position;
+    float yaw = 0.0f;
+};
+game::units::Unit make_unit(game::units::TypeId type, game::units::Side side, UnitPose pose, const SpawnContext& ctx);
 
 // Schritt 5: Einheiten der Platzierung (ctx.files). Datendatei: Label, SetDormant -> UnitAsleep, Visible=false ->
 // UnitHidden, HPScale (nur mit PlacementUnit::runs_hp_scale, Faktor auf Gesundheit). Gibt die Zahl zurück.
@@ -257,8 +261,11 @@ class StartDebug {
 public:
     // level: Levelname wie Leveltabelle +0x04; nav darf nullptr sein. Meldet sich am aktiven Register an.
     StartDebug(const game::units::UnitList& units, const nav::NavMesh* nav, std::string_view level);
+    ~StartDebug() = default;
     StartDebug(const StartDebug&) = delete;
     StartDebug& operator=(const StartDebug&) = delete;
+    StartDebug(StartDebug&&) = delete;
+    StartDebug& operator=(StartDebug&&) = delete;
 
     // Nach dem Absetzen: Ergebnis und Herkunft ("tabelle" oder "skript launch_v").
     void set_landing(const StartLanding& landing, std::string source);
@@ -278,46 +285,5 @@ private:
 // Quelle der Kameragruppen für world::GameCamera::set_members: lebende Einheiten mit UnitCameraGroup in Reihenfolge
 // der Kennung, Lage nach dem Tick, Blickrichtung (cos yaw, sin yaw, 0). units muss länger leben als die Kamera.
 world::GameCamera::MembersFn camera_members(const game::units::UnitList& units);
-
-// Namen für die Debug-Ausgabe.
-std::string_view unit_kind_name(game::units::UnitKind kind);
-std::string_view side_name(game::units::Side side);
-std::string_view order_name(game::units::OrderKind kind);
-std::string unit_flag_names(uint32_t flags);
-
-// Debug-Befehle "units", "unit ID|LABEL" und Klickziel "unit:LABEL|ID" (docs/engine.md Debug-Schnittstelle,
-// Entscheidung 13.13: nur lesen). Meldet sich beim Anlegen am aktiven Register an (debug::active()), beim Zerstören ab.
-class UnitDebug {
-public:
-    // Quelle der zuletzt gezeichneten Ansicht (setzt die Integration); leer ohne Bild.
-    using ViewSource = std::function<std::optional<world::CameraView>()>;
-
-    UnitDebug(const game::units::UnitList& units, const game::units::TypeCatalog& types);
-    UnitDebug(const UnitDebug&) = delete;
-    UnitDebug& operator=(const UnitDebug&) = delete;
-
-    void set_view_source(ViewSource source) { view_ = std::move(source); }
-    // Soldatennamen der Strike-Team-Einheiten (SpawnReport::names), nur für die Ausgabe und das Klickziel.
-    void set_names(std::vector<std::pair<game::units::UnitId, std::string>> names) { names_ = std::move(names); }
-    // Befehle und Klickziel an registry anmelden (ersetzt eine frühere Anmeldung). Tests rufen das mit eigenem
-    // Register.
-    void register_debug(debug::Registry& registry);
-
-    // Die Handler (auch direkt für Tests).
-    debug::Outcome cmd_units(const debug::Args& args, debug::Output& out) const;
-    debug::Outcome cmd_unit(const debug::Args& args, debug::Output& out) const;
-    // Bildschirmpunkt der Einheit "LABEL" bzw. "ID" (Mitte in halber Höhe) oder leer mit Grund.
-    std::optional<debug::Point> resolve(std::string_view name, std::string& error) const;
-
-private:
-    const game::units::Unit* lookup(std::string_view name) const;
-    std::string_view name_of(game::units::UnitId id) const;
-
-    const game::units::UnitList& units_;
-    const game::units::TypeCatalog& types_;
-    ViewSource view_;
-    std::vector<std::pair<game::units::UnitId, std::string>> names_;
-    debug::Registration reg_units_, reg_unit_, reg_target_;
-};
 
 }  // namespace restta::mission

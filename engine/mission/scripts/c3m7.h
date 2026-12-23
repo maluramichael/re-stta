@@ -61,8 +61,8 @@ struct C3m7Values {
     std::array<vec3, kC3m7Points> brain_points;  // 0x57a520 (Abstand² <= 50)
     float point_distance_sq{};                   // 0x55c52c 50
     float alarm_radius{};                        // 0x42c80000 100 m (grid_visit_collect_4f1610)
-    float alarm_seconds{};                       // 0x55c564 45
-    float countdown{};                           // 0x45610000 3600 s
+    double alarm_seconds{};                      // 0x55c564 45
+    double countdown{};                          // 0x45610000 3600 s
     int brain_type{};                            // 0xd
     int start_line{};                            // 0x375
     int queen_line{};                            // 0x376
@@ -126,13 +126,15 @@ private:
     void check_bombs(ScriptHost& host);
     void fail(ScriptHost& host, int line);
     void show_left(ScriptHost& host) const;  // "%s %d %s" 0x56dd30
+    void alarm_brains(ScriptHost& host);
+    void growl(ScriptHost& host);
 
     int state_ = 0;             // +0x2c: 1 Beginn, 2 Jagd, 4 verloren, 5 gewonnen
     int section_ = 0;           // +0x1a8: 1 Königin, 2 Rückzug
-    float time_ = 0.0f;         // +0x24
-    float growl_time_ = 0.0f;   // +0x200
+    double time_ = 0.0;         // +0x24
+    double growl_time_ = 0.0;   // +0x200
     float growl_wait_ = 0.0f;   // +0x1fc
-    float alarm_time_ = 45.0f;  // +0x2a0
+    double alarm_time_ = 45.0;  // +0x2a0
     int needed_ = kC3m7Points;  // +0x2a4
     int bombs_ = 0;             // +0x2a8
     bool started_ = false;      // 0x93a

@@ -41,6 +41,11 @@ enum class MissionOutcome : uint8_t { Running, Won, Lost, Aborted, Restart, Lieu
 // Attrappe). Alle Aufrufe im Spielthread.
 class MissionScene {
 public:
+    MissionScene() = default;
+    MissionScene(const MissionScene&) = default;
+    MissionScene& operator=(const MissionScene&) = default;
+    MissionScene(MissionScene&&) = default;
+    MissionScene& operator=(MissionScene&&) = default;
     virtual ~MissionScene() = default;
 
     // Ladeschritte in der Reihenfolge von fn_4edb00 (ki-missionen.md 3.1, welt-terrain.md 3.1). Der Task ruft
@@ -65,6 +70,11 @@ public:
 // Was der Einsatz-Task von außen braucht. Umsetzung app::EngineMissionHost (w5-zusammenbau), im Test eine Attrappe.
 class MissionHost {
 public:
+    MissionHost() = default;
+    MissionHost(const MissionHost&) = default;
+    MissionHost& operator=(const MissionHost&) = default;
+    MissionHost(MissionHost&&) = default;
+    MissionHost& operator=(MissionHost&&) = default;
     virtual ~MissionHost() = default;
 
     // Gewählter Einsatz: Levelname aus ui::frontend::FrontEndHost::mission_selected bzw. dem Kampagnenstand, als
@@ -104,7 +114,7 @@ public:
     virtual void set_loading_text(int locale_line) { (void)locale_line; }
     // Schlussblende (input_dispatch_1014_5b7e88_4f2140: auf Schwarz in 0x5b7f10 = 1.0 s, danach FadeDone). true: die
     // Blende läuft, der Task wartet auf end_fade_done() und beendet sich erst dann. Vorgabe false: sofort beenden.
-    virtual bool begin_end_fade(float seconds) {
+    virtual bool begin_end_fade(double seconds) {
         (void)seconds;
         return false;
     }

@@ -81,7 +81,7 @@ struct C3m2Values {
     int gong_end_effect;     // 0x152
     int spawn_effect;        // 0x147
     int victory_music;       // 8
-    float gong_seconds;      // 0x55c358 2 s
+    double gong_seconds;     // 0x55c358 2 s
     float spawn_scale;       // 0x55c3ec 10
     float spawn_base;        // 0x55c30c 1
     float rand_unit;         // 0x55c4ac 1/32767
@@ -156,11 +156,11 @@ private:
 
     int state_ = 0;                                               // +0x00
     uint32_t bits_ = 0;                                           // +0x04
-    float gong_time_ = 0.0f;                                      // +0x28
+    double gong_time_ = 0.0;                                      // +0x28
     int island_ = 0;                                              // +0x178
     bool reinforcing_ = false;                                    // +0x17c
     std::vector<int> queue_;                                      // +0x180 Typen, +0x310 Anzahl
-    float spawn_time_ = 0.0f;                                     // +0x314
+    double spawn_time_ = 0.0;                                     // +0x314
     float spawn_interval_ = 0.0f;                                 // +0x318
     std::array<game::units::UnitId, kC3m2IslandCount> brains_{};  // +0x70 bis +0x78
     std::array<bool, 11> revealed_{};                             // +0xc4 je Teleporter TP1..TP10

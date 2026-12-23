@@ -48,12 +48,12 @@ enum C2m2Sequence : int {
 std::span<const ChapterSequence> c2m2_sequences();
 
 struct C2m2Values {
-    float repair_seconds{};           // 10 (0x41200000)
+    double repair_seconds{};          // 10 (0x41200000)
     float nuke_after{};               // 24 s nach REP4
     float flash_after{};              // 7 s nach SS1
-    float landed_seconds{};           // 8 (Ende +0x14c = 1)
-    float lose_seconds{};             // 5 (Ende 5)
-    float win_seconds{};              // 4 (Ende 6)
+    double landed_seconds{};          // 8 (Ende +0x14c = 1)
+    double lose_seconds{};            // 5 (Ende 5)
+    double win_seconds{};             // 4 (Ende 6)
     float burn_damage{};              // 1000 (0x219 an Einheit in FIREn)
     int objective_base{};             // 0x2dd
     int derricks_line{};              // 0x2e4 (Nachsatz "%d %s" 0x572150)
@@ -126,15 +126,22 @@ private:
     void on_retrieval_called(ScriptHost& host, bool first) override;
     std::string state_lines() const override;
 
+    // Knoten (0x913) of a human mobile unit; false when the unit is gone (a worker boarded at OILW2).
+    bool mobile_node(ScriptHost& host, game::units::Unit& unit, std::string_view note);
+    void workers_found(ScriptHost& host, const game::units::Unit& unit);                      // OILW1
+    void worker_boards(ScriptHost& host, game::units::UnitId id);                             // OILW2
+    void burn(ScriptHost& host, const game::units::Unit& unit, std::string_view note) const;  // FIREn
+    void check_retrieval(ScriptHost& host);
+    void frame_end(ScriptHost& host);
     void start_repair(ScriptHost& host, int slot, game::units::Unit& engineer);
     void repaired(ScriptHost& host, int slot);  // c2m4_derrick_timers_tick_4c43a0
     void open_fence(ScriptHost& host);          // c2m2_laser01_flag4_4c4ee0, Dialog 6
     void worker_gone(game::units::UnitId id);
-    static void show(ScriptHost& host, int objective);
+    static void show(ScriptHost& host, int objective_index);
 
     int objective_ = 0;      // +0x154
     int end_ = 0;            // +0x14c
-    float timer_ = 0.0f;     // +0x04
+    double timer_ = 0.0;     // +0x04 (float in the original)
     uint32_t bits_ = 0;      // +0x1b4
     int derricks_left_ = 5;  // +0x1b0
     int engineers_ = 0;      // +0x318

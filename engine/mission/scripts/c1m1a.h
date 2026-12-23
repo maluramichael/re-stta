@@ -79,24 +79,24 @@ std::span<const C1m1aRestart> c1m1a_restarts();
 
 // Einzelwerte mit Quellenadresse (c1m1a_table.cpp, Datentest gegen die Exe).
 struct C1m1aValues {
-    float dialog_clear_seconds{};  // 0x55c30c 1.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1 (Nachricht 8)
-    float first_dialog_seconds{};  // 0x55c30c 1.0: Zustand 1 spielt SS1 nach dieser Zeit
-    float stop_seconds{};          // 0x55c4b0 6.0: Anhalten in Zustand 3, 5, 7
-    float mode_seconds{};          // 0x55c3ec 10.0: Verhaltensmodus in Zustand 4, 6, 8
-    float popup_fail_seconds{};    // 0x55c358 2.0: Klappziele aktiv, danach Fehlversuch
-    float stop_speed_sq{};         // 0x55c55c 0.125: speed_sq_below_limit_4e83a0
+    double dialog_clear_seconds{};  // 0x55c30c 1.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1 (Nachricht 8)
+    double first_dialog_seconds{};  // 0x55c30c 1.0: Zustand 1 spielt SS1 nach dieser Zeit
+    double stop_seconds{};          // 0x55c4b0 6.0: Anhalten in Zustand 3, 5, 7
+    double mode_seconds{};          // 0x55c3ec 10.0: Verhaltensmodus in Zustand 4, 6, 8
+    double popup_fail_seconds{};    // 0x55c358 2.0: Klappziele aktiv, danach Fehlversuch
+    float stop_speed_sq{};          // 0x55c55c 0.125: speed_sq_below_limit_4e83a0
     int battle_music{};     // Leveltabelle 0x596478 Eintrag 0 +0x74 (sound_stream_close_then_play_field_74_4f2330)
     int worker_bug_type{};  // 0x1b (c1m1a_respawn_worker_bug_4e8c30, Nachricht 0x91c prüft denselben Typ)
     int poptarget_red{};    // 0x2c (ST_UNIT_TYPE_PE_POPTARGET_RED, c1m1a_find_special_units_4e81b0)
     int poptarget_green{};  // 0x2b
     int poptarget_blue{};   // 0x2a
-    float poptarget_red_param{};    // 0x3da3d70a, Wert der Nachricht 0x242 an die roten Klappziele (4e81b0)
-    float poptarget_blue_param{};   // 0x3d851eb8, an die blauen
-    vec3 cage_position;             // 0x57a870
-    vec3 worker_bug_position;       // 0x57a880
-    float first_camera_seconds{};   // 0x41200000 im Code von 0x4e7ab0 (10 s)
-    float second_camera_seconds{};  // 0x40800000 im Code von 0x4e6b20 (4 s)
-    float camera_yaw_after_ss1{};   // 0x57a900 (pi/2), 0x629 an die Kamera nach SS1
+    float poptarget_red_param{};     // 0x3da3d70a, Wert der Nachricht 0x242 an die roten Klappziele (4e81b0)
+    float poptarget_blue_param{};    // 0x3d851eb8, an die blauen
+    vec3 cage_position;              // 0x57a870
+    vec3 worker_bug_position;        // 0x57a880
+    double first_camera_seconds{};   // 0x41200000 im Code von 0x4e7ab0 (10 s)
+    double second_camera_seconds{};  // 0x40800000 im Code von 0x4e6b20 (4 s)
+    float camera_yaw_after_ss1{};    // 0x57a900 (pi/2), 0x629 an die Kamera nach SS1
 };
 const C1m1aValues& c1m1a_values();
 
@@ -179,6 +179,8 @@ vec3 camera_key_target(const C1m1aCameraKey& key, float distance);
 // blickt damit auf den Knoten SS1, der 30,9 m vor dem Augpunkt liegt).
 inline constexpr float kC1m1aCameraTargetDistance = 32.5f;
 
+struct C1m1aPlayEvent;  // c1m1a_trigger.cpp
+
 class C1m1aScript final : public MissionScript {
 public:
     std::string_view name() const override { return "C1M1A"; }
@@ -202,46 +204,52 @@ public:
 private:
     // Nachrichten des Originals.
     void on_event(ScriptHost& host, const game::GameEvent& e);
+    void on_unit_killed(ScriptHost& host, const game::GameEvent& e);   // 0x91a, 0x91c
+    void on_order_issued(ScriptHost& host, const game::GameEvent& e);  // 0x93a and the move button
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
+    void on_look_node(ScriptHost& host, std::string_view note);
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
+    void after_dialogue(ScriptHost& host, int number);
     void on_camera_end(ScriptHost& host);
-    void on_dropship_landed(ScriptHost& host, vec3 position);
     void on_frame(ScriptHost& host, double seconds);
 
     // Funktionen des Originals.
-    void update(ScriptHost& host, double seconds);  // 0x4e7680
-    void trigger(ScriptHost& host, uint32_t ev);    // 0x4e7bd0
-    void begin_mission(ScriptHost& host);           // 0x4e7ab0
-    void next_objective(ScriptHost& host);          // 0x4e8710
-    void player_failed(ScriptHost& host);           // 0x4e8680
-    void player_stopped(ScriptHost& host);          // 0x4e83f0
-    void get_rmb_event(ScriptHost& host);           // 0x4e8480
-    void restart_objective(ScriptHost& host);       // 0x4e8920
-    void halt_mission(ScriptHost& host);            // 0x4e8d70
-    void respawn_worker_bug(ScriptHost& host);      // 0x4e8c30
-    void find_special_units(ScriptHost& host);      // 0x4e81b0
-    void play(ScriptHost& host, int number);        // set_flag1_send_1713_4e8340
-    void log_play(ScriptHost& host, std::string_view line, uint32_t keep, uint32_t set, int number);  // log_flag_send
+    void update(ScriptHost& host, double seconds);                       // 0x4e7680
+    void update_stop_exam(ScriptHost& host, double seconds, int state);  // 0x4e7680 states 3, 5, 7
+    void update_mode_exam(ScriptHost& host, double seconds, int state);  // 0x4e7680 states 4, 6, 8
+    void trigger(ScriptHost& host, uint32_t ev);                         // 0x4e7bd0 (c1m1a_trigger.cpp)
+    void stop_issued(ScriptHost& host, uint32_t ev);                     // 0x4e7bd0 stop issued at SS4, SS5, SS7
+    void popups(ScriptHost& host, uint32_t ev);                          // 0x4e7bd0 popup targets 1 and 2
+    void begin_mission(ScriptHost& host);                                // 0x4e7ab0
+    void next_objective(ScriptHost& host);                               // 0x4e8710
+    void player_failed(ScriptHost& host);                                // 0x4e8680
+    void player_stopped(ScriptHost& host);                               // 0x4e83f0
+    void get_rmb_event(ScriptHost& host);                                // 0x4e8480
+    void restart_objective(ScriptHost& host);                            // 0x4e8920
+    void halt_mission(ScriptHost& host);                                 // 0x4e8d70
+    void respawn_worker_bug(ScriptHost& host);                           // 0x4e8c30
+    void find_special_units(ScriptHost& host);                           // 0x4e81b0
+    void play(ScriptHost& host, int number);                             // set_flag1_send_1713_4e8340
+    void log_play(ScriptHost& host, const C1m1aPlayEvent& event);        // log_flag_send
     void show_objective(ScriptHost& host, int n) const;  // send_72b_4add70(locale_get_string_offset(0x261, n), 1)
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
-    static void set_node_links(ScriptHost& host, std::string_view note, bool open);  // link_set_dir_488240 je Kante
-    void walls(ScriptHost& host, std::string_view note, int arg);                    // foreach_others_cb4e8850_4e8870
-    bool stop_timer_over(double seconds, float limit);                               // c1m1a_timer_over (Zähler +0x44)
-    bool speed_below_limit(ScriptHost& host) const;                                  // 0x4e83a0
-    bool mode_is(ScriptHost& host, int mode) const;                                  // 0x4e88e0
+    void open_wall_and_exam(ScriptHost& host, std::string_view wall);
+    void start_exam();
+    void lower_red_popups(ScriptHost& host);
+    bool stop_timer_over(double seconds, double limit);  // c1m1a_timer_over (Zähler +0x44)
+    bool speed_below_limit(ScriptHost& host) const;      // 0x4e83a0
+    bool mode_is(ScriptHost& host, int mode) const;      // 0x4e88e0
     static std::string objective_text(const ScriptHost& host, int n);
 
     // Datenblock (0x90 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;          // +0x00
-    uint32_t bits2_ = 0;         // +0x04
-    vec3 rzone_;                 // +0x30..+0x38 Lage des Knotens "RZone"
-    float timer_ = 0.0f;         // +0x40 Zeit seit dem letzten Ereignis (Nachricht 8 zählt weiter)
-    float stop_timer_ = 0.0f;    // +0x44 Prüfzeit (nur beim Prüfen weitergezählt)
-    int objective_ = 0;          // +0x48
-    int halted_objective_ = 0;   // +0x4c (c1m1a_halt_mission_4e8d70)
-    int old_objective_ = 11;     // +0x50 (Create setzt 0xb)
-    float dialog_timer_ = 0.0f;  // +0x5c
+    uint32_t bits_ = 0;           // +0x00
+    uint32_t bits2_ = 0;          // +0x04
+    vec3 rzone_;                  // +0x30..+0x38 Lage des Knotens "RZone"
+    double timer_ = 0.0f;         // +0x40 Zeit seit dem letzten Ereignis (Nachricht 8 zählt weiter)
+    double stop_timer_ = 0.0f;    // +0x44 Prüfzeit (nur beim Prüfen weitergezählt)
+    int objective_ = 0;           // +0x48
+    int halted_objective_ = 0;    // +0x4c (c1m1a_halt_mission_4e8d70)
+    int old_objective_ = 11;      // +0x50 (Create setzt 0xb)
+    double dialog_timer_ = 0.0f;  // +0x5c
     game::units::UnitId reid_ = game::units::kNoUnit;       // +0x64 Major Reid
     game::units::UnitId player_ = game::units::kNoUnit;     // +0x68 Spielfigur (HUD 0x71d)
     game::units::UnitId worker_ = game::units::kNoUnit;     // +0x6c Arbeiter-Bug

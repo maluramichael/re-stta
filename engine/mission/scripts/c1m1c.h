@@ -101,15 +101,15 @@ std::span<const C1m1cDialogue> c1m1c_dialogues();
 const C1m1cDialogue* c1m1c_dialogue(int number);  // nullptr ohne
 
 struct C1m1cValues {
-    float first_dialog_seconds{};         // 0x55c344 5.0: Zustand 1 spielt SS1
-    float ss8_delay_seconds{};            // 0x55c30c 1.0: SS8 nach dem Ende von SS4/5/6
-    float dialog_clear_seconds{};         // 0x55c358 2.0
+    double first_dialog_seconds{};        // 0x55c344 5.0: Zustand 1 spielt SS1
+    double ss8_delay_seconds{};           // 0x55c30c 1.0: SS8 nach dem Ende von SS4/5/6
+    double dialog_clear_seconds{};        // 0x55c358 2.0
     float marker_radius{};                // 0x55c358 2.0: Soldat am Symbol eines Ausgeschiedenen befreit ihn
     float touch_radius{};                 // 0x55c340 3.0: Bug berührt Soldat
     float icon_height{};                  // 0x55c358 2.0: Symbol über dem Ausgeschiedenen
     float start_offset_x{};               // 0x55c4d8 35.0: Startplatz = Verliererplatz + 35 m in x
     double retboat_seconds{};             // 0x55c900 10.0: nach SS11 das Rückholboot
-    float win_seconds{};                  // 0x55c3ec 10.0: nach dem Boot der Sieg
+    double win_seconds{};                 // 0x55c3ec 10.0: nach dem Boot der Sieg
     float worker_speed_factor{};          // 0x55c308 0.5 (computer_units_1c_scale_4eae80)
     int loser_nodes{};                    // 9 Knoten "loser1".."loser9" (Code 0x4e9b10)
     int loser_count{};                    // 18 Plätze (0x12)
@@ -118,7 +118,7 @@ struct C1m1cValues {
     vec3 camera_eye_to;                   // (0x42bfd375, 0x43413439, 0x408bae14)
     vec4 camera_rotation_from;            // 0x57b980
     vec4 camera_rotation_to;              // 0x57b990
-    float camera_seconds{};               // 0x41c80000 (25.0) im Code von 0x4ea5d0
+    double camera_seconds{};              // 0x41c80000 (25.0) im Code von 0x4ea5d0
     vec3 start_facing;                    // (1, 0, 0) im Code von 0x4ea5d0 und 0x4eafd0
     int psycho_worker{};                  // 0x1c
     int bug_first{}, bug_last{};          // 13, 28 (cmp 0xc / 0x1d in 0x4ea910)
@@ -229,24 +229,30 @@ private:
     void on_collected(ScriptHost& host, game::units::UnitId unit);  // 0x91f
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
-    void on_bug_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91c
+    void on_bug_killed(ScriptHost& host, game::units::UnitId unit);   // 0x91c
+    void on_unit_killed(ScriptHost& host, const game::GameEvent& e);  // 0x91a, 0x918, 0x91c
     void on_frame(ScriptHost& host, double seconds);
 
-    void update(ScriptHost& host);              // 0x4ea5d0
-    void touch(ScriptHost& host);               // 0x4ea910
-    void open_zone(ScriptHost& host);           // Teil von Nachricht 8 und 0x935
-    void ret_boat(ScriptHost& host);            // 0x4eaef0
-    void hide_ret_boat(ScriptHost& host);       // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
-    void resurrect(ScriptHost& host) override;  // 0x4eafd0
+    void update(ScriptHost& host);                                                               // 0x4ea5d0
+    void begin(ScriptHost& host);                                                                // 0x4ea5d0 state 0
+    void touch(ScriptHost& host);                                                                // 0x4ea910
+    void free_outs_at(ScriptHost& host, game::units::UnitId soldier, vec3 position);             // 0x4ea910
+    game::units::UnitId touching_bug(ScriptHost& host, const game::units::Unit& soldier) const;  // 0x4ea910
+    void leader_touched(ScriptHost& host, game::units::UnitId lead, const std::vector<game::units::UnitId>& humans);
+    void soldier_touched(ScriptHost& host, game::units::UnitId soldier, game::units::Unit& h);  // 0x4ea910
+    void play_out_dialogue(ScriptHost& host);                                                   // SS4, SS5, SS6
+    bool capture_rifle_left(ScriptHost& host) const;  // Nachricht 8 (0x4e9b10)
+    void open_zone(ScriptHost& host);                 // Teil von Nachricht 8 und 0x935
+    void ret_boat(ScriptHost& host);                  // 0x4eaef0
+    void hide_ret_boat(ScriptHost& host);             // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
+    void resurrect(ScriptHost& host) override;        // 0x4eafd0
     static void fail(ScriptHost& host, int line);
     void play(ScriptHost& host, int number);  // 0x4ea8e0
     void move(ScriptHost& host, game::units::UnitId unit, vec3 point, vec3 facing);
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     vec3 loser(int index) const;
     bool is_out(game::units::UnitId unit) const;
-    bool bug_active(const game::units::Unit& u) const;          // lebt und ist nicht gefangen (0x21c, siehe Kopf)
-    static game::units::UnitId leader(const ScriptHost& host);  // HUD 0x71d (vermutet: der Leutnant)
+    bool bug_active(const game::units::Unit& u) const;    // lebt und ist nicht gefangen (0x21c, siehe Kopf)
+    static game::units::UnitId leader(ScriptHost& host);  // HUD 0x71d (vermutet: der Leutnant)
 
     // Datenblock (0x368 Byte im Original), Offsets im Kommentar.
     uint32_t bits_ = 0;                                // +0x00
@@ -255,9 +261,9 @@ private:
     vec3 start_;                                       // +0x38 Knoten "Start"
     std::array<vec3, 18> losers_{};                    // +0x44 Verliererplätze
     int next_loser_ = 0;                               // +0x11c
-    float timer_ = 0.0f;                               // +0x124
+    double timer_ = 0.0f;                              // +0x124
     int state_ = 0;                                    // +0x128
-    float dialog_timer_ = 0.0f;                        // +0x134
+    double dialog_timer_ = 0.0f;                       // +0x134
     game::units::UnitId reid_ = game::units::kNoUnit;  // +0x13c
     int cycle_ = 6;                                    // +0x140 Wahl von SS4/SS5/SS6 (4, 5, 6)
     int leader_touches_ = 0;                           // +0x148

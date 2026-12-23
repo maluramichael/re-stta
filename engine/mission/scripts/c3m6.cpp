@@ -12,13 +12,6 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
 float yaw_of(vec3 d) {
     return std::atan2(d.y, d.x);
 }
@@ -31,7 +24,7 @@ void C3m6Script::on_create(ScriptHost& host) {
     game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     host.play_music(0);                            // sound_stream_play_4f5260(0)
     start(host, kC3m6SeqDrop);
-    block_node(host, kC3m6NodeMajor, true);
+    set_node_links(host, kC3m6NodeMajor, Links::Blocked);
     // 0x135 an UNIMAN: Zahl je Art, vor dem Anlegen der beiden Tanker.
     // ORIGINAL: Die beiden zählen darum nicht mit; wird einer getötet, wird der Zähler negativ (im Original
     // vorzeichenlos, also nicht 0). Das wirkt nur, wenn der Countdown abläuft, und dann leben ohnehin noch andere
@@ -61,8 +54,8 @@ void C3m6Script::on_create(ScriptHost& host) {
         r.yaw = yaw_of(v.tanker_facing[static_cast<size_t>(i)]);
         host.spawn(r);
     }
-    signal(host, kSignalC3m6Plasma, {1});
-    signal(host, kSignalC3m6Dome, {1});
+    signal(host, kSignalC3m6Plasma, {.a = 1});
+    signal(host, kSignalC3m6Dome, {.a = 1});
 }
 
 // 0x913 an B1 bis B3.
@@ -121,10 +114,10 @@ void C3m6Script::on_bug_killed(ScriptHost& host, int type) {
     } else if (type == v.plasma_type) {
         if (plasma_ != 0) --plasma_;
         if (plasma_ == 0) game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
-        signal(host, kSignalC3m6Count, {type, plasma_});
+        signal(host, kSignalC3m6Count, {.a = type, .b = plasma_});
     } else if (type == v.brain_type) {
         --brains_;
-        signal(host, kSignalC3m6Count, {type, brains_});
+        signal(host, kSignalC3m6Count, {.a = type, .b = brains_});
     } else {
         return;
     }
@@ -139,16 +132,16 @@ void C3m6Script::report(ScriptHost& host) {
     host.show_objective(v.base_line);
     host.play_music(v.landing_music);
     play(host, kC3m6Base);
-    signal(host, kSignalC3m6Icon, {1, 0, kNoUnit, host.node_position(kC3m6NodeB2).value_or(vec3{})});
-    block_node(host, kC3m6NodeMajor, false);
-    signal(host, kSignalC3m6Dome, {0});
+    signal(host, kSignalC3m6Icon, {.a = 1, .pos = host.node_position(kC3m6NodeB2).value_or(vec3{})});
+    set_node_links(host, kC3m6NodeMajor, Links::Open);
+    signal(host, kSignalC3m6Dome, {.a = 0});
 }
 
 // 0x913 an B1 bis B3: die Soldaten treten an, der Major (erster Soldat) kommt, Sequenz ss5 mit ihm.
 void C3m6Script::muster(ScriptHost& host) {
     const C3m6Values& v = c3m6_values();
     mustered_ = true;
-    signal(host, kSignalC3m6Icon, {0});
+    signal(host, kSignalC3m6Icon, {.a = 0});
     for (int i = 1; i < kC3m6Soldiers; ++i) move(host, soldiers_[static_cast<size_t>(i)], v.muster_at);
     if (Unit* major = host.units().find(soldiers_[0])) major->position = v.muster_at;  // 0x4e4fe0 setzt ihn dorthin
     move(host, soldiers_[0], v.major_goal);
@@ -165,7 +158,7 @@ void C3m6Script::major_speaks(ScriptHost& host) {
 void C3m6Script::on_frame(ScriptHost& host, double seconds) {
     const C3m6Values& v = c3m6_values();
     const float dt = static_cast<float>(seconds);
-    time_ += dt;
+    time_ = float32(time_ + dt);
     if (order_left_ >= 0.0f) {
         order_left_ -= dt;
         if (order_left_ < 0.0f) {  // Nachricht 6

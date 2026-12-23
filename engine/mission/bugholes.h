@@ -81,7 +81,7 @@ using BugSpawner = std::function<game::units::UnitId(const BugSpawnRequest&)>;
 struct BugholeParams {
     // ABWEICHUNG: Im Original endet der Ausbruch mit einem Ereignis der Animation (event_bug_spawn_439550 am
     // Animationspunkt von dynamicbughole.pow); ohne Animation gilt diese Dauer (Annahme).
-    float erupt_seconds = 3.0f;
+    double erupt_seconds = 3.0;
     // Zone des Lochs (spawn_marker_43ae40, fn_43eb90 mit Radius 25,0): Ist ein Gegner so nah, gilt die Zone als
     // alarmiert (Bit 0 in +0x20 der Zone; wer es im Original setzt, ist nicht gelesen, vermutet).
     float zone_radius = 25.0f;
@@ -127,13 +127,29 @@ std::optional<int32_t> parse_uber_note(std::string_view note);
 // Startpunkt eines neuen Bugs wie spawn_pos_random_439940 (zwei Züge rand(): Abstand, dann Winkel).
 vec3 spawn_position(const Bughole& hole, MsvcRand& rand, const nav::NavMesh* nav);
 
+// Where create puts the holes and what it reports to; events and diag may be empty.
+struct BugholeWorld {
+    game::units::UnitList& units;
+    game::EventQueue* events = nullptr;
+    Diagnostics* diag = nullptr;
+};
+
+// The level rules a single hole is set up with, and where add reports to.
+struct BugholeRules {
+    const LevelEntry& level;
+    Diagnostics* diag = nullptr;
+};
+
 class Bugholes {
 public:
     // rand: Zufall des Einsatzes; spawner legt die Bugs an (leer: Bugholes legt sie selbst in der UnitList an, für
     // Werkzeuge und Tests). Mit aktivem Debug-Register meldet der Konstruktor den Befehl "bugs" an.
     Bugholes(MsvcRand& rand, BugSpawner spawner, BugholeParams params = {});
+    ~Bugholes() = default;
     Bugholes(const Bugholes&) = delete;
     Bugholes& operator=(const Bugholes&) = delete;
+    Bugholes(Bugholes&&) = delete;
+    Bugholes& operator=(Bugholes&&) = delete;
 
     // KI für die Debug-Ausgabe "bugs" (Zeilen der KI vor denen der Löcher).
     void set_ai(const ai::BugAi* ai) { ai_ = ai; }
@@ -143,13 +159,13 @@ public:
     // und Zähler lebender Bugs (Level +0xc4). Diagnosen: misscont.uber_note, misscont.uber_nodes, bughole.no_file
     // (eigene: Knoten ohne Datei, das Original bleibt still) und die aus add. Rückgabe: Zahl der Löcher.
     int create(const nav::NavMesh& nav, std::span<const MissionBughole> bh_files, const LevelEntry& level,
-               game::units::UnitList& units, game::EventQueue* events, Diagnostics* diag = nullptr);
+               const BugholeWorld& world);
 
     // Ein Loch auf der vorhandenen Einheit hole_unit anlegen (Nachricht 1 von entry_b5_message_439d20). file leer:
     // Vorgaben. Diagnosen: bughole.no_direction (0x5645b8), bughole.outside (0x564604), bughole.timer_zero (0x563f10),
     // bughole.designator (Bezeichner im falschen Zustand oder doppelt, 0x564380, 0x564268 ...), bughole.erupt.
     Bughole& add(game::units::Unit& hole_unit, const BugholeSite& site, const BugholeFile* file,
-                 const LevelEntry& level, Diagnostics* diag = nullptr);
+                 const BugholeRules& rules);
 
     // Phase B: Nachrichten der Skripte (BugholeControl und die Marken), Tod von Kindern und Löchern, Zeitgeber in ms
     // (Spiel-Uhr), Alarm, Ausbruch, Nähe, Modus, Erzeugen, Schutz und Tanker.
@@ -179,23 +195,53 @@ public:
     debug::Registration register_debug(debug::Registry& registry);
 
 private:
+    // Ausbruch mit Animation (Alarm, 0x344) oder sofort offen (Bezeichner erupted), erupt_start_43afc0.
+    enum class EruptStart : uint8_t { Animated, Open };
+    // Zeit eines Ticks: Spiel-Uhr in ms und frame_seconds_avg, auf float gerundet wie im Original.
+    struct HoleStep {
+        uint32_t elapsed_ms = 0;
+        double seconds = 0.0;
+    };
+    struct CreateRun;  // Zustand von create (bughole_create.cpp)
+
     Bughole* find_mut(game::units::UnitId hole);
-    void apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag);
+
+    // Anlegen (bughole_create.cpp).
+    void create_at(CreateRun& run, nav::NodeIndex ni);
+    void create_uber(CreateRun& run, nav::NodeIndex ni);
+    BugholeSite site_at(const nav::NavMesh& nav, nav::NodeIndex ni, vec3 position) const;
+    void apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) const;
+    void apply_designator(Bughole& h, const BugholeDesignator& d, Diagnostics* diag) const;
+
+    // Ablauf je Tick (bugholes.cpp).
+    uint32_t elapsed_ms(const FrameTime& time);
+    void on_event(const game::GameEvent& e, game::units::UnitList& units, game::EventQueue& events);
+    void tick_hole(Bughole& h, game::units::UnitList& units, game::EventQueue& events, const HoleStep& step);
+    void reap(Bughole& h, const game::units::UnitList& units);
+    void run_timers(Bughole& h, game::units::UnitList& units, game::EventQueue& events, uint32_t elapsed);
+    static void step_alarm(Bughole& h, double seconds);
+    void step_state(Bughole& h, game::units::UnitList& units, game::EventQueue& events, double seconds);
+    void step_open(Bughole& h, const game::units::UnitList& units, double seconds);
     static void restart_spawn_timer(Bughole& h);
     static void switch_mode(Bughole& h, HoleMode m);
-    void erupt(Bughole& h, bool open_now) const;
+    void erupt(Bughole& h, EruptStart start) const;
     void finish_erupt(Bughole& h, game::units::UnitList& units, game::EventQueue& events);
-    void near_check(Bughole& h, const game::units::UnitList& units, float seconds_avg);
+    void near_check(Bughole& h, const game::units::UnitList& units, double seconds_avg);
     bool enemy_in_zone(const Bughole& h, const game::units::UnitList& units) const;
-    void update_zone(Bughole& h, const game::units::UnitList& units, float seconds);
+    void update_zone(Bughole& h, const game::units::UnitList& units, double seconds);
     static float influence_sum(const Bughole& h, const game::units::UnitList& units);
     bool spawn_bug(Bughole& h, game::units::TypeId type, game::units::UnitList& units, game::EventQueue& events);
     game::units::UnitId make_bug(const BugSpawnRequest& r, game::units::UnitList& units, game::EventQueue& events);
     void register_child(Bughole& h, game::units::UnitId id, game::units::TypeId type);
     static void report_spawn(Bughole& h, const BugholeChild& child, vec3 pos, game::EventQueue& events);
     void spawn_tanker(Bughole& h, game::units::UnitList& units, game::EventQueue& events);
-    bool apply_message(Bughole& h, int32_t what, float value, vec3 pos, game::units::UnitList& units,
-                       game::EventQueue& events);
+
+    // Nachrichten der Skripte (bughole_control.cpp).
+    void unit_at_hole(const Bughole& h, int32_t number, game::units::UnitList& units, game::EventQueue& events);
+    void set_immune(Bughole& h, int32_t number, game::units::UnitList& units) const;
+    void retreat(const Bughole& h, game::units::UnitList& units, game::EventQueue& events);
+    // message.what ohne kHoleOnlyFirst und kHoleOnlyLast.
+    bool apply_message(Bughole& h, const HoleMessage& message, game::units::UnitList& units, game::EventQueue& events);
     bool read_level_mark(const game::GameEvent& e, game::units::UnitList& units, game::EventQueue& events);
     void single_hole_message(const game::GameEvent& e, game::units::UnitList& units, game::EventQueue& events);
     void spawn_consort(game::units::UnitList& units, game::EventQueue& events);

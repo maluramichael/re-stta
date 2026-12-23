@@ -98,7 +98,7 @@ public:
     void play_effect(int effect, std::optional<restta::vec3>) override { effects.push_back(effect); }
     // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle mission::ScriptHost
     void camera_move(restta::vec3 target_from, restta::vec3 eye_from, restta::vec3 target_to, restta::vec3 eye_to,
-                     float duration) override {
+                     double duration) override {
         cameras.push_back({target_from, eye_from, target_to, eye_to, duration});
     }
     void camera_release() override { ++releases; }

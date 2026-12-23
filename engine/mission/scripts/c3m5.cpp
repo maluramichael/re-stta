@@ -12,13 +12,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::GameEvent;
 using game::units::distance_xy;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
 
 constexpr float kSight = 40.0f;  // ABWEICHUNG, siehe Kopf
 constexpr float kArrive = 10.0f;
@@ -58,7 +52,7 @@ void C3m5Script::on_create(ScriptHost& host) {
         host.log("C3M5: Special unit Consort");
         host.log("C3M5: Setting consort start state");
     }
-    signal(host, kSignalC3m5Stampede, {1});
+    signal(host, kSignalC3m5Stampede, {.a = 1});
 }
 
 void C3m5Script::on_destroy(ScriptHost& host) {
@@ -110,7 +104,7 @@ void C3m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
         logf(host, "C3M5: Plasma bug killed ID=%u, %d left", e.unit, plasma_);
         if (plasma_ == 0) {
             host.log("C3M5: Air services restored");
-            signal(host, kSignalC3m5Air, {1});
+            signal(host, kSignalC3m5Air, {.a = 1});
             game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
         }
     }
@@ -151,14 +145,14 @@ void C3m5Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             return;
     }
     events_ |= kC3m5TalkDone;
-    talk_time_ = 0.0f;
+    talk_time_ = 0.0;
 }
 
 void C3m5Script::on_frame(ScriptHost& host, double seconds) {
     const float dt = static_cast<float>(seconds);
     since_ += dt;
     if (events_ & kC3m5TalkDone) {
-        talk_time_ += dt;
+        talk_time_ = float32(talk_time_ + dt);
         if (2.0f < talk_time_) {
             host.log("C3M5: Dialog timer cleared");
             events_ &= ~static_cast<uint32_t>(kC3m5TalkDone | 0x1);
@@ -179,32 +173,10 @@ void C3m5Script::update(ScriptHost& host) {
             host.show_objective(v.objective_base + 1);
             phase_ = 1;
             break;
-        case 1: {
-            if (!(events_ & kC3m5Ss2Said) && (events_ & kC3m5ConsortMoves) &&
-                (v.perceive_seconds < since_ || perceives(host)))
-                talk(host, kC3m5Ss2Said, kC3m5Ss2, "C3M5: Play SS2 dialogue");
-            if (!(events_ & kC3m5Ss3Said) && (events_ & kC3m5Ss2Said) && v.ss3_seconds < since_)
-                talk(host, kC3m5Ss3Said, kC3m5Ss3, "C3M5: Play SS3 dialogue");
-            if (!(events_ & kC3m5Ss4Said) && (events_ & kC3m5Ss3Said) && v.ss4_seconds < since_)
-                talk(host, kC3m5Ss4Said, kC3m5Ss4, "C3M5: Play SS4 dialogue");
-            if (!(events_ & kC3m5Nova) && (events_ & kC3m5Ss4Said) && v.nova_seconds < since_) event(host, kC3m5Nova);
-            if (!(events_ & kC3m5NovaOver) && (events_ & kC3m5Nova) && 5.0f < since_) event(host, kC3m5NovaOver);
-            const Unit* c = host.units().find(cheng_);
-            const Unit* k = host.units().find(consort_);
-            // 0x93b: der Consort ist am Bau.
-            if ((events_ & kC3m5ConsortMoves) && !(events_ & kC3m5AtLair) && k && k->alive()) {
-                const Unit* lair = host.units().find(lair_);
-                if (lair && distance_xy(k->position, lair->position) <= kArrive) event(host, kC3m5AtLair);
-            }
-            if (!(events_ & kC3m5Ss6Said) && (events_ & kC3m5AtLair) && c && k) {
-                const vec3 d = c->position - k->position;
-                if (dot(d, d) <= v.lair_distance) talk(host, kC3m5Ss6Said, kC3m5Ss6, "C3M5: Play SS6 dialogue");
-            }
-            if (!(events_ & kC3m5Attack) && (events_ & kC3m5Ss6Said) && v.attack_seconds < since_)
-                event(host, kC3m5Attack);
-            if (!(events_ & kC3m5Ss7Said) && (events_ & kC3m5ConsortDown) && 5.0f < since_) event(host, kC3m5Ss7Said);
+        case 1:
+            update_stampede(host);
+            update_consort(host);
             break;
-        }
         case 2:
             phase_ = 3;
             break;
@@ -218,6 +190,37 @@ void C3m5Script::update(ScriptHost& host) {
     }
 }
 
+// Phase 1, first part: dialogues SS2 to SS4 and the Nova strike while the bugs stampede.
+void C3m5Script::update_stampede(ScriptHost& host) {
+    const C3m5Values& v = c3m5_values();
+    if (!(events_ & kC3m5Ss2Said) && (events_ & kC3m5ConsortMoves) && (v.perceive_seconds < since_ || perceives(host)))
+        talk(host, kC3m5Ss2Said, kC3m5Ss2, "C3M5: Play SS2 dialogue");
+    if (!(events_ & kC3m5Ss3Said) && (events_ & kC3m5Ss2Said) && v.ss3_seconds < since_)
+        talk(host, kC3m5Ss3Said, kC3m5Ss3, "C3M5: Play SS3 dialogue");
+    if (!(events_ & kC3m5Ss4Said) && (events_ & kC3m5Ss3Said) && v.ss4_seconds < since_)
+        talk(host, kC3m5Ss4Said, kC3m5Ss4, "C3M5: Play SS4 dialogue");
+    if (!(events_ & kC3m5Nova) && (events_ & kC3m5Ss4Said) && v.nova_seconds < since_) event(host, kC3m5Nova);
+    if (!(events_ & kC3m5NovaOver) && (events_ & kC3m5Nova) && 5.0f < since_) event(host, kC3m5NovaOver);
+}
+
+// Phase 1, second part: the consort at the lair, SS6, its attack and SS7 after its death.
+void C3m5Script::update_consort(ScriptHost& host) {
+    const C3m5Values& v = c3m5_values();
+    const Unit* c = host.units().find(cheng_);
+    const Unit* k = host.units().find(consort_);
+    // 0x93b: der Consort ist am Bau.
+    if ((events_ & kC3m5ConsortMoves) && !(events_ & kC3m5AtLair) && k && k->alive()) {
+        const Unit* lair = host.units().find(lair_);
+        if (lair && distance_xy(k->position, lair->position) <= kArrive) event(host, kC3m5AtLair);
+    }
+    if (!(events_ & kC3m5Ss6Said) && (events_ & kC3m5AtLair) && c && k) {
+        const vec3 d = c->position - k->position;
+        if (dot(d, d) <= v.lair_distance) talk(host, kC3m5Ss6Said, kC3m5Ss6, "C3M5: Play SS6 dialogue");
+    }
+    if (!(events_ & kC3m5Attack) && (events_ & kC3m5Ss6Said) && v.attack_seconds < since_) event(host, kC3m5Attack);
+    if (!(events_ & kC3m5Ss7Said) && (events_ & kC3m5ConsortDown) && 5.0f < since_) event(host, kC3m5Ss7Said);
+}
+
 void C3m5Script::talk(ScriptHost& host, uint32_t bit, int dialogue, const char* line) {
     host.log(line);
     events_ |= bit;
@@ -226,70 +229,83 @@ void C3m5Script::talk(ScriptHost& host, uint32_t bit, int dialogue, const char* 
 }
 
 void C3m5Script::event(ScriptHost& host, uint32_t bit) {
-    const C3m5Values& v = c3m5_values();
     events_ |= bit;
+    if (stampede_event(host, bit) == SinceTimer::Reset) since_ = 0.0f;
+}
+
+// Events of the stampede and the consort; the others go on to retrieval_event.
+C3m5Script::SinceTimer C3m5Script::stampede_event(ScriptHost& host, uint32_t bit) {
+    const C3m5Values& v = c3m5_values();
     switch (bit) {
         case kC3m5ConsortMoves:
             host.log("C3M5: Start consort moving.");
             if (const Unit* lair = host.units().find(lair_)) move(host, consort_, lair->position);
-            return;
+            return SinceTimer::Keep;
         case kC3m5Nova: {
             host.log("C3M5: Start Nova strike");
             std::optional<vec3> at;
             if (const auto look = host.camera_look()) at = look->eye;
             host.play_effect(v.nova_sound, at);
-            signal(host, kSignalC3m5Nova, {1});
-            break;
+            signal(host, kSignalC3m5Nova, {.a = 1});
+            return SinceTimer::Reset;
         }
         case kC3m5NovaOver:
             host.log("C3M5: End stampede.");
-            signal(host, kSignalC3m5Nova, {0});
-            signal(host, kSignalC3m5Stampede, {0});
-            break;
+            signal(host, kSignalC3m5Nova, {.a = 0});
+            signal(host, kSignalC3m5Stampede, {.a = 0});
+            return SinceTimer::Reset;
         case kC3m5AtLair:
             host.log("C3M5: Consort reached hole.");
             host.log("C3M5: Open enterance to Queen's lair");
-            signal(host, kSignalC3m5Lair, {0x341, v.royal_type, lair_});
-            break;
+            signal(host, kSignalC3m5Lair, {.a = 0x341, .b = v.royal_type, .unit = lair_});
+            return SinceTimer::Reset;
         case kC3m5Attack:
             host.log("C3M5: Consort attack");
             if (Unit* k = host.units().find(consort_)) {
                 k->flags &= ~static_cast<uint32_t>(game::units::UnitScripted);
                 if (const Unit* c = host.units().find(cheng_)) move(host, consort_, c->position);  // 0x266
             }
-            break;
+            return SinceTimer::Reset;
+        default:
+            return retrieval_event(host, bit);
+    }
+}
+
+// Events from SS7 to the end of the mission.
+C3m5Script::SinceTimer C3m5Script::retrieval_event(ScriptHost& host, uint32_t bit) {
+    const C3m5Values& v = c3m5_values();
+    switch (bit) {
         case kC3m5Ss7Said:
             talk(host, kC3m5Ss7Said, kC3m5Ss7, "C3M5: Play SS7 dialogue");
             host.log("C3M5: Starting homing beacon");
             host.play_effect(v.beacon_sound, host.node_position(kC3m5NodeRDoor));
-            return;
+            return SinceTimer::Keep;
         case kC3m5Cleared:
             host.log("C3M5: Cleared for retrieval");
             zone(host, RetrievalAction::Activate, kC3m5NodeRZone);
-            break;
+            return SinceTimer::Reset;
         case kC3m5Called:
             host.log("C3M5: Start retrieval sequence");
             start(host, kC3m5SeqRetIn);
-            return;
+            return SinceTimer::Keep;
         case kC3m5BoatDown:
             host.log("C3M5: Retrieval boat landed");
             zone(host, RetrievalAction::Unlock, kC3m5NodeRZone);
-            return;
+            return SinceTimer::Keep;
         case kC3m5BoatOff:
             host.log("C3M5: Play retrieval out");
             start(host, kC3m5SeqRetOut);
             host.log("C3M5: Play victory music");
             host.play_music(v.victory_music);
-            break;
+            return SinceTimer::Reset;
         case kC3m5Complete:
             host.log("C3M5: Mission completed");
             finish_once(host, MissionOutcome::Won, "Mission completed");  // 0x924 mit 1 und 5
             phase_ = 4;
-            break;
+            return SinceTimer::Reset;
         default:
-            return;
+            return SinceTimer::Keep;
     }
-    since_ = 0.0f;
 }
 
 bool C3m5Script::perceives(ScriptHost& host) const {

@@ -130,7 +130,7 @@ public:
     // Seit Welle 6 (Header-Ergänzungen der Vorbereitung, Engine-Seite hier).
     uint32_t add_tick(TickFn fn) override;  // Phase::Input, auch bei Pause und Sperre
     void set_loading_text(int locale_line) override;
-    bool begin_end_fade(float seconds) override;
+    bool begin_end_fade(double seconds) override;
     bool end_fade_done() const override;
 
     // für die Engine

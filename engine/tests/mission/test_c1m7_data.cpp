@@ -189,11 +189,11 @@ void check_code(const test::ExeImage& exe, const C1m7Values& v) {
     const test_mission::CodeIn in_code{exe};
     const auto le = test_mission::le32;
     const auto lef = test_mission::le32f;
-    CHECK(in_code(0x4d1380, 227, lef(0x68, v.landing_camera_seconds)));
+    CHECK(in_code(0x4d1380, 227, lef(0x68, static_cast<float>(v.landing_camera_seconds))));
     CHECK(in_code(0x4d1380, 227, le(0x68, static_cast<uint32_t>(v.landing_sound))));
-    CHECK(in_code(0x4d0f80, 995, lef(0x68, v.second_camera_seconds)));
-    CHECK(in_code(0x4d3390, 73, lef(0x68, v.haul_camera_seconds)));
-    CHECK(in_code(0x4d3460, 56, lef(0x68, v.haul_camera_seconds)));
+    CHECK(in_code(0x4d0f80, 995, lef(0x68, static_cast<float>(v.second_camera_seconds))));
+    CHECK(in_code(0x4d3390, 73, lef(0x68, static_cast<float>(v.haul_camera_seconds))));
+    CHECK(in_code(0x4d3460, 56, lef(0x68, static_cast<float>(v.haul_camera_seconds))));
     CHECK(in_code(0x4d1f90, 173, lef(0x68, v.zone_radius)));
     CHECK(in_code(0x4d1470, 1576, lef(0x68, v.flare_net_radius)));
     CHECK(in_code(0x4d1470, 1576, le(0x68, static_cast<uint32_t>(v.crash_sound))));

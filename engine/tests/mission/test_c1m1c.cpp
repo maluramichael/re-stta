@@ -537,7 +537,7 @@ void check_code(const test::ExeImage& exe) {
     for (const float f :
          {v.camera_eye_from.x, v.camera_eye_from.y, v.camera_eye_from.z, v.camera_eye_to.x, v.camera_eye_to.y})
         CHECK(in_code(0x4ea5d0, 486, le32(0, bits(f))));
-    CHECK(in_code(0x4ea5d0, 486, le32(0x68, bits(v.camera_seconds))));
+    CHECK(in_code(0x4ea5d0, 486, le32(0x68, bits(static_cast<float>(v.camera_seconds)))));
     CHECK(in_code(0x4ea5d0, 486, le32(0, bits(v.start_facing.x))));
     // Leveltabelle: Klasse 7, Musik +0x74 = 10.
     const uint32_t entry = 0x596478 + 3 * 200;

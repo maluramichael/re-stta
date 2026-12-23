@@ -75,14 +75,14 @@ struct C2m1Values {
     std::array<vec3, 2> bridge_sound;     // 0x93e, 0x93f
     vec3 nuke_centre;                     // 0x573be0
     float mound_radius{};                 // 5
-    float disembark_seconds{};            // 6 (timer_ms_add 6000)
+    double disembark_seconds{};           // 6 (timer_ms_add 6000)
     float defend_after{};                 // 5 (Zustand 3)
     float door_again{};                   // 30 (Zustand 4)
-    float defend_countdown{};             // 180
-    float retrieval_countdown{};          // 60
-    float nuke_seconds{};                 // 15
-    float wave2_seconds{};                // 90
-    float wave3_seconds{};                // 165
+    double defend_countdown{};            // 180
+    double retrieval_countdown{};         // 60
+    double nuke_seconds{};                // 15
+    double wave2_seconds{};               // 90
+    double wave3_seconds{};               // 165
     std::array<float, 2> bridge_block{};  // 193, 253: Knoten B1/B2 gesperrt
     std::array<float, 2> bridge_melt{};   // 200, 260
     int objective_start{};                // 0x2d3
@@ -119,6 +119,9 @@ inline constexpr std::string_view kSignalC2m1Nuke = "c2m1_nuke";
 inline constexpr std::string_view kSignalC2m1Icon = "c2m1_icon";
 inline constexpr std::string_view kSignalC2m1Unit = "c2m1_unit";
 
+// The wall in front of an outer door: seen by AI and weapons (flag 0x400000 in the object grid) or not.
+enum class C2m1Wall : uint8_t { Hidden, Targetable };
+
 class C2m1Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C2M1"; }
@@ -147,14 +150,14 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void join_bishop(ScriptHost& host);                            // Nachricht 6
-    static game::units::Unit* door_unit(ScriptHost& host, int i);  // Einheit des Tors (0 Haupttor), sonst nullptr
-    void door_command(ScriptHost& host, int i, bool open);         // 0x23b / 0x23c
-    void use_door(ScriptHost& host, int i);                        // 0x22f
-    void door_done(ScriptHost& host, int i, bool open);            // 0x921
-    void door_destroyed(ScriptHost& host, int i);                  // 0x23e
-    void set_wall(ScriptHost& host, int i, bool target);           // Flag 0x400000 der Torwand
-    static void block_main_link(ScriptHost& host, bool blocked);   // Kante des Haupttors (0x23d)
+    void join_bishop(ScriptHost& host);                              // Nachricht 6
+    static game::units::Unit* door_unit(ScriptHost& host, int i);    // Einheit des Tors (0 Haupttor), sonst nullptr
+    void door_command(ScriptHost& host, int i, DoorMove direction);  // 0x23b / 0x23c
+    void use_door(ScriptHost& host, int i);                          // 0x22f
+    void door_done(ScriptHost& host, int i, bool open);              // 0x921
+    void door_destroyed(ScriptHost& host, int i);                    // 0x23e
+    void set_wall(ScriptHost& host, int i, C2m1Wall wall);           // Flag 0x400000 der Torwand
+    static void block_main_link(ScriptHost& host, bool blocked);     // Kante des Haupttors (0x23d)
     static void cost_class(ScriptHost& host, game::units::UnitId unit, int32_t cls);  // Nachricht 0x20
     void mound_destroyed(ScriptHost& host, int index, vec3 pos);
     void enter_ss3_state(ScriptHost& host);           // Zustand 2
@@ -165,13 +168,29 @@ private:
     // Nachricht an das eine Loch der Datei-id, das das Skript kennt.
     static void one_hole(ScriptHost& host, int id, const HoleMessage& message);
     static void bugs_move(ScriptHost& host, std::string_view note, float radius = 0.0f);
-    static void icon(ScriptHost& host, int slot, bool on, vec3 pos = {});
+    static void icon(ScriptHost& host, int slot, Icon shown, vec3 pos = {});
     std::string_view variant_node() const;
+
+    // Knoten (0x913), one function per group of notes.
+    void late_wave();
+    void node_gate(ScriptHost& host, std::string_view note);  // SS11, SS12, SS13
+    void node_ss2(ScriptHost& host);
+    void node_ss3(ScriptHost& host, bool bishop);
+    void bishop_leaves(ScriptHost& host);
+    void bishop_returns(ScriptHost& host);
+    void node_stb(ScriptHost& host, std::string_view note);  // STB1, STB2
+
+    // Je Bild (Nachricht 8), in the order of the handler.
+    void frame_timers(ScriptHost& host, float dt);
+    void frame_state(ScriptHost& host, float dt);
+    void frame_bridges(ScriptHost& host, float dt);
+    void frame_nuke(ScriptHost& host, float dt);
+    void frame_waves(ScriptHost& host);
 
     int state_ = 0;              // +0x110
     int wave_ = 0;               // +0x24
     bool wave_pending_ = false;  // +0x2c8
-    float timer_ = 0.0f;         // +0x18
+    double timer_ = 0.0;         // +0x18 (float in the original)
     float join_in_ = -1.0f;      // Zeitgeber 6000 ms
     float nuke_left_ = 15.0f;    // +0x36c
     bool nuke_ = false;          // +0x370

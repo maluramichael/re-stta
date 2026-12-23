@@ -56,13 +56,13 @@ struct C2m6Values {
     vec3 kursov;                 // 0x56f350
     std::array<vec3, 3> meet;    // 0x56f390: Bishop, 0x56f3a0: Chaplin, 0x56f3b0: Kursov
     std::array<vec3, 3> rumble;  // 0x56f3c0: Ton 0x119
-    float ss1_seconds{};         // 16
-    float left_seconds{};        // 15
+    double ss1_seconds{};        // 16
+    double left_seconds{};       // 15
     float eruption_after{};      // 5
     float camera_first{};        // 9.5
-    float camera_second{};       // 9
+    double camera_second{};      // 9
     float dialogue_after{};      // 3
-    float rout_seconds{};        // 7
+    double rout_seconds{};       // 7
     float meet_radius{};         // 15 (Abstand² <= 225)
     int objective_base{};        // 0x31a
     int plasma_line{};           // 0x323 ("%s (%d %s)" 0x56e440)
@@ -110,13 +110,24 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void trigger(ScriptHost& host, uint32_t bit);  // c2m6_trigger_event_4b95c0 (nur beim ersten Mal)
-    void show(ScriptHost& host) const;             // Zieltext zum Zustand
-    void say(ScriptHost& host, int number);        // set_flag1_send_1713_4e8340
+    void trigger(ScriptHost& host, uint32_t b);            // c2m6_trigger_event_4b95c0 (nur beim ersten Mal)
+    void trigger_story(ScriptHost& host, uint32_t b);      // bits below 0x1000: dialogues, transports, Kursov
+    void trigger_volcano(ScriptHost& host, uint32_t b);    // 0x1000 to 0x40000: eruption and SS4B
+    void trigger_end(ScriptHost& host, uint32_t b);        // from 0x100000: Chaplin, retrieval, victory
+    void trigger_retrieval(ScriptHost& host, uint32_t b);  // 0x800000, 0x1000000: keep the timer
+    void show(ScriptHost& host) const;                     // Zieltext zum Zustand
+    void say(ScriptHost& host, int number);                // set_flag1_send_1713_4e8340
+    void dialogue_lock(ScriptHost& host, float dt);        // Bit 0 falls 2 s after a dialogue
+    void advance_state(ScriptHost& host, float dt);
+    void begin_mission(ScriptHost& host);  // c2m6_begin_mission_4b9530
+    void wait_ss2(ScriptHost& host, float dt);
+    void meet_at_ss5(ScriptHost& host);
+    void camera_ride(ScriptHost& host, float dt);
+    void meet_stages(ScriptHost& host, float dt);  // c2m6_timer_stages_4bad10
 
     uint32_t bits_ = 0;    // +0x00
     int state_ = 0;        // +0xac
-    float timer_ = 0.0f;   // +0x8c
+    double timer_ = 0.0;   // +0x8c
     float left_ = 0.0f;    // +0xa8
     float quiet_ = 0.0f;   // +0xc8 (Dialogsperre: Bit 0 fällt 2 s nach dem Ende)
     float stage_ = 0.0f;   // +0xa4 (Begegnung an SS5)

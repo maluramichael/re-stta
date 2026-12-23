@@ -14,13 +14,7 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
 using game::units::distance_xy;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
 
 constexpr float kArrive = 8.0f;  // ABWEICHUNG, siehe Kopf
 constexpr uint32_t kAboard =
@@ -32,8 +26,8 @@ bool escort(const Unit& u) {
 }
 
 // Zähler um dt weiter; true, wenn er über limit liegt.
-bool elapsed(float& t, float dt, float limit) {
-    t += dt;
+bool elapsed(double& t, float dt, float limit) {
+    t = float32(t + dt);
     return t > limit;
 }
 
@@ -263,7 +257,7 @@ void C3m4Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             return;
     }
     events_ |= kC3m4TalkDone;
-    talk_time_ = 0.0f;
+    talk_time_ = 0.0;
 }
 
 void C3m4Script::on_frame(ScriptHost& host, double seconds) {
@@ -271,7 +265,7 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
     const float dt = static_cast<float>(seconds);
     since_ += dt;
     if (events_ & kC3m4TalkDone) {
-        talk_time_ += dt;
+        talk_time_ = float32(talk_time_ + dt);
         if (2.0f < talk_time_) {
             host.log("C3M4: Dialog timer cleared");
             events_ &= ~static_cast<uint32_t>(kC3m4TalkDone | 0x1);
@@ -281,9 +275,9 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
     if ((events_ & kC3m4Battle) && !(events_ & kC3m4Victor)) run_battle(host, seconds);
     if (events_ & kC3m4Respawning) {
         if (consorts(host) < v.consort_max) {
-            respawn_time_ += dt;
+            respawn_time_ = float32(respawn_time_ + dt);
             if (v.consort_seconds < respawn_time_) {
-                respawn_time_ = 0.0f;
+                respawn_time_ = 0.0;
                 signal(host, kSignalC3m4ConsortSpawn);
             }
         }
@@ -296,7 +290,7 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
             if (distance_xy(u->position, v.ramp) <= kArrive) {
                 event(host, kC3m4AtRamp);
             } else if (elapsed(resend_time_, dt, 10.0f)) {
-                resend_time_ = 0.0f;
+                resend_time_ = 0.0;
                 move(host, victor_, v.ramp);
             }
         }
@@ -367,7 +361,7 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4Orders:
             host.log("C3M4: Issue disembark orders");
-            signal(host, kSignalC3m4Escort, {1});
+            signal(host, kSignalC3m4Escort, {.a = 1});
             host.units().for_each([](Unit& u) {
                 if (escort(u)) u.flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
             });

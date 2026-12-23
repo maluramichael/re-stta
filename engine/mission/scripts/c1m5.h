@@ -47,6 +47,7 @@
 #include "game/units/unit.h"
 #include "mission/retrieval.h"
 #include "mission/script.h"
+#include "mission/scripts/c1m45_zones.h"
 
 #include <array>
 #include <cstdint>
@@ -109,38 +110,38 @@ inline constexpr int kC1m5AmbientCount = 5;
 std::span<const C1m5Point> c1m5_ambient_points();
 
 struct C1m5Values {
-    C1m5Point icon_ss1;          // 0x56ed98 Symbol "Fort Smith" (world_icon_add_4948e0 Art 0, Liste +0x110)
-    C1m5Point icon_ss2;          // 0x56ed88 Symbol SS2 (Art 2, verborgen bis SS1)
-    C1m5Point marker;            // 0x56ed78 Marke der Karte (+0x11c, Familie)
-    float sound_interval{};      // 0x55c850 0.47
-    float ss2_reset_seconds{};   // 0x55c4e4 15.0 (+0x08 nach dem Ende von ss2: +0x8c = 0)
-    float dropship_seconds{};    // 0x55c380 8.0 (+0x10 von 1 auf 2)
-    float civil_ship_seconds{};  // 0x55c550 60.0 (+0x10 = 6: Zone CDoor)
-    float objective5_seconds{};  // 0x55c3ec 10.0 (Ziel 5 -> 6; auch Sieg nach Ret-out, +0x10 = 12)
-    float fail_seconds{};        // 0x55c344 5.0 (+0x10 = 11)
-    float fail_start{};          // 0x41200000 im Code: +0x04 = 10 bei "kein Fanggerät"
-    float family_radius{};       // 0x41200000 im Code: grid_visit_collect_4f1610 um SS4
-    float flare_rate{};          // 0x40000000 im Code: Rate der Sequenz ss3
-    float civil_ship_rate{};     // 0x3f800000 im Code: Rate der Sequenz ss4 bei freier Zone CDoor
-    vec3 hopper_position;        // (192, 484) aus 0x4b80b0 (z = rand() % 100 + hopper_height)
-    float hopper_height{};       // 0x55c484 250.0
-    float object_depth{};        // 0xc2c80000 (-100): Pioniere, Zivilistin, Kind
-    float capsule_depth{};       // 0xc3960000 (-300): Kapsel
-    int objective_base{};        // 0x2a6
-    int failure_line{};          // 0x2b0
-    int battle_music{};          // Leveltabelle 0x596478 Eintrag 7 (C1M5) +0x74
-    int victory_music{};         // 8
-    int ambient_effect{};        // 0x95
-    int flare_effect{};          // 0x94 (an der Fackel Flare01 der Sequenz ss3)
-    int hopper_type{};           // 0x13 ST_UNIT_TYPE_BUG_HOPPER
-    int engineer_type{};         // 0x74 ST_UNIT_TYPE_TERRAN_COMBATENG
-    int civilian_type{};         // 0x6f ST_UNIT_TYPE_TERRAN_CIVILIAN_FEM
-    int child_type{};            // 0x8e ST_UNIT_TYPE_TERRAN_CHILD
-    int capsule_type{};          // 0x24 ST_UNIT_TYPE_PE_DROPCAPSULE
-    int capture_first{};         // 0xba ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0
-    int capture_last{};          // 0xbb ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_1
-    int capture_slots{};         // 6 Plätze des Strike-Teams (+0x1f4 bis +0x208)
-    int sound_group{};           // 0x200
+    C1m5Point icon_ss1;           // 0x56ed98 Symbol "Fort Smith" (world_icon_add_4948e0 Art 0, Liste +0x110)
+    C1m5Point icon_ss2;           // 0x56ed88 Symbol SS2 (Art 2, verborgen bis SS1)
+    C1m5Point marker;             // 0x56ed78 Marke der Karte (+0x11c, Familie)
+    float sound_interval{};       // 0x55c850 0.47
+    double ss2_reset_seconds{};   // 0x55c4e4 15.0 (+0x08 nach dem Ende von ss2: +0x8c = 0)
+    double dropship_seconds{};    // 0x55c380 8.0 (+0x10 von 1 auf 2)
+    double civil_ship_seconds{};  // 0x55c550 60.0 (+0x10 = 6: Zone CDoor)
+    double objective5_seconds{};  // 0x55c3ec 10.0 (Ziel 5 -> 6; auch Sieg nach Ret-out, +0x10 = 12)
+    double fail_seconds{};        // 0x55c344 5.0 (+0x10 = 11)
+    float fail_start{};           // 0x41200000 im Code: +0x04 = 10 bei "kein Fanggerät"
+    float family_radius{};        // 0x41200000 im Code: grid_visit_collect_4f1610 um SS4
+    float flare_rate{};           // 0x40000000 im Code: Rate der Sequenz ss3
+    float civil_ship_rate{};      // 0x3f800000 im Code: Rate der Sequenz ss4 bei freier Zone CDoor
+    vec3 hopper_position;         // (192, 484) aus 0x4b80b0 (z = rand() % 100 + hopper_height)
+    float hopper_height{};        // 0x55c484 250.0
+    float object_depth{};         // 0xc2c80000 (-100): Pioniere, Zivilistin, Kind
+    float capsule_depth{};        // 0xc3960000 (-300): Kapsel
+    int objective_base{};         // 0x2a6
+    int failure_line{};           // 0x2b0
+    int battle_music{};           // Leveltabelle 0x596478 Eintrag 7 (C1M5) +0x74
+    int victory_music{};          // 8
+    int ambient_effect{};         // 0x95
+    int flare_effect{};           // 0x94 (an der Fackel Flare01 der Sequenz ss3)
+    int hopper_type{};            // 0x13 ST_UNIT_TYPE_BUG_HOPPER
+    int engineer_type{};          // 0x74 ST_UNIT_TYPE_TERRAN_COMBATENG
+    int civilian_type{};          // 0x6f ST_UNIT_TYPE_TERRAN_CIVILIAN_FEM
+    int child_type{};             // 0x8e ST_UNIT_TYPE_TERRAN_CHILD
+    int capsule_type{};           // 0x24 ST_UNIT_TYPE_PE_DROPCAPSULE
+    int capture_first{};          // 0xba ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0
+    int capture_last{};           // 0xbb ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_1
+    int capture_slots{};          // 6 Plätze des Strike-Teams (+0x1f4 bis +0x208)
+    int sound_group{};            // 0x200
 };
 const C1m5Values& c1m5_values();
 
@@ -196,14 +197,7 @@ public:
     void destroy(ScriptHost& host) override;
     std::string debug_state() const override;
 
-    struct Zone {
-        std::string_view door;        // Notiz der Tür; Name der Zone in RetrievalZone
-        uint32_t node = 0xffffffffu;  // nav::NodeIndex der RZone
-        vec3 pos;                     // Lage der RZone (Nullvektor ohne Wegnetz)
-        uint32_t flags = 0;
-        int count = 0;
-        int state = 0;  // letzter RetrievalState (mission::RetrievalZoneState), nur Debug
-    };
+    using Zone = C1Zone;  // entry of the table 0x5b8620 (c1m45_zones.h, as C1M4)
 
     // Für Tests und Debug (nur lesen).
     int objective() const { return objective_; }
@@ -224,6 +218,10 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note, vec3 node_pos);
     void on_frame(ScriptHost& host, double seconds);
+    void update_ambient_sounds(ScriptHost& host, double seconds);       // sounds 0x95 one after another
+    void update_objective(ScriptHost& host);                            // objectives 3 to 7 (0x4b7d54)
+    void check_retrieval_out(ScriptHost& host);                         // objective 7: nobody left outside
+    void update_state(ScriptHost& host);                                // sequence of play +0x10 (0x4b7d80)
     void on_terran_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91a
     void on_sequence_end(ScriptHost& host, C1m5Sequence s);             // 0xc13
     void on_sequence_command(ScriptHost& host, int message);            // 0x93a, 0x93b
@@ -240,19 +238,15 @@ private:
     void start_sequence(ScriptHost& host, C1m5Sequence s, game::units::UnitId unit = game::units::kNoUnit,
                         game::units::UnitId other = game::units::kNoUnit);
     void set_rate(ScriptHost& host, C1m5Sequence s, float rate);
-    void zone_action(ScriptHost& host, int zone, RetrievalAction a);
-    void zone_link_class(ScriptHost& host, int zone, int cost_class);  // foreach_others_79c0_4b8260
-    void update_zone_counts(ScriptHost& host);
+    void zone_action(ScriptHost& host, int index, RetrievalAction a);
+    void zone_link_class(ScriptHost& host, int index, int cost_class);  // foreach_others_79c0_4b8260
     static void play(ScriptHost& host, int index);
     void show_objective(ScriptHost& host, int n) const;  // send_72b_4add70(0x2a6 + 1 + n)
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {},
-                       game::units::UnitId other = game::units::kNoUnit);
 
     // Datenblock (0x12c Byte im Original).
-    float time_ = 0.0f;      // +0x04 (Ziel 5, Ende +0x10)
-    float time_ss2_ = 0.0f;  // +0x08 (seit dem Ende von ss2)
-    float time3_ = 0.0f;     // +0x0c (nur gezählt)
+    double time_ = 0.0;      // +0x04 (Ziel 5, Ende +0x10)
+    double time_ss2_ = 0.0;  // +0x08 (seit dem Ende von ss2)
+    double time3_ = 0.0;     // +0x0c (nur gezählt)
     int state_ = 0;          // +0x10 1 gelandet, 2 ruht, 6 Zivilschiff, 7, 10, 11 Niederlage, 12 Sieg
     int retout_flag_ = 0;    // +0x1c
     std::array<bool, kC1m5SequenceCount> running_{};  // Instanzen +0x40 .. +0x5c
@@ -272,7 +266,7 @@ private:
     game::units::UnitId child_ = game::units::kNoUnit;                 // +0xc0 (Objekt +0xc8)
     game::units::UnitId capsule_ = game::units::kNoUnit;               // +0xcc (Objekt +0xd0)
     vec3 ss4_pos_;                                                     // +0xd4 Lage des Knotens SS4
-    float sound_timer_ = 0.0f;                                         // +0xe0
+    double sound_timer_ = 0.0;                                         // +0xe0
     int sounds_started_ = 0;                                           // +0xe4
     int flag_fc_ = 0;                                                  // +0xfc (Create 0, Familie 1)
     std::array<Zone, 2> zones_{};                                      // +0x120 RDoor, +0x124 CDoor

@@ -3,8 +3,8 @@
 // architektur.md 14 Welle 6, Verbindungen 1 und 2). Paket w6-missionsskript.
 //
 // Lebenslauf (Integration, app/mission_scene):
-//   MissionController c(level, units, events, rng, links);   // nach dem Wegnetz und den Einheiten
-//   c.set_nav(&nav); c.set_world(&world);
+//   MissionController c({level, units, events, rng}, links); // nach dem Wegnetz und den Einheiten
+//   dann set_nav und set_world
 //   c.load_script();                                         // make_script(level.script_class), fn_4edb00 Schritt 9
 //   c.create();                                              // Ende der Ladeschritte: Create des Skripts
 //   je Tick in Phase D (WorldD): c.tick(sekunden)            // nach Bewegung, KI und Waffen des Ticks
@@ -85,7 +85,7 @@ public:
         std::function<void(int number, std::string_view name, const DialogueDef& def)> play_dialogue;
         std::function<void(int track)> play_music;
         std::function<void(int effect, std::optional<vec3> position)> play_effect;
-        std::function<void(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds)> camera_move;
+        std::function<void(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds)> camera_move;
         std::function<void()> camera_release;
         std::function<void(uint32_t buttons)> set_hud_enabled;
         std::function<void(std::string_view line)> log;
@@ -96,12 +96,19 @@ public:
         std::function<void(vec3 target, vec3 eye)> camera_hold;
     };
 
-    // level, units, events und rng müssen länger leben als die Steuerung (Szene des Einsatzes, architektur.md 6).
-    MissionController(const LevelEntry& level, game::units::UnitList& units, game::EventQueue& events, MsvcRand& rng,
-                      Links links = {});
+    // Parts of the mission scene (architektur.md 6); all of them have to outlive the controller.
+    struct Sim {
+        const LevelEntry& level;
+        game::units::UnitList& units;
+        game::EventQueue& events;
+        MsvcRand& rng;
+    };
+    explicit MissionController(const Sim& sim, Links links = {});
     ~MissionController() override;
     MissionController(const MissionController&) = delete;
     MissionController& operator=(const MissionController&) = delete;
+    MissionController(MissionController&&) = delete;
+    MissionController& operator=(MissionController&&) = delete;
 
     void set_nav(nav::NavMesh* nav) { nav_ = nav; }
     void set_world(world::World* world) { world_ = world; }
@@ -154,7 +161,7 @@ public:
     void play_dialogue(int number, std::string_view name, const DialogueDef& def) override;
     void play_music(int track) override;
     void play_effect(int effect, std::optional<vec3> position = std::nullopt) override;
-    void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) override;
+    void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) override;
     void camera_release() override;
     void camera_hold(vec3 target, vec3 eye) override {
         if (links_.camera_hold)
@@ -176,6 +183,7 @@ private:
         std::string name;
         double left = 0.0;
     };
+    void on_event(const game::GameEvent& e);
     void run_defaults(double seconds);
     void check_nodes();
     void read_events();

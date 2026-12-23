@@ -94,7 +94,7 @@ const C1m1bDialogue* c1m1b_dialogue(int number);  // nullptr ohne
 
 // Einzelwerte mit Quellenadresse (Datentest gegen die Exe).
 struct C1m1bValues {
-    float timer_seconds{};       // 0x44160000 (600.0) im Code von 0x4e8df0, Nachricht 0x93b (set_view_params_4f9ce0)
+    double timer_seconds{};      // 0x44160000 (600.0) im Code von 0x4e8df0, Nachricht 0x93b (set_view_params_4f9ce0)
     double warn_seconds[3]{};    // 0x55c8f8 450.0, 0x55c8f0 300.0, 0x55c8e8 150.0: Restzeit für SS3, SS4, SS5
     int ss2_delay_ms{};          // 6000 im Code von 0x4e8df0 (timer_ms_add_e0_537530 am Ende von SS1)
     int popup_blue{};            // 0x2a (computer_types_2a_2c_collect_4e99a0, 0x135 in Create)
@@ -180,11 +180,10 @@ private:
     void launch(ScriptHost& host);            // 0x4e9760
     void begin(ScriptHost& host);             // 0x93b
     void step(ScriptHost& host);              // 0x4e9810
+    void warn(ScriptHost& host);              // 0x4e9810 state 1
     void completed(ScriptHost& host);         // 0x4e9930
     void targets_done(ScriptHost& host);      // Zustand 2, SS12, Symbol am Landepunkt (L_4e9303)
     void play(ScriptHost& host, int number);  // 0x4e9980
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0x224 Byte im Original), Offsets im Kommentar.
     uint32_t bits_ = 0;             // +0x00
@@ -195,7 +194,7 @@ private:
     bool lz_return_ = false;        // +0x8c Knoten LZ in Zustand 2
     vec3 lz_;                       // +0x94..+0x9c Lage des Knotens "LZ"
     vec3 rzone_;                    // +0xac..+0xb4 Lage des Knotens "RZone"
-    float timer_ = 0.0f;            // +0xbc Zeit (Nachricht 8 zählt weiter, Sieg setzt 0)
+    double timer_ = 0.0f;           // +0xbc Zeit (Nachricht 8 zählt weiter, Sieg setzt 0)
     bool ss2_pending_ = false;      // +0xc0 Zeitgeber 6000 ms läuft (Nachricht 6)
     double ss2_left_ = 0.0;
     int state_ = kC1m1bStateLaunch;                  // +0xc4

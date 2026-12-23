@@ -482,7 +482,7 @@ void check_code(const test::ExeImage& exe) {
     const C1m1dValues& v = c1m1d_values();
     const test_mission::CodeIn in_code{exe};
     const auto le32 = test_mission::le32;
-    const uint32_t one = test_mission::float_bits(v.camera_seconds);
+    const uint32_t one = test_mission::float_bits(static_cast<float>(v.camera_seconds));
     CHECK(in_code(0x4ebe00, 113, le32(0x68, one)));                                      // push 0x3f800000
     CHECK(in_code(0x4ebe00, 113, le32(0x68, static_cast<uint32_t>(v.objective_base))));  // push 0x283
     CHECK(in_code(0x4ec690, 435, le32(0, 0xbf800000u)));                                 // Blick y = -1

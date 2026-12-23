@@ -56,7 +56,7 @@ struct HostRecord {
     mission::DialogueDef last_def;
     std::vector<int> music;
     std::vector<int> effects;
-    std::vector<float> camera_moves;
+    std::vector<double> camera_moves;
     int camera_releases = 0;
     std::vector<std::string> lines;
     mission::MissionOutcome outcome = mission::MissionOutcome::Running;
@@ -116,7 +116,7 @@ public:
     void play_music(int track) override { music.push_back(track); }
     void play_effect(int effect, std::optional<vec3>) override { effects.push_back(effect); }
     // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle mission::ScriptHost
-    void camera_move(vec3, vec3, vec3, vec3, float duration) override { camera_moves.push_back(duration); }
+    void camera_move(vec3, vec3, vec3, vec3, double duration) override { camera_moves.push_back(duration); }
     void camera_release() override { ++camera_releases; }
     void set_hud_enabled(uint32_t b) override { status_.hud_enabled = b; }
     void log(std::string_view line) override { lines.emplace_back(line); }

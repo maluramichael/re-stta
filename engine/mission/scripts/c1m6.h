@@ -86,9 +86,9 @@ struct C1m6Timers {
 };
 
 struct C1m6Values {
-    float dialog_clear_seconds{};  // 0x55c358 2.0: Dialog zu Ende, Bits 0x40000 und 0x80000 löschen
-    float owen_wait_seconds{};     // 0x55c564 45: Zustand 0xf ohne Owen an SS3
-    float victory_seconds{};       // 0x55c864 22: Zustand 0x13 bis zum Sieg
+    double dialog_clear_seconds{};  // 0x55c358 2.0: Dialog zu Ende, Bits 0x40000 und 0x80000 löschen
+    double owen_wait_seconds{};     // 0x55c564 45: Zustand 0xf ohne Owen an SS3
+    double victory_seconds{};       // 0x55c864 22: Zustand 0x13 bis zum Sieg
     C1m6Timers timers{};
     int capture_weapon_a{};     // 0xba ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0 (0x91a)
     int capture_weapon_b{};     // 0xbb ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_1
@@ -212,11 +212,18 @@ private:
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
     void on_frame(ScriptHost& host, double seconds);                        // 6 und 8
 
-    void update(ScriptHost& host);                                                   // 0x4e35f0
-    void change_state(ScriptHost& host, int state);                                  // 0x4e3580
-    void say(ScriptHost& host, int number);                                          // flag_40000_set_138_4e3e10
-    static void play(ScriptHost& host, int number);                                  // send_1713_530c70
-    void start_timer(int ms);                                                        // timer_ms_add_e0_537530
+    void update(ScriptHost& host);                   // 0x4e35f0
+    void update_opening(ScriptHost& host);           // states 0 to 4: landing, SS1, 15 s
+    void update_capture(ScriptHost& host);           // state 5: capture or node SS2, SS3, SS4
+    void update_search(ScriptHost& host);            // states 6 to 8: SS2, SS9, SS3 or SS4
+    void update_beacon(ScriptHost& host);            // states 9 to 0xc: sequence s3, sound 0x9e, sequence s4
+    void update_owen(ScriptHost& host);              // states 0xd to 0xf: Colonel Owen
+    void update_retrieval(ScriptHost& host);         // states 0x10 to 0x14: retrieval and victory
+    void stop_beacon(ScriptHost& host);              // sound 0x9e off (+0x118)
+    void change_state(ScriptHost& host, int state);  // 0x4e3580
+    void say(ScriptHost& host, int number);          // flag_40000_set_138_4e3e10
+    static void play(ScriptHost& host, int number);  // send_1713_530c70
+    void start_timer(int ms);                        // timer_ms_add_e0_537530
     static void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
     void zone(ScriptHost& host, RetrievalAction action);  // table_add_entry_4f2a80, 0x4f2d00, 0x4f3290, 0x4f3180
     void capture_failed(ScriptHost& host);                // 0x91a und Zustand 7
@@ -224,8 +231,6 @@ private:
     int strike_team_in_field(ScriptHost& host) const;     // unit_count_flag_filter_497ba0
     bool zone_occupied() const;                           // !table_value_not_positive_4f2cc0
     static bool capture_weapon_left(ScriptHost& host, game::units::UnitId dying);
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0x140 Byte im Original), Offsets im Kommentar.
     int state_ = 0;              // +0x00
@@ -235,11 +240,11 @@ private:
     bool timer_active_ = false;  // +0x4c Zeitgeber in ms
     double timer_left_ = 0.0;
     game::units::UnitId roles_[3] = {};  // +0xe8, +0xec, +0xf0 (0x93d)
-    float owen_timer_ = 0.0f;            // +0xf8 Zeit seit dem letzten Zurücksetzen (Nachricht 8 zählt)
+    double owen_timer_ = 0.0;            // +0xf8 Zeit seit dem letzten Zurücksetzen (Nachricht 8 zählt)
     game::units::UnitId ss3_unit_ = game::units::kNoUnit;  // +0x108
     game::units::UnitId ss4_unit_ = game::units::kNoUnit;  // +0x10c
     bool beacon_playing_ = false;                          // +0x118 Ton 0x9e (-1 ohne)
-    float dialog_timer_ = 0.0f;                            // +0x134
+    double dialog_timer_ = 0.0;                            // +0x134
     int queued_ = 0;                                       // +0x138 vorgemerkter Dialog (Nummer)
     vec3 rzone_;                                           // Lage von +0x13c
     bool rzone_found_ = false;                             // +0x13c != 0 (Knoten "RZone" im Wegnetz)

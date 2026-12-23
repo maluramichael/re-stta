@@ -3,22 +3,14 @@
 
 #include "mission/commands.h"
 #include "mission/sequence_player.h"
-#include "nav/nav_mesh.h"
 
 #include <algorithm>
-#include <cstdarg>
 #include <cstdio>
+#include <utility>
 
 namespace restta::mission::scripts {
 
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
 using game::units::TypeId;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
 
 void ChapterScript::create(ScriptHost& host) {
     level_ = std::string(name());
@@ -40,7 +32,7 @@ void ChapterScript::tick(ScriptHost& host, double seconds) {
         countdown_ -= seconds;
         if (countdown_ < 0.0) {
             countdown_ = -1.0;
-            signal(host, countdown_mark_, {0});
+            signal(host, countdown_mark_, {.a = 0});
             on_countdown(host);
         }
     }
@@ -118,15 +110,6 @@ std::string ChapterScript::dialogue_name(int number) const {
     return level_ + "_Dialogue_" + std::to_string(number);
 }
 
-void ChapterScript::logf(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;  // NOLINT(cppcoreguidelines-init-variables): va_start setzt es
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
-
 void ChapterScript::log_dialogue_end(ScriptHost& host, int number) const {
     const ChapterDialogue& d = dialogue_table()[static_cast<size_t>(number)];
     logf(host, "%s: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", level_.c_str(), d.def.speech,
@@ -166,18 +149,6 @@ void ChapterScript::objective_count(ScriptHost& host, int locale_line, int count
     host.show_objective_text(head + " (" + std::to_string(count) + " " + host.locale_text(suffix_line) + ")");
 }
 
-void ChapterScript::signal(ScriptHost& host, std::string_view text, const SignalFields& fields) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = fields.a;
-    e.b = fields.b;
-    e.unit = fields.unit;
-    e.pos = fields.pos;
-    e.value = fields.value;
-    host.events().push(std::move(e));
-}
-
 void ChapterScript::bughole(ScriptHost& host, int id, const HoleMessage& message) {
     GameEvent e;
     e.kind = EventKind::BugholeControl;
@@ -195,22 +166,13 @@ void ChapterScript::zone(ScriptHost& host, RetrievalAction action, std::string_v
 void ChapterScript::countdown_start(ScriptHost& host, double seconds, std::string_view mark) {
     countdown_ = seconds;
     countdown_mark_ = std::string(mark);
-    signal(host, mark, {1, 0, kNoUnit, {}, static_cast<float>(seconds)});
+    signal(host, mark, {.a = 1, .value = static_cast<float>(seconds)});
 }
 
 void ChapterScript::countdown_stop(ScriptHost& host, std::string_view mark) {
     if (countdown_ < 0.0) return;
     countdown_ = -1.0;
-    signal(host, mark, {0});
-}
-
-void ChapterScript::block_node(ScriptHost& host, std::string_view note, bool blocked) {
-    nav::NavMesh* mesh = host.nav();
-    if (!mesh) return;
-    const nav::NodeIndex n = mesh->find_by_note(note);
-    if (n == nav::kNoIndex) return;
-    const std::vector<nav::LinkIndex> links = mesh->node(n).links;
-    for (const nav::LinkIndex l : links) mesh->set_link_blocked(l, blocked);
+    signal(host, mark, {.a = 0});
 }
 
 vec3 ChapterScript::node(const ScriptHost& host, std::string_view note) {

@@ -116,6 +116,8 @@ public:
     ~SequencePlayer();
     SequencePlayer(const SequencePlayer&) = delete;
     SequencePlayer& operator=(const SequencePlayer&) = delete;
+    SequencePlayer(SequencePlayer&&) = delete;
+    SequencePlayer& operator=(SequencePlayer&&) = delete;
 
     // Je Tick in Phase D nach der Missionssteuerung: neue Ereignisse lesen, alle Sequenzen um seconds weiterführen.
     void tick(double seconds);

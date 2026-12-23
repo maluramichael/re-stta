@@ -147,24 +147,24 @@ TEST("mission: Lenken um Hinderniskugeln wie object_steer_avoid_49cc60") {
     m.velocity = {4, 0, 0};
     const vec3 centre{3, 0.5f, 0};
     const vec3 push{-0.9f, -0.15f, 0};
-    steer_around(m, {0, 0, 0}, 1, push, centre, p, 0.1f);
+    steer_around(m, {{0, 0, 0}, p, 0.1f}, {1, push, centre});
     CHECK(m.heading.y < -0.9f);
     CHECK_NEAR(std::sqrt(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y), 4.0, 1e-4);
     CHECK_NEAR(m.velocity.y, 4.0 * m.heading.y, 1e-4);
     // Gespiegelt: nach links.
     m = Mover{};
     m.velocity = {4, 0, 0};
-    steer_around(m, {0, 0, 0}, 1, {-0.9f, 0.15f, 0}, {3, -0.5f, 0}, p, 0.1f);
+    steer_around(m, {{0, 0, 0}, p, 0.1f}, {1, {-0.9f, 0.15f, 0}, {3, -0.5f, 0}});
     CHECK(m.heading.y > 0.9f);
     // Zwei Kugeln: höchstens um Drehrate mal dt zur Schubrichtung.
     m = Mover{};
     m.velocity = {4, 0, 0};
-    steer_around(m, {0, 0, 0}, 2, {0, 1, 0}, {}, p, 0.1f);
+    steer_around(m, {{0, 0, 0}, p, 0.1f}, {2, {0, 1, 0}, {}});
     CHECK_NEAR(std::atan2(m.heading.y, m.heading.x), 0.1, 1e-5);
     CHECK_NEAR(std::sqrt(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y), 4.0, 1e-4);
     // Ohne Kugel nichts.
     const Mover before = m;
-    steer_around(m, {0, 0, 0}, 0, {0, 1, 0}, {}, p, 0.1f);
+    steer_around(m, {{0, 0, 0}, p, 0.1f}, {0, {0, 1, 0}, {}});
     CHECK(m.heading == before.heading);
 }
 

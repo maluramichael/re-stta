@@ -11,17 +11,23 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
-using game::GameEvent;
 using game::units::distance_xy;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
 
 float distance_sq(vec3 a, vec3 b) {
     const vec3 d = a - b;
     return dot(d, d);
+}
+
+// Is a visible, living Terran within the alarm radius of pos (100 m, grid_visit_collect_4f1610)?
+bool humans_near(ScriptHost& host, vec3 pos) {
+    const float radius = c3m7_values().alarm_radius;
+    bool near = false;
+    host.units().for_each([&](const Unit& u) {
+        if (u.side == Side::Human && u.alive() && !u.has(game::units::UnitHidden) &&
+            distance_xy(u.position, pos) <= radius)
+            near = true;
+    });
+    return near;
 }
 
 }  // namespace
@@ -38,8 +44,8 @@ void C3m7Script::on_create(ScriptHost& host) {
         }
     });
     count_bombs(host);
-    signal(host, game::kSignalNovaBombHold, {1});
-    signal(host, kSignalC3m7Queen, {0});
+    signal(host, game::kSignalNovaBombHold, {.a = 1});
+    signal(host, kSignalC3m7Queen, {.a = 0});
     zone(host, RetrievalAction::Create, kC3m7NodeRZone, kRetrievalZoneCall | kRetrievalZoneWalkIn);
     host.play_music(v.level_music);
     start(host, kC3m7SeqIntro);
@@ -61,7 +67,7 @@ void C3m7Script::count_bombs(ScriptHost& host) {
     if (first != kNoUnit && !stocked && bombs_ < kC3m7Points) {  // ABWEICHUNG, siehe Kopf
         carried_[first] += kC3m7Points - bombs_;
         bombs_ = kC3m7Points;
-        signal(host, game::kSignalNovaBombStock, {carried_[first], 0, first});
+        signal(host, game::kSignalNovaBombStock, {.a = carried_[first], .unit = first});
         host.log("C3M7: Pflichtzahl der Nova-Bomben ergänzt");
     }
 }
@@ -72,7 +78,7 @@ void C3m7Script::begin_hunt(ScriptHost& host) {
     started_ = true;
     const C3m7Values& v = c3m7_values();
     host.show_objective(v.start_line);
-    time_ = 0.0f;
+    time_ = 0.0;
     state_ = 1;
     start(host, kC3m7SeqInit);
     countdown_start(host, v.countdown, kSignalC3m7Timer);
@@ -84,7 +90,7 @@ void C3m7Script::on_sequence_end(ScriptHost& host, int id) {
     const C3m7Values& v = c3m7_values();
     for (int i = 0; i < kC3m7Points; ++i)
         if (!planted_[static_cast<size_t>(i)])
-            signal(host, kSignalC3m7Marker, {i, 1, kNoUnit, v.bomb_points[static_cast<size_t>(i)]});
+            signal(host, kSignalC3m7Marker, {.a = i, .b = 1, .pos = v.bomb_points[static_cast<size_t>(i)]});
 }
 
 void C3m7Script::on_event(ScriptHost& host, const GameEvent& e) {
@@ -126,7 +132,8 @@ void C3m7Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         if (seen_ss2_) return;
         seen_ss2_ = true;
         play(host, kC3m7Ss2);
-        if (const auto p = host.node_position(kC3m7NodeFake)) signal(host, kSignalC3m7Marker, {6, 1, kNoUnit, *p});
+        if (const auto p = host.node_position(kC3m7NodeFake))
+            signal(host, kSignalC3m7Marker, {.a = 6, .b = 1, .pos = *p});
     } else if (is(note, kC3m7NodeSs3)) {
         if (seen_ss3_ || sequence_running(kC3m7SeqIntro)) return;
         seen_ss3_ = true;
@@ -135,15 +142,15 @@ void C3m7Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         std::optional<vec3> at;
         if (const auto look = host.camera_look()) at = look->eye;
         host.play_effect(v.queen_sound + 2, at);  // 0x2b4
-        signal(host, kSignalC3m7Queen, {1});
+        signal(host, kSignalC3m7Queen, {.a = 1});
         section_ = 1;
         host.show_objective(v.queen_line);
-        if (const auto p = host.node_position(kC3m7NodeQueen)) signal(host, kSignalC3m7Swarm, {0x317, 0, kNoUnit, *p});
+        if (const auto p = host.node_position(kC3m7NodeQueen)) signal(host, kSignalC3m7Swarm, {.a = 0x317, .pos = *p});
     } else if (is(note, kC3m7NodeFake)) {
         if (seen_fake_) return;
         seen_fake_ = true;
         host.log("Unit entering SS5!");  // 0x57a64c
-        signal(host, kSignalC3m7Marker, {6, 0});
+        signal(host, kSignalC3m7Marker, {.a = 6, .b = 0});
     } else if (is(note, kC3m7NodeRZone) && section_ == 2) {
         host.play_effect(v.retrieval_sound, unit.position);
     }
@@ -161,11 +168,11 @@ void C3m7Script::on_bomb(ScriptHost& host, vec3 where) {
         hit = true;
         --needed_;
         --bombs_;
-        signal(host, kSignalC3m7Marker, {i, 0});
+        signal(host, kSignalC3m7Marker, {.a = i, .b = 0});
         if (needed_ == 0) {
             section_ = 2;
             zone(host, RetrievalAction::Activate, kC3m7NodeRZone);
-            signal(host, kSignalC3m7Marker, {6, 0});
+            signal(host, kSignalC3m7Marker, {.a = 6, .b = 0});
             play(host, kC3m7AllPlanted);
             host.show_objective(v.planted_line);
         } else if (needed_ == 1) {
@@ -195,11 +202,10 @@ void C3m7Script::show_left(ScriptHost& host) const {
 }
 
 void C3m7Script::on_frame(ScriptHost& host, double seconds) {
-    const C3m7Values& v = c3m7_values();
     const float dt = static_cast<float>(seconds);
-    time_ += dt;
-    growl_time_ += dt;
-    alarm_time_ += dt;
+    time_ = float32(time_ + dt);
+    growl_time_ = float32(growl_time_ + dt);
+    alarm_time_ = float32(alarm_time_ + dt);
     if (section_ == 2 && state_ < 4 && team_in_field(host) == 0) state_ = 5;
     switch (state_) {
         case 1:
@@ -208,31 +214,10 @@ void C3m7Script::on_frame(ScriptHost& host, double seconds) {
                 play(host, kC3m7Start);
             }
             break;
-        case 2: {
-            // Ein Gehirnbug mit Terranern im Umkreis von 100 m weckt seine Löcher, höchstens einer je 45 s.
-            for (int i = 0; i < kC3m7Points; ++i) {
-                UnitId& b = brains_[static_cast<size_t>(i)];
-                const Unit* brain = host.units().find(b);
-                if (!brain || !(v.alarm_seconds < alarm_time_)) continue;
-                bool near = false;
-                host.units().for_each([&](const Unit& u) {
-                    if (u.side == Side::Human && u.alive() && !u.has(game::units::UnitHidden) &&
-                        distance_xy(u.position, brain->position) <= v.alarm_radius)
-                        near = true;
-                });
-                if (!near) continue;
-                bughole(host, i + 1, {kBugholeWake});  // die Löcher mit Datei-id i + 1
-                bughole(host, i + 1, {kBugholeActivate});
-                b = kNoUnit;
-                alarm_time_ = 0.0f;
-            }
-            if (growl_wait_ < growl_time_) {
-                host.play_effect(v.queen_sound + host.rng().next() % 3, host.node_position(kC3m7NodeQueen));
-                growl_time_ = 0.0f;
-                growl_wait_ = static_cast<float>(host.rng().next()) / 32767.0f * 4.0f + 3.0f;
-            }
+        case 2:
+            alarm_brains(host);
+            growl(host);
             break;
-        }
         case 5:
             finish_once(host, MissionOutcome::Won, "Mission completed");
             break;  // 0x924 mit 1
@@ -240,6 +225,30 @@ void C3m7Script::on_frame(ScriptHost& host, double seconds) {
             break;
     }
     host.status().objective = state_;
+}
+
+// Ein Gehirnbug mit Terranern im Umkreis von 100 m weckt seine Löcher, höchstens einer je 45 s.
+void C3m7Script::alarm_brains(ScriptHost& host) {
+    const C3m7Values& v = c3m7_values();
+    for (int i = 0; i < kC3m7Points; ++i) {
+        UnitId& b = brains_[static_cast<size_t>(i)];
+        const Unit* brain = host.units().find(b);
+        if (!brain || !(v.alarm_seconds < alarm_time_)) continue;
+        if (!humans_near(host, brain->position)) continue;
+        bughole(host, i + 1, {kBugholeWake});  // die Löcher mit Datei-id i + 1
+        bughole(host, i + 1, {kBugholeActivate});
+        b = kNoUnit;
+        alarm_time_ = 0.0;
+    }
+}
+
+// The queen growls when the random wait is over and draws the next wait (3 to 7 s).
+void C3m7Script::growl(ScriptHost& host) {
+    if (!(growl_wait_ < growl_time_)) return;
+    const C3m7Values& v = c3m7_values();
+    host.play_effect(v.queen_sound + host.rng().next() % 3, host.node_position(kC3m7NodeQueen));
+    growl_time_ = 0.0;
+    growl_wait_ = static_cast<float>(host.rng().next()) / 32767.0f * 4.0f + 3.0f;
 }
 
 // 0x929: Uhr abgelaufen.

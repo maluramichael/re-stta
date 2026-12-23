@@ -34,6 +34,7 @@
 //        c2m7_storm    einmal nach 300 bis 479 s (Nachricht 0x161a)
 #pragma once
 
+#include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/chapter_script.h"
 
 #include <array>
@@ -62,7 +63,7 @@ struct C2m7Values {
     vec3 bridge;                     // ebenda
     std::array<vec3, 4> chameleons;  // 10 s nach SS8
     float fight_radius{};            // 60
-    float holland_seconds{};         // 420
+    double holland_seconds{};        // 420
     int bomber_type{};               // 0x11
     int bridge_type{};               // 0x44
     int chameleon_type{};            // 0x0f
@@ -128,18 +129,38 @@ private:
     void on_retrieval_called(ScriptHost& host, bool first) override;
     std::string state_lines() const override;
 
-    static game::units::UnitId spawn_bug(ScriptHost& host, int type, vec3 at, std::string_view label, uint32_t flags);
-    static void icon(ScriptHost& host, int which, bool on) { signal(host, kSignalC2m7Icon, {which, on ? 1 : 0}); }
-    static void follow(ScriptHost& host, game::units::UnitId unit, float seconds);  // Kamera auf die Einheit
+    // A bug of the script (side Computer).
+    struct BugSpec {
+        int type = 0;
+        vec3 at;
+        std::string_view label;
+        uint32_t flags = 0;
+    };
+    // The brain controls Bishop or lets him go.
+    enum class Control : uint8_t { Released, Possessed };
+    // How a scientist leaves the pen: at "Drop" (saved) or dead.
+    enum class Gone : uint8_t { Killed, Saved };
+
+    static game::units::UnitId spawn_bug(ScriptHost& host, const BugSpec& spec);
+    static void icon(ScriptHost& host, int which, Icon shown) {
+        signal(host, kSignalC2m7Icon, {.a = which, .b = shown == Icon::Show ? 1 : 0});
+    }
+    static void follow(ScriptHost& host, game::units::UnitId unit, double seconds);  // Kamera auf die Einheit
     void blow_bridge(ScriptHost& host);
-    void start_fight(ScriptHost& host);       // node "fight" bzw. 60 m
-    void possess(ScriptHost& host, bool on);  // c2m7_possess_bishop_4c2aa0
-    void scientist_gone(ScriptHost& host, game::units::UnitId id, bool saved);
-    void boat_leaves(ScriptHost& host);  // scientists_boat_create_4c2bc0
+    void start_fight(ScriptHost& host);               // node "fight" bzw. 60 m
+    void possess(ScriptHost& host, Control control);  // c2m7_possess_bishop_4c2aa0
+    void scientist_gone(ScriptHost& host, game::units::UnitId id, Gone how);
+    void boat_leaves(ScriptHost& host);     // scientists_boat_create_4c2bc0
+    void frame_fight(ScriptHost& host);     // storm, Holland's fight at 60 m, chameleons
+    void frame_bishop(ScriptHost& host);    // camera on Bishop, Bishop free, Holland at the airstrip
+    void advance_state(ScriptHost& host);   // state +0x100
+    void open_pens(ScriptHost& host);       // state 8 -> 9
+    void boat_in(ScriptHost& host);         // state 9 -> 5
+    void fight_dialogue(ScriptHost& host);  // after the start of SS8
 
     uint32_t bits_ = 0;      // +0x2e8
     int state_ = 0;          // +0x100
-    float timer_ = 0.0f;     // +0x004
+    double timer_ = 0.0;     // +0x004
     float total_ = 0.0f;     // +0x3a8
     float storm_at_ = 0.0f;  // +0x3a0
     bool storm_ = false;

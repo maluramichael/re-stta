@@ -385,7 +385,16 @@ struct Retrieval::Impl {
     }
 
     void update() {
-        // Zähler +8 und Mitglieder in der Zone je Tick neu (statt +1/-1 beim Wechsel der Region wie 4f2b10).
+        count_inside();
+        board_entering();
+        // table_entries_update_4f2ea0.
+        const Unit* lead = leader();
+        for (size_t i = 0; i < zones.size(); ++i) update_entry(i, lead);
+        report_states();
+    }
+
+    // Zähler +8 und Mitglieder in der Zone je Tick neu (statt +1/-1 beim Wechsel der Region wie 4f2b10).
+    void count_inside() {
         for (size_t i = 0; i < zones.size(); ++i) {
             int count = 0, team = 0;
             units.for_each([&](const Unit& u) {
@@ -397,91 +406,106 @@ struct Retrieval::Impl {
             entries[i].count = count;
             zones[i].inside = team;
         }
+    }
 
-        // Betreten (rzone_table_update_4f2b10 mit add = 1): aktive Zone, offen oder (0x2 und Zustand 1).
+    // Betreten (rzone_table_update_4f2b10 mit add = 1): aktive Zone, offen oder (0x2 und Zustand 1).
+    void board_entering() {
         for (size_t i = 0; i < zones.size(); ++i) {
             Entry& en = entries[i];
             std::vector<UnitId> now = humans_inside(i);
             const bool acts =
                 (en.bits & kBitActive) && ((en.bits & kBitOpen) || ((en.bits & kBitWalkIn) && en.state == 1));
-            if (acts) {
-                for (const UnitId id : now) {
-                    if (std::find(en.humans_inside.begin(), en.humans_inside.end(), id) != en.humans_inside.end())
-                        continue;
-                    Unit* u = units.find(id);
-                    if (!u) continue;
-                    if (en.bits & kBitCall) {
-                        // unit_mark_and_copy_4f26e0: nur mit Platz im Zug.
-                        if (u->has(game::units::UnitStrikeTeam)) board(i, *u, "betreten");
-                    } else if (!(en.bits & kBitSilent)) {
-                        // 0x938 an die Mission und 0x114: die Einheit verlässt die Karte durch die Tür (vermutet).
-                        board(i, *u, "Tür");
-                    }
-                }
-            }
+            if (acts) board_new(i, now);
             en.humans_inside = std::move(now);
         }
+    }
 
-        // table_entries_update_4f2ea0.
-        const Unit* lead = leader();
-        for (size_t i = 0; i < zones.size(); ++i) {
-            Entry& en = entries[i];
-            if (!(en.bits & kBitActive)) continue;
-            if (!en.has_position && !hooks.inside) continue;  // ohne Knoten übergangen (+4 == 0)
+    // Einheiten in now, die nach dem letzten Tick noch nicht in der Zone i waren.
+    void board_new(size_t i, const std::vector<UnitId>& now) {
+        const Entry& en = entries[i];
+        for (const UnitId id : now) {
+            if (std::find(en.humans_inside.begin(), en.humans_inside.end(), id) != en.humans_inside.end()) continue;
+            Unit* u = units.find(id);
+            if (!u) continue;
             if (en.bits & kBitCall) {
-                if (en.bits & kBitWalkIn) {
-                    set_state(i, 1);
-                    continue;
-                }
-                // ABWEICHUNG: Ohne Leutnant (send_11a_49ad60 liefert 0) bleibt Bit 0x8 im Original stehen; ein toter,
-                // verborgener oder eingestiegener Leutnant gilt hier als fern, damit er den Ruf nicht freigibt.
-                if (lead && lead->alive() && !lead->has(game::units::UnitHidden) && !retrieved.contains(lead->id) &&
-                    en.has_position) {
-                    // ORIGINAL: Abstand² im Raum, "nicht größer als" (NaN gilt als nah, fcomp ohne Ordnung).
-                    if (dist_sq(lead->position, zones[i].position) > kLeaderRangeSq)
-                        en.bits &= ~kBitLeaderNear;
-                    else
-                        en.bits |= kBitLeaderNear;
-                } else {
-                    en.bits &= ~kBitLeaderNear;
-                }
-                if (en.bits & kBitOpen) {
-                    set_state(i, 5);
-                    sweep(i);
-                } else if (en.bits & kBitLocked) {
-                    set_state(i, 4);
-                } else if (en.bits & kBitLeaderNear) {
-                    set_state(i, en.count > 0 ? 2 : 3);
-                } else {
-                    set_state(i, 1);
-                }
-            } else if (en.count > 0) {
-                // Ton 0x32b (Alarm) im Original; Ton der Engine, nicht nachgebildet.
-            } else if (!(en.bits & kBitAutoLocked)) {
-                en.bits |= kBitAutoLocked;
-                lock_group(i);  // dazu 0x937 an die Mission: hier RetrievalState Locked
+                // unit_mark_and_copy_4f26e0: nur mit Platz im Zug.
+                if (u->has(game::units::UnitStrikeTeam)) board(i, *u, "betreten");
+            } else if (!(en.bits & kBitSilent)) {
+                // 0x938 an die Mission und 0x114: die Einheit verlässt die Karte durch die Tür (vermutet).
+                board(i, *u, "Tür");
             }
         }
+    }
 
+    // Ein Eintrag in table_entries_update_4f2ea0.
+    void update_entry(size_t i, const Unit* lead) {
+        Entry& en = entries[i];
+        if (!(en.bits & kBitActive)) return;
+        if (!en.has_position && !hooks.inside) return;  // ohne Knoten übergangen (+4 == 0)
+        if (en.bits & kBitCall) {
+            update_call_zone(i, lead);
+        } else if (en.count > 0) {
+            // Ton 0x32b (Alarm) im Original; Ton der Engine, nicht nachgebildet.
+        } else if (!(en.bits & kBitAutoLocked)) {
+            en.bits |= kBitAutoLocked;
+            lock_group(i);  // dazu 0x937 an die Mission: hier RetrievalState Locked
+        }
+    }
+
+    // Leutnant nah an Zone i (Bit 0x8).
+    bool leader_near(size_t i, const Unit* lead) const {
+        // ABWEICHUNG: Ohne Leutnant (send_11a_49ad60 liefert 0) bleibt Bit 0x8 im Original stehen; ein toter,
+        // verborgener oder eingestiegener Leutnant gilt hier als fern, damit er den Ruf nicht freigibt.
+        if (!lead || !lead->alive() || lead->has(game::units::UnitHidden) || retrieved.contains(lead->id) ||
+            !entries[i].has_position)
+            return false;
+        // ORIGINAL: Abstand² im Raum, "nicht größer als" (NaN gilt als nah, fcomp ohne Ordnung).
+        return !(dist_sq(lead->position, zones[i].position) > kLeaderRangeSq);
+    }
+
+    // Rückholzone (Bit 0x1): Zustand nach den Bits.
+    void update_call_zone(size_t i, const Unit* lead) {
+        Entry& en = entries[i];
+        if (en.bits & kBitWalkIn) {
+            set_state(i, 1);
+            return;
+        }
+        if (leader_near(i, lead))
+            en.bits |= kBitLeaderNear;
+        else
+            en.bits &= ~kBitLeaderNear;
+        if (en.bits & kBitOpen) {
+            set_state(i, 5);
+            sweep(i);
+        } else if (en.bits & kBitLocked) {
+            set_state(i, 4);
+        } else if (en.bits & kBitLeaderNear) {
+            set_state(i, en.count > 0 ? 2 : 3);
+        } else {
+            set_state(i, 1);
+        }
+    }
+
+    // RetrievalState beim Anlegen und bei jeder Änderung von Zustand oder Zähler.
+    void report_states() {
         for (size_t i = 0; i < zones.size(); ++i) {
             RetrievalZone& z = zones[i];
-            const Entry& en = entries[i];
+            Entry& en = entries[i];
             z.active = (en.bits & kBitActive) != 0;
             z.locked = (en.bits & kBitLocked) != 0;
             z.state = engine_state(i);
-            if (!entries[i].reported || entries[i].last != z.state || entries[i].last_count != en.count) {
-                entries[i].reported = true;
-                entries[i].last = z.state;
-                entries[i].last_count = en.count;
-                GameEvent e;
-                e.kind = EventKind::RetrievalState;
-                e.a = z.index;
-                e.b = static_cast<int32_t>(z.state);
-                e.value = static_cast<float>(en.count);  // Zähler +8 (table_value_not_positive_4f2cc0 liest ihn)
-                e.text = z.note;
-                e.pos = z.position;
-                events.push(std::move(e));
-            }
+            if (en.reported && en.last == z.state && en.last_count == en.count) continue;
+            en.reported = true;
+            en.last = z.state;
+            en.last_count = en.count;
+            GameEvent e;
+            e.kind = EventKind::RetrievalState;
+            e.a = z.index;
+            e.b = static_cast<int32_t>(z.state);
+            e.value = static_cast<float>(en.count);  // Zähler +8 (table_value_not_positive_4f2cc0 liest ihn)
+            e.text = z.note;
+            e.pos = z.position;
+            events.push(std::move(e));
         }
     }
 };
@@ -585,39 +609,46 @@ std::vector<std::string> Retrieval::debug_lines() const {
 
 // Wegnetz
 
-uint32_t retrieval_zone_node(const nav::NavMesh& mesh, std::string_view note, vec3 position) {
-    const auto nearest = [&](std::string_view n) {
-        nav::NodeIndex best = nav::kNoIndex;
-        float bd = 0.0f;
-        mesh.for_each_by_note(n, [&](nav::NodeIndex i) {
-            if (mesh.node(i).removed) return true;
-            if (best == nav::kNoIndex) {
-                best = i;
-                bd = dist_sq(mesh.node(i).pos, position);
-                return !is_zero(position);  // ohne Lage der erste (foreach_result_488110)
-            }
-            const float d = dist_sq(mesh.node(i).pos, position);
-            if (d < bd) {
-                bd = d;
-                best = i;
-            }
-            return true;
-        });
-        return best;
-    };
-    if (files::iequals(note, "RZone")) {  // 0x56ddcc
-        const nav::NodeIndex n = nearest(note);
-        if (n != nav::kNoIndex) return n;
-    } else {
-        const nav::NodeIndex door = nearest(note);
-        if (door != nav::kNoIndex) {
-            // node_find_rzone_4b8230 über list_foreach_others_48d950: erster Nachbar "RZone" in der Kantenreihenfolge.
-            for (const nav::LinkIndex l : mesh.node(door).links) {
-                const nav::NodeIndex o = mesh.link(l).other(door);
-                if (o != nav::kNoIndex && files::iequals(mesh.node(o).note, "RZone")) return o;
-            }
+namespace {
+
+// Knoten mit der Notiz n, der position am nächsten liegt; ohne Lage der erste (foreach_result_488110).
+nav::NodeIndex nearest_node(const nav::NavMesh& mesh, std::string_view n, vec3 position) {
+    nav::NodeIndex best = nav::kNoIndex;
+    float bd = 0.0f;
+    mesh.for_each_by_note(n, [&](nav::NodeIndex i) {
+        if (mesh.node(i).removed) return true;
+        if (best == nav::kNoIndex) {
+            best = i;
+            bd = dist_sq(mesh.node(i).pos, position);
+            return !is_zero(position);  // ohne Lage der erste (foreach_result_488110)
         }
+        const float d = dist_sq(mesh.node(i).pos, position);
+        if (d < bd) {
+            bd = d;
+            best = i;
+        }
+        return true;
+    });
+    return best;
+}
+
+// node_find_rzone_4b8230 über list_foreach_others_48d950: erster Nachbar "RZone" der Tür in der Kantenreihenfolge.
+nav::NodeIndex door_rzone(const nav::NavMesh& mesh, nav::NodeIndex door) {
+    if (door == nav::kNoIndex) return nav::kNoIndex;
+    for (const nav::LinkIndex l : mesh.node(door).links) {
+        const nav::NodeIndex o = mesh.link(l).other(door);
+        if (o != nav::kNoIndex && files::iequals(mesh.node(o).note, "RZone")) return o;
     }
+    return nav::kNoIndex;
+}
+
+}  // namespace
+
+uint32_t retrieval_zone_node(const nav::NavMesh& mesh, std::string_view note, vec3 position) {
+    // "RZone" 0x56ddcc direkt, sonst die Tür mit dieser Notiz.
+    const nav::NodeIndex n = files::iequals(note, "RZone") ? nearest_node(mesh, note, position)
+                                                           : door_rzone(mesh, nearest_node(mesh, note, position));
+    if (n != nav::kNoIndex) return n;
     if (!is_zero(position)) {
         if (const auto r = mesh.region_at(position)) return mesh.region(*r).node;
     }

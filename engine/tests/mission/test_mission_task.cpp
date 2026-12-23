@@ -218,7 +218,7 @@ struct Bench : FlowHost, MissionHost {
         return next_handle++;
     }
     void set_loading_text(int line) override { texts.push_back(line); }
-    bool begin_end_fade(float duration) override {
+    bool begin_end_fade(double duration) override {
         calls.push_back("fade_start");
         if (!with_fade) return false;
         ++fades_started;

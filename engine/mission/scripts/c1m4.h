@@ -53,6 +53,7 @@
 #include "game/units/unit.h"
 #include "mission/retrieval.h"
 #include "mission/script.h"
+#include "mission/scripts/c1m45_zones.h"
 
 #include <array>
 #include <cstdint>
@@ -116,23 +117,23 @@ std::span<const C1m4Transport> c1m4_transports();
 
 // Einzelwerte mit Quellenadresse (Datentest gegen die Exe).
 struct C1m4Values {
-    float cruise_rate;           // 0x55c330 0.8 (Obergrenze der Rampe; dieselbe Zahl 0x3f4ccccd als Sofortwert im Code)
-    float ramp_factor;           // 0x55c84c 0.0002 (Rate += Zeit +0x04 mal Faktor)
-    float fail_seconds;          // 0x55c344 5.0 (Ende +0xd0 = 3)
-    float win_seconds;           // 0x55c758 18.0 (Ende +0xd0 = 4)
-    float trucks_delay_seconds;  // 0x41700000 im Code (15 s nach SS1)
-    float lost_truck_seconds;    // 0x40a00000 im Code (5 s nach dem Verlust eines Transporters)
-    int objective_base;          // 0x29e (locale_get_string_offset(0x29e, Ziel))
-    int failure_line;            // 0x2a5 (locale_get_string, set_string_copy_4f25b0: Grund der Niederlage)
-    int battle_music;            // Leveltabelle 0x596478 Eintrag 6 (C1M4) +0x74 (sound_stream_close_then_play_field_74)
-    int victory_music;           // 8 (sound_stream_close_then_play_8_4f2350)
-    int fence_effect;            // 0x8e an FEN1 und FEN2 (sound_play_plain_volume_4f4c10 in Create)
-    int truck_effect;            // 0x30d am dritten Transporter (Abfahrt)
-    int truck_lost_effect;       // 0x30e am getöteten Transporter
-    int transport_type;          // 0xc9 ST_UNIT_TYPE_VEHICLE_TRANSPORT (Anlegen in Create, Ausschluss bei 0x913)
-    int bughole_type;            // 0x22 ST_UNIT_TYPE_PE_BUGHOLE (Abfahrt: 0x34e == 2 -> 0x358)
-    int sound_group;             // 0x100 (sound_table_597c80_by_mask_4f4550 in Create, sample_free in Destroy)
-    int trucks;                  // 3 (+0x8c in Create)
+    float cruise_rate;    // 0x55c330 0.8 (Obergrenze der Rampe; dieselbe Zahl 0x3f4ccccd als Sofortwert im Code)
+    float ramp_factor;    // 0x55c84c 0.0002 (Rate += Zeit +0x04 mal Faktor)
+    double fail_seconds;  // 0x55c344 5.0 (Ende +0xd0 = 3)
+    double win_seconds;   // 0x55c758 18.0 (Ende +0xd0 = 4)
+    double trucks_delay_seconds;  // 0x41700000 im Code (15 s nach SS1)
+    double lost_truck_seconds;    // 0x40a00000 im Code (5 s nach dem Verlust eines Transporters)
+    int objective_base;           // 0x29e (locale_get_string_offset(0x29e, Ziel))
+    int failure_line;             // 0x2a5 (locale_get_string, set_string_copy_4f25b0: Grund der Niederlage)
+    int battle_music;       // Leveltabelle 0x596478 Eintrag 6 (C1M4) +0x74 (sound_stream_close_then_play_field_74)
+    int victory_music;      // 8 (sound_stream_close_then_play_8_4f2350)
+    int fence_effect;       // 0x8e an FEN1 und FEN2 (sound_play_plain_volume_4f4c10 in Create)
+    int truck_effect;       // 0x30d am dritten Transporter (Abfahrt)
+    int truck_lost_effect;  // 0x30e am getöteten Transporter
+    int transport_type;     // 0xc9 ST_UNIT_TYPE_VEHICLE_TRANSPORT (Anlegen in Create, Ausschluss bei 0x913)
+    int bughole_type;       // 0x22 ST_UNIT_TYPE_PE_BUGHOLE (Abfahrt: 0x34e == 2 -> 0x358)
+    int sound_group;        // 0x100 (sound_table_597c80_by_mask_4f4550 in Create, sample_free in Destroy)
+    int trucks;             // 3 (+0x8c in Create)
 };
 const C1m4Values& c1m4_values();
 
@@ -190,17 +191,7 @@ enum C1m4Bit : uint32_t {
     kC1m4BitTrucksPicked = 0x40,     // PickupTrucks: Transporter entfernt
 };
 
-// Flags einer Zone (Tabelle 0x5b8620 +0x00). kZoneRetrieval und kZoneFlag80 gehen bei RetrievalAction::Create als
-// GameEvent::b an die Rückholung (Schalter des Eintrags); nur Zonen mit kZoneRetrieval geben den Ruf frei und holen
-// Soldaten an Bord (table_entries_update_4f2ea0 Zustand 3 nur bei Bit 0, missioncont_count_unit_4f3470 zählt nur dann).
-enum C1m4ZoneFlag : uint32_t {
-    kZoneRetrieval = 0x1,  // table_add_entry_4f2a80 b != 0
-    kZoneFlag2 = 0x2,      // table_add_entry_4f2a80 c != 0
-    kZoneActive = 0x4,
-    kZoneLocked = 0x10,
-    kZoneUnlocked = 0x20,
-    kZoneFlag80 = 0x80,  // table_set_flag80_4f33e0
-};
+// Zone flags: C1ZoneFlag in c1m45_zones.h (same table in C1M5).
 
 class C1m4Script final : public MissionScript {
 public:
@@ -210,14 +201,7 @@ public:
     void destroy(ScriptHost& host) override;
     std::string debug_state() const override;
 
-    struct Zone {
-        std::string_view door;  // Notiz der Tür, deren Nachbar "RZone" die Zone ist; Name der Zone in RetrievalZone
-        uint32_t node = 0xffffffffu;  // Knoten RZone (nav::NodeIndex), kNoIndex ohne Wegnetz
-        vec3 pos;                     // Lage des Knotens RZone (Nullvektor ohne Wegnetz)
-        uint32_t flags = 0;
-        int count = 0;  // Soldaten des Spielers in der Zone (Tabelle +0x08)
-        int state = 0;  // letzter RetrievalState der Rückholung (mission::RetrievalZoneState), nur Debug
-    };
+    using Zone = C1Zone;  // entry of the table 0x5b8620 (c1m45_zones.h)
 
     // Für Tests und Debug (nur lesen).
     int objective() const { return objective_; }
@@ -235,41 +219,44 @@ public:
     bool sequence_running(C1m4Sequence s) const { return running_[static_cast<size_t>(s)]; }
 
 private:
+    enum class TruckMode : uint8_t { Off, On };     // HUD special mode 0x1000 (owner_set_mode_f70_4ade10)
+    enum class TruckButton : uint8_t { Stop, Go };  // state of the HUD toggle (0x92b)
+
     void on_event(ScriptHost& host, const game::GameEvent& e);
+    void on_unit_killed(ScriptHost& host, const game::GameEvent& e);  // 0x91a, 0x919
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_frame(ScriptHost& host, double seconds);
+    void lock_cargo_zones(ScriptHost& host);                            // objective 2: T1/T2 empty
+    void ramp_rate(ScriptHost& host);                                   // ramp +0xc8 of the sequence Transports
+    void update_pending(ScriptHost& host, double seconds);              // pending events +0x54 to +0x70
+    void update_end(ScriptHost& host);                                  // end +0xd0, jump table 0x4b6500
     void on_terran_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91a
-    void on_truck_button(ScriptHost& host, bool drive);                 // 0x92b
+    void on_truck_button(TruckButton button);                           // 0x92b
     void on_sequence_end(ScriptHost& host, C1m4Sequence s);             // 0xc13
     void on_sequence_command(ScriptHost& host, int message);            // 0x93a bis 0x93d
     void on_retrieval_called(ScriptHost& host);                         // 0x928
 
-    void activate_trucks(ScriptHost& host);                                               // "SS1 trucks activated"
-    void select_first_one();                                                              // 0x4b6550
-    void check_player_units(ScriptHost& host);                                            // 0x4b6580
-    static void set_truck_parked(ScriptHost& host, game::units::UnitId id, bool parked);  // Bit 0x400000
-    void detach_truck(ScriptHost& host, int index);                                       // 0x4b6620
-    void set_truck_mode(ScriptHost& host, bool on);                                       // 0x4ade10
+    void activate_trucks(ScriptHost& host);                       // "SS1 trucks activated"
+    void select_first_one();                                      // 0x4b6550
+    void check_player_units(ScriptHost& host);                    // 0x4b6580
+    void detach_truck(ScriptHost& host, int index);               // 0x4b6620
+    void set_truck_mode(ScriptHost& host, TruckMode mode);        // 0x4ade10
     void start_sequence(ScriptHost& host, C1m4Sequence s);        // table_instance_new_1f_51ba50
     void set_rate(ScriptHost& host, C1m4Sequence s, float rate);  // field30_exchangef_51cbf0
-    void zone_action(ScriptHost& host, int zone, RetrievalAction a);
-    void zone_link_class(ScriptHost& host, int zone, int cost_class);  // foreach_others_79c0_4b6c90
-    static void truck_links(ScriptHost& host, bool open);              // 0x4b6670 / 0x4b6690
-    void update_zone_counts(ScriptHost& host);
-    bool outside(const game::units::Unit& u) const;      // Mitglied draußen, nicht an Bord
-    static void play(ScriptHost& host, int index);       // send_1713_530c70
-    void show_objective(ScriptHost& host, int n) const;  // send_72b_4add70(0x29e + 1 + n)
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    void zone_action(ScriptHost& host, int index, RetrievalAction a);
+    void zone_link_class(ScriptHost& host, int index, int cost_class);  // foreach_others_79c0_4b6c90
+    bool outside(const game::units::Unit& u) const;                     // Mitglied draußen, nicht an Bord
+    static void play(ScriptHost& host, int index);                      // send_1713_530c70
+    void show_objective(ScriptHost& host, int n) const;                 // send_72b_4add70(0x29e + 1 + n)
 
     // Datenblock (0xf4 Byte im Original).
-    float time_ = 0.0f;                   // +0x04 (Rampe, Ende +0xd0; nur an wenigen Stellen genullt)
-    float time2_ = 0.0f;                  // +0x08 (nur gezählt)
+    double time_ = 0.0;                   // +0x04 (Rampe, Ende +0xd0; nur an wenigen Stellen genullt)
+    double time2_ = 0.0;                  // +0x08 (nur gezählt)
     int never_set_20_ = 0;                // +0x20 (nur in Create genullt; schützt den Weg "Roscoe tot" nie)
     int objective_ = 0;                   // +0x50
     std::array<int, 6> pending_flags_{};  // +0x54 .. +0x68
     int pending_ = -1;                    // +0x6c
-    float pending_timer_ = 0.0f;          // +0x70
+    double pending_timer_ = 0.0;          // +0x70
     std::array<game::units::UnitId, kC1m4TransportCount> trucks_{};  // +0x74 .. +0x7c Objekte, +0x80 .. Kennungen
     int trucks_left_ = 0;                                            // +0x8c
     float rate_ = 0.0f;                                              // +0xc4 Wiedergaberate der Sequenz Transports

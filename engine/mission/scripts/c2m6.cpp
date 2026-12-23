@@ -16,12 +16,6 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
 constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScripted;  // vor unit_slot_assign
 
 }  // namespace
@@ -63,6 +57,20 @@ void C2m6Script::say(ScriptHost& host, int number) {
 void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
     if (bits_ & b) return;
     bits_ |= b;
+    if (b == kC2m6Retrieval || b == kC2m6Boat) {
+        trigger_retrieval(host, b);
+        return;  // ohne Nullen der Zeit
+    }
+    if (b < kC2m6Eruption)
+        trigger_story(host, b);
+    else if (b < kC2m6Chaplin)
+        trigger_volcano(host, b);
+    else
+        trigger_end(host, b);
+    timer_ = 0.0;
+}
+
+void C2m6Script::trigger_story(ScriptHost& host, uint32_t b) {
     switch (b) {
         case kC2m6DropClear:
             host.log("C2M6: Dropship clear");     // 0x5700ac
@@ -80,48 +88,62 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
         case kC2m6Ss3:
             host.log("C2M6: Play SS3 dialogue");  // 0x57003c
             say(host, 2);
-            signal(host, kSignalC2m6Hud, {1});
+            signal(host, kSignalC2m6Hud, {.a = 1});
             game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
             break;
         case kC2m6Transport:
             host.log("C2M6: Play transports leave script");  // 0x570004
-            signal(host, kSignalC2m6Transports, {1});
+            signal(host, kSignalC2m6Transports, {.a = 1});
             break;
         case kC2m6Crash:
             host.log("C2M6: Crash site revealed");  // 0x56ffd8
-            signal(host, kSignalC2m6Icon, {0, 1, kNoUnit, node(host, "SS4")});
+            signal(host, kSignalC2m6Icon, {.a = 0, .b = 1, .pos = node(host, "SS4")});
             break;
         case kC2m6Kursov:
             host.log("C2M6: Kursov found - Mist uncloaks");  // 0x56ffa0
             host.log("C2M6: Play SS4A dialogue");            // 0x56ff84
             say(host, 3);
-            signal(host, kSignalC2m6Icon, {0, 0});
+            signal(host, kSignalC2m6Icon, {.a = 0, .b = 0});
             break;
+        default:
+            break;
+    }
+}
+
+void C2m6Script::trigger_volcano(ScriptHost& host, uint32_t b) {
+    switch (b) {
         case kC2m6Eruption:
             host.log("C2M6: Begin volcano erruption");  // 0x570274
             host.play_effect(0x115);
-            signal(host, kSignalC2m6Volcano, {0});
-            signal(host, kSignalC2m6Camera, {0, 0, kNoUnit, {}, c2m6_values().camera_first});
+            signal(host, kSignalC2m6Volcano, {.a = 0});
+            signal(host, kSignalC2m6Camera, {.a = 0, .value = c2m6_values().camera_first});
             camera_ = 0.0f;
             camera_step_ = 1;
             break;
         case kC2m6Erupts:
             host.log("C2M6: Volcano errupts");  // 0x5702c4
             host.play_effect(0x116);
-            signal(host, kSignalC2m6Volcano, {1});
+            signal(host, kSignalC2m6Volcano, {.a = 1});
             break;
         case kC2m6VolcanoOver:
-            signal(host, kSignalC2m6Volcano, {2});
+            signal(host, kSignalC2m6Volcano, {.a = 2});
             host.camera_release();
             break;
         case kC2m6Ss4b:
             host.log("C2M6: Play SS4B dialogue");  // 0x56ff30
             say(host, 4);
             break;
+        default:
+            break;
+    }
+}
+
+void C2m6Script::trigger_end(ScriptHost& host, uint32_t b) {
+    switch (b) {
         case kC2m6Chaplin:
             host.log("C2M6: Chaplin found - play SS5");  // 0x56ff10
-            signal(host, kSignalC2m6Camera, {3, 0, kNoUnit, {}, 15.0f});
-            signal(host, kSignalC2m6Icon, {1, 0});
+            signal(host, kSignalC2m6Camera, {.a = 3, .value = 15.0f});
+            signal(host, kSignalC2m6Icon, {.a = 1, .b = 0});
             stage_ = 0.0f;
             stage_step_ = 0;
             break;
@@ -133,14 +155,6 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
             host.log("C2M6: Cleared for retrieval");  // 0x56fed4
             zone(host, RetrievalAction::Activate, "RZone");
             break;
-        case kC2m6Retrieval:
-            host.log("C2M6: Start retrieval sequence");  // 0x56fe94
-            start(host, kC2m6SeqRetIn);
-            return;  // ohne Nullen der Zeit
-        case kC2m6Boat:
-            host.log("C2M6: Retrieval boat landed");  // 0x56feb4
-            zone(host, RetrievalAction::Unlock, "RZone");
-            return;
         case kC2m6Out:
             host.log("C2M6: Play retrieval out");  // 0x56fe78
             start(host, kC2m6SeqRetOut);
@@ -155,7 +169,16 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
         default:
             break;
     }
-    timer_ = 0.0f;
+}
+
+void C2m6Script::trigger_retrieval(ScriptHost& host, uint32_t b) {
+    if (b == kC2m6Retrieval) {
+        host.log("C2M6: Start retrieval sequence");  // 0x56fe94
+        start(host, kC2m6SeqRetIn);
+    } else {
+        host.log("C2M6: Retrieval boat landed");  // 0x56feb4
+        zone(host, RetrievalAction::Unlock, "RZone");
+    }
 }
 
 // Nachrichten
@@ -245,14 +268,14 @@ void C2m6Script::on_dialogue_end(ScriptHost& host, int number) {
         case 3:
             host.log("C2M6: End dialog C2M6_Dialogue_SS4A (...)");  // 0x56f76c
             bits_ |= kC2m6KursovSaid;
-            timer_ = 0.0f;
+            timer_ = 0.0;
             break;
         case 4:
             host.log("C2M6: End dialog C2M6_Dialogue_SS4B (...)");  // 0x56f728
-            signal(host, kSignalC2m6Icon, {1, 1, kNoUnit, node(host, "SS5")});
+            signal(host, kSignalC2m6Icon, {.a = 1, .b = 1, .pos = node(host, "SS5")});
             state_ = 4;
             show(host);
-            timer_ = 0.0f;
+            timer_ = 0.0;
             break;
         case 5:
             host.log("C2M6: End dialog C2M6_Dialogue_SS5 (...)");  // 0x56f6ec
@@ -262,7 +285,7 @@ void C2m6Script::on_dialogue_end(ScriptHost& host, int number) {
             trigger(host, kC2m6Cleared);
             state_ = 6;
             show(host);
-            timer_ = 0.0f;
+            timer_ = 0.0;
             break;
         default:
             break;
@@ -298,7 +321,7 @@ void C2m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
         case game::EventKind::UnitAwake:                         // 0x927
             logf(host, "C2M6: Terran awake UnitID=%u", e.unit);  // 0x56fc04
-            signal(host, kSignalC2m6Awake, {0, 0, e.unit});
+            signal(host, kSignalC2m6Awake, {.a = 0, .b = 0, .unit = e.unit});
             break;
         case game::EventKind::SoundFinished:  // 0x1413: der Grollton 0x115 endet mit der Eruption
             if (e.b == 0x115) trigger(host, kC2m6Erupts);
@@ -314,53 +337,40 @@ void C2m6Script::on_event(ScriptHost& host, const GameEvent& e) {
 // Je Bild
 
 void C2m6Script::on_frame(ScriptHost& host, double seconds) {
-    const C2m6Values& v = c2m6_values();
     const float dt = static_cast<float>(seconds);
-    timer_ += dt;
-    if (bits_ & kC2m6DialogueDone) {  // Dialogsperre 2 s
-        quiet_ += dt;
-        if (quiet_ > 2.0f) {
-            host.log("C2M6: Dialog timer cleared");  // 0x56fc68
-            quiet_ = 0.0f;
-            bits_ &= ~(kC2m6Talking | kC2m6DialogueDone);
-        }
+    timer_ = float32(timer_ + dt);
+    dialogue_lock(host, dt);
+    advance_state(host, dt);
+    camera_ride(host, dt);
+    meet_stages(host, dt);
+}
+
+void C2m6Script::dialogue_lock(ScriptHost& host, float dt) {
+    if (!(bits_ & kC2m6DialogueDone)) return;  // Dialogsperre 2 s
+    quiet_ += dt;
+    if (quiet_ > 2.0f) {
+        host.log("C2M6: Dialog timer cleared");  // 0x56fc68
+        quiet_ = 0.0f;
+        bits_ &= ~(kC2m6Talking | kC2m6DialogueDone);
     }
+}
+
+void C2m6Script::advance_state(ScriptHost& host, float dt) {
+    const C2m6Values& v = c2m6_values();
     switch (state_) {
-        case 0:                               // c2m6_begin_mission_4b9530
-            host.log("C2M6: Begin mission");  // 0x56fe28
-            block_node(host, "br_03", false);
-            start(host, kC2m6SeqDropShip);
-            for (const vec3& p : v.rumble) host.play_effect(0x119, p);
-            state_ = 1;
-            show(host);
-            timer_ = 0.0f;
+        case 0:
+            begin_mission(host);
             break;
         case 1:
-            if (!(bits_ & kC2m6Ss1) && timer_ > v.ss1_seconds) trigger(host, kC2m6Ss1);
-            if (!(bits_ & kC2m6Left) && (bits_ & kC2m6Disembark)) {
-                left_ += dt;
-                if (left_ > v.left_seconds) bits_ |= kC2m6Left;
-            }
-            if (!(bits_ & (kC2m6Ss2 | kC2m6Talking)) && (bits_ & kC2m6Left) && (bits_ & kC2m6Ss1) && timer_ > 1.0f)
-                trigger(host, kC2m6Ss2);
+            wait_ss2(host, dt);
             break;
         case 3:
             if ((bits_ & kC2m6KursovSaid) && timer_ > v.eruption_after) trigger(host, kC2m6Eruption);
             if ((bits_ & kC2m6VolcanoOver) && timer_ > v.dialogue_after) trigger(host, kC2m6Ss4b);
             break;
-        case 4: {
-            // zone_targets_near_4ba690: Bishop und Kursov höchstens 15 m vom Knoten SS5.
-            const auto near = [&](UnitId id) {
-                const Unit* u = host.units().find(id);
-                const auto ss5 = host.node_position("SS5");
-                return u && u->alive() && ss5 && distance(u->position, *ss5) <= v.meet_radius;
-            };
-            if (!(bits_ & kC2m6Chaplin) && near(bishop_) && near(kursov_)) {
-                trigger(host, kC2m6Chaplin);
-                trigger(host, kC2m6Ss5);
-            }
+        case 4:
+            meet_at_ss5(host);
             break;
-        }
         case 5:
             state_ = 6;
             break;
@@ -371,27 +381,67 @@ void C2m6Script::on_frame(ScriptHost& host, double seconds) {
         default:
             break;
     }
-    // Kamera des Ausbruchs: zwei Fahrten, danach 0x4000.
-    if (camera_step_ > 0) {
-        camera_ += dt;
-        if (camera_step_ == 1 && camera_ > v.camera_first) {
-            camera_step_ = 2;
-            camera_ = 0.0f;
-            signal(host, kSignalC2m6Camera, {1, 0, kNoUnit, {}, v.camera_second});
-        } else if (camera_step_ == 2 && camera_ > v.camera_second) {
-            camera_step_ = 0;
-            trigger(host, kC2m6VolcanoOver);
-        }
+}
+
+void C2m6Script::begin_mission(ScriptHost& host) {
+    host.log("C2M6: Begin mission");  // 0x56fe28
+    set_node_links(host, "br_03", Links::Open);
+    start(host, kC2m6SeqDropShip);
+    for (const vec3& p : c2m6_values().rumble) host.play_effect(0x119, p);
+    state_ = 1;
+    show(host);
+    timer_ = 0.0;
+}
+
+void C2m6Script::wait_ss2(ScriptHost& host, float dt) {
+    const C2m6Values& v = c2m6_values();
+    if (!(bits_ & kC2m6Ss1) && timer_ > v.ss1_seconds) trigger(host, kC2m6Ss1);
+    if (!(bits_ & kC2m6Left) && (bits_ & kC2m6Disembark)) {
+        left_ += dt;
+        if (left_ > v.left_seconds) bits_ |= kC2m6Left;
     }
-    // c2m6_timer_stages_4bad10: Bishop, Chaplin und Kursov treten zusammen.
-    if (stage_step_ >= 0 && stage_step_ < 3) {
-        stage_ += dt;
-        constexpr std::array<float, 3> kAt = {2.0f, 5.5f, 7.0f};
-        if (stage_ > kAt[static_cast<size_t>(stage_step_)]) {
-            const std::array<UnitId, 3> who = {bishop_, chaplin_, kursov_};
-            move(host, who[static_cast<size_t>(stage_step_)], v.meet[static_cast<size_t>(stage_step_)]);
-            ++stage_step_;
-        }
+    if (!(bits_ & (kC2m6Ss2 | kC2m6Talking)) && (bits_ & kC2m6Left) && (bits_ & kC2m6Ss1) && timer_ > 1.0f)
+        trigger(host, kC2m6Ss2);
+}
+
+// zone_targets_near_4ba690: Bishop und Kursov höchstens 15 m vom Knoten SS5.
+void C2m6Script::meet_at_ss5(ScriptHost& host) {
+    const C2m6Values& v = c2m6_values();
+    const auto near = [&](UnitId id) {
+        const Unit* u = host.units().find(id);
+        const auto ss5 = host.node_position("SS5");
+        return u && u->alive() && ss5 && distance(u->position, *ss5) <= v.meet_radius;
+    };
+    if (!(bits_ & kC2m6Chaplin) && near(bishop_) && near(kursov_)) {
+        trigger(host, kC2m6Chaplin);
+        trigger(host, kC2m6Ss5);
+    }
+}
+
+// Kamera des Ausbruchs: zwei Fahrten, danach 0x4000.
+void C2m6Script::camera_ride(ScriptHost& host, float dt) {
+    if (camera_step_ <= 0) return;
+    const C2m6Values& v = c2m6_values();
+    camera_ += dt;
+    if (camera_step_ == 1 && camera_ > v.camera_first) {
+        camera_step_ = 2;
+        camera_ = 0.0f;
+        signal(host, kSignalC2m6Camera, {.a = 1, .value = static_cast<float>(v.camera_second)});
+    } else if (camera_step_ == 2 && camera_ > v.camera_second) {
+        camera_step_ = 0;
+        trigger(host, kC2m6VolcanoOver);
+    }
+}
+
+// c2m6_timer_stages_4bad10: Bishop, Chaplin und Kursov treten zusammen.
+void C2m6Script::meet_stages(ScriptHost& host, float dt) {
+    if (stage_step_ < 0 || stage_step_ >= 3) return;
+    stage_ += dt;
+    constexpr std::array<float, 3> kAt = {2.0f, 5.5f, 7.0f};
+    if (stage_ > kAt[static_cast<size_t>(stage_step_)]) {
+        const std::array<UnitId, 3> who = {bishop_, chaplin_, kursov_};
+        move(host, who[static_cast<size_t>(stage_step_)], c2m6_values().meet[static_cast<size_t>(stage_step_)]);
+        ++stage_step_;
     }
 }
 
@@ -400,7 +450,7 @@ std::string C2m6Script::state_lines() const {
     std::snprintf(buf, sizeof buf,
                   "c2m6_zustand: %d\nc2m6_bits: 0x%07x\nc2m6_zeit: %.1f\nc2m6_plasma: %d\n"
                   "c2m6_besondere: %u %u %u\n",
-                  state_, bits_, static_cast<double>(timer_), plasma_, bishop_, chaplin_, kursov_);
+                  state_, bits_, timer_, plasma_, bishop_, chaplin_, kursov_);
     return buf;
 }
 

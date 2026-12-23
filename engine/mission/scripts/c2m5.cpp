@@ -19,13 +19,6 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-using game::units::UnitKind;
-
 constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScripted;  // Flags &= 0xef9fffff
 
 }  // namespace
@@ -47,7 +40,7 @@ void C2m5Script::on_create(ScriptHost& host) {
     start(host, kC2m5SeqInit, schmidt_);
     show(host, 0);
     start(host, kC2m5SeqDropShip);
-    icon(host, 0, true, "SS3");
+    icon(host, 0, Icon::Show, "SS3");
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
 }
 
@@ -63,8 +56,9 @@ void C2m5Script::show(ScriptHost& host, int state) {
     objective(host, c2m5_values().objective_base + 1 + state);
 }
 
-void C2m5Script::icon(ScriptHost& host, int slot, bool on, std::string_view note) {
-    signal(host, kSignalC2m5Icon, {slot, on ? 1 : 0, kNoUnit, note.empty() ? vec3{} : node(host, note)});
+void C2m5Script::icon(ScriptHost& host, int slot, Icon shown, std::string_view note) {
+    signal(host, kSignalC2m5Icon,
+           {.a = slot, .b = shown == Icon::Show ? 1 : 0, .pos = note.empty() ? vec3{} : node(host, note)});
 }
 
 void C2m5Script::on_landed(ScriptHost& host) {
@@ -72,7 +66,7 @@ void C2m5Script::on_landed(ScriptHost& host) {
     landed_music_ = true;
     host.play_music(c2m5_values().battle_music);
     end_ = 1;
-    timer_ = 0.0f;
+    timer_ = 0.0;
 }
 
 bool C2m5Script::bugs_near(ScriptHost& host, UnitId unit, float radius) {
@@ -112,8 +106,8 @@ void C2m5Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     } else if (is(note, "SS5")) {
         if (state_ == 4 && unit.id == bishop()) {
             state_ = 5;
-            timer_ = 0.0f;
-            icon(host, 2, false);
+            timer_ = 0.0;
+            icon(host, 2, Icon::Hide);
             play(host, 3);
             start(host, kC2m5SeqSs5, bishop());
             unit.flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam | game::units::UnitSelected);
@@ -147,7 +141,7 @@ void C2m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
     if ((unit ? unit->type : e.a) == v.plasma_type && (!unit || unit->side == Side::Computer)) {  // 0x91c
         // ORIGINAL: Der Zähler beginnt bei 0 und erreicht darum nie wieder 0.
         if (--plasma_ == 0) {
-            signal(host, kSignalC2m5Hud, {1});
+            signal(host, kSignalC2m5Hud, {.a = 1});
             game::push_air_support(host.events(), true);  // dispatch_738_then_723_4ae120(1)
         }
         return;
@@ -213,7 +207,7 @@ void C2m5Script::accept_volunteer(ScriptHost& host) {
     state_ = 9;
     show(host, 9);
     volunteered_ = true;
-    signal(host, kSignalC2m5Unit, {0, 0x244, candidate_});
+    signal(host, kSignalC2m5Unit, {.a = 0, .b = 0x244, .unit = candidate_});
     if (Unit* b = host.units().find(bishop())) b->flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam);
 }
 
@@ -258,9 +252,9 @@ void C2m5Script::on_sequence_end(ScriptHost& host, int id) {
         state_ = 5;
         show(host, 5);
         end_ = 7;
-        timer_ = 0.0f;
+        timer_ = 0.0;
     } else if (id == kC2m5SeqSs4) {
-        icon(host, 2, true, "SS5");
+        icon(host, 2, Icon::Show, "SS5");
     } else if (id == kC2m5SeqDropShip) {
         host.log("[c2m5 ss1]: Bishop request rescue!");  // 0x5710b8
         play(host, 0);
@@ -282,91 +276,100 @@ void C2m5Script::on_event(ScriptHost& host, const GameEvent& e) {
 // Je Bild
 
 void C2m5Script::on_frame(ScriptHost& host, double seconds) {
+    timer_ = float32(timer_ + float32(seconds));
+    advance_state(host);
+    advance_end(host);
+}
+
+// The objective chain on every frame: what the states 1, 3, 5, 7, 8 and 0xb wait for.
+void C2m5Script::advance_state(ScriptHost& host) {
     const C2m5Values& v = c2m5_values();
-    timer_ += static_cast<float>(seconds);
     if (state_ == 3) {
-        if (!bugs_near(host, schmidt_, v.schmidt_clear)) {
-            start(host, kC2m5SeqSs4, bishop(), schmidt_);
-            icon(host, 1, false);
-            state_ = 4;
-            show(host, 4);
-            host.log("[c2m5 ss4] Bishop talk to commander");  // 0x571240
-        }
+        if (!bugs_near(host, schmidt_, v.schmidt_clear)) schmidt_clear(host);
     } else if (state_ == 1) {
-        if (!bugs_near(host, bishop(), v.bishop_clear)) {
-            state_ = 2;
-            show(host, 2);
-            icon(host, 0, false);
-            icon(host, 1, true, "SS4");
-            joined_ = true;
-            for (const UnitId id : group_) join_team(host, id);
-            host.log("[c2m5] Bishop and his group join the strike team");  // 0x57120c
-            play(host, 1);
-        }
+        if (!bugs_near(host, bishop(), v.bishop_clear)) group_joins(host);
     } else if (state_ == 5 && wave_) {
-        bool all_gone = true;
-        for (const UnitId id : warriors_) {
-            const Unit* u = host.units().find(id);
-            if (u && u->alive()) all_gone = false;
-        }
-        if (all_gone || timer_ > v.destruct_after) {
-            end_ = 8;
-            host.log("Auto Destruction Start");  // 0x5711f4
-            countdown_start(host, v.countdown, kSignalC2m5Countdown);
-            timer_ = 0.0f;
-            state_ = 6;
-        }
+        if (warriors_gone(host) || timer_ > v.destruct_after) destruct_start(host);
     } else if ((state_ == 7 || state_ == 8) && !volunteered_) {
         request_volunteer(host);
     } else if (state_ == 0xb && boat_ && team_in_field(host) == 0) {
-        host.log("Unit entering R Zone. Ret boat out");  // 0x56ef20
-        state_ = 0xc;
-        start(host, kC2m5SeqRetOut, extra_);
-        host.play_music(v.victory_music);
-        play(host, 6);
-        std::vector<UnitId> enemies;
-        host.units().for_each([&](const Unit& u) {
-            if (u.side == Side::Computer && u.kind != UnitKind::Object) enemies.push_back(u.id);
-        });
-        for (const UnitId id : enemies) host.remove(id);  // 0x114 an alle Einheiten des Computers
-        end_ = 0xf;
-        timer_ = 0.0f;
+        boat_out(host);
     }
+}
+
+void C2m5Script::schmidt_clear(ScriptHost& host) {
+    start(host, kC2m5SeqSs4, bishop(), schmidt_);
+    icon(host, 1, Icon::Hide);
+    state_ = 4;
+    show(host, 4);
+    host.log("[c2m5 ss4] Bishop talk to commander");  // 0x571240
+}
+
+void C2m5Script::group_joins(ScriptHost& host) {
+    state_ = 2;
+    show(host, 2);
+    icon(host, 0, Icon::Hide);
+    icon(host, 1, Icon::Show, "SS4");
+    joined_ = true;
+    for (const UnitId id : group_) join_team(host, id);
+    host.log("[c2m5] Bishop and his group join the strike team");  // 0x57120c
+    play(host, 1);
+}
+
+bool C2m5Script::warriors_gone(ScriptHost& host) const {
+    bool all_gone = true;
+    for (const UnitId id : warriors_) {
+        const Unit* u = host.units().find(id);
+        if (u && u->alive()) all_gone = false;
+    }
+    return all_gone;
+}
+
+void C2m5Script::destruct_start(ScriptHost& host) {
+    end_ = 8;
+    host.log("Auto Destruction Start");  // 0x5711f4
+    countdown_start(host, c2m5_values().countdown, kSignalC2m5Countdown);
+    timer_ = 0.0;
+    state_ = 6;
+}
+
+void C2m5Script::boat_out(ScriptHost& host) {
+    host.log("Unit entering R Zone. Ret boat out");  // 0x56ef20
+    state_ = 0xc;
+    start(host, kC2m5SeqRetOut, extra_);
+    host.play_music(c2m5_values().victory_music);
+    play(host, 6);
+    std::vector<UnitId> enemies;
+    host.units().for_each([&](const Unit& u) {
+        if (u.side == Side::Computer && u.kind != UnitKind::Object) enemies.push_back(u.id);
+    });
+    for (const UnitId id : enemies) host.remove(id);  // 0x114 an alle Einheiten des Computers
+    end_ = 0xf;
+    timer_ = 0.0;
+}
+
+// The end timer (+0x48) on every frame.
+void C2m5Script::advance_end(ScriptHost& host) {
+    const C2m5Values& v = c2m5_values();
     switch (end_) {
         case 1:
             if (timer_ > 8.0f) end_ = 2;
             break;
         case 7:
-            if (timer_ > v.wave_after) {
-                end_ = 2;
-                timer_ = 0.0f;
-                host.log("Second wave bug attack start!");  // 0x5711d4
-                spawn_wave(host);
-            }
+            if (timer_ > v.wave_after) second_wave(host);
             break;
         case 8:
-            if (timer_ > v.fail_after) {
-                end_ = 9;
-                timer_ = 0.0f;
-                countdown_stop(host, kSignalC2m5Countdown);
-                host.log("Auto Destruction Fail");  // 0x5711bc
-            }
+            if (timer_ > v.fail_after) destruct_fail(host);
             break;
         case 9:
             if (timer_ > v.report_after) {
                 end_ = 10;
-                timer_ = 0.0f;
+                timer_ = 0.0;
                 play(host, 4);
             }
             break;
         case 10:
-            if (timer_ > v.leave_after) {
-                end_ = 0xb;
-                timer_ = 0.0f;
-                start(host, kC2m5SeqSs6, bishop());
-                show(host, state_);
-                host.log("[c2m5 ss6] Bishop leave the lab");  // 0x571198
-            }
+            if (timer_ > v.leave_after) bishop_leaves(host);
             break;
         case 0xe:
             if (timer_ > 5.0f) {
@@ -390,7 +393,7 @@ void C2m5Script::on_frame(ScriptHost& host, double seconds) {
         case 0xc:
             if (timer_ > 10.0f) {
                 end_ = 2;
-                timer_ = 0.0f;
+                timer_ = 0.0;
             }
             break;
         default:
@@ -398,12 +401,34 @@ void C2m5Script::on_frame(ScriptHost& host, double seconds) {
     }
 }
 
+void C2m5Script::second_wave(ScriptHost& host) {
+    end_ = 2;
+    timer_ = 0.0;
+    host.log("Second wave bug attack start!");  // 0x5711d4
+    spawn_wave(host);
+}
+
+void C2m5Script::destruct_fail(ScriptHost& host) {
+    end_ = 9;
+    timer_ = 0.0;
+    countdown_stop(host, kSignalC2m5Countdown);
+    host.log("Auto Destruction Fail");  // 0x5711bc
+}
+
+void C2m5Script::bishop_leaves(ScriptHost& host) {
+    end_ = 0xb;
+    timer_ = 0.0;
+    start(host, kC2m5SeqSs6, bishop());
+    show(host, state_);
+    host.log("[c2m5 ss6] Bishop leave the lab");  // 0x571198
+}
+
 std::string C2m5Script::state_lines() const {
     char buf[200];
     std::snprintf(buf, sizeof buf,
                   "c2m5_zustand: %d\nc2m5_ende: %d\nc2m5_zeit: %.1f\nc2m5_bishop: %u\n"
                   "c2m5_freiwilliger: %u\n",
-                  state_, end_, static_cast<double>(timer_), group_[0], candidate_);
+                  state_, end_, timer_, group_[0], candidate_);
     return buf;
 }
 

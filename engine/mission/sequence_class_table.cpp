@@ -19,6 +19,8 @@
 #include "core/files.h"
 
 #include <array>
+#include <cstddef>
+#include <initializer_list>
 
 namespace restta::mission {
 
@@ -26,6 +28,15 @@ namespace {
 
 using A = SequenceAction;
 using K = SequenceStepKind;
+
+// Pair table of a derived class (...M, farm): the one of its base class with its own entries, each put at the place
+// of its value (value = place in all these tables).
+template <size_t N>
+constexpr std::array<SequenceCommandEntry, N> derived_table(std::array<SequenceCommandEntry, N> table,
+                                                            std::initializer_list<SequenceCommandEntry> own) {
+    for (const SequenceCommandEntry& e : own) table[static_cast<size_t>(e.value)] = e;
+    return table;
+}
 
 constexpr std::string_view kModelDropship = "Export/Pows/Dropship.pow";        // 0x56de2c
 constexpr std::string_view kModelRetboat = "Export/Pows/retboat.pow";          // 0x56de48
@@ -77,24 +88,9 @@ constexpr std::array<SequenceCommandEntry, 16> kDropShip = {{
 // SSDropShipM (entry_3d_message_511db0): Wert 12 liest den Namen ("%s" 0x56477c) und schickt 0xc19 an sich (Objekt
 // suchen oder Dropship.pow anlegen, in 0x512180), Wert 15 legt Export/Pows/DropshipEndSeq.pow an (ENDGAME), alles
 // andere wie 0x512180.
-constexpr std::array<SequenceCommandEntry, 16> kDropShipM = {{
-    {"StartBackThrusters", 0, A::None},
-    {"StopBackThrusters", 1, A::None},
-    {"StartBottomThrusters", 2, A::None},
-    {"StopBottomThrusters", 3, A::None},
-    {"CameraLock", 4, A::CameraLock},
-    {"CameraTrack", 5, A::CameraTrack},
-    {"DropShipGearUp", 6, A::Sound, 0x2f9},
-    {"DropShipGearDown", 7, A::Sound, 0x2fa},
-    {"DropShipDoorOpen", 8, A::Sound, 0x2fd},
-    {"DropShipDoorClose", 9, A::DropshipLanded, 0x2fe, 0x915},
-    {"DropShipFly", 10, A::None},
-    {"DropShipDie", 11, A::Die},
-    {"DropShipSetName", 12, A::CreateObject},
-    {"DropShipSetNotDestroy", 13, A::NotDestroy},
-    {"DropShipSoundOff", 14, A::None},
-    {"DropShipEndGameCreate", 15, A::CreateObject, -1, 0, "Export/Pows/DropshipEndSeq.pow"},  // 0x584b74
-}};
+constexpr std::array<SequenceCommandEntry, 16> kDropShipM = derived_table(
+    kDropShip, {{"DropShipSetName", 12, A::CreateObject},
+                {"DropShipEndGameCreate", 15, A::CreateObject, -1, 0, "Export/Pows/DropshipEndSeq.pow"}});  // 0x584b74
 
 // Rückholboot, Paartabelle 0x58a810 (14 Einträge). Fälle in entry_72_message_518d70 (Sprungtabelle 0x5195a4):
 // 4 GearDown Ton 0x300, 5 GearUp Ton 0x2ff, 6 DoorOpen Ton 0x303, 7 DoorClose Ton 0x304, 9 Land: Log
@@ -122,22 +118,8 @@ constexpr std::array<SequenceCommandEntry, 14> kRetrievalBoat = {{
 // Farmfahrzeug von C2M4 (farm_in_on_message_5060c0, farm_out_on_message_504780), Fälle in der Grundklasse
 // retrievalboat_on_message_5048a0, Paartabelle 0x588628 (14 Einträge): wie das Rückholboot, 13 UnbindDObject löst die
 // Komponente. ABWEICHUNG: Das Absenken auf den Boden je Bild (ground_height_max_5061e0) entfällt.
-constexpr std::array<SequenceCommandEntry, 14> kFarm = {{
-    {"StartBackThrusters", 0, A::None},
-    {"StopBackThrusters", 1, A::None},
-    {"StartBottomThrusters", 2, A::None},
-    {"StopBottomThrusters", 3, A::None},
-    {"GearDown", 4, A::Sound, 0x300},
-    {"GearUp", 5, A::Sound, 0x2ff},
-    {"DoorOpen", 6, A::Sound, 0x303},
-    {"DoorClose", 7, A::Sound, 0x304},
-    {"Fly", 8, A::None},
-    {"Land", 9, A::BoatLanded, -1, 0x917},
-    {"RetrievalBoatDie", 10, A::Die},
-    {"CreateDObject", 11, A::CreateObject},
-    {"DestroyDObject", 12, A::DestroyObject},
-    {"UnbindDObject", 13, A::Unbind},
-}};
+constexpr std::array<SequenceCommandEntry, 14> kFarm =
+    derived_table(kRetrievalBoat, {{"UnbindDObject", 13, A::Unbind}});
 
 // DS10-Schiff, Paartabelle 0x58a468 (16 Einträge). Fälle in ds10ship_message_514780 (Sprungtabelle 0x51558c):
 // 9 DoorClose: "STSS_MESS_DS10SHIP_DOOR_CLOSE" (0x58a59c) und 0x915; 11 Land: "STSS_MESS_DS10SHIP_LANDED" (0x58a574)
@@ -161,24 +143,8 @@ constexpr std::array<SequenceCommandEntry, 16> kDs10Ship = {{
     {"CreateDObject", 14, A::CreateObject},
     {"DestroyDObject", 15, A::DestroyObject},
 }};
-constexpr std::array<SequenceCommandEntry, 16> kDs10ShipM = {{
-    {"StartBackThrusters", 0, A::None},
-    {"StopBackThrusters", 1, A::None},
-    {"StartBottomThrusters", 2, A::None},
-    {"StopBottomThrusters", 3, A::None},
-    {"CameraLock", 4, A::CameraLock},
-    {"CameraTrack", 5, A::CameraTrack},
-    {"GearUp", 6, A::None},
-    {"GearDown", 7, A::None},
-    {"DoorOpen", 8, A::None},
-    {"DoorClose", 9, A::DropshipLanded, -1, 0x915},
-    {"Fly", 10, A::None},
-    {"Land", 11, A::BoatLanded, -1, 0x917},
-    {"Die", 12, A::Die},
-    {"SetName", 13, A::CreateObject},
-    {"CreateDObject", 14, A::CreateObject},
-    {"DestroyDObject", 15, A::DestroyObject},
-}};
+constexpr std::array<SequenceCommandEntry, 16> kDs10ShipM =
+    derived_table(kDs10Ship, {{"SetName", 13, A::CreateObject}});
 
 // Frachtschiff (Transporter C1M4), Paartabelle 0x589f60 (14 Einträge). Fälle in cargoship_on_message_510080:
 // 4 GearUp Ton 0x305, 5 GearDown Ton 0x306, 6 DoorOpen Ton 0x308, 7 DoorClose Ton 0x309 (Log 0x58a0d8, keine
@@ -202,22 +168,8 @@ constexpr std::array<SequenceCommandEntry, 14> kCargoShip = {{
     {"DestroyDObject", 12, A::DestroyObject},
     {"DropShipSetNotDestroy", 13, A::NotDestroy},
 }};
-constexpr std::array<SequenceCommandEntry, 14> kCargoShipM = {{
-    {"StartBackThrusters", 0, A::None},
-    {"StopBackThrusters", 1, A::None},
-    {"StartBottomThrusters", 2, A::None},
-    {"StopBottomThrusters", 3, A::None},
-    {"GearUp", 4, A::Sound, 0x305},
-    {"GearDown", 5, A::Sound, 0x306},
-    {"DoorOpen", 6, A::Sound, 0x308},
-    {"DoorClose", 7, A::Sound, 0x309},
-    {"Fly", 8, A::None},
-    {"Die2", 9, A::Die},
-    {"DropShipSetName", 10, A::CreateObject},
-    {"CreateDObject", 11, A::CreateObject},
-    {"DestroyDObject", 12, A::DestroyObject},
-    {"DropShipSetNotDestroy", 13, A::NotDestroy},
-}};
+constexpr std::array<SequenceCommandEntry, 14> kCargoShipM =
+    derived_table(kCargoShip, {{"DropShipSetName", 10, A::CreateObject}});
 
 // Fangschiff (entry_ba_message_50de30, Paartabelle 0x589dc8, specimen_capture.sse): Nachricht 1 legt das Objekt
 // "CaptureShip" an; 3 CapShipPickUpBug meldet 0x91e. Vermutet: Nachricht 2 gibt das Modell frei.
@@ -649,10 +601,24 @@ constexpr std::array<SequenceStep, 1> kC3m7Ss1End = {{{K::Message, {}, 0, 0x93a}
 // Größen der Funktionen aus progress/nvidia-StarshipTroopers-functions.csv.
 // Reihenfolge: name, name_address, class_id, handler, code, code_size, table_address, commands, model, model_address,
 // init_object, init_object_address, remove_at_end, dropship, init, end.
-constexpr SequenceClassEntry plain(std::string_view name, uint32_t name_address, int32_t id, uint32_t handler,
-                                   uint32_t size, uint32_t table, std::span<const SequenceCommandEntry> commands,
-                                   std::span<const SequenceStep> init = {}, std::span<const SequenceStep> end = {}) {
-    return {name, name_address, id, handler, handler, size, table, commands, {}, 0, {}, 0, false, false, init, end};
+// A class without a model of its own whose cases live in its message function (code = handler). Order of plain():
+// name, name_address, class_id, handler, code_size, table_address, commands, init, end.
+struct PlainClass {
+    std::string_view name;
+    uint32_t name_address = 0;
+    int32_t id = 0;
+    uint32_t handler = 0;
+    uint32_t size = 0;
+    uint32_t table = 0;
+    std::span<const SequenceCommandEntry> commands;
+    std::span<const SequenceStep> init;
+    std::span<const SequenceStep> end;
+};
+constexpr SequenceClassEntry plain(const PlainClass& c) {
+    SequenceClassEntry e{c.name, c.name_address, c.id, c.handler, c.handler, c.size, c.table, c.commands};
+    e.init = c.init;
+    e.end = c.end;
+    return e;
 }
 
 constexpr std::array<SequenceClassEntry, 61> kClasses = {{
@@ -673,9 +639,9 @@ constexpr std::array<SequenceClassEntry, 61> kClasses = {{
      0,
      true,
      true},
-    plain("SSDropShipExplode", 0x58a3a0, 0x3e, 0x514260, 460, 0x58a398, kDropShipExplode),
+    plain({"SSDropShipExplode", 0x58a3a0, 0x3e, 0x514260, 460, 0x58a398, kDropShipExplode}),
     {"SSRetrievalBoat", 0x58a8bc, 0x72, 0x518d70, 0x518d70, 2100, 0x58a810, kRetrievalBoat, kModelRetboat, 0x56de48},
-    plain("SSRetrievalBoatExplode", 0x58a8f0, 0x73, 0x51a7e0, 460, 0x58a8e8, kRetrievalBoatExplode),
+    plain({"SSRetrievalBoatExplode", 0x58a8f0, 0x73, 0x51a7e0, 460, 0x58a8e8, kRetrievalBoatExplode}),
     {"SSDS10Ship", 0x58a4fc, 0x74, 0x514780, 0x514780, 3527, 0x58a468, kDs10Ship, kModelDs10, 0x5657dc},
     {"SSDS10ShipM", 0x58a4f0, 0x75, 0x514590, 0x514780, 3527, 0x58a468, kDs10ShipM, kModelDs10, 0x5657dc},
     {"SSCargoShip", 0x58a078, 0x76, 0x510080, 0x510080, 2404, 0x589f60, kCargoShip, kModelCargo, 0x58a120, "CargoShip",
@@ -693,62 +659,62 @@ constexpr std::array<SequenceClassEntry, 61> kClasses = {{
      {},
      0,
      true},
-    plain("ExplosionEffect", 0x587780, 0x7a, 0x4fac30, 1659, 0x587248, kExplosion),
-    plain("PlasmaBurstEffect", 0x58776c, 0x78, 0x4fd430, 1028, 0x5873a8, kPlasmaBurst),
-    plain("SSC1M2SS1", 0x5877c4, 0x40, 0x500c90, 1054, 0x5877b0, kC1m2Ss1, kC1m2Ss1Init),
-    plain("SSC1M2SS2", 0x58782c, 0x41, 0x501120, 289, 0x587818, kC1m2Ss2),
-    plain("SSC1M4SS1", 0x587908, 0x42, 0x5013d0, 439, 0x587878, kC1m4Ss1),
-    plain("SSC1M5INIT", 0x587f00, 0x43, 0x502300, 260, 0x587ee8, kC1m5Init, kC1m5InitSteps),
-    plain("SSC1M5SS2", 0x587f64, 0x44, 0x502480, 977, 0x587f30, kC1m5Ss2),
-    plain("SSC1M5SS4", 0x588090, 0x45, 0x5028d0, 1239, 0x588060, kC1m5Ss4, {}, kC1m5Ss4End),
-    plain("SSC1M6INIT", 0x588230, 0x47, 0x502e40, 865, 0x588218, kC1m6Init, kC1m6InitSteps),
-    plain("SSC1M6SS3", 0x588270, 0x48, 0x503290, 298, 0x588268, kC1m6Ss3),
-    plain("SSC1M6SS4", 0x5882c4, 0x49, 0x503430, 662, 0x588298, kC1m6Ss4, kC1m6Ss4Init),
-    plain("SSC1M7SS5", 0x589268, 0x4a, 0x509c80, 599, 0x589250, kC1m7Ss5, kC1m7Ss5Init, kC1m7Ss5End),
-    plain("SSC1M7SS6", 0x589310, 0x4b, 0x509f50, 498, 0x589308, kC1m7Ss6, kC1m7Ss6Init),
-    plain("SSC1M7SS8", 0x589340, 0x4c, 0x50a1c0, 742, 0x589330, kC1m7Ss8, kC1m7Ss8Init),
+    plain({"ExplosionEffect", 0x587780, 0x7a, 0x4fac30, 1659, 0x587248, kExplosion}),
+    plain({"PlasmaBurstEffect", 0x58776c, 0x78, 0x4fd430, 1028, 0x5873a8, kPlasmaBurst}),
+    plain({"SSC1M2SS1", 0x5877c4, 0x40, 0x500c90, 1054, 0x5877b0, kC1m2Ss1, kC1m2Ss1Init}),
+    plain({"SSC1M2SS2", 0x58782c, 0x41, 0x501120, 289, 0x587818, kC1m2Ss2}),
+    plain({"SSC1M4SS1", 0x587908, 0x42, 0x5013d0, 439, 0x587878, kC1m4Ss1}),
+    plain({"SSC1M5INIT", 0x587f00, 0x43, 0x502300, 260, 0x587ee8, kC1m5Init, kC1m5InitSteps}),
+    plain({"SSC1M5SS2", 0x587f64, 0x44, 0x502480, 977, 0x587f30, kC1m5Ss2}),
+    plain({"SSC1M5SS4", 0x588090, 0x45, 0x5028d0, 1239, 0x588060, kC1m5Ss4, {}, kC1m5Ss4End}),
+    plain({"SSC1M6INIT", 0x588230, 0x47, 0x502e40, 865, 0x588218, kC1m6Init, kC1m6InitSteps}),
+    plain({"SSC1M6SS3", 0x588270, 0x48, 0x503290, 298, 0x588268, kC1m6Ss3}),
+    plain({"SSC1M6SS4", 0x5882c4, 0x49, 0x503430, 662, 0x588298, kC1m6Ss4, kC1m6Ss4Init}),
+    plain({"SSC1M7SS5", 0x589268, 0x4a, 0x509c80, 599, 0x589250, kC1m7Ss5, kC1m7Ss5Init, kC1m7Ss5End}),
+    plain({"SSC1M7SS6", 0x589310, 0x4b, 0x509f50, 498, 0x589308, kC1m7Ss6, kC1m7Ss6Init}),
+    plain({"SSC1M7SS8", 0x589340, 0x4c, 0x50a1c0, 742, 0x589330, kC1m7Ss8, kC1m7Ss8Init}),
     // ORIGINAL: c1m4_ds10in.sse legt diese Klasse an, die Exe meldet sie nicht an (kein Name): Befehl 7 legt nichts an,
     // die Befehle "SetUnitMode" an die Aufgabe bleiben ohne Wirkung.
     {"ssc1m4TRUCKDROPIN"},
-    plain("C2M3Terran", 0x58844c, 0x66, 0x503800, 2026, 0x588300, kC2m3Terran),
-    plain("FlareEffect2", 0x5872dc, 0x7d, 0x4fb3b0, 787, 0x5872c0, kFlare),
-    plain("NukeWeaponEffect", 0x587744, 0x7e, 0x4fc0d0, 1444, 0x587388, kNuke),
+    plain({"C2M3Terran", 0x58844c, 0x66, 0x503800, 2026, 0x588300, kC2m3Terran}),
+    plain({"FlareEffect2", 0x5872dc, 0x7d, 0x4fb3b0, 787, 0x5872c0, kFlare}),
+    plain({"NukeWeaponEffect", 0x587744, 0x7e, 0x4fc0d0, 1444, 0x587388, kNuke}),
     {"CaptureShip", 0x589ea0, 0xba, 0x50de30, 0x50de30, 2102, 0x589dc8, kCaptureShip, kModelCaptureBoat, 0x56ddf4,
      "CaptureShip", 0x589ee4, true},
     {"MedevacBoat", 0x58a764, 0xbb, 0x517430, 0x517430, 2161, 0x58a6a0, kMedevac, kModelMedevac, 0x56de10,
      "MedevacBoat", 0x58a7cc, true},
     {"EndTacF", 0x589d9c, 0x79, 0x50d3b0, 0x50d3b0, 1390, 0x589d30, kEndTacF, {}, 0, {}, 0, true},
-    plain("SSC2M1Drop", 0x589024, 0x4d, 0x508ea0, 617, 0x588fd8, kC2m1Drop),
-    plain("SSC2M1INIT", 0x589090, 0x4e, 0x509190, 1370, 0x589080, kC2m1Init, kC2m1InitSteps),
-    plain("SSC2M1SS2", 0x589128, 0x4f, 0x509760, 552, 0x5890f8, kC2m1Ss2, kC2m1Ss2Init, kC2m1Ss2End),
-    plain("SSC2M1SS2B", 0x5891a0, 0x52, 0x509a10, 499, 0x589188, kC2m1Ss2b, kC2m1Ss2bInit),
-    plain("SSC2M3INIT", 0x5884c8, 0x67, 0x5040a0, 1382, 0x5884b8, kC2m3Init, kC2m3InitSteps),
+    plain({"SSC2M1Drop", 0x589024, 0x4d, 0x508ea0, 617, 0x588fd8, kC2m1Drop}),
+    plain({"SSC2M1INIT", 0x589090, 0x4e, 0x509190, 1370, 0x589080, kC2m1Init, kC2m1InitSteps}),
+    plain({"SSC2M1SS2", 0x589128, 0x4f, 0x509760, 552, 0x5890f8, kC2m1Ss2, kC2m1Ss2Init, kC2m1Ss2End}),
+    plain({"SSC2M1SS2B", 0x5891a0, 0x52, 0x509a10, 499, 0x589188, kC2m1Ss2b, kC2m1Ss2bInit}),
+    plain({"SSC2M3INIT", 0x5884c8, 0x67, 0x5040a0, 1382, 0x5884b8, kC2m3Init, kC2m3InitSteps}),
     {"SSC2M4_FarmIN", 0x5888f8, 0x50, 0x5060c0, 0x5048a0, 1904, 0x588628, kFarm, kModelRetboat, 0x56de48},
     {"SSC2M4_FarmOUT", 0x5887e0, 0x51, 0x504780, 0x5048a0, 1904, 0x588628, kFarm, kModelRetboat, 0x56de48},
-    plain("SSC2M5INIT", 0x588b80, 0x53, 0x506fb0, 806, 0x588b78, kC2m5Init, kC2m5InitSteps),
-    plain("SSC2M5SS2", 0x588c00, 0x55, 0x507350, 633, 0x588bc8, kC2m5Ss2, kC2m5Ss2Init),
-    plain("SSC2M5SS4", 0x588c50, 0x56, 0x507640, 792, 0x588c20, kC2m5Ss4, kC2m5Ss4Init),
-    plain("SSC2M5SS5", 0x588ce8, 0x57, 0x5079d0, 541, 0x588ce0, kC2m5Ss5, kBishopInit),
-    plain("SSC2M5SS6", 0x588d38, 0x58, 0x507c60, 541, 0x588d30, kC2m5Ss5, kBishopInit),
-    plain("SSC2M5SS6B", 0x588d90, 0x59, 0x507f00, 761, 0x588d80, kC2m5Ss6b, kC2m5Ss6bInit),
-    plain("SSC2M5SS_RETOUT", 0x588924, 0x5b, 0x506320, 472, 0x588908, kC2m5Retout, kC2m5RetoutInit),
-    plain("SSC2M6SS0", 0x58796c, 0x5c, 0x501610, 430, 0x587958, kC2m6Ss0, {}, kC2m6Ss0End),
-    plain("TASKID_SSC2M6SS1", 0x587d9c, 0x5d, 0x501850, 760, 0x5879a0, kC2m6Ss1, kRockInit),
-    plain("SSC2M6SS3", 0x587dd8, 0x5e, 0x501bc0, 219, 0x587dc8, kC2m6Ss3, kC2m6Ss3Init),
-    plain("SSC2M6SS4", 0x587e24, 0x5f, 0x501d10, 313, 0x587df8, kC2m6Ss4, kC2m6Ss4Init),
-    plain("SSC2M6SS5", 0x587e94, 0x60, 0x501ec0, 359, 0x587e50, kC2m6Ss5, kC2m6Ss5Init),
-    plain("SSC2M6SS6", 0x587ec8, 0x61, 0x5020a0, 475, 0x587ec0, kC2m6Ss6, kRockInit),
-    plain("SSC2M7SS6", 0x588eec, 0x63, 0x5086d0, 432, 0x588ea8, kC2m7Ss6, kC2m7Ss6Init),
-    plain("SSC2M7SS7", 0x588f5c, 0x64, 0x5088f0, 621, 0x588f30, kC2m7Ss7, kC2m7Ss7Init),
-    plain("SSC2M7SS8", 0x588fb8, 0x65, 0x508be0, 564, 0x588f98, kC2m7Ss8),
-    plain("SSC3M1SS1", 0x5895a8, 0x69, 0x50aa70, 558, 0x5894f8, kC3m1Ss1, kC3m1Ss1Init, kC3m1Ss1End),
-    plain("SSC3M1SS2", 0x5895f8, 0x6a, 0x50ad10, 1036, 0x5895c8, kC3m1Ss2, kC3m1Ss2Init, kC3m1Ss2End),
-    plain("SSC3M3SS6", 0x5896e8, 0x6c, 0x50b1a0, 452, 0x5896b8, kC3m3Ss6),
-    plain("SSC3M6SS2", 0x589b64, 0x6d, 0x50c370, 1168, 0x589b50, kC3m6Ss2),
-    plain("SSC3M6SS3", 0x589c50, 0x6e, 0x50cc00, 259, 0x589c48, kC3m6Ss3),
-    plain("SSC3M6SS5", 0x589d10, 0x6f, 0x50d110, 550, 0x589d00, kC3m6Ss5),
-    plain("SSC3M7INIT", 0x589a24, 0x70, 0x50bf90, 258, 0, {}, kC3m7InitSteps),
-    plain("SSC3M7SS1", 0x589a60, 0x71, 0x50c110, 489, 0x589a50, kC3m7Ss1, kC3m7Ss1Init, kC3m7Ss1End),
+    plain({"SSC2M5INIT", 0x588b80, 0x53, 0x506fb0, 806, 0x588b78, kC2m5Init, kC2m5InitSteps}),
+    plain({"SSC2M5SS2", 0x588c00, 0x55, 0x507350, 633, 0x588bc8, kC2m5Ss2, kC2m5Ss2Init}),
+    plain({"SSC2M5SS4", 0x588c50, 0x56, 0x507640, 792, 0x588c20, kC2m5Ss4, kC2m5Ss4Init}),
+    plain({"SSC2M5SS5", 0x588ce8, 0x57, 0x5079d0, 541, 0x588ce0, kC2m5Ss5, kBishopInit}),
+    plain({"SSC2M5SS6", 0x588d38, 0x58, 0x507c60, 541, 0x588d30, kC2m5Ss5, kBishopInit}),
+    plain({"SSC2M5SS6B", 0x588d90, 0x59, 0x507f00, 761, 0x588d80, kC2m5Ss6b, kC2m5Ss6bInit}),
+    plain({"SSC2M5SS_RETOUT", 0x588924, 0x5b, 0x506320, 472, 0x588908, kC2m5Retout, kC2m5RetoutInit}),
+    plain({"SSC2M6SS0", 0x58796c, 0x5c, 0x501610, 430, 0x587958, kC2m6Ss0, {}, kC2m6Ss0End}),
+    plain({"TASKID_SSC2M6SS1", 0x587d9c, 0x5d, 0x501850, 760, 0x5879a0, kC2m6Ss1, kRockInit}),
+    plain({"SSC2M6SS3", 0x587dd8, 0x5e, 0x501bc0, 219, 0x587dc8, kC2m6Ss3, kC2m6Ss3Init}),
+    plain({"SSC2M6SS4", 0x587e24, 0x5f, 0x501d10, 313, 0x587df8, kC2m6Ss4, kC2m6Ss4Init}),
+    plain({"SSC2M6SS5", 0x587e94, 0x60, 0x501ec0, 359, 0x587e50, kC2m6Ss5, kC2m6Ss5Init}),
+    plain({"SSC2M6SS6", 0x587ec8, 0x61, 0x5020a0, 475, 0x587ec0, kC2m6Ss6, kRockInit}),
+    plain({"SSC2M7SS6", 0x588eec, 0x63, 0x5086d0, 432, 0x588ea8, kC2m7Ss6, kC2m7Ss6Init}),
+    plain({"SSC2M7SS7", 0x588f5c, 0x64, 0x5088f0, 621, 0x588f30, kC2m7Ss7, kC2m7Ss7Init}),
+    plain({"SSC2M7SS8", 0x588fb8, 0x65, 0x508be0, 564, 0x588f98, kC2m7Ss8}),
+    plain({"SSC3M1SS1", 0x5895a8, 0x69, 0x50aa70, 558, 0x5894f8, kC3m1Ss1, kC3m1Ss1Init, kC3m1Ss1End}),
+    plain({"SSC3M1SS2", 0x5895f8, 0x6a, 0x50ad10, 1036, 0x5895c8, kC3m1Ss2, kC3m1Ss2Init, kC3m1Ss2End}),
+    plain({"SSC3M3SS6", 0x5896e8, 0x6c, 0x50b1a0, 452, 0x5896b8, kC3m3Ss6}),
+    plain({"SSC3M6SS2", 0x589b64, 0x6d, 0x50c370, 1168, 0x589b50, kC3m6Ss2}),
+    plain({"SSC3M6SS3", 0x589c50, 0x6e, 0x50cc00, 259, 0x589c48, kC3m6Ss3}),
+    plain({"SSC3M6SS5", 0x589d10, 0x6f, 0x50d110, 550, 0x589d00, kC3m6Ss5}),
+    plain({"SSC3M7INIT", 0x589a24, 0x70, 0x50bf90, 258, 0, {}, kC3m7InitSteps}),
+    plain({"SSC3M7SS1", 0x589a60, 0x71, 0x50c110, 489, 0x589a50, kC3m7Ss1, kC3m7Ss1Init, kC3m7Ss1End}),
 }};
 
 // Binden durch das Skript (C1M4: Zeigertabelle 0x56e9d4; C1M5: Namen aus fn_5028d0 und c1m5_ss2_on_message_502480;

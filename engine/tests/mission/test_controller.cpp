@@ -104,13 +104,13 @@ TEST("mission: Registrierung der Skripte, Klasse 5 ist C1M1A") {
 
 TEST("mission: Steuerung lädt das Skript nach der Klasse des Levels") {
     Fixture f;
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     CHECK(c.load_script());
     CHECK_EQ(c.status().script, std::string("C1M1A"));
     CHECK_EQ(c.status().level, std::string("C1M1A"));
     // Eine Klasse ohne Skript (30): Einsatz ohne Ziele.
     const LevelEntry other{30, "NOSCRIPT"};
-    MissionController d(other, f.units, f.events, f.rng, f.links());
+    MissionController d({other, f.units, f.events, f.rng}, f.links());
     CHECK(!d.load_script());
     CHECK(d.script() == nullptr);
     CHECK(d.status().script.empty());
@@ -123,7 +123,7 @@ TEST("mission: Steuerung lädt das Skript nach der Klasse des Levels") {
 
 TEST("mission: Steuerung Lebenslauf, Ausgang und Logzeilen") {
     Fixture f;
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     ProbeScript* s = attach(c);
     c.tick(0.1);  // vor create ohne Wirkung
     CHECK_EQ(s->ticks, 0);
@@ -167,7 +167,7 @@ TEST("mission: Steuerung Leutnant tot ergibt LieutenantDead, Strike-Team gezähl
     Unit bug;
     bug.side = Side::Computer;
     const UnitId bug_id = f.units.add(bug);
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     attach(c);
     c.create();
     CHECK_EQ(c.strike_team().alive, 2);
@@ -322,7 +322,7 @@ nav::NavMesh two_squares_mesh() {
 
 TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
     Fixture f;
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     ProbeScript* s = attach(c);
     DefaultSpawns spawns;
     s->on_create = [&](ScriptHost& h) { spawns.create(h); };
@@ -364,14 +364,14 @@ TEST("mission: Steuerung Einhänger der Engine werden gerufen") {
     l.play_effect = [&](int e, std::optional<vec3> p) {
         calls.push_back("effect " + std::to_string(e) + (p ? " pos" : ""));
     };
-    l.camera_move = [&](vec3, vec3 eye_from, vec3, vec3, float s) {
+    l.camera_move = [&](vec3, vec3 eye_from, vec3, vec3, double s) {
         calls.push_back("camera " + std::to_string(static_cast<int>(eye_from.x)) + " " +
                         std::to_string(static_cast<int>(s)));
     };
     l.camera_release = [&] { calls.push_back("release"); };
     l.set_hud_enabled = [&](uint32_t b) { calls.push_back("hud " + std::to_string(b)); };
     l.locale_text = [](int line) { return "Zeile " + std::to_string(line); };
-    MissionController c(f.level, f.units, f.events, f.rng, std::move(l));
+    MissionController c({f.level, f.units, f.events, f.rng}, std::move(l));
     SpawnRequest req;
     req.model = "x.pow";
     CHECK_EQ(c.spawn(req), 77u);
@@ -418,7 +418,7 @@ TEST("mission: Steuerung Knotenauslöser beim Betreten einer Region mit Bit 25")
     cage.kind = game::units::UnitKind::Object;
     cage.place({5, 5, 0}, 0);  // Objekte lösen nichts aus
     f.units.add(cage);
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     c.set_nav(&mesh);
     ProbeScript* s = attach(c);
     c.create();
@@ -463,7 +463,7 @@ TEST("mission: Steuerung Knotenauslöser beim Betreten einer Region mit Bit 25")
 TEST("mission: Steuerung Debug-Befehl objectives") {
     debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Fixture f;
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     attach(c);
     c.register_debug(reg);
     c.create();
@@ -481,7 +481,7 @@ TEST("mission: Steuerung Debug-Befehl objectives") {
     CHECK(out.lines() == want);
     // Abmelden beim Zerstören: Nach dem Ende einer zweiten Steuerung gilt wieder der Befehl der ersten.
     {
-        MissionController d(f.level, f.units, f.events, f.rng, f.links());
+        MissionController d({f.level, f.units, f.events, f.rng}, f.links());
         d.register_debug(reg);
     }
     const debug::Handler* h2 = reg.find("objectives");
@@ -492,7 +492,7 @@ TEST("mission: Steuerung Debug-Befehl objectives") {
     {
         debug::Registry other;
         {
-            MissionController e(f.level, f.units, f.events, f.rng, f.links());
+            MissionController e({f.level, f.units, f.events, f.rng}, f.links());
             e.register_debug(other);
             CHECK(other.find("objectives") != nullptr);
         }
@@ -502,7 +502,7 @@ TEST("mission: Steuerung Debug-Befehl objectives") {
 
 TEST("mission: retry of the result screen revives the lieutenant and removes the bugs around the team") {
     Fixture f;
-    MissionController c(f.level, f.units, f.events, f.rng, f.links());
+    MissionController c({f.level, f.units, f.events, f.rng}, f.links());
     ProbeScript* s = attach(c);
     Unit lt;
     lt.side = Side::Human;

@@ -26,6 +26,7 @@
 #include "mission/bughole_messages.h"
 #include "mission/retrieval.h"
 #include "mission/script.h"
+#include "mission/scripts/script_support.h"
 
 #include <cstdint>
 #include <span>
@@ -70,15 +71,6 @@ inline constexpr int32_t kBugholeOnlyLast = 0x20000;   // C2M1, computer_registe
 inline bool chapter_team_member(const game::units::Unit& u) {
     return u.alive() && u.has(game::units::UnitStrikeTeam);
 }
-
-// Felder einer Marke (ScriptSignal) außer dem Text.
-struct SignalFields {
-    int32_t a = 0;
-    int32_t b = 0;
-    game::units::UnitId unit = game::units::kNoUnit;
-    vec3 pos;
-    float value = 0.0f;
-};
 
 class ChapterScript : public MissionScript {
 public:
@@ -125,7 +117,7 @@ protected:
     // Dienste
     // Vergleich von Notizen wie _strcmpi im Handler.
     static bool is(std::string_view note, std::string_view name) { return files::iequals(note, name); }
-    static void logf(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);  // bt_log
+    // Log line (bt_log), mark (ScriptSignal) and links of a node: logf, signal and set_node_links of script_support.h.
     // "<Level>: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x)." (0x1717)
     void log_dialogue_end(ScriptHost& host, int number) const;
     void play(ScriptHost& host, int number) const;  // send_1713_530c70, Name "<Level>_Dialogue_<n>"
@@ -135,7 +127,6 @@ protected:
     static void objective(ScriptHost& host, int locale_line);  // send_72b_4add70(locale_get_string(Zeile))
     // Zieltext "%s (%d %s)" (0x56e440) aus Zeile, Zahl und Nachsatz; ohne Locale bleibt die Zeile.
     static void objective_count(ScriptHost& host, int locale_line, int count, int suffix_line);
-    static void signal(ScriptHost& host, std::string_view text, const SignalFields& fields = {});
     // Nachricht message (kBughole...) an alle Löcher mit der Datei-id.
     static void bughole(ScriptHost& host, int id, const HoleMessage& message);
     // Rückholzone am Knoten note (Lage aus dem Wegnetz).
@@ -144,9 +135,6 @@ protected:
     // on_countdown. double: float liefe bei 3600 s um 12 s vor (13.63 c).
     void countdown_start(ScriptHost& host, double seconds, std::string_view mark);
     void countdown_stop(ScriptHost& host, std::string_view mark);
-    // Kanten aller Verbindungen des Knotens sperren bzw. öffnen (node_flag31_set_by_name_4cf470 / _clear_4cf4c0,
-    // foreach_node_cb_4d4c10_4d4bd0 / _4d4c70_4d4c30, link_set_dir_488240); ohne Wegnetz oder Knoten ohne Wirkung.
-    static void block_node(ScriptHost& host, std::string_view note, bool blocked);
     static vec3 node(const ScriptHost& host, std::string_view note);  // Nullvektor ohne Knoten
     // Mitglieder des Strike-Teams, die leben und nicht an Bord sind (unit_count_flag_filter_497ba0 mit 0x1004000):
     // weder UnitRetrieved gemeldet noch von der Rückholung verborgen.

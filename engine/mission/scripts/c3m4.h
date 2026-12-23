@@ -64,7 +64,7 @@ struct C3m4Values {
     int plasma_type{};          // 0x15
     int consort_target{};       // 6 Consorts beim Kampfbeginn
     int consort_max{};          // 9 (Nachschub bis dahin)
-    float consort_seconds{};    // 0x55c310 20 s
+    double consort_seconds{};   // 0x55c310 20 s
     int objective_base{};       // 0x352
     int plasma_line{};          // 0x35b
     int ramp_line{};            // 0x357
@@ -158,9 +158,9 @@ private:
     int phase_ = 0;                                      // +0x84
     uint32_t events_ = 0;                                // +0x00
     float since_ = 0.0f;                                 // +0x60
-    float respawn_time_ = 0.0f;                          // +0x78
-    float talk_time_ = 0.0f;                             // +0x138
-    float resend_time_ = 0.0f;                           // +0x80
+    double respawn_time_ = 0.0;                          // +0x78
+    double talk_time_ = 0.0;                             // +0x138
+    double resend_time_ = 0.0;                           // +0x80
     game::units::UnitId cheng_ = game::units::kNoUnit;   // +0x140
     game::units::UnitId victor_ = game::units::kNoUnit;  // +0x1c4
     int plasma_ = 0;                                     // +0x1b4

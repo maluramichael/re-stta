@@ -44,6 +44,11 @@ struct Command {
 
 class CommandSink {
 public:
+    CommandSink() = default;
+    CommandSink(const CommandSink&) = default;
+    CommandSink& operator=(const CommandSink&) = default;
+    CommandSink(CommandSink&&) = default;
+    CommandSink& operator=(CommandSink&&) = default;
     virtual ~CommandSink() = default;
     virtual void issue(const Command& cmd) = 0;
 };

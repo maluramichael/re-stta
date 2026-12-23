@@ -2,6 +2,7 @@
 #include "mission/scripts/endgame.h"
 
 #include "mission/mission_task.h"
+#include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
 
@@ -11,7 +12,6 @@
 
 namespace restta::mission::scripts {
 
-using game::EventKind;
 using game::FadeStep;
 
 namespace {

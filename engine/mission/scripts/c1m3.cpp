@@ -31,40 +31,15 @@
 #include "game/airstrike.h"
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m2.h"
+#include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
 #include "world/world.h"
 
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 
 namespace restta::mission::scripts {
-
-namespace {
-
-using game::EventKind;
-using game::GameEvent;
-using game::units::kNoUnit;
-using game::units::Side;
-using game::units::Unit;
-using game::units::UnitId;
-
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
-
-float add_time(float t, double seconds) {
-    return static_cast<float>(seconds + static_cast<double>(t));
-}
-
-}  // namespace
 
 // Lebenslauf
 
@@ -85,19 +60,25 @@ void C1m3Script::create(ScriptHost& host) {
     rzone_ = host.node_position(kC1m3RZone);
     if (rzone_)
         (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m3RZone, *rzone_, v.rzone_entry_flags);
-    effect_timer_ = 0.0f;
+    effect_timer_ = 0.0;
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
     host.log("C1M3: Play battle music");  // 0x56e574
     host.play_music(v.battle_music);      // sound_stream_close_then_play_field_74_4f2330
+    spawn_wounded(host);
+    find_special_units(host);
+    init_markers(host);
+    host.status().objective = state_;
+}
 
-    // c1m3_create_in_game_units_4b4070: fn_4b4c50 für die sechs Verwundeten, dann je Verwundetem 0x225 (1), 0x226 (0),
-    // 0x41c (0xc0000: wach werden bei Berührung, 0x927), 0x41e (1), Flags & 0xef3fffff, Gesundheit mal Faktor.
+// c1m3_create_in_game_units_4b4070: fn_4b4c50 für die sechs Verwundeten, dann je Verwundetem 0x225 (1), 0x226 (0),
+// 0x41c (0xc0000: wach werden bei Berührung, 0x927), 0x41e (1), Flags & 0xef3fffff, Gesundheit mal Faktor.
+void C1m3Script::spawn_wounded(ScriptHost& host) {
     host.log("C1M3: Create in game units");  // 0x56e784
     for (size_t i = 0; i < c1m3_troopers().size(); ++i) {
         const C1m3Trooper& t = c1m3_troopers()[i];
         SpawnRequest req;
         req.type = static_cast<game::units::TypeId>(t.type);
-        req.side = Side::Human;
+        req.side = game::units::Side::Human;
         req.position = t.position;
         req.yaw = std::atan2(t.direction.y, t.direction.x);
         req.label = std::string(t.name);
@@ -107,8 +88,11 @@ void C1m3Script::create(ScriptHost& host) {
         troopers_[static_cast<size_t>(trooper_count_++)] = id;
         if (Unit* u = host.units().find(id)) u->health = t.health * u->health;
     }
+}
 
-    // c1m3_find_special_units_4b41a0: Rückruf c1m3_found_plasma_bug_4b4200 für alle Einheiten (UNIMAN 299).
+// c1m3_find_special_units_4b41a0: Rückruf c1m3_found_plasma_bug_4b4200 für alle Einheiten (UNIMAN 299).
+void C1m3Script::find_special_units(ScriptHost& host) {
+    const C1m3Values& v = c1m3_values();
     host.log("C1M3: Find Special Units");  // 0x56e7e0
     host.units().for_each([&](const Unit& u) {
         if (u.type != static_cast<game::units::TypeId>(v.plasma_type)) return;
@@ -116,27 +100,29 @@ void C1m3Script::create(ScriptHost& host) {
             host.log("C1M3: ERROR - increment C1M3_MAX_PLASMA_BUGS");  // 0x56e820
             return;
         }
-        log_line(host, "C1M3: Found plasma bug UnitID=%3u", u.id);  // 0x56e7fc
+        logf(host, "C1M3: Found plasma bug UnitID=%3u", u.id);  // 0x56e7fc
         plasma_[static_cast<size_t>(plasma_left_++)] = u.id;
     });
     troopers_left_ = trooper_count_;
-    log_line(host, "C1M3: Found %d wounded troopers", troopers_left_);  // 0x56e7bc
-    log_line(host, "C1M3: Found %d plasma bugs", plasma_left_);         // 0x56e7a0
+    logf(host, "C1M3: Found %d wounded troopers", troopers_left_);  // 0x56e7bc
+    logf(host, "C1M3: Found %d plasma bugs", plasma_left_);         // 0x56e7a0
+}
 
-    // c1m3_init_event_icons_4b4270: Symbol (Art 2) über jedem Verwundeten, Höhe + 5 * (+0x2c).
+// c1m3_init_event_icons_4b4270: Symbol (Art 2) über jedem Verwundeten, Höhe + 5 * (+0x2c). Dann list_slots_init_4b4330:
+// Zeiger auf das Lager (Feuer 3, sichtbar) und je Plasma-Bug (verborgen).
+void C1m3Script::init_markers(ScriptHost& host) {
     host.log("C1M3: Initialise Event icons");  // 0x56e850
     for (int i = 0; i < trooper_count_; ++i) {
         const Unit* u = host.units().find(troopers_[static_cast<size_t>(i)]);
         if (!u) continue;
         icon_[static_cast<size_t>(i)] = true;
-        signal(host, kSignalC1m3Icon, i, 1, 0.0f, u->id, u->position + vec3{0.0f, 0.0f, u->height * 5.0f});
+        signal(host, kSignalC1m3Icon,
+               {.a = i, .b = 1, .unit = u->id, .pos = u->position + vec3{0.0f, 0.0f, u->height * 5.0f}});
     }
-    // list_slots_init_4b4330: Zeiger auf das Lager (Feuer 3, sichtbar) und je Plasma-Bug (verborgen).
-    signal(host, kSignalC1m3Pointer, 3, 1, 0.0f, kNoUnit, c1m3_fires()[2]);
+    signal(host, kSignalC1m3Pointer, {.a = 3, .b = 1, .pos = c1m3_fires()[2]});
     for (int i = 0; i < plasma_left_; ++i)
         if (const Unit* u = host.units().find(plasma_[static_cast<size_t>(i)]))
-            signal(host, kSignalC1m3Pointer, i, 0, 0.0f, u->id, u->position);
-    host.status().objective = state_;
+            signal(host, kSignalC1m3Pointer, {.a = i, .b = 0, .unit = u->id, .pos = u->position});
 }
 
 // Destroy (Nachricht 2): Töne, Tongruppe, Musik, Sequenzen, Symbole, Zeiger, Lichter und Zeitgeber frei; Verwundete,
@@ -190,12 +176,12 @@ void C1m3Script::on_event(ScriptHost& host, const GameEvent& e) {
 void C1m3Script::on_landed(ScriptHost& host) {
     host.log("C1M3: Dropship landed");  // 0x56e540
     const vec3 p = landing_point_, d = landing_direction_;
-    log_line(host, "C1M3: Landing point (%f,%f,%f) direction (%f %f %f) ", static_cast<double>(p.x),
-             static_cast<double>(p.y), static_cast<double>(p.z), static_cast<double>(d.x), static_cast<double>(d.y),
-             static_cast<double>(d.z));  // 0x56e508
+    logf(host, "C1M3: Landing point (%f,%f,%f) direction (%f %f %f) ", static_cast<double>(p.x),
+         static_cast<double>(p.y), static_cast<double>(p.z), static_cast<double>(d.x), static_cast<double>(d.y),
+         static_cast<double>(d.z));  // 0x56e508
     if (state_ != 0) return;
     camp_fire(host);
-    timer_ = 0.0f;
+    timer_ = 0.0;
 }
 
 // 0x927 (unit_event_cb_4207c0: ein schlafender Verwundeter mit +0x28 Bit 0x80000 wird berührt): Platz suchen, Flags
@@ -205,7 +191,7 @@ void C1m3Script::on_awake(ScriptHost& host, UnitId unit) {
     const int slot = slot_of(unit);
     // Eine zweite Meldung zum selben Verwundeten (System und Skript im selben Tick) zählt nicht.
     if (slot >= 0 && (woken_ & (1u << slot))) return;
-    log_line(host, "C1M3: Terran awake UnitID=%u", unit);  // 0x56e3e0
+    logf(host, "C1M3: Terran awake UnitID=%u", unit);  // 0x56e3e0
     if (slot < 0) return;
     woken_ |= 1u << slot;
     if (Unit* u = host.units().find(unit)) {
@@ -213,13 +199,13 @@ void C1m3Script::on_awake(ScriptHost& host, UnitId unit) {
         host.play_effect(v.awake_sound, u->position);
         u->flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;
         joined_ |= 1u << slot;
-        signal(host, kSignalC1m3Join, slot, 0, 0.0f, unit);
+        signal(host, kSignalC1m3Join, {.a = slot, .b = 0, .unit = unit});
     }
     // slot_clear_by_key_4b43c0
     for (int i = 0; i < 6; ++i)
         if (icon_[static_cast<size_t>(i)] && troopers_[static_cast<size_t>(i)] == unit) {
             icon_[static_cast<size_t>(i)] = false;
-            signal(host, kSignalC1m3Icon, i, 0, 0.0f, unit);
+            signal(host, kSignalC1m3Icon, {.a = i, .b = 0, .unit = unit});
             break;
         }
     if (--troopers_left_ != 0) {
@@ -244,16 +230,16 @@ void C1m3Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
     const int type = u ? static_cast<int>(u->type) : e.a;
     if (type == 0x22) {
         // ABWEICHUNG: Das Original schreibt die Datei-id des Lochs (+0x04); das Skript kennt nur die Einheit.
-        log_line(host, "C1M3: Bug hole destroyed wave=%u", e.unit);  // 0x56e41c (0x918)
+        logf(host, "C1M3: Bug hole destroyed wave=%u", e.unit);  // 0x56e41c (0x918)
         return;
     }
-    if (u && u->side == Side::Human) {
-        log_line(host, "C1M3: Terran unit killed UnitID=%u", e.unit);  // 0x56e4e4 (0x91a)
+    if (u && u->side == game::units::Side::Human) {
+        logf(host, "C1M3: Terran unit killed UnitID=%u", e.unit);  // 0x56e4e4 (0x91a)
         const int slot = slot_of(e.unit);
         if (slot >= 0)
-            log_line(host, "C1M3: Wounded trooper <%.*s> killed",
-                     static_cast<int>(c1m3_troopers()[static_cast<size_t>(slot)].name.size()),
-                     c1m3_troopers()[static_cast<size_t>(slot)].name.data());  // 0x56e4c0
+            logf(host, "C1M3: Wounded trooper <%.*s> killed",
+                 static_cast<int>(c1m3_troopers()[static_cast<size_t>(slot)].name.size()),
+                 c1m3_troopers()[static_cast<size_t>(slot)].name.data());  // 0x56e4c0
         if (u->has(game::units::UnitLeader)) {
             host.log("C1M3: Lieutenant killed.");  // 0x56e400 (0x919, vom HUD)
             halt(host);
@@ -262,11 +248,11 @@ void C1m3Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
     }
     if (type != v.plasma_type) return;
     // 0x91c mit Typ 0x15.
-    log_line(host, "C1M3: Plasma bug killed ID=%u (%d left)", e.unit, plasma_left_ - 1);  // 0x56e494
+    logf(host, "C1M3: Plasma bug killed ID=%u (%d left)", e.unit, plasma_left_ - 1);  // 0x56e494
     for (int i = 0; i < 3; ++i)
         if (plasma_[static_cast<size_t>(i)] == e.unit) {
-            log_line(host, "C1M3: Hide pointer %d for unitID=%u", i, e.unit);  // 0x56e46c (Zeiger als Nummer)
-            signal(host, kSignalC1m3Pointer, i, 0, 0.0f, e.unit);
+            logf(host, "C1M3: Hide pointer %d for unitID=%u", i, e.unit);  // 0x56e46c (Zeiger als Nummer)
+            signal(host, kSignalC1m3Pointer, {.a = i, .b = 0, .unit = e.unit});
             break;
         }
     --plasma_left_;
@@ -291,16 +277,16 @@ void C1m3Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
     if (!d)
         for (const C1m3Dialogue& x : c1m3_dialogues())
             if (e.text == x.name) d = &x;
-    log_line(host, "C1M3: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
+    logf(host, "C1M3: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x).", e.b, d ? d->address : 0u);
     const auto end = [&] {
-        dialog_timer_ = 0.0f;
+        dialog_timer_ = 0.0;
         bits_ |= kC1m3DialogEnded;
     };
     if (!d) {
         end();
         return;
     }
-    log_line(host, "C1M3: End dialog %.*s (...)", static_cast<int>(d->name.size()), d->name.data());
+    logf(host, "C1M3: End dialog %.*s (...)", static_cast<int>(d->name.size()), d->name.data());
     switch (d->number) {
         case kC1m3DialogueSs1a:
             state_ = 1;
@@ -309,7 +295,8 @@ void C1m3Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         case kC1m3DialogueSs1b:
             for (int i = 0; i < 3; ++i) {
                 const Unit* u = host.units().find(plasma_[static_cast<size_t>(i)]);
-                if (u && u->alive()) signal(host, kSignalC1m3Pointer, i, 1, 0.0f, u->id, u->position);
+                if (u && u->alive())
+                    signal(host, kSignalC1m3Pointer, {.a = i, .b = 1, .unit = u->id, .pos = u->position});
             }
             state_ = 2;
             if (plasma_left_ > 0)
@@ -320,7 +307,7 @@ void C1m3Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         case kC1m3DialogueSs2:
             if (!(bits_ & kC1m3Cleared)) trigger(host, kC1m3Cleared);
             for (int i = 0; i < 3; ++i)  // Zeiger der Plasma-Bugs (+0x68, ohne -1) verbergen
-                if (plasma_[static_cast<size_t>(i)] != kNoUnit) signal(host, kSignalC1m3Pointer, i, 0);
+                if (plasma_[static_cast<size_t>(i)] != kNoUnit) signal(host, kSignalC1m3Pointer, {.a = i, .b = 0});
             state_ = 3;
             host.show_objective(c1m3_text(3));
             break;
@@ -335,7 +322,7 @@ void C1m3Script::on_sequence_end(ScriptHost& host, int index) {
     const C1m3Sequence* s =
         index >= 0 && index < kC1m3SequenceCount ? &c1m3_sequences()[static_cast<size_t>(index)] : nullptr;
     // pSSTask hat in der Engine keinen Wert (0), pSSDef steht für die Lage des Pfads in der Exe.
-    log_line(host, "C1M3: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", 0u, s ? s->address : 0u);
+    logf(host, "C1M3: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", 0u, s ? s->address : 0u);
     if (index == kC1m3SequenceRetIn) {
         if (!(bits_ & kC1m3BoatLanded)) trigger(host, kC1m3BoatLanded);
     } else if (index == kC1m3SequenceRetOut) {
@@ -348,8 +335,8 @@ void C1m3Script::on_sequence_end(ScriptHost& host, int index) {
 // höchstens 40 m vom Knoten RZone steht). Logzeilen und Bit 0x200 bei jedem Ruf, ret_in nur beim ersten (trigger).
 void C1m3Script::on_call_retrieval(ScriptHost& host) {
     host.log("C1M3: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");  // 0x56e3b0
-    log_line(host, "C1M3:   SGF_C1M3_RETRIEVAL_START %s.", (bits_ & kC1m3RetrievalStart) ? "set" : "cleared");
-    log_line(host, "C1M3:   SGF_C1M3_CLEARED_FOR_RETRIEVAL %s.", (bits_ & kC1m3Cleared) ? "set" : "cleared");
+    logf(host, "C1M3:   SGF_C1M3_RETRIEVAL_START %s.", (bits_ & kC1m3RetrievalStart) ? "set" : "cleared");
+    logf(host, "C1M3:   SGF_C1M3_CLEARED_FOR_RETRIEVAL %s.", (bits_ & kC1m3Cleared) ? "set" : "cleared");
     trigger(host, kC1m3RetrievalStart);
     state_ = 4;
 }
@@ -380,12 +367,12 @@ void C1m3Script::on_frame(ScriptHost& host, double seconds) {
             on_timer_expired(host);
         }
     }
-    timer_ = add_time(timer_, seconds);
+    timer_ = float32(timer_ + seconds);
     if (bits_ & kC1m3DialogEnded) {
-        dialog_timer_ = add_time(dialog_timer_, seconds);
+        dialog_timer_ = float32(dialog_timer_ + seconds);
         if (dialog_timer_ > v.dialog_clear_seconds) {
             host.log("C1M3: Dialog timer cleared");  // 0x56e558
-            dialog_timer_ = 0.0f;
+            dialog_timer_ = 0.0;
             bits_ &= ~static_cast<uint32_t>(kC1m3DialogBusy | kC1m3DialogEnded);
         }
     }
@@ -442,50 +429,64 @@ void C1m3Script::update(ScriptHost& host) {
     }
 }
 
-// fn_4b3d30: ein Ereignis je Aufruf.
+// fn_4b3d30: ein Ereignis je Aufruf. Afterwards time +0x4c = 0, except for bits 0x200 and 0x400.
 void C1m3Script::trigger(ScriptHost& host, uint32_t ev) {
-    const C1m3Values& v = c1m3_values();
+    const bool reset_timer = ev <= kC1m3Ss2 ? trigger_dialogue(host, ev) : trigger_retrieval(host, ev);
+    if (reset_timer) timer_ = 0.0;
+}
+
+// Dialogues (bits 0x4 to 0x80); true: reset time +0x4c.
+bool C1m3Script::trigger_dialogue(ScriptHost& host, uint32_t ev) {
     switch (ev) {
         case kC1m3Ss1a:
             host.log("C1M3: Play SS1A dialogue");  // 0x56e768
             bits_ |= ev;
             play(host, kC1m3DialogueSs1a);
-            break;
+            return true;
         case kC1m3AllFound:
             host.log("C1M3: Found all wounded troopers");  // 0x56e744
             bits_ |= ev;
-            signal(host, kSignalC1m3Pointer, 3, 0);  // Zeiger auf das Lager (+0x80) verbergen
+            signal(host, kSignalC1m3Pointer, {.a = 3, .b = 0});  // Zeiger auf das Lager (+0x80) verbergen
             if (!(bits_ & kC1m3PlasmaDead)) {
                 host.log("C1M3: Play SS1B dialogue");  // 0x56e728
                 play(host, kC1m3DialogueSs1b);
             }
-            break;
+            return true;
         case kC1m3Ss3:
             host.log("C1M3: Play SS3 dialogue");  // 0x56e70c
             bits_ |= ev;
             play(host, kC1m3DialogueSs3);
-            break;
+            return true;
         case kC1m3Ss4:
             host.log("C1M3: Play SS4 dialogue");  // 0x56e6f0
             bits_ |= ev;
             play(host, kC1m3DialogueSs4);
-            break;
+            return true;
         case kC1m3Ss2:
             host.log("C1M3: Play SS2 dialogue");  // 0x56e6d4
             bits_ |= ev;
             play(host, kC1m3DialogueSs2);
-            break;
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Retrieval and end (bits 0x100 to 0x1000); true: reset time +0x4c.
+bool C1m3Script::trigger_retrieval(ScriptHost& host, uint32_t ev) {
+    const C1m3Values& v = c1m3_values();
+    switch (ev) {
         case kC1m3Cleared:
             // set_view_params_4f9ce0 (210 s), send_b1d_via_5b7efc_4f9d90 (Uhr läuft), Musik 0xc aus und 7 an,
             // table_entry_flag4_set_4f2d00 (Zone aktiv).
             host.log("C1M3: Cleared for retrieval");  // 0x56e6b4
             bits_ |= ev;
             retrieval_running_ = true;
-            retrieval_left_ = v.retrieval_seconds;
-            signal(host, kSignalC1m3Timer, 0, 1, v.retrieval_seconds);
+            retrieval_left_ = static_cast<float>(v.retrieval_seconds);
+            signal(host, kSignalC1m3Timer, {.a = 0, .b = 1, .value = static_cast<float>(v.retrieval_seconds)});
             host.play_music(v.retrieval_music);
             zone(host, static_cast<int>(RetrievalAction::Activate));  // table_entry_flag4_set_4f2d00(+0x16c)
-            break;
+            return true;
         case kC1m3RetrievalStart:
             host.log("C1M3: Start retrieval sequence");  // 0x56e674
             bits_ |= ev;
@@ -495,19 +496,19 @@ void C1m3Script::trigger(ScriptHost& host, uint32_t ev) {
                 retrieval_started_ = true;
                 start_sequence(host, kC1m3SequenceRetIn);
             }
-            return;  // ohne Zeit +0x4c = 0
+            return false;  // ohne Zeit +0x4c = 0
         case kC1m3BoatLanded:
             host.log("C1M3: Retrieval boat landed");  // 0x56e694
             bits_ |= ev;
             zone(host, static_cast<int>(RetrievalAction::Unlock));  // missioncont_unlock_rzone_4f3180(+0x16c)
-            return;
+            return false;
         case kC1m3RetrievalOut:
             host.log("C1M3: Play retrieval out");  // 0x56e658
             bits_ |= ev;
             start_sequence(host, kC1m3SequenceRetOut);
             host.log("C1M3: Play victory music");  // 0x56e63c
             host.play_music(v.victory_music);      // Strom 7 aus, sound_stream_close_then_play_8_4f2350
-            break;
+            return true;
         case kC1m3Completed:
             host.log("C1M3: Mission completed");  // 0x56e620
             bits_ |= ev;
@@ -517,11 +518,10 @@ void C1m3Script::trigger(ScriptHost& host, uint32_t ev) {
             }
             saved_state_ = state_;
             state_ = 5;
-            break;
+            return true;
         default:
-            return;
+            return false;
     }
-    timer_ = 0.0f;
 }
 
 // c1m3_begin_mission_4b3cb0: Landepunkt und -richtung aus 0x56df38 und 0x56df88, 0x915 an sich selbst, Zustand 1,
@@ -549,12 +549,13 @@ void C1m3Script::camp_fire(ScriptHost& host) {
     for (int i = 0; i < kC1m3FireCount; ++i) {
         const vec3 f = fires[static_cast<size_t>(i)];
         // Licht 1 m über dem Feuer (+ 0x55c30c), Rauch 2 m darüber (spawn_smoke_c1m3_4b4910, Logzeile 0x56e93c).
-        signal(host, kSignalC1m3Fire, i, 0, v.fire_light_radius * v.fire_light_range, kNoUnit, f + vec3{0, 0, 1.0f});
-        log_line(host, "C1M3: Smoke created (%12.6f %12.6f %12.6f)", static_cast<double>(f.x), static_cast<double>(f.y),
-                 static_cast<double>(f.z + 2.0f));
+        signal(host, kSignalC1m3Fire,
+               {.a = i, .b = 0, .pos = f + vec3{0, 0, 1.0f}, .value = v.fire_light_radius * v.fire_light_range});
+        logf(host, "C1M3: Smoke created (%12.6f %12.6f %12.6f)", static_cast<double>(f.x), static_cast<double>(f.y),
+             static_cast<double>(f.z + 2.0f));
     }
-    signal(host, kSignalC1m3Obstacle, 2, 0, v.fire_light_radius, kNoUnit, fires[2]);
-    signal(host, kSignalC1m3Obstacle, 3, 0, v.fire_light_radius, kNoUnit, fires[3]);
+    signal(host, kSignalC1m3Obstacle, {.a = 2, .b = 0, .pos = fires[2], .value = v.fire_light_radius});
+    signal(host, kSignalC1m3Obstacle, {.a = 3, .b = 0, .pos = fires[3], .value = v.fire_light_radius});
     host.play_effect(v.fire_sound, fires[0]);
     host.play_effect(v.fire_sound, fires[2]);
     host.play_effect(v.fire_sound, fires[3]);
@@ -564,10 +565,10 @@ void C1m3Script::camp_fire(ScriptHost& host) {
         if (!u.alive() || !u.has(game::units::UnitStrikeTeam)) return;
         char entry[24];
         std::snprintf(entry, sizeof entry, "Trooper%02d", n + 1);
-        log_line(host, "C1M3: Setting unit position for <%s>", entry);  // 0x56e8d8
+        logf(host, "C1M3: Setting unit position for <%s>", entry);  // 0x56e8d8
         if (n < 18) {
             // Die Sequenz c1m3init der Installation hat die Einträge Trooper01 bis Trooper18 (Test).
-            signal(host, kSignalC1m3Place, n + 1, 0, 0.0f, u.id);
+            signal(host, kSignalC1m3Place, {.a = n + 1, .b = 0, .unit = u.id});
             ++n;
         }
     });
@@ -579,8 +580,8 @@ void C1m3Script::halt(ScriptHost& host) {
     if (bits_ & kC1m3Cleared) {
         stopped_at_ = retrieval_left_;
         retrieval_running_ = false;
-        signal(host, kSignalC1m3Timer, 0, 0, stopped_at_);
-        log_line(host, "C1M3: Timer stopped at %8.4f", static_cast<double>(stopped_at_));  // 0x56e994
+        signal(host, kSignalC1m3Timer, {.a = 0, .b = 0, .value = stopped_at_});
+        logf(host, "C1M3: Timer stopped at %8.4f", static_cast<double>(stopped_at_));  // 0x56e994
     }
     saved_state_ = state_;
     state_ = 5;
@@ -589,7 +590,7 @@ void C1m3Script::halt(ScriptHost& host) {
 // timer_random_effect_near_5b7f18_4b4f60: wie C1M2 Zustand 4 ohne Überflug (Zufall in derselben Reihenfolge).
 void C1m3Script::ambient(ScriptHost& host, double seconds) {
     const C1m3Values& v = c1m3_values();
-    effect_timer_ = add_time(effect_timer_, seconds);
+    effect_timer_ = float32(effect_timer_ + seconds);
     if (!(effect_delay_ < effect_timer_)) return;
     vec3 c;
     int n = 0;
@@ -613,7 +614,7 @@ void C1m3Script::ambient(ScriptHost& host, double seconds) {
         p.z = rand_unit(host) * v.explosion_height + p.z + v.explosion_height;
         const float size = rand_unit(host) * v.effect_period_min + v.effect_period_min;
         const int effect = rand_even(host) ? v.explosion_effect_a : v.explosion_effect_b;
-        signal(host, kSignalC1m3Ambient, effect, 0, size, kNoUnit, p);
+        signal(host, kSignalC1m3Ambient, {.a = effect, .b = 0, .pos = p, .value = size});
         host.play_effect(rand_even(host) ? v.explosion_sound_a : v.explosion_sound_b, p);
     } else {
         const float angle = rand_unit(host) * v.full_turn;
@@ -624,9 +625,9 @@ void C1m3Script::ambient(ScriptHost& host, double seconds) {
         p = vec3{c.x + p.x, c.y + p.y, v.flare_height};
         (void)(rand_even(host) ? rand(host) % 10 : rand(host) % 10);  // Ziel des Leuchtkörpers (nur Zufall)
         (void)(rand_even(host) ? rand(host) % 10 : rand(host) % 10);
-        signal(host, kSignalC1m3Ambient, v.flare_instance, 0, 0.0f, kNoUnit, p);
+        signal(host, kSignalC1m3Ambient, {.a = v.flare_instance, .b = 0, .pos = p});
     }
-    effect_timer_ = 0.0f;
+    effect_timer_ = 0.0;
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
 }
 
@@ -687,19 +688,6 @@ void C1m3Script::play(ScriptHost& host, int number) {
     bits_ |= kC1m3DialogBusy;  // set_flag1_send_1713_4e8340
 }
 
-void C1m3Script::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, float value, UnitId unit,
-                        vec3 pos) {
-    GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.value = value;
-    e.unit = unit;
-    e.pos = pos;
-    host.events().push(std::move(e));
-}
-
 float C1m3Script::rand_unit(ScriptHost& host) {
     return static_cast<float>(rand(host)) * c1m3_values().rand_scale;
 }
@@ -710,9 +698,8 @@ std::string C1m3Script::debug_state() const {
                   "c1m3_zustand: %d\nc1m3_bits: 0x%04x\nc1m3_verwundete: %d von %d\nc1m3_strike_team_neu: 0x%02x\n"
                   "c1m3_plasma_bugs: %d\nc1m3_zeit: %.2f\nc1m3_dialogzeit: %.2f\nc1m3_rückholuhr: %s %.1f\n"
                   "c1m3_an_bord: %zu",
-                  state_, bits_, troopers_left_, trooper_count_, joined_, plasma_left_, static_cast<double>(timer_),
-                  static_cast<double>(dialog_timer_), retrieval_running_ ? "läuft" : "steht",
-                  static_cast<double>(retrieval_left_), retrieved_.size());
+                  state_, bits_, troopers_left_, trooper_count_, joined_, plasma_left_, timer_, dialog_timer_,
+                  retrieval_running_ ? "läuft" : "steht", static_cast<double>(retrieval_left_), retrieved_.size());
     return buf;
 }
 
