@@ -238,6 +238,7 @@ struct SequencePlayer::Impl {
         bool loop = false;
         bool camera_driving = false;
         std::array<units::UnitId, 2> args{units::kNoUnit, units::kNoUnit};  // SequenceStart unit, other
+        vec3 origin;  // SequenceStart pos, added to every key position (obj_inner_set_1c_51cb70, 0x51be70)
         std::vector<Comp> comps;
         std::vector<Object> objects;
         std::vector<Actor> actors;
@@ -303,7 +304,7 @@ struct SequencePlayer::Impl {
         events.push(std::move(e));
     }
 
-    void camera(Seq& s, std::optional<CameraLook> look) {
+    void camera(Seq& s, std::optional<CameraLook> look) const {
         if (!s.camera()) return;
         s.camera_driving = look.has_value();
         if (hooks.camera) hooks.camera(look);
@@ -407,6 +408,7 @@ struct SequencePlayer::Impl {
         s->flags = e.b;
         s->loop = (e.b & game::kSequenceLoop) != 0;
         s->args = {e.unit, e.other};
+        s->origin = e.pos;
         s->file = r.take();
         s->comps.resize(s->file.components.size());
         for (size_t i = 0; i < s->comps.size(); ++i)
@@ -678,7 +680,7 @@ struct SequencePlayer::Impl {
         const world::SseComponent& fc = s.file.components[i];
         Comp& c = s.comps[i];
         if (!fc.positions.empty()) {
-            c.pos = world::sse_position_at(fc, static_cast<double>(now));
+            c.pos = s.origin + world::sse_position_at(fc, static_cast<double>(now));
             c.has_pos = true;
         }
         const world::SseComponent* target = fc.target.empty() ? nullptr : s.file.find(fc.target);
@@ -706,7 +708,7 @@ struct SequencePlayer::Impl {
                 if (const auto z = hooks.ground(p.x, p.y)) p.z = *z;
             if (c.actor) {
                 vec3 d = p - u->position;
-                if (target) d = world::sse_position_at(*target, static_cast<double>(now)) - p;
+                if (target) d = s.origin + world::sse_position_at(*target, static_cast<double>(now)) - p;
                 if (d.x * d.x + d.y * d.y > 1e-4f) {
                     u->yaw = std::atan2(d.y, d.x);
                     u->draw_yaw.store(tick, units::Heading{u->yaw});
@@ -738,7 +740,7 @@ struct SequencePlayer::Impl {
                 CameraLook look;
                 look.eye = c.pos;
                 look.target =
-                    target ? world::sse_position_at(*target, static_cast<double>(now))
+                    target ? s.origin + world::sse_position_at(*target, static_cast<double>(now))
                            : c.pos + (c.has_rot ? rotate(c.rot, vec3{0.0f, 0.0f, -1.0f}) : vec3{0.0f, 1.0f, 0.0f});
                 camera(s, look);
             }

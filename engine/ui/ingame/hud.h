@@ -156,7 +156,7 @@ enum class SpecialCommand : uint8_t {
     // Original siehe original_special_index. Das Original bietet sie je Einheit über die Maske +0xdc4 an
     // (slot_flags_collect_4acf70); die Engine bietet Heal und Repair je Typ an (game/specialists.h), LayMines und
     // DetonateMines dem Combat Engineer (game/mines.h), Airstrike dem Leutnant (game/airstrike.h), Snipe dem MISt
-    // (game/sniper.h), die übrigen nur ein Skript (HudSpecialMode).
+    // (game/sniper.h), Medevac dem Sanitäter (game/medevac.h), die übrigen nur ein Skript (HudSpecialMode).
     Heal = 4,
     Repair,
     SenseBug,
@@ -319,6 +319,9 @@ public:
     void set_special_commands(SpecialCommandSource source) { special_source_ = std::move(source); }
     // Sonderbefehle, deren Bild ohne Freigabe dasteht (Luftschlag ohne Vorrat, L_4abbdd in 0x4ab6f0).
     void set_locked_special_commands(SpecialCommandSource source) { special_locked_source_ = std::move(source); }
+    // Commands whose supply is used up: the button stays, but a press sends the event at once and without a target, so
+    // that the system can answer (Medevac: voice 0x3d).
+    void set_spent_special_commands(SpecialCommandSource source) { special_spent_source_ = std::move(source); }
     // Umsetzung w8-hud (neue Abfragen): Bits der Quelle für die aktuelle Einheit nach dem letzten update.
     uint32_t special_commands() const { return special_bits_; }
     // Kennung des Knopfs, der den Sonderbefehl gerade trägt (command_14..17 bzw. command_11..13), -1 ohne.
@@ -357,6 +360,10 @@ public:
     // Modus oder das Ziel passt nicht (special_aim), der Modus bleibt. target: Einheit unter dem Zeiger (kNoUnit ohne),
     // ground: Bodenpunkt unter dem Zeiger.
     bool give_special_target(game::units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx);
+    // The next click names a fallen soldier (Medevac) instead of a living unit.
+    bool wants_fallen() const {
+        return pending_ == PendingCommand::Special && pending_special_ == SpecialCommand::Medevac;
+    }
     // Formationsvorlage für Move (0..7, -1 ohne).
     int formation() const { return formation_; }
     // Befehl über die Gesten (Klick auf die Karte): an den CommandSink, merkt sich den letzten Befehl für Debug.
@@ -398,6 +405,7 @@ private:
     // w8-hud: Sonderbefehle, HudState, Zieltext, Munition.
     bool press_special_std(int bit, HudContext& ctx);  // command_11..13 mit Bit der Quelle; false: kein Sonderbefehl
     void press_special(int slot, HudContext& ctx);     // command_(14 + slot)
+    void push_special(SpecialCommand c, HudContext& ctx) const;  // SpecialCommand of the current unit, no target
     void push_hud_state(uint32_t bits, HudContext& ctx);
     void update_specials(const game::units::UnitList& list, const game::units::Unit* cur);
     void update_ammo(const game::units::Unit* cur);
@@ -463,6 +471,7 @@ private:
     std::array<Button*, kHudButtonCount> buttons_{};
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
     SpecialCommandSource special_locked_source_;
+    SpecialCommandSource special_spent_source_;
     // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1
     // leer).
     uint32_t special_bits_ = 0;

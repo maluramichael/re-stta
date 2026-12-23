@@ -3,6 +3,7 @@
 
 #include "app/command_line.h"
 #include "app/debug_console.h"
+#include "assets/b2d.h"
 #include "core/log.h"
 #include "game/campaign.h"
 #include "game/nova_bomb.h"
@@ -17,6 +18,7 @@
 #include "render/scene_state.h"
 #include "ui/frontend/frontend_table.h"
 #include "ui/ingame/hud_table.h"
+#include "ui/ingame/ui_scale.h"
 #include "world/sse_file.h"
 
 #include <algorithm>
@@ -95,6 +97,27 @@ public:
                 best = u.id;
                 best_d = d;
             }
+        });
+        return best;
+    }
+
+    units::UnitId fallen_at(int x, int y) const override {
+        constexpr float kReach = 16.0f;  // pixels, at least
+        const world::CameraView* cv = scene_.last_view();
+        if (!cv) return units::kNoUnit;
+        units::UnitId best = units::kNoUnit;
+        float best_d = 1e30f;
+        units_.for_each([&](const units::Unit& u) {
+            if (u.alive() || u.has(units::UnitHidden) || u.side != units::Side::Human || u.platoon_slot < 0) return;
+            float depth = 0.0f;
+            const auto s = screen_of(*cv, u.position, &depth);
+            if (!s) return;
+            // The body lies: as wide as the soldier was high.
+            const float reach = std::max(kReach, u.height * 0.5f * std::fabs(cv->view.scale_x) / std::max(depth, 0.1f));
+            const float d = std::hypot(s->x - static_cast<float>(x), s->y - static_cast<float>(y));
+            if (d > reach || d >= best_d) return;
+            best = u.id;
+            best_d = d;
         });
         return best;
     }
@@ -206,6 +229,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (airstrikes_) airstrikes_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
         if (mines_) mines_->tick({rt_.units, rt_.events, t.seconds, t.tick});
         if (cloaks_) cloaks_->tick(rt_.units, rt_.events, t.seconds);
+        if (medevac_) medevac_->tick(rt_.units, rt_.events, t.seconds);
         if (sniper_) sniper_->tick({rt_.units, rt_.events, t.seconds, t.tick});
         scope_seconds_ += t.seconds;
         present_scope();
@@ -329,6 +353,34 @@ void MissionSystems::make_cloaks() {
         if (audio_) (void)audio_->play_effect(effect, at);
     });
     teleporters_.set_cloak_hook([this](units::Unit& u, units::Cloak to) { cloaks_->set(u, to); });
+}
+
+// The medevac of the medic (phase C) and the marks over the fallen.
+void MissionSystems::make_medevac() {
+    const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), scene_.map_name());
+    medevac_ = std::make_unique<game::MedevacSystem>(level ? level->medevacs : 0);
+    medevac_->set_voice([this](int entry) {
+        if (audio_) audio_->play_voice(game::kMedevacVoiceGroup, entry);
+    });
+    const auto doc = assets::load_b2d(*services_.files, ui::ingame::kUnitIconB2d);
+    if (!doc) return log::warn("medevac: %s", doc.error().c_str());
+    fallen_icons_ =
+        ui::ingame::load_fallen_icons(*doc, [t = services_.textures](std::string_view p) { return t->get_id(p); });
+}
+
+void MissionSystems::draw_fallen_marks(ui::Canvas& canvas, const ui::TextRenderer& text) const {
+    const world::CameraView* view = scene_.last_view();
+    if (!medevac_ || !view || scope_open() || view_lock_.held()) return;
+    const ui::ingame::HudScale& scale = hud_->scale();
+    std::vector<ui::ingame::FallenMark> marks;
+    for (const auto& [id, f] : medevac_->fallen()) {
+        const units::Unit* u = rt_.units.find(id);
+        if (!u || u->has(units::UnitHidden)) continue;
+        if (const auto s = screen_of(*view, u->position + vec3{0.0f, 0.0f, ui::ingame::kFallenMarkHeight}))
+            marks.push_back({{s->x / scale.factor, s->y / scale.factor}, f.fate, f.left});
+    }
+    ui::ingame::ScaledCanvas hud(canvas, scale);
+    ui::ingame::draw_fallen(hud, text, fallen_icons_, marks);
 }
 
 // The sniper scope of the MISt (phase C after the weapons).
@@ -489,6 +541,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     make_airstrikes();
     make_mines();
     make_cloaks();
+    make_medevac();
     make_sniper();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
@@ -1050,7 +1103,7 @@ void MissionSystems::make_sequences_and_retrieval() {
 
 namespace {
 
-// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal, Combat Engineer Repair and the mines,
+// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal and Medevac, Combat Engineer Repair and the mines,
 // MISt Snipe and Cloak.
 uint32_t special_bits_of_type(const units::Unit& u) {
     using ui::ingame::special_bit;
@@ -1063,6 +1116,7 @@ uint32_t special_bits_of_type(const units::Unit& u) {
         bits |= special_bit(SpecialCommand::LayMines) | special_bit(SpecialCommand::DetonateMines);
     if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
     if (game::cloaks(u.type)) bits |= special_bit(SpecialCommand::Cloak);
+    if (game::calls_medevac(u.type)) bits |= special_bit(SpecialCommand::Medevac);
     return bits;
 }
 
@@ -1087,6 +1141,10 @@ void MissionSystems::offer_special_commands() {
     hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
         if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return 0;
         return ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
+    });
+    hud_->set_spent_special_commands([this](const units::Unit&) -> uint32_t {
+        if (!medevac_ || medevac_->supply() > 0) return 0;
+        return ui::ingame::special_bit(ui::ingame::SpecialCommand::Medevac);
     });
 }
 
@@ -1113,6 +1171,7 @@ static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCo
 static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::SpecialCommand::LayMines));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
 static_assert(game::kSpecialCloak == static_cast<int32_t>(ui::ingame::SpecialCommand::Cloak));
+static_assert(game::kSpecialMedevac == static_cast<int32_t>(ui::ingame::SpecialCommand::Medevac));
 static_assert(game::kSpecialSnipe == static_cast<int32_t>(ui::ingame::SpecialCommand::Snipe));
 static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));
 
@@ -1171,7 +1230,10 @@ void MissionSystems::set_special_mode(int32_t command, units::UnitId unit, bool 
 // ---------------------------------------------------------------- Oberfläche und Debug
 
 void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) {
-    if (hud_ && hud_->built()) hud_->draw(canvas, text);
+    if (hud_ && hud_->built()) {
+        draw_fallen_marks(canvas, text);
+        hud_->draw(canvas, text);
+    }
     if (gestures_ && !scope_open()) gestures_->draw(canvas);
     if (!mod_scripts_) return;
     for (const mods::ModDraw& d : mod_scripts_->draws()) {

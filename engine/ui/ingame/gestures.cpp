@@ -137,7 +137,8 @@ void MissionGestures::left_click(int x, int y, bool add, units::UnitList& list, 
         // Sonderbefehl mit Ziel (Taste oder Knopf, Aufgabe 6): der Klick gibt das Ziel; passt es nicht, bleibt der
         // Modus.
         HudContext ctx{list, commands, events};
-        if (hud_->give_special_target(id, picker_.ground_at(x, y), ctx)) last_ = "linksklick (Sonderbefehl)";
+        const units::UnitId target = hud_->wants_fallen() ? picker_.fallen_at(x, y) : id;
+        if (hud_->give_special_target(target, picker_.ground_at(x, y), ctx)) last_ = "linksklick (Sonderbefehl)";
         return;
     }
     if (pending != PendingCommand::None) {

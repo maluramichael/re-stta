@@ -951,6 +951,7 @@ game::CampaignResult CampaignScreen::campaign_result(const mission::MissionResul
         const int i = s.platoon_slot >= kStrikeFirstSlot ? s.platoon_slot - kStrikeFirstSlot : s.platoon_slot;
         if (i < 0 || i >= kStrikeSlots) continue;
         c.dead[static_cast<size_t>(i)] = !s.alive;
+        c.evacuated[static_cast<size_t>(i)] = s.evacuated;
         game::SlotStats& stats = c.stats[static_cast<size_t>(i)];
         stats.bugholes = s.bugholes;
         stats.captured = s.captured;

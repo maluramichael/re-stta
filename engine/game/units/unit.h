@@ -164,6 +164,7 @@ struct MissionCredit {
     int32_t bugholes = 0;    // +0x08
     int32_t captured = 0;    // +0x0c
     int32_t experience = 0;  // +0x14
+    bool evacuated = false;  // dead, but the medevac boat is ordered (flag 8 of the slot, game/medevac.h)
 };
 
 // Switch of the MISt cloak (game/cloak.h).

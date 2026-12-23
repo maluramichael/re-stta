@@ -278,7 +278,7 @@ bool DebugConsole::log_contains(std::string_view needle) const {
 
 // ---------------------------------------------------------------- Eingaben
 
-void DebugConsole::inject(const platform::Event& e) {
+void DebugConsole::inject(const platform::Event& e) const {
     if (hooks_.inject) hooks_.inject(e);
 }
 

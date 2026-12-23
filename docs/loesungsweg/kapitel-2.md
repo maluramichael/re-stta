@@ -151,6 +151,6 @@ Welt `jungle`, Sektor 01, Skriptklasse 21.
 
 **Gefahren und Verluste.** Bishop stirbt: nach 5 s verloren (`c2m7.cpp:330-338`, `:247-249`). Der Kopfkommentar `c2m7.h:21` begrenzt das auf die Zeit vor Hollands Tod; der Code prüft aber das Bit `Cleared`, und das setzt nur das Ende der Sequenz SS7 (Weg B, `c2m7.cpp:332`, `:381`). Auf Weg A verliert Bishops Tod daher bis zum Sieg immer. **Nicht belegt:** ob das Original `Cleared` auch auf Weg A setzt. Der Kopf `c2m7.h:1-2` nennt als Welt "ice", `level_table.cpp:75` "jungle".
 
-**Spezialaktionen.** Snipe (N, Zielfernrohr, RST-5681) auf den Brain Bug ist Taktik, kein Skriptziel. Dog Tags: nichts setzt das Flag 8 am Gefallenen (`docs/anleitung-abgleich.md` Abschnitt 2.1, Nr 13). Rückholung Strg+R.
+**Spezialaktionen.** Snipe (N, Zielfernrohr, RST-5681) auf den Brain Bug ist Taktik, kein Skriptziel. Gefallene holt ein Sanitäter mit Strg+H binnen 30 s (Medevac, `docs/engine/spielmechanik.md`), sonst sind sie verloren. Rückholung Strg+R.
 
 **Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m7.cpp:72`), kein Lauf. #3859 (`c2m7_zombies` ohne Leser). **Nicht belegt:** wie die Rückholzone nach der zerstörten Brücke erreicht wird; ob ruhende Zombies angreifen.

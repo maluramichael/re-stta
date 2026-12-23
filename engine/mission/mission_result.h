@@ -34,7 +34,8 @@ struct SoldierResult {
     int bugholes = 0;  // bugholes, captured, experience: Unit::credit
     int captured = 0;
     int experience = 0;
-    uint32_t shots = 0;  // Summe WeaponState::shots
+    bool evacuated = false;  // dead, but fetched by the medevac boat (game/medevac.h)
+    uint32_t shots = 0;      // Summe WeaponState::shots
 };
 
 struct MissionResult {
@@ -73,6 +74,7 @@ inline MissionResult make_mission_result(const game::units::UnitList& units, con
         s.bugholes = unit.credit.bugholes;
         s.captured = unit.credit.captured;
         s.experience = unit.credit.experience;
+        s.evacuated = unit.credit.evacuated;
         if (!s.alive) ++r.soldiers_killed;
         r.soldiers.push_back(s);
     });

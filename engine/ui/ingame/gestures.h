@@ -45,6 +45,11 @@ public:
     virtual ~WorldPicker() = default;
     // Einheit unter dem Bildschirmpunkt (logische Pixel), kNoUnit ohne (pick_under_cursor_47fc30, Reichweite 1000).
     virtual game::units::UnitId unit_at(int x, int y) const = 0;
+    // Fallen soldier of the platoon under the point: the target of the medevac.
+    virtual game::units::UnitId fallen_at(int x, int y) const {
+        (void)x, (void)y;
+        return game::units::kNoUnit;
+    }
     // Einheiten, deren Bildschirmlage im Rechteck liegt (screen_rect_select_47fe40).
     virtual std::vector<game::units::UnitId> units_in_rect(const RectF& screen) const = 0;
     // Bodenpunkt unter dem Bildschirmpunkt (Strahl gegen das Terrain); leer ohne Treffer.

@@ -18,6 +18,7 @@ inline constexpr TextureId kNoTexture = 0;
 
 // Farbe als 0xAARRGGBB wie D3DCOLOR.
 using Argb = uint32_t;
+inline constexpr Argb kPureBlue = 0xff0000ff;
 constexpr Argb argb(uint8_t a, uint8_t r, uint8_t g, uint8_t b) {
     return (Argb(a) << 24) | (Argb(r) << 16) | (Argb(g) << 8) | Argb(b);
 }

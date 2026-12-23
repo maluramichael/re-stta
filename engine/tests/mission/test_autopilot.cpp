@@ -537,6 +537,23 @@ TEST("mission: autopilot cloak only for selected MISt soldiers") {
     CHECK(!w.call("order cloak unit:3"));
 }
 
+TEST("mission: autopilot medevac only for a selected medic and a fallen soldier") {
+    World w;
+    CHECK(w.call("select unit:2"));
+    w.unit(2).type = units::TypeId{120};
+    w.unit(3).flags &= ~static_cast<uint32_t>(units::UnitDead);
+    CHECK(w.call("order medevac unit:3"));
+    CHECK(w.said("einheiten: 0"));
+    w.unit(3).flags |= units::UnitDead;
+    CHECK(w.call("order medevac unit:3"));
+    CHECK(w.said("einheiten: 1"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
+    w.unit(2).type = units::TypeId{122};
+    CHECK(w.call("order medevac unit:3"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
+    CHECK(!w.call("order medevac"));
+}
+
 TEST("mission: autopilot snipe only for a selected MISt") {
     World w;
     CHECK(w.call("select unit:2"));

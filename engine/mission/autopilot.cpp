@@ -9,6 +9,7 @@
 #include "core/text.h"
 #include "game/airstrike.h"
 #include "game/cloak.h"
+#include "game/medevac.h"
 #include "game/mines.h"
 #include "game/sniper.h"
 #include "game/specialists.h"
@@ -140,7 +141,7 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe|cloak";
+    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe|cloak|medevac unit:ID";
 
 }  // namespace
 
@@ -446,6 +447,8 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         return snipe(args, out);
     } else if (files::iequals(verb, "cloak")) {
         return cloak(args, out);
+    } else if (files::iequals(verb, "medevac")) {
+        return medevac(args, out);
     } else {
         return usage();
     }
@@ -579,6 +582,31 @@ debug::Outcome Autopilot::cloak(const debug::Args& args, debug::Output& out) {
     out.line("befehl: tarnung");
     out.print("einheiten: %d", n);
     if (n > 0) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// The boat like Ctrl+H and a click on the body: the event of the HUD for a selected medic, game::MedevacSystem does the
+// rest.
+debug::Outcome Autopilot::medevac(const debug::Args& args, debug::Output& out) {
+    const auto digits = args.size() == 2 ? after(args[1], "unit") : std::nullopt;
+    if (!digits) return debug::Outcome::failed(kOrderUsage);
+    const Result<UnitId> id = unit_number(units_, *digits);
+    if (!id) return debug::Outcome::failed("order medevac: " + id.error());
+    if (locked(out)) return debug::Outcome::done();
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialMedevac;
+    e.b = 1;
+    e.other = *id;
+    for (const UnitId s : units_.selected())
+        if (const Unit* u = units_.find(s);
+            u && u->alive() && !u->has(units::UnitScripted) && game::calls_medevac(u->type))
+            e.unit = s;
+    const Unit* body = units_.find(*id);
+    const bool any = e.unit != units::kNoUnit && body && !body->alive() && !body->has(units::UnitHidden);
+    out.line("befehl: medevac");
+    out.print("einheiten: %d", any ? 1 : 0);
+    if (any) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 

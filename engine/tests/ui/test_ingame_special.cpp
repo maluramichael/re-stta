@@ -760,4 +760,34 @@ TEST("ui: ingame HUD Luftschlag ohne Vorrat steht gesperrt in der Leiste") {
     CHECK(usable(b.hud, ingame::kSpecialButtonFirst));
 }
 
+TEST("ui: ingame HUD Medevac takes the fallen, without a boat the press answers at once") {
+    const debug::Registry reg;
+    Built b;
+    World w;
+    w.extra = ingame::special_bit(ingame::SpecialCommand::Medevac);
+    b.hud.set_special_commands(w.source());
+    uint32_t spent = 0;
+    b.hud.set_spent_special_commands([&](const units::Unit&) { return spent; });
+    w.list.select(w.trooper);
+    b.hud.update(w.list, w.status);
+    ingame::HudContext ctx = w.ctx();
+    CHECK(!b.hud.wants_fallen());
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 7));
+    CHECK(b.hud.wants_fallen());
+    w.list.find(w.leader)->flags |= units::UnitDead;
+    CHECK(b.hud.give_special_target(w.leader, std::nullopt, ctx));
+    CHECK(!b.hud.wants_fallen());
+    auto events = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(events.size() == 1);
+    CHECK_EQ(events[0].other, w.leader);
+
+    spent = w.extra;
+    b.hud.update(w.list, w.status);
+    CHECK(act(b.hud, w, input::Action::HudCommand, 0, 7));
+    CHECK(b.hud.pending() == ingame::PendingCommand::None);
+    events = w.all(game::EventKind::SpecialCommand);
+    REQUIRE(events.size() == 2);
+    CHECK_EQ(events[1].other, units::kNoUnit);
+}
+
 }  // namespace restta

@@ -269,6 +269,25 @@ TEST("mission: Sequenz Objekte, Landung, Nachrichten und Kamera nur mit kSequenc
     }
 }
 
+TEST("mission: sequence runs at the place of its start (0x51cb70)") {
+    Rig r;
+    r.texts["a.sse"] = ship_text();
+    GameEvent e;
+    e.kind = EventKind::SequenceStart;
+    e.a = 2;
+    e.text = "a.sse";
+    e.b = game::kSequenceCamera;
+    e.pos = {300.0f, 40.0f, 7.0f};
+    r.q.push(e);
+    for (int i = 0; i < 16; ++i) r.step();
+    REQUIRE(r.count(EventKind::DropshipLanded) == 1);
+    CHECK_NEAR(r.of(EventKind::DropshipLanded)[0].pos.x, 350.0, 1e-3);
+    REQUIRE(r.cameras.size() > 3u);
+    CHECK_NEAR(r.cameras[3]->eye.y, 30.0, 1e-4);
+    CHECK_NEAR(r.cameras[3]->eye.z, 12.0, 1e-4);
+    CHECK_NEAR(r.cameras[3]->target.x, 301.0, 1e-4);
+}
+
 TEST("mission: Sequenz Rückholboot meldet die Landung und bleibt, zwei Sequenzen gleichzeitig") {
     Rig r;
     r.texts["in.sse"] = def(1600, 2) +

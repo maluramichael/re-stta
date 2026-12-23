@@ -231,8 +231,8 @@ constexpr std::array<SequenceCommandEntry, 8> kCaptureShip = {{
     {"CaptureStartBottomThrust", 6, A::None},
     {"CaptureStartBackThrust", 7, A::None},
 }};
-// Sanitätsboot (entry_bb_message_517430, Paartabelle 0x58a6a0, med_evac.sse): 3 DoorClose nimmt den Verwundeten an
-// "WoundedMIPoint" auf und meldet 0x920. Vermutet: Nachricht 2 gibt das Modell frei.
+// Sanitätsboot (medevacboat_message_517430, Paartabelle 0x58a6a0, med_evac.sse): 6 PickUp hängt den Gefallenen an
+// "WoundedMIPoint", 3 DoorClose verbirgt ihn und meldet 0x920; beides macht game/medevac.h bei 0x920.
 constexpr std::array<SequenceCommandEntry, 11> kMedevac = {{
     {"Fly", 0, A::None},
     {"Land", 1, A::None},
@@ -240,7 +240,7 @@ constexpr std::array<SequenceCommandEntry, 11> kMedevac = {{
     {"DoorClose", 3, A::Message, -1, 0x920},
     {"LiftOff", 4, A::None},
     {"Die", 5, A::Die},
-    {"PickUp", 6, A::Unsupported},
+    {"PickUp", 6, A::None},
     {"MedevacStartBackThrust", 7, A::None},
     {"MedevacStopBackThrust", 8, A::None},
     {"MedevacStartBottomThrust", 9, A::None},

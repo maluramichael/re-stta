@@ -106,7 +106,7 @@ Engine: `game/specialists.h` (`SpecialistSystem`, Phase C nach den Waffen) liest
 
 C2M2 und C2M4: Die Reparaturen der Bohrtürme und des Generators laufen im Skript, sobald der Engineer den Knoten betritt (`0x913`, dann `0x272`; `c2m2.cpp`, `c2m4.cpp`), nicht über den Befehl Repair.
 
-Nicht gebaut: Medevac (nicht angeboten; Minen siehe Abschnitt Minen), das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
+Nicht gebaut (Minen und Medevac haben eigene Abschnitte): das Heilen aller Verwundeten per Rahmen (`screen_rect_select_47fe40`), der Medkit-Gegenstand (Nachricht `0x27a`, Technik 208/209).
 
 ## Sonderbefehle: Angebot und Auslöser (RST-3857)
 
@@ -131,7 +131,7 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 | Befehl | Zustand, Modus | Nachricht |
 |---|---|---|
 | heal, repair | 1, 9 bzw. 0xa | Klick aufs Ziel: `0x270` bzw. `0x271` |
-| medevac | 1, 0x11 | Vorrat begrenzt ("medevac: only %d left", sonst Stimme 0x3d); Zeiger auf Sanitäter gemerkt |
+| medevac | 1, 0x11 | Klick auf einen Gefallenen; Vorrat begrenzt, sonst Stimme 0x3d (Abschnitt "Medevac and the time limit of the fallen") |
 | Lay mines | 4, 0x10 | Klick auf den Boden: `0x26f` mit dem Punkt an die Auswahl |
 | detonate mines | 0, 0x13 | sofort: `0x427` und `0x52` je Combat Engineer mit Flag 0x800000 |
 | snipe | 0xf, 0x12 | **no click on a target**: `0x11f` and `0x275(1, 0)` open the sniper scope (section "Sniper scope") |
@@ -252,6 +252,27 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - At the start of the cloak the original also removes the effect node +0x2f8, probably the ground shadow (assumption). The engine draws no ground shadows.
 - The bug AI of the engine still sees a soldier in the behaviour stealth at the full distance, the original at half of it.
 - Look without a picture to compare: in one playthrough on video, sampled every 4 s from C2M6 to the start of C3M4, no sample shows a selected MISt. Opacity and timing are the values read above.
+
+## Medevac and the time limit of the fallen (RST-3857)
+
+**Proven** (Nvidia build, read in Ghidra):
+
+- **Limit:** `status_code_by_key_496be0` gives a fallen soldier of the platoon 30 s (`0x41f00000`) when it first sees him, `unit_icons_message_4966e0` (class 0xd6) counts down. It ends at once when nobody can come: `slot_has_type_78_79_496f30` wants a living medic (type 120 or 121) on the places 54 to 56 and a boat in store. Afterwards the soldier is lost (slot flag 0x20).
+- **Marks over the body** (`object_overlay_draw_495ea0`, boxes of `unit_icons` in `hud/uniticon.b2d`): `Death` with the number of seconds divided by 3 while the limit runs, `Dogtag` when he is lost, `Medevac` when the boat is called. Point 4 m above the body, icon 11 to the left and 25 up, number centred 35 up, blue.
+- **Call:** Ctrl+H and a click on a fallen soldier (`command_buttons_update_4a98f0`, case 7). The click decides: slot flag 8, the award "wounded" (+0xb4) from 0 to 2, 100 experience for the medic, voice 0x3c of group 6. Without a boat in store the press only answers with voice 0x3d.
+- **Store:** level table +0x98: 3 boats, 0 in C1M1A to D, C1M7, C3M1, C3M7 and ENDGAME.
+- **Boat** (`retrieval_boat_manager_message_493700`): 15 s after the call `Export/SSE/Med_Evac.SSE` starts at the body. The class MedevacBoat (`0x517430`) takes the body in with "PickUp" and hides it with "DoorClose" (message 0x920).
+- **After the mission:** `slots88_revalidate_4b1560` drops a dead soldier without flag 8, one with it stays in the platoon.
+- **Place of a sequence:** `obj_inner_set_1c_51cb70` stores a point that `ss_sequence_update_51be70` adds to every key position. The engine now reads it from `SequenceStart::pos`. Before that the boat, and also the capture ship of `Specimen_Capture.SSE`, flew at the origin of the map.
+
+**Engine:** `game/medevac.h` (limit, store, boat), `ui/ingame/fallen_view.h` (marks), `MissionCredit::evacuated` up to `CampaignResult::evacuated`. Debug commands: `medevac` (read only), `order medevac unit:ID`. Route: `medevac`.
+
+**Assumed or different:**
+
+- The voice group (level table +0x18) is 6 in all entries; assumption: nothing changes it at runtime.
+- The body disappears when the door closes, it does not hang on the boat before that.
+- The other marks of `uniticon.b2d` (rank, health, fuel over the living) are not built.
+- No footage of a medevac was found to compare with; places, times and colours are the values read above.
 
 ## C3M4: Kampf der Consorts (#3251)
 

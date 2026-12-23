@@ -191,6 +191,8 @@ public:
     // Effekt 2D bzw. an der Lage (sound_play_slot_plain_4f4870): mit Hörer und Reichweite (Spalte 4) über dem
     // Abstand nicht gespielt (audio::culled). kNoChannel: nicht gespielt.
     audio::Channel play_effect(int effect, std::optional<vec3> position = std::nullopt);
+    // Radio voice in 2D (sound_say_channel_4f5350), entry of a group of the voice table.
+    void play_voice(int group, int entry);
     // Schleife an einer bewegten Quelle (Triebwerk des Luftschlags): beginnt in Hörweite, folgt der Lage und endet
     // außerhalb oder ohne Lage. channel ist die Rückgabe des letzten Aufrufs, am Anfang kNoChannel.
     audio::Channel follow_effect(audio::Channel channel, int effect, std::optional<vec3> position);

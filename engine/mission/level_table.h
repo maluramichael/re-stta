@@ -41,6 +41,7 @@ struct LevelEntry {
     // Ergänzung der Vorbereitung von Welle 6 (Befund w5-kamera): Felder der Ansicht des Einsatzes.
     uint32_t level_colour = 0;     // +0x24 ARGB; Nebelfarbe = world::mission_fog_colour(level_colour)
     float view_distance = 500.0f;  // +0x58 Sichtweite in m; ferne Ebene je Bild sqrt(Augpunkt z² + Sichtweite²)
+    int32_t medevacs = 0;          // +0x98 medevac boats per mission (0x493700, game/medevac.h)
     int32_t air_strikes = 0;       // +0x9c Luftschläge je Einsatz (Zähler 0x5b8370, counter_below_field_9c_4f22a0)
 };
 

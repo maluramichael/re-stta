@@ -8,7 +8,7 @@
 //
 // Schnittstelle in der Engine (Entscheidung 13.27): nur Ereignisse aus game/events.h, keine Marken je Level.
 //   ein   SequenceStart (a = Kennung, text = Pfad, b = Schalter kSequenceCamera/kSequenceLoop, unit/other =
-//   Darsteller),
+//   Darsteller, pos = Ort, der zu jeder Lage der Datei addiert wird, 0x51cb70),
 //         SequenceStop (a), SequenceRate (a, value)
 //   aus   SequenceEnded (a, text) genau einmal je gestarteter Sequenz ohne kSequenceLoop (auch wenn die Datei fehlt:
 //         dann sofort, mit Logzeile), SequenceMessage (Nachrichten der Objekte an die Mission), DropshipLanded und

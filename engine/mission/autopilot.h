@@ -25,6 +25,8 @@
 //   order mines X,Y | order detonate   selected Combat Engineers lay mines at the point or blow theirs up (event
 //                              SpecialCommand like key L and a click, or key D)
 //   order cloak                selected MISt soldiers turn their cloak on or off (event SpecialCommand like key J)
+//   order medevac unit:ID      a selected medic calls the boat for a fallen soldier (event SpecialCommand like
+//                              Ctrl+H and a click on the body)
 //   order use ZIEL             bedienbares Ziel anklicken (Tor in C2M1, UnitUsable), ohne Auswahl, Ziel wie bei attack
 //   order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
 //                              ZIEL: unit:ID, label:NAME oder nearest:bug|fighter|type:N|bughole|structure (nächster
@@ -99,6 +101,7 @@ private:
     debug::Outcome mines(const debug::Args& args, debug::Output& out);
     debug::Outcome snipe(const debug::Args& args, debug::Output& out);
     debug::Outcome cloak(const debug::Args& args, debug::Output& out);
+    debug::Outcome medevac(const debug::Args& args, debug::Output& out);
     debug::Outcome use(const debug::Args& args, debug::Output& out);
     debug::Outcome team(const debug::Args& args, debug::Output& out) const;
     debug::Outcome nearest(const debug::Args& args, debug::Output& out) const;

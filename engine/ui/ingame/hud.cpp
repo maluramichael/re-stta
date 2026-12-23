@@ -724,7 +724,9 @@ void Hud::press_special(int slot, HudContext& ctx) {
         last_command_ = format("call_retrieval an %u", static_cast<unsigned>(current_));
         return;
     }
-    if (special_aim(c) != SpecialAim::None) {
+    const units::Unit* cur = ctx.units.find(current_);
+    const bool spent = cur && special_spent_source_ && (special_spent_source_(*cur) & special_bit(c));
+    if (special_aim(c) != SpecialAim::None && !spent) {
         // Sonderbefehle der Spieler mit Ziel (Aufgabe 6): der Knopf wählt den Zeigermodus, der nächste Linksklick gibt
         // das Ziel (give_special_target); Rechtsklick und Abbrechen verwerfen ihn wie bei Move.
         pending_ = PendingCommand::Special;
@@ -734,21 +736,25 @@ void Hud::press_special(int slot, HudContext& ctx) {
         last_command_ = format("%s gewählt, Ziel per Klick", std::string(special_command_name(c)).c_str());
         return;
     }
+    push_special(c, ctx);
+    log::info("HUD: SP Com pressed: %s", std::string(special_command_name(c)).c_str());
+    last_command_ = format("%s an %u", std::string(special_command_name(c)).c_str(), static_cast<unsigned>(current_));
+}
+
+void Hud::push_special(SpecialCommand c, HudContext& ctx) const {
     game::GameEvent e;
     e.kind = game::EventKind::SpecialCommand;
     e.unit = current_;
-    e.a = v;
+    e.a = static_cast<int32_t>(c);
     e.b = 1;
     ctx.events.push(std::move(e));
-    log::info("HUD: SP Com pressed: %s", std::string(special_command_name(c)).c_str());
-    last_command_ = format("%s an %u", std::string(special_command_name(c)).c_str(), static_cast<unsigned>(current_));
 }
 
 bool Hud::give_special_target(units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx) {
     if (pending_ != PendingCommand::Special) return false;
     const SpecialAim aim = special_aim(pending_special_);
     const units::Unit* t = ctx.units.find(target);
-    const bool unit = t && t->alive();
+    const bool unit = t && t->alive() != wants_fallen();
     const bool use_unit = unit && aim != SpecialAim::Ground;
     if (!use_unit && (!ground || aim == SpecialAim::Unit)) return false;
     game::GameEvent e;

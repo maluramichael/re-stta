@@ -35,7 +35,7 @@ using SoldierStats = std::array<float, kSoldierStatCount>;
 enum SoldierFlag : uint32_t {
     kSoldierDead = 0x2,      // tot; ohne kSoldierFlag8 verwirft slots88_revalidate_4b1560 den Soldaten
     kSoldierNotSaved = 0x4,  // der Platz wird als "Unit%d=" (leer) geschrieben (fn_4afa00)
-    kSoldierFlag8 = 0x8,     // hält einen toten Soldaten im Platoon (0x4b1560), Bedeutung sonst offen
+    kSoldierFlag8 = 0x8,     // vom Medevac geholt (game/medevac.h): bleibt trotz kSoldierDead im Platoon (0x4b1560)
 };
 // Maske des Schreibers (u+0x44 &= 0x21a) steht als game_data::kSavedFlagsMask in platoon_file.h.
 static_assert(kSoldierNotSaved == game_data::kFlagNotSaved);

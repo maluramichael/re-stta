@@ -199,6 +199,20 @@ audio::Channel MissionAudio::play_effect(int effect, std::optional<vec3> positio
     return ch;
 }
 
+void MissionAudio::play_voice(int group, int entry) {
+    if (!sound_.ready()) return;
+    ++current_.requested;
+    audio::VoiceStart v;
+    v.pcm = voice_pcm(group, entry);
+    if (!v.pcm) return;
+    v.bus = audio::Bus::Sfx;
+    v.volume = static_cast<float>(kVoiceVolume) / 255.0f;
+    v.priority = kVoicePriority;
+    if (sound_.mixer().start(v) == audio::kNoChannel) return;
+    ++current_.played;
+    ++effects_total_;
+}
+
 audio::Channel MissionAudio::follow_effect(audio::Channel channel, int effect, std::optional<vec3> position) {
     const bool heard = position && listener_.has_listener() && defs_ &&
                        !audio::culled(listener_.listener(), *position, defs_->at(effect).max_distance);

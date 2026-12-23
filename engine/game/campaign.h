@@ -82,7 +82,9 @@ struct CampaignResult {
     bool won = false;                           // Ergebnis 1; nur dann legt die Wurzel Modus 1 an
     int retries = 0;                            // 0x5cee08: Neustarts; ungleich 0 gibt keine Punkte
     std::array<bool, kStrikeTeamSlots> dead{};  // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
-    StrikeStats stats{};                        // Werteblöcke je Platz 36 + i
+    // Fallen, but fetched by the medevac boat (flag 8 and +0xb4 = 2, 0x4a98f0): stays in the platoon.
+    std::array<bool, kStrikeTeamSlots> evacuated{};
+    StrikeStats stats{};  // Werteblöcke je Platz 36 + i
 };
 
 // Punkte nach Tötungen (Tabelle 0x56d3c0, 8 Paare int32: Höchstzahl, Punkte; score_rating_4b18f0 nimmt das erste
@@ -128,7 +130,8 @@ struct CampaignTables {
 // Merker [UPGRADES] und UP des Zugs als PlatoonUpgrades (Zug +0x248, +0x158).
 units::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types);
 
-// Flag 2 an den gefallenen Soldaten (0x4ef46b), Plätze 36 + i mit r.dead[i].
+// Flag 2 an den gefallenen Soldaten (0x4ef46b), Plätze 36 + i mit r.dead[i]; mit r.evacuated[i] dazu Flag 8 und
+// Auszeichnung 7 von 0 auf 2 (fieldb4_default2_4b16b0).
 void mark_dead(units::PlatoonSoldiers& soldiers, const CampaignResult& r);
 
 // Belegte Plätze 36..53 (count_slots_4b0590; ohne die Truppführer 54..56).

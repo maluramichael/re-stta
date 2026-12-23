@@ -5,6 +5,7 @@
 #include "test.h"
 
 #include "core/files.h"
+#include "game/medevac.h"
 #include "game_data/locale.h"
 #include "mission/level_table.h"
 
@@ -91,6 +92,16 @@ TEST("mission: Luftschläge je Level") {
     CHECK_EQ(strikes("C3M7"), 0);
 }
 
+TEST("mission: medevac boats per level") {
+    const auto t = mission::level_table();
+    const auto boats = [&](std::string_view name) { return mission::level_by_name(t, name)->medevacs; };
+    CHECK_EQ(boats("C1M1A"), 0);
+    CHECK_EQ(boats("C1M2"), 3);
+    CHECK_EQ(boats("C1M7"), 0);
+    CHECK_EQ(boats("C2M7"), 3);
+    CHECK_EQ(boats("C3M7"), 0);
+}
+
 TEST("mission: Titel nur als Locale-Zeile") {
     for (const auto& e : mission::level_table())
         CHECK(e.title_line == -1 || (e.title_line >= 0 && e.title_line < game_data::LocaleTable::kLineCount));
@@ -161,6 +172,8 @@ TEST("mission: Leveltabelle gleich der Exe (0x596478)") {
         CHECK_EQ(exe.u32(va + 0x24), e.level_colour);
         CHECK_EQ(exe.f32(va + 0x58), e.view_distance);
         CHECK_EQ(exe.i32(va + 0x9c), e.air_strikes);
+        CHECK_EQ(exe.i32(va + 0x98), e.medevacs);
+        CHECK_EQ(exe.i32(va + 0x18), game::kMedevacVoiceGroup);
     }
     // Hinter ENDGAME beginnen bei 0x597800 die Zeichenketten der Tabelle (Weltname von ENDGAME): Grund für die
     // ABWEICHUNG in next_level.

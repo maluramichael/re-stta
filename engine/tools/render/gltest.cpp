@@ -37,7 +37,7 @@ constexpr Argb kBackground = 0xff808080;   // Grau 128
 constexpr Argb kTestColour = 0x804080c0;   // Alpha 128, R 64, G 128, B 192
 constexpr Argb kProbeColour = 0xff00ff00;  // Grün, Mischart 1
 constexpr Argb kRed = 0xffff0000;
-constexpr Argb kBlue = 0xff0000ff;
+constexpr Argb kBlue = kPureBlue;
 constexpr int kTolerance = 3;  // je Kanal, Rundung beim Mischen
 
 struct Options {

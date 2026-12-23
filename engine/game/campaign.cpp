@@ -98,9 +98,15 @@ u::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_
 }
 
 void mark_dead(u::PlatoonSoldiers& soldiers, const CampaignResult& r) {
-    for (int i = 0; i < kStrikeTeamSlots; ++i)
-        if (r.dead[idx(i)])
-            if (auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)]) s->flags |= u::kSoldierDead;
+    constexpr size_t kWounded = 7;  // award +0xb4
+    for (int i = 0; i < kStrikeTeamSlots; ++i) {
+        auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)];
+        if (!s || !r.dead[idx(i)]) continue;
+        s->flags |= u::kSoldierDead;
+        if (!r.evacuated[idx(i)]) continue;
+        s->flags |= u::kSoldierFlag8;
+        if (s->awards[kWounded] == 0) s->awards[kWounded] = 2;
+    }
 }
 
 int count_strike_rank_slots(const u::PlatoonSoldiers& soldiers) {
