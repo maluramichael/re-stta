@@ -36,6 +36,7 @@
 #include "mission/retrieval.h"
 #include "mission/script.h"
 #include "mission/scripts/c1m7_data.h"
+#include "mission/scripts/script_support.h"
 
 #include <cstdint>
 #include <memory>
@@ -132,8 +133,7 @@ enum C1m7Bit : uint32_t {
 vec3 c1m7_camera_target(const C1m7CameraKey& key, float distance);
 inline constexpr float kC1m7CameraTargetDistance = 32.5f;
 
-enum class Links : uint8_t;  // mission/scripts/script_support.h
-struct C1m7PlayEvent;        // c1m7_trigger.cpp
+struct C1m7PlayEvent;  // c1m7_trigger.cpp
 
 class C1m7Script final : public MissionScript {
 public:
