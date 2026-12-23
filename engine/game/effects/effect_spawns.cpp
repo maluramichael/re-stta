@@ -3,6 +3,8 @@
 #include "game/effects/effects.h"
 #include "game/weapon_table.h"
 
+#include <cmath>
+
 namespace restta::game::effects {
 
 namespace {
@@ -158,6 +160,22 @@ void EffectSystem::bughole_destroyed(vec3 at) {
     spawn({0x21, 10.0f}, up);
     spawn({0x21, 14.0f}, up + vec3{0.0f, 0.0f, 3.0f});
     add_shake(at, 0.7f, 1.2f, 70.0f);
+    emitters_.push_back({at});
+}
+
+void EffectSystem::emit(Emitter& e, float dt) {
+    // 25 particles of sprite 6 per second, half size 1.5 ± 0.3, up at 9 ± 0.4 m/s within 0.1 π of straight.
+    constexpr float kEvery = 1.0f / 25.0f, kCone = 0.31415927f;
+    e.due += dt;
+    const int count = static_cast<int>(e.due / kEvery);
+    e.due -= static_cast<float>(count) * kEvery;
+    for (int i = 0; i < count; ++i) {
+        Particle* p = spawn({6, random(1.2f, 1.8f), 0.0f, 30.0f, Blend::Alpha}, e.position);
+        if (!p) continue;
+        p->motion = Motion::Smoke;
+        const float a = random(-kCone, kCone), b = random(-kCone, kCone);
+        p->velocity = vec3{std::sin(b), std::sin(a), std::cos(a) * std::cos(b)} * random(8.6f, 9.4f);
+    }
 }
 
 void EffectSystem::rocket_smoke(std::span<const Projectile> projectiles) {

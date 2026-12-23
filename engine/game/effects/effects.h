@@ -33,8 +33,9 @@ enum class Blend : uint8_t { Additive, Alpha };
 
 enum class Motion : uint8_t {
     Still,
-    Drop,  // blood drop: flies and falls (gib_blood_update_42eda0)
-    Puff,  // hit puff: rises, jitters and shrinks (effect_entry_update_42f150)
+    Drop,   // blood drop: flies and falls (gib_blood_update_42eda0)
+    Puff,   // hit puff: rises, jitters and shrinks (effect_entry_update_42f150)
+    Smoke,  // emitter particle: slows down, shrinks and fades (particle_update_cb_4fd080)
 };
 
 struct Particle {
@@ -77,6 +78,13 @@ struct Shake {
 struct ShakeAngles {
     float pitch = 0.0f;
     float yaw = 0.0f;
+};
+
+// Black smoke over a destroyed bug hole: emitter of message 0x1c13 to class 0x81 (flags 0x2f2), runs to the end of
+// the mission.
+struct Emitter {
+    vec3 position;
+    float due = 0.0f;  // s not yet turned into particles
 };
 
 // Smoke wave of an explosion (shockwave_spawn_490fd0): the model Export/Pows/smokewave.pow, grown from nothing to its
@@ -130,6 +138,7 @@ public:
     std::span<const Splat> splats() const { return splats_; }
     std::span<const Shake> shakes() const { return shakes_; }
     std::span<const Ring> rings() const { return rings_; }
+    std::span<const Emitter> emitters() const { return emitters_; }
 
 private:
     // Values of one new particle; spawn() fills in the rest.
@@ -157,10 +166,12 @@ private:
     void hit_puff(vec3 at);
     void bughole_destroyed(vec3 at);
     void rocket_smoke(std::span<const Projectile> projectiles);
+    void emit(Emitter& e, float dt);
 
     bool advance(Particle& p, float dt);
-    bool drift(Particle& p, float dt);  // hit puff
-    bool fall(Particle& p, float dt);   // blood drop
+    bool drift(Particle& p, float dt);          // hit puff
+    bool fall(Particle& p, float dt);           // blood drop
+    static bool billow(Particle& p, float dt);  // emitter smoke
     void land(const Particle& drop, float ground);
     void draw_particle(render::SceneSink& sink, const mat4& view, const Particle& p, float alpha) const;
     void draw_splat(render::SceneSink& sink, const mat4& view, const Splat& s) const;
@@ -173,6 +184,7 @@ private:
     std::vector<Splat> splats_;
     std::vector<Shake> shakes_;
     std::vector<Ring> rings_;
+    std::vector<Emitter> emitters_;
     std::vector<RingCorner> ring_mesh_;
     render::TextureId ring_texture_ = render::kNoTexture;
     MsvcRand rand_;

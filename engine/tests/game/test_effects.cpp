@@ -167,6 +167,12 @@ TEST("game: effects, a destroyed bug hole explodes and shakes the camera for a w
     CHECK_NEAR(far, 0.0f, 0.0f);
     f.step(60);
     CHECK(f.fx.shakes().empty());
+    // The black smoke stays: 25 particles a second that live 1.5 s.
+    f.step(300);
+    CHECK_EQ(f.fx.emitters().size(), size_t{1});
+    CHECK(count(f.fx, 6) > 30);
+    CHECK(count(f.fx, 6) < 45);
+    CHECK_EQ(count(f.fx, 0x21), 0);
 }
 
 TEST("game: effects, drawing uses the sprite texture and leaves the events alone") {

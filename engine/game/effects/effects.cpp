@@ -19,8 +19,13 @@ constexpr float kSplatFadeFrom = 1.0f;         // gib_fire_part_update_42f0b0
 constexpr float kSplatFadePerSecond = 127.5f;  // 0x55c4b8
 constexpr float kSplatLift = 0.05f;            // above the ground, so it does not fight with the terrain
 constexpr float kRingDrop = 0.4f;              // 0x55c34c, the wave lies this far under the point of the explosion
-constexpr float kShakeRadians = 0.01f;         // 0x55c31c
-constexpr float kShakeAtRim = 0.5f;            // count 50 of the message times 0.01 (0x55c370)
+// Emitter particle (flags 0x2f2): lives 1.5 s, the wind (assumption: none) takes its speed at 1 per second, its
+// size loses a fifth per second.
+constexpr float kSmokeSeconds = 1.5f;
+constexpr float kSmokeDrag = 1.0f;
+constexpr float kSmokeShrink = 0.2f;
+constexpr float kShakeRadians = 0.01f;  // 0x55c31c
+constexpr float kShakeAtRim = 0.5f;     // count 50 of the message times 0.01 (0x55c370)
 
 render::Argb grey(float level) {
     const auto k = static_cast<uint32_t>(std::clamp(level, 0.0f, 1.0f) * 255.0f);
@@ -126,6 +131,16 @@ bool EffectSystem::fall(Particle& p, float dt) {
     return p.age <= kDropSeconds;
 }
 
+bool EffectSystem::billow(Particle& p, float dt) {
+    p.velocity = p.velocity * (1.0f - kSmokeDrag * dt);
+    p.position += p.velocity * dt;
+    p.half *= 1.0f - kSmokeShrink * dt;
+    p.half_h *= 1.0f - kSmokeShrink * dt;
+    p.frame = std::fmod(p.frame, static_cast<float>(kSpriteDefs[p.def].frames));
+    p.colour = grey(1.0f - p.age / kSmokeSeconds);
+    return p.age < kSmokeSeconds;
+}
+
 // One tick of a particle; false: it is gone.
 bool EffectSystem::advance(Particle& p, float dt) {
     p.previous = p.position;
@@ -133,6 +148,7 @@ bool EffectSystem::advance(Particle& p, float dt) {
     p.frame += p.rate * dt;
     if (p.motion == Motion::Puff) return drift(p, dt);
     if (p.motion == Motion::Drop) return fall(p, dt);
+    if (p.motion == Motion::Smoke) return billow(p, dt);
     return p.frame < static_cast<float>(kSpriteDefs[p.def].frames);
 }
 
@@ -157,6 +173,7 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
     for (const ShotVisual& v : in.visuals)
         if (v.created_tick == tick) on_shot(v);
     rocket_smoke(in.projectiles);
+    for (Emitter& e : emitters_) emit(e, dt);
 }
 
 ShakeAngles EffectSystem::shake_at(vec3 eye) const {
@@ -222,6 +239,7 @@ void EffectSystem::clear() {
     splats_.clear();
     shakes_.clear();
     rings_.clear();
+    emitters_.clear();
 }
 
 }  // namespace restta::game::effects
