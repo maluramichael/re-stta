@@ -35,8 +35,25 @@ select leader
 waitfor ui command_14 3000
 click command_14
 step C1M4 board the dropship
+# A route has no loop: the order is repeated until all are aboard, with room to spare. Orders after the end of the
+# mission are ignored (engine/app/route.h).
 select team
 formation 0
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
+select team
+move 383.3,126.2
+wait 200
 select team
 move 383.3,126.2
 wait 200

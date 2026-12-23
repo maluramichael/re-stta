@@ -191,6 +191,7 @@ bool DebugConsole::open() {
     }
     log::set_sink(&DebugConsole::log_sink, this);
     debug::set_active(&registry_);
+    if (config_.script_text) add_route_commands();
 
     if (!config_.debug_dir.empty()) {
         live_dir_ = with_sep(config_.debug_dir);
@@ -259,14 +260,44 @@ void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
     self->log_lines_.emplace_back(text);
 }
 
+void DebugConsole::add_route_commands() {
+    registry_.add("route_section", "route_section: a route section begins, waitfor log reads from here",
+                  [this](const debug::Args&, debug::Output&) {
+                      mark_log_section();
+                      return debug::Outcome::done();
+                  });
+    // Orders of a player with no mission running (it has ended, the debrief is up) do nothing, like input on that
+    // screen. A running mission registers its own select and order later, which hide these (mission/autopilot.h).
+    for (const char* name : {"select", "order"})
+        registry_.add(name, std::string(name) + ": ignored without a mission",
+                      [](const debug::Args&, debug::Output& out) {
+                          out.line("eingabe: kein Einsatz");
+                          return debug::Outcome::done();
+                      });
+}
+
 bool DebugConsole::log_contains(std::string_view needle) const {
     const SpinGuard g(log_lock_);
+    return search_log(needle, 0);
+}
+
+bool DebugConsole::section_log_contains(std::string_view needle) const {
+    const SpinGuard g(log_lock_);
+    return search_log(needle, log_section_);
+}
+
+void DebugConsole::mark_log_section() {
+    const SpinGuard g(log_lock_);
+    log_section_ = log_first_ + log_lines_.size();
+}
+
+bool DebugConsole::search_log(std::string_view needle, uint64_t from) const {
     LogSearch* search = nullptr;
     for (LogSearch& s : log_searches_)
-        if (s.needle == needle) search = &s;
+        if (s.needle == needle && s.from == from) search = &s;
     if (!search) {
         if (log_searches_.size() >= kLogSearchesMax) log_searches_.erase(log_searches_.begin());
-        log_searches_.push_back({std::string(needle), 0, false});
+        log_searches_.push_back({std::string(needle), from, from, false});
         search = &log_searches_.back();
     }
     const uint64_t end = log_first_ + log_lines_.size();

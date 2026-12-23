@@ -217,6 +217,47 @@ TEST("app: DebugConsole Suche im Log merkt sich Treffer und sucht neue Zeilen na
     CHECK(!f.console->log_contains("fehlt ganz"));
 }
 
+TEST("app: DebugConsole route: waitfor log sees only the lines of the current section") {
+    const Fake f("dbg_abschnitt", "");
+    restta::log::warn("Ausgang gewonnen (first mission)");
+    CHECK(f.console->section_log_contains("ausgang gewonnen"));  // no section yet: the whole run
+    f.console->mark_log_section();
+    CHECK(!f.console->section_log_contains("ausgang gewonnen"));
+    CHECK(f.console->log_contains("ausgang gewonnen"));  // the whole run stays (cheat lines)
+    restta::log::warn("Ausgang gewonnen (second mission)");
+    CHECK(f.console->section_log_contains("ausgang gewonnen"));
+}
+
+TEST("app: DebugConsole route: orders without a mission are ignored, a mission's own commands hide this") {
+    DebugConsole::Config c;
+    c.script_path = test::temp_dir("dbg_order") + "x.route";
+    c.script_text = "select team\norder move 1,2\nwait 1\nselect team\nwait 1\norder stop\n";
+    uint64_t tick = 0;
+    DebugConsole::Hooks h;
+    h.ticks = [&tick] { return tick; };
+    h.request_quit = [] {};
+    DebugConsole console(std::move(c), std::move(h));
+    REQUIRE(console.open());
+    console.registry().add("wait", "wait", [](const debug::Args& a, debug::Output&) {
+        return debug::Outcome::frames(a.integer(0).value_or(0));
+    });
+    console.after_frame(1);  // no mission yet: both lines run through, wait 1
+
+    int taken = 0;
+    {
+        debug::Registry& r = console.registry();
+        const debug::Registration mission(r, r.add("select", "select", [&taken](const debug::Args&, debug::Output&) {
+            ++taken;
+            return debug::Outcome::done();
+        }));
+        console.after_frame(2);
+    }
+    CHECK_EQ(taken, 1);
+    console.after_frame(3);  // the mission is gone again
+    console.after_frame(4);
+    CHECK_EQ(console.finish(6), 6);  // 3: a line failed, 4: not finished
+}
+
 TEST("app: Bilder unter ~/.claude/screenshots landen je Lauf in einem eigenen Ordner und überschreiben nichts") {
     const Fake f("app_debug_beleg", "");
     const std::string home = test::temp_dir("app_debug_home");

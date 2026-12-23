@@ -26,11 +26,11 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 
 - Die Zielzeile "Locate Munitions Depot" steht schon während der Landung, Befehle nimmt der Einsatz erst rund 900 Ticks später an ("eingabe: gesperrt"). Kein sichtbares Zeichen zeigt den Wechsel, darum `wait 1500`.
 - Am Depot (752.4,910.3) erscheint der Knopf `command_13` und startet die Transporter. Der Zug läuft voraus zum Flughafen (383,126) und wartet auf "Go to Retrieval Zone".
-- Ruf von (357,138) in Formation 5, Einsteigen in Formation 0 mit fünf Befehlen auf (383.3,126.2). Mehr dürfen es nicht sein: nach dem Ende des Einsatzes kennt die Engine `select` nicht mehr, und das Skript bricht ab.
+- Ruf von (357,138) in Formation 5, Einsteigen in Formation 0 mit zehn Befehlen auf (383.3,126.2). Eine Route hat keine Schleife, darum mit Reserve: nach dem Ende des Einsatzes werden `select` und die Befehle ignoriert wie Eingaben auf der Nachbesprechung (RST-5811).
 
-### Falle: `expect log`
+### `expect log` gilt je Abschnitt (RST-5811)
 
-`expect log` wartet auf eine Logzeile und findet auch eine aus einem früheren Einsatz desselben Laufs. "Missionssteuerung: Ausgang gewonnen" steht nach C1M2 schon im Log, ein verlorenes C1M3 wäre damit grün. Die Routen prüfen deshalb "Einsatz beendet: C1M3, gewonnen" bzw. C1M4.
+`expect log` und `waitfor log` sehen in einer Route nur Zeilen, die seit dem Beginn des Abschnitts (Datei) geschrieben wurden: der Übersetzer setzt dort `route_section`. Vorher fand "Missionssteuerung: Ausgang gewonnen" aus C1M2 auch ein verlorenes C1M3. Die Routen nennen den Einsatz trotzdem ("Einsatz beendet: C1M3, gewonnen"), das liest sich im Log eindeutig. Test ohne Spieldaten: `engine/tests/app/test_debug_console.cpp`.
 
 ### Pre-Push
 

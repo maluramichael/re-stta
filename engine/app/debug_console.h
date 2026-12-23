@@ -98,7 +98,8 @@ public:
     struct Config {
         std::string script_path;  // leer: kein Skript
         // Skript aus dem Speicher statt aus script_path (Routen, app/route.h; script_path bestimmt dann nur den Ordner
-        // für relative Pfade). script_error: das Skript ließ sich nicht bauen, der Start scheitert mit dieser Meldung.
+        // für relative Pfade; adds the commands of routes, add_route_commands). script_error: das Skript ließ sich
+        // nicht bauen, der Start scheitert mit dieser Meldung.
         std::optional<std::string> script_text;
         std::string script_error;
         std::string debug_dir;  // leer: kein Live-Kanal
@@ -134,6 +135,11 @@ public:
     // Kommt needle seit dem Start in einer Logzeile vor (ohne die eigenen Zeilen "dbg| ")? Threadsicher. Je needle wird
     // jede Zeile nur einmal durchsucht (waitfor log fragt im Speed-Modus nach jedem Tick).
     bool log_contains(std::string_view needle) const;
+    // The same, but only lines written since the last mark_log_section (waitfor log: in a route an "expect log" must
+    // not be met by a line of an earlier mission; without a mark it is the whole run).
+    bool section_log_contains(std::string_view needle) const;
+    // A route section begins (command route_section of a translated route).
+    void mark_log_section();
     // Logzeilen der Stufe Error seit open() (ohne die eigenen Zeilen "dbg| "); seit Welle 7 für --sweep, weil der Log
     // nur eine Senke hat und sie hier liegt. Threadsicher.
     uint64_t log_errors() const { return log_errors_.load(std::memory_order_relaxed); }
@@ -236,14 +242,18 @@ private:
 
     // Log (Senke läuft in jedem Thread)
     static void log_sink(log::Level level, const char* text, void* user);
+    bool search_log(std::string_view needle, uint64_t from) const;  // caller holds log_lock_
+    void add_route_commands();
     // Sperre ohne Betriebssystem: std::mutex der MSVC-Laufzeit braucht vermutlich Vista-Funktionen (nicht geprüft,
     // darum gemieden wie std::filesystem); die Senke hält sie nur für ein push_back.
     mutable std::atomic_flag log_lock_;
     std::vector<std::string> log_lines_;
-    uint64_t log_first_ = 0;  // laufende Nummer von log_lines_[0]
-    // Stand der Suche je gesuchtem Text: bis next gesehen.
+    uint64_t log_first_ = 0;    // laufende Nummer von log_lines_[0]
+    uint64_t log_section_ = 0;  // running number of the first line of the current route section
+    // Stand der Suche je gesuchtem Text und Anfang: bis next gesehen.
     struct LogSearch {
         std::string needle;
+        uint64_t from = 0;
         uint64_t next = 0;
         bool found = false;
     };
