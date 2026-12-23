@@ -108,6 +108,11 @@ void EngineFrontEndHost::set_tooltip(std::string_view text) {
     if (links_.set_tooltip) links_.set_tooltip(text);
 }
 
+ui::TextureId EngineFrontEndHost::image(std::string_view game_path) {
+    if (!links_.image || !files_.exists(game_path)) return ui::kNoTexture;
+    return links_.image(game_path);
+}
+
 void EngineFrontEndHost::mission_selected(std::string_view level_name, bool training) {
     selection_ = Selection{std::string(level_name), training};
     log::info("Front End: Einsatz gewählt: %.*s%s", static_cast<int>(level_name.size()), level_name.data(),

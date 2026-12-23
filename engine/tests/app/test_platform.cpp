@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
 #include <vector>
@@ -47,29 +48,36 @@ void check_no_dock_icon(const std::string& pid_file, const std::string& shot) {
 }
 #endif
 
+constexpr const char* kSettings = "[Display]\nWidth=640\nHeight=480\nMaxFps=60\n";  // waitfor counts frames
+
+std::string built_restta() {
+#ifdef _WIN32
+    return restta::platform::exe_dir() + "restta.exe";
+#else
+    return restta::platform::exe_dir() + "restta";
+#endif
+}
+
+void put(const std::string& path, const char* text) {
+    std::ofstream f(path, std::ios::binary);
+    f << text;
+    REQUIRE(f.good());
+}
+
 void reach_mission() {
     const std::string data = test::data_dir();
     if (data.empty()) SKIP("RESTTA_DATA fehlt");
 #if !defined(_WIN32) && !defined(__APPLE__)
     if (!std::getenv("DISPLAY") && !std::getenv("WAYLAND_DISPLAY")) SKIP("no display (run under xvfb-run)");
 #endif
-#ifdef _WIN32
-    const std::string exe = restta::platform::exe_dir() + "restta.exe";
-#else
-    const std::string exe = restta::platform::exe_dir() + "restta";
-#endif
+    const std::string exe = built_restta();
     if (!restta::platform::file_exists(exe)) SKIP("restta is not built");
     const std::string dir = restta::platform::exe_dir() + "platform-run/";
     REQUIRE(restta::platform::make_dir(dir));
     const std::string shot = dir + "mission.png";
     restta::platform::remove_file(shot);
-    const auto put = [&dir](const char* name, const char* text) {
-        std::ofstream f(dir + name, std::ios::binary);
-        f << text;
-        REQUIRE(f.good());
-    };
-    put("restta.ini", "[Display]\nWidth=640\nHeight=480\nMaxFps=60\n");  // waitfor counts frames
-    put("run.txt",
+    put(dir + "restta.ini", kSettings);
+    put(dir + "run.txt",
         "waitfor state \"ladebildschirm: aus\" 1800\n"
         "waitfor state \"wurzelblende: aus\" 600\n"
         "waitfor log \"C1M1A: Dropship landed\" 300\n"
@@ -94,7 +102,51 @@ void reach_mission() {
     CHECK(restta::platform::file_exists(shot));
 }
 
+// RST-5804: the front end of the built restta has its portraits. Only the real program shows whether app::Engine links
+// the texture cache to its front end host.
+void show_portraits() {
+    const std::string data = test::data_dir();
+    if (data.empty()) SKIP("RESTTA_DATA fehlt");
+#if !defined(_WIN32) && !defined(__APPLE__)
+    if (!std::getenv("DISPLAY") && !std::getenv("WAYLAND_DISPLAY")) SKIP("no display (run under xvfb-run)");
+#endif
+    const std::string exe = built_restta();
+    if (!restta::platform::file_exists(exe)) SKIP("restta is not built");
+    const std::string dir = restta::platform::exe_dir() + "portrait-run/";
+    REQUIRE(restta::platform::make_dir(dir));
+    put(dir + "restta.ini", kSettings);
+    put(dir + "run.txt",
+        "waitfor ui NewGame 900\n"
+        "wait 30\n"
+        "click NewGame\n"
+        "waitfor ui NP_Cancel 300\n"
+        "wait 30\n"
+        "frontend\n"
+        "click NP_NameRight\n"
+        "wait 5\n"
+        "frontend\n"
+        "click NP_NameLeft\n"
+        "wait 5\n"
+        "click NP_NameLeft\n"
+        "wait 5\n"
+        "frontend\n"
+        "quit 0\n");
+    restta::platform::ChildPipe child;
+    REQUIRE(child.start({exe, "--background", "-skipintro", "--data", data, "--settings", dir + "restta.ini", "--seed",
+                         "1", "--script", dir + "run.txt"},
+                        dir + "out.txt"));
+    CHECK_EQ(child.finish(), 0);
+    std::ifstream file(restta::platform::exe_dir() + "restta.log", std::ios::binary);
+    const std::string log((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    for (const char* face : {"Male/PIML_0.ppm (Textur)", "Male/PIML_1.ppm (Textur)", "Female/PIFL_4.ppm (Textur)"})
+        CHECK(log.find(face) != std::string::npos);
+}
+
 }  // namespace
+
+TEST("platform: the built restta draws the portraits of the platoon setup") {
+    show_portraits();
+}
 
 #if defined(_WIN32)
 TEST("platform: Windows window reaches mission C1M1A") {

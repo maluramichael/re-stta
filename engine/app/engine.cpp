@@ -393,6 +393,7 @@ void Engine::link_services() {
     fe.last_mission_result = [this] { return mission_host_.last_result(); };
     // Integration Welle 9: --seed gilt auch für neue Züge (Abnahmeläufe über eine neue Kampagne wiederholbar).
     fe.random_seed = [this] { return command_line_.seed; };
+    fe.image = [this](std::string_view path) { return textures_.get_id(path); };
     connect_training_flag(front_end_, flow_host_);
 
     // ---------------------------------------------------------------- MissionHost (Klasse 4)

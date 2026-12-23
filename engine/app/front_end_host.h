@@ -22,6 +22,7 @@
 
 #include "core/files.h"
 #include "ui/frontend/front_end.h"
+#include "ui/frontend/image_source.h"
 
 #include <cstdint>
 #include <functional>
@@ -55,7 +56,7 @@ int take_virtual_store_saves(const std::string& game_dir, const std::string& loc
 // Dateiname für write_platoon: ein Name ohne Ordner ("training.plt", "sg3.plt"), keine Trenner, kein "..", nicht leer.
 bool valid_platoon_file_name(std::string_view name);
 
-class EngineFrontEndHost final : public ui::frontend::FrontEndHost {
+class EngineFrontEndHost final : public ui::frontend::FrontEndHost, public ui::frontend::ImageSource {
 public:
     // Einhänger der Integration.
     struct Links {
@@ -86,6 +87,8 @@ public:
         std::function<void(bool training)> set_training;
         // Seit der Integration von Welle 9: Saat neuer Züge (Engine: --seed). Leer: Uhrzeit.
         std::function<std::optional<uint32_t>()> random_seed;
+        // Single images as textures, the soldier portraits (engine: gfx::TextureRegistry::get_id). Empty: no portraits.
+        std::function<ui::TextureId(std::string_view)> image;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -134,6 +137,10 @@ public:
     // platoons/<file_name> in die Wurzel der eigenen Stände (13.14). false ohne Wurzel, bei ungültigem Namen
     // (valid_platoon_file_name), leeren Bytes oder Schreibfehler; Logzeile in jedem Fall.
     bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) override;
+
+    // ImageSource: kNoTexture without links().image or when the file is missing (the registry hands out an id even
+    // then).
+    ui::TextureId image(std::string_view game_path) override;
 
     // ---------------------------------------------------------------- Spielstände (13.14)
     void set_save_root(const SaveRoot& root);

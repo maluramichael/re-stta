@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "ui/canvas.h"
 #include "ui/frontend/front_end.h"
+#include "ui/frontend/image_source.h"
 #include "ui/screen_manager.h"
 #include "ui/text.h"
 
@@ -226,4 +227,31 @@ TEST("app: FrontEndHost der Engine: Tooltip und Ladegruppen an die Einhänger (W
     CHECK_EQ(loaded[0], uint32_t{0x8});
     REQUIRE(freed.size() == 1);
     CHECK_EQ(freed[0], uint32_t{0x8});
+}
+
+TEST("app: the front end host of the engine loads the soldier portraits (RST-5804)") {
+    // The front end looks for ImageSource with dynamic_cast and draws empty frames without it, so the real host has to
+    // be checked: the flow tests bring a host of their own.
+    const std::string dir = test::temp_dir("app_front_end_portraits");
+    files::FileSystem fs(dir);
+    const std::string face = "Common/ProfileIcons/Male/PIML_0.ppm";
+    const std::vector<uint8_t> bytes = {'P', '6'};
+    REQUIRE(fs.write_all(face, bytes));
+    fs.clear_cache();
+    const game_data::LocaleTable locale;
+    app::EngineFrontEndHost host(fs, locale);
+    ui::frontend::FrontEndHost& base = host;
+    auto* images = dynamic_cast<ui::frontend::ImageSource*>(&base);
+    REQUIRE(images != nullptr);
+    CHECK_EQ(images->image(face), ui::kNoTexture);  // not linked
+
+    std::vector<std::string> asked;
+    host.links().image = [&](std::string_view path) {
+        asked.emplace_back(path);
+        return ui::TextureId{7};
+    };
+    CHECK_EQ(images->image(face), ui::TextureId{7});
+    CHECK_EQ(images->image("Common/ProfileIcons/Male/missing.ppm"), ui::kNoTexture);
+    REQUIRE(asked.size() == 1);
+    CHECK_EQ(asked[0], face);
 }
