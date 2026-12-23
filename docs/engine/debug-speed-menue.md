@@ -44,7 +44,7 @@ Wartezeiten zählen gezeichnete Bilder, Eingaben zählen Logikticks: Drücken so
 | `wait N` | N Bilder warten |
 | `waitfor text "X" [T]` | bis ein Text des letzten Bildes X enthält (ohne Groß-/Kleinschreibung bei A bis Z) |
 | `waitfor ui NAME [T]` | bis `click NAME` gelingen würde (dieselben Bedingungen) |
-| `waitfor log "X" [T]` | bis eine Logzeile seit dem Start X enthält (ohne die eigenen Zeilen `dbg\|`) |
+| `waitfor log "X" [T]` | bis eine Logzeile seit dem Start X enthält (ohne die eigenen Zeilen `dbg\|`); in einer Route seit dem Beginn des Abschnitts (`route_section`) |
 | `waitfor state "X" [T]` | bis die Ausgabe von `state` X enthält, z.B. `"bildschirmblende: aus"`, `"einsatz: C1M1A läuft"` |
 | `echo TEXT`, `quit [CODE]` | Text ausgeben; Engine beenden mit Exit-Code (Vorgabe 0) |
 
@@ -106,7 +106,7 @@ Ergänzungen an Headern (additiv): `ui/text.h` (eingefroren) `DrawnText`, `TextO
 - Klassennamen in `state` und `ui` aus `typeid` (MSVC und Itanium-Namen werden gekürzt); auf anderen Compilern ungeprüft.
 - Skript und Live-Kanal laufen nebeneinander; wer beide nutzt, sorgt selbst dafür, dass Eingaben sich nicht überschneiden.
 - Beim Laden eines Einsatzes zeichnet `MainLoop::loading_frame` aus dem Ladeschritt heraus; Befehle laufen dann mitten im ladenden Tick (Zustand halb aufgebaut), Ticks stehen still, `click`, `drag` und `key` warten bis danach.
-- `waitfor log` sucht in allen Logzeilen seit dem Start. In einem Skript über mehrere Einsätze ist ein zweites `waitfor log "Ladebildschirm aus"` darum sofort erfüllt; dort besser `waitfor state`.
+- `waitfor log` sucht in allen Logzeilen seit dem Start (in einer Route seit dem Beginn des Abschnitts). In einem Debug-Skript über mehrere Einsätze ist ein zweites `waitfor log "Ladebildschirm aus"` darum sofort erfüllt; dort besser `waitfor state`.
 
 ## Speed-Modus (Vorbereitung Welle 9, Entscheidungen 13.41 bis 13.43 und 13.46)
 

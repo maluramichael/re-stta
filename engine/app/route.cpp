@@ -228,6 +228,7 @@ private:
     // false: der Lauf endet in diesem Abschnitt (Lücke).
     bool play(const Section& s, bool more_follow) {
         echo("route: abschnitt " + s.name);
+        line("route_section");
         line("step " + s.name);
         if (!s.has_gap()) {
             play_items(s, 0, s.items.size());

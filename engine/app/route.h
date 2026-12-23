@@ -29,11 +29,14 @@
 //                                                weitere Spielereingaben (app/route_special.h, docs/autopilot.md 14)
 //   wait N                                       N Bilder bzw. im Zeitraffer Ticks warten
 //   waitfor text "X" [T] | waitfor ui NAME [T]   auf einen sichtbaren Text bzw. ein klickbares Widget warten
-//   expect log "X" [T]                           Prüfung am Ende eines Abschnitts (Logzeile), zählt nicht als Hilfe
+//   expect log "X" [T]                           Prüfung am Ende eines Abschnitts (Logzeile), zählt nicht als Hilfe;
+//                                                like waitfor log it only sees lines of the current section (file)
 //   step TEXT, shot PFAD, echo TEXT              Beschriftung (Schaufenster), Bild, Ausgabe
 //   save off                                     keinen Spielstand nach diesem Abschnitt ablegen
 //   gap MELDUNG                                  bekannte Lücke: der Abschnitt endet hier; Zeilen dahinter sind die
 //                                                Probe (nur mit RESTTA_PLAY_PROBE_GAPS), sie enden mit einer Prüfung
+//
+// select and order verbs with no mission running (it has ended) are ignored, like input on the debrief screen.
 //
 // Als Hilfe gezählt (HelpKind::Insight, je Zeile eine): waitfor state und waitfor log (Zustand bzw. Log statt Bild),
 // click mit Kennung statt Namen (Eingabefelder sind field:N), attack nearest:bug|bughole|structure (Zielsuche im

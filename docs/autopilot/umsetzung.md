@@ -25,7 +25,7 @@ RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken probe
 | `select team\|leader\|special\|rifles\|squad:N` | `select ...` | Auswahl wie im HUD |
 | `move X,Y [F]`, `attack X,Y`, `formation N`, `behaviour W`, `weapon 1\|2`, `hold`, `stop` | `order ...` | Befehle des Spielers an die Auswahl, Weltpunkt in m |
 | `wait N`, `waitfor text "X" [T]`, `waitfor ui NAME [T]` | wie gleichnamig | Warten auf Sichtbares |
-| `expect log "X" [T]` | `waitfor log ...` | Prüfung am Ende eines Abschnitts, keine Hilfe |
+| `expect log "X" [T]` | `waitfor log ...` | Prüfung am Ende eines Abschnitts (nur Zeilen dieses Abschnitts), keine Hilfe |
 | `step TEXT`, `shot PFAD`, `echo TEXT` | wie gleichnamig | Beschriftung des Schaufensters, Bild, Ausgabe |
 | `save off`, `gap MELDUNG` | (Leser) | siehe unten |
 

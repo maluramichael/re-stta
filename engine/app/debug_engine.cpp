@@ -709,7 +709,7 @@ void Engine::register_debug_commands() {
                       return ui::resolve_click(con.layers(), what).ok;
                   };
               } else if (files::iequals(kind, "log")) {
-                  cond = [&con, what] { return con.log_contains(what); };
+                  cond = [&con, what] { return con.section_log_contains(what); };
               } else if (files::iequals(kind, "state")) {
                   cond = [this, what] { return debug::contains_nocase(debug_state_text(), what); };
               } else {
