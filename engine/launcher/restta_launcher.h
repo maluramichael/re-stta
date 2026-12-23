@@ -12,7 +12,7 @@
 namespace restta::launcher {
 
 re::launcher::Info info();
-// Colours, icon and our own picture; with a game folder the box shows the game's title screen instead.
+// Colours, icon and a screenshot of the engine; with a game folder the box shows the game's title screen instead.
 re::launcher::ui::Theme theme();
 
 class Launcher : public re::launcher::Launcher {

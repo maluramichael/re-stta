@@ -6,7 +6,7 @@
 # Compiler-Einstellungen, damit anvil dieselbe Laufzeit bekommt.
 if(NOT TARGET anvil::core)
   include(FetchContent)
-  FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.7)
+  FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.9)
   set(ANVIL_BUILD_TESTS OFF)
   if(NOT WIN32)
     set(ANVIL_SDL ON)  # Tonausgabe der SDL-Plattform (engine/platform/sdl2.cpp)

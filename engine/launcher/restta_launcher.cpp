@@ -248,7 +248,7 @@ ui::Theme theme() {
     t.on_play = ui::rgb(0xFFFFFF);
     ui::decode_png(restta_title, restta_title_size, &t.title);
     ui::decode_png(restta_icon, restta_icon_size, &t.icon);
-    t.title_focus_x = 0.2f;  // the logo of the game, the trooper of our picture
+    t.title_focus_x = 0.2f;  // the logo of the game in its title screen
     t.name = "Starship Troopers";
     t.folder_hint = "Choose the folder of the installed game (with Locale, units and missions).";
     return t;
