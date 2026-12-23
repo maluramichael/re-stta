@@ -138,7 +138,7 @@ public:
     // nur eine Senke hat und sie hier liegt. Threadsicher.
     uint64_t log_errors() const { return log_errors_.load(std::memory_order_relaxed); }
 
-    // ---------------------------------------------------------------- Eingaben
+    // Eingaben
     void inject(const platform::Event& e) const;
     // e einspeisen, sobald ticks() >= after_tick (geprüft je Bild in after_frame, Reihenfolge des Anmeldens).
     void schedule(const platform::Event& e, uint64_t after_tick);
