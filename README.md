@@ -104,7 +104,7 @@ Building and testing the rebuild: `CLAUDE.md` (German).
 
 ## Mods for the released rebuild
 
-[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots, built on the 0.3.1 runtime. Thanks to Dottorpelli for building on this project. What mods can rely on is listed in [`docs/modding.md`](docs/modding.md). The engine has its own mod system and does not load mods made for the rebuild.
+[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots, built for re-stta 0.3.2. Thanks to Dottorpelli for building on this project. What mods can rely on is listed in [`docs/modding.md`](docs/modding.md). The engine has its own mod system and does not load mods made for the rebuild.
 
 ## Related
 
