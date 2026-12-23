@@ -347,8 +347,10 @@ void EngineMissionScene::draw(const DrawTime& t) {
     // Ansichtsknoten view_draw 0x5363c0 mit den Zeichenrückrufen aus fn_4edb00 (render/scene_sink.h).
     sink.set_view(cv.view);
     world::visible_tiles(batch_, cv.frustum, tiles_);
+    const std::span<const render::Lamp> lamps = lamp_source_ ? lamp_source_(t) : std::span<const render::Lamp>{};
+    if (services_.terrain) services_.terrain->set_lamps(lamps, torch_);
     sink.draw_terrain(tiles_);
-    world_.draw(sink, cv, &stats_.world);
+    world_.draw(sink, cv, &stats_.world, lamps);
     // Einheiten und Geschosse der Integration (game/units/unit_draw, game/projectiles) in dieselbe Ansicht.
     for (const DrawHook& h : draw_hooks_)
         if (h) h(sink, cv, t);

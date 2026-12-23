@@ -322,6 +322,12 @@ public:
     void add_load_hook(MissionLoadStep step, LoadHook hook);
     void add_draw_hook(DrawHook hook) { draw_hooks_.push_back(std::move(hook)); }
     void add_input_hook(InputHook hook) { input_hooks_.push_back(std::move(hook)); }
+    // Search lights of the frame (render/lighting.h), asked before the terrain is drawn; torch is their ground texture.
+    using LampSource = std::function<std::span<const render::Lamp>(const DrawTime& t)>;
+    void set_lamp_source(LampSource source, render::TextureId torch) {
+        lamp_source_ = std::move(source);
+        torch_ = torch;
+    }
     // Aktionen der Belegung ohne Kamera (Befehle, Modi, Trupps) aus input::MissionInput; leer: nur Debug-Log.
     void set_action_sink(input::ActionSink sink) { action_sink_ = std::move(sink); }
     // A view that takes the place of the mission camera (sniper scope): asked once per tick after the input hooks.
@@ -396,6 +402,8 @@ private:
     std::optional<MissionPlatoon> platoon_;
     std::array<std::vector<LoadHook>, kMissionLoadSteps> load_hooks_;
     std::vector<DrawHook> draw_hooks_;
+    LampSource lamp_source_;
+    render::TextureId torch_ = render::kNoTexture;
     world::CameraView last_view_;
     bool has_view_ = false;
     bool started_ = false;

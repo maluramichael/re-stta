@@ -317,6 +317,8 @@ public:
     // special_bit); leer: keine. Debug "hud" zeigt die freien Sonderbefehle der aktuellen Einheit, Klickziel über den
     // Steuernamen des Knopfs (Befehl ui).
     void set_special_commands(SpecialCommandSource source) { special_source_ = std::move(source); }
+    // Dark level: the soldiers have search lights and command_6 is offered (game/lamps.h).
+    void set_lamps(bool on) { lamps_ = on; }
     // Sonderbefehle, deren Bild ohne Freigabe dasteht (Luftschlag ohne Vorrat, L_4abbdd in 0x4ab6f0).
     void set_locked_special_commands(SpecialCommandSource source) { special_locked_source_ = std::move(source); }
     // Commands whose supply is used up: the button stays, but a press sends the event at once and without a target, so
@@ -496,6 +498,7 @@ private:
     game::units::UnitId current_ = game::units::kNoUnit;
     uint32_t enabled_ = 0xffffffffu;
     uint32_t current_mask_ = 0;
+    bool lamps_ = false;
     int current_level_ = 1;  // Verhaltensstufe der aktuellen Einheit (0x255), Grundzustand 1
     bool shown_ = true;
     bool formation_panel_ = false;

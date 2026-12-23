@@ -14,6 +14,34 @@ float dot_zyx(vec3 c, vec3 n) {
 
 }  // namespace
 
+std::optional<float> lamp_intensity(const Lamp& lamp, vec3 centre, float radius) {
+    const vec3 to = centre - lamp.position;
+    const float d = length(to);
+    if (!(d > 0.0f) || radius >= kLampRange) return std::nullopt;
+    const float fade = d <= radius ? 1.0f : 1.0f - (d - radius) / (kLampRange - radius);
+    const float cone = (to.x * lamp.direction.x + to.y * lamp.direction.y) / d;
+    if (!(fade > 0.0f && cone > kLampConeCos)) return std::nullopt;
+    return (cone - kLampConeCos) / (1.0f - kLampConeCos) * fade;
+}
+
+Argb lamp_vertex_colour(Argb colour, std::span<const Lamp> lamps, vec3 p) {
+    constexpr float kCos2 = kLampConeCos * kLampConeCos;
+    float add = 0.0f;
+    for (const Lamp& lamp : lamps) {
+        const vec3 to = p - lamp.position;
+        const float d2 = dot(to, to);
+        const float along = to.x * lamp.direction.x + to.y * lamp.direction.y;
+        if (d2 < kLampRange * kLampRange && along > 0.0f && along * along > d2 * kCos2)
+            add += (along * along / d2 - kCos2) / (1.0f - kCos2) * (1.0f - d2 / (kLampRange * kLampRange));
+    }
+    if (add <= 0.0f) return colour;
+    const auto channel = [&](int shift, float lamp) {
+        const float v = static_cast<float>((colour >> shift) & 0xffu) + add * lamp;
+        return static_cast<Argb>(v < 255.0f ? v : 255.0f) << shift;
+    };
+    return (colour & 0xff000000u) | channel(16, kLampColour.x) | channel(8, kLampColour.y) | channel(0, kLampColour.z);
+}
+
 vec3 view_to_model_negated(const mat4& mv, vec3 v) {
     const float* m = mv.m;
     vec3 r;

@@ -17,6 +17,7 @@
 #include "core/math.h"
 #include "render/types.h"
 
+#include <optional>
 #include <span>
 
 namespace restta::render {
@@ -36,6 +37,26 @@ struct ModelLight {
     float intensity = 1.0f;
     vec3 colour;
 };
+
+// Search light of a soldier (game/lamps.h, docs/engine/lampen.md). World coordinates.
+struct Lamp {
+    vec3 position;   // unit position plus 2 m (lights_place_409500, 0x55c358)
+    vec2 direction;  // facing, length 1
+};
+
+inline constexpr int kMaxLamps = 16;          // 3 squad leaders and up to 12 scout suits are drawn on the ground
+inline constexpr float kLampRange = 25.0f;    // length of the patch and radius of the light (sprite_effects_init)
+inline constexpr float kLampHalfWidth = 5.0f;
+inline constexpr float kLampConeCos = 0.81915204f;    // cos 35° (lights_setup_408ea0, 0x3f1c61aa)
+inline constexpr vec3 kLampColour{255.0f, 240.0f, 217.0f};  // 0xfffff0d9
+
+// Strength of the cone light on a model with this bounding sphere (object_draw_prepare_540eb0): falls with the
+// distance beyond the radius and with the angle to the axis. Empty outside.
+std::optional<float> lamp_intensity(const Lamp& lamp, vec3 centre, float radius);
+
+// Colour of a map object vertex at world point p plus the lamps that reach it, clamped to 255, alpha kept
+// (vertex_light_color_54ba30, cone lights).
+Argb lamp_vertex_colour(Argb colour, std::span<const Lamp> lamps, vec3 p);
 
 // -(R^T · v) mit R = oberer 3x3-Teil von model_view (vec3_transform_transposed_scaled_10015db0, Faktor -1.0).
 // Komponente i = -((v.x · m[4i] + v.y · m[4i+1]) + v.z · m[4i+2]).

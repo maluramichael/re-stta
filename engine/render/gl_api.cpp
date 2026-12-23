@@ -124,6 +124,8 @@ Status load_gl_api(GlApi& gl) {
     load(gl.Uniform1i, "glUniform1i", missing);
     load(gl.Uniform2f, "glUniform2f", missing);
     load(gl.Uniform3f, "glUniform3f", missing);
+    load(gl.Uniform4f, "glUniform4f", missing);
+    load(gl.ActiveTexture, "glActiveTexture", missing);
     load(gl.EnableVertexAttribArray, "glEnableVertexAttribArray", missing);
     load(gl.DisableVertexAttribArray, "glDisableVertexAttribArray", missing);
     load(gl.VertexAttribPointer, "glVertexAttribPointer", missing);

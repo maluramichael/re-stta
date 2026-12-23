@@ -60,6 +60,7 @@ Status TerrainRenderer::upload(const TerrainBatch&) {
 
 void TerrainRenderer::release() {}
 void TerrainRenderer::draw(std::span<const uint32_t>) {}
+void TerrainRenderer::set_lamps(std::span<const Lamp>, TextureId) {}
 
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::TerrainRenderer
 const TerrainDrawStats& TerrainRenderer::stats() const {

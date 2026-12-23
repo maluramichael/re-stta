@@ -602,6 +602,9 @@ void Hud::press_command(int bit, HudContext& ctx) {
             cmd.kind = mission::CommandKind::Hold;
             issue(cmd, ctx, "hold (Knopf)");
             return;
+        case StdCommand::Light:  // the HudCommand event above is all (game/lamps.h)
+            clear_pending();
+            return;
         default:
             clear_pending();
             last_command_ = std::string(command_name(bit)) + " nicht umgesetzt";
@@ -1058,6 +1061,8 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
         cur = list.find(current_);
     }
     current_mask_ = cur ? unit_command_mask(*cur) : 0;
+    if (lamps_ && cur && cur->side == units::Side::Human && cur->kind == units::UnitKind::Soldier)
+        current_mask_ |= command_bit(static_cast<int>(StdCommand::Light));
     update_specials(list, cur);  // ergänzt current_mask_ um die Knöpfe der Sonderbefehle
     update_ammo(cur);
     current_level_ = cur ? level_from_behaviour(cur->behaviour) : 1;

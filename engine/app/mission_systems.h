@@ -38,6 +38,7 @@
 #include "game/airstrike.h"
 #include "game/airstrike_draw.h"
 #include "game/cloak.h"
+#include "game/lamps.h"
 #include "game/medevac.h"
 #include "game/mines.h"
 #include "game/mines_draw.h"
@@ -200,6 +201,8 @@ private:
     std::unique_ptr<game::MineSystem> mines_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<game::CloakSystem> cloaks_;
+    game::LampSystem lamps_;
+    std::vector<render::Lamp> lamp_list_;  // of the frame, filled before the terrain is drawn
     std::unique_ptr<game::MedevacSystem> medevac_;
     ui::ingame::FallenIcons fallen_icons_;
     std::unique_ptr<game::SniperSystem> sniper_;

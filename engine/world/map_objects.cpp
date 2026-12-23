@@ -126,7 +126,8 @@ render::TextureId face_texture(const ModelFace& face, std::span<const render::Te
 
 InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
                            uint32_t class_flags, uint32_t plane_mask,
-                           std::span<const render::TextureId> material_textures) {
+                           std::span<const render::TextureId> material_textures,
+                           std::span<const render::Lamp> lamps) {
     InstanceDraw out;
     if (model.parts.empty()) return out;
     const mat4 model_view = view.world_to_view * inst.to_world;
@@ -157,6 +158,8 @@ InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, cons
             const ModelVertex& mv = v[face.index[i]];
             pv[i].pos = affine_point(model_view, mv.pos);
             pv[i].colour = vertex_colour(colours, face.index[i]);
+            if (!lamps.empty())
+                pv[i].colour = render::lamp_vertex_colour(pv[i].colour, lamps, transform_point(inst.to_world, mv.pos));
             pv[i].u = mv.uv.x;
             pv[i].v = mv.uv.y;
             if (max_z < pv[i].pos.z) max_z = pv[i].pos.z;

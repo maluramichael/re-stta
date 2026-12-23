@@ -268,7 +268,8 @@ std::optional<vec3> World::nearest_object(vec2 xy, float max_radius) const {
     return best;
 }
 
-void World::draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats* stats) const {
+void World::draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats* stats,
+                 std::span<const render::Lamp> lamps) const {
     const Impl& m = *impl_;
     WorldDrawStats s;
     if (m.loaded) {
@@ -281,7 +282,7 @@ void World::draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats
             if (m.flags[i] & (kInstanceNotDrawn | kInstanceHidden)) return;
             const Instance& inst = m.map.instances[i];
             const InstanceDraw d = draw_instance(sink, view, m.map.models[inst.model], inst, m.class_flags[inst.model],
-                                                 plane_mask, m.textures);
+                                                 plane_mask, m.textures, lamps);
             s.polygons += d.polygons;
             if (d.polygons > 0) ++s.instances_drawn;
         });

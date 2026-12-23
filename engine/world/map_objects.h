@@ -46,6 +46,7 @@
 #pragma once
 
 #include "core/math.h"
+#include "render/lighting.h"
 #include "render/scene_sink.h"
 #include "render/types.h"
 #include "world/camera.h"
@@ -115,7 +116,7 @@ struct InstanceDraw {
 // Textur der Fläche, Clip-Maske = noch offene Ebenen. class_flags: Klassenwert des Modells.
 InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
                            uint32_t class_flags, uint32_t plane_mask,
-                           std::span<const render::TextureId> material_textures);
+                           std::span<const render::TextureId> material_textures, std::span<const render::Lamp> lamps = {});
 
 // Himmel wie object_draw_batches_54b020 (Teil 0, schon eingepasst). Rückgabe: Zahl der Polygone.
 uint32_t draw_sky(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,

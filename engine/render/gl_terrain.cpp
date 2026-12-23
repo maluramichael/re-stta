@@ -63,6 +63,7 @@
 #include "render/projection.h"
 #include "render/scene_state.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -108,6 +109,7 @@ uniform vec2 u_fog;        // Schwelle 0.997, Faktor 84999.4
 varying vec2 v_uv;
 varying float v_fog;
 varying float v_dist;
+varying vec2 v_world;
 invariant gl_Position;
 void main() {
     vec3 p = u_view0 * a_pos.x + u_view1 * a_pos.y + u_view2 * a_pos.z + u_view3;
@@ -124,11 +126,19 @@ void main() {
     v_fog = min(f, 255.0 - a_edge) / 255.0;
     v_uv = a_uv;
     v_dist = d;
+    v_world = a_pos.xy;
 }
 )";
 
 // Textur mal Stapelfarbe (Stufe 0 MODULATE), Nebel nur auf RGB wie im Shader des GlBackend.
+// Lamps: the original projects a torchlight quad of 10 m x 25 m ahead of each unit (light_cone_quad_create_409140,
+// black at the unit, 0xfffff0d9 at the far end) and adds it in layer 1 (ONE/ONE) between the two terrain stacks, so
+// the surface texture multiplies ground colour plus lamp. Here the fragment shader of stack 1 adds it per pixel.
+// The 16 is render::kMaxLamps.
 const char* const kFragmentShader = R"(#version 120
+uniform sampler2D u_torch;
+uniform int u_lamps;
+uniform vec4 u_lamp[16];   // xy position, zw direction
 uniform sampler2D u_tex;
 uniform vec3 u_colour;     // Stapelfarbe RGB
 uniform vec2 u_alpha;      // x: Alpha der Stapelfarbe
@@ -137,9 +147,19 @@ uniform vec2 u_range;      // nahe und ferne Ebene (Entfernung -z)
 varying vec2 v_uv;
 varying float v_fog;
 varying float v_dist;
+varying vec2 v_world;
 void main() {
     if (v_dist < u_range.x || v_dist > u_range.y) discard;
     vec4 c = texture2D(u_tex, v_uv) * vec4(u_colour, u_alpha.x);
+    for (int i = 0; i < 16; ++i) {
+        if (i >= u_lamps) break;
+        vec2 rel = v_world - u_lamp[i].xy;
+        float along = dot(rel, u_lamp[i].zw) / 25.0;
+        float side = dot(rel, vec2(-u_lamp[i].w, u_lamp[i].z)) / 10.0;
+        if (along < 0.0 || along > 1.0 || abs(side) > 0.5) continue;
+        c.rgb += texture2D(u_torch, vec2(0.5 + side, 1.0 - along)).rgb * vec3(1.0, 0.9412, 0.851) * along;
+    }
+    c.rgb = min(c.rgb, vec3(1.0));
     gl_FragColor = vec4(mix(u_fog_colour, c.rgb, v_fog), c.a);
 }
 )";
@@ -225,6 +245,11 @@ struct TerrainRenderer::Impl {
     GLint u_view[4] = {-1, -1, -1, -1};
     GLint u_clip_x = -1, u_clip_y = -1, u_clip_z = -1, u_depth = -1, u_fog = -1;
     GLint u_tex = -1, u_colour = -1, u_alpha = -1, u_fog_colour = -1, u_range = -1;
+    GLint u_torch = -1, u_lamps = -1;
+    GLint u_lamp[kMaxLamps] = {};
+
+    std::vector<Lamp> lamps;
+    TextureId torch = kNoTexture;
 
     std::vector<Tile> tiles;
     bool warned_outside = false;
@@ -265,6 +290,10 @@ struct TerrainRenderer::Impl {
         u_alpha = g.GetUniformLocation(program, "u_alpha");
         u_fog_colour = g.GetUniformLocation(program, "u_fog_colour");
         u_range = g.GetUniformLocation(program, "u_range");
+        u_torch = g.GetUniformLocation(program, "u_torch");
+        u_lamps = g.GetUniformLocation(program, "u_lamps");
+        for (int i = 0; i < kMaxLamps; ++i)
+            u_lamp[i] = g.GetUniformLocation(program, ("u_lamp[" + std::to_string(i) + "]").c_str());
 
         // Eigene 1x1-Weißtextur für Kennung 0 und Zeichnen ohne Rückruf (die des GlBackend ist privat).
         GLint previous = 0;
@@ -438,6 +467,11 @@ uint32_t TerrainRenderer::tile_count() const {
     return static_cast<uint32_t>(impl_->tiles.size());
 }
 
+void TerrainRenderer::set_lamps(std::span<const Lamp> lamps, TextureId torch) {
+    impl_->lamps.assign(lamps.begin(), lamps.end());
+    impl_->torch = torch;
+}
+
 Argb TerrainRenderer::set_ambient(Argb colour) {
     const Argb old = impl_->ambient;
     impl_->ambient = colour;
@@ -486,6 +520,23 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
     g.Uniform2f(m.u_range, v.near_z, v.far_z);
     g.Uniform1i(m.u_tex, 0);
 
+    // The torch texture sits on unit 1; without it no lamp is drawn.
+    int lamps = 0;
+    if (m.torch != kNoTexture && m.resolver) {
+        lamps = std::min<int>(static_cast<int>(m.lamps.size()), kMaxLamps);
+        for (int i = 0; i < lamps; ++i) {
+            const Lamp& l = m.lamps[static_cast<size_t>(i)];
+            g.Uniform4f(m.u_lamp[i], l.position.x, l.position.y, l.direction.x, l.direction.y);
+        }
+    }
+    if (lamps > 0) {
+        g.ActiveTexture(GL_TEXTURE1);
+        GLuint unit1 = 0;
+        m.bind_texture(m.torch, blend_state(pass_desc(Pass::Layer1).blend, false), false, unit1);
+        g.ActiveTexture(GL_TEXTURE0);
+    }
+    g.Uniform1i(m.u_torch, 1);
+
     // Grundzustand wie set_default_render_states_100058d0 (GlBackend hält ihn auch, wird hier aber nicht
     // vorausgesetzt): Mischen an, Tiefentest LEQUAL, keine Vorspannung, Rückseiten wie Direct3D CULL_CW.
     glEnable(GL_BLEND);
@@ -529,6 +580,7 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
         const Argb colour = stack == 0 ? m.ambient : 0xffffffffu;
         g.Uniform3f(m.u_colour, channel(argb_r(colour)), channel(argb_g(colour)), channel(argb_b(colour)));
         g.Uniform2f(m.u_alpha, channel(argb_a(colour)), 0.0f);
+        g.Uniform1i(m.u_lamps, stack == 0 ? lamps : 0);
         bound = 0;  // Parameter je Mischart neu setzen
 
         for (const uint32_t index : tiles) {

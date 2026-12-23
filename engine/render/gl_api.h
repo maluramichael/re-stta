@@ -19,6 +19,12 @@
 #ifndef GL_TEXTURE_MAX_LEVEL
 #define GL_TEXTURE_MAX_LEVEL 0x813D  // 1.2
 #endif
+#ifndef GL_TEXTURE0
+#define GL_TEXTURE0 0x84C0  // 1.3
+#endif
+#ifndef GL_TEXTURE1
+#define GL_TEXTURE1 0x84C1  // 1.3
+#endif
 #ifndef GL_ARRAY_BUFFER
 #define GL_ARRAY_BUFFER 0x8892  // 1.5
 #endif
@@ -92,6 +98,8 @@ struct GlApi {
     void(RESTTA_GL_CALL* Uniform1i)(GLint location, GLint v0) = nullptr;
     void(RESTTA_GL_CALL* Uniform2f)(GLint location, GLfloat v0, GLfloat v1) = nullptr;
     void(RESTTA_GL_CALL* Uniform3f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2) = nullptr;
+    void(RESTTA_GL_CALL* Uniform4f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) = nullptr;
+    void(RESTTA_GL_CALL* ActiveTexture)(GLenum texture) = nullptr;
     void(RESTTA_GL_CALL* EnableVertexAttribArray)(GLuint index) = nullptr;
     void(RESTTA_GL_CALL* DisableVertexAttribArray)(GLuint index) = nullptr;
     void(RESTTA_GL_CALL* VertexAttribPointer)(GLuint index, GLint size, GLenum type, GLboolean normalized,

@@ -20,6 +20,7 @@
 #pragma once
 
 #include "core/result.h"
+#include "render/lighting.h"
 #include "render/renderer.h"
 #include "render/terrain_batch.h"
 #include "render/types.h"
@@ -62,6 +63,10 @@ public:
     // SPPD_SetTerrainAmbientColour (D3D 0x1000e8d0): Farbe des Stapels 1, gibt die alte zurück. Gilt ab dem nächsten
     // draw. Vorgabe kDefaultTerrainAmbient, upload setzt nicht zurück.
     Argb set_ambient(Argb colour);
+
+    // Search lights on the ground (render/lighting.h), from the next draw on; torch is sprites/effects/torchlight.ppm.
+    // At most kMaxLamps, the rest is left out.
+    void set_lamps(std::span<const Lamp> lamps, TextureId torch);
 
     // Kacheln tiles (Indizes in TerrainBatch::tiles, z.B. aus world::visible_tiles) in der aktuellen Ansicht des
     // Renderers zeichnen: innerhalb Renderer::begin_frame/end_frame, nach set_view. Indizes außerhalb werden

@@ -43,6 +43,7 @@ struct LevelEntry {
     float view_distance = 500.0f;  // +0x58 Sichtweite in m; ferne Ebene je Bild sqrt(Augpunkt z² + Sichtweite²)
     int32_t medevacs = 0;          // +0x98 medevac boats per mission (0x493700, game/medevac.h)
     int32_t air_strikes = 0;       // +0x9c Luftschläge je Einsatz (Zähler 0x5b8370, counter_below_field_9c_4f22a0)
+    bool lamps = false;            // +0x5c bit 0x80: dark level, the soldiers carry search lights (game/lamps.h)
 };
 
 // Die 25 Einträge in Tabellenreihenfolge (Paket w4-level).

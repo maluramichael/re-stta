@@ -19,6 +19,7 @@
 #include "core/files.h"
 #include "core/math.h"
 #include "core/result.h"
+#include "render/lighting.h"
 #include "render/scene_sink.h"
 #include "world/camera.h"
 #include "world/heightfield.h"
@@ -112,7 +113,8 @@ public:
     // Entfernung, Eckpunktfarben der Instanz, Materialtexturen) und Himmel, Punkte mit view.world_to_view in den
     // Sichtraum gerechnet, über sink.submit_polygon. Ruft weder set_view noch flush: Die Szene setzt vorher die Ansicht
     // und zeichnet das Terrain, danach flush(false) und flush_alpha() (Reihenfolge in render/scene_sink.h).
-    void draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats* stats = nullptr) const;
+    void draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats* stats = nullptr,
+              std::span<const render::Lamp> lamps = {}) const;
 
 private:
     struct Impl;
