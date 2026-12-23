@@ -333,7 +333,7 @@ void TacticalMap::draw_camera(Canvas& canvas, const Window& w) const {
     const RectF r = place(w, map_pixel(field_, target_), box.rect.width(), box.rect.height());
     // The cone of camera.ppm opens upwards (north), the canvas turns clockwise.
     const float angle = std::atan2(target_.x - eye_.x, target_.y - eye_.y);
-    canvas.quad_rotated(box.texture, r, box.uv, kWhite, angle, r.x0 + r.width() / 2, r.y0 + r.height() / 2);
+    canvas.quad_rotated({box.texture, r, box.uv, kWhite, angle, r.x0 + r.width() / 2, r.y0 + r.height() / 2});
 }
 
 void TacticalMap::draw_clock(Canvas& canvas, const TextRenderer& text) const {

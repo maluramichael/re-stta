@@ -71,6 +71,27 @@ std::vector<FrameBox> make_frame_boxes(const assets::B2dDocument& doc, const ass
     return boxes;
 }
 
+namespace {
+
+// Zustandsbilder: 0x404e50 sucht den zweiten Namen in den Rahmen der Datei (list_4_find_by_name_539ed0) und legt die
+// Boxen 0x64, 0x65, 0x66 nach +0x60, +0x64, +0x68; 0x405230 schickt sie mit 0x844 als Zustand 4, 2, 1, also Normal,
+// Pressed, Hover (ui/button.h). Ohne Rahmen (auch " ") bleiben alle drei 0.
+void set_state_images(Button& button, const assets::B2dDocument& doc, const assets::B2dFrame& states,
+                      const TextureLookup& textures) {
+    constexpr struct {
+        int box;
+        ButtonState state;
+    } kStates[] = {{100, ButtonState::Normal}, {101, ButtonState::Pressed}, {102, ButtonState::Hover}};
+    for (const auto& s : kStates) {
+        // Untextured boxes are not drawn: map_button and pan_button have only those.
+        if (const assets::B2dBitmap* b = states.find_id(s.box))
+            if (const FrameBox box = make_frame_box(doc, *b, textures); box.drawn())
+                button.set_image(s.state, button_image(box));
+    }
+}
+
+}  // namespace
+
 FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, const FrameSpec& spec,
                              const TextureLookup& textures) {
     FrameRefs refs;
@@ -111,21 +132,8 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
                                                            static_cast<float>(pb.w), static_cast<float>(pb.h)),
                                                id, ButtonMode::ClickOnRelease);
         button->set_control_name(pb.control);
-        // Zustandsbilder: 0x404e50 sucht den zweiten Namen in den Rahmen der Datei (list_4_find_by_name_539ed0) und
-        // legt die Boxen 0x64, 0x65, 0x66 nach +0x60, +0x64, +0x68; 0x405230 schickt sie mit 0x844 als Zustand 4, 2,
-        // 1, also Normal, Pressed, Hover (ui/button.h). Ohne Rahmen (auch " ") bleiben alle drei 0.
-        if (const assets::B2dFrame* states = doc.find_frame(pb.frame)) {
-            constexpr struct {
-                int box;
-                ButtonState state;
-            } kStates[] = {{100, ButtonState::Normal}, {101, ButtonState::Pressed}, {102, ButtonState::Hover}};
-            for (const auto& s : kStates) {
-                // Untextured boxes are not drawn: map_button and pan_button have only those.
-                if (const assets::B2dBitmap* b = states->find_id(s.box))
-                    if (const FrameBox box = make_frame_box(doc, *b, textures); box.drawn())
-                        button->set_image(s.state, button_image(box));
-            }
-        }
+        if (const assets::B2dFrame* states = doc.find_frame(pb.frame))
+            set_state_images(*button, doc, *states, textures);
         // Sichtbar angelegt. Das Original versteckt die Knöpfe nach dem Anlegen (0x403610 ruft
         // input_dispatch_82f_all_4055b0(liste, 0), also Nachricht 0x830), weil das Front End alle 40 Rahmen auf
         // einmal baut und die Bildschirme ihre Knöpfe erst zeigen; build_frame baut je Bildschirm bei Bedarf.
