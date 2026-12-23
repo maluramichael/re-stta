@@ -194,8 +194,8 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
     // ORIGINAL: 40 Grad senkrecht (p18), waagerecht über den doppelten Tangens von 0x535640 (p17). Das Bild ist dadurch
     // waagerecht um tan(20°) / tan(tan(20°)) = 0,9555 gestaucht; der Bildvergleich bei der Integration (Referenz
     // 3175-d3d-off-95s.png, gerechnet mit genau dieser Formel) entscheidet, ob das bleibt.
-    const float fov_y = kMissionHfov;
-    const float fov_x = vertical_fov_like_original(kMissionHfov, static_cast<float>(w) / static_cast<float>(h));
+    const float fov_y = settings.fov;
+    const float fov_x = vertical_fov_like_original(settings.fov, static_cast<float>(w) / static_cast<float>(h));
     const float tan_x = std::tan(fov_x * 0.5f);
     const float tan_y = std::tan(fov_y * 0.5f);
     const float scale_x = half_w / tan_x;

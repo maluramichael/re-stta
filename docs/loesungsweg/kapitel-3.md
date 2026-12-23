@@ -115,7 +115,7 @@ Welt `klendathu`, Sektor 116, Skriptklasse 25 (`missions/c3m4/missiontext.eng`).
 
 **Gefahren und Verluste.** Cheng stirbt: sofort verloren. Nach Kampfbeginn leben keine Consorts mehr (auch kurz vor dem Sieg): verloren (`c3m4.cpp:121-125`, `:141-146`). Keine Zeitgrenze. Plasma-Bugs sind nur mit Artillerie sinnvoll zu töten (Raketen Faktor 5, `units/st_weaponmods.txt`).
 
-**Spezialaktionen.** MIST-Snipe (N) und Psychic stehen frei, sind aber ohne Wirkung (#3857); die Brain Bugs sind keine Bedingung.
+**Spezialaktionen.** MIST-Snipe (N, Zielfernrohr, RST-5681) und Psychic stehen frei, Psychic ist noch ohne Wirkung (#3857); die Brain Bugs sind keine Bedingung.
 
 **Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c3m4.cpp:95-135`), Die Consorts kämpfen gegeneinander (#3856, `docs/engine.md` "C3M4: Kampf der Consorts"), im echten Lauf noch nicht geprüft. Dazu #3858 (Sprung der Royal Warriors), #3859 (`c3m4_escort` ohne Leser). **Nicht belegt:** wie Cheng im echten Lauf geweckt wird und zur Rampe gelangt; ob die Consorts erreichbar sind.
 

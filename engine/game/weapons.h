@@ -286,6 +286,8 @@ private:
     std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;
     Counters counters_;
+    friend class SniperRifle;                    // game/sniper_rifle.h
+    units::UnitId scope_user_ = units::kNoUnit;  // looks through the sniper scope
     uint64_t last_tick_ = 0;
     uint64_t event_cursor_ = 0;  // Leser der Ereignisse (UnitDamaged an Klappzielen)
     debug::Registration reg_;

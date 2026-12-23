@@ -151,3 +151,14 @@ TEST("game: Sicht Rumpf der Modelle") {
     u.model.clear();
     CHECK(bodies.mesh(u) == nullptr);
 }
+
+TEST("game: hit mesh knows the parts of the head by the name of the node") {
+    assets::PdoModel model = wall_model();
+    for (const auto& [name, head] :
+         {std::pair{"Head_04", true}, std::pair{"L_forehead", true}, std::pair{"Torso", false}}) {
+        model.levels.front().nodes.front().name = name;
+        const auto hit = segment_mesh_part(build_hit_mesh(model, assets::KeyPools{}), {-3, 0.2f, 1}, {1, 0.2f, 1});
+        REQUIRE(hit.has_value());
+        CHECK_EQ(hit->head, head);
+    }
+}

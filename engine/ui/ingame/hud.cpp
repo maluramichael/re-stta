@@ -203,7 +203,6 @@ SpecialAim special_aim(SpecialCommand c) {
         case SpecialCommand::Repair:
         case SpecialCommand::Medevac:
         case SpecialCommand::ControlMind:
-        case SpecialCommand::Snipe:
             return SpecialAim::Unit;
         case SpecialCommand::LayMines:
         case SpecialCommand::SpyCam:
@@ -1309,8 +1308,13 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
         canvas.quad(kNoTexture, RectF{0.0f, 0.0f, w, bar}, RectF{}, kLetterboxColour);
         canvas.quad(kNoTexture, RectF{0.0f, h - bar, w, h}, RectF{}, kLetterboxColour);
     }
-    // InfoBar bei (0, 0), immer (fn_4a90f0 nach dem Kompass).
-    for (const FrameBox& b : frame_boxes_[kFrameInfoBar]) draw_box(canvas, b, 0, 0, kWhite);
+    if (scope_painter_) {
+        scope_painter_(canvas, text, w, h);
+        canvas.set_layer(kLayerFrames);
+    }
+    // InfoBar bei (0, 0), immer (fn_4a90f0 nach dem Kompass), außer im Zielfernrohr (0x714 blendet das HUD aus).
+    for (const FrameBox& b : frame_boxes_[kFrameInfoBar])
+        if (!scope_painter_) draw_box(canvas, b, 0, 0, kWhite);
     // Kompass (draw_rotated_quad_4adbc0): Mitte (W - 64 · s, H - 138 - 64), vermutet Mitte statt Ecke.
     if (!frame_boxes_[kFrameCompass].empty()) {
         const FrameBox& c = frame_boxes_[kFrameCompass].front();
@@ -1321,6 +1325,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
             canvas.quad_rotated(c.texture, RectF::xywh(cx - cw * 0.5f, cy - ch * 0.5f, cw, ch), c.uv, kWhite,
                                 compass_yaw_, cx, cy);
     }
+    if (scope_painter_) return;
 
     // Lebensring der aktuellen Einheit vor dem Rahmen UnitInfo (fn_4a90f0: slot_fade_quad_4ac960 vor
     // list58_call_53a780_53b030, z 2.0 hinter 1.8), um die feste Mitte, nicht relativ zum Rahmen.

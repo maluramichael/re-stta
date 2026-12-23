@@ -61,8 +61,12 @@ TEST("app: Route, Heilen und Reparieren drücken H und klicken das Ziel") {
 }
 
 TEST("app: Route, Snipe, Medevac, Luftschlag, Artillerie und Mikroraketen") {
-    CHECK(translated("snipe unit:Brain\n") == Strings({"key N", "click unit:Brain"}));
-    CHECK(translated("snipe world:512,640,9\n") == Strings({"key N", "click world:512,640,9"}));
+    CHECK(translated("snipe\n") == Strings({"key N"}));  // opens the scope, no click on a target
+    CHECK(translated("look unit:Brain\n") == Strings({"look unit:Brain"}));
+    CHECK(translated("look 40,-12 5\n") == Strings({"look 40,-12 5"}));
+    check_rejected("snipe unit:Joe", "ohne Argumente");
+    check_rejected("look unit:12", "Kennung");
+    check_rejected("look 1,2 0", "TICKS");
     CHECK(translated("medevac unit:Joe\n") == Strings({"key Ctrl+H", "click unit:Joe"}));
     CHECK(translated("airstrike 700.5,310\n") == Strings({"key Ctrl+A", "click world:700.5,310"}));
     CHECK(translated("airstrike unit:Tanker\n") == Strings({"key Ctrl+A", "click unit:Tanker"}));

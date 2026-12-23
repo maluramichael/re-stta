@@ -324,6 +324,14 @@ public:
     void add_input_hook(InputHook hook) { input_hooks_.push_back(std::move(hook)); }
     // Aktionen der Belegung ohne Kamera (Befehle, Modi, Trupps) aus input::MissionInput; leer: nur Debug-Log.
     void set_action_sink(input::ActionSink sink) { action_sink_ = std::move(sink); }
+    // A view that takes the place of the mission camera (sniper scope): asked once per tick after the input hooks.
+    // While it answers, the camera rests and the bindings are in state 0xf; afterwards the camera is back where it was.
+    struct EyeView {
+        input::CameraPose pose;
+        float fov = world::MissionViewSettings{}.fov;
+    };
+    using EyeViewSource = std::function<std::optional<EyeView>()>;
+    void set_eye_view(EyeViewSource source) { eye_source_ = std::move(source); }
     // Systeme der Integration (Integration Welle 6); werden vor allem anderen abgebaut.
     void attach(std::unique_ptr<SceneExtension> ext) { ext_ = std::move(ext); }
     SceneExtension* extension() { return ext_.get(); }
@@ -362,6 +370,9 @@ private:
     Status run_load_hooks(MissionLoadStep step, Diagnostics* diag);
     // MissionInput mit Kamera und Veröffentlichen der Pose; aus input() und, ohne Eingabe im Tick, aus Phase E.
     void camera_tick(const input::InputFrame& in, const FrameTime& t);
+    // Shows the eye view of this tick; false without one (then the mission camera is back).
+    bool eye_view_tick(const input::InputFrame& in, const FrameTime& t, const input::ActionSink& sink);
+    void leave_eye_view();
     // Ausgang nicht mehr Running: einmal services_.ended (Ergebnis des Einsatzes).
     void report_end();
 
@@ -377,6 +388,9 @@ private:
     input::CameraControl control_;
     input::MissionInput input_;
     Interpolated<input::CameraPose> pose_;
+    EyeViewSource eye_source_;
+    std::optional<input::CameraPose> pose_before_eye_;  // set while an eye view is on
+    Interpolated<float> fov_{world::MissionViewSettings{}.fov};
     std::vector<uint32_t> tiles_;
     MissionSceneStats stats_;
     std::optional<MissionPlatoon> platoon_;

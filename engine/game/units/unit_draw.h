@@ -210,6 +210,8 @@ public:
     void set_texture_alpha(std::function<bool(render::TextureId)> fn) { texture_alpha_ = std::move(fn); }
     // Auswahlmarkierung zeichnen (Vorgabe an).
     void set_selection_markers(bool on) { markers_ = on; }
+    // Sniper scope: the unit whose eyes the camera looks through is not drawn, the target glows. kNoUnit: none.
+    void set_scope_units(UnitId eye, UnitId glow) { eye_unit_ = eye, glow_unit_ = glow; }
     // Licht der Karte (Kopf); ersetzt die Grundfarbe aus set_lighting je Einheit, dessen Lichter bleiben.
     void set_map_light(MapLight light);
     void clear_map_light();
@@ -282,6 +284,7 @@ private:
     anim::Pose pose_;  // Zwischenspeicher je Einheit in draw
     std::function<bool(render::TextureId)> texture_alpha_;
     bool markers_ = true;
+    UnitId eye_unit_ = kNoUnit, glow_unit_ = kNoUnit;
     std::vector<std::unique_ptr<Entry>> entries_;  // Index = UnitId - 1
     UnitDrawStats last_stats_;
     uint32_t loads_ = 0;

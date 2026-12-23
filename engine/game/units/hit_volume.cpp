@@ -22,6 +22,20 @@ bool same_name(std::string_view a, std::string_view b) {
     return true;
 }
 
+// ABWEICHUNG (nur ohne Modelle, sonst gelten die Dreiecke wie in fn_4a6340): Halbbreite des Rumpfzylinders, der die
+// Sicht versperrt, aus den Modellen gemessen (Test "game: Sicht Rumpf der Modelle"): Soldaten fest, Bugs nach ihrer
+// Größe, weil ihre Modelle mit SIZE geladen werden.
+constexpr float kSoldierBodyHalfWidth = 0.3f;
+constexpr float kOtherBodyHalfWidthPerRadius = 0.75f;
+
+// 0x563124 "head", searched in the lower-cased name of the part.
+bool is_head(std::string_view name) {
+    constexpr std::string_view kHead = "head";
+    for (size_t i = 0; i + kHead.size() <= name.size(); ++i)
+        if (same_name(name.substr(i, kHead.size()), kHead)) return true;
+    return false;
+}
+
 int animation_index(const assets::PdoModel& model, std::string_view name) {
     for (size_t i = 0; i < model.animations.size(); ++i)
         if (same_name(model.animations[i].name, name)) return static_cast<int>(i);
@@ -64,12 +78,13 @@ HitMesh build_hit_mesh(const assets::PdoModel& model, const assets::KeyPools& po
     for (size_t n = 0; n < level.nodes.size() && n < pose.nodes.size(); ++n) {
         const assets::PdoNode& node = level.nodes[n];
         const mat4& m = pose.nodes[n];
+        const bool head = is_head(node.name);
         for (const assets::PdoTriangle& t : node.triangles) {
             if (t.v[0] >= node.vertices.size() || t.v[1] >= node.vertices.size() || t.v[2] >= node.vertices.size())
                 continue;
             const HitTriangle tri{transform_point(m, node.vertices[t.v[0]].pos),
                                   transform_point(m, node.vertices[t.v[1]].pos),
-                                  transform_point(m, node.vertices[t.v[2]].pos)};
+                                  transform_point(m, node.vertices[t.v[2]].pos), head};
             for (const vec3& p : {tri.a, tri.b, tri.c}) {
                 lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
                 hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
@@ -85,9 +100,14 @@ HitMesh build_hit_mesh(const assets::PdoModel& model, const assets::KeyPools& po
 }
 
 std::optional<float> segment_mesh(const HitMesh& mesh, vec3 from, vec3 to) {
+    const std::optional<MeshHit> hit = segment_mesh_part(mesh, from, to);
+    return hit ? std::optional<float>(hit->t) : std::nullopt;
+}
+
+std::optional<MeshHit> segment_mesh_part(const HitMesh& mesh, vec3 from, vec3 to) {
     const vec3 d = to - from;
     if (mesh.triangles.empty() || !segment_box(from, d, mesh.lo, mesh.hi)) return std::nullopt;
-    std::optional<float> best;
+    std::optional<MeshHit> best;
     for (const HitTriangle& tri : mesh.triangles) {
         // Möller und Trumbore, beide Seiten.
         const vec3 e1 = tri.b - tri.a;
@@ -104,7 +124,7 @@ std::optional<float> segment_mesh(const HitMesh& mesh, vec3 from, vec3 to) {
         if (v < 0.0f || u + v > 1.0f) continue;
         const float t = dot(e2, q) * inv;
         if (t < 0.0f || t > 1.0f) continue;
-        if (!best || t < *best) best = t;
+        if (!best || t < best->t) best = MeshHit{t, tri.head};
     }
     return best;
 }
@@ -115,6 +135,11 @@ vec3 world_to_unit_model(vec3 p, vec3 position, float yaw) {
     const float s = std::cos(yaw);
     const vec3 d = p - position;
     return {c * d.x + s * d.y, -s * d.x + c * d.y, d.z};
+}
+
+Cylinder body_cylinder(const Unit& u) {
+    const float half = u.kind == UnitKind::Soldier ? kSoldierBodyHalfWidth : u.radius * kOtherBodyHalfWidthPerRadius;
+    return {u.position, half, u.position.z, u.position.z + u.height};
 }
 
 std::optional<float> segment_cylinder(vec3 a, vec3 b, const Cylinder& cylinder) {

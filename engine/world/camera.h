@@ -70,7 +70,8 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
 // make_camera_view mit drei Argumenten nimmt die Vorgaben dieser Struktur.
 struct MissionViewSettings {
     float view_distance =
-        500.0f;  // Level +0x58 (C1M1A 1200, häufigster Wert 500 bei 12 von 25); Vorgabe = Eintrag 6 fern
+        500.0f;                // Level +0x58 (C1M1A 1200, häufigster Wert 500 bei 12 von 25); Vorgabe = Eintrag 6 fern
+    float fov = kMissionHfov;  // vertical, in radians; the sniper scope narrows it (view_fov_set_46b860)
     render::Argb fog_colour = render::kDefaultFogColour;  // Feld 22 des Blocks; mission_fog_colour(Level +0x24)
 };
 CameraView make_camera_view(const input::CameraPose& pose, int width, int height, const MissionViewSettings& settings);

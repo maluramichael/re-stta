@@ -53,7 +53,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 20> kClasses = {{
+constexpr std::array<WeaponClassEntry, 21> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -127,12 +127,13 @@ constexpr std::array<WeaponClassEntry, 20> kClasses = {{
     {0xdb, 0x466ef0, FireKind::Psychic, CooldownRule::InverseSpd, 0.0f, 0, -2.0f, 0, false, true, 100.0f, 0},
     {0xd8, 0x46b9d0, FireKind::Capture, CooldownRule::InverseSpd, 3.0f, 0x46bcf0, kAimConeCos, 0x46bcf5, false, false,
      100.0f, 0x46bceb},
+    // Sniper rifle (type 192): no case for 0x23b and 0x23f, the shot is message 0x427 from the scope, every 1 / SPD
+    // while the clip has rounds (trace_hit_effect_46a3d0, game/sniper.h).
+    {0xec, 0x469b30, FireKind::Scope, CooldownRule::InverseSpd, 0.0f, 0, -2.0f, 0, false, true, 100.0f, 0},
 }};
 
-// Sniper (0xec, Typ 192, Rückruf 0x469b30) hat keinen Fall für 0x23b/0x23f, schießt im Original also nie von selbst:
-// nur aus der Zielfernrohr-Ansicht (0x426 an/aus, 0x254 Zoom 1,0 bis 3,8, 0x427 Schuss ab 1 / SPD mit Munition).
-// ABWEICHUNG: Solange es die Ansicht nicht gibt, feuert er wie die übrigen nicht gelesenen Klassen als Sofortschuss mit
-// Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
+// Weapon classes that nobody read yet: instant shot every 1 / SPD without a minimum distance, with the cone of the
+// rifles (assumption).
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 

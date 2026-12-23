@@ -134,7 +134,7 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 | medevac | 1, 0x11 | Vorrat begrenzt ("medevac: only %d left", sonst Stimme 0x3d); Zeiger auf Sanitäter gemerkt |
 | Lay mines | 4, 0x10 | Klick auf den Boden: `0x26f` mit dem Punkt an die Auswahl |
 | detonate mines | 0, 0x13 | sofort: `0x427` und `0x52` je Combat Engineer mit Flag 0x800000 |
-| snipe | 0xf, 0x12 | **kein Zielklick**: `0x11f` (Kamera) und `0x275(1, 0)` öffnen die Zielfernrohr-Ansicht; dort Zoom `0x254`, Linksklick schießt, Rechtsklick beendet (`docs/engine/eingabe/dateien-und-verhalten.md`) |
+| snipe | 0xf, 0x12 | **no click on a target**: `0x11f` and `0x275(1, 0)` open the sniper scope (section "Sniper scope") |
 | cloak | 0, 0x14 | `0x25d`, dann `0x25c` an die Auswahl |
 | psychic shadow | 0, 0xe | `0x25c`, dann `0x25d` |
 | power shield | 0, 0x15 | `0x242`, dann `0x25b` |
@@ -207,6 +207,30 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - Andere Geschosse, die durch den Kontaktkreis fliegen, lösen hier nicht aus.
 - Aussehen ohne Vergleichsbild: In fünf in Stichproben (alle 3 bis 21 s) durchgesehenen Aufnahmen des Originals (C1M4 bis C2M2) ist keine gelegte Mine zu erkennen. Das Lösungsbuch bestätigt nur den Ablauf (C1M6: vor dem Außenposten legen, zünden, wenn die Krieger nah sind).
 - Munitionsdepots füllen Minen nicht nach; das HUD zeigt die Zahl der Minen nicht (Original: `entry_state_collect_42dc10`, +0x1c).
+
+## Sniper scope (RST-5681)
+
+**Proven** (Nvidia build, read in Ghidra):
+
+- **Offer:** only types 124 and 125 have bit 8 (`slot_flags_collect_4acf70`), key N.
+- **Open:** `command_buttons_update_4a98f0` (L_4aa507) selects only this unit (`0x11f`), sends it `0x275(1, 0)` and hides HUD (`0x714`), tactical maps and cursor, input state 0xf. It is no click on a target. `terran_mist_message_416810` takes weapon 192 into the hand (without it nothing opens), drops the orders, keeps the soldier standing (order 0x12) and blocks other weapons (flag 0x8000). Closing gives the old weapon back, death closes too.
+- **Input** (`state_input_messages_47dfe0`): raw motion `0x252`, wheel `0x254` with 0x14, keypad + and - held `0x254` with 0, left click shoots (`0x275(0, 1)`), right click (`reset_state_9_47df50`) and "cancel" leave.
+- **Aim** (`0x418d20`): counts / (500 * zoom) in radians (`0x55c3c4`), pitch within 60 degrees, yaw within 60 degrees of the body, the rest turns the body.
+- **Zoom** (`sniper_message_469b30`): 1.0 at the opening, runs up by 2.5 per second to 2.25 (`0x55c6e8`), then 1.0 to 3.8, a wheel notch 0.2, the keypad 0.1 per frame. Vertical field of view 40 - 10 * zoom degrees (`view_fov_set_46b860`).
+- **Shot** (`trace_hit_effect_46a3d0`): at most every 1 / SPD (2 s) while the clip has rounds (12, ammo type 210), straight line of 500 m from the point "g" of the rifle, no chance to miss. An own unit in the line: nothing happens, no sound and no round spent. Row 192 takes 40 HP and ARM, times the factor of `st_weaponmods.txt` (20 against the brain bug, so one hit kills), times 3 (`0x55c340`) if the name of the part that was hit contains "head" (`0x563124`). Sounds 0x2db and 0x2dc by chance.
+- **Tracking** (`obj_track_update_46a700`): the crosshair is red (0xffff0000), over an enemy green (0xff00ff00). After 0.5 s on the same one a box closes in from the edge of the screen (0.64 s), then he glows (200, 255, 200) for 0.5 s.
+- **Picture** (`panel_draw_46a9c0`): `sight.ppm`, `sniper_frame.ppm` in four mirrored quarters, two pulsing bars with nine ticks each, five lines of numbers, one cartridge per round. The compass stays. Ticks and box lie behind the black frame (seen in a video of C2M7).
+- The rifle has no case for `0x23b` and `0x23f`: it never fires by itself. The stand-in shot of the engine is gone.
+
+**Engine:** `game/sniper.h` (scope, phase C after the weapons), `game/sniper_rifle.h` (line of the shot, rounds), `ui/ingame/scope_view.h` (picture), `EngineMissionScene::set_eye_view` (camera), `MissionSystems::make_sniper`. Debug commands: `order snipe`, `look DX,DY|unit:ID|X,Y,Z [TICKS]` (motion of the mouse), `scope` (read only). Route: `snipe`, then `look ...`, `click` shoots, `click ... right` leaves.
+
+**Assumed or different:**
+
+- Eye and muzzle are fixed to the firing pose (`H1_fire1` of `tmistmamanims.pdo`, point "p", with the points "H1" and "g" of `h1_wsniper1m.pdo`). The original takes them from the running animation.
+- The own soldier is not drawn in the view (assumption: the camera sits in his head).
+- Tracer and impact are those of the other weapons, effect 0x1b of the original is not read.
+- The gradient of a bar is two halves, the keypad zooms per logic tick.
+- Sounds 0x2dd and 0x2de of a cloaked shooter come with the cloak (RST-5682).
 
 ## C3M4: Kampf der Consorts (#3251)
 
