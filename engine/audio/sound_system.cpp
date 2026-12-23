@@ -154,7 +154,7 @@ struct SoundSystem::Impl {
     }
 
     bool load(int id);
-    Channel play(int id, const vec3* pos);
+    Channel play(int id, const vec3* pos, Bus bus = Bus::Sfx);
 };
 
 SoundSystem::SoundSystem() : impl_(std::make_unique<Impl>()) {}
@@ -272,7 +272,7 @@ void SoundSystem::free_effects(uint32_t mask) {
     }
 }
 
-Channel SoundSystem::Impl::play(int id, const vec3* pos) {
+Channel SoundSystem::Impl::play(int id, const vec3* pos, Bus bus) {
     // sound_play_slot_plain_4f4870: Lautstärke SFX, Zähler 0x5b92b0[id] unter Spalte 5.
     if (!ready) return kNoChannel;
     const EffectDef* def = effect_def(id);
@@ -289,7 +289,7 @@ Channel SoundSystem::Impl::play(int id, const vec3* pos) {
 
     VoiceStart v;
     v.pcm = pcm;
-    v.bus = Bus::Sfx;
+    v.bus = bus;
     v.volume = static_cast<float>(p.volume) / 255.0f;  // Grundlautstärke Spalte 2, Faktor (Bus) im Mischer
     v.priority = effect_priority(def->mode, p);
     v.loop = (def->mode & kModeLoop) != 0;
@@ -311,6 +311,10 @@ Channel SoundSystem::Impl::play(int id, const vec3* pos) {
 
 Channel SoundSystem::play(int id) {
     return impl_->play(id, nullptr);
+}
+
+Channel SoundSystem::play_dialogue(int id) {
+    return impl_->play(id, nullptr, Bus::Dialogue);
 }
 
 Channel SoundSystem::play_at(int id, const vec3& pos) {

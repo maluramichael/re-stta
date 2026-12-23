@@ -48,6 +48,7 @@
 #include "ui/frontend/campaign.h"
 #include "ui/frontend/frontend_screen.h"
 #include "ui/frontend/main_menu.h"
+#include "ui/frontend/options_screen.h"
 #include "ui/frontend/training_select.h"
 #include "ui/movie_screen.h"
 #include "video/video_table.h"

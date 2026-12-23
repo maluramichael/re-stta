@@ -544,19 +544,4 @@ private:
     std::optional<game_data::PlatoonFile> entry_platoon_;  // Zug beim Anlegen (ExitCampaign)
 };
 
-// 0x36 Optionen (entry_36_message_5270d0)
-// Nur Rahmen Options (2) mit OP_OK und OP_CANCEL; 0x22 öffnet danach wieder das Hauptmenü (Fall 7 der Tabelle 0x52b498,
-// jedes Ergebnis). Inhalt folgt mit U8.
-class OptionsScreen final : public FrontEndScreen {
-public:
-    static constexpr int kKind = 0x36;
-    explicit OptionsScreen(FrontEndContext& ctx);
-    void on_open() override;
-    const FrameRefs& frame() const { return frame_; }
-
-private:
-    void on_click(int id) override;
-    FrameRefs frame_;
-};
-
 }  // namespace restta::ui::frontend

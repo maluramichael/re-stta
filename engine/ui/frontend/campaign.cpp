@@ -1224,16 +1224,4 @@ void CampaignScreen::draw_upgrades(Canvas& canvas) const {
     right(103, std::to_string(static_cast<int>(tally_.points_shown())), kTextColour);
 }
 
-// 0x36 Optionen
-
-OptionsScreen::OptionsScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
-
-void OptionsScreen::on_open() {
-    frame_ = add_frame(kFrameOptions, Anchor::TopLeft);
-}
-
-void OptionsScreen::on_click(int id) {
-    if (id == kOptionsOk || id == kOptionsCancel) leave(id);
-}
-
 }  // namespace restta::ui::frontend

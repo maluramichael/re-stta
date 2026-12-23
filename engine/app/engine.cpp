@@ -389,6 +389,7 @@ void Engine::link_services() {
     // Integration Welle 9: --seed gilt auch für neue Züge (Abnahmeläufe über eine neue Kampagne wiederholbar).
     fe.random_seed = [this] { return command_line_.seed; };
     fe.image = [this](std::string_view path) { return textures_.get_id(path); };
+    wire_options_page(fe);
     connect_training_flag(front_end_, flow_host_);
 
     // MissionHost (Klasse 4)
@@ -831,11 +832,11 @@ bool Engine::open_window() {
     dl.window = &window_;
     dl.background = background_ || command_line_.debug_interface() || showcase_;  // kein Mausfang, kein Alt+Enter
     if (!background_ && !settings_location_.file.empty()) {
+        // Only the mode: the options page may have changed the size since the window opened.
         dl.save = [this](const config::DisplaySettings& d) {
-            settings_.display = d;
-            files::FileSystem dir(settings_location_.dir);
-            if (!config::save_settings(dir, settings_location_.file, settings_))
-                log::warn("Einstellungen: %s nicht geschrieben", settings_location_.path().c_str());
+            settings_.display.mode = d.mode;
+            settings_.display.fullscreen = d.fullscreen;
+            save_settings_file();
         };
     }
     display_ = std::make_unique<DisplayControl>(std::move(dl));
@@ -1039,11 +1040,7 @@ void Engine::wire_mission_menu(MissionSystemsServices& ms) {
         o.volume_effects = v.effects;
         o.volume_music = v.music;
         o.volume_speech = v.speech;
-        if (sound_live_) {
-            sound_.set_sfx(v.effects);
-            sound_.set_music(v.music);
-            sound_.set_dialogue(v.speech);
-        }
+        apply_volumes(v);
         save_settings_file();
         make_internal_menu();  // it holds its own copy of the settings
     };

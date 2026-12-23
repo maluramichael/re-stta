@@ -125,6 +125,17 @@ public:
     void remove(uint32_t handle) override { removed += static_cast<int>(inputs.erase(handle) + draws.erase(handle)); }
     void settle_clock() override { ++settles; }
     void play_effect(int id) override { effects.push_back(id); }
+    // Options page
+    ui::frontend::OptionsValues options_values() const override { return options; }
+    std::vector<ui::frontend::ScreenSize> screen_sizes() const override { return sizes; }
+    void preview_volumes(const ui::ingame::MenuVolumes& v) override { previews.push_back(v); }
+    void store_options(const ui::frontend::OptionsValues& v) override { stored.push_back(v); }
+    void play_dialogue(int id) override { dialogue.push_back(id); }
+    ui::frontend::OptionsValues options;
+    std::vector<ui::frontend::ScreenSize> sizes;
+    std::vector<ui::ingame::MenuVolumes> previews;
+    std::vector<ui::frontend::OptionsValues> stored;
+    std::vector<int> dialogue;
     void play_music(int track) override { music.push_back(track); }
     void stop_music() override { ++stops; }
     void mission_selected(std::string_view level, bool training) override {

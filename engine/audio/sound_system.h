@@ -65,6 +65,7 @@ public:
     // erreicht oder kein Platz.
     Channel play(int id);
     Channel play_at(int id, const vec3& pos);
+    Channel play_dialogue(int id);  // sound_play_dialogue_4f4c30: play() on the dialogue volume
     void stop(Channel channel);
     void stop_all();  // 0x4f4d60
 

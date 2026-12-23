@@ -231,6 +231,10 @@ private:
     void make_internal_menu();
     void wire_mission_menu(MissionSystemsServices& ms);
     void save_settings_file();
+    // app/engine_options.cpp: the options page of the front end.
+    void wire_options_page(EngineFrontEndHost::Links& fe);
+    void store_options(const ui::frontend::OptionsValues& v);
+    void apply_volumes(const ui::ingame::MenuVolumes& v);  // heard at once, nothing stored
     bool menu_event(const platform::Event& e);
     // Schaufenster (app/showcase.h): Ereignisse des echten Fensters filtern, Ende des Skripts aufschieben, Einblendung.
     void on_window_event(const platform::Event& e);

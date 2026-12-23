@@ -89,6 +89,12 @@ public:
         std::function<std::optional<uint32_t>()> random_seed;
         // Single images as textures, the soldier portraits (engine: gfx::TextureRegistry::get_id). Empty: no portraits.
         std::function<ui::TextureId(std::string_view)> image;
+        // Options page 0x36 (engine: app/engine_options.cpp). Empty: defaults, nothing stored.
+        std::function<ui::frontend::OptionsValues()> options_values;
+        std::function<std::vector<ui::frontend::ScreenSize>()> screen_sizes;
+        std::function<void(const ui::ingame::MenuVolumes&)> preview_volumes;
+        std::function<void(const ui::frontend::OptionsValues&)> store_options;
+        std::function<void(int)> play_dialogue;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -134,6 +140,21 @@ public:
         return links_.random_seed ? links_.random_seed() : std::nullopt;
     }
     void mission_selected(std::string_view level_name, bool training) override;
+    ui::frontend::OptionsValues options_values() const override {
+        return links_.options_values ? links_.options_values() : ui::frontend::OptionsValues{};
+    }
+    std::vector<ui::frontend::ScreenSize> screen_sizes() const override {
+        return links_.screen_sizes ? links_.screen_sizes() : std::vector<ui::frontend::ScreenSize>{};
+    }
+    void preview_volumes(const ui::ingame::MenuVolumes& volumes) override {
+        if (links_.preview_volumes) links_.preview_volumes(volumes);
+    }
+    void store_options(const ui::frontend::OptionsValues& values) override {
+        if (links_.store_options) links_.store_options(values);
+    }
+    void play_dialogue(int sound_id) override {
+        if (links_.play_dialogue) links_.play_dialogue(sound_id);
+    }
     // platoons/<file_name> in die Wurzel der eigenen Stände (13.14). false ohne Wurzel, bei ungültigem Namen
     // (valid_platoon_file_name), leeren Bytes oder Schreibfehler; Logzeile in jedem Fall.
     bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) override;

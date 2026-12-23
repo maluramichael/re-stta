@@ -53,6 +53,7 @@ struct MenuVolumes {
     float effects = 1.0f;
     float music = 1.0f;
     float speech = 1.0f;
+    bool operator==(const MenuVolumes&) const = default;
 };
 
 // The number shown for a volume (format_scaled_int_528680): ftol(v * 10 + 0.5).

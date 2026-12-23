@@ -39,7 +39,7 @@ Front end | Mission briefing with map and platoon | ui: frontend Besprechung, ui
 Front end | Equipment screen with mandatory items | ui: frontend Ausrüstung, game: Ausrüstung
 Front end | Platoon setup and auto select | game: Team
 Front end | Save and load games | ui: frontend Speichern, ui: frontend Spielstände
-Front end | Options menu | -
+Front end | Options menu | ui: frontend Optionen, platform: the built restta keeps a changed option
 Front end | Unit database (bug and equipment descriptions) | -
 
 Campaign | New campaign from the main menu | ui: frontend neuer Zug

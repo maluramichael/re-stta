@@ -58,7 +58,7 @@ std::string built_restta() {
 #endif
 }
 
-void put(const std::string& path, const char* text) {
+void put(const std::string& path, std::string_view text) {
     std::ofstream f(path, std::ios::binary);
     f << text;
     REQUIRE(f.good());
@@ -142,7 +142,54 @@ void show_portraits() {
         CHECK(log.find(face) != std::string::npos);
 }
 
+// The built game: change options with clicks, OK, start again and read them back (file and page).
+void keep_options() {
+    const std::string data = test::data_dir();
+    if (data.empty()) SKIP("RESTTA_DATA fehlt");
+#if !defined(_WIN32) && !defined(__APPLE__)
+    if (!std::getenv("DISPLAY") && !std::getenv("WAYLAND_DISPLAY")) SKIP("no display (run under xvfb-run)");
+#endif
+    const std::string exe = built_restta();
+    if (!restta::platform::file_exists(exe)) SKIP("restta is not built");
+    const std::string dir = restta::platform::exe_dir() + "options-run/";
+    REQUIRE(restta::platform::make_dir(dir));
+    put(dir + "restta.ini", kSettings);
+    const std::string open =
+        "waitfor ui NewGame 900\n"
+        "wait 30\n"
+        "click GameOptions\n"
+        "waitfor ui OP_OK 300\n"
+        "wait 30\n";
+    const std::vector<std::string> args{exe,        "--background", "-skipintro",       "--data",
+                                        data,       "--settings",   dir + "restta.ini", "--seed",
+                                        "1",        "--script",     dir + "run.txt"};
+    put(dir + "run.txt", open +
+                             "click OP_TEXTQUALUP\nwait 5\n"
+                             "click OP_SOUNDSFXUP\nwait 5\n"
+                             "click OP_OK\nwait 30\nquit 0\n");
+    restta::platform::ChildPipe first;
+    REQUIRE(first.start(args, dir + "out.txt"));
+    CHECK_EQ(first.finish(), 0);
+    std::ifstream ini(dir + "restta.ini", std::ios::binary);
+    const std::string stored((std::istreambuf_iterator<char>(ini)), std::istreambuf_iterator<char>());
+    CHECK(stored.find("detail_10=1") != std::string::npos);
+    CHECK(stored.find("volume_effects=0.9") != std::string::npos);
+
+    put(dir + "run.txt", open + "frontend\nquit 0\n");
+    restta::platform::ChildPipe second;
+    REQUIRE(second.start(args, dir + "out.txt"));
+    CHECK_EQ(second.finish(), 0);
+    std::ifstream file(restta::platform::exe_dir() + "restta.log", std::ios::binary);
+    const std::string log((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    CHECK(log.find("textur 1 terrain") != std::string::npos);
+    CHECK(log.find("effekte 9 musik") != std::string::npos);
+}
+
 }  // namespace
+
+TEST("platform: the built restta keeps a changed option over a restart") {
+    keep_options();
+}
 
 TEST("platform: the built restta draws the portraits of the platoon setup") {
     show_portraits();

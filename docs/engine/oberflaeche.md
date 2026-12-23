@@ -10,5 +10,6 @@ Originalcodes (Nachrichtennummern, Tabellenkennungen, Offsets) stehen nur als Be
 
 - [Zweck und Formate (1, 2)](oberflaeche/dateien.md): 1. Zweck und Grenzen; 2. Dateien der Installation und Formate
 - [Verhalten des Originals (3)](oberflaeche/verhalten.md): 3. Verhalten des Originals
+- [Optionsmenü](oberflaeche/optionen.md): Schraubenschlüssel des Hauptmenüs, Original und Engine
 - [Umsetzung (4)](oberflaeche/umsetzung.md): 4. Vorschlag für die saubere Umsetzung
 - [Tests, Arbeitspakete, offene Fragen (5 bis 7)](oberflaeche/tests-und-pakete.md): 5. Testideen; 6. Arbeitspakete für parallele Bau-Agents; 7. Offene Fragen

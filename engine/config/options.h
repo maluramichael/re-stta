@@ -7,9 +7,8 @@
 // Effekte (+0x18), Oberfläche (Optionsmenü). Gespeichert wird in der eigenen Einstellungsdatei (config/settings.h,
 // Welle 3); das Blob-Format bleibt für das Einlesen alter Registry-Werte.
 //
-// Feldnamen mit Offset im Namen sind ungeklärt. +0x18 deuten zwei Spezifikationen verschieden (Partikel-Detail laut
-// start-schleife.md über emitter_mgr_on_message_4fc750, Ton-Entfernungsstufe laut dateien-formate.md); der Name
-// bleibt neutral, bis ein Paket es belegt.
+// Feldnamen mit Offset im Namen bleiben: sie sind die Schlüssel in restta.ini. Belegt ist ihre Bedeutung durch die
+// Beschriftungen des Optionsmenüs (docs/engine/oberflaeche/optionen.md).
 //
 // Umsetzung von from_blob/to_blob: Paket w3-config. Öffentliche Schnittstelle eingefroren.
 #pragma once
@@ -26,9 +25,9 @@ inline constexpr size_t kOptionsBlobSize = 0x3c;
 
 struct GameOptions {
     int32_t detail_10 = 2;        // +0x10, Detailstufe (vermutet, grafik-assets.md 3.4), Auswertung 0x4edb00
-    int32_t unknown_14 = 1;       // +0x14
-    int32_t level_18 = 2;         // +0x18, Stufe 0/1/2 -> Faktor 0.3/0.6/1.0 (Nutzer strittig, siehe oben)
-    int32_t flag_1c = 2;          // +0x1c, != 0 setzt Global 0x56078c
+    int32_t unknown_14 = 1;       // +0x14, "Terrain Quality" des Optionsmenüs (0 bis 2)
+    int32_t level_18 = 2;         // +0x18, "Particle Quality": Stufe 0/1/2 -> Faktor 0.3/0.6/1.0
+    int32_t flag_1c = 2;          // +0x1c, "Surface Quality": != 0 setzt Global 0x56078c (Bodenspuren)
     int32_t sound_quality = 1;    // +0x20, 0 = 22000 Hz, 2 = 48000 Hz, sonst 44100 Hz (sound_init_4f3ab0)
     int32_t hardware_sound = 1;   // +0x24, 0 = nur Software-Ton
     float value_28 = 1.0f;        // +0x28, nach 0x5b92ac (Ton, offen)
