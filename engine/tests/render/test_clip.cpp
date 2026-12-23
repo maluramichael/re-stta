@@ -195,6 +195,7 @@ TEST("render: Polygon über der Grenze von 256 Ecken") {
     CHECK(clipper->overflowed());
     // Kamm aus 200 Ecken, abwechselnd innen und außen: je Paar 3 Ausgaben, zusammen 300 (ABWEICHUNG: verworfen).
     std::vector<PolyVertex> comb;
+    comb.reserve(200);
     for (int i = 0; i < 200; ++i) comb.push_back(pv(i % 2 ? -1.0f : 1.0f, float(i), -1));
     const Plane right = plane_through({1, 0, 0}, {0, 0, 0});
     CHECK(clipper->clip(comb, {&right, 1}, 1).empty());

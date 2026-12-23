@@ -72,7 +72,7 @@ TEST("app: Startablauf mit Logmarken in der Reihenfolge von start-schleife.md 3.
     o.no_movies = true;
     REQUIRE(s.start(o));
     CHECK(s.started());
-    const std::vector<std::string> want = restta::test_app::root_markers();
+    const std::vector<std::string>& want = restta::test_app::root_markers();
     const std::vector<std::string> got = cap.markers();
     CHECK_EQ(got.size(), want.size());
     for (size_t i = 0; i < want.size() && i < got.size(); ++i) CHECK_EQ(got[i], want[i]);

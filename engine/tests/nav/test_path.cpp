@@ -38,6 +38,7 @@ NavMesh build(const NavFile& f) {
 
 std::vector<int32_t> ids(const NavMesh& m, const std::vector<NodeIndex>& nodes) {
     std::vector<int32_t> out;
+    out.reserve(nodes.size());
     for (const NodeIndex n : nodes) out.push_back(m.node(n).id);
     return out;
 }

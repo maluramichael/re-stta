@@ -65,7 +65,7 @@ struct HostRecord {
 // Echte UnitList und EventQueue, alles andere wird nur festgehalten. spawn bleibt der Testdatei überlassen.
 class HostBase : public HostRecord, public restta::mission::ScriptHost {
 public:
-    explicit HostBase(restta::mission::LevelEntry level) : level_(std::move(level)) {}
+    explicit HostBase(restta::mission::LevelEntry level) : level_(level) {}
 
     restta::game::units::UnitList& units() override { return units_; }
     restta::game::EventQueue& events() override { return events_; }

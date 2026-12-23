@@ -91,7 +91,7 @@ AttrTable make_attr() {
 }
 
 struct Fixture : WeaponFixture {
-    explicit Fixture(AttrTable a = make_attr(), WeaponMods m = {}) : WeaponFixture(std::move(a), std::move(m)) {}
+    explicit Fixture(AttrTable a = make_attr(), WeaponMods m = {}) : WeaponFixture(std::move(a), m) {}
 
     UnitId soldier(vec3 pos, TypeId weapon, TypeId type = kSoldier) {
         const UnitId id = add({type, UnitKind::Soldier, Side::Human, pos, 50.0f});

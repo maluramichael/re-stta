@@ -109,7 +109,7 @@ struct WeaponFixture {
     uint64_t cursor = 0;
 
     explicit WeaponFixture(units::AttrTable a, units::WeaponMods m = {})
-        : attr(std::move(a)), mods(std::move(m)), proj(attr, mods), weapons(catalog, attr, mods, rng, proj) {}
+        : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj) {}
 
     units::UnitId add(const units::UnitSpec& spec) { return units.add(units::make_unit(spec)); }
     units::Unit& at(units::UnitId id) { return *units.find(id); }

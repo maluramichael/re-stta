@@ -28,12 +28,14 @@ std::vector<float> zs(int n, float z) {
 
 std::vector<int> passes_of(const DrawList& l) {
     std::vector<int> r;
+    r.reserve(l.batches.size());
     for (const DrawBatch& b : l.batches) r.push_back(static_cast<int>(b.pass));
     return r;
 }
 
 std::vector<uint32_t> textures_of(const DrawList& l) {
     std::vector<uint32_t> r;
+    r.reserve(l.batches.size());
     for (const DrawBatch& b : l.batches) r.push_back(b.texture);
     return r;
 }

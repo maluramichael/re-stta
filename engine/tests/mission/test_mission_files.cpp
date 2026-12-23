@@ -50,7 +50,7 @@ BugData bug_ok(std::string_view text, int type, Diagnostics* d = nullptr) {
     return r.take();
 }
 
-std::string to_lf(std::string s) {
+std::string to_lf(const std::string& s) {
     std::string out;
     for (const char c : s)
         if (c != '\r') out += c;
