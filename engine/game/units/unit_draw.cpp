@@ -610,8 +610,7 @@ void draw_flare(render::SceneSink& sink, const mat4& world_to_view, const render
         for (size_t i = 0; i < v.size(); ++i) {
             const bool second = i == 1 || i == 2;
             const bool far_side = i >= 2;
-            v[i] = {transform_point(world_to_view, p[i]), colour, far_side ? s_far : 0.0f,
-                    second ? t_far : 0.0f};
+            v[i] = {transform_point(world_to_view, p[i]), colour, far_side ? s_far : 0.0f, second ? t_far : 0.0f};
         }
         sink.submit_polygon(render::PolyKind::Additive, v, texture);
     };
@@ -692,8 +691,8 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         unit_lights_.assign(lights_.begin(), lights_.end());
         for (const render::Lamp& l : lamps_) {
             if (const std::optional<float> i = render::lamp_intensity(l, sphere.center, sphere.radius))
-                unit_lights_.push_back(
-                    {transform_dir(view.world_to_view, normalize(sphere.center - l.position)), *i, render::kLampColour});
+                unit_lights_.push_back({transform_dir(view.world_to_view, normalize(sphere.center - l.position)), *i,
+                                        render::kLampColour});
         }
         params.lighting.lights = unit_lights_;
         params.lighting.ambient = lighting_.ambient;

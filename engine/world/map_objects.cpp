@@ -126,8 +126,7 @@ render::TextureId face_texture(const ModelFace& face, std::span<const render::Te
 
 InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
                            uint32_t class_flags, uint32_t plane_mask,
-                           std::span<const render::TextureId> material_textures,
-                           std::span<const render::Lamp> lamps) {
+                           std::span<const render::TextureId> material_textures, std::span<const render::Lamp> lamps) {
     InstanceDraw out;
     if (model.parts.empty()) return out;
     const mat4 model_view = view.world_to_view * inst.to_world;

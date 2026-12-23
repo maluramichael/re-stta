@@ -44,9 +44,7 @@ public:
         });
     }
     bool dark() const { return dark_; }
-    bool lit(const units::Unit& u) const {
-        return on_ && u.alive() && !u.has(units::UnitHidden) && carries_lamp(u);
-    }
+    bool lit(const units::Unit& u) const { return on_ && u.alive() && !u.has(units::UnitHidden) && carries_lamp(u); }
 
 private:
     bool dark_ = false;

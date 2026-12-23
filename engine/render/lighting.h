@@ -44,10 +44,10 @@ struct Lamp {
     vec2 direction;  // facing, length 1
 };
 
-inline constexpr int kMaxLamps = 16;          // 3 squad leaders and up to 12 scout suits are drawn on the ground
-inline constexpr float kLampRange = 25.0f;    // length of the patch and radius of the light (sprite_effects_init)
+inline constexpr int kMaxLamps = 16;        // 3 squad leaders and up to 12 scout suits are drawn on the ground
+inline constexpr float kLampRange = 25.0f;  // length of the patch and radius of the light (sprite_effects_init)
 inline constexpr float kLampHalfWidth = 5.0f;
-inline constexpr float kLampConeCos = 0.81915204f;    // cos 35° (lights_setup_408ea0, 0x3f1c61aa)
+inline constexpr float kLampConeCos = 0.81915204f;          // cos 35° (lights_setup_408ea0, 0x3f1c61aa)
 inline constexpr vec3 kLampColour{255.0f, 240.0f, 217.0f};  // 0xfffff0d9
 
 // Strength of the cone light on a model with this bounding sphere (object_draw_prepare_540eb0): falls with the
