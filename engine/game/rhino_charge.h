@@ -26,8 +26,8 @@ namespace restta::game {
 
 inline constexpr units::TypeId kRhinoType = 0x16;
 inline constexpr int32_t kRhinoChargeClass = 0xa7;
-inline constexpr float kChargeSpeedFactor = 4.0f;  // 0x55c3b0
-inline constexpr float kChargeForceFactor = 2.0f;  // +0x40 = 2 * unit +0xa0 (0x4361e0, state 2)
+inline constexpr float kChargeSpeedFactor = 4.0f;    // 0x55c3b0
+inline constexpr float kChargeForceFactor = 2.0f;    // +0x40 = 2 * unit +0xa0 (0x4361e0, state 2)
 inline constexpr float kChargeMemorySeconds = 3.0f;  // 0x55c340
 
 // Corridor ahead of a unit at from with yaw: forward, less than half_width to either side, at most range away.

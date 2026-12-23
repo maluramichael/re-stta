@@ -274,6 +274,21 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - The other marks of `uniticon.b2d` (rank, health, fuel over the living) are not built.
 - No footage of a medevac was found to compare with; places, times and colours are the values read above.
 
+## Rhino charge (RST-3858)
+
+**Proven** (Nvidia build, read in Ghidra and `units/st_db_attr.txt`):
+
+- **Weapons:** the rhino (type 22) carries its claw (146) and `WEAPON_BUG_RHINOCHARGE` (150, class 0xa7).
+- **Start:** `rhino_rule_lists_init_44a1b0` gives the rule "has a target" (condition 8) command 9, `target_state_step_4361e0`, priority 8.
+- **Charge** (state 2): only toward a target farther than 30 m (900, `0x55c438`). The rhino runs at 4 times its speed (`0x55c3b0`) and twice its force, sets `+0x48` and `+0x50` of the mover to 0 (meaning not read) and sends `0x21b` with 2 every tick, which `0x44a700` passes to the second weapon as `0x23b`. It ends within both sizes + 10 m (`0x55c3ec`), or when the distance grows again while it is still closer than that plus 8 m (`0x55c380`).
+- **Strike** (`weapon_rhinocharge_message_45b580`): every target in the corridor ahead (`point_visible_45b250`: not behind, less than the rhino's SIZE of 4 m to either side, at most RANGE 8 m) takes row 150 once (ARM 10, HP 50) and not again for 3 s (`0x55c340`).
+
+**Engine:** `game/rhino_charge.{h,cpp}`, `Unit::charging` set by `ai/bug_ai` in its state Approach, speed and force in `mission/move`.
+
+**Different:** every hostile unit in the corridor counts, not only the rhino's own target list; `+0x48` and `+0x50` are left as they are.
+
+**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, not built), 198 and 199 Twin50 and Twin80 (map objects, not built). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce, and 181, brain control, have class 0 (no handler).
+
 ## C3M4: Kampf der Consorts (#3251)
 
 Nvidia-Stand. Belegt: Die Consorts kämpfen gegeneinander, der Trupp sieht zu. Das Ziel des Kampfs heißt "Watch the Consort battle (Avoid killing Consorts)" (Zeile 861 = `0x35d`); sterben alle, ist der Einsatz verloren (`0x35f`).

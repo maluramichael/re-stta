@@ -34,8 +34,10 @@ TEST("game: Original a charging rhino hits each unit in its way once per 3 s") {
     units::Unit rhino = units::make_unit({kRhinoType, units::UnitKind::Bug, units::Side::Computer, {0, 0, 0}});
     rhino.charging = true;
     const units::UnitId rid = list.add(rhino);
-    const units::UnitId ahead = list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {6, 1, 0}}));
-    const units::UnitId beside = list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {6, 7, 0}}));
+    const units::UnitId ahead =
+        list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {6, 1, 0}}));
+    const units::UnitId beside =
+        list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {6, 7, 0}}));
     ProjectileSystem projectiles(attr, *data.mods);
     const units::TypeCatalog catalog(units::type_table());
     EventQueue events;
@@ -48,13 +50,11 @@ TEST("game: Original a charging rhino hits each unit in its way once per 3 s") {
     for (int i = 0; i < 80; ++i)  // 2.7 s: still remembered
         charge.tick(c);
     CHECK_NEAR(list.find(ahead)->health, after, 1e-6);
-    for (int i = 0; i < 20; ++i)
-        charge.tick(c);
+    for (int i = 0; i < 20; ++i) charge.tick(c);
     CHECK(list.find(ahead)->health < after);
     // Without the flag nothing happens.
     list.find(rid)->charging = false;
     const float rest = list.find(ahead)->health;
-    for (int i = 0; i < 120; ++i)
-        charge.tick(c);
+    for (int i = 0; i < 120; ++i) charge.tick(c);
     CHECK_NEAR(list.find(ahead)->health, rest, 1e-6);
 }

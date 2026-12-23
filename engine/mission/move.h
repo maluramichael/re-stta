@@ -130,6 +130,7 @@ struct UnitMove {
     bool active = false;    // fährt einen Auftrag ab
     bool straight = false;  // ohne Route geradeaus (kein Netz oder Punkt außerhalb)
     bool moving = false;    // war seit dem letzten Halt schneller als die Grenze
+    bool charging = false;  // Unit::charging the params were computed with
     vec3 target;            // eigenes Ziel (Formationsplatz)
     vec3 facing;            // Blickrichtung am Formationsplatz (0x24b, Nullvektor = keine)
     nav::Route route;

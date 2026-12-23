@@ -184,8 +184,8 @@ constexpr std::array<WeaponConstant, 42> kConstants = {{
     {"kHopperPassDistance", 0x55c4e4, ConstantKind::F32, kHopperPassDistance},        // 0x4305a0
     {"kSpitLifetimeMs", 0x451e6b, ConstantKind::U32, kSpitLifetimeSeconds * 1000.0},  // push 10000
     // Rhino charge (game/rhino_charge.h).
-    {"kChargeSpeedFactor", 0x55c3b0, ConstantKind::F32, kChargeSpeedFactor},        // FMUL bei 0x4361e0 Zustand 2
-    {"kChargeMemorySeconds", 0x55c340, ConstantKind::F32, kChargeMemorySeconds},    // timers_age_45b500
+    {"kChargeSpeedFactor", 0x55c3b0, ConstantKind::F32, kChargeSpeedFactor},      // FMUL bei 0x4361e0 Zustand 2
+    {"kChargeMemorySeconds", 0x55c340, ConstantKind::F32, kChargeMemorySeconds},  // timers_age_45b500
 }};
 
 constexpr double ticks(double t) {

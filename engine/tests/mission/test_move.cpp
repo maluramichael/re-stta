@@ -1065,3 +1065,22 @@ TEST("mission: eine Kante über der Kostenklasse ist Wand, auch für den Schub e
         CHECK(cls < 2 ? y <= 10.0f : y > 10.0f);
     }
 }
+
+TEST("mission: a charging unit runs 4 times as fast, also within a running order") {
+    MovementSystem ms(nullptr, {});
+    MoveParams p = fixed_params();
+    p.max_speed = 3.0f;
+    p.acceleration = 1e6f;
+    ms.set_params_source([p](const Unit&) { return p; });
+    Sim sim;
+    const UnitId id = sim.units.add(soldier({0, 0, 0}));
+    move(sim.units, sim.events, {id}, {100, 0, 0});
+    sim.step(ms);
+    CHECK_NEAR(sim.units.find(id)->velocity.x, 3.0, 1e-4);
+    sim.units.find(id)->charging = true;
+    sim.step(ms);
+    CHECK_NEAR(sim.units.find(id)->velocity.x, 12.0, 1e-4);
+    sim.units.find(id)->charging = false;
+    sim.step(ms);
+    CHECK_NEAR(sim.units.find(id)->velocity.x, 3.0, 1e-4);
+}

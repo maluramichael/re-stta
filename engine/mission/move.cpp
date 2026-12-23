@@ -370,6 +370,10 @@ void MovementSystem::set_max_cost_class(UnitId id, uint32_t cls) {
 MoveParams MovementSystem::params_for(const Unit& u) const {
     MoveParams p = params_base(u);
     if (const auto it = cost_class_.find(u.id); it != cost_class_.end()) p.max_cost_class = it->second;
+    if (u.charging) {  // rhino charge (game/rhino_charge.h)
+        p.max_speed *= game::kChargeSpeedFactor;
+        p.acceleration *= game::kChargeForceFactor;
+    }
     return p;
 }
 
@@ -378,12 +382,7 @@ MoveParams MovementSystem::params_base(const Unit& u) const {
     if (attr_ && game::units::valid_type(u.type)) {
         if (const game::units::AttrRecord* rec = attr_->find(u.type)) {
             const float spd = u.max_speed > 0.0f ? u.max_speed / kSpeedFromSpd : -1.0f;
-            MoveParams p = move_params_from_attr(*rec, spd);
-            if (u.charging) {
-                p.max_speed *= game::kChargeSpeedFactor;
-                p.acceleration *= game::kChargeForceFactor;
-            }
-            return p;
+            return move_params_from_attr(*rec, spd);
         }
     }
     return default_move_params(u);
@@ -520,6 +519,10 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             m.params = params_for(u);
         } else if (game::units::distance_xy(u.position, m.left_at) > kMovedByOthers) {
             m.region = nav::kNoIndex;
+        }
+        if (m.charging != u.charging) {
+            m.charging = u.charging;
+            m.params = params_for(u);
         }
         const bool changed = fresh ? u.order.kind != OrderKind::None
                                    : u.order.serial != m.serial || u.order.kind != m.kind ||
