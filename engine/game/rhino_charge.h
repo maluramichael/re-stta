@@ -31,7 +31,13 @@ inline constexpr float kChargeForceFactor = 2.0f;    // +0x40 = 2 * unit +0xa0 (
 inline constexpr float kChargeMemorySeconds = 3.0f;  // 0x55c340
 
 // Corridor ahead of a unit at from with yaw: forward, less than half_width to either side, at most range away.
-bool in_charge_corridor(vec3 from, float yaw, float half_width, float range, vec3 point);
+struct ChargeCorridor {
+    vec3 from;
+    float yaw = 0.0f;
+    float half_width = 0.0f;
+    float range = 0.0f;
+};
+bool in_charge_corridor(const ChargeCorridor& c, vec3 point);
 
 class RhinoCharge {
 public:

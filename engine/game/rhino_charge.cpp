@@ -8,11 +8,11 @@ namespace restta::game {
 using units::Unit;
 using units::UnitId;
 
-bool in_charge_corridor(vec3 from, float yaw, float half_width, float range, vec3 point) {
-    const vec3 d = point - from;
-    const float ahead = d.x * std::cos(yaw) + d.y * std::sin(yaw);
-    const float side = d.x * std::sin(yaw) - d.y * std::cos(yaw);
-    return ahead >= 0.0f && std::fabs(side) < half_width && dot(d, d) <= range * range;
+bool in_charge_corridor(const ChargeCorridor& c, vec3 point) {
+    const vec3 d = point - c.from;
+    const float ahead = d.x * std::cos(c.yaw) + d.y * std::sin(c.yaw);
+    const float side = d.x * std::sin(c.yaw) - d.y * std::cos(c.yaw);
+    return ahead >= 0.0f && std::fabs(side) < c.half_width && dot(d, d) <= c.range * c.range;
 }
 
 void RhinoCharge::tick(const Context& c) {
@@ -35,10 +35,11 @@ void RhinoCharge::strike(const Context& c, const Unit& rhino) {
     }
     const units::AttrRecord* row = weapon == units::kNoType ? nullptr : c.attr.find(weapon);
     if (!row) return;
+    const ChargeCorridor corridor{rhino.position, rhino.yaw, own->stats.size, row->stats.range};
     std::vector<UnitId> victims;
     c.units.for_each([&](const Unit& v) {
         if (!v.alive() || v.has(units::UnitHidden) || !units::hostile(rhino, v)) return;
-        if (!in_charge_corridor(rhino.position, rhino.yaw, own->stats.size, row->stats.range, v.position)) return;
+        if (!in_charge_corridor(corridor, v.position)) return;
         const bool known =
             std::any_of(hits_.begin(), hits_.end(), [&](const Hit& h) { return h.by == rhino.id && h.victim == v.id; });
         if (!known) victims.push_back(v.id);

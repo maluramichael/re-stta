@@ -152,6 +152,8 @@ private:
     void think(game::units::UnitList& units, game::units::Unit& u, BugBrain& b);
     void step(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     void wander(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    // State 2; true: the state changed, step goes on with it.
+    bool approach(game::EventQueue& events, game::units::Unit& u, BugBrain& b, const game::units::Unit& t);
     float reach(const game::units::Unit& u, const game::units::Unit& t) const;
     // Schadensmeldung seit dem letzten Tick auswerten: Alarm für den Bug und seine Gruppe.
     void retaliate(const game::units::UnitList& units, const game::units::Unit& u, BugBrain& b);

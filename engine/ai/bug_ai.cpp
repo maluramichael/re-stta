@@ -256,6 +256,26 @@ void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
     b.wander_left_ms = params_.wander_pause_min_ms + (span ? static_cast<uint32_t>(rand_.next()) % (span + 1) : 0u);
 }
 
+bool BugAi::approach(game::EventQueue& events, Unit& u, BugBrain& b, const Unit& t) {
+    // Zustand 2: kleinsten Abstand merken; nahe dran (unter Radius + Radius + 10) folgt im Original der Satz nach
+    // vorn (leap_forward_436080) und Zustand 3.
+    const float d2 = dist_sq(u.position, t.position);
+    const float d = std::sqrt(d2);
+    const float rr = u.radius + t.radius + params_.contact_extra;
+    // Rhino: charges while still closing or well away, else it chooses anew (no leap for it).
+    if (u.type == game::kRhinoType) {
+        if (d < rr || (d2 > b.min_dist_sq && d < rr + params_.leave_extra)) {
+            b.state = BugAiState::Attack;
+            return true;
+        }
+        u.charging = true;
+    }
+    if (d2 < b.min_dist_sq) b.min_dist_sq = d2;
+    if (d < rr) b.state = BugAiState::Wait;
+    order(events, u, b, OrderKind::Move, t.position, kNoUnit);
+    return false;
+}
+
 void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
     Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
     if (t && !can_be_target(*t)) t = nullptr;
@@ -288,19 +308,7 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
                 b.min_dist_sq = kNoTargetDistSq;
                 continue;
             case BugAiState::Approach:
-                // Zustand 2: kleinsten Abstand merken; nahe dran (unter Radius + Radius + 10) folgt im Original der
-                // Satz nach vorn (leap_forward_436080) und Zustand 3.
-                // Rhino: charges while still closing or well away, else it chooses anew (no leap for it).
-                if (u.type == game::kRhinoType) {
-                    if (d < rr || (d2 > b.min_dist_sq && d < rr + params_.leave_extra)) {
-                        b.state = BugAiState::Attack;
-                        continue;
-                    }
-                    u.charging = true;
-                }
-                if (d2 < b.min_dist_sq) b.min_dist_sq = d2;
-                if (d < rr) b.state = BugAiState::Wait;
-                order(events, u, b, OrderKind::Move, t->position, kNoUnit);
+                if (approach(events, u, b, *t)) continue;
                 return;
             case BugAiState::Wait:
                 // Zustand 3. ABWEICHUNG: kein Satz (die Bewegung kennt ihn nicht); der Bug läuft weiter zum Ziel und

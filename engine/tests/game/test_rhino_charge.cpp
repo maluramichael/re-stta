@@ -17,14 +17,14 @@ using restta::vec3;
 
 TEST("game: rhino charge corridor, not behind, not beside, not beyond the range") {
     const vec3 at{10, 10, 0};
-    const float east = 0.0f;
-    CHECK(in_charge_corridor(at, east, 4.0f, 8.0f, {15, 10, 0}));
-    CHECK(in_charge_corridor(at, east, 4.0f, 8.0f, {15, 13.9f, 0}));
-    CHECK(!in_charge_corridor(at, east, 4.0f, 8.0f, {15, 14.1f, 0}));
-    CHECK(!in_charge_corridor(at, east, 4.0f, 8.0f, {15, 5.9f, 0}));
-    CHECK(!in_charge_corridor(at, east, 4.0f, 8.0f, {9.9f, 10, 0}));
-    CHECK(!in_charge_corridor(at, east, 4.0f, 8.0f, {18.1f, 10, 0}));
-    CHECK(in_charge_corridor(at, 1.5707964f, 4.0f, 8.0f, {10, 17, 0}));
+    const ChargeCorridor east{at, 0.0f, 4.0f, 8.0f};
+    CHECK(in_charge_corridor(east, {15, 10, 0}));
+    CHECK(in_charge_corridor(east, {15, 13.9f, 0}));
+    CHECK(!in_charge_corridor(east, {15, 14.1f, 0}));
+    CHECK(!in_charge_corridor(east, {15, 5.9f, 0}));
+    CHECK(!in_charge_corridor(east, {9.9f, 10, 0}));
+    CHECK(!in_charge_corridor(east, {18.1f, 10, 0}));
+    CHECK(in_charge_corridor({at, 1.5707964f, 4.0f, 8.0f}, {10, 17, 0}));
 }
 
 TEST("game: Original a charging rhino hits each unit in its way once per 3 s") {
