@@ -47,6 +47,8 @@ Am 30.11.2026 kam ein drittes Ziel dazu (`docs/engine.md`, Kopf): eine saubere E
 
 ### Ghidra im Headless-Betrieb
 
+Stand beim Nachbau. Seit dem 23.12.2026 (RST-5687) gibt es den Ordner `ghidra/` und das Projekt unter `work/ghidra/` nicht mehr: das Ghidra-Projekt liegt im privaten Repo `re-stta-ghidra`, die Funktionsliste schreibt `tools/inventory.py` (`docs/ghidra.md`).
+
 Ghidra läuft nur über `analyzeHeadless`, angesteuert von Python-Skripten in `ghidra/`, die Java-Skripte im selben Ordner aufrufen. Das Ghidra-Projekt selbst liegt unter `work/ghidra/` und wird nie eingecheckt; eingecheckt sind nur die Skripte und die Symbollisten, aus denen es entsteht (Commits `8ca1a98`, `d1d2be7`).
 
 | Skript | Aufgabe |

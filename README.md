@@ -95,7 +95,6 @@ How the engine is put together: [`docs/architecture.md`](docs/architecture.md), 
 - `engine/`: the engine (`restta`), its launcher and tests. Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 - `src/setup`: `restta-setup.exe`, setup and uninstaller for players.
 - `src/launcher`, `src/re`, `src/d3d`: the rebuild: `stta.exe`, `stta-re.dll` with each function marked by its original address, and an own `D3D.dll`.
-- `ghidra/`: scripts that rebuild the Ghidra project reproducibly and import and export symbols.
 - `symbols/`: symbol lists (`Name 0xADDRESS f|l`) per game version and module.
 - `progress/`: function lists, the feature list of the engine and the progress histories, the basis for the numbers above.
 - `docs/`: notes per subsystem, every claim with address and evidence (German), see the [index](docs/README.md).

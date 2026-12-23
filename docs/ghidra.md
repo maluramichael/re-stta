@@ -1,8 +1,8 @@
 # The Ghidra repository of the original
 
-Names, types and comments of the original live in a private repository, `re-stta-ghidra`, cloned next to this one (RST-5661, layout from the RE Playbook, handbook section 49). This repository holds only our own code and docs.
+Names, types and comments of the original live in a private repository, `re-stta-ghidra`, cloned next to this one (RST-5661, layout from the RE Playbook, handbook section 49). This repository holds only our own code and docs. There is no second Ghidra project here any more (RST-5687).
 
-It contains `StarshipTroopers.exe` and `D3D.dll` of the Nvidia build (checksums in its `game.json`, the same as in `ghidra/import_binary.py`). CD version 1.0 and patch 1.1 are not in it: their names are exports, resources and library functions only (`symbols/v1.*`).
+It contains `StarshipTroopers.exe` and `D3D.dll` of the Nvidia build (checksums in its `game.json`). CD version 1.0 and patch 1.1 are not in it: their names are exports, resources and library functions only (`symbols/v1.*`).
 
 ## Look something up, write it back
 
@@ -15,17 +15,22 @@ uv run tools/ghidra.py comment 0x005363c0 "..."   # mark guesses with "assumptio
 
 Then summarise the finding with its address in `docs/` here. Comments in the Ghidra repository quote this repository as of 2026-12-22 (`file:line`).
 
-## State on 2026-12-22
+A pull that changes `game.json` or `fixups/` needs `uv run tools/ghidra.py build --fresh` there: both only act at import.
 
-| Program | Functions | Named |
-|---|---:|---:|
-| `starshiptroopers.exe` | 3956 | 3942 |
-| `d3d.dll` | 662 | 660 |
+Source comments and older docs name the removed scripts. `ghidra/dump.py <address>` is `tools/ghidra.py find <address>` today (for `callees:`, pass the callees it lists to a second `find`), `ghidra/inventory.py` is `tools/inventory.py`, and `ghidra/import_binary.py` is `tools/ghidra.py build`. The lists `symbols/*-entries.txt` and `-disasm.txt` are `fixups/starshiptroopers.exe.txt` there.
 
-Named includes library functions recognised by Ghidra. The 16 without a name are not functions: padding, data and fragments that the analysis took for code (their comment says so). Since RST-5711 no placeholder (`sub_401700`, `fn_444590`) and no message handler with only a class number (`entry_8c_message_440190`) is left there. Code and docs in this repository still use many of the old names: look them up by address, `find 0x00440190` shows the current name (`brain_message_440190`) with its evidence.
+## Function inventory
 
-14 structures are declared in `types/`, each size checked against `static_assert` in `src/re/game` where there is one.
+```sh
+uv run --no-project python -I tools/inventory.py   # about a minute
+uv run --no-project python -I tools/progress.py
+```
 
-## The older local project
+`tools/inventory.py` reads the local project of `re-stta-ghidra` and writes `progress/nvidia-*-functions.csv`, `src/re/bodies.inc` and `src/d3d/bodies.inc`. Two rules of its own (in the script): entries without a name are no functions and are left out, and `0x552059` and `0x557fc9` count as part of `0x552046` and `0x555b61`, whose rebuilds contain their code.
 
-`work/ghidra/re-stta.gpr` and the scripts in `ghidra/` still produce the function inventory for `tools/progress.py` (`ghidra/inventory.py`) and take `callees:` selectors (`ghidra/dump.py`). It is a cache: nothing should exist only there.
+| Program | Functions in the Ghidra project | In the inventory | With a hook |
+|---|---:|---:|---:|
+| `starshiptroopers.exe` | 3942 | 3940 | 3940 |
+| `d3d.dll` | 662 | 660 | 597 |
+
+State 2026-12-23. The 63 functions of `d3d.dll` without a hook are unreachable or replaced through data cells (`docs/architektur.md`, step 5). 14 structures are declared in `types/`, each size checked against `static_assert` in `src/re/game` where there is one.

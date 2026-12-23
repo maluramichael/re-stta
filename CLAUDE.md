@@ -12,6 +12,7 @@ The analysis of the original lives in its own private repository `re-stta-ghidra
 
 - Before guessing how the original behaves, look it up there: `uv run tools/ghidra.py find <0xaddress|name>`.
 - Write what you find out back at once (`tools/ghidra.py name` / `comment`, structs in `types/`, mark guesses with `assumption:`), then add a summary with the address to `docs/` here.
+- It is the only Ghidra project of this game (RST-5687). The function list for `tools/progress.py` and the image comes from it: `uv run --no-project python -I tools/inventory.py` (`docs/ghidra.md`).
 - Never in this repository: Ghidra projects or archives (`*.gpr`, `*.rep`, `*.gar`), decompiled code, original game files.
 
 ## Stände
@@ -31,22 +32,13 @@ Hashes aller Dateien: `stta-community-patch/docs/dateien.md`. Die Patches sind k
   - `work/ghidra/<stand>_<modul>.gpr`: die sechs Ghidra-Projekte der Patch-Arbeit (nur mit `-readOnly` öffnen)
   - `work/v1.0`, `work/v1.1`, `work/nvidia`: die Exes und DLLs
 - Ghidra 12.1.4: `C:/tools/ghidra_12.1.4_PUBLIC/support/analyzeHeadless.bat`
-- Eigene Ghidra-Projekte: `work/ghidra/` (gitignored). Nicht `.local/`: Ghidra 12.1.4 lehnt Projektpfade mit einem Element ab, das mit `.` beginnt ("Path element starting with '.' is not permitted").
+- Ghidra 12.1.4 lehnt Projektpfade mit einem Element ab, das mit `.` beginnt ("Path element starting with '.' is not permitted").
 - Rohausgaben und Logs der Skripte: `work/raw/`, `work/logs/` (gitignored)
-- Skripte: `ghidra/` (Python-Treiber und Ghidra-Skripte in Java)
+- Funktionsliste: `tools/inventory.py` mit `tools/ExportFunctionList.java` (liest `../re-stta-ghidra`)
 - Symbole: `symbols/<stand>-<modul>.txt` (+ `-fid.txt`, `-code.txt` aus dem Code)
 - Nachbau: `src/launcher` (stta.exe), `src/re` (stta-re.dll, Nachbauten in `src/re/game`), `tests/`, `tools/`
-- Fortschritt: `progress/<stand>-<modul>-functions.csv` (aus Ghidra), `docs/fortschritt.md`
+- Fortschritt: `progress/<stand>-<modul>-functions.csv` (`tools/inventory.py`), `docs/fortschritt.md`
 - Doku je Subsystem: `docs/`
-
-## Projekt neu bauen
-
-```sh
-uv run --no-project python -I ghidra/export_symbols.py   # Symbole aus den Community-Patch-Projekten -> symbols/
-uv run --no-project python -I ghidra/import_binary.py    # eigenes Projekt work/ghidra/re-stta.gpr (Ordner /nvidia) aus dem Nvidia-Stand, Symbole importiert
-```
-
-Details und Optionen: `--help` der Skripte. Danach `uv run --no-project python -I ghidra/import_binary.py --symbols-only` spielt Namen aus dem Code ins vorhandene Projekt ein (ohne neue Analyse).
 
 ## Nachbau bauen und im Spiel testen
 
@@ -73,10 +65,10 @@ Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, instal
 ## Rezept: eine Funktion nachbauen
 
 1. Auswahl: `progress/nvidia-StarshipTroopers-functions.csv` (Adresse, Byte, Name, Aufrufer, aufgerufene Funktionen). Subsystemweise vorgehen, Blätter (Funktionen ohne nicht nachgebaute Aufrufe) zuerst: `uv run --no-project python -I tools/progress.py --blaetter 30` zeigt sie, zuerst die mit den meisten nachgebauten Aufrufern.
-2. Lesen: in `re-stta-ghidra` `uv run tools/ghidra.py find 0xADRESSE`, neue Namen und Funde dort zurückschreiben; für `callees:`-Auswahlen im lokalen Projekt `uv run --no-project python -I ghidra/dump.py callees:0xADRESSE` (Disassembly, Decompilat, Aufrufer, Callees; Ausgabe auch in `work/dump.txt`). Strings im `.data` per Disassembly-Kommentar oder Ghidra.
+2. Lesen: in `re-stta-ghidra` `uv run tools/ghidra.py find 0xADRESSE`, neue Namen und Funde dort zurückschreiben. `find` zeigt Disassembly, Decompilat, Aufrufer und Callees; `ghidra/dump.py <adresse>` in Quellkommentaren meint diesen Aufruf. Strings im `.data` per Disassembly-Kommentar oder Ghidra.
 3. Schreiben in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADRESSE`, Funktion mit identischer Aufrufkonvention, `RE_HOOK(0xADRESSE, name, "erste 6 bis 12 Bytes")`. Originale Helfer als `auto* const name = re::orig<Signatur>(0x...)`, Globals als `T& g_name = re::global<T>(0x...)`, damit `tools/progress.py` die Namen findet.
 4. Prüfen: Build, `re_tests`, `tools/run.ps1` (Log: "ersetzt", Spiel kommt bis zum betroffenen Bildschirm), Gegenprobe mit `-Off <name>`. Reine Rechenlogik in einen Header und in `tests/tests.cpp` testen.
-5. Abschließen: `uv run --no-project python -I tools/progress.py` (schreibt `symbols/...-code.txt`, `docs/fortschritt.md`, Verlauf, Kurve und README-Status, meldet Widersprüche), `ghidra/import_binary.py --symbols-only`, `ghidra/inventory.py`, Subsystem-Doku in `docs/<subsystem>.md` ergänzen, committen.
+5. Abschließen: `uv run --no-project python -I tools/progress.py` (schreibt `symbols/...-code.txt`, `docs/fortschritt.md`, Verlauf, Kurve und README-Status, meldet Widersprüche), neue Namen mit `tools/ghidra.py name` nach `re-stta-ghidra`, dann `tools/inventory.py`, Subsystem-Doku in `docs/<subsystem>.md` ergänzen, committen.
 
 ## Symbolformat
 
@@ -85,11 +77,7 @@ Eine Zeile pro Symbol, `Name 0xADRESSE f|l` (f = Funktion, l = Stelle/Variable),
 - `symbols/<stand>-<modul>.txt`: belegt. Namen aus der Datei selbst (Exporte, `entry`, Ressourcen, von Ghidra entmangelte Exportnamen) und von Hand vergebene Namen. Import als `USER_DEFINED`.
 - `symbols/<stand>-<modul>-fid.txt`: Bibliotheksfunktionen (MSVC-CRT), die Ghidras Function ID per Hash zugeordnet hat. Starkes Indiz, kein Beleg aus der Datei, darum getrennt. Import als `ANALYSIS`.
 
-Nicht exportiert: Ghidra-Standardnamen (`FUN_`, `DAT_`, `LAB_`, `s_...`), switch/case-Labels der Analyse, Labels im künstlichen TEB-Block (`tdb`), `Ordinal_N` neben einem Exportnamen. Filterlogik und Test: `ghidra/export_symbols.py`, `ghidra/test_export_symbols.py` (`uv run --no-project python -I ghidra/test_export_symbols.py`).
-
-Geprüft am 28.11.2026 gegen Ghidra 12.1.4: Das Format ist genau das von `ImportSymbolsScript.py` (Zeile per Whitespace geteilt, `Name Adresse [f|l]`, Adresse mit oder ohne `0x`, weitere Spalten ignoriert). Das Skript liegt in 12.1.4 aber nur noch in der Jython-Extension (`Extensions/Ghidra/..._Jython.zip`, `@runtime Jython`), die hier nicht installiert ist, und es fragt die Datei per `askFile` ab. Darum importiert `ghidra/ImportSymbols.java` dasselbe Format headless und ohne Extension (Argumente `datei[@QUELLE]`). Probelauf am Nvidia-Projekt: alle 174 Zeilen beider Module ohne Fehler (nach frischer Analyse schon vorhanden), neue Namen werden angelegt bzw. Funktionen umbenannt, Adressen außerhalb des Programms als Fehler gemeldet. Grenzen des Formats, die beide Importwege teilen: Namen dürfen keine Leerzeichen enthalten, Kommentarzeilen gibt es nicht, Namensräume (`Klasse::Methode`) gehen verloren, der Import setzt alles in den globalen Namensraum.
-
-Befund beim ersten Export: Die sechs Projekte des Community-Patches enthalten keinen von Hand vergebenen Namen. Was dort erkannt wurde, steht nur in dessen `docs/` (Übersicht in `docs/start.md`).
+Die Listen sind ein Abzug aus der Zeit des Nachbaus; neue Namen stehen nur noch in `re-stta-ghidra`. `-code.txt` erzeugt `tools/progress.py` aus dem Code, `-fid.txt` liest es für den CRT-Anteil.
 
 ## Regeln
 
