@@ -653,6 +653,7 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
 
         params.model_to_world = to_world;
         params.clip_mask = mask;
+        params.opacity = u.opacity;
         params.lighting.ambient = lighting_.ambient;
         if (map_light_.ground && e->lit)
             params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};

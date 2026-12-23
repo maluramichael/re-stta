@@ -69,9 +69,10 @@ struct World {
     FrameTime time;
     uint64_t tick = 0;
     int sounds = 0;
+    int last_sound = 0;
 
     World() {
-        sniper.set_sound([this](int, vec3) { ++sounds; });
+        sniper.set_sound([this](int effect, vec3) { ++sounds, last_sound = effect; });
     }
     UnitId soldier(TypeId type, std::vector<TypeId> carried, vec3 pos = {}) {
         const UnitId id = units.add(make_unit({type, UnitKind::Soldier, Side::Human, pos, 100.0f}));
@@ -188,6 +189,20 @@ TEST("game: sniper scope turns by counts / (500 zoom), 60 degrees up and down, b
     CHECK_NEAR(w.scope().yaw, kScopeMaxAngle, 1e-5f);
     CHECK_NEAR(w.scope().pitch, kScopeMaxAngle, 1e-5f);
     CHECK_NEAR(w.at(mist).yaw, 1.4f - kScopeMaxAngle, 1e-4f);
+}
+
+TEST("game: sniper shot of a cloaked soldier has sounds of its own and leaves the cloak on") {
+    for (const bool cloaked : {false, true}) {
+        World w;
+        const UnitId mist = w.soldier(kMist, {kSniperRifleType});
+        w.at(mist).cloaked = cloaked;
+        REQUIRE(w.sniper.open(w.units, mist));
+        w.wait(2.1);
+        w.step(1, shot());
+        const int first = cloaked ? kScopeCloakedShotSound : kScopeShotSound;
+        CHECK(w.last_sound == first || w.last_sound == first + 1);
+        CHECK_EQ(w.at(mist).cloaked, cloaked);
+    }
 }
 
 TEST("game: sniper shot hits what the crosshair meets, every 2 s, until the clip is empty") {

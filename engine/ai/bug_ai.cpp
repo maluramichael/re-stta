@@ -23,6 +23,12 @@ constexpr float kNoTargetDistSq = 1e17f;       // 0x5bb1a2bc
 constexpr float kRandScale = 1.0f / 32767.0f;  // 0x55c4ac (3,0518509e-05)
 constexpr float kTwoPi = 6.28318530718f;
 
+// candidate_valid_43e5d0 and dc_target_validate_43d6b0: a cloaked soldier has the sight factor 0, so no range reaches
+// him.
+bool can_be_target(const Unit& u) {
+    return u.alive() && !u.has(game::units::UnitHidden) && !u.unseen;
+}
+
 float dist_sq(vec3 a, vec3 b) {
     // Reihenfolge der Summe wie target_find_nearest_423260 (dz² + dy² + dx²).
     const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
@@ -77,11 +83,11 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, float
     bool kept = false;
     // ABWEICHUNG: Das Original nimmt die Kandidaten aus der Sichtliste der Einheit (+0xf0, gefüllt von einem anderen
     // System) und fragt je Kandidat den Faktor über Nachricht 0x250. Hier sind es alle Einheiten der UnitList, die
-    // Sichtlinie prüft los, der Faktor ist 1 (Bedeutung von 0x250 nicht gelesen).
+    // Sichtlinie prüft los. Vom Faktor (0x250, within_range_43d730) gilt hier nur die 0 eines Getarnten.
     const float r2 = range * range;
     units.for_each([&](const Unit& o) {
         if (kept) return;
-        if (!o.alive() || o.has(game::units::UnitHidden)) return;
+        if (!can_be_target(o)) return;
         // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123), für Kämpfer der Arena dazu die Consorts.
         if (!game::units::hostile(self, o)) return;
         if (o.kind == UnitKind::Object) return;  // ohne Typ: kein Objekt der Spielerlisten
@@ -155,7 +161,7 @@ void BugAi::retaliate(const UnitList& units, const Unit& u, BugBrain& b) {
     if (u.last_hit_tick == b.seen_hit_tick) return;
     b.seen_hit_tick = u.last_hit_tick;
     const Unit* a = units.find(u.last_attacker);
-    if (!a || !a->alive() || !game::units::hostile(u, *a) || a->has(game::units::UnitHidden)) return;
+    if (!a || !can_be_target(*a) || !game::units::hostile(u, *a)) return;
     alarm(b, a->id);
     // 0x335 an die Gruppe (+0xb8 = letzter Gruppenschlüssel): Mitglieder ohne Ziel gehen mit.
     if (b.settings.groups.empty()) return;
@@ -197,7 +203,7 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer.
     if (!t && b.alarm != kNoUnit) {
         const Unit* a = units.find(b.alarm);
-        if (a && a->alive() && !a->has(game::units::UnitHidden) && game::units::hostile(u, *a) &&
+        if (a && can_be_target(*a) && game::units::hostile(u, *a) &&
             dist_sq(u.position, a->position) < params_.alarm_range * params_.alarm_range) {
             t = a->id;
             d2 = dist_sq(u.position, a->position);
@@ -251,7 +257,7 @@ void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
 
 void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
     Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
-    if (t && (!t->alive() || t->has(game::units::UnitHidden))) t = nullptr;
+    if (t && !can_be_target(*t)) t = nullptr;
     if (!t) {
         // Ziel verloren (dc_target_validate_43d6b0 liefert 0): eigenen Auftrag beenden, dann ohne Ziel weiter.
         const bool had = b.target != kNoUnit;

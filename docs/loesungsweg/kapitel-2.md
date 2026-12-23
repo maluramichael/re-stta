@@ -131,7 +131,7 @@ Welt `desert`, Sektor 15, Skriptklasse 20.
 
 **Gefahren und Verluste.** **Bishop, Chaplin oder Kursov** tot: verloren (Locale 0x324 bis 0x326, `c2m6.cpp:206-219`).
 
-**Spezialaktionen.** Snipe (N) des MIST-Soldaten öffnet das Zielfernrohr (RST-5681), Tarnung (J) ist in der Engine ohne Wirkung (#3857); das Skript verlangt sie nicht. Rückholung Strg+R.
+**Spezialaktionen.** Snipe (N) des MIST-Soldaten öffnet das Zielfernrohr (RST-5681), Tarnung (J) macht ihn 30 s lang für die Bugs unsichtbar (RST-5682); das Skript verlangt beides nicht. Rückholung Strg+R.
 
 **Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m6.cpp:88`), kein Lauf. #3859 (`c2m6_hud` ohne Leser; `c2m6_transports` wird gelesen, `engine/mission/sequence_class_table.h:160-162`), #3857.
 

@@ -112,6 +112,8 @@ struct MeshDrawParams {
     uint32_t clip_mask = kAllClipPlanes;  // an submit_polygon; 0 = ohne Clipping (Variante NonClipped)
     // Textur mit Alpha (P7)? Leer: das entscheidet der Renderer (PolyKind::World mit Alpha-Textur geht sortiert).
     std::function<bool(TextureId)> texture_alpha;
+    // Below 1 the whole model is translucent and every triangle goes sorted (object flag 0x2000000, alpha +0x134).
+    float opacity = 1.0f;
 };
 
 struct MeshDrawStats {

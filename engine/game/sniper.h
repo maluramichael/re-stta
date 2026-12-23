@@ -59,6 +59,7 @@ inline constexpr double kScopeGlowSeconds = 0.5;             // glow of the targ
 inline constexpr float kScopeBoxPerSecond = 0.78125f;        // 500 * 0.0015625, share of the width
 inline constexpr float kScopeBoxDownPerSecond = 0.5859375f;  // 375 * 0.0015625, share of the width as well
 inline constexpr int kScopeShotSound = 0x2db;                // or the next one
+inline constexpr int kScopeCloakedShotSound = 0x2dd;         // the same for a cloaked soldier (0x46a4a3)
 
 // Can this type snipe (124 and 125, the MISt)?
 constexpr bool snipes(units::TypeId type) {

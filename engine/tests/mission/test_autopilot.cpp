@@ -524,6 +524,19 @@ TEST("mission: autopilot mines and detonate only for a selected Combat Engineer"
     CHECK(!w.call("order detonate 1,2"));
 }
 
+TEST("mission: autopilot cloak only for selected MISt soldiers") {
+    World w;
+    CHECK(w.call("select unit:2"));
+    CHECK(w.call("order cloak"));
+    CHECK(w.said("einheiten: 0"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
+    w.unit(2).type = units::TypeId{124};
+    CHECK(w.call("order cloak"));
+    CHECK(w.said("einheiten: 1"));
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 1);
+    CHECK(!w.call("order cloak unit:3"));
+}
+
 TEST("mission: autopilot snipe only for a selected MISt") {
     World w;
     CHECK(w.call("select unit:2"));

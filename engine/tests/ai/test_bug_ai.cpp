@@ -71,6 +71,32 @@ struct Runner {
 
 }  // namespace
 
+TEST("ai: a cloaked soldier is no target, drops out of a running attack and is not chased for his shots") {
+    UnitList units;
+    MsvcRand rand(1);
+    BugAi ai(rand);
+    const UnitId bug = add_bug(units, {0, 0, 0});
+    const UnitId mist = add_soldier(units, {1.5f, 0, 0}, 0x7c);
+    Runner r;
+    r.run(ai, units, 1);
+    CHECK_EQ(units.find(bug)->order.target, mist);
+    units.find(mist)->unseen = true;
+    r.run(ai, units, 1);
+    CHECK_EQ(units.find(bug)->target, kNoUnit);
+    CHECK(units.find(bug)->order.kind != OrderKind::Attack);
+    const UnitId friend_id = add_soldier(units, {0, 5, 0});  // the next one takes his place
+    r.run(ai, units, 10);
+    CHECK_EQ(units.find(bug)->target, friend_id);
+    units.find(friend_id)->unseen = true;
+    units.find(bug)->last_attacker = mist;
+    units.find(bug)->last_hit_tick = r.tick;
+    r.run(ai, units, 10);
+    CHECK_EQ(units.find(bug)->target, kNoUnit);
+    units.find(mist)->unseen = false;
+    r.run(ai, units, 10);
+    CHECK_EQ(units.find(bug)->target, mist);
+}
+
 TEST("ai: Bug wählt die nächste Einheit der anderen Partei in Reichweite und bekommt Attack") {
     UnitList units;
     MsvcRand rand(1);

@@ -37,6 +37,7 @@
 #include "core/files.h"
 #include "game/airstrike.h"
 #include "game/airstrike_draw.h"
+#include "game/cloak.h"
 #include "game/mines.h"
 #include "game/mines_draw.h"
 #include "game/projectiles.h"
@@ -148,6 +149,7 @@ private:
     void make_mines();
     // Sniper scope (game/sniper.h): input of the player while it is open, its picture and the view through it.
     void make_sniper();
+    void make_cloaks();
     bool scope_open() const { return sniper_ && sniper_->scope().has_value(); }
     void steer_scope(const input::InputFrame& in, uint64_t tick);
     bool scope_action(const input::ActionEvent& e);
@@ -193,6 +195,7 @@ private:
     std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
     std::unique_ptr<game::MineSystem> mines_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
+    std::unique_ptr<game::CloakSystem> cloaks_;
     std::unique_ptr<game::SniperSystem> sniper_;
     game::ScopeInput scope_input_;  // keypad and cancel, until the next steer_scope
     ui::ingame::ScopeTextures scope_textures_;

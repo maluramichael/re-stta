@@ -85,8 +85,12 @@ std::vector<UnitId> TeleporterSystem::on_pad(const game::units::UnitList& units,
 }
 
 void TeleporterSystem::halt(game::units::UnitList& units, nav::NodeIndex pad) const {
-    for (const UnitId id : on_pad(units, pad))
-        if (Unit* u = units.find(id)) u->order = game::units::UnitOrder{};  // 0x17
+    for (const UnitId id : on_pad(units, pad)) {
+        Unit* u = units.find(id);
+        if (!u) continue;
+        u->order = game::units::UnitOrder{};  // 0x17
+        if (cloak_) cloak_(*u, game::units::Cloak::On);
+    }
 }
 
 // 0x22d: Klick auf einen Stein.
@@ -139,6 +143,7 @@ void TeleporterSystem::tick(game::units::UnitList& units, game::EventQueue& even
         p.timer = 0.0;
         if (p.state == 2) {
             p.state = 0;  // tele_reset_gate: Beschäftigt-Merker weg
+            if (cloak_) units.for_each([this](Unit& u) { cloak_(u, game::units::Cloak::Off); });
             continue;
         }
         move_pad_units(units, stones_[p.gate].stone, ground);

@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "game/airstrike.h"
+#include "game/cloak.h"
 #include "game/mines.h"
 #include "game/sniper.h"
 #include "game/specialists.h"
@@ -139,7 +140,7 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe";
+    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe|cloak";
 
 }  // namespace
 
@@ -443,6 +444,8 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         return mines(args, out);
     } else if (files::iequals(verb, "snipe")) {
         return snipe(args, out);
+    } else if (files::iequals(verb, "cloak")) {
+        return cloak(args, out);
     } else {
         return usage();
     }
@@ -555,6 +558,27 @@ debug::Outcome Autopilot::snipe(const debug::Args& args, debug::Output& out) {
     out.line("befehl: zielfernrohr");
     out.print("einheiten: %d", any ? 1 : 0);
     if (any) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// The cloak like key J: the event of the HUD for the selected MISt soldiers, game::CloakSystem does the rest.
+debug::Outcome Autopilot::cloak(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 1) return debug::Outcome::failed(kOrderUsage);
+    if (locked(out)) return debug::Outcome::done();
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialCloak;
+    e.b = 1;
+    int n = 0;
+    for (const UnitId s : units_.selected()) {
+        const Unit* u = units_.find(s);
+        if (!u || !u->alive() || u->has(units::UnitScripted) || !game::cloaks(u->type)) continue;
+        e.unit = s;
+        ++n;
+    }
+    out.line("befehl: tarnung");
+    out.print("einheiten: %d", n);
+    if (n > 0) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 

@@ -75,7 +75,7 @@ build/Release/restta.exe --data <game folder>
 
 - **Campaign:** with player inputs only, automated runs win the first three campaign missions (C1M2 to C1M4, 13 of 13 random seeds, [`tests/playthrough/`](tests/playthrough)). A debug script that also reads internal game state wins up to C1M6 (11 of 13 seeds). The last mission of chapter one has not been won, and chapters two and three have no full playthrough.
 - **Screens:** no pause menu in missions, no options screen in the main menu, no tactical map, no bug and equipment database, no soldier portraits in the menus.
-- **Combat:** no particle effects, explosions or ground marks yet. Mines, the sniper scope, the cloak and nova bombs are missing or incomplete, and flying bugs, the tanker and the brain bug do not behave like the original yet.
+- **Combat:** no particle effects, explosions or ground marks yet. Nova bombs are missing or incomplete, and flying bugs, the tanker and the brain bug do not behave like the original yet.
 - **Videos:** the intro movies are skipped, there is no Indeo 5 decoder.
 - **Known bug:** parts of the ground stay black during the landing flight of C2M1 and C2M2.
 

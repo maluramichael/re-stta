@@ -132,7 +132,9 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
         lighting.back_colour = params.lighting.back_colour;
         lighting.lights = lights;
 
-        const bool use_cache = params.clip_mask == 0 && !ns.always_alpha;
+        const bool translucent = ns.always_alpha || params.opacity < 1.0f;
+        const auto alpha = static_cast<uint8_t>(static_cast<float>(ns.fade_alpha) * params.opacity);
+        const bool use_cache = params.clip_mask == 0 && !translucent;
         if (use_cache) cache.assign(node.vertices.size(), CachedColour{});
         const bool fog = ns.fog != kNoFog;
 
@@ -146,9 +148,9 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
             const TextureId texture =
                 t.material < material_textures.size() ? material_textures[t.material] : kNoTexture;
             Argb face = vertex_colour(lighting, t.normal);
-            bool sorted = ns.always_alpha;
-            if (ns.always_alpha) {
-                face = (face & 0x00ffffffu) | (Argb(ns.fade_alpha) << 24);
+            bool sorted = translucent;
+            if (translucent) {
+                face = (face & 0x00ffffffu) | (Argb(alpha) << 24);
             } else if (params.texture_alpha && texture != kNoTexture && params.texture_alpha(texture)) {
                 sorted = true;
             }

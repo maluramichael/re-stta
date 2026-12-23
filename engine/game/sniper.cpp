@@ -178,7 +178,8 @@ void SniperSystem::shoot(Unit& soldier, const Step& step) {
     Unit* target = step.units.find(hit.unit);
     if (target && target->side == soldier.side) return;
     const vec3 from = muzzle(soldier);
-    if (sound_) sound_(kScopeShotSound + (rng_.next() % 2 == 0 ? 1 : 0), from);
+    const int shot_sound = soldier.cloaked ? kScopeCloakedShotSound : kScopeShotSound;
+    if (sound_) sound_(shot_sound + (rng_.next() % 2 == 0 ? 1 : 0), from);
     rifle_.spend_round(soldier, step.events, from, step.tick);
     ++shots_;
     projectiles_.add_visual({ShotVisualKind::Tracer, from, hit.at, step.tick, kTracerTicks});

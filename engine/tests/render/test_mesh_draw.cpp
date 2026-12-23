@@ -450,6 +450,22 @@ TEST("render: mesh Ausblendung über +0x78") {
     }
 }
 
+TEST("render: a translucent mesh goes sorted with its opacity, also on top of the fade near the camera") {
+    const assets::PdoModel m = cube_model();
+    const std::vector<mat4> pose = rest_pose(m);
+    for (const auto& [distance, alpha] : {std::pair{30.0f, 43}, std::pair{4.5f, 21}}) {  // 255 and 127 times 0.17
+        MeshDrawParams p = params_looking_from({distance, 0, 0});
+        p.opacity = 0.17f;
+        RecordingSceneSink sink;
+        draw_mesh(sink, m.levels[0], pose, kTextures, p);
+        REQUIRE(!sink.polygons.empty());
+        for (const auto& poly : sink.polygons) {
+            CHECK(poly.kind == PolyKind::AlphaNoFog);
+            for (const PolyVertex& v : poly.vertices) CHECK_EQ(argb_a(v.colour), alpha);
+        }
+    }
+}
+
 TEST("render: mesh Alpha-Textur sortiert, Clip-Maske durchgereicht") {
     const assets::PdoModel m = cube_model(assets::kTriDoubleSided);
     MeshDrawParams p = params_looking_from({30, -40, 25});

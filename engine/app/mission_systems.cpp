@@ -205,6 +205,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
         if (specialists_) specialists_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
         if (airstrikes_) airstrikes_->tick(rt_.units, rt_.events, static_cast<float>(t.seconds), t.tick);
         if (mines_) mines_->tick({rt_.units, rt_.events, t.seconds, t.tick});
+        if (cloaks_) cloaks_->tick(rt_.units, rt_.events, t.seconds);
         if (sniper_) sniper_->tick({rt_.units, rt_.events, t.seconds, t.tick});
         scope_seconds_ += t.seconds;
         present_scope();
@@ -319,6 +320,15 @@ void MissionSystems::make_mines() {
         if (audio_) (void)audio_->play_effect(effect, at);
     };
     mines_->set_hooks(std::move(h));
+}
+
+// The cloak of the MISt (phase C after the weapons); the teleporters use it as well.
+void MissionSystems::make_cloaks() {
+    cloaks_ = std::make_unique<game::CloakSystem>();
+    cloaks_->set_sound([this](int effect, vec3 at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    });
+    teleporters_.set_cloak_hook([this](units::Unit& u, units::Cloak to) { cloaks_->set(u, to); });
 }
 
 // The sniper scope of the MISt (phase C after the weapons).
@@ -478,6 +488,7 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     make_airstrikes();
     make_mines();
+    make_cloaks();
     make_sniper();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
@@ -1039,7 +1050,8 @@ void MissionSystems::make_sequences_and_retrieval() {
 
 namespace {
 
-// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal, Combat Engineer Repair and the mines, MISt Snipe.
+// Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal, Combat Engineer Repair and the mines,
+// MISt Snipe and Cloak.
 uint32_t special_bits_of_type(const units::Unit& u) {
     using ui::ingame::special_bit;
     using ui::ingame::SpecialCommand;
@@ -1050,6 +1062,7 @@ uint32_t special_bits_of_type(const units::Unit& u) {
     if (game::lays_mines(u.type))
         bits |= special_bit(SpecialCommand::LayMines) | special_bit(SpecialCommand::DetonateMines);
     if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
+    if (game::cloaks(u.type)) bits |= special_bit(SpecialCommand::Cloak);
     return bits;
 }
 
@@ -1099,6 +1112,7 @@ static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialComm
 static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
 static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::SpecialCommand::LayMines));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
+static_assert(game::kSpecialCloak == static_cast<int32_t>(ui::ingame::SpecialCommand::Cloak));
 static_assert(game::kSpecialSnipe == static_cast<int32_t>(ui::ingame::SpecialCommand::Snipe));
 static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));
 

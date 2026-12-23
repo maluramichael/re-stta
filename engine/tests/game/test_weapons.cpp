@@ -588,6 +588,9 @@ TEST("game: Waffen Verhaltensmodi") {
     g.at(enemy).behaviour = Behaviour::Normal;
     g.step(1);
     CHECK_EQ(g.at(s).target, enemy);
+    g.at(enemy).unseen = true;  // cloak (game/cloak.h): factor 0, even the running target is lost
+    g.step(1);
+    CHECK_EQ(g.at(s).target, kNoUnit);
 }
 
 TEST("game: Waffen Auftrag Attack") {

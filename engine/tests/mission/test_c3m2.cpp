@@ -276,8 +276,13 @@ TEST("mission: C3M2 Klick auf den Stein von TP2 setzt den Trupp nach 0,9 s in di
     game::EventQueue events;
     FrameTime t;
     t.seconds = 0.1;
+    std::vector<std::pair<UnitId, bool>> cloaks;
+    tele.set_cloak_hook([&](game::units::Unit& u, game::units::Cloak to) {
+        if (u.id == id) cloaks.emplace_back(u.id, to == game::units::Cloak::On);
+    });
     events.push(EventKind::UnitUsed, stone->id, id);
     tele.tick(units, events, t, {});
+    CHECK(cloaks == (std::vector<std::pair<UnitId, bool>>{{id, true}}));
     CHECK(units.find(id)->order.kind == game::units::OrderKind::None);  // 0x17: Halt
     CHECK(tele.busy());
     for (int i = 0; i < 8; ++i) tele.tick(units, events, t, {});  // 0,9 s: noch nicht über der Schwelle
@@ -289,6 +294,7 @@ TEST("mission: C3M2 Klick auf den Stein von TP2 setzt den Trupp nach 0,9 s in di
     CHECK(tele.busy());
     for (int i = 0; i < 12; ++i) tele.tick(units, events, t, {});
     CHECK(!tele.busy());
+    CHECK(cloaks == (std::vector<std::pair<UnitId, bool>>{{id, true}, {id, false}}));
     // Ein zweiter Klick ohne Soldaten auf der Plattform setzt niemanden.
     events.push(EventKind::UnitUsed, stone->id, id);
     tele.tick(units, events, t, {});

@@ -166,6 +166,9 @@ struct MissionCredit {
     int32_t experience = 0;  // +0x14
 };
 
+// Switch of the MISt cloak (game/cloak.h).
+enum class Cloak : uint8_t { Off, On };
+
 struct Unit {
     UnitId id = kNoUnit;
     TypeId type = kNoType;
@@ -204,6 +207,11 @@ struct Unit {
     // dem Ereignis UnitDamaged (other = Schütze); Waffen und Bug-KI lesen es für die Zielwahl. kNoUnit bzw. 0 ohne.
     UnitId last_attacker = kNoUnit;
     uint64_t last_hit_tick = 0;
+    // Cloak of the MISt, written by game::CloakSystem. unseen: nobody takes the unit as a target (sight factor 0); a
+    // change of behaviour ends that while the unit still looks cloaked.
+    bool cloaked = false;
+    bool unseen = false;
+    float opacity = 1.0f;
     std::array<WeaponState, kWeaponSlots> weapons{};
     // Aktiver Waffenplatz 0..kWeaponSlots-1 (seit der Vorbereitung von Welle 9, Wunsch w8-hud): Markierung im HUD,
     // Waffenwahl über HUD und Tasten; die Zielwahl der Waffen bleibt in game::WeaponSystem.

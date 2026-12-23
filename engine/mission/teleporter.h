@@ -31,6 +31,7 @@
 #include "nav/nav_mesh.h"
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -61,6 +62,9 @@ public:
     // Je Tick (nach den Klicks): liest UnitUsed auf Steinen und führt die Zustände aus.
     void tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& t, const GroundFn& ground);
 
+    // Cloak of the travellers (0x25d): on for everybody on the platform at the click, off for all units at the end.
+    void set_cloak_hook(std::function<void(game::units::Unit&, game::units::Cloak)> hook) { cloak_ = std::move(hook); }
+
     size_t stones() const { return stones_.size(); }
     // Läuft gerade ein Versetzen (Zustand 1 oder 2)?
     bool busy() const;
@@ -85,6 +89,7 @@ private:
     const nav::NavMesh* net_ = nullptr;
     std::vector<Gate> stones_;
     std::vector<Pad> pads_;
+    std::function<void(game::units::Unit&, game::units::Cloak)> cloak_;
     uint64_t cursor_ = 0;
 };
 

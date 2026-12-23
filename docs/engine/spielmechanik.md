@@ -135,7 +135,7 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 | Lay mines | 4, 0x10 | Klick auf den Boden: `0x26f` mit dem Punkt an die Auswahl |
 | detonate mines | 0, 0x13 | sofort: `0x427` und `0x52` je Combat Engineer mit Flag 0x800000 |
 | snipe | 0xf, 0x12 | **no click on a target**: `0x11f` and `0x275(1, 0)` open the sniper scope (section "Sniper scope") |
-| cloak | 0, 0x14 | `0x25d`, dann `0x25c` an die Auswahl |
+| cloak | 0, 0x14 | `0x25d(1, 1)`, dann `0x25c(1, 1)` an die Auswahl (`send_125_49ab80`); der MISt kennt nur `0x25d` |
 | psychic shadow | 0, 0xe | `0x25c`, dann `0x25d` |
 | power shield | 0, 0x15 | `0x242`, dann `0x25b` |
 | force shield | 0, 0xd | `0x25b`, dann `0x242` |
@@ -145,7 +145,7 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 | spy cam | 0x1e | `0x11f`, `0x256` (Ansicht wie Snipe) |
 | Micro Rocket, Artillery | 2, 0x1f bzw. 0x20 | Klick aufs Ziel; bei bestimmtem Besitzerflag stattdessen `0x283` |
 
-Nachrichtenpaare (Tarnung/Schatten, die beiden Schilde): **vermutet** schaltet die erste den Befehl um und die zweite den Gegenpart aus. Die Handler sind nicht gelesen.
+Nachrichtenpaare: Beim MISt ist `0x25d` die Tarnung, für `0x25c` (Schatten des Psychic) hat sein Handler keinen Fall (Abschnitt Cloak). Für den Schatten und die beiden Schilde bleibt **vermutet**: die erste Nachricht schaltet den Befehl um, die zweite den Gegenpart aus.
 
 ## Luftschlag (RST-5679)
 
@@ -217,7 +217,7 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - **Input** (`state_input_messages_47dfe0`): raw motion `0x252`, wheel `0x254` with 0x14, keypad + and - held `0x254` with 0, left click shoots (`0x275(0, 1)`), right click (`reset_state_9_47df50`) and "cancel" leave.
 - **Aim** (`0x418d20`): counts / (500 * zoom) in radians (`0x55c3c4`), pitch within 60 degrees, yaw within 60 degrees of the body, the rest turns the body.
 - **Zoom** (`sniper_message_469b30`): 1.0 at the opening, runs up by 2.5 per second to 2.25 (`0x55c6e8`), then 1.0 to 3.8, a wheel notch 0.2, the keypad 0.1 per frame. Vertical field of view 40 - 10 * zoom degrees (`view_fov_set_46b860`).
-- **Shot** (`trace_hit_effect_46a3d0`): at most every 1 / SPD (2 s) while the clip has rounds (12, ammo type 210), straight line of 500 m from the point "g" of the rifle, no chance to miss. An own unit in the line: nothing happens, no sound and no round spent. Row 192 takes 40 HP and ARM, times the factor of `st_weaponmods.txt` (20 against the brain bug, so one hit kills), times 3 (`0x55c340`) if the name of the part that was hit contains "head" (`0x563124`). Sounds 0x2db and 0x2dc by chance.
+- **Shot** (`trace_hit_effect_46a3d0`): at most every 1 / SPD (2 s) while the clip has rounds (12, ammo type 210), straight line of 500 m from the point "g" of the rifle, no chance to miss. An own unit in the line: nothing happens, no sound and no round spent. Row 192 takes 40 HP and ARM, times the factor of `st_weaponmods.txt` (20 against the brain bug, so one hit kills), times 3 (`0x55c340`) if the name of the part that was hit contains "head" (`0x563124`). Sounds 0x2db and 0x2dc by chance, 0x2dd and 0x2de if the shooter is cloaked.
 - **Tracking** (`obj_track_update_46a700`): the crosshair is red (0xffff0000), over an enemy green (0xff00ff00). After 0.5 s on the same one a box closes in from the edge of the screen (0.64 s), then he glows (200, 255, 200) for 0.5 s.
 - **Picture** (`panel_draw_46a9c0`): `sight.ppm`, `sniper_frame.ppm` in four mirrored quarters, two pulsing bars with nine ticks each, five lines of numbers, one cartridge per round. The compass stays. Ticks and box lie behind the black frame (seen in a video of C2M7).
 - The rifle has no case for `0x23b` and `0x23f`: it never fires by itself. The stand-in shot of the engine is gone.
@@ -230,7 +230,28 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - The own soldier is not drawn in the view (assumption: the camera sits in his head).
 - Tracer and impact are those of the other weapons, effect 0x1b of the original is not read.
 - The gradient of a bar is two halves, the keypad zooms per logic tick.
-- Sounds 0x2dd and 0x2de of a cloaked shooter come with the cloak (RST-5682).
+
+## Cloak (RST-5682)
+
+**Proven** (Nvidia build, read in Ghidra):
+
+- **Offer:** only types 124 and 125 have bit 10 (`slot_flags_collect_4acf70`), key J. It is no click on a target, every selected MISt switches on his own.
+- **Switch:** `terran_mist_message_416810`, case `0x25d(a, b)`: b set toggles, else a is on or off.
+- **Energy** (+0x27c): 30 s (`0x55c3bc`), runs down while cloaked, at 0 the cloak ends by itself. It comes back three times as fast (`0x55c340`). There is no minimum for switching on.
+- **Effect on the bugs:** the sight factor (+0x68, the answer to `0x250`) becomes 0. `within_range_43d730` compares the distance with RANGE times this factor, in the search (`candidate_valid_43e5d0`) and in the check of a running target (`dc_target_validate_43d6b0`). So no bug takes the cloaked soldier as a target, at no distance, and one that attacks him lets go. Damage over an area still hits him.
+- **What does not end it:** shooting, damage and walking. The senders of `0x25d` are only his own timer, the key and the transport stones: `tele_reset_list_474fe0` cloaks the MISt soldiers on the platform at the click, `tele_reset_gate_475130` ends it for all after the ride.
+- **Behaviour** (`0x21e`): a change writes the factor again (0.5 for stealth, else 1) without a look at the cloak. The bugs then see a soldier who still looks cloaked. The engine keeps this.
+- **Look:** opacity runs with 1 per second to 0.17 and back to 1 (`ramp_timer_update_42a420`), the weapon follows (`flag_2000000_copy_128_42a520`). Death sets it to 1 at once (`field1b8_one_42a400`).
+- **Sounds:** 0x194 on, 0x195 off. The sniper shot of a cloaked soldier has 0x2dd or 0x2de (`trace_hit_effect_46a3d0`).
+
+**Engine:** `game/cloak.h` (energy, switch, opacity), `Unit::cloaked` (state), `Unit::unseen` (factor 0, read by `ai/bug_ai` and the weapons), `Unit::opacity` (picture), `Teleporter::set_cloak_hook`. Debug commands: `order cloak`, `cloaks` (read only). Route: `cloak`.
+
+**Assumed or different:**
+
+- A cloaked soldier who hits a bug is not chased for it (assumption, the answer to `0x335` is not followed to the end).
+- At the start of the cloak the original also removes the effect node +0x2f8, probably the ground shadow (assumption). The engine draws no ground shadows.
+- The bug AI of the engine still sees a soldier in the behaviour stealth at the full distance, the original at half of it.
+- Look without a picture to compare: in one playthrough on video, sampled every 4 s from C2M6 to the start of C3M4, no sample shows a selected MISt. Opacity and timing are the values read above.
 
 ## C3M4: Kampf der Consorts (#3251)
 
