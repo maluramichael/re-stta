@@ -46,6 +46,10 @@ struct Rig {
         launcher.start(root, args);
     }
     ~Rig() { rl::set_env("RESTTA_BACKGROUND", background); }
+    Rig(const Rig&) = delete;
+    Rig& operator=(const Rig&) = delete;
+    Rig(Rig&&) = delete;
+    Rig& operator=(Rig&&) = delete;
     std::string value(const char* id) const { return launcher.model.value(id); }
     Settings saved() const {
         std::string text;
@@ -130,7 +134,7 @@ TEST("app: every changed setting reaches the engine, a new restta.ini gets every
     const std::string written = restta::config::format_settings(rig.saved());
     CHECK(written != restta::config::format_settings(Settings{}));
     for (const std::string& id : changed) {
-        Rig back("launcher_all_back", written);
+        const Rig back("launcher_all_back", written);
         CHECK_EQ(back.value(id.c_str()), rig.value(id.c_str()));
     }
 
@@ -147,7 +151,7 @@ TEST("app: every changed setting reaches the engine, a new restta.ini gets every
 }
 
 TEST("app: the launcher takes a game folder only if it looks like one") {
-    Rig good("launcher_folder");
+    const Rig good("launcher_folder");
     CHECK(good.launcher.folder_state().ok);
     Rig empty("launcher_folder_empty", {}, {}, test::temp_dir("launcher_nothing"));
     CHECK(!empty.launcher.folder_state().ok);
@@ -159,7 +163,7 @@ TEST("app: the launcher takes a game folder only if it looks like one") {
     std::string ansi;
     if (!rl::to_ansi(cyrillic, &ansi)) {
         const std::string game = fake_game(cyrillic);
-        Rig other("launcher_folder_ansi", {}, {}, game);
+        const Rig other("launcher_folder_ansi", {}, {}, game);
         CHECK(!other.launcher.folder_state().ok);
         CHECK(other.launcher.folder_state().text.find("cannot read") != std::string::npos);
     }

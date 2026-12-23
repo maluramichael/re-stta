@@ -26,7 +26,6 @@ namespace restta::launcher {
 using re::launcher::Control;
 using re::launcher::IniFile;
 using re::launcher::Kind;
-using re::launcher::PathKind;
 namespace rl = re::launcher;
 namespace ui = re::launcher::ui;
 
@@ -144,54 +143,70 @@ void declare_settings(rl::Model& model) {
     }
 }
 
+// The group of a switch on the Workshop page.
+const char* group_of(const app::SwitchInfo& s) {
+    if (s.tab == config::LauncherTab::Mods) return "For one start";
+    if (s.name.starts_with("-autopilot")) return "Autopilot";
+    if (s.name.starts_with("-showcase")) return "Showcase";
+    switch (s.tab) {
+        case config::LauncherTab::Game:
+            return "Sound and intro";
+        case config::LauncherTab::Graphics:
+            return "Picture for one start";
+        case config::LauncherTab::Controls:
+            return "Input for one start";
+        default:
+            return "Test runs";
+    }
+}
+
+std::string help_of(const app::SwitchInfo& s) {
+    std::string help(s.name);
+    if (!s.example.empty()) help += ", e.g. " + std::string(s.example);
+    if (s.arg == app::SwitchArg::List) help += " (several with ';' or space)";
+    if (s.name == "--dev") help += ". Never used in acceptance runs.";
+    if (s.name == "--headless" || s.name == "--background")
+        help += ". The game then has no visible window: only the Task Manager ends it.";
+    return help;
+}
+
+// The control that takes the value of one switch.
+Control& add_switch(rl::Model& model, const app::SwitchInfo& s) {
+    const std::string name(s.name), label(s.label);
+    const char* page = s.tab == config::LauncherTab::Mods ? "mods" : "workshop";
+    if (name == "--mods") return model.add(page, Kind::Path, "mods_dir", label).as_switch(name);
+    if (one_of(s.name, {"sound", "--integer", "--mousecapture"}))
+        return model.add(page, Kind::Choice, name, label)
+            .with_choices({{"", "(not set)", {}}, {"0", "Off", {}}, {"1", "On", {}}})
+            .as_switch(name);
+    switch (s.arg) {
+        case app::SwitchArg::None:
+            return model.add(page, Kind::Check, name, label).as_flag({name});
+        case app::SwitchArg::Choice: {
+            std::vector<rl::Choice> choices = choices_of(s.choices);
+            choices.insert(choices.begin(), {"", "(not set)", {}});
+            return model.add(page, Kind::Choice, name, label).with_choices(std::move(choices)).as_switch(name);
+        }
+        case app::SwitchArg::Int: {
+            Control& c = model.add(page, Kind::Number, name, label).as_switch(name);
+            // The original switches (no dash) take any int32, like sscanf %d.
+            c.with_range(name.starts_with("-") ? 0.0 : -2147483648.0, 4294967295.0);
+            c.whole = true;
+            return c;
+        }
+        case app::SwitchArg::Text:
+        case app::SwitchArg::List:
+            break;
+    }
+    return model.add(page, Kind::Text, name, label)
+        .as_switch(name, s.arg == app::SwitchArg::List ? rl::Form::Each : rl::Form::Value);
+}
+
 // One control per row of the switch table: for one start only, passed to the engine, never stored.
 void declare_switches(rl::Model& model) {
-    for (const app::SwitchInfo& s : app::switch_table()) {
-        const std::string name(s.name), label(s.label);
-        if (name == "--data") continue;  // the game folder
-        const bool mods = s.tab == config::LauncherTab::Mods;
-        const char* page = mods ? "mods" : "workshop";
-        const char* group = mods                                     ? "For one start"
-                            : name.starts_with("-autopilot")         ? "Autopilot"
-                            : name.starts_with("-showcase")          ? "Showcase"
-                            : s.tab == config::LauncherTab::Game     ? "Sound and intro"
-                            : s.tab == config::LauncherTab::Graphics ? "Picture for one start"
-                            : s.tab == config::LauncherTab::Controls ? "Input for one start"
-                                                                     : "Test runs";
-        std::string help = name;
-        if (!s.example.empty()) help += ", e.g. " + std::string(s.example);
-        if (name == "--dev") help += ". Never used in acceptance runs.";
-        if (name == "--headless" || name == "--background")
-            help += ". The game then has no visible window: only the Task Manager ends it.";
-
-        Control* c = nullptr;
-        if (name == "--mods") {
-            c = &model.add(page, Kind::Path, "mods_dir", label);
-            c->as_switch(name);
-        } else if (one_of(s.name, {"sound", "--integer", "--mousecapture"})) {
-            c = &model.add(page, Kind::Choice, name, label);
-            c->with_choices({{"", "(not set)", {}}, {"0", "Off", {}}, {"1", "On", {}}}).as_switch(name);
-        } else if (s.arg == app::SwitchArg::None) {
-            c = &model.add(page, Kind::Check, name, label);
-            c->as_flag({name});
-        } else if (s.arg == app::SwitchArg::Choice) {
-            c = &model.add(page, Kind::Choice, name, label);
-            c->choices = choices_of(s.choices);
-            c->choices.insert(c->choices.begin(), {"", "(not set)", {}});
-            c->as_switch(name);
-        } else if (s.arg == app::SwitchArg::Int) {
-            c = &model.add(page, Kind::Number, name, label);
-            // The original switches (no dash) take any int32, like sscanf %d.
-            c->with_range(name.starts_with("-") ? 0.0 : -2147483648.0, 4294967295.0);
-            c->whole = true;
-            c->as_switch(name);
-        } else {
-            c = &model.add(page, Kind::Text, name, label);
-            c->as_switch(name, s.arg == app::SwitchArg::List ? rl::Form::Each : rl::Form::Value);
-            if (s.arg == app::SwitchArg::List) help += " (several with ';' or space)";
-        }
-        c->in_group(group).with_help(help);
-    }
+    for (const app::SwitchInfo& s : app::switch_table())
+        if (s.name != "--data")  // the game folder
+            add_switch(model, s).in_group(group_of(s)).with_help(help_of(s));
 }
 
 // The values of restta.ini that the registry of the original gives on a first start, as the engine would import them.
@@ -284,7 +299,7 @@ void Launcher::declare() {
     engine.ansi = true;
     engine.write_all = true;  // the engine imports the original's registry only while restta.ini is missing
     add_ini(engine);
-    rl::IniSpec own{kOwnIni, "restta-launcher.ini"};
+    const rl::IniSpec own{kOwnIni, "restta-launcher.ini"};
     add_ini(own);
 
     model.add("", Kind::Path, "game_dir", "Game folder").stored(kOwnIni, "launcher", "folder").as_switch("--data");
@@ -293,7 +308,8 @@ void Launcher::declare() {
     model.add_page("sound", "Sound");
     model.add_page("controls", "Controls");
     model.add_page("mods", "Mods");
-    model.add_page("workshop", "Workshop", true);
+    constexpr bool kDeveloperPage = true;
+    model.add_page("workshop", "Workshop", kDeveloperPage);
     use_mods("mods", mods::kEngineVersion, mods::kLuaApiVersion);
     model.add("mods", Kind::List, "mods", "Mods");
     declare_settings(model);
