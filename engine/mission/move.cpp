@@ -171,12 +171,6 @@ void MovementSystem::build_route(const Unit& u, UnitMove& m) {
     const std::optional<nav::RegionIndex> rs =
         under != nav::kNoIndex ? std::optional<nav::RegionIndex>(under) : std::nullopt;
     const std::optional<nav::RegionIndex> rg = mesh_->region_at(m.target);
-    // Anmarsch auf ein Ziel neben dem Netz: wie im Original kein Weg, sonst ginge der Soldat durch die Wände.
-    if (rs && !rg && approaches(u)) {
-        m.no_path = true;
-        m.active = false;
-        return;
-    }
     if (!rs || !rg) {
         // ABWEICHUNG: Steht die Einheit oder das Ziel außerhalb des Wegnetzes, bewegt sich die Einheit im Original
         // nicht (entry_87_message_49d710 kehrt ohne Region zurück, node_list_rebuild_49cef0 scheitert ohne Ziel).

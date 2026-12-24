@@ -407,19 +407,6 @@ TEST("mission: kein Weg (gesperrtes Portal) beendet den Auftrag, Ziel außerhalb
     sim.step(ms);
     CHECK(ms.state(id)->straight);
     CHECK(sim.units.find(id)->position.x < 2.0f);
-    // Angriff auf ein Ziel neben dem Netz: kein Weg (node_list_rebuild_49cef0), der Soldat geht nicht durch die Wand.
-    Unit bug = soldier({-20, 2, 0});
-    bug.kind = game::units::UnitKind::Bug;
-    bug.side = game::units::Side::Computer;
-    const UnitId b = sim.units.add(std::move(bug));
-    const UnitId s = sim.units.add(soldier({4, 2, 0}));
-    ms.set_attack_range_source([](const Unit&) { return 3.0f; });
-    Unit& u = *sim.units.find(s);
-    u.order.kind = OrderKind::Attack;
-    u.order.target = b;
-    u.order.serial = 99;
-    for (int i = 0; i < 30; ++i) sim.step(ms);
-    CHECK(sim.units.find(s)->position == (vec3{4, 2, 0}));
 }
 
 TEST("mission: Debug-Befehle orders und path lesen nur") {
