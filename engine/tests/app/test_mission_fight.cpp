@@ -94,6 +94,19 @@ std::vector<std::string> script_commands(const char* file, std::string_view last
     return out;
 }
 
+// Der Leutnant (Einheit 85) bekommt keinen eigenen Angriffsbefehl: Ohne Sicht läuft er sonst bis zum Ziel und stirbt,
+// und sein Tod verliert den Einsatz (RST-5920). Streicht in der Route jedes "select unit:85" samt "order attack"
+// danach.
+void keep_lieutenant_back(std::vector<std::string>& commands) {
+    for (size_t i = 0; i + 1 < commands.size();) {
+        if (commands[i].ends_with(" select unit:85") && commands[i + 1].find(" order attack ") != std::string::npos)
+            commands.erase(commands.begin() + static_cast<ptrdiff_t>(i),
+                           commands.begin() + static_cast<ptrdiff_t>(i) + 2);
+        else
+            ++i;
+    }
+}
+
 // Der Zug für C1M7, für den die Route geschrieben ist: aus der Vorlage eines neuen Kampagnenzugs mit fester Saat, das
 // Strike-Team auf den Plätzen 36 bis 47, der Leutnant mit Granatwerfer, zwei Soldaten mit Raketenwerfer. Der Test liest
 // so nicht platoons/inplay.plt des Spielordners, die auf jedem Rechner ein anderer Spielstand ist (RST-5920). Rückgabe:
@@ -255,6 +268,7 @@ TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die S
     const test_app::QuietLog quiet;
     std::vector<std::string> commands = script_commands("c1m7-sieg.txt", "(pSSTask=00000001)");
     REQUIRE(commands.size() > 100);
+    keep_lieutenant_back(commands);
     commands.emplace_back("0 team");
     commands.emplace_back("0 abort");  // bis zum Ende von SS5; der Rest des Wegs zählt hier nicht
     app::FightSetup setup;
