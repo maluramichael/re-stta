@@ -281,8 +281,8 @@ void World::draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats
             // (die Skripte verbergen mit 0x4, Bericht w5-welt).
             if (m.flags[i] & (kInstanceNotDrawn | kInstanceHidden)) return;
             const Instance& inst = m.map.instances[i];
-            const InstanceDraw d = draw_instance(sink, view, m.map.models[inst.model], inst, m.class_flags[inst.model],
-                                                 plane_mask, m.textures, lamps);
+            const InstanceDraw d = draw_instance(sink, view, {m.map.models[inst.model], inst},
+                                                 {m.class_flags[inst.model], plane_mask, m.textures, lamps});
             s.polygons += d.polygons;
             if (d.polygons > 0) ++s.instances_drawn;
         });
@@ -290,7 +290,7 @@ void World::draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats
         // Himmel am Ende des Objektlaufs (bsp_render_walk_54aeb0), ohne Pyramide und ohne Flags.
         if (m.leaves.sky >= 0) {
             const Instance& sky = m.map.instances[static_cast<size_t>(m.leaves.sky)];
-            const uint32_t n = draw_sky(sink, view, m.map.models[sky.model], sky, m.textures);
+            const uint32_t n = draw_sky(sink, view, {m.map.models[sky.model], sky}, m.textures);
             s.polygons += n;
             s.sky = n > 0;
         }

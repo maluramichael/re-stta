@@ -6,6 +6,7 @@
 
 #include "core/log.h"
 #include "platform/gl.h"
+#include "platform/window_backend.h"
 #include "re/background.h"
 #include "re/sdl/audio_output.h"
 #include "re/sdl/window.h"
@@ -15,9 +16,7 @@
 
 #include <algorithm>
 #include <array>
-#include <deque>
 #include <memory>
-#include <tuple>
 #include <utility>
 
 namespace restta::platform {
@@ -150,23 +149,16 @@ bool init_video(bool background) {
 
 }  // namespace
 
-struct Window::Impl {
+struct Window::Impl : EventQueue {
     SDL_Window* window = nullptr;
     SDL_GLContext context = nullptr;
     bool quit = false;
     WindowMode mode = WindowMode::Windowed;
     SDL_Scancode swallowed_enter = SDL_SCANCODE_UNKNOWN;  // Enter von Alt+Enter kommt nicht an
     bool clipped = false;                                 // set_mouse_clip hat gefangen
-    std::deque<Event> events;
-    InputState input;
     WindowConfig config;
     CursorMode cursor_mode = CursorMode::Normal;
     bool grab = false;  // Ersatz für Captured ohne relative Maus: SDL_SetWindowGrab gesetzt
-
-    void push(const Event& e) {
-        apply_event(input, e);
-        events.push_back(e);
-    }
 
     void handle(const SDL_Event& ev);
     void on_key(const SDL_KeyboardEvent& ev);
@@ -335,10 +327,7 @@ Window::~Window() {
 bool Window::open(const WindowConfig& config) {
     close();
     Impl& w = *impl_;
-    const CursorMode mode = w.cursor_mode;  // ein vor open gesetzter Modus gilt weiter
-    w = Impl{};
-    w.config = config;
-    w.cursor_mode = mode;
+    reset_for_open(w, config);
     // Background run: never shown. The showcase (placed) also takes no focus, but is there to be seen.
     const bool background =
         re::background_mode(kBackgroundEnv) || !config.visible || (!config.activate && !config.placed);
@@ -397,10 +386,7 @@ bool Window::pump() {
 }
 
 bool Window::poll_event(Event& out) {
-    if (impl_->events.empty()) return false;
-    out = impl_->events.front();
-    impl_->events.pop_front();
-    return true;
+    return impl_->pop(out);
 }
 
 const InputState& Window::input() const {
@@ -537,11 +523,7 @@ std::vector<DisplayMode> display_modes() {
         m.hz = sm.refresh_rate > 0 ? sm.refresh_rate : 0;
         out.push_back(m);
     }
-    auto key = [](const DisplayMode& m) { return std::make_tuple(m.width, m.height, m.bits, m.hz); };
-    std::sort(out.begin(), out.end(), [&](const DisplayMode& a, const DisplayMode& b) { return key(a) < key(b); });
-    out.erase(std::unique(out.begin(), out.end(),
-                          [&](const DisplayMode& a, const DisplayMode& b) { return key(a) == key(b); }),
-              out.end());
+    sort_display_modes(out);
     return out;
 }
 

@@ -47,6 +47,8 @@ public:
     ~TerrainRenderer();  // ruft kein GL: release() vor Renderer::shutdown
     TerrainRenderer(const TerrainRenderer&) = delete;
     TerrainRenderer& operator=(const TerrainRenderer&) = delete;
+    TerrainRenderer(TerrainRenderer&&) = delete;
+    TerrainRenderer& operator=(TerrainRenderer&&) = delete;
 
     // Texturkennungen der Kacheln beim Zeichnen auflösen (in der Engine derselbe Rückruf wie beim Renderer, über
     // gfx::TextureRegistry und GlTextureBackend). Ohne Rückruf zeichnet jede Kennung mit der Weißtextur.

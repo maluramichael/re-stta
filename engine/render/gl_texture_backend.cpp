@@ -3,6 +3,7 @@
 
 #include "core/log.h"
 #include "render/gl_api.h"
+#include "render/gl_backend.h"
 
 #include <vector>
 
@@ -26,6 +27,8 @@ public:
     ~BindingGuard() { glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_)); }
     BindingGuard(const BindingGuard&) = delete;
     BindingGuard& operator=(const BindingGuard&) = delete;
+    BindingGuard(BindingGuard&&) = delete;
+    BindingGuard& operator=(BindingGuard&&) = delete;
 
 private:
     GLint previous_ = 0;
@@ -56,15 +59,7 @@ size_t chain_bytes(int width, int height, int levels) {
 }  // namespace
 
 void GlTextureBackend::apply_params(bool has_mips) const {
-    const GLint wrap = params_.wrap == TextureWrap::Repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE;
-    const bool linear = params_.filter == TextureFilter::Linear;
-    // Wie GlBackend::apply_texture_params: MIPFILTER LINEAR des Originals ist *_MIPMAP_LINEAR.
-    GLint min = linear ? GL_LINEAR : GL_NEAREST;
-    if (has_mips && params_.use_mipmaps) min = linear ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST);
+    set_texture_filter(params_.wrap, params_.filter, has_mips && params_.use_mipmaps);
 }
 
 gfx::BackendHandle GlTextureBackend::create(const assets::Image& base, std::span<const assets::Image> mips) {
@@ -89,7 +84,7 @@ gfx::BackendHandle GlTextureBackend::create(const assets::Image& base, std::span
     {
         const BindingGuard bind(tex);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(mips.size()));
+        glTexParameteri(GL_TEXTURE_2D, kGlTextureMaxLevel, static_cast<GLint>(mips.size()));
         apply_params(!mips.empty());
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, base.width, base.height, 0, source_format(base), GL_UNSIGNED_BYTE,
                      base.pixels.data());
@@ -135,7 +130,7 @@ gfx::StreamingTexture GlTextureBackend::create_streaming(int width, int height) 
     {
         const BindingGuard bind(tex);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, kGlTextureMaxLevel, 0);
         // Rand außerhalb des Bildes schwarz, damit lineares Filtern an u_max/v_max nichts Zufälliges einmischt.
         const std::vector<uint8_t> zero(static_cast<size_t>(pw) * static_cast<size_t>(ph) * 4u, 0);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, pw, ph, 0, GL_RGBA, GL_UNSIGNED_BYTE, zero.data());

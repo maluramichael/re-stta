@@ -25,6 +25,8 @@ public:
     ~CanvasRenderer() override;
     CanvasRenderer(const CanvasRenderer&) = delete;
     CanvasRenderer& operator=(const CanvasRenderer&) = delete;
+    CanvasRenderer(CanvasRenderer&&) = delete;
+    CanvasRenderer& operator=(CanvasRenderer&&) = delete;
 
     // Beginn eines Bildes (nach Renderer::begin_frame): Clip-Stapel leer, Ebene 0.
     void begin_frame();

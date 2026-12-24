@@ -34,7 +34,7 @@ struct Picture {
     }
     BlurGrid blur() const {
         BlurGrid g;
-        blur_downsample(rgba.data(), w, h, static_cast<std::ptrdiff_t>(w) * 4, g);
+        blur_downsample(rgba.data(), PixelSize{w, h}, static_cast<std::ptrdiff_t>(w) * 4, g);
         return g;
     }
 };
@@ -74,7 +74,7 @@ TEST("render: Randraster mittelt flächengenau und halbiert die Helligkeit") {
     CHECK_EQ(int(g.at(0, 0)[0]), 0);
     CHECK_EQ(int(g.at(31, 23)[0]), 100);
     // Ohne Bild schwarz und deckend.
-    blur_downsample(nullptr, 0, 0, 0, g);
+    blur_downsample(nullptr, PixelSize{0, 0}, 0, g);
     CHECK_EQ(int(g.at(31, 23)[0]), 0);
     CHECK_EQ(int(g.at(31, 23)[3]), 255);
 }
@@ -86,7 +86,7 @@ TEST("render: Randraster aus einem Bild, das unten beginnt (OpenGL)") {
     p.fill({0, 24, 64, 48}, {200, 0, 0});  // Speicherende = oben
     BlurGrid g;
     const std::ptrdiff_t row = 64 * 4;
-    blur_downsample(p.rgba.data() + 47 * row, 64, 48, -row, g);
+    blur_downsample(p.rgba.data() + 47 * row, PixelSize{64, 48}, -row, g);
     CHECK_EQ(int(g.at(0, 0)[0]), 100);
     CHECK_EQ(int(g.at(0, 0)[1]), 0);
     CHECK_EQ(int(g.at(0, 23)[0]), 0);
@@ -133,18 +133,19 @@ TEST("render: Randpixel unscharf: getönt, dunkler als der Inhalt, an der richti
     p.fill({0, 0, 320, 480}, {0, 192, 0});
     p.fill({320, 0, 640, 480}, {192, 0, 0});
     const BlurGrid g = p.blur();
-    const auto left = blur_sample(g, 1280, 720, 20, 360);
-    const auto right = blur_sample(g, 1280, 720, 1260, 360);
+    const PixelSize window{1280, 720};
+    const auto left = blur_sample(g, window, 20, 360);
+    const auto right = blur_sample(g, window, 1260, 360);
     CHECK_EQ(int(left[0]), 0);
     CHECK_EQ(int(left[1]), 96);
     CHECK_EQ(int(right[0]), 96);
     CHECK_EQ(int(right[1]), 0);
     // Weich statt scharf: in der Fenstermitte mischen sich die Nachbarzellen.
-    const auto middle = blur_sample(g, 1280, 720, 640, 360);
+    const auto middle = blur_sample(g, window, 640, 360);
     CHECK(middle[0] > 0 && middle[0] < 96);
     CHECK(middle[1] > 0 && middle[1] < 96);
     // Ecken sind festgehalten (kein Überlaufen auf die andere Seite).
-    CHECK_EQ(int(blur_sample(g, 1280, 720, 0, 0)[1]), 96);
-    CHECK_EQ(int(blur_sample(g, 1280, 720, 1279, 719)[0]), 96);
-    CHECK_EQ(int(blur_sample(g, 0, 0, 0, 0)[0]), 0);
+    CHECK_EQ(int(blur_sample(g, window, 0, 0)[1]), 96);
+    CHECK_EQ(int(blur_sample(g, window, 1279, 719)[0]), 96);
+    CHECK_EQ(int(blur_sample(g, PixelSize{0, 0}, 0, 0)[0]), 0);
 }

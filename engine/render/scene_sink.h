@@ -40,6 +40,13 @@ public:
     virtual void draw_terrain(std::span<const uint32_t> tiles) = 0;
     virtual void flush(bool include_hud) = 0;  // Renderer::flush
     virtual void flush_alpha() = 0;            // Renderer::flush_alpha
+
+protected:
+    SceneSink() = default;
+    SceneSink(const SceneSink&) = default;
+    SceneSink& operator=(const SceneSink&) = default;
+    SceneSink(SceneSink&&) = default;
+    SceneSink& operator=(SceneSink&&) = default;
 };
 
 // In der Engine: Renderer und (wenn vorhanden) TerrainRenderer.
@@ -83,14 +90,15 @@ public:
     std::vector<Polygon> polygons;               // je submit_polygon
     std::vector<std::vector<uint32_t>> terrain;  // je draw_terrain die Kacheln
     int flushes = 0, flushes_with_hud = 0, alpha_flushes = 0;
-    bool accept = true;  // Rückgabe von submit_polygon
+    bool accept = true;       // Rückgabe von submit_polygon
+    ViewParams current_view;  // zuletzt gesetzte Ansicht, Rückgabe von view()
 
     void set_view(const ViewParams& view) override {
-        current_ = view;
+        current_view = view;
         views.push_back(view);
         calls.push_back(Call::SetView);
     }
-    const ViewParams& view() const override { return current_; }
+    const ViewParams& view() const override { return current_view; }
     bool submit_polygon(PolyKind kind, std::span<const PolyVertex> vertices, TextureId texture,
                         uint32_t clip_mask = kAllClipPlanes) override {
         polygons.push_back(
@@ -111,9 +119,6 @@ public:
         ++alpha_flushes;
         calls.push_back(Call::FlushAlpha);
     }
-
-private:
-    ViewParams current_;
 };
 
 }  // namespace restta::render

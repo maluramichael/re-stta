@@ -151,9 +151,9 @@ Status check_platoon_types(const PlatoonFile& p, const UnitTypeLookup& types, Di
 // wie im Original ersetzt (Name "NoName" 0x56d474, LtName "LtName" 0x56d7b4, PlatoonName "PlatName" 0x56d460).
 std::vector<uint8_t> write_platoon(const PlatoonFile& p, std::string_view ctime_text, Diagnostics* diag = nullptr);
 
-// write_platoon und über die Dateischicht nach platoon_path(slot) schreiben (erste Wurzel).
-Status save_platoon(files::FileSystem& fs, int slot, const PlatoonFile& p, std::string_view ctime_text,
-                    Diagnostics* diag = nullptr);
+// write_platoon und über die Dateischicht nach platoon_path(slot) schreiben (erste Wurzel). Wer die Diagnostics des
+// Schreibers braucht, ruft write_platoon selbst.
+Status save_platoon(files::FileSystem& fs, int slot, const PlatoonFile& p, std::string_view ctime_text);
 
 // Text wie ctime()/asctime() der MSVC-CRT: "Www Mmm DD hh:mm:ss YYYY\n", Tag zweistellig mit führender Null
 // (Differenztest gegen asctime von msvcrt.dll; die statische CRT des Originals ist vermutet gleich), Namen englisch

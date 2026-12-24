@@ -93,7 +93,9 @@ std::string vtext(vec3 v) {
 
 }  // namespace
 
-void GameCamera::begin_script(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) {
+void GameCamera::begin_script(ScriptCameraPoint from, ScriptCameraPoint to, float seconds) {
+    const vec3 target_from = from.target, eye_from = from.eye;
+    const vec3 target_to = to.target, eye_to = to.eye;
     script_debug_register();
     ScriptRide& s = script_;
     const uint64_t rides = s.rides, ends = s.ends, aborts = s.aborts;
@@ -110,7 +112,7 @@ void GameCamera::begin_script(vec3 target_from, vec3 eye_from, vec3 target_to, v
     s.elapsed = 0.0f;
 
     // Drehungen aus den Blickrichtungen (ohne Rollen); Zielabstände für die Pose.
-    vec3 f0 = target_from - eye_from, f1 = target_to - eye_to;
+    const vec3 f0 = target_from - eye_from, f1 = target_to - eye_to;
     s.target_distance_from = length(f0);
     s.target_distance_to = length(f1);
     float yaw0 = 0.0f, pitch0 = 0.0f, yaw1 = 0.0f, pitch1 = 0.0f;
@@ -201,7 +203,7 @@ bool GameCamera::step_script(input::CameraPose& pose, double dt) {
 void GameCamera::hold_script(vec3 target, vec3 eye) {
     ScriptRide& s = script_;
     if (!s.active) {
-        begin_script(target, eye, target, eye, 1.0f);
+        begin_script({target, eye}, {target, eye}, 1.0f);
         return;
     }
     s.target_from = s.target_to = target;

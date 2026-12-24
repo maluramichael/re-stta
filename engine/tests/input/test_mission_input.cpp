@@ -108,7 +108,7 @@ struct Rig {
     FakeWorld world;
     std::vector<Ev> events;
     void tick(const InputFrame& in) {
-        input.tick(in, kTick, kW, kH, camera, world,
+        input.tick({in, kTick, kW, kH}, camera, world,
                    [this](const ActionEvent& e) { events.push_back({e.action, e.a, e.b}); });
     }
 };

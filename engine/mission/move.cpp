@@ -415,7 +415,7 @@ nav::FollowStep MovementSystem::next_follow_step(const Unit& u, UnitMove& m) {
     }
     // ABWEICHUNG: außerhalb des Netzes ohne bekannte Region geradeaus zum Ziel (Original: kein Schritt).
     if (idx == nav::kNoIndex) return nav::route_end(m.route, u.position, m.params.follow, 0);
-    return nav::follow_route(*mesh_, m.route, idx, u.position, m.params.follow, los_);
+    return nav::follow_route(*mesh_, m.route, {idx, u.position, m.params.follow}, los_);
 }
 
 uint32_t MovementSystem::reroute(const Unit& u, UnitMove& m) {

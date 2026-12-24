@@ -161,6 +161,68 @@ void follow_rules(const Heightfield& ground, input::CameraPose& pose, uint32_t f
     }
 }
 
+// Maße der Ansicht für 0x534d80: halbe Fläche, Maßstab des Bildes, nah und fern.
+struct ViewFrame {
+    float half_w, half_h;
+    float scale_x, scale_y;
+    float near_z, far_z;
+};
+
+// Ebenen im Sichtraum. Reihenfolge der Engine (Frustum::PlaneIndex): nah, fern, links, rechts, unten, oben.
+// Das Original legt oben (4) vor unten (5); die Reihenfolge ändert nur, welches Maskenbit welche Ebene trägt.
+struct ViewPlanes {
+    vec3 normals[kPlaneCount];
+    vec3 points[kPlaneCount];
+};
+
+ViewPlanes view_planes(const ViewFrame& f) {
+    const float half_w = f.half_w, half_h = f.half_h;
+    const float sx = f.scale_x;
+    const float sy = -f.scale_y;
+    const float lx = std::sqrt(half_w * half_w + sx * sx);
+    const float ly = std::sqrt(half_h * half_h + sy * sy);
+    return {{
+                {0.0f, 0.0f, -1.0f},             // nah
+                {0.0f, 0.0f, 1.0f},              // fern
+                {sx / lx, 0.0f, -half_w / lx},   // links
+                {-sx / lx, 0.0f, -half_w / lx},  // rechts
+                {0.0f, sy / ly, -half_h / ly},   // unten
+                {0.0f, -sy / ly, -half_h / ly},  // oben
+            },
+            {
+                {0.0f, 0.0f, -f.near_z},
+                {0.0f, 0.0f, -f.far_z},
+                {},
+                {},
+                {},
+                {},
+            }};
+}
+
+// Skalare Felder des Blocks aus 0x534d80 (ohne Matrizen, Ebenen und Winkel).
+render::ViewUpdate view_update(const ViewFrame& f, const render::DepthLayer& layer) {
+    render::ViewUpdate u;
+    u.mask = kMissionViewMask;
+    u.near_z = f.near_z;
+    u.far_z = f.far_z;
+    u.depth_min = layer.depth_min;
+    u.depth_max = layer.depth_max;
+    u.scale_x = f.scale_x;
+    u.scale_y = f.scale_y;
+    u.center_x = f.half_w;
+    u.center_y = f.half_h;
+    return u;
+}
+
+// Dieselben Ebenen in der Welt: Normale gedreht, Punkt = Augpunkt + gedrehter Punkt.
+void add_world_planes(Frustum& frustum, const Basis& basis, vec3 eye, const ViewPlanes& planes) {
+    for (int i = 0; i < kPlaneCount; ++i) {
+        const vec3 n = to_world_dir(basis, planes.normals[i]);
+        const vec3 p = eye + to_world_dir(basis, planes.points[i]);
+        frustum.add_plane(n, dot(n, p));
+    }
+}
+
 }  // namespace
 
 render::Argb mission_fog_colour(render::Argb level_colour) {
@@ -188,8 +250,9 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
     // ABWEICHUNG: leere Fläche wird 1 x 1 (das Original teilt durch die Größe der Anzeige ohne Prüfung).
     const int w = width > 0 ? width : 1;
     const int h = height > 0 ? height : 1;
-    const float half_w = static_cast<float>(w) * 0.5f;
-    const float half_h = static_cast<float>(h) * 0.5f;
+    ViewFrame f{};
+    f.half_w = static_cast<float>(w) * 0.5f;
+    f.half_h = static_cast<float>(h) * 0.5f;
 
     // ORIGINAL: 40 Grad senkrecht (p18), waagerecht über den doppelten Tangens von 0x535640 (p17). Das Bild ist dadurch
     // waagerecht um tan(20°) / tan(tan(20°)) = 0,9555 gestaucht; der Bildvergleich bei der Integration (Referenz
@@ -198,55 +261,28 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
     const float fov_x = vertical_fov_like_original(settings.fov, static_cast<float>(w) / static_cast<float>(h));
     const float tan_x = std::tan(fov_x * 0.5f);
     const float tan_y = std::tan(fov_y * 0.5f);
-    const float scale_x = half_w / tan_x;
-    const float scale_y = -(half_h / tan_y);
+    f.scale_x = f.half_w / tan_x;
+    f.scale_y = -(f.half_h / tan_y);
 
     const render::DepthLayer& layer = render::depth_layer(kMissionDepthLayer);
-    const float near_z = layer.near_z;
+    f.near_z = layer.near_z;
     // 0x534d80: fern = sqrt_guarded(m[14]² + fern²), m[14] = Augpunkt z der Matrix Kamera nach Welt.
-    const float far_z =
-        static_cast<float>(sqrt_guarded(static_cast<double>(pose.eye.z) * pose.eye.z +
-                                        static_cast<double>(settings.view_distance) * settings.view_distance));
-
-    // Ebenen im Sichtraum. Reihenfolge der Engine (Frustum::PlaneIndex): nah, fern, links, rechts, unten, oben.
-    // Das Original legt oben (4) vor unten (5); die Reihenfolge ändert nur, welches Maskenbit welche Ebene trägt.
-    const float sx = scale_x;
-    const float sy = -scale_y;
-    const float lx = std::sqrt(half_w * half_w + sx * sx);
-    const float ly = std::sqrt(half_h * half_h + sy * sy);
-    const vec3 normals[kPlaneCount] = {
-        {0.0f, 0.0f, -1.0f},             // nah
-        {0.0f, 0.0f, 1.0f},              // fern
-        {sx / lx, 0.0f, -half_w / lx},   // links
-        {-sx / lx, 0.0f, -half_w / lx},  // rechts
-        {0.0f, sy / ly, -half_h / ly},   // unten
-        {0.0f, -sy / ly, -half_h / ly},  // oben
-    };
-    const vec3 points[kPlaneCount] = {
-        {0.0f, 0.0f, -near_z}, {0.0f, 0.0f, -far_z}, {}, {}, {}, {},
-    };
+    f.far_z = static_cast<float>(sqrt_guarded(static_cast<double>(pose.eye.z) * pose.eye.z +
+                                              static_cast<double>(settings.view_distance) * settings.view_distance));
+    const ViewPlanes planes = view_planes(f);
 
     const Basis basis = camera_basis(pose.look_yaw, pose.look_pitch);
     const mat4 view = view_matrix(basis, pose.eye);
     const mat4 model = mat4::identity();
 
-    render::ViewUpdate u;
-    u.mask = kMissionViewMask;
-    u.near_z = near_z;
-    u.far_z = far_z;
-    u.depth_min = layer.depth_min;
-    u.depth_max = layer.depth_max;
-    u.scale_x = scale_x;
-    u.scale_y = scale_y;
-    u.center_x = half_w;
-    u.center_y = half_h;
+    render::ViewUpdate u = view_update(f, layer);
     // Konvention world/camera.h: model Einheitsmatrix, view Welt nach Sichtraum. Das Original gibt in [9] die Matrix
     // Kamera nach Welt und in [10] ihre Umkehrung (0x534d40); der Neubau braucht [9] nicht.
     u.model = &model;
     u.view = &view;
     u.clip_plane_count = kPlaneCount;
-    u.plane_normals = normals;
-    u.plane_points = points;
+    u.plane_normals = planes.normals;
+    u.plane_points = planes.points;
     u.unknown_14 = kMissionField14;
     u.unknown_15 = std::bit_cast<uint32_t>(fov_x * 0.5f);
     u.unknown_16 = std::bit_cast<uint32_t>(fov_y * 0.5f);
@@ -265,12 +301,7 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
     cv.forward = basis.forward;
     cv.width = w;
     cv.height = h;
-    // Dieselben Ebenen in der Welt: Normale gedreht, Punkt = Augpunkt + gedrehter Punkt.
-    for (int i = 0; i < kPlaneCount; ++i) {
-        const vec3 n = to_world_dir(basis, normals[i]);
-        const vec3 p = pose.eye + to_world_dir(basis, points[i]);
-        cv.frustum.add_plane(n, dot(n, p));
-    }
+    add_world_planes(cv.frustum, basis, pose.eye, planes);
     return cv;
 }
 
@@ -372,6 +403,56 @@ float dynamic_distance(float max_dist) {
     return static_cast<float>(d);
 }
 
+// Mitglieder einer Gruppe g (group_of aus cluster_members).
+struct GroupView {
+    const std::vector<GameCamera::Member>& m;
+    const std::vector<int>& group_of;
+    int g;
+};
+
+// centroid_or_cleanup_47c470: Ziel auf den Schwerpunkt der Gruppe (Summen als float, Teilung auf dem x87), mit
+// Schalter CameraDynamic dazu der Abstand aus list_max_dist_47c670. Ohne Mitglieder bleibt das Ziel.
+void follow_centroid(const GroupView& gv, input::CameraPose& pose, uint32_t flags) {
+    const auto& m = gv.m;
+    float sx = 0.0f, sy = 0.0f, sz = 0.0f;
+    int n = 0;
+    for (size_t i = 0; i < m.size(); ++i) {
+        if (gv.group_of[i] != gv.g) continue;
+        sx += m[i].position.x;
+        sy += m[i].position.y;
+        sz += m[i].position.z;
+        ++n;
+    }
+    if (n <= 0) return;
+    const double c = n;
+    pose.target.x = static_cast<float>(sx / c);
+    pose.target.y = static_cast<float>(sy / c);
+    pose.target.z = static_cast<float>(sz / c + kCentroidLift);
+    // list_max_dist_47c670: größter Abstand vom Ziel (mit Anhebung) zu den Mitgliedern.
+    float max_d = -1.0f;
+    for (size_t i = 0; i < m.size(); ++i) {
+        if (gv.group_of[i] != gv.g) continue;
+        const vec3 d = m[i].position - pose.target;
+        const float d2 = dot(d, d);
+        if (d2 > max_d) max_d = d2;
+    }
+    const float dist = static_cast<float>(sqrt_guarded(max_d));
+    if (flags & input::CameraDynamic) pose.distance = dynamic_distance(dist);
+}
+
+// camera_pitch_from_list_47c3f0: Gieren aus der mittleren Blickrichtung v der Gruppe.
+void yaw_from_direction(vec3 v, input::CameraPose& pose) {
+    const double len =
+        sqrt_guarded(static_cast<double>(v.x) * v.x + static_cast<double>(v.y) * v.y + static_cast<double>(v.z) * v.z);
+    // ABWEICHUNG: Länge 0 ergäbe im Original 0/0; dann bleibt das Gieren.
+    if (!(len > 0.0)) return;
+    double r = v.y / len;
+    r = r > 1.0 ? 1.0 : (r < -1.0 ? -1.0 : r);
+    double a = std::acos(r);
+    if (v.x > 0.0f) a *= -1.0;
+    pose.yaw = static_cast<float>(a + kPiF);
+}
+
 }  // namespace
 
 void GameCamera::set_members(MembersFn fn) {
@@ -428,49 +509,9 @@ void GameCamera::follow(input::CameraPose& pose, uint32_t flags, int group, doub
         cluster_members(m, group_of);
         // Vor der ersten Leertaste ist Gruppe 0 die aktuelle (cluster_groups_47a930, Bit 7).
         const int g = group < 0 ? 0 : group;
-        if (!(flags & input::CameraFree)) {
-            // centroid_or_cleanup_47c470: Summen als float, Teilung auf dem x87.
-            float sx = 0.0f, sy = 0.0f, sz = 0.0f;
-            int n = 0;
-            for (size_t i = 0; i < m.size(); ++i) {
-                if (group_of[i] != g) continue;
-                sx += m[i].position.x;
-                sy += m[i].position.y;
-                sz += m[i].position.z;
-                ++n;
-            }
-            if (n > 0) {
-                const double c = n;
-                pose.target.x = static_cast<float>(sx / c);
-                pose.target.y = static_cast<float>(sy / c);
-                pose.target.z = static_cast<float>(sz / c + kCentroidLift);
-                // list_max_dist_47c670: größter Abstand vom Ziel (mit Anhebung) zu den Mitgliedern.
-                float max_d = -1.0f;
-                for (size_t i = 0; i < m.size(); ++i) {
-                    if (group_of[i] != g) continue;
-                    const vec3 d = m[i].position - pose.target;
-                    const float d2 = dot(d, d);
-                    if (d2 > max_d) max_d = d2;
-                }
-                const float dist = static_cast<float>(sqrt_guarded(max_d));
-                if (flags & input::CameraDynamic) pose.distance = dynamic_distance(dist);
-            }
-        }
-        if (flags & input::CameraFlag10) {
-            vec3 v;
-            if (group_direction(g, v)) {
-                const double len = sqrt_guarded(static_cast<double>(v.x) * v.x + static_cast<double>(v.y) * v.y +
-                                                static_cast<double>(v.z) * v.z);
-                // ABWEICHUNG: Länge 0 ergäbe im Original 0/0; dann bleibt das Gieren.
-                if (len > 0.0) {
-                    double r = v.y / len;
-                    r = r > 1.0 ? 1.0 : (r < -1.0 ? -1.0 : r);
-                    double a = std::acos(r);
-                    if (v.x > 0.0f) a *= -1.0;
-                    pose.yaw = static_cast<float>(a + kPiF);
-                }
-            }
-        }
+        if (!(flags & input::CameraFree)) follow_centroid({m, group_of, g}, pose, flags);
+        vec3 v;
+        if ((flags & input::CameraFlag10) && group_direction(g, v)) yaw_from_direction(v, pose);
     }
     follow_rules(ground_, pose, flags);
 }

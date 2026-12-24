@@ -86,6 +86,8 @@ public:
     ~Renderer();  // ruft kein GL: shutdown() vor dem Schließen des Fensters
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
+    Renderer(Renderer&&) = delete;
+    Renderer& operator=(Renderer&&) = delete;
 
     // Erst nach Window::open: lädt die GL-Funktionen (OpenGL 2.1), legt Shaderpaar, Weißtextur und Puffer an.
     // Logische Größe 640 x 480 (Front End). Fehler, wenn OpenGL 2.1 fehlt.

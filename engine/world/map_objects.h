@@ -111,16 +111,28 @@ struct InstanceDraw {
     uint32_t near_blend = 0;  // im Original NearBlend, hier als World gezeichnet (ABWEICHUNG, siehe .cpp)
 };
 
+// Modell und eine Instanz davon.
+struct ModelInstance {
+    const Model& model;
+    const Instance& inst;
+};
+
+// Werte für draw_instance. class_flags: Klassenwert des Modells; plane_mask: noch offene Ebenen von view.frustum.
+struct InstanceDrawParams {
+    uint32_t class_flags = 0;
+    uint32_t plane_mask = 0;
+    std::span<const render::TextureId> material_textures;
+    std::span<const render::Lamp> lamps;
+};
+
 // Eine Instanz wie bsp_leaf_process_54bc90 ohne Lichter: Detailstufe, Knotenbaum des Teils gegen view.frustum ab
 // plane_mask, Rückseiten, Ecken im Sichtraum (view.world_to_view · inst.to_world · Eckpunkt), Farben der Instanz,
-// Textur der Fläche, Clip-Maske = noch offene Ebenen. class_flags: Klassenwert des Modells.
-InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
-                           uint32_t class_flags, uint32_t plane_mask,
-                           std::span<const render::TextureId> material_textures,
-                           std::span<const render::Lamp> lamps = {});
+// Textur der Fläche, Clip-Maske = noch offene Ebenen.
+InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, ModelInstance object,
+                           const InstanceDrawParams& params);
 
 // Himmel wie object_draw_batches_54b020 (Teil 0, schon eingepasst). Rückgabe: Zahl der Polygone.
-uint32_t draw_sky(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
+uint32_t draw_sky(render::SceneSink& sink, const CameraView& view, ModelInstance sky,
                   std::span<const render::TextureId> material_textures);
 
 // Hilfsansicht für Werkzeuge und Tests nach der Konvention aus world/camera.h (Sichtraum Blick -z, x rechts, y oben,

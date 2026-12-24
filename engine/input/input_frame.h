@@ -167,6 +167,10 @@ private:
     bool swap_active() const { return layout_ == Layout::German && yz_swap_; }
     void remember_yz();
     void clamp_cursor();
+    void on_key_down(const platform::Event& e);
+    void on_key_up(const platform::Event& e);
+    void on_mouse_button(const platform::Event& e);
+    void on_focus_lost();
 
     Layout layout_ = Layout::English;
     bool yz_swap_ = false;

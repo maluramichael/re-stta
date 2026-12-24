@@ -34,17 +34,25 @@ struct SoundConfig {
     float dialogue = 0.8f;
 };
 
+// Rate (Hz) und Kanäle des geöffneten Tongeräts (Mixer::configure).
+struct DeviceFormat {
+    int rate = 44100;
+    int channels = 2;
+};
+
 class SoundSystem {
 public:
     SoundSystem();
     ~SoundSystem();
     SoundSystem(const SoundSystem&) = delete;
     SoundSystem& operator=(const SoundSystem&) = delete;
+    SoundSystem(SoundSystem&&) = delete;
+    SoundSystem& operator=(SoundSystem&&) = delete;
 
     // Liest sound/sounddef.txt (audio/sound_def.h), verbindet sie mit den Exe-Tabellen und stellt den Mischer auf
     // Rate und Kanäle des geöffneten Geräts (Mixer::configure, bevor das Gerät rendert). Error: sounddef.txt fehlt oder
     // ist unbrauchbar (Original: game_init scheitert, Befund Welle 3 zu ton-video.md 3.3).
-    Status init(const files::FileSystem& fs, const SoundConfig& config, int device_rate, int device_channels,
+    Status init(const files::FileSystem& fs, const SoundConfig& config, DeviceFormat device,
                 Diagnostics* diag = nullptr);
     // Alle Stimmen stoppen, Puffer frei. Danach nur noch init.
     void shutdown();

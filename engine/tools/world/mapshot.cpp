@@ -29,12 +29,12 @@
 #include "render/gl_texture_backend.h"
 #include "render/renderer.h"
 #include "render/scene_sink.h"
+#include "tools/tool_args.h"
+#include "tools/tool_window.h"
 #include "world/map_objects.h"
 #include "world/world.h"
 
 #include <cmath>
-#include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -47,6 +47,7 @@ namespace assets = restta::assets;
 namespace gfx = restta::gfx;
 namespace render = restta::render;
 namespace world = restta::world;
+namespace tools = restta::tools;
 using restta::vec3;
 
 constexpr int kWidth = 640;
@@ -64,37 +65,15 @@ struct Options {
 
 Options parse_args(int argc, char** argv) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
-            o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background"))
-            o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
-            o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--map") && i + 1 < argc)
-            o.map = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
-            o.out = argv[++i];
-        else if (!std::strcmp(argv[i], "--distance") && i + 1 < argc)
-            o.distance = static_cast<float>(std::atof(argv[++i]));
-        else if (!std::strcmp(argv[i], "--pitch") && i + 1 < argc)
-            o.pitch = static_cast<float>(std::atof(argv[++i]));
-        else if (!std::strcmp(argv[i], "--yaw") && i + 1 < argc)
-            o.yaw = static_cast<float>(std::atof(argv[++i]));
-        else
-            rlog::warn("Unbekanntes Argument: %s", argv[i]);
+    for (tools::ArgReader a(argc, argv); a.next();) {
+        if (!a.value("--frames", o.max_frames) && !a.flag("--background", o.background) && !a.value("--data", o.data) &&
+            !a.value("--map", o.map) && !a.value("--out", o.out) && !a.value("--distance", o.distance) &&
+            !a.value("--pitch", o.pitch) && !a.value("--yaw", o.yaw))
+            a.unknown();
     }
-    if (o.data.empty()) {
-        if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
-    }
+    tools::data_from_env(o.data);
     if (o.max_frames < 1) o.max_frames = 1;
     return o;
-}
-
-int finish(int code) {
-    rlog::info("Ende, Exit %d", code);
-    rlog::close();
-    return code;
 }
 
 // Wie render::RendererSceneSink ohne TerrainRenderer. RendererSceneSink selbst lässt sich hier nicht linken: seine
@@ -117,6 +96,104 @@ private:
     render::Renderer& r_;
 };
 
+// Karte, Ansicht und Ergebnis der Bilder.
+struct MapShot {
+    world::World map;
+    world::CameraView view;
+    world::WorldDrawStats stats;
+    std::vector<uint8_t> rgb;  // letztes Bild
+    int frames = 0;
+};
+
+bool load_map(MapShot& shot, const files::FileSystem& fs, gfx::TextureRegistry& registry, const std::string& name) {
+    restta::Diagnostics diag;
+    const restta::Status loaded =
+        shot.map.load(fs, name, [&registry](std::string_view path) { return registry.get_id(path); }, &diag);
+    for (const auto& d : diag) rlog::warn("Karte %s: [%s] %s", name.c_str(), d.code.c_str(), d.text.c_str());
+    if (!loaded) {
+        rlog::error("Karte %s: %s", name.c_str(), loaded.error().c_str());
+        return false;
+    }
+    return true;
+}
+
+// Ziel über objects_centre auf Bodenhöhe, Auge nach --distance, --pitch und --yaw.
+void aim_view(MapShot& shot, const Options& opt) {
+    const vec3 c = shot.map.objects_centre();
+    const vec3 target{c.x, c.y, shot.map.ground_height(c.x, c.y).value_or(c.z)};
+    const float h = opt.distance * std::cos(opt.pitch);
+    const vec3 eye = target + vec3{h * std::cos(opt.yaw), h * std::sin(opt.yaw), opt.distance * std::sin(opt.pitch)};
+    shot.view = world::look_at_view(eye, target, kWidth, kHeight);
+    rlog::info("Ansicht: Ziel (%.2f, %.2f, %.2f) über objects_centre (%.2f, %.2f, %.2f), Auge (%.2f, %.2f, %.2f)",
+               target.x, target.y, target.z, c.x, c.y, c.z, eye.x, eye.y, eye.z);
+}
+
+void log_stats(const world::WorldDrawStats& stats) {
+    rlog::info("WorldDrawStats: %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s", stats.instances_drawn,
+               stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein");
+}
+
+void draw_frames(tools::ToolGl& gl, MapShot& shot, int max_frames) {
+    RendererOnlySink sink(gl.renderer);
+    while (shot.frames < max_frames && gl.window.pump()) {
+        pf::Event e;
+        while (gl.window.poll_event(e)) {
+        }
+        gl.renderer.begin_frame();
+        // Ablauf einer Ansicht wie in render/scene_sink.h: set_view, Terrain (hier keins), Welt, flush, flush_alpha.
+        sink.set_view(shot.view.view);
+        sink.draw_terrain({});
+        shot.map.draw(sink, shot.view, &shot.stats);
+        sink.flush(false);
+        sink.flush_alpha();
+        gl.renderer.end_frame();
+        ++shot.frames;
+        if (shot.frames == 1) {
+            const render::FrameStats& fs1 = gl.renderer.stats();
+            rlog::info(
+                "Bild 1: WorldDrawStats %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s; "
+                "Renderer %u Polygone, %u ganz weggeschnitten, %u abgelehnt, %u Batches",
+                shot.stats.instances_drawn, shot.stats.instances_culled, shot.stats.polygons,
+                shot.stats.sky ? "ja" : "nein", fs1.polygons, fs1.culled, fs1.rejected, fs1.batches);
+        }
+        if (shot.frames == max_frames) shot.rgb = gl.renderer.read_logical_rgb();
+        gl.window.swap();
+    }
+}
+
+// PNG des letzten Bildes neben die Exe; liefert den Exit-Code.
+int write_png(const render::Renderer& renderer, const MapShot& shot, const Options& opt) {
+    const int w = renderer.display().logical_width();
+    const int h = renderer.display().logical_height();
+    if (shot.rgb.empty() || shot.rgb.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 3) {
+        rlog::error("Nur %d von %d Bildern gezeichnet oder Bild nicht gelesen, kein PNG", shot.frames, opt.max_frames);
+        return 6;
+    }
+    const std::vector<uint8_t> png = assets::encode_png_rgb(w, h, shot.rgb);
+    files::FileSystem out(pf::exe_dir());
+    if (!out.write_all(opt.out, png)) {
+        rlog::error("%s%s nicht geschrieben", pf::exe_dir().c_str(), opt.out.c_str());
+        return 7;
+    }
+    rlog::info("%s%s geschrieben (%zu Byte, %dx%d) nach %d Bildern", pf::exe_dir().c_str(), opt.out.c_str(), png.size(),
+               w, h, shot.frames);
+    return 0;
+}
+
+// Karte laden, zeichnen, prüfen und schreiben; liefert den Exit-Code.
+int run(tools::ToolGl& gl, const files::FileSystem& fs, const Options& opt) {
+    MapShot shot;
+    if (!load_map(shot, fs, *gl.registry, opt.map)) return 4;
+    aim_view(shot, opt);
+    draw_frames(gl, shot, opt.max_frames);
+    log_stats(shot.stats);
+    if (shot.stats.polygons == 0) {
+        rlog::error("Keine Polygone gezeichnet");
+        return 5;
+    }
+    return write_png(gl.renderer, shot, opt);
+}
+
 }  // namespace
 
 int restta_main(int argc, char** argv) {
@@ -125,115 +202,12 @@ int restta_main(int argc, char** argv) {
     rlog::info("restta_mapshot: --data %s --map %s --frames %d", opt.data.c_str(), opt.map.c_str(), opt.max_frames);
     if (opt.data.empty()) {
         rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
-        return finish(2);
+        return tools::finish(2);
     }
     const files::FileSystem fs(opt.data);
-
-    pf::WindowConfig wc;
-    wc.width = kWidth;
-    wc.height = kHeight;
-    wc.title = "restta_mapshot";
-    wc.activate = !opt.background;
-    pf::Window window;
-    if (!window.open(wc)) {
-        rlog::error("Fenster oder OpenGL-Kontext nicht geöffnet");
-        return finish(3);
-    }
-    render::Renderer renderer;
-    if (const restta::Status st = renderer.init(window); !st) {
-        rlog::error("Renderer: %s", st.error().c_str());
-        window.close();
-        return finish(3);
-    }
-    render::GlTextureBackend gl_textures;
-    gfx::TextureRegistry registry(fs, &gl_textures);
-    renderer.set_texture_resolver([&registry](render::TextureId id) -> render::GlTextureRef {
-        if (!registry.ensure_loaded(id)) return {};
-        return {render::GlTextureBackend::gl_name(registry.backend_handle(id)), registry.has_mipmaps(id)};
-    });
-    renderer.set_texture_alpha_query([&registry](render::TextureId id) { return registry.is_alpha(id); });
-
-    int code = 0;
-    world::World map;
-    restta::Diagnostics diag;
-    const restta::Status loaded =
-        map.load(fs, opt.map, [&registry](std::string_view path) { return registry.get_id(path); }, &diag);
-    for (const auto& d : diag) rlog::warn("Karte %s: [%s] %s", opt.map.c_str(), d.code.c_str(), d.text.c_str());
-    if (!loaded) {
-        rlog::error("Karte %s: %s", opt.map.c_str(), loaded.error().c_str());
-        code = 4;
-    }
-
-    world::CameraView view;
-    if (code == 0) {
-        const vec3 c = map.objects_centre();
-        const vec3 target{c.x, c.y, map.ground_height(c.x, c.y).value_or(c.z)};
-        const float h = opt.distance * std::cos(opt.pitch);
-        const vec3 eye =
-            target + vec3{h * std::cos(opt.yaw), h * std::sin(opt.yaw), opt.distance * std::sin(opt.pitch)};
-        view = world::look_at_view(eye, target, kWidth, kHeight);
-        rlog::info("Ansicht: Ziel (%.2f, %.2f, %.2f) über objects_centre (%.2f, %.2f, %.2f), Auge (%.2f, %.2f, %.2f)",
-                   target.x, target.y, target.z, c.x, c.y, c.z, eye.x, eye.y, eye.z);
-    }
-
-    RendererOnlySink sink(renderer);
-    world::WorldDrawStats stats;
-    std::vector<uint8_t> rgb;
-    int frame_count = 0;
-    while (code == 0 && frame_count < opt.max_frames && window.pump()) {
-        pf::Event e;
-        while (window.poll_event(e)) {
-        }
-        renderer.begin_frame();
-        // Ablauf einer Ansicht wie in render/scene_sink.h: set_view, Terrain (hier keins), Welt, flush, flush_alpha.
-        sink.set_view(view.view);
-        sink.draw_terrain({});
-        map.draw(sink, view, &stats);
-        sink.flush(false);
-        sink.flush_alpha();
-        renderer.end_frame();
-        ++frame_count;
-        if (frame_count == 1) {
-            const render::FrameStats& fs1 = renderer.stats();
-            rlog::info(
-                "Bild 1: WorldDrawStats %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s; "
-                "Renderer %u Polygone, %u ganz weggeschnitten, %u abgelehnt, %u Batches",
-                stats.instances_drawn, stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein", fs1.polygons,
-                fs1.culled, fs1.rejected, fs1.batches);
-        }
-        if (frame_count == opt.max_frames) rgb = renderer.read_logical_rgb();
-        window.swap();
-    }
-    if (code == 0) {
-        rlog::info("WorldDrawStats: %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s",
-                   stats.instances_drawn, stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein");
-        if (stats.polygons == 0) {
-            rlog::error("Keine Polygone gezeichnet");
-            code = 5;
-        }
-    }
-    if (code == 0) {
-        const int w = renderer.display().logical_width();
-        const int h = renderer.display().logical_height();
-        if (rgb.empty() || rgb.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 3) {
-            rlog::error("Nur %d von %d Bildern gezeichnet oder Bild nicht gelesen, kein PNG", frame_count,
-                        opt.max_frames);
-            code = 6;
-        } else {
-            const std::vector<uint8_t> png = assets::encode_png_rgb(w, h, rgb);
-            files::FileSystem out(pf::exe_dir());
-            if (out.write_all(opt.out, png)) {
-                rlog::info("%s%s geschrieben (%zu Byte, %dx%d) nach %d Bildern", pf::exe_dir().c_str(), opt.out.c_str(),
-                           png.size(), w, h, frame_count);
-            } else {
-                rlog::error("%s%s nicht geschrieben", pf::exe_dir().c_str(), opt.out.c_str());
-                code = 7;
-            }
-        }
-    }
-    registry.unload_all();
-    gl_textures.shutdown();
-    renderer.shutdown();
-    window.close();
-    return finish(code);
+    tools::ToolGl gl;
+    if (!gl.open(fs, {"restta_mapshot", kWidth, kHeight, opt.background})) return tools::finish(3);
+    const int code = run(gl, fs, opt);
+    gl.close();
+    return tools::finish(code);
 }

@@ -50,8 +50,8 @@ void ModelLibrary::set_shared(assets::KeyPools pools, assets::MaterialNames mate
     shared_ = true;
 }
 
-render::TextureId ModelLibrary::lookup_texture(const std::string& path) const {
-    if (!lookup_) return render::kNoTexture;
+TextureId ModelLibrary::lookup_texture(const std::string& path) const {
+    if (!lookup_) return kNoTexture;
     // Ohne Schalter bildet die Bibliothek den Namen selbst, wie texture_get_id_10011450 bei gesetztem Schalter.
     if (low_res_models_ && !low_res_) return lookup_(low_res_name(path));
     return lookup_(path);
@@ -87,31 +87,35 @@ Result<ModelId> ModelLibrary::load(std::string_view path, float scale, Diagnosti
         diag->push_back({0, "pdo-name", lm.file + ": Name im Kopf \"" + lm.model.name + "\" weicht vom Dateinamen ab"});
     }
     assets::apply_scale(lm.model, scale);
-
-    // Materialtexturen in der Reihenfolge von 0x5340e0 (Abschnitt, Knoten, Dreieck); je Material eine Anfrage, das
-    // Register entdoppelt ohnehin, die Reihenfolge der vergebenen Kennungen bleibt gleich.
-    lm.material_textures.assign(materials_.paths.size(), render::kNoTexture);
-    std::vector<bool> asked(materials_.paths.size(), false);
-    bool saved = false;
-    if (low_res_models_ && low_res_) saved = low_res_(true);
-    for (const assets::PdoLevel& level : lm.model.levels) {
-        for (const assets::PdoNode& node : level.nodes) {
-            for (const assets::PdoTriangle& t : node.triangles) {
-                if (asked[t.material]) continue;
-                asked[t.material] = true;
-                lm.material_textures[t.material] = lookup_texture(materials_.paths[t.material]);
-                if (diag && lm.material_textures[t.material] == render::kNoTexture) {
-                    diag->push_back({0, "pdo-texture",
-                                     lm.file + ": keine Textur für Material " + std::to_string(t.material) + " (" +
-                                         materials_.paths[t.material] + ")"});
-                }
-            }
-        }
-    }
-    if (low_res_models_ && low_res_) low_res_(saved);
+    register_textures(lm, diag);
 
     models_.push_back(std::make_unique<LoadedModel>(std::move(lm)));
     return static_cast<ModelId>(models_.size() - 1);
+}
+
+void ModelLibrary::register_textures(LoadedModel& lm, Diagnostics* diag) const {
+    // Je Material eine Anfrage, das Register entdoppelt ohnehin, die Reihenfolge der vergebenen Kennungen bleibt
+    // gleich.
+    lm.material_textures.assign(materials_.paths.size(), kNoTexture);
+    std::vector<bool> asked(materials_.paths.size(), false);
+    bool saved = false;
+    const auto ask = [&](uint32_t material) {
+        if (asked[material]) return;
+        asked[material] = true;
+        lm.material_textures[material] = lookup_texture(materials_.paths[material]);
+        if (diag && lm.material_textures[material] == kNoTexture) {
+            diag->push_back({0, "pdo-texture",
+                             lm.file + ": keine Textur für Material " + std::to_string(material) + " (" +
+                                 materials_.paths[material] + ")"});
+        }
+    };
+    if (low_res_models_ && low_res_) saved = low_res_(true);
+    for (const assets::PdoLevel& level : lm.model.levels) {
+        for (const assets::PdoNode& node : level.nodes) {
+            for (const assets::PdoTriangle& t : node.triangles) ask(t.material);
+        }
+    }
+    if (low_res_models_ && low_res_) low_res_(saved);
 }
 
 ModelId ModelLibrary::find(std::string_view name_or_path) const {

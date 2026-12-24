@@ -226,7 +226,8 @@ const SoundDefTable* SoundSystemSpeech::defs() {
     return defs_;
 }
 
-SoundSystemSpeech::Entry& SoundSystemSpeech::entry(int effect, bool need_pcm) {
+SoundSystemSpeech::Entry& SoundSystemSpeech::entry(int effect, Load load) {
+    const bool need_pcm = load == Load::Pcm;
     Entry& e = cache_[effect];
     if (e.tried && (!need_pcm || e.pcm || !e.length)) return e;
     e.tried = true;
@@ -254,14 +255,14 @@ SoundSystemSpeech::Entry& SoundSystemSpeech::entry(int effect, bool need_pcm) {
 }
 
 std::optional<SpeechLength> SoundSystemSpeech::length(int effect) {
-    return entry(effect, false).length;
+    return entry(effect, Load::Length).length;
 }
 
 Channel SoundSystemSpeech::start(int effect) {
     if (!sound_.ready()) return kNoChannel;  // Ton aus: wie g_sound_enabled == 0, Kanal -1
     const EffectDef* def = effect_def(effect);
     if (!def) return kNoChannel;
-    const Entry& e = entry(effect, true);
+    const Entry& e = entry(effect, Load::Pcm);
     if (!e.pcm) return kNoChannel;
     const SoundDefTable* t = defs();
     const EffectParams* p = t ? &t->at(effect) : nullptr;

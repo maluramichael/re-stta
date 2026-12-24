@@ -35,6 +35,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -44,6 +45,7 @@ namespace restta::debug {
 
 class Registry;
 class Output;
+class Args;
 
 inline constexpr int kDefaultLoopLimit = 10000;   // Durchläufe eines while ohne MAX
 inline constexpr int kMaxRepeat = 100000;         // größtes N bzw. MAX
@@ -104,9 +106,27 @@ private:
         int count = 0;  // repeat: noch offene Durchläufe; while: begonnene
     };
 
-    bool check();  // Zeilen ab checked_ lesen und Blöcke paaren; false: failure_ gesetzt
+    // Woran next() arbeitet: Register für Bedingungen, Ausgabe, Zeilennummern in der Ausgabe.
+    struct Context {
+        const Registry& registry;
+        Output& out;
+        bool line_numbers = false;
+    };
+
+    static Op op_of(std::string_view name);  // Blockbefehl nach Namen, sonst Plain
+    bool check();                            // Zeilen ab checked_ lesen und Blöcke paaren; false: failure_ gesetzt
+    bool check_block(Line& l, size_t i, const Args& a, std::vector<size_t>& open);
+    bool check_repeat(Line& l, const Args& a);
+    bool check_condition(Line& l, const Args& a);  // while, if
+    bool check_else(Line& l, size_t i, const std::vector<size_t>& open);
+    bool check_end(Line& l, size_t i, std::vector<size_t>& open);
     bool report_error(int line, std::string text);
-    bool evaluate(const Registry& registry, Output& out, bool line_numbers, const Line& line, bool& holds);
+    // Bedingung einer Zeile; nullopt: Abfrage gescheitert, failure_ gesetzt.
+    std::optional<bool> evaluate(const Context& ctx, const Line& line);
+    // Ein Platz weiter: Schritt für den Aufrufer, sonst nullopt und next() fährt bei pc_ fort.
+    std::optional<Step> advance(const Context& ctx, size_t at, const Line& line);
+    std::optional<Step> advance_while(const Context& ctx, size_t at, const Line& line);
+    std::optional<Step> advance_end(const Line& line);
 
     std::vector<Line> lines_;
     std::vector<Loop> loops_;

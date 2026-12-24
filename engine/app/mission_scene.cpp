@@ -256,7 +256,7 @@ bool EngineMissionScene::eye_view_tick(const input::InputFrame& in, const FrameT
     input::CameraControl resting = control_;
     input_.state().special_mode = kScopeMode;
     const render::Display& d = services_.renderer->display();
-    input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), resting, *camera_, sink);
+    input_.tick({in, t.seconds, d.logical_width(), d.logical_height()}, resting, *camera_, sink);
     view_settings_.fov = view->fov;
     if (first) {
         control_.cut(view->pose);
@@ -298,7 +298,7 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
             runtime_.events().push(std::move(e));
         }
     } else if (script_ride_ = false; !eye_view_tick(in, t, sink)) {
-        input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), control_, *camera_, sink);
+        input_.tick({in, t.seconds, d.logical_width(), d.logical_height()}, control_, *camera_, sink);
     }
     control_.publish(pose_, t.tick);
     camera_tick_ = t.tick;

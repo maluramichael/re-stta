@@ -46,13 +46,24 @@ constexpr size_t header_size(int channels) {
 // 0, wenn der Kopf nicht hineinpasst oder channels nicht 1 oder 2 ist.
 int frames_in_block(size_t block_size, int channels);
 
-// Dekodiert einen Block (auch einen gekürzten letzten Block einer Datei) nach out, Kanäle verschränkt.
-//   samples_per_block: Frames eines vollen Blocks laut fmt (wSamplesPerBlock); der Block liefert höchstens
-//                      min(samples_per_block, frames_in_block(block_size, channels)) Frames. <= 0: keine Grenze.
-//   coefs, num_coefs:  Koeffiziententabelle aus dem fmt-Block (oder kStandardCoefs).
-//   max_frames:        höchstens so viele Frames schreiben (Platz in out und Rest bis fact).
+// Format der Blöcke laut fmt-Block.
+struct BlockFormat {
+    int channels = 1;
+    // Frames eines vollen Blocks (wSamplesPerBlock); der Block liefert höchstens
+    // min(samples_per_block, frames_in_block(block_size, channels)) Frames. <= 0: keine Grenze.
+    int samples_per_block = 0;
+    const Coef* coefs = nullptr;  // Koeffiziententabelle aus dem fmt-Block (oder kStandardCoefs)
+    int num_coefs = 0;
+};
+
+// Ziel des Dekodierens: höchstens max_frames Frames nach out (Platz in out und Rest bis fact).
+struct BlockTarget {
+    int16_t* out = nullptr;
+    int max_frames = 0;
+};
+
+// Dekodiert einen Block (auch einen gekürzten letzten Block einer Datei) nach to.out, Kanäle verschränkt.
 // Liefert die Zahl der geschriebenen Frames oder kBadBlock.
-int decode_block(const uint8_t* block, size_t block_size, int channels, int samples_per_block, const Coef* coefs,
-                 int num_coefs, int16_t* out, int max_frames);
+int decode_block(const uint8_t* block, size_t block_size, const BlockFormat& format, BlockTarget to);
 
 }  // namespace restta::audio::adpcm

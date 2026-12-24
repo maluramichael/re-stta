@@ -172,6 +172,12 @@ inline float distance(vec3 a, vec3 b) {
 
 // mat4 (spaltenweise)
 
+// Sichtraum für mat4::ortho und mat4::frustum wie bei glOrtho und glFrustum: Ränder links, rechts, unten, oben und
+// Abstand der nahen und fernen Ebene.
+struct ClipBox {
+    float left = 0, right = 0, bottom = 0, top = 0, near_z = 0, far_z = 0;
+};
+
 struct mat4 {
     float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};  // Einheitsmatrix
 
@@ -186,8 +192,8 @@ struct mat4 {
     static mat4 rotate_y(float rad);
     static mat4 rotate_z(float rad);
     static mat4 rotate(vec3 axis, float rad);  // wie glRotate (Achse wird normiert)
-    static mat4 ortho(float left, float right, float bottom, float top, float near_z, float far_z);
-    static mat4 frustum(float left, float right, float bottom, float top, float near_z, float far_z);
+    static mat4 ortho(const ClipBox& box);
+    static mat4 frustum(const ClipBox& box);
     static mat4 perspective(float fovy_rad, float aspect, float near_z, float far_z);
     static mat4 look_at(vec3 eye, vec3 target, vec3 up);
 };

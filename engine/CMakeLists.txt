@@ -141,7 +141,7 @@ add_test(NAME restta_tests COMMAND restta_tests)
 # Plattform mit Fenster, Eingabe, Ton und Einstieg (WinMain bzw. main ruft restta_main), dazu OpenGL.
 set(_restta_have_window OFF)
 if(WIN32)
-  add_library(restta_platform STATIC platform/win32.cpp platform/win32_audio.cpp)
+  add_library(restta_platform STATIC platform/win32.cpp platform/win32_messages.cpp platform/win32_audio.cpp)
   target_link_libraries(restta_platform PUBLIC restta_core opengl32 winmm)
   set(_restta_gl_lib opengl32)
   set(_restta_have_window ON)

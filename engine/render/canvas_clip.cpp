@@ -63,7 +63,9 @@ std::array<CanvasVertex, 4> rotate_corners(const std::array<CanvasVertex, 4>& co
     return out;
 }
 
-bool clip_quad(const ClipRect& dst, const ClipRect& uv, const ClipRect& clip, ClipRect* out_dst, ClipRect* out_uv) {
+bool clip_quad(const ClipQuad& quad, const ClipRect& clip, ClipRect* out_dst, ClipRect* out_uv) {
+    const ClipRect& dst = quad.dst;
+    const ClipRect& uv = quad.uv;
     const float w = dst.x1 - dst.x0;
     const float h = dst.y1 - dst.y0;
     // ABWEICHUNG: leeres oder verdrehtes dst und bloßes Berühren zeichnen nichts (Kopf von canvas_clip.h).

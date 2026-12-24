@@ -7,16 +7,13 @@
 
 namespace restta::input {
 
-// Fensterpunkt (Fensterinhalt in Pixeln) auf den Cursorbereich; das Spielbild füllt den ganzen Fensterinhalt
-// client_w x client_h. Ergebnis immer in [area.x, area.x + area.w - 1] bzw. y, auch für Punkte außerhalb des
-// Fensters. Größen unter 1 gelten als 1 (keine Division durch 0). Gleiche Rechnung wie der Mausfix des Nachbaus
-// (re::cursor_to_game, src/re/game/cursor.h): ganzzahlig, abgeschnitten, durch die Mitte des Fensterpixels (cx + 0,5).
-// OpenGL tastet das Bild an derselben Stelle ab, der Klick trifft also auch bei Faktor 1,5 den gezeigten Pixel
-// (RST-5601).
-Point window_to_game(int cx, int cy, int client_w, int client_h, const Rect& area);
-
-// Wie oben, das Spielbild liegt aber im Rechteck view des Fensters (Briefkasten: Ränder links/rechts oder
-// oben/unten). Punkte auf den Rändern landen am Rand des Bereichs.
+// Fensterpunkt (Fensterinhalt in Pixeln) auf den Cursorbereich; das Spielbild liegt im Rechteck view des Fensters
+// (Rect{0, 0, Breite, Höhe}: es füllt den ganzen Fensterinhalt; Briefkasten: Ränder links/rechts oder oben/unten).
+// Ergebnis immer in [area.x, area.x + area.w - 1] bzw. y, auch für Punkte außerhalb des Spielbilds; Punkte auf den
+// Rändern landen am Rand des Bereichs. Größen unter 1 gelten als 1 (keine Division durch 0). Gleiche Rechnung wie der
+// Mausfix des Nachbaus (re::cursor_to_game, src/re/game/cursor.h): ganzzahlig, abgeschnitten, durch die Mitte des
+// Fensterpixels (cx + 0,5). OpenGL tastet das Bild an derselben Stelle ab, der Klick trifft also auch bei Faktor 1,5
+// den gezeigten Pixel (RST-5601).
 Point window_to_game(int cx, int cy, const Rect& view, const Rect& area);
 
 // Tooltip-Verzögerung der Cursor-Wurzel (fn_479580 0x479580, Nachricht 8, Zweig L_4797ca; Maus bei Nachricht 7,

@@ -32,6 +32,12 @@ std::string where(std::string_view section, std::string_view key) {
     return "[" + std::string(section) + "] " + std::string(key);
 }
 
+// Erlaubte Werte einer Ganzzahl, beide Grenzen eingeschlossen.
+struct IntRange {
+    int32_t lo = INT32_MIN;
+    int32_t hi = INT32_MAX;
+};
+
 // Liest Schlüssel eines Abschnitts; fehlend oder kaputt: Vorgabe bleibt stehen, Diagnose.
 class Reader {
 public:
@@ -47,11 +53,11 @@ public:
             ini_.line_of(section, key));
     }
 
-    void i32(const char* section, const char* key, int32_t& out, int32_t lo = INT32_MIN, int32_t hi = INT32_MAX) {
+    void i32(const char* section, const char* key, int32_t& out, IntRange range = {}) {
         const auto v = raw(section, key);
         if (!v) return;
         int32_t x = 0;
-        if (!text::parse_int(*v, x) || x < lo || x > hi) return bad(section, key, *v);
+        if (!text::parse_int(*v, x) || x < range.lo || x > range.hi) return bad(section, key, *v);
         out = x;
     }
     void u32(const char* section, const char* key, uint32_t& out) {
@@ -252,8 +258,8 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     parse_game_section(r, s);
 
     DisplaySettings& d = s.display;
-    r.i32(kDisplay, "Width", d.width, kMinWidth, kMaxSide);
-    r.i32(kDisplay, "Height", d.height, kMinHeight, kMaxSide);
+    r.i32(kDisplay, "Width", d.width, {kMinWidth, kMaxSide});
+    r.i32(kDisplay, "Height", d.height, {kMinHeight, kMaxSide});
     const bool have_mode = r.choice(kDisplay, "Mode", d.mode, parse_screen_mode);
     // Ziel von Alt+Enter ist ein Vollbild: "window" wäre kein Umschalten.
     r.choice(kDisplay, "FullscreenMode", d.fullscreen_mode, [](std::string_view v) {
@@ -272,7 +278,7 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
         d.max_scale = 0.0f;
     }
     r.flag(kDisplay, "VSync", d.vsync);
-    r.i32(kDisplay, "MaxFps", d.max_fps, 0, kMaxFps);
+    r.i32(kDisplay, "MaxFps", d.max_fps, {0, kMaxFps});
     r.flag(kDisplay, "MouseCapture", d.mouse_capture);
     r.unknown_keys(kDisplay);
 
@@ -296,73 +302,95 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
 
 namespace {
 
-std::string format_file(const Settings& s, const Unknown& unknown) {
-    std::string t;
-    auto line = [&t](std::string_view l) {
-        t += l;
-        t += "\r\n";
-    };
-    auto kv = [&line](std::string_view k, const std::string& v) { line(std::string(k) + "=" + v); };
-    auto b = [](bool v) { return std::string(v ? "1" : "0"); };
-    auto n = [](int64_t v) { return std::to_string(v); };
+// Text der Datei, Zeile für Zeile mit CR LF.
+struct Lines {
+    void line(std::string_view l) {
+        text += l;
+        text += "\r\n";
+    }
+    void kv(std::string_view k, const std::string& v) { line(std::string(k) + "=" + v); }
 
-    line(std::string("; ") + kSettingsFile + ": settings of the restta engine.");
-    line("; Created on the first start (from the registry values of the original game, if present).");
-    line("; Missing or invalid values fall back to defaults; restta.log names them.");
-    line("");
-    line("[Game]");
-    line("; Language: eng, ger, fre or spa (Locale/LocaleData.<language>)");
-    kv("Language", s.language);
-    line("; SkipIntro: 1 = start in the main menu, 0 = play the intro movies (sound only so far)");
-    kv("SkipIntro", b(s.skip_intro));
-    line("; MenuKey: key that opens the internal menu (F10, F9, F11, F12, F8, F7, F6, Insert, Home, Pause)");
-    kv("MenuKey", s.menu_key);
-    line("; CdDir: folder used in place of the CD, empty = none");
+    std::string text;
+};
+
+std::string flag_text(bool v) {
+    return std::string(v ? "1" : "0");
+}
+
+std::string number_text(int64_t v) {
+    return std::to_string(v);
+}
+
+void format_game(Lines& out, const Settings& s) {
+    out.line("[Game]");
+    out.line("; Language: eng, ger, fre or spa (Locale/LocaleData.<language>)");
+    out.kv("Language", s.language);
+    out.line("; SkipIntro: 1 = start in the main menu, 0 = play the intro movies (sound only so far)");
+    out.kv("SkipIntro", flag_text(s.skip_intro));
+    out.line("; MenuKey: key that opens the internal menu (F10, F9, F11, F12, F8, F7, F6, Insert, Home, Pause)");
+    out.kv("MenuKey", s.menu_key);
+    out.line("; CdDir: folder used in place of the CD, empty = none");
     const std::string cd = one_line(s.cd_dir);
-    kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand
-    t += unknown.game;
-    line("");
-    line("[Display]");
-    line("; Width, Height: size of the window (or full screen) and game resolution in missions");
-    kv("Width", n(s.display.width));
-    kv("Height", n(s.display.height));
-    line("; Mode: window, borderless or fullscreen (exclusive)");
-    kv("Mode", screen_mode_name(s.display.mode));
-    line("; FullscreenMode: what Alt+Enter switches to, borderless or fullscreen");
-    kv("FullscreenMode", screen_mode_name(s.display.fullscreen_mode));
-    line("; Fullscreen: old key, only read when Mode is missing");
-    kv("Fullscreen", b(s.display.mode == ScreenMode::Fullscreen));
-    line("; IntegerScale: 1 = whole scale factors (never crops, never shrinks by more than a quarter)");
-    kv("IntegerScale", b(s.display.integer_scale));
-    line("; Borders: blur or black");
-    kv("Borders", border_style_name(s.display.borders));
-    line("; MaxScale: upper limit of the scale factor, 0 = none");
-    kv("MaxScale", format_float(s.display.max_scale));
-    kv("VSync", b(s.display.vsync));
-    line("; MaxFps: frame limit without VSync, 0 = none");
-    kv("MaxFps", n(s.display.max_fps));
-    line("; MouseCapture: 1 = hold the mouse inside the window during missions");
-    kv("MouseCapture", b(s.display.mouse_capture));
-    t += unknown.display;
-    line("");
-    line("[Options]");
-    line("; Game options of the original (registry value Options); names with an offset are not yet understood.");
-    const GameOptions& o = s.options;
-    kv("detail_10", n(o.detail_10));
-    kv("unknown_14", n(o.unknown_14));
-    kv("level_18", n(o.level_18));
-    kv("flag_1c", n(o.flag_1c));
-    line("; sound_quality: 0 = 22 kHz, 2 = 48 kHz, otherwise 44.1 kHz");
-    kv("sound_quality", n(o.sound_quality));
-    kv("hardware_sound", n(o.hardware_sound));
-    kv("value_28", format_float(o.value_28));
-    kv("volume_effects", format_float(o.volume_effects));
-    kv("volume_music", format_float(o.volume_music));
-    kv("volume_speech", format_float(o.volume_speech));
-    kv("unknown_38", n(o.unknown_38));
-    t += unknown.options;
-    t += unknown.other;
-    return t;
+    out.kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand
+}
+
+void format_display(Lines& out, const DisplaySettings& d) {
+    out.line("[Display]");
+    out.line("; Width, Height: size of the window (or full screen) and game resolution in missions");
+    out.kv("Width", number_text(d.width));
+    out.kv("Height", number_text(d.height));
+    out.line("; Mode: window, borderless or fullscreen (exclusive)");
+    out.kv("Mode", screen_mode_name(d.mode));
+    out.line("; FullscreenMode: what Alt+Enter switches to, borderless or fullscreen");
+    out.kv("FullscreenMode", screen_mode_name(d.fullscreen_mode));
+    out.line("; Fullscreen: old key, only read when Mode is missing");
+    out.kv("Fullscreen", flag_text(d.mode == ScreenMode::Fullscreen));
+    out.line("; IntegerScale: 1 = whole scale factors (never crops, never shrinks by more than a quarter)");
+    out.kv("IntegerScale", flag_text(d.integer_scale));
+    out.line("; Borders: blur or black");
+    out.kv("Borders", border_style_name(d.borders));
+    out.line("; MaxScale: upper limit of the scale factor, 0 = none");
+    out.kv("MaxScale", format_float(d.max_scale));
+    out.kv("VSync", flag_text(d.vsync));
+    out.line("; MaxFps: frame limit without VSync, 0 = none");
+    out.kv("MaxFps", number_text(d.max_fps));
+    out.line("; MouseCapture: 1 = hold the mouse inside the window during missions");
+    out.kv("MouseCapture", flag_text(d.mouse_capture));
+}
+
+void format_options(Lines& out, const GameOptions& o) {
+    out.line("[Options]");
+    out.line("; Game options of the original (registry value Options); names with an offset are not yet understood.");
+    out.kv("detail_10", number_text(o.detail_10));
+    out.kv("unknown_14", number_text(o.unknown_14));
+    out.kv("level_18", number_text(o.level_18));
+    out.kv("flag_1c", number_text(o.flag_1c));
+    out.line("; sound_quality: 0 = 22 kHz, 2 = 48 kHz, otherwise 44.1 kHz");
+    out.kv("sound_quality", number_text(o.sound_quality));
+    out.kv("hardware_sound", number_text(o.hardware_sound));
+    out.kv("value_28", format_float(o.value_28));
+    out.kv("volume_effects", format_float(o.volume_effects));
+    out.kv("volume_music", format_float(o.volume_music));
+    out.kv("volume_speech", format_float(o.volume_speech));
+    out.kv("unknown_38", number_text(o.unknown_38));
+}
+
+std::string format_file(const Settings& s, const Unknown& unknown) {
+    Lines out;
+    out.line(std::string("; ") + kSettingsFile + ": settings of the restta engine.");
+    out.line("; Created on the first start (from the registry values of the original game, if present).");
+    out.line("; Missing or invalid values fall back to defaults; restta.log names them.");
+    out.line("");
+    format_game(out, s);
+    out.text += unknown.game;
+    out.line("");
+    format_display(out, s.display);
+    out.text += unknown.display;
+    out.line("");
+    format_options(out, s.options);
+    out.text += unknown.options;
+    out.text += unknown.other;
+    return out.text;
 }
 
 }  // namespace

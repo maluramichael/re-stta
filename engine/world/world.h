@@ -65,6 +65,8 @@ public:
     ~World();
     World(const World&) = delete;
     World& operator=(const World&) = delete;
+    World(World&&) = delete;
+    World& operator=(World&&) = delete;
 
     // Ladeablauf 3.1 ohne Terrainnetz: load_map_file, Höhenfeld, Klassenwerte je Modell (object_class_flags),
     // Instanzbaum mit Klassenmaske (instance_leaves, SphereTree), Himmel einpassen, Texturen der Materialien über

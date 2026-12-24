@@ -32,12 +32,12 @@
 #include "render/canvas_renderer.h"
 #include "render/gl_texture_backend.h"
 #include "render/renderer.h"
+#include "tools/tool_args.h"
+#include "tools/tool_window.h"
 #include "ui/ingame/hud.h"
 #include "ui/ingame/hud_table.h"
 #include "ui/text.h"
 
-#include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -51,6 +51,7 @@ namespace render = restta::render;
 namespace ui = restta::ui;
 namespace ingame = restta::ui::ingame;
 namespace units = restta::game::units;
+namespace tools = restta::tools;
 
 struct Options {
     std::string data;
@@ -65,29 +66,13 @@ struct Options {
 
 Options parse_args(int argc, char** argv) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
-            o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background"))
-            o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
-            o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
-            o.out = argv[++i];
-        else if (!std::strcmp(argv[i], "--width") && i + 1 < argc)
-            o.width = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--height") && i + 1 < argc)
-            o.height = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--letterbox"))
-            o.letterbox = true;
-        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc)
-            o.lang = argv[++i];
-        else
-            rlog::warn("Unbekanntes Argument: %s", argv[i]);
+    for (tools::ArgReader a(argc, argv); a.next();) {
+        if (!a.value("--frames", o.max_frames) && !a.flag("--background", o.background) && !a.value("--data", o.data) &&
+            !a.value("--out", o.out) && !a.value("--width", o.width) && !a.value("--height", o.height) &&
+            !a.flag("--letterbox", o.letterbox) && !a.value("--lang", o.lang))
+            a.unknown();
     }
-    if (o.data.empty()) {
-        if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
-    }
+    tools::data_from_env(o.data);
     if (o.max_frames < 1) o.max_frames = 1;
     if (o.width < 320) o.width = 320;
     if (o.height < 240) o.height = 240;
@@ -127,14 +112,19 @@ void make_team(units::UnitList& list) {
     }
 }
 
+// Logische Fläche in Pixeln.
+struct ViewSize {
+    int width = 0, height = 0;
+};
+
 // Klick über InputSampler auf den Knopf id (Drücken, dann Loslassen in zwei Ticks).
-void click(ingame::Hud& hud, ingame::HudContext& ctx, int id, int width, int height) {
+void click(ingame::Hud& hud, ingame::HudContext& ctx, int id, const ViewSize& size) {
     const ui::Button* b = hud.button(id);
     if (!b) return;
     const ui::RectF r = b->screen_rect();
     restta::input::InputSampler sampler;
-    sampler.set_view(width, height);
-    sampler.set_cursor_area(restta::input::Rect{0, 0, width, height});
+    sampler.set_view(size.width, size.height);
+    sampler.set_cursor_area(restta::input::Rect{0, 0, size.width, size.height});
     pf::Event e;
     e.type = pf::EventType::MouseMove;
     e.x = static_cast<int>((r.x0 + r.x1) * 0.5f);
@@ -159,10 +149,125 @@ bool write_png(const std::string& out, const std::vector<uint8_t>& png) {
     return fs.write_all(out.substr(slash + 1), png);
 }
 
-int finish(int code) {
-    rlog::info("Ende, Exit %d", code);
-    rlog::close();
-    return code;
+// Locale-Zeilen des HUD aus der geladenen Tabelle (sie muss so lange leben wie das HUD).
+void connect_locale(ingame::Hud& hud, const restta::Result<restta::game_data::LocaleTable>& locale) {
+    if (!locale) {
+        rlog::warn("Locale: %s", locale.error().c_str());
+        return;
+    }
+    const restta::game_data::LocaleTable* loc = &*locale;
+    hud.set_locale([loc](int line) { return std::string(loc->line(line)); });
+}
+
+// Erfundener Einsatz: Einheiten, Befehle, Ereignisse und Stand (Dialog SS1 von C1M1A, Ziel 1).
+struct Mission {
+    units::UnitList list;
+    restta::game::EventQueue events;
+    restta::mission::DirectCommandSink sink{list, &events};
+    ingame::HudContext ctx{list, sink, events};
+    restta::mission::MissionStatus status;
+};
+
+void init_status(restta::mission::MissionStatus& status) {
+    status.level = "C1M1A";
+    status.dialogue = "C1M1A_Dialogue_SS1";
+    status.dialogue_number = 1;
+    status.dialogue_def = restta::mission::DialogueDef{14, 65, 908, -1, -1, 0};  // SS1 (0x57a728)
+    status.objective_line = 0x262;  // Ziel 1 von C1M1A (locale_get_string_offset(0x261, 1))
+}
+
+// Plätze 1 und 2 gewählt, Formationsleiste offen (Knopf f), Dialog läuft, Kompass gedreht.
+void play_state(ingame::Hud& hud, Mission& m, const ViewSize& size) {
+    hud.update(m.list, m.status);  // Vorrat gesehen (40 Schuss)
+    // Munition des Leutnants: Gewehr auf 60 %, zweite Waffe leer (Leer-Symbol auf weapon_2).
+    if (units::Unit* lt = m.list.find(1)) lt->weapons[0].ammo = 24;
+    click(hud, m.ctx, ingame::kSlotButtonFirst, size);
+    hud.update(m.list, m.status);
+    m.list.select(m.list.find(2)->id);
+    hud.update(m.list, m.status);
+    click(hud, m.ctx, ingame::kFormationIconButton, size);
+    hud.set_compass(0.6f);
+    // Sprechkopf ganz eingeblendet (8 Takte), Zielzeile ausgeblinkt (30 Takte), Kinobalken ganz da (15 Takte).
+    for (int i = 0; i < 40; ++i) hud.update(m.list, m.status);
+    for (const std::string& l : hud.debug_lines()) rlog::info("hud| %s", l.c_str());
+}
+
+struct Frames {
+    std::vector<uint8_t> rgb;  // letztes Bild
+    int count = 0;
+};
+
+Frames draw_frames(tools::ToolGl& gl, const ingame::Hud& hud, const ui::FontSet& fonts, int max_frames) {
+    render::CanvasRenderer canvas(gl.renderer);
+    const NullText null_text;
+    const ui::TextRenderer& text = fonts.loaded() ? static_cast<const ui::TextRenderer&>(fonts) : null_text;
+    Frames f;
+    while (f.count < max_frames && gl.window.pump()) {
+        pf::Event e;
+        while (gl.window.poll_event(e)) {
+        }
+        gl.renderer.begin_frame();
+        canvas.begin_frame();
+        hud.draw(canvas, text);
+        gl.renderer.end_frame();
+        ++f.count;
+        if (f.count == 1) {
+            const render::FrameStats& st = gl.renderer.stats();
+            rlog::info("Bild 1: %u Polygone, %u Batches, %u abgelehnt", st.polygons, st.batches, st.rejected);
+        }
+        if (f.count == max_frames) f.rgb = gl.renderer.read_logical_rgb();
+        gl.window.swap();
+    }
+    return f;
+}
+
+// PNG des letzten Bildes; liefert den Exit-Code.
+int write_result(const Frames& f, const Options& opt) {
+    if (f.rgb.empty()) {
+        rlog::error("Nur %d von %d Bildern gezeichnet, kein PNG", f.count, opt.max_frames);
+        return 5;
+    }
+    const std::vector<uint8_t> png = restta::assets::encode_png_rgb(opt.width, opt.height, f.rgb);
+    if (!write_png(opt.out, png)) {
+        rlog::error("%s nicht geschrieben", opt.out.c_str());
+        return 6;
+    }
+    rlog::info("%s geschrieben (%zu Byte) nach %d Bildern", opt.out.c_str(), png.size(), f.count);
+    return 0;
+}
+
+// HUD laden, Stand herstellen, zeichnen und schreiben; liefert den Exit-Code.
+int run(tools::ToolGl& gl, const files::FileSystem& fs, const Options& opt) {
+    gfx::TextureRegistry& registry = *gl.registry;
+    const auto texture_id = [&registry](std::string_view path) { return registry.get_id(path); };
+    int code = 0;
+    ingame::Hud hud;
+    if (const restta::Status hs = hud.load(fs, texture_id, opt.width, opt.height); !hs) {
+        rlog::error("HUD: %s", hs.error().c_str());
+        code = 4;
+    }
+    // Schrift und Locale für Zielzeile und Beschriftung des Sprechkopfs (w7-hud-ton).
+    ui::FontSet fonts;
+    if (const restta::Status fst = fonts.load(fs, opt.lang, texture_id); !fst)
+        rlog::warn("Schrift: %s, Texte fehlen", fst.error().c_str());
+    const auto language = restta::game_data::language_from_ext(opt.lang);
+    const auto locale = restta::game_data::load_locale(fs, language ? *language : restta::game_data::Language::English);
+    connect_locale(hud, locale);
+    // Gesicht und Rang je Platz: Gesicht 2 + Platz, Rang = Platz (erfunden, sichtbar verschieden).
+    hud.set_slot_portraits(
+        [](const units::Unit& u) { return ingame::Hud::SlotPortrait{2 + u.platoon_slot, u.platoon_slot}; });
+    hud.set_letterbox(opt.letterbox);
+
+    Mission mission;
+    init_status(mission.status);
+    make_team(mission.list);
+    // w8-hud: "call retrieval" am Leutnant (Platz 1) frei wie die Quelle der Integration (app/mission_systems.cpp).
+    hud.set_special_commands([](const units::Unit& u) -> uint32_t {
+        return u.has(units::UnitLeader) ? ingame::special_bit(ingame::SpecialCommand::CallRetrieval) : 0u;
+    });
+    if (code != 0) return code;
+    play_state(hud, mission, {opt.width, opt.height});
+    return write_result(draw_frames(gl, hud, fonts, opt.max_frames), opt);
 }
 
 }  // namespace
@@ -174,133 +279,13 @@ int restta_main(int argc, char** argv) {
                opt.height);
     if (opt.data.empty()) {
         rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
-        return finish(2);
+        return tools::finish(2);
     }
     const files::FileSystem fs(opt.data);
-
-    pf::WindowConfig wc;
-    wc.width = opt.width;
-    wc.height = opt.height;
-    wc.title = "restta_hudshot";
-    wc.activate = !opt.background;
-    pf::Window window;
-    if (!window.open(wc)) {
-        rlog::error("Fenster oder OpenGL-Kontext nicht geöffnet");
-        return finish(3);
-    }
-    render::Renderer renderer;
-    if (const restta::Status st = renderer.init(window); !st) {
-        rlog::error("Renderer: %s", st.error().c_str());
-        window.close();
-        return finish(3);
-    }
-    renderer.set_logical_size(opt.width, opt.height);
-    render::GlTextureBackend gl_textures;
-    gfx::TextureRegistry registry(fs, &gl_textures);
-    renderer.set_texture_resolver([&registry](render::TextureId id) -> render::GlTextureRef {
-        if (!registry.ensure_loaded(id)) return {};
-        return {render::GlTextureBackend::gl_name(registry.backend_handle(id)), registry.has_mipmaps(id)};
-    });
-    renderer.set_texture_alpha_query([&registry](render::TextureId id) { return registry.is_alpha(id); });
-
-    int code = 0;
-    ingame::Hud hud;
-    const restta::Status hs =
-        hud.load(fs, [&registry](std::string_view path) { return registry.get_id(path); }, opt.width, opt.height);
-    if (!hs) {
-        rlog::error("HUD: %s", hs.error().c_str());
-        code = 4;
-    }
-    // Schrift und Locale für Zielzeile und Beschriftung des Sprechkopfs (w7-hud-ton).
-    ui::FontSet fonts;
-    if (const restta::Status fst =
-            fonts.load(fs, opt.lang, [&registry](std::string_view path) { return registry.get_id(path); });
-        !fst)
-        rlog::warn("Schrift: %s, Texte fehlen", fst.error().c_str());
-    const auto language = restta::game_data::language_from_ext(opt.lang);
-    auto locale = restta::game_data::load_locale(fs, language ? *language : restta::game_data::Language::English);
-    if (locale) {
-        const restta::game_data::LocaleTable* loc = &*locale;
-        hud.set_locale([loc](int line) { return std::string(loc->line(line)); });
-    } else {
-        rlog::warn("Locale: %s", locale.error().c_str());
-    }
-    // Gesicht und Rang je Platz: Gesicht 2 + Platz, Rang = Platz (erfunden, sichtbar verschieden).
-    hud.set_slot_portraits(
-        [](const units::Unit& u) { return ingame::Hud::SlotPortrait{2 + u.platoon_slot, u.platoon_slot}; });
-    hud.set_letterbox(opt.letterbox);
-
-    // Stand: fünf Soldaten, Plätze 1 und 2 gewählt, Formationsleiste offen (Knopf f), Dialog läuft, Kompass gedreht.
-    units::UnitList list;
-    restta::game::EventQueue events;
-    restta::mission::DirectCommandSink sink(list, &events);
-    ingame::HudContext ctx{list, sink, events};
-    restta::mission::MissionStatus status;
-    status.level = "C1M1A";
-    status.dialogue = "C1M1A_Dialogue_SS1";
-    status.dialogue_number = 1;
-    status.dialogue_def = restta::mission::DialogueDef{14, 65, 908, -1, -1, 0};  // SS1 (0x57a728)
-    status.objective_line = 0x262;  // Ziel 1 von C1M1A (locale_get_string_offset(0x261, 1))
-    make_team(list);
-    // w8-hud: "call retrieval" am Leutnant (Platz 1) frei wie die Quelle der Integration (app/mission_systems.cpp).
-    hud.set_special_commands([](const units::Unit& u) -> uint32_t {
-        return u.has(units::UnitLeader) ? ingame::special_bit(ingame::SpecialCommand::CallRetrieval) : 0u;
-    });
-    if (code == 0) {
-        hud.update(list, status);  // Vorrat gesehen (40 Schuss)
-        // Munition des Leutnants: Gewehr auf 60 %, zweite Waffe leer (Leer-Symbol auf weapon_2).
-        if (units::Unit* lt = list.find(1)) lt->weapons[0].ammo = 24;
-        click(hud, ctx, ingame::kSlotButtonFirst, opt.width, opt.height);
-        hud.update(list, status);
-        list.select(list.find(2)->id);
-        hud.update(list, status);
-        click(hud, ctx, ingame::kFormationIconButton, opt.width, opt.height);
-        hud.set_compass(0.6f);
-        // Sprechkopf ganz eingeblendet (8 Takte), Zielzeile ausgeblinkt (30 Takte), Kinobalken ganz da (15 Takte).
-        for (int i = 0; i < 40; ++i) hud.update(list, status);
-        for (const std::string& l : hud.debug_lines()) rlog::info("hud| %s", l.c_str());
-    }
-
-    render::CanvasRenderer canvas(renderer);
-    const NullText null_text;
-    const ui::TextRenderer& text = fonts.loaded() ? static_cast<const ui::TextRenderer&>(fonts) : null_text;
-    std::vector<uint8_t> rgb;
-    int frame_count = 0;
-    while (code == 0 && frame_count < opt.max_frames && window.pump()) {
-        pf::Event e;
-        while (window.poll_event(e)) {
-        }
-        renderer.begin_frame();
-        canvas.begin_frame();
-        hud.draw(canvas, text);
-        renderer.end_frame();
-        ++frame_count;
-        if (frame_count == 1) {
-            const render::FrameStats& st = renderer.stats();
-            rlog::info("Bild 1: %u Polygone, %u Batches, %u abgelehnt", st.polygons, st.batches, st.rejected);
-        }
-        if (frame_count == opt.max_frames) rgb = renderer.read_logical_rgb();
-        window.swap();
-    }
-
-    if (code == 0) {
-        if (rgb.empty()) {
-            rlog::error("Nur %d von %d Bildern gezeichnet, kein PNG", frame_count, opt.max_frames);
-            code = 5;
-        } else {
-            const std::vector<uint8_t> png = restta::assets::encode_png_rgb(opt.width, opt.height, rgb);
-            if (write_png(opt.out, png)) {
-                rlog::info("%s geschrieben (%zu Byte) nach %d Bildern", opt.out.c_str(), png.size(), frame_count);
-            } else {
-                rlog::error("%s nicht geschrieben", opt.out.c_str());
-                code = 6;
-            }
-        }
-    }
-
-    registry.unload_all();
-    gl_textures.shutdown();
-    renderer.shutdown();
-    window.close();
-    return finish(code);
+    tools::ToolGl gl;
+    if (!gl.open(fs, {"restta_hudshot", opt.width, opt.height, opt.background})) return tools::finish(3);
+    gl.renderer.set_logical_size(opt.width, opt.height);
+    const int code = run(gl, fs, opt);
+    gl.close();
+    return tools::finish(code);
 }

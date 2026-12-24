@@ -28,6 +28,69 @@ inline int32_t interp(int32_t a, int32_t b, int32_t w) {
     return a + (((b - a) * w) >> 15);
 }
 
+struct SourceFormat {
+    int rate = 0;
+    int channels = 0;
+};
+
+// Rate und Kanäle der Quelle (Strom vor Puffer); 0, wenn keine gesetzt ist.
+SourceFormat source_format(const VoiceStart& s) {
+    if (s.stream) return {s.stream->rate(), s.stream->channels()};
+    if (s.pcm) return {s.pcm->rate, s.pcm->channels};
+    return {};
+}
+
+// Verstärkungen einer Stimme für einen Mischdurchgang.
+struct FrameMix {
+    int channels = 1;  // Quelle
+    bool stereo_out = true;
+    int32_t gl = 0, gr = 0, gm = 0;
+};
+
+// Zwei Nachbarframes der Quelle und der Bruchteil zwischen ihnen in Q15.
+struct FramePair {
+    const int16_t* a = nullptr;
+    const int16_t* b = nullptr;
+    int32_t w = 0;
+};
+
+// Lautester Wert des Frames a nach allen Lautstärken (Pegel des Videobusses).
+int frame_peak(const FrameMix& m, const int16_t* a) {
+    const int32_t loud = std::max(std::abs(int32_t{a[0]}), std::abs(int32_t{a[m.channels - 1]}));
+    const int32_t gain = m.stereo_out ? std::max(m.gl, m.gr) : m.gm;
+    return static_cast<int>((loud * gain) >> 15);
+}
+
+// Einen interpolierten Frame nach out mischen (zwei Werte bei Stereoausgabe, sonst einer).
+void mix_frame(const FrameMix& m, const FramePair& f, int32_t* out) {
+    if (m.channels == 1) {
+        const int32_t s = interp(f.a[0], f.b[0], f.w);
+        if (m.stereo_out) {
+            out[0] += (s * m.gl) >> 15;
+            out[1] += (s * m.gr) >> 15;
+        } else {
+            out[0] += (s * m.gm) >> 15;
+        }
+        return;
+    }
+    const int32_t l = interp(f.a[0], f.b[0], f.w);
+    const int32_t r = interp(f.a[1], f.b[1], f.w);
+    if (m.stereo_out) {
+        out[0] += (l * m.gl) >> 15;
+        out[1] += (r * m.gr) >> 15;
+    } else {
+        out[0] += (((l + r) >> 1) * m.gm) >> 15;
+    }
+}
+
+// Lesestelle einer Stimme: Daten, Frame i der Position und sein Partner j für die Interpolation.
+struct ReadFrames {
+    const int16_t* data = nullptr;
+    uint64_t total = 0;  // Frames im PcmBuffer
+    uint64_t i = 0;
+    uint64_t j = 0;
+};
+
 }  // namespace
 
 struct Mixer::Voice {
@@ -53,7 +116,54 @@ struct Mixer::Voice {
     int16_t sbuf[(kStreamChunk + 2) * 2] = {};
     int sbuf_frames = 0;
     bool stream_end = false;
+
+    // Strom: nachladen, bis Frame i und i + 1 im Puffer liegen oder der Strom zu Ende ist; false am Ende.
+    bool stream_frames(ReadFrames& f);
+    // Puffer: false am Ende ohne Schleife; mit Schleife beginnt die Position von vorn.
+    bool pcm_frames(ReadFrames& f);
+    // Gelesene Frames vor i verwerfen und den Puffer auffüllen.
+    void refill(uint64_t& i);
 };
+
+void Mixer::Voice::refill(uint64_t& i) {
+    const int ch = src_channels;
+    const uint64_t drop = std::min<uint64_t>(i, static_cast<uint64_t>(sbuf_frames));
+    if (drop) {
+        const int keep = sbuf_frames - static_cast<int>(drop);
+        std::memmove(sbuf, sbuf + static_cast<size_t>(drop) * static_cast<size_t>(ch),
+                     static_cast<size_t>(keep) * static_cast<size_t>(ch) * sizeof(int16_t));
+        sbuf_frames = keep;
+        position -= drop << 32;
+        i -= drop;
+    }
+    const int want = kStreamChunk + 2 - sbuf_frames;
+    int got = stream->read(sbuf + sbuf_frames * ch, want);
+    got = clamp(got, 0, want);
+    if (got < want) stream_end = true;
+    sbuf_frames += got;
+}
+
+bool Mixer::Voice::stream_frames(ReadFrames& f) {
+    uint64_t i = position >> 32;
+    while (i + 1 >= static_cast<uint64_t>(sbuf_frames) && !stream_end) refill(i);
+    if (i >= static_cast<uint64_t>(sbuf_frames)) return false;
+    f.data = sbuf;
+    f.i = i;
+    f.j = i + 1 < static_cast<uint64_t>(sbuf_frames) ? i + 1 : i;
+    return true;
+}
+
+bool Mixer::Voice::pcm_frames(ReadFrames& f) {
+    uint64_t i = position >> 32;
+    if (i >= f.total) {
+        if (!loop || f.total == 0) return false;
+        position %= f.total << 32;
+        i = position >> 32;
+    }
+    f.i = i;
+    f.j = i + 1 < f.total ? i + 1 : (loop ? 0 : i);
+    return true;
+}
 
 Mixer::Mixer()
     : voices_(std::make_unique<Voice[]>(kVoices)),
@@ -110,42 +220,36 @@ std::vector<VoiceId> Mixer::take_ended() {
     return out;
 }
 
+int Mixer::pick_slot(int prio) const {
+    for (int i = 0; i < kVoices; ++i) {
+        if (slots_[static_cast<size_t>(i)].id == kNoVoice) return i;
+    }
+    // Raub: kleinste Priorität, bei Gleichstand die älteste; nur wenn sie nicht wichtiger ist als die neue.
+    int index = -1;
+    for (int i = 0; i < kVoices; ++i) {
+        const Slot& c = slots_[static_cast<size_t>(i)];
+        if (c.priority > prio) continue;
+        if (index < 0) {
+            index = i;
+            continue;
+        }
+        const Slot& b = slots_[static_cast<size_t>(index)];
+        if (c.priority < b.priority || (c.priority == b.priority && c.order < b.order)) index = i;
+    }
+    return index;
+}
+
 VoiceId Mixer::start(const VoiceStart& s) {
     poll();
-    int rate = 0, channels = 0;
-    if (s.stream) {
-        rate = s.stream->rate();
-        channels = s.stream->channels();
-    } else if (s.pcm) {
-        rate = s.pcm->rate;
-        channels = s.pcm->channels;
-    }
+    const SourceFormat format = source_format(s);
+    const int rate = format.rate, channels = format.channels;
     if (rate <= 0 || (channels != 1 && channels != 2)) return kNoVoice;
     if (static_cast<unsigned>(s.bus) >= static_cast<unsigned>(kBusCount)) return kNoVoice;
     if (!overflow_.empty() || commands_->free_space() == 0) return kNoVoice;
 
     const int prio = clamp(s.priority, 0, 255);
-    int index = -1;
-    for (int i = 0; i < kVoices; ++i) {
-        if (slots_[static_cast<size_t>(i)].id == kNoVoice) {
-            index = i;
-            break;
-        }
-    }
-    if (index < 0) {
-        // Raub: kleinste Priorität, bei Gleichstand die älteste; nur wenn sie nicht wichtiger ist als die neue.
-        for (int i = 0; i < kVoices; ++i) {
-            const Slot& c = slots_[static_cast<size_t>(i)];
-            if (c.priority > prio) continue;
-            if (index < 0) {
-                index = i;
-                continue;
-            }
-            const Slot& b = slots_[static_cast<size_t>(index)];
-            if (c.priority < b.priority || (c.priority == b.priority && c.order < b.order)) index = i;
-        }
-        if (index < 0) return kNoVoice;
-    }
+    const int index = pick_slot(prio);
+    if (index < 0) return kNoVoice;
 
     Slot& slot = slots_[static_cast<size_t>(index)];
     slot.generation = (slot.generation + 1) & 0x7ffff;  // 19 Bit, Bit 31 bleibt frei
@@ -245,9 +349,9 @@ void Mixer::set_master(float v) {
 
 // Ton-Thread
 
-void Mixer::release_voice(Voice& v, bool natural) {
+void Mixer::release_voice(Voice& v, Ret type) {
     Return r;
-    r.type = natural ? Ret::Ended : Ret::Released;
+    r.type = type;
     r.id = v.id;
     r.pcm = std::move(v.pcm);
     r.stream = std::move(v.stream);
@@ -265,65 +369,73 @@ void Mixer::report_done() {
         Voice& v = voices_[static_cast<size_t>(i)];
         if (!v.active || !v.done) continue;
         if (returns_->free_space() == 0) return;  // nächstes render versucht es wieder, die Stimme schweigt solange
-        release_voice(v, true);
+        release_voice(v, Ret::Ended);
+    }
+}
+
+Mixer::Voice* Mixer::voice_slot(VoiceId id) {
+    const int i = voice_index(id);
+    if (i < 0 || i >= kVoices) return nullptr;
+    return &voices_[static_cast<size_t>(i)];
+}
+
+void Mixer::start_voice(Command& c) {
+    Voice* const slot = voice_slot(c.id);
+    if (!slot) return;
+    Voice& v = *slot;
+    if (v.active) release_voice(v, Ret::Released);  // Raub oder Wiederbelegung
+    const VoiceStart& s = c.start;
+    v.id = c.id;
+    v.active = true;
+    v.done = false;
+    v.stream = std::move(c.start.stream);
+    v.pcm = std::move(c.start.pcm);  // start() hat pcm geleert, wenn ein Strom gesetzt ist
+    v.bus = static_cast<int>(s.bus);
+    v.volume = s.volume;
+    v.loop = s.loop && !v.stream;
+    v.pan = s.pan;
+    v.positional = s.positional;
+    v.pos = s.pos;
+    v.velocity = s.velocity;
+    v.min_distance = s.min_distance;
+    v.src_rate = c.src_rate;
+    v.src_channels = c.src_channels;
+    v.position = 0;
+    v.sbuf_frames = 0;
+    v.stream_end = false;
+}
+
+void Mixer::update_voice(const Command& c) {
+    Voice* const v = voice_slot(c.id);
+    if (!v || !v->active || v->id != c.id) return;
+    if (c.type == CmdType::Volume) {
+        v->volume = c.value;
+    } else {
+        v->pos = c.pos;
+        v->velocity = c.velocity;
     }
 }
 
 void Mixer::apply(Command& c) {
     switch (c.type) {
-        case CmdType::Start: {
-            const int i = voice_index(c.id);
-            if (i < 0 || i >= kVoices) return;
-            Voice& v = voices_[static_cast<size_t>(i)];
-            if (v.active) release_voice(v, false);  // Raub oder Wiederbelegung
-            const VoiceStart& s = c.start;
-            v.id = c.id;
-            v.active = true;
-            v.done = false;
-            v.stream = std::move(c.start.stream);
-            v.pcm = std::move(c.start.pcm);  // start() hat pcm geleert, wenn ein Strom gesetzt ist
-            v.bus = static_cast<int>(s.bus);
-            v.volume = s.volume;
-            v.loop = s.loop && !v.stream;
-            v.pan = s.pan;
-            v.positional = s.positional;
-            v.pos = s.pos;
-            v.velocity = s.velocity;
-            v.min_distance = s.min_distance;
-            v.src_rate = c.src_rate;
-            v.src_channels = c.src_channels;
-            v.position = 0;
-            v.sbuf_frames = 0;
-            v.stream_end = false;
+        case CmdType::Start:
+            start_voice(c);
             return;
-        }
         case CmdType::Stop: {
-            const int i = voice_index(c.id);
-            if (i < 0 || i >= kVoices) return;
-            Voice& v = voices_[static_cast<size_t>(i)];
-            if (v.active && v.id == c.id) release_voice(v, false);
+            Voice* const v = voice_slot(c.id);
+            if (v && v->active && v->id == c.id) release_voice(*v, Ret::Released);
             return;
         }
         case CmdType::StopAll:
             for (int i = 0; i < kVoices; ++i) {
                 Voice& v = voices_[static_cast<size_t>(i)];
-                if (v.active) release_voice(v, false);
+                if (v.active) release_voice(v, Ret::Released);
             }
             return;
         case CmdType::Volume:
-        case CmdType::Spatial: {
-            const int i = voice_index(c.id);
-            if (i < 0 || i >= kVoices) return;
-            Voice& v = voices_[static_cast<size_t>(i)];
-            if (!v.active || v.id != c.id) return;
-            if (c.type == CmdType::Volume) {
-                v.volume = c.value;
-            } else {
-                v.pos = c.pos;
-                v.velocity = c.velocity;
-            }
+        case CmdType::Spatial:
+            update_voice(c);
             return;
-        }
         case CmdType::Listener:
             mix_listener_ = c.listener;
             return;
@@ -341,7 +453,7 @@ void Mixer::prepare_voice(Voice& v) {
     float pan = v.pan;
     float pitch = 1.0f;
     if (v.positional) {
-        const Spatial sp = compute_spatial(mix_listener_, v.pos, v.velocity, v.min_distance);
+        const Spatial sp = compute_spatial(mix_listener_, {v.pos, v.velocity, v.min_distance});
         gain *= sp.gain;
         pan = sp.pan;
         pitch = sp.pitch;
@@ -363,85 +475,33 @@ void Mixer::prepare_voice(Voice& v) {
 void Mixer::mix_voice(Voice& v, int32_t* acc, int frames) {
     const int ch = v.src_channels;
     const bool stereo_out = device_channels_ == 2;
-    const int32_t gl = v.gain_l, gr = v.gain_r, gm = v.gain_mono;
-    const bool silent = stereo_out ? (gl == 0 && gr == 0) : gm == 0;
+    const FrameMix m{ch, stereo_out, v.gain_l, v.gain_r, v.gain_mono};
+    const bool silent = stereo_out ? (m.gl == 0 && m.gr == 0) : m.gm == 0;
 
-    const int16_t* data = nullptr;
-    uint64_t total = 0;  // Frames im PcmBuffer
+    ReadFrames f;
     if (v.pcm) {
-        data = v.pcm->samples.data();
-        total = v.pcm->frames();
+        f.data = v.pcm->samples.data();
+        f.total = v.pcm->frames();
     }
 
     const bool is_video = v.bus == static_cast<int>(Bus::Video);
 
     for (int k = 0; k < frames; ++k) {
-        uint64_t i = v.position >> 32;
-        uint64_t j = 0;
-        if (v.stream) {
-            // Nachladen, bis Frame i und i + 1 im Puffer liegen oder der Strom zu Ende ist.
-            while (i + 1 >= static_cast<uint64_t>(v.sbuf_frames) && !v.stream_end) {
-                const uint64_t drop = std::min<uint64_t>(i, static_cast<uint64_t>(v.sbuf_frames));
-                if (drop) {
-                    const int keep = v.sbuf_frames - static_cast<int>(drop);
-                    std::memmove(v.sbuf, v.sbuf + static_cast<size_t>(drop) * static_cast<size_t>(ch),
-                                 static_cast<size_t>(keep) * static_cast<size_t>(ch) * sizeof(int16_t));
-                    v.sbuf_frames = keep;
-                    v.position -= drop << 32;
-                    i -= drop;
-                }
-                const int want = kStreamChunk + 2 - v.sbuf_frames;
-                int got = v.stream->read(v.sbuf + v.sbuf_frames * ch, want);
-                got = clamp(got, 0, want);
-                if (got < want) v.stream_end = true;
-                v.sbuf_frames += got;
-            }
-            if (i >= static_cast<uint64_t>(v.sbuf_frames)) {
-                v.done = true;
-                return;
-            }
-            data = v.sbuf;
-            j = i + 1 < static_cast<uint64_t>(v.sbuf_frames) ? i + 1 : i;
-        } else {
-            if (i >= total) {
-                if (!v.loop || total == 0) {
-                    v.done = true;
-                    return;
-                }
-                v.position %= total << 32;
-                i = v.position >> 32;
-            }
-            j = i + 1 < total ? i + 1 : (v.loop ? 0 : i);
+        const bool more = v.stream ? v.stream_frames(f) : v.pcm_frames(f);
+        if (!more) {
+            v.done = true;
+            return;
         }
         if (is_video) video_frames_.fetch_add(1, std::memory_order_relaxed);
         if (!silent) {
             const int32_t w = static_cast<int32_t>((v.position >> 17) & 0x7fff);
-            const int16_t* a = data + static_cast<size_t>(i) * static_cast<size_t>(ch);
-            const int16_t* b = data + static_cast<size_t>(j) * static_cast<size_t>(ch);
+            const int16_t* a = f.data + static_cast<size_t>(f.i) * static_cast<size_t>(ch);
+            const int16_t* b = f.data + static_cast<size_t>(f.j) * static_cast<size_t>(ch);
             if (is_video) {  // one writer (the audio thread), so load and store are enough
-                const int32_t loud = std::max(std::abs(int32_t{a[0]}), std::abs(int32_t{a[ch - 1]}));
-                const int32_t gain = stereo_out ? std::max(gl, gr) : gm;
-                const int peak = static_cast<int>((loud * gain) >> 15);
+                const int peak = frame_peak(m, a);
                 if (peak > video_peak_.load(std::memory_order_relaxed)) video_peak_.store(peak);
             }
-            if (ch == 1) {
-                const int32_t s = interp(a[0], b[0], w);
-                if (stereo_out) {
-                    acc[2 * k] += (s * gl) >> 15;
-                    acc[2 * k + 1] += (s * gr) >> 15;
-                } else {
-                    acc[k] += (s * gm) >> 15;
-                }
-            } else {
-                const int32_t l = interp(a[0], b[0], w);
-                const int32_t r = interp(a[1], b[1], w);
-                if (stereo_out) {
-                    acc[2 * k] += (l * gl) >> 15;
-                    acc[2 * k + 1] += (r * gr) >> 15;
-                } else {
-                    acc[k] += (((l + r) >> 1) * gm) >> 15;
-                }
-            }
+            mix_frame(m, FramePair{a, b, w}, stereo_out ? acc + 2 * k : acc + k);
         }
         v.position += v.step;
     }

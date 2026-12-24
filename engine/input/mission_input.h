@@ -72,17 +72,23 @@ struct UserInputState {
 // Höhe sind die logische Größe der Anzeige, x, y der Spielcursor in derselben Fläche.
 bool on_screen_edge(int x, int y, int logical_w, int logical_h);
 
+// Eingabe eines Ticks. logical_w, logical_h: logische Größe der Anzeige (Cursorbereich im Einsatz, wie die
+// Cursor-Wurzel ihn bei jeder Mausnachricht setzt, fn_479580 L_479717).
+struct MissionTick {
+    const InputFrame& in;
+    double dt = 0;
+    int logical_w = 0, logical_h = 0;
+};
+
 class MissionInput {
 public:
     MissionInput() = default;
 
-    // Ein Tick: Maus, Tastatur, dann CameraControl::tick(dt, world). logical_w, logical_h: logische Größe der Anzeige
-    // (Cursorbereich im Einsatz, wie die Cursor-Wurzel ihn bei jeder Mausnachricht setzt, fn_479580 L_479717).
-    void tick(const InputFrame& in, double dt, int logical_w, int logical_h, CameraControl& camera, CameraWorld& world,
-              const ActionSink& sink);
+    // Ein Tick: Maus, Tastatur, dann CameraControl::tick(dt, world).
+    void tick(const MissionTick& t, CameraControl& camera, CameraWorld& world, const ActionSink& sink);
 
     // Einzelschritte von tick (für Tests und für Aufrufer, die zwischen den Geräten etwas tun).
-    void tick_mouse(const InputFrame& in, double dt, int logical_w, int logical_h, CameraControl& camera);
+    void tick_mouse(const MissionTick& t, CameraControl& camera);
     void tick_keys(const InputFrame& in, CameraControl& camera, CameraWorld& world, const ActionSink& sink);
 
     UserInputState& state() { return state_; }

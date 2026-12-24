@@ -26,10 +26,18 @@ void add(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back({line, code, std::move(text)});
 }
 
+// Die gelesene Datei: Abschnitte, Rohtext für Zeilennummern, Diagnosen.
+struct Source {
+    const data::Ini& ini;
+    std::string_view text;
+    Diagnostics* diag;
+};
+
 // Liest einen Abschnitt wie 0x403820 mit max = -1 und einem Rückruf, der bei leerem Wert 0 liefert. fn bekommt
 // (Schlüssel, Wert) für jeden nicht leeren Wert. Meldet danach Schlüssel, die nicht mehr gelesen werden.
 template <typename Fn>
-void read_section(const data::Ini& ini, std::string_view text, std::string_view section, Diagnostics* diag, Fn fn) {
+void read_section(const Source& src, std::string_view section, Fn fn) {
+    const data::Ini& ini = src.ini;
     int end = 0;
     ini.for_each_line(section, "line", [&](int n, std::string_view value) {
         end = n;
@@ -37,7 +45,7 @@ void read_section(const data::Ini& ini, std::string_view text, std::string_view 
         const std::string key = "line" + std::to_string(n);
         if (const auto raw = ini.get(section, key); raw && raw->size() > value.size()) {
             // ORIGINAL: Puffer 1000 in 0x403820, längere Werte gekürzt.
-            add(diag, detail::ini_key_line(text, section, key), "interface.long",
+            add(src.diag, detail::ini_key_line(src.text, section, key), "interface.long",
                 "[" + std::string(section) + "] " + key + ": Wert auf 999 Zeichen gekürzt");
         }
         fn(key, value);
@@ -47,24 +55,23 @@ void read_section(const data::Ini& ini, std::string_view text, std::string_view 
     for (const std::string_view key : ini.keys(section)) {
         const int n = detail::line_key_index(key);
         if (n >= 0 && n <= end) continue;  // end ist, falls vorhanden, der leere Wert, an dem der Abschnitt endete
-        add(diag, detail::ini_key_line(text, section, key), "interface.ignored",
+        add(src.diag, detail::ini_key_line(src.text, section, key), "interface.ignored",
             "[" + std::string(section) + "] " + std::string(key) + ": vom Original nicht gelesen");
     }
 }
 
 // "%s %d" (0x58cc24) wie sscanf in 0x52b720/0x52b7a0.
-InterfaceUnit scan_unit(std::string_view text, std::string_view section, const std::string& key, std::string_view value,
-                        Diagnostics* diag) {
+InterfaceUnit scan_unit(const Source& src, std::string_view section, const std::string& key, std::string_view value) {
     InterfaceUnit u;
     data::Scanner s(value);
     s.word(u.type).space().i32(u.count);
     if (s.fields() < 2) {
         u.count = 0;
-        add(diag, detail::ini_key_line(text, section, key), "interface.count",
+        add(src.diag, detail::ini_key_line(src.text, section, key), "interface.count",
             "[" + std::string(section) + "] " + key + ": keine Zahl hinter dem Typnamen, 0 angenommen");
     }
     if (u.type.size() >= kNameBuffer) {
-        add(diag, detail::ini_key_line(text, section, key), "interface.name_long",
+        add(src.diag, detail::ini_key_line(src.text, section, key), "interface.name_long",
             "[" + std::string(section) + "] " + key + ": Typname länger als 255 Zeichen");
     }
     return u;
@@ -83,17 +90,16 @@ Result<MissionInterface> parse_mission_interface(std::string_view text, Diagnost
         return Error{"keiner der Abschnitte bugs, tech, mandatory, excluded, visitors vorhanden"};
     }
     MissionInterface out;
-    read_section(ini, text, kBugs, diag, [&](const std::string&, std::string_view v) { out.bugs.emplace_back(v); });
-    read_section(ini, text, kTech, diag, [&](const std::string& key, std::string_view v) {
-        out.tech.push_back(scan_unit(text, kTech, key, v, diag));
+    const Source src{ini, text, diag};
+    read_section(src, kBugs, [&](const std::string&, std::string_view v) { out.bugs.emplace_back(v); });
+    read_section(src, kTech, [&](const std::string& key, std::string_view v) {
+        out.tech.push_back(scan_unit(src, kTech, key, v));
     });
-    read_section(ini, text, kMandatory, diag, [&](const std::string& key, std::string_view v) {
-        out.mandatory.push_back(scan_unit(text, kMandatory, key, v, diag));
+    read_section(src, kMandatory, [&](const std::string& key, std::string_view v) {
+        out.mandatory.push_back(scan_unit(src, kMandatory, key, v));
     });
-    read_section(ini, text, kExcluded, diag,
-                 [&](const std::string&, std::string_view v) { out.excluded.emplace_back(v); });
-    read_section(ini, text, kVisitors, diag,
-                 [&](const std::string&, std::string_view v) { out.visitors.emplace_back(v); });
+    read_section(src, kExcluded, [&](const std::string&, std::string_view v) { out.excluded.emplace_back(v); });
+    read_section(src, kVisitors, [&](const std::string&, std::string_view v) { out.visitors.emplace_back(v); });
     return out;
 }
 

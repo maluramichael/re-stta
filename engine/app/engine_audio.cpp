@@ -77,7 +77,7 @@ void Engine::start_sound(int rate, int channels) {
     sc.dialogue = settings_.options.volume_speech;
     if (recorder_) sc.master /= 2;  // Aufnahme: bei voller Lautstärke übersteuert der Mix (Musik plus Waffen)
     Diagnostics diag;
-    const Status st = sound_.init(files_, sc, rate, channels, &diag);
+    const Status st = sound_.init(files_, sc, {rate, channels}, &diag);
     for (const Diagnostic& d : diag) log::warn("Ton, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
     if (!st) {
         // Original: game_init scheitert ohne sounddef.txt. ABWEICHUNG: weiter ohne Tonsystem (Gerät bleibt still).

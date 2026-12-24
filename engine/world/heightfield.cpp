@@ -105,75 +105,88 @@ Status Heightfield::build(const HeightfieldDesc& d) {
     heights_ = d.heights;
     colours_ = d.colours.empty() ? std::vector<uint32_t>(count, kDefaultPointColour) : d.colours;
     surface_ = d.surface.empty() ? std::vector<uint32_t>(cells, 0u) : d.surface;
+    build_fade();
 
-    fade_.resize(count);
+    // Viererbaum: Blätter sind Zellen (4 x 4 Quadrate, 5 x 5 Punkte), darüber halbieren bis 1 x 1 wie
+    // grid_downsample_until_1x1_543bd0 STTA 0x543bd0.
+    levels_.push_back(cell_level());
+    while (levels_.back().w > 1 || levels_.back().h > 1) levels_.push_back(merge_level(levels_.back()));
+    return Ok{};
+}
+
+void Heightfield::build_fade() {
+    const uint32_t px = points_x_, py = points_y_;
+    fade_.resize(static_cast<size_t>(px) * py);
     for (uint32_t y = 0; y < py; ++y) {
         for (uint32_t x = 0; x < px; ++x) {
             const uint32_t dist = std::min(std::min(x, px - 1 - x), std::min(y, py - 1 - y));
             fade_[y * px + x] = edge_fade_for_distance(static_cast<int>(dist));
         }
     }
+}
 
-    // Viererbaum: Blätter sind Zellen (4 x 4 Quadrate, 5 x 5 Punkte), darüber halbieren bis 1 x 1 wie
-    // grid_downsample_until_1x1_543bd0 STTA 0x543bd0. Höhenbereich aus allen 25 Punkten, damit die 32 Dreiecke
-    // ganz im Kasten liegen. Eigene Regel: grid_min_max_543e20 STTA 0x543e20 nimmt laut Nachbau 4 x 4 Punkte (die
-    // fünfte Zeile und Spalte nur mit Flags in Zelle +0x44) und liest dabei Feld +4 des Punkts, das
-    // terrain_roughness_543140 beschreibt, nicht die Höhe bei +0; ob das Original seinen Strahltest damit begrenzt,
-    // ist nicht geprüft.
+// Höhenbereich aus allen 25 Punkten, damit die 32 Dreiecke ganz im Kasten liegen. Eigene Regel:
+// grid_min_max_543e20 STTA 0x543e20 nimmt laut Nachbau 4 x 4 Punkte (die fünfte Zeile und Spalte nur mit Flags in
+// Zelle +0x44) und liest dabei Feld +4 des Punkts, das terrain_roughness_543140 beschreibt, nicht die Höhe bei +0;
+// ob das Original seinen Strahltest damit begrenzt, ist nicht geprüft.
+Heightfield::Level Heightfield::cell_level() const {
     Level l0;
     l0.w = cells_x_;
     l0.h = cells_y_;
-    l0.nodes.resize(cells);
-    for (uint32_t cy = 0; cy < cells_y_; ++cy) {
-        for (uint32_t cx = 0; cx < cells_x_; ++cx) {
-            Node& n = l0.nodes[cy * cells_x_ + cx];
-            n.x0 = cx;
-            n.y0 = cy;
-            n.x1 = cx + 1;
-            n.y1 = cy + 1;
-            n.zmin = 1e30f;
-            n.zmax = -1e30f;
-            for (uint32_t j = 0; j <= kStepsPerCell; ++j) {
-                for (uint32_t i = 0; i <= kStepsPerCell; ++i) {
-                    const float h = point_height(cx * kStepsPerCell + i, cy * kStepsPerCell + j);
-                    n.zmin = std::min(n.zmin, h);
-                    n.zmax = std::max(n.zmax, h);
-                }
-            }
+    l0.nodes.resize(static_cast<size_t>(cells_x_) * cells_y_);
+    for (uint32_t cy = 0; cy < cells_y_; ++cy)
+        for (uint32_t cx = 0; cx < cells_x_; ++cx) l0.nodes[cy * cells_x_ + cx] = cell_node(cx, cy);
+    return l0;
+}
+
+Heightfield::Node Heightfield::cell_node(uint32_t cx, uint32_t cy) const {
+    Node n;
+    n.x0 = cx;
+    n.y0 = cy;
+    n.x1 = cx + 1;
+    n.y1 = cy + 1;
+    n.zmin = 1e30f;
+    n.zmax = -1e30f;
+    for (uint32_t j = 0; j <= kStepsPerCell; ++j) {
+        for (uint32_t i = 0; i <= kStepsPerCell; ++i) {
+            const float h = point_height(cx * kStepsPerCell + i, cy * kStepsPerCell + j);
+            n.zmin = std::min(n.zmin, h);
+            n.zmax = std::max(n.zmax, h);
         }
     }
-    levels_.push_back(std::move(l0));
-    while (levels_.back().w > 1 || levels_.back().h > 1) {
-        const Level& lo = levels_.back();
-        Level up;
-        up.w = (lo.w + 1) / 2;
-        up.h = (lo.h + 1) / 2;
-        up.nodes.resize(static_cast<size_t>(up.w) * up.h);
-        for (uint32_t j = 0; j < up.h; ++j) {
-            for (uint32_t i = 0; i < up.w; ++i) {
-                Node& n = up.nodes[j * up.w + i];
-                n.zmin = 1e30f;
-                n.zmax = -1e30f;
-                n.x0 = n.y0 = UINT32_MAX;
-                n.x1 = n.y1 = 0;
-                for (uint32_t dj = 0; dj < 2; ++dj) {
-                    for (uint32_t di = 0; di < 2; ++di) {
-                        const uint32_t ci = 2 * i + di, cj = 2 * j + dj;
-                        if (ci >= lo.w || cj >= lo.h) continue;
-                        const Node& c = lo.nodes[cj * lo.w + ci];
-                        n.zmin = std::min(n.zmin, c.zmin);
-                        n.zmax = std::max(n.zmax, c.zmax);
-                        n.x0 = std::min(n.x0, c.x0);
-                        n.y0 = std::min(n.y0, c.y0);
-                        n.x1 = std::max(n.x1, c.x1);
-                        n.y1 = std::max(n.y1, c.y1);
-                    }
-                }
-            }
+    return n;
+}
+
+Heightfield::Level Heightfield::merge_level(const Level& lo) {
+    Level up;
+    up.w = (lo.w + 1) / 2;
+    up.h = (lo.h + 1) / 2;
+    up.nodes.resize(static_cast<size_t>(up.w) * up.h);
+    for (uint32_t j = 0; j < up.h; ++j)
+        for (uint32_t i = 0; i < up.w; ++i) up.nodes[j * up.w + i] = merge_children(lo, i, j);
+    return up;
+}
+
+Heightfield::Node Heightfield::merge_children(const Level& lo, uint32_t i, uint32_t j) {
+    Node n;
+    n.zmin = 1e30f;
+    n.zmax = -1e30f;
+    n.x0 = n.y0 = UINT32_MAX;
+    n.x1 = n.y1 = 0;
+    for (uint32_t dj = 0; dj < 2; ++dj) {
+        for (uint32_t di = 0; di < 2; ++di) {
+            const uint32_t ci = 2 * i + di, cj = 2 * j + dj;
+            if (ci >= lo.w || cj >= lo.h) continue;
+            const Node& c = lo.nodes[cj * lo.w + ci];
+            n.zmin = std::min(n.zmin, c.zmin);
+            n.zmax = std::max(n.zmax, c.zmax);
+            n.x0 = std::min(n.x0, c.x0);
+            n.y0 = std::min(n.y0, c.y0);
+            n.x1 = std::max(n.x1, c.x1);
+            n.y1 = std::max(n.y1, c.y1);
         }
-        levels_.push_back(std::move(up));
     }
-    return Ok{};
+    return n;
 }
 
 std::array<std::array<vec3, 3>, 2> Heightfield::square_triangles(uint32_t sx, uint32_t sy) const {
@@ -232,7 +245,7 @@ std::optional<float> Heightfield::height_at(float x, float y) const {
     const double ha = point_height(l.sx, l.sy), hb = point_height(l.sx + 1, l.sy);
     const double hc = point_height(l.sx + 1, l.sy + 1), hd = point_height(l.sx, l.sy + 1);
     const double fx = l.fx, fy = l.fy;
-    double z;
+    double z = 0.0;
     if (((l.sx ^ l.sy) & 1u) == 0) {
         z = l.upper ? ha + fy * (hd - ha) + fx * (hc - hd) : ha + fx * (hb - ha) + fy * (hc - hb);
     } else {
@@ -304,8 +317,10 @@ std::optional<float> Heightfield::intersect_triangle(const Ray& r, const std::ar
     return t;
 }
 
-void Heightfield::ray_cell(const Ray& r, uint32_t cx, uint32_t cy, float& best,
-                           std::optional<HeightfieldHit>& hit) const {
+void Heightfield::ray_cell(RayState& st, uint32_t cx, uint32_t cy) const {
+    const Ray& r = st.ray;
+    float& best = st.best;
+    std::optional<HeightfieldHit>& hit = st.hit;
     // Je Zelle 4 x 4 Quadrate zu zwei Dreiecken (grid_patch_ray_hit_549af0), nächster Treffer gewinnt.
     for (uint32_t j = 0; j < kStepsPerCell; ++j) {
         for (uint32_t i = 0; i < kStepsPerCell; ++i) {
@@ -338,10 +353,9 @@ Box Heightfield::node_box(const Node& n) const {
 }
 
 // Abstieg im Viererbaum; der Kasten des Knotens ist schon geprüft (Eintritt vor best).
-void Heightfield::ray_node(const Ray& r, size_t level, uint32_t i, uint32_t j, float& best,
-                           std::optional<HeightfieldHit>& hit) const {
+void Heightfield::ray_node(RayState& st, size_t level, uint32_t i, uint32_t j) const {
     if (level == 0) {
-        ray_cell(r, i, j, best, hit);
+        ray_cell(st, i, j);
         return;
     }
     // Kinder nach Eintrittspunkt sortiert, damit nahe Treffer ferne Zweige früh abschneiden.
@@ -357,7 +371,7 @@ void Heightfield::ray_node(const Ray& r, size_t level, uint32_t i, uint32_t j, f
             const uint32_t ci = 2 * i + di, cj = 2 * j + dj;
             if (ci >= lo.w || cj >= lo.h) continue;
             float t0 = 0.0f;
-            if (ray_box(r, node_box(lo.nodes[cj * lo.w + ci]), best, t0)) kids[count++] = {t0, ci, cj};
+            if (ray_box(st.ray, node_box(lo.nodes[cj * lo.w + ci]), st.best, t0)) kids[count++] = {t0, ci, cj};
         }
     }
     // Einfügesortierung statt std::sort: bei höchstens vier Kindern gleich (std::sort sortiert so kleine Felder in
@@ -370,20 +384,19 @@ void Heightfield::ray_node(const Ray& r, size_t level, uint32_t i, uint32_t j, f
         kids[b] = c;
     }
     for (int k = 0; k < count; ++k) {
-        if (kids[k].t > best) break;
-        ray_node(r, level - 1, kids[k].i, kids[k].j, best, hit);
+        if (kids[k].t > st.best) break;
+        ray_node(st, level - 1, kids[k].i, kids[k].j);
     }
 }
 
 std::optional<HeightfieldHit> Heightfield::raycast(const Ray& ray, float max_t) const {
     if (empty() || !(max_t >= 0.0f)) return std::nullopt;
-    std::optional<HeightfieldHit> hit;
-    float best = max_t;
+    RayState st{ray, max_t, std::nullopt};
     const size_t top = levels_.size() - 1;
     float t0 = 0.0f;
-    if (!ray_box(ray, node_box(levels_[top].nodes[0]), best, t0)) return std::nullopt;
-    ray_node(ray, top, 0, 0, best, hit);
-    return hit;
+    if (!ray_box(ray, node_box(levels_[top].nodes[0]), st.best, t0)) return std::nullopt;
+    ray_node(st, top, 0, 0);
+    return st.hit;
 }
 
 }  // namespace restta::world

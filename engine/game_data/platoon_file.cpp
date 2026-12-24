@@ -279,27 +279,28 @@ std::string format_crt_f6(float v) {
     return out;
 }
 
-Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* diag) {
-    // 1. Prüfsumme und GUID (ini_uuid_check_4af3b0).
-    if (!platoon_checksum_ok(file)) {
-        if (file.size() < 4) return fail(kPltChecksum, "Datei kürzer als 4 Byte");
-        return fail(kPltChecksum, "gespeicherte Prüfsumme " + int_text(load_le32(file.data() + file.size() - 4)) +
-                                      ", berechnet " + int_text(platoon_checksum(file.first(file.size() - 4))));
-    }
-    // GetPrivateProfileStringA liest die ganze Datei samt Prüfsumme; die 4 Byte stehen hinter "[END]\r\n" in einer
-    // eigenen Zeile und sind für keinen gelesenen Schlüssel sichtbar. Hier ohne sie, damit Bytes wie '[' oder '=' dort
-    // nie einen Abschnitt oder Schlüssel bilden.
-    const std::string_view text(reinterpret_cast<const char*>(file.data()), file.size() - 4);
-    const data::Ini ini = data::Ini::parse(text);
+namespace {
 
+// Prüfsumme der ganzen Datei (ini_uuid_check_4af3b0).
+Status check_checksum(std::span<const uint8_t> file) {
+    if (platoon_checksum_ok(file)) return Ok{};
+    if (file.size() < 4) return fail(kPltChecksum, "Datei kürzer als 4 Byte");
+    return fail(kPltChecksum, "gespeicherte Prüfsumme " + int_text(load_le32(file.data() + file.size() - 4)) +
+                                  ", berechnet " + int_text(platoon_checksum(file.first(file.size() - 4))));
+}
+
+// GUID in [GUID] vorhanden, lesbar und gleich 0x55c830 (ini_uuid_check_4af3b0).
+Status check_guid(const data::Ini& ini) {
     const std::string guid = ini.get_string("GUID", "guid", "", kFieldBuffer);
     if (guid.empty()) return fail(kPltNoGuid, "kein Schlüssel guid in [GUID]");
     const auto uuid = parse_uuid(guid);
     if (!uuid) return fail(kPltBadGuid, "guid ist kein UUID-Text: " + guid);
     if (*uuid != kPlatoonGuid) return fail(kPltOldFormat, "guid " + guid + " statt " + format_uuid(kPlatoonGuid));
+    return Ok{};
+}
 
-    // 2. Felder (fn_4af440). GetPrivateProfileStringA liefert die Länge; 0 gilt als fehlend.
-    PlatoonFile p;
+// Felder in [Info] und [Platoon] (fn_4af440). GetPrivateProfileStringA liefert die Länge; 0 gilt als fehlend.
+Status read_fields(const data::Ini& ini, std::string_view text, PlatoonFile& p, Diagnostics* diag) {
     p.created = find_created(text);
     if (!ini.get("Info", "Name")) note(diag, kPltDiagName, "[Info] Name fehlt, Vorgabe UnNamed");
     p.save_name = ini.get_string("Info", "Name", "UnNamed", kFieldBuffer);
@@ -322,10 +323,13 @@ Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* di
     if (p.current_level.empty()) return fail(kPltField, "[Platoon] CurrentLevel fehlt oder leer");
     p.upgrade_points = ini.get_int("Platoon", "UP", -1);
     if (p.upgrade_points == -1) return fail(kPltField, "[Platoon] UP fehlt oder -1");
+    return Ok{};
+}
 
-    // 3. Einheiten: leerer Wert lässt den Platz frei, sonst sscanf mit dem Format 0x56d6a8, genau 29 Felder.
-    // ABWEICHUNG: Das Original liest Name und Typnamen ohne Breitenangabe in Puffer zu 0x40 Byte (Überlauf bei
-    // längeren Texten); hier ohne Grenze.
+// Einheiten: leerer Wert lässt den Platz frei, sonst sscanf mit dem Format 0x56d6a8, genau 29 Felder.
+// ABWEICHUNG: Das Original liest Name und Typnamen ohne Breitenangabe in Puffer zu 0x40 Byte (Überlauf bei
+// längeren Texten); hier ohne Grenze.
+Status read_units(const data::Ini& ini, PlatoonFile& p, Diagnostics* diag) {
     for (int i = 0; i < kPlatoonUnitSlots; ++i) {
         const std::string key = "Unit" + int_text(i);
         const std::string line = ini.get_string("Platoon", key, "", kLineBuffer);
@@ -343,8 +347,11 @@ Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* di
         if (!s.at_end()) note(diag, kPltDiagUnitRest, key + ": Text nach Feld 29 übergangen");
         p.units[static_cast<size_t>(i)] = std::move(u);
     }
+    return Ok{};
+}
 
-    // 4. [UPGRADES]: unit0, unit1, ... bis zum ersten leeren Wert, höchstens 214.
+// [UPGRADES]: unit0, unit1, ... bis zum ersten leeren Wert, höchstens 214.
+void read_upgrades(const data::Ini& ini, PlatoonFile& p, Diagnostics* diag) {
     for (int k = 0; k < kPlatoonMaxUpgrades; ++k) {
         std::string v = ini.get_string("UPGRADES", "unit" + int_text(k), "", kLineBuffer);
         if (v.empty()) break;
@@ -354,6 +361,24 @@ Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* di
         !ini.get_string("UPGRADES", "unit" + int_text(kPlatoonMaxUpgrades), "", kLineBuffer).empty()) {
         note(diag, kPltDiagUpgrades, "[UPGRADES] mehr als 214 Einträge, Rest übergangen");
     }
+}
+
+}  // namespace
+
+Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* diag) {
+    // 1. Prüfsumme und GUID (ini_uuid_check_4af3b0).
+    if (const Status st = check_checksum(file); !st) return Error{st.error()};
+    // GetPrivateProfileStringA liest die ganze Datei samt Prüfsumme; die 4 Byte stehen hinter "[END]\r\n" in einer
+    // eigenen Zeile und sind für keinen gelesenen Schlüssel sichtbar. Hier ohne sie, damit Bytes wie '[' oder '=' dort
+    // nie einen Abschnitt oder Schlüssel bilden.
+    const std::string_view text(reinterpret_cast<const char*>(file.data()), file.size() - 4);
+    const data::Ini ini = data::Ini::parse(text);
+    if (const Status st = check_guid(ini); !st) return Error{st.error()};
+    // 2. Felder, 3. Einheiten, 4. [UPGRADES].
+    PlatoonFile p;
+    if (const Status st = read_fields(ini, text, p, diag); !st) return Error{st.error()};
+    if (const Status st = read_units(ini, p, diag); !st) return Error{st.error()};
+    read_upgrades(ini, p, diag);
     return p;
 }
 
@@ -449,11 +474,10 @@ std::vector<uint8_t> write_platoon(const PlatoonFile& p, std::string_view ctime_
     return out;
 }
 
-Status save_platoon(files::FileSystem& fs, int slot, const PlatoonFile& p, std::string_view ctime_text,
-                    Diagnostics* diag) {
+Status save_platoon(files::FileSystem& fs, int slot, const PlatoonFile& p, std::string_view ctime_text) {
     const std::string_view path = platoon_path(slot);
     if (path.empty()) return fail(kPltMissing, "kein Spielstand-Platz " + int_text(slot));
-    const std::vector<uint8_t> bytes = write_platoon(p, ctime_text, diag);
+    const std::vector<uint8_t> bytes = write_platoon(p, ctime_text);
     if (!fs.write_all(path, bytes)) return Error{"Schreiben fehlgeschlagen: " + std::string(path)};
     return Ok{};
 }

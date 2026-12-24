@@ -21,10 +21,10 @@ struct BlurGrid {
     const uint8_t* at(int x, int y) const { return rgba.data() + (y * kBlurWidth + x) * 4; }
 };
 
-// Flächengenaues Mittel von RGBA8 (w x h) auf das Raster, danach halbe Helligkeit. top zeigt auf die oberste Zeile,
+// Flächengenaues Mittel von RGBA8 (size) auf das Raster, danach halbe Helligkeit. top zeigt auf die oberste Zeile,
 // stride ist der Abstand zur nächsten Zeile in Byte (negativ, wenn das Bild im Speicher unten beginnt wie bei
 // OpenGL). Ungültige Größen: schwarzes Raster.
-void blur_downsample(const uint8_t* top, int w, int h, std::ptrdiff_t stride, BlurGrid& out);
+void blur_downsample(const uint8_t* top, PixelSize size, std::ptrdiff_t stride, BlurGrid& out);
 
 // Mip-Stufe eines Bildes w x h, aus der das Raster gerechnet wird: die kleinste, die noch mindestens 32x24 Pixel hat
 // (0, wenn schon das Bild kleiner ist). Größe der Stufe: max(1, w >> Stufe).
@@ -37,6 +37,6 @@ bool has_borders(int window_w, int window_h, const DisplayRect& image);
 
 // Farbe (R, G, B) des Randpixels (x, y) im Fenster: Raster bilinear über das ganze Fenster gestreckt, außen
 // festgehalten (wie GL_LINEAR mit GL_CLAMP_TO_EDGE).
-std::array<uint8_t, 3> blur_sample(const BlurGrid& grid, int window_w, int window_h, int x, int y);
+std::array<uint8_t, 3> blur_sample(const BlurGrid& grid, PixelSize window, int x, int y);
 
 }  // namespace restta::render

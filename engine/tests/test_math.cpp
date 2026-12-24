@@ -63,7 +63,7 @@ TEST("math: mat4 Inverse") {
 
 TEST("math: Projektionen wie OpenGL") {
     // glOrtho(0, 640, 480, 0, -1, 1): Bildschirmpixel auf NDC, y nach unten wie das Front End.
-    const mat4 o = mat4::ortho(0, 640, 480, 0, -1, 1);
+    const mat4 o = mat4::ortho({0, 640, 480, 0, -1, 1});
     CHECK(vnear(transform_point(o, {0, 0, 0}), {-1, 1, 0}));
     CHECK(vnear(transform_point(o, {640, 480, 0}), {1, -1, 0}));
     // Perspektive: Punkt auf der nahen Ebene landet bei z = -1, auf der fernen bei z = +1.

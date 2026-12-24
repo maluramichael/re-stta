@@ -103,7 +103,7 @@ TEST("game: Sicht Rumpf der Modelle") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    gfx::ModelLibrary models(fs, [](std::string_view) { return render::kNoTexture; });
+    gfx::ModelLibrary models(fs, [](std::string_view) { return gfx::kNoTexture; });
     // Maßstab wie UnitDrawer::model_scale: SIZE des Typs (Infanterie "tcap" und Anzug "tcom1" 1,1, Krieger 1,4).
     struct Case {
         const char* path;

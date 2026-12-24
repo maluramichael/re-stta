@@ -138,12 +138,12 @@ assets::KeyPools fake_pools(size_t pos, size_t rot) {
 struct FakeTextures {
     const files::FileSystem* files = nullptr;
     std::vector<std::string> calls;
-    std::map<std::string, render::TextureId> ids;
+    std::map<std::string, gfx::TextureId> ids;
     MaterialTextureLookup fn() {
         return [this](std::string_view path) {
             calls.emplace_back(path);
-            if (files && !files->exists(path)) return render::kNoTexture;
-            auto [it, fresh] = ids.emplace(std::string(path), static_cast<render::TextureId>(ids.size() + 1));
+            if (files && !files->exists(path)) return gfx::kNoTexture;
+            auto [it, fresh] = ids.emplace(std::string(path), static_cast<gfx::TextureId>(ids.size() + 1));
             return it->second;
         };
     }
@@ -193,8 +193,8 @@ TEST("gfx: Modell laden mit Pfad .pow, Maßstab und Materialtexturen") {
     CHECK_EQ(m->texture(3), 1u);
     CHECK_EQ(m->texture(1), 2u);
     CHECK_EQ(m->texture(4), 3u);
-    CHECK_EQ(m->texture(0), render::kNoTexture);
-    CHECK_EQ(m->texture(99), render::kNoTexture);
+    CHECK_EQ(m->texture(0), gfx::kNoTexture);
+    CHECK_EQ(m->texture(99), gfx::kNoTexture);
     // Materialindizes bleiben wie in der Datei.
     CHECK_EQ(m->model.levels[0].nodes[1].triangles[0].material, 3u);
 }
@@ -335,7 +335,7 @@ void count_model_materials(const LoadedModel& m, const std::string& name, size_t
     for (const assets::PdoLevel& level : m.model.levels) {
         for (const assets::PdoNode& node : level.nodes) {
             for (const assets::PdoTriangle& t : node.triangles) {
-                if (m.texture(t.material) == render::kNoTexture)
+                if (m.texture(t.material) == gfx::kNoTexture)
                     test::fail(__FILE__, __LINE__, name + ": Material ohne Textur " + std::to_string(t.material));
                 if (!in_model[t.material]) ++n.expected_calls;
                 in_model[t.material] = true;

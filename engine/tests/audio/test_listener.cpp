@@ -110,7 +110,7 @@ TEST("audio: ListenerTracker gibt den Hörer an den Mischer") {
     off.apply(not_ready);  // ohne Tonsystem: nichts
 
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     const vec3 eye{0, 0, 5};
     const mat4 view = mat4::look_at(eye, vec3{0, 20, 0}, vec3{0, 0, 1});  // Blick nach Norden
     audio::ListenerTracker t;

@@ -65,9 +65,11 @@ struct InstanceHit {
 };
 
 // Weltstrahl (dir normiert) gegen eine Instanz wie fn_548fb0, nur Teil 0. best: Quadrat der bisher besten Länge,
-// anfangs Strahllänge². brute_force: Flächen ohne Baum (Vergleich).
-std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& inst, const Ray& world, float& best,
-                                            bool brute_force = false);
+// anfangs Strahllänge².
+std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& inst, const Ray& world, float& best);
+// Dasselbe mit den Flächen ohne Baum (Vergleich).
+std::optional<InstanceHit> raycast_instance_brute_force(const Model& model, const Instance& inst, const Ray& world,
+                                                        float& best);
 
 // Punkt bzw. Richtung mit einer Matrix der Datei in Engine-Form (affin, ohne Division durch w) wie vec3_transform
 // und matrix_transform_vec3_53c7d0.

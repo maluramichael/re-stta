@@ -59,6 +59,7 @@
 #include "core/log.h"
 #include "render/blend_state.h"
 #include "render/gl_api.h"
+#include "render/gl_backend.h"
 #include "render/passes.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
@@ -67,12 +68,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <span>
 #include <string>
 #include <vector>
-
-#ifndef GL_STATIC_DRAW
-#define GL_STATIC_DRAW 0x88E4  // 1.5
-#endif
 
 namespace restta::render {
 
@@ -95,7 +93,7 @@ constexpr GLenum kTextureUnit0 = 0x84C0;  // GL_TEXTURE0 (1.3)
 // Höchstzahl Ecken je Kachel bei 16-Bit-Indizes.
 constexpr uint32_t kMaxTileVertices = 65536;
 
-const char* const kVertexShader = R"(#version 120
+constexpr const char* kVertexShader = R"(#version 120
 attribute vec3 a_pos;      // Weltpunkt
 attribute vec2 a_uv;       // UV des Stapels (Großtextur bzw. Oberfläche)
 attribute float a_edge;    // Randabblendung 0..255
@@ -137,7 +135,7 @@ void main() {
 // black at the unit, 0xfffff0d9 at the far end) and adds it in layer 1 (ONE/ONE) between the two terrain stacks, so
 // the surface texture multiplies ground colour plus lamp. Here the fragment shader of stack 1 adds it per pixel.
 // The 16 is render::kMaxLamps.
-const char* const kFragmentShader = R"(#version 120
+constexpr const char* kFragmentShader = R"(#version 120
 uniform sampler2D u_torch;
 uniform int u_lamps;
 uniform vec4 u_lamp[16];   // xy position, zw direction
@@ -166,35 +164,8 @@ void main() {
 }
 )";
 
-GLenum gl_factor(BlendFactor f) {
-    switch (f) {
-        case BlendFactor::Zero:
-            return GL_ZERO;
-        case BlendFactor::One:
-            return GL_ONE;
-        case BlendFactor::SrcColor:
-            return GL_SRC_COLOR;
-        case BlendFactor::OneMinusSrcColor:
-            return GL_ONE_MINUS_SRC_COLOR;
-        case BlendFactor::SrcAlpha:
-            return GL_SRC_ALPHA;
-        case BlendFactor::OneMinusSrcAlpha:
-            return GL_ONE_MINUS_SRC_ALPHA;
-        case BlendFactor::DstAlpha:
-            return GL_DST_ALPHA;
-        case BlendFactor::OneMinusDstAlpha:
-            return GL_ONE_MINUS_DST_ALPHA;
-        case BlendFactor::DstColor:
-            return GL_DST_COLOR;
-        case BlendFactor::OneMinusDstColor:
-            return GL_ONE_MINUS_DST_COLOR;
-    }
-    return GL_ONE;
-}
-
-float channel(uint8_t c) {
-    return static_cast<float>(c) / 255.0f;
-}
+// Wert für wireframe von Impl::bind_texture: Textur zeichnen.
+constexpr bool kTextured = false;
 
 struct TileDraw {
     TextureId texture = kNoTexture;
@@ -208,9 +179,16 @@ struct Tile {
     std::vector<TileDraw> detail;
 };
 
+// Kachel und Stapel eines Zeichenaufrufs, nur für den Fehlertext.
+struct DrawSite {
+    size_t tile_index = 0;
+    const char* what = "";
+};
+
 // Prüft einen Zeichenaufruf gegen Indexliste und Kachel; leer bei Erfolg.
-std::string check_draw(const TerrainBatch& b, const TerrainTile& t, const TerrainDraw& d, size_t tile_index,
-                       const char* what) {
+std::string check_draw(const TerrainBatch& b, const TerrainTile& t, const TerrainDraw& d, DrawSite site) {
+    const size_t tile_index = site.tile_index;
+    const char* const what = site.what;
     char buf[200];
     if (d.index_count % 3 != 0) {
         std::snprintf(buf, sizeof buf, "Kachel %zu, %s: %u Indizes sind kein Vielfaches von 3", tile_index, what,
@@ -232,6 +210,82 @@ std::string check_draw(const TerrainBatch& b, const TerrainTile& t, const Terrai
     }
     return {};
 }
+
+// Erst alles prüfen, dann GL anfassen: bei einem Fehler bleibt der vorher geladene Stapel stehen.
+Result<std::vector<Tile>> check_tiles(const TerrainBatch& batch) {
+    std::vector<Tile> tiles;
+    tiles.reserve(batch.tiles.size());
+    for (size_t i = 0; i < batch.tiles.size(); ++i) {
+        const TerrainTile& t = batch.tiles[i];
+        if (t.vertex_count > kMaxTileVertices) {
+            return Error{"TerrainRenderer::upload: Kachel " + std::to_string(i) + " hat " +
+                         std::to_string(t.vertex_count) + " Ecken, höchstens 65536 (16-Bit-Indizes)"};
+        }
+        if (static_cast<uint64_t>(t.first_vertex) + t.vertex_count > batch.vertices.size()) {
+            return Error{"TerrainRenderer::upload: Ecken der Kachel " + std::to_string(i) + " außerhalb der Liste"};
+        }
+        if (const std::string e = check_draw(batch, t, t.base, DrawSite{i, "Stapel 1"}); !e.empty()) {
+            return Error{"TerrainRenderer::upload: " + e};
+        }
+        Tile out;
+        out.first_vertex = t.first_vertex;
+        out.base = TileDraw{t.base.texture, t.base.first_index, t.base.index_count};
+        out.detail.reserve(t.detail.size());
+        for (const TerrainDraw& d : t.detail) {
+            if (const std::string e = check_draw(batch, t, d, DrawSite{i, "Stapel 2"}); !e.empty()) {
+                return Error{"TerrainRenderer::upload: " + e};
+            }
+            out.detail.push_back(TileDraw{d.texture, d.first_index, d.index_count});
+        }
+        tiles.push_back(std::move(out));
+    }
+    return tiles;
+}
+
+std::vector<GpuVertex> gpu_vertices(const TerrainBatch& batch) {
+    std::vector<GpuVertex> verts(batch.vertices.size());
+    for (size_t i = 0; i < verts.size(); ++i) {
+        const TerrainVertex& s = batch.vertices[i];
+        GpuVertex& d = verts[i];
+        d.x = s.pos.x;
+        d.y = s.pos.y;
+        d.z = s.pos.z;
+        d.base_u = s.uv_base.x;
+        d.base_v = s.uv_base.y;
+        d.detail_u = s.uv_detail.x;
+        d.detail_v = s.uv_detail.y;
+        d.edge_fade = s.edge_fade;
+        d.pad[0] = d.pad[1] = d.pad[2] = 0;
+    }
+    return verts;
+}
+
+// Mischung, Tiefe, Vorspannung und Rückseiten eines Stapels.
+void apply_stack_state(const BlendState& st, bool cull) {
+    glBlendFunc(gl_blend_factor(st.src), gl_blend_factor(st.dst));
+    glDepthMask(st.depth_write ? GL_TRUE : GL_FALSE);
+    if (st.zbias) {
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glEnable(GL_POLYGON_OFFSET_LINE);
+        glPolygonOffset(0.0f, -static_cast<float>(st.zbias));
+    } else {
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glDisable(GL_POLYGON_OFFSET_LINE);
+    }
+    if (cull)
+        glEnable(GL_CULL_FACE);
+    else
+        glDisable(GL_CULL_FACE);
+}
+
+// Was ein Stapel aus TerrainRenderer::draw braucht.
+struct StackDraw {
+    std::span<const uint32_t> tiles;
+    Argb fog_colour = 0;
+    int lamps = 0;
+    bool multiply = false;
+    bool wireframe = false;
+};
 
 }  // namespace
 
@@ -263,39 +317,28 @@ struct TerrainRenderer::Impl {
     Status create_program() {
         if (program) return Ok{};
         const GlApi& g = gl();
-        auto v = compile_shader(g, GL_VERTEX_SHADER, kVertexShader, "terrain.vert");
-        if (!v) return Error{v.error()};
-        auto f = compile_shader(g, GL_FRAGMENT_SHADER, kFragmentShader, "terrain.frag");
-        if (!f) {
-            g.DeleteShader(*v);
-            return Error{f.error()};
-        }
         const GlAttribBinding attribs[] = {{"a_pos", kAttrPos}, {"a_uv", kAttrUv}, {"a_edge", kAttrEdge}, {nullptr, 0}};
-        auto p = link_program(g, *v, *f, attribs, "terrain");
-        if (!p) {
-            g.DeleteShader(*v);
-            g.DeleteShader(*f);
-            return Error{p.error()};
-        }
-        vs = *v;
-        fs = *f;
-        program = *p;
-        static const char* const kViewNames[4] = {"u_view0", "u_view1", "u_view2", "u_view3"};
-        for (int i = 0; i < 4; ++i) u_view[i] = g.GetUniformLocation(program, kViewNames[i]);
-        u_clip_x = g.GetUniformLocation(program, "u_clip_x");
-        u_clip_y = g.GetUniformLocation(program, "u_clip_y");
-        u_clip_z = g.GetUniformLocation(program, "u_clip_z");
-        u_depth = g.GetUniformLocation(program, "u_depth");
-        u_fog = g.GetUniformLocation(program, "u_fog");
-        u_tex = g.GetUniformLocation(program, "u_tex");
-        u_colour = g.GetUniformLocation(program, "u_colour");
-        u_alpha = g.GetUniformLocation(program, "u_alpha");
-        u_fog_colour = g.GetUniformLocation(program, "u_fog_colour");
-        u_range = g.GetUniformLocation(program, "u_range");
-        u_torch = g.GetUniformLocation(program, "u_torch");
-        u_lamps = g.GetUniformLocation(program, "u_lamps");
+        auto built = build_program(g, GlProgramSource{kVertexShader, kFragmentShader, attribs, "terrain"});
+        if (!built) return Error{built.error()};
+        vs = built->shaders.vertex;
+        fs = built->shaders.fragment;
+        program = built->program;
+        static constexpr const char* kViewNames[4] = {"u_view0", "u_view1", "u_view2", "u_view3"};
+        for (int i = 0; i < 4; ++i) u_view[i] = g.get_uniform_location(program, kViewNames[i]);
+        u_clip_x = g.get_uniform_location(program, "u_clip_x");
+        u_clip_y = g.get_uniform_location(program, "u_clip_y");
+        u_clip_z = g.get_uniform_location(program, "u_clip_z");
+        u_depth = g.get_uniform_location(program, "u_depth");
+        u_fog = g.get_uniform_location(program, "u_fog");
+        u_tex = g.get_uniform_location(program, "u_tex");
+        u_colour = g.get_uniform_location(program, "u_colour");
+        u_alpha = g.get_uniform_location(program, "u_alpha");
+        u_fog_colour = g.get_uniform_location(program, "u_fog_colour");
+        u_range = g.get_uniform_location(program, "u_range");
+        u_torch = g.get_uniform_location(program, "u_torch");
+        u_lamps = g.get_uniform_location(program, "u_lamps");
         for (int i = 0; i < kMaxLamps; ++i)
-            u_lamp[i] = g.GetUniformLocation(program, ("u_lamp[" + std::to_string(i) + "]").c_str());
+            u_lamp[i] = g.get_uniform_location(program, ("u_lamp[" + std::to_string(i) + "]").c_str());
 
         // Eigene 1x1-Weißtextur für Kennung 0 und Zeichnen ohne Rückruf (die des GlBackend ist privat).
         GLint previous = 0;
@@ -303,7 +346,7 @@ struct TerrainRenderer::Impl {
         const uint8_t px[4] = {255, 255, 255, 255};
         glGenTextures(1, &white);
         glBindTexture(GL_TEXTURE_2D, white);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, kGlTextureMaxLevel, 0);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous));
@@ -312,8 +355,8 @@ struct TerrainRenderer::Impl {
 
     void release_buffers() {
         const GlApi& g = gl();
-        if (vbo) g.DeleteBuffers(1, &vbo);
-        if (ibo) g.DeleteBuffers(1, &ibo);
+        if (vbo) g.delete_buffers(1, &vbo);
+        if (ibo) g.delete_buffers(1, &ibo);
         vbo = ibo = 0;
         tiles.clear();
     }
@@ -328,13 +371,13 @@ struct TerrainRenderer::Impl {
         const GlApi& g = gl();
         release_buffers();
         if (program) {
-            g.UseProgram(0);
-            g.DetachShader(program, vs);
-            g.DetachShader(program, fs);
-            g.DeleteProgram(program);
+            g.use_program(0);
+            g.detach_shader(program, vs);
+            g.detach_shader(program, fs);
+            g.delete_program(program);
         }
-        if (vs) g.DeleteShader(vs);
-        if (fs) g.DeleteShader(fs);
+        if (vs) g.delete_shader(vs);
+        if (fs) g.delete_shader(fs);
         if (white) {
             glDeleteTextures(1, &white);
             // GL darf den Namen neu vergeben; das Backend hält ihn nicht (eigene Weißtextur), aber es bindet nach
@@ -355,26 +398,133 @@ struct TerrainRenderer::Impl {
         glBindTexture(GL_TEXTURE_2D, ref.name);
         if (ref.name == bound) return;
         bound = ref.name;
-        const GLint wrap = st.wrap == TextureWrap::Repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE;
-        const bool linear = st.filter == TextureFilter::Linear;
-        GLint min = linear ? GL_LINEAR : GL_NEAREST;
-        if (st.mipmaps && ref.has_mipmaps) min = linear ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST);
+        set_texture_filter(st.wrap, st.filter, st.mipmaps && ref.has_mipmaps);
     }
 
     // Vertex-Attribute auf die Ecken einer Kachel zeigen lassen (OpenGL 2.1 kennt kein BaseVertex).
     void point_attributes(uint32_t first_vertex, bool detail_uv) const {
         const GlApi& g = gl();
-        constexpr GLsizei stride = sizeof(GpuVertex);
+        constexpr GLsizei kStride = sizeof(GpuVertex);
         const size_t base = static_cast<size_t>(first_vertex) * sizeof(GpuVertex);
         const auto at = [base](size_t off) { return reinterpret_cast<const void*>(base + off); };
-        g.VertexAttribPointer(kAttrPos, 3, GL_FLOAT, GL_FALSE, stride, at(offsetof(GpuVertex, x)));
-        g.VertexAttribPointer(kAttrUv, 2, GL_FLOAT, GL_FALSE, stride,
-                              at(detail_uv ? offsetof(GpuVertex, detail_u) : offsetof(GpuVertex, base_u)));
-        g.VertexAttribPointer(kAttrEdge, 1, GL_UNSIGNED_BYTE, GL_FALSE, stride, at(offsetof(GpuVertex, edge_fade)));
+        g.vertex_attrib_pointer(kAttrPos, 3, GL_FLOAT, GL_FALSE, kStride, at(offsetof(GpuVertex, x)));
+        g.vertex_attrib_pointer(kAttrUv, 2, GL_FLOAT, GL_FALSE, kStride,
+                                at(detail_uv ? offsetof(GpuVertex, detail_u) : offsetof(GpuVertex, base_u)));
+        g.vertex_attrib_pointer(kAttrEdge, 1, GL_UNSIGNED_BYTE, GL_FALSE, kStride, at(offsetof(GpuVertex, edge_fade)));
+    }
+
+    // Puffer für Ecken und Indizes anlegen und füllen.
+    Status upload_buffers(const std::vector<GpuVertex>& verts, const TerrainBatch& batch) {
+        const GlApi& g = gl();
+        g.gen_buffers(1, &vbo);
+        g.gen_buffers(1, &ibo);
+        g.bind_buffer(kGlArrayBuffer, vbo);
+        g.buffer_data(kGlArrayBuffer, static_cast<std::ptrdiff_t>(verts.size() * sizeof(GpuVertex)), verts.data(),
+                      kGlStaticDraw);
+        g.bind_buffer(kGlElementArrayBuffer, ibo);
+        g.buffer_data(kGlElementArrayBuffer, static_cast<std::ptrdiff_t>(batch.indices.size() * sizeof(uint16_t)),
+                      batch.indices.data(), kGlStaticDraw);
+        g.bind_buffer(kGlArrayBuffer, 0);
+        g.bind_buffer(kGlElementArrayBuffer, 0);
+        if (!check_gl_errors("TerrainRenderer::upload")) {
+            release_buffers();
+            return Error{"TerrainRenderer::upload: OpenGL-Fehler beim Anlegen der Puffer"};
+        }
+        return Ok{};
+    }
+
+    // Sicht, Projektion, Nebel und Schnittebenen als Uniforms des gebundenen Programms.
+    void set_view_uniforms(const ViewParams& v) const {
+        const ProjectionTerms t = derive_terms(v);
+        const int lw = renderer.display().logical_width();
+        const int lh = renderer.display().logical_height();
+        const double w = lw > 0 ? lw : 1, h = lh > 0 ? lh : 1;
+        const GlApi& g = gl();
+        for (int c = 0; c < 4; ++c) {
+            g.uniform3f(u_view[c], v.view.at(0, c), v.view.at(1, c), v.view.at(2, c));
+        }
+        g.uniform2f(u_clip_x, static_cast<float>(2.0 * t.scale_x / w),
+                    static_cast<float>(2.0 * (static_cast<double>(t.center_x) + 0.5) / w - 1.0));
+        g.uniform2f(u_clip_y, static_cast<float>(-2.0 * t.scale_y / h),
+                    static_cast<float>(1.0 - 2.0 * (static_cast<double>(t.center_y) + 0.5) / h));
+        g.uniform2f(u_clip_z, static_cast<float>(2.0 * t.depth_offset - 1.0), static_cast<float>(2.0 * t.depth_scale));
+        g.uniform2f(u_depth, t.depth_offset, t.depth_scale);
+        g.uniform2f(u_fog, kFogThreshold, kFogScale);
+        g.uniform2f(u_range, v.near_z, v.far_z);
+        g.uniform1i(u_tex, 0);
+    }
+
+    // Lampen als Uniforms, Fackeltextur auf Einheit 1; ohne sie wird keine Lampe gezeichnet. Rückgabe: Zahl der Lampen.
+    int bind_lamps() {
+        const GlApi& g = gl();
+        int count = 0;
+        if (torch != kNoTexture && resolver) {
+            count = std::min<int>(static_cast<int>(lamps.size()), kMaxLamps);
+            for (int i = 0; i < count; ++i) {
+                const Lamp& l = lamps[static_cast<size_t>(i)];
+                g.uniform4f(u_lamp[i], l.position.x, l.position.y, l.direction.x, l.direction.y);
+            }
+        }
+        if (count > 0) {
+            g.active_texture(kTextureUnit0 + 1);
+            GLuint unit1 = 0;
+            bind_texture(torch, blend_state(pass_desc(Pass::Layer1).blend, kPass5Off), kTextured, unit1);
+            g.active_texture(kTextureUnit0);
+        }
+        g.uniform1i(u_torch, 1);
+        return count;
+    }
+
+    // Aufräumen: eigene Attribute aus, Puffer lösen, Polygonmodus zurück (Werte vor draw); den Rest setzt
+    // restore_gl_state.
+    void end_draw(GLint front_mode, GLint back_mode) {
+        const GlApi& g = gl();
+        g.disable_vertex_attrib_array(kAttrPos);
+        g.disable_vertex_attrib_array(kAttrUv);
+        g.disable_vertex_attrib_array(kAttrEdge);
+        g.bind_buffer(kGlArrayBuffer, 0);
+        g.bind_buffer(kGlElementArrayBuffer, 0);
+        glPolygonMode(GL_FRONT, static_cast<GLenum>(front_mode));
+        glPolygonMode(GL_BACK, static_cast<GLenum>(back_mode));
+        glDepthMask(GL_TRUE);
+        renderer.restore_gl_state();
+    }
+
+    // Ein Zeichenaufruf einer Kachel; leere übergangen.
+    void emit(const TileDraw& d, const BlendState& st, bool wireframe, GLuint& bound) {
+        if (d.index_count == 0) return;
+        bind_texture(d.texture, st, wireframe, bound);
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(d.index_count), GL_UNSIGNED_SHORT,
+                       reinterpret_cast<const void*>(static_cast<size_t>(d.first_index) * sizeof(uint16_t)));
+        ++stats.draws;
+        stats.triangles += d.index_count / 3;
+    }
+
+    // Stapel 1 (stack 0, Großtextur) oder Stapel 2 (stack 1, Oberflächen) aller Kacheln in s.tiles.
+    void draw_stack(int stack, const StackDraw& s) {
+        const GlApi& g = gl();
+        const PassDesc& desc = pass_desc(stack == 0 ? Pass::TerrainFirst : Pass::TerrainSecond);
+        const BlendState st = blend_state(desc.blend, s.multiply);
+        apply_stack_state(st, desc.cull);
+        const Argb fog = effective_fog_colour(st, s.fog_colour);
+        g.uniform3f(u_fog_colour, colour_channel(argb_r(fog)), colour_channel(argb_g(fog)),
+                    colour_channel(argb_b(fog)));
+        const Argb colour = stack == 0 ? ambient : 0xffffffffu;
+        g.uniform3f(u_colour, colour_channel(argb_r(colour)), colour_channel(argb_g(colour)),
+                    colour_channel(argb_b(colour)));
+        g.uniform2f(u_alpha, colour_channel(argb_a(colour)), 0.0f);
+        g.uniform1i(u_lamps, stack == 0 ? s.lamps : 0);
+        GLuint bound = 0;  // Parameter je Mischart neu setzen
+
+        for (const uint32_t index : s.tiles) {
+            if (index >= tiles.size()) continue;  // Indizes außerhalb werden übergangen
+            const Tile& tile = tiles[index];
+            point_attributes(tile.first_vertex, stack == 1);
+            if (stack == 0)
+                emit(tile.base, st, s.wireframe, bound);
+            else
+                for (const TileDraw& d : tile.detail) emit(d, st, s.wireframe, bound);
+        }
     }
 };
 
@@ -390,68 +540,15 @@ Status TerrainRenderer::upload(const TerrainBatch& batch) {
     Impl& m = *impl_;
     if (!m.renderer.ready()) return Error{"TerrainRenderer::upload: kein GL-Kontext (Renderer nicht bereit)"};
 
-    // Erst alles prüfen, dann GL anfassen: bei einem Fehler bleibt der vorher geladene Stapel stehen.
-    std::vector<Tile> tiles;
-    tiles.reserve(batch.tiles.size());
-    for (size_t i = 0; i < batch.tiles.size(); ++i) {
-        const TerrainTile& t = batch.tiles[i];
-        if (t.vertex_count > kMaxTileVertices) {
-            return Error{"TerrainRenderer::upload: Kachel " + std::to_string(i) + " hat " +
-                         std::to_string(t.vertex_count) + " Ecken, höchstens 65536 (16-Bit-Indizes)"};
-        }
-        if (static_cast<uint64_t>(t.first_vertex) + t.vertex_count > batch.vertices.size()) {
-            return Error{"TerrainRenderer::upload: Ecken der Kachel " + std::to_string(i) + " außerhalb der Liste"};
-        }
-        if (const std::string e = check_draw(batch, t, t.base, i, "Stapel 1"); !e.empty()) {
-            return Error{"TerrainRenderer::upload: " + e};
-        }
-        Tile out;
-        out.first_vertex = t.first_vertex;
-        out.base = TileDraw{t.base.texture, t.base.first_index, t.base.index_count};
-        out.detail.reserve(t.detail.size());
-        for (const TerrainDraw& d : t.detail) {
-            if (const std::string e = check_draw(batch, t, d, i, "Stapel 2"); !e.empty()) {
-                return Error{"TerrainRenderer::upload: " + e};
-            }
-            out.detail.push_back(TileDraw{d.texture, d.first_index, d.index_count});
-        }
-        tiles.push_back(std::move(out));
-    }
+    auto tiles = check_tiles(batch);
+    if (!tiles) return Error{tiles.error()};
 
     if (Status st = m.create_program(); !st) return st;
     m.release_buffers();
-    if (tiles.empty()) return Ok{};  // leerer Stapel: nichts geladen
+    if (tiles->empty()) return Ok{};  // leerer Stapel: nichts geladen
 
-    std::vector<GpuVertex> verts(batch.vertices.size());
-    for (size_t i = 0; i < verts.size(); ++i) {
-        const TerrainVertex& s = batch.vertices[i];
-        GpuVertex& d = verts[i];
-        d.x = s.pos.x;
-        d.y = s.pos.y;
-        d.z = s.pos.z;
-        d.base_u = s.uv_base.x;
-        d.base_v = s.uv_base.y;
-        d.detail_u = s.uv_detail.x;
-        d.detail_v = s.uv_detail.y;
-        d.edge_fade = s.edge_fade;
-        d.pad[0] = d.pad[1] = d.pad[2] = 0;
-    }
-    const GlApi& g = m.gl();
-    g.GenBuffers(1, &m.vbo);
-    g.GenBuffers(1, &m.ibo);
-    g.BindBuffer(GL_ARRAY_BUFFER, m.vbo);
-    g.BufferData(GL_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(verts.size() * sizeof(GpuVertex)), verts.data(),
-                 GL_STATIC_DRAW);
-    g.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
-    g.BufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(batch.indices.size() * sizeof(uint16_t)),
-                 batch.indices.data(), GL_STATIC_DRAW);
-    g.BindBuffer(GL_ARRAY_BUFFER, 0);
-    g.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    if (!check_gl_errors("TerrainRenderer::upload")) {
-        m.release_buffers();
-        return Error{"TerrainRenderer::upload: OpenGL-Fehler beim Anlegen der Puffer"};
-    }
-    m.tiles = std::move(tiles);
+    if (Status st = m.upload_buffers(gpu_vertices(batch), batch); !st) return st;
+    m.tiles = tiles.take();
     log::info("TerrainRenderer: %zu Kacheln, %zu Ecken, %zu Indizes geladen", m.tiles.size(), batch.vertices.size(),
               batch.indices.size());
     return Ok{};
@@ -502,42 +599,10 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
     if (m.stats.tiles == 0) return;
 
     const ViewParams& v = m.renderer.view();
-    const ProjectionTerms t = derive_terms(v);
-    const int lw = m.renderer.display().logical_width();
-    const int lh = m.renderer.display().logical_height();
-    const double w = lw > 0 ? lw : 1, h = lh > 0 ? lh : 1;
-
     const GlApi& g = m.gl();
-    g.UseProgram(m.program);
-    for (int c = 0; c < 4; ++c) {
-        g.Uniform3f(m.u_view[c], v.view.at(0, c), v.view.at(1, c), v.view.at(2, c));
-    }
-    g.Uniform2f(m.u_clip_x, static_cast<float>(2.0 * t.scale_x / w),
-                static_cast<float>(2.0 * (static_cast<double>(t.center_x) + 0.5) / w - 1.0));
-    g.Uniform2f(m.u_clip_y, static_cast<float>(-2.0 * t.scale_y / h),
-                static_cast<float>(1.0 - 2.0 * (static_cast<double>(t.center_y) + 0.5) / h));
-    g.Uniform2f(m.u_clip_z, static_cast<float>(2.0 * t.depth_offset - 1.0), static_cast<float>(2.0 * t.depth_scale));
-    g.Uniform2f(m.u_depth, t.depth_offset, t.depth_scale);
-    g.Uniform2f(m.u_fog, kFogThreshold, kFogScale);
-    g.Uniform2f(m.u_range, v.near_z, v.far_z);
-    g.Uniform1i(m.u_tex, 0);
-
-    // The torch texture sits on unit 1; without it no lamp is drawn.
-    int lamps = 0;
-    if (m.torch != kNoTexture && m.resolver) {
-        lamps = std::min<int>(static_cast<int>(m.lamps.size()), kMaxLamps);
-        for (int i = 0; i < lamps; ++i) {
-            const Lamp& l = m.lamps[static_cast<size_t>(i)];
-            g.Uniform4f(m.u_lamp[i], l.position.x, l.position.y, l.direction.x, l.direction.y);
-        }
-    }
-    if (lamps > 0) {
-        g.ActiveTexture(kTextureUnit0 + 1);
-        GLuint unit1 = 0;
-        m.bind_texture(m.torch, blend_state(pass_desc(Pass::Layer1).blend, false), false, unit1);
-        g.ActiveTexture(kTextureUnit0);
-    }
-    g.Uniform1i(m.u_torch, 1);
+    g.use_program(m.program);
+    m.set_view_uniforms(v);
+    const int lamps = m.bind_lamps();
 
     // Grundzustand wie set_default_render_states_100058d0 (GlBackend hält ihn auch, wird hier aber nicht
     // vorausgesetzt): Mischen an, Tiefentest LEQUAL, keine Vorspannung, Rückseiten wie Direct3D CULL_CW.
@@ -551,69 +616,16 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
     glGetIntegerv(GL_POLYGON_MODE, polygon_mode);
     glPolygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
 
-    g.BindBuffer(GL_ARRAY_BUFFER, m.vbo);
-    g.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo);
-    g.EnableVertexAttribArray(kAttrPos);
-    g.EnableVertexAttribArray(kAttrUv);
-    g.EnableVertexAttribArray(kAttrEdge);
+    g.bind_buffer(kGlArrayBuffer, m.vbo);
+    g.bind_buffer(kGlElementArrayBuffer, m.ibo);
+    g.enable_vertex_attrib_array(kAttrPos);
+    g.enable_vertex_attrib_array(kAttrUv);
+    g.enable_vertex_attrib_array(kAttrEdge);
 
-    GLuint bound = 0;
-    for (int stack = 0; stack < 2; ++stack) {
-        const Pass pass = stack == 0 ? Pass::TerrainFirst : Pass::TerrainSecond;
-        if (!(stack == 0 ? first_on : second_on)) continue;
-        const PassDesc& desc = pass_desc(pass);
-        const BlendState st = blend_state(desc.blend, multiply);
-        glBlendFunc(gl_factor(st.src), gl_factor(st.dst));
-        glDepthMask(st.depth_write ? GL_TRUE : GL_FALSE);
-        if (st.zbias) {
-            glEnable(GL_POLYGON_OFFSET_FILL);
-            glEnable(GL_POLYGON_OFFSET_LINE);
-            glPolygonOffset(0.0f, -static_cast<float>(st.zbias));
-        } else {
-            glDisable(GL_POLYGON_OFFSET_FILL);
-            glDisable(GL_POLYGON_OFFSET_LINE);
-        }
-        if (desc.cull)
-            glEnable(GL_CULL_FACE);
-        else
-            glDisable(GL_CULL_FACE);
-        const Argb fog = effective_fog_colour(st, v.fog_colour);
-        g.Uniform3f(m.u_fog_colour, channel(argb_r(fog)), channel(argb_g(fog)), channel(argb_b(fog)));
-        const Argb colour = stack == 0 ? m.ambient : 0xffffffffu;
-        g.Uniform3f(m.u_colour, channel(argb_r(colour)), channel(argb_g(colour)), channel(argb_b(colour)));
-        g.Uniform2f(m.u_alpha, channel(argb_a(colour)), 0.0f);
-        g.Uniform1i(m.u_lamps, stack == 0 ? lamps : 0);
-        bound = 0;  // Parameter je Mischart neu setzen
-
-        for (const uint32_t index : tiles) {
-            if (index >= m.tiles.size()) continue;  // Indizes außerhalb werden übergangen
-            const Tile& tile = m.tiles[index];
-            m.point_attributes(tile.first_vertex, stack == 1);
-            const auto emit = [&](const TileDraw& d) {
-                if (d.index_count == 0) return;
-                m.bind_texture(d.texture, st, wireframe, bound);
-                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(d.index_count), GL_UNSIGNED_SHORT,
-                               reinterpret_cast<const void*>(static_cast<size_t>(d.first_index) * sizeof(uint16_t)));
-                ++m.stats.draws;
-                m.stats.triangles += d.index_count / 3;
-            };
-            if (stack == 0)
-                emit(tile.base);
-            else
-                for (const TileDraw& d : tile.detail) emit(d);
-        }
-    }
-
-    // Aufräumen: eigene Attribute aus, Puffer lösen, Polygonmodus zurück; den Rest setzt restore_gl_state.
-    g.DisableVertexAttribArray(kAttrPos);
-    g.DisableVertexAttribArray(kAttrUv);
-    g.DisableVertexAttribArray(kAttrEdge);
-    g.BindBuffer(GL_ARRAY_BUFFER, 0);
-    g.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    glPolygonMode(GL_FRONT, static_cast<GLenum>(polygon_mode[0]));
-    glPolygonMode(GL_BACK, static_cast<GLenum>(polygon_mode[1]));
-    glDepthMask(GL_TRUE);
-    m.renderer.restore_gl_state();
+    const StackDraw stack_draw{tiles, v.fog_colour, lamps, multiply, wireframe};
+    if (first_on) m.draw_stack(0, stack_draw);
+    if (second_on) m.draw_stack(1, stack_draw);
+    m.end_draw(polygon_mode[0], polygon_mode[1]);
 }
 
 const TerrainDrawStats& TerrainRenderer::stats() const {

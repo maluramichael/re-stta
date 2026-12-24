@@ -38,6 +38,75 @@ std::string num(int64_t v) {
     return std::to_string(v);
 }
 
+// Kennung und Länge eines Chunk-Kopfs.
+struct ChunkHead {
+    FourCC id{};
+    uint32_t size = 0;
+};
+
+// Eintrag aus idx1 mit seinem Strom.
+struct Idx1Entry {
+    FourCC id;
+    uint32_t flags, offset, size;
+    int stream;
+};
+
+// strh lesen; false, wenn der Block zu kurz ist.
+bool read_strh(std::span<const uint8_t> c, AviStream& st) {
+    // AVISTREAMHEADER: 48 Byte bis sample_size, dann rcFrame als 4 x int16 (56 Byte, aviriff.h) oder 4 x int32
+    // (64 Byte, RECT in vfw.h; so in allen drei Videos der Installation).
+    if (c.size() < 48) return false;
+    BinaryReader r(c);
+    st.fcc_type = fourcc_at(r.bytes(4).data());
+    st.handler = fourcc_at(r.bytes(4).data());
+    st.flags = r.u32();
+    st.priority = r.u16();
+    st.language = r.u16();
+    st.initial_frames = r.u32();
+    st.scale = r.u32();
+    st.rate = r.u32();
+    st.start = r.u32();
+    st.length = r.u32();
+    st.suggested_buffer_size = r.u32();
+    st.quality = r.u32();
+    st.sample_size = r.u32();
+    if (c.size() >= 64) {
+        st.frame_left = r.i32();
+        st.frame_top = r.i32();
+        st.frame_right = r.i32();
+        st.frame_bottom = r.i32();
+    } else if (c.size() >= 56) {
+        st.frame_left = r.i16();
+        st.frame_top = r.i16();
+        st.frame_right = r.i16();
+        st.frame_bottom = r.i16();
+    }
+    if (fourcc_eq(st.fcc_type, fourcc("vids"))) {
+        st.type = StreamType::Video;
+    } else if (fourcc_eq(st.fcc_type, fourcc("auds"))) {
+        st.type = StreamType::Audio;
+    }
+    return true;
+}
+
+// BITMAPINFOHEADER (mindestens 40 Byte).
+BitmapInfo read_bitmap_info(std::span<const uint8_t> c) {
+    BinaryReader r(c);
+    BitmapInfo b;
+    b.header_size = r.u32();
+    b.width = r.i32();
+    b.height = r.i32();
+    b.planes = r.u16();
+    b.bit_count = r.u16();
+    b.compression = fourcc_at(r.bytes(4).data());
+    b.image_size = r.u32();
+    b.x_pels_per_meter = r.i32();
+    b.y_pels_per_meter = r.i32();
+    b.colors_used = r.u32();
+    b.colors_important = r.u32();
+    return b;
+}
+
 }  // namespace
 
 // Liest Kopf und Index in ein AviFile. Alle Längen werden gegen das Ende des Elternblocks geprüft.
@@ -51,18 +120,17 @@ private:
     void diag(std::string code, std::string text) { f_.diagnostics_.push_back({0, std::move(code), std::move(text)}); }
 
     // Kopf an pos lesen; false, wenn kein Platz bis end oder Lesefehler.
-    bool header_at(int64_t pos, int64_t end, FourCC& id, uint32_t& size) {
+    bool header_at(int64_t pos, int64_t end, ChunkHead& h) {
         if (pos < 0 || pos + kChunkHeader > end) return false;
-        uint8_t h[8];
-        if (!s_.seek(pos) || !s_.read_exact(h, sizeof h)) return false;
-        id = fourcc_at(h);
-        size = load_le32(h + 4);
+        uint8_t raw[8];
+        if (!s_.seek(pos) || !s_.read_exact(raw, sizeof raw)) return false;
+        h.id = fourcc_at(raw);
+        h.size = load_le32(raw + 4);
         return true;
     }
     bool plausible_header_at(int64_t pos, int64_t end) {
-        FourCC id{};
-        uint32_t size = 0;
-        return header_at(pos, end, id, size) && plausible_id(id);
+        ChunkHead h;
+        return header_at(pos, end, h) && plausible_id(h.id);
     }
     bool read_bytes(int64_t pos, uint32_t n, std::vector<uint8_t>& out) {
         out.resize(n);
@@ -70,11 +138,11 @@ private:
     }
 
     // Länge eines Chunks an pos auf das Ende des Elternblocks begrenzen (Meldung bei Überlauf).
-    uint32_t clamp_size(int64_t pos, const FourCC& id, uint32_t size, int64_t end, const char* where) {
+    uint32_t clamp_size(int64_t pos, const ChunkHead& h, int64_t end, const char* where) {
         const int64_t avail = end - (pos + kChunkHeader);
-        if (static_cast<int64_t>(size) <= avail) return size;
-        diag("avi-len", std::string("Chunk ") + fourcc_text(id) + " an " + num(pos) + " in " + where + ": Länge " +
-                            num(size) + " reicht über das Ende, gekürzt auf " + num(avail));
+        if (static_cast<int64_t>(h.size) <= avail) return h.size;
+        diag("avi-len", std::string("Chunk ") + fourcc_text(h.id) + " an " + num(pos) + " in " + where + ": Länge " +
+                            num(h.size) + " reicht über das Ende, gekürzt auf " + num(avail));
         return static_cast<uint32_t>(avail);
     }
 
@@ -93,15 +161,30 @@ private:
         return padded;
     }
 
+    // RIFF-Kopf prüfen; riff_end: Ende des RIFF-Blocks, auf das Dateiende begrenzt.
+    Status read_riff_head(int64_t& riff_end);
+    // Chunk an pos auf der obersten Ebene (LIST hdrl, LIST movi, idx1).
+    Status top_chunk(int64_t pos, const ChunkHead& h);
+    Status list_chunk(int64_t data, uint32_t size);
+    void idx1_chunk(int64_t pos, uint32_t size);
+    Status check_header() const;
     Status parse_hdrl(std::span<const uint8_t> d);
     Status parse_strl(std::span<const uint8_t> d, int number);
     void parse_strf(AviStream& st);
+    void parse_strf_audio(AviStream& st, const std::string& who);
+    void parse_adpcm(WaveFormat& w, const std::string& who);
     void build_index();
     bool index_from_idx1();
+    std::vector<Idx1Entry> idx1_entries();
+    // Bezug der idx1-Offsets (movi oder 0), -1 wenn keiner passt.
+    int64_t idx1_base(const std::vector<Idx1Entry>& entries);
     void index_from_movi();
+    // Chunk aus movi in den Index (nur Chunks bekannter Ströme).
+    void index_movi_chunk(const ChunkHead& h, int64_t data, std::vector<bool>& seen_video);
 
     AviFile& f_;
     files::Stream& s_;
+    bool have_hdrl_ = false;
     bool have_avih_ = false;
     int64_t movi_ = -1;  // Position der Kennung "movi" (Bezug relativer idx1-Offsets)
     int64_t movi_end_ = 0;
@@ -140,7 +223,7 @@ static void walk_memory(std::span<const uint8_t> d, const char* where, Diagnosti
     }
 }
 
-Status AviParser::run() {
+Status AviParser::read_riff_head(int64_t& riff_end) {
     const int64_t file_size = s_.size();
     uint8_t head[12];
     if (file_size < 12 || !s_.seek(0) || !s_.read_exact(head, sizeof head)) return Error{"AVI: Datei zu kurz"};
@@ -148,7 +231,7 @@ Status AviParser::run() {
     if (!fourcc_eq(fourcc_at(head + 8), fourcc("AVI "))) {
         return Error{"AVI: RIFF-Typ " + fourcc_text(fourcc_at(head + 8)) + " statt AVI"};
     }
-    int64_t riff_end = kChunkHeader + static_cast<int64_t>(load_le32(head + 4));
+    riff_end = kChunkHeader + static_cast<int64_t>(load_le32(head + 4));
     if (riff_end > file_size) {
         diag("avi-len",
              "RIFF-Länge " + num(riff_end - kChunkHeader) + " reicht über das Dateiende (" + num(file_size) + ")");
@@ -157,52 +240,70 @@ Status AviParser::run() {
         // Weitere RIFF-Teile (AVIX, OpenDML) kommen in der Installation nicht vor.
         diag("avi-tail", num(file_size - riff_end) + " Byte hinter dem RIFF-Block ignoriert");
     }
+    return Ok{};
+}
 
-    bool have_hdrl = false;
+Status AviParser::run() {
+    int64_t riff_end = 0;
+    if (Status st = read_riff_head(riff_end); !st) return st;
     int64_t pos = 12;
     while (pos + kChunkHeader <= riff_end) {
-        FourCC id{};
-        uint32_t size = 0;
-        if (!header_at(pos, riff_end, id, size)) return Error{"AVI: Lesefehler an " + num(pos)};
-        size = clamp_size(pos, id, size, riff_end, "RIFF");
-        const int64_t data = pos + kChunkHeader;
-        if (fourcc_eq(id, fourcc("LIST")) && size >= 4) {
-            uint8_t t[4];
-            if (!s_.seek(data) || !s_.read_exact(t, 4)) return Error{"AVI: Lesefehler an " + num(data)};
-            const FourCC type = fourcc_at(t);
-            if (fourcc_eq(type, fourcc("hdrl")) && !have_hdrl) {
-                if (size > kMaxHdrlSize) return Error{"AVI: hdrl zu groß (" + num(size) + " Byte)"};
-                std::vector<uint8_t> hdrl;
-                if (!read_bytes(data + 4, size - 4, hdrl)) return Error{"AVI: hdrl nicht lesbar"};
-                if (Status st = parse_hdrl(hdrl); !st) return st;
-                have_hdrl = true;
-            } else if (fourcc_eq(type, fourcc("movi")) && movi_ < 0) {
-                movi_ = data;
-                movi_end_ = data + size;
-            }
-        } else if (fourcc_eq(id, fourcc("idx1"))) {
-            if (have_idx1_) {
-                diag("avi-idx1", "zweiter idx1 an " + num(pos) + " ignoriert");
-            } else if (size > kMaxIdx1Size) {
-                diag("avi-idx1", "idx1 zu groß (" + num(size) + " Byte), Durchlauf durch movi");
-            } else if (!read_bytes(data, size, idx1_)) {
-                diag("avi-idx1", "idx1 nicht lesbar, Durchlauf durch movi");
-            } else {
-                have_idx1_ = true;
-            }
-        }
-        pos = next_after(data, size, riff_end);
+        ChunkHead h;
+        if (!header_at(pos, riff_end, h)) return Error{"AVI: Lesefehler an " + num(pos)};
+        h.size = clamp_size(pos, h, riff_end, "RIFF");
+        if (Status st = top_chunk(pos, h); !st) return st;
+        pos = next_after(pos + kChunkHeader, h.size, riff_end);
     }
-
-    if (!have_hdrl) return Error{"AVI: LIST hdrl fehlt"};
-    if (!have_avih_) return Error{"AVI: avih fehlt"};
-    if (f_.streams_.empty()) return Error{"AVI: keine Ströme in hdrl"};
-    if (movi_ < 0) return Error{"AVI: LIST movi fehlt"};
+    if (Status st = check_header(); !st) return st;
     if (f_.header_.streams != f_.streams_.size()) {
         diag("avi-streams", "avih nennt " + num(f_.header_.streams) + " Ströme, hdrl enthält " +
                                 num(static_cast<int64_t>(f_.streams_.size())));
     }
     build_index();
+    return Ok{};
+}
+
+Status AviParser::top_chunk(int64_t pos, const ChunkHead& h) {
+    const int64_t data = pos + kChunkHeader;
+    if (fourcc_eq(h.id, fourcc("LIST")) && h.size >= 4) return list_chunk(data, h.size);
+    if (fourcc_eq(h.id, fourcc("idx1"))) idx1_chunk(pos, h.size);
+    return Ok{};
+}
+
+Status AviParser::list_chunk(int64_t data, uint32_t size) {
+    uint8_t t[4];
+    if (!s_.seek(data) || !s_.read_exact(t, 4)) return Error{"AVI: Lesefehler an " + num(data)};
+    const FourCC type = fourcc_at(t);
+    if (fourcc_eq(type, fourcc("hdrl")) && !have_hdrl_) {
+        if (size > kMaxHdrlSize) return Error{"AVI: hdrl zu groß (" + num(size) + " Byte)"};
+        std::vector<uint8_t> hdrl;
+        if (!read_bytes(data + 4, size - 4, hdrl)) return Error{"AVI: hdrl nicht lesbar"};
+        if (Status st = parse_hdrl(hdrl); !st) return st;
+        have_hdrl_ = true;
+    } else if (fourcc_eq(type, fourcc("movi")) && movi_ < 0) {
+        movi_ = data;
+        movi_end_ = data + size;
+    }
+    return Ok{};
+}
+
+void AviParser::idx1_chunk(int64_t pos, uint32_t size) {
+    if (have_idx1_) {
+        diag("avi-idx1", "zweiter idx1 an " + num(pos) + " ignoriert");
+    } else if (size > kMaxIdx1Size) {
+        diag("avi-idx1", "idx1 zu groß (" + num(size) + " Byte), Durchlauf durch movi");
+    } else if (!read_bytes(pos + kChunkHeader, size, idx1_)) {
+        diag("avi-idx1", "idx1 nicht lesbar, Durchlauf durch movi");
+    } else {
+        have_idx1_ = true;
+    }
+}
+
+Status AviParser::check_header() const {
+    if (!have_hdrl_) return Error{"AVI: LIST hdrl fehlt"};
+    if (!have_avih_) return Error{"AVI: avih fehlt"};
+    if (f_.streams_.empty()) return Error{"AVI: keine Ströme in hdrl"};
+    if (movi_ < 0) return Error{"AVI: LIST movi fehlt"};
     return Ok{};
 }
 
@@ -244,42 +345,10 @@ Status AviParser::parse_strl(std::span<const uint8_t> d, int number) {
     Status result = Ok{};
     walk_memory(d, "strl", f_.diagnostics_, [&](const FourCC& id, std::span<const uint8_t> c) {
         if (fourcc_eq(id, fourcc("strh")) && !have_strh) {
-            // AVISTREAMHEADER: 48 Byte bis sample_size, dann rcFrame als 4 x int16 (56 Byte, aviriff.h) oder
-            // 4 x int32 (64 Byte, RECT in vfw.h; so in allen drei Videos der Installation).
-            if (c.size() < 48) {
+            if (!read_strh(c, st)) {
                 result = Error{"AVI: strh von Strom " + num(number) + " zu kurz (" +
                                num(static_cast<int64_t>(c.size())) + " Byte)"};
                 return;
-            }
-            BinaryReader r(c);
-            st.fcc_type = fourcc_at(r.bytes(4).data());
-            st.handler = fourcc_at(r.bytes(4).data());
-            st.flags = r.u32();
-            st.priority = r.u16();
-            st.language = r.u16();
-            st.initial_frames = r.u32();
-            st.scale = r.u32();
-            st.rate = r.u32();
-            st.start = r.u32();
-            st.length = r.u32();
-            st.suggested_buffer_size = r.u32();
-            st.quality = r.u32();
-            st.sample_size = r.u32();
-            if (c.size() >= 64) {
-                st.frame_left = r.i32();
-                st.frame_top = r.i32();
-                st.frame_right = r.i32();
-                st.frame_bottom = r.i32();
-            } else if (c.size() >= 56) {
-                st.frame_left = r.i16();
-                st.frame_top = r.i16();
-                st.frame_right = r.i16();
-                st.frame_bottom = r.i16();
-            }
-            if (fourcc_eq(st.fcc_type, fourcc("vids"))) {
-                st.type = StreamType::Video;
-            } else if (fourcc_eq(st.fcc_type, fourcc("auds"))) {
-                st.type = StreamType::Audio;
             }
             have_strh = true;
         } else if (fourcc_eq(id, fourcc("strf")) && !have_strf) {
@@ -312,67 +381,61 @@ void AviParser::parse_strf(AviStream& st) {
             diag("avi-strf", who + ": BITMAPINFOHEADER zu kurz (" + num(static_cast<int64_t>(c.size())) + " Byte)");
             return;
         }
-        BinaryReader r(c);
-        BitmapInfo b;
-        b.header_size = r.u32();
-        b.width = r.i32();
-        b.height = r.i32();
-        b.planes = r.u16();
-        b.bit_count = r.u16();
-        b.compression = fourcc_at(r.bytes(4).data());
-        b.image_size = r.u32();
-        b.x_pels_per_meter = r.i32();
-        b.y_pels_per_meter = r.i32();
-        b.colors_used = r.u32();
-        b.colors_important = r.u32();
-        st.video = b;
+        st.video = read_bitmap_info(c);
     } else if (st.type == StreamType::Audio) {
-        if (c.size() < 16) {
-            diag("avi-strf", who + ": WAVEFORMAT zu kurz (" + num(static_cast<int64_t>(c.size())) + " Byte)");
-            return;
+        parse_strf_audio(st, who);
+    }
+}
+
+void AviParser::parse_strf_audio(AviStream& st, const std::string& who) {
+    const std::span<const uint8_t> c(st.format);
+    if (c.size() < 16) {
+        diag("avi-strf", who + ": WAVEFORMAT zu kurz (" + num(static_cast<int64_t>(c.size())) + " Byte)");
+        return;
+    }
+    BinaryReader r(c);
+    WaveFormat w;
+    w.format_tag = r.u16();
+    w.channels = r.u16();
+    w.sample_rate = r.u32();
+    w.bytes_per_second = r.u32();
+    w.block_align = r.u16();
+    w.bits_per_sample = r.u16();
+    if (c.size() >= 18) {
+        w.extra_size = r.u16();
+        size_t n = w.extra_size;
+        if (n > r.remaining()) {
+            diag("avi-strf",
+                 who + ": cbSize " + num(w.extra_size) + ", vorhanden " + num(static_cast<int64_t>(r.remaining())));
+            n = r.remaining();
         }
-        BinaryReader r(c);
-        WaveFormat w;
-        w.format_tag = r.u16();
-        w.channels = r.u16();
-        w.sample_rate = r.u32();
-        w.bytes_per_second = r.u32();
-        w.block_align = r.u16();
-        w.bits_per_sample = r.u16();
-        if (c.size() >= 18) {
-            w.extra_size = r.u16();
-            size_t n = w.extra_size;
-            if (n > r.remaining()) {
-                diag("avi-strf",
-                     who + ": cbSize " + num(w.extra_size) + ", vorhanden " + num(static_cast<int64_t>(r.remaining())));
-                n = r.remaining();
-            }
-            const auto e = r.bytes(n);
-            w.extra.assign(e.begin(), e.end());
-        }
-        if (w.format_tag == kWaveFormatMsAdpcm) {
-            // Erweiterung MS ADPCM (wie im "fmt "-Block der WAV-Dateien, ton-video.md 2.2): Samples je Block, Zahl der
-            // Koeffizientenpaare, Paare (i16, i16).
-            BinaryReader x(w.extra);
-            w.samples_per_block = x.u16();
-            const int declared = x.u16();
-            int n = std::min(declared, kMaxAdpcmCoefs);
-            n = std::min(n, static_cast<int>(x.remaining() / 4));
-            for (int i = 0; i < n; ++i) {
-                w.coefs[i][0] = x.i16();
-                w.coefs[i][1] = x.i16();
-            }
-            w.coef_count = std::max(n, 0);
-            if (!x.ok() || w.coef_count != declared) {
-                diag("avi-adpcm",
-                     who + ": " + num(declared) + " Koeffizientenpaare angegeben, " + num(w.coef_count) + " gelesen");
-            }
-            if (w.block_align == 0 || w.samples_per_block == 0) {
-                diag("avi-adpcm",
-                     who + ": block_align " + num(w.block_align) + ", samples_per_block " + num(w.samples_per_block));
-            }
-        }
-        st.audio = std::move(w);
+        const auto e = r.bytes(n);
+        w.extra.assign(e.begin(), e.end());
+    }
+    if (w.format_tag == kWaveFormatMsAdpcm) parse_adpcm(w, who);
+    st.audio = std::move(w);
+}
+
+void AviParser::parse_adpcm(WaveFormat& w, const std::string& who) {
+    // Erweiterung MS ADPCM (wie im "fmt "-Block der WAV-Dateien, ton-video.md 2.2): Samples je Block, Zahl der
+    // Koeffizientenpaare, Paare (i16, i16).
+    BinaryReader x(w.extra);
+    w.samples_per_block = x.u16();
+    const int declared = x.u16();
+    int n = std::min(declared, kMaxAdpcmCoefs);
+    n = std::min(n, static_cast<int>(x.remaining() / 4));
+    for (int i = 0; i < n; ++i) {
+        w.coefs[i][0] = x.i16();
+        w.coefs[i][1] = x.i16();
+    }
+    w.coef_count = std::max(n, 0);
+    if (!x.ok() || w.coef_count != declared) {
+        diag("avi-adpcm",
+             who + ": " + num(declared) + " Koeffizientenpaare angegeben, " + num(w.coef_count) + " gelesen");
+    }
+    if (w.block_align == 0 || w.samples_per_block == 0) {
+        diag("avi-adpcm",
+             who + ": block_align " + num(w.block_align) + ", samples_per_block " + num(w.samples_per_block));
     }
 }
 
@@ -383,61 +446,65 @@ void AviParser::build_index() {
     }
 }
 
-// idx1: je Eintrag Kennung, Flags, Offset des Chunk-Kopfs, Länge (16 Byte). Ob die Offsets ab der Kennung "movi" oder
-// ab Dateianfang zählen, legt der erste Eintrag fest, dessen Kopf an einer der beiden Stellen passt.
-bool AviParser::index_from_idx1() {
+std::vector<Idx1Entry> AviParser::idx1_entries() {
     if (idx1_.size() % 16 != 0) {
         diag("avi-idx1",
              "idx1-Länge " + num(static_cast<int64_t>(idx1_.size())) + " ist kein Vielfaches von 16, Rest ignoriert");
     }
-    struct Raw {
-        FourCC id;
-        uint32_t flags, offset, size;
-        int stream;
-    };
-    std::vector<Raw> raws;
+    std::vector<Idx1Entry> entries;
     size_t foreign = 0;
     for (size_t p = 0; p + 16 <= idx1_.size(); p += 16) {
-        Raw e{fourcc_at(&idx1_[p]), load_le32(&idx1_[p + 4]), load_le32(&idx1_[p + 8]), load_le32(&idx1_[p + 12]), -1};
+        Idx1Entry e{fourcc_at(&idx1_[p]), load_le32(&idx1_[p + 4]), load_le32(&idx1_[p + 8]), load_le32(&idx1_[p + 12]),
+                    -1};
         if ((e.flags & kAviIfList) || fourcc_eq(e.id, fourcc("rec "))) continue;  // Einträge für LIST rec
         e.stream = stream_of(e.id);
         if (e.stream < 0 || e.stream >= static_cast<int>(f_.streams_.size())) {
             ++foreign;
             continue;
         }
-        raws.push_back(e);
+        entries.push_back(e);
     }
     if (foreign) diag("avi-idx1", num(static_cast<int64_t>(foreign)) + " idx1-Einträge ohne gültigen Strom ignoriert");
-    if (raws.empty()) {
+    return entries;
+}
+
+int64_t AviParser::idx1_base(const std::vector<Idx1Entry>& entries) {
+    // Kopf an movi + offset bzw. an offset muss Kennung und Länge des Eintrags tragen.
+    const int64_t file_size = s_.size();
+    auto matches = [&](int64_t at, const Idx1Entry& e) {
+        ChunkHead h;
+        return header_at(at, file_size, h) && h.id == e.id && h.size == e.size;
+    };
+    for (size_t i = 0; i < entries.size() && i < 8; ++i) {
+        if (matches(movi_ + entries[i].offset, entries[i])) {
+            f_.index_source_ = IndexSource::Idx1Relative;
+            return movi_;
+        }
+        if (matches(entries[i].offset, entries[i])) {
+            f_.index_source_ = IndexSource::Idx1Absolute;
+            return 0;
+        }
+    }
+    return -1;
+}
+
+// idx1: je Eintrag Kennung, Flags, Offset des Chunk-Kopfs, Länge (16 Byte). Ob die Offsets ab der Kennung "movi" oder
+// ab Dateianfang zählen, legt der erste Eintrag fest, dessen Kopf an einer der beiden Stellen passt.
+bool AviParser::index_from_idx1() {
+    const std::vector<Idx1Entry> entries = idx1_entries();
+    if (entries.empty()) {
         diag("avi-idx1", "idx1 ohne verwertbare Einträge, Durchlauf durch movi");
         return false;
     }
-
-    // Bezug bestimmen: Kopf an movi + offset bzw. an offset muss Kennung und Länge des Eintrags tragen.
-    const int64_t file_size = s_.size();
-    auto matches = [&](int64_t at, const Raw& e) {
-        FourCC id{};
-        uint32_t size = 0;
-        return header_at(at, file_size, id, size) && id == e.id && size == e.size;
-    };
-    int64_t base = -1;
-    for (size_t i = 0; i < raws.size() && i < 8 && base < 0; ++i) {
-        if (matches(movi_ + raws[i].offset, raws[i])) {
-            base = movi_;
-            f_.index_source_ = IndexSource::Idx1Relative;
-        } else if (matches(raws[i].offset, raws[i])) {
-            base = 0;
-            f_.index_source_ = IndexSource::Idx1Absolute;
-        }
-    }
+    const int64_t base = idx1_base(entries);
     if (base < 0) {
         diag("avi-idx1", "idx1 passt weder ab movi noch ab Dateianfang, Durchlauf durch movi");
         return false;
     }
 
     size_t dropped = 0;
-    f_.index_.reserve(raws.size());
-    for (const Raw& e : raws) {
+    f_.index_.reserve(entries.size());
+    for (const Idx1Entry& e : entries) {
         const int64_t data = base + e.offset + kChunkHeader;
         if (data < movi_ + 4 || data + e.size > movi_end_) {
             ++dropped;
@@ -451,6 +518,20 @@ bool AviParser::index_from_idx1() {
     return true;
 }
 
+void AviParser::index_movi_chunk(const ChunkHead& h, int64_t data, std::vector<bool>& seen_video) {
+    const int stream = stream_of(h.id);
+    if (stream < 0 || stream >= static_cast<int>(f_.streams_.size())) return;
+    const auto si = static_cast<size_t>(stream);
+    uint32_t flags = 0;
+    if (f_.streams_[si].type == StreamType::Audio) {
+        flags = kAviIfKeyframe;
+    } else if (f_.streams_[si].type == StreamType::Video && !seen_video[si]) {
+        flags = kAviIfKeyframe;
+        seen_video[si] = true;
+    }
+    f_.index_.push_back({h.id, stream, flags, data, h.size});
+}
+
 // Ohne idx1: movi der Reihe nach, LIST rec wird betreten, andere Listen, JUNK und ix## übersprungen.
 void AviParser::index_from_movi() {
     f_.index_.clear();
@@ -458,39 +539,27 @@ void AviParser::index_from_movi() {
     std::vector<bool> seen_video(f_.streams_.size(), false);
     int64_t pos = movi_ + 4;
     while (pos + kChunkHeader <= movi_end_) {
-        FourCC id{};
-        uint32_t size = 0;
-        if (!header_at(pos, movi_end_, id, size)) {
+        ChunkHead h;
+        if (!header_at(pos, movi_end_, h)) {
             diag("avi-movi", "Lesefehler in movi an " + num(pos));
             return;
         }
-        if (!plausible_id(id)) {
+        if (!plausible_id(h.id)) {
             diag("avi-movi", "kein Chunk-Kopf in movi an " + num(pos) + ", Durchlauf beendet");
             return;
         }
-        size = clamp_size(pos, id, size, movi_end_, "movi");
+        h.size = clamp_size(pos, h, movi_end_, "movi");
         const int64_t data = pos + kChunkHeader;
-        if (fourcc_eq(id, fourcc("LIST"))) {
+        if (!fourcc_eq(h.id, fourcc("LIST"))) {
+            index_movi_chunk(h, data, seen_video);
+        } else {
             uint8_t t[4];
-            if (size >= 4 && s_.seek(data) && s_.read_exact(t, 4) && fourcc_eq(fourcc_at(t), fourcc("rec "))) {
+            if (h.size >= 4 && s_.seek(data) && s_.read_exact(t, 4) && fourcc_eq(fourcc_at(t), fourcc("rec "))) {
                 pos = data + 4;  // Inhalt von rec liegt direkt dahinter, gleiche Ebene genügt
                 continue;
             }
-        } else {
-            const int stream = stream_of(id);
-            if (stream >= 0 && stream < static_cast<int>(f_.streams_.size())) {
-                const auto si = static_cast<size_t>(stream);
-                uint32_t flags = 0;
-                if (f_.streams_[si].type == StreamType::Audio) {
-                    flags = kAviIfKeyframe;
-                } else if (f_.streams_[si].type == StreamType::Video && !seen_video[si]) {
-                    flags = kAviIfKeyframe;
-                    seen_video[si] = true;
-                }
-                f_.index_.push_back({id, stream, flags, data, size});
-            }
         }
-        pos = next_after(data, size, movi_end_);
+        pos = next_after(data, h.size, movi_end_);
     }
 }
 

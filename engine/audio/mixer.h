@@ -92,6 +92,13 @@ public:
     virtual int channels() const = 0;  // 1 oder 2
     // Schreibt höchstens max_frames Frames verschränkt nach out; weniger als max_frames heißt Ende des Stroms.
     virtual int read(int16_t* out, int max_frames) = 0;
+
+protected:
+    StreamSource() = default;
+    StreamSource(const StreamSource&) = default;
+    StreamSource& operator=(const StreamSource&) = default;
+    StreamSource(StreamSource&&) = default;
+    StreamSource& operator=(StreamSource&&) = default;
 };
 
 enum class Bus : uint8_t { Sfx, Dialogue, Music, Video };
@@ -137,6 +144,8 @@ public:
     ~Mixer();
     Mixer(const Mixer&) = delete;
     Mixer& operator=(const Mixer&) = delete;
+    Mixer(Mixer&&) = delete;
+    Mixer& operator=(Mixer&&) = delete;
 
     // Geräterate (Hz) und Kanäle (1 oder 2). Vorgabe 44100 stereo. Nur aufrufen, solange render nicht läuft.
     void configure(int device_rate, int device_channels);
@@ -211,8 +220,13 @@ private:
 
     void send(Command& c);
     void flush_overflow();
+    // Freier Platz oder Raubopfer für eine Stimme der Priorität prio, -1 ohne Platz.
+    int pick_slot(int prio) const;
     void apply(Command& c);
-    void release_voice(Voice& v, bool natural);
+    Voice* voice_slot(VoiceId id);
+    void start_voice(Command& c);
+    void update_voice(const Command& c);
+    void release_voice(Voice& v, Ret type);
     void report_done();
     void prepare_voice(Voice& v);
     void mix_voice(Voice& v, int32_t* acc, int frames);

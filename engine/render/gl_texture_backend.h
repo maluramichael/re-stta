@@ -40,6 +40,8 @@ public:
     ~GlTextureBackend() override = default;  // ruft kein GL: shutdown() vor dem Schließen des Fensters
     GlTextureBackend(const GlTextureBackend&) = delete;
     GlTextureBackend& operator=(const GlTextureBackend&) = delete;
+    GlTextureBackend(GlTextureBackend&&) = delete;
+    GlTextureBackend& operator=(GlTextureBackend&&) = delete;
 
     // Gibt alle noch lebenden Texturen dieses Backends frei (GL-Kontext muss noch da sein).
     void shutdown();

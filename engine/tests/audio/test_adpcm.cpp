@@ -51,8 +51,10 @@ struct Target {
 };
 
 int decode(const std::vector<uint8_t>& block, int channels, Target to, int spb = 0) {
-    return adpcm::decode_block(block.data(), block.size(), channels, spb, adpcm::kStandardCoefs.data(),
-                               static_cast<int>(adpcm::kStandardCoefs.size()), to.out, to.max_frames);
+    return adpcm::decode_block(
+        block.data(), block.size(),
+        {channels, spb, adpcm::kStandardCoefs.data(), static_cast<int>(adpcm::kStandardCoefs.size())},
+        {to.out, to.max_frames});
 }
 
 // eigener Kodierer (nur für den Rundlauf)

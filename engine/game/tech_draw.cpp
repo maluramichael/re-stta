@@ -40,7 +40,7 @@ void TechDrawer::draw_model(const Model& m, vec3 at, render::SceneSink& sink, co
     const assets::PdoModel& model = m.model->model;
     if (!view.frustum.test_sphere({transform_point(params.model_to_world, model.extent), model.radius}, mask)) return;
     params.clip_mask = mask;
-    (void)render::draw_mesh(sink, model.levels[0], m.pose, m.model->material_textures, params);
+    (void)render::draw_mesh(sink, model.levels[0], {m.pose, m.model->material_textures}, params);
 }
 
 void TechDrawer::draw(const NovaBombSystem& bombs, const TechSystem& tech, render::SceneSink& sink,

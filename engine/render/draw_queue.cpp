@@ -98,23 +98,46 @@ void DrawQueue::emit_node(Pass p, const Node& node, DrawList& out) {
     }
 }
 
-DrawQueue::Batch& DrawQueue::batch_for(Pass p, TextureId t, uint32_t nv, uint32_t ni, BatchLimits limits) {
-    PassQueue& q = passes_[pass_slot(p)];
+uint32_t DrawQueue::node_for(PassQueue& q, TextureId t) {
     // Fach der Textur; neu angelegt kommt es ans Ende der Liste der ersten Nutzung (node_acquire_vertex_batch_10009950:
     // ohne alten Batch in die Liste Typ+0x34).
     // ABWEICHUNG: beliebige Textur-IDs; das Original adressiert das Fach mit der ID ohne Prüfung in einem Feld von
     // 0x400 Fächern (renderer.md 3.9, Grenzfall).
-    uint32_t ni_node;
-    if (auto it = q.lookup.find(t); it != q.lookup.end()) {
-        ni_node = it->second;
-    } else {
-        ni_node = q.node_count++;
-        if (q.nodes.size() < q.node_count) q.nodes.emplace_back();
-        q.nodes[ni_node].texture = t;
-        q.nodes[ni_node].batches.clear();
-        q.lookup.emplace(t, ni_node);
+    if (auto it = q.lookup.find(t); it != q.lookup.end()) return it->second;
+    const uint32_t ni_node = q.node_count++;
+    if (q.nodes.size() < q.node_count) q.nodes.emplace_back();
+    q.nodes[ni_node].texture = t;
+    q.nodes[ni_node].batches.clear();
+    q.lookup.emplace(t, ni_node);
+    return ni_node;
+}
+
+uint32_t DrawQueue::take_batch(PassQueue& q) {
+    if (!q.free.empty()) {
+        const uint32_t bi = q.free.back();
+        q.free.pop_back();
+        return bi;
     }
-    Node& node = q.nodes[ni_node];
+    const uint32_t bi = q.pool_used++;
+    if (q.pool.size() < q.pool_used) q.pool.emplace_back();
+    return bi;
+}
+
+void DrawQueue::release_node(Pass p, Node& node) {
+    PassQueue& q = passes_[pass_slot(p)];
+    if (q.enabled) emit_node(p, node, early_);
+    for (const uint32_t bi : node.batches) {
+        q.pool[bi].vertices.clear();
+        q.pool[bi].indices.clear();
+        q.free.push_back(bi);
+    }
+    node.batches.clear();
+}
+
+DrawQueue::Batch& DrawQueue::batch_for(Pass p, TextureId t, BatchLimits need, BatchLimits limits) {
+    PassQueue& q = passes_[pass_slot(p)];
+    Node& node = q.nodes[node_for(q, t)];
+    const uint32_t nv = need.vertices, ni = need.indices;
 
     if (!node.batches.empty()) {
         Batch& cur = q.pool[node.batches.back()];
@@ -129,28 +152,13 @@ DrawQueue::Batch& DrawQueue::batch_for(Pass p, TextureId t, uint32_t nv, uint32_
         // des Fachs sofort (feature_node_release_10009360 -> node_draw_batches_10009b00(node, 0)), ausgeschaltet
         // werden sie verworfen (vertex_batch_detach_10009a60). Das Fach behält seinen Platz in der Liste.
         // Test "render: Flag 0x1000000 zeichnet volle Batches sofort".
-        if (pass_desc(p).release_draws) {
-            if (q.enabled) emit_node(p, node, early_);
-            for (const uint32_t bi : node.batches) {
-                q.pool[bi].vertices.clear();
-                q.pool[bi].indices.clear();
-                q.free.push_back(bi);
-            }
-            node.batches.clear();
-        }
+        if (pass_desc(p).release_draws) release_node(p, node);
     }
 
     // Neuer Batch. ABWEICHUNG: feste Größe aus limits; das Original nimmt zuerst einen freien Batch aus der Liste
     // +0x120 des Geräts, egal mit welcher Größe er angelegt wurde. Ein Polygon größer als die Grenze bekommt hier
     // einen eigenen, passend großen Batch (im Original Pufferüberlauf).
-    uint32_t bi;
-    if (!q.free.empty()) {
-        bi = q.free.back();
-        q.free.pop_back();
-    } else {
-        bi = q.pool_used++;
-        if (q.pool.size() < q.pool_used) q.pool.emplace_back();
-    }
+    const uint32_t bi = take_batch(q);
     Batch& b = q.pool[bi];
     b.vertices.clear();
     b.indices.clear();
@@ -168,7 +176,7 @@ bool DrawQueue::submit(Pass p, TextureId t, std::span<const ScreenVertex> polygo
     const uint32_t n = static_cast<uint32_t>(polygon.size());
     // ORIGINAL: batch_with_room prüft die Eckenzahl n gegen den freien Platz für Vertices und für Indizes (nicht
     // 3 * (n - 2)); bei Grenzen im Verhältnis 1:3 bindet so immer die Vertexgrenze.
-    Batch& b = batch_for(p, t, n, n, kPolygonBatchLimits);
+    Batch& b = batch_for(p, t, BatchLimits{n, n}, kPolygonBatchLimits);
     const uint16_t base = static_cast<uint16_t>(b.vertices.size());
     b.vertices.insert(b.vertices.end(), polygon.begin(), polygon.end());
     // fan_indices: für i = 1 .. n - 2 die Dreiecke (base, base + i, base + i + 1).
@@ -180,8 +188,9 @@ bool DrawQueue::submit(Pass p, TextureId t, std::span<const ScreenVertex> polygo
     return true;
 }
 
-bool DrawQueue::submit_triangles(Pass p, TextureId t, std::span<const ScreenVertex> vertices,
-                                 std::span<const uint16_t> indices, BatchLimits limits) {
+bool DrawQueue::submit_triangles(Pass p, TextureId t, TriangleList triangles, BatchLimits limits) {
+    const std::span<const ScreenVertex> vertices = triangles.vertices;
+    const std::span<const uint16_t> indices = triangles.indices;
     if (pass_desc(p).sorted) return false;
     if (vertices.empty() || vertices.size() > kMaxBatchVertices) return false;
     if (indices.empty() || indices.size() % 3 != 0) return false;
@@ -190,7 +199,8 @@ bool DrawQueue::submit_triangles(Pass p, TextureId t, std::span<const ScreenVert
     }
     // ABWEICHUNG: geprüft wird der wirkliche Bedarf; das Terrain des Originals reserviert je Feld fest 0x22
     // Vertices und 0x60 Indizes (terrain_fill_patch_dual_1000dc80).
-    Batch& b = batch_for(p, t, static_cast<uint32_t>(vertices.size()), static_cast<uint32_t>(indices.size()), limits);
+    Batch& b = batch_for(
+        p, t, BatchLimits{static_cast<uint32_t>(vertices.size()), static_cast<uint32_t>(indices.size())}, limits);
     const uint32_t base = static_cast<uint32_t>(b.vertices.size());
     b.vertices.insert(b.vertices.end(), vertices.begin(), vertices.end());
     for (const uint16_t i : indices) b.indices.push_back(static_cast<uint16_t>(base + i));

@@ -88,7 +88,7 @@ double shortest_cost(const NavMesh& m, const PathQuery& q) {
         for (const LinkIndex l : m.node(n).links) {
             const NodeIndex o = m.link(l).other(n);
             if (!path_link_allowed(m, l, o, q)) continue;
-            const double nd = d + path_step_cost(m, n, l, o, q);
+            const double nd = d + path_step_cost(m, {n, l, o}, q);
             if (nd < dist[o]) {
                 dist[o] = nd;
                 open.push({nd, o});
@@ -377,37 +377,37 @@ TEST("nav: Portalpunkt um den Radius gekürzt, letztes Portal mit Zielstrecke (0
     REQUIRE(m.regions().size() == 3);
     const NodeIndex a = m.find_id(100), b = m.find_id(101), c = m.find_id(102);
     // Portal A-B bei x = 10, y 0..10; gekürzt um 1: y 1..9.
-    std::optional<vec3> p = portal_point(m, a, b, {5, 2, 3}, 1.0f);
+    std::optional<vec3> p = portal_point(m, {a, b, 1.0f}, {5, 2, 3});
     REQUIRE(p.has_value());
     CHECK_NEAR(p->x, 10.0, 1e-5);
     CHECK_NEAR(p->y, 2.0, 1e-5);
     CHECK_EQ(p->z, 0.0f);  // Kantenenden mit z = 0 wie im Original
-    p = portal_point(m, a, b, {5, -3, 0}, 1.0f);
+    p = portal_point(m, {a, b, 1.0f}, {5, -3, 0});
     REQUIRE(p.has_value());
     CHECK_NEAR(p->y, 1.0, 1e-5);
-    p = portal_point(m, a, b, {5, 30, 0}, 1.0f);
+    p = portal_point(m, {a, b, 1.0f}, {5, 30, 0});
     REQUIRE(p.has_value());
     CHECK_NEAR(p->y, 9.0, 1e-5);
     // Von B aus zu A dasselbe Portal.
-    p = portal_point(m, b, a, {15, 5, 0}, 0.0f);
+    p = portal_point(m, {b, a, 0.0f}, {15, 5, 0});
     REQUIRE(p.has_value());
     CHECK_NEAR(p->x, 10.0, 1e-5);
     CHECK_NEAR(p->y, 5.0, 1e-5);
     // Zu schmal (Länge 10 < 2 * 6) und kein Nachbar.
-    CHECK(!portal_point(m, a, b, {5, 5, 0}, 6.0f).has_value());
-    CHECK(!portal_point(m, a, c, {5, 5, 0}, 0.0f).has_value());
+    CHECK(!portal_point(m, {a, b, 6.0f}, {5, 5, 0}).has_value());
+    CHECK(!portal_point(m, {a, c, 0.0f}, {5, 5, 0}).has_value());
     // 0x488a30: Strecke zum Ziel kreuzt das gekürzte Portal -> Ziel selbst.
-    p = portal_point_toward(m, a, b, {5, 5, 0}, {15, 6, 2}, 1.0f);
+    p = portal_point_toward(m, {a, b, 1.0f}, {5, 5, 0}, {15, 6, 2});
     REQUIRE(p.has_value());
     CHECK_EQ(*p, (vec3{15, 6, 2}));
     // Kreuzt außerhalb der Kürzung: nächster Punkt.
-    p = portal_point_toward(m, a, b, {5, 5, 0}, {15, 15, 0}, 1.0f);
+    p = portal_point_toward(m, {a, b, 1.0f}, {5, 5, 0}, {15, 15, 0});
     REQUIRE(p.has_value());
     CHECK_NEAR(p->x, 10.0, 1e-5);
     CHECK_NEAR(p->y, 5.0, 1e-5);
     // Gesperrtes Portal zählt nicht.
     m.set_link_blocked(m.link_between(a, b), kBlock);
-    CHECK(!portal_point(m, a, b, {5, 5, 0}, 1.0f).has_value());
+    CHECK(!portal_point(m, {a, b, 1.0f}, {5, 5, 0}).has_value());
 }
 
 TEST("nav: trace_segment folgt offenen Portalen und hält an Wänden") {
@@ -454,34 +454,34 @@ TEST("nav: follow_route Portal für Portal, Weiterschalten, Ankunft (0x49d030)")
     p.radius = 1.0f;
     p.advance_radius = 0.1f;
     p.arrive_radius = 0.9f;
-    FollowStep s = follow_route(m, route, 0, {2, 2, 0}, p);
+    FollowStep s = follow_route(m, route, {0, {2, 2, 0}, p});
     CHECK(s.steer == Steer::Toward);
     CHECK_EQ(s.index, 0u);
     CHECK_NEAR(s.point.x, 10.0, 1e-5);
     CHECK_NEAR(s.point.y, 2.0, 1e-5);
     // Am Portalpunkt (näher als 0,1): weiter zum letzten Portal; die Strecke zum Ziel kreuzt es, also das Ziel.
-    s = follow_route(m, route, 0, {9.95f, 2, 0}, p);
+    s = follow_route(m, route, {0, {9.95f, 2, 0}, p});
     CHECK(s.steer == Steer::Toward);
     CHECK_EQ(s.index, 1u);
     CHECK_EQ(s.point, route.target);
-    s = follow_route(m, route, 2, {15, 13, 0}, p);
+    s = follow_route(m, route, {2, {15, 13, 0}, p});
     CHECK(s.steer == Steer::Arrive);
-    s = follow_route(m, route, 2, {15, 14.5f, 0}, p);
+    s = follow_route(m, route, {2, {15, 14.5f, 0}, p});
     CHECK(s.steer == Steer::Arrived);
     // Vorausschau mit Sichtlinie: von (2,4) ist C nicht frei, das nächste Portal wird angesteuert.
     p.ahead = 2;
     const LineOfSight los = mesh_line_of_sight(m);
-    s = follow_route(m, route, 0, {2, 4, 0}, p, los);
+    s = follow_route(m, route, {0, {2, 4, 0}, p}, los);
     CHECK(s.steer == Steer::Toward);
     CHECK_NEAR(s.point.x, 10.0, 1e-5);
     CHECK_NEAR(s.point.y, 4.0, 1e-5);
     // Aus B ist das Ziel frei und liegt in der nächsten Region: direkt hin.
-    s = follow_route(m, route, 1, {12, 4, 0}, p, los);
+    s = follow_route(m, route, {1, {12, 4, 0}, p}, los);
     CHECK(s.steer == Steer::Toward);
     CHECK_EQ(s.point, route.target);
     // Direktprüfung (check_direct) aus C: Routenende.
     p.check_direct = true;
-    s = follow_route(m, route, 2, {15, 12, 0}, p, los);
+    s = follow_route(m, route, {2, {15, 12, 0}, p}, los);
     CHECK(s.steer == Steer::Arrive);
 }
 

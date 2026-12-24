@@ -302,7 +302,7 @@ TEST("render: mesh Würfel mit Rückseiten verworfen") {
     const std::vector<mat4> pose = rest_pose(m);
     RecordingSceneSink sink;
     const MeshDrawParams p = params_looking_from({30, -40, 25});
-    const MeshDrawStats st = draw_mesh(sink, m.levels[0], pose, face_textures, p);
+    const MeshDrawStats st = draw_mesh(sink, m.levels[0], {pose, face_textures}, p);
     CHECK_EQ(st.nodes, 1u);
     CHECK_EQ(st.triangles, 12u);
     CHECK_EQ(st.back_faces, 6u);  // drei Seiten zeigen zur Kamera (+x, -y, +z)
@@ -318,7 +318,7 @@ TEST("render: mesh Würfel mit Rückseiten verworfen") {
     // Beidseitige Dreiecke (Bit 0 in +0x10) bleiben alle.
     const assets::PdoModel two = cube_model(assets::kTriDoubleSided);
     RecordingSceneSink sink2;
-    const MeshDrawStats st2 = draw_mesh(sink2, two.levels[0], rest_pose(two), face_textures, p);
+    const MeshDrawStats st2 = draw_mesh(sink2, two.levels[0], {rest_pose(two), face_textures}, p);
     CHECK_EQ(st2.back_faces, 0u);
     CHECK_EQ(sink2.polygons.size(), 12u);
 }
@@ -329,7 +329,7 @@ TEST("render: mesh Eckfarben gleich vertex_colour") {
     MeshDrawParams p = params_looking_from({30, -40, 25});
     p.model_to_world = mat4::translate({5, 6, 0}) * mat4::rotate_z(0.7f);
     RecordingSceneSink sink;
-    draw_mesh(sink, m.levels[0], pose, face_textures, p);
+    draw_mesh(sink, m.levels[0], {pose, face_textures}, p);
 
     const mat4 mv = p.world_to_view * p.model_to_world * pose[1];
     const ModelLight l = light_to_model(mv, scene_lights[0]);
@@ -359,7 +359,7 @@ TEST("render: mesh Punkte im Sichtraum gleich den Matrizen") {
     MeshDrawParams p = params_looking_from({20, 10, 8}, {3, 0, 1});
     p.model_to_world = mat4::translate({3, 0, 1}) * mat4::rotate_x(0.3f);
     RecordingSceneSink sink;
-    draw_mesh(sink, m.levels[0], pose, face_textures, p);
+    draw_mesh(sink, m.levels[0], {pose, face_textures}, p);
     const assets::PdoNode& node = m.levels[0].nodes[1];
     REQUIRE(sink.polygons.size() == node.triangles.size());
     const mat4 mv = p.world_to_view * p.model_to_world * pose[1];
@@ -378,10 +378,10 @@ TEST("render: mesh Pose verschiebt einen Knoten") {
     std::vector<mat4> pose = rest_pose(m);
     const MeshDrawParams p = params_looking_from({30, -40, 25});
     RecordingSceneSink rest;
-    draw_mesh(rest, m.levels[0], pose, face_textures, p);
+    draw_mesh(rest, m.levels[0], {pose, face_textures}, p);
     pose[1] = mat4::translate({0, 0, 2}) * pose[1];
     RecordingSceneSink moved;
-    draw_mesh(moved, m.levels[0], pose, face_textures, p);
+    draw_mesh(moved, m.levels[0], {pose, face_textures}, p);
     REQUIRE(rest.polygons.size() == moved.polygons.size());
     const vec3 shift = transform_dir(p.world_to_view, {0, 0, 2});
     for (size_t i = 0; i < rest.polygons.size(); ++i) {
@@ -391,7 +391,7 @@ TEST("render: mesh Pose verschiebt einen Knoten") {
     }
     // Ohne Eintrag für den Knoten gilt die Einheitsmatrix.
     RecordingSceneSink none;
-    draw_mesh(none, m.levels[0], std::span<const mat4>(pose.data(), 1), face_textures, p);
+    draw_mesh(none, m.levels[0], {std::span<const mat4>(pose.data(), 1), face_textures}, p);
     REQUIRE(none.polygons.size() == rest.polygons.size());
     CHECK(near_vec(none.polygons[0].vertices[0].pos, rest.polygons[0].vertices[0].pos));
 }
@@ -400,8 +400,8 @@ TEST("render: mesh Knotennebel gleich node_fog") {
     const ProjectionTerms t = mission_terms();
     for (const float d :
          {-5.0f, 0.5f, 1.0f, 2.0f, 50.0f, 177.0f, 179.0f, 250.0f, 400.0f, 499.0f, 500.0f, 501.0f, 900.0f}) {
-        CHECK_EQ(node_draw_state(t, d, 1.0f, kNoFade, 255.0f).fog, node_fog(t, d));
-        const NodeDrawState s = node_draw_state(t, d, 1.0f, kFades, 255.0f);
+        CHECK_EQ(node_draw_state(t, {d, 1.0f, kNoFade}, 255.0f).fog, node_fog(t, d));
+        const NodeDrawState s = node_draw_state(t, {d, 1.0f, kFades}, 255.0f);
         if (s.visible) CHECK_EQ(s.fog, node_fog(t, d));
     }
     CHECK(node_fog(t, 300.0f) < kNoFog);
@@ -411,11 +411,11 @@ TEST("render: mesh Knotennebel gleich node_fog") {
     const assets::PdoModel m = cube_model(0, assets::kNodeFlagNoFade);
     const std::vector<mat4> pose = rest_pose(m);
     RecordingSceneSink near_sink;
-    draw_mesh(near_sink, m.levels[0], pose, face_textures, params_looking_from({12, -16, 10}));
+    draw_mesh(near_sink, m.levels[0], {pose, face_textures}, params_looking_from({12, -16, 10}));
     REQUIRE(!near_sink.polygons.empty());
     for (const auto& poly : near_sink.polygons) CHECK(poly.kind == PolyKind::WorldNoFog);
     RecordingSceneSink far_sink;
-    draw_mesh(far_sink, m.levels[0], pose, face_textures, params_looking_from({180, -240, 150}));
+    draw_mesh(far_sink, m.levels[0], {pose, face_textures}, params_looking_from({180, -240, 150}));
     REQUIRE(!far_sink.polygons.empty());
     for (const auto& poly : far_sink.polygons) CHECK(poly.kind == PolyKind::World);
 }
@@ -424,29 +424,29 @@ TEST("render: mesh Ausblendung über +0x78") {
     const ProjectionTerms t = mission_terms();  // nah 1 m
     const float r = 1.0f;
     // d - r <= nah: nicht gezeichnet.
-    CHECK(!node_draw_state(t, 2.0f, r, kFades, 255.0f).visible);
-    CHECK(!node_draw_state(t, std::nanf(""), r, kFades, 255.0f).visible);
-    CHECK(node_draw_state(t, 2.0f, r, kNoFade, 255.0f).visible);  // mit kNodeFlagNoFade immer
+    CHECK(!node_draw_state(t, {2.0f, r, kFades}, 255.0f).visible);
+    CHECK(!node_draw_state(t, {std::nanf(""), r, kFades}, 255.0f).visible);
+    CHECK(node_draw_state(t, {2.0f, r, kNoFade}, 255.0f).visible);  // mit kNodeFlagNoFade immer
     // r - d >= -6: Ausblendung, Alpha = ((r - d) + nah) · -0.2 · 255, abgeschnitten.
-    const NodeDrawState half = node_draw_state(t, 4.5f, r, kFades, 255.0f);
+    const NodeDrawState half = node_draw_state(t, {4.5f, r, kFades}, 255.0f);
     CHECK(half.visible);
     CHECK(half.always_alpha);
     CHECK_EQ(half.fade_alpha, 127);
-    const NodeDrawState edge = node_draw_state(t, 7.0f, r, kFades, 255.0f);
+    const NodeDrawState edge = node_draw_state(t, {7.0f, r, kFades}, 255.0f);
     CHECK(edge.always_alpha);
     CHECK_EQ(edge.fade_alpha, 255);
-    CHECK_EQ(node_draw_state(t, 4.5f, r, kFades, 128.0f).fade_alpha, 64);
-    CHECK(!node_draw_state(t, 7.1f, r, kFades, 255.0f).always_alpha);
+    CHECK_EQ(node_draw_state(t, {4.5f, r, kFades}, 128.0f).fade_alpha, 64);
+    CHECK(!node_draw_state(t, {7.1f, r, kFades}, 255.0f).always_alpha);
 
     // Zeichnen: ganz nah nichts, im Bereich alles sortiert mit dem Alpha der Ausblendung.
     const assets::PdoModel m = cube_model();
     const std::vector<mat4> pose = rest_pose(m);
     RecordingSceneSink hidden;
-    const MeshDrawStats sh = draw_mesh(hidden, m.levels[0], pose, face_textures, params_looking_from({1.5f, 0, 0}));
+    const MeshDrawStats sh = draw_mesh(hidden, m.levels[0], {pose, face_textures}, params_looking_from({1.5f, 0, 0}));
     CHECK_EQ(sh.nodes_hidden, 1u);
     CHECK(hidden.polygons.empty());
     RecordingSceneSink faded;
-    const MeshDrawStats sf = draw_mesh(faded, m.levels[0], pose, face_textures, params_looking_from({4.5f, 0, 0}));
+    const MeshDrawStats sf = draw_mesh(faded, m.levels[0], {pose, face_textures}, params_looking_from({4.5f, 0, 0}));
     CHECK_EQ(sf.nodes_faded, 1u);
     REQUIRE(!faded.polygons.empty());
     for (const auto& poly : faded.polygons) {
@@ -462,7 +462,7 @@ TEST("render: a translucent mesh goes sorted with its opacity, also on top of th
         MeshDrawParams p = params_looking_from({distance, 0, 0});
         p.opacity = 0.17f;
         RecordingSceneSink sink;
-        draw_mesh(sink, m.levels[0], pose, face_textures, p);
+        draw_mesh(sink, m.levels[0], {pose, face_textures}, p);
         REQUIRE(!sink.polygons.empty());
         for (const auto& poly : sink.polygons) {
             CHECK(poly.kind == PolyKind::AlphaNoFog);
@@ -477,7 +477,7 @@ TEST("render: mesh Alpha-Textur sortiert, Clip-Maske durchgereicht") {
     p.clip_mask = 0x5;
     p.texture_alpha = [](TextureId id) { return id == 12; };
     RecordingSceneSink sink;
-    draw_mesh(sink, m.levels[0], rest_pose(m), face_textures, p);
+    draw_mesh(sink, m.levels[0], {rest_pose(m), face_textures}, p);
     REQUIRE(sink.polygons.size() == 12);
     for (const auto& poly : sink.polygons) {
         CHECK_EQ(poly.clip_mask, 0x5u);
@@ -485,7 +485,7 @@ TEST("render: mesh Alpha-Textur sortiert, Clip-Maske durchgereicht") {
     }
     // Material ohne Eintrag: keine Textur.
     RecordingSceneSink none;
-    draw_mesh(none, m.levels[0], rest_pose(m), std::span<const TextureId>(face_textures, 2), p);
+    draw_mesh(none, m.levels[0], {rest_pose(m), std::span<const TextureId>(face_textures, 2)}, p);
     REQUIRE(none.polygons.size() == 12);
     CHECK_EQ(none.polygons[0].texture, 10u);
     CHECK_EQ(none.polygons[11].texture, kNoTexture);
@@ -503,7 +503,7 @@ TEST("render: mesh Farbe der ersten Fläche ohne Clip-Ebenen") {
     MeshDrawParams p = params_looking_from({20, 15, 25});
     p.clip_mask = 0;
     RecordingSceneSink cached;
-    draw_mesh(cached, m.levels[0], rest_pose(m), face_textures, p);
+    draw_mesh(cached, m.levels[0], {rest_pose(m), face_textures}, p);
     REQUIRE(cached.polygons.size() == 2);
     const Argb first = cached.polygons[0].vertices[0].colour;
     const Argb second = cached.polygons[1].vertices[1].colour;  // Ecke 3, nur im zweiten Dreieck
@@ -514,7 +514,7 @@ TEST("render: mesh Farbe der ersten Fläche ohne Clip-Ebenen") {
     // Mit Clip-Ebenen hat jede Fläche ihre Farbe.
     p.clip_mask = kAllClipPlanes;
     RecordingSceneSink clipped;
-    draw_mesh(clipped, m.levels[0], rest_pose(m), face_textures, p);
+    draw_mesh(clipped, m.levels[0], {rest_pose(m), face_textures}, p);
     REQUIRE(clipped.polygons.size() == 2);
     for (const PolyVertex& v : clipped.polygons[1].vertices) CHECK_EQ(v.colour, second);
 }

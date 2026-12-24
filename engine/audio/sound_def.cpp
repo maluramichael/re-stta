@@ -44,11 +44,46 @@ bool is_extra_key(std::string_view key) {
     return text::parse_int(key.substr(kSoundDefKeyPrefix.size()), n) && n >= kSoundDefCount;
 }
 
+// Einen Eintrag "Zahlen;Name" lesen. false, wenn nicht alle fünf Zahlen lesbar sind (Zahlen bleiben Vorgaben).
+bool read_effect(const std::string& key, const std::string& value, EffectParams& e, Diagnostics* diag) {
+    const size_t semi = value.find(';');
+    if (semi != std::string::npos) e.name = std::string(text::trim(std::string_view(value).substr(semi + 1)));
+
+    // "%d,%d,%f,%f,%d" (0x585fc0): %d und %f überspringen Leerraum davor, die Kommas im Format nicht.
+    int32_t priority = 0, volume = 0, max_instances = 0;
+    float min_distance = 0.0f, max_distance = 0.0f;
+    data::Scanner s(value);
+    s.i32(priority)
+        .literal(',')
+        .i32(volume)
+        .literal(',')
+        .f32(min_distance)
+        .literal(',')
+        .f32(max_distance)
+        .literal(',')
+        .i32(max_instances);
+    if (s.result() != 5) {
+        // ABWEICHUNG: Das Original bricht ab (bt_fatal, sound_init_4f3ab0 liefert 0, darauf liefert game_init
+        // 0x401e70 ebenfalls 0, Nachbau src/re/game/init.cpp; das Spiel startet nicht).
+        // Hier gilt der ganze Eintrag als fehlend: Vorgaben für alle fünf Zahlen, auch die schon gelesenen.
+        note(diag, "sounddef-broken",
+             key + "=" + value + ": " + std::to_string(s.result()) + " von 5 Zahlen, Vorgaben");
+        return false;
+    }
+    e.priority = priority;
+    e.volume = volume;
+    e.min_distance = min_distance;
+    e.max_distance = max_distance;
+    e.max_instances = max_instances;
+    e.from_file = true;
+    return true;
+}
+
 }  // namespace
 
 const EffectParams& SoundDefTable::at(int id) const {
-    static const EffectParams kDefaults{};
-    if (id < 0 || id >= size()) return kDefaults;
+    static const EffectParams defaults{};
+    if (id < 0 || id >= size()) return defaults;
     return effects[static_cast<size_t>(id)];
 }
 
@@ -76,38 +111,7 @@ Result<SoundDefTable> parse_sounddef(std::string_view text, Diagnostics* diag) {
         note_missing(diag, missing_first, missing_last);
         missing_first = missing_last = -1;
 
-        EffectParams& e = table.effects[static_cast<size_t>(id)];
-        const size_t semi = value.find(';');
-        if (semi != std::string::npos) e.name = std::string(text::trim(std::string_view(value).substr(semi + 1)));
-
-        // "%d,%d,%f,%f,%d" (0x585fc0): %d und %f überspringen Leerraum davor, die Kommas im Format nicht.
-        int32_t priority = 0, volume = 0, max_instances = 0;
-        float min_distance = 0.0f, max_distance = 0.0f;
-        data::Scanner s(value);
-        s.i32(priority)
-            .literal(',')
-            .i32(volume)
-            .literal(',')
-            .f32(min_distance)
-            .literal(',')
-            .f32(max_distance)
-            .literal(',')
-            .i32(max_instances);
-        if (s.result() != 5) {
-            // ABWEICHUNG: Das Original bricht ab (bt_fatal, sound_init_4f3ab0 liefert 0, darauf liefert game_init
-            // 0x401e70 ebenfalls 0, Nachbau src/re/game/init.cpp; das Spiel startet nicht).
-            // Hier gilt der ganze Eintrag als fehlend: Vorgaben für alle fünf Zahlen, auch die schon gelesenen.
-            note(diag, "sounddef-broken",
-                 key + "=" + value + ": " + std::to_string(s.result()) + " von 5 Zahlen, Vorgaben");
-            continue;
-        }
-        e.priority = priority;
-        e.volume = volume;
-        e.min_distance = min_distance;
-        e.max_distance = max_distance;
-        e.max_instances = max_instances;
-        e.from_file = true;
-        ++table.read_count;
+        if (read_effect(key, value, table.effects[static_cast<size_t>(id)], diag)) ++table.read_count;
     }
     note_missing(diag, missing_first, missing_last);
 

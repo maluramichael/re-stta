@@ -30,6 +30,8 @@ public:
     ~Ini();
     Ini(Ini&&) noexcept;
     Ini& operator=(Ini&&) noexcept;
+    Ini(const Ini&) = delete;
+    Ini& operator=(const Ini&) = delete;
 
     // Kopiert den Text. Toleriert Binärrest am Ende (Spielstand) und alle Zeilenenden (\r\n, \n, \r).
     static Ini parse(std::string_view text);

@@ -6,9 +6,11 @@
 
 namespace restta::input {
 
-Point window_to_game(int cx, int cy, int client_w, int client_h, const Rect& area) {
-    client_w = std::max(client_w, 1);
-    client_h = std::max(client_h, 1);
+Point window_to_game(int cx, int cy, const Rect& view, const Rect& area) {
+    cx -= view.x;
+    cy -= view.y;
+    const int client_w = std::max(view.w, 1);
+    const int client_h = std::max(view.h, 1);
     const int w = std::max(area.w, 1);
     const int h = std::max(area.h, 1);
     // 64 Bit gegen Überlauf bei großen Fenstern und Punkten weit außerhalb.
@@ -18,10 +20,6 @@ Point window_to_game(int cx, int cy, int client_w, int client_h, const Rect& are
     x = std::clamp<int64_t>(x, 0, w - 1);
     y = std::clamp<int64_t>(y, 0, h - 1);
     return {area.x + static_cast<int>(x), area.y + static_cast<int>(y)};
-}
-
-Point window_to_game(int cx, int cy, const Rect& view, const Rect& area) {
-    return window_to_game(cx - view.x, cy - view.y, view.w, view.h, area);
 }
 
 void HoverTimer::on_mouse(const MouseFrame& m) {

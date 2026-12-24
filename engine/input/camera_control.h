@@ -59,6 +59,13 @@ public:
     // Blickwinkel aus dem Orbit ohne CameraFree und CameraLook (orbit_target_offset_47bd50, orbit_pitch_47bda0),
     // Kartengrenzen, Boden. dt = Taktzeit der Spiel-Uhr.
     virtual void follow(CameraPose& pose, uint32_t flags, int group, double dt) = 0;
+
+protected:
+    CameraWorld() = default;
+    CameraWorld(const CameraWorld&) = default;
+    CameraWorld& operator=(const CameraWorld&) = default;
+    CameraWorld(CameraWorld&&) = default;
+    CameraWorld& operator=(CameraWorld&&) = default;
 };
 
 class CameraControl {

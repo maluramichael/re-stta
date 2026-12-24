@@ -15,7 +15,7 @@ TEST("audio: Verstärkung 1 bis zum Mindestabstand") {
     CHECK_EQ(distance_gain(10.0f, 10.0f), 1.0f);
     CHECK(distance_gain(10.5f, 10.0f) < 1.0f);
     const Listener l;
-    const Spatial s = compute_spatial(l, vec3{0, 0, -9}, vec3{}, 10.0f);
+    const Spatial s = compute_spatial(l, {vec3{0, 0, -9}, vec3{}, 10.0f});
     CHECK_EQ(s.gain, 1.0f);
 }
 
@@ -127,7 +127,7 @@ TEST("audio: Doppler") {
     // Hörer bewegt sich auf die Quelle zu.
     l.velocity = vec3{0, 0, -34};
     CHECK_NEAR(doppler_pitch(l, src, vec3{}), 374.0 / 340.0, 1e-5);
-    const Spatial s = compute_spatial(l, src, vec3{}, 10.0f);
+    const Spatial s = compute_spatial(l, {src, vec3{}, 10.0f});
     CHECK_NEAR(s.pitch, 374.0 / 340.0, 1e-5);
     CHECK_NEAR(s.gain, 10.0 / (10.0 + 4.0 * 90.0), 1e-6);
     CHECK_NEAR(s.pan, 0.0, 1e-6);

@@ -79,6 +79,10 @@ size_t adpcm_block_frames(const WavInfo& info, size_t bytes) {
     return static_cast<size_t>(std::max(0, std::min(cap, info.samples_per_block)));
 }
 
+adpcm::BlockFormat adpcm_format(const WavInfo& info) {
+    return {info.channels, info.samples_per_block, info.coefs.data(), static_cast<int>(info.coefs.size())};
+}
+
 size_t WavInfo::data_frames() const {
     if (channels <= 0 || block_align <= 0) return 0;
     const size_t align = static_cast<size_t>(block_align);
@@ -93,12 +97,94 @@ size_t WavInfo::frames() const {
     return has_fact ? std::min(n, static_cast<size_t>(fact_frames)) : n;
 }
 
+namespace {
+
+// Stand beim Lesen der Blöcke vor data.
+struct WavParse {
+    WavInfo info;
+    bool have_fmt = false;
+    Diagnostics* diag = nullptr;
+};
+
+// data-Block ab body mit der Länge size laut Kopf; die Datei hat ab dort noch avail Byte.
+void read_data(WavParse& p, size_t body, size_t size, size_t avail) {
+    WavInfo& info = p.info;
+    info.data_offset = body;
+    info.data_size = size;
+    if (size > avail) {
+        info.data_size = avail;
+        note(p.diag, "wav-data-short",
+             "data meldet " + std::to_string(size) + " Byte, Datei hat ab dort " + std::to_string(avail));
+    }
+    // Was nach data kommt (LIST, cue, smpl), wird nicht gelesen: Bei ungerader Länge fehlt in vielen Dateien das
+    // Füllbyte (ton-video.md 2.2).
+    if (info.format == static_cast<uint16_t>(WavFormat::MsAdpcm) && !info.has_fact)
+        note(p.diag, "wav-no-fact", "MS ADPCM ohne fact-Block, Länge aus den Blöcken");
+}
+
+// fmt- oder fact-Block (andere übergeht der Leser). Fehlertext oder leer.
+std::string read_chunk(WavParse& p, const uint8_t* head, std::span<const uint8_t> chunk) {
+    if (id_is(head, "fmt ")) {
+        if (p.have_fmt) {
+            note(p.diag, "wav-fmt-twice", "zweiter fmt-Block ignoriert");
+            return {};
+        }
+        std::string err = parse_fmt(chunk, p.info, p.diag);
+        if (!err.empty()) return err;
+        p.have_fmt = true;
+    } else if (id_is(head, "fact") && chunk.size() >= 4 && !p.info.has_fact) {
+        p.info.has_fact = true;
+        p.info.fact_frames = load_le32(chunk.data());
+    }
+    return {};
+}
+
+// PCM 8 oder 16 Bit: n Werte nach out.
+void decode_pcm(const WavInfo& info, const uint8_t* data, size_t n, PcmBuffer& out) {
+    if (info.bits == 8) {
+        for (size_t i = 0; i < n; ++i) out.samples[i] = static_cast<int16_t>((data[i] - 128) * 256);
+    } else {
+        for (size_t i = 0; i < n; ++i) out.samples[i] = static_cast<int16_t>(load_le16(data + 2 * i));
+    }
+}
+
+struct AdpcmDecoded {
+    size_t frames = 0;
+    int bad_blocks = 0;
+};
+
+// MS ADPCM Block für Block, höchstens want Frames nach out.
+AdpcmDecoded decode_adpcm(const WavInfo& info, const uint8_t* data, size_t want, PcmBuffer& out) {
+    const size_t channels = static_cast<size_t>(info.channels);
+    const size_t align = static_cast<size_t>(info.block_align);
+    const adpcm::BlockFormat format = adpcm_format(info);
+    AdpcmDecoded r;
+    for (size_t off = 0; off < info.data_size && r.frames < want; off += align) {
+        const size_t bytes = std::min(align, info.data_size - off);
+        const size_t block_frames = adpcm_block_frames(info, bytes);
+        if (block_frames == 0) break;  // Rest kürzer als ein Blockkopf: trägt nichts
+        const int limit = static_cast<int>(std::min(want - r.frames, block_frames));
+        int16_t* dst = out.samples.data() + r.frames * channels;
+        int got = adpcm::decode_block(data + off, bytes, format, {dst, limit});
+        if (got == adpcm::kBadBlock) {
+            // Kaputter Block (Prädiktorindex außerhalb der Tabelle): Stille, Länge bleibt.
+            ++r.bad_blocks;
+            std::fill(dst, dst + static_cast<size_t>(limit) * channels, int16_t{0});
+            got = limit;
+        }
+        r.frames += static_cast<size_t>(got);
+    }
+    return r;
+}
+
+}  // namespace
+
 Result<WavInfo> parse_wav(std::span<const uint8_t> file, Diagnostics* diag) {
     if (file.size() < 12 || !id_is(file.data(), "RIFF") || !id_is(file.data() + 8, "WAVE"))
         return Error{"keine RIFF/WAVE-Datei"};
     // Die Größe im RIFF-Kopf wird nicht ausgewertet: Maßgeblich sind die Blockköpfe und das Dateiende.
-    WavInfo info;
-    bool have_fmt = false;
+    WavParse p;
+    p.diag = diag;
     size_t pos = 12;
     while (file.size() - pos >= 8) {
         const uint8_t* head = file.data() + pos;
@@ -106,40 +192,19 @@ Result<WavInfo> parse_wav(std::span<const uint8_t> file, Diagnostics* diag) {
         const size_t body = pos + 8;
         const size_t avail = file.size() - body;
         if (id_is(head, "data")) {
-            if (!have_fmt) return Error{"data vor fmt"};
-            info.data_offset = body;
-            info.data_size = size;
-            if (size > avail) {
-                info.data_size = avail;
-                note(diag, "wav-data-short",
-                     "data meldet " + std::to_string(size) + " Byte, Datei hat ab dort " + std::to_string(avail));
-            }
-            // Was nach data kommt (LIST, cue, smpl), wird nicht gelesen: Bei ungerader Länge fehlt in vielen Dateien
-            // das Füllbyte (ton-video.md 2.2).
-            if (info.format == static_cast<uint16_t>(WavFormat::MsAdpcm) && !info.has_fact)
-                note(diag, "wav-no-fact", "MS ADPCM ohne fact-Block, Länge aus den Blöcken");
-            return info;
+            if (!p.have_fmt) return Error{"data vor fmt"};
+            read_data(p, body, size, avail);
+            return std::move(p.info);
         }
         if (size > avail)
             return Error{"Block " + std::string(reinterpret_cast<const char*>(head), 4) + " über das Dateiende"};
-        const auto chunk = file.subspan(body, size);
-        if (id_is(head, "fmt ")) {
-            if (have_fmt) {
-                note(diag, "wav-fmt-twice", "zweiter fmt-Block ignoriert");
-            } else {
-                std::string err = parse_fmt(chunk, info, diag);
-                if (!err.empty()) return Error{std::move(err)};
-                have_fmt = true;
-            }
-        } else if (id_is(head, "fact") && size >= 4 && !info.has_fact) {
-            info.has_fact = true;
-            info.fact_frames = load_le32(chunk.data());
-        }
+        std::string err = read_chunk(p, head, file.subspan(body, size));
+        if (!err.empty()) return Error{std::move(err)};
         // Vor data gilt die RIFF-Regel: Blöcke ungerader Länge haben ein Füllbyte.
         pos = body + size + (size & 1);
         if (pos > file.size()) break;
     }
-    return Error{have_fmt ? "kein data-Block" : "kein fmt-Block"};
+    return Error{p.have_fmt ? "kein data-Block" : "kein fmt-Block"};
 }
 
 Result<PcmBuffer> decode_wav(const WavInfo& info, std::span<const uint8_t> file, Diagnostics* diag) {
@@ -156,37 +221,13 @@ Result<PcmBuffer> decode_wav(const WavInfo& info, std::span<const uint8_t> file,
     out.samples.resize(want * channels);
 
     if (info.format == static_cast<uint16_t>(WavFormat::Pcm)) {
-        const size_t n = want * channels;
-        if (info.bits == 8) {
-            for (size_t i = 0; i < n; ++i) out.samples[i] = static_cast<int16_t>((data[i] - 128) * 256);
-        } else {
-            for (size_t i = 0; i < n; ++i) out.samples[i] = static_cast<int16_t>(load_le16(data + 2 * i));
-        }
+        decode_pcm(info, data, want * channels, out);
     } else if (info.format == static_cast<uint16_t>(WavFormat::MsAdpcm)) {
         if (info.coefs.empty() || info.block_align <= 0) return Error{"MS ADPCM ohne Koeffizienten"};
-        const size_t align = static_cast<size_t>(info.block_align);
-        const int num_coefs = static_cast<int>(info.coefs.size());
-        size_t done = 0;
-        int bad_blocks = 0;
-        for (size_t off = 0; off < info.data_size && done < want; off += align) {
-            const size_t bytes = std::min(align, info.data_size - off);
-            const size_t block_frames = adpcm_block_frames(info, bytes);
-            if (block_frames == 0) break;  // Rest kürzer als ein Blockkopf: trägt nichts
-            const int limit = static_cast<int>(std::min(want - done, block_frames));
-            int16_t* dst = out.samples.data() + done * channels;
-            int got = adpcm::decode_block(data + off, bytes, info.channels, info.samples_per_block, info.coefs.data(),
-                                          num_coefs, dst, limit);
-            if (got == adpcm::kBadBlock) {
-                // Kaputter Block (Prädiktorindex außerhalb der Tabelle): Stille, Länge bleibt.
-                ++bad_blocks;
-                std::fill(dst, dst + static_cast<size_t>(limit) * channels, int16_t{0});
-                got = limit;
-            }
-            done += static_cast<size_t>(got);
-        }
-        if (bad_blocks)
-            note(diag, "wav-bad-block", std::to_string(bad_blocks) + " kaputte ADPCM-Blöcke als Stille dekodiert");
-        out.samples.resize(done * channels);
+        const AdpcmDecoded r = decode_adpcm(info, data, want, out);
+        if (r.bad_blocks)
+            note(diag, "wav-bad-block", std::to_string(r.bad_blocks) + " kaputte ADPCM-Blöcke als Stille dekodiert");
+        out.samples.resize(r.frames * channels);
     } else {
         return Error{"Format " + std::to_string(info.format) + " nicht unterstützt"};
     }

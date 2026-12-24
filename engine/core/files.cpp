@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <utility>
 
 namespace restta::files {
 namespace pf = restta::platform;
@@ -76,41 +77,34 @@ std::string overlay_key(std::string_view path) {
 
 // Stream
 
-Stream::Stream(const std::string& native_path) {
-    file_ = std::fopen(native_path.c_str(), "rb");
+Stream::Stream(const std::string& native_path) : file_(std::fopen(native_path.c_str(), "rb"), &std::fclose) {
     if (!file_) return;
-    if (std::fseek(file_, 0, SEEK_END) == 0) size_ = std::ftell(file_);
-    std::fseek(file_, 0, SEEK_SET);
+    if (std::fseek(file_.get(), 0, SEEK_END) == 0) size_ = std::ftell(file_.get());
+    std::fseek(file_.get(), 0, SEEK_SET);
 }
 
 Stream::~Stream() {
     close();
 }
 
-Stream::Stream(Stream&& other) noexcept : file_(other.file_), size_(other.size_) {
-    other.file_ = nullptr;
-    other.size_ = 0;
-}
+Stream::Stream(Stream&& other) noexcept : file_(std::move(other.file_)), size_(std::exchange(other.size_, 0)) {}
 
 Stream& Stream::operator=(Stream&& other) noexcept {
     if (this != &other) {
         close();
-        file_ = other.file_;
-        size_ = other.size_;
-        other.file_ = nullptr;
-        other.size_ = 0;
+        file_ = std::move(other.file_);
+        size_ = std::exchange(other.size_, 0);
     }
     return *this;
 }
 
 void Stream::close() {
-    if (file_) std::fclose(file_);
-    file_ = nullptr;
+    file_.reset();
     size_ = 0;
 }
 
 size_t Stream::read(void* dst, size_t n) {
-    return file_ && n ? std::fread(dst, 1, n, file_) : 0;
+    return file_ && n ? std::fread(dst, 1, n, file_.get()) : 0;
 }
 
 bool Stream::read_exact(void* dst, size_t n) {
@@ -120,7 +114,7 @@ bool Stream::read_exact(void* dst, size_t n) {
 // Dateien des Spiels sind klein (unter 2 GB): long reicht für fseek/ftell auf allen Zielen.
 bool Stream::seek(int64_t offset) {
     if (!file_ || offset < 0 || offset > size_ || offset > LONG_MAX) return false;
-    return std::fseek(file_, static_cast<long>(offset), SEEK_SET) == 0;
+    return std::fseek(file_.get(), static_cast<long>(offset), SEEK_SET) == 0;
 }
 
 bool Stream::skip(int64_t offset) {
@@ -128,7 +122,7 @@ bool Stream::skip(int64_t offset) {
 }
 
 int64_t Stream::tell() const {
-    return file_ ? std::ftell(file_) : 0;
+    return file_ ? std::ftell(file_.get()) : 0;
 }
 
 // FileSystem

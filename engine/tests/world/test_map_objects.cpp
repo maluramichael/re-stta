@@ -86,7 +86,7 @@ void check_lod_part(const Model& model, const Instance& inst, const std::vector<
     Model m2 = model;
     for (ModelPart& p : m2.parts)
         for (ModelFace& f : p.faces) f.flags |= kFaceTwoSided;
-    const InstanceDraw d = draw_instance(sink, view, m2, inst, 0x6a, view.frustum.full_mask(), tex);
+    const InstanceDraw d = draw_instance(sink, view, {m2, inst}, {0x6a, view.frustum.full_mask(), tex});
     if (dist < 30.0f) {
         CHECK_EQ(d.level, 0u);
         CHECK_EQ(sink.polygons.size(), size_t{2});
@@ -263,7 +263,7 @@ TEST("world: map_objects Instanz zeichnen: Sichtraum, Farben, Rückseiten, beids
 
     const CameraView view = look_at_view({10, -8, 30}, {10, 10, 4}, kW, kH);
     render::RecordingSceneSink sink;
-    const InstanceDraw d = draw_instance(sink, view, model, inst, 0xf7, view.frustum.full_mask(), tex);
+    const InstanceDraw d = draw_instance(sink, view, {model, inst}, {0xf7, view.frustum.full_mask(), tex});
     CHECK_EQ(d.level, 0u);
     CHECK_EQ(d.polygons, 3u);
     CHECK_EQ(d.back_faces, 1u);
@@ -289,7 +289,7 @@ TEST("world: map_objects Instanz zeichnen: Sichtraum, Farben, Rückseiten, beids
     // Von unten: die Platte oben ist Rückseite, die untere einseitige Fläche sichtbar.
     const CameraView below = look_at_view({10, -8, -20}, {10, 10, 4}, kW, kH);
     render::RecordingSceneSink s2;
-    const InstanceDraw d2 = draw_instance(s2, below, model, inst, 0xf7, below.frustum.full_mask(), tex);
+    const InstanceDraw d2 = draw_instance(s2, below, {model, inst}, {0xf7, below.frustum.full_mask(), tex});
     CHECK_EQ(d2.polygons, 2u);
     CHECK_EQ(d2.back_faces, 2u);
 }
@@ -309,12 +309,12 @@ TEST("world: map_objects Instanz zeichnen: Detailstufe wählt Teil und Farben") 
     // Nah (unter 10 m) und Klasse mit Bit 0x20: im Original NearBlend, hier gezählt und als World gezeichnet.
     const CameraView near_view = look_at_view({0, -6, 3}, {0, 0, 0}, kW, kH);
     render::RecordingSceneSink sn;
-    const InstanceDraw dn = draw_instance(sn, near_view, model, inst, 0x6a, near_view.frustum.full_mask(), tex);
+    const InstanceDraw dn = draw_instance(sn, near_view, {model, inst}, {0x6a, near_view.frustum.full_mask(), tex});
     CHECK_EQ(dn.polygons, 2u);
     CHECK_EQ(dn.near_blend, 2u);
     for (const auto& p : sn.polygons) CHECK(p.kind == render::PolyKind::World);
     render::RecordingSceneSink sb;
-    const InstanceDraw db = draw_instance(sb, near_view, model, inst, 0x40, near_view.frustum.full_mask(), tex);
+    const InstanceDraw db = draw_instance(sb, near_view, {model, inst}, {0x40, near_view.frustum.full_mask(), tex});
     CHECK_EQ(db.near_blend, 0u);  // Klasse ohne Bit 0x20
 }
 
@@ -335,7 +335,7 @@ TEST("world: map_objects Clip-Maske nur mit den offenen Ebenen") {
     const Instance inst = make_instance(0, {0, 0, 0});
     const CameraView view = look_at_view({0, -25, 15}, {0, 0, 0}, kW, kH);
     render::RecordingSceneSink sink;
-    const InstanceDraw d = draw_instance(sink, view, model, inst, 0, view.frustum.full_mask(), {});
+    const InstanceDraw d = draw_instance(sink, view, {model, inst}, {0, view.frustum.full_mask(), {}});
     CHECK(d.polygons > 4u);
     CHECK(d.polygons < 32u);  // Platten ganz außerhalb fallen schon im Knotenbaum weg
     int cut = 0, inside = 0;
@@ -359,7 +359,7 @@ TEST("world: map_objects Clip-Maske nur mit den offenen Ebenen") {
     CHECK(inside > 0);
     // Mit Maske 0 (Instanz ganz innen) bleibt jede Fläche ohne Ebene.
     render::RecordingSceneSink s0;
-    draw_instance(s0, view, model, inst, 0, 0, {});
+    draw_instance(s0, view, {model, inst}, {0, 0, {}});
     CHECK_EQ(s0.polygons.size(), size_t{32});
     for (const auto& p : s0.polygons) CHECK_EQ(p.clip_mask, 0u);
 }
@@ -373,7 +373,7 @@ TEST("world: map_objects Himmel zeichnen wie object_draw_batches_54b020") {
     const Instance inst = make_instance(0, {100, 50, -3});
     const CameraView view = look_at_view({20, 30, 40}, {60, 90, 0}, kW, kH);
     render::RecordingSceneSink sink;
-    const uint32_t n = draw_sky(sink, view, sky, inst, std::vector<render::TextureId>{5});
+    const uint32_t n = draw_sky(sink, view, {sky, inst}, std::vector<render::TextureId>{5});
     CHECK_EQ(n, 3u);
     REQUIRE(sink.polygons.size() == 3);
     const auto& faces = sky.parts[0].faces;

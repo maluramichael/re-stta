@@ -78,39 +78,75 @@ void InputSampler::remember_yz() {
     last_swapped_ = swapped;
 }
 
+void InputSampler::on_key_down(const platform::Event& e) {
+    const uint8_t k = key_index(e.key);
+    if (k == 0) return;
+    if (muted_[k]) {
+        if (e.repeat) return;  // weiter gehalten seit clear_keys
+        muted_[k] = false;     // neuer Druck ohne gemeldetes Loslassen
+    }
+    if (down_[k]) return;
+    down_[k] = true;
+    if (e.repeat) {
+        // Taste war schon gehalten, bevor wir sie sahen (z.B. beim Fokusgewinn): gehalten ohne Kante.
+        if (k == key_index(Key::Y) || k == key_index(Key::Z)) remember_yz();
+        return;
+    }
+    pressed_[k] = true;
+    presses_.push_back(e.key);
+}
+
+void InputSampler::on_key_up(const platform::Event& e) {
+    const uint8_t k = key_index(e.key);
+    if (k == 0) return;
+    if (muted_[k]) {
+        muted_[k] = false;
+        return;
+    }
+    if (!down_[k]) return;
+    down_[k] = false;
+    released_[k] = true;
+}
+
+void InputSampler::on_mouse_button(const platform::Event& e) {
+    window_x_ = e.x;
+    window_y_ = e.y;
+    if (e.type == platform::EventType::MouseDown) {
+        const uint8_t b = static_cast<uint8_t>(e.button & ~buttons_);
+        buttons_ = static_cast<uint8_t>(buttons_ | b);
+        button_pressed_ = static_cast<uint8_t>(button_pressed_ | b);
+    } else {
+        const uint8_t b = static_cast<uint8_t>(e.button & buttons_);
+        buttons_ = static_cast<uint8_t>(buttons_ & ~b);
+        button_released_ = static_cast<uint8_t>(button_released_ | b);
+    }
+}
+
+void InputSampler::on_focus_lost() {
+    // Ohne Fokus kommen keine Loslass-Ereignisse mehr: alles los, ohne Loslass-Kanten, weil die meisten Befehle
+    // auf Loslassen reagieren (eingabe.md 3.2) und Alt+Tab sonst Befehle auslöste oder Ziehen beendete.
+    // Das Original liest ohne aktives Fenster gar nicht (app_is_active 0x533b10 in 0x532e30).
+    focused_ = false;
+    focus_lost_ = true;
+    down_.fill(false);
+    pressed_.fill(false);
+    released_.fill(false);
+    muted_.fill(false);
+    presses_.clear();
+    text_.clear();
+    buttons_ = button_pressed_ = button_released_ = 0;
+    remember_yz();
+}
+
 void InputSampler::on_event(const platform::Event& e) {
     using platform::EventType;
     switch (e.type) {
-        case EventType::KeyDown: {
-            const uint8_t k = key_index(e.key);
-            if (k == 0) break;
-            if (muted_[k]) {
-                if (e.repeat) break;  // weiter gehalten seit clear_keys
-                muted_[k] = false;    // neuer Druck ohne gemeldetes Loslassen
-            }
-            if (down_[k]) break;
-            down_[k] = true;
-            if (e.repeat) {
-                // Taste war schon gehalten, bevor wir sie sahen (z.B. beim Fokusgewinn): gehalten ohne Kante.
-                if (k == key_index(Key::Y) || k == key_index(Key::Z)) remember_yz();
-                break;
-            }
-            pressed_[k] = true;
-            presses_.push_back(e.key);
+        case EventType::KeyDown:
+            on_key_down(e);
             break;
-        }
-        case EventType::KeyUp: {
-            const uint8_t k = key_index(e.key);
-            if (k == 0) break;
-            if (muted_[k]) {
-                muted_[k] = false;
-                break;
-            }
-            if (!down_[k]) break;
-            down_[k] = false;
-            released_[k] = true;
+        case EventType::KeyUp:
+            on_key_up(e);
             break;
-        }
         case EventType::Text: {
             const uint8_t c = cp1252_from_unicode(e.codepoint);
             if (c != 0) text_.push_back(static_cast<char>(c));
@@ -120,22 +156,10 @@ void InputSampler::on_event(const platform::Event& e) {
             window_x_ = e.x;
             window_y_ = e.y;
             break;
-        case EventType::MouseDown: {
-            window_x_ = e.x;
-            window_y_ = e.y;
-            const uint8_t b = static_cast<uint8_t>(e.button & ~buttons_);
-            buttons_ = static_cast<uint8_t>(buttons_ | b);
-            button_pressed_ = static_cast<uint8_t>(button_pressed_ | b);
+        case EventType::MouseDown:
+        case EventType::MouseUp:
+            on_mouse_button(e);
             break;
-        }
-        case EventType::MouseUp: {
-            window_x_ = e.x;
-            window_y_ = e.y;
-            const uint8_t b = static_cast<uint8_t>(e.button & buttons_);
-            buttons_ = static_cast<uint8_t>(buttons_ & ~b);
-            button_released_ = static_cast<uint8_t>(button_released_ | b);
-            break;
-        }
         case EventType::MouseWheel:
             wheel_ += e.wheel;
             break;
@@ -153,19 +177,7 @@ void InputSampler::on_event(const platform::Event& e) {
             focused_ = true;
             break;
         case EventType::FocusLost:
-            // Ohne Fokus kommen keine Loslass-Ereignisse mehr: alles los, ohne Loslass-Kanten, weil die meisten Befehle
-            // auf Loslassen reagieren (eingabe.md 3.2) und Alt+Tab sonst Befehle auslöste oder Ziehen beendete.
-            // Das Original liest ohne aktives Fenster gar nicht (app_is_active 0x533b10 in 0x532e30).
-            focused_ = false;
-            focus_lost_ = true;
-            down_.fill(false);
-            pressed_.fill(false);
-            released_.fill(false);
-            muted_.fill(false);
-            presses_.clear();
-            text_.clear();
-            buttons_ = button_pressed_ = button_released_ = 0;
-            remember_yz();
+            on_focus_lost();
             break;
         case EventType::Resized:
             client_w_ = e.x;
@@ -209,7 +221,7 @@ InputFrame InputSampler::end_tick(double dt) {
 
     if (!relative_) {
         const Point p = has_letterbox_ ? window_to_game(window_x_, window_y_, letterbox_, area_)
-                                       : window_to_game(window_x_, window_y_, client_w_, client_h_, area_);
+                                       : window_to_game(window_x_, window_y_, Rect{0, 0, client_w_, client_h_}, area_);
         cursor_x_ = p.x;
         cursor_y_ = p.y;
     }

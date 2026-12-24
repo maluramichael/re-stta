@@ -247,7 +247,7 @@ struct Rig {
         audio::SoundConfig config;
         config.dialogue = 1.0f;
         config.music = 0.0f;  // stumm, aber gelesen: so steht nur die Rampe im Signal
-        REQUIRE(sound.init(fs, config, kDeviceRate, 2).ok());
+        REQUIRE(sound.init(fs, config, {kDeviceRate, 2}).ok());
 
         // Reihenfolge wie in der Engine: Film in der Eingabe-Phase (Front End), Skript in D, Ton in E.
         runner.add_phase(app::Phase::Input, [this](const FrameTime&) {

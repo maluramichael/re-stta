@@ -66,6 +66,9 @@ inline constexpr Argb kDefaultFogColour = 0x00ca6138;
 // dann multipliziert Mischart 0 (DESTCOLOR/ZERO), sonst ONE/ZERO (feature_set_render_state_100093a0, Feld +0xc
 // von Durchgang +0x150). Mischart 6 bekommt SRCALPHA/INVSRCALPHA, die Faktoren aller Durchgänge mit Mischart 6.
 BlendState blend_state(BlendMode mode, bool pass5_enabled);
+// Werte für pass5_enabled mit Namen.
+inline constexpr bool kPass5On = true;
+inline constexpr bool kPass5Off = false;
 
 // Wie blend_state, aber aus den Durchgangsflags des Originals (renderer.md 3.5): Byte 0 Mischart, bei Mischart 6
 // Byte 1 und 2 die D3DBLEND-Faktoren. nullopt für eine Mischart, die das Original nicht kennt (4, 5, über 8: dort

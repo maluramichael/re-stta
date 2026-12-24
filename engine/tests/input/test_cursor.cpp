@@ -7,46 +7,46 @@ using namespace restta::input;
 
 TEST("input: window_to_game Mitte, Ecken, Skalierung") {
     const Rect area{};  // 0, 0, 640, 480
-    Point p = window_to_game(320, 240, 640, 480, area);
+    Point p = window_to_game(320, 240, Rect{0, 0, 640, 480}, area);
     CHECK_EQ(p.x, 320);
     CHECK_EQ(p.y, 240);
-    p = window_to_game(0, 0, 640, 480, area);
+    p = window_to_game(0, 0, Rect{0, 0, 640, 480}, area);
     CHECK_EQ(p.x, 0);
     CHECK_EQ(p.y, 0);
-    p = window_to_game(639, 479, 640, 480, area);
+    p = window_to_game(639, 479, Rect{0, 0, 640, 480}, area);
     CHECK_EQ(p.x, 639);
     CHECK_EQ(p.y, 479);
     // Fenster doppelt so groß, Bereich verschoben: halbiert und verschoben.
-    p = window_to_game(640, 480, 1280, 960, Rect{10, 20, 640, 480});
+    p = window_to_game(640, 480, Rect{0, 0, 1280, 960}, Rect{10, 20, 640, 480});
     CHECK_EQ(p.x, 330);
     CHECK_EQ(p.y, 260);
     // Abgeschnitten, nicht gerundet.
-    p = window_to_game(1, 1, 1280, 960, area);
+    p = window_to_game(1, 1, Rect{0, 0, 1280, 960}, area);
     CHECK_EQ(p.x, 0);
     CHECK_EQ(p.y, 0);
 }
 
 TEST("input: window_to_game Rand und außerhalb") {
     const Rect area{};
-    Point p = window_to_game(-5, 9999, 640, 480, area);
+    Point p = window_to_game(-5, 9999, Rect{0, 0, 640, 480}, area);
     CHECK_EQ(p.x, 0);
     CHECK_EQ(p.y, 479);
-    p = window_to_game(640, 480, 640, 480, area);  // genau auf der Kante hinter dem letzten Pixel
+    p = window_to_game(640, 480, Rect{0, 0, 640, 480}, area);  // genau auf der Kante hinter dem letzten Pixel
     CHECK_EQ(p.x, 639);
     CHECK_EQ(p.y, 479);
-    p = window_to_game(2000000000, -2000000000, 640, 480, area);  // ohne Überlauf
+    p = window_to_game(2000000000, -2000000000, Rect{0, 0, 640, 480}, area);  // ohne Überlauf
     CHECK_EQ(p.x, 639);
     CHECK_EQ(p.y, 0);
 }
 
 TEST("input: window_to_game Größen 0 und 1") {
-    Point p = window_to_game(5, 5, 0, 0, Rect{0, 0, 0, 0});  // keine Division durch 0
+    Point p = window_to_game(5, 5, Rect{0, 0, 0, 0}, Rect{0, 0, 0, 0});  // keine Division durch 0
     CHECK_EQ(p.x, 0);
     CHECK_EQ(p.y, 0);
-    p = window_to_game(5, 5, 1, 1, Rect{7, 8, 1, 1});
+    p = window_to_game(5, 5, Rect{0, 0, 1, 1}, Rect{7, 8, 1, 1});
     CHECK_EQ(p.x, 7);
     CHECK_EQ(p.y, 8);
-    p = window_to_game(300, 300, 640, 480, Rect{7, 8, -3, 0});
+    p = window_to_game(300, 300, Rect{0, 0, 640, 480}, Rect{7, 8, -3, 0});
     CHECK_EQ(p.x, 7);
     CHECK_EQ(p.y, 8);
 }

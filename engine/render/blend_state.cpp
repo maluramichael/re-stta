@@ -1,15 +1,11 @@
 // Gerätezustand je Mischart ohne OpenGL. Belege im Kopf von blend_state.h; Tabelle docs/engine/renderer.md 3.5.
 #include "render/blend_state.h"
 
-#include <bit>
+#include "render/projection.h"
 
 namespace restta::render {
 
 namespace {
-
-// Tiefenvorspannung des CPU-Wegs als Bitmuster des Originals (render_polygon_biased_1000aa00).
-const float kDepthOffsetMode2 = std::bit_cast<float>(0x399d4952u);  // 0.0003
-const float kDepthOffsetMode7 = std::bit_cast<float>(0x38d1b717u);  // 0.0001
 
 BlendState opaque() {
     return {};
@@ -46,7 +42,7 @@ BlendState blend_state(BlendMode mode, bool pass5_enabled) {
         case BlendMode::Opaque1:
             return opaque();
         case BlendMode::Additive2:
-            return additive(1, kDepthOffsetMode2);  // ZWRITE 0, ZBIAS 1
+            return additive(1, kDepthBiasAdditive2);  // ZWRITE 0, ZBIAS 1; Tiefenvorspannung des CPU-Wegs
         case BlendMode::Additive3:
             return additive(16, 0.0f);  // ZWRITE 0, ZBIAS 0x10
         case BlendMode::Alpha6: {
@@ -59,7 +55,7 @@ BlendState blend_state(BlendMode mode, bool pass5_enabled) {
             BlendState s = alpha();  // SRCBLEND 5, DESTBLEND 6
             s.depth_write = false;   // ZWRITE 0
             s.zbias = 15;            // ZBIAS 0xf
-            s.depth_offset = kDepthOffsetMode7;
+            s.depth_offset = kDepthBiasAlpha7;
             s.wrap = TextureWrap::Repeat;
             return s;
         }

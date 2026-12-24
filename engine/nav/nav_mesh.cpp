@@ -167,51 +167,88 @@ bool link_matches_binding(const std::vector<NavNode>& nodes, const NavLink& e, u
     return b == hi && a == lo;
 }
 
-// Randverfolgung wie edge_loop_trace_48a830 STTA 0x48a830. Leer, wenn kein Ring entsteht.
-//
-// 1. Startkante: unter den Kanten aller Typ-1-Knoten (Listenreihenfolge) die erste, deren Enden die Bindung key
-//    nennen; sonst die Kante mit beiden Enden echt im Höhenfenster z +- 9.5, die die Waagerechte durch p kreuzt und
-//    deren Schnittpunkt am wenigsten in x von p entfernt ist (Startwert 1e6, bei Gleichstand die erste).
-// 2. Richtung: Vorzeichen des Kreuzprodukts (v0 - p) x (v1 - p); ist es positiv, beginnt der Ring bei v1.
-// 3. Schritt: am aktuellen Eckpunkt unter allen Kanten außer der gerade gegangenen die mit dem größten Winkel
-//    atan2((d x dir), d . dir) (FPATAN, nur echt größer, Startwert -3.14159274); zurück am ersten Eckpunkt: fertig.
-//    Ohne weitere Kante oder nach max Ecken: kein Ring.
-std::vector<NodeIndex> trace_ring(const std::vector<NavNode>& nodes, const std::vector<NavLink>& links, vec3 p,
-                                  uint32_t key, uint32_t max) {
-    std::vector<NodeIndex> out;
-    if (max < 3) return out;
+// Abstand in x von p zum Schnittpunkt der Kante v0-v1 mit der Waagerechten durch p; leer, wenn ein Ende nicht echt
+// im Höhenfenster z +- 9.5 liegt oder die Kante die Waagerechte nicht kreuzt.
+std::optional<float> crossing_offset(vec3 v0, vec3 v1, vec3 p) {
+    const float hi = p.z + NavMesh::kTraceZWindow;
+    const float lo = p.z - NavMesh::kTraceZWindow;
+    if (!(v0.z > lo) || v0.z >= hi) return std::nullopt;
+    if (!(v1.z > lo) || v1.z >= hi) return std::nullopt;
+    const float py = p.y;
+    // ORIGINAL: Vergleiche wie im Maschinencode (NaN fällt je nach Zweig verschieden aus).
+    const bool cross = (py > v0.y) ? !(py >= v1.y) : (py > v1.y);
+    if (!cross) return std::nullopt;
+    float x = (py - v0.y) / (v1.y - v0.y) * (v1.x - v0.x) + v0.x - p.x;
+    if (!(x >= 0.0f)) x = -x;
+    return x;
+}
+
+// Startkante der Randverfolgung (Schritt 1 unten).
+LinkIndex find_start_link(const std::vector<NavNode>& nodes, const std::vector<NavLink>& links, vec3 p, uint32_t key) {
     float nearest = 1000000.0f;  // 0x49742400
-    bool found = false;
     LinkIndex start_link = kNoIndex;
     for (const NavNode& c : nodes) {
-        if (found) break;
         if (c.removed || c.type() != kTypeCorner) continue;
         for (const LinkIndex li : c.links) {
-            if (found) break;
-            const float hi = p.z + NavMesh::kTraceZWindow;
-            const float lo = p.z - NavMesh::kTraceZWindow;
             const NavLink& e = links[li];
-            if (link_matches_binding(nodes, e, key)) {
-                start_link = li;
-                found = true;
-                continue;
-            }
-            const vec3 v0 = nodes[e.a].pos;
-            if (!(v0.z > lo) || v0.z >= hi) continue;
-            const vec3 v1 = nodes[e.b].pos;
-            if (!(v1.z > lo) || v1.z >= hi) continue;
-            const float py = p.y;
-            // ORIGINAL: Vergleiche wie im Maschinencode (NaN fällt je nach Zweig verschieden aus).
-            const bool cross = (py > v0.y) ? !(py >= v1.y) : (py > v1.y);
-            if (!cross) continue;
-            float x = (py - v0.y) / (v1.y - v0.y) * (v1.x - v0.x) + v0.x - p.x;
-            if (!(x >= 0.0f)) x = -x;
-            if (nearest > x) {
-                nearest = x;
+            if (link_matches_binding(nodes, e, key)) return li;
+            const std::optional<float> x = crossing_offset(nodes[e.a].pos, nodes[e.b].pos, p);
+            if (x && nearest > *x) {
+                nearest = *x;
                 start_link = li;
             }
         }
     }
+    return start_link;
+}
+
+// Stand der Randverfolgung: aktueller Eckpunkt, die Kante dorthin und die normierte Richtung.
+struct RingWalk {
+    NodeIndex cur = kNoIndex;
+    LinkIndex link = kNoIndex;
+    float dir_x = 0.0f;
+    float dir_y = 0.0f;
+};
+
+// Nächster Eckpunkt (Schritt 3 unten); cur == kNoIndex ohne weitere Kante.
+RingWalk next_corner(const std::vector<NavNode>& nodes, const std::vector<NavLink>& links, const RingWalk& w) {
+    float best = -3.14159274f;  // 0xc0490fdb
+    RingWalk next;
+    for (const LinkIndex li : nodes[w.cur].links) {
+        if (li == w.link) continue;
+        const NavLink& e = links[li];
+        const NodeIndex v = w.cur == e.a ? e.b : e.a;
+        float dx = nodes[v].pos.x - nodes[w.cur].pos.x;
+        float dy = nodes[v].pos.y - nodes[w.cur].pos.y;
+        normalize_2d(dx, dy);
+        const float y = dx * w.dir_y - dy * w.dir_x;
+        const float x = dy * w.dir_y + dx * w.dir_x;
+        // FPATAN rechnet erweitert und vergleicht mit dem float-Bestwert (FCOM, NaN zählt nicht als größer).
+        const double angle = std::atan2(static_cast<double>(y), static_cast<double>(x));
+        if (angle > static_cast<double>(best)) {
+            best = static_cast<float>(angle);
+            next = RingWalk{v, li, dx, dy};
+        }
+    }
+    return next;
+}
+
+// Randverfolgung wie edge_loop_trace_48a830 STTA 0x48a830 um den Saatknoten seed. Leer, wenn kein Ring entsteht.
+//
+// 1. Startkante: unter den Kanten aller Typ-1-Knoten (Listenreihenfolge) die erste, deren Enden die Bindung des
+//    Saatknotens nennen; sonst die Kante mit beiden Enden echt im Höhenfenster z +- 9.5, die die Waagerechte durch den
+//    Saatpunkt p kreuzt und deren Schnittpunkt am wenigsten in x von p entfernt ist (Startwert 1e6, bei Gleichstand
+//    die erste).
+// 2. Richtung: Vorzeichen des Kreuzprodukts (v0 - p) x (v1 - p); ist es positiv, beginnt der Ring bei v1.
+// 3. Schritt: am aktuellen Eckpunkt unter allen Kanten außer der gerade gegangenen die mit dem größten Winkel
+//    atan2((d x dir), d . dir) (FPATAN, nur echt größer, Startwert -3.14159274); zurück am ersten Eckpunkt: fertig.
+//    Ohne weitere Kante oder nach max Ecken: kein Ring.
+std::vector<NodeIndex> trace_ring(const std::vector<NavNode>& nodes, const std::vector<NavLink>& links,
+                                  const NavNode& seed, uint32_t max) {
+    std::vector<NodeIndex> out;
+    if (max < 3) return out;
+    const vec3 p = seed.pos;
+    const LinkIndex start_link = find_start_link(nodes, links, p, seed.binding);
     if (start_link == kNoIndex) return out;
 
     const NavLink& se = links[start_link];
@@ -223,49 +260,23 @@ std::vector<NodeIndex> trace_ring(const std::vector<NavNode>& nodes, const std::
     const float b1 = v1.y - p.y;
     const float cr = b1 * a0 - a1 * b0;
     const NodeIndex first = cr > 0.0f ? se.b : se.a;
-    NodeIndex cur = cr > 0.0f ? se.a : se.b;
+    RingWalk w;
+    w.cur = cr > 0.0f ? se.a : se.b;
+    w.link = start_link;
     out.push_back(first);
-    out.push_back(cur);
-    LinkIndex prev_link = start_link;
-    float dir_x = nodes[cur].pos.x - nodes[first].pos.x;
-    float dir_y = nodes[cur].pos.y - nodes[first].pos.y;
-    normalize_2d(dir_x, dir_y);
-    uint32_t count = 2;
-    LinkIndex next_link = kNoIndex;
-    float next_x = 0.0f, next_y = 0.0f;
-    for (;;) {
-        float best = -3.14159274f;  // 0xc0490fdb
-        NodeIndex next = kNoIndex;
-        for (const LinkIndex li : nodes[cur].links) {
-            if (li == prev_link) continue;
-            const NavLink& e = links[li];
-            const NodeIndex v = cur == e.a ? e.b : e.a;
-            float dx = nodes[v].pos.x - nodes[cur].pos.x;
-            float dy = nodes[v].pos.y - nodes[cur].pos.y;
-            normalize_2d(dx, dy);
-            const float y = dx * dir_y - dy * dir_x;
-            const float x = dy * dir_y + dx * dir_x;
-            // FPATAN rechnet erweitert und vergleicht mit dem float-Bestwert (FCOM, NaN zählt nicht als größer).
-            const double angle = std::atan2(static_cast<double>(y), static_cast<double>(x));
-            if (angle > static_cast<double>(best)) {
-                best = static_cast<float>(angle);
-                next = v;
-                next_link = li;
-                next_x = dx;
-                next_y = dy;
-            }
-        }
-        if (next == out[0]) return out;
-        if (next == kNoIndex || count == max) {
+    out.push_back(w.cur);
+    w.dir_x = nodes[w.cur].pos.x - nodes[first].pos.x;
+    w.dir_y = nodes[w.cur].pos.y - nodes[first].pos.y;
+    normalize_2d(w.dir_x, w.dir_y);
+    for (uint32_t count = 2;; ++count) {
+        const RingWalk next = next_corner(nodes, links, w);
+        if (next.cur == out[0]) return out;
+        if (next.cur == kNoIndex || count == max) {
             out.clear();
             return out;
         }
-        ++count;
-        cur = next;
-        out.push_back(next);
-        prev_link = next_link;
-        dir_x = next_x;
-        dir_y = next_y;
+        out.push_back(next.cur);
+        w = next;
     }
 }
 
@@ -290,14 +301,40 @@ world::Sphere ring_bounds(const std::vector<NavNode>& nodes, const std::vector<N
     return world::Sphere{center, std::sqrt(maxd)};
 }
 
+// Höhen und Kasten der Region aus den Ecken.
+// ORIGINAL: Startwerte z_max -1000, z_min 1000, Kasten 10000 / -10000 (0x48a240); eine Region ganz über z = 1000
+// behält z_min = 1000. Vergleiche wie im Maschinencode (FCOMP mit TEST AH,0x41 bzw. TEST AH,1).
+void region_extent(NavRegion& r, const std::vector<NavNode>& nodes) {
+    r.z_max = -1000.0f;
+    r.z_min = 1000.0f;
+    r.min = {10000.0f, 10000.0f};
+    r.max = {-10000.0f, -10000.0f};
+    for (const NodeIndex v : r.corners) {
+        const vec3 q = nodes[v].pos;
+        if (q.z > r.z_max) r.z_max = q.z;
+        if (!(q.z >= r.z_min)) r.z_min = q.z;
+        if (!(q.x >= r.min.x)) r.min.x = q.x;
+        if (q.x > r.max.x) r.max.x = q.x;
+        if (!(q.y >= r.min.y)) r.min.y = q.y;
+        if (q.y > r.max.y) r.max.y = q.y;
+    }
+}
+
 }  // namespace
 
 Result<NavMesh> NavMesh::build(const NavFile& file, Diagnostics* diag) {
     if (file.nodes.empty()) return Error{"Wegnetz ohne Knoten"};
     NavMesh mesh;
-    NavBuildReport& rep = mesh.report_;
-    GraphBuilder graph(mesh.nodes_, mesh.links_);
+    mesh.build_graph(file, diag);
+    mesh.build_regions(diag);
+    mesh.build_portals(diag);
+    mesh.build_trees();
+    mesh.count_report();
+    return mesh;
+}
 
+void NavMesh::build_graph(const NavFile& file, Diagnostics* diag) {
+    GraphBuilder graph(nodes_, links_);
     // 1. Graph (fn_48c240: je N-Zeile mit ihren L-Zeilen ein Aufruf von 0x48bc80, danach die F-Objekte).
     std::unordered_map<int32_t, int> first_ref;  // Kennung -> Zeile der ersten L-Zeile, die sie nennt
     std::unordered_set<int32_t> has_n;           // Kennungen mit N-Zeile
@@ -316,13 +353,13 @@ Result<NavMesh> NavMesh::build(const NavFile& file, Diagnostics* diag) {
             first_ref.emplace(fl.to, fn.line);
             graph.add_link(n, fl);
         }
-        for (const std::string& o : fn.objects) mesh.nodes_[n].objects.push_back(o);
+        for (const std::string& o : fn.objects) nodes_[n].objects.push_back(o);
     }
-    int32_t max_id = mesh.nodes_.front().id;
-    for (const NavNode& n : mesh.nodes_) {
+    int32_t max_id = nodes_.front().id;
+    for (const NavNode& n : nodes_) {
         max_id = std::max(max_id, n.id);
         if (has_n.contains(n.id)) continue;
-        ++rep.placeholders;
+        ++report_.placeholders;
         add(diag, first_ref[n.id], "nav.placeholder",
             "Kante zu Knoten " + std::to_string(n.id) + " ohne N-Zeile (Platzhalter an (0,0,0), Typ 0)");
     }
@@ -330,17 +367,19 @@ Result<NavMesh> NavMesh::build(const NavFile& file, Diagnostics* diag) {
     // der N-Zeilen (fn_48c240); net_construct_48da00 setzt den Zähler nicht zurück, er läuft also vermutlich über alle
     // geladenen Netze hinweg (eine andere Rücksetzstelle ist nicht geprüft). Hier je Netz und über alle Knoten, damit
     // keine Kennung doppelt vergeben wird (ein Platzhalter mit höherer Kennung würde sonst übernommen, 0x48bc80).
-    mesh.next_id_ = static_cast<int32_t>(static_cast<uint32_t>(max_id) + 1u);
+    next_id_ = static_cast<int32_t>(static_cast<uint32_t>(max_id) + 1u);
+}
 
+void NavMesh::build_regions(Diagnostics* diag) {
     // 2. Regionen (0x48a240, erste Hälfte).
-    for (NodeIndex i = 0; i < mesh.nodes_.size(); ++i) {
-        NavNode& n = mesh.nodes_[i];
+    for (NodeIndex i = 0; i < nodes_.size(); ++i) {
+        NavNode& n = nodes_[i];
         if (n.type() != kTypeRegion) continue;
-        ++rep.region_seeds;
-        std::vector<NodeIndex> ring = trace_ring(mesh.nodes_, mesh.links_, n.pos, n.binding, kTraceLimit);
+        ++report_.region_seeds;
+        std::vector<NodeIndex> ring = trace_ring(nodes_, links_, n, kTraceLimit);
         if (ring.empty() || ring.size() >= kMaxRegionCorners) {
             // ABWEICHUNG: keine Grenze von 60 Fehlerzeilen (Netz +0x3c2c, 0x3c Zeilen zu 0x100 Byte).
-            ++rep.region_errors;
+            ++report_.region_errors;
             add(diag, n.line, "nav.region", error_line(n));
             continue;
         }
@@ -348,108 +387,106 @@ Result<NavMesh> NavMesh::build(const NavFile& file, Diagnostics* diag) {
         r.node = i;
         r.corners = std::move(ring);
         r.edges.resize(r.corners.size());
-        // ORIGINAL: Startwerte z_max -1000, z_min 1000, Kasten 10000 / -10000 (0x48a240); eine Region ganz über
-        // z = 1000 behält z_min = 1000. Vergleiche wie im Maschinencode (FCOMP mit TEST AH,0x41 bzw. TEST AH,1).
-        r.z_max = -1000.0f;
-        r.z_min = 1000.0f;
-        r.min = {10000.0f, 10000.0f};
-        r.max = {-10000.0f, -10000.0f};
-        for (const NodeIndex v : r.corners) {
-            const vec3 q = mesh.nodes_[v].pos;
-            if (q.z > r.z_max) r.z_max = q.z;
-            if (!(q.z >= r.z_min)) r.z_min = q.z;
-            if (!(q.x >= r.min.x)) r.min.x = q.x;
-            if (q.x > r.max.x) r.max.x = q.x;
-            if (!(q.y >= r.min.y)) r.min.y = q.y;
-            if (q.y > r.max.y) r.max.y = q.y;
-        }
-        r.bounds = ring_bounds(mesh.nodes_, r.corners);
+        region_extent(r, nodes_);
+        r.bounds = ring_bounds(nodes_, r.corners);
         // ABWEICHUNG: Das Original legt das Kastenfeld +0x4c..+0x58 über die Bytes 8 bis 23 der Notiz (+0x44); eine
         // Notiz einer Region mit mehr als 7 Zeichen wird dort überschrieben. Hier bleibt die Notiz ganz.
-        n.region = static_cast<RegionIndex>(mesh.regions_.size());
-        mesh.regions_.push_back(std::move(r));
+        n.region = static_cast<RegionIndex>(regions_.size());
+        regions_.push_back(std::move(r));
     }
-    rep.regions = static_cast<int>(mesh.regions_.size());
+    report_.regions = static_cast<int>(regions_.size());
+}
 
+void NavMesh::build_portals(Diagnostics* diag) {
     // 3. Portale (0x48a240, zweite Hälfte): je Kante zwischen zwei Saatknoten einmal (Bit 0x40 als Besuchsmarke)
     // die Ringkante (a[i-1], a[i]) der einen Region gegen die umgekehrte Ringkante (b[j], b[j-1]) der anderen.
-    std::vector<uint8_t> visited(mesh.links_.size(), 0);
-    for (NodeIndex i = 0; i < mesh.nodes_.size(); ++i) {
-        const NavNode& o = mesh.nodes_[i];
-        if (o.type() != kTypeRegion) continue;
-        for (const LinkIndex li : o.links) {
+    std::vector<uint8_t> visited(links_.size(), 0);
+    for (NodeIndex i = 0; i < nodes_.size(); ++i) {
+        if (nodes_[i].type() != kTypeRegion) continue;
+        for (const LinkIndex li : nodes_[i].links) {
             if (visited[li]) continue;
             visited[li] = 1;
-            const NavLink& e = mesh.links_[li];
-            const NodeIndex other = e.a == i ? e.b : e.a;
-            const RegionIndex ra = o.region;
-            const RegionIndex rb = mesh.nodes_[other].region;
-            if (ra == kNoIndex || rb == kNoIndex) continue;
-            int matches = 0;
-            const size_t na = mesh.regions_[ra].corners.size();
-            const size_t nb = mesh.regions_[rb].corners.size();
-            for (size_t ia = 0, pa = na - 1; ia < na; pa = ia, ++ia) {
-                for (size_t jb = 0, pb = nb - 1; jb < nb; pb = jb, ++jb) {
-                    const NavRegion& A = mesh.regions_[ra];
-                    const NavRegion& B = mesh.regions_[rb];
-                    if (A.corners[pa] != B.corners[jb] || A.corners[ia] != B.corners[pb]) continue;
-                    const auto set_edge = [&](RegionIndex r, size_t k, NodeIndex neighbor) {
-                        RegionEdge& slot = mesh.regions_[r].edges[k];
-                        if (slot.neighbor != kNoIndex && slot.neighbor != neighbor) {
-                            // ABWEICHUNG: Das Original ODERt die Kennung des zweiten Nachbarn in dasselbe Flagwort
-                            // (Bits 2..21) und macht sie unbrauchbar; hier bleibt der erste.
-                            ++rep.portal_conflicts;
-                            add(diag, mesh.nodes_[mesh.regions_[r].node].line, "nav.portal_conflict",
-                                "Ringkante " + std::to_string(k) + " von Knoten " +
-                                    std::to_string(mesh.nodes_[mesh.regions_[r].node].id) + " hat zwei Nachbarn");
-                            return;
-                        }
-                        slot.neighbor = neighbor;
-                        slot.link = li;
-                    };
-                    set_edge(ra, ia, other);
-                    set_edge(rb, jb, i);
-                    // link_mark_pair_488420 STTA 0x488420: jede Kante zwischen den beiden Eckpunkten wird Portal.
-                    const NodeIndex c0 = A.corners[pa];
-                    const NodeIndex c1 = A.corners[ia];
-                    for (const LinkIndex cl : mesh.nodes_[c0].links) {
-                        NavLink& ce = mesh.links_[cl];
-                        if ((ce.a == c0 && ce.b == c1) || (ce.a == c1 && ce.b == c0)) ce.flags |= kLinkPortal;
-                    }
-                    ++matches;
-                }
-            }
-            if (matches > 1) {
-                ++rep.portal_errors;
-                add(diag, o.line, "nav.portal", error_line(o, matches));
-            }
+            join_regions(i, li, diag);
         }
     }
+}
 
+void NavMesh::join_regions(NodeIndex i, LinkIndex li, Diagnostics* diag) {
+    const NavNode& o = nodes_[i];
+    const NavLink& e = links_[li];
+    const NodeIndex other = e.a == i ? e.b : e.a;
+    const RegionIndex ra = o.region;
+    const RegionIndex rb = nodes_[other].region;
+    if (ra == kNoIndex || rb == kNoIndex) return;
+    int matches = 0;
+    const size_t na = regions_[ra].corners.size();
+    const size_t nb = regions_[rb].corners.size();
+    for (size_t ia = 0, pa = na - 1; ia < na; pa = ia, ++ia) {
+        for (size_t jb = 0, pb = nb - 1; jb < nb; pb = jb, ++jb) {
+            const NavRegion& region_a = regions_[ra];
+            const NavRegion& region_b = regions_[rb];
+            if (region_a.corners[pa] != region_b.corners[jb] || region_a.corners[ia] != region_b.corners[pb]) continue;
+            set_portal_edge({ra, ia, other, li}, diag);
+            set_portal_edge({rb, jb, i, li}, diag);
+            mark_portal_links(region_a.corners[pa], region_a.corners[ia]);
+            ++matches;
+        }
+    }
+    if (matches > 1) {
+        ++report_.portal_errors;
+        add(diag, o.line, "nav.portal", error_line(o, matches));
+    }
+}
+
+void NavMesh::set_portal_edge(const PortalSide& side, Diagnostics* diag) {
+    RegionEdge& slot = regions_[side.region].edges[side.edge];
+    if (slot.neighbor != kNoIndex && slot.neighbor != side.neighbor) {
+        // ABWEICHUNG: Das Original ODERt die Kennung des zweiten Nachbarn in dasselbe Flagwort (Bits 2..21) und macht
+        // sie unbrauchbar; hier bleibt der erste.
+        ++report_.portal_conflicts;
+        const NavNode& seed = nodes_[regions_[side.region].node];
+        add(diag, seed.line, "nav.portal_conflict",
+            "Ringkante " + std::to_string(side.edge) + " von Knoten " + std::to_string(seed.id) + " hat zwei Nachbarn");
+        return;
+    }
+    slot.neighbor = side.neighbor;
+    slot.link = side.link;
+}
+
+void NavMesh::mark_portal_links(NodeIndex c0, NodeIndex c1) {
+    // link_mark_pair_488420 STTA 0x488420: jede Kante zwischen den beiden Eckpunkten wird Portal.
+    for (const LinkIndex cl : nodes_[c0].links) {
+        NavLink& ce = links_[cl];
+        if ((ce.a == c0 && ce.b == c1) || (ce.a == c1 && ce.b == c0)) ce.flags |= kLinkPortal;
+    }
+}
+
+void NavMesh::build_trees() {
     // 4. Kugelbäume (0x48a080, 0x489ed0).
     std::vector<world::Sphere> spheres;
-    spheres.reserve(mesh.regions_.size());
+    spheres.reserve(regions_.size());
     // ABWEICHUNG: 0x48a080 nimmt auch Saatknoten ohne Ring in den Baum; 0x489ac0 teilt dort durch 0 (Mitte NaN),
     // und jede Hülle über diesem Blatt wird NaN, sodass 0x488dc0 im ganzen Teilbaum nichts mehr findet (vermutet aus
     // dem Code, in den 25 Netzen der Installation gibt es keinen solchen Knoten). Hier nur Regionen mit Ring.
-    for (const NavRegion& r : mesh.regions_) spheres.push_back(r.bounds);
-    mesh.region_tree_.build(spheres);
+    for (const NavRegion& r : regions_) spheres.push_back(r.bounds);
+    region_tree_.build(spheres);
     spheres.clear();
-    for (NodeIndex i = 0; i < mesh.nodes_.size(); ++i) {
-        const NavNode& n = mesh.nodes_[i];
+    for (NodeIndex i = 0; i < nodes_.size(); ++i) {
+        const NavNode& n = nodes_[i];
         if (n.type() != kTypeSphere) continue;
-        mesh.sphere_nodes_.push_back(i);
+        sphere_nodes_.push_back(i);
         spheres.push_back(world::Sphere{n.pos, n.radius});
     }
-    mesh.sphere_tree_.build(spheres);
+    sphere_tree_.build(spheres);
+}
 
-    rep.nodes = static_cast<int>(mesh.nodes_.size());
-    rep.links = static_cast<int>(mesh.links_.size());
-    for (const NavRegion& r : mesh.regions_) {
-        for (const RegionEdge& e : r.edges) rep.portal_edges += e.portal() ? 1 : 0;
+void NavMesh::count_report() {
+    report_.nodes = static_cast<int>(nodes_.size());
+    report_.links = static_cast<int>(links_.size());
+    for (const NavRegion& r : regions_) {
+        for (const RegionEdge& e : r.edges) report_.portal_edges += e.portal() ? 1 : 0;
     }
-    for (const NavLink& l : mesh.links_) rep.portal_links += l.portal() ? 1 : 0;
-    return mesh;
+    for (const NavLink& l : links_) report_.portal_links += l.portal() ? 1 : 0;
 }
 
 NodeIndex NavMesh::find_id(int32_t id) const {
@@ -532,10 +569,10 @@ bool NavMesh::region_contains(RegionIndex ri, vec3 pt) const {
     return inside;
 }
 
-float NavMesh::region_z_distance(RegionIndex ri, float v) const {
+float NavMesh::region_z_distance(RegionIndex ri, float z) const {
     const NavRegion& r = regions_[ri];
-    float x = v - r.z_min;
-    double y = static_cast<double>(v) - static_cast<double>(r.z_max);
+    float x = z - r.z_min;
+    double y = static_cast<double>(z) - static_cast<double>(r.z_max);
     if (x >= 0.0f) {
         if (!(y >= 0.0)) return 0.0f;
     } else {

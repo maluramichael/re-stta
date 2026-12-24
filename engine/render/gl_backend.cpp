@@ -22,7 +22,7 @@ enum Attrib : GLuint { kAttrPos = 0, kAttrColour = 1, kAttrFog = 2, kAttrUv = 3 
 // Vertex-Shader: Bildschirmpixel (Direct3D 7, Pixelmitte ganzzahlig, y nach unten) in den Clip-Raum, geteilt durch
 // rhw, damit GL perspektivisch richtig interpoliert wie Direct3D bei XYZRHW (renderer.md 4.2). Gleiche Rechnung auf
 // der CPU: screen_to_clip in blend_state.cpp. Farbe kommt als Bytes B, G, R, A (Argb im Speicher), darum .zyxw.
-const char* const kVertexShader = R"(#version 120
+constexpr const char* kVertexShader = R"(#version 120
 attribute vec4 a_pos;      // x, y, depth, rhw
 attribute vec4 a_colour;   // B, G, R, A
 attribute float a_fog;     // 1 = kein Nebel, 0 = ganz Nebelfarbe
@@ -42,7 +42,7 @@ void main() {
 
 // Fragment-Shader: Textur mal Vertexfarbe (Stufe 0 MODULATE für Farbe und Alpha), dann Nebel nur auf RGB wie der
 // Vertex-Nebel von Direct3D.
-const char* const kFragmentShader = R"(#version 120
+constexpr const char* kFragmentShader = R"(#version 120
 uniform sampler2D u_tex;
 uniform vec3 u_fog_colour;
 varying vec4 v_colour;
@@ -54,7 +54,9 @@ void main() {
 }
 )";
 
-GLenum gl_factor(BlendFactor f) {
+}  // namespace
+
+GLenum gl_blend_factor(BlendFactor f) {
     switch (f) {
         case BlendFactor::Zero:
             return GL_ZERO;
@@ -80,49 +82,47 @@ GLenum gl_factor(BlendFactor f) {
     return GL_ONE;
 }
 
-float channel(uint8_t c) {
+float colour_channel(uint8_t c) {
     return static_cast<float>(c) / 255.0f;
 }
 
-}  // namespace
+void set_texture_filter(TextureWrap wrap, TextureFilter filter, bool mipmaps) {
+    const GLint wrap_mode = wrap == TextureWrap::Repeat ? GL_REPEAT : static_cast<GLint>(kGlClampToEdge);
+    const bool linear = filter == TextureFilter::Linear;
+    GLint min = linear ? GL_LINEAR : GL_NEAREST;
+    if (mipmaps) min = linear ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap_mode);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap_mode);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST);
+}
 
 Status GlBackend::init(const GlApi& gl) {
     shutdown();
     gl_ = &gl;
 
-    auto vs = compile_shader(gl, GL_VERTEX_SHADER, kVertexShader, "screen.vert");
-    if (!vs) return Error{vs.error()};
-    auto fs = compile_shader(gl, GL_FRAGMENT_SHADER, kFragmentShader, "screen.frag");
-    if (!fs) {
-        gl.DeleteShader(*vs);
-        return Error{fs.error()};
-    }
     const GlAttribBinding attribs[] = {
         {"a_pos", kAttrPos}, {"a_colour", kAttrColour}, {"a_fog", kAttrFog}, {"a_uv", kAttrUv}, {nullptr, 0}};
-    auto prog = link_program(gl, *vs, *fs, attribs, "screen");
-    if (!prog) {
-        gl.DeleteShader(*vs);
-        gl.DeleteShader(*fs);
-        return Error{prog.error()};
-    }
-    vs_ = *vs;
-    fs_ = *fs;
-    program_ = *prog;
-    u_scale_ = gl.GetUniformLocation(program_, "u_scale");
-    u_tex_ = gl.GetUniformLocation(program_, "u_tex");
-    u_fog_ = gl.GetUniformLocation(program_, "u_fog_colour");
-    gl.UseProgram(program_);
-    gl.Uniform1i(u_tex_, 0);
+    auto built = build_program(gl, GlProgramSource{kVertexShader, kFragmentShader, attribs, "screen"});
+    if (!built) return Error{built.error()};
+    vs_ = built->shaders.vertex;
+    fs_ = built->shaders.fragment;
+    program_ = built->program;
+    u_scale_ = gl.get_uniform_location(program_, "u_scale");
+    u_tex_ = gl.get_uniform_location(program_, "u_tex");
+    u_fog_ = gl.get_uniform_location(program_, "u_fog_colour");
+    gl.use_program(program_);
+    gl.uniform1i(u_tex_, 0);
 
     // 1x1-Weißtextur für Polygone ohne Textur (renderer.md 4.2).
     const uint8_t white[4] = {255, 255, 255, 255};
     glGenTextures(1, &white_);
     glBindTexture(GL_TEXTURE_2D, white_);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, kGlTextureMaxLevel, 0);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
 
-    gl.GenBuffers(1, &vbo_);
-    gl.GenBuffers(1, &ibo_);
+    gl.gen_buffers(1, &vbo_);
+    gl.gen_buffers(1, &ibo_);
     state_valid_ = false;
     fog_valid_ = false;
     tex_params_valid_ = false;
@@ -139,15 +139,15 @@ void GlBackend::shutdown() {
     if (!gl_) return;
     const GlApi& gl = *gl_;
     if (program_) {
-        gl.UseProgram(0);
-        gl.DetachShader(program_, vs_);
-        gl.DetachShader(program_, fs_);
-        gl.DeleteProgram(program_);
+        gl.use_program(0);
+        gl.detach_shader(program_, vs_);
+        gl.detach_shader(program_, fs_);
+        gl.delete_program(program_);
     }
-    if (vs_) gl.DeleteShader(vs_);
-    if (fs_) gl.DeleteShader(fs_);
-    if (vbo_) gl.DeleteBuffers(1, &vbo_);
-    if (ibo_) gl.DeleteBuffers(1, &ibo_);
+    if (vs_) gl.delete_shader(vs_);
+    if (fs_) gl.delete_shader(fs_);
+    if (vbo_) gl.delete_buffers(1, &vbo_);
+    if (ibo_) gl.delete_buffers(1, &ibo_);
     if (white_) glDeleteTextures(1, &white_);
     program_ = vs_ = fs_ = vbo_ = ibo_ = white_ = 0;
     gl_ = nullptr;
@@ -187,15 +187,15 @@ void GlBackend::begin_window_space() {
     glViewport(0, 0, window_w_, window_h_);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_DEPTH_TEST);
-    gl_->UseProgram(program_);
-    gl_->Uniform2f(u_scale_, 2.0f / static_cast<float>(window_w_), -2.0f / static_cast<float>(window_h_));
+    gl_->use_program(program_);
+    gl_->uniform2f(u_scale_, 2.0f / static_cast<float>(window_w_), -2.0f / static_cast<float>(window_h_));
 }
 
 void GlBackend::invalidate_state() {
     if (!gl_ || window_w_ <= 0 || window_h_ <= 0) return;
     // Was ein fremder GL-Teil verändert haben kann: Puffer, Zeichenmodus, Farbmaske, Vorspannung.
-    gl_->BindBuffer(GL_ARRAY_BUFFER, 0);
-    gl_->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    gl_->bind_buffer(kGlArrayBuffer, 0);
+    gl_->bind_buffer(kGlElementArrayBuffer, 0);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDisable(GL_POLYGON_OFFSET_FILL);
     glDisable(GL_POLYGON_OFFSET_LINE);
@@ -243,8 +243,8 @@ void GlBackend::apply_base_state() {
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-    gl.UseProgram(program_);
-    gl.Uniform2f(u_scale_, 2.0f / static_cast<float>(logical_w > 0 ? logical_w : 1),
+    gl.use_program(program_);
+    gl.uniform2f(u_scale_, 2.0f / static_cast<float>(logical_w > 0 ? logical_w : 1),
                  -2.0f / static_cast<float>(logical_h > 0 ? logical_h : 1));
     state_valid_ = false;
     fog_valid_ = false;
@@ -257,8 +257,8 @@ void GlBackend::clear(bool colour, bool depth, Argb colour_value) {
     GLbitfield bits = 0;
     if (colour) {
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glClearColor(channel(argb_r(colour_value)), channel(argb_g(colour_value)), channel(argb_b(colour_value)),
-                     channel(argb_a(colour_value)));
+        glClearColor(colour_channel(argb_r(colour_value)), colour_channel(argb_g(colour_value)),
+                     colour_channel(argb_b(colour_value)), colour_channel(argb_a(colour_value)));
         bits |= GL_COLOR_BUFFER_BIT;
     }
     if (depth) {
@@ -285,7 +285,7 @@ void GlBackend::set_wireframe(bool on) {
 void GlBackend::set_state(const BlendState& state, bool cull_cw) {
     if (!gl_) return;
     if (!state_valid_ || !(state == state_) || cull_cw != cull_) {
-        glBlendFunc(gl_factor(state.src), gl_factor(state.dst));
+        glBlendFunc(gl_blend_factor(state.src), gl_blend_factor(state.dst));
         glDepthMask(state.depth_write ? GL_TRUE : GL_FALSE);
         if (state.zbias) {
             // ZBIAS zieht näher zum Betrachter; negative Einheiten tun das in GL (Annahme kZBiasUnits).
@@ -309,7 +309,7 @@ void GlBackend::set_state(const BlendState& state, bool cull_cw) {
     }
     const Argb fog = effective_fog_colour(state_, fog_);
     if (!fog_valid_ || fog != fog_sent_) {
-        gl_->Uniform3f(u_fog_, channel(argb_r(fog)), channel(argb_g(fog)), channel(argb_b(fog)));
+        gl_->uniform3f(u_fog_, colour_channel(argb_r(fog)), colour_channel(argb_g(fog)), colour_channel(argb_b(fog)));
         fog_sent_ = fog;
         fog_valid_ = true;
     }
@@ -339,15 +339,7 @@ void GlBackend::invalidate_texture() {
 // Textur- oder Zustandswechsel neu setzen.
 void GlBackend::apply_texture_params() {
     if (tex_params_valid_ || !state_valid_) return;
-    const GLint wrap = state_.wrap == TextureWrap::Repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE;
-    const bool linear = state_.filter == TextureFilter::Linear;
-    const bool mips = state_.mipmaps && texture_mips_;
-    GLint min = linear ? GL_LINEAR : GL_NEAREST;
-    if (mips) min = linear ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST);
+    set_texture_filter(state_.wrap, state_.filter, state_.mipmaps && texture_mips_);
     tex_params_valid_ = true;
 }
 
@@ -373,37 +365,37 @@ void GlBackend::draw_indexed(unsigned mode, size_t per_primitive, std::span<cons
             return;
         }
     }
-    if (!state_valid_) set_state(blend_state(BlendMode::Opaque1, false), false);
+    if (!state_valid_) set_state(blend_state(BlendMode::Opaque1, kPass5Off), kCullOff);
     const GlApi& gl = *gl_;
     const size_t count = indices.size() - indices.size() % per_primitive;
 
     // Streaming: Inhalt je Aufruf neu, glBufferData mit GL_STREAM_DRAW gibt dem Treiber jedes Mal frischen Speicher.
-    gl.BindBuffer(GL_ARRAY_BUFFER, vbo_);
-    gl.BufferData(GL_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(vertices.size_bytes()), vertices.data(), GL_STREAM_DRAW);
-    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo_);
-    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(count * sizeof(uint16_t)), indices.data(),
-                  GL_STREAM_DRAW);
+    gl.bind_buffer(kGlArrayBuffer, vbo_);
+    gl.buffer_data(kGlArrayBuffer, static_cast<std::ptrdiff_t>(vertices.size_bytes()), vertices.data(), kGlStreamDraw);
+    gl.bind_buffer(kGlElementArrayBuffer, ibo_);
+    gl.buffer_data(kGlElementArrayBuffer, static_cast<std::ptrdiff_t>(count * sizeof(uint16_t)), indices.data(),
+                   kGlStreamDraw);
 
     // Ohne Vertex-Array-Objekte (erst 3.0) gelten die Zeiger global; darum je Aufruf setzen.
-    constexpr GLsizei stride = sizeof(ScreenVertex);
+    constexpr GLsizei kStride = sizeof(ScreenVertex);
     const auto at = [](size_t off) { return reinterpret_cast<const void*>(off); };
-    gl.EnableVertexAttribArray(kAttrPos);
-    gl.EnableVertexAttribArray(kAttrColour);
-    gl.EnableVertexAttribArray(kAttrFog);
-    gl.EnableVertexAttribArray(kAttrUv);
-    gl.VertexAttribPointer(kAttrPos, 4, GL_FLOAT, GL_FALSE, stride, at(offsetof(ScreenVertex, x)));
-    gl.VertexAttribPointer(kAttrColour, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, at(offsetof(ScreenVertex, colour)));
-    gl.VertexAttribPointer(kAttrFog, 1, GL_UNSIGNED_BYTE, GL_TRUE, stride, at(offsetof(ScreenVertex, fog)));
-    gl.VertexAttribPointer(kAttrUv, 2, GL_FLOAT, GL_FALSE, stride, at(offsetof(ScreenVertex, u)));
+    gl.enable_vertex_attrib_array(kAttrPos);
+    gl.enable_vertex_attrib_array(kAttrColour);
+    gl.enable_vertex_attrib_array(kAttrFog);
+    gl.enable_vertex_attrib_array(kAttrUv);
+    gl.vertex_attrib_pointer(kAttrPos, 4, GL_FLOAT, GL_FALSE, kStride, at(offsetof(ScreenVertex, x)));
+    gl.vertex_attrib_pointer(kAttrColour, 4, GL_UNSIGNED_BYTE, GL_TRUE, kStride, at(offsetof(ScreenVertex, colour)));
+    gl.vertex_attrib_pointer(kAttrFog, 1, GL_UNSIGNED_BYTE, GL_TRUE, kStride, at(offsetof(ScreenVertex, fog)));
+    gl.vertex_attrib_pointer(kAttrUv, 2, GL_FLOAT, GL_FALSE, kStride, at(offsetof(ScreenVertex, u)));
 
     glDrawElements(static_cast<GLenum>(mode), static_cast<GLsizei>(count), GL_UNSIGNED_SHORT, nullptr);
 
-    gl.DisableVertexAttribArray(kAttrPos);
-    gl.DisableVertexAttribArray(kAttrColour);
-    gl.DisableVertexAttribArray(kAttrFog);
-    gl.DisableVertexAttribArray(kAttrUv);
-    gl.BindBuffer(GL_ARRAY_BUFFER, 0);
-    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    gl.disable_vertex_attrib_array(kAttrPos);
+    gl.disable_vertex_attrib_array(kAttrColour);
+    gl.disable_vertex_attrib_array(kAttrFog);
+    gl.disable_vertex_attrib_array(kAttrUv);
+    gl.bind_buffer(kGlArrayBuffer, 0);
+    gl.bind_buffer(kGlElementArrayBuffer, 0);
 }
 
 Argb GlBackend::read_pixel(int window_x, int window_y) const {

@@ -66,7 +66,8 @@ mat4 mat4::rotate(vec3 axis, float rad) {
     return r;
 }
 
-mat4 mat4::ortho(float l, float r, float b, float t, float n, float f) {
+mat4 mat4::ortho(const ClipBox& box) {
+    const float l = box.left, r = box.right, b = box.bottom, t = box.top, n = box.near_z, f = box.far_z;
     mat4 m;
     m.at(0, 0) = 2.0f / (r - l);
     m.at(1, 1) = 2.0f / (t - b);
@@ -77,7 +78,8 @@ mat4 mat4::ortho(float l, float r, float b, float t, float n, float f) {
     return m;
 }
 
-mat4 mat4::frustum(float l, float r, float b, float t, float n, float f) {
+mat4 mat4::frustum(const ClipBox& box) {
+    const float l = box.left, r = box.right, b = box.bottom, t = box.top, n = box.near_z, f = box.far_z;
     mat4 m;
     m.at(0, 0) = 2.0f * n / (r - l);
     m.at(1, 1) = 2.0f * n / (t - b);
@@ -93,7 +95,7 @@ mat4 mat4::frustum(float l, float r, float b, float t, float n, float f) {
 mat4 mat4::perspective(float fovy, float aspect, float n, float f) {
     const float top = n * std::tan(fovy * 0.5f);
     const float right = top * aspect;
-    return frustum(-right, right, -top, top, n, f);
+    return frustum({-right, right, -top, top, n, f});
 }
 
 mat4 mat4::look_at(vec3 eye, vec3 target, vec3 up) {
@@ -124,9 +126,35 @@ mat4 transpose(const mat4& a) {
     return r;
 }
 
+namespace {
+
+using GaussRows = double[4][8];  // Zeilen [a | Einheitsmatrix]
+
+// Zeile mit dem betragsgrößten Wert in Spalte c, ab Zeile c.
+int pivot_row(const GaussRows& w, int c) {
+    int pivot = c;
+    for (int r = c + 1; r < 4; ++r) {
+        if (std::fabs(w[r][c]) > std::fabs(w[pivot][c])) pivot = r;
+    }
+    return pivot;
+}
+
+// Zeile c durch ihren Wert in Spalte c teilen und Spalte c aus den übrigen Zeilen herausrechnen.
+void eliminate(GaussRows& w, int c) {
+    const double inv = 1.0 / w[c][c];
+    for (int k = 0; k < 8; ++k) w[c][k] *= inv;
+    for (int r = 0; r < 4; ++r) {
+        if (r == c) continue;
+        const double f = w[r][c];
+        for (int k = 0; k < 8; ++k) w[r][k] -= f * w[c][k];
+    }
+}
+
+}  // namespace
+
 // Gauß-Jordan mit Spaltenpivot, auf double gerechnet.
 mat4 inverse(const mat4& a, bool* ok) {
-    double w[4][8];
+    GaussRows w;
     for (int r = 0; r < 4; ++r) {
         for (int c = 0; c < 4; ++c) {
             w[r][c] = a.at(r, c);
@@ -134,10 +162,7 @@ mat4 inverse(const mat4& a, bool* ok) {
         }
     }
     for (int c = 0; c < 4; ++c) {
-        int pivot = c;
-        for (int r = c + 1; r < 4; ++r) {
-            if (std::fabs(w[r][c]) > std::fabs(w[pivot][c])) pivot = r;
-        }
+        const int pivot = pivot_row(w, c);
         if (std::fabs(w[pivot][c]) < 1e-12) {
             if (ok) *ok = false;
             return mat4{};
@@ -145,13 +170,7 @@ mat4 inverse(const mat4& a, bool* ok) {
         if (pivot != c) {
             for (int k = 0; k < 8; ++k) std::swap(w[c][k], w[pivot][k]);
         }
-        const double inv = 1.0 / w[c][c];
-        for (int k = 0; k < 8; ++k) w[c][k] *= inv;
-        for (int r = 0; r < 4; ++r) {
-            if (r == c) continue;
-            const double f = w[r][c];
-            for (int k = 0; k < 8; ++k) w[r][k] -= f * w[c][k];
-        }
+        eliminate(w, c);
     }
     mat4 out;
     for (int r = 0; r < 4; ++r) {

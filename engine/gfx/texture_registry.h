@@ -21,7 +21,7 @@
 #pragma once
 
 #include "assets/image.h"
-#include "render/types.h"
+#include "gfx/texture_id.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,10 +36,6 @@ class FileSystem;
 }
 
 namespace restta::gfx {
-
-// Eine Kennung für alle (render/types.h): 0 = keine, vergebene Kennungen ab 1 fortlaufend.
-using TextureId = render::TextureId;
-inline constexpr TextureId kNoTexture = render::kNoTexture;
 
 // Griff des Backends auf ein GPU-Objekt; 0 = keins.
 using BackendHandle = uintptr_t;
@@ -71,6 +67,13 @@ public:
     // Neuer Inhalt: rgba mit genau width * height * 4 Byte, Zeilen oben zuerst, ohne Zeilenabstand. false bei
     // falscher Größe oder einem Griff, der keine Streaming-Textur ist.
     virtual bool update_rgba(BackendHandle handle, std::span<const uint8_t> rgba) = 0;
+
+protected:
+    TextureBackend() = default;
+    TextureBackend(const TextureBackend&) = default;
+    TextureBackend& operator=(const TextureBackend&) = default;
+    TextureBackend(TextureBackend&&) = default;
+    TextureBackend& operator=(TextureBackend&&) = default;
 };
 
 // Zustand eines Eintrags. Das Original zählt 3 (angemeldet), 2 (Pixel im Speicher), 1 (Oberfläche angelegt),
@@ -118,6 +121,8 @@ public:
     ~TextureRegistry() = default;
     TextureRegistry(const TextureRegistry&) = delete;
     TextureRegistry& operator=(const TextureRegistry&) = delete;
+    TextureRegistry(TextureRegistry&&) = delete;
+    TextureRegistry& operator=(TextureRegistry&&) = delete;
 
     // Gegenstück zu SPPD_TextureGetID mit create = 1 (alle Aufrufer der Exe, grafik-assets.md 3.1): Namensregeln,
     // Eintrag suchen oder mit der nächsten Kennung anlegen (Alpha-Flag aus dem Kopf, Datei nicht laden), bei

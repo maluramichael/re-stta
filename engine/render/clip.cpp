@@ -83,6 +83,33 @@ std::optional<LineSegment> clip_line(const LineSegment& line, std::span<const Pl
     return LineSegment{a, b, argb_from_channels(ca), argb_from_channels(cb)};
 }
 
+std::optional<std::size_t> PolygonClipper::clip_plane(const Plane& plane, std::span<const Work> in, Work* out) {
+    const std::size_t n = in.size();
+    std::size_t count = 0;
+    for (std::size_t j = 0; j < n; ++j) {
+        const Work& prev = in[j ? j - 1 : n - 1];
+        const Work& c = in[j];
+        const float dp = plane_distance(plane, prev.pos);
+        const float dc = plane_distance(plane, c.pos);
+        const bool prev_in = plane_inside(dp), cur_in = plane_inside(dc);
+        if (!prev_in && !cur_in) continue;
+        const std::size_t need = prev_in && cur_in ? 1 : (cur_in ? 2 : 1);
+        if (count + need > static_cast<std::size_t>(kMaxClipVertices)) return std::nullopt;
+        if (prev_in && cur_in) {
+            out[count++] = c;
+            continue;
+        }
+        const float t = dp / (dp - dc);
+        Work& s = out[count++];
+        s.pos = lerp_orig(prev.pos, c.pos, t);
+        for (int k = 0; k < 4; ++k) s.rgba[k] = lerp_orig(prev.rgba[k], c.rgba[k], t);
+        s.u = lerp_orig(prev.u, c.u, t);
+        s.v = lerp_orig(prev.v, c.v, t);
+        if (cur_in) out[count++] = c;
+    }
+    return count;
+}
+
 std::span<const PolyVertex> PolygonClipper::clip(std::span<const PolyVertex> in, std::span<const Plane> planes,
                                                  uint32_t mask) {
     overflow_ = false;
@@ -102,34 +129,13 @@ std::span<const PolyVertex> PolygonClipper::clip(std::span<const PolyVertex> in,
     const std::size_t count = planes.size() < kMaxClipPlanes ? planes.size() : kMaxClipPlanes;
     for (std::size_t i = 0; i < count; ++i) {
         if (!plane_selected(mask, i)) continue;
-        const Plane& pl = planes[i];
-        std::size_t out = 0;
-        for (std::size_t j = 0; j < n; ++j) {
-            const Work& prev = cur[j ? j - 1 : n - 1];
-            const Work& c = cur[j];
-            const float dp = plane_distance(pl, prev.pos);
-            const float dc = plane_distance(pl, c.pos);
-            const bool prev_in = plane_inside(dp), cur_in = plane_inside(dc);
-            if (!prev_in && !cur_in) continue;
-            const std::size_t need = prev_in && cur_in ? 1 : (cur_in ? 2 : 1);
-            if (out + need > static_cast<std::size_t>(kMaxClipVertices)) {
-                overflow_ = true;
-                return {};
-            }
-            if (prev_in && cur_in) {
-                other[out++] = c;
-                continue;
-            }
-            const float t = dp / (dp - dc);
-            Work& s = other[out++];
-            s.pos = lerp_orig(prev.pos, c.pos, t);
-            for (int k = 0; k < 4; ++k) s.rgba[k] = lerp_orig(prev.rgba[k], c.rgba[k], t);
-            s.u = lerp_orig(prev.u, c.u, t);
-            s.v = lerp_orig(prev.v, c.v, t);
-            if (cur_in) other[out++] = c;
+        const std::optional<std::size_t> out = clip_plane(planes[i], std::span<const Work>(cur, n), other);
+        if (!out) {
+            overflow_ = true;
+            return {};
         }
         std::swap(cur, other);
-        n = out;
+        n = *out;
     }
     if (n < 3) return {};
     for (std::size_t k = 0; k < n; ++k) {

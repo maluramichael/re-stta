@@ -143,6 +143,7 @@ public:
     // Öffnet path über die Dateischicht (ohne Groß-/Kleinschreibung).
     static Result<AviFile> open(const files::FileSystem& fs, std::string_view path);
 
+    ~AviFile() = default;
     AviFile(AviFile&&) noexcept = default;
     AviFile& operator=(AviFile&&) noexcept = default;
     AviFile(const AviFile&) = delete;

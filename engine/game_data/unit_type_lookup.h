@@ -24,6 +24,13 @@ public:
     virtual std::optional<int> index_of(std::string_view name) const = 0;
     // Leer, wenn der Index außerhalb 0..kUnitTypeCount-1 liegt.
     virtual std::string_view name_of(int index) const = 0;
+
+protected:
+    UnitTypeLookup() = default;
+    UnitTypeLookup(const UnitTypeLookup&) = default;
+    UnitTypeLookup& operator=(const UnitTypeLookup&) = default;
+    UnitTypeLookup(UnitTypeLookup&&) = default;
+    UnitTypeLookup& operator=(UnitTypeLookup&&) = default;
 };
 
 }  // namespace restta::game_data

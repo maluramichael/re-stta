@@ -23,7 +23,7 @@ Display display_for(int window_w, int window_h, DisplayOptions options = {}) {
 std::string first_clipped_window(int logical_w, int logical_h) {
     for (int w = 320; w <= 3840; w += 31) {
         for (int h = 240; h <= 2160; h += 29) {
-            const DisplayRect r = image_rect(w, h, logical_w, logical_h, {});
+            const DisplayRect r = image_rect(PixelSize{w, h}, PixelSize{logical_w, logical_h}, {});
             if (r.x < 0 || r.y < 0 || r.x + r.width > w || r.y + r.height > h)
                 return std::to_string(w) + "x" + std::to_string(h);
         }
@@ -112,7 +112,7 @@ TEST("render: Skalierung schneidet nie ab, Bildrechteck immer im Fenster") {
 }
 
 TEST("render: Bildrechteck bei ungültigen Größen ist das ganze Fenster") {
-    CHECK(image_rect(800, 600, 0, 480, {}) == (DisplayRect{0, 0, 800, 600}));
+    CHECK(image_rect(PixelSize{800, 600}, PixelSize{0, 480}, {}) == (DisplayRect{0, 0, 800, 600}));
     Display d;
     d.set_window_size(-5, 0);
     CHECK_EQ(d.window_width(), 0);

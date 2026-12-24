@@ -54,7 +54,11 @@ public:
     Key held_key() const { return held_; }
 
 private:
+    bool repeat_due(const InputFrame& in);
+    void type_system_text(const InputFrame& in);
     TextEditResult key(Key k, const InputFrame& in, Layout layout);
+    void edit_key(Key k, bool shift);
+    void type_key(Key k, const InputFrame& in, Layout layout);
     void erase_selection();
     void insert(uint8_t c);
     int length() const { return static_cast<int>(text_.size()); }

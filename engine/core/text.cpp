@@ -5,6 +5,14 @@
 
 namespace restta::text {
 
+namespace {
+
+bool is_ini_space(char c) {
+    return static_cast<unsigned char>(c) <= 0x20;
+}
+
+}  // namespace
+
 bool is_space(char c) {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f';
 }
@@ -12,6 +20,12 @@ bool is_space(char c) {
 std::string_view trim(std::string_view s) {
     while (!s.empty() && is_space(s.front())) s.remove_prefix(1);
     while (!s.empty() && is_space(s.back())) s.remove_suffix(1);
+    return s;
+}
+
+std::string_view trim_ini(std::string_view s) {
+    while (!s.empty() && is_ini_space(s.front())) s.remove_prefix(1);
+    while (!s.empty() && is_ini_space(s.back())) s.remove_suffix(1);
     return s;
 }
 
@@ -86,7 +100,7 @@ bool parse_double(std::string_view s, double& out) {
     return parse_real(s, out);
 }
 bool parse_float(std::string_view s, float& out) {
-    double d;
+    double d = 0;
     if (!parse_real(s, d)) return false;
     out = static_cast<float>(d);
     return true;

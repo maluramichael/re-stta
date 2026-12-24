@@ -33,20 +33,21 @@
 #include "gfx/model_library.h"
 #include "gfx/texture_registry.h"
 #include "platform/platform.h"
-#include "render/gl_texture_backend.h"
 #include "render/lighting.h"
 #include "render/mesh_draw.h"
 #include "render/renderer.h"
 #include "render/scene_sink.h"
 #include "render/scene_state.h"
+#include "tools/tool_args.h"
+#include "tools/tool_checks.h"
+#include "tools/tool_window.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <span>
 #include <string>
 #include <vector>
@@ -59,14 +60,18 @@ namespace files = restta::files;
 namespace gfx = restta::gfx;
 namespace render = restta::render;
 namespace assets = restta::assets;
+namespace tools = restta::tools;
 using restta::mat4;
 using restta::vec3;
-using restta::vec4;
+using tools::Checker;
+using tools::luminance;
 
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
 constexpr int kCellW = 160;
 constexpr int kCellH = 240;
+constexpr int kHalfCellW = kCellW / 2, kHalfCellH = kCellH / 2;
+constexpr int kQuarterCellW = kCellW / 4, kQuarterCellH = kCellH / 4;
 constexpr int kModels = 4;
 // Hintergrund: begin_frame löscht schwarz; ein Pixel mit Helligkeit darüber gehört zu einem Modell.
 constexpr uint32_t kBackground = 3;
@@ -92,41 +97,15 @@ struct Options {
 
 Options parse_args(int argc, char** argv) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
-            o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background"))
-            o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
-            o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
-            o.out = argv[++i];
-        else
-            rlog::warn("Unbekanntes Argument: %s", argv[i]);
+    for (tools::ArgReader a(argc, argv); a.next();) {
+        if (!a.value("--frames", o.max_frames) && !a.flag("--background", o.background) && !a.value("--data", o.data) &&
+            !a.value("--out", o.out))
+            a.unknown();
     }
-    if (o.data.empty()) {
-        if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
-    }
+    tools::data_from_env(o.data);
     if (o.max_frames < 1) o.max_frames = 1;
     return o;
 }
-
-struct Checker {
-    int ok = 0;
-    int failed = 0;
-    void check(bool pass, const char* fmt, ...) {
-        char buf[512];
-        va_list ap;
-        va_start(ap, fmt);
-        std::vsnprintf(buf, sizeof buf, fmt, ap);
-        va_end(ap);
-        if (pass)
-            ++ok;
-        else
-            ++failed;
-        rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", buf);
-    }
-};
 
 // Ein geladenes Modell mit Ruhelage und Kamera.
 struct Shot {
@@ -166,7 +145,7 @@ void frame_model(Shot& s) {
     s.radius = std::max(rad, 0.01f);
     s.distance = std::max(2.6f * s.radius, fade_need);
     // Projizierter Radius höchstens 0,95 der halben Feldbreite.
-    s.scale = 0.95f * (kCellW / 2) * (s.distance - s.radius) / s.radius;
+    s.scale = 0.95f * kHalfCellW * (s.distance - s.radius) / s.radius;
 }
 
 // Ansicht eines Feldes: Tiefe wie im Einsatz, Mitte in der Feldmitte, Ebenen nah und die vier Feldränder.
@@ -179,10 +158,10 @@ render::ViewParams cell_view(int col, int row, float scale, const mat4& world_to
     v.depth_max = l.depth_max;
     v.scale_x = scale;
     v.scale_y = -scale;  // Sichtraum y oben, Bildschirm y unten
-    v.center_x = static_cast<float>(col * kCellW + kCellW / 2);
-    v.center_y = static_cast<float>(row * kCellH + kCellH / 2);
+    v.center_x = static_cast<float>(col * kCellW + kHalfCellW);
+    v.center_y = static_cast<float>(row * kCellH + kHalfCellH);
     v.view = world_to_view;
-    const float hw = kCellW / 2, hh = kCellH / 2;
+    const float hw = kHalfCellW, hh = kHalfCellH;
     const vec3 normals[5] = {{0, 0, -1}, {scale, 0, -hw}, {-scale, 0, -hw}, {0, scale, -hh}, {0, -scale, -hh}};
     v.clip_plane_count = 5;
     for (int i = 0; i < 5; ++i) {
@@ -190,10 +169,6 @@ render::ViewParams cell_view(int col, int row, float scale, const mat4& world_to
         v.clip_planes[static_cast<size_t>(i)].point = i == 0 ? vec3{0, 0, -l.near_z} : vec3{0, 0, 0};
     }
     return v;
-}
-
-uint32_t luminance(const uint8_t* p) {
-    return (p[0] * 299u + p[1] * 587u + p[2] * 114u) / 1000u;
 }
 
 struct CellPixels {
@@ -293,52 +268,8 @@ private:
     render::Renderer& renderer_;
 };
 
-int finish(int code) {
-    rlog::info("Ende, Exit %d", code);
-    rlog::close();
-    return code;
-}
-
-}  // namespace
-
-int restta_main(int argc, char** argv) {
-    rlog::open(pf::exe_dir() + "restta_modelshot.log");
-    const Options opt = parse_args(argc, argv);
-    rlog::info("restta_modelshot: --data %s --frames %d", opt.data.c_str(), opt.max_frames);
-    if (opt.data.empty()) {
-        rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
-        return finish(2);
-    }
-    const files::FileSystem fs(opt.data);
-
-    pf::WindowConfig wc;
-    wc.width = kWidth;
-    wc.height = kHeight;
-    wc.title = "restta_modelshot";
-    wc.activate = !opt.background;
-    pf::Window window;
-    if (!window.open(wc)) {
-        rlog::error("Fenster oder OpenGL-Kontext nicht geöffnet");
-        return finish(3);
-    }
-    render::Renderer renderer;
-    if (const restta::Status st = renderer.init(window); !st) {
-        rlog::error("Renderer: %s", st.error().c_str());
-        window.close();
-        return finish(3);
-    }
-    render::GlTextureBackend gl_textures;
-    gfx::TextureRegistry registry(fs, &gl_textures);
-    renderer.set_texture_resolver([&registry](render::TextureId id) -> render::GlTextureRef {
-        if (!registry.ensure_loaded(id)) return {};
-        return {render::GlTextureBackend::gl_name(registry.backend_handle(id)), registry.has_mipmaps(id)};
-    });
-    renderer.set_texture_alpha_query([&registry](render::TextureId id) { return registry.is_alpha(id); });
-
-    Checker check;
-    gfx::ModelLibrary library(
-        fs, [&registry](std::string_view path) { return registry.get_id(path); },
-        [&registry](bool on) { return registry.set_low_res_all(on); });
+// Die vier Modelle laden und einrahmen; ein fehlendes Modell ist eine fehlgeschlagene Prüfung.
+std::vector<Shot> load_shots(gfx::ModelLibrary& library, Checker& check) {
     restta::Diagnostics diag;
     std::vector<Shot> shots;
     for (const ModelPick& pick : kPicks) {
@@ -367,108 +298,151 @@ int restta_main(int argc, char** argv) {
         shots.push_back(std::move(s));
     }
     for (const restta::Diagnostic& d : diag) rlog::warn("Modell [%s] %s", d.code.c_str(), d.text.c_str());
-    if (shots.size() != kModels) {
-        registry.unload_all();
-        gl_textures.shutdown();
-        renderer.shutdown();
-        window.close();
-        return finish(4);
-    }
+    return shots;
+}
 
-    // Licht im Sichtraum (Richtung, in die es fällt): oben von vorn links oben, unten genau entgegengesetzt.
+using CellStats = std::array<std::array<render::MeshDrawStats, 2>, kModels>;
+
+// Alle acht Felder eines Bildes: oben Licht von vorn links oben, unten genau entgegengesetzt (im Sichtraum, Richtung,
+// in die es fällt).
+void draw_cells(ModelSceneSink& sink, const std::vector<Shot>& shots, gfx::TextureRegistry& registry,
+                CellStats& stats) {
     const vec3 fall = restta::normalize(vec3{0.5f, -0.35f, -0.8f});
     const render::Light light_front{fall, 1.0f, {195.0f, 195.0f, 195.0f}};
     const render::Light light_back{-fall, 1.0f, {195.0f, 195.0f, 195.0f}};
     const vec3 view_dir = restta::normalize(vec3{0.55f, -1.0f, 0.45f});  // vom Modell zur Kamera
+    for (int col = 0; col < kModels; ++col) {
+        const Shot& s = shots[static_cast<size_t>(col)];
+        const vec3 eye = s.centre + view_dir * s.distance;
+        const mat4 world_to_view = mat4::look_at(eye, s.centre, {0, 0, 1});
+        for (int row = 0; row < 2; ++row) {
+            const render::ViewParams view = cell_view(col, row, s.scale, world_to_view);
+            sink.set_view(view);
+            render::MeshDrawParams p;
+            p.world_to_view = world_to_view;
+            p.terms = render::derive_terms(view);
+            p.lighting.ambient = {60.0f, 60.0f, 60.0f, 255.0f};
+            p.lighting.lights = std::span<const render::Light>(row == 0 ? &light_front : &light_back, 1);
+            p.texture_alpha = [&registry](render::TextureId id) { return registry.is_alpha(id); };
+            stats[static_cast<size_t>(col)][static_cast<size_t>(row)] =
+                render::draw_mesh(sink, s.model->model.levels[0], {s.pose, s.model->material_textures}, p);
+            sink.flush(false);
+            sink.flush_alpha();
+        }
+    }
+}
 
-    ModelSceneSink sink(renderer);
-    std::vector<uint8_t> rgb;
-    render::MeshDrawStats stats[kModels][2]{};
-    int frame_count = 0;
-    while (frame_count < opt.max_frames && window.pump()) {
+struct Frames {
+    std::vector<uint8_t> rgb;  // letztes Bild
+    CellStats stats{};
+    int count = 0;
+};
+
+Frames draw_frames(tools::ToolGl& gl, const std::vector<Shot>& shots, int max_frames) {
+    ModelSceneSink sink(gl.renderer);
+    Frames f;
+    while (f.count < max_frames && gl.window.pump()) {
         pf::Event e;
-        while (window.poll_event(e)) {
+        while (gl.window.poll_event(e)) {
         }
-        renderer.begin_frame();
-        for (int col = 0; col < kModels; ++col) {
-            const Shot& s = shots[static_cast<size_t>(col)];
-            const vec3 eye = s.centre + view_dir * s.distance;
-            const mat4 world_to_view = mat4::look_at(eye, s.centre, {0, 0, 1});
-            for (int row = 0; row < 2; ++row) {
-                const render::ViewParams view = cell_view(col, row, s.scale, world_to_view);
-                sink.set_view(view);
-                render::MeshDrawParams p;
-                p.world_to_view = world_to_view;
-                p.terms = render::derive_terms(view);
-                p.lighting.ambient = {60.0f, 60.0f, 60.0f, 255.0f};
-                p.lighting.lights = std::span<const render::Light>(row == 0 ? &light_front : &light_back, 1);
-                p.texture_alpha = [&registry](render::TextureId id) { return registry.is_alpha(id); };
-                stats[col][row] =
-                    render::draw_mesh(sink, s.model->model.levels[0], s.pose, s.model->material_textures, p);
-                sink.flush(false);
-                sink.flush_alpha();
-            }
-        }
-        renderer.end_frame();
-        ++frame_count;
-        if (frame_count == 1) {
-            const render::FrameStats& st = renderer.stats();
+        gl.renderer.begin_frame();
+        draw_cells(sink, shots, *gl.registry, f.stats);
+        gl.renderer.end_frame();
+        ++f.count;
+        if (f.count == 1) {
+            const render::FrameStats& st = gl.renderer.stats();
             rlog::info("Bild 1: %u Polygone, %u verworfen, %u abgelehnt, %u Batches", st.polygons, st.culled,
                        st.rejected, st.batches);
         }
-        if (frame_count == opt.max_frames) rgb = renderer.read_logical_rgb();
-        window.swap();
+        if (f.count == max_frames) f.rgb = gl.renderer.read_logical_rgb();
+        gl.window.swap();
     }
+    return f;
+}
 
+// Feld (col, row) gezeichnet und sichtbar an seiner Stelle; liefert die Pixel des Feldes.
+CellPixels check_cell(Checker& check, const Frames& f, const Shot& s, const std::array<int, 2>& cell) {
+    const int col = cell[0], row = cell[1];
+    const int min_pixels = kCellW * kCellH * 15 / 1000;
+    const render::MeshDrawStats& ms = f.stats[static_cast<size_t>(col)][static_cast<size_t>(row)];
+    check.check(ms.nodes_hidden == 0 && ms.nodes_faded == 0 && ms.submitted > 0,
+                "%s Feld %d/%d: %u Knoten, %u Dreiecke, %u Rückseiten, %u angenommen, %u abgelehnt, %u "
+                "weggelassen, %u ausgeblendet",
+                s.pick->group, col, row, ms.nodes, ms.triangles, ms.back_faces, ms.submitted, ms.rejected,
+                ms.nodes_hidden, ms.nodes_faded);
+    const CellPixels px = measure(f.rgb, col, row);
+    const bool placed = std::fabs(px.cx - kHalfCellW) < kQuarterCellW && std::fabs(px.cy - kHalfCellH) < kQuarterCellH;
+    check.check(px.count >= min_pixels && placed,
+                "%s Feld %d/%d sichtbar an seiner Stelle: %d Pixel (mindestens %d), Schwerpunkt %.1f %.1f",
+                s.pick->group, col, row, px.count, min_pixels, px.cx, px.cy);
+    return px;
+}
+
+void check_frames(Checker& check, const Frames& f, const std::vector<Shot>& shots) {
+    for (int col = 0; col < kModels; ++col) {
+        const Shot& s = shots[static_cast<size_t>(col)];
+        CellPixels px[2];
+        for (int row = 0; row < 2; ++row) px[row] = check_cell(check, f, s, {col, row});
+        const RowCompare rc = compare_rows(f.rgb, col);
+        check.check(rc.count > 0 && rc.top >= rc.bottom + 15.0 && rc.not_darker >= 0.7,
+                    "%s: dem Licht zugewandte Seite heller: Helligkeit %.1f (Licht von vorn) gegen %.1f (von hinten), "
+                    "an %.0f %% der %d Pixel nicht dunkler",
+                    s.pick->group, rc.top, rc.bottom, rc.not_darker * 100.0, rc.count);
+        rlog::info("%s: links minus rechts %.1f (Licht von vorn links) bzw. %.1f (von hinten rechts)", s.pick->group,
+                   px[0].left - px[0].right, px[1].left - px[1].right);
+    }
+}
+
+// Prüfungen und PNG aus dem letzten Bild; liefert den Exit-Code.
+int check_and_write(Checker& check, const Frames& f, const std::vector<Shot>& shots, const Options& opt) {
+    if (f.rgb.size() != static_cast<size_t>(kWidth) * kHeight * 3) {
+        rlog::error("Nur %d von %d Bildern gezeichnet, kein Bild", f.count, opt.max_frames);
+        return 5;
+    }
+    check_frames(check, f, shots);
     int code = 0;
-    if (rgb.size() != static_cast<size_t>(kWidth) * kHeight * 3) {
-        rlog::error("Nur %d von %d Bildern gezeichnet, kein Bild", frame_count, opt.max_frames);
-        code = 5;
+    const std::vector<uint8_t> png = assets::encode_png_rgb(kWidth, kHeight, f.rgb);
+    files::FileSystem out(pf::exe_dir());
+    if (out.write_all(opt.out, png)) {
+        rlog::info("%s%s geschrieben (%zu Byte) nach %d Bildern", pf::exe_dir().c_str(), opt.out.c_str(), png.size(),
+                   f.count);
     } else {
-        const int min_pixels = kCellW * kCellH * 15 / 1000;
-        for (int col = 0; col < kModels; ++col) {
-            const Shot& s = shots[static_cast<size_t>(col)];
-            CellPixels px[2];
-            for (int row = 0; row < 2; ++row) {
-                const render::MeshDrawStats& ms = stats[col][row];
-                check.check(ms.nodes_hidden == 0 && ms.nodes_faded == 0 && ms.submitted > 0,
-                            "%s Feld %d/%d: %u Knoten, %u Dreiecke, %u Rückseiten, %u angenommen, %u abgelehnt, %u "
-                            "weggelassen, %u ausgeblendet",
-                            s.pick->group, col, row, ms.nodes, ms.triangles, ms.back_faces, ms.submitted, ms.rejected,
-                            ms.nodes_hidden, ms.nodes_faded);
-                px[row] = measure(rgb, col, row);
-                const bool placed =
-                    std::fabs(px[row].cx - kCellW / 2) < kCellW / 4 && std::fabs(px[row].cy - kCellH / 2) < kCellH / 4;
-                check.check(px[row].count >= min_pixels && placed,
-                            "%s Feld %d/%d sichtbar an seiner Stelle: %d Pixel (mindestens %d), Schwerpunkt %.1f %.1f",
-                            s.pick->group, col, row, px[row].count, min_pixels, px[row].cx, px[row].cy);
-            }
-            const RowCompare rc = compare_rows(rgb, col);
-            check.check(
-                rc.count > 0 && rc.top >= rc.bottom + 15.0 && rc.not_darker >= 0.7,
-                "%s: dem Licht zugewandte Seite heller: Helligkeit %.1f (Licht von vorn) gegen %.1f (von hinten), "
-                "an %.0f %% der %d Pixel nicht dunkler",
-                s.pick->group, rc.top, rc.bottom, rc.not_darker * 100.0, rc.count);
-            rlog::info("%s: links minus rechts %.1f (Licht von vorn links) bzw. %.1f (von hinten rechts)",
-                       s.pick->group, px[0].left - px[0].right, px[1].left - px[1].right);
-        }
-        const std::vector<uint8_t> png = assets::encode_png_rgb(kWidth, kHeight, rgb);
-        files::FileSystem out(pf::exe_dir());
-        if (out.write_all(opt.out, png)) {
-            rlog::info("%s%s geschrieben (%zu Byte) nach %d Bildern", pf::exe_dir().c_str(), opt.out.c_str(),
-                       png.size(), frame_count);
-        } else {
-            rlog::error("%s nicht geschrieben", opt.out.c_str());
-            code = 6;
-        }
-        rlog::info("Prüfungen: %d ok, %d Fehler", check.ok, check.failed);
-        if (code == 0 && check.failed) code = 5;
+        rlog::error("%s nicht geschrieben", opt.out.c_str());
+        code = 6;
     }
+    rlog::info("Prüfungen: %d ok, %d Fehler", check.ok, check.failed);
+    if (code == 0 && check.failed) code = 5;
+    return code;
+}
 
+// Modelle laden, zeichnen, prüfen; liefert den Exit-Code. Die Bibliothek gibt ihre Texturen vor dem Register frei.
+int run(tools::ToolGl& gl, const files::FileSystem& fs, const Options& opt) {
+    gfx::TextureRegistry& registry = *gl.registry;
+    Checker check;
+    gfx::ModelLibrary library(
+        fs, [&registry](std::string_view path) { return registry.get_id(path); },
+        [&registry](bool on) { return registry.set_low_res_all(on); });
+    const std::vector<Shot> shots = load_shots(library, check);
+    if (shots.size() != kModels) return 4;
+    const int code = check_and_write(check, draw_frames(gl, shots, opt.max_frames), shots, opt);
     library.release_all();
-    registry.unload_all();
-    gl_textures.shutdown();
-    renderer.shutdown();
-    window.close();
-    return finish(code);
+    return code;
+}
+
+}  // namespace
+
+int restta_main(int argc, char** argv) {
+    rlog::open(pf::exe_dir() + "restta_modelshot.log");
+    const Options opt = parse_args(argc, argv);
+    rlog::info("restta_modelshot: --data %s --frames %d", opt.data.c_str(), opt.max_frames);
+    if (opt.data.empty()) {
+        rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
+        return tools::finish(2);
+    }
+    const files::FileSystem fs(opt.data);
+    tools::ToolGl gl;
+    if (!gl.open(fs, {"restta_modelshot", kWidth, kHeight, opt.background})) return tools::finish(3);
+    const int code = run(gl, fs, opt);
+    gl.close();
+    return tools::finish(code);
 }

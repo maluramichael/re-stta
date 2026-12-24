@@ -45,30 +45,34 @@ bool scan_node(std::string_view line, FileNode& n) {
     return s.fields() == 7 && ch == 'N';
 }
 
+enum class LinkFields : uint8_t { WithClass, WithoutClass };
+
+// Felder einer L-Zeile lesen; Rückgabe: Zahl der gelesenen Felder.
+int scan_link_fields(std::string_view line, LinkFields fields, FileLink& out, char& ch) {
+    data::Scanner s(line);
+    int32_t flags = 0;
+    s.space();
+    s.chr(ch);
+    s.i32(out.from);
+    s.i32(out.to);
+    s.i32(flags);
+    s.f32(out.weight);
+    if (fields == LinkFields::WithClass) s.i32(out.cost_class);
+    out.flags = static_cast<uint32_t>(flags);
+    return s.fields();
+}
+
 // L-Zeile wie 0x48c0a0: erst mit Klasse, sonst ohne (dann 1); Kennbuchstabe 'L'.
 bool scan_link(std::string_view line, FileLink& l) {
-    const auto attempt = [&](bool with_class, FileLink& out, char& ch) {
-        data::Scanner s(line);
-        int32_t flags = 0;
-        s.space();
-        s.chr(ch);
-        s.i32(out.from);
-        s.i32(out.to);
-        s.i32(flags);
-        s.f32(out.weight);
-        if (with_class) s.i32(out.cost_class);
-        out.flags = static_cast<uint32_t>(flags);
-        return s.fields();
-    };
     char ch = 0;
     FileLink a;
-    if (attempt(true, a, ch) == 6) {
+    if (scan_link_fields(line, LinkFields::WithClass, a, ch) == 6) {
         if (ch != 'L') return false;
         l = a;
         return true;
     }
     FileLink b;
-    if (attempt(false, b, ch) != 5 || ch != 'L') return false;
+    if (scan_link_fields(line, LinkFields::WithoutClass, b, ch) != 5 || ch != 'L') return false;
     b.cost_class = 1;
     l = b;
     return true;
@@ -140,6 +144,25 @@ void append_f6(std::string& out, float v) {
     out += s;
 }
 
+// Leser der Wegnetz-Datei wie fn_48c240: Zeile für Zeile; L-, F-, B- und A-Zeilen gehören zum letzten gültigen Knoten.
+struct NavReader {
+    Diagnostics& diag;
+    NavFile file;
+    std::unordered_map<int32_t, int> first_line;  // Kennung -> Zeile der ersten N-Zeile
+    FileNode* cur = nullptr;                      // gültiger Knoten, zu dem L/F/B/A gehören (have in fn_48c240)
+    int line_no = 0;
+
+    void read(std::string_view line);
+    void read_node(std::string_view line);
+    void read_link(std::string_view line);
+    void read_object(std::string_view line);
+    void read_binding(std::string_view line);
+    void read_note(std::string_view line);
+    void read_comment(std::string_view line);
+    // Ohne Knoten: Diagnose bstar.orphan und true.
+    bool orphan(const char* kind);
+};
+
 }  // namespace
 
 LineKind line_kind(std::string_view line) {
@@ -179,147 +202,140 @@ int32_t NavFile::count_objects() const {
     return static_cast<int32_t>(n);
 }
 
-Result<NavFile> parse_nav_file(std::string_view text, Diagnostics* diag_out) {
-    Diagnostics local;
-    Diagnostics& diag = diag_out ? *diag_out : local;
-    NavFile file;
-    std::unordered_map<int32_t, int> first_line;  // Kennung -> Zeile der ersten N-Zeile
-    FileNode* cur = nullptr;                      // gültiger Knoten, zu dem L/F/B/A gehören (have in fn_48c240)
-    size_t pos = 0;
-    int line_no = 0;
-    while (pos < text.size()) {
-        // ORIGINAL: nur '\n' beendet eine Zeile (read_line_48bf30); ein '\r' davor bleibt stehen und zählt bei sscanf
-        // als Leerraum. ABWEICHUNG: keine Längengrenze (Original: Puffer 3000 Byte ohne Prüfung).
-        size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        const std::string_view line = text.substr(pos, end - pos);
-        pos = end + 1;
-        ++line_no;
+namespace {
 
-        switch (line_kind(line)) {
-            case LineKind::Node: {
-                FileNode n;
-                n.line = line_no;
-                if (!scan_node(line, n)) {
-                    cur = nullptr;
-                    add(diag, line_no, "bstar.node", "N-Zeile nicht lesbar: " + show(line));
-                    break;
-                }
-                const auto [it, fresh] = first_line.emplace(n.id, line_no);
-                if (!fresh) {
-                    add(diag, line_no, "bstar.duplicate",
-                        "Knoten " + std::to_string(n.id) + " schon in Zeile " + std::to_string(it->second));
-                }
-                file.nodes.push_back(std::move(n));
-                cur = &file.nodes.back();
-                break;
-            }
-            case LineKind::Link: {
-                if (!cur) {
-                    add(diag, line_no, "bstar.orphan", "L-Zeile ohne Knoten");
-                    break;
-                }
-                FileLink l;
-                if (!scan_link(line, l)) {
-                    add(diag, line_no, "bstar.link", "L-Zeile nicht lesbar: " + show(line));
-                    break;
-                }
-                if (l.from != cur->id) {
-                    add(diag, line_no, "bstar.link_from",
-                        "L-Zeile nennt " + std::to_string(l.from) + " unter Knoten " + std::to_string(cur->id));
-                }
-                // ABWEICHUNG: keine Grenze von 3000 Kanten je Knoten (Stapelrahmen von fn_48c240).
-                cur->links.push_back(l);
-                break;
-            }
-            case LineKind::Object: {
-                if (!cur) {
-                    add(diag, line_no, "bstar.orphan", "F-Zeile ohne Knoten");
-                    break;
-                }
-                // 0x48c150: " %c %s", zwei Felder; der Kennbuchstabe wird nicht geprüft.
-                data::Scanner s(line);
-                char ch = 0;
-                std::string name;
-                s.space();
-                s.chr(ch);
-                s.word(name);
-                if (s.fields() != 2) {
-                    add(diag, line_no, "bstar.object", "F-Zeile ohne Namen");
-                    break;
-                }
-                // ABWEICHUNG: keine Grenze von 1000 Objekten je Knoten (Stapelrahmen von fn_48c240).
-                cur->objects.push_back(std::move(name));
-                break;
-            }
-            case LineKind::Binding: {
-                if (!cur) {
-                    add(diag, line_no, "bstar.orphan", "B-Zeile ohne Knoten");
-                    break;
-                }
-                // 0x48c1a0: drei Felder und erste Zahl gleich der Knotenkennung; fn_48c240 übernimmt nur Werte != 0.
-                data::Scanner s(line);
-                char ch = 0;
-                int32_t id = 0, value = 0;
-                s.space();
-                s.chr(ch);
-                s.i32(id);
-                s.i32(value);
-                if (s.fields() != 3 || id != cur->id) {
-                    add(diag, line_no, "bstar.binding", "B-Zeile passt nicht zu Knoten " + std::to_string(cur->id));
-                    break;
-                }
-                if (value != 0) cur->binding = static_cast<uint32_t>(value);
-                break;
-            }
-            case LineKind::Note: {
-                if (!cur) {
-                    add(diag, line_no, "bstar.orphan", "A-Zeile ohne Knoten");
-                    break;
-                }
-                // 0x48c1f0: drei Felder und Zahl gleich der Knotenkennung, sonst wird die Notiz per sprintf aus dem
-                // Text bei 0x5b188c überschrieben (in der Exe-Datei leer, zur Laufzeit vermutet leer).
-                data::Scanner s(line);
-                char ch = 0;
-                int32_t id = 0;
-                std::string note;
-                s.space();
-                s.chr(ch);
-                s.i32(id);
-                s.word(note);
-                if (s.fields() != 3 || id != cur->id) {
-                    // ORIGINAL: eine unpassende A-Zeile löscht die Notiz.
-                    cur->note.clear();
-                    add(diag, line_no, "bstar.note", "A-Zeile passt nicht zu Knoten " + std::to_string(cur->id));
-                    break;
-                }
-                if (note.size() > 23) {
-                    add(diag, line_no, "bstar.note_long", "Notiz länger als 23 Zeichen: " + note);
-                }
-                cur->note = std::move(note);
-                break;
-            }
-            case LineKind::End: {
-                if (!text::trim(text.substr(pos < text.size() ? pos : text.size())).empty()) {
-                    add(diag, line_no, "bstar.after_end", "Inhalt nach '*' übergangen");
-                }
-                pos = text.size();
-                break;
-            }
-            case LineKind::Comment: {
-                NavFooter f;
-                if (scan_footer(line, f)) {
-                    f.present = true;
-                    file.footer = f;
-                }
-                break;
-            }
-            case LineKind::Other:
-                if (!text::trim(line).empty()) add(diag, line_no, "bstar.line", "Zeile übergangen: " + show(line));
-                break;
-        }
+bool NavReader::orphan(const char* kind) {
+    if (cur) return false;
+    add(diag, line_no, "bstar.orphan", std::string(kind) + "-Zeile ohne Knoten");
+    return true;
+}
+
+void NavReader::read(std::string_view line) {
+    switch (line_kind(line)) {
+        case LineKind::Node:
+            read_node(line);
+            break;
+        case LineKind::Link:
+            read_link(line);
+            break;
+        case LineKind::Object:
+            read_object(line);
+            break;
+        case LineKind::Binding:
+            read_binding(line);
+            break;
+        case LineKind::Note:
+            read_note(line);
+            break;
+        case LineKind::Comment:
+            read_comment(line);
+            break;
+        case LineKind::End:
+            break;
+        case LineKind::Other:
+            if (!text::trim(line).empty()) add(diag, line_no, "bstar.line", "Zeile übergangen: " + show(line));
+            break;
     }
+}
 
+void NavReader::read_node(std::string_view line) {
+    FileNode n;
+    n.line = line_no;
+    if (!scan_node(line, n)) {
+        cur = nullptr;
+        add(diag, line_no, "bstar.node", "N-Zeile nicht lesbar: " + show(line));
+        return;
+    }
+    const auto [it, fresh] = first_line.emplace(n.id, line_no);
+    if (!fresh) {
+        add(diag, line_no, "bstar.duplicate",
+            "Knoten " + std::to_string(n.id) + " schon in Zeile " + std::to_string(it->second));
+    }
+    file.nodes.push_back(std::move(n));
+    cur = &file.nodes.back();
+}
+
+void NavReader::read_link(std::string_view line) {
+    if (orphan("L")) return;
+    FileLink l;
+    if (!scan_link(line, l)) {
+        add(diag, line_no, "bstar.link", "L-Zeile nicht lesbar: " + show(line));
+        return;
+    }
+    if (l.from != cur->id) {
+        add(diag, line_no, "bstar.link_from",
+            "L-Zeile nennt " + std::to_string(l.from) + " unter Knoten " + std::to_string(cur->id));
+    }
+    // ABWEICHUNG: keine Grenze von 3000 Kanten je Knoten (Stapelrahmen von fn_48c240).
+    cur->links.push_back(l);
+}
+
+void NavReader::read_object(std::string_view line) {
+    if (orphan("F")) return;
+    // 0x48c150: " %c %s", zwei Felder; der Kennbuchstabe wird nicht geprüft.
+    data::Scanner s(line);
+    char ch = 0;
+    std::string name;
+    s.space();
+    s.chr(ch);
+    s.word(name);
+    if (s.fields() != 2) {
+        add(diag, line_no, "bstar.object", "F-Zeile ohne Namen");
+        return;
+    }
+    // ABWEICHUNG: keine Grenze von 1000 Objekten je Knoten (Stapelrahmen von fn_48c240).
+    cur->objects.push_back(std::move(name));
+}
+
+void NavReader::read_binding(std::string_view line) {
+    if (orphan("B")) return;
+    // 0x48c1a0: drei Felder und erste Zahl gleich der Knotenkennung; fn_48c240 übernimmt nur Werte != 0.
+    data::Scanner s(line);
+    char ch = 0;
+    int32_t id = 0, value = 0;
+    s.space();
+    s.chr(ch);
+    s.i32(id);
+    s.i32(value);
+    if (s.fields() != 3 || id != cur->id) {
+        add(diag, line_no, "bstar.binding", "B-Zeile passt nicht zu Knoten " + std::to_string(cur->id));
+        return;
+    }
+    if (value != 0) cur->binding = static_cast<uint32_t>(value);
+}
+
+void NavReader::read_note(std::string_view line) {
+    if (orphan("A")) return;
+    // 0x48c1f0: drei Felder und Zahl gleich der Knotenkennung, sonst wird die Notiz per sprintf aus dem Text bei
+    // 0x5b188c überschrieben (in der Exe-Datei leer, zur Laufzeit vermutet leer).
+    data::Scanner s(line);
+    char ch = 0;
+    int32_t id = 0;
+    std::string note;
+    s.space();
+    s.chr(ch);
+    s.i32(id);
+    s.word(note);
+    if (s.fields() != 3 || id != cur->id) {
+        // ORIGINAL: eine unpassende A-Zeile löscht die Notiz.
+        cur->note.clear();
+        add(diag, line_no, "bstar.note", "A-Zeile passt nicht zu Knoten " + std::to_string(cur->id));
+        return;
+    }
+    if (note.size() > 23) add(diag, line_no, "bstar.note_long", "Notiz länger als 23 Zeichen: " + note);
+    cur->note = std::move(note);
+}
+
+void NavReader::read_comment(std::string_view line) {
+    NavFooter f;
+    if (scan_footer(line, f)) {
+        f.present = true;
+        file.footer = f;
+    }
+}
+
+// Fußzeile gegen die gelesenen Zahlen prüfen.
+void check_footer(const NavFile& file, Diagnostics& diag) {
     if (!file.footer.present) {
         add(diag, 0, "bstar.footer", "Fußzeile fehlt");
     } else if (file.footer.nodes != file.count_nodes() || file.footer.links != file.count_links() ||
@@ -329,8 +345,41 @@ Result<NavFile> parse_nav_file(std::string_view text, Diagnostics* diag_out) {
                 std::to_string(file.footer.fconnections) + ", gelesen " + std::to_string(file.count_nodes()) + "/" +
                 std::to_string(file.count_links()) + "/" + std::to_string(file.count_objects()));
     }
-    if (file.nodes.empty()) return Error{"Wegnetz ohne lesbare N-Zeile"};
-    return file;
+}
+
+// Hat der Knoten eine Kante zur Kennung id?
+bool has_link_to(const FileNode& n, int32_t id) {
+    for (const FileLink& r : n.links) {
+        if (r.to == id) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+Result<NavFile> parse_nav_file(std::string_view text, Diagnostics* diag_out) {
+    Diagnostics local;
+    NavReader reader{diag_out ? *diag_out : local};
+    size_t pos = 0;
+    while (pos < text.size()) {
+        // ORIGINAL: nur '\n' beendet eine Zeile (read_line_48bf30); ein '\r' davor bleibt stehen und zählt bei sscanf
+        // als Leerraum. ABWEICHUNG: keine Längengrenze (Original: Puffer 3000 Byte ohne Prüfung).
+        size_t end = text.find('\n', pos);
+        if (end == std::string_view::npos) end = text.size();
+        const std::string_view line = text.substr(pos, end - pos);
+        pos = end + 1;
+        ++reader.line_no;
+        if (line_kind(line) == LineKind::End) {
+            if (!text::trim(text.substr(pos < text.size() ? pos : text.size())).empty()) {
+                add(reader.diag, reader.line_no, "bstar.after_end", "Inhalt nach '*' übergangen");
+            }
+            break;
+        }
+        reader.read(line);
+    }
+    check_footer(reader.file, reader.diag);
+    if (reader.file.nodes.empty()) return Error{"Wegnetz ohne lesbare N-Zeile"};
+    return std::move(reader.file);
 }
 
 Result<NavFile> load_nav_file(const files::FileSystem& fs, std::string_view mission, Diagnostics* diag) {
@@ -341,6 +390,9 @@ Result<NavFile> load_nav_file(const files::FileSystem& fs, std::string_view miss
     if (!file) return Error{path + ": " + file.error()};
     return file;
 }
+
+// Fußzeile wie 0x48c5d0.
+constexpr char kFooterFormat[] = "// Nodes = %d, Links = %d, FConnections=%d";  // gelesen von scan_footer
 
 std::string write_nav_file(const NavFile& file, bool crlf) {
     const char* const eol = crlf ? "\r\n" : "\n";
@@ -388,8 +440,7 @@ std::string write_nav_file(const NavFile& file, bool crlf) {
     }
     out += eol;
     out += eol;
-    append(out, buf,
-           std::snprintf(buf, sizeof buf, "// Nodes = %d, Links = %d, FConnections=%d", nodes, links, objects));
+    append(out, buf, std::snprintf(buf, sizeof buf, kFooterFormat, nodes, links, objects));
     out += eol;
     return out;
 }
@@ -406,14 +457,7 @@ void check_nav_file(const NavFile& file, Diagnostics& diag) {
                     "Kante " + std::to_string(n.id) + " -> " + std::to_string(l.to) + ": Knoten fehlt");
                 continue;
             }
-            bool back = false;
-            for (const FileLink& r : it->second->links) {
-                if (r.to == n.id) {
-                    back = true;
-                    break;
-                }
-            }
-            if (!back) {
+            if (!has_link_to(*it->second, n.id)) {
                 add(diag, n.line, "bstar.link_single",
                     "Kante " + std::to_string(n.id) + " -> " + std::to_string(l.to) + " ohne Gegenstück");
             }

@@ -35,7 +35,7 @@ namespace {
 
 constexpr size_t kNameBuffer = 0x20;    // Name, Target (0x51ad50: Puffer 0x20)
 constexpr size_t kValueBuffer = 0x400;  // Werte der Schlüssel (0x51ad50: Puffer 0x400)
-constexpr float kCentimetre = 0.01f;    // 0x55c31c
+constexpr float kHundredth = 0.01f;     // 0x55c31c, Zentimeter nach Meter
 
 void note(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{line, code, std::move(text)});
@@ -87,6 +87,111 @@ int read_command(std::string_view value, SseCommand& out) {
         out.args.push_back(s.fields() == i + 2 ? a : std::string{});
     }
     return s.fields() == want + 1 ? want + 1 : -s.fields();
+}
+
+// Schlüssel P, R und N eines Abschnitts "C%d" in die Komponente c.
+struct SseComponentReader {
+    const data::Ini& ini;
+    const std::string& sec;
+    Diagnostics* diag;
+    SseComponent& c;
+
+    void read_keys() const;
+    void read_position(int32_t k) const;
+    void read_rotation(int32_t k) const;
+    void read_command_key(int32_t k) const;
+    // Befehl "N%dC%d" an ck; false am ersten fehlenden oder leeren Schlüssel.
+    bool read_command_at(int32_t k, int j, SseCommandKey& ck) const;
+};
+
+void SseComponentReader::read_keys() const {
+    const int32_t npk = ini.get_int(sec, "NPK", 0), nrk = ini.get_int(sec, "NRK", 0), nck = ini.get_int(sec, "NCK", 0);
+    for (int32_t k = 0; k < npk; ++k) read_position(k);
+    for (int32_t k = 0; k < nrk; ++k) read_rotation(k);
+    for (int32_t k = 0; k < nck; ++k) read_command_key(k);
+}
+
+void SseComponentReader::read_position(int32_t k) const {
+    const std::string key = key_name("P%d", k);
+    const std::string v = ini.get_string(sec, key, {}, kValueBuffer);
+    const int line = ini.line_of(sec, key);
+    if (v.empty()) {
+        // "Invalid position key [%s] in scripted sequence [%s]!" (0x58aa54)
+        note(diag, line, "sse_position", "[" + sec + "] " + key + " fehlt");
+        return;
+    }
+    SsePositionKey p;
+    float x[9] = {};
+    int32_t t = 0;
+    data::Scanner s(v);
+    s.i32(t);
+    for (float& value : x) s.space().f32(value);
+    if (s.fields() != 10) note(diag, line, "sse_position", "[" + sec + "] " + key + ": nicht alle 10 Zahlen");
+    p.time = static_cast<uint32_t>(t);
+    for (float& value : x) value *= kHundredth;
+    p.tangent_in = {x[0], x[1], x[2]};
+    p.tangent_out = {x[3], x[4], x[5]};
+    p.position = {x[6], x[7], x[8]};
+    c.positions.push_back(p);
+}
+
+void SseComponentReader::read_rotation(int32_t k) const {
+    const std::string key = key_name("R%d", k);
+    const std::string v = ini.get_string(sec, key, {}, kValueBuffer);
+    const int line = ini.line_of(sec, key);
+    if (v.empty()) {
+        // "Invalid rotation key [%s] in scripted sequence [%s]!" (0x58aa1c)
+        note(diag, line, "sse_rotation", "[" + sec + "] " + key + " fehlt");
+        return;
+    }
+    SseRotationKey r;
+    int32_t t = 0;
+    data::Scanner s(v);
+    s.i32(t);
+    for (float& value : r.values) s.space().f32(value);
+    if (s.fields() != 9) note(diag, line, "sse_rotation", "[" + sec + "] " + key + ": nicht alle 9 Zahlen");
+    r.time = static_cast<uint32_t>(t);
+    c.rotations.push_back(r);
+}
+
+void SseComponentReader::read_command_key(int32_t k) const {
+    const std::string key = key_name("N%d", k);
+    const std::string v = ini.get_string(sec, key, {}, kValueBuffer);
+    if (v.empty()) {
+        // "Invalid command key [%s] in scripted sequence [%s]!" (0x58a9e8)
+        note(diag, ini.line_of(sec, key), "sse_command", "[" + sec + "] " + key + " fehlt");
+        return;
+    }
+    SseCommandKey ck;
+    int32_t t = 0;
+    data::Scanner s(v);
+    s.i32(t);
+    ck.time = static_cast<uint32_t>(t);
+    for (int j = 0; read_command_at(k, j, ck); ++j) {
+    }
+    c.commands.push_back(std::move(ck));
+}
+
+bool SseComponentReader::read_command_at(int32_t k, int j, SseCommandKey& ck) const {
+    const std::string ckey = key_name("N%dC%d", k, j);
+    const std::string cv = ini.get_string(sec, ckey, {}, kValueBuffer);
+    if (cv.empty()) return false;
+    SseCommand cmd;
+    const int got = read_command(cv, cmd);
+    const int line = ini.line_of(sec, ckey);
+    if (got == 0) {
+        note(diag, line, "sse_command", "[" + sec + "] " + ckey + ": keine Befehlsnummer");
+        return true;
+    }
+    if (got == -100) {
+        // "SS: [%d] is not a support command!" (0x58aa8c): kein Eintrag
+        note(diag, line, "sse_command",
+             "[" + sec + "] " + ckey + ": Befehl " + std::to_string(cmd.op) + " wird nicht unterstützt");
+        return true;
+    }
+    if (got < 0) note(diag, line, "sse_command", "[" + sec + "] " + ckey + ": Argumente unvollständig");
+    ck.commands.push_back(std::move(cmd));
+    return true;
 }
 
 }  // namespace
@@ -157,87 +262,8 @@ Result<SseFile> parse_sse(std::string_view text, Diagnostics* diag) {
         c.name = ini.get_string(sec, "Name", {}, kNameBuffer);
         if (c.name.empty()) note(diag, 0, "sse_component", "[" + sec + "] ohne Name");
         c.target = ini.get_string(sec, "Target", {}, kNameBuffer);
-        const int32_t npk = ini.get_int(sec, "NPK", 0), nrk = ini.get_int(sec, "NRK", 0),
-                      nck = ini.get_int(sec, "NCK", 0);
-
-        for (int32_t k = 0; k < npk; ++k) {
-            const std::string key = key_name("P%d", k);
-            const std::string v = ini.get_string(sec, key, {}, kValueBuffer);
-            const int line = ini.line_of(sec, key);
-            if (v.empty()) {
-                // "Invalid position key [%s] in scripted sequence [%s]!" (0x58aa54)
-                note(diag, line, "sse_position", "[" + sec + "] " + key + " fehlt");
-                continue;
-            }
-            SsePositionKey p;
-            float x[9] = {};
-            int32_t t = 0;
-            data::Scanner s(v);
-            s.i32(t);
-            for (float& value : x) s.space().f32(value);
-            if (s.fields() != 10) note(diag, line, "sse_position", "[" + sec + "] " + key + ": nicht alle 10 Zahlen");
-            p.time = static_cast<uint32_t>(t);
-            for (float& value : x) value *= kCentimetre;
-            p.tangent_in = {x[0], x[1], x[2]};
-            p.tangent_out = {x[3], x[4], x[5]};
-            p.position = {x[6], x[7], x[8]};
-            c.positions.push_back(p);
-        }
-
-        for (int32_t k = 0; k < nrk; ++k) {
-            const std::string key = key_name("R%d", k);
-            const std::string v = ini.get_string(sec, key, {}, kValueBuffer);
-            const int line = ini.line_of(sec, key);
-            if (v.empty()) {
-                // "Invalid rotation key [%s] in scripted sequence [%s]!" (0x58aa1c)
-                note(diag, line, "sse_rotation", "[" + sec + "] " + key + " fehlt");
-                continue;
-            }
-            SseRotationKey r;
-            int32_t t = 0;
-            data::Scanner s(v);
-            s.i32(t);
-            for (float& value : r.values) s.space().f32(value);
-            if (s.fields() != 9) note(diag, line, "sse_rotation", "[" + sec + "] " + key + ": nicht alle 9 Zahlen");
-            r.time = static_cast<uint32_t>(t);
-            c.rotations.push_back(r);
-        }
-
-        for (int32_t k = 0; k < nck; ++k) {
-            const std::string key = key_name("N%d", k);
-            const std::string v = ini.get_string(sec, key, {}, kValueBuffer);
-            if (v.empty()) {
-                // "Invalid command key [%s] in scripted sequence [%s]!" (0x58a9e8)
-                note(diag, ini.line_of(sec, key), "sse_command", "[" + sec + "] " + key + " fehlt");
-                continue;
-            }
-            SseCommandKey ck;
-            int32_t t = 0;
-            data::Scanner s(v);
-            s.i32(t);
-            ck.time = static_cast<uint32_t>(t);
-            for (int j = 0;; ++j) {
-                const std::string ckey = key_name("N%dC%d", k, j);
-                const std::string cv = ini.get_string(sec, ckey, {}, kValueBuffer);
-                if (cv.empty()) break;
-                SseCommand cmd;
-                const int got = read_command(cv, cmd);
-                const int line = ini.line_of(sec, ckey);
-                if (got == 0) {
-                    note(diag, line, "sse_command", "[" + sec + "] " + ckey + ": keine Befehlsnummer");
-                    continue;
-                }
-                if (got == -100) {
-                    // "SS: [%d] is not a support command!" (0x58aa8c): kein Eintrag
-                    note(diag, line, "sse_command",
-                         "[" + sec + "] " + ckey + ": Befehl " + std::to_string(cmd.op) + " wird nicht unterstützt");
-                    continue;
-                }
-                if (got < 0) note(diag, line, "sse_command", "[" + sec + "] " + ckey + ": Argumente unvollständig");
-                ck.commands.push_back(std::move(cmd));
-            }
-            c.commands.push_back(std::move(ck));
-        }
+        const SseComponentReader reader{ini, sec, diag, c};
+        reader.read_keys();
         f.components.push_back(std::move(c));
     }
     return f;

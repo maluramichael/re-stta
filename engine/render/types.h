@@ -6,15 +6,15 @@
 #pragma once
 
 #include "core/math.h"
+#include "gfx/texture_id.h"
 
 #include <cstdint>
 
 namespace restta::render {
 
-// Textur-Kennung. 0 = keine; vergebene Kennungen laufen ab 1 fortlaufend wie SPPD_TextureGetID 0x10011450
-// (Entscheidung architektur.md: nicht 0xffffffff).
-using TextureId = uint32_t;
-inline constexpr TextureId kNoTexture = 0;
+// Textur-Kennung (gfx/texture_id.h): 0 = keine, vergebene Kennungen ab 1.
+using TextureId = gfx::TextureId;
+inline constexpr TextureId kNoTexture = gfx::kNoTexture;
 
 // Farbe als 0xAARRGGBB wie D3DCOLOR.
 using Argb = uint32_t;

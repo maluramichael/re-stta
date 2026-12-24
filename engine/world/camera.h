@@ -81,6 +81,12 @@ render::Argb mission_fog_colour(render::Argb level_colour);
 // Bodenhöhe mit Kartenobjekten (Brücken, ground_height_max_5061e0) an (x, y); leer außerhalb der Karte.
 using GroundHeightFn = std::function<std::optional<float>(float x, float y)>;
 
+// Ziel und Augpunkt am Anfang oder Ende einer Skriptfahrt.
+struct ScriptCameraPoint {
+    vec3 target;
+    vec3 eye;
+};
+
 class GameCamera final : public input::CameraWorld {
 public:
     // ground lebt länger als die Kamera (Besitzer: world::World).
@@ -128,7 +134,7 @@ public:
     // camera_control_setup_4f18b0 (Ziel und Augpunkt von, nach, Dauer in s; Verlauf und Blickwinkel belegt das Paket am
     // Nachbau), Ende nach der Dauer oder über camera_control_end_4f1bc0 (end_script). Solange eine Fahrt läuft, setzt
     // step_script die Pose statt follow; die Engine sperrt dann die Eingabe (Entscheidung 16 h).
-    void begin_script(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds);
+    void begin_script(ScriptCameraPoint from, ScriptCameraPoint to, float seconds);
     void end_script();
     bool script_active() const;
     // Ein Tick der Fahrt mit der Dauer dt: schreibt pose. true genau im Tick, in dem die Fahrt endet (danach meldet

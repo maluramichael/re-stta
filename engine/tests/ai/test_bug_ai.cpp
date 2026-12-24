@@ -277,13 +277,13 @@ TEST("ai: ausgeschlossene Zieltypen wie target_find_nearest_423260") {
     add_soldier(units, {1, 0, 0}, 0x2d);
     const UnitId ok = add_soldier(units, {2, 0, 0}, 0x5a);
     float d2 = 0;
-    const auto t = restta::ai::find_target(units, *units.find(bug), 15.0f, kNoUnit, false, {}, &d2);
+    const auto t = restta::ai::find_target(units, *units.find(bug), {15.0f, kNoUnit, false}, &d2);
     REQUIRE(t.has_value());
     CHECK_EQ(*t, ok);
     CHECK_NEAR(d2, 4.0, 1e-6);
     // Sichtlinie als Funktion: verdeckt heißt kein Ziel.
-    const auto none = restta::ai::find_target(
-        units, *units.find(bug), 15.0f, kNoUnit, false, [](const Unit&, const Unit&) { return false; }, &d2);
+    const restta::ai::LineOfSight blocked = [](const Unit&, const Unit&) { return false; };
+    const auto none = restta::ai::find_target(units, *units.find(bug), {15.0f, kNoUnit, false, &blocked}, &d2);
     CHECK(!none.has_value());
     CHECK_NEAR(d2, 1e17, 1e10);
 }
@@ -294,9 +294,9 @@ TEST("ai: ein Consort der Arena nimmt den eigenen Consort als Ziel, sonst keiner
     const UnitId b = add_bug(units, {10, 0, 0}, restta::game::units::kConsortType);
     add_bug(units, {1, 0, 0});  // gleiche Partei, kein Consort
     float d2 = 0;
-    CHECK(!restta::ai::find_target(units, *units.find(a), 15.0f, kNoUnit, false, {}, &d2).has_value());
+    CHECK(!restta::ai::find_target(units, *units.find(a), {15.0f, kNoUnit, false}, &d2).has_value());
     units.find(a)->targets_consorts = true;
-    const auto t = restta::ai::find_target(units, *units.find(a), 15.0f, kNoUnit, false, {}, &d2);
+    const auto t = restta::ai::find_target(units, *units.find(a), {15.0f, kNoUnit, false}, &d2);
     REQUIRE(t.has_value());
     CHECK_EQ(*t, b);
 }

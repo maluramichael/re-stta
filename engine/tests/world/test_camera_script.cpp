@@ -88,7 +88,7 @@ TEST("world: Skriptfahrt C1M1A Anfang, Mitte und Ende wie camera_control_update_
     const auto& a = keys[0];
     const auto& b = keys[1];
     CHECK(!cam.script_active());
-    cam.begin_script(key_target(a), a.eye, key_target(b), b.eye,
+    cam.begin_script({key_target(a), a.eye}, {key_target(b), b.eye},
                      10.0f);  // c1m1a_begin_mission_4e7ab0: erste Fahrt 10 s
     CHECK(cam.script_active());
 
@@ -136,7 +136,7 @@ TEST("world: Skriptfahrt C1M1A Anfang, Mitte und Ende wie camera_control_update_
 TEST("world: Skriptfahrt end_script bricht ab, ohne Ende zu melden") {
     const Heightfield field = flat_field();
     GameCamera cam(field);
-    cam.begin_script({10, 0, 0}, {0, 0, 0}, {10, 10, 0}, {0, 10, 0}, 4.0f);
+    cam.begin_script({{10, 0, 0}, {0, 0, 0}}, {{10, 10, 0}, {0, 10, 0}}, 4.0f);
     input::CameraPose pose;
     for (int i = 0; i < 30; ++i) CHECK(!cam.step_script(pose, 1.0 / 30.0));
     CHECK(near3(pose.eye, {0, 2.5f, 0}, 1e-3f));  // 1 s von 4 s
@@ -144,7 +144,7 @@ TEST("world: Skriptfahrt end_script bricht ab, ohne Ende zu melden") {
     CHECK(!cam.script_active());
     for (int i = 0; i < 200; ++i) CHECK(!cam.step_script(pose, 1.0 / 30.0));
     // Neue Fahrt nach dem Abbruch beginnt bei 0.
-    cam.begin_script({10, 0, 0}, {0, 0, 0}, {10, 10, 0}, {0, 10, 0}, 1.0f);
+    cam.begin_script({{10, 0, 0}, {0, 0, 0}}, {{10, 10, 0}, {0, 10, 0}}, 1.0f);
     int ends = 0;
     for (int i = 0; i < 60; ++i) ends += cam.step_script(pose, 1.0 / 30.0) ? 1 : 0;
     CHECK_EQ(ends, 1);
@@ -154,7 +154,7 @@ TEST("world: Skriptfahrt ohne Weg steht und endet nicht von selbst (ORIGINAL)") 
     const Heightfield field = flat_field();
     GameCamera cam(field);
     // Gleicher Augpunkt (C1M7 0x4d1380, C1M1D 0x4ebe00): Bit 3 fehlt, Zeit bleibt 0, Kamera auf "von".
-    cam.begin_script({20, 0, 0}, {0, 0, 5}, {0, 20, 0}, {0, 0, 5}, 4.0f);
+    cam.begin_script({{20, 0, 0}, {0, 0, 5}}, {{0, 20, 0}, {0, 0, 5}}, 4.0f);
     input::CameraPose pose;
     int ends = 0;
     for (int i = 0; i < 600; ++i) ends += cam.step_script(pose, 1.0 / 30.0) ? 1 : 0;
@@ -170,7 +170,7 @@ TEST("world: Skriptfahrt ohne Dauer endet im ersten Schritt auf der Pose von (OR
     const Heightfield field = flat_field();
     GameCamera cam(field);
     // C3M3 0x4dadd0: Dauer 0 ist ein Schnitt auf "von".
-    cam.begin_script({20, 0, 0}, {0, 0, 5}, {40, 0, 0}, {30, 0, 5}, 0.0f);
+    cam.begin_script({{20, 0, 0}, {0, 0, 5}}, {{40, 0, 0}, {30, 0, 5}}, 0.0f);
     input::CameraPose pose;
     CHECK(cam.step_script(pose, 1.0 / 30.0));
     CHECK(near3(pose.eye, {0, 0, 5}, 0.0f));
@@ -188,7 +188,7 @@ TEST("world: Skriptfahrt Debug-Befehl camera") {
         CHECK(!cam.script_active());  // meldet "camera" an
         const debug::Handler* h = reg.find("camera");
         REQUIRE(h != nullptr);
-        cam.begin_script({10, 0, 0}, {0, 0, 0}, {10, 10, 0}, {0, 10, 0}, 2.0f);
+        cam.begin_script({{10, 0, 0}, {0, 0, 0}}, {{10, 10, 0}, {0, 10, 0}}, 2.0f);
         input::CameraPose pose;
         for (int i = 0; i < 30; ++i) cam.step_script(pose, 1.0 / 30.0);
         debug::Output out;

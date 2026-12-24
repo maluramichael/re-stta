@@ -22,6 +22,24 @@ void add(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back({line, code, std::move(text)});
 }
 
+// Text eines Abschnitts, const wie m.
+template <typename Mission>
+auto& section_of(Mission& m, MissionSection s) {
+    switch (s) {
+        case MissionSection::Objectives:
+            return m.objectives;
+        case MissionSection::Briefing:
+            return m.briefing;
+        case MissionSection::Debriefing:
+            return m.debriefing;
+        case MissionSection::Story:
+            return m.story;
+        case MissionSection::Time:
+            break;
+    }
+    return m.time;
+}
+
 }  // namespace
 
 std::string_view mission_section_name(MissionSection s) {
@@ -30,23 +48,11 @@ std::string_view mission_section_name(MissionSection s) {
 }
 
 const std::string& MissionText::section(MissionSection s) const {
-    switch (s) {
-        case MissionSection::Objectives:
-            return objectives;
-        case MissionSection::Briefing:
-            return briefing;
-        case MissionSection::Debriefing:
-            return debriefing;
-        case MissionSection::Story:
-            return story;
-        case MissionSection::Time:
-            break;
-    }
-    return time;
+    return section_of(*this, s);
 }
 
 std::string& MissionText::section(MissionSection s) {
-    return const_cast<std::string&>(static_cast<const MissionText&>(*this).section(s));
+    return section_of(*this, s);
 }
 
 void append_mission_line(std::string& text, std::string_view value) {

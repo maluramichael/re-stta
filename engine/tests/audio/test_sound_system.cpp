@@ -79,7 +79,7 @@ int render(audio::SoundSystem& snd, int frames) {
 TEST("audio: SoundSystem ohne sounddef.txt scheitert") {
     const files::FileSystem fs(test::temp_dir("audio_snd_nodef"));
     audio::SoundSystem snd;
-    CHECK(!snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    CHECK(!snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     CHECK(!snd.ready());
     CHECK_EQ(snd.play(0), audio::kNoChannel);
     CHECK(!snd.music_play(audio::kMainMenuMusic));
@@ -95,7 +95,7 @@ TEST("audio: SoundSystem Höchstzahl je Effekt") {
     write_sounddef(fs, {{id, d}});
     write_effect(fs, id, 4000);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     const audio::Channel a = snd.play(id);
     const audio::Channel b = snd.play(id);
     CHECK(a != audio::kNoChannel);
@@ -123,7 +123,7 @@ TEST("audio: SoundSystem Zähler sinkt nach dem Ende") {
     write_sounddef(fs, {{id, d}});
     write_effect(fs, id, 100);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     CHECK(snd.play(id) != audio::kNoChannel);
     CHECK_EQ(snd.play(id), audio::kNoChannel);
     render(snd, 2048);  // Sample (100 Frames) läuft aus
@@ -151,7 +151,7 @@ TEST("audio: SoundSystem Priorität nur bei positionierten Effekten") {
     write_sounddef(fs, {{p, dp}, {q, low}, {l, low}, {f, high}});
     for (const int id : {p, q, l, f}) write_effect(fs, id, 44100);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
 
     std::set<int> indices;
     for (int i = 0; i < audio::kVoices; ++i) {
@@ -175,7 +175,7 @@ TEST("audio: SoundSystem Lautstärken klemmen und liefern den alten Wert") {
     audio::SoundSystem snd;
     audio::SoundConfig cfg;
     cfg.sfx = 1.5f;  // 0x4f3ab0 übernimmt die Option ungeklemmt
-    REQUIRE(snd.init(fs, cfg, 44100, 2).ok());
+    REQUIRE(snd.init(fs, cfg, {44100, 2}).ok());
     CHECK_NEAR(snd.mixer().bus_volume(audio::Bus::Sfx), 1.0, 1e-6);
     CHECK_NEAR(snd.mixer().bus_volume(audio::Bus::Music), 0.3, 1e-6);
     CHECK_NEAR(snd.mixer().bus_volume(audio::Bus::Dialogue), 0.8, 1e-6);
@@ -199,7 +199,7 @@ TEST("audio: SoundSystem Master nur über die Blende") {
     audio::SoundSystem snd;
     audio::SoundConfig cfg;
     cfg.master = 0.5f;
-    REQUIRE(snd.init(fs, cfg, 44100, 2).ok());
+    REQUIRE(snd.init(fs, cfg, {44100, 2}).ok());
     CHECK_NEAR(snd.mixer().master(), 1.0, 1e-6);  // ORIGINAL: 0x4f3ab0 setzt die Master-Lautstärke nicht
     snd.set_master_fade(1.0f);
     CHECK_NEAR(snd.mixer().master(), 0.5, 1e-6);
@@ -217,7 +217,7 @@ TEST("audio: SoundSystem music_play schließt nur seinen Platz") {
     write_music(fs, 6, 2000);
     write_music(fs, 2, 2000);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     CHECK(snd.music_play(6));
     CHECK(snd.music_play(2));
     CHECK(snd.music_active(6));
@@ -247,7 +247,7 @@ TEST("audio: SoundSystem stop_all lässt die Musik laufen") {
     write_effect(fs, id, 4000);
     write_music(fs, 6, 4000);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     REQUIRE(snd.music_play(6));
     CHECK(snd.play(id) != audio::kNoChannel);
     CHECK_EQ(snd.active_voices(), 2);
@@ -262,7 +262,7 @@ TEST("audio: SoundSystem Musik mit und ohne Schleife") {
     write_music(fs, 0, 1000);  // DropshipSequence: einmal
     write_music(fs, 6, 1000);  // Genric theme: Schleife
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     REQUIRE(snd.music_play(0));
     REQUIRE(snd.music_play(6));
     CHECK(render(snd, 4096) > 0);
@@ -287,7 +287,7 @@ TEST("audio: SoundSystem Sprachfassung zuerst") {
         audio::SoundSystem snd;
         audio::SoundConfig cfg;
         cfg.language_ext = "ger";
-        REQUIRE(snd.init(fs, cfg, 44100, 2).ok());
+        REQUIRE(snd.init(fs, cfg, {44100, 2}).ok());
         REQUIRE(snd.play(id) != audio::kNoChannel);
         const int peak = render(snd, 256);
         CHECK(peak > 2900 && peak < 3100);
@@ -295,7 +295,7 @@ TEST("audio: SoundSystem Sprachfassung zuerst") {
     }
     {
         audio::SoundSystem snd;
-        REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());  // eng: nie die Sprachfassung
+        REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());  // eng: nie die Sprachfassung
         REQUIRE(snd.play(id) != audio::kNoChannel);
         const int peak = render(snd, 256);
         CHECK(peak > 900 && peak < 1100);
@@ -314,7 +314,7 @@ TEST("audio: SoundSystem lädt und gibt nach Maske frei") {
     }
     REQUIRE(ids.size() == 12u);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     CHECK_EQ(snd.load_effects(audio::kFrontEndLoadMask), 12);
     CHECK(snd.play(ids[0]) != audio::kNoChannel);
     CHECK(snd.play(ids[1]) != audio::kNoChannel);
@@ -337,7 +337,7 @@ TEST("audio: SoundSystem mit sounddef.txt der Installation") {
     if (!fs.exists(audio::kSoundDefPath)) SKIP("keine Installation mit Ton");
     audio::SoundSystem snd;
     Diagnostics diag;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2, &diag).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}, &diag).ok());
     CHECK(diag.empty());
     CHECK_EQ(snd.load_effects(audio::kFrontEndLoadMask), 12);
     // Hauptmenü 0x529c00: Nachrichten 0x821 und 0x81f spielen 0x37 bzw. 0x38 über 0x4f4870.
@@ -355,7 +355,7 @@ TEST("audio: Hauptmenümusik eine Sekunde über Mixer::render") {
     const files::FileSystem fs(dir);
     if (!fs.exists(audio::kSoundDefPath)) SKIP("keine Installation mit Ton");
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     REQUIRE(snd.music_play(audio::kMainMenuMusic));
     std::vector<int16_t> buf(1024 * 2);
     int64_t nonzero = 0;

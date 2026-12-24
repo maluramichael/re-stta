@@ -7,11 +7,11 @@
 
 namespace restta::render {
 
-ScreenVertex project(const ProjectionTerms& t, vec3 p) {
-    const float w = -1.0f / p.z;
+ScreenVertex project(const ProjectionTerms& t, vec3 view_pos) {
+    const float w = -1.0f / view_pos.z;
     ScreenVertex s;
-    s.x = (t.scale_x * p.x) * w + t.center_x;
-    s.y = (t.scale_y * p.y) * w + t.center_y;
+    s.x = (t.scale_x * view_pos.x) * w + t.center_x;
+    s.y = (t.scale_y * view_pos.y) * w + t.center_y;
     s.depth = t.depth_offset - t.depth_scale * w;
     s.rhw = w;
     return s;

@@ -16,6 +16,8 @@ namespace restta::text {
 
 bool is_space(char c);
 std::string_view trim(std::string_view s);
+// Wie trim, aber jedes Byte bis 0x20 gilt als Leerraum (auch Steuerzeichen), wie bei den INI-Dateien des Originals.
+std::string_view trim_ini(std::string_view s);
 // Umschließende Anführungszeichen entfernen ("abc" -> abc), sonst unverändert.
 std::string_view unquote(std::string_view s);
 

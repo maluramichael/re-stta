@@ -170,6 +170,34 @@ std::string Ini::get_string(std::string_view section, std::string_view key, std:
     return std::string(v);
 }
 
+namespace {
+
+// Wert einer Ziffer bis Basis 36 (Groß- und Kleinbuchstaben), sonst kInvalidDigit.
+constexpr uint32_t kInvalidDigit = 0xffffffffu;
+
+uint32_t digit_value(char c) {
+    if (c >= '0' && c <= '9') return static_cast<uint32_t>(c - '0');
+    if (c >= 'A' && c <= 'Z') return static_cast<uint32_t>(c - 'A' + 10);
+    if (c >= 'a' && c <= 'z') return static_cast<uint32_t>(c - 'a' + 10);
+    return kInvalidDigit;
+}
+
+// Basis aus dem Präfix 0x, 0o oder 0b ab i (nur klein); mit Präfix rückt i dahinter.
+uint32_t int_base(const std::string& s, size_t& i) {
+    if (i + 1 >= s.size() || s[i] != '0') return 10;
+    uint32_t base = 10;
+    if (s[i + 1] == 'x')
+        base = 16;
+    else if (s[i + 1] == 'o')
+        base = 8;
+    else if (s[i + 1] == 'b')
+        base = 2;
+    if (base != 10) i += 2;
+    return base;
+}
+
+}  // namespace
+
 int32_t Ini::get_int(std::string_view section, std::string_view key, int32_t def) const {
     // Wie GetPrivateProfileIntA: Text über einen Puffer von 256 Zeichen, leer -> def, sonst wie RtlCharToInteger mit
     // Basis 0: Bytes <= 0x20 überspringen, ein Vorzeichen, Präfix 0x/0o/0b (nur klein), Ziffern bis zur ersten
@@ -183,29 +211,11 @@ int32_t Ini::get_int(std::string_view section, std::string_view key, int32_t def
         negative = s[i] == '-';
         ++i;
     }
-    uint32_t base = 10;
-    if (i + 1 < s.size() && s[i] == '0') {
-        if (s[i + 1] == 'x')
-            base = 16;
-        else if (s[i + 1] == 'o')
-            base = 8;
-        else if (s[i + 1] == 'b')
-            base = 2;
-        if (base != 10) i += 2;
-    }
+    const uint32_t base = int_base(s, i);
     uint32_t v = 0;
     for (; i < s.size(); ++i) {
-        const char c = s[i];
-        uint32_t d;
-        if (c >= '0' && c <= '9')
-            d = static_cast<uint32_t>(c - '0');
-        else if (c >= 'A' && c <= 'Z')
-            d = static_cast<uint32_t>(c - 'A' + 10);
-        else if (c >= 'a' && c <= 'z')
-            d = static_cast<uint32_t>(c - 'a' + 10);
-        else
-            break;
-        if (d >= base) break;
+        const uint32_t d = digit_value(s[i]);
+        if (d >= base) break;  // auch ungültige Zeichen (kInvalidDigit)
         v = v * base + d;
     }
     return static_cast<int32_t>(negative ? 0u - v : v);

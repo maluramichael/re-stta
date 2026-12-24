@@ -68,7 +68,7 @@ public:
     Frustum() = default;
     static Frustum from_camera(const FrustumCamera& cam);
     // Aus einer Matrix Welt nach Clip-Raum in OpenGL-Form (-w <= x, y, z <= w), z.B. projection · view.
-    static Frustum from_matrix(const mat4& world_to_clip);
+    static Frustum from_matrix(const mat4& m);
 
     // Ebene anhängen (wird normiert); false, wenn schon kMaxPlanes Ebenen da sind oder die Normale 0 ist.
     bool add_plane(vec3 normal, float d);

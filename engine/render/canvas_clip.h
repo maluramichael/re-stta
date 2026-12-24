@@ -63,7 +63,11 @@ std::array<CanvasVertex, 4> rotate_corners(const std::array<CanvasVertex, 4>& co
 // zu zeichnen. ABWEICHUNG: Das Original verwirft erst, wenn das Viereck ganz jenseits einer Kante liegt, und schickt
 // ein Viereck, das die Kante nur berührt, mit Breite oder Höhe 0 an den Renderer (zeichnet nichts). Hier ist schon
 // das Berühren "nichts", ebenso ein leeres dst (das Original teilte dann durch 0).
-bool clip_quad(const ClipRect& dst, const ClipRect& uv, const ClipRect& clip, ClipRect* out_dst, ClipRect* out_uv);
+struct ClipQuad {
+    ClipRect dst;  // Viereck in logischen Pixeln
+    ClipRect uv;   // Texturausschnitt
+};
+bool clip_quad(const ClipQuad& quad, const ClipRect& clip, ClipRect* out_dst, ClipRect* out_uv);
 
 // Beliebiges konvexes Polygon (gedrehtes Viereck) an clip schneiden (Sutherland-Hodgman, UV linear über die Kante).
 // Für achsparallele Vierecke dasselbe Ergebnis wie clip_quad. Das Original beschneidet gedrehte Bilder nie

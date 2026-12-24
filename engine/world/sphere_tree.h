@@ -73,11 +73,23 @@ public:
     static bool ray_hits_sphere(const Ray& r, const Sphere& s, float max_t);
 
 private:
-    bool sphere_walk(int32_t n, const Sphere& s, uint32_t mask, const std::function<bool(uint32_t)>& cb,
-                     bool& go_on) const;
-    void ray_walk(int32_t n, const Ray& r, float& max_t, uint32_t mask,
-                  const std::function<float(uint32_t, float)>& cb) const;
-    void frustum_walk(int32_t n, const Frustum& f, uint32_t planes,
+    // Lauf von visit_sphere; go_on wird false, sobald cb abbricht.
+    struct SphereWalk {
+        const Sphere& s;
+        uint32_t mask = 0;
+        const std::function<bool(uint32_t)>& cb;
+        bool go_on = true;
+    };
+    // Lauf von visit_ray; max_t sinkt mit jedem näheren Treffer.
+    struct RayWalk {
+        const Ray& r;
+        float max_t = 0.0f;
+        uint32_t mask = 0;
+        const std::function<float(uint32_t, float)>& cb;
+    };
+    bool sphere_walk(int32_t id, SphereWalk& w) const;
+    void ray_walk(int32_t id, RayWalk& w) const;
+    void frustum_walk(int32_t id, const Frustum& f, uint32_t planes,
                       const std::function<void(uint32_t, uint32_t)>& cb) const;
 
     std::vector<Node> nodes_;

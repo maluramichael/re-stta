@@ -1,4 +1,5 @@
-// Kartendatei terrain.ter und dobjsample.dat (Schnittstelle und Belege in world/terrain_file.h).
+// Kartendatei terrain.ter (Schnittstelle und Belege in world/terrain_file.h; dobjsample.dat in
+// world/point_samples.cpp).
 //
 // Lesen feldweise über BinaryReader in Rohsätze, deren Größe per static_assert an der Dateigröße hängt; danach
 // Umrechnung in Meter und Engine-Matrizen. Reihenfolge der Blöcke und Einträge wie im Original: Die POW-Ketten
@@ -12,7 +13,6 @@
 
 #include "core/binary.h"
 #include "data/pow.h"
-#include "data/scan.h"
 #include "world/object_class_table.h"
 
 #include <algorithm>
@@ -223,7 +223,7 @@ void note(Diagnostics* diag, std::string code, std::string text) {
     if (diag) diag->push_back({0, std::move(code), std::move(text)});
 }
 
-const char* const kFormat = "terrain.ter";
+constexpr const char* kFormat = "terrain.ter";
 
 // Noch n Byte im Leser (n 64 Bit, damit Zahlen aus der Datei unter Win32 nicht überlaufen).
 bool has_bytes(const BinaryReader& r, uint64_t n) {
@@ -423,36 +423,29 @@ void check_surface(const TerrainFile& t, const std::vector<Material>& mats, Diag
     }
 }
 
-// Daten eines FOBJ ab +0x80 in den Teil; false (mit Diagnose), wenn der Teil unbrauchbar ist.
-bool read_part_data(BinaryReader& r, const RawFobjHeader& h, size_t entry_size, ModelPart& p, const std::string& who,
-                    Diagnostics* diag) {
-    if (h.indices_per_face != 3 || h.uv_sets != 1) {
-        // ABWEICHUNG: model_data_load_546210 liest Fächer beliebiger Länge und schreibt bei mehr als einem UV-Satz
-        // über den 0x14-Byte-Eckpunkt hinaus. In allen Dateien sind es 3 Indizes und ein UV-Satz.
-        note(diag, kFormat,
-             who + ": " + std::to_string(h.indices_per_face) + " Indizes je Fläche, " + std::to_string(h.uv_sets) +
-                 " UV-Sätze (erwartet 3 und 1), Teil übergangen");
-        return false;
-    }
-    const uint64_t need = kFobjHeaderSize + uint64_t{h.vertex_count} * (sizeof(RawVertex) + 12) +
-                          uint64_t{h.face_count} * sizeof(RawFace) + uint64_t{h.node_count} * kFobjNodeSize;
-    if (need != entry_size)
-        note(diag, kFormat,
-             who + ": Länge " + std::to_string(entry_size) + " statt " + std::to_string(need) + " nach der Formel");
-    if (need > entry_size) return false;
+// Eintrag, zu dem Diagnosen gehören ("FOBJ name (Klasse) Teil k", "FOBI ...").
+struct EntryNote {
+    const std::string& who;
+    Diagnostics* diag = nullptr;
+};
 
-    p.vertices.resize(h.vertex_count);
+void read_part_vertices(BinaryReader& r, uint32_t count, ModelPart& p) {
+    p.vertices.resize(count);
     for (ModelVertex& v : p.vertices) {
         const RawVertex rv = read_vertex(r);
         v.pos = {cm_to_m(rv.pos[0]), cm_to_m(rv.pos[1]), cm_to_m(rv.pos[2])};
         v.uv = {rv.uv[0], rv.uv[1]};
     }
-    p.normals.resize(h.vertex_count);
+    p.normals.resize(count);
     for (vec3& n : p.normals) {
         float f[3];
         read_floats(r, f, 3);
         n = {f[0], f[1], f[2]};
     }
+}
+
+// Flächen lesen; false, wenn ein Eckpunktindex außerhalb liegt.
+bool read_part_faces(BinaryReader& r, const RawFobjHeader& h, ModelPart& p) {
     p.faces.resize(h.face_count);
     bool faces_ok = true;
     for (ModelFace& f : p.faces) {
@@ -465,11 +458,11 @@ bool read_part_data(BinaryReader& r, const RawFobjHeader& h, size_t entry_size, 
             if (rf.index[i] >= h.vertex_count) faces_ok = false;
         }
     }
-    if (!faces_ok) {
-        // ABWEICHUNG: Das Original liest mit solchen Indizes außerhalb der Eckpunkte.
-        note(diag, kFormat, who + ": Eckpunktindex außerhalb, Teil übergangen");
-        return false;
-    }
+    return faces_ok;
+}
+
+// Kugelbaum lesen; false bei ungültigem Flächen- oder Kindindex.
+bool read_part_nodes(BinaryReader& r, const RawFobjHeader& h, ModelPart& p) {
     p.nodes.resize(h.node_count);
     bool nodes_ok = true;
     for (size_t i = 0; i < p.nodes.size(); ++i) {
@@ -487,189 +480,185 @@ bool read_part_data(BinaryReader& r, const RawFobjHeader& h, size_t entry_size, 
         for (const int32_t c : n.child)
             if (c < -1 || c >= static_cast<int64_t>(i)) nodes_ok = false;
     }
-    if (!nodes_ok) {
+    return nodes_ok;
+}
+
+// Daten eines FOBJ ab +0x80 in den Teil (Länge des Eintrags: r.size()); false (mit Diagnose), wenn der Teil
+// unbrauchbar ist.
+bool read_part_data(BinaryReader& r, const RawFobjHeader& h, ModelPart& p, const EntryNote& at) {
+    const size_t entry_size = r.size();
+    if (h.indices_per_face != 3 || h.uv_sets != 1) {
+        // ABWEICHUNG: model_data_load_546210 liest Fächer beliebiger Länge und schreibt bei mehr als einem UV-Satz
+        // über den 0x14-Byte-Eckpunkt hinaus. In allen Dateien sind es 3 Indizes und ein UV-Satz.
+        note(at.diag, kFormat,
+             at.who + ": " + std::to_string(h.indices_per_face) + " Indizes je Fläche, " + std::to_string(h.uv_sets) +
+                 " UV-Sätze (erwartet 3 und 1), Teil übergangen");
+        return false;
+    }
+    const uint64_t need = kFobjHeaderSize + uint64_t{h.vertex_count} * (sizeof(RawVertex) + 12) +
+                          uint64_t{h.face_count} * sizeof(RawFace) + uint64_t{h.node_count} * kFobjNodeSize;
+    if (need != entry_size)
+        note(at.diag, kFormat,
+             at.who + ": Länge " + std::to_string(entry_size) + " statt " + std::to_string(need) + " nach der Formel");
+    if (need > entry_size) return false;
+
+    read_part_vertices(r, h.vertex_count, p);
+    if (!read_part_faces(r, h, p)) {
+        // ABWEICHUNG: Das Original liest mit solchen Indizes außerhalb der Eckpunkte.
+        note(at.diag, kFormat, at.who + ": Eckpunktindex außerhalb, Teil übergangen");
+        return false;
+    }
+    if (!read_part_nodes(r, h, p)) {
         // ABWEICHUNG: Das Original folgt den Indizes ungeprüft (Absturz oder endloser Lauf). Ohne Knoten gibt es
         // für diesen Teil keinen Strahltreffer.
-        note(diag, kFormat, who + ": Kugelbaum mit ungültigem Index, Strahltest für diesen Teil aus");
+        note(at.diag, kFormat, at.who + ": Kugelbaum mit ungültigem Index, Strahltest für diesen Teil aus");
         p.nodes.clear();
     }
     return r.ok();
 }
 
 // Instanzfarben: je Teil nv u32 ab +0xb4 (fn_546480 nach Instanz +0xc4).
-void read_instance_colours(BinaryReader& r, const RawFobiHeader& h, const Model& m, Instance& inst,
-                           const std::string& who, Diagnostics* diag) {
-    uint32_t parts = h.part_count;
+std::vector<std::vector<uint32_t>> read_instance_colours(BinaryReader& r, uint32_t part_count, const Model& m,
+                                                         const EntryNote& at) {
+    uint32_t parts = part_count;
     if (parts > m.parts.size()) {
         // ABWEICHUNG: Das Original liest die Eckpunktzahl hinter dem Feld der Modellteile.
-        note(diag, kFormat,
-             who + ": " + std::to_string(h.part_count) + " Teile, das Modell hat " + std::to_string(m.parts.size()));
+        note(at.diag, kFormat,
+             at.who + ": " + std::to_string(part_count) + " Teile, das Modell hat " + std::to_string(m.parts.size()));
         parts = static_cast<uint32_t>(m.parts.size());
     }
     uint64_t need = 0;
     for (uint32_t k = 0; k < parts; ++k) need += m.parts[k].vertices.size();
     if (!has_bytes(r, need * 4)) {
         // ABWEICHUNG: Das Original kopiert ungeprüft weiter; fehlende Farben sind hier 0.
-        note(diag, kFormat, who + ": FOBI kürzer als 0xb4 + 4 · Summe der Eckpunkte");
+        note(at.diag, kFormat, at.who + ": FOBI kürzer als 0xb4 + 4 · Summe der Eckpunkte");
     } else if (r.remaining() != need * 4) {
-        note(diag, kFormat, who + ": FOBI länger als 0xb4 + 4 · Summe der Eckpunkte");
+        note(at.diag, kFormat, at.who + ": FOBI länger als 0xb4 + 4 · Summe der Eckpunkte");
     }
-    inst.colours.resize(parts);
+    std::vector<std::vector<uint32_t>> colours(parts);
     for (uint32_t k = 0; k < parts; ++k) {
-        auto& c = inst.colours[k];
+        auto& c = colours[k];
         c.resize(m.parts[k].vertices.size());
         for (uint32_t& v : c) v = r.has(4) ? r.u32() : 0u;
     }
+    return colours;
+}
+
+// Kartenobjekte aus den FOBF-Blöcken (fn_546480). current: Modell des zuletzt gelesenen FOBJ.
+struct FeatureReader {
+    const data::PowFile& pow;
+    MapFile& map;
+    Diagnostics* diag = nullptr;
+    int64_t current = -1;
+
+    // false: Modelltabelle voll, das Lesen der Kartenobjekte endet.
+    bool fobj_entry(const data::PowEntry& e);
+    void fobi_entry(const data::PowEntry& e);
+    void load_part(Model& model, const RawFobjHeader& h, BinaryReader& r, const std::string& who) const;
+};
+
+bool FeatureReader::fobj_entry(const data::PowEntry& e) {
+    BinaryReader r(pow.data(e));
+    const RawFobjHeader h = read_fobj(r);
+    if (!r.ok()) {
+        note(diag, kFormat, "FOBJ kürzer als 0x80 Byte");
+        return true;
+    }
+    const std::string name = field_text(h.model);
+    const std::string cls = field_text(h.class_name);
+    const std::string who = "FOBJ " + name + " (" + cls + ") Teil " + std::to_string(h.part_index);
+    // list_e4_find_slot_546140: Modell mit gleichem Paar aus Namen und Klasse (strncmp, 20 Zeichen).
+    int64_t idx = -1;
+    for (size_t i = 0; i < map.models.size() && idx < 0; ++i)
+        if (map.models[i].name == name && map.models[i].class_name == cls) idx = static_cast<int64_t>(i);
+    if (idx < 0) {
+        if (map.models.size() >= kMaxModels) {
+            // fn_546480 bricht bei voller Tabelle das ganze Lesen der Kartenobjekte ab.
+            note(diag, kFormat, "mehr als 500 Modelle, Rest der Kartenobjekte übergangen (" + who + ")");
+            return false;
+        }
+        Model m;
+        m.name = name;
+        m.class_name = cls;
+        m.key = h.key;
+        m.bounds = sphere_m(h.model_sphere);
+        m.parts.resize(h.part_count);
+        for (uint32_t k = 0; k < h.part_count; ++k) m.parts[k].index = k;
+        map.models.push_back(std::move(m));
+        idx = static_cast<int64_t>(map.models.size()) - 1;
+    }
+    current = idx;
+    load_part(map.models[static_cast<size_t>(idx)], h, r, who);
+    return true;
+}
+
+void FeatureReader::load_part(Model& model, const RawFobjHeader& h, BinaryReader& r, const std::string& who) const {
+    if (h.part_index >= model.parts.size()) {
+        // ABWEICHUNG: Das Original schreibt hinter das Feld der Teile.
+        note(diag, kFormat, who + ": Teilindex außerhalb von " + std::to_string(model.parts.size()));
+        return;
+    }
+    ModelPart& p = model.parts[h.part_index];
+    if (p.loaded) note(diag, kFormat, who + ": Teil doppelt, der letzte gilt");
+    p = ModelPart{};
+    p.index = h.part_index;
+    p.unknown_34 = h.unknown_34;
+    p.bounds = sphere_m(h.part_sphere);
+    p.loaded = read_part_data(r, h, p, {who, diag});
+    if (!p.loaded) {
+        p = ModelPart{};
+        p.index = h.part_index;
+    }
+}
+
+void FeatureReader::fobi_entry(const data::PowEntry& e) {
+    BinaryReader r(pow.data(e));
+    const RawFobiHeader h = read_fobi(r);
+    if (!r.ok()) {
+        note(diag, kFormat, "FOBI kürzer als 0xb4 Byte");
+        return;
+    }
+    Instance inst;
+    inst.name = field_text(h.name);
+    inst.class_name = field_text(h.class_name);
+    inst.key = h.key;
+    inst.id = h.id;
+    const std::string who = "FOBI " + inst.name + " (Instance ID = " + std::to_string(h.id) + ")";
+    if (current < 0) {
+        // ABWEICHUNG: Ohne vorheriges FOBJ nimmt das Original den leeren Eintrag 0 der Modelltabelle.
+        note(diag, kFormat, who + ": kein FOBJ davor, Instanz übergangen");
+        return;
+    }
+    inst.model = static_cast<uint32_t>(current);
+    inst.to_world = matrix_from_file(h.to_world);
+    inst.to_local = matrix_from_file(h.to_local);
+    const Model& model = map.models[inst.model];
+    // fn_546480: größte Achslänge als Skalierung (+0xac), 1 bei 0; Achsen um mehr als 0.1 verschieden und
+    // nicht orthonormale Basis werden nur gemeldet.
+    const AxisLengths ax = axis_lengths(inst.to_world);
+    if (std::fabs(ax.min - ax.max) > kAxisSpread)
+        note(diag, "0x5ad5e0",
+             "Feature instance has independent axis scaling [" + model.name + "], class [" + model.class_name + "]");
+    inst.scale = (ax.max < 0.0f || ax.max > 0.0f) ? ax.max : 1.0f;
+    if (!basis_orthonormal(inst.to_world))
+        note(diag, "0x5ad57c", "Feature object matrix not normalise (X-form!!): " + who);
+    inst.colours = read_instance_colours(r, h.part_count, model, {who, diag});
+    map.instances.push_back(std::move(inst));
 }
 
 void read_features(const data::PowFile& pow, MapFile& map, Diagnostics* diag) {
     // fn_546480: je FOBF-Block erst alle FOBJ (Modell suchen oder anlegen, Teil laden), dann alle FOBI; eine FOBI
     // gehört zum Modell des zuletzt gelesenen FOBJ.
-    int64_t current = -1;
+    FeatureReader reader{pow, map, diag};
     for (const data::PowBlock* block : pow.find("FOBF")) {
-        for (const data::PowEntry& e : block->entries) {
-            if (!fourcc_is(e.tag, "FOBJ")) continue;
-            const std::span<const uint8_t> d = pow.data(e);
-            BinaryReader r(d);
-            const RawFobjHeader h = read_fobj(r);
-            if (!r.ok()) {
-                note(diag, kFormat, "FOBJ kürzer als 0x80 Byte");
-                continue;
-            }
-            const std::string name = field_text(h.model);
-            const std::string cls = field_text(h.class_name);
-            const std::string who = "FOBJ " + name + " (" + cls + ") Teil " + std::to_string(h.part_index);
-            // list_e4_find_slot_546140: Modell mit gleichem Paar aus Namen und Klasse (strncmp, 20 Zeichen).
-            int64_t idx = -1;
-            for (size_t i = 0; i < map.models.size(); ++i) {
-                if (map.models[i].name == name && map.models[i].class_name == cls) {
-                    idx = static_cast<int64_t>(i);
-                    break;
-                }
-            }
-            if (idx < 0) {
-                if (map.models.size() >= kMaxModels) {
-                    // fn_546480 bricht bei voller Tabelle das ganze Lesen der Kartenobjekte ab.
-                    note(diag, kFormat, "mehr als 500 Modelle, Rest der Kartenobjekte übergangen (" + who + ")");
-                    return;
-                }
-                Model m;
-                m.name = name;
-                m.class_name = cls;
-                m.key = h.key;
-                m.bounds = sphere_m(h.model_sphere);
-                m.parts.resize(h.part_count);
-                for (uint32_t k = 0; k < h.part_count; ++k) m.parts[k].index = k;
-                map.models.push_back(std::move(m));
-                idx = static_cast<int64_t>(map.models.size()) - 1;
-            }
-            current = idx;
-            Model& model = map.models[static_cast<size_t>(idx)];
-            if (h.part_index >= model.parts.size()) {
-                // ABWEICHUNG: Das Original schreibt hinter das Feld der Teile.
-                note(diag, kFormat, who + ": Teilindex außerhalb von " + std::to_string(model.parts.size()));
-                continue;
-            }
-            ModelPart& p = model.parts[h.part_index];
-            if (p.loaded) note(diag, kFormat, who + ": Teil doppelt, der letzte gilt");
-            p = ModelPart{};
-            p.index = h.part_index;
-            p.unknown_34 = h.unknown_34;
-            p.bounds = sphere_m(h.part_sphere);
-            p.loaded = read_part_data(r, h, d.size(), p, who, diag);
-            if (!p.loaded) {
-                p = ModelPart{};
-                p.index = h.part_index;
-            }
-        }
-        for (const data::PowEntry& e : block->entries) {
-            if (!fourcc_is(e.tag, "FOBI")) continue;
-            BinaryReader r(pow.data(e));
-            const RawFobiHeader h = read_fobi(r);
-            if (!r.ok()) {
-                note(diag, kFormat, "FOBI kürzer als 0xb4 Byte");
-                continue;
-            }
-            Instance inst;
-            inst.name = field_text(h.name);
-            inst.class_name = field_text(h.class_name);
-            inst.key = h.key;
-            inst.id = h.id;
-            const std::string who = "FOBI " + inst.name + " (Instance ID = " + std::to_string(h.id) + ")";
-            if (current < 0) {
-                // ABWEICHUNG: Ohne vorheriges FOBJ nimmt das Original den leeren Eintrag 0 der Modelltabelle.
-                note(diag, kFormat, who + ": kein FOBJ davor, Instanz übergangen");
-                continue;
-            }
-            inst.model = static_cast<uint32_t>(current);
-            inst.to_world = matrix_from_file(h.to_world);
-            inst.to_local = matrix_from_file(h.to_local);
-            const Model& model = map.models[inst.model];
-            // fn_546480: größte Achslänge als Skalierung (+0xac), 1 bei 0; Achsen um mehr als 0.1 verschieden und
-            // nicht orthonormale Basis werden nur gemeldet.
-            const AxisLengths ax = axis_lengths(inst.to_world);
-            if (std::fabs(ax.min - ax.max) > kAxisSpread)
-                note(diag, "0x5ad5e0",
-                     "Feature instance has independent axis scaling [" + model.name + "], class [" + model.class_name +
-                         "]");
-            inst.scale = (ax.max < 0.0f || ax.max > 0.0f) ? ax.max : 1.0f;
-            if (!basis_orthonormal(inst.to_world))
-                note(diag, "0x5ad57c", "Feature object matrix not normalise (X-form!!): " + who);
-            read_instance_colours(r, h, model, inst, who, diag);
-            map.instances.push_back(std::move(inst));
-        }
+        for (const data::PowEntry& e : block->entries)
+            if (fourcc_is(e.tag, "FOBJ") && !reader.fobj_entry(e)) return;
+        for (const data::PowEntry& e : block->entries)
+            if (fourcc_is(e.tag, "FOBI")) reader.fobi_entry(e);
     }
 }
 
 }  // namespace
-
-// dobjsample.dat
-
-Result<PointSamples> parse_point_samples(std::span<const uint8_t> bytes, Diagnostics* diag) {
-    // fscanf(f, " %d %d ", &w, &h) mit "rb" (0x5853cc, 0x560a74 in terrain_load_4efc80); w und h sind vorher 0.
-    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    data::Scanner sc(text);
-    int32_t w = 0, h = 0;
-    sc.space().i32(w).space().i32(h).space();
-    if (sc.fields() < 2)
-        note(diag, "dobjsample.dat", "Kopf \" %d %d \" nicht lesbar (" + std::to_string(sc.fields()) + " Werte)");
-    PointSamples s;
-    s.width = static_cast<uint32_t>(w);
-    s.height = static_cast<uint32_t>(h);
-    const size_t start = text.size() - sc.rest().size();
-    s.rgb.assign(bytes.begin() + static_cast<std::ptrdiff_t>(start), bytes.end());
-    return s;
-}
-
-std::vector<uint32_t> point_colours(const PointSamples& s, uint32_t points_x, uint32_t points_y) {
-    // terrain_load_4efc80: Puffer mit Nullen für alle Gitterpunkte, gelesen werden min(Punkte, Breite·Höhe) Pixel
-    // (fread liest bei kurzer Datei, was da ist). fn_544720: Pixel (min(x, w-1), min(y, h-1)), alles in uint32.
-    const uint32_t points = points_x * points_y;
-    uint32_t n = points;
-    const uint32_t wh = s.height * s.width;
-    if (!(n < wh)) n = wh;
-    std::vector<uint8_t> buf(static_cast<size_t>(points) * 3, 0);
-    const size_t copy = std::min(static_cast<size_t>(n) * 3, s.rgb.size());
-    std::copy(s.rgb.begin(), s.rgb.begin() + static_cast<std::ptrdiff_t>(copy), buf.begin());
-
-    std::vector<uint32_t> out(points);
-    size_t k = 0;
-    for (uint32_t y = 0; y < points_y; ++y) {
-        for (uint32_t x = 0; x < points_x; ++x, ++k) {
-            const uint32_t cx = x < s.width - 1 ? x : s.width - 1;
-            const uint32_t cy = y < s.height - 1 ? y : s.height - 1;
-            const uint32_t ci = (cy * s.width + cx) * 3;
-            // ABWEICHUNG: Ist das Bild breiter als das Gitter, liest das Original hinter dem Puffer; hier schwarz.
-            if (static_cast<size_t>(ci) + 2 >= buf.size()) {
-                out[k] = kMissingPointColour;
-                continue;
-            }
-            out[k] = 0xff000000u | (static_cast<uint32_t>(buf[ci]) << 16) | (static_cast<uint32_t>(buf[ci + 1]) << 8) |
-                     buf[ci + 2];
-        }
-    }
-    return out;
-}
 
 // Karte
 

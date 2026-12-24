@@ -14,6 +14,7 @@ namespace restta::audio {
 namespace {
 
 constexpr size_t kPcmChunk = 1024;  // Frames je Nachladen bei PCM-Dateien (Musik der Installation ist ADPCM)
+constexpr bool kFinished = true;    // Wert von finished_ am Ende des Stroms
 
 bool is_adpcm(const WavInfo& info) {
     return info.format == static_cast<uint16_t>(WavFormat::MsAdpcm);
@@ -58,7 +59,7 @@ Result<std::shared_ptr<const MusicData>> load_music(const files::FileSystem& fs,
 MusicStream::MusicStream(std::shared_ptr<const MusicData> data, bool loop) : data_(std::move(data)), loop_(loop) {
     if (!data_ || data_->frames == 0 || data_->info.channels <= 0) {
         data_.reset();
-        finished_.store(true, std::memory_order_release);
+        finished_.store(kFinished, std::memory_order_release);
         return;
     }
     const WavInfo& info = data_->info;
@@ -80,7 +81,7 @@ bool MusicStream::fill() {
     const size_t ch = static_cast<size_t>(info.channels);
     if (done_ >= d.frames) {
         if (!loop_) {
-            finished_.store(true, std::memory_order_release);
+            finished_.store(kFinished, std::memory_order_release);
             return false;
         }
         // Naht: nach dem letzten Frame des Durchlaufs (frames, wie decode_wav) wieder der erste Block.
@@ -95,8 +96,7 @@ bool MusicStream::fill() {
         const size_t align = static_cast<size_t>(info.block_align);
         const size_t bytes = std::min(align, info.data_size - offset_);
         const size_t limit = std::min(want, adpcm_block_frames(info, bytes));
-        int n = adpcm::decode_block(data + offset_, bytes, info.channels, info.samples_per_block, info.coefs.data(),
-                                    static_cast<int>(info.coefs.size()), buf_.data(), static_cast<int>(limit));
+        int n = adpcm::decode_block(data + offset_, bytes, adpcm_format(info), {buf_.data(), static_cast<int>(limit)});
         if (n == adpcm::kBadBlock) {
             // Wie decode_wav: kaputter Block (Prädiktorindex außerhalb der Tabelle) wird Stille, Länge bleibt.
             bad_blocks_.fetch_add(1, std::memory_order_relaxed);
@@ -120,7 +120,7 @@ bool MusicStream::fill() {
         // Kann bei einer mit parse_music geprüften Datei nicht vorkommen (frames zählt nur tragende Blöcke); ohne
         // diese Grenze liefe die Schleife hier endlos.
         done_ = d.frames;
-        finished_.store(true, std::memory_order_release);
+        finished_.store(kFinished, std::memory_order_release);
         return false;
     }
     done_ += got;

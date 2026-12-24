@@ -2,6 +2,7 @@
 #include "assets/font.h"
 
 #include <algorithm>
+#include <ranges>
 
 namespace restta::assets {
 
@@ -21,8 +22,7 @@ Result<Font> build_font(const B2dDocument& doc, std::string_view frame) {
     }
     Font font;
     // In der Reihenfolge der Liste des Originals (umgekehrt zur Datei) überschreiben: das erste Bild der Datei bleibt.
-    for (auto it = f->bitmaps.rbegin(); it != f->bitmaps.rend(); ++it) {
-        const B2dBitmap& b = *it;
+    for (const B2dBitmap& b : std::views::reverse(f->bitmaps)) {
         if (static_cast<uint32_t>(b.id) >= 0x100) continue;
         font.max_h = std::max(font.max_h, b.h);
         font.max_w = std::max(font.max_w, b.w);

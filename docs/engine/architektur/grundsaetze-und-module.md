@@ -20,7 +20,7 @@ Verzeichnis gleich Modul. Namensraum `restta::<modul>`, Unterordner bekommen ein
 | `core` | Log, Dateischicht, Leser, Mathematik, `FixedClock`, `FrameClock`, Task-Kern, Zeitgeber, Zufall, `Result`, `FourCC`, Zwischenbilder (`Interpolated`, `DrawTime`) | Grundlage, S 4 | `platform` (nur systemnaher Teil) |
 | `data` | formatneutrale Leser: INI, CRT-Leseregeln (`data/scan.h`, einziger Leser für sscanf-Formate des Originals), POW, Längenwort-Dateien, Textdatei-Zwischenspeicher | D 4 | `core` |
 | `assets` | Spielformate ohne Logik: PPM, B2D, Schrifttabelle, PDO, Schlüsselpools, Materialliste | G 4 | `core`, `data` |
-| `gfx` | Texturregister (Name zu Kennung, Low-Res-Regeln), Modellbibliothek; ohne OpenGL | G 4, R 3.9 | `core`, `data`, `assets`, `render/types.h` |
+| `gfx` | Texturregister (Name zu Kennung, Low-Res-Regeln), Modellbibliothek, Texturkennung (`gfx/texture_id.h`, `render/types.h` übernimmt sie); ohne OpenGL | G 4, R 3.9 | `core`, `data`, `assets` |
 | `render` | CPU-Pipeline (Ansicht, Projektion, Nebel, Clipping, Licht, Durchgänge), GL-Teil in `gl_*.cpp`, Renderer-Fassade, Anzeige, Canvas-Adapter der Oberfläche | R 4 | `core`, `assets`, `gfx`, `platform` (GL-Teil; der Nicht-GL-Teil nur den Datentyp `platform/display_mode.h`), `ui/canvas.h` (nur `render/canvas_renderer`, Abschnitt 10) |
 | `audio` | WAV, MS ADPCM, sounddef, Räumlichkeit, Mischer, Musikstrom, `SoundSystem` | T 4 | `core`, `data` |
 | `video` | Videotabelle der Exe (`video/video_table.h`), AVI, Filmspieler (`video/movie_player.h`, seit Welle 7, `w7-film`; seit 13.26 ohne Bild: der Indeo-5-Dekoder aus Welle 6 ist entfernt) | T 4 | `core`, `audio` |

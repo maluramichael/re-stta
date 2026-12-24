@@ -135,11 +135,11 @@ bool esc_cancels_command(int command);
 class BindingEvaluator {
 public:
     // Ruft sink für jede ausgelöste Aktion in Tabellenreihenfolge; beachtet stop_after.
-    static void evaluate(const InputFrame& in, const BindingContext& ctx, std::span<const Binding> table,
+    static void evaluate(const InputFrame& in, const BindingContext& start, std::span<const Binding> table,
                          const ActionSink& sink);
     // Dasselbe als Liste.
-    std::vector<ActionEvent> evaluate(const InputFrame& in, const BindingContext& ctx,
-                                      std::span<const Binding> table) const;
+    static std::vector<ActionEvent> evaluate(const InputFrame& in, const BindingContext& ctx,
+                                             std::span<const Binding> table);
 };
 
 }  // namespace restta::input

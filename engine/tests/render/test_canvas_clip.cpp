@@ -34,7 +34,7 @@ TEST("render: Canvas-Ecken in der Reihenfolge von quad_submit_53a900") {
 
 TEST("render: Canvas-Beschneiden innen unverändert") {
     ClipRect d, t;
-    REQUIRE(clip_quad({2, 3, 8, 9}, {0, 0, 1, 1}, {0, 0, 640, 480}, &d, &t));
+    REQUIRE(clip_quad({{2, 3, 8, 9}, {0, 0, 1, 1}}, {0, 0, 640, 480}, &d, &t));
     CHECK(same_rect(d, {2, 3, 8, 9}));
     CHECK(same_rect(t, {0, 0, 1, 1}));
 }
@@ -42,11 +42,11 @@ TEST("render: Canvas-Beschneiden innen unverändert") {
 TEST("render: Canvas-Beschneiden rechnet UV anteilig wie 0x53b120") {
     ClipRect d, t;
     // Eine Kante: halbe Breite links weg, halbes u weg.
-    REQUIRE(clip_quad({0, 0, 10, 10}, {0, 0, 1, 1}, {5, 0, 20, 20}, &d, &t));
+    REQUIRE(clip_quad({{0, 0, 10, 10}, {0, 0, 1, 1}}, {5, 0, 20, 20}, &d, &t));
     CHECK(same_rect(d, {5, 0, 10, 10}));
     CHECK(same_rect(t, {0.5f, 0, 1, 1}));
     // Alle vier Kanten, UV-Ausschnitt nicht ab 0.
-    REQUIRE(clip_quad({0, 0, 10, 10}, {0.2f, 0.4f, 0.6f, 0.8f}, {2, 1, 8, 9}, &d, &t));
+    REQUIRE(clip_quad({{0, 0, 10, 10}, {0.2f, 0.4f, 0.6f, 0.8f}}, {2, 1, 8, 9}, &d, &t));
     CHECK(same_rect(d, {2, 1, 8, 9}));
     CHECK(near(t.x0, 0.2f + 2 * 0.4f / 10));  // links u0 + (x0 - x) * du / w
     CHECK(near(t.y0, 0.4f + 1 * 0.4f / 10));  // oben
@@ -57,14 +57,14 @@ TEST("render: Canvas-Beschneiden rechnet UV anteilig wie 0x53b120") {
 TEST("render: Canvas-Beschneiden ganz außerhalb und an der Kante zeichnet nichts") {
     ClipRect d, t;
     const ClipRect clip{100, 100, 200, 200};
-    CHECK(!clip_quad({0, 0, 10, 10}, {0, 0, 1, 1}, clip, &d, &t));        // ganz links oben
-    CHECK(!clip_quad({300, 150, 310, 160}, {0, 0, 1, 1}, clip, &d, &t));  // ganz rechts
-    CHECK(!clip_quad({90, 150, 100, 160}, {0, 0, 1, 1}, clip, &d, &t));   // berührt links
-    CHECK(!clip_quad({200, 150, 210, 160}, {0, 0, 1, 1}, clip, &d, &t));  // berührt rechts
-    CHECK(!clip_quad({150, 200, 160, 210}, {0, 0, 1, 1}, clip, &d, &t));  // berührt unten
-    CHECK(!clip_quad({150, 150, 150, 160}, {0, 0, 1, 1}, clip, &d, &t));  // leer
+    CHECK(!clip_quad({{0, 0, 10, 10}, {0, 0, 1, 1}}, clip, &d, &t));        // ganz links oben
+    CHECK(!clip_quad({{300, 150, 310, 160}, {0, 0, 1, 1}}, clip, &d, &t));  // ganz rechts
+    CHECK(!clip_quad({{90, 150, 100, 160}, {0, 0, 1, 1}}, clip, &d, &t));   // berührt links
+    CHECK(!clip_quad({{200, 150, 210, 160}, {0, 0, 1, 1}}, clip, &d, &t));  // berührt rechts
+    CHECK(!clip_quad({{150, 200, 160, 210}, {0, 0, 1, 1}}, clip, &d, &t));  // berührt unten
+    CHECK(!clip_quad({{150, 150, 150, 160}, {0, 0, 1, 1}}, clip, &d, &t));  // leer
     // Ein Pixel über der Kante: ein Pixel breit, ein Zehntel des u.
-    REQUIRE(clip_quad({91, 150, 101, 160}, {0, 0, 1, 1}, clip, &d, &t));
+    REQUIRE(clip_quad({{91, 150, 101, 160}, {0, 0, 1, 1}}, clip, &d, &t));
     CHECK(same_rect(d, {100, 150, 101, 160}));
     CHECK(near(t.x0, 0.9f));
     CHECK(near(t.x1, 1.0f));
@@ -87,7 +87,7 @@ TEST("render: Canvas-Drehung im Uhrzeigersinn wie 0x53aa40") {
 TEST("render: Canvas-Polygonschnitt achsparallel gleich clip_quad") {
     const ClipRect dst{0, 0, 10, 10}, uv{0.2f, 0.4f, 0.6f, 0.8f}, clip{2, 1, 8, 9};
     ClipRect d, t;
-    REQUIRE(clip_quad(dst, uv, clip, &d, &t));
+    REQUIRE(clip_quad({dst, uv}, clip, &d, &t));
     const auto c = quad_corners(dst, uv);
     const ClipPolygon p = clip_polygon(c, clip);
     REQUIRE(p.count == 4);

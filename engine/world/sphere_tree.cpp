@@ -122,27 +122,26 @@ void SphereTree::set_leaf_mask(uint32_t leaf, uint32_t mask) {
     }
 }
 
-bool SphereTree::sphere_walk(int32_t id, const Sphere& s, uint32_t mask, const std::function<bool(uint32_t)>& cb,
-                             bool& go_on) const {
+bool SphereTree::sphere_walk(int32_t id, SphereWalk& w) const {
     const Node& n = nodes_[static_cast<size_t>(id)];
-    if (!(n.mask & mask)) return false;
-    const vec3 v = n.sphere.center - s.center;
+    if (!(n.mask & w.mask)) return false;
+    const vec3 v = n.sphere.center - w.s.center;
     const float d2 = dot(v, v);
-    const float lim = (n.sphere.radius + s.radius) * (n.sphere.radius + s.radius);
+    const float lim = (n.sphere.radius + w.s.radius) * (n.sphere.radius + w.s.radius);
     if (!(lim > d2)) return false;
     if (n.leaf != kNone) {
-        go_on = cb(static_cast<uint32_t>(n.leaf));
+        w.go_on = w.cb(static_cast<uint32_t>(n.leaf));
         return true;
     }
-    bool hit = sphere_walk(n.child[0], s, mask, cb, go_on);
-    if (go_on && sphere_walk(n.child[1], s, mask, cb, go_on)) hit = true;
+    bool hit = sphere_walk(n.child[0], w);
+    if (w.go_on && sphere_walk(n.child[1], w)) hit = true;
     return hit;
 }
 
 bool SphereTree::visit_sphere(const Sphere& s, uint32_t mask, const std::function<bool(uint32_t leaf)>& cb) const {
     if (root_ == kNone) return false;
-    bool go_on = true;
-    return sphere_walk(root_, s, mask, cb, go_on);
+    SphereWalk w{s, mask, cb};
+    return sphere_walk(root_, w);
 }
 
 bool SphereTree::ray_hits_sphere(const Ray& r, const Sphere& s, float max_t) {
@@ -157,24 +156,25 @@ bool SphereTree::ray_hits_sphere(const Ray& r, const Sphere& s, float max_t) {
     return t - std::sqrt(r2 - perp2) <= max_t;
 }
 
-void SphereTree::ray_walk(int32_t id, const Ray& r, float& max_t, uint32_t mask,
-                          const std::function<float(uint32_t, float)>& cb) const {
+void SphereTree::ray_walk(int32_t id, RayWalk& w) const {
     const Node& n = nodes_[static_cast<size_t>(id)];
-    if (!(n.mask & mask)) return;
-    if (!ray_hits_sphere(r, n.sphere, max_t)) return;
+    if (!(n.mask & w.mask)) return;
+    if (!ray_hits_sphere(w.r, n.sphere, w.max_t)) return;
     if (n.leaf != kNone) {
-        const float t = cb(static_cast<uint32_t>(n.leaf), max_t);
-        if (t < max_t) max_t = t;
+        const float t = w.cb(static_cast<uint32_t>(n.leaf), w.max_t);
+        if (t < w.max_t) w.max_t = t;
         return;
     }
-    ray_walk(n.child[0], r, max_t, mask, cb);
-    ray_walk(n.child[1], r, max_t, mask, cb);
+    ray_walk(n.child[0], w);
+    ray_walk(n.child[1], w);
 }
 
 float SphereTree::visit_ray(const Ray& r, float max_t, uint32_t mask,
                             const std::function<float(uint32_t leaf, float max_t)>& cb) const {
-    if (root_ != kNone) ray_walk(root_, r, max_t, mask, cb);
-    return max_t;
+    if (root_ == kNone) return max_t;
+    RayWalk w{r, max_t, mask, cb};
+    ray_walk(root_, w);
+    return w.max_t;
 }
 
 void SphereTree::frustum_walk(int32_t id, const Frustum& f, uint32_t planes,

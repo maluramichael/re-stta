@@ -168,6 +168,36 @@ int original_mip_count(int width) {
     return n > 2 ? n - 2 : 0;
 }
 
+namespace {
+
+// Nächste Stufe aus prev: Kastenfilter 2x2, gerundet; Kante 1 bleibt 1.
+Image half_image(const Image& prev, int ch) {
+    Image next;
+    next.format = prev.format;
+    next.width = prev.width > 1 ? prev.width / 2 : 1;
+    next.height = prev.height > 1 ? prev.height / 2 : 1;
+    next.pixels.resize(static_cast<size_t>(next.width) * static_cast<size_t>(next.height) * ch);
+    const size_t stride = static_cast<size_t>(prev.width) * ch;
+    for (int y = 0; y < next.height; ++y) {
+        // Kante 1 bleibt 1: dann zählt dieselbe Zeile bzw. Spalte doppelt.
+        const int y0 = y * 2;
+        const int y1 = prev.height > 1 ? y0 + 1 : y0;
+        for (int x = 0; x < next.width; ++x) {
+            const int x0 = x * 2;
+            const int x1 = prev.width > 1 ? x0 + 1 : x0;
+            const uint8_t* a = &prev.pixels[y0 * stride + static_cast<size_t>(x0) * ch];
+            const uint8_t* b = &prev.pixels[y0 * stride + static_cast<size_t>(x1) * ch];
+            const uint8_t* c = &prev.pixels[y1 * stride + static_cast<size_t>(x0) * ch];
+            const uint8_t* d = &prev.pixels[y1 * stride + static_cast<size_t>(x1) * ch];
+            uint8_t* o = &next.pixels[(static_cast<size_t>(y) * next.width + x) * ch];
+            for (int k = 0; k < ch; ++k) o[k] = static_cast<uint8_t>((a[k] + b[k] + c[k] + d[k] + 2) / 4);
+        }
+    }
+    return next;
+}
+
+}  // namespace
+
 std::vector<Image> build_mips(const Image& base, int count) {
     // ABWEICHUNG: Das Original füllt die Stufen per Blt aus Stufe 0 mit dem Filter des Treibers
     // (copy_to_attached_surface_10010540, DDBLT_WAIT | DDBLT_DDFX); hier Kastenfilter 2x2 aus der jeweils vorigen
@@ -181,28 +211,7 @@ std::vector<Image> build_mips(const Image& base, int count) {
     for (int level = 1; level <= count; ++level) {
         // Unter 1x1 geht es nicht weiter; OpenGL braucht keine Stufen danach.
         if (prev->width == 1 && prev->height == 1) break;
-        Image next;
-        next.format = base.format;
-        next.width = prev->width > 1 ? prev->width / 2 : 1;
-        next.height = prev->height > 1 ? prev->height / 2 : 1;
-        next.pixels.resize(static_cast<size_t>(next.width) * static_cast<size_t>(next.height) * ch);
-        const size_t stride = static_cast<size_t>(prev->width) * ch;
-        for (int y = 0; y < next.height; ++y) {
-            // Kante 1 bleibt 1: dann zählt dieselbe Zeile bzw. Spalte doppelt.
-            const int y0 = y * 2;
-            const int y1 = prev->height > 1 ? y0 + 1 : y0;
-            for (int x = 0; x < next.width; ++x) {
-                const int x0 = x * 2;
-                const int x1 = prev->width > 1 ? x0 + 1 : x0;
-                const uint8_t* a = &prev->pixels[y0 * stride + static_cast<size_t>(x0) * ch];
-                const uint8_t* b = &prev->pixels[y0 * stride + static_cast<size_t>(x1) * ch];
-                const uint8_t* c = &prev->pixels[y1 * stride + static_cast<size_t>(x0) * ch];
-                const uint8_t* d = &prev->pixels[y1 * stride + static_cast<size_t>(x1) * ch];
-                uint8_t* o = &next.pixels[(static_cast<size_t>(y) * next.width + x) * ch];
-                for (int k = 0; k < ch; ++k) o[k] = static_cast<uint8_t>((a[k] + b[k] + c[k] + d[k] + 2) / 4);
-            }
-        }
-        out.push_back(std::move(next));
+        out.push_back(half_image(*prev, ch));
         prev = &out.back();
     }
     return out;

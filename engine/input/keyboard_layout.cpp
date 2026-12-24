@@ -92,7 +92,9 @@ uint8_t char_for(Layout layout, Key key, bool shift) {
 }
 
 bool types_char(Layout layout, Key key) {
-    return char_for(layout, key, false) != 0 && char_for(layout, key, true) != 0;
+    constexpr bool kPlain = false;
+    constexpr bool kShifted = true;
+    return char_for(layout, key, kPlain) != 0 && char_for(layout, key, kShifted) != 0;
 }
 
 void swap_yz(std::array<bool, 256>& keys) {
@@ -105,12 +107,12 @@ Key swap_yz(Key key) {
     return key;
 }
 
-uint8_t cp1252_from_unicode(uint32_t cp) {
-    if (cp >= 0x20 && cp <= 0x7e) return static_cast<uint8_t>(cp);
-    if (cp >= 0xa0 && cp <= 0xff) return static_cast<uint8_t>(cp);
-    if (cp < 0x100) return 0;  // Steuerzeichen
+uint8_t cp1252_from_unicode(uint32_t codepoint) {
+    if (codepoint >= 0x20 && codepoint <= 0x7e) return static_cast<uint8_t>(codepoint);
+    if (codepoint >= 0xa0 && codepoint <= 0xff) return static_cast<uint8_t>(codepoint);
+    if (codepoint < 0x100) return 0;  // Steuerzeichen
     for (int i = 0; i < 32; ++i)
-        if (kCp1252High[i] == cp) return static_cast<uint8_t>(0x80 + i);
+        if (kCp1252High[i] == codepoint) return static_cast<uint8_t>(0x80 + i);
     return 0;
 }
 

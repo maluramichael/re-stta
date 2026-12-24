@@ -25,13 +25,13 @@ constexpr DepthLayer kDepthLayers[kDepthLayerCount] = {
 // Maske der Tabellen-Aufrufer (msg_35fff_404040 u. a.).
 constexpr uint32_t kDepthLayerMask = 0x35fff;
 
-// Bits, die set_render_state_10003810 aus der Maske in den Systemzustand übernimmt.
-constexpr uint32_t kStickyMaskBits = 0x7fff;
+// Bits, die set_render_state_10003810 aus der Maske in den Systemzustand übernimmt: 0x7fff, alle bis 0x4000.
+constexpr uint32_t kStickyMaskBits = (kViewRgbFromColour << 1) - 1;
+static_assert(kStickyMaskBits == 0x7fffu, "Maske wie set_render_state_10003810");
 constexpr uint32_t kDetailBits = kViewDetailZero | kViewDetailOne | kViewDetailDefault;
 
-}  // namespace
-
-void apply_update(ViewParams& v, const ViewUpdate& u) {
+// Felder 1 bis 8 und die Nebelfarbe.
+void apply_values(ViewParams& v, const ViewUpdate& u) {
     const uint32_t m = u.mask;
     // Im Original nur mit Ansichtsobjekt (obj != 0) und dann sofort am Gerät (SetRenderState FOGCOLOR).
     if (!(m & kViewRgbFromColour)) v.fog_colour = u.fog_colour;
@@ -43,33 +43,33 @@ void apply_update(ViewParams& v, const ViewUpdate& u) {
     if (m & kViewScaleY) v.scale_y = u.scale_y;
     if (m & kViewCenterX) v.center_x = u.center_x;
     if (m & kViewCenterY) v.center_y = u.center_y;
-    if (m & kViewClipPlanes) {
-        // ABWEICHUNG: höchstens 32 Ebenen (Platz im Systemzustand), das Original prüft nicht.
-        const uint32_t count = u.clip_plane_count < kMaxClipPlanes ? u.clip_plane_count : kMaxClipPlanes;
-        for (uint32_t i = 0; i < count; ++i) {
-            if (u.plane_normals) v.clip_planes[i].normal = u.plane_normals[i];
-            if (u.plane_points) v.clip_planes[i].point = u.plane_points[i];
-        }
-        v.clip_plane_count = count;
-    }
-    if (m & kViewMatrices) {
-        if (u.model && u.view) {
-            v.model = *u.model;
-            v.view = *u.view;
-        } else {
-            v.model = mat4::identity();
-            v.view = mat4::identity();
-        }
-    }
-    if (m & kViewUnknown19) v.unknown_19 = u.unknown_19;
-    if (m & kViewColourRgb) v.colour = (v.colour & 0xff000000u) | (u.colour & 0x00ffffffu);
-    if (m & kViewColourAlpha) v.colour = (u.colour & 0xff000000u) | (v.colour & 0x00ffffffu);
+}
 
-    uint32_t f = v.flags;
-    if (m & kViewRgbFromColour) f = (f & ~kViewRgbWhite) | kViewRgbFromColour;
-    if (m & kViewRgbWhite) f = (f | kViewRgbWhite) & ~kViewRgbFromColour;
-    if (m & kViewAlphaFixed) f = (f & ~kViewAlphaUnset) | kViewAlphaFixed;
-    if (m & kViewAlphaUnset) f = (f | kViewAlphaUnset) & ~kViewAlphaFixed;
+// Felder 11 bis 13 (bei 0x200).
+void apply_clip_planes(ViewParams& v, const ViewUpdate& u) {
+    // ABWEICHUNG: höchstens 32 Ebenen (Platz im Systemzustand), das Original prüft nicht.
+    const uint32_t count = u.clip_plane_count < kMaxClipPlanes ? u.clip_plane_count : kMaxClipPlanes;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (u.plane_normals) v.clip_planes[i].normal = u.plane_normals[i];
+        if (u.plane_points) v.clip_planes[i].point = u.plane_points[i];
+    }
+    v.clip_plane_count = count;
+}
+
+// Felder 9 und 10 (bei 0x100); ohne beide Matrizen die Einheitsmatrix.
+void apply_matrices(ViewParams& v, const ViewUpdate& u) {
+    if (u.model && u.view) {
+        v.model = *u.model;
+        v.view = *u.view;
+    } else {
+        v.model = mat4::identity();
+        v.view = mat4::identity();
+    }
+}
+
+// Detail-Art und Feld 21; f sind die Flags des Systemzustands bis hierher, Rückgabe die neuen.
+uint32_t apply_detail(ViewParams& v, const ViewUpdate& u, uint32_t f) {
+    const uint32_t m = u.mask;
     if (m & kViewDetailZero) {
         f = (f | kViewDetailZero) & ~(kViewDetailOne | kViewDetailDefault);
         v.terrain_detail = 0.0f;
@@ -88,6 +88,26 @@ void apply_update(ViewParams& v, const ViewUpdate& u) {
         if (m & kViewTerrainDetail) v.terrain_detail = u.terrain_detail;
         f = (f | kViewTerrainDetail | kViewDetailDefault) & ~(kViewDetailOne | kViewDetailZero);
     }
+    return f;
+}
+
+}  // namespace
+
+void apply_update(ViewParams& v, const ViewUpdate& u) {
+    const uint32_t m = u.mask;
+    apply_values(v, u);
+    if (m & kViewClipPlanes) apply_clip_planes(v, u);
+    if (m & kViewMatrices) apply_matrices(v, u);
+    if (m & kViewUnknown19) v.unknown_19 = u.unknown_19;
+    if (m & kViewColourRgb) v.colour = (v.colour & 0xff000000u) | (u.colour & 0x00ffffffu);
+    if (m & kViewColourAlpha) v.colour = (u.colour & 0xff000000u) | (v.colour & 0x00ffffffu);
+
+    uint32_t f = v.flags;
+    if (m & kViewRgbFromColour) f = (f & ~kViewRgbWhite) | kViewRgbFromColour;
+    if (m & kViewRgbWhite) f = (f | kViewRgbWhite) & ~kViewRgbFromColour;
+    if (m & kViewAlphaFixed) f = (f & ~kViewAlphaUnset) | kViewAlphaFixed;
+    if (m & kViewAlphaUnset) f = (f | kViewAlphaUnset) & ~kViewAlphaFixed;
+    f = apply_detail(v, u, f);
     f |= m & kStickyMaskBits;
     v.unknown_15 = u.unknown_15;
     v.unknown_16 = u.unknown_16;

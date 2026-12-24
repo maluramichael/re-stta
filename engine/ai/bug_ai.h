@@ -116,20 +116,30 @@ inline constexpr game::units::TypeId kWorkerBugType = 0x1b;
 
 using LineOfSight = std::function<bool(const game::units::Unit& from, const game::units::Unit& to)>;
 
+// Suche von find_target. keep_current: current bleibt, sobald es als Kandidat in Reichweite vorkommt. los (nullptr
+// oder leer: immer frei) prüft die Sichtlinie.
+struct TargetQuery {
+    float range = 0.0f;
+    game::units::UnitId current = game::units::kNoUnit;
+    bool keep_current = false;
+    const LineOfSight* los = nullptr;
+};
+
 // Zielwahl wie target_find_nearest_423260 für self: nächste lebende, sichtbare gegnerische Einheit (hostile) mit
-// erlaubtem Typ, Abstand (3D) im Quadrat unter range². keep_current: current bleibt, sobald es als Kandidat in
-// Reichweite vorkommt. los (leer: immer frei) prüft die Sichtlinie. out_dist_sq: Abstand im Quadrat, 1e17 ohne Ziel.
+// erlaubtem Typ, Abstand (3D) im Quadrat unter range². out_dist_sq: Abstand im Quadrat, 1e17 ohne Ziel.
 std::optional<game::units::UnitId> find_target(const game::units::UnitList& units, const game::units::Unit& self,
-                                               float range, game::units::UnitId current, bool keep_current,
-                                               const LineOfSight& los = {}, float* out_dist_sq = nullptr);
+                                               const TargetQuery& query, float* out_dist_sq = nullptr);
 
 class BugAi {
 public:
     // rand: Zufall des Einsatzes (eine Instanz je Einsatz, Entscheidung 13.12). nav: Wegnetz für Wanderziele (nur
     // Punkte in einer Region), nullptr ohne Prüfung. los: Sichtlinie, leer = immer frei.
     explicit BugAi(MsvcRand& rand, const nav::NavMesh* nav = nullptr, LineOfSight los = {}, BugAiParams params = {});
+    ~BugAi() = default;
     BugAi(const BugAi&) = delete;
     BugAi& operator=(const BugAi&) = delete;
+    BugAi(BugAi&&) = delete;
+    BugAi& operator=(BugAi&&) = delete;
 
     // Werte einer Bug-Datendatei für diesen Bug (vor oder nach dem ersten Tick). Die Werte werden gespeichert und im
     // Debug gezeigt; ihre Wirkung im Original ist offen (Bericht w6-bugs), die KI nutzt sie noch nicht.
@@ -158,9 +168,15 @@ private:
     // Schadensmeldung seit dem letzten Tick auswerten: Alarm für den Bug und seine Gruppe.
     void retaliate(const game::units::UnitList& units, const game::units::Unit& u, BugBrain& b);
     static void alarm(BugBrain& b, game::units::UnitId attacker);
+    // Ziel verloren: eigenen Auftrag beenden, dann ohne Ziel weiter.
+    void lose_target(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    struct OrderRequest {
+        game::units::OrderKind kind{};
+        vec3 point;
+        game::units::UnitId target = game::units::kNoUnit;
+    };
     // Auftrag nur bei Änderung (neues serial lässt die Bewegung die Route neu bauen).
-    void order(game::EventQueue& events, game::units::Unit& u, BugBrain& b, game::units::OrderKind kind, vec3 point,
-               game::units::UnitId target);
+    void order(game::EventQueue& events, game::units::Unit& u, BugBrain& b, const OrderRequest& request);
 
     MsvcRand& rand_;
     const nav::NavMesh* nav_ = nullptr;

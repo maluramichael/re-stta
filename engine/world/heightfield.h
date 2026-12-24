@@ -118,9 +118,20 @@ private:
     bool locate(float x, float y, Locate& out) const;
     const Node& leaf(uint32_t cx, uint32_t cy) const { return levels_[0].nodes[cy * cells_x_ + cx]; }
     Box node_box(const Node& n) const;
-    void ray_node(const Ray& ray, size_t level, uint32_t i, uint32_t j, float& best,
-                  std::optional<HeightfieldHit>& hit) const;
-    void ray_cell(const Ray& ray, uint32_t cx, uint32_t cy, float& best, std::optional<HeightfieldHit>& hit) const;
+    // Laufender Strahltest: best ist die Länge des nächsten Treffers bisher (anfangs max_t).
+    struct RayState {
+        const Ray& ray;
+        float best = 0.0f;
+        std::optional<HeightfieldHit> hit;
+    };
+    void ray_node(RayState& st, size_t level, uint32_t i, uint32_t j) const;
+    void ray_cell(RayState& st, uint32_t cx, uint32_t cy) const;
+    // Teile von build: Randabdunklung, unterste Ebene des Viererbaums (Zellen), Ebene darüber.
+    void build_fade();
+    Level cell_level() const;
+    Node cell_node(uint32_t cx, uint32_t cy) const;
+    static Level merge_level(const Level& lo);
+    static Node merge_children(const Level& lo, uint32_t i, uint32_t j);
 
     uint32_t cells_x_ = 0, cells_y_ = 0, points_x_ = 0, points_y_ = 0;
     float step_ = kGridStep;

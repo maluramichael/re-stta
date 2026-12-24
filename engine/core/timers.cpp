@@ -84,11 +84,19 @@ struct TimerList {
     // Nur außerhalb eines Durchlaufs: sonst verschieben sich die Indizes der laufenden Schleife.
     void compact() {
         if (updating > 0 || !dirty) return;
-        size_t w = 0;
-        for (size_t r = 0; r < timers.size(); ++r)
-            if (timers[r].handle != 0) timers[w++] = timers[r];
-        timers.resize(w);
+        std::erase_if(timers, [](const Timer& t) { return t.handle == 0; });
         dirty = false;
+    }
+
+    // Zeitgeber i im Durchlauf; nullptr, wenn er gelöscht ist oder sein Ziel nicht mehr lebt (dann jetzt gelöscht).
+    Timer* live(size_t i, TaskKernel& k) {
+        Timer& t = timers[i];
+        if (t.handle == 0) return nullptr;
+        if (!k.get(t.target)) {
+            kill(t);
+            return nullptr;
+        }
+        return &t;
     }
 };
 
@@ -102,6 +110,8 @@ public:
     }
     Pass(const Pass&) = delete;
     Pass& operator=(const Pass&) = delete;
+    Pass(Pass&&) = delete;
+    Pass& operator=(Pass&&) = delete;
 
 private:
     TimerList& l_;
@@ -136,12 +146,9 @@ void FrameTimers::update(TaskKernel& k, uint32_t ticks_in_period) {
     const Pass pass(l);
     // Index statt Iterator: Rückrufe dürfen Zeitgeber anlegen (Vektor wächst) und löschen (nur markiert).
     for (size_t i = 0; i < l.timers.size(); ++i) {
-        Timer& t = l.timers[i];
-        if (t.handle == 0) continue;
-        if (!k.get(t.target)) {
-            l.kill(t);
-            continue;
-        }
+        Timer* const live = l.live(i, k);
+        if (!live) continue;
+        Timer& t = *live;
         if (t.flags & TimerPaused) continue;
         if (t.count > 1) {
             --t.count;
@@ -187,12 +194,9 @@ void MsTimers::update(TaskKernel& k, uint32_t elapsed_ms, uint64_t total_ms) {
     TimerList& l = impl_->list;
     const Pass pass(l);
     for (size_t i = 0; i < l.timers.size(); ++i) {
-        Timer& t = l.timers[i];
-        if (t.handle == 0) continue;
-        if (!k.get(t.target)) {
-            l.kill(t);
-            continue;
-        }
+        Timer* const live = l.live(i, k);
+        if (!live) continue;
+        Timer& t = *live;
         // Gesperrtes Ziel oder pausiert: steht ganz, auch die Restzeit (0x5377d0 prüft Ziel +0x28 und Bit 3).
         if (k.is_blocked(t.target) || (t.flags & TimerPaused)) continue;
         if (t.count > elapsed_ms) {

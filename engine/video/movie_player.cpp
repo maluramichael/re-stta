@@ -9,8 +9,8 @@
 // dekodiert alle fälligen Bilder in Dateireihenfolge (auch die, die nicht gezeigt werden: Zwischenbilder bauen auf
 // ihren Vorgängern auf), rechnet nur das letzte davon nach RGBA um und füllt den Tonstrom bis (Zeit + kAudioLead) vor.
 //
-// Original (ton-video.md 3.8): Die D3D.dll spielt über DirectShow (video_stream_open_10015250, AMMultiMediaStream);
-// mit Flag 8 (kein eigener Thread, gesetzt vom Filmbildschirm 0x52d1a0) holt video_frame_update_10015580 je Takt ein
+// Original (ton-video.md 3.8): Die D3D.dll spielt über DirectShow (video_stream_open_10015250, AMMultiMediaStream).
+// Mit Flag 8 (kein eigener Thread, gesetzt vom Filmbildschirm 0x52d1a0) holt video_frame_update_10015580 je Takt ein
 // Bild per IDirectDrawStreamSample::Update. Ob Update dort auf die Zeit des Bildes wartet (Uhr des Ton-Renderers), ist
 // nicht geprüft (vermutet: ja, DirectShow taktet nach der Uhr des Graphen). Hier gilt die Zeit von außen (advance).
 // Am Ende des Videostroms (MS_S_ENDOFSTREAM) stoppt 0x10015800 den ganzen Strom, also auch den Ton: Der Film endet mit
@@ -48,6 +48,8 @@ constexpr uint32_t kRingFrames = 1u << 17;
 constexpr double kTimeEpsilon = 1e-6;
 // Größe eines Bildes, die der Spieler annimmt (Indeo 5 kennt nichts Größeres; Schutz vor kaputten Köpfen).
 constexpr int kMaxSide = 4096;
+// Wert der Flaggen done_ und closed_ der Tonquelle nach finish bzw. close.
+constexpr bool kRaised = true;
 
 // Tonquelle mit Ringpuffer. read läuft im Ton-Thread, alles andere im Spielthread.
 class MovieAudio final : public audio::StreamSource {
@@ -89,9 +91,9 @@ public:
         return n;
     }
     // Kein weiterer Ton: Der Leser liefert den Rest und dann kurz.
-    void finish() { done_.store(true, std::memory_order_release); }
+    void finish() { done_.store(kRaised, std::memory_order_release); }
     // Spieler zerstört: ab sofort 0 Frames.
-    void close() { closed_.store(true, std::memory_order_release); }
+    void close() { closed_.store(kRaised, std::memory_order_release); }
 
 private:
     void copy_out(uint32_t tail, uint32_t n, int16_t* out) const {
@@ -111,6 +113,25 @@ private:
 };
 
 enum class AudioCodec : uint8_t { None, Pcm16, MsAdpcm };
+
+// Erster Videostrom mit Indeo 5 (Kennung im strh oder im strf), sonst -1.
+int find_iv50(const AviFile& file) {
+    for (const AviStream& s : file.streams()) {
+        if (s.type != StreamType::Video) continue;
+        if (s.handler == fourcc("IV50") || (s.video && s.video->compression == fourcc("IV50"))) return s.number;
+    }
+    return -1;
+}
+
+// Tonformat: PCM 16 Bit oder MS ADPCM 4 Bit mit 1 oder 2 Kanälen; sonst None (ohne Ton).
+AudioCodec audio_codec(const WaveFormat* w) {
+    const bool channels_ok = w && (w->channels == 1 || w->channels == 2) && w->sample_rate > 0;
+    if (channels_ok && w->format_tag == kWaveFormatPcm && w->bits_per_sample == 16) return AudioCodec::Pcm16;
+    if (channels_ok && w->format_tag == kWaveFormatMsAdpcm && w->bits_per_sample == 4 && w->samples_per_block > 0 &&
+        audio::adpcm::frames_in_block(w->block_align, w->channels) > 0)
+        return AudioCodec::MsAdpcm;
+    return AudioCodec::None;
+}
 
 }  // namespace
 
@@ -143,6 +164,37 @@ struct MoviePlayer::Impl {
     bool bad_block_logged = false;
 
     bool finished() const { return next_frame >= info.frame_count && time + kTimeEpsilon >= info.seconds; }
+
+    // Ton: erster Tonstrom mit PCM 16 Bit oder MS ADPCM 4 Bit, 1 oder 2 Kanäle; sonst ohne Ton.
+    void open_audio() {
+        const int as = file.find_stream(StreamType::Audio);
+        if (as < 0) return;
+        const AviStream& a = file.streams()[static_cast<size_t>(as)];
+        const WaveFormat* w = a.audio ? &*a.audio : nullptr;
+        codec = audio_codec(w);
+        if (codec == AudioCodec::None) {
+            log::warn("Film %s: Tonformat %u (%u Bit, %u Kanäle) nicht unterstützt, ohne Ton", info.path.c_str(),
+                      w ? w->format_tag : 0u, w ? w->bits_per_sample : 0u, w ? w->channels : 0u);
+            return;
+        }
+        if (codec == AudioCodec::MsAdpcm) use_adpcm(*w);
+        audio_stream = as;
+        info.audio_rate = static_cast<int>(w->sample_rate);
+        info.audio_channels = w->channels;
+        source = std::make_shared<MovieAudio>(info.audio_rate, info.audio_channels);
+        fill_audio();  // Vorlauf, bevor der Mischer zum ersten Mal liest
+    }
+
+    // Blockgröße und Koeffizienten aus strf; ohne Koeffizienten der Standardsatz.
+    void use_adpcm(const WaveFormat& w) {
+        block_align = w.block_align;
+        samples_per_block = w.samples_per_block;
+        if (w.coef_count > 0) {
+            for (int i = 0; i < w.coef_count; ++i) coefs.push_back(audio::adpcm::Coef{w.coefs[i][0], w.coefs[i][1]});
+        } else {
+            coefs.assign(audio::adpcm::kStandardCoefs.begin(), audio::adpcm::kStandardCoefs.end());
+        }
+    }
 
     // Zahl der Bilder, deren Anfang bis time liegt (Bild i beginnt bei i / fps).
     int due_frames() const {
@@ -196,8 +248,9 @@ struct MoviePlayer::Impl {
             if (cap <= 0) continue;
             const size_t at = pending.size();
             pending.resize(at + static_cast<size_t>(cap) * static_cast<size_t>(ch));
-            const int got = audio::adpcm::decode_block(&chunk[pos], size, ch, samples_per_block, coefs.data(),
-                                                       static_cast<int>(coefs.size()), &pending[at], cap);
+            const int got = audio::adpcm::decode_block(
+                &chunk[pos], size, {ch, samples_per_block, coefs.data(), static_cast<int>(coefs.size())},
+                {&pending[at], cap});
             if (got == audio::adpcm::kBadBlock) {
                 // Kaputter Block wird Stille wie in decode_wav ("wav-bad-block").
                 std::fill(pending.begin() + static_cast<std::ptrdiff_t>(at), pending.end(), int16_t{0});
@@ -256,14 +309,7 @@ Result<MoviePlayer> MoviePlayer::open(const files::FileSystem& fs, std::string_v
     Result<AviFile> file = AviFile::open(fs, path);
     if (!file.ok()) return Error{name + ": " + file.error()};
 
-    int vs = -1;
-    for (const AviStream& s : file->streams()) {
-        if (s.type != StreamType::Video) continue;
-        if (s.handler == fourcc("IV50") || (s.video && s.video->compression == fourcc("IV50"))) {
-            vs = s.number;
-            break;
-        }
-    }
+    const int vs = find_iv50(*file);
     if (vs < 0) return Error{name + ": kein Videostrom IV50"};
     const AviStream& v = file->streams()[static_cast<size_t>(vs)];
     if (!v.video) return Error{name + ": Videostrom ohne Format (strf)"};
@@ -287,37 +333,7 @@ Result<MoviePlayer> MoviePlayer::open(const files::FileSystem& fs, std::string_v
     m.info.frame_count = frame_count;
     m.info.seconds = static_cast<double>(frame_count) / fps;
 
-    // Ton: erster Tonstrom mit PCM 16 Bit oder MS ADPCM 4 Bit, 1 oder 2 Kanäle; sonst ohne Ton.
-    const int as = m.file.find_stream(StreamType::Audio);
-    if (as >= 0) {
-        const AviStream& a = m.file.streams()[static_cast<size_t>(as)];
-        const WaveFormat* w = a.audio ? &*a.audio : nullptr;
-        const bool channels_ok = w && (w->channels == 1 || w->channels == 2) && w->sample_rate > 0;
-        if (channels_ok && w->format_tag == kWaveFormatPcm && w->bits_per_sample == 16) {
-            m.codec = AudioCodec::Pcm16;
-        } else if (channels_ok && w->format_tag == kWaveFormatMsAdpcm && w->bits_per_sample == 4 &&
-                   w->samples_per_block > 0 && audio::adpcm::frames_in_block(w->block_align, w->channels) > 0) {
-            m.codec = AudioCodec::MsAdpcm;
-            m.block_align = w->block_align;
-            m.samples_per_block = w->samples_per_block;
-            if (w->coef_count > 0) {
-                for (int i = 0; i < w->coef_count; ++i)
-                    m.coefs.push_back(audio::adpcm::Coef{w->coefs[i][0], w->coefs[i][1]});
-            } else {
-                m.coefs.assign(audio::adpcm::kStandardCoefs.begin(), audio::adpcm::kStandardCoefs.end());
-            }
-        } else {
-            log::warn("Film %s: Tonformat %u (%u Bit, %u Kanäle) nicht unterstützt, ohne Ton", name.c_str(),
-                      w ? w->format_tag : 0u, w ? w->bits_per_sample : 0u, w ? w->channels : 0u);
-        }
-        if (m.codec != AudioCodec::None) {
-            m.audio_stream = as;
-            m.info.audio_rate = static_cast<int>(w->sample_rate);
-            m.info.audio_channels = w->channels;
-            m.source = std::make_shared<MovieAudio>(m.info.audio_rate, m.info.audio_channels);
-            m.fill_audio();  // Vorlauf, bevor der Mischer zum ersten Mal liest
-        }
-    }
+    m.open_audio();
     return Result<MoviePlayer>(std::move(p));
 }
 

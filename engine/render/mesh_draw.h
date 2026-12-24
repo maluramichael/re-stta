@@ -85,12 +85,17 @@ struct NodeDrawState {
     uint8_t fade_alpha = 255;   // 0x10039fcc >> 24
 };
 
-// Zustand eines Knotens wie render_node_1000ccf0 (Kopf). distance = -m[14], fade_radius = Knoten +0x78, no_fade =
-// Wert 0x4 in Knoten +0x2c, ambient_alpha = Grundfarbe.a (0..255).
+// Lage eines Knotens zur Kamera: distance = -m[14], fade_radius = Knoten +0x78, no_fade = Wert 0x4 in Knoten +0x2c.
+struct NodeFade {
+    float distance = 0.0f;
+    float fade_radius = 0.0f;
+    bool no_fade = false;
+};
+
+// Zustand eines Knotens wie render_node_1000ccf0 (Kopf); ambient_alpha = Grundfarbe.a (0..255).
 // ABWEICHUNG: fade_alpha wird auf 0..255 geklemmt; das Original nimmt das untere Byte von __ftol (bei nah < 1 m kann
 // der Wert über 255 gehen und umlaufen).
-NodeDrawState node_draw_state(const ProjectionTerms& terms, float distance, float fade_radius, bool no_fade,
-                              float ambient_alpha);
+NodeDrawState node_draw_state(const ProjectionTerms& terms, const NodeFade& fade, float ambient_alpha);
 
 // Zeichnen
 
@@ -126,9 +131,14 @@ struct MeshDrawStats {
     uint32_t rejected = 0;      // von submit_polygon abgelehnt (z.B. ganz weggeschnitten)
 };
 
-// Zeichnet alle Knoten des Abschnitts in Index-Reihenfolge (Vorordnung wie 0x541200). pose[j] ist Knoten j nach
-// Modell (fehlende Einträge: Einheitsmatrix). material_textures[i] ist die Textur zu Materialindex i
-// (gfx::LoadedModel::material_textures), außerhalb kNoTexture.
+// Pose und Texturen eines gezeichneten Modells. pose[j] ist Knoten j nach Modell (fehlende Einträge: Einheitsmatrix).
+// material_textures[i] ist die Textur zu Materialindex i (gfx::LoadedModel::material_textures), außerhalb kNoTexture.
+struct MeshInstance {
+    std::span<const mat4> pose;
+    std::span<const TextureId> material_textures;
+};
+
+// Zeichnet alle Knoten des Abschnitts in Index-Reihenfolge (Vorordnung wie 0x541200).
 // Polygonart: Ausblendung oder Alpha-Textur: PolyKind::Alpha, sonst PolyKind::World; mit Nebel 255 (kein Nebel) die
 // Varianten ...NoFog.
 // ABWEICHUNG: PolyVertex trägt keinen Nebelwert. Das Original gibt allen Ecken eines Knotens den Knotennebel; hier
@@ -138,7 +148,7 @@ struct MeshDrawStats {
 // Fläche, die sie in diesem Knoten mit derselben Textur benutzt hat (Zwischenspeicher je Ecke 0x10039fd8 mit Stempel
 // je Knoten 0x10039fb8 und Batch-Kennung, render_tri_batch_1000bec0); mit Clip-Ebenen und im sortierten Weg hat jede
 // Fläche ihre eigene Farbe. Neue Batches, wenn einer voll ist, bildet die Engine nicht nach.
-MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::span<const mat4> pose,
-                        std::span<const TextureId> material_textures, const MeshDrawParams& params);
+MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, MeshInstance instance,
+                        const MeshDrawParams& params);
 
 }  // namespace restta::render

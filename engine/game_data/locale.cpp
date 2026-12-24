@@ -21,18 +21,6 @@ void add(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back({line, code, std::move(text)});
 }
 
-bool ini_space(char c) {
-    return static_cast<unsigned char>(c) <= 0x20;
-}
-
-std::string_view trim_ini(std::string_view s) {
-    size_t b = 0;
-    size_t e = s.size();
-    while (b < e && ini_space(s[b])) ++b;
-    while (e > b && ini_space(s[e - 1])) --e;
-    return s.substr(b, e - b);
-}
-
 }  // namespace
 
 std::string_view language_ext(Language l) {
@@ -86,7 +74,7 @@ int LocaleTable::apply_overlay(std::string_view overlay_text, int first_line, Di
     text::LineReader reader(overlay_text);
     std::string_view l;
     while (reader.next(l)) {
-        if (trim_ini(l).empty()) continue;
+        if (text::trim_ini(l).empty()) continue;
         const size_t eq = l.find('=');
         int32_t n = -1;
         if (eq == std::string_view::npos || l.substr(0, 4) != "line" || !text::parse_int(l.substr(4, eq - 4), n) ||
@@ -192,19 +180,20 @@ int ini_key_line(std::string_view text, std::string_view section, std::string_vi
     bool in_section = false;
     bool seen_section = false;
     while (reader.next(raw)) {
-        const std::string_view l = trim_ini(raw);
+        const std::string_view l = text::trim_ini(raw);
         if (l.empty() || l.front() == ';') continue;
         if (l.front() == '[') {
             std::string_view name = l.substr(1);
             if (const size_t close = name.find(']'); close != std::string_view::npos) name = name.substr(0, close);
             if (seen_section && in_section) return 0;
-            in_section = !seen_section && files::iequals(trim_ini(name), section);
+            in_section = !seen_section && files::iequals(text::trim_ini(name), section);
             seen_section = seen_section || in_section;
             continue;
         }
         if (!in_section) continue;
         const size_t eq = l.find('=');
-        if (eq != std::string_view::npos && files::iequals(trim_ini(l.substr(0, eq)), key)) return reader.line_number();
+        if (eq != std::string_view::npos && files::iequals(text::trim_ini(l.substr(0, eq)), key))
+            return reader.line_number();
     }
     return 0;
 }

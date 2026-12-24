@@ -133,7 +133,7 @@ TEST("app: MissionAudio Ereignisse zu Effekten") {
     write_sounddef(fs, {{hit, Col{50.0f}}});
     for (const int id : {shot, hit, death}) REQUIRE(fs.write_all(audio::effect_def(id)->path, pcm_wav(40000, 44100)));
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     game::EventQueue q;
     const game::units::UnitList units;
     app::MissionAudio audio(snd, q, fs);
@@ -186,7 +186,7 @@ TEST("app: MissionAudio Dialog endet mit DialogueFinished nach der richtigen Zah
     REQUIRE(fs.write_all(audio::effect_def(65)->path, pcm_wav(22050, 22050)));
     for (const bool device : {true, false}) {
         audio::SoundSystem snd;
-        if (device) REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());  // Mischer ohne Ausgabegerät
+        if (device) REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());  // Mischer ohne Ausgabegerät
         game::EventQueue q;
         app::MissionAudio audio(snd, q, fs);
         audio.begin();
@@ -226,7 +226,7 @@ TEST("app: MissionAudio Dialog ohne Datei, zweiter Dialog ersetzt den ersten") {
     write_sounddef(fs, {});
     REQUIRE(fs.write_all(audio::effect_def(66)->path, pcm_wav(44100, 44100)));  // 1 s
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     game::EventQueue q;
     app::MissionAudio audio(snd, q, fs);
     audio.begin();
@@ -264,7 +264,7 @@ TEST("app: MissionAudio Ladegruppen, Musik und Ende") {
     CHECK_EQ(in_group, 14);  // C1M1A: Sprachtöne 65 bis 78
     REQUIRE(fs.write_all(audio::music_def(10)->path, pcm_wav(44100, 44100, 2)));
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
     game::EventQueue q;
     {
         app::MissionAudio audio(snd, q, fs);
@@ -354,7 +354,7 @@ TEST("app: MissionAudio Dialoge von C1M1A (Daten)") {
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
     const files::FileSystem fs(dir);
     audio::SoundSystem snd;
-    REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());  // Mischer ohne Gerät
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());  // Mischer ohne Gerät
     game::EventQueue q;
     app::MissionAudio audio(snd, q, fs);
     audio.begin();
@@ -421,7 +421,7 @@ struct RuleRig {
             const std::string_view p = audio::voice_path(0, e);
             if (!p.empty() && !fs.read_all(p)) REQUIRE(fs.write_all(p, pcm_wav(4410, 44100)));
         }
-        REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());  // Mischer ohne Gerät: Stimmen laufen bis stop
+        REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());  // Mischer ohne Gerät: Stimmen laufen bis stop
         audio = std::make_unique<app::MissionAudio>(snd, q, fs);
         audio->set_units(&units);
         audio->begin();

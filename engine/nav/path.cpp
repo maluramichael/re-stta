@@ -30,78 +30,186 @@ vec3 goal_point(const NavMesh& mesh, const PathQuery& q) {
     return q.to ? *q.to : mesh.node(q.goal).pos;
 }
 
-// Gemeinsamer Kern von edge_nearest_point_4885b0 und nearest_edge_point_488a30 (target != nullptr).
-std::optional<vec3> nearest_portal(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 p,
-                                   const vec3* target, float r) {
-    if (region_node >= mesh.nodes().size()) return std::nullopt;
-    const RegionIndex ri = mesh.node(region_node).region;
-    if (ri == kNoIndex) return std::nullopt;
-    const NavRegion& reg = mesh.region(ri);
-    const size_t n = reg.corners.size();
+// Bester Portalpunkt bisher (edge_nearest_point_4885b0): kleinster Abstand im Quadrat, bei Gleichstand der erste.
+struct NearestPoint {
     bool found = false;
     float best = 0.0f;
     vec3 out;
+
+    void offer(float d, vec3 point) {
+        if (found && d >= best) return;
+        best = d;
+        found = true;
+        out = point;
+    }
+};
+
+// Portal a-b an beiden Enden um r kürzen; false, wenn es kürzer als 2 * r ist.
+bool shrink_portal(vec3& a, vec3& b, float r) {
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float len = std::sqrt(dy * dy + dx * dx);
+    if (!(len >= r + r)) return false;
+    const float t = r / len;
+    const float sx = t * dx;
+    const float sy = t * dy;
+    a.x = sx + a.x;
+    a.y = sy + a.y;
+    b.x = b.x - sx;
+    b.y = b.y - sy;
+    return true;
+}
+
+// Nächster Punkt zu p auf der Strecke a-b als Kandidat, Vergleiche und Rundung wie 0x4885b0.
+void offer_nearest(NearestPoint& n, vec3 a, vec3 b, vec3 p) {
+    const float ex = b.x - a.x;
+    const float ey = b.y - a.y;
+    const float px = p.x - a.x;
+    const float py = p.y - a.y;
+    const float dot = py * ey + px * ex;
+    if (!(dot >= 0.0f)) {
+        n.offer(py * py + px * px, a);
+        return;
+    }
+    const float l2 = ey * ey + ex * ex;
+    const float dot2 = dot * dot;
+    if (dot2 > l2 * l2) {
+        const float qx = p.x - b.x;
+        const float qy = p.y - b.y;
+        n.offer(qy * qy + qx * qx, b);
+        return;
+    }
+    const float h = (py * py + px * px) * l2 - dot2;
+    if (n.found && !(l2 * n.best > h)) return;
+    const float inv = 1.0f / l2;
+    n.found = true;
+    const float s = inv * dot;
+    n.out = vec3{ex * s + a.x, ey * s + a.y, 0.0f};
+    n.best = inv * h;
+}
+
+// Gemeinsamer Kern von edge_nearest_point_4885b0 und nearest_edge_point_488a30 (target != nullptr).
+std::optional<vec3> nearest_portal(const NavMesh& mesh, const PortalQuery& portal, vec3 p, const vec3* target) {
+    if (portal.region_node >= mesh.nodes().size()) return std::nullopt;
+    const RegionIndex ri = mesh.node(portal.region_node).region;
+    if (ri == kNoIndex) return std::nullopt;
+    const NavRegion& reg = mesh.region(ri);
+    const size_t n = reg.corners.size();
+    NearestPoint nearest;
     for (size_t i = 0, prev = n - 1; i < n; prev = i, ++i) {
         const RegionEdge& e = reg.edges[i];
         // Flagwort der Ringkante: Kennung des Nachbarn in Bits 2..21; Bit 1 spiegelt die Sperre der Kante
         // (slots_update_bits_4882c0 aus link_set_dir_488240), die Maske 0x56a858 = 3 schließt sie aus.
-        if (e.neighbor != next_node) continue;
+        if (e.neighbor != portal.next_node) continue;
         if (e.link != kNoIndex && mesh.link(e.link).blocked()) continue;
         const vec3 c0 = mesh.node(reg.corners[prev]).pos;
         const vec3 c1 = mesh.node(reg.corners[i]).pos;
         vec3 a{c0.x, c0.y, 0.0f};
         vec3 b{c1.x, c1.y, 0.0f};
-        const float dx = b.x - a.x;
-        const float dy = b.y - a.y;
-        const float len = std::sqrt(dy * dy + dx * dx);
-        if (!(len >= r + r)) continue;
-        const float t = r / len;
-        const float sx = t * dx;
-        const float sy = t * dy;
-        a.x = sx + a.x;
-        a.y = sy + a.y;
-        b.x = b.x - sx;
-        b.y = b.y - sy;
+        if (!shrink_portal(a, b, portal.shrink)) continue;
         if (target && segments_intersect(a, b, p, *target)) return *target;
-        const float ex = b.x - a.x;
-        const float ey = b.y - a.y;
-        const float px = p.x - a.x;
-        const float py = p.y - a.y;
-        const float dot = py * ey + px * ex;
-        if (!(dot >= 0.0f)) {
-            const float d = py * py + px * px;
-            if (found && d >= best) continue;
-            best = d;
-            found = true;
-            out = a;
-            continue;
-        }
-        const float l2 = ey * ey + ex * ex;
-        const float dot2 = dot * dot;
-        if (dot2 > l2 * l2) {
-            const float qx = p.x - b.x;
-            const float qy = p.y - b.y;
-            const float d = qy * qy + qx * qx;
-            if (found && d >= best) continue;
-            best = d;
-            found = true;
-            out = b;
-            continue;
-        }
-        const float h = (py * py + px * px) * l2 - dot2;
-        if (found && !(l2 * best > h)) continue;
-        const float inv = 1.0f / l2;
-        found = true;
-        const float s = inv * dot;
-        out = vec3{ex * s + a.x, ey * s + a.y, 0.0f};
-        best = inv * h;
+        offer_nearest(nearest, a, b, p);
     }
-    if (!found) return std::nullopt;
-    return out;
+    if (!nearest.found) return std::nullopt;
+    return nearest.out;
 }
 
 double cross2(double ax, double ay, double bx, double by) {
     return ax * by - ay * bx;
+}
+
+// Strecke from + t * (dx, dy) ab t_cur (trace_segment).
+struct SegmentTrace {
+    vec3 from;
+    double dx = 0.0;
+    double dy = 0.0;
+    double t_cur = 0.0;
+};
+
+struct Crossing {
+    size_t edge = 0;  // Kante der Region, corners.size() ohne Treffer
+    double t = 0.0;
+};
+
+// Erste Kante der Region, die die Strecke ab t_cur kreuzt; die Kante zurück zur Region von came_from zählt nicht.
+Crossing first_crossing(const NavMesh& mesh, const NavRegion& reg, NodeIndex came_from, const SegmentTrace& s) {
+    const size_t n = reg.corners.size();
+    Crossing best{n, std::numeric_limits<double>::infinity()};
+    for (size_t i = 0, prev = n - 1; i < n; prev = i, ++i) {
+        if (came_from != kNoIndex && reg.edges[i].neighbor == came_from) continue;
+        const vec3 a = mesh.node(reg.corners[prev]).pos;
+        const vec3 b = mesh.node(reg.corners[i]).pos;
+        const double ex = static_cast<double>(b.x) - a.x;
+        const double ey = static_cast<double>(b.y) - a.y;
+        const double den = cross2(s.dx, s.dy, ex, ey);
+        if (den == 0.0) continue;
+        const double wx = static_cast<double>(a.x) - s.from.x;
+        const double wy = static_cast<double>(a.y) - s.from.y;
+        const double t = cross2(wx, wy, ex, ey) / den;
+        const double u = cross2(wx, wy, s.dx, s.dy) / den;
+        if (u < -1e-9 || u > 1.0 + 1e-9 || t < s.t_cur - 1e-9 || t > 1.0 + 1e-9) continue;
+        if (t < best.t) best = Crossing{i, t};
+    }
+    return best;
+}
+
+// Was follow_route über Netz, Route, Einheit und Sichtlinie braucht.
+struct FollowContext {
+    const NavMesh& mesh;
+    const Route& route;
+    const RouteFollower& f;
+    const LineOfSight& los;
+};
+
+// object_follow_route_49d030: Portal für Portal.
+FollowStep follow_portals(const FollowContext& c) {
+    const uint32_t n = static_cast<uint32_t>(c.route.nodes.size());
+    const float adv2 = c.f.params.advance_radius * c.f.params.advance_radius;
+    for (uint32_t i = c.f.current;; ++i) {
+        if (i + 1 >= n) return route_end(c.route, c.f.pos, c.f.params, i);
+        const PortalQuery portal{c.route.nodes[i], c.route.nodes[i + 1], c.f.params.radius};
+        const std::optional<vec3> pt = (i + 2 >= n) ? portal_point_toward(c.mesh, portal, c.f.pos, c.route.target)
+                                                    : portal_point(c.mesh, portal, c.f.pos);
+        const vec3 point = pt ? *pt : c.mesh.node(portal.next_node).pos;
+        if (plane_dist_sq(c.f.pos, point) < adv2) continue;
+        return FollowStep{Steer::Toward, point, i};
+    }
+}
+
+// Steuerpunkt k Einträge voraus (0x49d180): weiter als einen Eintrag nur der frei erreichbare Saatpunkt; einen Eintrag
+// voraus das Ziel, wenn die Strecke frei in der nächsten Region endet, sonst der Portalpunkt dorthin.
+std::optional<vec3> ahead_point(const FollowContext& c, uint32_t k) {
+    const uint32_t current = c.f.current;
+    if (k > 1) {
+        const NodeIndex node = c.route.nodes[current + k];
+        const vec3 np = c.mesh.node(node).pos;
+        const std::optional<NodeIndex> end = c.los(c.f.pos, np);
+        if (!end || *end != node) return std::nullopt;
+        return np;
+    }
+    const std::optional<NodeIndex> end = c.los(c.f.pos, c.route.target);
+    if (end && *end == c.route.nodes[current + 1]) return c.route.target;
+    const PortalQuery portal{c.route.nodes[current], c.route.nodes[current + 1], c.f.params.radius};
+    const std::optional<vec3> pt = portal_point_toward(c.mesh, portal, c.f.pos, c.route.target);
+    return pt ? *pt : c.mesh.node(portal.next_node).pos;
+}
+
+// object_follow_route_ahead_49d180: bis zu ahead Einträge voraus, vom entferntesten rückwärts der erste direkt
+// erreichbare.
+FollowStep follow_ahead(const FollowContext& c, int ahead) {
+    const uint32_t n = static_cast<uint32_t>(c.route.nodes.size());
+    const float adv2 = c.f.params.advance_radius * c.f.params.advance_radius;
+    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(ahead), n - 1 - c.f.current);
+    for (uint32_t k = count; k > 0; --k) {
+        const std::optional<vec3> point = ahead_point(c, k);
+        if (!point) continue;
+        if (!(plane_dist_sq(c.f.pos, *point) < adv2)) return FollowStep{Steer::Toward, *point, c.f.current + k - 1};
+        // ABWEICHUNG: Ist der Punkt schon erreicht, steuert das Original im selben Durchlauf auf den folgenden Punkt
+        // und prüft weiter; die letzte Steuerung des Durchlaufs gewinnt, und nach der Schleife kommt immer das
+        // Routenende. Hier gilt nur die Entscheidung, die das Original am Ende wirksam lässt (Steuerpunkt weiter unten
+        // oder Routenende); die zusätzlichen Zwischensteuerungen entfallen.
+    }
+    return route_end(c.route, c.f.pos, c.f.params, c.f.current);
 }
 
 }  // namespace
@@ -118,10 +226,10 @@ bool path_link_allowed(const NavMesh& mesh, LinkIndex link, NodeIndex other, con
     return true;
 }
 
-double path_step_cost(const NavMesh& mesh, NodeIndex n, LinkIndex link, NodeIndex other, const PathQuery& q) {
-    if (n == q.start) return plane_distance(start_point(mesh, q), mesh.node(other).pos);
-    if (other == q.goal) return plane_distance(goal_point(mesh, q), mesh.node(n).pos);
-    return static_cast<double>(mesh.link(link).weight_from(n));
+double path_step_cost(const NavMesh& mesh, const PathStep& step, const PathQuery& q) {
+    if (step.from == q.start) return plane_distance(start_point(mesh, q), mesh.node(step.to).pos);
+    if (step.to == q.goal) return plane_distance(goal_point(mesh, q), mesh.node(step.from).pos);
+    return static_cast<double>(mesh.link(step.link).weight_from(step.from));
 }
 
 double path_cost(const NavMesh& mesh, const std::vector<NodeIndex>& nodes, const PathQuery& q) {
@@ -129,7 +237,7 @@ double path_cost(const NavMesh& mesh, const std::vector<NodeIndex>& nodes, const
     for (size_t i = 1; i < nodes.size(); ++i) {
         const LinkIndex l = mesh.link_between(nodes[i - 1], nodes[i]);
         if (l == kNoIndex) return -1.0;
-        sum += path_step_cost(mesh, nodes[i - 1], l, nodes[i], q);
+        sum += path_step_cost(mesh, {nodes[i - 1], l, nodes[i]}, q);
     }
     return sum;
 }
@@ -243,10 +351,8 @@ void PathSearch::finish(const NavMesh& mesh) {
     head_ = tail_ = kNone;
 }
 
-PathResult PathSearch::find(const NavMesh& mesh, const PathQuery& q) {
-    PathResult r;
+void PathSearch::begin(const NavMesh& mesh, const PathQuery& q, PathResult& r) {
     const size_t count = mesh.nodes().size();
-    if (q.start >= count || q.goal >= count) return r;
     if (marks_.size() < count) {
         marks_.resize(count, 0u);
         entry_of_.resize(count, kNone);
@@ -266,6 +372,73 @@ PathResult PathSearch::find(const NavMesh& mesh, const PathQuery& q) {
     entry_of_[q.start] = 0;
     marks_[q.start] = high_;
     r.opened = 1;
+}
+
+bool PathSearch::expand(const Run& run, uint32_t cur, LinkIndex l) {
+    const NodeIndex n = entries_[cur].node;
+    const NodeIndex other = run.mesh.link(l).other(n);
+    const double cost = path_step_cost(run.mesh, {n, l, other}, run.q);
+    if (l == entries_[cur].via || !path_link_allowed(run.mesh, l, other, run.q)) return false;
+    const float g = static_cast<float>(cost + static_cast<double>(entries_[cur].g));
+    const Candidate c{cur, l, other, g};
+    if (marks_[other] < low_) return open_new(run, c);
+    relax(run, c);
+    return false;
+}
+
+bool PathSearch::open_new(const Run& run, const Candidate& c) {
+    // Neuer Knoten in diesem Lauf.
+    Entry m;
+    m.node = c.other;
+    m.pred = c.cur;
+    m.via = c.via;
+    const uint32_t mi = static_cast<uint32_t>(entries_.size());
+    ++run.r.opened;
+    if (c.other == run.q.goal) {
+        // Ziel beim ersten Auftauchen: Weg über die Vorgänger (list_clone_48ae30).
+        entries_.push_back(m);
+        for (uint32_t k = mi; k != kNone; k = entries_[k].pred) run.r.nodes.push_back(entries_[k].node);
+        std::reverse(run.r.nodes.begin(), run.r.nodes.end());
+        run.r.found = true;
+        return true;
+    }
+    m.g = c.g;
+    const double h = path_heuristic(run.mesh, c.other, run.q.goal);
+    track_h(run.mesh, c.other, run.q.goal, run.r);
+    m.h = static_cast<float>(h);
+    m.f = static_cast<float>(h + static_cast<double>(m.g));
+    entries_.push_back(m);
+    entry_of_[c.other] = mi;
+    marks_[c.other] = high_;
+    open_insert(mi);
+    return false;
+}
+
+void PathSearch::relax(const Run& run, const Candidate& c) {
+    const uint32_t mi = entry_of_[c.other];
+    if (!(entries_[mi].g > c.g)) return;
+    Entry& m = entries_[mi];
+    m.g = c.g;
+    const double h = path_heuristic(run.mesh, c.other, run.q.goal);
+    m.h = static_cast<float>(h);
+    track_h(run.mesh, c.other, run.q.goal, run.r);
+    m.pred = c.cur;
+    m.via = c.via;
+    m.f = static_cast<float>(h + static_cast<double>(m.g));
+    if (marks_[c.other] & 1u) {
+        open_reinsert(mi);
+    } else {
+        // Aus der geschlossenen Liste zurück in die offene (list_remove_48b310, 0x48b250).
+        open_insert(mi);
+    }
+    marks_[c.other] |= 1u;
+}
+
+PathResult PathSearch::find(const NavMesh& mesh, const PathQuery& q) {
+    PathResult r;
+    const size_t count = mesh.nodes().size();
+    if (q.start >= count || q.goal >= count) return r;
+    begin(mesh, q, r);
     if (q.start == q.goal) {
         r.found = true;
         r.nodes.push_back(q.start);
@@ -274,60 +447,14 @@ PathResult PathSearch::find(const NavMesh& mesh, const PathQuery& q) {
     }
     open_insert(0);
 
+    const Run run{mesh, q, r};
     for (uint32_t cur = open_pop(); cur != kNone; cur = open_pop()) {
         ++r.expanded;
         const NodeIndex n = entries_[cur].node;
         for (const LinkIndex l : mesh.node(n).links) {
-            const NodeIndex other = mesh.link(l).other(n);
-            const double cost = path_step_cost(mesh, n, l, other, q);
-            if (l == entries_[cur].via || !path_link_allowed(mesh, l, other, q)) continue;
-            const float g = static_cast<float>(cost + static_cast<double>(entries_[cur].g));
-            if (marks_[other] < low_) {
-                // Neuer Knoten in diesem Lauf.
-                Entry m;
-                m.node = other;
-                m.pred = cur;
-                m.via = l;
-                const uint32_t mi = static_cast<uint32_t>(entries_.size());
-                ++r.opened;
-                if (other == q.goal) {
-                    // Ziel beim ersten Auftauchen: Weg über die Vorgänger (list_clone_48ae30).
-                    entries_.push_back(m);
-                    for (uint32_t k = mi; k != kNone; k = entries_[k].pred) r.nodes.push_back(entries_[k].node);
-                    std::reverse(r.nodes.begin(), r.nodes.end());
-                    r.found = true;
-                    finish(mesh);
-                    return r;
-                }
-                m.g = g;
-                const double h = path_heuristic(mesh, other, q.goal);
-                track_h(mesh, other, q.goal, r);
-                m.h = static_cast<float>(h);
-                m.f = static_cast<float>(h + static_cast<double>(m.g));
-                entries_.push_back(m);
-                entry_of_[other] = mi;
-                marks_[other] = high_;
-                open_insert(mi);
-            } else {
-                const uint32_t mi = entry_of_[other];
-                if (entries_[mi].g > g) {
-                    Entry& m = entries_[mi];
-                    m.g = g;
-                    const double h = path_heuristic(mesh, other, q.goal);
-                    m.h = static_cast<float>(h);
-                    track_h(mesh, other, q.goal, r);
-                    m.pred = cur;
-                    m.via = l;
-                    m.f = static_cast<float>(h + static_cast<double>(m.g));
-                    if (marks_[other] & 1u) {
-                        open_reinsert(mi);
-                    } else {
-                        // Aus der geschlossenen Liste zurück in die offene (list_remove_48b310, 0x48b250).
-                        open_insert(mi);
-                    }
-                    marks_[other] |= 1u;
-                }
-            }
+            if (!expand(run, cur, l)) continue;
+            finish(mesh);
+            return r;
         }
         marks_[n] &= ~1u;  // geschlossen (list_push_back_at20_48b1c0)
     }
@@ -364,58 +491,37 @@ bool segments_intersect(vec3 a, vec3 b, vec3 c, vec3 d) {
     return true;
 }
 
-std::optional<vec3> portal_point(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos,
-                                 float shrink) {
-    return nearest_portal(mesh, region_node, next_node, pos, nullptr, shrink);
+std::optional<vec3> portal_point(const NavMesh& mesh, const PortalQuery& portal, vec3 pos) {
+    return nearest_portal(mesh, portal, pos, nullptr);
 }
 
-std::optional<vec3> portal_point_toward(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos,
-                                        vec3 target, float shrink) {
-    return nearest_portal(mesh, region_node, next_node, pos, &target, shrink);
+std::optional<vec3> portal_point_toward(const NavMesh& mesh, const PortalQuery& portal, vec3 pos, vec3 target) {
+    return nearest_portal(mesh, portal, pos, &target);
 }
 
 std::optional<RegionIndex> trace_segment(const NavMesh& mesh, vec3 from, vec3 to) {
     const std::optional<RegionIndex> start = mesh.region_at(from);
     if (!start) return std::nullopt;
     RegionIndex r = *start;
-    const double dx = static_cast<double>(to.x) - from.x;
-    const double dy = static_cast<double>(to.y) - from.y;
-    double t_cur = 0.0;
+    SegmentTrace s;
+    s.from = from;
+    s.dx = static_cast<double>(to.x) - from.x;
+    s.dy = static_cast<double>(to.y) - from.y;
     NodeIndex came_from = kNoIndex;  // Saatknoten der Region, aus der die Strecke kam
     // Jede Region höchstens einmal je Richtung; die Grenze fängt Rundungsfehler ab.
     for (size_t step = 0; step <= mesh.regions().size(); ++step) {
         if (mesh.region_contains(r, to)) return r;
         const NavRegion& reg = mesh.region(r);
-        const size_t n = reg.corners.size();
-        double best_t = std::numeric_limits<double>::infinity();
-        size_t best = n;
-        for (size_t i = 0, prev = n - 1; i < n; prev = i, ++i) {
-            if (came_from != kNoIndex && reg.edges[i].neighbor == came_from) continue;
-            const vec3 a = mesh.node(reg.corners[prev]).pos;
-            const vec3 b = mesh.node(reg.corners[i]).pos;
-            const double ex = static_cast<double>(b.x) - a.x;
-            const double ey = static_cast<double>(b.y) - a.y;
-            const double den = cross2(dx, dy, ex, ey);
-            if (den == 0.0) continue;
-            const double wx = static_cast<double>(a.x) - from.x;
-            const double wy = static_cast<double>(a.y) - from.y;
-            const double t = cross2(wx, wy, ex, ey) / den;
-            const double u = cross2(wx, wy, dx, dy) / den;
-            if (u < -1e-9 || u > 1.0 + 1e-9 || t < t_cur - 1e-9 || t > 1.0 + 1e-9) continue;
-            if (t < best_t) {
-                best_t = t;
-                best = i;
-            }
-        }
-        if (best == n) return std::nullopt;
-        const RegionEdge& e = reg.edges[best];
+        const Crossing best = first_crossing(mesh, reg, came_from, s);
+        if (best.edge == reg.corners.size()) return std::nullopt;
+        const RegionEdge& e = reg.edges[best.edge];
         if (!e.portal()) return std::nullopt;
         if (e.link != kNoIndex && mesh.link(e.link).blocked()) return std::nullopt;
         const RegionIndex next = mesh.node(e.neighbor).region;
         if (next == kNoIndex) return std::nullopt;
         came_from = reg.node;
         r = next;
-        t_cur = best_t;
+        s.t_cur = best.t;
     }
     return std::nullopt;
 }
@@ -447,62 +553,20 @@ FollowStep route_end(const Route& route, vec3 pos, const FollowParams& p, uint32
     return s;
 }
 
-FollowStep follow_route(const NavMesh& mesh, const Route& route, uint32_t current, vec3 pos, const FollowParams& p,
-                        const LineOfSight& los) {
+FollowStep follow_route(const NavMesh& mesh, const Route& route, const RouteFollower& f, const LineOfSight& los) {
     const uint32_t n = static_cast<uint32_t>(route.nodes.size());
-    if (n == 0 || current >= n) return route_end(route, pos, p, current);
-    const float adv2 = p.advance_radius * p.advance_radius;
+    if (n == 0 || f.current >= n) return route_end(route, f.pos, f.params, f.current);
 
     // Direktprüfung (0x49d180 mit check): frei bis zum Ziel und Ende in der letzten Region der Route.
-    if (p.check_direct && los) {
-        const std::optional<NodeIndex> end = los(pos, route.target);
-        if (end && *end == route.nodes.back()) return route_end(route, pos, p, current);
+    if (f.params.check_direct && los) {
+        const std::optional<NodeIndex> end = los(f.pos, route.target);
+        if (end && *end == route.nodes.back()) return route_end(route, f.pos, f.params, f.current);
     }
 
-    const int ahead = los ? std::clamp(p.ahead, 0, kMaxAhead) : 0;
-    if (ahead == 0) {
-        // object_follow_route_49d030: Portal für Portal.
-        for (uint32_t i = current;; ++i) {
-            if (i + 1 >= n) return route_end(route, pos, p, i);
-            const NodeIndex cur = route.nodes[i];
-            const NodeIndex nxt = route.nodes[i + 1];
-            const std::optional<vec3> pt = (i + 2 >= n)
-                                               ? portal_point_toward(mesh, cur, nxt, pos, route.target, p.radius)
-                                               : portal_point(mesh, cur, nxt, pos, p.radius);
-            const vec3 point = pt ? *pt : mesh.node(nxt).pos;
-            if (plane_dist_sq(pos, point) < adv2) continue;
-            return FollowStep{Steer::Toward, point, i};
-        }
-    }
-
-    // object_follow_route_ahead_49d180: bis zu ahead Einträge voraus, vom entferntesten rückwärts der erste direkt
-    // erreichbare.
-    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(ahead), n - 1 - current);
-    for (uint32_t k = count; k > 0; --k) {
-        const uint32_t idx = current + k;
-        vec3 point;
-        if (k > 1) {
-            const NodeIndex node = route.nodes[idx];
-            const vec3 np = mesh.node(node).pos;
-            const std::optional<NodeIndex> end = los(pos, np);
-            if (!end || *end != node) continue;
-            point = np;
-        } else {
-            point = route.target;
-            const std::optional<NodeIndex> end = los(pos, route.target);
-            if (!end || *end != route.nodes[current + 1]) {
-                const std::optional<vec3> pt = portal_point_toward(mesh, route.nodes[current], route.nodes[current + 1],
-                                                                   pos, route.target, p.radius);
-                point = pt ? *pt : mesh.node(route.nodes[current + 1]).pos;
-            }
-        }
-        if (!(plane_dist_sq(pos, point) < adv2)) return FollowStep{Steer::Toward, point, idx - 1};
-        // ABWEICHUNG: Ist der Punkt schon erreicht, steuert das Original im selben Durchlauf auf den folgenden Punkt
-        // und prüft weiter; die letzte Steuerung des Durchlaufs gewinnt, und nach der Schleife kommt immer das
-        // Routenende. Hier gilt nur die Entscheidung, die das Original am Ende wirksam lässt (Steuerpunkt weiter unten
-        // oder Routenende); die zusätzlichen Zwischensteuerungen entfallen.
-    }
-    return route_end(route, pos, p, current);
+    const FollowContext c{mesh, route, f, los};
+    const int ahead = los ? std::clamp(f.params.ahead, 0, kMaxAhead) : 0;
+    if (ahead == 0) return follow_portals(c);
+    return follow_ahead(c, ahead);
 }
 
 }  // namespace restta::nav

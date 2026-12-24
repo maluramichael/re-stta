@@ -278,7 +278,7 @@ TEST("audio: SoundSystemSpeech Länge, Dialogbus und Absenken") {
     cfg.sfx = 0.5f;
     cfg.music = 0.3f;
     cfg.dialogue = 0.8f;
-    REQUIRE(snd.init(fs, cfg, 44100, 2).ok());
+    REQUIRE(snd.init(fs, cfg, {44100, 2}).ok());
     audio::SoundSystemSpeech sp(snd, fs, "eng");
     audio::Voice v(sp);
     const audio::SpeechLine lines[] = {{14, 65, 908}, kEnd};

@@ -43,12 +43,15 @@
 #include "render/canvas_renderer.h"
 #include "render/gl_texture_backend.h"
 #include "render/renderer.h"
+#include "tools/tool_args.h"
+#include "tools/tool_window.h"
+#include "ui/frontend/frontend_screen.h"
 #include "ui/text.h"
 
-#include <cstdlib>
-#include <cstring>
 #include <map>
 #include <memory>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -62,14 +65,16 @@ namespace gfx = restta::gfx;
 namespace render = restta::render;
 namespace ui = restta::ui;
 namespace gd = restta::game_data;
+namespace tools = restta::tools;
+using ui::frontend::kLineWelcome;      // ohne Zug
+using ui::frontend::kLineWelcomeBack;  // mit LtName ("%s")
 
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
-constexpr int kLineWelcome = 0x1d5;      // ohne Zug
-constexpr int kLineWelcomeBack = 0x1d6;  // mit LtName ("%s")
 constexpr render::Argb kTextColour = ui::kUiTextColour;
 constexpr render::Argb kFrameColour = 0xffffffff;
 constexpr int kButtonNormal = 100;  // Knopfbox normal (architektur.md 16)
+constexpr int kNoButtons = -1;
 // Ebenen für die z-Werte des Originals (Kopf).
 constexpr int kLayerFrames = 200;
 constexpr int kLayerBar = 250;
@@ -85,28 +90,22 @@ struct Options {
     std::string menu_tab;
 };
 
+// --internal-menu mit optionalem Reiter (nächstes Argument ohne "-").
+bool internal_menu_arg(tools::ArgReader& a, Options& o) {
+    if (!a.is("--internal-menu")) return false;
+    o.internal_menu = true;
+    if (a.has_value() && a.peek_value()[0] != '-') o.menu_tab = a.take_value();
+    return true;
+}
+
 Options parse_args(int argc, char** argv) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
-            o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background"))
-            o.background = true;
-        else if (!std::strcmp(argv[i], "--internal-menu")) {
-            o.internal_menu = true;
-            if (i + 1 < argc && argv[i + 1][0] != '-') o.menu_tab = argv[++i];
-        } else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
-            o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc)
-            o.lang = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
-            o.out = argv[++i];
-        else
-            rlog::warn("Unbekanntes Argument: %s", argv[i]);
+    for (tools::ArgReader a(argc, argv); a.next();) {
+        if (!a.value("--frames", o.max_frames) && !a.flag("--background", o.background) && !internal_menu_arg(a, o) &&
+            !a.value("--data", o.data) && !a.value("--lang", o.lang) && !a.value("--out", o.out))
+            a.unknown();
     }
-    if (o.data.empty()) {
-        if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
-    }
+    tools::data_from_env(o.data);
     if (o.max_frames < 1) o.max_frames = 1;
     return o;
 }
@@ -115,8 +114,14 @@ void log_diagnostics(const char* what, const restta::Diagnostics& d) {
     for (const auto& x : d) rlog::warn("%s Zeile %d [%s] %s", what, x.line, x.code.c_str(), x.text.c_str());
 }
 
+// Ursprung eines Rahmens und Zustandsbild seiner Knöpfe (kNoButtons: keine Knöpfe).
+struct Placement {
+    int x = 0, y = 0;
+    int button_box = kNoButtons;
+};
+
 // Ein Rahmen des Dokuments: Bilder in umgekehrter Dateireihenfolge (0x53b030 läuft die vorn angehängte Liste ab),
-// nur mit Textur; danach die Knöpfe im Zustandsbild button_box (-1: keine Knöpfe).
+// nur mit Textur; danach die Knöpfe im Zustandsbild button_box.
 struct FrameDrawer {
     const assets::B2dDocument& doc;
     gfx::TextureRegistry& registry;
@@ -138,26 +143,31 @@ struct FrameDrawer {
                ui::RectF{b.u, b.v, b.u + b.du, b.v + b.dv}, kFrameColour);
     }
 
-    int draw(ui::Canvas& c, const assets::B2dFrame& f, int ox, int oy, int button_box) {
+    int draw_buttons(ui::Canvas& c, const assets::B2dFrame& f, const Placement& at) {
         int n = 0;
-        for (auto it = f.bitmaps.rbegin(); it != f.bitmaps.rend(); ++it) {
-            if (texture(it->texture_uid) == render::kNoTexture) continue;
-            bitmap(c, *it, static_cast<float>(ox + it->x), static_cast<float>(oy + it->y));
-            ++n;
-        }
-        if (button_box < 0) return n;
         for (const assets::B2dButton& k : f.buttons) {
             if (k.invisible()) continue;
             const assets::B2dFrame* s = doc.find_frame(k.frame);
-            const assets::B2dBitmap* b = s ? s->find_id(button_box) : nullptr;
+            const assets::B2dBitmap* b = s ? s->find_id(at.button_box) : nullptr;
             if (!b) {
-                rlog::warn("Knopf %s: kein Zustandsbild %d in [%s]", k.control.c_str(), button_box, k.frame.c_str());
+                rlog::warn("Knopf %s: kein Zustandsbild %d in [%s]", k.control.c_str(), at.button_box, k.frame.c_str());
                 continue;
             }
-            bitmap(c, *b, static_cast<float>(ox + k.x), static_cast<float>(oy + k.y));
+            bitmap(c, *b, static_cast<float>(at.x + k.x), static_cast<float>(at.y + k.y));
             ++n;
         }
         return n;
+    }
+
+    int draw(ui::Canvas& c, const assets::B2dFrame& f, const Placement& at) {
+        int n = 0;
+        for (const assets::B2dBitmap& b : std::views::reverse(f.bitmaps)) {
+            if (texture(b.texture_uid) == render::kNoTexture) continue;
+            bitmap(c, b, static_cast<float>(at.x + b.x), static_cast<float>(at.y + b.y));
+            ++n;
+        }
+        if (at.button_box < 0) return n;
+        return n + draw_buttons(c, f, at);
     }
 };
 
@@ -169,84 +179,168 @@ std::string format_name(std::string_view line, std::string_view name) {
     return out;
 }
 
-int finish(int code) {
-    rlog::info("Ende, Exit %d", code);
-    rlog::close();
-    return code;
+// Daten ohne GL: Rahmen des Interface und Willkommenszeile.
+struct Menu {
+    assets::B2dDocument doc;
+    const assets::B2dFrame* background = nullptr;
+    const assets::B2dFrame* federal = nullptr;
+    const assets::B2dFrame* select = nullptr;
+    const assets::B2dBitmap* text_box = nullptr;
+    std::string welcome;
+};
+
+// Willkommenszeile: mit Zug Zeile 0x1d6 mit dem Namen des Leutnants, sonst 0x1d5.
+std::string welcome_line(const files::FileSystem& fs, const gd::LocaleTable& locale) {
+    restta::Diagnostics pd;
+    auto platoon = gd::load_platoon(fs, gd::kSlotInPlay, &pd);
+    if (platoon) {
+        rlog::info("Zug %s geladen, Willkommenszeile aus Zeile 0x%x",
+                   std::string(gd::platoon_path(gd::kSlotInPlay)).c_str(), kLineWelcomeBack);
+        return format_name(locale.line(kLineWelcomeBack), platoon->lieutenant);
+    }
+    rlog::info("Kein Zug (%s), Willkommenszeile aus Zeile 0x%x", platoon.error().c_str(), kLineWelcome);
+    return std::string(locale.line(kLineWelcome));
 }
 
-}  // namespace
-
-int restta_main(int argc, char** argv) {
-    rlog::open(pf::exe_dir() + "restta_menushot.log");
-    const Options opt = parse_args(argc, argv);
-    rlog::info("restta_menushot: --data %s --frames %d --lang %s", opt.data.c_str(), opt.max_frames, opt.lang.c_str());
-    if (opt.data.empty()) {
-        rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
-        return finish(2);
-    }
-    const files::FileSystem fs(opt.data);
-
-    // Daten ohne GL: Locale, Interface, Zug.
-    const auto language = gd::language_from_ext(opt.lang);
+// Locale, Interface und Zug; nullopt mit Logzeile, wenn etwas fehlt.
+std::optional<Menu> load_menu(const files::FileSystem& fs, const std::string& lang) {
+    const auto language = gd::language_from_ext(lang);
     restta::Diagnostics ld;
     auto locale = gd::load_locale(fs, language ? *language : gd::Language::English, &ld);
     log_diagnostics("Locale", ld);
     if (!locale) {
         rlog::error("Locale: %s", locale.error().c_str());
-        return finish(2);
+        return std::nullopt;
     }
     restta::Diagnostics bd;
     auto doc = assets::load_b2d(fs, "Interface/Interface.b2d", &bd);
     log_diagnostics("Interface/Interface.b2d", bd);
     if (!doc) {
         rlog::error("%s", doc.error().c_str());
-        return finish(2);
+        return std::nullopt;
     }
-    const assets::B2dFrame* background = doc->find_frame("StarshipTroopersBackground");
-    const assets::B2dFrame* federal = doc->find_frame("FederalNetwork");
-    const assets::B2dFrame* select = doc->find_frame("SelectOption");
-    const assets::B2dBitmap* text_box = federal ? federal->find_id(1) : nullptr;
-    if (!background || !federal || !select || !text_box) {
+    std::optional<Menu> menu(std::in_place);
+    menu->doc = doc.take();
+    menu->background = menu->doc.find_frame("StarshipTroopersBackground");
+    menu->federal = menu->doc.find_frame("FederalNetwork");
+    menu->select = menu->doc.find_frame("SelectOption");
+    menu->text_box = menu->federal ? menu->federal->find_id(1) : nullptr;
+    if (!menu->background || !menu->federal || !menu->select || !menu->text_box) {
         rlog::error("Rahmen des Hauptmenüs oder Textfeld (Kennung 1 in FederalNetwork) fehlen");
-        return finish(2);
+        return std::nullopt;
     }
-    restta::Diagnostics pd;
-    auto platoon = gd::load_platoon(fs, gd::kSlotInPlay, &pd);
-    std::string welcome;
-    if (platoon) {
-        welcome = format_name(locale->line(kLineWelcomeBack), platoon->lieutenant);
-        rlog::info("Zug %s geladen, Willkommenszeile aus Zeile 0x%x",
-                   std::string(gd::platoon_path(gd::kSlotInPlay)).c_str(), kLineWelcomeBack);
-    } else {
-        welcome = std::string(locale->line(kLineWelcome));
-        rlog::info("Kein Zug (%s), Willkommenszeile aus Zeile 0x%x", platoon.error().c_str(), kLineWelcome);
-    }
+    menu->welcome = welcome_line(fs, *locale);
+    return menu;
+}
 
-    pf::WindowConfig wc;
-    wc.width = kWidth;
-    wc.height = kHeight;
-    wc.title = "restta_menushot";
-    wc.activate = !opt.background;
-    pf::Window window;
-    if (!window.open(wc)) {
-        rlog::error("Fenster oder OpenGL-Kontext nicht geöffnet");
-        return finish(3);
-    }
-    render::Renderer renderer;
-    if (const restta::Status st = renderer.init(window); !st) {
-        rlog::error("Renderer: %s", st.error().c_str());
-        window.close();
-        return finish(3);
-    }
-    render::GlTextureBackend gl_textures;
-    gfx::TextureRegistry registry(fs, &gl_textures);
-    renderer.set_texture_resolver([&registry](render::TextureId id) -> render::GlTextureRef {
-        if (!registry.ensure_loaded(id)) return {};
-        return {render::GlTextureBackend::gl_name(registry.backend_handle(id)), registry.has_mipmaps(id)};
-    });
-    renderer.set_texture_alpha_query([&registry](render::TextureId id) { return registry.is_alpha(id); });
+// Internes Menü (F10, mit Developer), auf den Reiter tab weitergeschaltet.
+std::unique_ptr<restta::app::InternalMenu> open_internal_menu(const std::string& tab) {
+    auto menu = std::make_unique<restta::app::InternalMenu>(restta::config::Settings{},
+                                                            restta::app::MenuMode{.developer = true});
+    menu->on_key(pf::Key::F10);
+    const size_t tab_count = menu->menu().tabs().size();
+    for (size_t i = 0;
+         i < tab_count && !tab.empty() && menu->menu().tabs()[static_cast<size_t>(menu->menu().tab())] != tab; ++i)
+        menu->on_key(pf::Key::Tab);
+    return menu;
+}
 
+// Rückpuffer der logischen Fläche als RGB.
+std::vector<uint8_t> read_rgb(const render::Renderer& renderer) {
+    std::vector<uint8_t> rgb(static_cast<size_t>(kWidth) * kHeight * 3);
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            const render::Argb p = renderer.read_logical_pixel(x, y);
+            uint8_t* d = &rgb[(static_cast<size_t>(y) * kWidth + x) * 3];
+            d[0] = render::argb_r(p);
+            d[1] = render::argb_g(p);
+            d[2] = render::argb_b(p);
+        }
+    }
+    return rgb;
+}
+
+// Alles, was ein Bild zeichnet.
+struct Painter {
+    const Menu& menu;
+    const ui::FontSet& fonts;
+    render::CanvasRenderer& canvas;
+    FrameDrawer& frames;
+    const restta::app::InternalMenu* internal = nullptr;
+    int bar_x = 0, bar_y = 0;
+    float text_x = 0, text_y = 0;
+
+    // Ein Bild; liefert die Zahl der gezeichneten Bilder der Rahmen.
+    int paint() {
+        canvas.begin_frame();
+        canvas.set_layer(kLayerFrames);
+        int drawn = frames.draw(canvas, *menu.background, {});
+        drawn += frames.draw(canvas, *menu.federal, {});
+        canvas.set_layer(kLayerBar);
+        drawn += frames.draw(canvas, *menu.select, {bar_x, bar_y, kButtonNormal});
+
+        ui::TextStyle text;
+        text.font = ui::FontId::TextBlocks;
+        text.colour = kTextColour;
+        text.align = ui::TextAlign::Center;
+        canvas.set_layer(kLayerText);
+        fonts.draw(canvas, menu.welcome, text_x, text_y, text);
+        // Schatten wie 0x5387f0: (x - 1, y + 1), schwarz, hinter dem Text (Ebene der Knopfleiste, z 1.5).
+        ui::TextStyle shadow = text;
+        shadow.colour = 0xff000000;
+        canvas.set_layer(kLayerBar);
+        fonts.draw(canvas, menu.welcome, text_x - 1.0f, text_y + 1.0f, shadow);
+        if (internal) internal->draw(canvas, fonts, kWidth, kHeight);
+        return drawn;
+    }
+};
+
+struct Frames {
+    std::vector<uint8_t> rgb;  // letztes Bild
+    int count = 0;
+};
+
+Frames draw_frames(tools::ToolGl& gl, Painter& painter, int max_frames) {
+    Frames f;
+    while (f.count < max_frames && gl.window.pump()) {
+        pf::Event e;
+        while (gl.window.poll_event(e)) {
+        }
+        gl.renderer.begin_frame();
+        const int drawn = painter.paint();
+        gl.renderer.end_frame();
+        ++f.count;
+        if (f.count == 1) {
+            const render::FrameStats& st = gl.renderer.stats();
+            rlog::info("Bild 1: %d Bilder der Rahmen, %u Polygone, %u Batches, %u abgelehnt", drawn, st.polygons,
+                       st.batches, st.rejected);
+        }
+        if (f.count == max_frames) f.rgb = read_rgb(gl.renderer);
+        gl.window.swap();
+    }
+    return f;
+}
+
+// PNG des letzten Bildes neben die Exe; liefert den Exit-Code.
+int write_result(const Frames& f, const Options& opt) {
+    if (f.rgb.empty()) {
+        rlog::error("Nur %d von %d Bildern gezeichnet, kein PNG", f.count, opt.max_frames);
+        return 5;
+    }
+    const std::vector<uint8_t> png = assets::encode_png_rgb(kWidth, kHeight, f.rgb);
+    const std::string path = pf::exe_dir() + opt.out;
+    files::FileSystem out(pf::exe_dir());
+    if (!out.write_all(opt.out, png)) {
+        rlog::error("%s nicht geschrieben", path.c_str());
+        return 6;
+    }
+    rlog::info("%s geschrieben (%zu Byte) nach %d Bildern", path.c_str(), png.size(), f.count);
+    return 0;
+}
+
+// Schrift laden, Hauptmenü zeichnen und schreiben; liefert den Exit-Code.
+int run(tools::ToolGl& gl, const files::FileSystem& fs, const Menu& menu, const Options& opt) {
+    gfx::TextureRegistry& registry = *gl.registry;
     ui::FontSet fonts;
     restta::Diagnostics fd;
     const restta::Status fst =
@@ -258,95 +352,41 @@ int restta_main(int argc, char** argv) {
         code = 4;
     }
 
-    render::CanvasRenderer canvas(renderer);
-    FrameDrawer frames{*doc, registry, {}};
-    const int bar_x = kWidth - select->width;
-    const int bar_y = kHeight - select->height;
-    const int text_centre = text_box->x + text_box->w / 2;
-    const float text_x = static_cast<float>(text_centre);
-    const float text_y = static_cast<float>(text_box->y);
-    rlog::info("SelectOption bei %d,%d; Willkommenszeile mittig bei %.1f,%.1f, Breite %d", bar_x, bar_y, text_x, text_y,
-               fonts.width(ui::FontId::TextBlocks, welcome));
+    render::CanvasRenderer canvas(gl.renderer);
+    FrameDrawer frames{menu.doc, registry, {}};
+    Painter painter{menu, fonts, canvas, frames};
+    painter.bar_x = kWidth - menu.select->width;
+    painter.bar_y = kHeight - menu.select->height;
+    const int text_centre = menu.text_box->x + menu.text_box->w / 2;
+    painter.text_x = static_cast<float>(text_centre);
+    painter.text_y = static_cast<float>(menu.text_box->y);
+    rlog::info("SelectOption bei %d,%d; Willkommenszeile mittig bei %.1f,%.1f, Breite %d", painter.bar_x, painter.bar_y,
+               painter.text_x, painter.text_y, fonts.width(ui::FontId::TextBlocks, menu.welcome));
 
-    std::vector<uint8_t> rgb;
-    int frame_count = 0;
-    std::unique_ptr<restta::app::InternalMenu> menu;
-    if (opt.internal_menu) {
-        menu = std::make_unique<restta::app::InternalMenu>(restta::config::Settings{},
-                                                           restta::app::MenuMode{.developer = true});
-        menu->on_key(pf::Key::F10);
-        const size_t tab_count = menu->menu().tabs().size();
-        for (size_t i = 0; i < tab_count && !opt.menu_tab.empty() &&
-                           menu->menu().tabs()[static_cast<size_t>(menu->menu().tab())] != opt.menu_tab;
-             ++i)
-            menu->on_key(pf::Key::Tab);
+    std::unique_ptr<restta::app::InternalMenu> internal;
+    if (opt.internal_menu) internal = open_internal_menu(opt.menu_tab);
+    painter.internal = internal.get();
+    if (code != 0) return code;
+    return write_result(draw_frames(gl, painter, opt.max_frames), opt);
+}
+
+}  // namespace
+
+int restta_main(int argc, char** argv) {
+    rlog::open(pf::exe_dir() + "restta_menushot.log");
+    const Options opt = parse_args(argc, argv);
+    rlog::info("restta_menushot: --data %s --frames %d --lang %s", opt.data.c_str(), opt.max_frames, opt.lang.c_str());
+    if (opt.data.empty()) {
+        rlog::error("Kein Spielordner: --data ORDNER oder RESTTA_DATA");
+        return tools::finish(2);
     }
-    while (code == 0 && frame_count < opt.max_frames && window.pump()) {
-        pf::Event e;
-        while (window.poll_event(e)) {
-        }
-        renderer.begin_frame();
-        canvas.begin_frame();
-        canvas.set_layer(kLayerFrames);
-        int drawn = frames.draw(canvas, *background, 0, 0, -1);
-        drawn += frames.draw(canvas, *federal, 0, 0, -1);
-        canvas.set_layer(kLayerBar);
-        drawn += frames.draw(canvas, *select, bar_x, bar_y, kButtonNormal);
+    const files::FileSystem fs(opt.data);
+    const std::optional<Menu> menu = load_menu(fs, opt.lang);
+    if (!menu) return tools::finish(2);
 
-        ui::TextStyle text;
-        text.font = ui::FontId::TextBlocks;
-        text.colour = kTextColour;
-        text.align = ui::TextAlign::Center;
-        canvas.set_layer(kLayerText);
-        fonts.draw(canvas, welcome, text_x, text_y, text);
-        // Schatten wie 0x5387f0: (x - 1, y + 1), schwarz, hinter dem Text (Ebene der Knopfleiste, z 1.5).
-        ui::TextStyle shadow = text;
-        shadow.colour = 0xff000000;
-        canvas.set_layer(kLayerBar);
-        fonts.draw(canvas, welcome, text_x - 1.0f, text_y + 1.0f, shadow);
-        if (menu) menu->draw(canvas, fonts, kWidth, kHeight);
-        renderer.end_frame();
-        ++frame_count;
-        if (frame_count == 1) {
-            const render::FrameStats& st = renderer.stats();
-            rlog::info("Bild 1: %d Bilder der Rahmen, %u Polygone, %u Batches, %u abgelehnt", drawn, st.polygons,
-                       st.batches, st.rejected);
-        }
-        if (frame_count == opt.max_frames) {
-            rgb.resize(static_cast<size_t>(kWidth) * kHeight * 3);
-            for (int y = 0; y < kHeight; ++y) {
-                for (int x = 0; x < kWidth; ++x) {
-                    const render::Argb p = renderer.read_logical_pixel(x, y);
-                    uint8_t* d = &rgb[(static_cast<size_t>(y) * kWidth + x) * 3];
-                    d[0] = render::argb_r(p);
-                    d[1] = render::argb_g(p);
-                    d[2] = render::argb_b(p);
-                }
-            }
-        }
-        window.swap();
-    }
-
-    if (code == 0) {
-        if (rgb.empty()) {
-            rlog::error("Nur %d von %d Bildern gezeichnet, kein PNG", frame_count, opt.max_frames);
-            code = 5;
-        } else {
-            const std::vector<uint8_t> png = assets::encode_png_rgb(kWidth, kHeight, rgb);
-            const std::string path = pf::exe_dir() + opt.out;
-            files::FileSystem out(pf::exe_dir());
-            if (out.write_all(opt.out, png)) {
-                rlog::info("%s geschrieben (%zu Byte) nach %d Bildern", path.c_str(), png.size(), frame_count);
-            } else {
-                rlog::error("%s nicht geschrieben", path.c_str());
-                code = 6;
-            }
-        }
-    }
-
-    registry.unload_all();
-    gl_textures.shutdown();
-    renderer.shutdown();
-    window.close();
-    return finish(code);
+    tools::ToolGl gl;
+    if (!gl.open(fs, {"restta_menushot", kWidth, kHeight, opt.background})) return tools::finish(3);
+    const int code = run(gl, fs, *menu, opt);
+    gl.close();
+    return tools::finish(code);
 }

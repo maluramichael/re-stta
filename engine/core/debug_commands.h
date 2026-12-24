@@ -5,15 +5,10 @@
 // die Schnittstelle nur mit den Startschaltern --script oder --debug-dir zusammen (app/debug_console.h); ohne sie gibt
 // es kein aktives Register und keine Kosten.
 //
-// Erweitern: Ein Paket hängt eigene Befehle an, ohne die Engine zu ändern:
-//
-//   debug::Registration reg_;  // Mitglied, meldet beim Zerstören ab
-//   if (debug::Registry* r = debug::active())
-//       reg_ = debug::Registration(*r, r->add("units", "units: Einheiten des Einsatzes", [this](const debug::Args& a,
-//                                                                                          debug::Output& out) {
-//           out.line("...");
-//           return debug::Outcome::done();
-//       }));
+// Erweitern: Ein Paket hängt eigene Befehle an, ohne die Engine zu ändern. Es hält eine debug::Registration als
+// Mitglied (meldet beim Zerstören ab) und meldet, wenn debug::active() ein Register liefert, mit
+// debug::Registration(*r, r->add(name, usage, handler)) an. Der Handler bekommt debug::Args und debug::Output, schreibt
+// mit out.line und liefert ein debug::Outcome (Beispiel: app/display_control.cpp).
 //
 // Der Handler läuft im Spielthread nach dem Zeichnen eines Bildes (vor dem swap). Im Normalfall liegt das zwischen
 // zwei Ticks; beim Laden eines Einsatzes aber zeichnet MainLoop::loading_frame aus dem Ladeschritt heraus, dann läuft
@@ -258,6 +253,14 @@ public:
 
 private:
     void fail(Output& out, std::string_view text);
+    // Warten aus einem früheren Bild: true, wenn es vorbei ist oder keins da war.
+    bool poll_waiting(Output& out);
+    void wait_for(Outcome o);
+    // Eine Zeile des Skripts; true: weiter mit der nächsten im selben Bild.
+    bool run(const Script::Step& line, Output& out);
+    // Ergebnis eines Handlers; true: weiter mit der nächsten Zeile.
+    bool finish(Outcome o, Output& out);
+    std::string echo_text(const Script::Step& line) const;
 
     const Registry& registry_;
     std::string label_;

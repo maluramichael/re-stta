@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 namespace restta::assets {
@@ -237,8 +238,8 @@ private:
 
 const B2dBitmap* B2dFrame::find_id(int id) const {
     // Liste des Originals ist umgekehrt zur Datei (0x539e90), Suche ab Listenanfang (0x539f20).
-    for (auto it = bitmaps.rbegin(); it != bitmaps.rend(); ++it)
-        if (it->id == id) return &*it;
+    for (const B2dBitmap& b : std::views::reverse(bitmaps))
+        if (b.id == id) return &b;
     return nullptr;
 }
 

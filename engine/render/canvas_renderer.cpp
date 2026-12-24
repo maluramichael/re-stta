@@ -76,7 +76,7 @@ void CanvasRenderer::quad(ui::TextureId texture, const ui::RectF& dst, const ui:
     ClipRect d = to_clip(dst);
     ClipRect t = to_clip(uv);
     if (!m.clips.empty()) {
-        if (!clip_quad(to_clip(dst), to_clip(uv), m.clips.back(), &d, &t)) return;
+        if (!clip_quad(ClipQuad{to_clip(dst), to_clip(uv)}, m.clips.back(), &d, &t)) return;
     } else if (!(d.x1 > d.x0) || !(d.y1 > d.y0)) {
         return;  // leeres Viereck: nichts (wie clip_quad)
     }

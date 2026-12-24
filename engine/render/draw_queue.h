@@ -104,8 +104,11 @@ public:
 
     // Fertige Dreiecksliste (Indizes ab 0 auf vertices) in einen unsortierten Durchgang, mit eigenen Grenzen für
     // neue Batches (Terrain: kTerrainBatchLimits). false: sortierter Durchgang, leere oder falsche Indizes.
-    bool submit_triangles(Pass p, TextureId t, std::span<const ScreenVertex> vertices,
-                          std::span<const uint16_t> indices, BatchLimits limits);
+    struct TriangleList {
+        std::span<const ScreenVertex> vertices;
+        std::span<const uint16_t> indices;
+    };
+    bool submit_triangles(Pass p, TextureId t, TriangleList triangles, BatchLimits limits);
 
     // Polygon in den sortierten Durchgang AlphaSorted. view_z: Sichtraum-z je Ecke (gleiche Anzahl, negativ vor
     // der Kamera), daraus Sortierwert und Fach. false: Anzahl passt nicht, weniger als 3 Ecken.
@@ -150,7 +153,11 @@ private:
         int32_t next;  // nächster Eintrag im Fach, -1 = Ende
     };
 
-    Batch& batch_for(Pass p, TextureId t, uint32_t nv, uint32_t ni, BatchLimits limits);
+    // Batch mit Platz für need (Vertices, Indizes) im Fach der Textur t; neue Batches mit Größe limits.
+    Batch& batch_for(Pass p, TextureId t, BatchLimits need, BatchLimits limits);
+    static uint32_t node_for(PassQueue& q, TextureId t);  // Fach der Textur, neu am Ende der Liste
+    static uint32_t take_batch(PassQueue& q);             // freier oder neuer Batch aus dem Vorrat
+    void release_node(Pass p, Node& node);                // volle Batches sofort abschicken (Flag 0x1000000)
     void emit_node(Pass p, const Node& node, DrawList& out);
     void flush_unsorted(Pass p, DrawList& out);
     void flush_sorted(DrawList& out);

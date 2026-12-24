@@ -73,7 +73,7 @@ void AirstrikeDrawer::draw_model(const Model& m, vec3 at, float yaw, const Scene
     const assets::PdoModel& model = m.loaded->model;
     if (!view.frustum.test_sphere({transform_point(params.model_to_world, model.extent), model.radius}, mask)) return;
     params.clip_mask = mask;
-    (void)render::draw_mesh(scene.sink, model.levels[0], m.pose, m.loaded->material_textures, params);
+    (void)render::draw_mesh(scene.sink, model.levels[0], {m.pose, m.loaded->material_textures}, params);
 }
 
 void AirstrikeDrawer::draw(const std::vector<AirstrikeSystem::Strike>& strikes, render::SceneSink& sink,

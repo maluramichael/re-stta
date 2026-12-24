@@ -54,8 +54,13 @@ int frames_in_block(size_t block_size, int channels) {
     return static_cast<int>(std::min<size_t>(nibble_frames + 2, 0x7fffffff));
 }
 
-int decode_block(const uint8_t* block, size_t block_size, int channels, int samples_per_block, const Coef* coefs,
-                 int num_coefs, int16_t* out, int max_frames) {
+int decode_block(const uint8_t* block, size_t block_size, const BlockFormat& format, BlockTarget to) {
+    const int channels = format.channels;
+    const int samples_per_block = format.samples_per_block;
+    const Coef* const coefs = format.coefs;
+    const int num_coefs = format.num_coefs;
+    int16_t* const out = to.out;
+    const int max_frames = to.max_frames;
     const int capacity = frames_in_block(block_size, channels);
     if (capacity == 0 || block == nullptr || coefs == nullptr || num_coefs <= 0) return kBadBlock;
     int frames = capacity;

@@ -72,8 +72,10 @@ GlVersion parse_gl_version(const char* text) {
     return v;
 }
 
-Status load_gl_api(GlApi& gl) {
-    gl = GlApi{};
+namespace {
+
+// Treiberangaben lesen und die Version prüfen: verlangt 2.1, oder 2.0 mit GLSL 1.20 (alle Shader sind #version 120).
+Status read_version(GlApi& gl) {
     gl.vendor = gl_string(GL_VENDOR);
     gl.renderer = gl_string(GL_RENDERER);
     gl.version_text = gl_string(GL_VERSION);
@@ -85,50 +87,62 @@ Status load_gl_api(GlApi& gl) {
     }
     // GL_SHADING_LANGUAGE_VERSION gibt es erst ab 2.0; vorher wäre die Abfrage GL_INVALID_ENUM.
     if (gl.version.at_least(2, 0)) {
-        gl.glsl_text = gl_string(GL_SHADING_LANGUAGE_VERSION);
+        gl.glsl_text = gl_string(kGlShadingLanguageVersion);
         gl.glsl = parse_gl_version(gl.glsl_text.c_str());
         log::info("GLSL %s", gl.glsl_text.c_str());
     }
     for (int i = 0; i < 32 && glGetError() != GL_NO_ERROR; ++i) {
     }
 
-    // Verlangt: 2.1, oder 2.0 mit GLSL 1.20 (alle Shader sind #version 120).
     const bool ok_version = gl.version.at_least(2, 1) || (gl.version.at_least(2, 0) && gl.glsl.at_least(1, 20));
     if (!ok_version) {
         log::error("OpenGL %d.%d mit GLSL %d.%02d reicht nicht: verlangt 2.1 oder 2.0 mit GLSL 1.20", gl.version.major,
                    gl.version.minor, gl.glsl.major, gl.glsl.minor);
         return Error{"OpenGL 2.1 fehlt"};
     }
+    return Ok{};
+}
 
+// Alle Zeiger laden; Rückgabe: Namen der fehlenden Funktionen, leer wenn alle da sind.
+std::string load_functions(GlApi& gl) {
     std::string missing;
-    load(gl.GenBuffers, "glGenBuffers", missing);
-    load(gl.DeleteBuffers, "glDeleteBuffers", missing);
-    load(gl.BindBuffer, "glBindBuffer", missing);
-    load(gl.BufferData, "glBufferData", missing);
-    load(gl.CreateShader, "glCreateShader", missing);
-    load(gl.ShaderSource, "glShaderSource", missing);
-    load(gl.CompileShader, "glCompileShader", missing);
-    load(gl.GetShaderiv, "glGetShaderiv", missing);
-    load(gl.GetShaderInfoLog, "glGetShaderInfoLog", missing);
-    load(gl.DeleteShader, "glDeleteShader", missing);
-    load(gl.CreateProgram, "glCreateProgram", missing);
-    load(gl.AttachShader, "glAttachShader", missing);
-    load(gl.DetachShader, "glDetachShader", missing);
-    load(gl.BindAttribLocation, "glBindAttribLocation", missing);
-    load(gl.LinkProgram, "glLinkProgram", missing);
-    load(gl.GetProgramiv, "glGetProgramiv", missing);
-    load(gl.GetProgramInfoLog, "glGetProgramInfoLog", missing);
-    load(gl.UseProgram, "glUseProgram", missing);
-    load(gl.DeleteProgram, "glDeleteProgram", missing);
-    load(gl.GetUniformLocation, "glGetUniformLocation", missing);
-    load(gl.Uniform1i, "glUniform1i", missing);
-    load(gl.Uniform2f, "glUniform2f", missing);
-    load(gl.Uniform3f, "glUniform3f", missing);
-    load(gl.Uniform4f, "glUniform4f", missing);
-    load(gl.ActiveTexture, "glActiveTexture", missing);
-    load(gl.EnableVertexAttribArray, "glEnableVertexAttribArray", missing);
-    load(gl.DisableVertexAttribArray, "glDisableVertexAttribArray", missing);
-    load(gl.VertexAttribPointer, "glVertexAttribPointer", missing);
+    load(gl.gen_buffers, "glGenBuffers", missing);
+    load(gl.delete_buffers, "glDeleteBuffers", missing);
+    load(gl.bind_buffer, "glBindBuffer", missing);
+    load(gl.buffer_data, "glBufferData", missing);
+    load(gl.create_shader, "glCreateShader", missing);
+    load(gl.shader_source, "glShaderSource", missing);
+    load(gl.compile_shader, "glCompileShader", missing);
+    load(gl.get_shaderiv, "glGetShaderiv", missing);
+    load(gl.get_shader_info_log, "glGetShaderInfoLog", missing);
+    load(gl.delete_shader, "glDeleteShader", missing);
+    load(gl.create_program, "glCreateProgram", missing);
+    load(gl.attach_shader, "glAttachShader", missing);
+    load(gl.detach_shader, "glDetachShader", missing);
+    load(gl.bind_attrib_location, "glBindAttribLocation", missing);
+    load(gl.link_program, "glLinkProgram", missing);
+    load(gl.get_programiv, "glGetProgramiv", missing);
+    load(gl.get_program_info_log, "glGetProgramInfoLog", missing);
+    load(gl.use_program, "glUseProgram", missing);
+    load(gl.delete_program, "glDeleteProgram", missing);
+    load(gl.get_uniform_location, "glGetUniformLocation", missing);
+    load(gl.uniform1i, "glUniform1i", missing);
+    load(gl.uniform2f, "glUniform2f", missing);
+    load(gl.uniform3f, "glUniform3f", missing);
+    load(gl.uniform4f, "glUniform4f", missing);
+    load(gl.active_texture, "glActiveTexture", missing);
+    load(gl.enable_vertex_attrib_array, "glEnableVertexAttribArray", missing);
+    load(gl.disable_vertex_attrib_array, "glDisableVertexAttribArray", missing);
+    load(gl.vertex_attrib_pointer, "glVertexAttribPointer", missing);
+    return missing;
+}
+
+}  // namespace
+
+Status load_gl_api(GlApi& gl) {
+    gl = GlApi{};
+    if (Status st = read_version(gl); !st) return st;
+    const std::string missing = load_functions(gl);
     if (!missing.empty()) {
         log::error("OpenGL: Funktionen fehlen trotz Version %d.%d: %s", gl.version.major, gl.version.minor,
                    missing.c_str());
@@ -138,62 +152,79 @@ Status load_gl_api(GlApi& gl) {
 }
 
 Result<GLuint> compile_shader(const GlApi& gl, GLenum type, const char* source, const char* name) {
-    const GLuint sh = gl.CreateShader(type);
+    const GLuint sh = gl.create_shader(type);
     if (!sh) {
         log::error("Shader %s: glCreateShader fehlgeschlagen", name);
         return Error{std::string("glCreateShader ") + name};
     }
-    gl.ShaderSource(sh, 1, &source, nullptr);
-    gl.CompileShader(sh);
+    gl.shader_source(sh, 1, &source, nullptr);
+    gl.compile_shader(sh);
     GLint ok = 0, len = 0;
-    gl.GetShaderiv(sh, GL_COMPILE_STATUS, &ok);
-    gl.GetShaderiv(sh, GL_INFO_LOG_LENGTH, &len);
+    gl.get_shaderiv(sh, kGlCompileStatus, &ok);
+    gl.get_shaderiv(sh, kGlInfoLogLength, &len);
     std::string info;
     if (len > 1) {
         std::vector<char> buf(static_cast<size_t>(len) + 1, '\0');
         GLsizei got = 0;
-        gl.GetShaderInfoLog(sh, len, &got, buf.data());
+        gl.get_shader_info_log(sh, len, &got, buf.data());
         info = trim_log(buf, got);
     }
     if (!ok) {
         log::error("Shader %s übersetzt nicht: %s", name, info.c_str());
-        gl.DeleteShader(sh);
+        gl.delete_shader(sh);
         return Error{std::string("Shader ") + name + ": " + info};
     }
     if (!info.empty()) log::info("Shader %s: %s", name, info.c_str());
     return sh;
 }
 
-Result<GLuint> link_program(const GlApi& gl, GLuint vertex_shader, GLuint fragment_shader,
-                            const GlAttribBinding* attribs, const char* name) {
-    const GLuint prog = gl.CreateProgram();
+Result<GLuint> link_program(const GlApi& gl, GlShaderPair shaders, const GlAttribBinding* attribs, const char* name) {
+    const GLuint prog = gl.create_program();
     if (!prog) {
         log::error("Programm %s: glCreateProgram fehlgeschlagen", name);
         return Error{std::string("glCreateProgram ") + name};
     }
-    gl.AttachShader(prog, vertex_shader);
-    gl.AttachShader(prog, fragment_shader);
-    for (const GlAttribBinding* a = attribs; a && a->name; ++a) gl.BindAttribLocation(prog, a->index, a->name);
-    gl.LinkProgram(prog);
+    gl.attach_shader(prog, shaders.vertex);
+    gl.attach_shader(prog, shaders.fragment);
+    for (const GlAttribBinding* a = attribs; a && a->name; ++a) gl.bind_attrib_location(prog, a->index, a->name);
+    gl.link_program(prog);
     GLint ok = 0, len = 0;
-    gl.GetProgramiv(prog, GL_LINK_STATUS, &ok);
-    gl.GetProgramiv(prog, GL_INFO_LOG_LENGTH, &len);
+    gl.get_programiv(prog, kGlLinkStatus, &ok);
+    gl.get_programiv(prog, kGlInfoLogLength, &len);
     std::string info;
     if (len > 1) {
         std::vector<char> buf(static_cast<size_t>(len) + 1, '\0');
         GLsizei got = 0;
-        gl.GetProgramInfoLog(prog, len, &got, buf.data());
+        gl.get_program_info_log(prog, len, &got, buf.data());
         info = trim_log(buf, got);
     }
     if (!ok) {
         log::error("Programm %s linkt nicht: %s", name, info.c_str());
-        gl.DetachShader(prog, vertex_shader);
-        gl.DetachShader(prog, fragment_shader);
-        gl.DeleteProgram(prog);
+        gl.detach_shader(prog, shaders.vertex);
+        gl.detach_shader(prog, shaders.fragment);
+        gl.delete_program(prog);
         return Error{std::string("Programm ") + name + ": " + info};
     }
     if (!info.empty()) log::info("Programm %s: %s", name, info.c_str());
     return prog;
+}
+
+Result<GlProgram> build_program(const GlApi& gl, const GlProgramSource& source) {
+    const std::string name = source.name;
+    auto vs = compile_shader(gl, kGlVertexShader, source.vertex, (name + ".vert").c_str());
+    if (!vs) return Error{vs.error()};
+    auto fs = compile_shader(gl, kGlFragmentShader, source.fragment, (name + ".frag").c_str());
+    if (!fs) {
+        gl.delete_shader(*vs);
+        return Error{fs.error()};
+    }
+    auto prog = link_program(gl, GlShaderPair{*vs, *fs}, source.attribs, source.name);
+    if (!prog) {
+        gl.delete_shader(*vs);
+        gl.delete_shader(*fs);
+        return Error{prog.error()};
+    }
+    return GlProgram{*prog, GlShaderPair{*vs, *fs}};
 }
 
 bool check_gl_errors(const char* where) {

@@ -68,7 +68,7 @@ void MineDrawer::draw_model(vec3 at, render::SceneSink& sink, const world::Camer
     const assets::PdoModel& model = model_->model;
     if (!view.frustum.test_sphere({transform_point(params.model_to_world, model.extent), model.radius}, mask)) return;
     params.clip_mask = mask;
-    (void)render::draw_mesh(sink, model.levels[0], pose_, model_->material_textures, params);
+    (void)render::draw_mesh(sink, model.levels[0], {pose_, model_->material_textures}, params);
 }
 
 void MineDrawer::draw(const MineSystem& system, render::SceneSink& sink, const world::CameraView& view,

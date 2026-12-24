@@ -22,6 +22,106 @@ render::Argb vertex_colour(const std::vector<uint32_t>* colours, uint32_t index)
     return (*colours)[index];
 }
 
+// fit_sky Schritt 1: höchsten Punkt top auf die Pol-UV setzen, dazu jede Fläche, deren Ecken alle noch die alte UV
+// top_uv des höchsten Punkts tragen.
+void mark_sky_pole(ModelPart& part, size_t top, vec2 top_uv) {
+    auto& v = part.vertices;
+    const size_t nv = v.size();
+    v[top].uv = {kSkyPoleUv, kSkyPoleUv};
+    // ORIGINAL: Vergleich mit der UV vor dem Setzen; Flächen am höchsten Punkt treffen darum nur, wenn dessen UV
+    // schon 1/128 war. Was eine frühere Fläche umsetzt, zählt für die späteren schon mit.
+    for (const ModelFace& f : part.faces) {
+        bool all = true;
+        for (const uint32_t idx : f.index) {
+            if (idx >= nv || v[idx].uv.x != top_uv.x || v[idx].uv.y != top_uv.y) {
+                all = false;
+                break;
+            }
+        }
+        if (!all) continue;
+        for (const uint32_t idx : f.index) v[idx].uv = {kSkyPoleUv, kSkyPoleUv};
+    }
+}
+
+// Flächen einer Instanz an den Sink geben (draw_instance ohne Detailstufe).
+struct InstanceEmitter {
+    render::SceneSink& sink;
+    const ModelPart& part;
+    const Instance& inst;
+    const mat4& model_view;
+    const InstanceDrawParams& params;
+    const std::vector<uint32_t>* colours = nullptr;
+    vec3 eye;
+    bool near_candidate = false;
+    InstanceDraw& out;
+
+    void emit(const ModelFace& face, uint32_t mask) const;
+    void walk(const Frustum& fr) const;
+};
+
+void InstanceEmitter::emit(const ModelFace& face, uint32_t mask) const {
+    const auto& v = part.vertices;
+    if (face.index[0] >= v.size() || face.index[1] >= v.size() || face.index[2] >= v.size()) return;
+    const bool two_sided = (face.flags & kFaceTwoSided) != 0;
+    if (!render::face_visible(face.normal, v[face.index[0]].pos, eye, two_sided)) {
+        ++out.back_faces;
+        return;
+    }
+    const std::span<const render::Lamp> lamps = params.lamps;
+    std::array<render::PolyVertex, 3> pv;
+    float max_z = kNearBlendZ;
+    for (size_t i = 0; i < 3; ++i) {
+        const ModelVertex& mv = v[face.index[i]];
+        pv[i].pos = affine_point(model_view, mv.pos);
+        pv[i].colour = vertex_colour(colours, face.index[i]);
+        if (!lamps.empty())
+            pv[i].colour = render::lamp_vertex_colour(pv[i].colour, lamps, transform_point(inst.to_world, mv.pos));
+        pv[i].u = mv.uv.x;
+        pv[i].v = mv.uv.y;
+        if (max_z < pv[i].pos.z) max_z = pv[i].pos.z;
+    }
+    // ABWEICHUNG: Im Original geht eine Fläche mit einer Ecke näher als 10 m über SPPD_RenderFVFPolygonNearBlend
+    // (nah -10, Faktor 0x5ad71c). render::SceneSink kennt NearBlend nicht (Änderungswunsch im Bericht); bis dahin
+    // zeichnet sie wie die übrigen als World.
+    if (near_candidate && max_z != kNearBlendZ) ++out.near_blend;
+    sink.submit_polygon(render::PolyKind::World, pv, face_texture(face, params.material_textures), mask);
+    ++out.polygons;
+}
+
+// Lauf wie bsp_leaf_process_54bc90 ohne Lichter: Stapel (Knoten, Maske), Kind +0x1c zuerst. Den Ebenentest
+// rechnet das Original im Modellraum (Ebenen mit Instanz +0x6c und Skalierung +0xac umgerechnet); hier dieselbe
+// Seite in der Welt (Mitte mit to_world, Radius mal Skalierung), gleichwertig bei gleichmäßiger Skalierung.
+void InstanceEmitter::walk(const Frustum& fr) const {
+    struct Item {
+        int32_t node;
+        uint32_t mask;
+    };
+    std::vector<Item> stack;
+    stack.push_back({static_cast<int32_t>(part.nodes.size()) - 1, params.plane_mask});
+    const size_t node_count = part.nodes.size();
+    size_t guard = 0;
+    while (!stack.empty()) {
+        Item it = stack.back();
+        stack.pop_back();
+        while (it.node >= 0 && static_cast<size_t>(it.node) < node_count) {
+            // ABWEICHUNG: Schutz gegen Kreise im Baum (der Leser prüft die Kinder schon, das Original nicht).
+            if (++guard > node_count * 2 + 2) return;
+            const ModelNode& n = part.nodes[static_cast<size_t>(it.node)];
+            if (it.mask != 0) {
+                const Sphere s{affine_point(inst.to_world, n.sphere.center), n.sphere.radius * inst.scale};
+                if (!fr.test_sphere(s, it.mask)) break;  // ganz außerhalb einer offenen Ebene
+            }
+            if (n.face != -1) {
+                if (static_cast<size_t>(n.face) < part.faces.size())
+                    emit(part.faces[static_cast<size_t>(n.face)], it.mask);
+                break;
+            }
+            if (n.child[1] != -1) stack.push_back({n.child[1], it.mask});
+            it.node = n.child[0];
+        }
+    }
+}
+
 }  // namespace
 
 uint32_t lod_level(float depth_sq, float tan_half_fov, uint32_t max_level) {
@@ -62,22 +162,7 @@ void fit_sky(ModelPart& part, float max_dist) {
         }
         if (z < min_z) min_z = z;
     }
-    if (top != nv) {
-        v[top].uv = {kSkyPoleUv, kSkyPoleUv};
-        // ORIGINAL: Vergleich mit der UV vor dem Setzen; Flächen am höchsten Punkt treffen darum nur, wenn dessen UV
-        // schon 1/128 war. Was eine frühere Fläche umsetzt, zählt für die späteren schon mit.
-        for (const ModelFace& f : part.faces) {
-            bool all = true;
-            for (const uint32_t idx : f.index) {
-                if (idx >= nv || v[idx].uv.x != top_uv.x || v[idx].uv.y != top_uv.y) {
-                    all = false;
-                    break;
-                }
-            }
-            if (!all) continue;
-            for (const uint32_t idx : f.index) v[idx].uv = {kSkyPoleUv, kSkyPoleUv};
-        }
-    }
+    if (top != nv) mark_sky_pole(part, top, top_uv);
     // 2. Mitte (Teilkugel x, y, kleinstes z), weitester Abstand, skalieren.
     const vec3 centre{part.bounds.center.x, part.bounds.center.y, min_z};
     float far = 0.0f;
@@ -124,9 +209,10 @@ render::TextureId face_texture(const ModelFace& face, std::span<const render::Te
     return material_textures[static_cast<size_t>(face.material)];
 }
 
-InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
-                           uint32_t class_flags, uint32_t plane_mask,
-                           std::span<const render::TextureId> material_textures, std::span<const render::Lamp> lamps) {
+InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, ModelInstance object,
+                           const InstanceDrawParams& params) {
+    const Model& model = object.model;
+    const Instance& inst = object.inst;
     InstanceDraw out;
     if (model.parts.empty()) return out;
     const mat4 model_view = view.world_to_view * inst.to_world;
@@ -141,78 +227,22 @@ InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, cons
     const vec3 eye = eye_in_instance(model_view);
     // Nahausblendung möglich: Klasse mit Bit 0x20 und Teilkugel näher als 10 m (Vergleich wie 0x54be5f, NaN zählt).
     const bool near_candidate =
-        (class_flags & kClassNearBlend) != 0 && !(part.bounds.radius * inst.scale <= kNearBlendZ + depth);
+        (params.class_flags & kClassNearBlend) != 0 && !(part.bounds.radius * inst.scale <= kNearBlendZ + depth);
+    const InstanceEmitter emitter{sink, part, inst, model_view, params, colours, eye, near_candidate, out};
 
-    const auto emit = [&](const ModelFace& face, uint32_t mask) {
-        const auto& v = part.vertices;
-        if (face.index[0] >= v.size() || face.index[1] >= v.size() || face.index[2] >= v.size()) return;
-        const bool two_sided = (face.flags & kFaceTwoSided) != 0;
-        if (!render::face_visible(face.normal, v[face.index[0]].pos, eye, two_sided)) {
-            ++out.back_faces;
-            return;
-        }
-        std::array<render::PolyVertex, 3> pv;
-        float max_z = kNearBlendZ;
-        for (size_t i = 0; i < 3; ++i) {
-            const ModelVertex& mv = v[face.index[i]];
-            pv[i].pos = affine_point(model_view, mv.pos);
-            pv[i].colour = vertex_colour(colours, face.index[i]);
-            if (!lamps.empty())
-                pv[i].colour = render::lamp_vertex_colour(pv[i].colour, lamps, transform_point(inst.to_world, mv.pos));
-            pv[i].u = mv.uv.x;
-            pv[i].v = mv.uv.y;
-            if (max_z < pv[i].pos.z) max_z = pv[i].pos.z;
-        }
-        // ABWEICHUNG: Im Original geht eine Fläche mit einer Ecke näher als 10 m über SPPD_RenderFVFPolygonNearBlend
-        // (nah -10, Faktor 0x5ad71c). render::SceneSink kennt NearBlend nicht (Änderungswunsch im Bericht); bis dahin
-        // zeichnet sie wie die übrigen als World.
-        if (near_candidate && max_z != kNearBlendZ) ++out.near_blend;
-        sink.submit_polygon(render::PolyKind::World, pv, face_texture(face, material_textures), mask);
-        ++out.polygons;
-    };
-
-    const Frustum& fr = view.frustum;
     // ABWEICHUNG: ohne Knotenbaum (beim Lesen als unbrauchbar gemeldet) alle Flächen mit der Maske der Instanz.
     if (part.nodes.empty()) {
-        for (const ModelFace& f : part.faces) emit(f, plane_mask);
+        for (const ModelFace& f : part.faces) emitter.emit(f, params.plane_mask);
         return out;
     }
-    // Lauf wie bsp_leaf_process_54bc90 ohne Lichter: Stapel (Knoten, Maske), Kind +0x1c zuerst. Den Ebenentest
-    // rechnet das Original im Modellraum (Ebenen mit Instanz +0x6c und Skalierung +0xac umgerechnet); hier dieselbe
-    // Seite in der Welt (Mitte mit to_world, Radius mal Skalierung), gleichwertig bei gleichmäßiger Skalierung.
-    struct Item {
-        int32_t node;
-        uint32_t mask;
-    };
-    std::vector<Item> stack;
-    stack.push_back({static_cast<int32_t>(part.nodes.size()) - 1, plane_mask});
-    const size_t node_count = part.nodes.size();
-    size_t guard = 0;
-    while (!stack.empty()) {
-        Item it = stack.back();
-        stack.pop_back();
-        while (it.node >= 0 && static_cast<size_t>(it.node) < node_count) {
-            // ABWEICHUNG: Schutz gegen Kreise im Baum (der Leser prüft die Kinder schon, das Original nicht).
-            if (++guard > node_count * 2 + 2) return out;
-            const ModelNode& n = part.nodes[static_cast<size_t>(it.node)];
-            if (it.mask != 0) {
-                const Sphere s{affine_point(inst.to_world, n.sphere.center), n.sphere.radius * inst.scale};
-                if (!fr.test_sphere(s, it.mask)) break;  // ganz außerhalb einer offenen Ebene
-            }
-            if (n.face != -1) {
-                if (static_cast<size_t>(n.face) < part.faces.size())
-                    emit(part.faces[static_cast<size_t>(n.face)], it.mask);
-                break;
-            }
-            if (n.child[1] != -1) stack.push_back({n.child[1], it.mask});
-            it.node = n.child[0];
-        }
-    }
+    emitter.walk(view.frustum);
     return out;
 }
 
-uint32_t draw_sky(render::SceneSink& sink, const CameraView& view, const Model& model, const Instance& inst,
+uint32_t draw_sky(render::SceneSink& sink, const CameraView& view, ModelInstance sky,
                   std::span<const render::TextureId> material_textures) {
+    const Model& model = sky.model;
+    const Instance& inst = sky.inst;
     if (model.parts.empty()) return 0;
     const ModelPart& part = model.parts[0];
     const auto& v = part.vertices;

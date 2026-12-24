@@ -156,7 +156,8 @@ TEST("render: Batchteilung an den Indizes (Terrain 0x100 / 0x300)") {
     }
     REQUIRE(idx.size() == 0x60u);
     DrawQueue q;
-    for (int i = 0; i < 9; ++i) REQUIRE(q.submit_triangles(Pass::TerrainSecond, 4, poly(10), idx, kTerrainBatchLimits));
+    for (int i = 0; i < 9; ++i)
+        REQUIRE(q.submit_triangles(Pass::TerrainSecond, 4, {poly(10), idx}, kTerrainBatchLimits));
     DrawList out;
     q.flush(FlushKind::All, out);
     REQUIRE(out.batches.size() == 2u);
@@ -403,10 +404,11 @@ TEST("render: Warteschlange lehnt Ungültiges ab") {
     CHECK(!q.submit_sorted(1, poly(4), zs(3, -2.0f), SortParams{}));
     CHECK(!q.submit_sorted(1, poly(2), zs(2, -2.0f), SortParams{}));
     const std::vector<uint16_t> bad{0, 1, 5};
-    CHECK(!q.submit_triangles(Pass::World, 1, poly(3), bad, kPolygonBatchLimits));
+    CHECK(!q.submit_triangles(Pass::World, 1, {poly(3), bad}, kPolygonBatchLimits));
     const std::vector<uint16_t> two{0, 1};
-    CHECK(!q.submit_triangles(Pass::World, 1, poly(3), two, kPolygonBatchLimits));
-    CHECK(!q.submit_triangles(Pass::AlphaSorted, 1, poly(3), std::vector<uint16_t>{0, 1, 2}, kPolygonBatchLimits));
+    CHECK(!q.submit_triangles(Pass::World, 1, {poly(3), two}, kPolygonBatchLimits));
+    const std::vector<uint16_t> three{0, 1, 2};
+    CHECK(!q.submit_triangles(Pass::AlphaSorted, 1, {poly(3), three}, kPolygonBatchLimits));
     DrawList out;
     q.flush(FlushKind::EndScene, out);
     CHECK(out.batches.empty());

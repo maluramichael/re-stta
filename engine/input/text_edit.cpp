@@ -34,22 +34,31 @@ void TextEdit::insert(uint8_t c) {
     anchor_ = cursor_;
 }
 
-TextEditResult TextEdit::update(const InputFrame& in, Layout layout) {
-    // Gehaltene Taste: los -> vergessen; sonst Zeit += Takt, über 0.03 s einmal wiederholen und Zeit 0. Mit dem
-    // Startwert -0.3 kommt die erste Wiederholung nach 0.33 s, danach höchstens einmal je Takt.
-    bool repeat = false;
-    if (held_ != Key::Unknown) {
-        if (!in.down(held_)) {
-            held_ = Key::Unknown;
-        } else {
-            held_time_ += in.dt();
-            if (held_time_ > kRepeatInterval) {
-                repeat = true;
-                held_time_ = 0;
-            }
-        }
+// Gehaltene Taste: los -> vergessen; sonst Zeit += Takt, über 0.03 s einmal wiederholen (true) und Zeit 0. Mit dem
+// Startwert -0.3 kommt die erste Wiederholung nach 0.33 s, danach höchstens einmal je Takt.
+bool TextEdit::repeat_due(const InputFrame& in) {
+    if (held_ == Key::Unknown) return false;
+    if (!in.down(held_)) {
+        held_ = Key::Unknown;
+        return false;
     }
-    if (repeat) {
+    held_time_ += in.dt();
+    if (!(held_time_ > kRepeatInterval)) return false;
+    held_time_ = 0;
+    return true;
+}
+
+void TextEdit::type_system_text(const InputFrame& in) {
+    for (const char ch : in.text()) {
+        if (cursor_ >= limit_) continue;
+        if (has_selection()) erase_selection();
+        if (length() + 1 >= limit_) continue;
+        insert(static_cast<uint8_t>(ch));
+    }
+}
+
+TextEditResult TextEdit::update(const InputFrame& in, Layout layout) {
+    if (repeat_due(in)) {
         if (const TextEditResult r = key(held_, in, layout); r != TextEditResult::None) return r;
     }
     // ORIGINAL: Loslassen einer anderen als der gehaltenen Taste beendet die Wiederholung (0x406ac0, Zweig mit
@@ -67,22 +76,20 @@ TextEditResult TextEdit::update(const InputFrame& in, Layout layout) {
         held_time_ = kRepeatDelay;
         if (const TextEditResult r = key(k, in, layout); r != TextEditResult::None) return r;
     }
-    if (source_ == CharSource::System) {
-        for (const char ch : in.text()) {
-            if (cursor_ >= limit_) continue;
-            if (has_selection()) erase_selection();
-            if (length() + 1 >= limit_) continue;
-            insert(static_cast<uint8_t>(ch));
-        }
-    }
+    if (source_ == CharSource::System) type_system_text(in);
     return TextEditResult::None;
 }
 
 TextEditResult TextEdit::key(Key k, const InputFrame& in, Layout layout) {
     if (k == Key::Enter || k == Key::KpEnter) return TextEditResult::Confirm;  // 0x1c, 0x9c
     if (k == Key::Escape) return TextEditResult::Cancel;                       // 0x01
-    // Ziffernblock-Codes zählen mit (DIK-Positionen, unabhängig von NumLock).
-    const bool shift = in.shift();
+    edit_key(k, in.shift());
+    if (source_ == CharSource::Layout) type_key(k, in, layout);
+    return TextEditResult::None;
+}
+
+// Cursor und Löschen. Ziffernblock-Codes zählen mit (DIK-Positionen, unabhängig von NumLock).
+void TextEdit::edit_key(Key k, bool shift) {
     switch (k) {
         case Key::Left:
         case Key::Kp4:
@@ -129,16 +136,17 @@ TextEditResult TextEdit::key(Key k, const InputFrame& in, Layout layout) {
         default:
             break;
     }
-    if (source_ != CharSource::Layout) return TextEditResult::None;
-    // Zeichen: Tabellen sind positionsgerecht (keyboard_layout.h), darum den Y/Z-Tausch des Takts zurücknehmen.
+}
+
+// Zeichen: Tabellen sind positionsgerecht (keyboard_layout.h), darum den Y/Z-Tausch des Takts zurücknehmen.
+void TextEdit::type_key(Key k, const InputFrame& in, Layout layout) {
     const Key pos = in.yz_swapped() ? swap_yz(k) : k;
-    if (!types_char(layout, pos)) return TextEditResult::None;
-    if (cursor_ >= limit_) return TextEditResult::None;
-    if (in.ctrl()) return TextEditResult::None;  // Strg sperrt Zeichen (ctrl_down_533890)
-    if (has_selection()) erase_selection();      // Markierung wird ersetzt
-    if (length() + 1 >= limit_) return TextEditResult::None;
-    insert(char_for(layout, pos, shift));
-    return TextEditResult::None;
+    if (!types_char(layout, pos)) return;
+    if (cursor_ >= limit_) return;
+    if (in.ctrl()) return;                   // Strg sperrt Zeichen (ctrl_down_533890)
+    if (has_selection()) erase_selection();  // Markierung wird ersetzt
+    if (length() + 1 >= limit_) return;
+    insert(char_for(layout, pos, in.shift()));
 }
 
 }  // namespace restta::input

@@ -57,6 +57,8 @@ Result<PcmBuffer> decode_wav(const WavInfo& info, std::span<const uint8_t> file,
 // Frames eines MS-ADPCM-Blocks von bytes Byte unter der Grenze samples_per_block aus fmt (nie negativ). Eine Regel
 // für decode_wav und den Musikstrom (audio/music_stream.cpp), seit Vorbereitung Welle 4.
 size_t adpcm_block_frames(const WavInfo& info, size_t bytes);
+// Blockformat für adpcm::decode_block aus dem fmt-Block.
+adpcm::BlockFormat adpcm_format(const WavInfo& info);
 
 // parse_wav und decode_wav in einem.
 Result<PcmBuffer> decode_wav(std::span<const uint8_t> file, Diagnostics* diag = nullptr);

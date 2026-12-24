@@ -71,16 +71,16 @@ std::vector<mat4> rest_pose(const assets::PdoModel& model) {
     return rest_pose(model.levels.back());
 }
 
-NodeDrawState node_draw_state(const ProjectionTerms& terms, float distance, float fade_radius, bool no_fade,
-                              float ambient_alpha) {
+NodeDrawState node_draw_state(const ProjectionTerms& terms, const NodeFade& fade, float ambient_alpha) {
+    const float distance = fade.distance;
     NodeDrawState s;
-    if (no_fade) {
+    if (fade.no_fade) {
         s.fog = node_fog(terms, distance);
         return s;
     }
     // Vergleiche und Rechnung wie im x87 (erweiterte Genauigkeit, hier double).
     const double d = distance;
-    const double r = fade_radius;
+    const double r = fade.fade_radius;
     if (!(d - r > terms.near_z)) {
         s.visible = false;
         return s;
@@ -96,28 +96,102 @@ NodeDrawState node_draw_state(const ProjectionTerms& terms, float distance, floa
     return s;
 }
 
-MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::span<const mat4> pose,
-                        std::span<const TextureId> material_textures, const MeshDrawParams& params) {
+namespace {
+
+// Farbe einer Ecke im Zwischenspeicher je Knoten (Kopf von mesh_draw.h, ORIGINAL bei draw_mesh).
+struct CachedColour {
+    TextureId texture = kNoTexture;
+    Argb colour = 0;
+    bool valid = false;
+};
+
+// Was alle Dreiecke eines Knotens teilen.
+struct NodeDraw {
+    SceneSink& sink;
+    const MeshDrawParams& params;
+    const assets::PdoNode& node;
+    const mat4& mv;  // Knoten nach Sicht
+    vec3 eye;        // Augpunkt im Knotenraum
+    const NodeLighting& lighting;
+    std::span<const TextureId> material_textures;
+    std::vector<CachedColour>& cache;
+    bool translucent = false;  // Ausblendung oder opacity < 1: alle Dreiecke sortiert mit alpha
+    bool use_cache = false;
+    bool fog = false;
+    uint8_t alpha = 255;
+};
+
+// Licht im Knotenraum (Knoten nach Sicht mv); lights nimmt die umgerechneten Lichter auf.
+NodeLighting node_lighting(const MeshLighting& light, const mat4& mv, std::vector<ModelLight>& lights) {
+    for (size_t i = 0; i < lights.size(); ++i) lights[i] = light_to_model(mv, light.lights[i]);
+    NodeLighting lighting;
+    lighting.ambient = light.ambient;
+    lighting.back_direction = view_to_model_negated(mv, light.back_direction);
+    lighting.back_colour = light.back_colour;
+    lighting.lights = lights;
+    return lighting;
+}
+
+// Farbe der Ecke index: die der ersten Fläche dieses Knotens mit derselben Textur, sonst face (und merken).
+Argb cached_colour(const NodeDraw& n, size_t index, TextureId texture, Argb face) {
+    CachedColour& c = n.cache[index];
+    if (c.valid && c.texture == texture) return c.colour;
+    c = CachedColour{texture, face, true};
+    return face;
+}
+
+// Ein Dreieck: Rückseitentest, Farbe, Ecken im Sichtraum, an den Sink.
+void draw_triangle(const NodeDraw& n, const assets::PdoTriangle& t, MeshDrawStats& st) {
+    ++st.triangles;
+    const assets::PdoVertex& v0 = n.node.vertices[t.v[0]];
+    if (!face_visible(t.normal, v0.pos, n.eye, (t.flags & assets::kTriDoubleSided) != 0)) {
+        ++st.back_faces;
+        return;
+    }
+    const TextureId texture = t.material < n.material_textures.size() ? n.material_textures[t.material] : kNoTexture;
+    Argb face = vertex_colour(n.lighting, t.normal);
+    bool sorted = n.translucent;
+    if (n.translucent) {
+        face = (face & 0x00ffffffu) | (Argb(n.alpha) << 24);
+    } else if (n.params.texture_alpha && texture != kNoTexture && n.params.texture_alpha(texture)) {
+        sorted = true;
+    }
+    PolyVertex pv[3];
+    for (int k = 0; k < 3; ++k) {
+        const size_t index = t.v[static_cast<size_t>(k)];
+        const assets::PdoVertex& v = n.node.vertices[index];
+        const Argb colour = n.use_cache && !sorted ? cached_colour(n, index, texture, face) : face;
+        pv[k].pos = transform_point(n.mv, v.pos);
+        pv[k].colour = colour;
+        pv[k].u = v.u;
+        pv[k].v = v.v;
+    }
+    const PolyKind kind =
+        sorted ? (n.fog ? PolyKind::Alpha : PolyKind::AlphaNoFog) : (n.fog ? PolyKind::World : PolyKind::WorldNoFog);
+    if (n.sink.submit_polygon(kind, pv, texture, n.params.clip_mask))
+        ++st.submitted;
+    else
+        ++st.rejected;
+}
+
+}  // namespace
+
+MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, MeshInstance instance,
+                        const MeshDrawParams& params) {
     MeshDrawStats st;
     const mat4 model_view = params.world_to_view * params.model_to_world;
     std::vector<ModelLight> lights(params.lighting.lights.size());
-
-    struct CachedColour {
-        TextureId texture = kNoTexture;
-        Argb colour = 0;
-        bool valid = false;
-    };
     std::vector<CachedColour> cache;
 
     for (size_t j = 0; j < level.nodes.size(); ++j) {
         const assets::PdoNode& node = level.nodes[j];
         if (node.triangles.empty()) continue;
         ++st.nodes;
-        const mat4 mv = j < pose.size() ? model_view * pose[j] : model_view;
+        const mat4 mv = j < instance.pose.size() ? model_view * instance.pose[j] : model_view;
         const float distance = -mv.m[14];
-        const NodeDrawState ns =
-            node_draw_state(params.terms, distance, raw_float(node, 0x78), (node.flags & assets::kNodeFlagNoFade) != 0,
-                            params.lighting.ambient.w);
+        const NodeDrawState ns = node_draw_state(
+            params.terms, NodeFade{distance, raw_float(node, 0x78), (node.flags & assets::kNodeFlagNoFade) != 0},
+            params.lighting.ambient.w);
         if (!ns.visible) {
             ++st.nodes_hidden;
             continue;
@@ -125,12 +199,7 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
         if (ns.always_alpha) ++st.nodes_faded;
 
         const vec3 eye = eye_in_model(mv);
-        for (size_t i = 0; i < lights.size(); ++i) lights[i] = light_to_model(mv, params.lighting.lights[i]);
-        NodeLighting lighting;
-        lighting.ambient = params.lighting.ambient;
-        lighting.back_direction = view_to_model_negated(mv, params.lighting.back_direction);
-        lighting.back_colour = params.lighting.back_colour;
-        lighting.lights = lights;
+        const NodeLighting lighting = node_lighting(params.lighting, mv, lights);
 
         const bool translucent = ns.always_alpha || params.opacity < 1.0f;
         const auto alpha = static_cast<uint8_t>(static_cast<float>(ns.fade_alpha) * params.opacity);
@@ -138,45 +207,9 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
         if (use_cache) cache.assign(node.vertices.size(), CachedColour{});
         const bool fog = ns.fog != kNoFog;
 
-        for (const assets::PdoTriangle& t : node.triangles) {
-            ++st.triangles;
-            const assets::PdoVertex& v0 = node.vertices[t.v[0]];
-            if (!face_visible(t.normal, v0.pos, eye, (t.flags & assets::kTriDoubleSided) != 0)) {
-                ++st.back_faces;
-                continue;
-            }
-            const TextureId texture =
-                t.material < material_textures.size() ? material_textures[t.material] : kNoTexture;
-            Argb face = vertex_colour(lighting, t.normal);
-            bool sorted = translucent;
-            if (translucent) {
-                face = (face & 0x00ffffffu) | (Argb(alpha) << 24);
-            } else if (params.texture_alpha && texture != kNoTexture && params.texture_alpha(texture)) {
-                sorted = true;
-            }
-            PolyVertex pv[3];
-            for (int k = 0; k < 3; ++k) {
-                const assets::PdoVertex& v = node.vertices[t.v[static_cast<size_t>(k)]];
-                Argb colour = face;
-                if (use_cache && !sorted) {
-                    CachedColour& c = cache[t.v[static_cast<size_t>(k)]];
-                    if (c.valid && c.texture == texture)
-                        colour = c.colour;
-                    else
-                        c = CachedColour{texture, face, true};
-                }
-                pv[k].pos = transform_point(mv, v.pos);
-                pv[k].colour = colour;
-                pv[k].u = v.u;
-                pv[k].v = v.v;
-            }
-            const PolyKind kind = sorted ? (fog ? PolyKind::Alpha : PolyKind::AlphaNoFog)
-                                         : (fog ? PolyKind::World : PolyKind::WorldNoFog);
-            if (sink.submit_polygon(kind, pv, texture, params.clip_mask))
-                ++st.submitted;
-            else
-                ++st.rejected;
-        }
+        const NodeDraw draw{sink,  params,      node,      mv,  eye,  lighting, instance.material_textures,
+                            cache, translucent, use_cache, fog, alpha};
+        for (const assets::PdoTriangle& t : node.triangles) draw_triangle(draw, t, st);
     }
     return st;
 }

@@ -33,7 +33,7 @@
 #include "assets/materials.h"
 #include "assets/pdo.h"
 #include "core/result.h"
-#include "render/types.h"
+#include "gfx/texture_id.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -57,7 +57,7 @@ inline constexpr ModelId kNoModel = -1;
 inline constexpr size_t kModelNameCompareChars = 0x14;
 
 // Textursuche für einen Materialpfad aus materials.dat (Engine: TextureRegistry::get_id). kNoTexture = keine Textur.
-using MaterialTextureLookup = std::function<render::TextureId(std::string_view path)>;
+using MaterialTextureLookup = std::function<TextureId(std::string_view path)>;
 // Schalter "alle Texturen in geringer Auflösung" (Engine: TextureRegistry::set_low_res_all), gibt den alten Wert.
 using LowResSwitch = std::function<bool(bool on)>;
 
@@ -68,10 +68,10 @@ struct LoadedModel {
     assets::PdoModel model;  // nach assets::apply_scale; Materialindizes wie in der Datei
     // Index = Materialindex aus materials.dat. Belegt nur für benutzte Materialien (Rückgabe der Textursuche), sonst
     // kNoTexture. Gegenstück zum Überschreiben von Dreieck +0x00 mit der Textur-ID in 0x5340e0.
-    std::vector<render::TextureId> material_textures;
+    std::vector<TextureId> material_textures;
 
-    render::TextureId texture(uint32_t material) const {
-        return material < material_textures.size() ? material_textures[material] : render::kNoTexture;
+    TextureId texture(uint32_t material) const {
+        return material < material_textures.size() ? material_textures[material] : kNoTexture;
     }
 };
 
@@ -83,6 +83,8 @@ public:
     ~ModelLibrary();
     ModelLibrary(const ModelLibrary&) = delete;
     ModelLibrary& operator=(const ModelLibrary&) = delete;
+    ModelLibrary(ModelLibrary&&) = delete;
+    ModelLibrary& operator=(ModelLibrary&&) = delete;
 
     // Schlüsselpools (assets::kPosKeysPath, kRotKeysPath) und Materialliste (assets::kMaterialsPath) einmal laden.
     // Weitere Aufrufe tun nichts. Fehler, wenn eine der drei Dateien fehlt oder kaputt ist.
@@ -114,7 +116,9 @@ public:
     size_t size() const;  // geladene Modelle
 
 private:
-    render::TextureId lookup_texture(const std::string& path) const;
+    TextureId lookup_texture(const std::string& path) const;
+    // Materialtexturen in der Reihenfolge von 0x5340e0 (Abschnitt, Knoten, Dreieck) anmelden.
+    void register_textures(LoadedModel& lm, Diagnostics* diag) const;
 
     const files::FileSystem& fs_;
     MaterialTextureLookup lookup_;

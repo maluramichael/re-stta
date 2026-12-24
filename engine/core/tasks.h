@@ -82,6 +82,13 @@ public:
     TaskId parent() const { return parent_; }
     TaskClass task_class() const { return class_; }
 
+protected:
+    Task() = default;
+    Task(const Task&) = default;
+    Task& operator=(const Task&) = default;
+    Task(Task&&) = default;
+    Task& operator=(Task&&) = default;
+
 private:
     friend class TaskKernel;
     TaskId id_;
@@ -98,6 +105,8 @@ public:
     ~TaskKernel();
     TaskKernel(const TaskKernel&) = delete;
     TaskKernel& operator=(const TaskKernel&) = delete;
+    TaskKernel(TaskKernel&&) = delete;
+    TaskKernel& operator=(TaskKernel&&) = delete;
 
     void register_class(TaskClass cls, TaskFactory factory, std::string_view name);
     std::string_view class_name(TaskClass cls) const;  // leer, wenn unbekannt

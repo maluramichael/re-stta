@@ -64,9 +64,19 @@ std::vector<uint8_t> zlib_stored(const std::vector<uint8_t>& raw) {
     return z;
 }
 
-std::vector<uint8_t> encode(int w, int h, std::span<const uint8_t> pixels, int channels, uint8_t colour_type) {
+// Kanäle je Pixel und PNG-Farbtyp.
+struct PngLayout {
+    int channels;
+    uint8_t colour_type;
+};
+
+constexpr PngLayout kRgb{3, 2};
+constexpr PngLayout kRgba{4, 6};
+
+std::vector<uint8_t> encode(int w, int h, std::span<const uint8_t> pixels, PngLayout layout) {
+    const uint8_t colour_type = layout.colour_type;
     if (w < 1 || h < 1) return {};
-    const size_t row = static_cast<size_t>(w) * static_cast<size_t>(channels);
+    const size_t row = static_cast<size_t>(w) * static_cast<size_t>(layout.channels);
     if (pixels.size() != row * static_cast<size_t>(h)) return {};
     std::vector<uint8_t> out{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
     std::vector<uint8_t> ihdr;
@@ -89,11 +99,11 @@ std::vector<uint8_t> encode(int w, int h, std::span<const uint8_t> pixels, int c
 }  // namespace
 
 std::vector<uint8_t> encode_png_rgb(int w, int h, std::span<const uint8_t> rgb) {
-    return encode(w, h, rgb, 3, 2);
+    return encode(w, h, rgb, kRgb);
 }
 
 std::vector<uint8_t> encode_png_rgba(int w, int h, std::span<const uint8_t> rgba) {
-    return encode(w, h, rgba, 4, 6);
+    return encode(w, h, rgba, kRgba);
 }
 
 uint32_t png_crc32(std::span<const uint8_t> bytes) {

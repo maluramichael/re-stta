@@ -4,6 +4,7 @@
 #include "data/scan.h"
 
 #include <cmath>
+#include <utility>
 
 namespace restta::ai {
 
@@ -57,6 +58,97 @@ bool scan_count(std::string_view line, int& count) {
     return s.fields() == 1;
 }
 
+// Zustand beim Lesen von formations.txt.
+struct FormationReader {
+    Diagnostics& diag;
+    FormationFile file;
+    // ORIGINAL: ein Puffer und ein Count für die ganze Datei, nur einmal vorbelegt (0x4991fc). Ein Abschnitt ohne
+    // eigene Werte erbt Plätze und Count des vorigen.
+    FormationSlot buffer[kFormationSlots];
+    int count = 0;
+    Formation cur;
+    bool have = false;
+    int line_no = 0;
+
+    void finish();
+    void read_line(std::string_view line);
+    bool read_section(std::string_view line);
+    bool read_vector(std::string_view line);
+    bool read_count(std::string_view line);
+};
+
+void FormationReader::finish() {
+    // ABWEICHUNG: Count auf 0..40 begrenzt; das Original kopiert Count * 0x20 Byte ab dem Puffer (0x499cd0).
+    int n = cur.count;
+    if (n < 0 || n > kFormationSlots) {
+        add(diag, cur.line, "formation.count",
+            "Formation " + cur.name + ": Count " + std::to_string(n) + " außerhalb 0..40");
+        n = n < 0 ? 0 : kFormationSlots;
+    }
+    cur.slots.assign(buffer, buffer + n);
+    file.formations.push_back(std::move(cur));
+    cur = Formation{};
+}
+
+bool FormationReader::read_section(std::string_view line) {
+    std::string name;
+    if (!scan_section(line, name)) return false;
+    if (have) finish();
+    have = true;
+    cur.name = std::move(name);
+    cur.line = line_no;
+    cur.count = count;
+    return true;
+}
+
+bool FormationReader::read_vector(std::string_view line) {
+    int index = 0;
+    vec3 v;
+    const bool orient = scan_vector(line, "Orientation", index, v);
+    const bool offset = !orient && scan_vector(line, "Offset", index, v);
+    if (!orient && !offset) return false;
+    if (!have) add(diag, line_no, "formation.orphan", "Zeile vor dem ersten Abschnitt");
+    // ABWEICHUNG: Index außerhalb des Puffers wird übergangen (Original schreibt ohne Prüfung auf den Stapel).
+    if (index < 0 || index >= kFormationSlots) {
+        add(diag, line_no, "formation.index", "Index " + std::to_string(index) + " außerhalb 0..39");
+        return true;
+    }
+    if (orient) {
+        buffer[index].orientation = v;
+        if (have) cur.orientation_indices.push_back(index);
+    } else {
+        buffer[index].offset = v;
+        if (have) cur.offset_indices.push_back(index);
+    }
+    return true;
+}
+
+bool FormationReader::read_count(std::string_view line) {
+    int c = 0;
+    if (!scan_count(line, c)) return false;
+    if (!have) add(diag, line_no, "formation.orphan", "Count vor dem ersten Abschnitt");
+    count = c;
+    if (have) {
+        cur.count = c;
+        cur.count_given = true;
+    }
+    return true;
+}
+
+void FormationReader::read_line(std::string_view line) {
+    // ORIGINAL: file_read_line_497ef0 mit 0x100 Byte behält 255 Zeichen, der Rest der Zeile entfällt.
+    if (line.size() > 255) {
+        add(diag, line_no, "formation.long", "Zeile über 255 Zeichen gekürzt");
+        line = line.substr(0, 255);
+    }
+    if (read_section(line) || read_vector(line) || read_count(line)) return;
+    if (!text::trim(line).empty()) {
+        std::string shown(text::trim(line));
+        if (shown.size() > 80) shown = shown.substr(0, 80) + "...";
+        add(diag, line_no, "formation.line", "Zeile übergangen: " + shown);
+    }
+}
+
 }  // namespace
 
 const Formation* FormationFile::find(std::string_view name) const {
@@ -68,90 +160,19 @@ const Formation* FormationFile::find(std::string_view name) const {
 
 Result<FormationFile> parse_formation_file(std::string_view text, Diagnostics* diag_out) {
     Diagnostics local;
-    Diagnostics& diag = diag_out ? *diag_out : local;
-    FormationFile file;
-    // ORIGINAL: ein Puffer und ein Count für die ganze Datei, nur einmal vorbelegt (0x4991fc). Ein Abschnitt ohne
-    // eigene Werte erbt Plätze und Count des vorigen.
-    FormationSlot buffer[kFormationSlots];
-    int count = 0;
-    Formation cur;
-    bool have = false;
-
-    const auto finish = [&]() {
-        // ABWEICHUNG: Count auf 0..40 begrenzt; das Original kopiert Count * 0x20 Byte ab dem Puffer (0x499cd0).
-        int n = cur.count;
-        if (n < 0 || n > kFormationSlots) {
-            add(diag, cur.line, "formation.count",
-                "Formation " + cur.name + ": Count " + std::to_string(n) + " außerhalb 0..40");
-            n = n < 0 ? 0 : kFormationSlots;
-        }
-        cur.slots.assign(buffer, buffer + n);
-        file.formations.push_back(std::move(cur));
-        cur = Formation{};
-    };
-
+    FormationReader reader{diag_out ? *diag_out : local};
     size_t pos = 0;
-    int line_no = 0;
     while (pos < text.size()) {
         size_t end = text.find('\n', pos);
         if (end == std::string_view::npos) end = text.size();
-        std::string_view line = text.substr(pos, end - pos);
+        const std::string_view line = text.substr(pos, end - pos);
         pos = end + 1;
-        ++line_no;
-        // ORIGINAL: file_read_line_497ef0 mit 0x100 Byte behält 255 Zeichen, der Rest der Zeile entfällt.
-        if (line.size() > 255) {
-            add(diag, line_no, "formation.long", "Zeile über 255 Zeichen gekürzt");
-            line = line.substr(0, 255);
-        }
-
-        std::string name;
-        int index = 0;
-        vec3 v;
-        if (scan_section(line, name)) {
-            if (have) finish();
-            have = true;
-            cur.name = std::move(name);
-            cur.line = line_no;
-            cur.count = count;
-            continue;
-        }
-        const bool orient = scan_vector(line, "Orientation", index, v);
-        const bool offset = !orient && scan_vector(line, "Offset", index, v);
-        if (orient || offset) {
-            if (!have) add(diag, line_no, "formation.orphan", "Zeile vor dem ersten Abschnitt");
-            // ABWEICHUNG: Index außerhalb des Puffers wird übergangen (Original schreibt ohne Prüfung auf den Stapel).
-            if (index < 0 || index >= kFormationSlots) {
-                add(diag, line_no, "formation.index", "Index " + std::to_string(index) + " außerhalb 0..39");
-                continue;
-            }
-            if (orient) {
-                buffer[index].orientation = v;
-                if (have) cur.orientation_indices.push_back(index);
-            } else {
-                buffer[index].offset = v;
-                if (have) cur.offset_indices.push_back(index);
-            }
-            continue;
-        }
-        int c = 0;
-        if (scan_count(line, c)) {
-            if (!have) add(diag, line_no, "formation.orphan", "Count vor dem ersten Abschnitt");
-            count = c;
-            if (have) {
-                cur.count = c;
-                cur.count_given = true;
-            }
-            continue;
-        }
-        if (!text::trim(line).empty()) {
-            std::string shown(text::trim(line));
-            if (shown.size() > 80) shown = shown.substr(0, 80) + "...";
-            add(diag, line_no, "formation.line", "Zeile übergangen: " + shown);
-        }
+        ++reader.line_no;
+        reader.read_line(line);
     }
-    if (have) finish();
-    if (file.formations.empty()) return Error{"formations.txt ohne Abschnitt"};
-    return file;
+    if (reader.have) reader.finish();
+    if (reader.file.formations.empty()) return Error{"formations.txt ohne Abschnitt"};
+    return std::move(reader.file);
 }
 
 Result<FormationFile> load_formation_file(const files::FileSystem& fs, Diagnostics* diag) {

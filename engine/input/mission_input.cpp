@@ -33,17 +33,17 @@ void MissionInput::set_edge_pan(bool on) {
         state_.flags &= ~static_cast<uint32_t>(UserEdgePan);
 }
 
-void MissionInput::tick(const InputFrame& in, double dt, int logical_w, int logical_h, CameraControl& camera,
-                        CameraWorld& world, const ActionSink& sink) {
+void MissionInput::tick(const MissionTick& t, CameraControl& camera, CameraWorld& world, const ActionSink& sink) {
     // Geräteliste: Maus (Gerät 0) vor Tastatur (Gerät 1), input_poll 0x533660. drag_rotate sieht darum den
     // Umschalt-Zustand (CameraLook) des vorigen Ticks, wie im Original 0x627 vor 0x630 im selben Bild.
-    tick_mouse(in, dt, logical_w, logical_h, camera);
-    tick_keys(in, camera, world, sink);
+    tick_mouse(t, camera);
+    tick_keys(t.in, camera, world, sink);
     // Kamera fortschreiben (Nachricht 8 der Verwaltung und 0x615 an die Kamera, eigene Zeitgeber im Original).
-    camera.tick(dt, world);
+    camera.tick(t.dt, world);
 }
 
-void MissionInput::tick_mouse(const InputFrame& in, double dt, int logical_w, int logical_h, CameraControl& camera) {
+void MissionInput::tick_mouse(const MissionTick& t, CameraControl& camera) {
+    const InputFrame& in = t.in;
     const MouseFrame& m = in.mouse();
     // 0x480d40 L_480f0a: Cursor nach st+0x48/+0x4c, dann input_update_47ed40.
     state_.cursor_x = m.x;
@@ -69,8 +69,8 @@ void MissionInput::tick_mouse(const InputFrame& in, double dt, int logical_w, in
     // Rands. ORIGINAL: Auch ohne Bewegung geht 0x62a an die Kamera; der Cursor auf dem Rand schaltet so den freien
     // Modus ein (Abstand 0, Ziel auf den Augpunkt), ohne zu schwenken.
     if ((state_.flags & UserEdgePan) != 0 && (buttons & (platform::MouseLeft | platform::MouseRight)) == 0 &&
-        on_screen_edge(m.x, m.y, logical_w, logical_h)) {
-        camera.edge_pan(m.dx, m.dy, dt);
+        on_screen_edge(m.x, m.y, t.logical_w, t.logical_h)) {
+        camera.edge_pan(m.dx, m.dy, t.dt);
     }
 
     // e. Rad (send_626_by_sign_47ece0): nur das Vorzeichen.

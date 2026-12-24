@@ -29,11 +29,13 @@
 #include "render/gl_backend.h"
 #include "render/gl_texture_backend.h"
 #include "render/types.h"
+#include "tools/render/case_runner.h"
+#include "tools/tool_args.h"
+#include "tools/tool_checks.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
-#include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -43,12 +45,14 @@ namespace pf = restta::platform;
 namespace rlog = restta::log;
 namespace gfx = restta::gfx;
 namespace assets = restta::assets;
+namespace tools = restta::tools;
 using namespace restta::render;
+using tools::Pass5;
+using tools::PixelChecker;
 
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
 constexpr Argb kBlack = 0xff000000;
-constexpr int kTolerance = 3;     // je Kanal: Rundung beim Mischen
 constexpr int kMipTolerance = 6;  // je Kanal: Stufenwahl des Treibers
 constexpr int kStreamW = 80;
 constexpr int kStreamH = 60;
@@ -63,56 +67,14 @@ struct Options {
 
 Options parse_args(int argc, char** argv) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
-            o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background"))
-            o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
-            o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--file") && i + 1 < argc)
-            o.file = argv[++i];
-        else
-            rlog::warn("Unbekanntes Argument: %s", argv[i]);
+    for (tools::ArgReader a(argc, argv); a.next();) {
+        if (!a.value("--frames", o.max_frames) && !a.flag("--background", o.background) && !a.value("--data", o.data) &&
+            !a.value("--file", o.file))
+            a.unknown();
     }
-    if (o.data.empty()) {
-        if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
-    }
+    tools::data_from_env(o.data);
     return o;
 }
-
-// Prüfungen
-
-struct Checker {
-    int ok = 0;
-    int failed = 0;
-    bool verbose = true;  // erster Lauf eines Falls: jede Prüfung ins Log
-
-    void colour(const char* what, int x, int y, Argb got, Argb want, int tolerance = kTolerance) {
-        const int dr = std::abs(int(argb_r(got)) - int(argb_r(want)));
-        const int dg = std::abs(int(argb_g(got)) - int(argb_g(want)));
-        const int db = std::abs(int(argb_b(got)) - int(argb_b(want)));
-        const bool pass = dr <= tolerance && dg <= tolerance && db <= tolerance;
-        if (pass)
-            ++ok;
-        else
-            ++failed;
-        if (verbose || !pass) {
-            rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s bei (%d,%d): %u,%u,%u erwartet %u,%u,%u",
-                        pass ? "ok    " : "Fehler", what, x, y, unsigned(argb_r(got)), unsigned(argb_g(got)),
-                        unsigned(argb_b(got)), unsigned(argb_r(want)), unsigned(argb_g(want)), unsigned(argb_b(want)));
-        }
-    }
-    void plain(bool pass, const char* what) {
-        if (pass)
-            ++ok;
-        else
-            ++failed;
-        if (verbose || !pass) {
-            rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", what);
-        }
-    }
-};
 
 // Farbe eines Bildpixels als Argb, mit Alpha (P6: 255).
 Argb texel(const assets::Image& img, int x, int y) {
@@ -135,8 +97,13 @@ bool is_black(Argb c) {
     return argb_r(c) + argb_g(c) + argb_b(c) < 24;
 }
 
-// Rechteck in Pixeln der logischen Fläche: deckt genau die Pixel x0..x0+w-1, y0..y0+h-1 (Kanten auf -0,5).
-void draw_quad(GlBackend& gl, int x0, int y0, int w, int h, float u1, float v1) {
+// Pixel x..x+w-1, y..y+h-1 der logischen Fläche.
+struct PixelRect {
+    int x = 0, y = 0, w = 0, h = 0;
+};
+
+// Rechteck, das genau die Pixel von r deckt (Kanten auf -0,5), UV von 0,0 bis u1,v1.
+void draw_quad(GlBackend& gl, const PixelRect& r, float u1, float v1) {
     const auto vert = [](float x, float y, float u, float v) {
         ScreenVertex s;
         s.x = x;
@@ -149,9 +116,9 @@ void draw_quad(GlBackend& gl, int x0, int y0, int w, int h, float u1, float v1) 
         s.v = v;
         return s;
     };
-    const float l = static_cast<float>(x0) - 0.5f, t = static_cast<float>(y0) - 0.5f;
-    const float r = l + static_cast<float>(w), b = t + static_cast<float>(h);
-    const ScreenVertex v[4] = {vert(l, t, 0, 0), vert(r, t, u1, 0), vert(r, b, u1, v1), vert(l, b, 0, v1)};
+    const float l = static_cast<float>(r.x) - 0.5f, t = static_cast<float>(r.y) - 0.5f;
+    const float rr = l + static_cast<float>(r.w), b = t + static_cast<float>(r.h);
+    const ScreenVertex v[4] = {vert(l, t, 0, 0), vert(rr, t, u1, 0), vert(rr, b, u1, v1), vert(l, b, 0, v1)};
     const uint16_t idx[6] = {0, 1, 2, 0, 2, 3};
     gl.draw_triangles(v, idx);
 }
@@ -161,7 +128,7 @@ struct Context {
     GlBackend* gl = nullptr;
     GlTextureBackend* textures = nullptr;
     gfx::TextureRegistry* registry = nullptr;
-    Checker* check = nullptr;
+    PixelChecker* check = nullptr;
     int win_w = kWidth, win_h = kHeight;
 
     gfx::TextureId id = gfx::kNoTexture;
@@ -172,12 +139,16 @@ struct Context {
 
     void begin() const {
         gl->begin_frame(win_w, win_h, kWidth, kHeight);
-        gl->clear(true, true, kBlack);
+        tools::clear_colour_depth(*gl, kBlack);
         gl->set_fog_colour(kDefaultFogColour);
     }
     Argb at(int x, int y) const {
         const ViewportRect vp = gl->viewport();
         return gl->read_pixel(vp.x + x, (win_h - vp.y - vp.height) + y);
+    }
+    // Farbe am Pixel x, y der logischen Fläche.
+    void expect(const tools::Spot& spot, Argb want, int tolerance = tools::kColourTolerance) const {
+        check->colour(spot, at(spot.x, spot.y), want, tolerance);
     }
     void bind_registry_texture() const {
         gl->bind_texture(GlTextureBackend::gl_name(registry->backend_handle(id)), registry->has_mipmaps(id));
@@ -194,39 +165,46 @@ int safe_pixel(int px, int size, int extent) {
     return -1;
 }
 
-void case_fullscreen(Context& c) {
-    const assets::Image& img = *c.image;
-    c.begin();
-    c.gl->set_state(blend_state(BlendMode::Screen8, true), false);
-    c.bind_registry_texture();
-    draw_quad(*c.gl, 0, 0, kWidth, kHeight, 1.0f, 1.0f);
-
+struct FullscreenSamples {
     int samples = 0, mismatched = 0, nonblack = 0;
+};
+
+// Eine Probe des Vollbilds (gx, gy im Raster 16 x 12); einzelne Proben nur bei Fehlern ins Log.
+void sample_fullscreen(Context& c, int gx, int gy, FullscreenSamples& n) {
+    const assets::Image& img = *c.image;
+    const int px = safe_pixel(gx * 40 + 17, img.width, kWidth);
+    const int py = safe_pixel(gy * 40 + 17, img.height, kHeight);
+    if (px < 0 || py < 0) return;
+    const int tx = static_cast<int>((px + 0.5) * img.width / kWidth);
+    const int ty = static_cast<int>((py + 0.5) * img.height / kHeight);  // v = 0 ist die erste Dateizeile
+    const Argb want = over_black(texel(img, tx, ty));
+    const Argb got = c.at(px, py);
+    ++n.samples;
+    if (!is_black(got)) ++n.nonblack;
     const bool verbose = c.check->verbose;
+    c.check->verbose = false;
+    const int before = c.check->failed;
+    c.check->colour({"Vollbild: Pixel gleich Bilddatei", px, py}, got, want);
+    if (c.check->failed != before) ++n.mismatched;
+    c.check->verbose = verbose;
+}
+
+void case_fullscreen(Context& c) {
+    c.begin();
+    c.gl->set_state(tools::blend_for(BlendMode::Screen8, Pass5::On), false);
+    c.bind_registry_texture();
+    draw_quad(*c.gl, {0, 0, kWidth, kHeight}, 1.0f, 1.0f);
+
+    FullscreenSamples n;
     for (int gy = 0; gy < 12; ++gy) {
-        for (int gx = 0; gx < 16; ++gx) {
-            const int px = safe_pixel(gx * 40 + 17, img.width, kWidth);
-            const int py = safe_pixel(gy * 40 + 17, img.height, kHeight);
-            if (px < 0 || py < 0) continue;
-            const int tx = static_cast<int>((px + 0.5) * img.width / kWidth);
-            const int ty = static_cast<int>((py + 0.5) * img.height / kHeight);  // v = 0 ist die erste Dateizeile
-            const Argb want = over_black(texel(img, tx, ty));
-            const Argb got = c.at(px, py);
-            ++samples;
-            if (!is_black(got)) ++nonblack;
-            // Einzelne Proben nur bei Fehlern ins Log, sonst nur die Summe.
-            c.check->verbose = false;
-            const int before = c.check->failed;
-            c.check->colour("Vollbild: Pixel gleich Bilddatei", px, py, got, want);
-            if (c.check->failed != before) ++mismatched;
-            c.check->verbose = verbose;
-        }
+        for (int gx = 0; gx < 16; ++gx) sample_fullscreen(c, gx, gy, n);
     }
-    if (verbose) {
-        rlog::info("Vollbild: %d Proben, %d abweichend, %d nicht schwarz", samples, mismatched, nonblack);
+    if (c.check->verbose) {
+        rlog::info("Vollbild: %d Proben, %d abweichend, %d nicht schwarz", n.samples, n.mismatched, n.nonblack);
     }
-    c.check->plain(samples >= 100, "Vollbild: mindestens 100 Proben");
-    c.check->plain(nonblack * 10 >= samples, "Vollbild: Bild ist nicht schwarz (mindestens ein Zehntel der Proben)");
+    c.check->plain(n.samples >= 100, "Vollbild: mindestens 100 Proben");
+    c.check->plain(n.nonblack * 10 >= n.samples,
+                   "Vollbild: Bild ist nicht schwarz (mindestens ein Zehntel der Proben)");
 }
 
 void case_mips(Context& c) {
@@ -237,10 +215,10 @@ void case_mips(Context& c) {
     const int level = std::min(3, static_cast<int>(c.mips.size()));
     const assets::Image& m = c.mips[static_cast<size_t>(level - 1)];
     c.begin();
-    c.gl->set_state(blend_state(BlendMode::Opaque1, true), false);  // linear mit Mipmaps, ONE/ZERO
+    c.gl->set_state(tools::blend_for(BlendMode::Opaque1, Pass5::On), false);  // linear mit Mipmaps, ONE/ZERO
     c.bind_registry_texture();
     const int x0 = 300, y0 = 200;
-    draw_quad(*c.gl, x0, y0, m.width, m.height, 1.0f, 1.0f);
+    draw_quad(*c.gl, {x0, y0, m.width, m.height}, 1.0f, 1.0f);
     const std::string what = "Mip-Stufe " + std::to_string(level) + " (" + std::to_string(m.width) + "x" +
                              std::to_string(m.height) + ") wie build_mips";
     for (int j = 0; j < 4; ++j) {
@@ -248,11 +226,10 @@ void case_mips(Context& c) {
             const int tx = (2 * i + 1) * m.width / 8;
             const int ty = (2 * j + 1) * m.height / 8;
             const Argb t = texel(m, tx, ty);
-            c.check->colour(what.c_str(), x0 + tx, y0 + ty, c.at(x0 + tx, y0 + ty),
-                            argb(255, argb_r(t), argb_g(t), argb_b(t)), kMipTolerance);
+            c.expect({what.c_str(), x0 + tx, y0 + ty}, argb(255, argb_r(t), argb_g(t), argb_b(t)), kMipTolerance);
         }
     }
-    c.check->colour("Mip-Stufe: außerhalb schwarz", x0 - 2, y0 - 2, c.at(x0 - 2, y0 - 2), kBlack);
+    c.expect({"Mip-Stufe: außerhalb schwarz", x0 - 2, y0 - 2}, kBlack);
 }
 
 void case_streaming(Context& c) {
@@ -273,10 +250,10 @@ void case_streaming(Context& c) {
     }
     c.check->plain(c.textures->update_rgba(c.stream.handle, rgba), "Streaming: update_rgba angenommen");
     c.begin();
-    c.gl->set_state(blend_state(BlendMode::Screen8, true), false);
-    c.gl->bind_texture(GlTextureBackend::gl_name(c.stream.handle), false);
+    c.gl->set_state(tools::blend_for(BlendMode::Screen8, Pass5::On), false);
+    c.gl->bind_texture(GlTextureBackend::gl_name(c.stream.handle), tools::kNoMipmaps);
     const int x0 = 40, y0 = 40;
-    draw_quad(*c.gl, x0, y0, kStreamW, kStreamH, c.stream.u_max, c.stream.v_max);
+    draw_quad(*c.gl, {x0, y0, kStreamW, kStreamH}, c.stream.u_max, c.stream.v_max);
     struct P {
         int x, y, qx, qy;
         const char* what;
@@ -285,26 +262,98 @@ void case_streaming(Context& c) {
         {20, 15, 0, 0, "Streaming: Viertel oben links"},  {60, 15, 1, 0, "Streaming: Viertel oben rechts"},
         {20, 45, 0, 1, "Streaming: Viertel unten links"}, {60, 45, 1, 1, "Streaming: Viertel unten rechts"},
         {0, 0, 0, 0, "Streaming: erstes Pixel"},          {79, 59, 1, 1, "Streaming: letztes Pixel (u_max, v_max)"}};
-    for (const P& p : pts)
-        c.check->colour(p.what, x0 + p.x, y0 + p.y, c.at(x0 + p.x, y0 + p.y), quad_colour(p.qx, p.qy));
-    c.check->colour("Streaming: rechts daneben schwarz", x0 + kStreamW, y0 + 30, c.at(x0 + kStreamW, y0 + 30), kBlack);
-    c.check->colour("Streaming: unten daneben schwarz", x0 + 40, y0 + kStreamH, c.at(x0 + 40, y0 + kStreamH), kBlack);
+    for (const P& p : pts) c.expect({p.what, x0 + p.x, y0 + p.y}, quad_colour(p.qx, p.qy));
+    c.expect({"Streaming: rechts daneben schwarz", x0 + kStreamW, y0 + 30}, kBlack);
+    c.expect({"Streaming: unten daneben schwarz", x0 + 40, y0 + kStreamH}, kBlack);
 }
 
-struct Case {
-    const char* name;
-    void (*run)(Context&);
-};
-const Case kCases[] = {
+using Case = tools::Case<Context>;
+constexpr Case kCases[] = {
     {"Vollbild", case_fullscreen},
     {"Mip-Stufen", case_mips},
     {"Streaming-Textur", case_streaming},
 };
-constexpr int kCaseCount = static_cast<int>(sizeof(kCases) / sizeof(kCases[0]));
 
 int finish(int code) {
     rlog::close();
     return code;
+}
+
+// Erwartung unabhängig vom Register: die Datei direkt dekodiert.
+std::optional<assets::Image> load_expected(const restta::files::FileSystem& fs, const std::string& file) {
+    const auto bytes = fs.read_all(file);
+    if (!bytes) {
+        rlog::error("Datei fehlt: %s", file.c_str());
+        return std::nullopt;
+    }
+    auto decoded = assets::decode_ppm(*bytes);
+    if (!decoded) {
+        rlog::error("%s: %s", file.c_str(), decoded.error().c_str());
+        return std::nullopt;
+    }
+    assets::Image image = decoded.take();
+    rlog::info("Bilddatei %s: %dx%d, %s", file.c_str(), image.width, image.height,
+               image.format == assets::PixelFormat::Rgba8 ? "P7 (RGBA)" : "P6 (RGB)");
+    return image;
+}
+
+// Register: Kennung 1, Alpha aus dem Kopf, nichts geladen; dann laden.
+void check_registry(Context& ctx, const std::string& file) {
+    PixelChecker& check = *ctx.check;
+    gfx::TextureRegistry& registry = *ctx.registry;
+    const GlTextureBackend& textures = *ctx.textures;
+    ctx.id = registry.get_id(file);
+    check.plain(ctx.id == 1, "Register: erste Kennung ist 1");
+    check.plain(registry.state(ctx.id) == gfx::TextureState::Registered, "Register: angemeldet, nicht geladen");
+    check.plain(registry.is_alpha(ctx.id) == (ctx.image->format == assets::PixelFormat::Rgba8),
+                "Register: Alpha-Flag aus dem Kopf");
+    check.plain(textures.live_count() == 0, "Register: noch keine GL-Textur");
+    check.plain(registry.ensure_loaded(ctx.id), "Register: ensure_loaded");
+    check.plain(registry.backend_handle(ctx.id) != 0 && textures.live_count() == 1,
+                "Register: eine GL-Textur angelegt");
+    check.plain(registry.has_mipmaps(ctx.id) == !ctx.mips.empty() &&
+                    textures.has_mipmaps(registry.backend_handle(ctx.id)) == !ctx.mips.empty(),
+                "Register: Mip-Stufen wie original_mip_count");
+    if (const gfx::TextureInfo* info = registry.info(ctx.id)) {
+        rlog::info("Textur %u: %s, %dx%d, %d Mip-Stufen, Alpha %s, GL-Name %u", unsigned(ctx.id), info->name.c_str(),
+                   info->width, info->height, info->mip_levels, info->alpha ? "ja" : "nein",
+                   GlTextureBackend::gl_name(info->handle));
+    }
+}
+
+// Streaming-Textur: Größe auf Zweierpotenzen, falsche Größe und fremder Griff abgelehnt.
+void check_streaming_setup(Context& ctx) {
+    PixelChecker& check = *ctx.check;
+    GlTextureBackend& textures = *ctx.textures;
+    ctx.stream = textures.create_streaming(kStreamW, kStreamH);
+    check.plain(ctx.stream.handle != 0, "Streaming: angelegt");
+    check.plain(ctx.stream.u_max == 80.0f / 128.0f && ctx.stream.v_max == 60.0f / 64.0f,
+                "Streaming: 80x60 in 128x64, u_max 0,625, v_max 0,9375");
+    const std::vector<uint8_t> wrong(16, 0);
+    check.plain(!textures.update_rgba(ctx.stream.handle, wrong), "Streaming: falsche Größe abgelehnt");
+    const std::vector<uint8_t> full(static_cast<size_t>(kStreamW) * kStreamH * 4, 0);
+    check.plain(!textures.update_rgba(ctx.registry->backend_handle(ctx.id), full),
+                "Streaming: Bildtextur ist keine Streaming-Textur");
+    check.plain(check_gl_errors("Vorbereitung"), "keine OpenGL-Fehler bei der Vorbereitung");
+}
+
+// Aufräumen: erst die Bindung in GlBackend lösen (der Name kann nach dem Freigeben neu vergeben werden).
+void release_and_check(Context& ctx) {
+    PixelChecker& check = *ctx.check;
+    GlTextureBackend& textures = *ctx.textures;
+    check.verbose = true;
+    tools::unbind_texture(*ctx.gl);
+    ctx.registry->unload_all();
+    check.plain(textures.live_count() == 1 && ctx.registry->state(ctx.id) == gfx::TextureState::Registered,
+                "unload_all: Bildtextur frei, Kennung bleibt");
+    textures.destroy(ctx.stream.handle);
+    check.plain(textures.live_count() == 0, "Streaming-Textur frei");
+    textures.shutdown();
+}
+
+// Exit-Code, wenn Fenster, GL-Funktionen oder Backend fehlen.
+int open_failure_code(tools::GlOpened opened) {
+    return opened == tools::GlOpened::NoBackend ? 4 : 3;
 }
 
 }  // namespace
@@ -318,46 +367,17 @@ int restta_main(int argc, char** argv) {
         return finish(2);
     }
     const restta::files::FileSystem fs(opt.data);
+    const std::optional<assets::Image> image = load_expected(fs, opt.file);
+    if (!image) return finish(2);
 
-    // Erwartung unabhängig vom Register: Datei direkt dekodieren.
-    const auto bytes = fs.read_all(opt.file);
-    if (!bytes) {
-        rlog::error("Datei fehlt: %s", opt.file.c_str());
-        return finish(2);
-    }
-    auto decoded = assets::decode_ppm(*bytes);
-    if (!decoded) {
-        rlog::error("%s: %s", opt.file.c_str(), decoded.error().c_str());
-        return finish(2);
-    }
-    const assets::Image image = decoded.take();
-    rlog::info("Bilddatei %s: %dx%d, %s", opt.file.c_str(), image.width, image.height,
-               image.format == assets::PixelFormat::Rgba8 ? "P7 (RGBA)" : "P6 (RGB)");
-
-    pf::WindowConfig wc;
-    wc.width = kWidth;
-    wc.height = kHeight;
-    wc.title = "restta_texview";
-    wc.activate = !opt.background;
     pf::Window window;
-    if (!window.open(wc)) {
-        rlog::error("Fenster oder OpenGL-Kontext nicht geöffnet");
-        return finish(3);
-    }
     GlApi api;
-    if (const restta::Status st = load_gl_api(api); !st) {
-        rlog::error("GL-API: %s", st.error().c_str());
-        window.close();
-        return finish(3);
-    }
     GlBackend backend;
-    if (const restta::Status st = backend.init(api); !st) {
-        rlog::error("GL-Backend: %s", st.error().c_str());
-        window.close();
-        return finish(4);
-    }
+    const tools::GlOpened opened =
+        tools::open_gl_backend(window, api, backend, {"restta_texview", kWidth, kHeight, opt.background});
+    if (opened != tools::GlOpened::Yes) return finish(open_failure_code(opened));
 
-    Checker check;
+    PixelChecker check;
     GlTextureBackend textures;
     gfx::TextureSettings settings;
     settings.preload = false;  // verzögert: erst ensure_loaded legt die GL-Textur an
@@ -369,83 +389,14 @@ int restta_main(int argc, char** argv) {
     ctx.textures = &textures;
     ctx.registry = &registry;
     ctx.check = &check;
-    ctx.image = &image;
-    ctx.mips = assets::build_mips(image, assets::original_mip_count(image.width));
+    ctx.image = &*image;
+    ctx.mips = assets::build_mips(*image, assets::original_mip_count(image->width));
+    check_registry(ctx, opt.file);
+    check_streaming_setup(ctx);
 
-    // Register: Kennung 1, Alpha aus dem Kopf, nichts geladen; dann laden.
-    ctx.id = registry.get_id(opt.file);
-    check.plain(ctx.id == 1, "Register: erste Kennung ist 1");
-    check.plain(registry.state(ctx.id) == gfx::TextureState::Registered, "Register: angemeldet, nicht geladen");
-    check.plain(registry.is_alpha(ctx.id) == (image.format == assets::PixelFormat::Rgba8),
-                "Register: Alpha-Flag aus dem Kopf");
-    check.plain(textures.live_count() == 0, "Register: noch keine GL-Textur");
-    check.plain(registry.ensure_loaded(ctx.id), "Register: ensure_loaded");
-    check.plain(registry.backend_handle(ctx.id) != 0 && textures.live_count() == 1,
-                "Register: eine GL-Textur angelegt");
-    check.plain(registry.has_mipmaps(ctx.id) == !ctx.mips.empty() &&
-                    textures.has_mipmaps(registry.backend_handle(ctx.id)) == !ctx.mips.empty(),
-                "Register: Mip-Stufen wie original_mip_count");
-    const gfx::TextureInfo* info = registry.info(ctx.id);
-    if (info) {
-        rlog::info("Textur %u: %s, %dx%d, %d Mip-Stufen, Alpha %s, GL-Name %u", unsigned(ctx.id), info->name.c_str(),
-                   info->width, info->height, info->mip_levels, info->alpha ? "ja" : "nein",
-                   GlTextureBackend::gl_name(info->handle));
-    }
-
-    // Streaming-Textur: Größe auf Zweierpotenzen, falsche Größe und fremder Griff abgelehnt.
-    ctx.stream = textures.create_streaming(kStreamW, kStreamH);
-    check.plain(ctx.stream.handle != 0, "Streaming: angelegt");
-    check.plain(ctx.stream.u_max == 80.0f / 128.0f && ctx.stream.v_max == 60.0f / 64.0f,
-                "Streaming: 80x60 in 128x64, u_max 0,625, v_max 0,9375");
-    const std::vector<uint8_t> wrong(16, 0);
-    check.plain(!textures.update_rgba(ctx.stream.handle, wrong), "Streaming: falsche Größe abgelehnt");
-    const std::vector<uint8_t> full(static_cast<size_t>(kStreamW) * kStreamH * 4, 0);
-    check.plain(!textures.update_rgba(registry.backend_handle(ctx.id), full),
-                "Streaming: Bildtextur ist keine Streaming-Textur");
-    check.plain(check_gl_errors("Vorbereitung"), "keine OpenGL-Fehler bei der Vorbereitung");
-
-    std::vector<int> runs(kCaseCount, 0);
-    int frames = 0;
-    bool running = true;
-    while (running && (opt.max_frames <= 0 || frames < opt.max_frames) && window.pump()) {
-        pf::Event e;
-        while (window.poll_event(e)) {
-            if (e.type == pf::EventType::KeyDown && e.key == pf::Key::Escape) running = false;
-        }
-        window.size(ctx.win_w, ctx.win_h);
-        const int k = frames % kCaseCount;
-        check.verbose = runs[k] == 0;
-        if (check.verbose) rlog::info("Fall %d: %s", k + 1, kCases[k].name);
-        kCases[k].run(ctx);
-        ++runs[k];
-        check.plain(check_gl_errors(kCases[k].name), "keine OpenGL-Fehler");
-        window.swap();
-        ++frames;
-    }
-
-    int missing = 0;
-    for (int k = 0; k < kCaseCount; ++k) {
-        if (runs[k] == 0) {
-            rlog::error("Fall %s nicht gelaufen (zu wenige Bilder)", kCases[k].name);
-            ++missing;
-        }
-    }
-
-    // Aufräumen: erst die Bindung in GlBackend lösen (der Name kann nach dem Freigeben neu vergeben werden).
-    check.verbose = true;
-    backend.bind_texture(0, false);
-    registry.unload_all();
-    check.plain(textures.live_count() == 1 && registry.state(ctx.id) == gfx::TextureState::Registered,
-                "unload_all: Bildtextur frei, Kennung bleibt");
-    textures.destroy(ctx.stream.handle);
-    check.plain(textures.live_count() == 0, "Streaming-Textur frei");
-    textures.shutdown();
+    const tools::CaseRuns runs = tools::run_cases(ctx, kCases, opt.max_frames);
+    release_and_check(ctx);
     backend.shutdown();
     window.close();
-
-    const bool pass = check.failed == 0 && missing == 0;
-    rlog::write(pass ? rlog::Level::Info : rlog::Level::Error,
-                "Ende nach %d Bildern: %d Prüfungen ok, %d Fehler, %d Fälle fehlen: %s", frames, check.ok, check.failed,
-                missing, pass ? "alles ok" : "FEHLER");
-    return finish(pass ? 0 : 1);
+    return finish(tools::report_cases(runs, check) ? 0 : 1);
 }

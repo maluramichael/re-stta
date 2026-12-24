@@ -138,36 +138,39 @@ void shr96(uint16_t f[6]) {
     f[5] = static_cast<uint16_t>(f[5] >> 1);
 }
 
-// a *= b wie 0x5586d1: nur die Teilprodukte der 16-Bit-Worte mit Indexsumme >= 4 (die unteren fallen weg),
-// Ergebnis in einem 96-Bit-Rahmen, normalisieren, mit dem untersten Wort runden (halb zur geraden Zahl).
-void ext_mul(Ext80& a, const Ext80& b) {
-    const uint32_t sign = (a.w[5] ^ b.w[5]) & 0x8000u;
+// Sonderfälle von ext_mul (Unendlich, zu klein, Null); true, wenn a damit feststeht. e: Summe der Exponenten,
+// bei unnormalisierten Faktoren um je 1 erhöht.
+bool ext_mul_special(Ext80& a, const Ext80& b, uint32_t sign, uint32_t& e) {
     const uint32_t ea = a.w[5] & 0x7fffu;
     const uint32_t eb = b.w[5] & 0x7fffu;
-    uint32_t e = ea + eb;
+    e = ea + eb;
     if (ea >= 0x7fff || eb >= 0x7fff || (e & 0xffffu) > 0xbffd) {
         set_infinite(a, sign);
-        return;
+        return true;
     }
     if ((e & 0xffffu) <= 0x3fbf) {
         a = Ext80{};
-        return;
+        return true;
     }
     if (ea == 0) {
         ++e;
         if (mantissa_zero(a)) {
             a.w[5] = 0;
-            return;
+            return true;
         }
     }
     if (eb == 0) {
         ++e;
         if (mantissa_zero(b)) {
             a = Ext80{};
-            return;
+            return true;
         }
     }
-    uint16_t f[6] = {};
+    return false;
+}
+
+// Teilprodukte der 16-Bit-Worte mit Indexsumme >= 4 in den 96-Bit-Rahmen f (die unteren fallen weg).
+void mul_frame(const Ext80& a, const Ext80& b, uint16_t f[6]) {
     for (int i = 0; i < 5; ++i) {
         for (int t = 0; t <= 4 - i; ++t) {
             const uint32_t prod = static_cast<uint32_t>(a.w[i + t]) * b.w[4 - t];
@@ -179,7 +182,11 @@ void ext_mul(Ext80& a, const Ext80& b) {
             if (sum < prod && i + 2 < 6) ++f[i + 2];
         }
     }
-    e += 0xc002;
+}
+
+// Rahmen nach links schieben, bis das oberste Bit steht; reicht der Exponent nicht, unnormalisiert nach rechts
+// (herausgeschobene Bits bleiben im untersten Bit hängen).
+void normalize_frame(uint16_t f[6], uint32_t& e) {
     bool normalized = false;
     if (static_cast<int16_t>(e) > 0) {
         do {
@@ -189,27 +196,41 @@ void ext_mul(Ext80& a, const Ext80& b) {
         } while (static_cast<int16_t>(e) > 0);
         normalized = static_cast<int16_t>(e) > 0;
     }
-    if (!normalized) {
-        e += 0xffff;
-        if (static_cast<int16_t>(e) < 0) {
-            const int count = -static_cast<int16_t>(e);
-            e += static_cast<uint32_t>(count);
-            bool sticky = false;
-            for (int k = 0; k < count; ++k) {
-                if (f[0] & 1) sticky = true;
-                shr96(f);
-            }
-            if (sticky) f[0] |= 1;
-        }
+    if (normalized) return;
+    e += 0xffff;
+    if (static_cast<int16_t>(e) >= 0) return;
+    const int count = -static_cast<int16_t>(e);
+    e += static_cast<uint32_t>(count);
+    bool sticky = false;
+    for (int k = 0; k < count; ++k) {
+        if (f[0] & 1) sticky = true;
+        shr96(f);
     }
-    if (f[0] > 0x8000 || (f[0] == 0x8000 && (f[1] & 1))) {
-        int i = 1;
-        while (i <= 5 && ++f[i] == 0) ++i;
-        if (i > 5) {
-            f[5] = 0x8000;
-            ++e;
-        }
+    if (sticky) f[0] |= 1;
+}
+
+// Mit dem untersten Wort runden (halb zur geraden Zahl); Übertrag aus dem obersten Wort erhöht e.
+void round_frame(uint16_t f[6], uint32_t& e) {
+    if (f[0] < 0x8000 || (f[0] == 0x8000 && !(f[1] & 1))) return;
+    int i = 1;
+    while (i <= 5 && ++f[i] == 0) ++i;
+    if (i > 5) {
+        f[5] = 0x8000;
+        ++e;
     }
+}
+
+// a *= b wie 0x5586d1: nur die Teilprodukte der 16-Bit-Worte mit Indexsumme >= 4 (die unteren fallen weg),
+// Ergebnis in einem 96-Bit-Rahmen, normalisieren, mit dem untersten Wort runden (halb zur geraden Zahl).
+void ext_mul(Ext80& a, const Ext80& b) {
+    const uint32_t sign = (a.w[5] ^ b.w[5]) & 0x8000u;
+    uint32_t e = 0;
+    if (ext_mul_special(a, b, sign, e)) return;
+    uint16_t f[6] = {};
+    mul_frame(a, b, f);
+    e += 0xc002;
+    normalize_frame(f, e);
+    round_frame(f, e);
     if ((e & 0xffffu) >= 0x7fff) {
         set_infinite(a, sign);
         return;
@@ -238,9 +259,9 @@ Ext80 ext_from_digits(const uint8_t* digits, int n) {
     uint16_t m[6] = {};
     for (int d = 0; d < n; ++d) {
         uint32_t carry = digits[d];
-        for (int i = 0; i < 6; ++i) {
-            const uint32_t t = m[i] * 10u + carry;
-            m[i] = static_cast<uint16_t>(t);
+        for (uint16_t& word : m) {
+            const uint32_t t = word * 10u + carry;
+            word = static_cast<uint16_t>(t);
             carry = t >> 16;
         }
     }
@@ -260,75 +281,102 @@ Ext80 ext_from_digits(const uint8_t* digits, int n) {
     return r;
 }
 
+// Zeichen eines Zahlentexts für ext_from_text; hinter dem Ende 0.
+struct TextCursor {
+    std::string_view t;
+    size_t i = 0;
+
+    int at() const { return i < t.size() ? static_cast<unsigned char>(t[i]) : 0; }
+};
+
+// Gespeicherte Ziffern eines Zahlentexts (höchstens 25) und der Zehnerexponent dazu.
+struct DecimalDigits {
+    uint8_t digits[25] = {};
+    int count = 0;
+    int exponent = 0;
+};
+
+// Ziffern vor dem Punkt ohne führende Nullen; jede über 25 hinaus erhöht den Exponenten.
+void read_integer_digits(TextCursor& c, DecimalDigits& d) {
+    while (c.at() == '0') ++c.i;
+    while (is_digit(c.at())) {
+        if (d.count < 25)
+            d.digits[d.count++] = static_cast<uint8_t>(c.at() - '0');
+        else
+            ++d.exponent;
+        ++c.i;
+    }
+}
+
+// Ziffern hinter dem Punkt (der Punkt ist gelesen); Nullen vor der ersten Ziffer zählen nur im Exponenten.
+void read_fraction_digits(TextCursor& c, DecimalDigits& d) {
+    if (d.count == 0) {
+        while (c.at() == '0') {
+            --d.exponent;
+            ++c.i;
+        }
+    }
+    while (is_digit(c.at())) {
+        if (d.count < 25) {
+            d.digits[d.count++] = static_cast<uint8_t>(c.at() - '0');
+            --d.exponent;
+        }
+        ++c.i;
+    }
+}
+
+// Exponent hinter e oder E mit Vorzeichen, Betrag höchstens 0x1451; ohne e 0.
+int read_text_exponent(TextCursor& c) {
+    int expv = 0;
+    int exp_sign = 1;
+    if (c.at() != 'e' && c.at() != 'E') return 0;
+    ++c.i;
+    if (c.at() == '+' || c.at() == '-') {
+        if (c.at() == '-') exp_sign = -1;
+        ++c.i;
+    }
+    while (c.at() == '0') ++c.i;
+    while (is_digit(c.at())) {
+        expv = expv * 10 + (c.at() - '0');
+        if (expv > 0x1450) {
+            expv = 0x1451;
+            break;
+        }
+        ++c.i;
+    }
+    return exp_sign * expv;
+}
+
 // Zahlentext zu 12-Byte-Wert wie 0x55768d (Teil, den der Text aus %f erreicht): höchstens 25 Ziffern gespeichert,
 // bei mehr als 24 bleibt die 24. stehen und wird um 1 erhöht, wenn sie selbst >= 5 ist (ORIGINAL: geprüft wird
 // die 24., nicht die weggelassene 25. Ziffer), Nullen am Ende fallen weg, Exponent höchstens 0x1451.
 Ext80 ext_from_text(std::string_view t) {
-    size_t i = 0;
+    TextCursor c{t};
     uint16_t sign = 0;
-    if (i < t.size() && (t[i] == '-' || t[i] == '+')) {
-        if (t[i] == '-') sign = 0x8000;
-        ++i;
+    if (c.i < t.size() && (t[c.i] == '-' || t[c.i] == '+')) {
+        if (t[c.i] == '-') sign = 0x8000;
+        ++c.i;
     }
-    uint8_t digits[25] = {};
-    int ndig = 0;
-    int dexp = 0;
-    auto at = [&](size_t k) { return k < t.size() ? static_cast<unsigned char>(t[k]) : 0; };
-    while (at(i) == '0') ++i;
-    while (is_digit(at(i))) {
-        if (ndig < 25)
-            digits[ndig++] = static_cast<uint8_t>(at(i) - '0');
-        else
-            ++dexp;
-        ++i;
+    DecimalDigits d;
+    read_integer_digits(c, d);
+    if (c.at() == '.') {
+        ++c.i;
+        read_fraction_digits(c, d);
     }
-    if (at(i) == '.') {
-        ++i;
-        if (ndig == 0) {
-            while (at(i) == '0') {
-                --dexp;
-                ++i;
-            }
-        }
-        while (is_digit(at(i))) {
-            if (ndig < 25) {
-                digits[ndig++] = static_cast<uint8_t>(at(i) - '0');
-                --dexp;
-            }
-            ++i;
-        }
-    }
-    int expv = 0;
-    int exp_sign = 1;
-    if (at(i) == 'e' || at(i) == 'E') {
-        ++i;
-        if (at(i) == '+' || at(i) == '-') {
-            if (at(i) == '-') exp_sign = -1;
-            ++i;
-        }
-        while (at(i) == '0') ++i;
-        while (is_digit(at(i))) {
-            expv = expv * 10 + (at(i) - '0');
-            if (expv > 0x1450) {
-                expv = 0x1451;
-                break;
-            }
-            ++i;
-        }
-    }
+    const int text_exponent = read_text_exponent(c);
     Ext80 r;
-    if (ndig > 24) {
-        if (digits[23] >= 5) ++digits[23];
-        ndig = 24;
-        ++dexp;
+    if (d.count > 24) {
+        if (d.digits[23] >= 5) ++d.digits[23];
+        d.count = 24;
+        ++d.exponent;
     }
-    while (ndig > 0 && digits[ndig - 1] == 0) {
-        --ndig;
-        ++dexp;
+    while (d.count > 0 && d.digits[d.count - 1] == 0) {
+        --d.count;
+        ++d.exponent;
     }
-    if (ndig != 0) {
-        r = ext_from_digits(digits, ndig);
-        const int e = exp_sign * expv + dexp;
+    if (d.count != 0) {
+        r = ext_from_digits(d.digits, d.count);
+        const int e = text_exponent + d.exponent;
         if (e > 0x1450) {
             set_infinite(r, 0);
         } else if (e < -0x1450) {
@@ -437,31 +485,29 @@ uint32_t ext_to_float_bits(const Ext80& x, detail::FloatRounding rounding) {
     return (ex << 23) | sign | m[0];
 }
 
-// Zahlentext wie conv_fp in 0x54fe69 sammeln, ab Stelle i (nach dem Leerraum). Breite höchstens 0x15d Zeichen
-// ohne das führende Vorzeichen. Rückgabe: Stelle hinter dem letzten verbrauchten Zeichen, digits: Ziffern.
-size_t collect_float(std::string_view in, size_t i, std::string& text, int& digits) {
-    digits = 0;
+// Sammelt den Zahlentext wie conv_fp in 0x54fe69. Breite höchstens 0x15d Zeichen ohne das führende Vorzeichen.
+struct FloatCollector {
+    std::string_view in;
+    std::string& text;
+    size_t i;
+    int digits = 0;
     int width = 0x15d;
-    int c = peek(in, i);
-    if (c == '-') text += '-';
-    if (c == '-' || c == '+') c = peek(in, ++i);
-    while (is_digit(c) && width-- != 0) {
+    int c = 0;
+
+    void next() { c = peek(in, ++i); }
+    void take_digit() {
         ++digits;
         text += static_cast<char>(c);
-        c = peek(in, ++i);
     }
-    if (c == '.' && width-- != 0) {
-        text += '.';
-        c = peek(in, ++i);
+    void collect_digits() {
         while (is_digit(c) && width-- != 0) {
-            ++digits;
-            text += static_cast<char>(c);
-            c = peek(in, ++i);
+            take_digit();
+            next();
         }
     }
-    if (digits != 0 && (c == 'e' || c == 'E') && width-- != 0) {
+    void collect_exponent() {
         text += 'e';
-        c = peek(in, ++i);
+        next();
         bool fetch = false;
         if (c == '-') text += '-';  // wie im Original auch ohne verbleibende Breite
         if (c == '-' || c == '+') {
@@ -472,14 +518,30 @@ size_t collect_float(std::string_view in, size_t i, std::string& text, int& digi
             }
         }
         for (;;) {
-            if (fetch) c = peek(in, ++i);
+            if (fetch) next();
             fetch = true;
             if (!is_digit(c) || width-- == 0) break;
-            ++digits;
-            text += static_cast<char>(c);
+            take_digit();
         }
     }
-    return i;
+};
+
+// Zahlentext wie conv_fp in 0x54fe69 sammeln, ab Stelle i (nach dem Leerraum). Breite höchstens 0x15d Zeichen
+// ohne das führende Vorzeichen. Rückgabe: Stelle hinter dem letzten verbrauchten Zeichen, digits: Ziffern.
+size_t collect_float(std::string_view in, size_t i, std::string& text, int& digits) {
+    FloatCollector f{in, text, i};
+    f.c = peek(in, f.i);
+    if (f.c == '-') text += '-';
+    if (f.c == '-' || f.c == '+') f.next();
+    f.collect_digits();
+    if (f.c == '.' && f.width-- != 0) {
+        text += '.';
+        f.next();
+        f.collect_digits();
+    }
+    if (f.digits != 0 && (f.c == 'e' || f.c == 'E') && f.width-- != 0) f.collect_exponent();
+    digits = f.digits;
+    return f.i;
 }
 
 }  // namespace

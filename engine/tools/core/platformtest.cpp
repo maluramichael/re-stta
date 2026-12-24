@@ -21,8 +21,10 @@
 #include "platform/platform.h"
 #include "render/border_blur.h"
 #include "render/renderer.h"
+#include "tools/tool_window.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -34,6 +36,7 @@ namespace {
 namespace pf = restta::platform;
 namespace rlog = restta::log;
 namespace render = restta::render;
+namespace tools = restta::tools;
 #ifdef _WIN32  // only the window checks of Windows use these
 namespace app = restta::app;
 namespace cfg = restta::config;
@@ -66,16 +69,23 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-int g_checks = 0, g_failed = 0;
-void check(bool pass, const char* what) {
-    ++g_checks;
-    if (pass) {
-        rlog::info("ok: %s", what);
-    } else {
-        ++g_failed;
-        rlog::error("FEHLER: %s", what);
+// Prüfzähler und Meldungen des Backends aus dem Log (watch_log).
+struct Probe {
+    int checks = 0;
+    int failed = 0;
+    bool raw_ready = false;
+    int tested_modes = 0;
+
+    void check(bool pass, const char* what) {
+        ++checks;
+        if (pass) {
+            rlog::info("ok: %s", what);
+        } else {
+            ++failed;
+            rlog::error("FEHLER: %s", what);
+        }
     }
-}
+};
 
 const char* mode_name(pf::CursorMode m) {
     switch (m) {
@@ -91,12 +101,12 @@ const char* mode_name(pf::CursorMode m) {
 
 // Erkennt Meldungen des Backends über die Log-Senke; die Plattformschicht meldet die Registrierung der Rohbewegung
 // und den nur geprüften Vollbildmodus sonst nirgends nach außen.
-bool g_raw_ready = false;
-int g_tested_modes = 0;
-void watch_log(rlog::Level level, const char* text, void*) {
+// user: der Probe des Laufs.
+void watch_log(rlog::Level level, const char* text, void* user) {
     if (level != rlog::Level::Info) return;
-    if (std::strncmp(text, "Rohbewegung: bereit", 19) == 0) g_raw_ready = true;
-    if (std::strstr(text, "nur geprüft, Fenster unsichtbar")) ++g_tested_modes;
+    Probe& p = *static_cast<Probe*>(user);
+    if (std::strncmp(text, "Rohbewegung: bereit", 19) == 0) p.raw_ready = true;
+    if (std::strstr(text, "nur geprüft, Fenster unsichtbar")) ++p.tested_modes;
 }
 
 // Modusliste ins Log; prüft die Zusage aus platform.h (sortiert nach Breite, Höhe, Farbtiefe, ohne doppelte).
@@ -127,7 +137,69 @@ struct PhaseStats {
     int moves = 0;  // MouseMove zum Vergleich (bleibt am Bildrand stehen, MouseDelta nicht)
 };
 
-bool cursor_phases(const Options& opt) {
+// Ereignisse eines Bildes in st zählen; false nach Esc oder Quit.
+bool poll_phase(pf::Window& window, PhaseStats& st, bool debug) {
+    bool running = true;
+    pf::Event e;
+    while (window.poll_event(e)) {
+        switch (e.type) {
+            case pf::EventType::MouseDelta:
+                ++st.deltas;
+                st.sum_dx += e.dx;
+                st.sum_dy += e.dy;
+                if (debug) rlog::info("MouseDelta %d %d", e.dx, e.dy);
+                break;
+            case pf::EventType::MouseMove:
+                ++st.moves;
+                break;
+            case pf::EventType::KeyDown:
+                if (e.key == pf::Key::Escape) running = false;
+                break;
+            case pf::EventType::Quit:
+                running = false;
+                break;
+            default:
+                break;
+        }
+    }
+    return running;
+}
+
+// Farbe je Modus, damit man beim Probieren sieht, welche Phase läuft.
+void clear_for_mode(pf::CursorMode m) {
+    glClearColor(m == pf::CursorMode::Normal ? 0.1f : 0.0f, m == pf::CursorMode::Hidden ? 0.3f : 0.0f,
+                 m == pf::CursorMode::Captured ? 0.4f : 0.1f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+// Cursormodus der Phase ab Bild frame setzen; false, wenn cursor_mode() abweicht.
+bool enter_phase(pf::Window& window, pf::CursorMode mode, int phase, int frame) {
+    window.set_cursor_mode(mode);
+    const bool same = window.cursor_mode() == mode;
+    rlog::info("Phase %d: Cursormodus %s ab Bild %d%s", phase, mode_name(mode), frame,
+               same ? "" : ", cursor_mode() weicht ab");
+    return same;
+}
+
+std::vector<pf::CursorMode> cursor_modes(const Options& opt) {
+    std::vector<pf::CursorMode> phases = {pf::CursorMode::Normal, pf::CursorMode::Hidden};
+    if (opt.capture) phases.push_back(pf::CursorMode::Captured);
+    phases.push_back(pf::CursorMode::Normal);
+    return phases;
+}
+
+void log_phases(const std::vector<pf::CursorMode>& phases, const std::vector<PhaseStats>& stats, int frames) {
+    long long total = 0;
+    for (size_t i = 0; i < phases.size(); ++i) {
+        const PhaseStats& st = stats[i];
+        total += st.deltas;
+        rlog::info("Phase %d (%s): %d MouseDelta, Summe dx %lld dy %lld, %d MouseMove", static_cast<int>(i),
+                   mode_name(phases[i]), st.deltas, st.sum_dx, st.sum_dy, st.moves);
+    }
+    rlog::info("Phasen Ende nach %d Bildern, %lld MouseDelta", frames, total);
+}
+
+bool cursor_phases(const Options& opt, const Probe& p) {
     pf::WindowConfig wc;
     wc.title = "restta platformtest";
     wc.activate = !opt.background;
@@ -137,15 +209,12 @@ bool cursor_phases(const Options& opt) {
         rlog::error("Fenster: open fehlgeschlagen");
         return false;
     }
-    bool ok = g_raw_ready;
-    rlog::info("Raw Input: %s", g_raw_ready ? "registriert" : "FEHLT");
+    bool ok = p.raw_ready;
+    rlog::info("Raw Input: %s", p.raw_ready ? "registriert" : "FEHLT");
 
-    std::vector<pf::CursorMode> phases = {pf::CursorMode::Normal, pf::CursorMode::Hidden};
-    if (opt.capture) phases.push_back(pf::CursorMode::Captured);
-    phases.push_back(pf::CursorMode::Normal);
+    const std::vector<pf::CursorMode> phases = cursor_modes(opt);
     const int n_phases = static_cast<int>(phases.size());
     std::vector<PhaseStats> stats(phases.size());
-
     int phase = -1;
     int frame = 0;
     bool running = true;
@@ -153,54 +222,16 @@ bool cursor_phases(const Options& opt) {
         const int want = frame * n_phases / opt.frames;
         if (want != phase) {
             phase = want;
-            window.set_cursor_mode(phases[static_cast<size_t>(phase)]);
-            const bool same = window.cursor_mode() == phases[static_cast<size_t>(phase)];
-            rlog::info("Phase %d: Cursormodus %s ab Bild %d%s", phase, mode_name(phases[static_cast<size_t>(phase)]),
-                       frame, same ? "" : ", cursor_mode() weicht ab");
-            if (!same) ok = false;
+            if (!enter_phase(window, phases[static_cast<size_t>(phase)], phase, frame)) ok = false;
         }
-        PhaseStats& st = stats[static_cast<size_t>(phase)];
-        pf::Event e;
-        while (window.poll_event(e)) {
-            switch (e.type) {
-                case pf::EventType::MouseDelta:
-                    ++st.deltas;
-                    st.sum_dx += e.dx;
-                    st.sum_dy += e.dy;
-                    if (opt.debug) rlog::info("MouseDelta %d %d", e.dx, e.dy);
-                    break;
-                case pf::EventType::MouseMove:
-                    ++st.moves;
-                    break;
-                case pf::EventType::KeyDown:
-                    if (e.key == pf::Key::Escape) running = false;
-                    break;
-                case pf::EventType::Quit:
-                    running = false;
-                    break;
-                default:
-                    break;
-            }
-        }
-        // Farbe je Modus, damit man beim Probieren sieht, welche Phase läuft.
-        const pf::CursorMode m = phases[static_cast<size_t>(phase)];
-        glClearColor(m == pf::CursorMode::Normal ? 0.1f : 0.0f, m == pf::CursorMode::Hidden ? 0.3f : 0.0f,
-                     m == pf::CursorMode::Captured ? 0.4f : 0.1f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+        running = poll_phase(window, stats[static_cast<size_t>(phase)], opt.debug);
+        clear_for_mode(phases[static_cast<size_t>(phase)]);
         window.swap();
         pf::sleep_ms(33);
         ++frame;
     }
     window.set_cursor_mode(pf::CursorMode::Normal);  // Zeiger und Beschränkung sicher zurück, auch nach Esc
-
-    long long total = 0;
-    for (int i = 0; i < n_phases; ++i) {
-        const PhaseStats& st = stats[static_cast<size_t>(i)];
-        total += st.deltas;
-        rlog::info("Phase %d (%s): %d MouseDelta, Summe dx %lld dy %lld, %d MouseMove", i,
-                   mode_name(phases[static_cast<size_t>(i)]), st.deltas, st.sum_dx, st.sum_dy, st.moves);
-    }
-    rlog::info("Phasen Ende nach %d Bildern, %lld MouseDelta", frame, total);
+    log_phases(phases, stats, frame);
     return ok;
 }
 
@@ -218,16 +249,23 @@ int count(const std::vector<pf::Event>& events, pf::EventType type) {
 }
 #endif
 
+struct WindowSize {
+    int width = 0, height = 0;
+};
+
+// Activate: wie ein Fenster im Vordergrund; Background: Hintergrundmodus (nie aktiviert).
+enum class Focus { Activate, Background };
+
 // Unsichtbares Fenster; Ereignisse vom Anlegen sind schon abgeholt.
-bool open_hidden(pf::Window& w, int width, int height, bool activate = true) {
+bool open_hidden(Probe& p, pf::Window& w, WindowSize size, Focus focus = Focus::Activate) {
     pf::WindowConfig wc;
     wc.title = "restta anzeigeprobe";
-    wc.width = width;
-    wc.height = height;
-    wc.activate = activate;
+    wc.width = size.width;
+    wc.height = size.height;
+    wc.activate = focus == Focus::Activate;
     wc.visible = false;
     if (!w.open(wc)) {
-        check(false, "unsichtbares Fenster öffnen");
+        p.check(false, "unsichtbares Fenster öffnen");
         return false;
     }
     w.pump();
@@ -282,19 +320,19 @@ bool client_is(HWND h, int width, int height) {
 }
 
 // Pflichtfall 3: Fenster und randlos am unsichtbaren Fenster, exklusiv nur geprüft.
-void check_window_modes() {
+void check_window_modes(Probe& p) {
     {
         pf::Window w;
-        if (!open_hidden(w, 800, 600)) return;
+        if (!open_hidden(p, w, {800, 600})) return;
         HWND h = own_window();
-        check(h != nullptr, "eigenes Fenster gefunden");
+        p.check(h != nullptr, "eigenes Fenster gefunden");
         if (!h) return;
         const DWORD style = static_cast<DWORD>(GetWindowLongW(h, GWL_STYLE));
-        check((style & WS_OVERLAPPEDWINDOW) == WS_OVERLAPPEDWINDOW, "Fenster: WS_OVERLAPPEDWINDOW");
-        check(client_is(h, 800, 600), "Fenster: Zeichenfläche 800x600");
+        p.check((style & WS_OVERLAPPEDWINDOW) == WS_OVERLAPPEDWINDOW, "Fenster: WS_OVERLAPPEDWINDOW");
+        p.check(client_is(h, 800, 600), "Fenster: Zeichenfläche 800x600");
         MINMAXINFO mm = {};
         SendMessageW(h, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&mm));
-        check(mm.ptMaxTrackSize.x == 16384 && mm.ptMaxTrackSize.y == 16384, "Größengrenze 16384");
+        p.check(mm.ptMaxTrackSize.x == 16384 && mm.ptMaxTrackSize.y == 16384, "Größengrenze 16384");
 
         RECT before = {};
         GetWindowRect(h, &before);
@@ -303,83 +341,83 @@ void check_window_modes() {
         mi.cbSize = sizeof mi;
         GetMonitorInfoA(MonitorFromWindow(h, MONITOR_DEFAULTTOPRIMARY), &mi);
 
-        check(w.set_window_mode(pf::WindowMode::Borderless), "randlos: gewechselt");
-        check(w.window_mode() == pf::WindowMode::Borderless && w.fullscreen(), "randlos: gemeldet");
+        p.check(w.set_window_mode(pf::WindowMode::Borderless), "randlos: gewechselt");
+        p.check(w.window_mode() == pf::WindowMode::Borderless && w.fullscreen(), "randlos: gemeldet");
         RECT r = {};
         GetWindowRect(h, &r);
         const DWORD popup = static_cast<DWORD>(GetWindowLongW(h, GWL_STYLE));
-        check((popup & WS_POPUP) != 0 && (popup & WS_CAPTION) != WS_CAPTION, "randlos: WS_POPUP ohne Titel");
-        check(EqualRect(&r, &mi.rcMonitor) != 0, "randlos: deckt den Monitor des Fensters");
-        check(!IsWindowVisible(h), "randlos: bleibt unsichtbar");
+        p.check((popup & WS_POPUP) != 0 && (popup & WS_CAPTION) != WS_CAPTION, "randlos: WS_POPUP ohne Titel");
+        p.check(EqualRect(&r, &mi.rcMonitor) != 0, "randlos: deckt den Monitor des Fensters");
+        p.check(!IsWindowVisible(h), "randlos: bleibt unsichtbar");
         int cw = 0, ch = 0;
         w.size(cw, ch);
-        check(cw == mi.rcMonitor.right - mi.rcMonitor.left && ch == mi.rcMonitor.bottom - mi.rcMonitor.top,
-              "randlos: size() ist die Monitorgröße");
+        p.check(cw == mi.rcMonitor.right - mi.rcMonitor.left && ch == mi.rcMonitor.bottom - mi.rcMonitor.top,
+                "randlos: size() ist die Monitorgröße");
 
-        check(w.set_window_mode(pf::WindowMode::Windowed), "zurück ins Fenster");
+        p.check(w.set_window_mode(pf::WindowMode::Windowed), "zurück ins Fenster");
         GetWindowRect(h, &r);
-        check(EqualRect(&r, &before) != 0 && client_is(h, 800, 600), "Fenster: alte Lage und Zeichenfläche");
-        check((GetWindowLongW(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION, "Fenster: wieder mit Titelleiste");
-        check(!IsWindowVisible(h), "Fenster: bleibt unsichtbar");
-        check(!w.set_window_mode(pf::WindowMode::Windowed), "gleicher Modus: nichts geändert");
+        p.check(EqualRect(&r, &before) != 0 && client_is(h, 800, 600), "Fenster: alte Lage und Zeichenfläche");
+        p.check((GetWindowLongW(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION, "Fenster: wieder mit Titelleiste");
+        p.check(!IsWindowVisible(h), "Fenster: bleibt unsichtbar");
+        p.check(!w.set_window_mode(pf::WindowMode::Windowed), "gleicher Modus: nichts geändert");
 
-        const int tested = g_tested_modes;
-        check(w.set_window_mode(pf::WindowMode::Fullscreen), "exklusiv: gewechselt (nur geprüft)");
-        check(w.window_mode() == pf::WindowMode::Fullscreen && g_tested_modes == tested + 1,
-              "exklusiv: nächster Modus mit CDS_TEST");
-        check(same_mode(desktop, current_mode()), "exklusiv: Bildschirm nicht umgestellt");
-        check(w.set_window_mode(pf::WindowMode::Windowed) && client_is(h, 800, 600), "exklusiv zurück ins Fenster");
+        const int tested = p.tested_modes;
+        p.check(w.set_window_mode(pf::WindowMode::Fullscreen), "exklusiv: gewechselt (nur geprüft)");
+        p.check(w.window_mode() == pf::WindowMode::Fullscreen && p.tested_modes == tested + 1,
+                "exklusiv: nächster Modus mit CDS_TEST");
+        p.check(same_mode(desktop, current_mode()), "exklusiv: Bildschirm nicht umgestellt");
+        p.check(w.set_window_mode(pf::WindowMode::Windowed) && client_is(h, 800, 600), "exklusiv zurück ins Fenster");
     }
     {
         pf::Window big;
-        if (!open_hidden(big, 3000, 2000)) return;
-        check(client_is(own_window(), 3000, 2000), "Fenster größer als der Bildschirm (Aufnahmen)");
+        if (!open_hidden(p, big, {3000, 2000})) return;
+        p.check(client_is(own_window(), 3000, 2000), "Fenster größer als der Bildschirm (Aufnahmen)");
     }
     {
         pf::Window back;
-        if (!open_hidden(back, 640, 480, false)) return;
-        check(!back.set_window_mode(pf::WindowMode::Borderless) && !back.set_fullscreen(true) &&
-                  back.window_mode() == pf::WindowMode::Windowed,
-              "Hintergrundmodus: nie Vollbild");
+        if (!open_hidden(p, back, {640, 480}, Focus::Background)) return;
+        p.check(!back.set_window_mode(pf::WindowMode::Borderless) && !back.set_fullscreen(true) &&
+                    back.window_mode() == pf::WindowMode::Windowed,
+                "Hintergrundmodus: nie Vollbild");
     }
 }
 
 // Pflichtfall 4: Alt+Enter als Folge von Nachrichten.
-void check_alt_enter() {
+void check_alt_enter(Probe& p) {
     {
         pf::Window w;
-        if (!open_hidden(w, 320, 240)) return;
+        if (!open_hidden(p, w, {320, 240})) return;
         HWND h = own_window();
         SendMessageW(h, WM_SYSKEYDOWN, VK_RETURN, kEnterScan | kAlt);
         std::vector<pf::Event> e = drain(w);
-        check(e.size() == 1 && e[0].type == pf::EventType::DisplayToggle, "Alt+Enter: genau ein DisplayToggle");
+        p.check(e.size() == 1 && e[0].type == pf::EventType::DisplayToggle, "Alt+Enter: genau ein DisplayToggle");
         SendMessageW(h, WM_SYSKEYDOWN, VK_RETURN, kEnterScan | kAlt | kRepeat);
-        check(drain(w).empty(), "Alt+Enter gehalten: kein zweites Umschalten");
-        check(SendMessageW(h, WM_SYSCHAR, VK_RETURN, kEnterScan | kAlt) == 0 && drain(w).empty(),
-              "WM_SYSCHAR mit Enter verschluckt");
+        p.check(drain(w).empty(), "Alt+Enter gehalten: kein zweites Umschalten");
+        p.check(SendMessageW(h, WM_SYSCHAR, VK_RETURN, kEnterScan | kAlt) == 0 && drain(w).empty(),
+                "WM_SYSCHAR mit Enter verschluckt");
         // Alt zuerst losgelassen: Wiederholung und Loslassen des Enter kommen nicht an.
         SendMessageW(h, WM_KEYDOWN, VK_RETURN, kEnterScan | kRepeat);
         SendMessageW(h, WM_KEYUP, VK_RETURN, kEnterScan);
-        check(drain(w).empty() && !w.input().down(pf::Key::Enter), "Enter von Alt+Enter ist keine Taste");
+        p.check(drain(w).empty() && !w.input().down(pf::Key::Enter), "Enter von Alt+Enter ist keine Taste");
         SendMessageW(h, WM_KEYDOWN, VK_RETURN, kEnterScan);
         e = drain(w);
-        check(e.size() == 1 && e[0].type == pf::EventType::KeyDown && e[0].key == pf::Key::Enter,
-              "Enter allein bleibt eine Taste");
+        p.check(e.size() == 1 && e[0].type == pf::EventType::KeyDown && e[0].key == pf::Key::Enter,
+                "Enter allein bleibt eine Taste");
         SendMessageW(h, WM_KEYUP, VK_RETURN, kEnterScan);
-        check(count(drain(w), pf::EventType::KeyUp) == 1, "Enter allein: Loslassen kommt an");
+        p.check(count(drain(w), pf::EventType::KeyUp) == 1, "Enter allein: Loslassen kommt an");
     }
     {
         pf::Window back;
-        if (!open_hidden(back, 320, 240, false)) return;
+        if (!open_hidden(p, back, {320, 240}, Focus::Background)) return;
         alt_enter(own_window());
-        check(drain(back).empty(), "Hintergrundmodus: Alt+Enter wirkungslos");
+        p.check(drain(back).empty(), "Hintergrundmodus: Alt+Enter wirkungslos");
     }
 }
 
 // Pflichtfälle 5 und 7: Freigaben des Mausfangs und Eingaben als Nachrichten.
-void check_capture_messages() {
+void check_capture_messages(Probe& p) {
     pf::Window w;
-    if (!open_hidden(w, 640, 480)) return;
+    if (!open_hidden(p, w, {640, 480})) return;
     HWND h = own_window();
     SendMessageW(h, WM_SETFOCUS, 0, 0);
     drain(w);
@@ -390,148 +428,157 @@ void check_capture_messages() {
     GetClientRect(h, &client);
     MapWindowPoints(h, nullptr, reinterpret_cast<POINT*>(&client), 2);
     const RECT wanted = {client.left + 10, client.top + 10, client.left + 110, client.top + 60};
-    check(!EqualRect(&clip, &wanted), "unsichtbares Fenster fängt die Maus nie (nicht im Vordergrund)");
+    p.check(!EqualRect(&clip, &wanted), "unsichtbares Fenster fängt die Maus nie (nicht im Vordergrund)");
     w.set_mouse_clip(nullptr);
 
     SendMessageW(h, WM_ENTERSIZEMOVE, 0, 0);
-    check(count(drain(w), pf::EventType::FocusLost) == 1, "Fenster ziehen (WM_ENTERSIZEMOVE): FocusLost");
+    p.check(count(drain(w), pf::EventType::FocusLost) == 1, "Fenster ziehen (WM_ENTERSIZEMOVE): FocusLost");
     SendMessageW(h, WM_EXITSIZEMOVE, 0, 0);
-    check(count(drain(w), pf::EventType::FocusGained) == 1, "nach dem Ziehen: FocusGained");
+    p.check(count(drain(w), pf::EventType::FocusGained) == 1, "nach dem Ziehen: FocusGained");
     SendMessageW(h, WM_SIZE, SIZE_MINIMIZED, 0);
-    check(count(drain(w), pf::EventType::FocusLost) == 1, "Minimieren: FocusLost");
+    p.check(count(drain(w), pf::EventType::FocusLost) == 1, "Minimieren: FocusLost");
 
     SendMessageW(h, WM_KEYDOWN, 'W', static_cast<LPARAM>(0x11) << 16);
     SendMessageW(h, WM_SYSKEYDOWN, VK_MENU, (static_cast<LPARAM>(0x38) << 16) | kAlt);
-    check(w.input().down(pf::Key::W) && w.input().down(pf::Key::LeftAlt), "W und Alt gedrückt");
+    p.check(w.input().down(pf::Key::W) && w.input().down(pf::Key::LeftAlt), "W und Alt gedrückt");
     SendMessageW(h, WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
     std::vector<pf::Event> e = drain(w);
     const auto wheel =
         std::find_if(e.begin(), e.end(), [](const pf::Event& x) { return x.type == pf::EventType::MouseWheel; });
-    check(wheel != e.end() && wheel->wheel == 1, "Mausrad: eine Raste");
+    p.check(wheel != e.end() && wheel->wheel == 1, "Mausrad: eine Raste");
     SendMessageW(h, WM_ACTIVATE, WA_INACTIVE, 0);
     SendMessageW(h, WM_KILLFOCUS, 0, 0);
-    check(count(drain(w), pf::EventType::FocusLost) == 1, "Alt+Tab (WA_INACTIVE, WM_KILLFOCUS): FocusLost");
-    check(!w.input().down(pf::Key::W) && !w.input().down(pf::Key::LeftAlt), "Fokusverlust: alle Tasten los");
+    p.check(count(drain(w), pf::EventType::FocusLost) == 1, "Alt+Tab (WA_INACTIVE, WM_KILLFOCUS): FocusLost");
+    p.check(!w.input().down(pf::Key::W) && !w.input().down(pf::Key::LeftAlt), "Fokusverlust: alle Tasten los");
+}
+
+// Ereignisse des Fensters an control; liefert die Zahl der verbrauchten.
+int pump_to(pf::Window& w, app::DisplayControl& control) {
+    int consumed = 0;
+    for (const pf::Event& e : drain(w)) consumed += control.on_event(e) ? 1 : 0;
+    return consumed;
+}
+
+// Debug-Befehl "display ..." über die Registry; Ausgabezeilen mit Zeilenende, "FEHLER ..." bei einem Fehler.
+std::string display_command(dbg::Registry& reg, std::string_view line) {
+    dbg::Output out;
+    const dbg::Handler* handler = reg.find("display");
+    if (!handler) return std::string("fehlt");
+    const auto parsed = dbg::parse_line(line);
+    const dbg::Outcome result = (*handler)(parsed->args, out);
+    std::string text = result.kind() == dbg::Outcome::Kind::Done ? "" : "FEHLER " + result.message() + "\n";
+    for (const std::string& l : out.lines()) text += l + "\n";
+    return text;
+}
+
+// Alt+Enter schaltet und speichert (in saved), Fang scharf und frei, Debug "display".
+void check_display_toggle(Probe& p, pf::Window& w, HWND h, std::vector<cfg::DisplaySettings>& saved) {
+    app::DisplayControl::Links links;
+    links.window = &w;
+    links.save = [&saved](const cfg::DisplaySettings& d) { saved.push_back(d); };
+    app::DisplayControl control(links);
+    dbg::Registry reg;
+    control.register_debug(reg);
+    const cfg::DisplaySettings settings;
+    const app::CommandLine cl;
+    control.apply_start(settings, cl);
+    render::Display display;
+    display.set_window_size(800, 600);
+    control.attach_display(display);
+    p.check(w.window_mode() == pf::WindowMode::Windowed, "Start mit Mode=window");
+
+    alt_enter(h);
+    p.check(pump_to(w, control) >= 1 && w.window_mode() == pf::WindowMode::Borderless,
+            "Alt+Enter: Fenster -> randlos (FullscreenMode)");
+    p.check(saved.size() == 1 && saved[0].mode == cfg::ScreenMode::Borderless, "Alt+Enter speichert Mode");
+    alt_enter(h);
+    pump_to(w, control);
+    p.check(w.window_mode() == pf::WindowMode::Windowed && client_is(h, 800, 600), "Alt+Enter: zurück mit alter Größe");
+    p.check(saved.size() == 2 && saved[1].mode == cfg::ScreenMode::Window, "Rückweg gespeichert");
+
+    // Mausfang im Fenster: erst nach Klick, im Menü frei, nach Fokusverlust entschärft.
+    display.set_window_size(800, 600);
+    SendMessageW(h, WM_SETFOCUS, 0, 0);
+    pump_to(w, control);
+    control.frame(true, display.viewport());
+    p.check(display_command(reg, "display").find("scharf nein, aktiv nein") != std::string::npos,
+            "Fang: vor dem Klick frei");
+    SendMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(400, 300));
+    SendMessageW(h, WM_LBUTTONUP, 0, MAKELPARAM(400, 300));
+    pump_to(w, control);
+    control.frame(true, display.viewport());
+    const std::string armed = display_command(reg, "display");
+    rlog::info("display:\n%s", armed.c_str());
+    p.check(armed.find("scharf ja, aktiv ja") != std::string::npos, "Fang: nach Klick ins Bild");
+    SendMessageW(h, WM_ENTERSIZEMOVE, 0, 0);
+    SendMessageW(h, WM_EXITSIZEMOVE, 0, 0);
+    pump_to(w, control);
+    control.frame(true, display.viewport());
+    p.check(display_command(reg, "display").find("scharf nein, aktiv nein") != std::string::npos,
+            "Fang: nach dem Ziehen entschärft");
+    p.check(display_command(reg, "display shot x.png").rfind("FEHLER", 0) == 0, "display shot ohne Verbindung");
+    control.set_window_shot([](std::string_view path) { return std::optional<std::string>(std::string(path)); });
+    p.check(display_command(reg, "display shot x.png") == "fenster -> x.png\n", "display shot mit Verbindung");
+}
+
+// FullscreenMode = fullscreen: exklusiv, am unsichtbaren Fenster nur geprüft; desktop: Modus vor der Probe.
+void check_display_exclusive(Probe& p, pf::Window& w, HWND h, const DEVMODEA& desktop) {
+    app::DisplayControl::Links links;
+    links.window = &w;
+    app::DisplayControl control(links);
+    cfg::DisplaySettings settings;
+    settings.fullscreen_mode = cfg::ScreenMode::Fullscreen;
+    control.apply_start(settings, app::CommandLine{});
+    const int tested = p.tested_modes;
+    alt_enter(h);
+    pump_to(w, control);
+    p.check(w.window_mode() == pf::WindowMode::Fullscreen && p.tested_modes == tested + 1 &&
+                same_mode(desktop, current_mode()),
+            "Alt+Enter mit FullscreenMode=fullscreen: exklusiv nur geprüft");
+    alt_enter(h);
+    pump_to(w, control);
+    p.check(w.window_mode() == pf::WindowMode::Windowed, "und zurück ins Fenster");
+}
+
+// --mode borderless gilt für den Lauf, im Hintergrund nie.
+void check_display_mode_argument(Probe& p, pf::Window& w, std::vector<cfg::DisplaySettings>& saved) {
+    app::DisplayControl::Links links;
+    links.window = &w;
+    app::CommandLine cl;
+    cl.mode = cfg::ScreenMode::Borderless;
+    {
+        app::DisplayControl control(links);
+        control.apply_start(cfg::DisplaySettings{}, cl);
+        p.check(w.window_mode() == pf::WindowMode::Borderless, "--mode borderless beim Start");
+        w.set_window_mode(pf::WindowMode::Windowed);
+    }
+    links.background = true;
+    const size_t before = saved.size();
+    links.save = [&saved](const cfg::DisplaySettings& d) { saved.push_back(d); };
+    app::DisplayControl control(links);
+    control.apply_start(cfg::DisplaySettings{}, cl);
+    p.check(w.window_mode() == pf::WindowMode::Windowed, "Hintergrund: --mode ohne Wirkung");
+    pf::Event toggle;
+    toggle.type = pf::EventType::DisplayToggle;
+    p.check(control.on_event(toggle) && w.window_mode() == pf::WindowMode::Windowed && saved.size() == before,
+            "Hintergrund: Alt+Enter verbraucht, ohne Wirkung");
 }
 
 // DisplayControl am unsichtbaren Fenster: Alt+Enter schaltet und speichert, Fang scharf und frei, Debug "display".
-void check_display_control() {
+void check_display_control(Probe& p) {
     pf::Window w;
-    if (!open_hidden(w, 800, 600)) return;
+    if (!open_hidden(p, w, {800, 600})) return;
     HWND h = own_window();
     const DEVMODEA desktop = current_mode();
     std::vector<cfg::DisplaySettings> saved;
-    const auto pump_to = [&w](app::DisplayControl& control) {
-        int consumed = 0;
-        for (const pf::Event& e : drain(w)) consumed += control.on_event(e) ? 1 : 0;
-        return consumed;
-    };
-    const auto display_command = [](dbg::Registry& reg, std::string_view line) {
-        dbg::Output out;
-        const dbg::Handler* handler = reg.find("display");
-        if (!handler) return std::string("fehlt");
-        const auto parsed = dbg::parse_line(line);
-        const dbg::Outcome result = (*handler)(parsed->args, out);
-        std::string text = result.kind() == dbg::Outcome::Kind::Done ? "" : "FEHLER " + result.message() + "\n";
-        for (const std::string& l : out.lines()) text += l + "\n";
-        return text;
-    };
-
-    {
-        app::DisplayControl::Links links;
-        links.window = &w;
-        links.save = [&saved](const cfg::DisplaySettings& d) { saved.push_back(d); };
-        app::DisplayControl control(links);
-        dbg::Registry reg;
-        control.register_debug(reg);
-        const cfg::DisplaySettings settings;
-        const app::CommandLine cl;
-        control.apply_start(settings, cl);
-        render::Display display;
-        display.set_window_size(800, 600);
-        control.attach_display(display);
-        check(w.window_mode() == pf::WindowMode::Windowed, "Start mit Mode=window");
-
-        alt_enter(h);
-        check(pump_to(control) >= 1 && w.window_mode() == pf::WindowMode::Borderless,
-              "Alt+Enter: Fenster -> randlos (FullscreenMode)");
-        check(saved.size() == 1 && saved[0].mode == cfg::ScreenMode::Borderless, "Alt+Enter speichert Mode");
-        alt_enter(h);
-        pump_to(control);
-        check(w.window_mode() == pf::WindowMode::Windowed && client_is(h, 800, 600),
-              "Alt+Enter: zurück mit alter Größe");
-        check(saved.size() == 2 && saved[1].mode == cfg::ScreenMode::Window, "Rückweg gespeichert");
-
-        // Mausfang im Fenster: erst nach Klick, im Menü frei, nach Fokusverlust entschärft.
-        display.set_window_size(800, 600);
-        SendMessageW(h, WM_SETFOCUS, 0, 0);
-        pump_to(control);
-        control.frame(true, display.viewport());
-        check(display_command(reg, "display").find("scharf nein, aktiv nein") != std::string::npos,
-              "Fang: vor dem Klick frei");
-        SendMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(400, 300));
-        SendMessageW(h, WM_LBUTTONUP, 0, MAKELPARAM(400, 300));
-        pump_to(control);
-        control.frame(true, display.viewport());
-        const std::string armed = display_command(reg, "display");
-        rlog::info("display:\n%s", armed.c_str());
-        check(armed.find("scharf ja, aktiv ja") != std::string::npos, "Fang: nach Klick ins Bild");
-        SendMessageW(h, WM_ENTERSIZEMOVE, 0, 0);
-        SendMessageW(h, WM_EXITSIZEMOVE, 0, 0);
-        pump_to(control);
-        control.frame(true, display.viewport());
-        check(display_command(reg, "display").find("scharf nein, aktiv nein") != std::string::npos,
-              "Fang: nach dem Ziehen entschärft");
-        check(display_command(reg, "display shot x.png").rfind("FEHLER", 0) == 0, "display shot ohne Verbindung");
-        control.set_window_shot([](std::string_view path) { return std::optional<std::string>(std::string(path)); });
-        check(display_command(reg, "display shot x.png") == "fenster -> x.png\n", "display shot mit Verbindung");
-    }
-    {
-        // FullscreenMode = fullscreen: exklusiv, am unsichtbaren Fenster nur geprüft.
-        app::DisplayControl::Links links;
-        links.window = &w;
-        app::DisplayControl control(links);
-        cfg::DisplaySettings settings;
-        settings.fullscreen_mode = cfg::ScreenMode::Fullscreen;
-        control.apply_start(settings, app::CommandLine{});
-        const int tested = g_tested_modes;
-        alt_enter(h);
-        pump_to(control);
-        check(w.window_mode() == pf::WindowMode::Fullscreen && g_tested_modes == tested + 1 &&
-                  same_mode(desktop, current_mode()),
-              "Alt+Enter mit FullscreenMode=fullscreen: exklusiv nur geprüft");
-        alt_enter(h);
-        pump_to(control);
-        check(w.window_mode() == pf::WindowMode::Windowed, "und zurück ins Fenster");
-    }
-    {
-        // --mode borderless gilt für den Lauf, im Hintergrund nie.
-        app::DisplayControl::Links links;
-        links.window = &w;
-        app::CommandLine cl;
-        cl.mode = cfg::ScreenMode::Borderless;
-        {
-            app::DisplayControl control(links);
-            control.apply_start(cfg::DisplaySettings{}, cl);
-            check(w.window_mode() == pf::WindowMode::Borderless, "--mode borderless beim Start");
-            w.set_window_mode(pf::WindowMode::Windowed);
-        }
-        links.background = true;
-        const size_t before = saved.size();
-        links.save = [&saved](const cfg::DisplaySettings& d) { saved.push_back(d); };
-        app::DisplayControl control(links);
-        control.apply_start(cfg::DisplaySettings{}, cl);
-        check(w.window_mode() == pf::WindowMode::Windowed, "Hintergrund: --mode ohne Wirkung");
-        pf::Event toggle;
-        toggle.type = pf::EventType::DisplayToggle;
-        check(control.on_event(toggle) && w.window_mode() == pf::WindowMode::Windowed && saved.size() == before,
-              "Hintergrund: Alt+Enter verbraucht, ohne Wirkung");
-    }
+    check_display_toggle(p, w, h, saved);
+    check_display_exclusive(p, w, h, desktop);
+    check_display_mode_argument(p, w, saved);
 }
 
 // Pflichtfall 10: Ein sichtbares Hintergrundfenster liegt ohne Aktivierung ganz hinten, der Vordergrund gehört in
 // keiner Probe diesem Prozess.
-void check_background_window() {
+void check_background_window(Probe& p) {
     pf::WindowConfig wc;
     wc.title = "restta hintergrundprobe";
     wc.width = 320;
@@ -539,7 +586,7 @@ void check_background_window() {
     wc.activate = false;
     pf::Window w;
     if (!w.open(wc)) {
-        check(false, "Hintergrundfenster öffnen");
+        p.check(false, "Hintergrundfenster öffnen");
         return;
     }
     bool ours = false;
@@ -550,23 +597,23 @@ void check_background_window() {
         ours = ours || pid == GetCurrentProcessId();
         pf::sleep_ms(20);
     }
-    check(!ours, "Hintergrundfenster: Vordergrund gehört nie dem Testprozess");
-    check(IsWindowVisible(own_window()) != 0, "Hintergrundfenster: sichtbar angelegt (ganz hinten)");
+    p.check(!ours, "Hintergrundfenster: Vordergrund gehört nie dem Testprozess");
+    p.check(IsWindowVisible(own_window()) != 0, "Hintergrundfenster: sichtbar angelegt (ganz hinten)");
     // Handbuch 18 (#3753): außerhalb aller Bildschirme, ein Klick auf die Taskleiste (SC_RESTORE) holt es, WM_CLOSE
     // schickt es wieder weg (kein Quit), erst das nächste WM_CLOSE auf das unsichtbare Fenster beendet den Lauf.
     const HWND h = own_window();
     const auto on_screen = [h] { return MonitorFromWindow(h, MONITOR_DEFAULTTONULL) != nullptr; };
-    check(!on_screen(), "Hintergrundfenster: außerhalb aller Bildschirme");
+    p.check(!on_screen(), "Hintergrundfenster: außerhalb aller Bildschirme");
     SendMessageW(h, WM_SYSCOMMAND, SC_RESTORE, 0);
-    check(on_screen(), "Hintergrundfenster: Klick auf die Taskleiste holt es auf den Bildschirm");
+    p.check(on_screen(), "Hintergrundfenster: Klick auf die Taskleiste holt es auf den Bildschirm");
     SendMessageW(h, WM_CLOSE, 0, 0);
     w.pump();
-    check(!on_screen() && count(drain(w), pf::EventType::Quit) == 0,
-          "Hintergrundfenster: WM_CLOSE schickt es wieder weg");
+    p.check(!on_screen() && count(drain(w), pf::EventType::Quit) == 0,
+            "Hintergrundfenster: WM_CLOSE schickt es wieder weg");
     SendMessageW(h, WM_CLOSE, 0, 0);
     w.pump();
-    check(count(drain(w), pf::EventType::Quit) == 1,
-          "Hintergrundfenster: WM_CLOSE auf das unsichtbare Fenster beendet");
+    p.check(count(drain(w), pf::EventType::Quit) == 1,
+            "Hintergrundfenster: WM_CLOSE auf das unsichtbare Fenster beendet");
 }
 
 #endif  // _WIN32
@@ -576,7 +623,7 @@ constexpr render::Argb kRed = 0xffc00000u, kGreen = 0xff00c000u, kBlue = 0xff000
 
 void draw_scene(render::Renderer& r) {
     r.begin_frame();
-    r.clear(true, true, kRed);
+    tools::clear_colour_depth(r, kRed);
     const float z = 1.0f;  // Tiefe über die Standardansicht; die Probe zeichnet nur flache Flächen
     const float w = static_cast<float>(r.display().logical_width());
     const float h = static_cast<float>(r.display().logical_height());
@@ -594,78 +641,68 @@ void draw_scene(render::Renderer& r) {
     r.end_frame();
 }
 
-bool near_colour(render::Argb got, int red, int green, int blue, int tolerance) {
-    return std::abs(render::argb_r(got) - red) <= tolerance && std::abs(render::argb_g(got) - green) <= tolerance &&
-           std::abs(render::argb_b(got) - blue) <= tolerance;
+// want: Rot, Grün, Blau.
+bool near_colour(render::Argb got, const std::array<int, 3>& want, int tolerance) {
+    return std::abs(render::argb_r(got) - want[0]) <= tolerance &&
+           std::abs(render::argb_g(got) - want[1]) <= tolerance && std::abs(render::argb_b(got) - want[2]) <= tolerance;
 }
 
-// Pflichtfall 6: Bildkante und Ränder aus dem eigenen Bildspeicher, gegen die Rechnung ohne GL.
-void check_borders_gl() {
-    pf::Window w;
-    if (!open_hidden(w, 1280, 720)) return;
-    render::Renderer r;
-    if (const auto st = r.init(w); !st) {
-        check(false, "Renderer für die Randprobe");
-        return;
-    }
-    // Referenz auf der CPU aus demselben Bild.
+// Referenz auf der CPU aus demselben Bild wie draw_scene.
+render::BlurGrid blur_reference() {
     std::vector<uint8_t> picture(640 * 480 * 4, 255);
     for (int y = 0; y < 480; ++y)
         for (int x = 0; x < 640; ++x) {
             const render::Argb c = x >= 320 ? kRed : y < 240 ? kGreen : kBlue;
-            uint8_t* p = &picture[(static_cast<size_t>(y) * 640 + static_cast<size_t>(x)) * 4];
-            p[0] = render::argb_r(c);
-            p[1] = render::argb_g(c);
-            p[2] = render::argb_b(c);
+            uint8_t* px = &picture[(static_cast<size_t>(y) * 640 + static_cast<size_t>(x)) * 4];
+            px[0] = render::argb_r(c);
+            px[1] = render::argb_g(c);
+            px[2] = render::argb_b(c);
         }
     render::BlurGrid grid;
-    render::blur_downsample(picture.data(), 640, 480, 640 * 4, grid);
+    render::blur_downsample(picture.data(), render::PixelSize{640, 480}, 640 * 4, grid);
+    return grid;
+}
 
+// Unscharfe Ränder 1280x720 gegen die Rechnung ohne GL.
+void check_blurred_borders(Probe& p, render::Renderer& r, const render::BlurGrid& grid) {
     draw_scene(r);
-    check(r.display().viewport() == (render::DisplayRect{160, 0, 960, 720}), "1280x720: Bild 960x720 ab x = 160");
-    check(r.read_pixel(170, 100) == kGreen && r.read_pixel(170, 600) == kBlue && r.read_pixel(1000, 360) == kRed,
-          "Bildinhalt unverändert");
+    p.check(r.display().viewport() == (render::DisplayRect{160, 0, 960, 720}), "1280x720: Bild 960x720 ab x = 160");
+    p.check(r.read_pixel(170, 100) == kGreen && r.read_pixel(170, 600) == kBlue && r.read_pixel(1000, 360) == kRed,
+            "Bildinhalt unverändert");
     const int probes[][2] = {{20, 100}, {20, 600}, {1260, 360}, {100, 360}, {1140, 50}};
     bool match = true;
-    for (const auto& p : probes) {
-        const render::Argb got = r.read_pixel(p[0], p[1]);
-        const auto want = render::blur_sample(grid, 1280, 720, p[0], p[1]);
-        rlog::info("Rand (%d,%d): %u,%u,%u, Rechnung %u,%u,%u", p[0], p[1], unsigned(render::argb_r(got)),
+    for (const auto& at : probes) {
+        const render::Argb got = r.read_pixel(at[0], at[1]);
+        const auto want = render::blur_sample(grid, render::PixelSize{1280, 720}, at[0], at[1]);
+        rlog::info("Rand (%d,%d): %u,%u,%u, Rechnung %u,%u,%u", at[0], at[1], unsigned(render::argb_r(got)),
                    unsigned(render::argb_g(got)), unsigned(render::argb_b(got)), unsigned(want[0]), unsigned(want[1]),
                    unsigned(want[2]));
-        match = match && near_colour(got, want[0], want[1], want[2], 6);
+        match = match && near_colour(got, {want[0], want[1], want[2]}, 6);
     }
-    check(match, "unscharfer Rand wie die Rechnung ohne GL (Toleranz 6)");
-    check(near_colour(r.read_pixel(20, 100), 0, 96, 0, 8), "Rand links oben: halbes Grün");
-    check(near_colour(r.read_pixel(20, 600), 0, 0, 96, 8), "Rand links unten: halbes Blau (nicht gespiegelt)");
-    check(near_colour(r.read_pixel(1260, 360), 96, 0, 0, 8), "Rand rechts: halbes Rot");
-    check(r.read_pixel(160, 100) == kGreen && r.read_pixel(159, 100) != kGreen, "Bildkante genau bei x = 160");
-    w.swap();
+    p.check(match, "unscharfer Rand wie die Rechnung ohne GL (Toleranz 6)");
+    p.check(near_colour(r.read_pixel(20, 100), {0, 96, 0}, 8), "Rand links oben: halbes Grün");
+    p.check(near_colour(r.read_pixel(20, 600), {0, 0, 96}, 8), "Rand links unten: halbes Blau (nicht gespiegelt)");
+    p.check(near_colour(r.read_pixel(1260, 360), {96, 0, 0}, 8), "Rand rechts: halbes Rot");
+    p.check(r.read_pixel(160, 100) == kGreen && r.read_pixel(159, 100) != kGreen, "Bildkante genau bei x = 160");
+}
 
+void check_black_borders(Probe& p, render::Renderer& r) {
     render::DisplayOptions black;
     black.borders = render::Borders::Black;
     r.display().set_options(black);
     draw_scene(r);
-    check(r.read_pixel(20, 100) == 0xff000000u && r.read_pixel(159, 100) == 0xff000000u &&
-              r.read_pixel(1120, 360) == 0xff000000u && r.read_pixel(160, 100) == kGreen &&
-              r.read_pixel(1119, 360) == kRed,
-          "Borders=black: Ränder schwarz, Bildkanten genau");
+    p.check(r.read_pixel(20, 100) == 0xff000000u && r.read_pixel(159, 100) == 0xff000000u &&
+                r.read_pixel(1120, 360) == 0xff000000u && r.read_pixel(160, 100) == kGreen &&
+                r.read_pixel(1119, 360) == kRed,
+            "Borders=black: Ränder schwarz, Bildkanten genau");
     int ww = 0, wh = 0;
     const std::vector<uint8_t> rgb = r.read_window_rgb(ww, wh);
-    check(ww == 1280 && wh == 720 && rgb.size() == 1280u * 720u * 3u && rgb[(360u * 1280u + 20u) * 3u] == 0,
-          "read_window_rgb liefert das ganze Fenster");
-    w.swap();
+    p.check(ww == 1280 && wh == 720 && rgb.size() == 1280u * 720u * 3u && rgb[(360u * 1280u + 20u) * 3u] == 0,
+            "read_window_rgb liefert das ganze Fenster");
+}
 
-    // Einsatz in Fenstergröße: keine Ränder, kein Rechnen.
-    r.display().set_options(render::DisplayOptions{});
-    r.set_logical_size(1280, 720);
-    const uint32_t before = r.border_stats().updates;
-    draw_scene(r);
-    check(r.border_stats().updates == before && r.read_pixel(0, 100) == kGreen && r.read_pixel(1279, 360) == kRed,
-          "logisch = Fenster: keine Ränder, keine Neuberechnung");
-    w.swap();
-
-    // Neu gerechnet wird nur alle kInterval Bilder; Zeit je Neuberechnung messen.
+// Neu gerechnet wird nur alle kInterval Bilder; Zeit je Neuberechnung messen.
+void check_border_interval(Probe& p, pf::Window& w, render::Renderer& r) {
     r.set_logical_size(640, 480);
     const uint32_t start = r.border_stats().updates;
     const double t0 = pf::now_seconds();
@@ -677,9 +714,36 @@ void check_borders_gl() {
     }
     const double per_frame = (pf::now_seconds() - t0) * 1000.0 / kFrames;
     const uint32_t updates = r.border_stats().updates - start;
-    check(updates >= kFrames / 4 && updates <= kFrames / 4 + 1, "Neuberechnung jedes vierte Bild");
+    p.check(updates >= kFrames / 4 && updates <= kFrames / 4 + 1, "Neuberechnung jedes vierte Bild");
     rlog::info("Ränder 1280x720: %.3f ms je Neuberechnung, %.3f ms je Bild gesamt (%u Neuberechnungen)",
                r.border_stats().average_ms, per_frame, updates);
+}
+
+// Pflichtfall 6: Bildkante und Ränder aus dem eigenen Bildspeicher, gegen die Rechnung ohne GL.
+void check_borders_gl(Probe& p) {
+    pf::Window w;
+    if (!open_hidden(p, w, {1280, 720})) return;
+    render::Renderer r;
+    if (const auto st = r.init(w); !st) {
+        p.check(false, "Renderer für die Randprobe");
+        return;
+    }
+    const render::BlurGrid grid = blur_reference();
+    check_blurred_borders(p, r, grid);
+    w.swap();
+    check_black_borders(p, r);
+    w.swap();
+
+    // Einsatz in Fenstergröße: keine Ränder, kein Rechnen.
+    r.display().set_options(render::DisplayOptions{});
+    r.set_logical_size(1280, 720);
+    const uint32_t before = r.border_stats().updates;
+    draw_scene(r);
+    p.check(r.border_stats().updates == before && r.read_pixel(0, 100) == kGreen && r.read_pixel(1279, 360) == kRed,
+            "logisch = Fenster: keine Ränder, keine Neuberechnung");
+    w.swap();
+
+    check_border_interval(p, w, r);
     r.shutdown();
 }
 
@@ -687,25 +751,26 @@ void check_borders_gl() {
 
 int restta_main(int argc, char** argv) {
     rlog::open(pf::exe_dir() + "restta_platformtest.log");
-    rlog::set_sink(&watch_log, nullptr);
+    Probe p;
+    rlog::set_sink(&watch_log, &p);
     const Options opt = parse_args(argc, argv);
     rlog::info("restta_platformtest: %d Bilder%s%s", opt.frames, opt.background ? ", Hintergrund" : "",
                opt.capture ? ", mit Captured" : "");
 
     if (opt.background) pf::set_env("RESTTA_BACKGROUND", "1");  // before the mode list starts SDL (Dock icon on macOS)
-    check(check_modes(), "Bildschirmmodi sortiert und ohne doppelte");
-    check(cursor_phases(opt), "Rohbewegung angemeldet, Cursormodi wie gesetzt");
+    p.check(check_modes(), "Bildschirmmodi sortiert und ohne doppelte");
+    p.check(cursor_phases(opt, p), "Rohbewegung angemeldet, Cursormodi wie gesetzt");
 #ifdef _WIN32
-    check_window_modes();
-    check_alt_enter();
-    check_capture_messages();
-    check_display_control();
-    if (opt.background) check_background_window();
+    check_window_modes(p);
+    check_alt_enter(p);
+    check_capture_messages(p);
+    check_display_control(p);
+    if (opt.background) check_background_window(p);
 #endif
-    check_borders_gl();
+    check_borders_gl(p);
 
-    rlog::info("Ende: %d Prüfungen, %d Fehler, Ergebnis %s", g_checks, g_failed, g_failed ? "FEHLER" : "ok");
+    rlog::info("Ende: %d Prüfungen, %d Fehler, Ergebnis %s", p.checks, p.failed, p.failed ? "FEHLER" : "ok");
     rlog::set_sink(nullptr, nullptr);
     rlog::close();
-    return g_failed ? 1 : 0;
+    return p.failed ? 1 : 0;
 }

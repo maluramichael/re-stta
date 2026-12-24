@@ -59,13 +59,17 @@ struct TaskKernel::Impl {
 
     // Slot zur Id oder nullptr. Den Zeiger nie über einen Aufruf in einen Task hinweg halten: spawn kann slots
     // vergrößern.
-    Slot* slot(TaskId id) {
-        if (!id || id.index == 0 || id.index >= slots.size()) return nullptr;
-        Slot& s = slots[id.index];
+    Slot* slot(TaskId id) { return slot_in(*this, id); }
+    const Slot* slot(TaskId id) const { return slot_in(*this, id); }
+
+    // Gemeinsam für beide slot(): Self ist Impl oder const Impl.
+    template <typename Self>
+    static auto slot_in(Self& self, TaskId id) -> decltype(&self.slots[0]) {
+        if (!id || id.index == 0 || id.index >= self.slots.size()) return nullptr;
+        auto& s = self.slots[id.index];
         if (!s.task || s.generation != id.generation) return nullptr;
         return &s;
     }
-    const Slot* slot(TaskId id) const { return const_cast<Impl*>(this)->slot(id); }
 
     void collect() {
         // Task-Destruktoren dürfen den Kern wieder aufrufen; darum in Runden leeren.
@@ -94,6 +98,8 @@ struct TaskKernel::Impl {
         }
         Guard(const Guard&) = delete;
         Guard& operator=(const Guard&) = delete;
+        Guard(Guard&&) = delete;
+        Guard& operator=(Guard&&) = delete;
 
     private:
         Impl& impl_;
@@ -147,7 +153,7 @@ TaskId TaskKernel::spawn(TaskClass cls, TaskId parent, const MsgArgs& args) {
         if (!p || p->dying) return {};  // die Fabrik hat den Elter beendet
     }
 
-    uint32_t index;
+    uint32_t index = 0;
     if (!m.free_slots.empty()) {
         index = m.free_slots.back();
         m.free_slots.pop_back();

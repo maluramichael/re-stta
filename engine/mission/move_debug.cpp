@@ -220,8 +220,8 @@ debug::Outcome MovementSystem::debug_path(const debug::Args& args, debug::Output
     vec3 prev = *a;
     for (size_t i = 0; i + 1 < r.nodes.size(); ++i) {
         const std::optional<vec3> pt =
-            i + 2 >= r.nodes.size() ? nav::portal_point_toward(*mesh_, r.nodes[i], r.nodes[i + 1], prev, *b, 0.0f)
-                                    : nav::portal_point(*mesh_, r.nodes[i], r.nodes[i + 1], prev, 0.0f);
+            i + 2 >= r.nodes.size() ? nav::portal_point_toward(*mesh_, {r.nodes[i], r.nodes[i + 1], 0.0f}, prev, *b)
+                                    : nav::portal_point(*mesh_, {r.nodes[i], r.nodes[i + 1], 0.0f}, prev);
         const vec3 p = pt ? *pt : mesh_->node(r.nodes[i + 1]).pos;
         len += std::sqrt(static_cast<double>(plane_dist_sq(prev, p)));
         prev = p;

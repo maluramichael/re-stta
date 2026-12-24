@@ -251,7 +251,8 @@ TEST("app: Maus erreicht das ganze Menü in Fenster, randlos und Vollbild") {
         for (const bool integer_scale : {false, true}) {
             render::DisplayOptions options;
             options.integer_scale = integer_scale;
-            const render::DisplayRect image = render::image_rect(w, h, 640, 480, options);
+            const render::DisplayRect image =
+                render::image_rect(render::PixelSize{w, h}, render::PixelSize{640, 480}, options);
             const auto clip = app::capture_rect(image, w, h);
             CHECK(clip.has_value());
             if (!clip) continue;

@@ -6,7 +6,27 @@
 
 namespace restta::render {
 
-void blur_downsample(const uint8_t* top, int w, int h, std::ptrdiff_t stride, BlurGrid& out) {
+namespace {
+
+// Bereich [begin, end) einer Zelle in Einheiten von 1/32 (waagrecht) bzw. 1/24 (senkrecht) Quellpixel.
+struct CellRange {
+    int64_t begin = 0, end = 0;
+};
+
+// Quellzeile row über die Zelle cell, jedes Pixel mit Anteil wx · wy, auf sum addiert.
+void add_row(const uint8_t* row, CellRange cell, int64_t wy, uint64_t (&sum)[3]) {
+    const int64_t x0 = cell.begin, x1 = cell.end;
+    for (int64_t x = x0 / kBlurWidth; x * kBlurWidth < x1; ++x) {
+        const int64_t wx = std::min((x + 1) * kBlurWidth, x1) - std::max(x * kBlurWidth, x0);
+        const uint64_t area = static_cast<uint64_t>(wx * wy);
+        for (int c = 0; c < 3; ++c) sum[c] += area * row[x * 4 + c];
+    }
+}
+
+}  // namespace
+
+void blur_downsample(const uint8_t* top, PixelSize size, std::ptrdiff_t stride, BlurGrid& out) {
+    const int w = size.width, h = size.height;
     out.rgba.fill(0);
     for (size_t i = 3; i < out.rgba.size(); i += 4) out.rgba[i] = 255;
     if (!top || w < 1 || h < 1) return;
@@ -20,12 +40,7 @@ void blur_downsample(const uint8_t* top, int w, int h, std::ptrdiff_t stride, Bl
             uint64_t sum[3] = {0, 0, 0};
             for (int64_t y = y0 / kBlurHeight; y * kBlurHeight < y1; ++y) {
                 const int64_t wy = std::min((y + 1) * kBlurHeight, y1) - std::max(y * kBlurHeight, y0);
-                const uint8_t* row = top + static_cast<std::ptrdiff_t>(y) * stride;
-                for (int64_t x = x0 / kBlurWidth; x * kBlurWidth < x1; ++x) {
-                    const int64_t wx = std::min((x + 1) * kBlurWidth, x1) - std::max(x * kBlurWidth, x0);
-                    const uint64_t area = static_cast<uint64_t>(wx * wy);
-                    for (int c = 0; c < 3; ++c) sum[c] += area * row[x * 4 + c];
-                }
+                add_row(top + static_cast<std::ptrdiff_t>(y) * stride, CellRange{x0, x1}, wy, sum);
             }
             uint8_t* cell = out.rgba.data() + (gy * kBlurWidth + gx) * 4;
             // Mittel und Abdunkeln auf die Hälfte in einem Schritt.
@@ -55,7 +70,8 @@ bool has_borders(int window_w, int window_h, const DisplayRect& image) {
     return false;
 }
 
-std::array<uint8_t, 3> blur_sample(const BlurGrid& grid, int window_w, int window_h, int x, int y) {
+std::array<uint8_t, 3> blur_sample(const BlurGrid& grid, PixelSize window, int x, int y) {
+    const int window_w = window.width, window_h = window.height;
     if (window_w <= 0 || window_h <= 0) return {0, 0, 0};
     // Pixelmitte im Fenster auf Texelkoordinaten des Rasters (Texelmitte i + 0,5).
     const float fx = std::clamp((static_cast<float>(x) + 0.5f) * kBlurWidth / static_cast<float>(window_w) - 0.5f, 0.0f,

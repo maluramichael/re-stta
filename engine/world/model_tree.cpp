@@ -21,8 +21,20 @@ bool ray_touches(const Ray& r, const Sphere& s) {
     return true;
 }
 
+// Strahl im Raum eines Teils; factor rechnet Längen im Quadrat in die Welt um, best: bisher beste Länge im Quadrat.
+struct PartRay {
+    const ModelPart& part;
+    const Ray& r;
+    float factor;
+    float& best;
+};
+
 // Eine Fläche als Fächer (v[0], v[i], v[i-1]); der erste Treffer, der best unterbietet, gilt.
-bool face_hit(const ModelPart& part, uint32_t f, const Ray& r, float factor, float& best, PartHit& out) {
+bool face_hit(const PartRay& pr, uint32_t f, PartHit& out) {
+    const ModelPart& part = pr.part;
+    const Ray& r = pr.r;
+    const float factor = pr.factor;
+    float& best = pr.best;
     const ModelFace& face = part.faces[f];
     const auto& v = part.vertices;
     for (size_t i = 2; i < face.index.size(); ++i) {
@@ -40,17 +52,48 @@ bool face_hit(const ModelPart& part, uint32_t f, const Ray& r, float factor, flo
     return false;
 }
 
-void walk(const ModelPart& part, int32_t id, const Ray& r, float factor, float& best, std::optional<PartHit>& hit) {
+void walk(const PartRay& pr, int32_t id, std::optional<PartHit>& hit) {
     // Kinder haben einen kleineren Index als ihr Elter (beim Lesen geprüft), der Lauf endet also immer.
-    const ModelNode& n = part.nodes[static_cast<size_t>(id)];
-    if (!ray_touches(r, n.sphere)) return;
+    const ModelNode& n = pr.part.nodes[static_cast<size_t>(id)];
+    if (!ray_touches(pr.r, n.sphere)) return;
     if (n.face == -1) {
-        if (n.child[0] != -1) walk(part, n.child[0], r, factor, best, hit);
-        if (n.child[1] != -1) walk(part, n.child[1], r, factor, best, hit);
+        if (n.child[0] != -1) walk(pr, n.child[0], hit);
+        if (n.child[1] != -1) walk(pr, n.child[1], hit);
         return;
     }
     PartHit h;
-    if (face_hit(part, static_cast<uint32_t>(n.face), r, factor, best, h)) hit = h;
+    if (face_hit(pr, static_cast<uint32_t>(n.face), h)) hit = h;
+}
+
+// Weltstrahl im Raum der Instanz (dir normiert) und der Faktor für Längen im Quadrat.
+struct LocalRay {
+    Ray ray;
+    float factor = 1.0f;
+};
+
+LocalRay local_ray(const Instance& inst, const Ray& world) {
+    Ray local;
+    local.origin = affine_point(inst.to_local, world.origin);
+    local.dir = affine_dir(inst.to_local, world.dir);
+    const float len2 = (local.dir.z * local.dir.z + local.dir.y * local.dir.y) + local.dir.x * local.dir.x;
+    const float factor = 1.0f / len2;
+    local.dir = normalize(local.dir);
+    return {local, factor};
+}
+
+// Treffer in Teil 0 in die Welt der Instanz.
+InstanceHit instance_hit(const Instance& inst, const PartHit& h) {
+    InstanceHit out;
+    out.point = affine_point(inst.to_world, h.point);
+    out.dist_sq = h.dist_sq;
+    out.face = h.face;
+    out.vertex = h.vertex;
+    // Eckpunktfarben der Instanz (Instanz +0xc4, Teil 0); ABWEICHUNG: fehlen sie, 0 statt Lesen außerhalb.
+    if (!inst.colours.empty()) {
+        const auto& c = inst.colours[0];
+        for (size_t i = 0; i < 3; ++i) out.colour[i] = h.vertex[i] < c.size() ? c[h.vertex[i]] : 0u;
+    }
+    return out;
 }
 
 }  // namespace
@@ -94,44 +137,36 @@ std::optional<TriangleHit> ray_triangle(const Ray& ray, vec3 v0, vec3 v1, vec3 v
 std::optional<PartHit> raycast_part(const ModelPart& part, const Ray& local, float factor, float& best) {
     std::optional<PartHit> hit;
     if (part.nodes.empty()) return hit;
-    walk(part, static_cast<int32_t>(part.nodes.size()) - 1, local, factor, best, hit);
+    walk({part, local, factor, best}, static_cast<int32_t>(part.nodes.size()) - 1, hit);
     return hit;
 }
 
 std::optional<PartHit> raycast_part_brute_force(const ModelPart& part, const Ray& local, float factor, float& best) {
     std::optional<PartHit> hit;
+    const PartRay pr{part, local, factor, best};
     for (uint32_t f = 0; f < part.faces.size(); ++f) {
         PartHit h;
-        if (face_hit(part, f, local, factor, best, h)) hit = h;
+        if (face_hit(pr, f, h)) hit = h;
     }
     return hit;
 }
 
-std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& inst, const Ray& world, float& best,
-                                            bool brute_force) {
+std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& inst, const Ray& world, float& best) {
     // ORIGINAL: nur Teil 0 (fn_548fb0).
     if (model.parts.empty()) return std::nullopt;
-    const ModelPart& part = model.parts[0];
-    Ray local;
-    local.origin = affine_point(inst.to_local, world.origin);
-    local.dir = affine_dir(inst.to_local, world.dir);
-    const float len2 = (local.dir.z * local.dir.z + local.dir.y * local.dir.y) + local.dir.x * local.dir.x;
-    const float factor = 1.0f / len2;
-    local.dir = normalize(local.dir);
-    const auto h =
-        brute_force ? raycast_part_brute_force(part, local, factor, best) : raycast_part(part, local, factor, best);
+    const LocalRay l = local_ray(inst, world);
+    const auto h = raycast_part(model.parts[0], l.ray, l.factor, best);
     if (!h) return std::nullopt;
-    InstanceHit out;
-    out.point = affine_point(inst.to_world, h->point);
-    out.dist_sq = h->dist_sq;
-    out.face = h->face;
-    out.vertex = h->vertex;
-    // Eckpunktfarben der Instanz (Instanz +0xc4, Teil 0); ABWEICHUNG: fehlen sie, 0 statt Lesen außerhalb.
-    if (!inst.colours.empty()) {
-        const auto& c = inst.colours[0];
-        for (size_t i = 0; i < 3; ++i) out.colour[i] = h->vertex[i] < c.size() ? c[h->vertex[i]] : 0u;
-    }
-    return out;
+    return instance_hit(inst, *h);
+}
+
+std::optional<InstanceHit> raycast_instance_brute_force(const Model& model, const Instance& inst, const Ray& world,
+                                                        float& best) {
+    if (model.parts.empty()) return std::nullopt;
+    const LocalRay l = local_ray(inst, world);
+    const auto h = raycast_part_brute_force(model.parts[0], l.ray, l.factor, best);
+    if (!h) return std::nullopt;
+    return instance_hit(inst, *h);
 }
 
 }  // namespace restta::world

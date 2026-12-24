@@ -85,6 +85,150 @@ private:
     std::map<std::string, render::TextureId> ids_;
 };
 
+// Oberflächentextur je Zelle in TSUR-Reihenfolge wie fn_545d60 (Schritt 1 von build_terrain_batch).
+class SurfaceTextures {
+public:
+    SurfaceTextures(const MapFile& map, Requests& req, Diagnostics* diag)
+        : map_(map),
+          req_(req),
+          diag_(diag),
+          usable_(std::min<uint32_t>(map.terrain.terrain_materials, static_cast<uint32_t>(map.materials.size()))) {}
+
+    // Textur der Zelle (cx, cy) mit Terrainmaterial m.
+    render::TextureId cell(uint32_t m, uint32_t cx, uint32_t cy) {
+        if (m >= usable_) {
+            // ABWEICHUNG: fn_545d60 liest hinter seiner Tabelle (n = TERI+0x2c Einträge). Hier Weiß und Diagnose.
+            if (bad_index_.insert(m).second)
+                add_diag(diag_, "terrain_mesh",
+                         "Zelle " + std::to_string(cx) + "," + std::to_string(cy) + ": Terrainmaterial " +
+                             std::to_string(m) + " außerhalb (" + std::to_string(usable_) + " Terrainmaterialien)");
+            return render::kNoTexture;
+        }
+        const std::string path = surface_texture_path(map_.map, map_.materials[m]);
+        if (path.empty()) {
+            // ORIGINAL: Material ohne Verweis nimmt das zuletzt geladene Handle (g_dat_5c6c0c), also die Textur der
+            // vorigen Zelle mit Verweis in TSUR-Reihenfolge, und meldet 0x5ad4d0 "POW ERROR: The terrain pow file
+            // [%s] has a missing texture!!!" (dort je Zelle, hier einmal je Material).
+            // ABWEICHUNG: Vor der ersten Zelle mit Verweis hängt das Original am Wert der zuletzt geladenen Karte;
+            // hier kNoTexture.
+            if (no_ref_.insert(m).second)
+                add_diag(diag_, "0x5ad4d0",
+                         "Terrainmaterial " + std::to_string(m) + " ohne Texturverweis (" + map_.map + ")");
+            return last_;
+        }
+        last_ = req_.get(path, "Oberflächentextur");
+        return last_;
+    }
+
+private:
+    const MapFile& map_;
+    Requests& req_;
+    Diagnostics* diag_;
+    uint32_t usable_;
+    std::set<uint32_t> bad_index_, no_ref_;
+    render::TextureId last_ = render::kNoTexture;  // g_dat_5c6c0c
+};
+
+struct CellRef {
+    render::TextureId tex;
+    uint32_t local;  // Zelle in der Kachel (Reihenfolge der Ecken)
+    uint32_t cx, cy;
+};
+
+// Ecken und Indizes der Kacheln (Schritt 3 von build_terrain_batch).
+struct TileBuilder {
+    const Heightfield& field;
+    render::TerrainBatch& batch;
+    const std::vector<render::TextureId>& cell_tex;
+
+    render::TerrainTile make_tile(uint32_t tx, uint32_t ty, render::TextureId base, std::vector<CellRef>& cells) const;
+    void add_cell_vertices(uint32_t cx, uint32_t cy, vec3& lo, vec3& hi) const;
+    void add_cell_indices(const CellRef& c, render::TerrainTile& tile) const;
+};
+
+render::TerrainTile TileBuilder::make_tile(uint32_t tx, uint32_t ty, render::TextureId base,
+                                           std::vector<CellRef>& cells) const {
+    const uint32_t cx_n = field.cells_x(), cy_n = field.cells_y();
+    render::TerrainTile tile;
+    tile.tile_x = tx;
+    tile.tile_y = ty;
+    tile.first_vertex = static_cast<uint32_t>(batch.vertices.size());
+    const uint32_t x0 = tx * kTile, y0 = ty * kTile;
+    const uint32_t x1 = std::min(x0 + kTile, cx_n), y1 = std::min(y0 + kTile, cy_n);
+
+    // Ecken: Zellen der Kachel zeilenweise, je Zelle 25 Ecken (Zeile i in y, Spalte j in x).
+    cells.clear();
+    vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+    for (uint32_t cy = y0; cy < y1; ++cy) {
+        for (uint32_t cx = x0; cx < x1; ++cx) {
+            cells.push_back(
+                {cell_tex[static_cast<size_t>(cy) * cx_n + cx], static_cast<uint32_t>(cells.size()), cx, cy});
+            add_cell_vertices(cx, cy, lo, hi);
+        }
+    }
+    tile.vertex_count = static_cast<uint32_t>(batch.vertices.size()) - tile.first_vertex;
+    tile.box_min = lo;
+    tile.box_max = hi;
+
+    // Indizes nach Oberflächentextur geordnet (stabil: innerhalb einer Textur zeilenweise).
+    std::stable_sort(cells.begin(), cells.end(), [](const CellRef& a, const CellRef& b) { return a.tex < b.tex; });
+    const uint32_t first_index = static_cast<uint32_t>(batch.indices.size());
+    for (const CellRef& c : cells) add_cell_indices(c, tile);
+    tile.base = {base, first_index, static_cast<uint32_t>(batch.indices.size()) - first_index};
+    return tile;
+}
+
+void TileBuilder::add_cell_vertices(uint32_t cx, uint32_t cy, vec3& lo, vec3& hi) const {
+    const float step = field.step();
+    const vec3 off = field.offset();
+    const uint32_t orient = surface_orientation(field.cell_surface(cx, cy));
+    for (int i = 0; i < kPts; ++i) {
+        for (int j = 0; j < kPts; ++j) {
+            const uint32_t gx = cx * kStepsPerCell + static_cast<uint32_t>(j);
+            const uint32_t gy = cy * kStepsPerCell + static_cast<uint32_t>(i);
+            render::TerrainVertex v;
+            // Wie Heightfield::square_triangles, damit Lage und Höhe genau gleich sind.
+            v.pos = {static_cast<float>(gx) * step + off.x, static_cast<float>(gy) * step + off.y,
+                     field.point_height(gx, gy) + off.z};
+            v.uv_base = big_uv(cx, cy, i, j);
+            v.uv_detail = surface_uv(orient, i, j);
+            v.colour = field.point_colour(gx, gy);
+            v.edge_fade = field.edge_fade(gx, gy);
+            lo = {std::min(lo.x, v.pos.x), std::min(lo.y, v.pos.y), std::min(lo.z, v.pos.z)};
+            hi = {std::max(hi.x, v.pos.x), std::max(hi.y, v.pos.y), std::max(hi.z, v.pos.z)};
+            batch.vertices.push_back(v);
+        }
+    }
+}
+
+void TileBuilder::add_cell_indices(const CellRef& c, render::TerrainTile& tile) const {
+    if (tile.detail.empty() || tile.detail.back().texture != c.tex)
+        tile.detail.push_back({c.tex, static_cast<uint32_t>(batch.indices.size()), 0});
+    const uint32_t base = c.local * render::kTerrainVerticesPerCell;
+    for (int si = 0; si < kPts - 1; ++si) {
+        for (int sj = 0; sj < kPts - 1; ++sj) {
+            const uint32_t a = base + static_cast<uint32_t>(si * kPts + sj);
+            const uint32_t b = a + 1;
+            const uint32_t d = a + kPts;
+            const uint32_t cc = d + 1;
+            const uint32_t sx = c.cx * kStepsPerCell + static_cast<uint32_t>(sj);
+            const uint32_t sy = c.cy * kStepsPerCell + static_cast<uint32_t>(si);
+            // square_triangles: gerade (a, c, b), (a, d, c); ungerade (a, d, b), (b, d, c); hier je Dreieck
+            // umgekehrt (Umlaufsinn, Kopf der Datei).
+            uint32_t tri[6];
+            if (((sx ^ sy) & 1u) == 0) {
+                const uint32_t v[6] = {a, b, cc, a, cc, d};
+                std::copy(v, v + 6, tri);
+            } else {
+                const uint32_t v[6] = {a, b, d, b, cc, d};
+                std::copy(v, v + 6, tri);
+            }
+            for (uint32_t k : tri) batch.indices.push_back(static_cast<uint16_t>(k));
+        }
+    }
+    tile.detail.back().index_count = static_cast<uint32_t>(batch.indices.size()) - tile.detail.back().first_index;
+}
+
 }  // namespace
 
 std::string big_texture_path(std::string_view map, uint32_t cx, uint32_t cy) {
@@ -114,41 +258,12 @@ Result<render::TerrainBatch> build_terrain_batch(const MapFile& map, const Heigh
     Requests req(textures, diag);
 
     // 1. Oberflächentexturen Zelle für Zelle in TSUR-Reihenfolge wie fn_545d60.
-    const uint32_t usable = std::min<uint32_t>(t.terrain_materials, static_cast<uint32_t>(map.materials.size()));
+    SurfaceTextures surface(map, req, diag);
     std::vector<render::TextureId> cell_tex(static_cast<size_t>(cx_n) * cy_n, render::kNoTexture);
-    std::set<uint32_t> bad_index, no_ref;
-    render::TextureId last = render::kNoTexture;  // g_dat_5c6c0c
-    for (uint32_t cy = 0; cy < cy_n; ++cy) {
-        for (uint32_t cx = 0; cx < cx_n; ++cx) {
-            const uint32_t m = surface_material(field.cell_surface(cx, cy));
-            render::TextureId id = render::kNoTexture;
-            if (m >= usable) {
-                // ABWEICHUNG: fn_545d60 liest hinter seiner Tabelle (n = TERI+0x2c Einträge). Hier Weiß und Diagnose.
-                if (bad_index.insert(m).second)
-                    add_diag(diag, "terrain_mesh",
-                             "Zelle " + std::to_string(cx) + "," + std::to_string(cy) + ": Terrainmaterial " +
-                                 std::to_string(m) + " außerhalb (" + std::to_string(usable) + " Terrainmaterialien)");
-                id = render::kNoTexture;
-            } else {
-                const std::string path = surface_texture_path(map.map, map.materials[m]);
-                if (path.empty()) {
-                    // ORIGINAL: Material ohne Verweis nimmt das zuletzt geladene Handle (g_dat_5c6c0c), also die
-                    // Textur der vorigen Zelle mit Verweis in TSUR-Reihenfolge, und meldet 0x5ad4d0 "POW ERROR: The
-                    // terrain pow file [%s] has a missing texture!!!" (dort je Zelle, hier einmal je Material).
-                    // ABWEICHUNG: Vor der ersten Zelle mit Verweis hängt das Original am Wert der zuletzt geladenen
-                    // Karte; hier kNoTexture.
-                    id = last;
-                    if (no_ref.insert(m).second)
-                        add_diag(diag, "0x5ad4d0",
-                                 "Terrainmaterial " + std::to_string(m) + " ohne Texturverweis (" + map.map + ")");
-                } else {
-                    id = req.get(path, "Oberflächentextur");
-                    last = id;
-                }
-            }
-            cell_tex[static_cast<size_t>(cy) * cx_n + cx] = id;
-        }
-    }
+    for (uint32_t cy = 0; cy < cy_n; ++cy)
+        for (uint32_t cx = 0; cx < cx_n; ++cx)
+            cell_tex[static_cast<size_t>(cy) * cx_n + cx] =
+                surface.cell(surface_material(field.cell_surface(cx, cy)), cx, cy);
 
     // 2. Großtexturen in der Reihenfolge von fn_543820 (Zeilen, x innen), je Kachel eine.
     const uint32_t tiles_x = (cx_n + kTile - 1) / kTile, tiles_y = (cy_n + kTile - 1) / kTile;
@@ -165,92 +280,11 @@ Result<render::TerrainBatch> build_terrain_batch(const MapFile& map, const Heigh
     batch.tiles.reserve(static_cast<size_t>(tiles_x) * tiles_y);
     batch.vertices.reserve(static_cast<size_t>(cx_n) * cy_n * render::kTerrainVerticesPerCell);
     batch.indices.reserve(static_cast<size_t>(cx_n) * cy_n * render::kTerrainTrianglesPerCell * 3);
-
-    const float step = field.step();
-    const vec3 off = field.offset();
-    struct CellRef {
-        render::TextureId tex;
-        uint32_t local;  // Zelle in der Kachel (Reihenfolge der Ecken)
-        uint32_t cx, cy;
-    };
+    const TileBuilder builder{field, batch, cell_tex};
     std::vector<CellRef> cells;
-    for (uint32_t ty = 0; ty < tiles_y; ++ty) {
-        for (uint32_t tx = 0; tx < tiles_x; ++tx) {
-            render::TerrainTile tile;
-            tile.tile_x = tx;
-            tile.tile_y = ty;
-            tile.first_vertex = static_cast<uint32_t>(batch.vertices.size());
-            const uint32_t x0 = tx * kTile, y0 = ty * kTile;
-            const uint32_t x1 = std::min(x0 + kTile, cx_n), y1 = std::min(y0 + kTile, cy_n);
-
-            // Ecken: Zellen der Kachel zeilenweise, je Zelle 25 Ecken (Zeile i in y, Spalte j in x).
-            cells.clear();
-            vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
-            for (uint32_t cy = y0; cy < y1; ++cy) {
-                for (uint32_t cx = x0; cx < x1; ++cx) {
-                    const uint32_t orient = surface_orientation(field.cell_surface(cx, cy));
-                    cells.push_back(
-                        {cell_tex[static_cast<size_t>(cy) * cx_n + cx], static_cast<uint32_t>(cells.size()), cx, cy});
-                    for (int i = 0; i < kPts; ++i) {
-                        for (int j = 0; j < kPts; ++j) {
-                            const uint32_t gx = cx * kStepsPerCell + static_cast<uint32_t>(j);
-                            const uint32_t gy = cy * kStepsPerCell + static_cast<uint32_t>(i);
-                            render::TerrainVertex v;
-                            // Wie Heightfield::square_triangles, damit Lage und Höhe genau gleich sind.
-                            v.pos = {static_cast<float>(gx) * step + off.x, static_cast<float>(gy) * step + off.y,
-                                     field.point_height(gx, gy) + off.z};
-                            v.uv_base = big_uv(cx, cy, i, j);
-                            v.uv_detail = surface_uv(orient, i, j);
-                            v.colour = field.point_colour(gx, gy);
-                            v.edge_fade = field.edge_fade(gx, gy);
-                            lo = {std::min(lo.x, v.pos.x), std::min(lo.y, v.pos.y), std::min(lo.z, v.pos.z)};
-                            hi = {std::max(hi.x, v.pos.x), std::max(hi.y, v.pos.y), std::max(hi.z, v.pos.z)};
-                            batch.vertices.push_back(v);
-                        }
-                    }
-                }
-            }
-            tile.vertex_count = static_cast<uint32_t>(batch.vertices.size()) - tile.first_vertex;
-            tile.box_min = lo;
-            tile.box_max = hi;
-
-            // Indizes nach Oberflächentextur geordnet (stabil: innerhalb einer Textur zeilenweise).
-            std::stable_sort(cells.begin(), cells.end(),
-                             [](const CellRef& a, const CellRef& b) { return a.tex < b.tex; });
-            const uint32_t first_index = static_cast<uint32_t>(batch.indices.size());
-            for (const CellRef& c : cells) {
-                if (tile.detail.empty() || tile.detail.back().texture != c.tex)
-                    tile.detail.push_back({c.tex, static_cast<uint32_t>(batch.indices.size()), 0});
-                const uint32_t base = c.local * render::kTerrainVerticesPerCell;
-                for (int si = 0; si < kPts - 1; ++si) {
-                    for (int sj = 0; sj < kPts - 1; ++sj) {
-                        const uint32_t a = base + static_cast<uint32_t>(si * kPts + sj);
-                        const uint32_t b = a + 1;
-                        const uint32_t d = a + kPts;
-                        const uint32_t cc = d + 1;
-                        const uint32_t sx = c.cx * kStepsPerCell + static_cast<uint32_t>(sj);
-                        const uint32_t sy = c.cy * kStepsPerCell + static_cast<uint32_t>(si);
-                        // square_triangles: gerade (a, c, b), (a, d, c); ungerade (a, d, b), (b, d, c); hier je
-                        // Dreieck umgekehrt (Umlaufsinn, Kopf der Datei).
-                        uint32_t tri[6];
-                        if (((sx ^ sy) & 1u) == 0) {
-                            const uint32_t v[6] = {a, b, cc, a, cc, d};
-                            std::copy(v, v + 6, tri);
-                        } else {
-                            const uint32_t v[6] = {a, b, d, b, cc, d};
-                            std::copy(v, v + 6, tri);
-                        }
-                        for (uint32_t k : tri) batch.indices.push_back(static_cast<uint16_t>(k));
-                    }
-                }
-                tile.detail.back().index_count =
-                    static_cast<uint32_t>(batch.indices.size()) - tile.detail.back().first_index;
-            }
-            tile.base = {tile_tex[static_cast<size_t>(ty) * tiles_x + tx], first_index,
-                         static_cast<uint32_t>(batch.indices.size()) - first_index};
-            batch.tiles.push_back(std::move(tile));
-        }
-    }
+    for (uint32_t ty = 0; ty < tiles_y; ++ty)
+        for (uint32_t tx = 0; tx < tiles_x; ++tx)
+            batch.tiles.push_back(builder.make_tile(tx, ty, tile_tex[static_cast<size_t>(ty) * tiles_x + tx], cells));
     return batch;
 }
 

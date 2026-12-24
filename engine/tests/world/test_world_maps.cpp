@@ -32,7 +32,6 @@ constexpr const char* kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1
 constexpr size_t kMapCount = sizeof(kMaps) / sizeof(kMaps[0]);
 // Klassen, deren Instanzen nicht im Kartenbereich stehen müssen.
 constexpr const char* kNotPlaced[] = {"Sky", "Fog", "Water", "Lava", "Lava Skirt", "Skirt"};
-constexpr bool kBruteForce = true;  // raycast_instance ohne Baum
 
 float frand(MsvcRand& r) {
     return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
@@ -122,7 +121,7 @@ std::optional<ObjectHit> ray_objects_brute_force(const Scene& s, const Ray& ray,
         if (!(s.leaves.masks[leaf] & mask)) continue;
         const uint32_t i = s.leaves.instances[leaf];
         const Instance& inst = s.map->instances[i];
-        const auto h = raycast_instance(s.map->models[inst.model], inst, ray, best, kBruteForce);
+        const auto h = raycast_instance_brute_force(s.map->models[inst.model], inst, ray, best);
         if (h) out = ObjectHit{*h, i};
     }
     return out;
@@ -363,7 +362,7 @@ void compare_instance_rays(const Model& model, const Instance& inst, MsvcRand& r
         const Ray ray{from, normalize(target - from)};
         float best_a = 1e12f, best_b = 1e12f;
         const auto a = raycast_instance(model, inst, ray, best_a);
-        const auto b = raycast_instance(model, inst, ray, best_b, kBruteForce);
+        const auto b = raycast_instance_brute_force(model, inst, ray, best_b);
         ++counts.rays;
         if (a.has_value() != b.has_value() || best_a != best_b) {
             ++counts.mismatch;

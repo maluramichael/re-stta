@@ -86,6 +86,13 @@ public:
     virtual void stop(Channel channel) = 0;
     // true: SFX und Musik auf 10 % (0x4f5810), false: zurück (0x4f5860).
     virtual void duck(bool on) = 0;
+
+protected:
+    SpeechOutput() = default;
+    SpeechOutput(const SpeechOutput&) = default;
+    SpeechOutput& operator=(const SpeechOutput&) = default;
+    SpeechOutput(SpeechOutput&&) = default;
+    SpeechOutput& operator=(SpeechOutput&&) = default;
 };
 
 // Ende eines Ablaufs (0x1717).
@@ -102,6 +109,8 @@ public:
     ~Voice();
     Voice(const Voice&) = delete;
     Voice& operator=(const Voice&) = delete;
+    Voice(Voice&&) = delete;
+    Voice& operator=(Voice&&) = delete;
 
     // Neuer Ablauf (0x1713). lines endet an der ersten Zeile mit Kopf -1 oder am Ende der Spanne (dann wie ein
     // Abschluss mit Wert -1). ORIGINAL: Ein laufender Ablauf endet ohne Meldung (Test "audio: Voice ersetzt ...").
@@ -171,6 +180,10 @@ public:
     SoundSystemSpeech(SoundSystem& sound, const files::FileSystem& fs, std::string language_ext,
                       const SoundDefTable* defs = nullptr);
     ~SoundSystemSpeech() override;
+    SoundSystemSpeech(const SoundSystemSpeech&) = delete;
+    SoundSystemSpeech& operator=(const SoundSystemSpeech&) = delete;
+    SoundSystemSpeech(SoundSystemSpeech&&) = delete;
+    SoundSystemSpeech& operator=(SoundSystemSpeech&&) = delete;
 
     std::optional<SpeechLength> length(int effect) override;
     Channel start(int effect) override;
@@ -187,7 +200,8 @@ private:
         std::optional<SpeechLength> length;
         std::shared_ptr<const PcmBuffer> pcm;
     };
-    Entry& entry(int effect, bool need_pcm);
+    enum class Load : uint8_t { Length, Pcm };  // nur die Länge aus dem Kopf, oder auch dekodiert
+    Entry& entry(int effect, Load load);
     const SoundDefTable* defs();
 
     SoundSystem& sound_;

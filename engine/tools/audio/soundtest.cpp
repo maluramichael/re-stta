@@ -65,63 +65,65 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-}  // namespace
+// Zustand des Mischers für den Rückruf des Geräts.
+constexpr bool kRendering = true;
+constexpr bool kSilent = false;
 
-int restta_main(int argc, char** argv) {
-    rlog::open(pf::exe_dir() + "restta_soundtest.log");
-    const Options opt = parse_args(argc, argv);
-    rlog::info("restta_soundtest: Musik %d, Effekt %d, %.1f s, Qualität %d, Spielordner %s%s", opt.music, opt.effect,
-               opt.seconds, opt.quality, opt.data.c_str(), opt.background ? ", Hintergrund" : "");
-
-    const restta::files::FileSystem fs(opt.data);
+// Tonsystem und Gerät. Das Gerät startet sofort; bis init den Mischer auf das geöffnete Format gestellt hat, liefert
+// der Rückruf Stille (Mixer::configure nur, solange render nicht läuft).
+struct Playback {
     audio::SoundSystem sound;  // Mischer besteht ab hier, mixer() ist vor init gültig
     std::atomic<bool> live{false};
     std::atomic<uint64_t> device_frames{0};
+    pf::AudioDevice device;
 
-    // Das Gerät startet sofort. Bis init den Mischer auf das geöffnete Format gestellt hat, liefert der Rückruf
-    // Stille (Mixer::configure nur, solange render nicht läuft).
+    bool open(const pf::AudioSpec& wanted) {
+        return device.open(wanted, [this](int16_t* out, int frames) {
+            if (live.load(std::memory_order_acquire)) {
+                sound.mixer().render(out, frames);
+            } else {
+                std::memset(out, 0, sizeof(int16_t) * static_cast<size_t>(frames) * 2u);
+            }
+            device_frames.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
+        });
+    }
+};
+
+// Gerät öffnen und Tonsystem anlegen; liefert 0 oder den Exit-Code.
+int start_playback(Playback& pb, const restta::files::FileSystem& fs, const Options& opt) {
     pf::AudioSpec wanted;
     wanted.rate = audio::sound_rate_for_quality(opt.quality);
     wanted.channels = 2;
     wanted.buffer_frames = 1024;
-    pf::AudioDevice device;
-    const bool opened = device.open(wanted, [&](int16_t* out, int frames) {
-        if (live.load(std::memory_order_acquire)) {
-            sound.mixer().render(out, frames);
-        } else {
-            std::memset(out, 0, sizeof(int16_t) * static_cast<size_t>(frames) * 2u);
-        }
-        device_frames.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
-    });
-    if (!opened) {
+    if (!pb.open(wanted)) {
         rlog::error("Ton-Gerät: nicht geöffnet (%d Hz, stereo)", wanted.rate);
-        rlog::close();
         return 2;
     }
-    const pf::AudioSpec spec = device.spec();
+    const pf::AudioSpec spec = pb.device.spec();
     rlog::info("Ton-Gerät: geöffnet mit %d Hz, %d Kanäle, %d Frames je Puffer", spec.rate, spec.channels,
                spec.buffer_frames);
     if (spec.channels != 2) {
         // Der Rückruf oben füllt stereo; das Backend öffnet immer, was verlangt wurde (1 oder 2).
         rlog::error("Ton-Gerät: %d Kanäle statt 2", spec.channels);
-        device.close();
-        rlog::close();
+        pb.device.close();
         return 1;
     }
-
     restta::Diagnostics diag;
     const audio::SoundConfig config;
-    const restta::Status st = sound.init(fs, config, spec.rate, spec.channels, &diag);
+    const restta::Status st = pb.sound.init(fs, config, {spec.rate, spec.channels}, &diag);
     for (const restta::Diagnostic& d : diag)
         rlog::warn("sounddef.txt Zeile %d: %s %s", d.line, d.code.c_str(), d.text.c_str());
     if (!st) {
         rlog::error("SoundSystem::init: %s", st.error().c_str());
-        device.close();
-        rlog::close();
+        pb.device.close();
         return 1;
     }
-    live.store(true, std::memory_order_release);
+    pb.live.store(kRendering, std::memory_order_release);
+    return 0;
+}
 
+// Musik und Effekt starten; false, wenn etwas nicht startet.
+bool start_sounds(audio::SoundSystem& sound, const Options& opt) {
     bool ok = true;
     if (opt.music >= 0) {
         if (sound.music_play(opt.music)) {
@@ -137,47 +139,80 @@ int restta_main(int argc, char** argv) {
         rlog::info("Effekt %d: Kanal %d (Index %d)", opt.effect, ch, audio::voice_index(ch));
         if (ch == audio::kNoChannel) ok = false;
     }
+    return ok;
+}
 
-    // Takt wie die Logik (30 Hz): update holt Ende-Meldungen ab; je Sekunde eine Logzeile.
-    const double start = pf::now_seconds();
-    double next_report = 1.0;
+struct RunStats {
     int max_voices = 0;
     uint64_t first_frames = 0, last_frames = 0;
+};
+
+// Takt wie die Logik (30 Hz): update holt Ende-Meldungen ab; je Sekunde eine Logzeile.
+RunStats run_clock(Playback& pb, const Options& opt) {
+    audio::SoundSystem& sound = pb.sound;
+    const double start = pf::now_seconds();
+    double next_report = 1.0;
+    RunStats rs;
     for (;;) {
         sound.update();
         const double t = pf::now_seconds() - start;
         const int voices = sound.active_voices();
-        if (voices > max_voices) max_voices = voices;
+        if (voices > rs.max_voices) rs.max_voices = voices;
         if (t >= next_report || t >= opt.seconds) {
             const uint64_t frames = opt.music >= 0 ? sound.music_frames(opt.music) : 0;
-            if (next_report <= 1.0) first_frames = frames;
-            last_frames = frames;
+            if (next_report <= 1.0) rs.first_frames = frames;
+            rs.last_frames = frames;
             rlog::info("t=%.1f s: %d aktive Stimmen, Musikstrom %llu Frames%s, Gerät %llu Frames", t, voices,
                        static_cast<unsigned long long>(frames),
                        opt.music >= 0 && sound.music_active(opt.music) ? " (läuft)" : "",
-                       static_cast<unsigned long long>(device_frames.load(std::memory_order_relaxed)));
+                       static_cast<unsigned long long>(pb.device_frames.load(std::memory_order_relaxed)));
             next_report += 1.0;
         }
         if (t >= opt.seconds) break;
         pf::sleep_ms(33);
     }
+    return rs;
+}
 
-    if (opt.music >= 0 && (last_frames <= first_frames || first_frames <= 0)) {
-        rlog::error("Musikstrom: Frames steigen nicht (%llu, dann %llu)", static_cast<unsigned long long>(first_frames),
-                    static_cast<unsigned long long>(last_frames));
+// Musikstrom gestiegen und mindestens eine Stimme aktiv; jeder Fehler mit Logzeile.
+bool check_run(const RunStats& rs, const Options& opt) {
+    bool ok = true;
+    if (opt.music >= 0 && (rs.last_frames <= rs.first_frames || rs.first_frames <= 0)) {
+        rlog::error("Musikstrom: Frames steigen nicht (%llu, dann %llu)",
+                    static_cast<unsigned long long>(rs.first_frames), static_cast<unsigned long long>(rs.last_frames));
         ok = false;
     }
-    if (max_voices < 1) {
+    if (rs.max_voices < 1) {
         rlog::error("keine aktive Stimme");
         ok = false;
     }
+    return ok;
+}
+
+}  // namespace
+
+int restta_main(int argc, char** argv) {
+    rlog::open(pf::exe_dir() + "restta_soundtest.log");
+    const Options opt = parse_args(argc, argv);
+    rlog::info("restta_soundtest: Musik %d, Effekt %d, %.1f s, Qualität %d, Spielordner %s%s", opt.music, opt.effect,
+               opt.seconds, opt.quality, opt.data.c_str(), opt.background ? ", Hintergrund" : "");
+
+    const restta::files::FileSystem fs(opt.data);
+    Playback pb;
+    if (const int code = start_playback(pb, fs, opt); code != 0) {
+        rlog::close();
+        return code;
+    }
+    const bool started = start_sounds(pb.sound, opt);
+    const RunStats rs = run_clock(pb, opt);
+    const bool ok = check_run(rs, opt) && started;
 
     // Reihenfolge: erst das Gerät (kein render mehr), dann das Tonsystem.
-    device.close();
-    live.store(false, std::memory_order_release);
-    sound.shutdown();
-    rlog::info("Ende: höchstens %d aktive Stimmen, Musikstrom %llu Frames, Ergebnis %s", max_voices,
-               static_cast<unsigned long long>(last_frames), ok ? "ok" : "FEHLER");
+    pb.device.close();
+    pb.live.store(kSilent, std::memory_order_release);
+    pb.sound.shutdown();
+    rlog::info("Ende: höchstens %d aktive Stimmen, Musikstrom %llu Frames, Ergebnis %s", rs.max_voices,
+               static_cast<unsigned long long>(rs.last_frames), ok ? "ok" : "FEHLER");
     rlog::close();
     return ok ? 0 : 1;
 }

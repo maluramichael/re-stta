@@ -56,9 +56,15 @@ PanGains pan_gains(float pan);
 // Doppler-Faktor. Hörer bewegt sich auf die Quelle zu oder Quelle auf den Hörer zu: größer als 1.
 float doppler_pitch(const Listener& l, const vec3& src, const vec3& src_velocity, float speed_of_sound = kSpeedOfSound);
 
+// Positionierte Quelle: Lage, Geschwindigkeit und Mindestabstand (Spalte 3 der sounddef.txt).
+struct SpatialSource {
+    vec3 pos;
+    vec3 velocity;
+    float min_distance = 1.0f;
+};
+
 // Alles zusammen für eine positionierte Stimme.
-Spatial compute_spatial(const Listener& l, const vec3& src, const vec3& src_velocity, float min_distance,
-                        float rolloff = kRolloff);
+Spatial compute_spatial(const Listener& l, const SpatialSource& src, float rolloff = kRolloff);
 
 // Ausschluss beim Start (0x4f4910): Abstand Hörer zu Quelle größer als die Reichweite: nicht spielen.
 // Gleichheit spielt noch (fcomp mit test ah, 0x41). Reichweite genau 0 heißt 2D-Ton, dort prüft das Original nicht

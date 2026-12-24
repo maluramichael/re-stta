@@ -7,12 +7,56 @@
 #include <cstdarg>
 #include <cstdio>
 #include <memory>
+#include <ranges>
 
 namespace restta::debug {
 
 namespace {
 
-Registry* g_active = nullptr;  // ABWEICHUNG von architektur.md 6, Begründung im Kopf des Headers
+// Platz des aktiven Registers. ABWEICHUNG von architektur.md 6, Begründung im Kopf des Headers.
+Registry*& active_slot() {
+    static constinit Registry* slot = nullptr;
+    return slot;
+}
+
+constexpr bool kPlainLine = false;
+constexpr bool kErrorLine = true;
+
+bool is_blank(char c) {
+    return c == ' ' || c == '\t';
+}
+
+// UTF-8-Kennung (BOM) am Anfang und Zeilenende weg.
+std::string_view strip_line(std::string_view line) {
+    if (line.size() >= 3 && static_cast<uint8_t>(line[0]) == 0xef && static_cast<uint8_t>(line[1]) == 0xbb &&
+        static_cast<uint8_t>(line[2]) == 0xbf)
+        line.remove_prefix(3);
+    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.remove_suffix(1);
+    return line;
+}
+
+// Wort in Anführungszeichen; line[i] ist das öffnende, danach steht i hinter dem schließenden. Darin gelten \" und \\.
+Result<std::string> read_quoted(std::string_view line, size_t& i) {
+    std::string word;
+    ++i;
+    while (i < line.size()) {
+        const char c = line[i];
+        if (c == '\\' && i + 1 < line.size() && (line[i + 1] == '"' || line[i + 1] == '\\')) {
+            word += line[i + 1];
+            i += 2;
+            continue;
+        }
+        if (c == '"') {
+            ++i;
+            if (i < line.size() && !is_blank(line[i]))
+                return Error{"Zeichen direkt hinter dem schließenden Anführungszeichen"};
+            return word;
+        }
+        word += c;
+        ++i;
+    }
+    return Error{"Anführungszeichen ohne Ende"};
+}
 
 std::string lower(std::string_view s) {
     std::string out(s);
@@ -92,8 +136,8 @@ void Args::push(std::string word, bool quoted) {
 }
 
 const std::string& Args::operator[](size_t i) const {
-    static const std::string kEmpty;
-    return i < words_.size() ? words_[i] : kEmpty;
+    static const std::string no_word;
+    return i < words_.size() ? words_[i] : no_word;
 }
 
 bool Args::quoted(size_t i) const {
@@ -123,53 +167,30 @@ std::string Args::join(size_t from) const {
 // Zeile zerlegen
 
 Result<ParsedLine> parse_line(std::string_view line) {
-    if (line.size() >= 3 && static_cast<uint8_t>(line[0]) == 0xef && static_cast<uint8_t>(line[1]) == 0xbb &&
-        static_cast<uint8_t>(line[2]) == 0xbf)
-        line.remove_prefix(3);
-    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.remove_suffix(1);
-
+    line = strip_line(line);
     ParsedLine out;
     bool have_name = false;
     size_t i = 0;
-    const auto blank = [](char c) { return c == ' ' || c == '\t'; };
     while (i < line.size()) {
-        while (i < line.size() && blank(line[i])) ++i;
+        while (i < line.size() && is_blank(line[i])) ++i;
         if (i >= line.size()) break;
         if (line[i] == '#') break;  // Kommentar bis zum Ende
         std::string word;
-        bool quoted = false;
-        if (line[i] == '"') {
-            quoted = true;
-            ++i;
-            bool closed = false;
-            while (i < line.size()) {
-                const char c = line[i];
-                if (c == '\\' && i + 1 < line.size() && (line[i + 1] == '"' || line[i + 1] == '\\')) {
-                    word += line[i + 1];
-                    i += 2;
-                    continue;
-                }
-                if (c == '"') {
-                    closed = true;
-                    ++i;
-                    break;
-                }
-                word += c;
-                ++i;
-            }
-            if (!closed) return Error{"Anführungszeichen ohne Ende"};
-            if (i < line.size() && !blank(line[i]))
-                return Error{"Zeichen direkt hinter dem schließenden Anführungszeichen"};
+        const bool quoted = line[i] == '"';
+        if (quoted) {
+            Result<std::string> q = read_quoted(line, i);
+            if (!q) return Error{q.error()};
+            word = q.take();
         } else {
-            while (i < line.size() && !blank(line[i])) word += line[i++];
+            while (i < line.size() && !is_blank(line[i])) word += line[i++];
         }
-        if (!have_name) {
-            out.name = lower(word);
-            have_name = true;
-            if (out.name.empty()) return Error{"leerer Befehlsname"};
-        } else {
+        if (have_name) {
             out.args.push(std::move(word), quoted);
+            continue;
         }
+        out.name = lower(word);
+        have_name = true;
+        if (out.name.empty()) return Error{"leerer Befehlsname"};
     }
     return out;
 }
@@ -211,19 +232,19 @@ void Output::line(std::string_view text) {
         const size_t nl = text.find('\n', start);
         std::string_view part = text.substr(start, nl == std::string_view::npos ? std::string_view::npos : nl - start);
         if (!part.empty() && part.back() == '\r') part.remove_suffix(1);
-        emit(part, false);
+        emit(part, kPlainLine);
         if (nl == std::string_view::npos) break;
         start = nl + 1;
     }
 }
 
 void Output::error(std::string_view text) {
-    emit("FEHLER: " + std::string(text), true);
+    emit("FEHLER: " + std::string(text), kErrorLine);
 }
 
 void Output::print(const char* fmt, ...) {
     char buf[2048];
-    va_list ap;
+    va_list ap{};
     va_start(ap, fmt);
     std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
@@ -293,11 +314,11 @@ std::optional<Point> Registry::resolve_target(std::string_view word, std::string
     const size_t colon = word.find(':');
     if (colon == std::string_view::npos || colon == 0) return std::nullopt;
     const std::string kind = lower(word.substr(0, colon));
-    for (auto it = targets_.rbegin(); it != targets_.rend(); ++it) {
-        if (it->kind != kind) continue;
+    for (const Target& t : std::views::reverse(targets_)) {
+        if (t.kind != kind) continue;
         kind_known = true;
         error.clear();
-        std::optional<Point> p = it->resolver ? it->resolver(word.substr(colon + 1), error) : std::nullopt;
+        std::optional<Point> p = t.resolver ? t.resolver(word.substr(colon + 1), error) : std::nullopt;
         if (!p && error.empty()) error = "Ziel " + std::string(word) + " nicht gefunden";
         return p;
     }
@@ -306,9 +327,9 @@ std::optional<Point> Registry::resolve_target(std::string_view word, std::string
 
 std::vector<Registry::Info> Registry::targets() const {
     std::vector<Info> out;
-    for (auto it = targets_.rbegin(); it != targets_.rend(); ++it) {
-        if (std::any_of(out.begin(), out.end(), [&](const Info& i) { return i.name == it->kind; })) continue;
-        out.push_back({it->kind, it->usage});
+    for (const Target& t : std::views::reverse(targets_)) {
+        if (std::any_of(out.begin(), out.end(), [&](const Info& i) { return i.name == t.kind; })) continue;
+        out.push_back({t.kind, t.usage});
     }
     std::sort(out.begin(), out.end(), [](const Info& a, const Info& b) { return a.name < b.name; });
     return out;
@@ -316,26 +337,26 @@ std::vector<Registry::Info> Registry::targets() const {
 
 const Handler* Registry::find(std::string_view name) const {
     const std::string n = lower(name);
-    for (auto it = entries_.rbegin(); it != entries_.rend(); ++it)
-        if (it->name == n) return &it->handler;
+    for (const Entry& e : std::views::reverse(entries_))
+        if (e.name == n) return &e.handler;
     return nullptr;
 }
 
 std::vector<Registry::Info> Registry::list() const {
     std::vector<Info> out;
-    for (auto it = entries_.rbegin(); it != entries_.rend(); ++it) {
-        if (std::any_of(out.begin(), out.end(), [&](const Info& i) { return i.name == it->name; })) continue;
-        out.push_back({it->name, it->usage});
+    for (const Entry& e : std::views::reverse(entries_)) {
+        if (std::any_of(out.begin(), out.end(), [&](const Info& i) { return i.name == e.name; })) continue;
+        out.push_back({e.name, e.usage});
     }
     std::sort(out.begin(), out.end(), [](const Info& a, const Info& b) { return a.name < b.name; });
     return out;
 }
 
 Registry* active() {
-    return g_active;
+    return active_slot();
 }
 void set_active(Registry* registry) {
-    g_active = registry;
+    active_slot() = registry;
 }
 
 // Runner
@@ -361,8 +382,8 @@ void Runner::add_text(std::string_view text) {
 }
 
 const std::string& Runner::waiting_for() const {
-    static const std::string kNone;
-    return waiting_ ? waiting_->message() : kNone;
+    static const std::string nothing;
+    return waiting_ ? waiting_->message() : nothing;
 }
 
 void Runner::fail(Output& out, std::string_view text) {
@@ -375,71 +396,89 @@ void Runner::fail(Output& out, std::string_view text) {
     state_ = State::Failed;
 }
 
+bool Runner::poll_waiting(Output& out) {
+    if (!waiting_) return true;
+    ++waited_;
+    if (waiting_->poll()) {
+        waiting_.reset();
+        return true;
+    }
+    if (waiting_->timeout_frames() > 0 && waited_ >= waiting_->timeout_frames()) {
+        fail(out, "Zeitüberschreitung nach " + std::to_string(waited_) + " Bildern: " + waiting_->message());
+        return false;
+    }
+    state_ = State::Waiting;
+    return false;
+}
+
+void Runner::wait_for(Outcome o) {
+    waiting_ = std::move(o);
+    waited_ = 0;
+    state_ = State::Waiting;
+}
+
+std::string Runner::echo_text(const Script::Step& line) const {
+    std::string echo = "> ";
+    if (line_numbers_) echo += "[" + std::to_string(line.line) + "] ";
+    // Zeile ohne Kommentar und ohne Zeilenende wiedergeben.
+    std::string_view shown = line.text;
+    while (!shown.empty() && (shown.back() == '\r' || shown.back() == ' ' || shown.back() == '\t'))
+        shown.remove_suffix(1);
+    while (!shown.empty() && (shown.front() == ' ' || shown.front() == '\t')) shown.remove_prefix(1);
+    echo += shown;
+    return echo;
+}
+
+bool Runner::run(const Script::Step& line, Output& out) {
+    if (line.kind == Script::Kind::Failed) {
+        fail(out, line.text);
+        return false;
+    }
+    if (line.kind == Script::Kind::Yield) {  // nächster Schleifendurchlauf im nächsten Bild bzw. Tick
+        wait_for(Outcome::pending([] { return true; }, 0, "Schleife"));
+        return false;
+    }
+    const Result<ParsedLine> parsed = parse_line(line.text);
+    if (!parsed) {
+        fail(out, parsed.error() + ": " + line.text);
+        return false;
+    }
+    if (parsed->name.empty()) return true;
+    out.line(echo_text(line));
+    const Handler* h = registry_.find(parsed->name);
+    if (!h) {
+        fail(out, "unbekannter Befehl \"" + parsed->name + "\" (help listet alle)");
+        return false;
+    }
+    return finish((*h)(parsed->args, out), out);
+}
+
+bool Runner::finish(Outcome o, Output& out) {
+    switch (o.kind()) {
+        case Outcome::Kind::Done:
+            return true;
+        case Outcome::Kind::Failed:
+            fail(out, o.message());
+            return false;
+        case Outcome::Kind::Quit:
+            quit_code_ = o.code();
+            state_ = State::Quit;
+            return false;
+        case Outcome::Kind::Pending:
+            wait_for(std::move(o));
+            return false;
+    }
+    return true;
+}
+
 Runner::State Runner::step(Output& out) {
     if (state_ == State::Failed || state_ == State::Quit) return state_;
-    if (waiting_) {
-        ++waited_;
-        if (!waiting_->poll()) {
-            if (waiting_->timeout_frames() > 0 && waited_ >= waiting_->timeout_frames()) {
-                fail(out, "Zeitüberschreitung nach " + std::to_string(waited_) + " Bildern: " + waiting_->message());
-                return state_;
-            }
-            state_ = State::Waiting;
-            return state_;
-        }
-        waiting_.reset();
-    }
+    if (!poll_waiting(out)) return state_;
     for (;;) {
         const Script::Step line = script_.next(registry_, out, line_numbers_);
         if (line.kind == Script::Kind::Done) break;
         current_ = line.line;
-        if (line.kind == Script::Kind::Failed) {
-            fail(out, line.text);
-            return state_;
-        }
-        if (line.kind == Script::Kind::Yield) {  // nächster Schleifendurchlauf im nächsten Bild bzw. Tick
-            waiting_ = Outcome::pending([] { return true; }, 0, "Schleife");
-            waited_ = 0;
-            state_ = State::Waiting;
-            return state_;
-        }
-        Result<ParsedLine> parsed = parse_line(line.text);
-        if (!parsed) {
-            fail(out, parsed.error() + ": " + line.text);
-            return state_;
-        }
-        if (parsed->name.empty()) continue;
-        std::string echo = "> ";
-        if (line_numbers_) echo += "[" + std::to_string(line.line) + "] ";
-        // Zeile ohne Kommentar und ohne Zeilenende wiedergeben.
-        std::string_view shown = line.text;
-        while (!shown.empty() && (shown.back() == '\r' || shown.back() == ' ' || shown.back() == '\t'))
-            shown.remove_suffix(1);
-        while (!shown.empty() && (shown.front() == ' ' || shown.front() == '\t')) shown.remove_prefix(1);
-        echo += shown;
-        out.line(echo);
-        const Handler* h = registry_.find(parsed->name);
-        if (!h) {
-            fail(out, "unbekannter Befehl \"" + parsed->name + "\" (help listet alle)");
-            return state_;
-        }
-        Outcome o = (*h)(parsed->args, out);
-        switch (o.kind()) {
-            case Outcome::Kind::Done:
-                break;
-            case Outcome::Kind::Failed:
-                fail(out, o.message());
-                return state_;
-            case Outcome::Kind::Quit:
-                quit_code_ = o.code();
-                state_ = State::Quit;
-                return state_;
-            case Outcome::Kind::Pending:
-                waiting_ = std::move(o);
-                waited_ = 0;
-                state_ = State::Waiting;
-                return state_;
-        }
+        if (!run(line, out)) return state_;
     }
     state_ = State::Idle;
     return state_;

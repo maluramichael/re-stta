@@ -42,8 +42,8 @@ Argb lamp_vertex_colour(Argb colour, std::span<const Lamp> lamps, vec3 p) {
     return (colour & 0xff000000u) | channel(16, kLampColour.x) | channel(8, kLampColour.y) | channel(0, kLampColour.z);
 }
 
-vec3 view_to_model_negated(const mat4& mv, vec3 v) {
-    const float* m = mv.m;
+vec3 view_to_model_negated(const mat4& model_view, vec3 v) {
+    const float* m = model_view.m;
     vec3 r;
     r.x = -((v.x * m[0] + v.y * m[1]) + v.z * m[2]);
     r.y = -((v.x * m[4] + v.y * m[5]) + v.z * m[6]);
@@ -51,12 +51,12 @@ vec3 view_to_model_negated(const mat4& mv, vec3 v) {
     return r;
 }
 
-vec3 eye_in_model(const mat4& mv) {
-    return view_to_model_negated(mv, vec3{mv.m[12], mv.m[13], mv.m[14]});
+vec3 eye_in_model(const mat4& model_view) {
+    return view_to_model_negated(model_view, vec3{model_view.m[12], model_view.m[13], model_view.m[14]});
 }
 
-ModelLight light_to_model(const mat4& mv, const Light& light) {
-    return ModelLight{view_to_model_negated(mv, light.direction), light.intensity, light.colour};
+ModelLight light_to_model(const mat4& model_view, const Light& light) {
+    return ModelLight{view_to_model_negated(model_view, light.direction), light.intensity, light.colour};
 }
 
 Argb vertex_colour(const NodeLighting& l, vec3 n) {
@@ -81,10 +81,10 @@ Argb vertex_colour(const NodeLighting& l, vec3 n) {
     return argb_from_channels(col);  // klemmt nach unten und Alpha (ABWEICHUNG, siehe Header)
 }
 
-bool face_visible(vec3 n, vec3 v0, vec3 eye, bool two_sided) {
+bool face_visible(vec3 face_normal, vec3 vertex0, vec3 eye_model, bool two_sided) {
     if (two_sided) return true;
-    const vec3 e{eye.x - v0.x, eye.y - v0.y, eye.z - v0.z};
-    return dot_zyx(e, n) > 0.0f;
+    const vec3 e{eye_model.x - vertex0.x, eye_model.y - vertex0.y, eye_model.z - vertex0.z};
+    return dot_zyx(e, face_normal) > 0.0f;
 }
 
 }  // namespace restta::render

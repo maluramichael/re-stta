@@ -52,6 +52,72 @@ bool range_ok(uint64_t offset, uint64_t size, uint64_t n) {
     return offset <= n && size <= n - offset;
 }
 
+// Block- und Eintragsköpfe hinter dem Dateikopf; n: Dateigröße.
+struct PowReader {
+    BinaryReader& r;
+    size_t n;
+
+    Result<PowBlock> read_block(uint32_t b, uint32_t block_count);
+    Result<PowEntry> read_entry(const std::string& where, uint32_t e, uint32_t entry_count);
+};
+
+Result<PowBlock> PowReader::read_block(uint32_t b, uint32_t block_count) {
+    const size_t block_pos = r.pos();
+    if (!r.has(kPowBlockHeaderSize))
+        return Error{"POW: Blockkopf " + std::to_string(b) + " von " + std::to_string(block_count) + " an " +
+                     hex(block_pos) + " hinter dem Dateiende"};
+    PowBlock block;
+    r.skip(8);                             // +0x00, +0x04: Zeigerreste
+    block.tag = read_tag(r);               // +0x08
+    block.size = r.u32();                  // +0x0c
+    const uint32_t entry_count = r.u32();  // +0x10
+    block.offset = r.u32();                // +0x14
+    r.skip(8);                             // +0x18, +0x1c: im Speicher Listenzeiger
+    if (!r.ok()) return Error{"POW: Blockkopf " + std::to_string(b) + " nicht lesbar"};
+
+    const std::string where = "POW: Block " + std::to_string(b) + " (" + fourcc_text(block.tag) + ")";
+    if (block.offset != r.pos())
+        return Error{where + ": Position +0x14 " + hex(block.offset) + " statt " + hex(r.pos())};
+    if (!range_ok(block.offset, block.size, n))
+        return Error{where + ": Länge " + hex(block.size) + " ab " + hex(block.offset) +
+                     " reicht hinter das Dateiende " + hex(n)};
+
+    uint64_t block_bytes = 0;
+    for (uint32_t e = 0; e < entry_count; ++e) {
+        Result<PowEntry> entry_read = read_entry(where, e, entry_count);
+        if (!entry_read.ok()) return Error{entry_read.error()};
+        block_bytes += kPowEntryHeaderSize + uint64_t{entry_read->size};
+        block.entries.push_back(*entry_read);
+    }
+    if (block_bytes != block.size)
+        return Error{where + ": Länge +0x0c " + hex(block.size) + " statt Summe der Einträge " + hex(block_bytes)};
+    return block;
+}
+
+Result<PowEntry> PowReader::read_entry(const std::string& where, uint32_t e, uint32_t entry_count) {
+    const size_t entry_pos = r.pos();
+    if (!r.has(kPowEntryHeaderSize))
+        return Error{where + ": Eintragskopf " + std::to_string(e) + " von " + std::to_string(entry_count) + " an " +
+                     hex(entry_pos) + " hinter dem Dateiende"};
+    PowEntry entry;
+    r.skip(4);                // +0x00: Zeigerrest
+    entry.tag = read_tag(r);  // +0x04
+    entry.size = r.u32();     // +0x08
+    entry.offset = r.u32();   // +0x0c
+    r.skip(8);                // +0x10, +0x14: im Speicher Verkettung und Datenpuffer
+    if (!r.ok()) return Error{where + ": Eintragskopf " + std::to_string(e) + " nicht lesbar"};
+
+    const std::string ewhere = where + ", Eintrag " + std::to_string(e) + " (" + fourcc_text(entry.tag) + ")";
+    if (!range_ok(entry.offset, entry.size, n))
+        return Error{ewhere + ": Daten " + hex(entry.size) + " Byte ab " + hex(entry.offset) +
+                     " reichen hinter das Dateiende " + hex(n)};
+    if (entry.offset != r.pos())
+        return Error{ewhere + ": Datenposition +0x0c " + hex(entry.offset) + " statt " + hex(r.pos())};
+    // Daten überspringen wie pow_skip_chunk_data_54cb20.
+    if (!r.skip(entry.size)) return Error{ewhere + ": Daten reichen hinter das Dateiende"};
+    return entry;
+}
+
 }  // namespace
 
 Result<PowFile> PowFile::parse(std::vector<uint8_t> file) {
@@ -75,57 +141,13 @@ Result<PowFile> PowFile::parse(std::vector<uint8_t> file) {
 
     // Kein reserve mit Zahlen aus der Datei: Ein falsches +0x104 darf keinen großen Speicher anfordern. Jeder Block
     // braucht mindestens seinen Kopf, also endet die Schleife bei kaputter Zahl spätestens am Dateiende.
+    PowReader reader{r, n};
     uint64_t entries_seen = 0;
     for (uint32_t b = 0; b < block_count; ++b) {
-        const size_t block_pos = r.pos();
-        if (!r.has(kPowBlockHeaderSize))
-            return Error{"POW: Blockkopf " + std::to_string(b) + " von " + std::to_string(block_count) + " an " +
-                         hex(block_pos) + " hinter dem Dateiende"};
-        PowBlock block;
-        r.skip(8);                             // +0x00, +0x04: Zeigerreste
-        block.tag = read_tag(r);               // +0x08
-        block.size = r.u32();                  // +0x0c
-        const uint32_t entry_count = r.u32();  // +0x10
-        block.offset = r.u32();                // +0x14
-        r.skip(8);                             // +0x18, +0x1c: im Speicher Listenzeiger
-        if (!r.ok()) return Error{"POW: Blockkopf " + std::to_string(b) + " nicht lesbar"};
-
-        const std::string where = "POW: Block " + std::to_string(b) + " (" + fourcc_text(block.tag) + ")";
-        if (block.offset != r.pos())
-            return Error{where + ": Position +0x14 " + hex(block.offset) + " statt " + hex(r.pos())};
-        if (!range_ok(block.offset, block.size, n))
-            return Error{where + ": Länge " + hex(block.size) + " ab " + hex(block.offset) +
-                         " reicht hinter das Dateiende " + hex(n)};
-
-        uint64_t block_bytes = 0;
-        for (uint32_t e = 0; e < entry_count; ++e) {
-            const size_t entry_pos = r.pos();
-            if (!r.has(kPowEntryHeaderSize))
-                return Error{where + ": Eintragskopf " + std::to_string(e) + " von " + std::to_string(entry_count) +
-                             " an " + hex(entry_pos) + " hinter dem Dateiende"};
-            PowEntry entry;
-            r.skip(4);                // +0x00: Zeigerrest
-            entry.tag = read_tag(r);  // +0x04
-            entry.size = r.u32();     // +0x08
-            entry.offset = r.u32();   // +0x0c
-            r.skip(8);                // +0x10, +0x14: im Speicher Verkettung und Datenpuffer
-            if (!r.ok()) return Error{where + ": Eintragskopf " + std::to_string(e) + " nicht lesbar"};
-
-            const std::string ewhere = where + ", Eintrag " + std::to_string(e) + " (" + fourcc_text(entry.tag) + ")";
-            if (!range_ok(entry.offset, entry.size, n))
-                return Error{ewhere + ": Daten " + hex(entry.size) + " Byte ab " + hex(entry.offset) +
-                             " reichen hinter das Dateiende " + hex(n)};
-            if (entry.offset != r.pos())
-                return Error{ewhere + ": Datenposition +0x0c " + hex(entry.offset) + " statt " + hex(r.pos())};
-            // Daten überspringen wie pow_skip_chunk_data_54cb20.
-            if (!r.skip(entry.size)) return Error{ewhere + ": Daten reichen hinter das Dateiende"};
-            block_bytes += kPowEntryHeaderSize + uint64_t{entry.size};
-            block.entries.push_back(entry);
-        }
-        if (block_bytes != block.size)
-            return Error{where + ": Länge +0x0c " + hex(block.size) + " statt Summe der Einträge " + hex(block_bytes)};
-        entries_seen += entry_count;
-        pow.blocks_.push_back(std::move(block));
+        Result<PowBlock> block = reader.read_block(b, block_count);
+        if (!block.ok()) return Error{block.error()};
+        entries_seen += block->entries.size();
+        pow.blocks_.push_back(block.take());
     }
 
     if (entries_seen != entry_total)

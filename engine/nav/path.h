@@ -79,9 +79,15 @@ struct PathResult {
 // Darf die Suche von einem Knoten über Kante link zum Nachbarn other gehen (ohne die Vorgängerkante)? Regeln wie
 // fn_48b3c0: Klasse, Sperre, Typbits und Radius des Nachbarn.
 bool path_link_allowed(const NavMesh& mesh, LinkIndex link, NodeIndex other, const PathQuery& q);
-// Kosten des Schritts von n über link nach other wie fn_48b3c0 (Startknoten: Abstand from -> other; Zielknoten:
-// Abstand to -> n; sonst Gewicht der Kante von n aus).
-double path_step_cost(const NavMesh& mesh, NodeIndex n, LinkIndex link, NodeIndex other, const PathQuery& q);
+// Schritt der Suche: von Knoten from über Kante link zum Nachbarn to.
+struct PathStep {
+    NodeIndex from = kNoIndex;
+    LinkIndex link = kNoIndex;
+    NodeIndex to = kNoIndex;
+};
+// Kosten des Schritts wie fn_48b3c0 (Startknoten: Abstand from-Punkt -> to; Zielknoten: Abstand to-Punkt -> from;
+// sonst Gewicht der Kante von from aus).
+double path_step_cost(const NavMesh& mesh, const PathStep& step, const PathQuery& q);
 // Summe der Schrittkosten eines Wegs nach denselben Regeln (für Tests und Debug); 0 für Wege mit weniger als zwei
 // Knoten; negativ, wenn zwei Nachbarn der Folge keine Kante haben.
 double path_cost(const NavMesh& mesh, const std::vector<NodeIndex>& nodes, const PathQuery& q);
@@ -112,7 +118,25 @@ private:
         bool open = false;
     };
     static constexpr uint32_t kNone = 0xffffffffu;
+    // Eine Suche: Netz, Anfrage und Ergebnis.
+    struct Run {
+        const NavMesh& mesh;
+        const PathQuery& q;
+        PathResult& r;
+    };
+    // Nachbar other über Kante via vom Eintrag cur aus, mit Weglänge g.
+    struct Candidate {
+        uint32_t cur = kNone;
+        LinkIndex via = kNoIndex;
+        NodeIndex other = kNoIndex;
+        float g = 0.0f;
+    };
 
+    void begin(const NavMesh& mesh, const PathQuery& q, PathResult& r);
+    // Kante l des Eintrags cur ansehen; true, wenn sie das Ziel erreicht.
+    bool expand(const Run& run, uint32_t cur, LinkIndex l);
+    bool open_new(const Run& run, const Candidate& c);
+    void relax(const Run& run, const Candidate& c);
     void open_insert(uint32_t e);
     void open_remove(uint32_t e);
     void open_reinsert(uint32_t e);
@@ -135,15 +159,19 @@ PathResult find_path(const NavMesh& mesh, const PathQuery& q);
 
 // Portale
 
-// Nächster Punkt auf dem Portal der Region von region_node zur Region von next_node, an beiden Enden um shrink gekürzt
-// (Portale kürzer als 2 * shrink und gesperrte Portale zählen nicht), wie edge_nearest_point_4885b0. Ergebnis mit
-// z = 0, leer ohne passendes Portal.
-std::optional<vec3> portal_point(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos,
-                                 float shrink);
+// Portal der Region von region_node zur Region von next_node, an beiden Enden um shrink gekürzt.
+struct PortalQuery {
+    NodeIndex region_node = kNoIndex;
+    NodeIndex next_node = kNoIndex;
+    float shrink = 0.0f;
+};
+
+// Nächster Punkt auf dem gekürzten Portal (Portale kürzer als 2 * shrink und gesperrte Portale zählen nicht), wie
+// edge_nearest_point_4885b0. Ergebnis mit z = 0, leer ohne passendes Portal.
+std::optional<vec3> portal_point(const NavMesh& mesh, const PortalQuery& portal, vec3 pos);
 // Wie nearest_edge_point_488a30: kreuzt die Strecke pos -> target ein gekürztes Portal, ist das Ergebnis target
 // (z wie übergeben), sonst wie portal_point.
-std::optional<vec3> portal_point_toward(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos,
-                                        vec3 target, float shrink);
+std::optional<vec3> portal_point_toward(const NavMesh& mesh, const PortalQuery& portal, vec3 pos, vec3 target);
 // Lage von c zur Strecke a-b in der Ebene wie orient_cmp_4888f0 STTA 0x4888f0: 1 links bzw. hinter b, -1 rechts bzw.
 // vor a, 0 auf der Strecke.
 int orient(vec3 a, vec3 b, vec3 c);
@@ -177,6 +205,13 @@ struct FollowParams {
     bool check_direct = false;    // route +0x5c, aus beim Anlegen
 };
 
+// Einheit beim Abfahren: Eintrag der Route, in dessen Region sie steht, ihre Lage und die Werte ihres Bewegers.
+struct RouteFollower {
+    uint32_t current = 0;
+    vec3 pos;
+    FollowParams params;
+};
+
 // Sichtlinie wie der Bewegungstest fn_49fc60: Saatknoten der Region, in der die freie Strecke from -> to endet; leer,
 // wenn sie nicht frei ist. Das Abfahren vergleicht das Ende mit dem erwarteten Eintrag der Route (0x49d180).
 using LineOfSight = std::function<std::optional<NodeIndex>(vec3 from, vec3 to)>;
@@ -195,10 +230,9 @@ struct FollowStep {
     uint32_t index = 0;  // Eintrag der Route, dessen nächstes Portal der Steuerpunkt ist (Fortschritt für Debug)
 };
 
-// Ein Schritt des Abfahrens ab Eintrag current (Region der Einheit). Ohne Sichtlinie (leere Funktion) gelten
+// Ein Schritt des Abfahrens ab Eintrag f.current (Region der Einheit). Ohne Sichtlinie (leere Funktion) gelten
 // ahead und check_direct als 0.
-FollowStep follow_route(const NavMesh& mesh, const Route& route, uint32_t current, vec3 pos, const FollowParams& p,
-                        const LineOfSight& los = {});
+FollowStep follow_route(const NavMesh& mesh, const Route& route, const RouteFollower& f, const LineOfSight& los = {});
 // Routenende wie route_arrive_or_report (0x49d180, 0x49d030): Ankunft bei Abstand unter arrive_radius, sonst Anfahren.
 FollowStep route_end(const Route& route, vec3 pos, const FollowParams& p, uint32_t index);
 

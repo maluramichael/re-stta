@@ -51,7 +51,7 @@ Folder name equals namespace (`restta::<module>`; `core` types are directly in `
 | `core` | log, file layer, binary and text readers, math, fixed and frame clocks, task kernel, timers, `Result`, interpolation, debug command registry | `platform` |
 | `data` | format neutral readers: INI, POW container, length prefixed blobs, `scan.h` (the only reader for `sscanf` formats) | `core` |
 | `assets` | game formats without logic: PPM, B2D layouts, font table, PDO models, key pools, materials, PNG writer | `core`, `data` |
-| `gfx` | texture registry (name to id), model library | `core`, `data`, `assets`, `render/types.h` |
+| `gfx` | texture registry (name to id), model library, texture id (`gfx/texture_id.h`, also used by `render/types.h`) | `core`, `data`, `assets` |
 | `render` | CPU pipeline (view, projection, fog, clipping, light, passes), renderer facade, display scaling; OpenGL in `gl_*.cpp` | `core`, `assets`, `gfx`, `platform` |
 | `audio` | WAV and MS ADPCM, sound definitions, 3D placement, mixer, music stream, voice, `SoundSystem` | `core`, `data` |
 | `video` | video table, AVI container, movie player (sound and timing only, there is no video decoder) | `core`, `audio` |

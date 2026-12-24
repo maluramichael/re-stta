@@ -12,41 +12,6 @@
 #include <cstddef>
 #include <string>
 
-// Konstanten über 1.1. Die Kopfdateien der Systeme kennen oft nur 1.1 (Windows), andere bringen sie mit.
-#ifndef GL_CLAMP_TO_EDGE
-#define GL_CLAMP_TO_EDGE 0x812F  // 1.2
-#endif
-#ifndef GL_TEXTURE_MAX_LEVEL
-#define GL_TEXTURE_MAX_LEVEL 0x813D  // 1.2
-#endif
-#ifndef GL_ARRAY_BUFFER
-#define GL_ARRAY_BUFFER 0x8892  // 1.5
-#endif
-#ifndef GL_ELEMENT_ARRAY_BUFFER
-#define GL_ELEMENT_ARRAY_BUFFER 0x8893  // 1.5
-#endif
-#ifndef GL_STREAM_DRAW
-#define GL_STREAM_DRAW 0x88E0  // 1.5
-#endif
-#ifndef GL_FRAGMENT_SHADER
-#define GL_FRAGMENT_SHADER 0x8B30  // 2.0
-#endif
-#ifndef GL_VERTEX_SHADER
-#define GL_VERTEX_SHADER 0x8B31  // 2.0
-#endif
-#ifndef GL_COMPILE_STATUS
-#define GL_COMPILE_STATUS 0x8B81  // 2.0
-#endif
-#ifndef GL_LINK_STATUS
-#define GL_LINK_STATUS 0x8B82  // 2.0
-#endif
-#ifndef GL_INFO_LOG_LENGTH
-#define GL_INFO_LOG_LENGTH 0x8B84  // 2.0
-#endif
-#ifndef GL_SHADING_LANGUAGE_VERSION
-#define GL_SHADING_LANGUAGE_VERSION 0x8B8C  // 2.0
-#endif
-
 #if defined(_WIN32)
 #define RESTTA_GL_CALL __stdcall
 #else
@@ -54,6 +19,21 @@
 #endif
 
 namespace restta::render {
+
+// Konstanten über 1.1 als eigene Namen: Die Kopfdateien der Systeme kennen oft nur 1.1 (Windows), andere bringen
+// sie als Makros GL_... mit.
+inline constexpr GLenum kGlClampToEdge = 0x812F;             // GL_CLAMP_TO_EDGE (1.2)
+inline constexpr GLenum kGlTextureMaxLevel = 0x813D;         // GL_TEXTURE_MAX_LEVEL (1.2)
+inline constexpr GLenum kGlArrayBuffer = 0x8892;             // GL_ARRAY_BUFFER (1.5)
+inline constexpr GLenum kGlElementArrayBuffer = 0x8893;      // GL_ELEMENT_ARRAY_BUFFER (1.5)
+inline constexpr GLenum kGlStreamDraw = 0x88E0;              // GL_STREAM_DRAW (1.5)
+inline constexpr GLenum kGlStaticDraw = 0x88E4;              // GL_STATIC_DRAW (1.5)
+inline constexpr GLenum kGlFragmentShader = 0x8B30;          // GL_FRAGMENT_SHADER (2.0)
+inline constexpr GLenum kGlVertexShader = 0x8B31;            // GL_VERTEX_SHADER (2.0)
+inline constexpr GLenum kGlCompileStatus = 0x8B81;           // GL_COMPILE_STATUS (2.0)
+inline constexpr GLenum kGlLinkStatus = 0x8B82;              // GL_LINK_STATUS (2.0)
+inline constexpr GLenum kGlInfoLogLength = 0x8B84;           // GL_INFO_LOG_LENGTH (2.0)
+inline constexpr GLenum kGlShadingLanguageVersion = 0x8B8C;  // GL_SHADING_LANGUAGE_VERSION (2.0)
 
 // Version aus GL_VERSION bzw. GL_SHADING_LANGUAGE_VERSION ("2.1.2", "4.6.0 NVIDIA 566.36", "1.20 NVIDIA via Cg
 // compiler"). Unlesbar: 0.0.
@@ -64,42 +44,41 @@ struct GlVersion {
 };
 GlVersion parse_gl_version(const char* text);
 
-// Zeiger auf die Funktionen über 1.1, die der Renderer nutzt. Namen ohne "gl", Typen wie in glext.h.
+// Zeiger auf die Funktionen über 1.1, die der Renderer nutzt. Namen ohne "gl" in snake_case (glGenBuffers:
+// gen_buffers), Typen wie in glext.h.
 struct GlApi {
     // 1.5: Pufferobjekte
-    void(RESTTA_GL_CALL* GenBuffers)(GLsizei n, GLuint* buffers) = nullptr;
-    void(RESTTA_GL_CALL* DeleteBuffers)(GLsizei n, const GLuint* buffers) = nullptr;
-    void(RESTTA_GL_CALL* BindBuffer)(GLenum target, GLuint buffer) = nullptr;
-    void(RESTTA_GL_CALL* BufferData)(GLenum target, std::ptrdiff_t size, const void* data, GLenum usage) = nullptr;
+    void(RESTTA_GL_CALL* gen_buffers)(GLsizei n, GLuint* buffers) = nullptr;
+    void(RESTTA_GL_CALL* delete_buffers)(GLsizei n, const GLuint* buffers) = nullptr;
+    void(RESTTA_GL_CALL* bind_buffer)(GLenum target, GLuint buffer) = nullptr;
+    void(RESTTA_GL_CALL* buffer_data)(GLenum target, std::ptrdiff_t size, const void* data, GLenum usage) = nullptr;
     // 2.0: Shader und Programme
-    GLuint(RESTTA_GL_CALL* CreateShader)(GLenum type) = nullptr;
-    void(RESTTA_GL_CALL* ShaderSource)(GLuint shader, GLsizei count, const char* const* strings,
-                                       const GLint* lengths) = nullptr;
-    void(RESTTA_GL_CALL* CompileShader)(GLuint shader) = nullptr;
-    void(RESTTA_GL_CALL* GetShaderiv)(GLuint shader, GLenum pname, GLint* params) = nullptr;
-    void(RESTTA_GL_CALL* GetShaderInfoLog)(GLuint shader, GLsizei size, GLsizei* length, char* log) = nullptr;
-    void(RESTTA_GL_CALL* DeleteShader)(GLuint shader) = nullptr;
-    GLuint(RESTTA_GL_CALL* CreateProgram)() = nullptr;
-    void(RESTTA_GL_CALL* AttachShader)(GLuint program, GLuint shader) = nullptr;
-    void(RESTTA_GL_CALL* DetachShader)(GLuint program, GLuint shader) = nullptr;
-    void(RESTTA_GL_CALL* BindAttribLocation)(GLuint program, GLuint index, const char* name) = nullptr;
-    void(RESTTA_GL_CALL* LinkProgram)(GLuint program) = nullptr;
-    void(RESTTA_GL_CALL* GetProgramiv)(GLuint program, GLenum pname, GLint* params) = nullptr;
-    void(RESTTA_GL_CALL* GetProgramInfoLog)(GLuint program, GLsizei size, GLsizei* length, char* log) = nullptr;
-    void(RESTTA_GL_CALL* UseProgram)(GLuint program) = nullptr;
-    void(RESTTA_GL_CALL* DeleteProgram)(GLuint program) = nullptr;
-    GLint(RESTTA_GL_CALL* GetUniformLocation)(GLuint program, const char* name) = nullptr;
-    void(RESTTA_GL_CALL* Uniform1i)(GLint location, GLint v0) = nullptr;
-    void(RESTTA_GL_CALL* Uniform2f)(GLint location, GLfloat v0, GLfloat v1) = nullptr;
-    void(RESTTA_GL_CALL* Uniform3f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2) = nullptr;
-    // NOLINTBEGIN(readability-identifier-naming): named like the GL functions, as their neighbours
-    void(RESTTA_GL_CALL* Uniform4f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) = nullptr;
-    void(RESTTA_GL_CALL* ActiveTexture)(GLenum texture) = nullptr;
-    // NOLINTEND(readability-identifier-naming)
-    void(RESTTA_GL_CALL* EnableVertexAttribArray)(GLuint index) = nullptr;
-    void(RESTTA_GL_CALL* DisableVertexAttribArray)(GLuint index) = nullptr;
-    void(RESTTA_GL_CALL* VertexAttribPointer)(GLuint index, GLint size, GLenum type, GLboolean normalized,
-                                              GLsizei stride, const void* pointer) = nullptr;
+    GLuint(RESTTA_GL_CALL* create_shader)(GLenum type) = nullptr;
+    void(RESTTA_GL_CALL* shader_source)(GLuint shader, GLsizei count, const char* const* strings,
+                                        const GLint* lengths) = nullptr;
+    void(RESTTA_GL_CALL* compile_shader)(GLuint shader) = nullptr;
+    void(RESTTA_GL_CALL* get_shaderiv)(GLuint shader, GLenum pname, GLint* params) = nullptr;
+    void(RESTTA_GL_CALL* get_shader_info_log)(GLuint shader, GLsizei size, GLsizei* length, char* log) = nullptr;
+    void(RESTTA_GL_CALL* delete_shader)(GLuint shader) = nullptr;
+    GLuint(RESTTA_GL_CALL* create_program)() = nullptr;
+    void(RESTTA_GL_CALL* attach_shader)(GLuint program, GLuint shader) = nullptr;
+    void(RESTTA_GL_CALL* detach_shader)(GLuint program, GLuint shader) = nullptr;
+    void(RESTTA_GL_CALL* bind_attrib_location)(GLuint program, GLuint index, const char* name) = nullptr;
+    void(RESTTA_GL_CALL* link_program)(GLuint program) = nullptr;
+    void(RESTTA_GL_CALL* get_programiv)(GLuint program, GLenum pname, GLint* params) = nullptr;
+    void(RESTTA_GL_CALL* get_program_info_log)(GLuint program, GLsizei size, GLsizei* length, char* log) = nullptr;
+    void(RESTTA_GL_CALL* use_program)(GLuint program) = nullptr;
+    void(RESTTA_GL_CALL* delete_program)(GLuint program) = nullptr;
+    GLint(RESTTA_GL_CALL* get_uniform_location)(GLuint program, const char* name) = nullptr;
+    void(RESTTA_GL_CALL* uniform1i)(GLint location, GLint v0) = nullptr;
+    void(RESTTA_GL_CALL* uniform2f)(GLint location, GLfloat v0, GLfloat v1) = nullptr;
+    void(RESTTA_GL_CALL* uniform3f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2) = nullptr;
+    void(RESTTA_GL_CALL* uniform4f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) = nullptr;
+    void(RESTTA_GL_CALL* active_texture)(GLenum texture) = nullptr;
+    void(RESTTA_GL_CALL* enable_vertex_attrib_array)(GLuint index) = nullptr;
+    void(RESTTA_GL_CALL* disable_vertex_attrib_array)(GLuint index) = nullptr;
+    void(RESTTA_GL_CALL* vertex_attrib_pointer)(GLuint index, GLint size, GLenum type, GLboolean normalized,
+                                                GLsizei stride, const void* pointer) = nullptr;
 
     // Was der Treiber meldet (nach load gefüllt).
     std::string vendor, renderer, version_text, glsl_text;
@@ -119,8 +98,26 @@ struct GlAttribBinding {
     const char* name;
     GLuint index;
 };
-Result<GLuint> link_program(const GlApi& gl, GLuint vertex_shader, GLuint fragment_shader,
-                            const GlAttribBinding* attribs, const char* name);
+struct GlShaderPair {
+    GLuint vertex = 0;
+    GLuint fragment = 0;
+};
+Result<GLuint> link_program(const GlApi& gl, GlShaderPair shaders, const GlAttribBinding* attribs, const char* name);
+
+// Shaderpaar mit Attributen; name fürs Log: Shader "<name>.vert" und "<name>.frag", Programm "<name>".
+struct GlProgramSource {
+    const char* vertex = nullptr;
+    const char* fragment = nullptr;
+    const GlAttribBinding* attribs = nullptr;
+    const char* name = "";
+};
+struct GlProgram {
+    GLuint program = 0;
+    GlShaderPair shaders;
+};
+// compile_shader für beide Shader, dann link_program. Bei einem Fehler sind die schon übersetzten Shader wieder
+// gelöscht.
+Result<GlProgram> build_program(const GlApi& gl, const GlProgramSource& source);
 
 // Liest glGetError aus, bis nichts mehr kommt, und schreibt jeden Fehler mit where ins Log. true, wenn keiner da war.
 bool check_gl_errors(const char* where);

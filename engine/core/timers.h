@@ -23,6 +23,10 @@ class FrameTimers {
 public:
     FrameTimers();
     ~FrameTimers();
+    FrameTimers(const FrameTimers&) = delete;
+    FrameTimers& operator=(const FrameTimers&) = delete;
+    FrameTimers(FrameTimers&&) = delete;
+    FrameTimers& operator=(FrameTimers&&) = delete;
     // Alle period Ticks Msg::FrameTimer an target. Rückgabe: Griff (> 0) zum Löschen.
     uint32_t add(TaskId target, uint32_t period, uint32_t flags);
     void remove(uint32_t handle);
@@ -41,6 +45,10 @@ class MsTimers {
 public:
     MsTimers();
     ~MsTimers();
+    MsTimers(const MsTimers&) = delete;
+    MsTimers& operator=(const MsTimers&) = delete;
+    MsTimers(MsTimers&&) = delete;
+    MsTimers& operator=(MsTimers&&) = delete;
     uint32_t add(TaskId target, uint32_t period_ms, uint32_t flags);
     void remove(uint32_t handle);
     void remove_all(TaskId target);

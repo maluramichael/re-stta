@@ -137,6 +137,13 @@ public:
     // Weltobjekt mit diesem Namen (F-Zeile: tree_find_by_scanned_key_48c150 STTA 0x48c150 sucht im Objektbaum der
     // Welt, 0x54a410); kNoObject, wenn es keins gibt.
     virtual uint32_t find_object(std::string_view name) const = 0;
+
+protected:
+    NavWorld() = default;
+    NavWorld(const NavWorld&) = default;
+    NavWorld& operator=(const NavWorld&) = default;
+    NavWorld(NavWorld&&) = default;
+    NavWorld& operator=(NavWorld&&) = default;
 };
 
 // Treffer eines Strahls auf ein dynamisches Netzobjekt.
@@ -227,6 +234,23 @@ public:
     const std::vector<NodeIndex>& dynamic_nodes() const;
 
 private:
+    // Ringkante edge der Region region wird Portal zum Saatknoten neighbor über die Kante link.
+    struct PortalSide {
+        RegionIndex region = kNoIndex;
+        size_t edge = 0;
+        NodeIndex neighbor = kNoIndex;
+        LinkIndex link = kNoIndex;
+    };
+
+    // Schritte von build (Ablauf oben).
+    void build_graph(const NavFile& file, Diagnostics* diag);
+    void build_regions(Diagnostics* diag);
+    void build_portals(Diagnostics* diag);
+    void join_regions(NodeIndex i, LinkIndex li, Diagnostics* diag);
+    void set_portal_edge(const PortalSide& side, Diagnostics* diag);
+    void mark_portal_links(NodeIndex c0, NodeIndex c1);
+    void build_trees();
+    void count_report();
     void rebuild_dynamic() const;
 
     std::vector<NavNode> nodes_;

@@ -28,12 +28,27 @@ namespace restta::render {
 // Annahme (renderer.md 4.2 und offene Frage 12): Faktor 1, im Bildvergleich mit dem Original abzustimmen.
 inline constexpr float kZBiasUnits = 1.0f;
 
+// Werte für cull_cw von GlBackend::set_state und has_mipmaps von GlBackend::bind_texture mit Namen.
+inline constexpr bool kCullOff = false;
+inline constexpr bool kWithoutMipmaps = false;
+
+// Gemeinsam für die gl_*.cpp (GlBackend, TerrainRenderer, GlTextureBackend):
+// Mischfaktor als GL-Wert.
+GLenum gl_blend_factor(BlendFactor f);
+// Farbkanal 0..255 als 0..1.
+float colour_channel(uint8_t c);
+// Adressierung und Filter der gebundenen Textur (in GL Teil des Texturobjekts, in Direct3D Zustand der Stufe).
+// mipmaps: Mip-Filter, MIPFILTER LINEAR des Originals ist *_MIPMAP_LINEAR.
+void set_texture_filter(TextureWrap wrap, TextureFilter filter, bool mipmaps);
+
 class GlBackend {
 public:
     GlBackend() = default;
     ~GlBackend() = default;  // ruft kein GL: shutdown() vor dem Schließen des Fensters
     GlBackend(const GlBackend&) = delete;
     GlBackend& operator=(const GlBackend&) = delete;
+    GlBackend(GlBackend&&) = delete;
+    GlBackend& operator=(GlBackend&&) = delete;
 
     // Shaderpaar, Weißtextur und Puffer anlegen. gl muss geladen sein (load_gl_api) und länger leben als das Backend.
     Status init(const GlApi& gl);
@@ -136,7 +151,12 @@ public:
     const Stats& stats() const { return stats_; }
 
 private:
-    void read_grid();  // aus der Mip-Stufe der letzten Kopie rechnen und hochladen
+    void read_grid();        // aus der Mip-Stufe der letzten Kopie rechnen und hochladen
+    void create_textures();  // Kopie und Raster beim ersten Rand
+    // Sichtbaren Teil des Bildes (visible, y von oben) kopieren und das Raster neu rechnen.
+    void update_grid(const DisplayRect& visible, int window_h, bool resized);
+    // Randrechtecke mit dem Raster über das ganze Fenster zeichnen.
+    void draw_rects(GlBackend& backend, const Display& display) const;
 
     GLuint copy_ = 0, grid_texture_ = 0;
     int copy_w_ = 0, copy_h_ = 0;

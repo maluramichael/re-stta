@@ -34,7 +34,7 @@ std::string Profiler::checkpoint(const char* fmt, ...) {
     if (delta < 0.0) delta = 0.0;
     last_ = now;
     char text[0x400];  // wie 0x534c10: Text höchstens 0x400 Byte
-    va_list args;
+    va_list args{};
     va_start(args, fmt);
     std::vsnprintf(text, sizeof text, fmt, args);
     va_end(args);

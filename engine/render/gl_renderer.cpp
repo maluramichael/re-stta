@@ -35,6 +35,9 @@ vec3 transform_affine(const mat4& m, vec3 p) {
     return (m * vec4{p.x, p.y, p.z, 1.0f}).xyz();
 }
 
+// Herkunft einer Linie: SPPD_RenderLine (Weltpunkte, mit ZBIAS 2) oder SPPD_RenderLineV (Sichtraum).
+enum class LineSource { World, View };
+
 }  // namespace
 
 struct Renderer::Impl {
@@ -95,7 +98,7 @@ struct Renderer::Impl {
 
     void bind(TextureId texture) {
         if (texture == kNoTexture || !resolver || view.wireframe()) {
-            backend.bind_texture(0, false);
+            backend.bind_texture(0, kWithoutMipmaps);
             return;
         }
         const GlTextureRef r = resolver(texture);
@@ -142,10 +145,9 @@ struct Renderer::Impl {
     // line_emit (D3D.dll, Nachbau d3d_08.cpp): an allen Ebenen schneiden (Maske 0xffffffff), beide Enden
     // projizieren, ohne Nebel (Specular 0xff000000), ohne Textur; bei offener Szene sofort zeichnen, also vor den
     // gesammelten Polygonen desselben Bildes. SPPD_RenderLine setzt vorher SRCBLEND ONE, DESTBLEND ZERO, ZBIAS 2.
-    void line(vec3 a, vec3 b, Argb ca, Argb cb, bool world) {
+    void line(const LineSegment& segment, LineSource source) {
         if (!accept()) return;
-        const std::optional<LineSegment> seg =
-            clip_line(LineSegment{a, b, ca, cb}, derived.clip_planes(), kAllClipPlanes);
+        const std::optional<LineSegment> seg = clip_line(segment, derived.clip_planes(), kAllClipPlanes);
         if (!seg) {
             ++stats.culled;
             return;
@@ -159,13 +161,13 @@ struct Renderer::Impl {
         const ScreenVertex q[2] = {p0, p1};
         static constexpr uint16_t kLine[2] = {0, 1};
 
-        BlendState st = blend_state(BlendMode::Opaque1, false);  // ONE / ZERO
+        BlendState st = blend_state(BlendMode::Opaque1, kPass5Off);  // ONE / ZERO
         // ZBIAS 2 nur bei SPPD_RenderLine. ABWEICHUNG: SPPD_RenderLineV setzt keinen Zustand und erbt den des
         // zuletzt gezeichneten Batches; hier gilt fest ONE / ZERO ohne ZBIAS.
-        if (world) st.zbias = 2;
+        if (source == LineSource::World) st.zbias = 2;
         backend.set_wireframe(false);
-        backend.set_state(st, false);
-        backend.bind_texture(0, false);
+        backend.set_state(st, kCullOff);
+        backend.bind_texture(0, kWithoutMipmaps);
         backend.draw_lines(std::span<const ScreenVertex>(q, 2), std::span<const uint16_t>(kLine, 2));
         ++stats.lines;
     }
@@ -197,7 +199,7 @@ void Renderer::shutdown() {
     Impl& m = *impl_;
     if (!m.ready) return;
     if (!m.own_textures.empty()) {
-        m.backend.bind_texture(0, false);
+        m.backend.bind_texture(0, kWithoutMipmaps);
         glDeleteTextures(static_cast<GLsizei>(m.own_textures.size()), m.own_textures.data());
         m.own_textures.clear();
     }
@@ -251,7 +253,7 @@ GlTextureRef Renderer::create_texture_rgba(int width, int height, std::span<cons
     GLuint name = 0;
     glGenTextures(1, &name);
     glBindTexture(GL_TEXTURE_2D, name);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, kGlTextureMaxLevel, 0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous));
@@ -359,11 +361,9 @@ bool Renderer::submit_polygon(PolyKind kind, std::span<const PolyVertex> vertice
         m.screen[i] = kind == PolyKind::Additive ? additive_vertex(m.derived.terms, poly[i])
                                                  : polygon_vertex(m.derived.terms, poly[i], fog);
     }
-    bool ok;
-    if (sorted)
-        ok = m.submit_sorted(texture, poly);
-    else
-        ok = m.queue.submit(kind == PolyKind::Additive ? Pass::Additive : Pass::World, texture, m.screen);
+    const bool ok = sorted
+                        ? m.submit_sorted(texture, poly)
+                        : m.queue.submit(kind == PolyKind::Additive ? Pass::Additive : Pass::World, texture, m.screen);
     if (ok)
         ++m.stats.polygons;
     else
@@ -406,7 +406,7 @@ bool Renderer::submit_polygon_layer(Pass pass, std::span<const PolyVertex> verti
 }
 
 bool Renderer::submit_polygon_near_blend(std::span<const PolyVertex> vertices, TextureId texture, uint32_t clip_mask,
-                                         NearBlend nb) {
+                                         NearBlend near_blend) {
     Impl& m = *impl_;
     if (!m.accept()) return false;
     if (vertices.size() < 3) {
@@ -429,12 +429,12 @@ bool Renderer::submit_polygon_near_blend(std::span<const PolyVertex> vertices, T
         PolyVertex v = poly[i];
         // fcomp mit near: C0 (kleiner oder ungeordnet) lässt die Farbe; sonst Alpha mal (z - Bezug) · scale, der
         // Faktor als float abgelegt (Rechnung im x87, hier in double).
-        if (v.pos.z >= nb.near_z) {
+        if (v.pos.z >= near_blend.near_z) {
             const float factor = static_cast<float>((static_cast<double>(v.pos.z) - static_cast<double>(ref_z)) *
-                                                    static_cast<double>(nb.scale));
+                                                    static_cast<double>(near_blend.scale));
             v.colour = scale_alpha(v.colour, factor);
         }
-        m.screen[i] = polygon_vertex(m.derived.terms, v, nb.fog);
+        m.screen[i] = polygon_vertex(m.derived.terms, v, near_blend.fog);
     }
     const bool ok = m.submit_sorted(texture, poly);
     if (ok)
@@ -465,11 +465,12 @@ bool Renderer::submit_screen_polygon(std::span<const PolyVertex> vertices, Textu
 void Renderer::draw_line_world(vec3 a, vec3 b, Argb colour_a, Argb colour_b) {
     Impl& m = *impl_;
     // render_line_1000a220: beide Punkte mit der Kameramatrix (rs[491], 0x100bb22c) über 0x10015c30.
-    m.line(transform_affine(m.view.view, a), transform_affine(m.view.view, b), colour_a, colour_b, true);
+    m.line(LineSegment{transform_affine(m.view.view, a), transform_affine(m.view.view, b), colour_a, colour_b},
+           LineSource::World);
 }
 
 void Renderer::draw_line_view(vec3 a, vec3 b, Argb colour_a, Argb colour_b) {
-    impl_->line(a, b, colour_a, colour_b, false);
+    impl_->line(LineSegment{a, b, colour_a, colour_b}, LineSource::View);
 }
 
 void Renderer::flush(bool include_hud) {

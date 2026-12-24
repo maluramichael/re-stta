@@ -86,6 +86,9 @@ struct MusicSlot {
     std::shared_ptr<CountingStream> stream;  // 0x5baeb0[i]
 };
 
+// Fehlende Datei melden oder still übergehen (Sprachfassung, danach kommt der normale Pfad).
+enum class IfMissing : uint8_t { Log, Quiet };
+
 }  // namespace
 
 struct SoundSystem::Impl {
@@ -129,10 +132,10 @@ struct SoundSystem::Impl {
     }
 
     // Datei lesen und ganz dekodieren; nullptr, wenn sie fehlt oder kaputt ist.
-    std::shared_ptr<const PcmBuffer> decode(std::string_view path, bool quiet_missing) const {
+    std::shared_ptr<const PcmBuffer> decode(std::string_view path, IfMissing missing) const {
         auto bytes = fs->read_all(path);
         if (!bytes) {
-            if (!quiet_missing) rlog::error("Ton: %.*s fehlt", static_cast<int>(path.size()), path.data());
+            if (missing == IfMissing::Log) rlog::error("Ton: %.*s fehlt", static_cast<int>(path.size()), path.data());
             return nullptr;
         }
         Diagnostics diag;
@@ -163,7 +166,7 @@ SoundSystem::~SoundSystem() {
     shutdown();
 }
 
-Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config, int device_rate, int device_channels,
+Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config, DeviceFormat device,
                          Diagnostics* diag) {
     shutdown();
     Impl& s = *impl_;
@@ -179,7 +182,7 @@ Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config,
     s.channels = {};
     s.music = {};
 
-    s.mixer.configure(device_rate, device_channels);
+    s.mixer.configure(device.rate, device.channels);
     // 0x4f3ab0 übernimmt die vier Lautstärken aus den Optionen (+0x28 bis +0x34) ohne Klemme.
     s.master_option = config.master;
     s.sfx = config.sfx;
@@ -235,8 +238,8 @@ bool SoundSystem::Impl::load(int id) {
     if (slot) return true;
     // ton-video.md 2.5: zuerst die Sprachfassung, bei Fehlschlag der normale Pfad.
     if (wants_localized_sound(config.language_ext))
-        slot = decode(localized_sound_path(def->path, config.language_ext), true);
-    if (!slot) slot = decode(def->path, false);
+        slot = decode(localized_sound_path(def->path, config.language_ext), IfMissing::Quiet);
+    if (!slot) slot = decode(def->path, IfMissing::Log);
     // Original: bt_fatal "Unable to load sound effect" (0x586b0c), ohne debuglog läuft das Spiel stumm weiter.
     return slot != nullptr;
 }

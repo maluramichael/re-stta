@@ -13,10 +13,6 @@ using namespace restta::render;
 
 namespace {
 
-// Schalter von Durchgang 5 (Feld +0xc) für blend_state und blend_state_from_flags.
-constexpr bool kPass5On = true;
-constexpr bool kPass5Off = false;
-
 ScreenVertex sv(float x, float y, float depth = 0.5f, float rhw = 1.0f) {
     ScreenVertex v;
     v.x = x;

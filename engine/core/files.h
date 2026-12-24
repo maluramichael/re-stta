@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -30,6 +31,11 @@ bool iequals(std::string_view a, std::string_view b);
 
 // Schlüssel der Überlagerung: normalize, dann ASCII klein.
 std::string overlay_key(std::string_view path);
+
+// Offene Datei der CRT, schließt mit fclose. Anlegen: FilePtr(std::fopen(...), &std::fclose).
+// Ein eigener Zeigertyp statt decltype(&std::fclose): GCC verwirft dessen Attribute und bricht mit -Werror ab.
+using FileCloser = int (*)(std::FILE*);
+using FilePtr = std::unique_ptr<std::FILE, FileCloser>;
 
 // Lesender Datenstrom auf einer nativen Datei (RAII). Für große Dateien (Ton, Video) statt read_all.
 class Stream {
@@ -55,7 +61,7 @@ public:
     void close();
 
 private:
-    std::FILE* file_ = nullptr;
+    FilePtr file_{nullptr, &std::fclose};
     int64_t size_ = 0;
 };
 

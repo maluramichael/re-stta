@@ -663,7 +663,7 @@ void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
         params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
     if (u.id == glow_unit_) params.lighting.ambient = kScopeGlow;
     const render::MeshDrawStats ms =
-        render::draw_mesh(pass.sink, level, pose_.nodes, e->loaded->material_textures, params);
+        render::draw_mesh(pass.sink, level, {pose_.nodes, e->loaded->material_textures}, params);
     st.polygons += ms.submitted;
     st.rejected += ms.rejected;
     st.nodes_hidden += ms.nodes_hidden;
@@ -684,7 +684,7 @@ void UnitDrawer::draw_extras(DrawPass& pass, const Entry& e, const mat4& to_worl
         render::MeshDrawParams pp = pass.params;
         pp.clip_mask = pass.full_mask;
         const render::MeshDrawStats ps =
-            render::draw_mesh(pass.sink, pm.levels[pl], p.rest, p.loaded->material_textures, pp);
+            render::draw_mesh(pass.sink, pm.levels[pl], {p.rest, p.loaded->material_textures}, pp);
         st.polygons += ps.submitted;
         st.rejected += ps.rejected;
         ++st.parts;
@@ -699,7 +699,7 @@ void UnitDrawer::draw_extras(DrawPass& pass, const Entry& e, const mat4& to_worl
         wp.clip_mask = pass.full_mask;
         // ABWEICHUNG: Die Waffe zeichnet ihre Ruhelage; ihre eigene Animation (eine je Modell) läuft nicht.
         const render::MeshDrawStats ws =
-            render::draw_mesh(pass.sink, w.loaded->model.levels[0], w.rest, w.loaded->material_textures, wp);
+            render::draw_mesh(pass.sink, w.loaded->model.levels[0], {w.rest, w.loaded->material_textures}, wp);
         st.polygons += ws.submitted;
         st.rejected += ws.rejected;
         ++st.weapons;

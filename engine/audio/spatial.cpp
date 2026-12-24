@@ -45,12 +45,11 @@ float doppler_pitch(const Listener& l, const vec3& src, const vec3& src_velocity
     return (speed_of_sound + vl) / (speed_of_sound + vs);
 }
 
-Spatial compute_spatial(const Listener& l, const vec3& src, const vec3& src_velocity, float min_distance,
-                        float rolloff) {
+Spatial compute_spatial(const Listener& l, const SpatialSource& src, float rolloff) {
     Spatial s;
-    s.gain = distance_gain(distance(l.pos, src), min_distance, rolloff);
-    s.pan = direction_pan(l, src);
-    s.pitch = doppler_pitch(l, src, src_velocity);
+    s.gain = distance_gain(distance(l.pos, src.pos), src.min_distance, rolloff);
+    s.pan = direction_pan(l, src.pos);
+    s.pitch = doppler_pitch(l, src.pos, src.velocity);
     return s;
 }
 

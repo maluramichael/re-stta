@@ -52,9 +52,13 @@ struct DisplayRect {
     bool operator==(const DisplayRect&) const = default;
 };
 
-// Bildrechteck der logischen Fläche logical_w x logical_h im Fenster nach re::fit. Ungültige Größen (0 oder negativ):
-// ganzes Fenster.
-DisplayRect image_rect(int window_w, int window_h, int logical_w, int logical_h, const DisplayOptions& options);
+// Größe in Pixeln (Fenster, logische Fläche, Bild).
+struct PixelSize {
+    int width = 0, height = 0;
+};
+
+// Bildrechteck der logischen Fläche im Fenster nach re::fit. Ungültige Größen (0 oder negativ): ganzes Fenster.
+DisplayRect image_rect(PixelSize window, PixelSize logical, const DisplayOptions& options);
 
 class Display {
 public:
@@ -81,7 +85,9 @@ public:
     const DisplayOptions& options() const { return options_; }
 
     // Wo die logische Fläche im Fenster liegt (y von oben).
-    DisplayRect viewport() const { return image_rect(window_w_, window_h_, logical_w_, logical_h_, options_); }
+    DisplayRect viewport() const {
+        return image_rect(PixelSize{window_w_, window_h_}, PixelSize{logical_w_, logical_h_}, options_);
+    }
     // Fensterpixel je logischem Pixel waagrecht und senkrecht (bis auf Rundung gleich).
     float scale_x() const;
     float scale_y() const;

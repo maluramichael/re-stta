@@ -176,8 +176,8 @@ TextureState TextureRegistry::state(TextureId id) const {
 }
 
 const std::string& TextureRegistry::resolved_path(TextureId id) const {
-    static const std::string kEmpty;
-    return valid(id) ? entries_[id - 1].name : kEmpty;
+    static const std::string empty_path;
+    return valid(id) ? entries_[id - 1].name : empty_path;
 }
 
 BackendHandle TextureRegistry::backend_handle(TextureId id) const {

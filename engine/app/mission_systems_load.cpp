@@ -501,7 +501,7 @@ void MissionSystems::add_camera_links(mission::MissionController::Links& l) {
     if (!scene_.camera()) return;
     l.camera_move = [this](vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) {
         if (world::GameCamera* cam = scene_.camera())
-            cam->begin_script(target_from, eye_from, target_to, eye_to, static_cast<float>(seconds));
+            cam->begin_script({target_from, eye_from}, {target_to, eye_to}, static_cast<float>(seconds));
         // Vorbereitung Welle 10 (Audit, 13.74): Sperre über den Besitzer der Ansicht.
         if (view_lock_.acquire(mission::ViewOwner::ScriptCamera)) set_view_locked(true);
         log::info("Kamerafahrt des Skripts: %.1f s, Eingabe gesperrt", seconds);

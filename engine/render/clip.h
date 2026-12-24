@@ -96,6 +96,9 @@ private:
         float u = 0, v = 0;
     };
 
+    // Ein Durchlauf an einer Ebene von in nach out; Rückgabe: Zahl der Ecken in out, leer, wenn der Platz nicht reicht.
+    static std::optional<std::size_t> clip_plane(const Plane& plane, std::span<const Work> in, Work* out);
+
     std::array<Work, kMaxClipVertices> a_{};
     std::array<Work, kMaxClipVertices> b_{};
     std::array<PolyVertex, kMaxClipVertices> out_{};

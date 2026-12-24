@@ -45,6 +45,13 @@ class LegacySource {
 public:
     virtual ~LegacySource() = default;
     virtual LegacyValues read() = 0;
+
+protected:
+    LegacySource() = default;
+    LegacySource(const LegacySource&) = default;
+    LegacySource& operator=(const LegacySource&) = default;
+    LegacySource(LegacySource&&) = default;
+    LegacySource& operator=(LegacySource&&) = default;
 };
 
 // Registry über platform/registry.h. Der Konstruktor greift nicht zu; unter POSIX liefert read() nichts.
