@@ -646,8 +646,10 @@ TEST("mission: C1M7 Bergen: Sigma 5 trägt das Gehirn Richtung Ausgang, so lange
     CHECK_EQ(r.controls(0x232).size(), 5u);
 }
 
-TEST("mission: C1M7 abgeholte (verborgene) Spucker halten die Zonen nicht besetzt") {
-    Run r;
+namespace {
+
+// Bis zum Angriff der Spucker auf Sigma 5.
+void to_ss8(Run& r) {
     r.to_ss6();
     r.sequence_ended(kC1m7SeqSs6);
     r.node("SS7");
@@ -655,6 +657,13 @@ TEST("mission: C1M7 abgeholte (verborgene) Spucker halten die Zonen nicht besetz
     r.seconds(17.2);
     r.finish_dialogue(kC1m7Ss7b);
     r.node("SS8");
+}
+
+}  // namespace
+
+TEST("mission: C1M7 abgeholte (verborgene) Spucker halten die Zonen nicht besetzt") {
+    Run r;
+    to_ss8(r);
     CHECK_EQ(r.script.spitters_near(), 3);
     // Fanggewehr: das Fangschiff holt zwei Spucker ab (ProjectileSystem::collect verbirgt sie, sie leben weiter).
     for (size_t i = 0; i < 2; ++i)
@@ -668,13 +677,7 @@ TEST("mission: C1M7 abgeholte (verborgene) Spucker halten die Zonen nicht besetz
 
 TEST("mission: C1M7 die Spucker weichen nach dem Angriff aus den Zonen") {
     Run r;
-    r.to_ss6();
-    r.sequence_ended(kC1m7SeqSs6);
-    r.node("SS7");
-    r.finish_dialogue(kC1m7Ss7);
-    r.seconds(17.2);
-    r.finish_dialogue(kC1m7Ss7b);
-    r.node("SS8");
+    to_ss8(r);
     r.seconds(1.2);
     // Höchstens 60 m um 0x574c88: einer je Zone weicht zu einem Punkt außerhalb der 40 m, der ganz äußere bleibt.
     const vec3 a = r.host.units().find(r.spitters[1])->order.point, b = r.host.units().find(r.spitters[2])->order.point;
