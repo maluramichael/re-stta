@@ -2,23 +2,28 @@
  "missions": {
   "C1M2": {
    "seed": 1,
-   "commit": "245196f",
+   "commit": "d1e9cd8",
    "route": "tests/playthrough/02_c1m2.route"
   },
   "C1M3": {
    "seed": 1,
-   "commit": "245196f",
+   "commit": "d1e9cd8",
    "route": "tests/playthrough/03_c1m3.route"
   },
   "C1M4": {
    "seed": 1,
-   "commit": "245196f",
+   "commit": "d1e9cd8",
    "route": "tests/playthrough/04_c1m4.route"
   },
   "C1M6": {
    "seed": 1,
-   "commit": "245196f",
+   "commit": "d1e9cd8",
    "route": "tests/playthrough/06_c1m6.route"
+  },
+  "C1M7": {
+   "seed": 1,
+   "commit": "d1e9cd8",
+   "route": "tests/playthrough/07_c1m7.route"
   }
  }
 }
