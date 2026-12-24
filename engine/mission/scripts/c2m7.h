@@ -23,7 +23,7 @@
 //
 // Marken:
 //   aus  c2m7_icon     a = 0 SS3, 1 SS4, 2 SS7, 3 Pen2, b = 1 zeigen, 0 entfernen
-//        c2m7_zombies  a = 0 Zombies ruhen (0x27d, 2), 1 wach (activate_if_type_87_8a_4c2c90)
+//        c2m7_zombies  a = 0, 1 Zombies besetzen die nächsten Geschütze (0x27d, 2; game/turrets.h), 1 auch wach
 //        c2m7_camera   unit = Ziel der Kamera, value = Dauer s (units_flag_800000_dispatch_4f3840)
 //        c2m7_map      Taktikkarte ganz aufgedeckt (send_b27_then_b1c_4f9e80(4, 1))
 //        BugholeControl a = Datei-id 2, b = 0x344: alle diese Löcher neu wecken
@@ -34,6 +34,7 @@
 //        c2m7_storm    einmal nach 300 bis 479 s (Nachricht 0x161a)
 #pragma once
 
+#include "game/turrets.h"
 #include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/chapter_script.h"
 
@@ -82,7 +83,7 @@ struct C2m7Values {
 const C2m7Values& c2m7_values();
 
 inline constexpr std::string_view kSignalC2m7Icon = "c2m7_icon";
-inline constexpr std::string_view kSignalC2m7Zombies = "c2m7_zombies";
+inline constexpr std::string_view kSignalC2m7Zombies = game::kSignalC2m7Zombies;
 inline constexpr std::string_view kSignalC2m7Camera = "c2m7_camera";
 inline constexpr std::string_view kSignalC2m7Map = "c2m7_map";
 inline constexpr std::string_view kSignalC2m7Lasers = "c2m7_lasers";

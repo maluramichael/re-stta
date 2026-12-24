@@ -11,6 +11,7 @@
 #pragma once
 
 #include "game/events.h"
+#include "game/turrets.h"
 #include "game/units/unit.h"
 
 #include <cstdint>
@@ -28,7 +29,7 @@ enum class CommandKind : uint8_t {
     Weapon,     // Waffe in der Hand wechseln: Platz weapon (Nachricht 0x246, HUD weapon_1/2; kein Auftrag, seit der
                 // Integration von Welle 9)
     Tech,       // tech item of slot weapon (0 or 1) at point or on target (game/tech.h); the first unit that has one
-    Use,        // bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit #3251, UnitUsed an das Skript)
+    Use,        // Geschütz: bemannen (game/turrets.h); sonst bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit #3251, UnitUsed an das Skript)
 };
 
 struct Command {
@@ -61,6 +62,19 @@ inline int use_target(game::units::UnitList& units, game::units::UnitId target,
     using namespace game::units;
     const Unit* t = units.find(target);
     if (!t || !t->alive() || !t->has(UnitUsable)) return 0;
+    if (restta::game::is_turret(t->type)) {
+        for (const UnitId id : ids) {
+            Unit* u = units.find(id);
+            if (!u || !u->alive() || u->has(UnitScripted) || !restta::game::mans_turrets(u->type)) continue;
+            u->order = {};
+            u->order.kind = OrderKind::Man;
+            u->order.target = target;
+            u->order.point = t->position;
+            if (events) events->push(game::EventKind::OrderIssued, id, target, static_cast<int32_t>(u->order.kind), 0);
+            return 1;
+        }
+        return 0;
+    }
     if (events) events->push(game::EventKind::UnitUsed, t->id, ids.empty() ? kNoUnit : ids.front());
     return 1;
 }

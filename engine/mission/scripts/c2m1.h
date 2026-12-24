@@ -46,6 +46,7 @@
 //        c2m1_unit      unit = Einheit, b = Nachricht (0x319 Tanker, 0x31b Tanker greift an, 0x27e Salut)
 #pragma once
 
+#include "game/turrets.h"
 #include "mission/scripts/c2m_helpers.h"
 #include "mission/scripts/chapter_script.h"
 
@@ -113,7 +114,7 @@ inline constexpr std::string_view kSignalC2m1DoorUse = "c2m1_door_use";
 inline constexpr std::string_view kSignalC2m1Door = "c2m1_door";
 inline constexpr std::string_view kSignalC2m1BugsMove = "c2m1_bugs_move";
 inline constexpr std::string_view kSignalC2m1Countdown = "c2m1_countdown";
-inline constexpr std::string_view kSignalC2m1Turret = "c2m1_turret";
+inline constexpr std::string_view kSignalC2m1Turret = game::kSignalC2m1Turret;
 inline constexpr std::string_view kSignalC2m1Bridge = "c2m1_bridge";
 inline constexpr std::string_view kSignalC2m1Nuke = "c2m1_nuke";
 inline constexpr std::string_view kSignalC2m1Icon = "c2m1_icon";

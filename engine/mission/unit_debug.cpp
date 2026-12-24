@@ -61,6 +61,8 @@ std::string_view order_name(game::units::OrderKind kind) {
             return "minen legen";
         case game::units::OrderKind::UseTech:
             return "technik";
+        case game::units::OrderKind::Man:
+            return "geschütz";
     }
     return "?";
 }

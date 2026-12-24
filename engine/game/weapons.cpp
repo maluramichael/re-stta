@@ -460,6 +460,11 @@ bool WeaponSystem::valid_target(const Unit& a, const Unit& b, TargetChoice choic
     return true;
 }
 
+bool WeaponSystem::line_blocked(const UnitList& units, const vec3& from, const vec3& to, UnitId shooter,
+                                UnitId target) const {
+    return sight_blocked(units, {from, to, shooter, target});
+}
+
 vec3 WeaponSystem::muzzle_of(const Unit& u) {
     return u.position + vec3{0.0f, 0.0f, kMuzzleHeight};
 }
@@ -631,8 +636,10 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     update_halt(units, u, s, t);
     if (s.slots[static_cast<size_t>(slot)].class_id == kTankerFlameClass) update_head(u, s, t, step.dt);
     // Sonderwaffen feuern bei Soldaten nur auf einen Befehl (cmd_target_step_4241d0).
-    const bool held = u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
-                      is_special_weapon(u.weapons[static_cast<size_t>(slot)].type);
+    // Wer ein Geschütz bedient, feuert die eigene Waffe nicht (Fälle 0x2f, 0x35 nur bei +0x1ec < 1).
+    const bool held = u.order.kind == OrderKind::Man ||
+                      (u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
+                       is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
     if (t) {
         if (!held && !s.swing.active) {
             fire(step, u, slot, *t);

@@ -188,6 +188,8 @@ public:
     game::LampLook& lamps() { return lamps_; }  // search lights of this frame (game/lamps_draw.h)
     // Textur mit Alpha (in der Engine TextureRegistry::is_alpha); leer: entscheidet der Renderer.
     void set_texture_alpha(std::function<bool(render::TextureId)> fn) { texture_alpha_ = std::move(fn); }
+    // Elevation of the gun turrets (game/turrets.h), 0 without.
+    void set_turret_pitch(std::function<float(UnitId)> fn) { turret_pitch_ = std::move(fn); }
     // Auswahlmarkierung zeichnen (Vorgabe an).
     void set_selection_markers(bool on) { markers_ = on; }
     // Sniper scope: the unit whose eyes the camera looks through is not drawn, the target glows. kNoUnit: none.
@@ -261,7 +263,7 @@ private:
     void tick_unit(Entry& e, const Unit& u, const FrameTime& time, uint64_t tick);
     void sample_colour(Entry& e, const Unit& u, ColourMode mode);
     void draw_unit(DrawPass& pass, const Unit& u);
-    void draw_extras(DrawPass& pass, const Entry& e, const mat4& to_world, float distance_sq);
+    void draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world, float distance_sq);
     static void draw_marker(DrawPass& pass, const Unit& u);
     std::optional<BugholeDraw> bughole_draw(const Unit& u) const;
     gfx::ModelId load(std::string_view path, float scale, Diagnostics* diag);
@@ -284,6 +286,7 @@ private:
     game::LampLook lamps_;
     MapLight map_light_;
     BugholeStateFn bughole_state_;
+    std::function<float(UnitId)> turret_pitch_;
     std::vector<UnitTypeCount> missing_, without_;
     debug::Registration debug_reg_;
 };

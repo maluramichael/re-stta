@@ -47,6 +47,7 @@ enum class OrderKind : uint8_t {
     Repair,    // Panzerung von target reparieren (Combat Engineer)
     LayMines,  // throw mines at point (Combat Engineer, game/mines.h)
     UseTech,   // use the tech item of slot tech_slot at point or on target (game/tech.h)
+    Man,       // man the turret target, seat at point (game/turrets.h)
 };
 
 // Befehle, bei denen die Einheit an target herangeht und es behandelt.
@@ -77,6 +78,8 @@ constexpr const char* order_kind_name(OrderKind k) {
             return "LayMines";
         case OrderKind::UseTech:
             return "UseTech";
+        case OrderKind::Man:
+            return "Man";
     }
     return "?";
 }

@@ -118,7 +118,8 @@ void StrikeSlots::refresh_presence(const units::UnitList& list) {
     fallen_.fill(units::kNoUnit);
     for (size_t i = 0; i < holder_.size(); ++i) {
         const units::Unit* u = list.find(holder_[i]);
-        if (!u || !member(*u) || u->has(units::UnitHidden)) continue;
+        // The one inside a Twin80 keeps his place in the list, so an order can fetch him out.
+        if (!u || !member(*u) || (u->has(units::UnitHidden) && u->order.kind != units::OrderKind::Man)) continue;
         (u->alive() ? present_ : fallen_)[i] = u->id;
     }
 
