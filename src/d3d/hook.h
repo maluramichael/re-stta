@@ -69,5 +69,5 @@ inline T& global(uint32_t va) {
 #define D3D_CAT2(a, b) a##b
 #define D3D_CAT(a, b) D3D_CAT2(a, b)
 #define D3D_HOOK(va, fn, expect) \
-    static const int D3D_CAT(d3d_hook_, __LINE__) = ::d3d::register_hook(va, reinterpret_cast<void*>(&fn), #fn, expect)
-#define D3D_INIT(fn) static const int D3D_CAT(d3d_init_, __LINE__) = ::d3d::register_init(&fn)
+    static const int D3D_CAT(d3d_hook_, __LINE__) = ::d3d::register_hook(va, reinterpret_cast<void*>(&(fn)), #fn, expect)
+#define D3D_INIT(fn) static const int D3D_CAT(d3d_init_, __LINE__) = ::d3d::register_init(&(fn))

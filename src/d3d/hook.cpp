@@ -2,28 +2,22 @@
 #include "hook.h"
 #include "reloc.h"
 
-#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 #include <vector>
 
 #include "../launcher/mode.h"
-#include "../re/image.h"
 #include "../setup/sha256.h"
 
 namespace d3d {
 namespace {
 
-// stta-d3d-image.bin (#3175 Schritt 5b): D3D.dll des Nvidia-Stands mit gelöschten Rümpfen der ersetzten Funktionen.
+// stta-d3d-image.bin (#3175 Schritt 5b): Kopie der D3D.dll des Nvidia-Stands.
 constexpr char kImageFile[] = "stta-d3d-image.bin";
 constexpr char kDllSha256[] = "47da49497be2f0c0688411e01936e530beefc0e3284002c22ed639b109168faa";
-constexpr re::Body kBodies[] = {
-#include "bodies.inc"
-};
 
 struct Hook {
     uint32_t va;
@@ -109,19 +103,19 @@ bool bytes_match(const Hook& h, const uint8_t* target, const std::vector<uint32_
     return true;
 }
 
-// wiped: Image mit gelöschten Rümpfen, dort entfällt der Bytevergleich (die SHA256-Prüfung in d3d_make_image steht
+// image: eigenes Image, dort entfällt der Bytevergleich (die SHA256-Prüfung in d3d_make_image steht
 // dafür) und STTA_D3D_OFF ist leer (sonst wäre das Image nicht gewählt, ensure_orig).
-void install_all(bool wiped) {
+void install_all(bool image) {
     for (auto* fn : inits()) fn();  // Zellen der naked-Nachbauten füllen (delta steht fest), vor dem ersten Hook
-    std::vector<uint32_t> relocs = g_delta && !wiped ? highlow_relocs(g_orig) : std::vector<uint32_t>{};
+    std::vector<uint32_t> relocs = g_delta && !image ? highlow_relocs(g_orig) : std::vector<uint32_t>{};
     int ok = 0;
     for (const Hook& h : hooks()) {
         auto* target = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(h.va) + g_delta);
-        if (!wiped && off(h.name)) {
+        if (!image && off(h.name)) {
             log("aus    0x%08x %s (STTA_D3D_OFF)\n", h.va, h.name);
             continue;
         }
-        if (!wiped && !bytes_match(h, target, relocs)) continue;
+        if (!image && !bytes_match(h, target, relocs)) continue;
         if (std::vector<uint8_t> want; parse_hex(h.expect, want) && want.size() < 5) {
             // Fragment kürzer als ein JMP (die ganze Funktion, weniger als 5 Byte; check_d3d_hooks.py prüft das gegen
             // die Funktionsliste): nicht patchen. Die Aufrufer sind nachgebaut und rufen den Nachbau über ihre Zelle.
@@ -182,8 +176,7 @@ uint8_t* map_dll(const char* path) {
     if (delta) {
         for (uint32_t at : highlow_relocs(reinterpret_cast<HMODULE>(base))) {
             auto& cell = *reinterpret_cast<uint32_t*>(base + (at - kGhidraBase));
-            // In gelöschten Rümpfen bleibt 0xCC stehen (Falle für den Fänger unten), keine gültige Adresse der DLL.
-            if (cell != 0xCCCCCCCC) cell += static_cast<uint32_t>(delta);
+            cell += static_cast<uint32_t>(delta);
         }
     }
     const auto& imports = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
@@ -211,31 +204,6 @@ uint8_t* map_dll(const char* path) {
         }
     }
     return base;
-}
-
-// Läuft in der Image-DLL ein gelöschter Rumpf (0xCC im Code der DLL), Adresse loggen und beenden, wie image_veh
-// der Exe (src/re/image.cpp).
-uint32_t g_code_lo = 0, g_code_hi = 0;
-
-LONG CALLBACK image_veh(EXCEPTION_POINTERS* e) {
-    const auto* r = e->ExceptionRecord;
-    const auto at = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(r->ExceptionAddress));
-    if (r->ExceptionCode == EXCEPTION_BREAKPOINT && at >= g_code_lo && at < g_code_hi) {
-        log("IMAGE: Originalcode der DLL bei 0x%08x (Ghidra) ausgeführt, Ende\n", static_cast<uint32_t>(at - g_delta));
-        TerminateProcess(GetCurrentProcess(), 0xDEAD0004);
-    }
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
-void watch_code(uint8_t* base) {
-    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
-    auto* sec = IMAGE_FIRST_SECTION(nt);
-    for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
-        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
-        g_code_lo = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(base)) + sec->VirtualAddress;
-        g_code_hi = g_code_lo + sec->Misc.VirtualSize;
-    }
-    AddVectoredExceptionHandler(1, image_veh);
 }
 
 DllEntry entry_of(HMODULE mod) {
@@ -309,14 +277,13 @@ HMODULE ensure_orig() {
     char image_env[4] = {};
     GetEnvironmentVariableA("STTA_IMAGE", image_env, sizeof image_env);
     const bool d3d_off = GetEnvironmentVariableA("STTA_D3D_OFF", nullptr, 0) > 1;
-    bool wiped = launcher::use_image(GetFileAttributesA(kImageFile) != INVALID_FILE_ATTRIBUTES, image_env, d3d_off);
-    uint8_t* base = wiped ? map_dll(kImageFile) : nullptr;
-    if (!base && wiped) log("FEHLER: %s nicht angelegt, weiter mit D3D_orig.dll\n", kImageFile);
+    const bool image = launcher::use_image(GetFileAttributesA(kImageFile) != INVALID_FILE_ATTRIBUTES, image_env, d3d_off);
+    uint8_t* base = image ? map_dll(kImageFile) : nullptr;
+    if (!base && image) log("FEHLER: %s nicht angelegt, weiter mit D3D_orig.dll\n", kImageFile);
     g_mapped = base != nullptr;
     if (!base) {
         // Ohne Image der Windows-Lader wie vor #3175 (Startcode läuft dabei im LoadLibraryA, Hooks danach):
         // Hook-Betrieb und Gegenproben bleiben so auch unter XP beim geprüften Weg.
-        wiped = false;
         g_orig = LoadLibraryA("D3D_orig.dll");
         if (!g_orig) {
             log("FEHLER: D3D_orig.dll nicht geladen (%lu)\n", GetLastError());
@@ -335,9 +302,7 @@ HMODULE ensure_orig() {
     g_delta = reinterpret_cast<intptr_t>(g_orig) - static_cast<intptr_t>(kGhidraBase);
     log("%s selbst angelegt bei %p, delta %+lld, Dialog 0x65 %s\n", kImageFile, static_cast<void*>(g_orig),
         static_cast<long long>(g_delta), FindResourceA(g_orig, MAKEINTRESOURCEA(0x65), RT_DIALOG) ? "da" : "FEHLT");
-    // Im Image sind die Rümpfe der Nachbauten gelöscht, die der Startcode der DLL ruft: erst die Hooks, dann
-    // _CRT_INIT und DllMain der DLL.
-    watch_code(base);
+    // Erst die Hooks, dann _CRT_INIT und DllMain der DLL.
     install_all(true);
     if (!entry_of(g_orig)(reinterpret_cast<HINSTANCE>(g_orig), DLL_PROCESS_ATTACH, nullptr)) {
         log("FEHLER: Startcode der DLL meldet Fehler\n");
@@ -348,15 +313,8 @@ HMODULE ensure_orig() {
 
 }  // namespace d3d
 
-// stta-d3d-image.bin aus D3D_orig.dll erzeugen (Nvidia-Stand, SHA256-Prüfung), Rümpfe aller per D3D_HOOK ersetzten
-// Funktionen mit 0xCC gefüllt. Aufruf: stta.exe --make-image. Rückgabe: Zahl der gelöschten Byte, 0 bei Fehler
-// Testschalter STTA_WIPE_TEXT=exe|d3d|all (#3175): ganzen Codeabschnitt dieses Moduls im Image löschen.
-static bool wipe_text(const char* module) {
-    char v[16] = {};
-    GetEnvironmentVariableA("STTA_WIPE_TEXT", v, sizeof v);
-    return std::strcmp(v, "all") == 0 || std::strcmp(v, module) == 0;
-}
-
+// stta-d3d-image.bin aus D3D_orig.dll erzeugen (Nvidia-Stand, SHA256-Prüfung), unverändert kopiert: Funktionen ohne
+// Hook laufen aus diesen Bytes (RST-4031). Aufruf: stta.exe --make-image. Rückgabe: Größe der Datei, 0 bei Fehler
 // (Grund in stta-d3d.log).
 extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, const char* out) {
     using namespace d3d;
@@ -374,25 +332,6 @@ extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, con
         log("d3d_make_image: %s fehlt oder ist nicht die D3D.dll des Nvidia-Stands (SHA256 %s)\n", src, hex);
         return 0;
     }
-    std::unordered_set<uint32_t> hooked;
-    for (const Hook& h : hooks()) hooked.insert(h.va);
-    auto* nt =
-        reinterpret_cast<IMAGE_NT_HEADERS32*>(file.data() + reinterpret_cast<IMAGE_DOS_HEADER*>(file.data())->e_lfanew);
-    auto* sec = IMAGE_FIRST_SECTION(nt);
-    size_t wiped = 0;
-    for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
-        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
-        wiped += re::wipe_bodies(file.data(), file.size(), kGhidraBase + sec->VirtualAddress, sec->PointerToRawData,
-                                 sec->SizeOfRawData, kBodies, [&](uint32_t e) { return hooked.count(e) != 0; });
-        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit,
-        // liest und führt kein Nachbau mehr Originalbytes aus .text aus.
-        if (wipe_text("d3d") && sec->PointerToRawData < file.size()) {
-            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData),
-                                          static_cast<size_t>(file.size() - sec->PointerToRawData));
-            std::memset(file.data() + sec->PointerToRawData, 0xCC, len);
-            wiped = len;
-        }
-    }
     FILE* f = nullptr;
     if (fopen_s(&f, out, "wb") != 0 || !f || std::fwrite(file.data(), 1, file.size(), f) != file.size()) {
         if (f) std::fclose(f);
@@ -400,8 +339,8 @@ extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, con
         return 0;
     }
     std::fclose(f);
-    log("d3d_make_image: %s geschrieben, %zu Byte Originalcode gelöscht (%zu Hooks)\n", out, wiped, hooked.size());
-    return static_cast<int>(wiped);
+    log("d3d_make_image: %s geschrieben, %zu Byte\n", out, file.size());
+    return static_cast<int>(file.size());
 }
 
 namespace d3d {}  // namespace d3d

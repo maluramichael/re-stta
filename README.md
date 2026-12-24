@@ -16,7 +16,7 @@ A new engine for **Starship Troopers: Terran Ascendancy** (Blue Tongue Software 
 - **One code base** for Windows, Linux and macOS, with OpenGL 2.1.
 - **Works with the data of the 1.0 CD, patch 1.1 or the Nvidia patch.** This repository contains no game files.
 
-The project started as a function by function rebuild of the original executable (`stta.exe` and `stta-re.dll`). That rebuild is finished, was what the releases up to 0.3.4 installed, and now serves as the reference for the engine.
+The project started as a function by function rebuild of the original executable (`stta.exe` and `stta-re.dll`). It was what the releases up to 0.3.4 installed and now serves as the reference for the engine. Functions that were kept as assembly listings of the original are no longer in the repository: they run from your own `StarshipTroopers.exe` and `D3D.dll`, and the numbers below count them as not rebuilt.
 
 ## Status
 
@@ -27,7 +27,7 @@ The project started as a function by function rebuild of the original executable
 <!-- engine-status:end -->
 
 <!-- status:start -->
-**Rebuilt: 3940 of 3940 functions (100.00 %), 1364327 of 1364327 bytes (100.00 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 08:39, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
+**Rebuilt: 3171 of 3940 functions (80.48 %), 593517 of 1364327 bytes (43.50 %). D3D.dll: 3 of 74 exports.** As of 2026-12-24 21:57, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
 
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->
@@ -102,7 +102,7 @@ How the engine is put together: [`docs/architecture.md`](docs/architecture.md), 
 
 - `engine/`: the engine (`restta`), its launcher and tests. Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 - `src/setup`: `restta-setup.exe`, setup and uninstaller for players.
-- `src/launcher`, `src/re`, `src/d3d`: the rebuild: `stta.exe`, `stta-re.dll` with each function marked by its original address, and an own `D3D.dll`.
+- `src/launcher`, `src/re`, `src/d3d`: the rebuild: `stta.exe`, `stta-re.dll` with each rebuilt function marked by its original address, and an own `D3D.dll`.
 - `symbols/`: symbol lists (`Name 0xADDRESS f|l`) per game version and module.
 - `progress/`: function lists, the feature list of the engine and the progress histories, the basis for the numbers above.
 - `docs/`: notes per subsystem, every claim with address and evidence (German), see the [index](docs/README.md).

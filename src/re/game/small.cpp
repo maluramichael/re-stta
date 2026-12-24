@@ -558,51 +558,6 @@ RE_HOOK(0x53e5e0, float_to_int, "d9 44 24 04 e9 67 f7 00 00");
 
 // ---- x87-Mathematik: dieselben Befehle, damit die Ergebnisse bitgleich bleiben (SSE-sinf/cosf runden anders).
 
-// FUNCTION: STTA 0x53c9d0
-__declspec(naked) float __cdecl fpu_cos(float) {
-    __asm { fld dword ptr [esp + 4]
-        fcos
-        ret }
-}
-RE_HOOK(0x53c9d0, fpu_cos, "d9 44 24 04 d9 ff c3");
-
-// FUNCTION: STTA 0x53c9e0
-__declspec(naked) float __cdecl fpu_sin(float) {
-    __asm { fld dword ptr [esp + 4]
-        fsin
-        ret }
-}
-RE_HOOK(0x53c9e0, fpu_sin, "d9 44 24 04 d9 fe c3");
-
-// FUNCTION: STTA 0x53c5b0
-__declspec(naked) float __cdecl fpu_tan(float) {
-    __asm { fld dword ptr [esp + 4]
-        fptan
-        fstp st(0)
-        ret }
-}
-RE_HOOK(0x53c5b0, fpu_tan, "d9 44 24 04 d9 f2 dd d8 c3");
-
-// atan(v) = fpatan mit ST1 = v, ST0 = 1.
-// FUNCTION: STTA 0x53c5a0
-__declspec(naked) float __cdecl fpu_atan(float) {
-    __asm { fld dword ptr [esp + 4]
-        fld1
-        fpatan
-        ret }
-}
-RE_HOOK(0x53c5a0, fpu_atan, "d9 44 24 04 d9 e8 d9 f3 c3");
-
-// atan2(y, x) = fpatan mit ST1 = y, ST0 = x.
-// FUNCTION: STTA 0x53c590
-__declspec(naked) float __cdecl fpu_atan2(float, float) {
-    __asm { fld dword ptr [esp + 4]
-        fld dword ptr [esp + 8]
-        fpatan
-        ret }
-}
-RE_HOOK(0x53c590, fpu_atan2, "d9 44 24 04 d9 44 24 08 d9 f3 c3");
-
 // ======== Zweite Runde: 17 bis 23 Byte
 
 namespace {

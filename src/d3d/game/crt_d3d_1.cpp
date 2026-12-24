@@ -10,6 +10,14 @@
 
 #include "../hook.h"
 
+// Original code in the player's exe (RST-4031).
+namespace {
+template <class... A>
+auto crt_memset_100197b0(A... a) {
+    return d3d::orig<void* __cdecl(void*, int, size_t)>(0x100197b0)(a...);
+}
+}  // namespace
+
 namespace {
 
 template <class T = uint32_t>
@@ -148,8 +156,6 @@ int* fltout(const double* pd) {
 }
 
 }  // namespace
-
-void* __cdecl crt_memset_100197b0(void*, int, size_t);  // Nachbau weiter unten
 
 // Gelesenen Zahlentext für scanf zuweisen: flag != 0 als double (8 Byte), sonst als float (4 Byte) nach argument.
 // EAX ist am Ende argument.
@@ -741,59 +747,6 @@ int __cdecl crt_output_10018f9e(void* stream, const char* fmt, va_list ap) {
     return count;
 }
 D3D_HOOK(0x10018f9e, crt_output_10018f9e, "55 8b ec 81 ec 48 02 00 00 53 56 57");
-
-// Speicher mit einem Byte füllen, Rückgabe Ziel. Naked mit den Originalbefehlen (keine absoluten Adressen).
-// FUNCTION: D3D 0x100197b0
-__declspec(naked) void* __cdecl crt_memset_100197b0(void*, int, size_t) {
-    __asm {
-        mov edx, dword ptr [esp + 0xc]
-        mov ecx, dword ptr [esp + 0x4]
-        test edx, edx
-        jz L_10019803
-        xor eax, eax
-        mov al, byte ptr [esp + 0x8]
-        push edi
-        mov edi, ecx
-        cmp edx, 0x4
-        jc L_100197f7
-        neg ecx
-        and ecx, 0x3
-        jz L_100197d9
-        sub edx, ecx
-    L_100197d3:
-        mov byte ptr [edi], al
-        inc edi
-        dec ecx
-        jnz L_100197d3
-    L_100197d9:
-        mov ecx, eax
-        shl eax, 0x8
-        add eax, ecx
-        mov ecx, eax
-        shl eax, 0x10
-        add eax, ecx
-        mov ecx, edx
-        and edx, 0x3
-        shr ecx, 0x2
-        jz L_100197f7
-        rep stosd
-        test edx, edx
-        jz L_100197fd
-    L_100197f7:
-        mov byte ptr [edi], al
-        inc edi
-        dec edx
-        jnz L_100197f7
-    L_100197fd:
-        mov eax, dword ptr [esp + 0x8]
-        pop edi
-        ret
-    L_10019803:
-        mov eax, dword ptr [esp + 0x4]
-        ret
-    }
-}
-D3D_HOOK(0x100197b0, crt_memset_100197b0, "8b 54 24 0c 8b 4c 24 04");
 
 // Ruft den Handler bei Speichermangel (Zeiger in 0x100cab50) auf: 1, wenn er vorhanden ist und etwas ungleich 0
 // liefert.

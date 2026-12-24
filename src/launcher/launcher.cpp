@@ -72,7 +72,7 @@ FARPROC re_export(const std::string& dir, const char* name) {
     ExitProcess(0);
 }
 
-// stta-image.bin aus der Original-Exe erzeugen (Rümpfe der ersetzten Funktionen gelöscht, image.cpp). Ohne
+// stta-image.bin aus der Original-Exe erzeugen (image.cpp). Ohne
 // Meldungsfenster: Das Setup ruft das mit /quiet auf, der Grund eines Fehlers steht in stta-re.log.
 // Dazu stta-d3d-image.bin aus D3D_orig.dll (src/d3d/hook.cpp, Grund eines Fehlers in stta-d3d.log).
 // Rückgabe: 0 beide erzeugt, Bit 1 Exe-Image fehlt, Bit 2 D3D-Image fehlt.

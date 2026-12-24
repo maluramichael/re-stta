@@ -6,6 +6,8 @@ Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `d
 
 Releases: `tools/release.ps1`, Text in `tools/release-notes.md`, was der Engine noch fehlt in `docs/release-gaps.md`.
 
+**No code of the original in this repository** (RST-4031, a listing requirement of public catalogues): no assembly listing of a function, no code or table copied from the exe (the few bytes a hook expects at its address only identify it), no picture made from game data as a shipped asset. A function that cannot be written in C++ stays out: without `RE_HOOK` it runs from the player's own exe, and callers reach it by `re::orig`. Small x87 helpers that express one calculation are fine.
+
 ## Original: the Ghidra repository
 
 The analysis of the original lives in its own private repository `re-stta-ghidra`, cloned next to this one (details: `docs/ghidra.md`).
@@ -36,7 +38,7 @@ Hashes aller Dateien: `stta-community-patch/docs/dateien.md`. Die Patches sind k
 - Rohausgaben und Logs der Skripte: `work/raw/`, `work/logs/` (gitignored)
 - Funktionsliste: `tools/inventory.py` mit `tools/ExportFunctionList.java` (liest `../re-stta-ghidra`)
 - Symbole: `symbols/<stand>-<modul>.txt` (+ `-fid.txt`, `-code.txt` aus dem Code)
-- Nachbau: `src/launcher` (stta.exe), `src/re` (stta-re.dll, Nachbauten in `src/re/game`), `tests/`, `tools/`
+- Nachbau: `src/launcher` (stta.exe), `src/re` (stta-re.dll, Nachbauten in `src/re/game`), `tests/`, `tools/`. Rund 80 % der Funktionen sind als C++ nachgebaut, der Rest läuft aus der Exe des Spielers (RST-4031)
 - Fortschritt: `progress/<stand>-<modul>-functions.csv` (`tools/inventory.py`), `docs/fortschritt.md`
 - Doku je Subsystem: `docs/`
 
