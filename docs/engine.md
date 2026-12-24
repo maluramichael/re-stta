@@ -11,7 +11,7 @@ Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Lin
 ## Plattformen und OpenGL
 
 - Ziel ist OpenGL 2.1 mit GLSL 1.20 als gemeinsamer Nenner: XP-Testrechner (XP SP3, GeForce 7800 GTX) meldet `2.1.2` (Lauf 30.11., `restta.log`), macOS bietet im Legacy-Kontext 2.1, Build-Rechner (RTX 3090) 4.6. Keine Funktionen über 2.1, Erweiterungen nur mit Prüfung und Ersatzweg.
-- Plattformschicht `engine/platform/platform.h` mit je einem Backend: Win32 (`win32.cpp`, `win32_audio.cpp`, `win32_system.cpp`; ab XP, WGL, waveOut) und SDL2 für Linux und macOS (`sdl2.cpp`, `posix.cpp`), siehe Abschnitt Grundlage. Spielcode sieht nur die Schnittstelle.
+- Plattformschicht `engine/platform/platform.h` mit je einem Backend: Win32 (`win32.cpp`, `win32_messages.cpp`, `win32_audio.cpp`, `win32_system.cpp`; ab XP, WGL, waveOut) und SDL2 für Linux und macOS (`sdl2.cpp`, `posix.cpp`), siehe Abschnitt Grundlage. Spielcode sieht nur die Schnittstelle.
 - Dateinamen: Die Spieldateien mischen Groß- und Kleinschreibung, das Original öffnet sie unter Windows ohne Rücksicht darauf. Unter Linux und macOS braucht die Dateischicht eine Suche ohne Groß-/Kleinschreibung, darum öffnet Spielcode Dateien nur über die Engine-Dateischicht, nie direkt.
 - Bytereihenfolge: Alle Ziele sind little endian (x86, x64, ARM64). Formate werden trotzdem feldweise gelesen, nicht per `memcpy` in Strukturen mit Compiler-Auffüllung.
 
