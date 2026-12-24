@@ -284,6 +284,7 @@ void check_created_units(Run& r, const C1m5Values& v) {
         REQUIRE(u != nullptr);
         CHECK(u->has(game::units::UnitHidden));
         CHECK(u->has(game::units::UnitNoSelect));
+        CHECK(u->has(game::units::UnitPassable));
     }
     // Die Kapsel ist sichtbar (Initialise stellt sie an "PodDoor_B") und nimmt keinen Schaden.
     const Unit* pod = r.host.units().find(r.script.capsule());

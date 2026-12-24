@@ -425,10 +425,10 @@ void C1m5Script::update_state(ScriptHost& host) {
 
 // dispatch_113_create_6_objects_4b7dc0: Spieler aus send_11b_49adc0, Lage (0, 0, -100) bzw. die Kapsel (0, 0, -300);
 // die Sequenzen bringen sie an ihren Platz (die Kapsel Initialise an "PodDoor_B", Pioniere und Familie ss2 und ss4).
-// Gelöschte Bits in +0x18 (0x10000000, 0x400000 ...), die Kinder +0xc4 der Pioniere und die Nachricht 0x23c an die
-// Kapsel haben kein Gegenstück. Die Engine setzt neue Einheiten auf den Boden, darum stehen Pioniere und Familie bis zu
-// ihrer Sequenz verborgen (UnitHidden: nicht gezeichnet, kein Ziel) statt unter der Karte; die Kapsel nimmt keinen
-// Schaden (ohne 0x400000 vermutet kein Ziel).
+// Von den gelöschten Bits in +0x18 ist 0x400000 UnitPassable; die übrigen (0x10000000, 0x200000), die Kinder +0xc4 der
+// Pioniere und die Nachricht 0x23c an die Kapsel haben kein Gegenstück. Die Engine setzt neue Einheiten auf den Boden,
+// darum stehen Pioniere und Familie bis zu ihrer Sequenz verborgen (UnitHidden: nicht gezeichnet, kein Ziel) statt
+// unter der Karte; die Kapsel nimmt keinen Schaden (ohne 0x400000 vermutet kein Ziel).
 void C1m5Script::create_objects(ScriptHost& host) {
     const C1m5Values& v = c1m5_values();
     const auto spawn = [&](int type, float z) {
@@ -442,8 +442,10 @@ void C1m5Script::create_objects(ScriptHost& host) {
     civilian_ = spawn(v.civilian_type, v.object_depth);
     child_ = spawn(v.child_type, v.object_depth);
     capsule_ = spawn(v.capsule_type, v.capsule_depth);
+    // 0x4b7dc0 clears type flag 0x400000 of all five: soldiers walk through the engineers and the family.
+    constexpr uint32_t kActorFlags = game::units::UnitHidden | game::units::UnitNoSelect | game::units::UnitPassable;
     for (int i = 0; i < kC1m5ActorCount; ++i)
-        if (Unit* u = host.units().find(actor_unit(i))) u->flags |= game::units::UnitHidden | game::units::UnitNoSelect;
+        if (Unit* u = host.units().find(actor_unit(i))) u->flags |= kActorFlags;
     if (Unit* u = host.units().find(capsule_)) u->flags |= game::units::UnitNoSelect | game::units::UnitInvulnerable;
 }
 

@@ -417,6 +417,21 @@ TEST("mission: Strukturen, Tote und Verladene schieben nicht, Skripteinheiten we
     CHECK(worst_overlap(tight.units) <= kOverlapTolerance);
 }
 
+TEST("mission: soldiers walk through a passable unit, it pushes nobody (flag 0x400000 cleared, C1M5)") {
+    const Types t;
+    MovementSystem ms(nullptr, {});
+    ms.set_attr_table(&t.table);
+    Sim sim;
+    sim.time = FrameTime{};
+    Unit engineer = t.trooper({10.0f, 0.0f, 0.0f});
+    engineer.flags |= game::units::UnitScripted | game::units::UnitPassable;
+    const UnitId e = sim.units.add(engineer);
+    const UnitId a = sim.units.add(t.trooper({10.5f, 0.0f, 0.0f}));
+    for (int i = 0; i < 30; ++i) sim.step(ms);
+    CHECK(sim.units.find(a)->position == (vec3{10.5f, 0.0f, 0.0f}));
+    CHECK(sim.units.find(e)->position == (vec3{10.0f, 0.0f, 0.0f}));
+}
+
 TEST("mission: orders zeigt den Abstand zum nächsten Nachbarn") {
     debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     MovementSystem ms(nullptr, {});

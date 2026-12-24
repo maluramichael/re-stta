@@ -56,11 +56,8 @@ wait 1700
 move 492.4,740.6
 waitfor text "Capture Hopper" 4000
 step C1M5 depot
-# East around the family: whoever starts between the civilians and the engineers gets stuck there.
 wait 400
 select team
-move 504,762
-wait 250
 move 378,690
 wait 900
 move 325,485

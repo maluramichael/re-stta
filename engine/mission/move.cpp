@@ -33,6 +33,8 @@
 // mal
 //   2, also fragt nur ein Typ mit 0x200000 und findet nur Typen mit 0x400000; ohne Beweger, Flag 0x80000, ruft
 //   node_pair_call_49c440 nichts). Flag 0x40000000 fehlt: Beweger +0x7c Bit 0x10, die Einheit schiebt niemanden.
+//   Das Raster prüft die Flags der Einheit (+0x18, beim Anlegen aus dem Typ). Skripte löschen dort 0x400000: die
+//   Einheit wird nicht mehr gefunden und schiebt niemanden (UnitPassable; C1M5 0x4b7dc0).
 // - Paar (repel_accumulate_49cb30 STTA 0x49cb30): Radien +0x10 = SIZE, Abstand d in 3D. Ist d < ra + rb, bekommt die
 //   gerade bewegte Einheit (d - ra - rb) * 0,5 / d (0x55c308) mal Vektor zum Nachbarn, in der Ebene: die halbe
 //   Überlappung vom Nachbarn weg. d == 0 schiebt dort gar nicht.
@@ -491,8 +493,8 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
         // Vom Skript oder einer Sequenz versetzt: kein Rückweg an den alten Platz.
         if (m.home && game::units::distance_xy(u.position, m.left_at) > 0.01f) m.home.reset();
         const bool there = tangible(u);
-        bodies_.push_back(
-            Body{&u, &m, there && m.params.pushes, there && m.params.avoids && !u.has(game::units::UnitScripted)});
+        bodies_.push_back(Body{&u, &m, there && m.params.pushes && !u.has(game::units::UnitPassable),
+                               there && m.params.avoids && !u.has(game::units::UnitScripted)});
     });
     for (const Body& b : bodies_) {
         Unit& u = *b.unit;

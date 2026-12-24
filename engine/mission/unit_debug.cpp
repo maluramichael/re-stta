@@ -72,6 +72,7 @@ std::string unit_flag_names(uint32_t flags) {
         {game::units::UnitScripted, "skript"},       {game::units::UnitStrikeTeam, "striketeam"},
         {game::units::UnitNoSelect, "nichtwählbar"}, {game::units::UnitLeader, "leutnant"},
         {game::units::UnitAsleep, "schläft"},        {game::units::UnitCameraGroup, "kamera"},
+        {game::units::UnitPassable, "durchlässig"},
     };
     std::string s;
     uint32_t rest = flags;
