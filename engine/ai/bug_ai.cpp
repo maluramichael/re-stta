@@ -2,6 +2,7 @@
 
 #include "game/rhino_charge.h"
 #include "game/weapon_table.h"
+#include "game/weapons.h"
 #include "nav/nav_mesh.h"
 
 #include <algorithm>
@@ -35,6 +36,12 @@ float dist_sq(vec3 a, vec3 b) {
     // Reihenfolge der Summe wie target_find_nearest_423260 (dz² + dy² + dx²).
     const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     return dz * dz + dy * dy + dx * dx;
+}
+
+// within_range_43d730 and target_find_nearest_423260: range times the sight factor of the target (answer to 0x250).
+float seen_range_sq(float range, const Unit& target) {
+    const float r = range * game::WeaponSystem::sight_factor(target);
+    return r * r;
 }
 
 // Zeitgeber in ms wie MsTimers::update (core/timers.cpp, timers_ms_update 0x5377d0) ohne Überhang: läuft ab, sobald
@@ -96,8 +103,7 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, const
     bool kept = false;
     // ABWEICHUNG: Das Original nimmt die Kandidaten aus der Sichtliste der Einheit (+0xf0, gefüllt von einem anderen
     // System) und fragt je Kandidat den Faktor über Nachricht 0x250. Hier sind es alle Einheiten der UnitList, die
-    // Sichtlinie prüft los. Vom Faktor (0x250, within_range_43d730) gilt hier nur die 0 eines Getarnten.
-    const float r2 = query.range * query.range;
+    // Sichtlinie prüft los.
     units.for_each([&](const Unit& o) {
         if (kept) return;
         if (!can_be_target(o)) return;
@@ -106,7 +112,7 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, const
         if (o.kind == UnitKind::Object) return;  // ohne Typ: kein Objekt der Spielerlisten
         if (excluded_target_type(o.type)) return;
         const float d2 = dist_sq(self.position, o.position);
-        if (d2 >= r2) return;  // ORIGINAL: FCOMPP mit TEST AH,1, NaN gilt als in Reichweite
+        if (d2 >= seen_range_sq(query.range, o)) return;  // ORIGINAL: FCOMPP mit TEST AH,1, NaN gilt als in Reichweite
         if (check_los && !(*query.los)(self, o)) return;
         if (o.id == current && keep_current) {
             best = o.id;
@@ -220,7 +226,7 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     if (!t && b.alarm != kNoUnit) {
         const Unit* a = units.find(b.alarm);
         if (a && can_be_target(*a) && game::units::hostile(u, *a) &&
-            dist_sq(u.position, a->position) < params_.alarm_range * params_.alarm_range) {
+            dist_sq(u.position, a->position) < seen_range_sq(params_.alarm_range, *a)) {
             t = a->id;
             d2 = dist_sq(u.position, a->position);
         } else {

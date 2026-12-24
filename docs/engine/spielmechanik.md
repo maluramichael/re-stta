@@ -250,13 +250,12 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - **Look:** opacity runs with 1 per second to 0.17 and back to 1 (`ramp_timer_update_42a420`), the weapon follows (`flag_2000000_copy_128_42a520`). Death sets it to 1 at once (`field1b8_one_42a400`).
 - **Sounds:** 0x194 on, 0x195 off. The sniper shot of a cloaked soldier has 0x2dd or 0x2de (`trace_hit_effect_46a3d0`).
 
-**Engine:** `game/cloak.h` (energy, switch, opacity), `Unit::cloaked` (state), `Unit::unseen` (factor 0, read by `ai/bug_ai` and the weapons), `Unit::opacity` (picture), `Teleporter::set_cloak_hook`. Debug commands: `order cloak`, `cloaks` (read only). Route: `cloak`.
+**Engine:** `game/cloak.h` (energy, switch, opacity), `Unit::cloaked` (state), `Unit::unseen` (factor 0; `WeaponSystem::sight_factor` gives 0, 0.5 in stealth or 1 to the bug AI and the weapons), `Unit::opacity` (picture), `Teleporter::set_cloak_hook`. Debug commands: `order cloak`, `cloaks` (read only). Route: `cloak`.
 
 **Assumed or different:**
 
 - A cloaked soldier who hits a bug is not chased for it (assumption, the answer to `0x335` is not followed to the end).
 - At the start of the cloak the original also removes the effect node +0x2f8, probably the ground shadow (assumption). The engine draws no ground shadows.
-- The bug AI of the engine still sees a soldier in the behaviour stealth at the full distance, the original at half of it.
 - Look without a picture to compare: in one playthrough on video, sampled every 4 s from C2M6 to the start of C3M4, no sample shows a selected MISt. Opacity and timing are the values read above.
 
 ## Medevac and the time limit of the fallen (RST-3857)

@@ -117,6 +117,33 @@ TEST("ai: a cloaked soldier is no target, drops out of a running attack and is n
     CHECK_EQ(units.find(bug)->target, mist);
 }
 
+TEST("ai: a soldier in stealth is seen at half range only, searching, running and shooting") {
+    UnitList units;
+    MsvcRand rand(1);
+    BugAi ai(rand);
+    const UnitId bug = add_bug(units, {0, 0, 0});  // sight 15 m, alarm range 50 m
+    const UnitId s = add_soldier(units, {8, 0, 0});
+    units.find(s)->behaviour = restta::game::units::Behaviour::Stealth;
+    Runner r;
+    r.run(ai, units, 1);
+    CHECK_EQ(units.find(bug)->target, kNoUnit);
+    units.find(s)->position = {7, 0, 0};
+    r.run(ai, units, 10);
+    CHECK_EQ(units.find(bug)->target, s);
+    units.find(s)->position = {8, 0, 0};  // the running target is checked the same way
+    r.run(ai, units, 10);
+    CHECK_EQ(units.find(bug)->target, kNoUnit);
+    auto shot_from = [&](float x) {
+        units.find(s)->position = {x, 0, 0};
+        units.find(bug)->last_attacker = s;
+        units.find(bug)->last_hit_tick = r.tick;
+        r.run(ai, units, 10);
+        return units.find(bug)->target;
+    };
+    CHECK_EQ(shot_from(30), kNoUnit);
+    CHECK_EQ(shot_from(20), s);
+}
+
 TEST("ai: Bug wählt die nächste Einheit der anderen Partei in Reichweite und bekommt Attack") {
     UnitList units;
     MsvcRand rand(1);

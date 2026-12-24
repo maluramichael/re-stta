@@ -29,7 +29,7 @@
 //   SIZE + RANGE der Klaue + Radius des Ziels. Vorher lief er bis auf RANGE (2 m) an sein Opfer heran und stand darauf.
 //
 // Vereinfachungen (ABWEICHUNG, Begründung jeweils im Code): Kandidaten aus der UnitList statt der Sichtliste +0xf0
-// (Sichtlinie als übergebene Funktion), Faktor 0x250 nur als 0 bei Getarnten (Unit::unseen), sonst 1, kein Satz nach
+// (Sichtlinie als übergebene Funktion), kein Satz nach
 // vorn (Zustand 3 wartet nur, bis der Bug das Ziel erreicht), ohne Ziel Wandern um den Startpunkt statt Zielstapel und
 // Knotenlauf, Arbeiter-Bugs (Typ 0x1b) kämpfen nicht und bleiben stehen.
 //
