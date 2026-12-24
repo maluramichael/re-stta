@@ -214,6 +214,14 @@ bool DebugConsole::open() {
         }
         script_dir_ = dir_of(config_.script_path);
         script_feed_.assign(text);
+        if (const char* path = std::getenv("RESTTA_FOLLOW")) {
+            follow_path_ = path;  // a route ends by saving and quitting: the file takes over before that
+            const auto end = std::find_if(script_feed_.lines.rbegin(), script_feed_.lines.rend(),
+                                          [](const std::string& l) { return l.starts_with("echo \"route: ende"); });
+            if (end != script_feed_.lines.rend()) {  // the end of the last section played, earlier ones run through
+                script_feed_.lines.erase(std::prev(end.base()), script_feed_.lines.end());
+            }
+        }
         log::info("Debug: Skript %s", config_.script_path.c_str());
     }
     if (out_.is_open()) log::info("Debug: Ausgabe auch nach %s", config_.out_file.c_str());
@@ -471,7 +479,24 @@ bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, 
            (tick - feed.since) % static_cast<uint64_t>(feed.every) == 0;
 }
 
-debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) const {
+// Authoring of routes (tools/record_c1m7.py): the script goes on with the lines appended to the file RESTTA_FOLLOW, and
+// the game stands still until a whole line is there. 10 minutes without one end the engine (exit 3).
+void DebugConsole::follow() {
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::minutes(10);
+    while (std::chrono::steady_clock::now() < give_up) {
+        std::string text;
+        const size_t end = read_native(follow_path_, text) ? text.rfind('\n') : std::string::npos;
+        if (end != std::string::npos && end >= follow_read_) {
+            script_feed_.assign(std::string_view(text).substr(follow_read_, end + 1 - follow_read_));
+            follow_read_ = end + 1;
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    script_feed_.assign("quit 3");
+}
+
+debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) {
     using State = debug::Runner::State;
     if (!per_tick_) {
         // Je Bild wie bisher: alles auf einmal an den Abarbeiter.
@@ -492,8 +517,9 @@ debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug:
 }
 
 std::optional<debug::Runner::State> DebugConsole::run_chunk(debug::Runner& runner, Feed& feed, debug::Output& out,
-                                                            bool picture) const {
+                                                            bool picture) {
     using State = debug::Runner::State;
+    if (!feed.pending() && &feed == &script_feed_ && !follow_path_.empty()) follow();
     if (!feed.pending()) return runner.state();
     const ScriptChunk chunk = next_chunk(feed.lines, feed.next);
     if (chunk.need != PictureNeed::None && !picture) {
@@ -518,7 +544,7 @@ void DebugConsole::step_script(bool picture) {
     if (config_.script_path.empty()) return;
     const debug::Runner::State before = script_.state();
     if (before == debug::Runner::State::Failed || before == debug::Runner::State::Quit) return;
-    if (!script_.busy() && !script_feed_.pending()) {
+    if (!script_.busy() && !script_feed_.pending() && follow_path_.empty()) {
         if (!script_done_logged_ && before == debug::Runner::State::Idle) {
             script_done_logged_ = true;
             write_line("Skript zu Ende (ohne quit läuft die Engine weiter)", LineKind::Info, nullptr);
@@ -529,7 +555,9 @@ void DebugConsole::step_script(bool picture) {
     debug::Output out([this](std::string_view line, bool error) { write_line(line, line_kind(error), nullptr); });
     const debug::Runner::State st = run(script_, script_feed_, out, picture);
     base_dir_.clear();
-    if (st == debug::Runner::State::Failed) {
+    if (st == debug::Runner::State::Failed && !follow_path_.empty()) {
+        script_.clear();  // recording: the driver sees the error and leaves the line out
+    } else if (st == debug::Runner::State::Failed) {
         write_line("Skript abgebrochen, Exit-Code " + std::to_string(kExitScriptFailed), LineKind::Error, nullptr);
         quit_with(kExitScriptFailed);
     } else if (st == debug::Runner::State::Quit) {

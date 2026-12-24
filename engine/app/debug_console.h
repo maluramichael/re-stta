@@ -201,13 +201,15 @@ private:
     static LineKind line_kind(bool error) { return error ? LineKind::Error : LineKind::Info; }
     void write_line(std::string_view line, LineKind kind, std::string* response);
     void deliver_scheduled();
+    void follow();
+    std::string follow_path_;  // RESTTA_FOLLOW: the script goes on with this file
+    size_t follow_read_ = 0;
     void poll_live();
     void publish_response();
     // picture: gerade ist ein Bild dieses Ticks gezeichnet worden (nur im Speed-Modus von Bedeutung).
-    debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) const;
+    debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture);
     // Speed-Modus: den nächsten Abschnitt des Skripts übergeben und einen Schritt tun. Leer: weiter mit dem nächsten.
-    std::optional<debug::Runner::State> run_chunk(debug::Runner& runner, Feed& feed, debug::Output& out,
-                                                  bool picture) const;
+    std::optional<debug::Runner::State> run_chunk(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture);
     void step_script(bool picture);
     void step_live(bool picture);
     static bool needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick);
