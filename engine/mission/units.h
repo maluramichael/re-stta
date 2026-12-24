@@ -115,6 +115,7 @@ struct MapFeature {
     std::string name;        // Instanzname (FOBI+0x00), nur für Log und Debug
     vec3 position;
     uint32_t instance = 0;  // Index in MapFile::instances
+    float heading = kPi / 2;  // forward of a gun turret: local x axis of the instance, turned by -90 degrees
 };
 // Alle Instanzen der Karte in Dateireihenfolge. Vergleich der Klasse wie strcmp (genaue Schreibung, vermutet).
 std::vector<MapFeature> map_features(const world::MapFile& map);

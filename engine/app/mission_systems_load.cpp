@@ -155,6 +155,7 @@ void MissionSystems::make_combat() {
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     make_airstrikes();
     make_mines();
+    make_turrets();
     make_cloaks();
     make_medevac();
     make_sniper();
@@ -166,6 +167,7 @@ void MissionSystems::make_combat() {
     movement_->set_attack_range_source([this, mine_reach](const units::Unit& u) {
         if (u.order.kind == units::OrderKind::LayMines) return mine_reach;
         if (u.order.kind == units::OrderKind::UseTech) return game::tech_reach(u);
+        if (u.order.kind == units::OrderKind::Man) return game::kTurretArrive;
         if (!weapons_) return 0.0f;
         return weapons_->no_sight(u) ? 0.1f : weapons_->attack_range(u);
     });
@@ -191,6 +193,7 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
         log::warn("Modelle: gemeinsame Daten fehlen (%s), Einheiten ohne Modell", st.error().c_str());
     drawer_ = std::make_unique<units::UnitDrawer>(*models_, units::type_table());
     drawer_->set_attributes(&*attr_);
+    drawer_->set_turret_pitch([this](units::UnitId id) { return turrets_ ? turrets_->pitch(id) : 0.0f; });
     // Sichtlinie und Längen des Niederschlags aus den Modellen (w10-gefecht-original, game/units/hit_volume.h).
     if (weapons_)
         weapons_->set_bodies(std::make_shared<units::ModelBodies>(

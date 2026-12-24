@@ -1,6 +1,8 @@
 // Laufzeiteinheiten zeichnen (Belege im Kopf von unit_draw.h).
 #include "game/units/unit_draw.h"
 
+#include "game/turrets.h"
+
 #include "game/units/model_names.h"
 #include "render/clip.h"
 #include "render/scene_sink.h"
@@ -636,7 +638,10 @@ void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
     const assets::PdoModel& model = e->loaded->model;
     const vec3 pos = u.draw_position.at(pass.time) + vec3{0.0f, 0.0f, e->lift};
     const float yaw = u.draw_yaw.at(pass.time).rad;
-    const mat4 to_world = e->rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
+    mat4 to_world = e->rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
+    // The Twin50 model faces +x and pitches as a whole (0x1c1c).
+    if (u.type == kTwin50Type)
+        to_world = mat4::translate(pos) * mat4::rotate_z(yaw) * mat4::rotate_y(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
 
     // Sichtprüfung über die Hüllkugel des Modells (Kopf +0x38 Mitte, +0x34 Radius).
     uint32_t mask = pass.full_mask;
@@ -671,18 +676,25 @@ void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
     ++st.drawn;
     e->drawn = true;
 
-    draw_extras(pass, *e, to_world, dot(d, d));
+    draw_extras(pass, u, *e, to_world, dot(d, d));
     if (markers_ && u.selected()) draw_marker(pass, u);
 }
 
-void UnitDrawer::draw_extras(DrawPass& pass, const Entry& e, const mat4& to_world, float distance_sq) {
+void UnitDrawer::draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world, float distance_sq) {
     UnitDrawStats& st = pass.st;
-    // Weitere Teile an derselben Lage (Twin80), Ruhelage, Detailstufe nach demselben Abstand.
-    for (const Entry::Part& p : e.parts) {
+    // Weitere Teile an derselben Lage, Ruhelage, Detailstufe nach demselben Abstand. The guns of the Twin80 hang at
+    // the canopy nodes "PL" and "PR" (left gun first) and pitch there (0x1c22).
+    for (size_t part = 0; part < e.parts.size(); ++part) {
+        const Entry::Part& p = e.parts[part];
         const assets::PdoModel& pm = p.loaded->model;
         const uint32_t pl = unit_lod_level(distance_sq, pm.levels.size());
         render::MeshDrawParams pp = pass.params;
         pp.clip_mask = pass.full_mask;
+        if (u.type == kTwin80Type) {
+            const vec3 mount{part == 0 ? kTwin80GunSide : -kTwin80GunSide, -kTwin80GunForward, -kTwin80GunDown};
+            pp.model_to_world =
+                to_world * mat4::translate(mount) * mat4::rotate_x(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
+        }
         const render::MeshDrawStats ps =
             render::draw_mesh(pass.sink, pm.levels[pl], {p.rest, p.loaded->material_textures}, pp);
         st.polygons += ps.submitted;

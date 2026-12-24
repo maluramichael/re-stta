@@ -36,6 +36,7 @@
 #include "audio/sound_system.h"
 #include "core/debug_commands.h"
 #include "core/files.h"
+#include "game/turrets.h"
 #include "game/airstrike.h"
 #include "game/airstrike_draw.h"
 #include "game/cloak.h"
@@ -165,6 +166,7 @@ private:
     mission::GroundFn ground() const;
     void make_airstrikes();
     void make_mines();
+    void make_turrets();
     void make_tech();
     // Sniper scope (game/sniper.h): input of the player while it is open, its picture and the view through it.
     void make_sniper();
@@ -249,6 +251,7 @@ private:
     std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
     MissionTech tech_;
     std::unique_ptr<game::MineSystem> mines_;
+    std::unique_ptr<game::TurretSystem> turrets_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<game::CloakSystem> cloaks_;
     void load_lamps();       // after drawer_: switch, ground texture and flare textures of the search lights

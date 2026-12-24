@@ -1,6 +1,8 @@
 // Einheiten des Einsatzes anlegen (Belege im Kopf von mission/units.h; Nvidia-Stand, Basis 0x400000).
 #include "mission/units.h"
 
+#include "game/turrets.h"
+
 #include "core/log.h"
 #include "data/scan.h"
 #include "game/units/model_names.h"
@@ -292,6 +294,8 @@ std::vector<MapFeature> map_features(const world::MapFile& map) {
         f.name = in.name;
         f.position = transform_point(in.to_world, vec3{});
         f.instance = static_cast<uint32_t>(i);
+        const vec3 x = transform_dir(in.to_world, vec3{1.0f, 0.0f, 0.0f});
+        f.heading = std::atan2(x.y, x.x) - kPi / 2;
         out.push_back(std::move(f));
     }
     return out;
@@ -371,7 +375,10 @@ int spawn_features(UnitList& units, const SpawnContext& ctx, SpawnReport* report
             }
             // misscont_feature_create_4f0d40: Lage = Kartenobjekt +0xc. Die Blickrichtung der Beschreibung ist nicht
             // gelesen; +y wie beim Strike-Team (vermutet, die Kartenobjekte drehen ihr Modell selbst).
-            Unit u = make_unit(rule.type, rule.side, {f.position, yaw_from_direction({0.0f, 1.0f, 0.0f})}, ctx);
+            // The gun turrets aim from the heading of their map object.
+            const float yaw = game::is_turret(rule.type) ? f.heading : yaw_from_direction({0.0f, 1.0f, 0.0f});
+            Unit u = make_unit(rule.type, rule.side, {f.position, yaw}, ctx);
+            if (game::is_turret(rule.type)) u.label = f.name;  // "order use label:twin50Base01"
             add_unit(units, std::move(u), report);
             ++n;
         }

@@ -269,6 +269,7 @@ void MissionSystems::stage_c(const FrameTime& t) {
     if (specialists_) specialists_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
     if (airstrikes_) airstrikes_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
     if (mines_) mines_->tick({rt_.units(), rt_.events(), t.seconds, t.tick});
+    if (turrets_) turrets_->tick({rt_.units(), rt_.events(), t.seconds, t.tick});
     if (cloaks_) cloaks_->tick(rt_.units(), rt_.events(), t.seconds);
     lamps_.tick(rt_.events());
     if (medevac_) medevac_->tick(rt_.units(), rt_.events(), t.seconds);
@@ -394,6 +395,25 @@ void MissionSystems::make_mines() {
         if (audio_) (void)audio_->play_effect(effect, at);
     };
     mines_->set_hooks(std::move(h));
+}
+
+// Twin50 and Twin80 (phase C): reload and range from their attribute rows, sight line of the weapons.
+void MissionSystems::make_turrets() {
+    const units::AttrRecord& small = (*attr_)[game::kTwin50Type];
+    const units::AttrRecord& big = (*attr_)[game::kTwin80Type];
+    game::TurretSpecs specs;
+    if (small.stats.spd > 0.0f) specs.interval50 = 1.0f / small.stats.spd;
+    if (big.stats.spd > 0.0f) specs.interval80 = 1.0f / big.stats.spd;
+    specs.range80 = big.stats.range;
+    game::TurretSystem::Hooks h;
+    h.blocked = [this](const units::UnitList& list, const vec3& from, const vec3& to, units::UnitId turret,
+                       units::UnitId target) {
+        return weapons_ && weapons_->line_blocked(list, from, to, turret, target);
+    };
+    h.sound = [this](int effect, const vec3& at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    };
+    turrets_ = std::make_unique<game::TurretSystem>(*projectiles_, specs, std::move(h));
 }
 
 // The cloak of the MISt (phase C after the weapons); the teleporters use it as well.

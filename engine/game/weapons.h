@@ -155,6 +155,9 @@ public:
     bool halted(units::UnitId id) const;
     // Niedergeschlagen (Zustand 6 oder 7 des Originals).
     bool down(units::UnitId id) const;
+    // Sight line for a gun that is no unit's weapon (game/turrets.h): world or another unit in the way.
+    bool line_blocked(const units::UnitList& units, const vec3& from, const vec3& to, units::UnitId shooter,
+                      units::UnitId target) const;
     // Darf a b als Ziel nehmen (Partei, lebend, Typfilter, Klappziel oben)? choice Ordered: Auftrag Attack (ohne die
     // Typfilter der Modi).
     bool valid_target(const units::Unit& a, const units::Unit& b, TargetChoice choice) const;
