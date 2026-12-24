@@ -186,6 +186,7 @@ void Hud::debug_special_lines(std::vector<std::string>& out) const {
                 std::string(special_command_name(static_cast<SpecialCommand>(special_slot_[static_cast<size_t>(k)])))
                     .c_str(),
                 kStdCommandCount + 1 + k));
+    if (mine_source_ && mines_shown_ > 0) out.push_back(format("minen: %d", mines_shown_));
     out.push_back(format("truck: %s%s", truck_on_ ? "an" : "aus", truck_mode_ ? "" : " (ohne modus)"));
     out.push_back(format("hudstate: 0x%08x", static_cast<unsigned>(hud_state_)));
 }

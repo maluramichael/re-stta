@@ -181,3 +181,26 @@ TEST("mines: without the engineer a mine explodes but does no damage") {
     CHECK_EQ(f.sys.mines().size(), size_t{4});
     CHECK(f.hits.empty());
 }
+
+TEST("mines: an ammo dump fills the supply by whole magazines of 200, as far as its stock pays") {
+    Field f;
+    float stock = 10000.0f;
+    CHECK_EQ(f.sys.refill(f.engineer, stock), 0);  // full
+    f.lay({20, 0, kGround});
+    CHECK_EQ(f.sys.refill(f.engineer, stock), 1);  // 95 left: the partly used magazine counts
+    CHECK_EQ(f.sys.left(f.engineer), 100);
+    CHECK_NEAR(stock, 9800.0f, 1e-3);
+    for (int i = 0; i < 5; ++i) {
+        f.run(5.1);
+        f.command(game::kSpecialLayMines, {20, 0, kGround});
+        f.run(1.5);
+    }
+    CHECK_EQ(f.sys.left(f.engineer), 75);
+    float little = 399.0f;  // one magazine
+    CHECK_EQ(f.sys.refill(f.engineer, little), 1);
+    CHECK_EQ(f.sys.left(f.engineer), 85);
+    CHECK_NEAR(little, 199.0f, 1e-3);
+    CHECK_EQ(f.sys.refill(f.engineer, stock), 2);
+    CHECK_EQ(f.sys.left(f.engineer), 100);
+    CHECK_EQ(f.sys.refill(f.add({0, 1, kGround}, 122, units::Side::Human), stock), 0);
+}

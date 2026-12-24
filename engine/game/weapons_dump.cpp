@@ -9,7 +9,8 @@
 // ABWEICHUNGEN: Die Maske der Freunde (Nachricht 0x123) ist hier die Partei. Der zweite Durchgang für die
 // Marauder-Typen 0x62 bis 0x65 (Mikroraketen 0xc5) und das Nachrüsten des Nervengases 0xc3 fehlen, weil die Engine
 // keine Technik-Gegenstände führt (liegt 0xc5 in einem Waffenplatz, füllt ihn die Schleife wie jede Waffe); Anzeige des
-// Depots und Ton 0x321 beim Betreten fehlen.
+// Depots und Ton 0x321 beim Betreten fehlen. Die Minen des Pioniers stehen nicht in einem Waffenplatz: die füllt
+// MineSystem::refill über set_extra_supply (game/mines.h).
 #include "game/weapons.h"
 
 #include "core/log.h"
@@ -52,9 +53,9 @@ int WeaponSystem::refill_from_dump(const Unit& dump, float& stock, Unit& u) {
     const float reach = dump.radius + kRefillReach;
     const vec3 d = u.position - dump.position;
     if (!(reach * reach > dot(d, d))) return 0;
+    int refilled = extra_supply_ ? extra_supply_(u.id, stock) : 0;
     const auto us = units_.find(u.id);
-    if (us == units_.end()) return 0;
-    int refilled = 0;
+    if (us == units_.end()) return refilled;
     for (int i = 0; i < kWeaponSlots; ++i) {
         WeaponRuntime& rt = us->second.slots[static_cast<size_t>(i)];
         if (rt.ammo < 0.0f || rt.ammo_type == kNoType || !(rt.clip > 0.0f)) continue;

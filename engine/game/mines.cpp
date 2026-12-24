@@ -45,6 +45,19 @@ int MineSystem::left(UnitId engineer) const {
     return it == layers_.end() ? specs_.supply : it->second.left;
 }
 
+int MineSystem::refill(UnitId engineer, float& stock) {
+    const auto it = layers_.find(engineer);
+    if (it == layers_.end() || specs_.clip <= 0 || !(specs_.clip_price > 0.0f)) return 0;
+    int& left = it->second.left;
+    const int missing = (specs_.supply - left + specs_.clip - 1) / specs_.clip;  // a partly used magazine counts
+    const int clips = std::min(missing, static_cast<int>(stock / specs_.clip_price));
+    if (clips <= 0) return 0;
+    left = std::min(specs_.supply, left + clips * specs_.clip);
+    stock -= static_cast<float>(clips) * specs_.clip_price;
+    log::info("mines: unit %u refilled with %d magazines, %d left", engineer, clips, left);
+    return clips;
+}
+
 int MineSystem::order_lay(UnitList& units, const std::vector<UnitId>& actors, vec3 point) {
     ++serial_;
     int n = 0;

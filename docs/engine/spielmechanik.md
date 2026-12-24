@@ -195,6 +195,9 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 | Wer auslöst | alles mit Typflag 0x400000 oder 0x20000, **auch eigene Leute**; andere Minen nicht | want `(Flags & 0x200000) << 1` (`0x4975b1`) und 0x20000 (`0x455e47`), Liste +0xf0 aus `grid_visit_cells_497a60`; die Seite zählt nur, wenn `0x5b4634` gesetzt ist (eine Phase in C3M1) |
 | Zünden | alle Minen der gewählten Pioniere, je Mine einmal nach 100 bis 1099 ms; ohne Kontakt trifft sie alles bis RANGE 5 m plus Radius des Ziels | `command_buttons_update_4a98f0` (Modus 0x13), Nachrichten 0x427 und 6 |
 | Schaden | Satz 82 (HP und ARM je -50, Abfall auf die Hälfte bei 5 m), Gutschrift an den Pionier; ist er entfernt, explodiert die Mine ohne Schaden | `inflict_damage_4a5280`, `send_11a_49ad60` |
+| Nachschub | Das Munitionsdepot füllt den Minenleger wie jede Waffe: Bedarf = NumHarnessClips (Satz 169, 10) minus die Magazine in der Liste der Einheit, das geladene zählt dort nicht; Preis je Magazin ContextSensitiveValue von Satz 3 (200) aus dem Vorrat des Depots | `unit_refill_in_range_46d0d0`, Nachricht `0x261`, `entry_count_by_id_42be30`, `entry_consume_dispatch_113_42e050` |
+| Zahl im HUD | Antwort auf `0x247`, +0x1c: Minen im geladenen Magazin plus Magazine mal 10; angezeigt wird das Maximum über alle gewählten Pioniere | `entry_state_collect_42dc10`, `entry_sum_42e440`, `command_buttons_update_4a98f0` (+0x2e30) |
+| Ort der Zahl | am Knopf "Lay mines", gelb (`0xffffff00`), Schrift 1, rechtsbündig bei rechter Kante - 1 und unterer Kante - 8; ohne Minen ist der Knopf gesperrt und die Zahl weg | `0x4a90f0` (Knopf +0x2e28, Bit 0x1000), `panel_slot_buttons_update_4ab6f0` Fall 6 |
 | Bild und Ton | `grenade.pow`, alle 2 s ein Bild `AirExplosionRed`, Explosion `airexplode` (16 Bilder, 4 m); Töne 0x2c1 (Wurf), 0x2c2 (Landung), 0x2b6 bis 0x2b8 | `projectile_mine_message_455b60` |
 
 **Der Pionier hat wirklich keine Waffe.** Der Katalog gibt ihm keine (-1), sein Handler legt beim Anlegen nur den Minenleger (Typ 169) und das Reparaturgerät (200) an. Beide stehen in `id_in_set_42e3b0` und werden nie von selbst gewählt (`dispatch_248_entries_42b3f0`). Der Befund aus der Prüfung stimmt also und ist kein Fehler der Engine. Der Gegenstand 208 in seinem Katalogsatz ist der Combat Booster und hat mit den Minen nichts zu tun.
@@ -206,7 +209,8 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - Explosion und Blinken laufen im Original ein Bild je Frame, hier eines je Tick (30 Hz). Die 4 m sind als Kantenlänge gelesen (**vermutet**).
 - Andere Geschosse, die durch den Kontaktkreis fliegen, lösen hier nicht aus.
 - Aussehen ohne Vergleichsbild: In fünf in Stichproben (alle 3 bis 21 s) durchgesehenen Aufnahmen des Originals (C1M4 bis C2M2) ist keine gelegte Mine zu erkennen. Das Lösungsbuch bestätigt nur den Ablauf (C1M6: vor dem Außenposten legen, zünden, wenn die Krieger nah sind).
-- Munitionsdepots füllen Minen nicht nach; das HUD zeigt die Zahl der Minen nicht (Original: `entry_state_collect_42dc10`, +0x1c).
+- Nachgefüllt wird höchstens bis 100. Weil das geladene Magazin im Original nicht als gehalten zählt, kann es dort mit bis zu 110 Minen vom Depot gehen (**vermutet**, nicht im Spiel geprüft).
+- Die Zahl ist ohne Vergleichsbild aus dem Code gebaut.
 
 ## Sniper scope (RST-5681)
 

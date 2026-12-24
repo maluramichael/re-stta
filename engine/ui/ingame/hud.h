@@ -194,6 +194,10 @@ public:
     // Commands whose supply is used up: the button stays, but a press sends the event at once and without a target, so
     // that the system can answer (Medevac: voice 0x3d).
     void set_spent_special_commands(SpecialCommandSource source) { special_spent_source_ = std::move(source); }
+    // Mines a unit still carries (0 for everybody else). The button "Lay mines" shows the most of all selected units in
+    // yellow in its lower right corner; at 0 it is locked (panel_slot_buttons_update_4ab6f0 case 6).
+    using MineSource = std::function<int(const game::units::Unit& unit)>;
+    void set_mine_source(MineSource source) { mine_source_ = std::move(source); }
     // Umsetzung w8-hud (neue Abfragen): Bits der Quelle für die aktuelle Einheit nach dem letzten update.
     uint32_t special_commands() const { return special_bits_; }
     // Kennung des Knopfs, der den Sonderbefehl gerade trägt (command_14..17 bzw. command_11..13), -1 ohne.
@@ -323,6 +327,7 @@ private:
     void draw_slot_marks(Canvas& canvas, const FrameBox& white) const;
     void draw_portraits(Canvas& canvas) const;
     void draw_commands(Canvas& canvas) const;
+    void draw_mine_count(Canvas& canvas, const TextRenderer& text) const;
     const FrameBox* command_icon(int bit) const;
     void draw_unit_face(Canvas& canvas) const;
     void draw_unit_info_extras(Canvas& canvas) const;
@@ -380,6 +385,8 @@ private:
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
     SpecialCommandSource special_locked_source_;
     SpecialCommandSource special_spent_source_;
+    MineSource mine_source_;
+    int mines_shown_ = 0;  // +0x2e30 of the original
     // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1
     // leer).
     uint32_t special_bits_ = 0;

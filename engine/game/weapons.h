@@ -134,10 +134,9 @@ public:
     bool is_pop_target(const units::Unit& u) const;
     bool target_raised(units::UnitId id) const;
 
-    // Munitionsdepot (seit der Integration von Welle 9), Klasse 0xbe (entry_be_message_46d730): Vorrat beim Anlegen =
-    // ContextSensitiveValue des Typs (+0x368, +0x36c), je Takt (0x213) unit_refill_in_range_46d0d0. Rest des Vorrats,
-    // leer für Einheiten, die kein Depot sind.
+    // Ammo dump (unit_refill_in_range_46d0d0): rest of its stock, empty for no dump. Extra supply: the mines.
     std::optional<float> dump_stock(units::UnitId id) const;
+    void set_extra_supply(std::function<int(units::UnitId, float&)> f) { extra_supply_ = std::move(f); }
 
     // Length of a clip of the unit model; fallback without models.
     float clip_length(const units::Unit& u, std::string_view clip, float fallback) const;
@@ -286,8 +285,9 @@ private:
     };
     std::vector<Burst> bursts_;
     RhinoCharge charge_;
-    std::unordered_map<units::UnitId, float> dumps_;      // Munitionsdepot -> Rest des Vorrats (+0x36c)
-    std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
+    std::unordered_map<units::UnitId, float> dumps_;          // Munitionsdepot -> Rest des Vorrats (+0x36c)
+    std::function<int(units::UnitId, float&)> extra_supply_;  // magazines taken, paid from the stock
+    std::unordered_map<int32_t, units::UnitId> pending_;      // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;
     Counters counters_;
     friend class SniperRifle;                    // game/sniper_rifle.h

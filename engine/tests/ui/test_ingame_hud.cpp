@@ -20,6 +20,7 @@
 #include "ui/ingame/hud_table.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -714,5 +715,51 @@ TEST("ui: ingame HUD tactical map draws picture, units and camera where they are
 }
 
 }  // namespace
+
+TEST("ui: ingame HUD shows the mines on the button Lay mines and locks it without any") {
+    // The invented HUD has no special buttons: give the command frame one.
+    std::string b2d(kTestB2d);
+    b2d.insert(b2d.find("[F2]"), "PB4=\"command_14\" \"my_button\" 0 12 152 32 32\r\n");
+    const auto parsed = assets::parse_b2d(b2d);
+    REQUIRE(parsed.ok());
+    assets::B2dDocument doc = parsed.value();
+    doc.path = "hud/hud.b2d";
+    Built b;
+    REQUIRE(b.hud.build({doc, &b.head}, test_textures(), 640, 480));
+    World w;
+    int a = 100, other = 95;
+    b.hud.set_special_commands(
+        [&](const units::Unit& u) { return u.id == w.a ? ingame::special_bit(ingame::SpecialCommand::LayMines) : 0u; });
+    b.hud.set_mine_source([&](const units::Unit& u) { return u.id == w.a ? a : other; });
+    w.list.select(w.a);
+    b.hud.update(w.list, w.status);
+    const int button = b.hud.special_button(ingame::SpecialCommand::LayMines);
+    REQUIRE(button >= 0);
+    const ui::RectF r = rect_of(b.hud, button);
+    auto number = [&]() -> std::optional<RecordingText::Drawn> {
+        ui::RecordingCanvas canvas;
+        const RecordingText text;
+        b.hud.draw(canvas, text);
+        for (const auto& d : text.drawn)
+            if (d.colour == 0xffffff00u) return d;
+        return std::nullopt;
+    };
+    auto n = number();
+    REQUIRE(n.has_value());
+    CHECK_EQ(n->text, std::string("100"));
+    CHECK_NEAR(n->x, r.x1 - 1.0f, 1e-4);
+    CHECK_NEAR(n->y, r.y1 - 8.0f, 1e-4);
+    CHECK(n->font == ui::FontId::TextBlocks);
+    // The most of all selected units counts (+0x2e30), and it falls with the supply.
+    w.list.select(w.b);
+    a = 90;
+    b.hud.update(w.list, w.status);
+    CHECK_EQ(number()->text, std::string("95"));
+    a = 0;
+    other = 0;
+    b.hud.update(w.list, w.status);
+    CHECK(!number().has_value());
+    CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::LayMines), -1);
+}
 
 }  // namespace restta

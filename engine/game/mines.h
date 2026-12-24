@@ -14,9 +14,15 @@
 //              1099 ms (messages 0x427 and 6). Without anybody in contact it reaches everything in its list, that is
 //              RANGE plus the size of the target.
 //   Damage     inflict_damage_4a5280 with row 82 of st_db_attr.txt, only while the engineer still exists.
+//   Supply     unit_refill_in_range_46d0d0 (ammo dump) fills the mine layer like every weapon: need by message 0x261 is
+//              NumHarnessClips of row 169 minus the spare magazines (entry_count_by_id_42be30, the loaded one does not
+//              count, entry_consume_dispatch_113_42e050 takes it off), each magazine costs ContextSensitiveValue of row
+//              3 (200). The HUD shows the mines on the button "Lay mines" (entry_state_collect_42dc10 +0x1c, the
+//              loaded magazine included, the most of all selected engineers; ui/ingame/hud.h).
 //
-// DEVIATIONS: the engineer turns to the point at once (the original turns step by step and throws within 10 degrees);
-// closer than 1 m the original steps back first, here he throws in his line of sight; ammo dumps do not refill mines.
+// DEVIATIONS: a refill stops at the supply of 100 (the original can end with the loaded magazine plus 10). The engineer
+// turns to the point at once (the original turns step by step and throws within 10 degrees);
+// closer than 1 m the original steps back first, here he throws in his line of sight.
 #pragma once
 
 #include "core/debug_commands.h"
@@ -72,6 +78,8 @@ struct MineSpecs {
     int per_throw = 5;          // -AMMO of the mine layer
     int supply = 100;           // NumHarnessClips (mode_value_42e260) times AMMO of the clip
     float range = 5.0f;         // RANGE of the mine
+    int clip = 10;              // AMMO of the clip
+    float clip_price = 200.0f;  // ContextSensitiveValue of the clip, paid by the ammo dump
 };
 
 struct MineHit {
@@ -129,6 +137,8 @@ public:
 
     // Mines the engineer still carries.
     int left(units::UnitId engineer) const;
+    // Ammo dump: fills the engineer up by whole magazines as far as stock pays. Returns the magazines, stock falls.
+    int refill(units::UnitId engineer, float& stock);
     // Order to lay at the point; MovementSystem brings the engineer into range. Returns how many take it.
     int order_lay(units::UnitList& units, const std::vector<units::UnitId>& actors, vec3 point);
     // Sets the fuse of every mine of these engineers that has none yet. Returns how many.

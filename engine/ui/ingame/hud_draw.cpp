@@ -23,6 +23,7 @@ constexpr Argb kSelectedColour = 0x6060ff60;
 constexpr Argb kLetterboxColour = 0xff000000;
 constexpr Argb kOccupiedColour = 0x40c8c8ff;
 constexpr Argb kCurrentColour = 0xffffff00;
+constexpr Argb kCountColour = 0xffffff00;    // numbers on the command buttons (fn_4a90f0)
 constexpr float kCompassMinWidth = 1024.0f;  // 0x55c810: darunter Kompass halb groß
 constexpr int kHealthBoxFirst = 1000;        // Boxen 1000 + i im Rahmen StrikeTeam (panel_build_4ad2a0)
 
@@ -107,6 +108,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     canvas.set_layer(kLayerOverlay);
     draw_slots(canvas);
     draw_commands(canvas);
+    draw_mine_count(canvas, text);
     draw_unit_face(canvas);
     // Munitionsbalken, aktive Waffe, Leer-Symbol (slot_entry_draw_4ac7a0, w8-hud).
     draw_unit_info_extras(canvas);
@@ -248,6 +250,21 @@ void Hud::draw_commands(Canvas& canvas) const {
                         b->enabled ? kWhite : dimmed_colour(kWhite));
         if (!b->enabled && grey) draw_box_in(canvas, *grey, br, kWhite);
     }
+}
+
+void Hud::draw_mine_count(Canvas& canvas, const TextRenderer& text) const {
+    // fn_4a90f0: the number right aligned in font 1 at the right edge of the button - 1, its lower edge - 8.
+    if (!command_.frame || !command_.frame->visible() || mines_shown_ <= 0) return;
+    const Button* b = button(special_button(SpecialCommand::LayMines));
+    if (!b) return;
+    const RectF br = hud_rect(*b);
+    TextStyle style;
+    style.font = FontId::TextBlocks;
+    style.colour = kCountColour;
+    style.align = TextAlign::Right;
+    canvas.set_layer(kLayerText);
+    text.draw(canvas, std::to_string(mines_shown_), br.x1 - 1.0f, br.y1 - 8.0f, style);
+    canvas.set_layer(kLayerOverlay);
 }
 
 void Hud::draw_unit_face(Canvas& canvas) const {

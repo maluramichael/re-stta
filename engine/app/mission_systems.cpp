@@ -377,7 +377,11 @@ void MissionSystems::make_mines() {
     if (layer.stats.ammo <= -1.0f) specs.per_throw = static_cast<int>(-layer.stats.ammo);
     specs.supply = layer.num_harness_clips * static_cast<int>((*attr_)[game::kMineAmmoType].stats.ammo);
     specs.range = (*attr_)[game::kMineType].stats.range;
+    specs.clip = static_cast<int>((*attr_)[game::kMineAmmoType].stats.ammo);
+    specs.clip_price = (*attr_)[game::kMineAmmoType].context_value;
     mines_ = std::make_unique<game::MineSystem>(rt_.rng(), specs);
+    if (weapons_)
+        weapons_->set_extra_supply([this](units::UnitId id, float& stock) { return mines_->refill(id, stock); });
     game::MineSystem::Hooks h;
     h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
     h.targetable = [this](const units::Unit& u) { return ((*attr_)[u.type].flags & game::kMineTargetFlags) != 0; };

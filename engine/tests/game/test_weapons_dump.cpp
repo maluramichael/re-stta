@@ -133,3 +133,20 @@ TEST("weapons: Munitionsdepot gibt nur ganze Magazine und nur, solange der Vorra
     d.step(10);
     CHECK_EQ(d.units.find(s)->weapons[0].ammo, 400);
 }
+
+TEST("weapons: an ammo dump also asks for what a unit in reach carries outside its weapon slots") {
+    Depot d;
+    const UnitId depot = d.dump({0.0f, 0.0f, 0.0f});
+    const UnitId near = d.soldier({9.0f, 0.0f, 0.0f});
+    d.soldier({12.0f, 0.0f, 0.0f});
+    std::vector<UnitId> asked;
+    d.weapons.set_extra_supply([&](UnitId id, float& stock) {
+        asked.push_back(id);
+        stock -= 200.0f;
+        return 1;
+    });
+    d.step();
+    REQUIRE(asked.size() == 1);
+    CHECK_EQ(asked[0], near);
+    CHECK_NEAR(*d.weapons.dump_stock(depot), 9800.0f, 1e-3f);
+}
