@@ -27,7 +27,11 @@ namespace pf = restta::platform;
 namespace rlog = restta::log;
 
 int restta_main(int argc, char** argv) {
-    rlog::open(pf::exe_dir() + "restta.log");
+    // A game folder under Program Files is not writable: the log then goes where the saves go (RST-5473).
+    if (!rlog::open(pf::exe_dir() + "restta.log") && !pf::user_config_dir().empty()) {
+        pf::make_dir(pf::user_config_dir());
+        rlog::open(pf::user_config_dir() + "restta.log");
+    }
     const restta::app::CommandLine cmd = restta::app::parse_command_line(argc, argv);
     if (cmd.debug) rlog::set_level(rlog::Level::Debug);
 

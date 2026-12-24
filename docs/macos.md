@@ -50,7 +50,7 @@ What the pre-push hook checks:
 
 After a push to `master` from a Mac look at the CI run (`gh run list -L 3`): `src/`, the setup and the launcher are only compiled there.
 
-Still needs Windows: setup and installer, the launcher, the rebuild in `src/` (`stta.exe`, `stta-re.dll`, `D3D.dll`), comparison with the original exe, new gallery images (`tools/shots.ps1`), anything about XP or dgVoodoo.
+Still needs Windows: setup and installer, the launcher, the rebuild in `src/` (`stta.exe`, `stta-re.dll`, `D3D.dll`), comparison with the original exe, new gallery images (`tools/shots.ps1`), anything about XP or the rebuild's runs with dgVoodoo.
 
 ## Plattformschicht
 

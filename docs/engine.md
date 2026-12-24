@@ -1,6 +1,6 @@
 # Eigene STTA-Engine (`engine/`, #3251)
 
-**Stand 19.12.2026 (#5462):** Die Engine liegt auf `master` in `engine/`, einen Branch `engine` gibt es nicht mehr. Sie ist das Produkt, das das Setup auf `master` installiert (seit 22.12.2026, #5470, `docs/installer.md`), noch ohne Release; der Nachbau (`src/re`, `src/d3d`) bleibt Referenz und Orakel für die Tests, nicht Produkt.
+**Stand 24.12.2026 (#5473):** Die Engine liegt auf `master` in `engine/`, einen Branch `engine` gibt es nicht mehr. Sie ist das Produkt: Das Setup installiert sie (seit 22.12.2026, #5470, `docs/installer.md`), ab Release 0.4.0; der Nachbau (`src/re`, `src/d3d`) bleibt Referenz und Orakel für die Tests, nicht Produkt.
 
 Entscheidungen (30.11.2026): Neubau von Grund auf in modernem C++, damals eigener Worktree-Branch `engine`, seit 4.12.2026 auf `master`. Ergebnis: eine saubere Engine und eine einzige Exe, die man in den Ordner einer vorhandenen Installation legt und die das Spiel mit deren Dateien spielt. OpenGL, läuft auch unter Windows XP (XP-Testrechner), kein Image, keine Hooks, kein Code aus Original-Exe oder -DLL, kein Rückfallweg.
 

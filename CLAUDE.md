@@ -2,9 +2,9 @@
 
 Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
 
-Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Plattformen, Linux-Build (WSL) und wie man eine Plattform belegt: `docs/platforms.md`. Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup auf `master` installiert die Engine (RST-5470); veröffentlicht sind bisher nur Setups mit dem Nachbau (bis 0.3.4).
+Produkt ist die eigene Engine (`engine/`, auf `master`, kein Branch `engine`; `docs/engine.md`). Plattformen, Linux-Build (WSL) und wie man eine Plattform belegt: `docs/platforms.md`. Der Nachbau (`src/re`, `src/d3d`) ist Referenz und Test-Orakel. Das Setup installiert seit 0.4.0 die Engine (RST-5470, RST-5473); die Releases bis 0.3.4 lieferten den Nachbau.
 
-**Release-Sperre (RST-5469):** Das Setup auf `master` liefert die Engine, darum gibt es keinen Tag und kein Release, bis RST-5473 das mit Michaels Freigabe macht. Was der Engine noch fehlt, steht in `docs/release-gaps.md` (Quelle der Release Notes).
+Releases: `tools/release.ps1`, Text in `tools/release-notes.md`, was der Engine noch fehlt in `docs/release-gaps.md`.
 
 ## Original: the Ghidra repository
 
@@ -57,7 +57,7 @@ pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nac
 
 Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, installiert die Engine; Payload und Tests in `docs/installer.md`). Nur an Kopien testen (`D:/Games/stta/restta-inst11`), nie an `fresh10`/`fresh11` oder Ordnern der Community-Patch-Arbeit.
 
-- Testordner `D:/Games/stta/restta`: Kopie von `nvidia-dgv` (Nvidia-Stand mit dgVoodoo im Fenster) ohne die `dinput.dll` des Community-Patches. Andere Ordner unter `D:/Games/stta` gehören der Community-Patch-Arbeit, nicht anfassen.
+- Testordner des Nachbaus `D:/Games/stta/restta`: Kopie von `nvidia-dgv` (Nvidia-Stand mit dgVoodoo im Fenster) ohne die `dinput.dll` des Community-Patches. Andere Ordner unter `D:/Games/stta` gehören der Community-Patch-Arbeit, nicht anfassen.
 - ISO nur für die Gegenprobe (`-Off`, `-Original`) nötig, der Nachbau startet seit #3247 ohne CD (CD-Prüfung `0x4012b0`): `Mount-DiskImage D:/development/projects/re/stta-community-patch/work/src/troopers.iso`. Registry-Werte sind gesetzt (stta-community-patch/tools/set-registry.ps1, nur lesen und nutzen).
 - `stta-re.log` im Spielordner: welche Funktionen ersetzt wurden. Ohne Mausfix des Community-Patches ist der Spielcursor im Fenster unbrauchbar; für Screenshots reicht das.
 - Screenshots nach `~/.claude/screenshots/re-stta/`, nie löschen.
@@ -86,7 +86,7 @@ Die Listen sind ein Abzug aus der Zeit des Nachbaus; neue Namen stehen nur noch 
 - Fortschritt bei jedem Push: `tools/progress.py` schreibt `progress/verlauf.csv`, `docs/fortschritt.svg` und den Statusblock der README. Der Hook `.githooks/pre-push` lässt einen Push mit veraltetem Stand nicht durch (einschalten je Klon: `git config core.hooksPath .githooks`). Meldet er "Fortschritt veraltet": die genannten Dateien committen, erneut pushen.
 - On a Mac: `docs/macos.md` (build, tests, autopilot, what the hook checks there, what needs Windows). `tools/check.sh` takes the place of `tools/check.ps1`.
 - Sauberer Code (Handbuch 35): `uv run --no-project python -I tools/sauber.py` listet Funde mit Auftrag (Schichten aus `docs/architecture.md`, `src/*/game/` ausgenommen), der Pre-Push ruft `--gate` (Sperrklinke gegen `.sauber-basis.json`, Zahlen dürfen nur sinken; Basis erneuern mit `--update` nach Abbau, in eigenem Commit). Selbsttest: `uv run --no-project python -m unittest tools/test_sauber.py`. `RE_CHECK_SKIP=1` überspringt check.ps1 und das Gate, die CI holt das Gate nicht nach.
-- Mod-Schnittstellen (Karte 3806): Federation War (Dottorpelli) ersetzt `stta-re.dll` und `D3D.dll` in einer 0.3.1-Installation. Was Mods voraussetzen (Dateinamen im Spielordner, Exporte, Registry, Ablauf von `--make-image`), steht in `docs/modding.md` und wird von `tests/test_mod_interface.py` festgehalten (`uv run --no-project python -I tests/test_mod_interface.py`). Nicht ohne Grund ändern, nur rückwärtskompatibel erweitern; ein bewusster Bruch kommt in die Release-Notes, der Mod-Autor bekommt vorher einen Hinweis (Entwurf an den Projektinhaber, der ihn schickt). Setup und Deinstallation löschen nie Dateien, die nicht im eigenen Manifest stehen (`FederationWar/`).
+- Mods: nur noch die der Engine (`docs/modding.md`, Test `mods: Schnittstelle`). Die Schnittstelle des Nachbaus endete mit 0.4.0. Setup und Deinstallation löschen nie Dateien, die nicht im eigenen Manifest stehen (`FederationWar/`).
 - README und `docs/modding.md` englisch (GitHub), alles andere in `docs/` bleibt deutsch.
 - Nie einchecken: Spieldateien, Exes, DLLs, Speicherabbilder, Ghidra-Projektordner (`*.gpr`, `*.rep`), Zugangsdaten. `.gitignore` deckt das ab, vor jedem Commit `git status` prüfen.
 - Fremden Code nur lesen, nichts kopieren. Belegt und vermutet immer trennen; nur Belegtes kommt in `symbols/`.

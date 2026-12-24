@@ -1,6 +1,6 @@
 # Anzeige: Fenster, randlos, Vollbild (Nachbau mit Original-Exe)
 
-Stand 05.12.2026, Karten 3311 (Fenstermodus), 3312 (Menü mit Balken), 3314 (Anzeigemodi). Regeln aus dem re-playbook (`HANDBUCH.md`, Abschnitte 4, 5, 7). Gilt für den Weg über `stta.exe`, `stta-re.dll` und unsere `D3D.dll`; die eigene Engine (`engine/`) hat ihren eigenen Anzeigeteil (`docs/engine.md`).
+Stand 05.12.2026, Karten 3311 (Fenstermodus), 3312 (Menü mit Balken), 3314 (Anzeigemodi). Regeln aus dem re-playbook (`HANDBUCH.md`, Abschnitte 4, 5, 7). Gilt nur für den Nachbau (`stta.exe`, `stta-re.dll`, unsere `D3D.dll`; Releases bis 0.3.4, nicht mehr das Produkt); die eigene Engine (`engine/`) hat ihren eigenen Anzeigeteil (`docs/engine.md`) und braucht keinen Wrapper wie dgVoodoo. Die hier genannte `dgVoodoo.conf` liegt im Tag `v0.3.4` unter `src/setup/`.
 
 ## Wie das Spiel die Größe wechselt (belegt)
 

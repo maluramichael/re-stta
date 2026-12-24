@@ -1,6 +1,6 @@
-# Setup der Engine für Spieler (Stand 22.12.2026, #5470)
+# Setup der Engine für Spieler (Stand 24.12.2026, #5470, #5473)
 
-`restta-setup.exe` (`src/setup`) installiert die eigene Engine in eine vorhandene Installation. Noch kein Release: Die veröffentlichten Setups bis 0.3.4 liefern den Hook-Nachbau (`docs/archiv/installer-hook-nachbau.md`), bis RST-5473 gibt es keinen Tag.
+`restta-setup.exe` (`src/setup`) installiert die eigene Engine in eine vorhandene Installation, ab Release 0.4.0. Die Setups bis 0.3.4 lieferten den Hook-Nachbau (`docs/archiv/installer-hook-nachbau.md`).
 
 Aufruf: `restta-setup.exe` (Fenster), `/install "<Ordner>" [/noshortcut] [/quiet]`, `/uninstall "<Ordner>" [/yes] [/quiet]`.
 

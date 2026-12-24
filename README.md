@@ -11,12 +11,12 @@
 A new engine for **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000), written from scratch. `restta` reads the data files of your own installation and runs no original code, no wrapper and no memory patches. It is still in development: see [what does not work yet](#what-does-not-work-yet).
 
 - **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface, and 4:3 menus with blurred or black borders.
-- **All 25 missions load and run**, with the mission scripts of all three chapters. A new campaign can be played through its first missions, with saving and loading in the original save format.
+- **All 25 missions load and run**, with the mission scripts of all three chapters. Automated runs with a player's inputs win four campaign missions so far, with saving and loading in the original save format.
 - **Mods:** replace textures, sounds, texts and table values, or add Lua scripts. The launcher lists them and shows conflicts ([`docs/modding.md`](docs/modding.md)).
 - **One code base** for Windows, Linux and macOS, with OpenGL 2.1.
 - **Works with the data of the 1.0 CD, patch 1.1 or the Nvidia patch.** This repository contains no game files.
 
-The project started as a function by function rebuild of the original executable (`stta.exe` and `stta-re.dll`). That rebuild is finished, is what the current downloads install, and now serves as the reference for the engine.
+The project started as a function by function rebuild of the original executable (`stta.exe` and `stta-re.dll`). That rebuild is finished, was what the releases up to 0.3.4 installed, and now serves as the reference for the engine.
 
 ## Status
 
@@ -46,17 +46,24 @@ The engine on `master`, running with the data of an installed game. `tools/shots
 
 ## Install
 
-### Play today: release 0.3.4 (hook rebuild)
+You need your own copy of the game, installed from the CD (version 1.0, patch 1.1 or the Nvidia patch).
 
-The downloads do not contain the new engine yet. They install the rebuild, which runs the original game with its functions replaced by rebuilt code.
+1. Download `restta-setup-<version>.exe` (0.4.0 or newer) from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, puts the engine and its launcher next to the game and backs up `StarshipTroopers.exe`, the only file of the game it replaces.
+2. Start the game from the desktop shortcut (the launcher) or with `StarshipTroopers.exe`. F10 opens the settings in the game.
+3. Uninstall from "Apps" or with `restta-uninstall.exe` in the game folder: the original files come back, your saves stay.
 
-1. Install the game from CD, then the official Nvidia patch (29 Oct 2001) over it.
-2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, backs up every file it replaces and adds a launcher with display settings.
-3. Start the game from the launcher or the desktop shortcut. Uninstall from the launcher or from "Apps" restores the original files.
+The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Community Patch](https://github.com/maluramichael/stta-community-patch): it removes their files and restores the game's own. The CD is not needed to play.
 
-Windows XP SP3 to Windows 11 (no full game run on XP is confirmed). The CD is not needed to play. On Windows 7 and newer the setup also installs [dgVoodoo2](http://dege.fw.hu/dgVoodoo2/) by Dege (`DDraw.dll`, `D3DImm.dll` and a ready `dgVoodoo.conf`), which the original renderer needs on current Windows. The launcher offers window, borderless window and full screen, a UI scale and blurred or black borders. The setup removes an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch) first, its fixes are part of the rebuild.
+### Requirements
 
-### Try the new engine: build it
+| Platform | What you need | State |
+|---|---|---|
+| Windows 10 and 11 | the game, a graphics card with OpenGL 2.1. No wrapper such as dgVoodoo | tested on Windows 11 |
+| Windows XP SP3 to 8.1 | the same | the programs pass an import check against XP SP3, nobody has run them on XP to 8.1 |
+| Linux | build from source (SDL2, OpenGL 2.1), no package yet: [`docs/platforms.md`](docs/platforms.md) | automated runs reach a mission under WSL, not tested on real hardware or with sound |
+| macOS | build from source (SDL2): [`docs/macos.md`](docs/macos.md), no package yet | automated runs reach a mission, not played with sound |
+
+### Build it yourself
 
 You need Windows 10 or 11 with Visual Studio 2022 (desktop C++), CMake 3.24 or newer, Git and Python 3. From the repository root:
 
@@ -66,24 +73,24 @@ cmake --build build --config Release --target restta restta-launcher
 build/Release/restta.exe --data <game folder>
 ```
 
-- `build/Release/restta-launcher.exe` is the launcher of the engine: it finds the game folder, has every setting of `restta.ini`, the mod list and, on its Workshop page, every start switch. F10 opens the settings in the game.
-- `pwsh -File tools/build-setup.ps1` (PowerShell 7, desktop C++ with MASM) builds `restta-setup.exe`, which installs the engine into an existing installation ([`docs/installer.md`](docs/installer.md), German). It is not released.
-- Linux and macOS use SDL2: [`docs/platforms.md`](docs/platforms.md). Automated runs reach a mission on both, nobody has played them with sound yet.
-- Windows XP: the programs pass an import check against XP SP3, but the engine has not run on XP hardware.
+- `build/Release/restta-launcher.exe` is the launcher of the engine: it finds the game folder, has every setting of `restta.ini`, the mod list and, on its Workshop page, every start switch.
+- `pwsh -File tools/build-setup.ps1` (PowerShell 7, desktop C++ with MASM) builds `restta-setup.exe` ([`docs/installer.md`](docs/installer.md), German).
 
 ## What does not work yet
 
-- **Campaign:** with player inputs only, automated runs win the first three campaign missions (C1M2 to C1M4, 13 of 13 random seeds, [`tests/playthrough/`](tests/playthrough)). A debug script that also reads internal game state wins up to C1M6 (11 of 13 seeds). The last mission of chapter one has not been won, and chapters two and three have no full playthrough.
-- **Screens:** no pause menu in missions, no options screen in the main menu, no tactical map, no bug and equipment database, no soldier portraits in the menus.
-- **Combat:** no particle effects, explosions or ground marks yet. Flying bugs, the tanker and the brain bug do not behave like the original yet.
+- **Campaign:** automated runs with a player's inputs only win C1M2, C1M3, C1M4 and C1M6. All 25 missions load and their scripts reach victory in tests, but nobody has played the other missions through. The list of open missions is in [`docs/release-gaps.md`](docs/release-gaps.md).
+- **Special commands:** the shield dome (Q), the psychic powers, micro rockets (Y), the spy camera (E) and waypoints with patrol do nothing yet. Twin50 and Twin80 gun turrets do not shoot.
+- **Behaviour:** the brain bug has no chariot escorts and no mind control, royal warriors do not leap, bugs see stealthed soldiers at full range, and soldiers can get stuck on other units.
+- **Picture:** flames, air strike smoke and debris are missing, the compass on the HUD points the wrong way, and soldiers do not leave the dropship one by one.
 - **Videos:** the intro movies are skipped, there is no Indeo 5 decoder.
+- **Game folders** whose names use characters outside your Windows code page (for example Cyrillic) do not work.
 
 The full feature list with the state of each entry is in [`docs/engine-progress.md`](docs/engine-progress.md).
 
-## Troubleshooting (release 0.3.x)
+## Troubleshooting
 
-- **"This game version is not supported yet"**: the released setup only knows the files of the Nvidia patch (29 Oct 2001). Install that patch over your game (it replaces `StarshipTroopers.exe` and `D3D.dll` completely), then run the setup again. If that does not help, open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta-setup.log` from your Temp folder (`%TEMP%`): it lists the checksums the setup found.
-- **The game closes right after start**: please attach `stta-re.log` and `stta-d3d.log` from the game folder to an issue. If the game is installed under `C:\Program Files`, Windows keeps them in `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\...` instead.
+- **The setup refuses the folder:** it needs `StarshipTroopers.exe`, the `Locale`, `units` and `missions` folders and `Fonts/font.b2d`. Choose the folder the game is installed in.
+- **The game closes or shows a black window:** open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta.log` from the game folder. If Windows does not allow writing there (an installation under `C:\Program Files`), the log and the saves are in `%APPDATA%\restta\`.
 
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-stta).
 
@@ -101,9 +108,11 @@ How the engine is put together: [`docs/architecture.md`](docs/architecture.md), 
 
 Building and testing the rebuild: `CLAUDE.md` (German).
 
-## Mods for the released rebuild
+## Mods
 
-[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots, built for re-stta 0.3.2. Thanks to Dottorpelli for building on this project. What mods can rely on is listed in [`docs/modding.md`](docs/modding.md). The engine has its own mod system and does not load mods made for the rebuild.
+The engine has its own mod system: replace data files, single texts and table values, or add Lua scripts ([`docs/modding.md`](docs/modding.md)).
+
+[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots. It is built for the hook rebuild of re-stta 0.3.2 and does not run in the engine. Thanks to Dottorpelli for building on this project. The downloads of 0.3.3 and 0.3.4, the last rebuild releases, stay on the releases page.
 
 ## Related
 
