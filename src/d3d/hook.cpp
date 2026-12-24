@@ -277,7 +277,8 @@ HMODULE ensure_orig() {
     char image_env[4] = {};
     GetEnvironmentVariableA("STTA_IMAGE", image_env, sizeof image_env);
     const bool d3d_off = GetEnvironmentVariableA("STTA_D3D_OFF", nullptr, 0) > 1;
-    const bool image = launcher::use_image(GetFileAttributesA(kImageFile) != INVALID_FILE_ATTRIBUTES, image_env, d3d_off);
+    const bool image =
+        launcher::use_image(GetFileAttributesA(kImageFile) != INVALID_FILE_ATTRIBUTES, image_env, d3d_off);
     uint8_t* base = image ? map_dll(kImageFile) : nullptr;
     if (!base && image) log("FEHLER: %s nicht angelegt, weiter mit D3D_orig.dll\n", kImageFile);
     g_mapped = base != nullptr;
