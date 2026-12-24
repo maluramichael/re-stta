@@ -11,6 +11,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [ghidra.md](ghidra.md): private Ghidra repository of the original (`re-stta-ghidra`), how to look up and write back (english)
 - [fortschritt.md](fortschritt.md): Stand des Nachbaus in Zahlen (erzeugt von `tools/progress.py`)
 - [engine-progress.md](engine-progress.md): Stand der Engine je Funktionsbereich (erzeugt)
+- [release-gaps.md](release-gaps.md): jede offene Engine-Funktion in Worten eines Spielers mit Karte (Quelle der Release Notes, `engine_progress.py --check` prüft sie)
 
 ## Nachbau der Original-Exe (Subsysteme, Nvidia-Stand)
 

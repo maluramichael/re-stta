@@ -83,6 +83,11 @@ if [ $windows = 1 ] && [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; t
   pwsh -NoProfile -File tools/shots.ps1 -Check >&2 || fail "Galerie veraltet (pwsh -File tools/shots.ps1)"
 fi
 
+# Autopilot-Werkzeug und Liste der Lücken (docs/release-gaps.md): Rechenlogik von --record und --check
+for t in tools/test_autopilot.py tools/test_engine_progress.py; do
+  if [ -f "$t" ]; then uv run --no-project python -I "$t" >&2 < /dev/null || fail "$t fehlgeschlagen"; fi
+done
+
 if [ -f tests/test_mod_interface.py ]; then
   uv run --no-project python -I tests/test_mod_interface.py >&2 < /dev/null || fail "Mod-Schnittstellen gebrochen (docs/modding.md)"
 fi

@@ -5,7 +5,9 @@
 # letzten vollen Lauf mit Spieldaten trifft und kein getroffener Fall gescheitert ist. "-" heißt: kein Nachweis.
 # Ein Teil ohne passenden Fall meldet das Skript als Hinweis (Test noch nicht aufgezeichnet oder umbenannt).
 # "winnable" heißt: im Spiel mit den Befehlen eines Spielers gewonnen. restta_tests kann das nicht belegen (ohne
-# OpenGL, Entscheidung 13.42), die Zeilen bleiben offen, bis es einen Fall dafür gibt.
+# OpenGL, Entscheidung 13.42); den Nachweis liefert der Autopilot: "win: <Einsatz>" ist ein Fall aus
+# progress/engine-wins.json (tools/autopilot.py --record, nur Läufe ganz ohne Hilfen außer dem festen Seed und ohne gap).
+# Jede offene Funktion steht in docs/release-gaps.md, tools/engine_progress.py --check prüft das.
 # Die Liste enthält von Anfang an alle Funktionen des Spiels, damit die Kurve nicht durch wachsende Listen steigt.
 #
 # Nachbau (stta.exe mit Hooks), nicht gezählt: Funktionsabdeckung über tools/progress.py. Anzeige, Eingabe und Setup
@@ -51,78 +53,78 @@ Campaign | Progress to the next mission after a win | ui: frontend Sieg C1M2, ga
 
 Missions | C1M1A loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M1A mission script to victory | mission: C1M1A Ablauf
-Missions | C1M1A winnable | -
+Missions | C1M1A winnable | win: C1M1A
 Missions | C1M1B loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M1B mission script to victory | mission: C1M1B Ablauf
-Missions | C1M1B winnable | -
+Missions | C1M1B winnable | win: C1M1B
 Missions | C1M1C loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M1C mission script to victory | mission: C1M1C Ablauf
-Missions | C1M1C winnable | -
+Missions | C1M1C winnable | win: C1M1C
 Missions | C1M1D loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M1D mission script to victory | mission: C1M1D Ablauf
-Missions | C1M1D winnable | -
+Missions | C1M1D winnable | win: C1M1D
 Missions | C1M2 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M2 mission script to victory | mission: C1M2 Ablauf
-Missions | C1M2 winnable | -
+Missions | C1M2 winnable | win: C1M2
 Missions | C1M3 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M3 mission script to victory | mission: C1M3 Ablauf
-Missions | C1M3 winnable | -
+Missions | C1M3 winnable | win: C1M3
 Missions | C1M4 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M4 mission script to victory | mission: C1M4 Ablauf
-Missions | C1M4 winnable | -
+Missions | C1M4 winnable | win: C1M4
 Missions | C1M5 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M5 mission script to victory | mission: C1M5 Ablauf
-Missions | C1M5 winnable | -
+Missions | C1M5 winnable | win: C1M5
 Missions | C1M6 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M6 mission script to victory | mission: C1M6 Ablauf
-Missions | C1M6 winnable | -
+Missions | C1M6 winnable | win: C1M6
 Missions | C1M7 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C1M7 mission script to victory | mission: C1M7 Ablauf
-Missions | C1M7 winnable | -
+Missions | C1M7 winnable | win: C1M7
 Missions | C2M1 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M1 mission script to victory | mission: C2M1 Sieg
-Missions | C2M1 winnable | -
+Missions | C2M1 winnable | win: C2M1
 Missions | C2M2 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M2 mission script to victory | mission: C2M2 Sieg
-Missions | C2M2 winnable | -
+Missions | C2M2 winnable | win: C2M2
 Missions | C2M3 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M3 mission script to victory | mission: C2M3 Sieg
-Missions | C2M3 winnable | -
+Missions | C2M3 winnable | win: C2M3
 Missions | C2M4 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M4 mission script to victory | mission: C2M4 Sieg
-Missions | C2M4 winnable | -
+Missions | C2M4 winnable | win: C2M4
 Missions | C2M5 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M5 mission script to victory | mission: C2M5 Sieg
-Missions | C2M5 winnable | -
+Missions | C2M5 winnable | win: C2M5
 Missions | C2M6 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M6 mission script to victory | mission: C2M6 Sieg
-Missions | C2M6 winnable | -
+Missions | C2M6 winnable | win: C2M6
 Missions | C2M7 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C2M7 mission script to victory | mission: C2M7 Sieg
-Missions | C2M7 winnable | -
+Missions | C2M7 winnable | win: C2M7
 Missions | C3M1 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M1 mission script to victory | mission: C3M1 Sieg
-Missions | C3M1 winnable | -
+Missions | C3M1 winnable | win: C3M1
 Missions | C3M2 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M2 mission script to victory | mission: C3M2 Sieg
-Missions | C3M2 winnable | -
+Missions | C3M2 winnable | win: C3M2
 Missions | C3M3 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M3 mission script to victory | mission: C3M3 Sieg
-Missions | C3M3 winnable | -
+Missions | C3M3 winnable | win: C3M3
 Missions | C3M4 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M4 mission script to victory | mission: C3M4 Sieg
-Missions | C3M4 winnable | -
+Missions | C3M4 winnable | win: C3M4
 Missions | C3M5 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M5 mission script to victory | mission: C3M5 Sieg
-Missions | C3M5 winnable | -
+Missions | C3M5 winnable | win: C3M5
 Missions | C3M6 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M6 mission script to victory | mission: C3M6 Sieg
-Missions | C3M6 winnable | -
+Missions | C3M6 winnable | win: C3M6
 Missions | C3M7 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
 Missions | C3M7 mission script to victory | mission: C3M7 Sieg
-Missions | C3M7 winnable | -
+Missions | C3M7 winnable | win: C3M7
 Missions | ENDGAME loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
-Missions | ENDGAME winnable (the original has no mission script) | -
+Missions | ENDGAME winnable (the original has no mission script) | win: ENDGAME
 Missions | Objectives, defeat conditions and mission end | mission: Steuerung, mission: LieutenantDead, mission: Schlussblende, mission: outcome_result
 Missions | Unit placement files and starting positions | mission: placement, mission: PLParser, mission: Startpl, mission: resolve_start
 

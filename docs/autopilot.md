@@ -24,6 +24,27 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 
 Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.ps1` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
 
+## Recorded wins (RST-5862)
+
+The "winnable" lines of `progress/features.txt` ask for the case `win: <mission>`. It exists when the mission is in
+`progress/engine-wins.json`, which `tools/autopilot.py --record` writes after a full run (no `--from`, `--to`,
+`--probe-gaps`, `--via-launcher`). The file holds mission, lowest seed that won it, commit and route file; a route of
+another folder (training) keeps the missions the other one recorded.
+
+A mission is recorded when, in the run of that seed:
+
+- the exit code is 0 or 20 (the run came through or ended at a known `gap`),
+- the last route file of the mission ended (`route: ende`) and the log has its win line (`Missionssteuerung: Ausgang gewonnen`,
+  the line of the `waitfor log` command does not count),
+- no help but the fixed seed belongs to it. The log lists the helps of the route at the start (`Route: Hilfe <kind>: <text> (<file>:<line>)`);
+  such a help counts against the mission of its file only. A help of no mission (the menu route) or one that is not
+  in the route (a cheat, a direct start) counts against the whole run.
+
+Seed 1 on `06834ea`: C1M2, C1M3, C1M4 and C1M6 are recorded. C1M5 is won too, but its route still holds four target
+searches (`attack nearest:bug`, RST-6187). Everything not recorded is listed in [release-gaps.md](release-gaps.md);
+`tools/engine_progress.py --check` fails when an open feature is missing there. Tests: `tools/test_autopilot.py`,
+`tools/test_engine_progress.py` (the pre-push hook runs both).
+
 ## Test from the changed place (RST-3984)
 
 After one full green run, enter at the section that the change touches instead of playing everything again:

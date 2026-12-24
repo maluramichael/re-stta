@@ -2,6 +2,7 @@
 
 import io
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -152,6 +153,79 @@ class CommandTest(unittest.TestCase):
         plain = ap.build_env(self.options(), "x")
         for name in ("RESTTA_PLAY_FROM", "RESTTA_PLAY_TO", "RESTTA_PLAY_PROBE_GAPS"):
             self.assertNotIn(name, plain)
+
+
+class WinsTest(unittest.TestCase):
+    missions = {"C1M2": ("02_c1m2", "02_c1m2.route", ("02_c1m2",)), "C1M3": ("03_c1m3", "03_c1m3.route", ("03_c1m3",)),
+                "ENDGAME": ("22_ende", "22_ende.route", ("22_ende",))}
+
+    def row(self, seed=1, code=20, wins=2, finished=("02_c1m2", "03_c1m3"), kinds=None, route=None, places=()):
+        info = ap.RunInfo(helps=1, helps_by_kind=kinds if kinds is not None else {"fester Seed": 1}, wins=wins,
+                          finished=["01_menue", *finished], route_helps_by_kind=route or {}, route_help_places=list(places))
+        return ap.Row(seed, code, 1.0, info)
+
+    def test_the_line_of_a_waitfor_command_is_no_win(self):
+        info = ap.parse_log("""[ 10.8] dbg| > [155] waitfor log "Missionssteuerung: Ausgang gewonnen" 3000
+[ 11.0] I Missionssteuerung: Ausgang gewonnen (Mission completed)
+""")
+        self.assertEqual(info.wins, 1)
+
+    def test_log_of_the_route_helps(self):
+        info = ap.parse_log("""[ 0.004] I Route: 7 Abschnitte, Hilfen: 2 (Zustandswissen 2)
+[ 0.004] I Route: Hilfe Zustandswissen: attack nearest:bug (05_c1m5:41)
+[ 0.004] I Route: Hilfe Zustandswissen: waitfor state x (01_menue:7)
+[ 9.000] I Hilfen: 3 (fester Seed 1, Zustandswissen 2)
+""")
+        self.assertEqual(info.route_helps_by_kind, {"Zustandswissen": 2})
+        self.assertEqual(info.route_help_places, ["05_c1m5", "01_menue"])
+        self.assertEqual(info.helps_by_kind, {"fester Seed": 1, "Zustandswissen": 2})  # the total of the run stays
+
+    def test_a_help_of_the_route_counts_against_its_mission_only(self):
+        row = self.row(kinds={"fester Seed": 1, "Zustandswissen": 1}, route={"Zustandswissen": 1}, places=["03_c1m3"])
+        self.assertEqual(ap.won_missions(row, self.missions), ["C1M2"])
+
+    def test_a_help_outside_any_mission_counts_against_the_run(self):
+        row = self.row(kinds={"fester Seed": 1, "Zustandswissen": 1}, route={"Zustandswissen": 1}, places=["01_menue"])
+        self.assertEqual(ap.won_missions(row, self.missions), [])
+
+    def test_missions_of_a_route_in_playing_order(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "01_m.route").write_text("# c\nstep New game\n")
+            Path(folder, "02_a.route").write_text("step C1M2 briefing\nclick x\nstep C1M2 retrieval\n")
+            Path(folder, "03_b.route").write_text("step C1M2 debriefing\nstep C1M3 briefing\nstep ENDGAME credits\n")
+            found = ap.route_missions(Path(folder))
+        self.assertEqual(found, {"C1M2": ("03_b", "03_b.route", ("02_a", "03_b")), "C1M3": ("03_b", "03_b.route", ("03_b",)),
+                                 "ENDGAME": ("03_b", "03_b.route", ("03_b",))})  # outside the repository: the name only
+        real = ap.route_missions(ap.ROOT / "tests" / "playthrough")
+        self.assertEqual(real["C1M2"][:2], ("02_c1m2", "tests/playthrough/02_c1m2.route"))
+        self.assertNotIn("New game", real)
+
+    def test_a_run_with_the_fixed_seed_only_wins_what_it_finished(self):
+        self.assertEqual(ap.won_missions(self.row(), self.missions), ["C1M2", "C1M3"])  # stopped at the gap of ENDGAME
+        self.assertEqual(ap.won_missions(self.row(finished=("02_c1m2",), wins=1), self.missions), ["C1M2"])
+
+    def test_no_win_without_a_win_line(self):
+        self.assertEqual(ap.won_missions(self.row(wins=1), self.missions), ["C1M2"])  # the second never logged its win
+        self.assertEqual(ap.won_missions(self.row(wins=0), self.missions), [])
+
+    def test_another_help_or_a_failed_run_wins_nothing(self):
+        self.assertEqual(ap.won_missions(self.row(kinds={"fester Seed": 1, "Zustandswissen": 2}), self.missions), [])
+        self.assertEqual(ap.won_missions(self.row(kinds={"Direktstart": 1}), self.missions), [])
+        for code in (3, 4, 21, 124, None):
+            self.assertEqual(ap.won_missions(self.row(code=code), self.missions), [], code)
+
+    def test_record_keeps_the_lowest_seed_in_playing_order(self):
+        rows = [self.row(seed=4), self.row(seed=2, finished=("02_c1m2",), wins=1),
+                self.row(seed=3, code=3)]
+        record = ap.wins_record(rows, self.missions, "abc1234")["missions"]
+        self.assertEqual(list(record), ["C1M2", "C1M3"])
+        self.assertEqual(record["C1M2"], {"seed": 2, "commit": "abc1234", "route": "02_c1m2.route"})
+        self.assertEqual(record["C1M3"]["seed"], 4)
+
+    def test_record_keeps_the_missions_of_other_routes(self):
+        old = {"C1M1A": {"seed": 1}, "C1M3": {"seed": 9}}
+        record = ap.wins_record([self.row(finished=("02_c1m2",), wins=1)], self.missions, "abc1234", old)["missions"]
+        self.assertEqual(list(record), ["C1M1A", "C1M2"])  # C1M3 belongs to this route and was not won now
 
 
 class DryRunTest(unittest.TestCase):

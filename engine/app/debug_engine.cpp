@@ -39,6 +39,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 
 namespace restta::app {
@@ -126,6 +127,11 @@ void prepare_route(DebugConsole::Config& c, const CommandLine& cl, HelpCounter& 
         c.script_path += '/';
     helps.merge(plan.helps);
     log::info("Route: %zu Abschnitte, %s", plan.sections.size(), plan.helps.summary().c_str());
+    // Je Hilfe der Route eine Zeile mit Ort (Abschnitt:Zeile): tools/autopilot.py ordnet sie dem Einsatz zu (--record).
+    for (const Help& help : plan.helps.items()) {
+        const std::string_view kind = help_kind_name(help.kind);
+        log::info("Route: Hilfe %.*s: %s", static_cast<int>(kind.size()), kind.data(), help.what.c_str());
+    }
     if (!plan.gap.empty()) log::info("Route: endet an der Lücke %s", plan.gap.c_str());
 }
 

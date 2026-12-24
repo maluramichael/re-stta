@@ -9,6 +9,9 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
   - progress/features.txt        Bereich | Funktion | Testfälle (Teile von Testnamen, Regeln im Kopf der Datei)
   - progress/engine-results.json bestandene und gescheiterte Fälle des letzten vollen Testlaufs (--record)
   - progress/engine-results-<system>.json  only the 'platform: ' cases of a run on Linux or macOS (--record --platform)
+  - progress/engine-wins.json    missions won by the autopilot with a player's inputs only (tools/autopilot.py --record),
+                                 each counts as the case 'win: <mission>'
+  - docs/release-gaps.md         every open feature in a player's words; --check fails when it differs from the open ones
   - progress/engine-verlauf.csv  eine Zeile je aufgezeichnetem geänderten Stand
   Ausgaben (eingecheckt, nur von diesem Skript geschrieben):
   - docs/engine-progress.svg     Kurve über die Zeit
@@ -60,8 +63,11 @@ HISTORY = REPO / "progress" / "engine-verlauf.csv"
 SVG = REPO / "docs" / "engine-progress.svg"
 MD = REPO / "docs" / "engine-progress.md"
 README = REPO / "README.md"
+WINS = REPO / "progress" / "engine-wins.json"
+GAPS = REPO / "docs" / "release-gaps.md"
 PLATFORMS = ("linux", "macos")
 PLATFORM_CASE = "platform: "
+WIN_CASE = "win: "
 HEADER = ["zeit", "commit", "funktionen", "funktionen_gesamt", "quelle"]
 
 Features = list[tuple[str, str, list[str]]]
@@ -116,9 +122,16 @@ def platform_file(system: str) -> Path:
     return RESULTS.with_name(f"{RESULTS.stem}-{system}.json")
 
 
+def load_wins() -> dict:
+    """Missions the autopilot won (tools/autopilot.py --record): mission -> seed, commit, route."""
+    text = read_text(WINS)
+    return json.loads(text).get("missions", {}) if text else {}
+
+
 def with_platforms(results: dict) -> dict:
-    """The Windows results plus the platform cases recorded on the other systems."""
+    """The Windows results plus the platform cases of the other systems and the missions won by the autopilot."""
     cases, failed = list(results.get("cases", [])), list(results.get("failed", []))
+    cases += [WIN_CASE + mission for mission in load_wins()]
     for system in PLATFORMS:
         text = read_text(platform_file(system))
         if text:
@@ -151,7 +164,27 @@ def unmatched(features: Features, results: dict) -> list[str]:
     names = results.get("cases", []) + results.get("failed", [])
     if not names:
         return []
-    return sorted({t for _, _, tests in features for t in tests if not any(t in n for n in names)})
+    # A "win: " case exists only after the autopilot won the mission; until then it is open, not mistyped.
+    return sorted({t for _, _, tests in features for t in tests
+                   if not t.startswith(WIN_CASE) and not any(t in n for n in names)})
+
+
+GAP_ITEM = re.compile(r"^- ((?:\*\*.+?\*\*(?:, )?)+)", re.M)  # an item opens with one or more bold feature names
+GAP_NAME = re.compile(r"\*\*(.+?)\*\*")
+
+
+def open_features(features: Features, results: dict) -> list[str]:
+    passed, failed = results.get("cases", []), results.get("failed", [])
+    return [name for _, name, tests in features if not is_done(tests, passed, failed)]
+
+
+def gap_problems(features: Features, results: dict, text: str) -> list[str]:
+    """Open features that docs/release-gaps.md does not name, and names in it that are not open (any more).
+    A list item opens with the bold feature name(s): '- **<feature name>**: what a player misses, card'."""
+    listed = [name for item in GAP_ITEM.findall(text) for name in GAP_NAME.findall(item)]
+    open_ = open_features(features, results)
+    return ([f"open feature not in docs/release-gaps.md: {n}" for n in open_ if n not in listed]
+            + [f"docs/release-gaps.md names no open feature: {n}" for n in listed if n not in open_])
 
 
 def pct(a: int, b: int) -> str:
@@ -345,11 +378,17 @@ def main() -> int:
         results, rows = got
     outputs = render(features, with_platforms(results), rows)
 
+    problems = gap_problems(features, with_platforms(results), read_text(GAPS))
     if a.check:
+        for problem in problems:
+            print(problem)
         stale = [p.relative_to(REPO).as_posix() for p, text in outputs.items() if read_text(p) != text]
         if stale:
             print("Fortschritt der Engine veraltet, bitte tools/engine_progress.py laufen lassen und committen: "
                   + ", ".join(stale))
+        if problems:
+            print("docs/release-gaps.md passt nicht zu den offenen Funktionen (Liste: progress/features.txt)")
+        if stale or problems:
             return 1
         print("Fortschritt der Engine passt zum Stand")
         return 0
@@ -365,6 +404,8 @@ def main() -> int:
             path.write_text(text, encoding="utf-8", newline="\n")
     for token in unmatched(features, with_platforms(results)):
         print(f"Hinweis: kein Testfall passt auf '{token}' (progress/features.txt)")
+    for problem in problems:
+        print(f"Hinweis: {problem}")
     done, total = count(measure(features, with_platforms(results)))
     print(f"Funktionen {done} von {total}; {len(rows)} Stände im Verlauf")
     return 0
