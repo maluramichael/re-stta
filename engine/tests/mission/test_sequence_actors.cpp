@@ -195,9 +195,13 @@ void check_camera_to_end(const std::string& path) {
     REQUIRE(!s.cameras.empty());
     CHECK(s.cameras.front().has_value());
     CHECK(!s.cameras.back().has_value());
-    // Je Tick mindestens eine Pose, solange keine Freigabe kam.
+    // At least one pose per tick until the door opens, then the camera holds while the team leaves the ship (2 s or
+    // more), then the release.
     REQUIRE(!releases_at.empty());
-    for (int i = 1; i < releases_at.front(); ++i) CHECK(poses_per_tick[static_cast<size_t>(i)] >= 1);
+    int held_from = releases_at.front();
+    while (held_from > 1 && poses_per_tick[static_cast<size_t>(held_from - 1)] == 0) --held_from;
+    for (int i = 1; i < held_from; ++i) CHECK(poses_per_tick[static_cast<size_t>(i)] >= 1);
+    CHECK(releases_at.front() - held_from >= 59);
     // Nach der letzten Freigabe keine Pose mehr, auch nicht in späteren Ticks.
     const size_t calls = s.cameras.size();
     s.steps(100);

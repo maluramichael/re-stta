@@ -8,9 +8,9 @@
 //   Himmel einpassen (vertex_array_recenter_scale_4efa50 mit Kontext +0xf0 - 1), danach Klassenwerte
 //   (feature_class_lookup_4f2070) und Strahlmaske 0x40 (0x5ad720). Das Original bricht bei den Fehlern mit bt_fatal ab;
 //   hier liefert load einen Fehler.
-// Ferne Ebene für den Himmel: Das Original nimmt Kontext +0xf0 (0x5b7f80); wer ihn setzt, ist nicht gefunden (Ghidra
-// kennt nur den Leser in fn_4edb00, der ihn auch als ferne Ebene an view_create_535680 gibt). Hier die ferne Ebene der
-// Tiefenebene 6 (render::depth_layer(kMissionDepthLayer), 500 m) wie world/camera.h, also 499 m (vermutet).
+// The sky dome is scaled to the view distance of the level minus 1 (context +0xf0 = 0x5b7f80, level table +0x58, read
+// at 0x4efe98; fn_4edb00 takes the far plane from the same value). A larger dome is cut by the far plane and leaves the
+// black clear colour (C2M3, C2M5, C3M2: 300 to 400 m).
 // Der eingepasste Himmel ändert das Modell in der eigenen Kopie der Kartendatei (wie im Original): map() liefert den
 // Himmel eingepasst.
 //
@@ -32,7 +32,6 @@
 #include "world/world.h"
 
 #include "core/log.h"
-#include "render/scene_state.h"
 #include "world/map_objects.h"
 #include "world/model_tree.h"
 
@@ -90,8 +89,8 @@ struct World::Impl {
 World::World() : impl_(std::make_unique<Impl>()) {}
 World::~World() = default;
 
-Status World::load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures,
-                   Diagnostics* diag) {
+Status World::load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures, Diagnostics* diag,
+                   float view_distance) {
     unload();
     const std::string ter = map_path(map, "terrain.ter");
     log::info("Loading terrain: [%s]...", ter.c_str());
@@ -104,10 +103,10 @@ Status World::load(const files::FileSystem& fs, std::string_view map, const Text
         log::error("Terrain [%s] nicht geladen: %s", ter.c_str(), file.error().c_str());
         return Error{file.error()};
     }
-    return load(file.take(), textures, diag);
+    return load(file.take(), textures, diag, view_distance);
 }
 
-Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag) {
+Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag, float view_distance) {
     unload();
     Impl& m = *impl_;
     Diagnostics local;
@@ -133,7 +132,7 @@ Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag
 
     if (m.leaves.sky >= 0) {
         Model& sky = map.models[map.instances[static_cast<size_t>(m.leaves.sky)].model];
-        if (!sky.parts.empty()) fit_sky(sky.parts[0], render::depth_layer(kMissionDepthLayer).far_z - 1.0f);
+        if (!sky.parts.empty()) fit_sky(sky.parts[0], view_distance - 1.0f);
     }
     uint32_t lookups = 0;
     m.textures = object_material_textures(map, textures, &lookups);

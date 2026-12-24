@@ -126,6 +126,35 @@ std::string ship_text() {
 
 }  // namespace
 
+TEST("mission: the camera leaves a landed dropship before the take-off (disembark)") {
+    Rig r;
+    r.texts["a.sse"] =
+        def(48000, 3) +
+        "[C0]\nName=Scene Root\nNCK=0\n"
+        "[C1]\nName=Camera\nNPK=1\nNRK=0\nNCK=0\nP0=0 0 0 0 0 0 0 0 0 500\n"
+        "[C2]\nName=Ship\nNPK=1\nNRK=0\nNCK=3\nP0=0 0 0 0 0 0 0 0 0 0\n"
+        "N0=0\nN0C0=7 \"SSDropShipM\" \"ShipTask\" \" \"\nN0C1=8 \"ShipTask\" \"DropShipSetName\" \"DS_1\"\n"
+        "N0C2=3 \"DS_1\"\n"
+        "N1=160\nN1C0=8 \"ShipTask\" \"CameraLock\" \"1 2 3 0 0 0\"\n"
+        "N2=320\nN2C0=8 \"ShipTask\" \"DropShipDoorOpen\" \" \"\n";
+    for (const int32_t slot : {36, 37}) {
+        units::Unit u;
+        u.platoon_slot = slot;
+        (void)r.units.add(u);
+    }
+    (void)start_sequence(r.q, 4, "a.sse", game::kSequenceCamera);
+    const auto released = [&r] {
+        return std::any_of(r.cameras.begin(), r.cameras.end(), [](const auto& c) { return !c.has_value(); });
+    };
+    for (int i = 0; i < 100; ++i) r.step();  // the door opened after 2 ticks, two soldiers take 2 x 0.8 s + 2 s
+    REQUIRE(!r.cameras.empty());
+    CHECK(!released());
+    CHECK(r.cameras.size() < 5u);  // the camera holds and no longer follows the ship
+    for (int i = 0; i < 20; ++i) r.step();
+    CHECK(released());
+    CHECK_EQ(r.player->running().size(), size_t{1});  // the sequence itself runs on
+}
+
 TEST("mission: Sequenz endet nach Length/4800 s mit genau einem SequenceEnded, Rate 2 halbiert die Dauer") {
     Rig r;
     r.texts["a.sse"] = def(4800, 1) + "[C0]\nName=Scene Root\n";

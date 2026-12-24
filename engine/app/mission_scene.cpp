@@ -155,7 +155,9 @@ Status EngineMissionScene::load_map(Diagnostics* diag) {
     // terrain_load_4efc80: Karte (terrain.ter, Höhenfeld, Kartenobjekte, Himmel, Texturen anmelden), danach das
     // Terrainnetz (fn_543820, fn_544720; Puffer im TerrainRenderer) und die Kamera auf dem Höhenfeld.
     if (!services_.files) return Error{"keine Dateischicht"};
-    if (const Status st = world_.load(*services_.files, map_, services_.textures, diag); !st) return st;
+    if (const Status st = world_.load(*services_.files, map_, services_.textures, diag, view_settings_.view_distance);
+        !st)
+        return st;
     map_loaded_ = true;
     const world::MapFile& m = world_.map();
     log::info("Karte %s: %zu Modelle, %zu Instanzen, %zu Materialien", map_.c_str(), m.models.size(),

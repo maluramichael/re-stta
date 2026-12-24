@@ -77,7 +77,6 @@ build/Release/restta.exe --data <game folder>
 - **Screens:** no pause menu in missions, no options screen in the main menu, no tactical map, no bug and equipment database, no soldier portraits in the menus.
 - **Combat:** no particle effects, explosions or ground marks yet. Flying bugs, the tanker and the brain bug do not behave like the original yet.
 - **Videos:** the intro movies are skipped, there is no Indeo 5 decoder.
-- **Known bug:** parts of the ground stay black during the landing flight of C2M1 and C2M2.
 
 The full feature list with the state of each entry is in [`docs/engine-progress.md`](docs/engine-progress.md).
 

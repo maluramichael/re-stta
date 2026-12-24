@@ -61,6 +61,7 @@ enum class SequenceAction : uint8_t {
     DoorOpen,         // Tür öffnen (0x23b): Einheit mit dem Label text, ohne text der zweite Darsteller
     DoorClose,        // Tür schließen (0x23c), wie DoorOpen
     Unbind,           // Komponente des Befehls lösen (UnbindDObject)
+    Disembark,        // a dropship opens its door: a following camera holds, then goes back to the team (0x92c)
 };
 
 // Einsturz einer Wand (SSC1M7SS5 Fall 0 in 0x509c80): Nachricht 0x1c17 an die Struktur des ersten Darstellers

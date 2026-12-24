@@ -73,9 +73,10 @@ public:
     // textures anmelden. Logzeilen sinngemäß wie das Original ("Loading terrain: [%s]..."). Fehler: Karte fehlt oder
     // ist unbrauchbar, Höhenfeld baut nicht. Ersetzt eine vorher geladene Karte.
     Status load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures,
-                Diagnostics* diag = nullptr);
+                Diagnostics* diag = nullptr, float view_distance = MissionViewSettings{}.view_distance);
     // Dasselbe aus schon gelesenen Daten (Tests mit erfundenen Karten).
-    Status load(MapFile map, const TextureLookup& textures, Diagnostics* diag = nullptr);
+    Status load(MapFile map, const TextureLookup& textures, Diagnostics* diag = nullptr,
+                float view_distance = MissionViewSettings{}.view_distance);
     void unload();
     bool loaded() const;
 

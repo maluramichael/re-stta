@@ -245,6 +245,13 @@ TEST("world: World lädt erfundene Karte, Himmel eingepasst, Texturen je Materia
     for (const ModelVertex& v : sky.vertices) far = std::fmax(far, distance(v.pos, {0, 0, 10}));
     CHECK_NEAR(far, 499.0, 1e-2);
     CHECK_EQ(sky.vertices[0].uv.x, kSkyPoleUv);
+    // The dome follows the view distance of the level (0x4efe98): beyond the far plane the sky turns black.
+    World near_world;
+    REQUIRE(near_world.load(test_map(), tex.fn(), nullptr, 100.0f).ok());
+    far = 0.0f;
+    for (const ModelVertex& v : near_world.map().models[1].parts[0].vertices)
+        far = std::fmax(far, distance(v.pos, {0, 0, 10}));
+    CHECK_NEAR(far, 99.0, 1e-2);
     // Ohne Karte und mit leerer Karte: Fehler.
     MapFile empty = test_map();
     empty.instances.resize(0);

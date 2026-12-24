@@ -325,6 +325,10 @@ int32_t SequencePlayer::Impl::clamp_time(const Seq& s, double t) {
 void SequencePlayer::Impl::advance(Seq& s, double seconds) {
     s.time += seconds * s.rate * world::kSseTicksPerSecond;
     if (s.time < 0.0) s.time = 0.0;
+    if (s.camera_release > 0.0) {
+        s.camera_release -= seconds;  // real time like the class of the original, whatever the rate
+        if (s.camera_release <= 0.0) camera(s, std::nullopt);
+    }
     const int32_t now = clamp_time(s, s.time);
     step(s, s.prev, now);
     s.prev = now;

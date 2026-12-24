@@ -215,7 +215,7 @@ TEST("mission: Sequenz Klassentabelle Suchregeln") {
     // 0x915 beim Schließen der Tür, 0x917 bei Land (Rückholboot).
     CHECK_EQ(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorClose")->message, 0x915);
     CHECK(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorOpen")->action ==
-          SequenceAction::Sound);
+          SequenceAction::Disembark);
     CHECK_EQ(find_sequence_command(*find_sequence_class("SSRetrievalBoat"), "land")->message, 0x917);
 }
 

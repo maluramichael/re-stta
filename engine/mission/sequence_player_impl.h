@@ -91,6 +91,7 @@ struct SequencePlayer::Impl {
         double rate = 1.0;
         bool loop = false;
         bool camera_driving = false;
+        double camera_release = 0.0;  // seconds until the camera goes back to the team (Disembark), 0: not waiting
         std::array<game::units::UnitId, 2> args{game::units::kNoUnit,
                                                 game::units::kNoUnit};  // SequenceStart unit, other
         vec3 origin;  // SequenceStart pos, added to every key position (obj_inner_set_1c_51cb70, 0x51be70)
@@ -218,6 +219,7 @@ struct SequencePlayer::Impl {
     void actor_command(Seq& s, const CommandCall& c);
     void push_landed(game::EventKind kind, const CommandCall& c);
     static void camera_lock(Seq& s, const CommandCall& c);
+    void disembark(Seq& s, Object& o) const;
     void create_bound_model(Seq& s, const CommandCall& c);
     void anim(Seq& s, const CommandCall& c);
     void release_state(Seq& s);

@@ -18,7 +18,8 @@
 // Sequenz bzw. bei "...Die" entfernt er sie über Hooks::remove. Darsteller (SequenceStart unit/other, Komponenten
 // "Trooper01" ...) bewegt er, solange die Sequenz läuft, und setzt sie danach frei (Flag UnitScripted).
 // Kamera: Nur mit kSequenceCamera führt die Komponente "Camera" (Ziel über Target=) die Ansicht über Hooks::camera;
-// "CameraLock"/"CameraTrack" eines Schiffs folgen dessen Modell mit Versatz und Winkeln. Am Ende und bei SequenceStop
+// "CameraLock"/"CameraTrack" eines Schiffs folgen dessen Modell mit Versatz und Winkeln, bis das Schiff die Tür
+// öffnet: dann hält die Kamera für die Dauer des Ausstiegs und geht zum Trupp zurück. Am Ende und bei SequenceStop
 // ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei), damit keine Sequenz die Eingabe bis zum
 // Ende des Einsatzes sperrt (Befund nach Welle 7).
 //
