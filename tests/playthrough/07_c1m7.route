@@ -1,0 +1,4612 @@
+# C1M7 "The Brain": mortar the way south, fetch DeSilva, kill the tanker, clear the spit bugs at Sigma 5, everybody
+# aboard, debriefing, up to the overview before C2M1. Format and verbs: engine/app/route.h. Starts in the overview before
+# C1M7 (end of 06_c1m6). Helps: none. The mission block is recorded, not written by hand: tools/record_c1m7.py plays the
+# mission once and keeps the inputs; record it again when a change in the engine breaks it (docs/autopilot/kapitel-1.md).
+step C1M7 briefing
+click c5
+waitfor ui AutoSelect 600
+wait 30
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+step C1M7 equipment
+click UnitEquip
+waitfor ui SetDefaultWeapons 300
+wait 5
+drag 395,40 599,366
+wait 10
+click s19down
+wait 5
+drag 395,79 599,405
+wait 10
+click s20down
+wait 5
+# Loadout: every rifle squad carries the missile launcher (spit bugs outrange rifles), the lieutenant keeps a rifle so
+# that "select special" means the launchers only.
+click s2
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s3
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s4
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s5
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s6
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s7
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s8
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click s9
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s1
+wait 5
+click item:WEAPON_SMARTRIFLE_0
+wait 5
+click eqi1
+wait 5
+click MissionBriefing
+waitfor ui BriefDown 300
+waitfor ui LaunchTeam 60
+click LaunchTeam
+step C1M7 mission
+wait 1100
+# >>> mission, recorded by tools/record_c1m7.py
+select team
+behaviour aggressive
+select team
+move 524.0,57.0
+select team
+move 524.0,57.0
+wait 15
+select team
+move 524.0,57.0
+wait 15
+select team
+move 524.0,57.0
+wait 15
+select team
+move 524.0,57.0
+wait 15
+select team
+move 524.0,57.0
+wait 15
+select team
+move 516.0,77.0
+select team
+move 516.0,77.0
+wait 15
+select team
+move 516.0,77.0
+wait 15
+select team
+move 516.0,77.0
+wait 15
+select team
+move 516.0,77.0
+wait 15
+select team
+move 516.0,77.0
+wait 15
+select team
+move 498.0,94.0
+select team
+move 498.0,94.0
+wait 15
+select team
+move 498.0,94.0
+wait 15
+select team
+move 498.0,94.0
+wait 15
+select team
+move 498.0,94.0
+wait 15
+select team
+move 498.0,94.0
+wait 15
+select team
+move 498.0,94.0
+wait 15
+select team
+move 484.0,120.5
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select special
+click world:492.7,148.4,16.5
+wait 120
+select team
+stop
+wait 60
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 484.0,120.5
+wait 15
+select team
+move 492.0,139.0
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 492.0,139.0
+wait 15
+select team
+move 497.0,155.0
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 497.0,155.0
+wait 15
+select team
+move 506.5,170.0
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 506.5,170.0
+wait 15
+select team
+move 503.0,201.5
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 503.0,201.5
+wait 15
+select team
+move 490.0,218.0
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 490.0,218.0
+wait 15
+select team
+move 470.0,229.0
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 455.5,220.5
+select team
+move 455.5,220.5
+wait 15
+select team
+move 455.5,220.5
+wait 15
+select team
+move 455.5,220.5
+wait 15
+select team
+move 455.5,220.5
+wait 15
+select team
+move 425.0,217.0
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 425.0,217.0
+wait 15
+select team
+move 409.0,222.0
+select team
+move 409.0,222.0
+wait 15
+select team
+move 409.0,222.0
+wait 15
+select team
+move 409.0,222.0
+wait 15
+select team
+move 409.0,222.0
+wait 15
+select team
+move 385.0,218.5
+select team
+move 385.0,218.5
+wait 15
+select team
+move 385.0,218.5
+wait 15
+select team
+move 385.0,218.5
+wait 15
+select team
+move 385.0,218.5
+wait 15
+select team
+move 385.0,218.5
+wait 15
+select team
+move 361.0,215.0
+select team
+move 361.0,215.0
+wait 15
+select team
+move 361.0,215.0
+wait 15
+select team
+move 361.0,215.0
+wait 15
+select team
+move 361.0,215.0
+wait 15
+select team
+move 377.9,232.3
+wait 20
+select team
+stop
+wait 20
+select team
+stop
+wait 20
+select team
+stop
+wait 20
+select team
+stop
+wait 20
+select team
+stop
+wait 20
+select team
+move 361.0,215.0
+wait 15
+select team
+move 361.0,215.0
+wait 15
+select team
+move 361.0,215.0
+wait 15
+select team
+move 334.0,200.0
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 334.0,200.0
+wait 15
+select team
+move 307.0,185.0
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 286.3,172.0
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 265.7,159.0
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 245.0,146.0
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 227.5,125.5
+select team
+move 227.5,125.5
+wait 15
+select team
+move 227.5,125.5
+wait 15
+select team
+move 227.5,125.5
+wait 15
+select team
+move 227.5,125.5
+wait 15
+select team
+move 227.5,125.5
+wait 15
+select team
+move 210.0,105.0
+select team
+move 210.0,105.0
+wait 15
+select team
+move 210.0,105.0
+wait 15
+select team
+move 210.0,105.0
+wait 15
+select team
+move 210.0,105.0
+wait 15
+select team
+move 210.0,105.0
+wait 15
+select team
+move 210.0,105.0
+wait 15
+select team
+move 194.0,107.5
+select team
+move 194.0,107.5
+wait 15
+select team
+move 200.4,108.1
+wait 20
+select team
+move 200.4,108.1
+wait 20
+select team
+move 200.4,108.1
+wait 20
+select team
+move 200.4,108.1
+wait 20
+select team
+move 200.4,108.1
+wait 20
+select team
+move 194.0,107.5
+wait 15
+select team
+move 178.0,110.0
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 178.0,110.0
+wait 15
+select team
+move 162.5,120.0
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 162.5,120.0
+wait 15
+select team
+move 147.0,130.0
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+drag 320,240 209,240 right 10
+select special
+click world:93.7,147.9,10.5
+wait 120
+select team
+stop
+wait 60
+drag 320,240 373,240 right 10
+select special
+click world:113.0,170.9,11.2
+wait 120
+select team
+stop
+wait 60
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 147.0,130.0
+wait 15
+select team
+move 135.0,146.5
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 135.0,146.5
+wait 15
+select team
+move 123.0,163.0
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 123.0,163.0
+wait 15
+select team
+move 113.5,187.0
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 113.5,187.0
+wait 15
+select team
+move 104.0,211.0
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 104.0,211.0
+wait 15
+select team
+move 118.0,231.0
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 118.0,231.0
+wait 15
+select team
+move 132.0,251.0
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 132.0,251.0
+wait 15
+select team
+move 145.0,269.0
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 145.0,269.0
+wait 15
+select team
+move 158.0,287.0
+select team
+move 158.0,287.0
+wait 15
+select team
+move 158.0,287.0
+wait 15
+select team
+move 158.0,287.0
+wait 15
+select team
+move 158.0,287.0
+wait 15
+select team
+move 158.0,287.0
+wait 15
+select team
+move 158.0,287.0
+wait 15
+select team
+move 158.0,287.0
+wait 15
+select team
+move 168.0,311.5
+select team
+move 168.0,311.5
+wait 15
+select team
+move 168.0,311.5
+wait 15
+select team
+move 168.0,311.5
+wait 15
+select team
+move 168.0,311.5
+wait 15
+select team
+move 168.0,311.5
+wait 15
+select team
+move 168.0,311.5
+wait 15
+select team
+move 168.0,311.5
+wait 15
+select team
+move 178.0,336.0
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+drag 320,240 408,240 right 10
+select special
+click world:182.6,370.9,8.6
+wait 120
+select team
+stop
+wait 60
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 178.0,336.0
+wait 15
+select team
+move 190.0,354.0
+select team
+move 190.0,354.0
+wait 15
+drag 320,240 369,240 right 10
+select special
+click world:207.9,371.0,9.8
+wait 120
+select team
+stop
+wait 60
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 190.0,354.0
+wait 15
+select team
+move 202.0,372.0
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 202.0,372.0
+wait 15
+select team
+move 212.5,392.0
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 223.0,412.0
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,428.5
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 236.0,457.0
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+drag 320,240 184,240 right 10
+select special
+click world:203.4,477.2,8.1
+stop
+wait 120
+select team
+stop
+wait 60
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 244.0,479.0
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 244.0,479.0
+wait 15
+select team
+move 255.0,505.0
+select team
+move 255.0,505.0
+wait 15
+select team
+move 255.0,505.0
+wait 15
+select team
+move 255.0,505.0
+wait 15
+select team
+move 255.0,505.0
+wait 15
+select team
+move 255.0,505.0
+wait 15
+select team
+move 255.0,505.0
+wait 15
+select team
+move 255.0,505.0
+wait 15
+drag 320,240 229,240 right 10
+select special
+click world:214.9,507.6,8.5
+wait 120
+select team
+stop
+wait 60
+select team
+move 263.0,520.5
+drag 320,240 500,240 right 10
+select special
+click world:270.9,544.4,17.7
+wait 120
+select team
+stop
+wait 60
+select team
+move 271.0,536.0
+select team
+move 271.0,536.0
+wait 15
+select team
+move 271.0,536.0
+wait 15
+select team
+move 271.0,536.0
+wait 15
+select team
+move 271.0,536.0
+wait 15
+select team
+move 271.0,536.0
+wait 15
+select team
+move 290.5,550.5
+select team
+move 290.5,550.5
+wait 15
+select team
+move 290.5,550.5
+wait 15
+select team
+move 290.5,550.5
+wait 15
+select team
+move 290.5,550.5
+wait 15
+select team
+move 290.5,550.5
+wait 15
+select team
+move 290.5,550.5
+wait 15
+select team
+move 310.0,565.0
+select team
+move 310.0,565.0
+wait 15
+select team
+move 310.0,565.0
+wait 15
+select team
+move 310.0,565.0
+wait 15
+select team
+move 310.0,565.0
+wait 15
+select team
+move 310.0,565.0
+wait 15
+select team
+move 331.0,564.0
+select team
+move 331.0,564.0
+wait 15
+select team
+move 331.0,564.0
+wait 15
+select team
+move 331.0,564.0
+wait 15
+select team
+move 331.0,564.0
+wait 15
+select team
+move 352.0,563.0
+select team
+move 352.0,563.0
+wait 15
+select team
+move 352.0,563.0
+wait 15
+select team
+move 352.0,563.0
+wait 15
+select team
+move 352.0,563.0
+wait 15
+select team
+move 352.0,563.0
+wait 15
+select team
+move 375.0,549.5
+select team
+move 375.0,549.5
+wait 15
+select team
+move 375.0,549.5
+wait 15
+select team
+move 375.0,549.5
+wait 15
+select team
+move 375.0,549.5
+wait 15
+select team
+move 375.0,549.5
+wait 15
+select team
+move 375.0,549.5
+wait 15
+select team
+move 398.0,536.0
+select team
+move 398.0,536.0
+wait 15
+select team
+move 398.0,536.0
+wait 15
+select team
+move 398.0,536.0
+wait 15
+select team
+move 398.0,536.0
+wait 15
+select team
+move 398.0,536.0
+wait 15
+select team
+move 398.0,536.0
+wait 15
+select team
+move 414.5,526.0
+select team
+move 414.5,526.0
+wait 15
+select team
+move 414.5,526.0
+wait 15
+select team
+move 414.5,526.0
+wait 15
+select team
+move 414.5,526.0
+wait 15
+select team
+move 414.5,526.0
+wait 15
+select team
+move 431.0,516.0
+select team
+move 431.0,516.0
+wait 15
+select team
+move 431.0,516.0
+wait 15
+select team
+move 431.0,516.0
+wait 15
+select team
+move 431.0,516.0
+wait 15
+select team
+move 452.0,506.0
+select team
+move 452.0,506.0
+wait 15
+select team
+move 452.0,506.0
+wait 15
+select team
+move 452.0,506.0
+wait 15
+select team
+move 452.0,506.0
+wait 15
+select team
+move 452.0,506.0
+wait 15
+select team
+move 452.0,506.0
+wait 15
+select team
+move 469.0,481.0
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+move 469.0,481.0
+wait 15
+select team
+stop
+select special
+move 505.5,501.0
+wait 210
+select special
+move 452.0,506.0
+drag 320,240 442,202 right 10
+select special
+click world:562.4,489.6,8.7
+wait 10
+select special
+click world:552.4,494.5,9.5
+wait 10
+select special
+click world:547.3,496.7,9.8
+wait 10
+select special
+click world:542.2,498.8,10.0
+wait 10
+select team
+move 565,542
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 565,542
+wait 15
+select team
+move 592,473
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 592,473
+wait 15
+select team
+move 656,433
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+move 656,433
+wait 15
+select team
+squad store 1
+select team
+move 727,392
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 15
+select team
+move 727,392
+wait 270
+select team
+move 727,392
+wait 15
+drag 320,240 574,278 right 10
+click world:720.0,385.9,3.5
+squad store 2
+squad select 1
+move 929,258
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+drag 320,240 212,240 right 10
+select special
+click world:738.0,321.4,6.7
+wait 120
+squad select 1
+stop
+wait 60
+drag 320,240 390,240 right 10
+select special
+click world:718.7,313.8,6.3
+wait 120
+squad select 1
+stop
+wait 60
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 1060.5,276.4
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+squad select 1
+move 1060.5,276.4
+wait 15
+select special
+move 1060.5,276.4
+wait 200
+select special
+move 1056.0,281.0
+wait 200
+select special
+move 1063.0,272.0
+wait 200
+squad select 1
+move 1029,375
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+drag 320,240 574,240 right 10
+select special
+wait 121
+squad select 1
+stop
+wait 60
+squad select 1
+move 1045.9,366.6
+wait 20
+squad select 1
+move 1045.9,366.6
+wait 20
+squad select 1
+move 1045.9,366.6
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+move 1062.1,375.4
+wait 20
+squad select 1
+move 1062.1,375.4
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1042.6,377.2
+wait 20
+squad select 1
+move 1042.6,377.2
+wait 20
+squad select 1
+move 1042.6,377.2
+wait 20
+squad select 1
+move 1048.4,394.7
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1014,521
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 987,680
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 887,800
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+drag 320,240 230,202 right 10
+select special
+click world:871.5,762.5,10.0
+wait 120
+squad select 1
+stop
+wait 60
+drag 320,240 320,278 right 10
+select special
+click world:870.7,771.9,9.2
+wait 120
+squad select 1
+stop
+wait 60
+drag 320,240 385,202 right 10
+select special
+click world:894.7,802.7,5.9
+wait 120
+squad select 1
+stop
+wait 60
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 883,958
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+select special
+click world:875.2,990.1,12.8
+wait 120
+squad select 1
+stop
+wait 60
+squad select 1
+stop
+select special
+click world:880.0,1043.0,11.4
+wait 90
+drag 320,240 350,240 right 10
+select special
+click world:888.4,1038.6,11.4
+wait 90
+drag 320,240 285,240 right 10
+select special
+click world:840.8,1071.2,19.4
+wait 90
+select special
+click world:840.0,1070.7,19.4
+wait 1080
+squad select 1
+move 875,1053
+squad select 1
+move 875,1053
+wait 30
+squad select 1
+move 875,1053
+wait 30
+squad select 1
+move 875,1053
+wait 30
+squad select 1
+move 875,1053
+wait 30
+squad select 1
+move 883,958
+wait 600
+select special
+move 900,1085
+wait 900
+select special
+click world:825.7,1228.4,16.5
+wait 240
+select special
+click world:822.8,1222.1,16.4
+wait 240
+select special
+click world:822.8,1214.7,16.4
+wait 240
+select special
+click world:821.4,1218.1,16.4
+wait 240
+select special
+click world:823.3,1219.5,16.4
+wait 240
+select special
+click world:825.7,1215.3,16.4
+wait 240
+select special
+click world:822.8,1228.8,16.4
+wait 240
+select special
+click world:824.4,1220.0,16.4
+wait 240
+select special
+click world:825.9,1218.7,16.4
+wait 240
+select special
+click world:817.9,1219.0,16.4
+wait 240
+select special
+click world:827.5,1199.7,16.6
+wait 240
+select special
+click world:805.1,1208.1,16.6
+wait 1170
+squad select 1
+move 883,958
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 1033,899
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1033,899
+wait 15
+squad select 1
+move 1076,863
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1076,863
+wait 15
+squad select 1
+move 1149,808
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1149,808
+wait 15
+squad select 1
+move 1210,827
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1210,827
+wait 15
+squad select 1
+move 1271,849
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 1
+move 1271,849
+wait 15
+squad select 2
+behaviour stealth
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 120
+squad select 2
+move 929,258
+wait 30
+squad select 2
+move 1029,375
+wait 120
+squad select 2
+move 1029,375
+wait 120
+squad select 2
+move 1029,375
+wait 120
+squad select 2
+move 1029,375
+wait 120
+squad select 2
+move 1029,375
+wait 90
+squad select 2
+move 1014,521
+wait 120
+squad select 2
+move 1014,521
+wait 120
+squad select 2
+move 1014,521
+wait 120
+squad select 2
+move 1014,521
+wait 120
+squad select 2
+move 1014,521
+wait 60
+squad select 2
+move 987,680
+wait 120
+squad select 2
+move 987,680
+wait 120
+squad select 2
+move 987,680
+wait 120
+squad select 2
+move 987,680
+wait 120
+squad select 2
+move 987,680
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 883,958
+wait 120
+squad select 2
+move 1033,899
+wait 120
+squad select 2
+move 1033,899
+wait 120
+squad select 2
+move 1033,899
+wait 120
+squad select 2
+move 1033,899
+wait 120
+squad select 2
+move 1033,899
+wait 120
+squad select 2
+move 1033,899
+wait 30
+squad select 2
+move 1076,863
+wait 120
+squad select 2
+move 1076,863
+wait 90
+squad select 2
+move 1149,808
+wait 120
+squad select 2
+move 1149,808
+wait 120
+squad select 2
+move 1149,808
+wait 90
+squad select 2
+move 1210,827
+wait 120
+squad select 2
+move 1210,827
+wait 120
+squad select 2
+move 1271,849
+wait 120
+squad select 2
+move 1271,849
+wait 120
+select team
+move 1271,849
+wait 240
+# <<< mission
+expect log "Einsatz beendet: C1M7, gewonnen" 3000
+step C1M7 debriefing
+wait 600
+key Space
+wait 300
+key Space
+waitfor ui ExitDebrief 1800
+wait 30
+click ExitDebrief
+waitfor ui c5 600
+wait 30

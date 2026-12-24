@@ -1,4 +1,4 @@
-# Autopilot "vom Start bis zum Ende": Routen für Kapitel 1 (Abschnitte 16 bis 18)
+# Autopilot "vom Start bis zum Ende": Routen für Kapitel 1 (Abschnitte 16 bis 19)
 
 Teil von [docs/autopilot.md](../autopilot.md). Format und Verben: Abschnitt 9 in [umsetzung.md](umsetzung.md).
 
@@ -76,3 +76,26 @@ The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of
 - **Spit bugs:** the whole squad walks to the near trigger (875, 1053). After the attack the engine moves most spit bugs out of the two 40 m zones, as the original does (`0x4d2040`, `0x4d20e0`). The outer ones stay and are attacked with `order attack nearest:type:24@X,Y`.
 - **Retrieval:** the medics and DeSilva need their own move order into the zone.
 
+
+## 19. C1M7 as a route (RST-5642)
+
+`tests/playthrough/07_c1m7.route` plays C1M7 with a player's inputs only and ends in the overview before C2M1. Briefing, equipment and debriefing are written by hand. The mission block between the two marker lines is **recorded** by `tools/record_c1m7.py`: a fixed list of moves, clicks on bugs, camera drags, squad keys and waits, too long to write by hand (about 25 minutes of game time).
+
+**How it is recorded.** The tool plays the route from the main menu and takes over after the equipment screen (`RESTTA_FOLLOW`, `engine/app/debug_console.h`: the engine reads further script lines from a file and stands still until they are there). It decides from what the program knows (`nearest`, `team`, `objectives`) and keeps only the inputs. It starts the engine with the line of `tools/autopilot.py`, so the recorded run is the run of the hook.
+
+```sh
+uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.exe --data <game folder>
+```
+
+**What the recording is tied to.** The fights depend on the tick the mission starts at (about 136800 in the full run, 483 with `-autopilot-from 07`) and on the window size. So `--from 07` does not test this route, and any change that moves the ticks of an earlier mission can break it. Then record again; `--near` (at which distance a bug stops the march, 16 to 30) gives other runs.
+
+**The way that wins:**
+
+- **Equipment:** eight missile launchers, the lieutenant keeps a rifle so that "select special" means the launchers only.
+- **Spit bugs:** one salvo at each bug 31 to 60 m away. Attack on the ground does nothing in the engine, so the bug itself is clicked, after the camera is turned and tilted onto it.
+- **DeSilva:** everybody else is stored as squad 1 before the rescue, DeSilva becomes squad 2 and waits until the zones are clear.
+- **Tanker at SS5:** the launchers step on the trigger, fall back to (452,506) and shoot.
+- **Sigma 5:** no path leads up to the two zones. From (900,1085) the launchers see the bugs that stay there.
+- **Retrieval:** the squad walks to the pickup zone first, then DeSilva follows alone in stealth over the cleared way.
+
+**Measured** (2026-12-24, Windows, full run from the main menu, seeds 1 to 8): **seed 1 wins C1M7** and ends at the `gap` line of `22_ende.route` with the overview before C2M1; a run with one extra section opened the C2M1 briefing from there. Seeds 2, 3, 4, 7 and 8 reach C1M7 and lose it (a recording fits one seed), seeds 5 and 6 already stop in C1M4 (RST-6250). C1M7 itself adds no help; the five counted are the fixed seed and the four `attack nearest:bug` of C1M5.

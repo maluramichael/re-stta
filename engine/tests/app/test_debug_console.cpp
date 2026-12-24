@@ -257,6 +257,29 @@ TEST("app: DebugConsole route: orders without a mission are ignored, a mission's
     CHECK_EQ(console.finish(6), 6);  // 3: a line failed, 4: not finished
 }
 
+TEST("app: DebugConsole follow: the script goes on with whole lines of RESTTA_FOLLOW, a failed one does not end it") {
+    const std::string follow = test::temp_dir("dbg_follow") + "follow.txt";
+    std::ofstream(follow, std::ios::binary) << "nosuchcommand\necho c\nquit 6\necho hal";
+    const auto set_follow = [](const char* v) {
+#ifdef _WIN32
+        _putenv_s("RESTTA_FOLLOW", v);
+#else
+        if (*v)
+            setenv("RESTTA_FOLLOW", v, 1);
+        else
+            unsetenv("RESTTA_FOLLOW");
+#endif
+    };
+    set_follow(follow.c_str());
+    Fake f("dbg_follow_script", "echo a\necho \"route: ende x\"\necho b\n");
+    set_follow("");
+    REQUIRE(f.opened);
+    f.tick = 1;
+    for (int i = 0; i < 6 && !f.quit; ++i) f.picture();
+    CHECK_EQ(joined(f.ran), std::string("echo a@1 im Bild; echo c@1 im Bild; "));
+    CHECK_EQ(f.console->finish(0), 6);
+}
+
 TEST("app: Bilder unter ~/.claude/screenshots landen je Lauf in einem eigenen Ordner und überschreiben nichts") {
     const Fake f("app_debug_beleg", "");
     const std::string home = test::temp_dir("app_debug_home");
