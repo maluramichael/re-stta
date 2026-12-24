@@ -9,6 +9,7 @@ Stand der Analyse: `master` bei `7975c38` (Engine, Wellen 1 bis 9 und Vorbereitu
 - [Lückenanalyse (Abschnitte 1 bis 8)](autopilot/analyse.md): 1. Was heute vorhanden ist; 2. Die Kette vom Programmstart bis zum Abspann; 3. Einsatz für Einsatz; 4. Was an den heutigen Routen gegen Handbuch 30 verstößt oder fehlt; 5. Hilfenzähler; 6. Schaufenster (Handbuch 31); 7. Quellen für den Weg; 8. Aufgabenliste für die nächste Welle (priorisiert)
 - [Umsetzung: Routen, Saaten, Verben (Abschnitte 9 bis 15)](autopilot/umsetzung.md): 9. Routenformat und Leser (Aufgabe 1); 10. Saat-Messung (Aufgabe 4); 11. C1M2 ohne Informationshilfen (Aufgabe 2); 12. Kette vom Programmstart (Aufgabe 5); 13. Training (Aufgabe 11); 14. Verben für Spezialaktionen (Aufgabe 6); 15. Ausrüstung als Spielerbefehl (#3251, #3547)
 - [Kapitel 1 (Abschnitte 16 bis 19)](autopilot/kapitel-1.md): 16. C1M3 und C1M4 ohne Informationshilfen (RST-5640); 17. C1M5; 18. C1M6 without information helps (RST-5641); 19. C1M7 as a route (RST-5642)
+- [Chapter 2 (section 20)](autopilot/kapitel-2.md): 20. C2M1 as a route (RST-5644)
 
 ## Messstand 22.12.2026
 
@@ -19,6 +20,7 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 | `tools/autopilot.ps1 -Seeds 1..13 -To 04` (Routen, nach RST-5640) | 13 von 13 Saaten bis zur Übersicht vor C1M5, 1 Hilfe (feste Saat) |
 | `tools/autopilot.py --seeds 1-26` (all routes, macOS, after RST-5641 on top of RST-4084) | 26 of 26 seeds (1 to 26) up to the overview before C1M7, end at the `gap` line of `22_ende.route`, 1 help (fixed seed) |
 | `tools/autopilot.py --seeds 1-8` (all routes, Windows, RST-5642) | **seed 1 wins C1M7** and ends before C2M1 (1 of 8); seeds 2, 3, 4, 7, 8 lose C1M7, seeds 5 and 6 stop in C1M4; 5 helps |
+| all routes, seeds 1 to 8, one run each (Windows, RST-5644) | **seed 1 wins C2M1** and ends before C2M2 (1 of 8); seeds 2, 3, 4, 7, 8 lose C1M7, seeds 5 and 6 stop in C1M4; 5 helps |
 | `tools/autopilot.ps1 -Seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
 | `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084; nach dessen Sichtfix Saaten 1 bis 8 nachgemessen: 8 von 8 gewinnen C1M2 bis C1M6, 0 C1M7) |
 | `kampagne-c1-sieg.txt`, seeds 1 to 8 (Windows, RST-5913) | **seed 4 wins C1M7** and the whole chapter; seeds 1, 2, 3, 6 and 8 lose before C1M7, seeds 5 and 7 reach it and fail there |
@@ -42,7 +44,7 @@ A mission is recorded when, in the run of that seed:
   such a help counts against the mission of its file only. A help of no mission (the menu route) or one that is not
   in the route (a cheat, a direct start) counts against the whole run.
 
-Seed 1 on `06834ea`: C1M2, C1M3, C1M4 and C1M6 are recorded. C1M5 is won too, but its route still holds four target
+Seed 1 (RST-5644): C1M2, C1M3, C1M4, C1M6, C1M7 and C2M1 are recorded. C1M5 is won too, but its route still holds four target
 searches (`attack nearest:bug`, RST-6187). Everything not recorded is listed in [release-gaps.md](release-gaps.md);
 `tools/engine_progress.py --check` fails when an open feature is missing there. Tests: `tools/test_autopilot.py`,
 `tools/test_engine_progress.py` (the pre-push hook runs both).

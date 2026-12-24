@@ -4,7 +4,7 @@ Teil von [docs/loesungsweg.md](../loesungsweg.md).
 
 ## 4. Kapitel 2
 
-**Quellenlage dieses Kapitels.** Pflichtausrüstung, Ausschlüsse, Namen und Ziele der Besprechung sind für dieses Dokument an den Daten der Installation gelesen. Die Zustandsketten, Zeiten und Niederlagen der Skripte stammen aus einem Teilbericht zu `engine/mission/scripts/c2m1.cpp` bis `c2m7.cpp`, dessen Aussagen das Gutachten stichprobenartig am Code bestätigt hat (sieben von acht geprüften Aussagen ganz); die Zeilenangaben sind dort übernommen und für dieses Dokument nicht noch einmal gelesen. Die Kapitel-2-Skripte nutzen die gemeinsamen Regeln aus `engine/mission/scripts/chapter_script.cpp` (Rückholung erst, wenn alle Teammitglieder an Bord sind: `team_in_field`, `:220-226`). Keiner der Einsätze von C2M1 bis C2M7 ist im echten Lauf gewonnen; Abnahmeskripte gibt es nur für C2M1 bis C2M3 (`tools/restta-scripts/c2m1-sieg.txt` bis `c2m3-sieg.txt`), die Köpfe nennen C2M1 und C2M3 "NICHT gewinnbar", C2M2 "noch nicht gewonnen".
+**Quellenlage dieses Kapitels.** Pflichtausrüstung, Ausschlüsse, Namen und Ziele der Besprechung sind für dieses Dokument an den Daten der Installation gelesen. Die Zustandsketten, Zeiten und Niederlagen der Skripte stammen aus einem Teilbericht zu `engine/mission/scripts/c2m1.cpp` bis `c2m7.cpp`, dessen Aussagen das Gutachten stichprobenartig am Code bestätigt hat (sieben von acht geprüften Aussagen ganz); die Zeilenangaben sind dort übernommen und für dieses Dokument nicht noch einmal gelesen. Die Kapitel-2-Skripte nutzen die gemeinsamen Regeln aus `engine/mission/scripts/chapter_script.cpp` (Rückholung erst, wenn alle Teammitglieder an Bord sind: `team_in_field`, `:220-226`). Im echten Lauf gewonnen ist nur C2M1 (Route `tests/playthrough/08_c2m1.route`, RST-5644), C2M2 bis C2M7 noch nicht; Abnahmeskripte gibt es nur für C2M1 bis C2M3 (`tools/restta-scripts/c2m1-sieg.txt` bis `c2m3-sieg.txt`), die Köpfe nennen C2M1 und C2M3 "NICHT gewinnbar", C2M2 "noch nicht gewonnen".
 
 Ein Teil der Zustandsketten hängt an Marken, die in der Engine keinen Leser haben (Karte #3859): Der Befund gilt je Einsatz unter "Stand in der Engine".
 
@@ -27,7 +27,7 @@ Welt `ice`, Sektor 67, Skriptklasse 15 (`engine/mission/level_table.cpp:69`, `mi
 
 **Spezialaktionen.** Rückholung Strg+R. Tore und Geschütze bedienen: Linksklick auf das Ziel, in der Engine ohne Wirkung. Flammenwerfer: Waffenknopf, Angriff (A).
 
-**Stand in der Engine.** *Blockiert*: #3851 (Tore: `c2m1_door` ohne Leser, `c2m1_door_use` ohne Sender) und #3852 (die Hügelmarken liegen 7 bis 10 m unter den Einheiten, die Zählung greift nie); Probelauf bis ans erste Tor, 11 von 13 am Leben (`tools/restta-scripts/c2m1-sieg.txt:1-7`). Dazu #3855 (Flammenwerfer-Träger), #3858 (Flammenwerfer als Fallback-Waffe), #3859. Unit-Test: `engine/tests/mission/test_c2m1.cpp:114`. **Nicht belegt:** Schaden der Sprengung, Zahl der Kanonen an den Toren.
+**Stand in der Engine.** *Gewinnbar*: die Route `tests/playthrough/08_c2m1.route` gewinnt mit Saat 1 nur mit Spielerbefehlen (RST-5644, [autopilot/kapitel-2.md](../autopilot/kapitel-2.md)). Die bemannbaren Kanonen an den Toren fehlen (RST-6001). Unit-Test: `engine/tests/mission/test_c2m1.cpp:114`. **Nicht belegt:** Schaden der Sprengung, Zahl der Kanonen an den Toren.
 
 ### C2M2 "Desert Swarm"
 

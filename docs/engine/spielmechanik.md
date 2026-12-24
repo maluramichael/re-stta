@@ -46,7 +46,7 @@ Belegt (Disassembly, Aufrufer geprüft) und vermutet getrennt.
 
 ### Abnahmelauf und nächste Ursache
 
-- `tools/restta-scripts/c2m1-sieg.txt` gewinnt C2M1 noch nicht (Saat 1, 16960 Ticks, ohne Absturz, 12 von 13 am Leben, `c2m1_hügel: 0`). Der Befehl `order use label:DoorPoint2` erreicht das Tor (Ziel 107) und meldet "nicht bedienbar", solange kein Hügel geschmolzen ist.
+- `tools/restta-scripts/c2m1-sieg.txt` gewinnt C2M1 noch nicht (Saat 1, 16960 Ticks, ohne Absturz, 12 von 13 am Leben, `c2m1_hügel: 0`). Der Befehl `order use label:DoorPoint2` erreicht das Tor (Ziel 107) und meldet "nicht bedienbar", solange kein Hügel geschmolzen ist. Gewonnen wird C2M1 von der Route `tests/playthrough/08_c2m1.route` (RST-5644).
 - Überholt: Die damals hier stehende Ursache (Flamme nimmt 4 Munition je Tick) ist behoben, siehe den Abschnitt "Flammenwerfer und Sichtlinie auf Schneehügel" darunter.
 
 ### Flammenwerfer und Sichtlinie auf Schneehügel
