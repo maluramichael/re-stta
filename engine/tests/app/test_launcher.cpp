@@ -10,6 +10,7 @@
 #include "re/launcher/system.h"
 #include "restta_launcher.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <set>
 #include <string>
