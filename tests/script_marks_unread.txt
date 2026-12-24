@@ -9,7 +9,6 @@ c1m3_join
 c1m3_obstacle
 c1m3_place
 c1m6_fortwalls
-c1m6_platoon
 c1m6_sound
 c1m7_flare
 c1m7_stop_sound
