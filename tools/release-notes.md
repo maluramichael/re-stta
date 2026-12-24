@@ -20,7 +20,7 @@ re-stta now installs its own engine, `restta`, written from scratch. It reads th
 - **Picture:** flames, air strike smoke and debris, soldiers leaving the dropship one by one. The HUD compass points the wrong way.
 - **Videos:** the intro movies are skipped.
 - **Windows XP** to 8.1: the programs load according to an import check, nobody has run them there.
-- Game folders whose names use characters outside your Windows code page do not work.
+- Game folders whose names use characters outside your Windows code page need Windows 10 version 1903 or newer.
 
 ## Mods made for 0.3.x
 

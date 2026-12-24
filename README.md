@@ -85,7 +85,7 @@ The engine cannot yet finish the campaign that the rebuild of 0.3.x plays throug
 - **Behaviour:** the brain bug has no chariot escorts and no mind control, royal warriors do not leap, bugs see stealthed soldiers at full range, and soldiers can get stuck on other units.
 - **Picture:** flames, air strike smoke and debris are missing, the compass on the HUD points the wrong way, and soldiers do not leave the dropship one by one.
 - **Videos:** the intro movies are skipped, there is no Indeo 5 decoder.
-- **Game folders** whose names use characters outside your Windows code page (for example Cyrillic) do not work.
+- **Game folders** whose names use characters outside your Windows code page (for example Cyrillic) need Windows 10 version 1903 or newer.
 
 The full feature list with the state of each entry is in [`docs/engine-progress.md`](docs/engine-progress.md).
 

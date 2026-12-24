@@ -582,6 +582,10 @@ AudioSpec AudioDevice::spec() const {
 }
 void AudioDevice::set_paused(bool) {}  // ungenutzt; AudioOutput hat keine Pause
 
+void show_error(const char* title, const char* text) {
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, nullptr);
+}
+
 }  // namespace restta::platform
 
 int main(int argc, char** argv) {

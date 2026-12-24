@@ -59,6 +59,8 @@ std::string user_config_dir();
 // gestartete Kindprozesse sie erben (seit der Vorbereitung von Welle 9: --background setzt RESTTA_BACKGROUND=1,
 // Handbuch 18, app/background.h). Win32 _putenv_s, sonst setenv/unsetenv. false bei Fehler.
 bool set_env(const char* name, const char* value);
+// A message box with an error, for a start that cannot go on. Never call it in background mode (app/background.h).
+void show_error(const char* title, const char* text);
 // Trenner des Systems ('\\' unter Windows, sonst '/'); '/' geht unter Windows ebenso.
 constexpr char kPathSep =
 #ifdef _WIN32

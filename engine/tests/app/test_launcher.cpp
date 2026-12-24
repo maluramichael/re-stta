@@ -3,6 +3,7 @@
 #include "test.h"
 
 #include "app/command_line.h"
+#include "app/game_dir.h"
 #include "config/setting_keys.h"
 #include "config/settings.h"
 #include "core/files.h"
@@ -158,17 +159,12 @@ TEST("app: the launcher takes a game folder only if it looks like one") {
     CHECK(!empty.launcher.folder_state().ok);
     CHECK(empty.launcher.folder_state().text.find("Locale") != std::string::npos);
     CHECK(!empty.launcher.play_problem().empty());
-#ifdef _WIN32
-    // The engine opens files with the ANSI functions: a folder outside the code page is said so, not shown as "????".
-    const std::string cyrillic = rl::join_path(test::temp_dir("launcher_ansi"), "\xd0\xb8\xd0\xb3\xd1\x80\xd0\xb0");
-    std::string ansi;
-    if (!rl::to_ansi(cyrillic, &ansi)) {
-        const std::string game = fake_game(cyrillic);
-        const Rig other("launcher_folder_ansi", {}, {}, game);
-        CHECK(!other.launcher.folder_state().ok);
-        CHECK(other.launcher.folder_state().text.find("cannot read") != std::string::npos);
-    }
-#endif
+    // Outside the code page of Windows (Cyrillic): the programs run with UTF-8 (platform/utf8.manifest).
+    const std::string cyrillic =
+        fake_game(rl::join_path(test::temp_dir("launcher_unicode"), "\xd0\xb8\xd0\xb3\xd1\x80\xd0\xb0"));
+    CHECK(restta::app::looks_like_game_dir(cyrillic));
+    const Rig other("launcher_folder_unicode", {}, {}, cyrillic);
+    CHECK(other.launcher.folder_state().ok);
 }
 
 TEST("app: start switches preset the launcher and reach the command line") {

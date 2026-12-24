@@ -18,6 +18,7 @@
 //     0x3d088889 = 1/30 in engine_init 0x533910);
 //   - Tests und Vergleichsläufe sind wiederholbar, weil die Logik nur an Ticks hängt;
 //   - flüssige Kamera auf schnellen Bildschirmen über Zwischenbilder statt schnellerer Logik.
+#include "app/background.h"
 #include "app/command_line.h"
 #include "app/engine.h"
 #include "core/log.h"
@@ -34,6 +35,19 @@ int restta_main(int argc, char** argv) {
     }
     const restta::app::CommandLine cmd = restta::app::parse_command_line(argc, argv);
     if (cmd.debug) rlog::set_level(rlog::Level::Debug);
+
+    // Without the files of the game there is nothing to show: say so instead of running on a black screen.
+    const std::string dir = restta::app::find_game_dir(cmd.data_dir);
+    if (const std::string missing = restta::app::missing_game_folders(dir); !missing.empty()) {
+        const std::string text = "Not a Starship Troopers: Terran Ascendancy folder:\n" + dir +
+                                 "\n\nMissing: " + missing +
+                                 "\n\nPut restta.exe into the folder of the installed game, choose that folder in "
+                                 "restta-launcher, or start with --data <folder>.";
+        rlog::error("%s", text.c_str());
+        if (!cmd.background_requested() && !restta::app::background_mode()) pf::show_error("re-stta", text.c_str());
+        rlog::close();
+        return 1;
+    }
 
     int exit_code = 1;
     {

@@ -241,6 +241,16 @@ if(_l)
   endif()
 endif()
 
+# Windows gives the ANSI functions of these programs UTF-8, so game and user folders with any name work. Windows before
+# 10 1903 ignores it: there restta-launcher refuses a folder outside the code page (RST-5969).
+if(MSVC)
+  foreach(t restta restta_tests restta-launcher)
+    if(TARGET ${t})
+      target_sources(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/platform/utf8.manifest)
+    endif()
+  endforeach()
+endif()
+
 # Exe und Tests direkt unter build/<Konfiguration> wie die übrigen Ziele (build/Release/restta.exe). In den
 # Prüf-Builds (RE_CHECK) gilt der Ordner aus cmake/ReCheck.cmake.
 foreach(t restta restta_tests ${_restta_tool_targets})

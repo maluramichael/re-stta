@@ -5,7 +5,10 @@
 
 namespace restta::app {
 
-// The folder has Locale/, units/ and missions/ (names without regard to case). dir is a native path.
+// The folders of Locale/, units/ and missions/ that dir lacks (names without regard to case), as "Locale, units";
+// empty for a game folder. dir is a native path.
+std::string missing_game_folders(const std::string& dir);
+
 bool looks_like_game_dir(const std::string& dir);
 
 }  // namespace restta::app

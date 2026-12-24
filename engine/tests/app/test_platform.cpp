@@ -185,7 +185,26 @@ void keep_options() {
     CHECK(log.find("effekte 9 musik") != std::string::npos);
 }
 
+// RST-5969: without the files of the game it ends and names them, instead of running on a black screen.
+void refuse_empty_folder() {
+    const std::string exe = built_restta();
+    if (!restta::platform::file_exists(exe)) SKIP("restta is not built");
+    const std::string dir = restta::platform::exe_dir() + "no-game-run/";
+    REQUIRE(restta::platform::make_dir(dir));
+    REQUIRE(restta::platform::make_dir(dir + "units"));
+    restta::platform::ChildPipe child;
+    REQUIRE(child.start({exe, "--background", "--data", dir, "--frames", "60"}, dir + "out.txt"));
+    CHECK_EQ(child.finish(), 1);
+    std::ifstream file(restta::platform::exe_dir() + "restta.log", std::ios::binary);
+    const std::string log((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    CHECK(log.find("Missing: Locale, missions") != std::string::npos);
+}
+
 }  // namespace
+
+TEST("platform: the built restta refuses a folder without the game") {
+    refuse_empty_folder();
+}
 
 TEST("platform: the built restta keeps a changed option over a restart") {
     keep_options();

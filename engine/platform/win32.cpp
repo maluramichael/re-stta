@@ -320,6 +320,11 @@ bool hide_again(Window::Impl& w) {
     return true;
 }
 
+// The A function takes what the other A functions give: UTF-8 with the manifest (utf8.manifest), else the code page.
+void show_error(const char* title, const char* text) {
+    MessageBoxA(nullptr, text, title, MB_OK | MB_ICONERROR);
+}
+
 Window::Window() : impl_(std::make_unique<Impl>()) {}
 Window::~Window() {
     close();
