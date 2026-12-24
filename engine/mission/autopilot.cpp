@@ -197,7 +197,9 @@ void Autopilot::register_debug(debug::Registry& reg) {
         [this](const debug::Args& a, debug::Output& out) { return order(a, out); });
     add("team", "team: Soldaten des Strike-Teams (nur lesen)",
         [this](const debug::Args& a, debug::Output& out) { return team(a, out); });
-    add("nearest", "nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]: nächster lebender Gegner (nur lesen), vom Team "
+    add("nearest",
+        "nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]: nächster lebender Gegner (nur lesen), vom "
+        "Team "
         "oder mit sel von der Auswahl",
         [this](const debug::Args& a, debug::Output& out) { return nearest(a, out); });
     regs_.emplace_back(reg, debug::add_waitcmd(reg));
