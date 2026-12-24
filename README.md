@@ -78,6 +78,8 @@ build/Release/restta.exe --data <game folder>
 
 ## What does not work yet
 
+The engine cannot yet finish the campaign that the rebuild of 0.3.x plays through. For that, use release [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4) (uninstall 0.4.0 first; 0.3.4 needs the Nvidia patch).
+
 - **Campaign:** automated runs with a player's inputs only win C1M2, C1M3, C1M4 and C1M6. All 25 missions load and their scripts reach victory in tests, but nobody has played the other missions through. The list of open missions is in [`docs/release-gaps.md`](docs/release-gaps.md).
 - **Special commands:** the shield dome (Q), the psychic powers, micro rockets (Y), the spy camera (E) and waypoints with patrol do nothing yet. Twin50 and Twin80 gun turrets do not shoot.
 - **Behaviour:** the brain bug has no chariot escorts and no mind control, royal warriors do not leap, bugs see stealthed soldiers at full range, and soldiers can get stuck on other units.

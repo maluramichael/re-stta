@@ -10,7 +10,7 @@ re-stta now installs its own engine, `restta`, written from scratch. It reads th
 - Works with the game data of 1.0, 1.1 and the Nvidia patch. You no longer have to install the Nvidia patch first.
 - Saves use the original format. Saves of earlier re-stta versions are kept.
 
-**This is an early version of the engine.** The rebuild of 0.3.x played the whole original game, the engine does not yet. If you want to finish the campaign today, stay on [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4).
+**This is an early version of the engine.** The rebuild of 0.3.x played the whole original game, the engine does not yet. If you want to finish the campaign today, stay on [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4). To go back from 0.4.0, uninstall it and run the 0.3.4 setup (it needs the Nvidia patch).
 
 ## What is still missing
 
