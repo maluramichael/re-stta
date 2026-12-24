@@ -5,10 +5,11 @@
 # One-Definition-Rule, der Linker meldet das bei Klassen und Inline-Funktionen nicht und nimmt still eine der beiden
 # (re-sacredgold: RasterVertex in engine/model und engine/world, Absturz in der Heldenwahl, behoben in d272186).
 # Geprüft werden Definitionen in Spalte 0 von Headern (struct/class/enum/union Name { oder :). Verschachtelte Typen
-# (eingerückt) und Typen in .cpp-Dateien (anonyme Namensräume) sind ausgenommen.
+# (eingerückt), außerhalb ihrer Klasse definierte (struct A::B) und Typen in .cpp-Dateien (anonyme Namensräume) sind
+# ausgenommen.
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
-$pattern = '^(?:struct|class|union|enum(?:\s+class)?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:final\s*)?[:{]'
+$pattern = '^(?:struct|class|union|enum(?:\s+class)?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:final\s*)?(?:\{|:(?!:))'
 $seen = @{}
 Get-ChildItem (Join-Path $repo "engine") -Recurse -Filter *.h | ForEach-Object {
 	$rel = $_.FullName.Substring($repo.Length + 1).Replace('\', '/')
