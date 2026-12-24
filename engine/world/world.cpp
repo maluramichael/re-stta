@@ -89,8 +89,8 @@ struct World::Impl {
 World::World() : impl_(std::make_unique<Impl>()) {}
 World::~World() = default;
 
-Status World::load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures, Diagnostics* diag,
-                   float view_distance) {
+Status World::load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures,
+                   Diagnostics* diag) {
     unload();
     const std::string ter = map_path(map, "terrain.ter");
     log::info("Loading terrain: [%s]...", ter.c_str());
@@ -103,10 +103,10 @@ Status World::load(const files::FileSystem& fs, std::string_view map, const Text
         log::error("Terrain [%s] nicht geladen: %s", ter.c_str(), file.error().c_str());
         return Error{file.error()};
     }
-    return load(file.take(), textures, diag, view_distance);
+    return load(file.take(), textures, diag);
 }
 
-Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag, float view_distance) {
+Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag) {
     unload();
     Impl& m = *impl_;
     Diagnostics local;
@@ -132,7 +132,7 @@ Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag
 
     if (m.leaves.sky >= 0) {
         Model& sky = map.models[map.instances[static_cast<size_t>(m.leaves.sky)].model];
-        if (!sky.parts.empty()) fit_sky(sky.parts[0], view_distance - 1.0f);
+        if (!sky.parts.empty()) fit_sky(sky.parts[0], view_distance_ - 1.0f);
     }
     uint32_t lookups = 0;
     m.textures = object_material_textures(map, textures, &lookups);

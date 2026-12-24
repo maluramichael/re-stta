@@ -73,11 +73,12 @@ public:
     // textures anmelden. Logzeilen sinngemäß wie das Original ("Loading terrain: [%s]..."). Fehler: Karte fehlt oder
     // ist unbrauchbar, Höhenfeld baut nicht. Ersetzt eine vorher geladene Karte.
     Status load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures,
-                Diagnostics* diag = nullptr, float view_distance = MissionViewSettings{}.view_distance);
+                Diagnostics* diag = nullptr);
     // Dasselbe aus schon gelesenen Daten (Tests mit erfundenen Karten).
-    Status load(MapFile map, const TextureLookup& textures, Diagnostics* diag = nullptr,
-                float view_distance = MissionViewSettings{}.view_distance);
+    Status load(MapFile map, const TextureLookup& textures, Diagnostics* diag = nullptr);
     void unload();
+    // View distance of the level (level table +0x58): the sky dome of the next load is fitted to it.
+    void set_view_distance(float metres) { view_distance_ = metres; }
     bool loaded() const;
 
     const MapFile& map() const;
@@ -122,6 +123,7 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+    float view_distance_ = MissionViewSettings{}.view_distance;
 };
 
 }  // namespace restta::world
