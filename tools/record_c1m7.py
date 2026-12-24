@@ -55,12 +55,16 @@ def point(x, y):
 class Game:
     """One engine run that takes its script from a file while it runs."""
 
-    def __init__(self, args, work):
+    def __init__(self, args, work, route_file=ROUTE_FILE, mission="C1M7", state=None):
+        """state: a kept save before the section (autopilot/seed-N/*.plt), then the run enters there (-autopilot-from).
+        Only for trying things: a route recorded that way does not win in the full run."""
+        self.mission = mission
+        section = route_file[:2]
         shutil.rmtree(work, ignore_errors=True)
         (work / "home").mkdir(parents=True)
         shutil.copytree(PLAYTHROUGH, work / "routes", ignore=shutil.ignore_patterns("training"))
-        route = work / "routes" / ROUTE_FILE
-        route.write_text(route.read_text(encoding="utf-8").split(BEGIN)[0], encoding="utf-8", newline="\n")
+        route = work / "routes" / route_file
+        route.write_text(route.read_text(encoding="utf-8").split(">>> mission")[0] + "\n", encoding="utf-8", newline="\n")
         exe = work / "home" / "restta.exe"  # a copy: restta.log lies beside the exe, parallel runs need their own
         shutil.copy(args.exe, exe)
         self.log_file = exe.with_name("restta.log")
@@ -70,7 +74,12 @@ class Game:
         # The very start line of tools/autopilot.py: another window size already gives another run.
         ini = work / "home" / "restta.ini"
         ini.write_text("[Display]\nWidth=640\nHeight=480\n", encoding="utf-8")
-        options = autopilot.Options(str(exe), str(args.data), str(work / "routes"), work, to="07")
+        options = autopilot.Options(str(exe), str(args.data), str(work / "routes"), work, to=section)
+        if state:
+            saves = work / "home" / "autopilot" / f"seed-{args.seed}"
+            saves.mkdir(parents=True)
+            shutil.copy(state, saves / state.name)
+            options.from_ = section
         cmd = autopilot.build_command(options.exe, options.data, options.script, args.seed, str(ini), options)
         env = dict(autopilot.build_env(options, str(work / "home")), RESTTA_FOLLOW=str(self.follow))
         self.proc = subprocess.Popen(cmd, cwd=work / "home", env=env)
@@ -114,7 +123,7 @@ class Game:
 
     def logged(self, text):
         log = self.log_file.read_text(encoding="utf-8", errors="replace")
-        return text in log[log.rfind("Einsatz geladen: C1M7"):]  # the earlier missions of the run log the same lines
+        return text in log[log.rfind(f"Einsatz geladen: {self.mission}"):]  # the earlier missions of the run log the same lines
 
     def close(self):
         if self.proc.poll() is None:

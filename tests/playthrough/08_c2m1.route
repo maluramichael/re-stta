@@ -1,0 +1,883 @@
+# C2M1 "Black Ice" (RST-5644). Format and verbs: engine/app/route.h. Starts in the overview before C2M1 (end of
+# 07_c1m7). The mission block is recorded, not written by hand: tools/record_c2m1.py plays the mission once and keeps
+# the inputs; record it again when a change in the engine breaks it (docs/autopilot/kapitel-2.md).
+step C2M1 briefing
+click c5
+waitfor ui AutoSelect 600
+wait 30
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+click LaunchTeam
+step C2M1 mission
+wait 1100
+# >>> mission, recorded by tools/record_c2m1.py
+select team
+behaviour aggressive
+select team
+move 760,180
+select team
+move 760,180
+wait 120
+select team
+move 760,180
+wait 120
+select team
+move 760,180
+wait 120
+select team
+move 760,180
+wait 120
+select team
+move 760,180
+wait 60
+select team
+stop
+wait 30
+select team
+stop
+wait 30
+select team
+move 760,180
+wait 30
+select team
+stop
+wait 30
+select team
+stop
+wait 60
+select team
+stop
+wait 30
+select team
+stop
+wait 30
+select team
+stop
+wait 60
+select team
+move 760,180
+wait 120
+select team
+stop
+wait 30
+select team
+stop
+wait 90
+select team
+move 760,180
+wait 120
+select team
+move 760,180
+wait 30
+select team
+move 560,260
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 120
+select team
+move 560,260
+wait 60
+select team
+move 430,440
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 30
+drag 320,240 268,202 right 10
+select special
+click world:421.9,477.0,23.1
+wait 60
+drag 320,240 320,278 right 10
+select special
+wait 91
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 120
+select team
+move 430,440
+wait 90
+drag 320,240 361,202 right 10
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select special
+click world:421.2,521.2,21.6
+wait 90
+select team
+move 377,494
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 377,494
+wait 120
+select team
+move 148.8,703.4
+select team
+move 148.8,703.4
+wait 120
+select team
+move 148.8,703.4
+wait 120
+select team
+move 148.8,703.4
+wait 120
+select team
+move 148.8,703.4
+wait 120
+select team
+move 148.8,703.4
+wait 120
+select team
+move 148.8,703.4
+wait 120
+select team
+move 148.8,703.4
+wait 30
+select team
+move 280,838
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 120
+select team
+move 280,838
+wait 30
+drag 320,240 369,278 right 10
+select leader
+click world:285.5,851.2,28.7
+wait 270
+select leader
+click world:285.5,851.2,28.7
+wait 90
+select leader
+click world:299.5,869.7,27.4
+wait 270
+drag 320,240 280,240 right 10
+select leader
+click world:299.5,869.7,27.4
+wait 180
+drag 320,240 189,240 right 10
+select leader
+click world:266.2,862.4,29.3
+wait 270
+select leader
+click world:266.2,862.4,29.3
+wait 135
+select team
+move 351,890
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 120
+select team
+move 351,890
+wait 30
+drag 320,240 528,240 right 10
+select team
+wait 61
+select team
+click world:351.1,909.9,28.1
+wait 60
+select team
+move 205.7,1040
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 120
+select team
+move 205.7,1040
+wait 90
+drag 320,240 71,202 right 10
+wait 1
+click world:241.8,1037.2,25.3
+move 205.7,1065
+wait 361
+click world:201.8,1041.8,24.7
+move 205.7,1065
+wait 360
+select team
+move 230,1020
+wait 6690
+select team
+move 657,990 0
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 120
+select team
+move 657,990 0
+wait 30
+drag 320,240 179,240 right 10
+select special
+click world:652.0,853.7,21.9
+wait 90
+select special
+click world:650.0,852.5,21.7
+wait 90
+select special
+click world:642.4,844.1,22.3
+wait 90
+select special
+click world:651.0,846.5,23.1
+wait 90
+select special
+click world:650.5,847.4,22.8
+wait 90
+select special
+click world:651.7,845.1,23.7
+wait 90
+select special
+click world:648.4,846.7,22.7
+wait 90
+select team
+move 394,372 0
+select team
+move 394,372 0
+wait 120
+select team
+move 394,372 0
+wait 120
+select team
+move 394,372 0
+wait 120
+select team
+move 394,372 0
+wait 120
+select team
+move 394,372 0
+wait 120
+select team
+move 394,372 0
+wait 90
+select leader
+move 567.4,806.4
+wait 30
+select team
+move 394,372 0
+wait 60
+select leader
+move 558.0,782.8
+wait 60
+select team
+move 394,372 0
+wait 30
+select leader
+move 548.5,759.2
+wait 90
+select leader
+move 539.1,735.5
+select team
+move 394,372 0
+wait 90
+select leader
+move 529.7,711.9
+wait 30
+select team
+move 394,372 0
+wait 60
+select leader
+move 520.3,688.3
+wait 60
+select team
+move 394,372 0
+wait 30
+select leader
+move 510.8,664.6
+wait 90
+select leader
+move 501.4,641.0
+select team
+move 394,372 0
+wait 90
+select leader
+move 491.9,617.4
+wait 30
+select team
+move 394,372 0
+wait 60
+select leader
+move 482.5,593.7
+wait 60
+select team
+move 394,372 0
+wait 30
+select leader
+move 473.1,570.2
+wait 90
+select leader
+move 463.7,546.7
+select team
+move 394,372 0
+wait 90
+select leader
+move 454.3,523.1
+wait 30
+select team
+move 394,372 0
+wait 60
+select leader
+move 444.8,499.6
+wait 60
+select team
+move 394,372 0
+wait 30
+select leader
+move 435.4,476.0
+select special
+click world:398.9,352.3,41.0
+wait 60
+drag 320,240 352,240 right 10
+select special
+click world:404.3,380.1,9.4
+wait 60
+select special
+click world:405.4,385.9,9.4
+wait 60
+select leader
+move 419.3,435.8
+select team
+move 394,372 0
+wait 90
+select leader
+move 410.4,413.0
+wait 30
+select team
+move 394,372 0
+wait 60
+select team
+move 470,285 0
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 120
+select team
+move 470,285 0
+wait 90
+drag 320,240 207,240 right 10
+select special
+click world:506.6,214.1,27.3
+wait 90
+select special
+click world:507.5,210.4,27.2
+wait 90
+select special
+click world:504.0,194.2,22.9
+wait 90
+select special
+click world:519.9,204.0,26.2
+wait 90
+select special
+click world:505.3,198.7,23.9
+wait 90
+select special
+click world:505.1,198.7,23.9
+wait 90
+select special
+click world:504.8,197.8,23.7
+wait 90
+drag 320,240 370,240 right 10
+select special
+click world:493.5,196.2,24.2
+wait 90
+select special
+click world:510.7,190.6,21.7
+wait 90
+select special
+click world:496.9,198.2,24.4
+wait 90
+select special
+click world:506.0,203.5,25.9
+wait 90
+select special
+click world:506.0,203.5,25.9
+wait 90
+select special
+click world:506.0,203.5,25.9
+wait 90
+select special
+click world:506.0,203.5,25.9
+wait 90
+select special
+click world:492.3,195.5,24.3
+wait 90
+select special
+click world:490.4,194.3,24.2
+wait 90
+select special
+click world:512.3,193.7,22.4
+stop
+wait 90
+select special
+click world:500.5,196.7,23.6
+wait 90
+select special
+click world:500.7,196.8,23.6
+wait 90
+select special
+click world:495.1,197.6,24.7
+wait 90
+select team
+move 332,128 0
+select team
+move 332,128 0
+wait 120
+select team
+move 332,128 0
+wait 120
+select team
+move 332,128 0
+wait 120
+select team
+move 332,128 0
+wait 120
+select team
+move 332,128 0
+wait 120
+select team
+move 332,128 0
+wait 120
+select team
+stop
+select leader
+move 312,129
+wait 120
+select leader
+click command_14
+wait 840
+select team
+move 282,131 0
+wait 360
+select team
+move 282,131 0
+wait 420
+select team
+move 282,131 0
+wait 60
+# <<< mission
+expect log "Einsatz beendet: C2M1, gewonnen" 3000
+step C2M1 debriefing
+wait 600
+key Space
+wait 300
+key Space
+waitfor ui ExitDebrief 1800
+wait 30
+click ExitDebrief
+waitfor ui c5 600
+wait 30
