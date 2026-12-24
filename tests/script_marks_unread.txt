@@ -17,7 +17,6 @@ c2m1_bridge
 c2m1_bugs_move
 c2m1_door
 c2m1_nuke
-c2m1_turret
 c2m1_unit
 c2m2_boat
 c2m2_burn
@@ -49,7 +48,6 @@ c2m7_camera
 c2m7_lasers
 c2m7_possess
 c2m7_storm
-c2m7_zombies
 c3m1_blast
 c3m1_flash
 c3m1_object
