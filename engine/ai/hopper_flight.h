@@ -60,7 +60,7 @@ struct FlightState {
 };
 
 // Start of a flight: 10 m/s upwards (entity_init_430d60).
-FlightState launch_flight(vec3 position, float heading, float climb_seconds);
+FlightState launch_flight(vec3 position, float heading, double climb_seconds);
 
 struct FlightResult {
     bool strike = false;  // message 0x21b: the claw hits now

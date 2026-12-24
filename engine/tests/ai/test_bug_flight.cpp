@@ -20,8 +20,10 @@ constexpr int16_t kBrain = 13;
 constexpr int16_t kHopper = 19;
 constexpr int16_t kTanker = 25;
 constexpr int16_t kWarrior = 0x1a;
+constexpr int16_t kSoldier = 0x5a;
 
-UnitId add(UnitList& units, UnitKind kind, int16_t type, vec3 pos, float weapon_range) {
+UnitId add(UnitList& units, int16_t type, vec3 pos, float weapon_range) {
+    const UnitKind kind = type == kSoldier ? UnitKind::Soldier : UnitKind::Bug;
     Unit u;
     u.kind = kind;
     u.type = type;
@@ -38,7 +40,7 @@ UnitId add(UnitList& units, UnitKind kind, int16_t type, vec3 pos, float weapon_
 }
 
 UnitId soldier(UnitList& units, vec3 pos) {
-    return add(units, UnitKind::Soldier, 0x5a, pos, 0.0f);
+    return add(units, kSoldier, pos, 0.0f);
 }
 
 BugWorld flat_world() {
@@ -56,7 +58,7 @@ TEST("ai: a hopper takes off, strikes once per pass and falls when wounded") {
     MsvcRand rand(3);
     BugAi ai(rand);
     ai.set_world(flat_world());
-    const UnitId bug = add(units, UnitKind::Bug, kHopper, {0, 0, 0}, 2.0f);
+    const UnitId bug = add(units, kHopper, {0, 0, 0}, 2.0f);
     const UnitId s = soldier(units, {10, 0, 0});
     Runner r;
     int strikes = 0;
@@ -104,8 +106,8 @@ TEST("ai: a tanker comes out of its hole and sees as far as its RANGE") {
     MsvcRand rand(3);
     BugAi ai(rand);
     ai.set_world(flat_world());
-    const UnitId tanker = add(units, UnitKind::Bug, kTanker, {0, 0, 0}, 25.0f);
-    const UnitId warrior = add(units, UnitKind::Bug, kWarrior, {0, 5, 0}, 2.0f);
+    const UnitId tanker = add(units, kTanker, {0, 0, 0}, 25.0f);
+    const UnitId warrior = add(units, kWarrior, {0, 5, 0}, 2.0f);
     units.find(tanker)->emerge_left = -1.0f;
     soldier(units, {100, 0, 0});
     Runner r;
@@ -123,7 +125,7 @@ TEST("ai: a brain bug stands, strikes in reach and opens its holes once") {
     MsvcRand rand(3);
     BugAi ai(rand);
     ai.set_world(flat_world());
-    const UnitId brain = add(units, UnitKind::Bug, kBrain, {0, 0, 0}, 15.0f);
+    const UnitId brain = add(units, kBrain, {0, 0, 0}, 15.0f);
     BugSettings settings;
     settings.brain_group = 12;
     ai.configure(*units.find(brain), settings);

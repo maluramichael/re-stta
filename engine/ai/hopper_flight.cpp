@@ -51,10 +51,16 @@ float turn_limit(float error) {
     return f * f - 1.0f + 0.02f;
 }
 
+// How far the goal is (flat) and whether the flyer is high enough for it.
+struct Approach {
+    float distance;
+    bool above;
+};
+
 // Height or far approach (blend_params_4303a0 and approach_params_4308a0): boost and pitch.
-void cruise(FlightState& s, Steer& st, float distance, bool above, float dt) {
-    const float f = std::min(std::max(distance - 30.0f, 0.0f) / 150.0f, 1.0f);
-    if (above) {
+void cruise(FlightState& s, Steer& st, const Approach& a, float dt) {
+    const float f = std::min(std::max(a.distance - 30.0f, 0.0f) / 150.0f, 1.0f);
+    if (a.above) {
         s.lift_boost = f * 0.5f;
         st.want_pitch = 0.1f;
         return;
@@ -121,7 +127,7 @@ bool chase(FlightState& s, Steer& st, float body_size, float dt) {
         s.flags |= kFlightCoast;
         return false;
     }
-    cruise(s, st, flat, height >= 15.0f, dt);
+    cruise(s, st, {flat, height >= 15.0f}, dt);
     s.yaw_limit = turn_limit(error);
     return false;
 }
@@ -153,7 +159,7 @@ bool mode_setup(FlightState& s, Steer& st, float body_size, float dt) {
             const float flat = horizontal(s.position, s.target);
             if (flat == 0.0f) return false;
             st.want_heading = std::atan2(s.target.y - s.position.y, s.target.x - s.position.x);
-            cruise(s, st, flat, s.target.z <= s.position.z, dt);
+            cruise(s, st, {flat, s.target.z <= s.position.z}, dt);
             return false;
         }
         case FlightMode::Glide:
@@ -265,7 +271,7 @@ vec3 acceleration(FlightState& s, const Steer& st, float dt) {
 
 }  // namespace
 
-FlightState launch_flight(vec3 position, float heading, float climb_seconds) {
+FlightState launch_flight(vec3 position, float heading, double climb_seconds) {
     FlightState s;
     s.position = position;
     s.previous = position;
@@ -273,7 +279,7 @@ FlightState launch_flight(vec3 position, float heading, float climb_seconds) {
     s.speed = 10.0f;
     s.heading = heading;
     s.flags = kFlightClimbing;
-    s.climb_left = climb_seconds;
+    s.climb_left = static_cast<float>(climb_seconds);
     return s;
 }
 

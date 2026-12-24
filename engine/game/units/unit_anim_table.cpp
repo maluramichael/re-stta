@@ -345,6 +345,37 @@ float move_speed(float speed_mps, float scale, float max) {
     return s > max ? max : s;
 }
 
+// Flight of the hopper (action_to_anim_index_446cf0).
+std::string_view flight_clip(UnitAnim anim) {
+    switch (anim) {
+        case UnitAnim::Launch:
+            return "launch";
+        case UnitAnim::Flap:
+            return "flap";
+        case UnitAnim::Glide:
+            return "glide";
+        case UnitAnim::Dive:
+            return "attackdive";
+        case UnitAnim::Strike:
+            return "airattack";
+        default:
+            return "airwounded";  // Fall
+    }
+}
+
+// A model without the clip shows its standing one.
+AnimChoice flight_anim(std::span<const std::string_view> names, UnitAnim anim) {
+    AnimChoice c;
+    if (anim == UnitAnim::Launch || anim == UnitAnim::Strike || anim == UnitAnim::Fall) c.mode = anim::EndMode::Hold;
+    int slot = first_of(names, {flight_clip(anim)});
+    if (slot < 0) slot = first_of(names, {"stationary"});
+    if (slot >= 0) {
+        c.index = slot;
+        c.name = std::string(names[static_cast<size_t>(slot)]);
+    }
+    return c;
+}
+
 }  // namespace
 
 std::span<const std::string_view> soldier_anim_names() {
@@ -442,6 +473,7 @@ AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
 
 AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
     const std::span<const std::string_view> names = table.names;
+    if (anim >= UnitAnim::Launch) return flight_anim(names, anim);
     const float walk_scale = table.class_id == 146   ? kWarriorWalkScale
                              : table.class_id == 147 ? kWorkerWalkScale
                                                      : 0.0f;
@@ -450,7 +482,7 @@ AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
     auto idle = [&] { return first_of(names, {"stationary"}); };
     auto walk = [&] { return first_of(names, {"walk", "squirm", "newwalk", "injuredwalk"}); };
     switch (anim) {
-        case UnitAnim::Idle:
+        default:            // Idle
             slot = idle();  // Warrior 0x4500e3, Arbeiter 0x451392
             break;
         case UnitAnim::Walk:
@@ -489,28 +521,6 @@ AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
         case UnitAnim::Treat:  // nur Soldaten
         case UnitAnim::Special:
             slot = first_of(names, {"communicate", "erupt"});
-            c.mode = anim::EndMode::Hold;
-            break;
-        // Flight of the hopper (action_to_anim_index_446cf0).
-        case UnitAnim::Launch:
-            slot = first_of(names, {"launch"});
-            c.mode = anim::EndMode::Hold;
-            break;
-        case UnitAnim::Flap:
-            slot = first_of(names, {"flap"});
-            break;
-        case UnitAnim::Glide:
-            slot = first_of(names, {"glide"});
-            break;
-        case UnitAnim::Dive:
-            slot = first_of(names, {"attackdive"});
-            break;
-        case UnitAnim::Strike:
-            slot = first_of(names, {"airattack"});
-            c.mode = anim::EndMode::Hold;
-            break;
-        case UnitAnim::Fall:
-            slot = first_of(names, {"airwounded"});
             c.mode = anim::EndMode::Hold;
             break;
     }
