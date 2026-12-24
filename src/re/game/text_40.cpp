@@ -348,39 +348,6 @@ int __cdecl input_dispatch_82f_all_4055b0(void* list, int flag) {
 }
 RE_HOOK(0x4055b0, input_dispatch_82f_all_4055b0, "56 57 8b 7c 24 0c 57");
 
-// Rechteck setzen: Mitte aus +0x20/+0x24 plus Versatz des Elternobjekts (+0x10/+0x14), Halbgrößen aus +0x28/+0x2c mal
-// Konstante.
-// FUNCTION: STTA 0x405750
-__declspec(naked) int __cdecl rect_set_from_parent_405750(void*, void*) {
-    __asm {
-        mov eax, [esp + 4]
-        mov ecx, [esp + 8]
-        fild dword ptr [eax + 0x28]
-        fmul dword ptr ds:[0x55c308]
-        fild dword ptr [eax + 0x2c]
-        fmul dword ptr ds:[0x55c308]
-        fild dword ptr [eax + 0x20]
-        fadd dword ptr [ecx + 0x10]
-        fadd st(0), st(2)
-        fstp dword ptr [eax + 0x40]
-        fild dword ptr [eax + 0x24]
-        fadd dword ptr [ecx + 0x14]
-        mov [eax + 0x1c], ecx
-        fadd st(0), st(1)
-        fstp dword ptr [eax + 0x44]
-        fld st(0)
-        fchs
-        fstp dword ptr [eax + 0x34]
-        fld st(1)
-        fchs
-        fstp dword ptr [eax + 0x30]
-        fstp dword ptr [eax + 0x3c]
-        fstp dword ptr [eax + 0x38]
-        ret
-    }
-}
-RE_HOOK(0x405750, rect_set_from_parent_405750, "8b 44 24 04 8b 4c 24 08 db 40 28");
-
 // FUNCTION: STTA 0x4069c0
 int __cdecl input_dispatch_843_4069c0(void* obj, int p2, int p3, int p4, int p5, int p6, int p7) {
     int msg[6];
@@ -485,87 +452,6 @@ int __cdecl terrain_lod_set_403070(int mode) {
 }
 RE_HOOK(0x403070, terrain_lod_set_403070, "83 ec 60 53 55 56 57 8b 7c 24 74");
 
-int __cdecl path_append_4038fc(int, char* dest);
-
-// Vorstufe von path_append_4038fc, nur als Direktwert erreichbar: EDX = erstes Stapelargument (Zeichenkette); leer
-// gibt 0 zurück, sonst weiter in 0x4038fc mit EDX als Registerargument. naked asm 1:1 bis auf den Sprung.
-// FUNCTION: STTA 0x4038f0
-__declspec(naked) int __cdecl path_append_nonempty_4038f0(const char* /*s*/, char* /*dest*/) {
-    __asm {
-        mov edx, dword ptr [esp + 4]
-        cmp byte ptr [edx], 0
-        jne L_tail
-        xor eax, eax
-        ret
-    L_tail:
-        jmp path_append_4038fc
-    }
-}
-RE_HOOK(0x4038f0, path_append_nonempty_4038f0, "8b 54 24 04 80 3a 00");
-
-// Pfad anhängen: erst der String bei 0x5604e8 an das Ziel (zweites Stapelargument), dann der String in EDX,
-// außer er ist genau ".". EDX ist ein Registerargument, das erste Stapelargument bleibt unbenutzt. Rückgabe 1.
-// FUNCTION: STTA 0x4038fc
-__declspec(naked) int __cdecl path_append_4038fc(int, char* dest) {
-    __asm {
-        push ebx
-        push ebp
-        push esi
-        push edi
-        mov edi, 0x5604e8
-        or ecx, 0xffffffff
-        xor eax, eax
-        mov ebx, [esp + 0x18]
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov esi, edi
-        mov ebp, ecx
-        mov edi, ebx
-        or ecx, 0xffffffff
-        repne scasb
-        mov ecx, ebp
-        dec edi
-        shr ecx, 2
-        rep movsd
-        mov ecx, ebp
-        and ecx, 3
-        rep movsb
-        cmp byte ptr [edx], 0x2e
-        jnz Lcopy
-        mov al, [edx + 1]
-        test al, al
-        jz Ldone
-    Lcopy:
-        mov edi, edx
-        or ecx, 0xffffffff
-        xor eax, eax
-        repne scasb
-        not ecx
-        sub edi, ecx
-        mov esi, edi
-        mov edx, ecx
-        mov edi, ebx
-        or ecx, 0xffffffff
-        repne scasb
-        mov ecx, edx
-        dec edi
-        shr ecx, 2
-        rep movsd
-        mov ecx, edx
-        and ecx, 3
-        rep movsb
-    Ldone:
-        pop edi
-        pop esi
-        pop ebp
-        mov eax, 1
-        pop ebx
-        ret
-    }
-}
-RE_HOOK(0x4038fc, path_append_4038fc, "53 55 56 57 bf e8 04 56 00 83 c9 ff");
-
 // Knoten (0x60 Byte) am Ende der Liste anlegen: +8 Liste, +0xc Name, +0x4c/+0x50 Werte, +0x54 Unterliste, Zähler +8 der
 // Liste.
 // FUNCTION: STTA 0x404cd0
@@ -603,58 +489,6 @@ void* __cdecl list_subnode_create_404d60(void* parent, const char* name, int a, 
     return n;
 }
 RE_HOOK(0x404d60, list_subnode_create_404d60, "a1 3c 9d 86 00 56 6a 6c 50");
-
-// Alle Knoten der Liste: Rechteck aus Mitte (+0x20/+0x24 plus Versatz des Elternobjekts +0x1c) und Halbgrößen
-// (+0x28/+0x2c mal Konstante) berechnen, dazu zwei Gleitkomma-Versätze als Argumente. x87 bitgleich.
-// FUNCTION: STTA 0x405600
-__declspec(naked) int __cdecl rect_update_all_405600(void* list, float dx, float dy) {
-    __asm {
-        push esi
-        mov esi, [esp + 8]
-        push esi
-        mov eax, 0x53c140
-        call eax
-        add esp, 4
-        test eax, eax
-        jz Lend
-    Lloop:
-        mov ecx, [eax + 8]
-        push eax
-        push esi
-        fild dword ptr [ecx + 0x28]
-        mov edx, [ecx + 0x1c]
-        fmul dword ptr ds:[0x55c308]
-        fild dword ptr [ecx + 0x2c]
-        fmul dword ptr ds:[0x55c308]
-        fild dword ptr [ecx + 0x20]
-        fadd dword ptr [edx + 0x10]
-        fadd st(0), st(2)
-        fadd dword ptr [esp + 0x14]
-        fstp dword ptr [ecx + 0x40]
-        fild dword ptr [ecx + 0x24]
-        fadd dword ptr [edx + 0x14]
-        fadd st(0), st(1)
-        fadd dword ptr [esp + 0x18]
-        fstp dword ptr [ecx + 0x44]
-        fld st(0)
-        fchs
-        fstp dword ptr [ecx + 0x34]
-        fld st(1)
-        fchs
-        fstp dword ptr [ecx + 0x30]
-        fstp dword ptr [ecx + 0x3c]
-        fstp dword ptr [ecx + 0x38]
-        mov eax, 0x53bf90
-        call eax
-        add esp, 8
-        test eax, eax
-        jnz Lloop
-    Lend:
-        pop esi
-        ret
-    }
-}
-RE_HOOK(0x405600, rect_update_all_405600, "56 8b 74 24 08 56 e8 35 6b 13 00");
 
 // Objekt einmalig initialisieren (nicht, wenn +0 schon 1): Felder setzen, 0x200 Byte Tabelle (16 Einträge je 0x20 Byte)
 // anlegen und die Listen in den Einträgen (+4) löschen. Rückgabe 1, 0 bei Fehlschlag oder wenn schon initialisiert.

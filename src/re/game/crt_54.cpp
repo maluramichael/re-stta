@@ -10,6 +10,14 @@
 #include <cstdint>
 #include <cstring>
 
+// Original code in the player's exe (RST-4031).
+namespace {
+auto* const crt_fn_552158 = re::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x552158);
+auto* const crt_fpu_set_control_5520e5 = re::orig<void __cdecl()>(0x5520e5);
+auto* const crt_fn_5520fc = re::orig<void __cdecl()>(0x5520fc);
+auto* const crt_start_one_arg_error_552087 = re::orig<void __cdecl()>(0x552087);
+}  // namespace
+
 namespace {
 int& g_rand_seed = re::global<int>(0x5ad760);
 int& g_stream_count = re::global<int>(0x86af80);
@@ -40,17 +48,6 @@ int __cdecl crt_rand_54e0bf() {
     return static_cast<int>((next >> 16) & 0x7fff);
 }
 RE_HOOK(0x54e0bf, crt_rand_54e0bf, "a1 60 d7 5a 00 69 c0 fd 43 03 00");
-
-// Rest von __cintrindisp2: EDX = Zeiger auf die Tabelle 0x5ad780, Sprung nach 0x552260 (alle Register unverändert)
-// FUNCTION: STTA 0x54e29a
-__declspec(naked) void crt_cintrindisp2_stub_54e29a() {
-    __asm {
-        mov edx, 0x5ad780
-        push 0x552260
-        ret
-    }
-}
-RE_HOOK(0x54e29a, crt_cintrindisp2_stub_54e29a, "ba 80 d7 5a 00 e9");
 
 // strstr: erstes Vorkommen von sub in s, leeres sub liefert s
 // FUNCTION: STTA 0x54d710
@@ -193,198 +190,6 @@ int64_t __cdecl crt_va_arg8_54fe4b(uint8_t** ap) {
 }
 RE_HOOK(0x54fe4b, crt_va_arg8_54fe4b, "8b 44 24 04 83 00 08 8b 08");
 
-// Drei Winkel (Arkustangens-Kette über Matrixelemente, Index über Tabellen bei 0x5ad728 bis 0x5ad730 aus den Bits von
-// flags) in out[0..2], out[3] = (float)flags. x87 (FSQRT, FPATAN) bitgleich, darum 1:1 aus dem Maschinencode.
-// Zweck (Euler-Winkel aus Matrix) aus dem Rechenmuster geschlossen, nicht belegt.
-// FUNCTION: STTA 0x54d260
-__declspec(naked) void __cdecl matrix_euler_54d260(float* out, const float* m, unsigned flags) {
-    __asm {
-        sub esp, 0x14
-        mov eax, [esp + 0x20]
-        push ebx
-        push ebp
-        mov ebp, eax
-        push esi
-        push edi
-        shr eax, 1
-        mov edi, eax
-        and ebp, 1
-        shr eax, 1
-        mov ebx, eax
-        and edi, 1
-        shr eax, 1
-        and eax, 3
-        and ebx, 1
-        mov [esp + 0x10], ebp
-        movsx ecx, byte ptr [eax + 0x5ad730]
-        mov eax, ecx
-        movsx edx, byte ptr [ecx + ebx + 0x5ad728]
-        sub eax, ebx
-        cmp edi, 1
-        movsx esi, byte ptr [eax + 0x5ad729]
-        jnz L_34a
-        mov edi, [esp + 0x2c]
-        lea eax, [esi + ecx * 4]
-        fld dword ptr [edi + eax * 4]
-        lea ebp, [edi + eax * 4]
-        lea eax, [edx + ecx * 4]
-        fld dword ptr [edi + eax * 4]
-        lea eax, [edi + eax * 4]
-        fld st(0)
-        fmul st(0), st(1)
-        fld st(2)
-        fmul st(0), st(3)
-        mov [esp + 0x2c], eax
-        faddp st(1), st(0)
-        fsqrt
-        fstp st(2)
-        fstp st(0)
-        _emit 0xdc
-        _emit 0x15
-        _emit 0x28
-        _emit 0xca
-        _emit 0x55
-        _emit 0x00
-        fnstsw ax
-        test ah, 0x41
-        jnz L_319
-        mov eax, [esp + 0x2c]
-        lea edx, [ecx + edx * 4]
-        fld dword ptr [eax]
-        fld dword ptr [ebp]
-        fpatan
-        lea eax, [ecx + ecx * 4]
-        mov ebp, [esp + 0x10]
-        fstp dword ptr [esp + 0x14]
-        fld dword ptr [edi + eax * 4]
-        fpatan
-        lea eax, [ecx + esi * 4]
-        fstp dword ptr [esp + 0x18]
-        fld dword ptr [edi + edx * 4]
-        fld dword ptr [edi + eax * 4]
-        fchs
-        fpatan
-        fstp dword ptr [esp + 0x1c]
-        jmp L_3e9
-    L_319:
-        lea eax, [esi + edx * 4]
-        lea edx, [edx + edx * 4]
-        mov ebp, [esp + 0x10]
-        mov dword ptr [esp + 0x1c], 0
-        fld dword ptr [edi + eax * 4]
-        fchs
-        fld dword ptr [edi + edx * 4]
-        fpatan
-        lea eax, [ecx + ecx * 4]
-        fstp dword ptr [esp + 0x14]
-        fld dword ptr [edi + eax * 4]
-        fpatan
-        fstp dword ptr [esp + 0x18]
-        jmp L_3e9
-    L_34a:
-        mov edi, [esp + 0x2c]
-        lea eax, [ecx + edx * 4]
-        fld dword ptr [edi + eax * 4]
-        lea eax, [edi + eax * 4]
-        mov [esp + 0x2c], eax
-        lea eax, [ecx + ecx * 4]
-        fld dword ptr [edi + eax * 4]
-        lea eax, [edi + eax * 4]
-        fld st(1)
-        fmulp st(2), st(0)
-        mov [esp + 0x10], eax
-        fld st(0)
-        fmul st(0), st(1)
-        faddp st(2), st(0)
-        fxch st(1)
-        fsqrt
-        fxch st(1)
-        fstp st(0)
-        _emit 0xdc
-        _emit 0x15
-        _emit 0x28
-        _emit 0xca
-        _emit 0x55
-        _emit 0x00
-        fnstsw ax
-        test ah, 0x41
-        jnz L_3bd
-        lea edx, [edx + esi * 4]
-        lea eax, [esi + esi * 4]
-        lea ecx, [ecx + esi * 4]
-        fld dword ptr [edi + edx * 4]
-        fld dword ptr [edi + eax * 4]
-        fpatan
-        mov edx, [esp + 0x2c]
-        mov eax, [esp + 0x10]
-        fstp dword ptr [esp + 0x14]
-        fld dword ptr [edi + ecx * 4]
-        fchs
-        fxch st(1)
-        fpatan
-        fstp dword ptr [esp + 0x18]
-        fld dword ptr [edx]
-        fld dword ptr [eax]
-        fpatan
-        fstp dword ptr [esp + 0x1c]
-        jmp L_3e9
-    L_3bd:
-        lea eax, [esi + edx * 4]
-        lea edx, [edx + edx * 4]
-        mov dword ptr [esp + 0x1c], 0
-        fld dword ptr [edi + eax * 4]
-        fchs
-        fld dword ptr [edi + edx * 4]
-        fpatan
-        lea eax, [ecx + esi * 4]
-        fstp dword ptr [esp + 0x14]
-        fld dword ptr [edi + eax * 4]
-        fchs
-        fxch st(1)
-        fpatan
-        fstp dword ptr [esp + 0x18]
-    L_3e9:
-        cmp ebx, 1
-        jnz L_40c
-        fld dword ptr [esp + 0x14]
-        fchs
-        fstp dword ptr [esp + 0x14]
-        fld dword ptr [esp + 0x18]
-        fchs
-        fstp dword ptr [esp + 0x18]
-        fld dword ptr [esp + 0x1c]
-        fchs
-        fstp dword ptr [esp + 0x1c]
-    L_40c:
-        pop edi
-        pop esi
-        cmp ebp, 1
-        pop ebp
-        pop ebx
-        jnz L_425
-        fld dword ptr [esp + 4]
-        mov ecx, [esp + 0xc]
-        fstp dword ptr [esp + 0xc]
-        mov [esp + 4], ecx
-    L_425:
-        mov eax, [esp + 0x18]
-        mov ecx, [esp + 4]
-        fild dword ptr [esp + 0x20]
-        mov edx, eax
-        fstp dword ptr [esp + 0x10]
-        mov [edx], ecx
-        mov ecx, [esp + 8]
-        mov [edx + 4], ecx
-        mov ecx, [esp + 0xc]
-        mov [edx + 8], ecx
-        mov ecx, [esp + 0x10]
-        mov [edx + 0xc], ecx
-        add esp, 0x14
-        ret
-    }
-}
-RE_HOOK(0x54d260, matrix_euler_54d260, "83 ec 14 8b 44 24 20 53");
-
 // ---- Welle 15: Pfade, Streams, Zeichenklassen, qsort, Datei-Deskriptoren (Paket w15_11)
 // 0x54d7a4, 0x54ec55, 0x54ecb7, 0x54ed2b, 0x54f13a, 0x54f167 und 0x54f189 (Startcode, Programmende, Kern von
 // malloc und free) stehen seit Welle X (#3174) in crt_rest_0.cpp. Die Kerne von acos und asin (0x54e1dd, 0x54e3ad)
@@ -401,7 +206,6 @@ auto* const crt_spawn_ext_550a6c = re::orig<int __cdecl(const char*, const char*
 auto* const crt_localtime_55118a = re::orig<int* __cdecl(const int*)>(0x55118a);
 auto* const crt_asctime_5510b4 = re::orig<char* __cdecl(const int*)>(0x5510b4);
 auto* const crt_fn_551e0b = re::orig<const uint8_t* __cdecl(const char*, size_t, int, int)>(0x551e0b);
-auto* const crt_fn_552158 = re::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x552158);
 auto* const fn_55323b = re::orig<int __cdecl(int, unsigned, const uint8_t*, int, uint8_t*, int, int, int)>(0x55323b);
 auto* const crt_getstringtype_553554 =
     re::orig<int __cdecl(unsigned, const uint8_t*, int, uint16_t*, int, int, int)>(0x553554);
@@ -450,8 +254,6 @@ int __cdecl crt_fflush(void* f);  // Nachbau am Dateiende (Welle 22)
 
 int __cdecl crt_output_54f65f(void* stream, const char* fmt, va_list ap);  // printf-Kern, Nachbau am Dateiende
 int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap);   // scanf-Kern, Nachbau am Dateiende
-void crt_acos_core_54e1dd();  // Kern von acos, Register-Konvention, Nachbau am Dateiende
-void crt_asin_core_54e3ad();  // Kern von asin, Register-Konvention, Nachbau am Dateiende
 
 // Pfad aus Laufwerk, Verzeichnis, Name und Endung zusammensetzen (Trenner und Punkt nur bei Bedarf)
 // FUNCTION: STTA 0x54d460
@@ -563,20 +365,6 @@ double __cdecl crt_atof_54e0dd(const char* s) {
 }
 RE_HOOK(0x54e0dd, crt_atof_54e0dd, "56 8b 74 24 08 83 3d ec d9 5a 00 01");
 
-// acos: Argument und Ergebnis in ST0, Kern 0x54e1dd erwartet EAX und ZF von 0x552158, darum 1:1 aus dem Maschinencode
-// FUNCTION: STTA 0x54e1c0
-__declspec(naked) double crt_acos_54e1c0() {
-    __asm {
-        sub esp, 8
-        fst qword ptr [esp]
-        call dword ptr [crt_fn_552158]
-        call crt_acos_core_54e1dd
-        add esp, 8
-        ret
-    }
-}
-RE_HOOK(0x54e1c0, crt_acos_54e1c0, "83 ec 08 dd 14 24 e8 8d 3f 00 00");
-
 // tolower mit Locale: ohne Handle nur A bis Z, sonst über LCMapString (Kleinschreibung 0x100), Doppelbyte-Zeichen
 // aus Führungs- und Folgebyte
 // FUNCTION: STTA 0x54e2c2
@@ -607,20 +395,6 @@ int __cdecl fn_54e2c2(int c) {
     return out[1] << 8 | out[0];
 }
 RE_HOOK(0x54e2c2, fn_54e2c2, "55 8b ec 51 83 3d 48 aa 5c 00 00");
-
-// asin: wie acos mit Kern 0x54e3ad
-// FUNCTION: STTA 0x54e390
-__declspec(naked) double crt_asin_54e390() {
-    __asm {
-        sub esp, 8
-        fst qword ptr [esp]
-        call dword ptr [crt_fn_552158]
-        call crt_asin_core_54e3ad
-        add esp, 8
-        ret
-    }
-}
-RE_HOOK(0x54e390, crt_asin_54e390, "83 ec 08 dd 14 24 e8 bd 3d 00 00");
 
 // getc: Zeichen aus dem Puffer, bei leerem Puffer über 0x551ad5 nachfüllen
 // FUNCTION: STTA 0x54e4e8
@@ -2104,167 +1878,6 @@ finish_eof:
 }
 RE_HOOK(0x54fe69, crt_input_54fe69, "55 8b ec 81 ec c4 01 00 00");
 
-// ---- Welle 21 (Paket w21_2): Kerne von acos und asin, naked asm 1:1 aus dem Maschinencode.
-// Der gemeinsame Epilog 0x55216e (Stück von 0x54e3ad ohne eigenen Eingang) steht in beiden Kernen als Kopie (Welle 26),
-// der Sprung nach __math_exit 0x55217b als push/ret (Register, Flags und ESP wie beim Original-Sprung). Nicht
-// nachgebaut aus diesem Bereich: siehe Welle 15 oben.
-
-namespace {
-auto* const crt_fpu_set_control_5520e5 = re::orig<void __cdecl()>(0x5520e5);      // Register-Konvention, nur aus asm
-auto* const crt_fn_5520fc = re::orig<void __cdecl()>(0x5520fc);                   // Register-Konvention, nur aus asm
-auto* const crt_start_one_arg_error_552087 = re::orig<void __cdecl()>(0x552087);  // ECX Tabelle, EDX Nummer, ST0
-}  // namespace
-
-// Kern von acos: Argument in ST0 und auf dem Stapel des Aufrufers, EAX = obere Hälfte aus 0x552158, ZF = NaN/Inf.
-// |x| < 1: atan2(sqrt((1 + x) * (1 - x)), x), |x| = 1: 0 oder pi, sonst Fehlerpfad über 0x552087.
-// FUNCTION: STTA 0x54e1dd
-__declspec(naked) void crt_acos_core_54e1dd() {
-    __asm {
-        push edx
-        fstcw word ptr [esp]
-        jz L_54e251
-        cmp word ptr [esp], 0x27f
-        jz L_54e1f1
-        call dword ptr [crt_fpu_set_control_5520e5]
-    L_54e1f1:
-        cmp eax, 0x3ff00000
-        jnc L_54e225
-        fld1
-        fadd st, st(1)
-        fld1
-        fsub st, st(2)
-        fmulp st(1), st
-        fsqrt
-        fxch st(1)
-        fpatan
-    L_54e208:
-        cmp dword ptr ds:[0x5ca97c], 0x0
-        jnz X_55216e
-        mov edx, 0xd
-        lea ecx, dword ptr ds:[0x5ad770]
-        jmp X_55217b
-    L_54e225:
-        ja L_54e25f
-        mov eax, dword ptr [esp + 0xc]
-        mov ecx, eax
-        and eax, 0xfffff
-        or eax, dword ptr [esp + 0x8]
-        jnz L_54e25f
-        and ecx, 0x80000000
-        fstp st
-        jz L_54e246
-        fldpi
-        jmp L_54e208
-    L_54e246:
-        fldz
-        jmp L_54e208
-    L_54e24a:
-        call dword ptr [crt_fn_5520fc]
-        jmp L_54e26c
-    L_54e251:
-        test eax, 0xfffff
-        jnz L_54e24a
-        cmp dword ptr [esp + 0x8], 0x0
-        jnz L_54e24a
-    L_54e25f:
-        fstp st
-        fld tbyte ptr ds:[0x5adbd0]
-        mov eax, 0x1
-    L_54e26c:
-        cmp dword ptr ds:[0x5ca97c], 0x0
-        jnz X_55216e
-        mov edx, 0xd
-        lea ecx, dword ptr ds:[0x5ad770]
-        call dword ptr [crt_start_one_arg_error_552087]
-        pop edx
-        ret
-    X_55216e:  // gemeinsamer Epilog 0x55216e (Stück von 0x54e3ad): Steuerwort zurück, wenn nicht 0x27f
-        cmp word ptr [esp], 0x27f
-        jz X_552179
-        fldcw word ptr [esp]
-    X_552179:
-        pop edx
-        ret
-    X_55217b:
-        push 0x55217b
-        ret
-    }
-}
-RE_HOOK(0x54e1dd, crt_acos_core_54e1dd, "52 9b d9 3c 24 74 6d");
-
-// Kern von asin wie 0x54e1dd: |x| < 1: atan2(x, sqrt((1 + x) * (1 - x))), |x| = 1: +-Konstante 0x5adbda.
-// FUNCTION: STTA 0x54e3ad
-__declspec(naked) void crt_asin_core_54e3ad() {
-    __asm {
-        push edx
-        fstcw word ptr [esp]
-        jz L_54e421
-        cmp word ptr [esp], 0x27f
-        jz L_54e3c1
-        call dword ptr [crt_fpu_set_control_5520e5]
-    L_54e3c1:
-        cmp eax, 0x3ff00000
-        jnc L_54e3f3
-        fld1
-        fadd st, st(1)
-        fld1
-        fsub st, st(2)
-        fmulp st(1), st
-        fsqrt
-        fpatan
-    L_54e3d6:
-        cmp dword ptr ds:[0x5ca97c], 0x0
-        jnz X_55216e
-        mov edx, 0xe
-        lea ecx, dword ptr ds:[0x5ad7d0]
-        jmp X_55217b
-    L_54e3f3:
-        ja L_54e42f
-        mov eax, dword ptr [esp + 0xc]
-        mov ecx, eax
-        and eax, 0xfffff
-        or eax, dword ptr [esp + 0x8]
-        jnz L_54e42f
-        and ecx, 0x80000000
-        fstp st
-        fld tbyte ptr ds:[0x5adbda]
-        jz L_54e3d6
-        fchs
-        jmp L_54e3d6
-    L_54e41a:
-        call dword ptr [crt_fn_5520fc]
-        jmp L_54e43c
-    L_54e421:
-        test eax, 0xfffff
-        jnz L_54e41a
-        cmp dword ptr [esp + 0x8], 0x0
-        jnz L_54e41a
-    L_54e42f:
-        fstp st
-        fld tbyte ptr ds:[0x5adbd0]
-        mov eax, 0x1
-    L_54e43c:
-        cmp dword ptr ds:[0x5ca97c], 0x0
-        jnz X_55216e
-        mov edx, 0xe
-        lea ecx, dword ptr ds:[0x5ad7d0]
-        call dword ptr [crt_start_one_arg_error_552087]
-        pop edx
-        ret
-    X_55216e:  // gemeinsamer Epilog 0x55216e (Stück von 0x54e3ad): Steuerwort zurück, wenn nicht 0x27f
-        cmp word ptr [esp], 0x27f
-        jz X_552179
-        fldcw word ptr [esp]
-    X_552179:
-        pop edx
-        ret
-    X_55217b:
-        push 0x55217b
-        ret
-    }
-}
-RE_HOOK(0x54e3ad, crt_asin_core_54e3ad, "52 9b d9 3c 24 74 6d");
-
 // ---- Welle 22 (Paket w22_0): Datei-Streams, malloc-Hülle, sprintf/fprintf/fscanf-Hüllen, Zeichenketten, __ftol.
 // Nicht nachgebaut: 0x54f178 (__exit), 0x54ed94 (abort), 0x54ec30 (__amsg_exit): Programmende/Abbruch.
 
@@ -2676,155 +2289,3 @@ char* __cdecl strncat_crt(char* dest, const char* src, size_t count) {
     return dest;
 }
 RE_HOOK(0x54e8d0, strncat_crt, "8b 4c 24 0c 57 85 c9");
-
-// __ftol: ST0 mit Rundungsart "abschneiden" nach EDX:EAX, verbraucht genau ST0, Steuerwort danach wie vorher.
-// Register-Konvention, darum 1:1 aus dem Maschinencode.
-// FUNCTION: STTA 0x54dd50
-__declspec(naked) void __ftol() {
-    __asm {
-        push ebp
-        mov ebp, esp
-        add esp, -0xc
-        fstcw word ptr [ebp - 0x2]
-        wait
-        mov ax, word ptr [ebp - 0x2]
-        or ah, 0xc
-        mov word ptr [ebp - 0x4], ax
-        fldcw word ptr [ebp - 0x4]
-        fistp qword ptr [ebp - 0xc]
-        fldcw word ptr [ebp - 0x2]
-        mov eax, dword ptr [ebp - 0xc]
-        mov edx, dword ptr [ebp - 0x8]
-        leave
-        ret
-    }
-}
-RE_HOOK(0x54dd50, __ftol, "55 8b ec 83 c4 f4");
-
-// strncmp: s1 bis zur 0 oder count Zeichen, Vergleich als vorzeichenlose Bytes, Ergebnis -1, 0 oder 1.
-// 1:1 aus dem Maschinencode (REPNE SCASB / REPE CMPSB).
-// FUNCTION: STTA 0x54e4b0
-__declspec(naked) int __cdecl strncmp_54e4b0(const char*, const char*, size_t) {
-    __asm {
-        push ebp
-        mov ebp, esp
-        push edi
-        push esi
-        push ebx
-        mov ecx, dword ptr [ebp + 0x10]
-        jecxz L_54e4e1
-        mov ebx, ecx
-        mov edi, dword ptr [ebp + 0x8]
-        mov esi, edi
-        xor eax, eax
-        repne scasb
-        neg ecx
-        add ecx, ebx
-        mov edi, esi
-        mov esi, dword ptr [ebp + 0xc]
-        repe cmpsb
-        mov al, byte ptr [esi - 0x1]
-        xor ecx, ecx
-        cmp al, byte ptr [edi - 0x1]
-        ja L_54e4df
-        jz L_54e4e1
-        dec ecx
-        dec ecx
-    L_54e4df:
-        not ecx
-    L_54e4e1:
-        mov eax, ecx
-        pop ebx
-        pop esi
-        pop edi
-        leave
-        ret
-    }
-}
-RE_HOOK(0x54e4b0, strncmp_54e4b0, "55 8b ec 57 56 53 8b 4d 10");
-
-// _strcmpi: ohne Locale (0x5caa48 == 0) A bis Z klein, sonst über tolower 0x54e2c2. 1:1 aus dem Maschinencode, weil
-// der Locale-Zweig die oberen Bits von EAX/EBX aus dem letzten tolower-Ergebnis weiterreicht und das zweite tolower
-// das schon früher gepushte Argument nutzt.
-// FUNCTION: STTA 0x54e130
-__declspec(naked) int __cdecl strcmpi_crt(const char*, const char*) {
-    __asm {
-        push ebp
-        mov ebp, esp
-        push edi
-        push esi
-        push ebx
-        mov esi, dword ptr [ebp + 0xc]
-        mov edi, dword ptr [ebp + 0x8]
-        lea eax, dword ptr ds:[0x5caa40]
-        cmp dword ptr [eax + 0x8], 0x0
-        jnz L_54e183
-        mov al, 0xff
-        mov edi, edi
-    L_54e14c:
-        or al, al
-        jz L_54e17e
-        mov al, byte ptr [esi]
-        inc esi
-        mov ah, byte ptr [edi]
-        inc edi
-        _emit 0x38  // cmp ah, al in der Originalkodierung 38 c4
-        _emit 0xc4
-        jz L_54e14c
-        sub al, 0x41
-        cmp al, 0x1a
-        sbb cl, cl
-        and cl, 0x20
-        add al, cl
-        add al, 0x41
-        _emit 0x86  // xchg al, ah in der Originalkodierung 86 e0
-        _emit 0xe0
-        sub al, 0x41
-        cmp al, 0x1a
-        sbb cl, cl
-        and cl, 0x20
-        add al, cl
-        add al, 0x41
-        _emit 0x38  // cmp al, ah in der Originalkodierung 38 e0
-        _emit 0xe0
-        jz L_54e14c
-        sbb al, al
-        sbb al, 0xff
-    L_54e17e:
-        movsx eax, al
-        jmp L_54e1b7
-    L_54e183:
-        mov eax, 0xff
-        xor ebx, ebx
-        mov edi, edi
-    L_54e18c:
-        or al, al
-        jz L_54e1b7
-        mov al, byte ptr [esi]
-        inc esi
-        mov bl, byte ptr [edi]
-        inc edi
-        _emit 0x38  // cmp al, bl in der Originalkodierung 38 d8
-        _emit 0xd8
-        jz L_54e18c
-        push eax
-        push ebx
-        call fn_54e2c2
-        mov ebx, eax
-        add esp, 0x4
-        call fn_54e2c2
-        add esp, 0x4
-        _emit 0x38  // cmp bl, al in der Originalkodierung 38 c3
-        _emit 0xc3
-        jz L_54e18c
-        sbb eax, eax
-        sbb eax, -0x1
-    L_54e1b7:
-        pop ebx
-        pop esi
-        pop edi
-        leave
-        ret
-    }
-}
-RE_HOOK(0x54e130, strcmpi_crt, "55 8b ec 57 56 53 8b 75 0c");

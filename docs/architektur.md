@@ -1,5 +1,7 @@
 # Architektur des Nachbaus (Stand 28.11.2026)
 
+**Seit RST-4031 (24.12.2026):** Im Repo liegen keine Assembler-Abschriften des Originals mehr. Rund 970 Funktionen ohne C++-Nachbau haben keinen Hook und laufen aus der Exe bzw. `D3D.dll` des Spielers, Nachbauten rufen sie über `re::orig`. Die Images (`stta-image.bin`, `stta-d3d-image.bin`) sind darum unveränderte Kopien: nichts wird mehr mit 0xCC gelöscht, `bodies.inc` und `STTA_WIPE_TEXT` gibt es nicht mehr. Was unten über gelöschte Rümpfe steht, beschreibt den Stand bis Release 0.3.4. Geprüft am 24.12.2026: Trainingseinsatz im Hook-Betrieb und im Image (447 D3D- und 3171 Exe-Funktionen registriert).
+
 ## Ziel
 
 1. Eine lauffähige `stta.exe` aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet. Ausgeliefert werden weder Assets noch Original-Exe noch fremde DLLs; der Spieler bringt seine Installation mit (Prüfung per SHA256).

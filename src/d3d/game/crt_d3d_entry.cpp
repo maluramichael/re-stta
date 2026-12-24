@@ -168,39 +168,7 @@ D3D_HOOK(0x10003ec0, sppd_get_last_error_string_10003ec0, "e9 2b ec ff ff");
 
 // ---- Import-Thunks (jmp [IAT]): springen über den Inhalt der IAT, Register und Stapel unberührt.
 
-namespace {
-
-uint32_t iat_1002301c;  // DirectDrawEnumerateExA
-uint32_t iat_10023018;  // DirectDrawCreateEx
-uint32_t iat_10023144;  // RtlUnwind
-
-void fill_cells_entry() {
-    const intptr_t d = d3d::delta();
-    iat_1002301c = *reinterpret_cast<const uint32_t*>(0x1002301c + d);
-    iat_10023018 = *reinterpret_cast<const uint32_t*>(0x10023018 + d);
-    iat_10023144 = *reinterpret_cast<const uint32_t*>(0x10023144 + d);
-}
-D3D_INIT(fill_cells_entry);
-
-}  // namespace
-
 // Einzeiliges __asm endet am Zeilenende; clang-format zöge die Klammer und die nächste Anweisung in die Zeile.
 // clang-format off
-// FUNCTION: D3D 0x100159e0
-__declspec(naked) void thunk_directdraw_enumerate_ex_a_100159e0() {
-    __asm jmp dword ptr [iat_1002301c]
-}
-D3D_HOOK(0x100159e0, thunk_directdraw_enumerate_ex_a_100159e0, "ff 25 1c 30 02 10");
 
-// FUNCTION: D3D 0x100159e6
-__declspec(naked) void thunk_directdraw_create_ex_100159e6() {
-    __asm jmp dword ptr [iat_10023018]
-}
-D3D_HOOK(0x100159e6, thunk_directdraw_create_ex_100159e6, "ff 25 18 30 02 10");
-
-// FUNCTION: D3D 0x10021a50
-__declspec(naked) void thunk_rtl_unwind_10021a50() {
-    __asm jmp dword ptr [iat_10023144]
-}
-D3D_HOOK(0x10021a50, thunk_rtl_unwind_10021a50, "ff 25 44 31 02 10");
 // clang-format on

@@ -42,7 +42,7 @@ bool parse_hex(std::string_view text, std::vector<uint8_t>& out);
 // einschließlich, BIS ausschließlich; zum Halbieren ganzer Adressbereiche).
 bool listed(std::string_view list, std::string_view name, uint32_t addr = 0);
 // Alle registrierten Hooks prüfen und setzen. disabled: Komma-Liste (Umgebungsvariable STTA_RE_OFF).
-// image: eigenes Image aus stta-image.bin, dort sind die Rümpfe gelöscht; der Bytevergleich entfällt (die
+// image: eigenes Image aus stta-image.bin; der Bytevergleich entfällt (die
 // SHA256-Prüfung in re_make_image steht dafür).
 int install_all(std::string_view disabled, bool image = false);
 // Prüfmodus STTA_RE_POISON=<datei>: Rümpfe ersetzter Funktionen mit 0xCC füllen (Zeilen "eingang von bis", hex,

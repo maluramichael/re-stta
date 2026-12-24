@@ -26,7 +26,6 @@ function(add_crowd_test name)
 endfunction()
 
 add_crowd_test(crowd_spawn)
-add_crowd_test(crowd_neighbour)
 add_crowd_test(crowd_path)
 add_crowd_test(crowd_batch)
 add_crowd_test(crowd_targets)

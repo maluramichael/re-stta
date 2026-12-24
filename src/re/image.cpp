@@ -1,22 +1,16 @@
 // Eigenes Image der Exe bei 0x400000 (#3175, docs/architektur.md, "Plan: eigenständige stta.exe").
 //
-// re_make_image: liest die Nvidia-Exe (SHA256-Prüfung), füllt die Rümpfe aller per RE_HOOK ersetzten Funktionen mit
-// 0xCC und schreibt das Ergebnis als stta-image.bin. Die Datei bleibt eine gültige PE-Datei (Ressourcen per
-// LoadLibraryExA als Datendatei). Was übrig bleibt: Kopf, .rdata, .data, .rsrc und die Bytes in .text außerhalb
-// der ersetzten Rümpfe (Lücken, Tabellen, Fragmente ohne Hook).
+// re_make_image: liest die Nvidia-Exe (SHA256-Prüfung) und schreibt sie unverändert als stta-image.bin. Gelöscht wird
+// nichts mehr: Funktionen ohne Hook laufen aus diesen Bytes (RST-4031).
 //
 // re_image_start: im Wirt (stta.exe mit STTA_HOST=1, Bereich 0x400000..0x871000 vom Starter reserviert) das Image
 // aus stta-image.bin anlegen, Importe selbst auflösen, Hooks setzen. Danach springt der Wirt in den Einsprungpunkt.
-#include "image.h"
-
 #include "re.h"
 
 #include <windows.h>
 
-#include <algorithm>
 #include <cstdio>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 #include "../setup/sha256.h"
@@ -26,10 +20,6 @@ namespace {
 constexpr uint32_t kBase = 0x400000;
 constexpr uint32_t kTimeDateStamp = 0x3bdd24e3;  // Nvidia-Stand
 constexpr char kExeSha256[] = "e0a4c8ad40ab6b36024c711c39f16ddb7f3534f70324f4f25ecf74b35dc9c74e";
-
-constexpr re::Body kBodies[] = {
-#include "bodies.inc"
-};
 
 bool read_file(const char* path, std::vector<uint8_t>& out) {
     FILE* f = nullptr;
@@ -62,17 +52,11 @@ std::string image_path() {
     return s.substr(0, s.find_last_of("\\/") + 1) + "stta-image.bin";
 }
 
-// Läuft im Image Originalcode, steht dort 0xCC: Adresse loggen und beenden. Andere Ausnahmen nur loggen (das Spiel
-// fängt manche selbst), die Behandlung bleibt beim SEH des Spiels.
+// Ausnahmen nur loggen (das Spiel fängt manche selbst), die Behandlung bleibt beim SEH des Spiels.
 LONG CALLBACK image_veh(EXCEPTION_POINTERS* e) {
     static int logged = 0;
     const auto* r = e->ExceptionRecord;
     const auto at = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(r->ExceptionAddress));
-    if (r->ExceptionCode == EXCEPTION_BREAKPOINT && at >= 0x401000 && at < 0x55c000) {
-        re::log("IMAGE: Originalcode bei 0x%06x ausgeführt (Rücksprung [esp] 0x%08x), Ende\n", at,
-                *reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(e->ContextRecord->Esp)));
-        TerminateProcess(GetCurrentProcess(), 0xDEAD0003);
-    }
     if (logged < 50) {
         ++logged;
         // Modul der Stelle und Rücksprung [esp], damit Treffer außerhalb der Exe zuzuordnen sind.
@@ -125,14 +109,7 @@ bool resolve_imports(uint8_t* base) {
 
 }  // namespace
 
-// Testschalter STTA_WIPE_TEXT=exe|d3d|all (#3175): ganzen Codeabschnitt dieses Moduls im Image löschen.
-static bool wipe_text(const char* module) {
-    char v[16] = {};
-    GetEnvironmentVariableA("STTA_WIPE_TEXT", v, sizeof v);
-    return std::strcmp(v, "all") == 0 || std::strcmp(v, module) == 0;
-}
-
-// Rückgabe: Zahl der gelöschten Byte, 0 bei Fehler (Grund im stta-re.log).
+// Rückgabe: Größe der Image-Datei, 0 bei Fehler (Grund im stta-re.log).
 extern "C" __declspec(dllexport) int __cdecl re_make_image(const char* exe, const char* out) {
     std::vector<uint8_t> file;
     if (!read_file(exe, file)) {
@@ -146,23 +123,6 @@ extern "C" __declspec(dllexport) int __cdecl re_make_image(const char* exe, cons
         re::log("re_make_image: %s ist nicht die Nvidia-Exe (SHA256 %s)\n", exe, hex);
         return 0;
     }
-    std::unordered_set<uint32_t> hooked;
-    for (const re::Hook& h : re::hooks()) hooked.insert(h.addr);
-    size_t wiped = 0;
-    auto* sec = IMAGE_FIRST_SECTION(nt);
-    for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
-        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
-        wiped += re::wipe_bodies(file.data(), file.size(), kBase + sec->VirtualAddress, sec->PointerToRawData,
-                                 sec->SizeOfRawData, kBodies, [&](uint32_t e) { return hooked.count(e) != 0; });
-        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit,
-        // liest und führt kein Nachbau mehr Originalbytes aus .text aus.
-        if (wipe_text("exe") && sec->PointerToRawData < file.size()) {
-            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData),
-                                          static_cast<size_t>(file.size() - sec->PointerToRawData));
-            std::memset(file.data() + sec->PointerToRawData, 0xCC, len);
-            wiped = len;
-        }
-    }
     FILE* f = nullptr;
     if (fopen_s(&f, out, "wb") != 0 || !f || std::fwrite(file.data(), 1, file.size(), f) != file.size()) {
         if (f) std::fclose(f);
@@ -170,8 +130,8 @@ extern "C" __declspec(dllexport) int __cdecl re_make_image(const char* exe, cons
         return 0;
     }
     std::fclose(f);
-    re::log("re_make_image: %s geschrieben, %zu Byte Originalcode gelöscht (%zu Hooks)\n", out, wiped, hooked.size());
-    return static_cast<int>(wiped);
+    re::log("re_make_image: %s geschrieben, %zu Byte\n", out, file.size());
+    return static_cast<int>(file.size());
 }
 
 // Rückgabe: 1 = Image steht, Hooks gesetzt; 0 = Fehler (Grund im stta-re.log).

@@ -1,2 +1,1 @@
 src/d3d/game/d3d_08.cpp|uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
-src/d3d/game/d3d_0b.cpp|__declspec(naked) uint32_t __cdecl asm_1000c410(

@@ -181,40 +181,10 @@ using CmpFn = int(__cdecl*)(const void*, const void*);
 // Jeder Zugriff des Originals auf eine absolute Adresse X geht über va_X: Speicheroperand als
 // push r / mov r, va_X / Befehl mit [r] / pop r, Adresse als Direktwert als mov reg, va_X, CALL X als
 // call [va_X], Sprung nach X als Sprung auf push [va_X] / ret. Übrige Befehle bytegleich mit dem Original.
-uint32_t va_10017d92;
-uint32_t va_10028920;
-uint32_t va_10028930;
-uint32_t va_10028940;
-uint32_t va_100cab08;
-uint32_t va_1001c467;
-uint32_t va_1001c4c5;
-uint32_t va_1001c4dc;
-uint32_t va_1001c538;
-uint32_t va_1001c54e;
-uint32_t va_1001c55b;
-uint32_t va_1002af10;
-uint32_t va_1002af1a;
 
 uint32_t resolve_va(uint32_t a) {
     return u32(&d3d::global<char>(a));
 }
-
-void fill_cells_dc0() {
-    va_10017d92 = resolve_va(0x10017d92);
-    va_10028920 = resolve_va(0x10028920);
-    va_10028930 = resolve_va(0x10028930);
-    va_10028940 = resolve_va(0x10028940);
-    va_100cab08 = resolve_va(0x100cab08);
-    va_1001c467 = resolve_va(0x1001c467);
-    va_1001c4c5 = resolve_va(0x1001c4c5);
-    va_1001c4dc = resolve_va(0x1001c4dc);
-    va_1001c538 = resolve_va(0x1001c538);
-    va_1001c54e = resolve_va(0x1001c54e);
-    va_1001c55b = resolve_va(0x1001c55b);
-    va_1002af10 = resolve_va(0x1002af10);
-    va_1002af1a = resolve_va(0x1002af1a);
-}
-D3D_INIT(fill_cells_dc0);
 
 }  // namespace
 
@@ -379,30 +349,6 @@ int __cdecl crt_sprintf_100174b0(char* buf, const char* fmt, ...) {
 }
 D3D_HOOK(0x100174b0, crt_sprintf_100174b0, "55 8b ec 83 ec 20");
 
-// __ftol: ST0 mit Rundungsart "abschneiden" nach EDX:EAX, verbraucht genau ST0, Steuerwort danach wie vorher.
-// Register-Konvention, darum 1:1 aus dem Maschinencode.
-// FUNCTION: D3D 0x10017504
-__declspec(naked) void crt_ftol_10017504() {
-    __asm {
-        push ebp
-        mov ebp, esp
-        add esp, -0xc
-        fstcw word ptr [ebp - 0x2]
-        wait
-        mov ax, word ptr [ebp - 0x2]
-        or ah, 0xc
-        mov word ptr [ebp - 0x4], ax
-        fldcw word ptr [ebp - 0x4]
-        fistp qword ptr [ebp - 0xc]
-        fldcw word ptr [ebp - 0x2]
-        mov eax, dword ptr [ebp - 0xc]
-        mov edx, dword ptr [ebp - 0x8]
-        leave
-        ret
-    }
-}
-D3D_HOOK(0x10017504, crt_ftol_10017504, "55 8b ec 83 c4 f4");
-
 // n Bytes zwischen a und b vertauschen; liefert a + n (a bei a == b).
 // FUNCTION: D3D 0x100177b1
 uint8_t* __cdecl crt_swap_bytes_100177b1(uint8_t* a, uint8_t* b, int n) {
@@ -558,48 +504,6 @@ int __cdecl crt_sscanf_100178f2(const char* s, const char* fmt, ...) {
     return r;
 }
 D3D_HOOK(0x100178f2, crt_sscanf_100178f2, "55 8b ec 83 ec 20");
-
-// strncmp: s1 bis zur 0 oder count Zeichen, Vergleich als vorzeichenlose Bytes, Ergebnis -1, 0 oder 1.
-// 1:1 aus dem Maschinencode (REPNE SCASB / REPE CMPSB).
-// FUNCTION: D3D 0x10017930
-__declspec(naked) int __cdecl crt_strncmp_10017930(const char*, const char*, uint32_t) {
-    __asm {
-        push ebp
-        mov ebp, esp
-        push edi
-        push esi
-        push ebx
-        mov ecx, dword ptr [ebp + 0x10]
-        jecxz L_10017961
-        mov ebx, ecx
-        mov edi, dword ptr [ebp + 0x8]
-        mov esi, edi
-        xor eax, eax
-        repne scasb
-        neg ecx
-        add ecx, ebx
-        mov edi, esi
-        mov esi, dword ptr [ebp + 0xc]
-        repe cmpsb
-        mov al, byte ptr [esi - 0x1]
-        xor ecx, ecx
-        cmp al, byte ptr [edi - 0x1]
-        ja L_1001795f
-        jz L_10017961
-        dec ecx
-        dec ecx
-    L_1001795f:
-        not ecx
-    L_10017961:
-        mov eax, ecx
-        pop ebx
-        pop esi
-        pop edi
-        leave
-        ret
-    }
-}
-D3D_HOOK(0x10017930, crt_strncmp_10017930, "55 8b ec 57 56 53 8b 4d 10");
 
 // strstr: erstes Vorkommen von sub in s, leeres sub liefert s (ein Zeichen geht im Original über strchr).
 // FUNCTION: D3D 0x10017970
@@ -768,56 +672,6 @@ char* __cdecl crt_fullpath_10017cc6(char* buf, const char* path, uint32_t maxlen
     return dst;
 }
 D3D_HOOK(0x10017cc6, crt_fullpath_10017cc6, "55 8b ec 53 8b 5d 0c");
-
-// Hülle von pow (_CIpow): ST1 und ST0 als double auf den Stapel, EAX = obere Hälfte, Kern 0x10017d92 (Ergebnis in
-// ST0). Register-Konvention, darum 1:1 aus dem Maschinencode, Aufruf des Kerns über die Zelle.
-// FUNCTION: D3D 0x10017d70
-__declspec(naked) void crt_cipow_10017d70() {
-    __asm {
-        sub esp, 0x10
-        fxch st(1)
-        fstp qword ptr [esp]
-        fst qword ptr [esp + 0x8]
-        mov eax, dword ptr [esp + 0xc]
-        call dword ptr [va_10017d92]
-        add esp, 0x10
-        ret
-    }
-}
-D3D_HOOK(0x10017d70, crt_cipow_10017d70, "83 ec 10 d9 c9 dd 1c 24");
-
-// Helfer von pow: ist ST0 ganzzahlig, CL = 1 (ungerade) bzw. 2 (gerade), ST0 danach halbiert und bleibt stehen;
-// sonst CL = 0 und ST0 wird verworfen. Register-Konvention, 1:1 (Faktor 0.5 aus 0x10028920 über die Zelle).
-// FUNCTION: D3D 0x10017f65
-__declspec(naked) void crt_int_parity_10017f65() {
-    __asm {
-        fld st(0)
-        frndint
-        fcomp st(1)
-        mov cl, 0x0
-        fstsw ax
-        sahf
-        jnz L_10017f8a
-        push edx
-        mov edx, va_10028920
-        fmul qword ptr [edx]
-        pop edx
-        inc cl
-        fld st(0)
-        frndint
-        fcompp
-        fstsw ax
-        sahf
-        jnz L_10017f89
-        inc cl
-    L_10017f89:
-        ret
-    L_10017f8a:
-        fstp st(0)
-        ret
-    }
-}
-D3D_HOOK(0x10017f65, crt_int_parity_10017f65, "d9 c0 d9 fc d8 d9");
 
 // _filbuf: Lesepuffer füllen (Puffer ggf. anlegen), erstes Zeichen liefern; Dateiende Flag 0x10, Fehler 0x20, dann -1.
 // FUNCTION: D3D 0x10017f8d
@@ -1114,198 +968,6 @@ char* __cdecl crt_getdcwd_10018403(int drive, char* buf, int size) {
     return crt_strcpy_1001d1a0()(dst, path);
 }
 D3D_HOOK(0x10018403, crt_getdcwd_10018403, "55 8b ec 81 ec 08 01 00 00");
-
-// Kern von asin: Argument in ST0 und als double auf dem Stapel des Aufrufers, EAX = obere Hälfte und ZF (NaN/Inf)
-// aus 0x1001c538. |x| < 1: atan2(x, sqrt((1 + x) * (1 - x))), |x| = 1: Konstante 0x1002af1a mit Vorzeichen, sonst
-// Fehlerpfad über 0x1001c467. Ausgänge 0x1001c54e und 0x1001c55b werden wie im Original angesprungen (über Zellen).
-// FUNCTION: D3D 0x100186bd
-__declspec(naked) void crt_asin_core_100186bd() {
-    __asm {
-        push edx
-        fstcw word ptr [esp]
-        jz L_10018731
-        cmp word ptr [esp], 0x27f
-        jz L_100186d1
-        call dword ptr [va_1001c4c5]
-    L_100186d1:
-        cmp eax, 0x3ff00000
-        jnc L_10018703
-        fld1
-        fadd st, st(1)
-        fld1
-        fsub st, st(2)
-        fmulp st(1), st
-        fsqrt
-        fpatan
-    L_100186e6:
-        push eax
-        mov eax, va_100cab08
-        cmp dword ptr [eax], 0x0
-        pop eax
-        jnz X_1001c54e
-        mov edx, 0xe
-        mov ecx, va_10028930
-        jmp X_1001c55b
-    L_10018703:
-        ja L_1001873f
-        mov eax, dword ptr [esp + 0xc]
-        mov ecx, eax
-        and eax, 0xfffff
-        or eax, dword ptr [esp + 0x8]
-        jnz L_1001873f
-        and ecx, 0x80000000
-        fstp st(0)
-        push eax
-        mov eax, va_1002af1a
-        fld tbyte ptr [eax]
-        pop eax
-        jz L_100186e6
-        fchs
-        jmp L_100186e6
-    L_1001872a:
-        call dword ptr [va_1001c4dc]
-        jmp L_1001874c
-    L_10018731:
-        test eax, 0xfffff
-        jnz L_1001872a
-        cmp dword ptr [esp + 0x8], 0x0
-        jnz L_1001872a
-    L_1001873f:
-        fstp st(0)
-        push eax
-        mov eax, va_1002af10
-        fld tbyte ptr [eax]
-        pop eax
-        mov eax, 0x1
-    L_1001874c:
-        push eax
-        mov eax, va_100cab08
-        cmp dword ptr [eax], 0x0
-        pop eax
-        jnz X_1001c54e
-        mov edx, 0xe
-        mov ecx, va_10028930
-        call dword ptr [va_1001c467]
-        pop edx
-        ret
-    X_1001c54e:
-        push dword ptr [va_1001c54e]
-        ret
-    X_1001c55b:
-        push dword ptr [va_1001c55b]
-        ret
-    }
-}
-D3D_HOOK(0x100186bd, crt_asin_core_100186bd, "52 9b d9 3c 24 74 6d");
-
-// asin: Argument und Ergebnis in ST0; Kern 0x100186bd erwartet EAX und ZF von 0x1001c538, darum 1:1.
-// FUNCTION: D3D 0x100186a0
-__declspec(naked) void crt_asin_100186a0() {
-    __asm {
-        sub esp, 0x8
-        fst qword ptr [esp]
-        call dword ptr [va_1001c538]
-        call crt_asin_core_100186bd
-        add esp, 0x8
-        ret
-    }
-}
-D3D_HOOK(0x100186a0, crt_asin_100186a0, "83 ec 08 dd 14 24");
-
-// Kern von acos: wie asin mit FXCH vor FPATAN (atan2(sqrt((1 + x) * (1 - x)), x)), |x| = 1: 0 oder pi.
-// FUNCTION: D3D 0x1001878d
-__declspec(naked) void crt_acos_core_1001878d() {
-    __asm {
-        push edx
-        fstcw word ptr [esp]
-        jz L_10018801
-        cmp word ptr [esp], 0x27f
-        jz L_100187a1
-        call dword ptr [va_1001c4c5]
-    L_100187a1:
-        cmp eax, 0x3ff00000
-        jnc L_100187d5
-        fld1
-        fadd st, st(1)
-        fld1
-        fsub st, st(2)
-        fmulp st(1), st
-        fsqrt
-        fxch st(1)
-        fpatan
-    L_100187b8:
-        push eax
-        mov eax, va_100cab08
-        cmp dword ptr [eax], 0x0
-        pop eax
-        jnz X_1001c54e
-        mov edx, 0xd
-        mov ecx, va_10028940
-        jmp X_1001c55b
-    L_100187d5:
-        ja L_1001880f
-        mov eax, dword ptr [esp + 0xc]
-        mov ecx, eax
-        and eax, 0xfffff
-        or eax, dword ptr [esp + 0x8]
-        jnz L_1001880f
-        and ecx, 0x80000000
-        fstp st(0)
-        jz L_100187f6
-        fldpi
-        jmp L_100187b8
-    L_100187f6:
-        fldz
-        jmp L_100187b8
-    L_100187fa:
-        call dword ptr [va_1001c4dc]
-        jmp L_1001881c
-    L_10018801:
-        test eax, 0xfffff
-        jnz L_100187fa
-        cmp dword ptr [esp + 0x8], 0x0
-        jnz L_100187fa
-    L_1001880f:
-        fstp st(0)
-        push eax
-        mov eax, va_1002af10
-        fld tbyte ptr [eax]
-        pop eax
-        mov eax, 0x1
-    L_1001881c:
-        push eax
-        mov eax, va_100cab08
-        cmp dword ptr [eax], 0x0
-        pop eax
-        jnz X_1001c54e
-        mov edx, 0xd
-        mov ecx, va_10028940
-        call dword ptr [va_1001c467]
-        pop edx
-        ret
-    X_1001c54e:
-        push dword ptr [va_1001c54e]
-        ret
-    X_1001c55b:
-        push dword ptr [va_1001c55b]
-        ret
-    }
-}
-D3D_HOOK(0x1001878d, crt_acos_core_1001878d, "52 9b d9 3c 24 74 6d");
-
-// acos: wie asin mit Kern 0x1001878d.
-// FUNCTION: D3D 0x10018770
-__declspec(naked) void crt_acos_10018770() {
-    __asm {
-        sub esp, 0x8
-        fst qword ptr [esp]
-        call dword ptr [va_1001c538]
-        call crt_acos_core_1001878d
-        add esp, 0x8
-        ret
-    }
-}
-D3D_HOOK(0x10018770, crt_acos_10018770, "83 ec 08 dd 14 24");
 
 int __cdecl crt_flsall_100188f2(int mode);
 

@@ -3,9 +3,6 @@
 Usage: uv run --no-project python -I tools/inventory.py
 Needs the private repository re-stta-ghidra cloned next to this one (docs/ghidra.md). Brings its local project up
 to date with its text files and reads it read-only. The CSV is the base of tools/progress.py.
-Also writes src/re/bodies.inc (exe) and src/d3d/bodies.inc (D3D.dll): body ranges of all functions (addresses
-only), from which re_make_image and d3d_make_image erase the bodies of replaced functions (docs/architektur.md).
-
 Two rules differ from the plain function list of the Ghidra project: a function without a name is no function
 there (padding, data: docs/ghidra.md) and is left out, and the functions in MERGED count as part of the hooked
 function whose rebuild contains their code.
@@ -20,11 +17,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 GHIDRA_REPO = REPO.parent / "re-stta-ghidra"
-# module name in this repository: (program in re-stta-ghidra, folder of bodies.inc, name in its header)
-MODULES = {
-    "StarshipTroopers": ("starshiptroopers.exe", "re", "StarshipTroopers.exe"),
-    "D3D": ("d3d.dll", "d3d", "D3D.dll"),
-}
+# module name in this repository: program in re-stta-ghidra
+MODULES = {"StarshipTroopers": "starshiptroopers.exe", "D3D": "d3d.dll"}
 # function: the hooked function whose rebuild holds its code (src/re/game/crt_w23.cpp, crt_w26.cpp)
 MERGED = {"StarshipTroopers": {"0x00552059": "0x00552046", "0x00557fc9": "0x00555b61"}}
 
@@ -60,7 +54,7 @@ def main() -> int:
 
     cfg = ghidra.config()
     with ghidra.lock():
-        for modul, (program, folder, title) in MODULES.items():
+        for modul, program in MODULES.items():
             p = ghidra.Program(cfg, ghidra.programs(cfg, program)[0])
             if p.update():
                 sys.exit(f"inventory.py: {program}: entries of re-stta-ghidra failed to apply")
@@ -78,17 +72,13 @@ def main() -> int:
                 reader = csv.DictReader(fh)
                 fields, functions = reader.fieldnames, {r["adresse"]: r for r in reader}
             found = [ln.split() for ln in bodies.read_text().splitlines() if ln.strip()]
-            functions, ranges = fold(functions, [(f"0x{e}", int(a, 16), int(z, 16)) for e, a, z in found],
+            functions, _ = fold(functions, [(f"0x{e}", int(a, 16), int(z, 16)) for e, a, z in found],
                                      MERGED.get(modul, {}))
             with out.open("w", encoding="utf-8", newline="") as fh:
                 writer = csv.DictWriter(fh, fields, lineterminator="\n")
                 writer.writeheader()
                 writer.writerows(functions[a] for a in sorted(functions))
-            inc = REPO / "src" / folder / "bodies.inc"
-            head = f"// Erzeugt von tools/inventory.py: {{Eingang, von, bis inklusive}} je Rumpfbereich von {title}.\n"
-            body = "".join(f"{{{e}, 0x{a:08x}, 0x{z:08x}}},\n" for e, a, z in ranges)
-            inc.write_text(head + body, encoding="utf-8", newline="\n")
-            print(f"{out.relative_to(REPO)}, {len(functions)} functions, {len(ranges)} body ranges to {inc.relative_to(REPO)}")
+            print(f"{out.relative_to(REPO)}, {len(functions)} functions")
     return 0
 
 

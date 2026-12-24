@@ -11,6 +11,12 @@
 #include <cstdint>
 #include <cstring>
 
+// Original code in the player's exe (RST-4031).
+namespace {
+auto* const crt_set_control_word_556949 = re::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x556949);
+auto* const crt_handle_fp_exception_558c20 = re::orig<int __cdecl(unsigned, double*, unsigned)>(0x558c20);
+}  // namespace
+
 namespace {
 auto* const crt_malloc = re::orig<void* __cdecl(size_t)>(0x54ec79);  // malloc der Exe-CRT
 auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);
@@ -147,7 +153,6 @@ char* __cdecl crt_strdup_559932(const char* s);
 int __cdecl crt_toupper_558ef6(int c);
 uint32_t* __cdecl crt_raise_fp_exception_55896d(uint32_t* rec, uint32_t* pcw, uint32_t cause, uint32_t op,
                                                 const double* op1, double* res);
-int __cdecl crt_handle_fp_exception_558c20(unsigned cause, double* val, unsigned cw);
 unsigned long __cdecl crt_strtoxl_557c87(const char* str, const char** end, unsigned base, unsigned flags);
 
 // ---- Argument- und Umgebungsblock
@@ -246,40 +251,6 @@ int __cdecl crt_fn_556745(char** argv, char** envp, char** argblk, char** envblk
 RE_HOOK(0x556745, crt_fn_556745, "55 8b ec 53 8b 5d 08");
 
 // ---- x87-Steuerwort
-
-// Steuerwort setzen: neu = (alt & ~mask) | (value & mask) in der CRT-Darstellung (0x556994/0x556a26), Rückgabe: neu.
-// FUNCTION: STTA 0x556949
-__declspec(naked) uint32_t __cdecl crt_set_control_word_556949(uint32_t, uint32_t) {
-    __asm {
-        push ebp
-        mov ebp, esp
-        push ecx
-        push esi
-        fstcw word ptr [ebp - 4]
-        push dword ptr [ebp - 4]
-        mov eax, 0x556994
-        call eax
-        mov esi, eax
-        mov eax, dword ptr [ebp + 0xc]
-        not eax
-        and esi, eax
-        mov eax, dword ptr [ebp + 8]
-        and eax, dword ptr [ebp + 0xc]
-        or esi, eax
-        push esi
-        mov eax, 0x556a26
-        call eax
-        pop ecx
-        mov dword ptr [ebp + 0xc], eax
-        pop ecx
-        fldcw word ptr [ebp + 0xc]
-        mov eax, esi
-        pop esi
-        leave
-        ret
-    }
-}
-RE_HOOK(0x556949, crt_set_control_word_556949, "55 8b ec 51 56 9b d9 7d fc");
 
 // Wie 0x556949, aber Bit 0x80000 der Maske bleibt aus.
 // FUNCTION: STTA 0x55697e
@@ -1294,239 +1265,6 @@ uint32_t* __cdecl crt_raise_fp_exception_55896d(uint32_t* rec, uint32_t* pcw, ui
 }
 RE_HOOK(0x55896d, crt_raise_fp_exception_55896d, "55 8b ec 8b 4d 08 33 c0");
 
-// Maskierte Gleitkomma-Ausnahmen behandeln: Ersatzwert je Rundungsart bei Überlauf, Entnormalisieren bei Unterlauf,
-// Statusbits über 0x558ea0 setzen. Rückgabe 1, wenn alle Ursachen behandelt sind. Originalbefehle (x87-Vergleiche
-// mit NaN-Verhalten und Statuswort bleiben gleich).
-// FUNCTION: STTA 0x558c20
-__declspec(naked) int __cdecl crt_handle_fp_exception_558c20(unsigned, double*, unsigned) {
-    __asm {
-        push ebp
-        mov ebp, esp
-        sub esp, 0xc
-        mov eax, dword ptr [ebp + 8]
-        push ebx
-        push edi
-        mov edi, eax
-        and edi, 0x1f
-        push 1
-        test al, 8
-        pop ebx
-        jz Lc4b
-        test byte ptr [ebp + 0x10], bl
-        jz Lc4b
-        push ebx
-        mov eax, 0x558ea0
-        call eax
-        pop ecx
-        and edi, 0xfffffff7
-        jmp Le15
-    Lc4b:
-        test al, 4
-        jz Lc65
-        test byte ptr [ebp + 0x10], 4
-        jz Lc65
-        push 4
-        mov eax, 0x558ea0
-        call eax
-        pop ecx
-        and edi, 0xfffffffb
-        jmp Le15
-    Lc65:
-        test bl, al
-        jz Ld3f
-        test byte ptr [ebp + 0x10], 8
-        jz Ld3f
-        push 8
-        mov eax, 0x558ea0
-        call eax
-        pop ecx
-        mov eax, 0xc00
-        mov ecx, dword ptr [ebp + 0x10]
-        and ecx, eax
-        jz Ld17
-        cmp ecx, 0x400
-        jz Lcef
-        cmp ecx, 0x800
-        jz Lcc7
-        cmp ecx, eax
-        jnz Ld37
-        mov ecx, dword ptr [ebp + 0xc]
-        fld qword ptr [ecx]
-        fcomp qword ptr ds:[0x0055c590]
-        fld qword ptr ds:[0x005b0758]
-        fnstsw ax
-        sahf
-        ja Lcbf
-        fchs
-    Lcbf:
-        fstp qword ptr [ebp - 0xc]
-        fld qword ptr [ebp - 0xc]
-        jmp Ld35
-    Lcc7:
-        mov ecx, dword ptr [ebp + 0xc]
-        fld qword ptr [ecx]
-        fcomp qword ptr ds:[0x0055c590]
-        fnstsw ax
-        sahf
-        jbe Lcdf
-        fld qword ptr ds:[0x005b0748]
-        jmp Lce7
-    Lcdf:
-        fld qword ptr ds:[0x005b0758]
-        fchs
-    Lce7:
-        fstp qword ptr [ebp - 0xc]
-        fld qword ptr [ebp - 0xc]
-        jmp Ld35
-    Lcef:
-        mov ecx, dword ptr [ebp + 0xc]
-        fld qword ptr [ecx]
-        fcomp qword ptr ds:[0x0055c590]
-        fnstsw ax
-        sahf
-        jbe Ld07
-        fld qword ptr ds:[0x005b0758]
-        jmp Ld0f
-    Ld07:
-        fld qword ptr ds:[0x005b0748]
-        fchs
-    Ld0f:
-        fstp qword ptr [ebp - 0xc]
-        fld qword ptr [ebp - 0xc]
-        jmp Ld35
-    Ld17:
-        mov ecx, dword ptr [ebp + 0xc]
-        fld qword ptr [ecx]
-        fcomp qword ptr ds:[0x0055c590]
-        fld qword ptr ds:[0x005b0748]
-        fnstsw ax
-        sahf
-        ja Ld2f
-        fchs
-    Ld2f:
-        fstp qword ptr [ebp - 0xc]
-        fld qword ptr [ebp - 0xc]
-    Ld35:
-        fstp qword ptr [ecx]
-    Ld37:
-        and edi, 0xfffffffe
-        jmp Le15
-    Ld3f:
-        test al, 2
-        jz Le15
-        test byte ptr [ebp + 0x10], 0x10
-        jz Le15
-        push esi
-        xor esi, esi
-        test al, 0x10
-        jz Ld5a
-        mov esi, ebx
-    Ld5a:
-        mov eax, dword ptr [ebp + 0xc]
-        fld qword ptr [eax]
-        fstp qword ptr [ebp - 0xc]
-        fld qword ptr [ebp - 0xc]
-        fcomp qword ptr ds:[0x0055c590]
-        fnstsw ax
-        sahf
-        jz Le03
-        fld qword ptr [ebp - 0xc]
-        lea eax, [ebp - 4]
-        push eax
-        push ecx
-        push ecx
-        fstp qword ptr [esp]
-        mov eax, 0x55910e
-        call eax
-        mov eax, dword ptr [ebp - 4]
-        add esp, 0xc
-        fstp qword ptr [ebp - 0xc]
-        lea ecx, [eax - 0x600]
-        cmp ecx, 0xfffffbce
-        jge Lda5
-        fldz
-        mov esi, ebx
-        fstp qword ptr [ebp - 0xc]
-        jmp Ldf9
-    Lda5:
-        fld qword ptr [ebp - 0xc]
-        fcomp qword ptr ds:[0x0055c590]
-        fnstsw ax
-        sahf
-        jnc Ldb7
-        mov edx, ebx
-        jmp Ldb9
-    Ldb7:
-        xor edx, edx
-    Ldb9:
-        mov al, byte ptr [ebp - 6]
-        and eax, 0xf
-        or al, 0x10
-        mov word ptr [ebp - 6], ax
-        mov eax, 0xfffffc03
-        cmp ecx, eax
-        jge Lded
-        sub eax, ecx
-    Ldd0:
-        test byte ptr [ebp - 0xc], bl
-        jz Lddb
-        test esi, esi
-        jnz Lddb
-        mov esi, ebx
-    Lddb:
-        shr dword ptr [ebp - 0xc], 1
-        test byte ptr [ebp - 8], bl
-        jz Lde7
-        or byte ptr [ebp - 9], 0x80
-    Lde7:
-        shr dword ptr [ebp - 8], 1
-        dec eax
-        jnz Ldd0
-    Lded:
-        test edx, edx
-        jz Ldf9
-        fld qword ptr [ebp - 0xc]
-        fchs
-        fstp qword ptr [ebp - 0xc]
-    Ldf9:
-        fld qword ptr [ebp - 0xc]
-        mov eax, dword ptr [ebp + 0xc]
-        fstp qword ptr [eax]
-        jmp Le05
-    Le03:
-        mov esi, ebx
-    Le05:
-        test esi, esi
-        pop esi
-        jz Le12
-        push 0x10
-        mov eax, 0x558ea0
-        call eax
-        pop ecx
-    Le12:
-        and edi, 0xfffffffd
-    Le15:
-        test byte ptr [ebp + 8], 0x10
-        jz Le2c
-        test byte ptr [ebp + 0x10], 0x20
-        jz Le2c
-        push 0x20
-        mov eax, 0x558ea0
-        call eax
-        pop ecx
-        and edi, 0xffffffef
-    Le2c:
-        xor eax, eax
-        test edi, edi
-        pop edi
-        pop ebx
-        setz al
-        leave
-        ret
-    }
-}
-RE_HOOK(0x558c20, crt_handle_fp_exception_558c20, "55 8b ec 83 ec 0c 8b 45 08");
-
 // ---- Zeichen
 
 // toupper: ohne Gebietsschema a bis z, sonst über LCMapString (0x200) mit Doppelbyte-Zeichen.
@@ -1581,98 +1319,6 @@ int __cdecl crt_wenv_to_env_559077() {
     return 0;
 }
 RE_HOOK(0x559077, crt_wenv_to_env_559077, "51 53 55 56 8b 35 dc a9 5c 00");
-
-// Zerlegt x in Mantisse (Rückgabe in ST0, über 0x5590e5) und Exponent (*expo), auch für nicht normalisierte Werte.
-// Originalbefehle wegen x87-Vergleich und Rückgabe in ST0.
-// FUNCTION: STTA 0x55910e
-__declspec(naked) double __cdecl crt_split_exponent_55910e(double, int*) {
-    __asm {
-        push ebp
-        mov ebp, esp
-        push ecx
-        push ecx
-        fld qword ptr [ebp + 8]
-        fcomp qword ptr ds:[0x0055c590]
-        push esi
-        fnstsw ax
-        sahf
-        jnz L12e
-        fldz
-        xor esi, esi
-        fstp qword ptr [ebp - 8]
-        jmp L1c4
-    L12e:
-        xor ecx, ecx
-        test word ptr [ebp + 0xe], 0x7ff0
-        jnz L19d
-        test dword ptr [ebp + 0xc], 0xfffff
-        jnz L146
-        cmp dword ptr [ebp + 8], ecx
-        jz L19d
-    L146:
-        fld qword ptr [ebp + 8]
-        fcomp qword ptr ds:[0x0055c590]
-        mov esi, 0xfffffc03
-        fnstsw ax
-        sahf
-        jnc L15e
-        push 1
-        pop eax
-        jmp L160
-    L15e:
-        xor eax, eax
-    L160:
-        test byte ptr [ebp + 0xe], 0x10
-        jnz L179
-        shl dword ptr [ebp + 0xc], 1
-        test byte ptr [ebp + 0xb], 0x80
-        jz L173
-        or dword ptr [ebp + 0xc], 1
-    L173:
-        shl dword ptr [ebp + 8], 1
-        dec esi
-        jmp L160
-    L179:
-        and word ptr [ebp + 0xe], 0xffef
-        cmp eax, ecx
-        jz L187
-        or byte ptr [ebp + 0xf], 0x80
-    L187:
-        fld qword ptr [ebp + 8]
-        push ecx
-        push ecx
-        push ecx
-        fstp qword ptr [esp]
-        mov eax, 0x5590e5
-        call eax
-        fstp qword ptr [ebp - 8]
-        add esp, 0xc
-        jmp L1c4
-    L19d:
-        fld qword ptr [ebp + 8]
-        push ecx
-        push ecx
-        push ecx
-        fstp qword ptr [esp]
-        mov eax, 0x5590e5
-        call eax
-        mov eax, dword ptr [ebp + 0xe]
-        add esp, 0xc
-        fstp qword ptr [ebp - 8]
-        shr eax, 4
-        and ax, 0x7ff
-        movsx esi, ax
-        sub esi, 0x3fe
-    L1c4:
-        mov eax, dword ptr [ebp + 0x10]
-        fld qword ptr [ebp - 8]
-        mov dword ptr [eax], esi
-        pop esi
-        leave
-        ret
-    }
-}
-RE_HOOK(0x55910e, crt_split_exponent_55910e, "55 8b ec 51 51 dd 45 08");
 
 // "NAME=WERT" in die Umgebung eintragen, "NAME=" entfernt. update_os: auch SetEnvironmentVariableA.
 // Rückgabe 0 oder -1.
@@ -1771,13 +1417,6 @@ char* __cdecl crt_strdup_559932(const char* s) {
 RE_HOOK(0x559932, crt_strdup_559932, "56 8b 74 24 08 85 f6");
 
 // ---- Import-Thunk
-
-// Springt über den IAT-Eintrag 0x55c024 nach DINPUT.dll!DirectInputCreateEx.
-// FUNCTION: STTA 0x559966
-__declspec(naked) HRESULT __stdcall dinput_create_ex(HINSTANCE, DWORD, const void*, void**, void*) {
-    __asm { jmp dword ptr ds:[0x0055c024] }
-}
-RE_HOOK(0x559966, dinput_create_ex, "ff 25 24 c0 55 00");
 
 // ---- Zeichenketten
 
