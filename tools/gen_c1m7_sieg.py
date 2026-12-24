@@ -16,28 +16,22 @@ LEADER = 85  # der Leutnant (Platz 36): sein Tod verliert den Einsatz, er geht h
 SQUAD = "select " + ",".join(f"unit:{i}" for i in range(86, 97))  # die Soldaten ohne den Leutnant
 MEDICS = (97, 98)  # zwei Sanitäter auf s19 und s20 (kampagne-c1.txt)
 DESILVA = "unit:99"
-REAR = range(91, 97)  # der Leutnant folgt dem hintersten lebenden dieser Soldaten (ein toter Befehlsempfänger tut nichts)
-NEAR = 14  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
+REAR = range(91, 97)  # die Sanitäter folgen dem hintersten lebenden dieser Soldaten (ein toter Befehlsempfänger tut nichts)
+NEAR = 30  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
 HOLE = 45  # m: ein Wanzenloch so nah beim Team wird zerstört (es bringt immer neue Bugs)
 MARCH = 2  # Runden zu 15 Ticks Marsch am Anfang jeder Strecke
-FAR_BEFORE = 60  # m: wie FAR, aber bis SS5 (Raketen für den Tanker sparen)
+FAR = 60  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an
+HOLE_FIRE = 60  # m: ein Wanzenloch so nah zerstören die Raketen vor den einzelnen Bugs
 FLAME_SAFE = 40  # m: näher darf der Tanker dem Team nicht kommen (Flamme 25 m, Streuung 3 m), dann weicht es zurück
 RETREAT = "290.5,550.5"  # Ziel des Rückzugs vor dem Tanker, zurück auf dem Weg nach SS4
-ROCKETS = "unit:86,unit:87,unit:88,unit:89,unit:96"  # s2 bis s5 und s12 (kampagne-c1.txt), ohne den Leutnant
-LEADER_FOLLOWS = "97,98"  # EXP
-MEDIC_FOLLOWS = ""  # EXP
-MARCH_EVERY = 0  # EXP
-LAG = 0  # EXP
-HOLE_FIRE = 60  # EXP
-STAY = 1  # EXP
-SAVE = 2  # EXP
-BEHAVIOUR = ""  # EXP
-CLEAR_ROUNDS = 60  # EXP
-STAYING = []  # EXP
-POINTS: list = []  # EXP
-BEFORE = "unit:86"  # EXP
-FORMATION = 0  # EXP
-FAR = 60  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13; nach dem Tanker mit 120 m Seed 1 bis zum Spuckerangriff, 90 m und 150 m fielen davor aus)
+# Acht Raketenwerfer auf s2 bis s9 (kampagne-c1.txt). Die Reserve (s2 bis s4) schießt erst an den Spuckerzonen, die
+# anderen Werfer ab dem Tanker im Gehen.
+TANK = "unit:86,unit:87,unit:88,unit:89,unit:96"  # schießen an SS5 auf den Tanker
+ROCKETS = "unit:89,unit:90,unit:91,unit:92,unit:93"
+RESERVE = "unit:86,unit:87,unit:88"
+MARCHERS = "select " + ",".join(f"unit:{i}" for i in range(89, 97))  # die Soldaten ohne die Reserve
+CLEAR_ROUNDS = 60
+ZONES = ("829,1225", "949,1236")  # 0x574c68 und 0x574c78, je 40 m
 
 # Eintrag: eine Zeile des Skripts (str) oder eine Strecke (Auswahl, Ziel, Wartezeit in Ticks der alten Route).
 ROUTE = [
@@ -146,11 +140,16 @@ ROUTE = [
     'wait 5',
     ('team', '469.0,481.0', 181),
     'wait 5',
-    ('team', '490.0,492.0', 148),
-    ('team', '505.5,501.0', 119),
-    # Der Auslöser SS5 liegt auf dem Weg zu 505.5,501.0; die Strecke bis 521,510 führte das Team nach dem Auslöser noch
-    # 20 m näher an den Tanker (er stand dann 20 bis 30 m vom Schwerpunkt, seine Flamme reicht 25 m, acht von zwölf fielen).
+    # Den Auslöser SS5 (auf dem Weg zu 505.5,501.0) betreten nur zwei Späher. Der Tanker kommt von Osten (540,484), sieht
+    # 151 m und seine Flamme (25 m) löschte das ganze Team binnen 2 s aus, wenn es selbst am Auslöser stand. So wartet es
+    # 90 m zurück, und die Raketen (30 bis 150 m) treffen den Tanker auf dem Weg dorthin.
+    'waitfor state "eingabe_frei: ja" 9000',
+    'select team',
+    'order stop',
+    'select unit:93,unit:94',
+    'order move 505.5,501.0',
     'waitfor log "Tanker triggered" 3000',
+    'order move 452.0,506.0',
     'team',
     'shot welle9-c1m7-ss5.png',
     "# Der Tanker (Typ 25, Panzerung 200) fällt nur durch die Raketenwerfer und den Granatwerfer (Sonderwaffen): sie",
@@ -166,7 +165,8 @@ ROUTE = [
     f"    order move {RETREAT}",
     "  else",
     '    if cmd "nearest type:25 150" "innerhalb: ja"',
-    "      select special",
+    "      # Nie select special: das wählt den Leutnant mit (Granatwerfer), und mit Angriffsbefehl läuft er in die Flamme.",
+    f"      select {TANK}",
     "      order attack nearest:type:25",
     "    end",
     "  end",
@@ -185,54 +185,37 @@ ROUTE = [
     'shot welle9-c1m7-desilva.png',
     '# DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)',
     '# gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.',
-    ('SQUAD', '725,323', 398),
-    ('SQUAD', '767,296', 243),
-    ('SQUAD', '770,244', 253),
-    ('SQUAD', '801,206', 240),
-    ('SQUAD', '869,197', 323),
-    ('SQUAD', '916,221', 256),
-    ('SQUAD', '981,246', 328),
-    ('SQUAD', '1038,308', 409),
-    ('SQUAD', '1102,353', 365),
-    ('SQUAD', '1043,403', 361),
-    ('SQUAD', '1009,484', 407),
-    ('SQUAD', '983,538', 287),
-    ('SQUAD', '987,600', 296),
-    ('SQUAD', '990,639', 197),
-    ('SQUAD', '974,722', 392),
-    ('SQUAD', '924,763', 308),
-    ('SQUAD', '902,786', 166),
-    ('SQUAD', '869,856', 361),
-    ('SQUAD', '916,908', 330),
-    ('SQUAD', '892,954', 252),
-    ('SQUAD', '880,1000', 233),
-    ('SQUAD', '875,1053', 258),
+    # Nach SS6 zählt der Weg der Wegsuche (Ziel weit voraus), nicht eine Kette naher Punkte: die aufgezeichnete Route
+    # der Welle 9 war mit 22 Strecken doppelt so lang, und auf ihr starb das Team an nachkommenden Bugs.
+    ('SQUAD', '929,258', 500),
+    ('SQUAD', '1029,375', 400),
+    ('SQUAD', '1014,521', 400),
+    ('SQUAD', '987,680', 400),
+    ('SQUAD', '887,800', 500),
+    ('SQUAD', '883,958', 400),
+    # Den Auslöser des Spuckerangriffs betreten nur zwei Späher: die linke Gruppe läuft dann am Weg vorbei zu Sigma 5
+    # und löschte das Team aus, wenn es dort stand.
+    'waitfor state "eingabe_frei: ja" 9000',
+    'select team',
+    'order stop',
+    "repeat 15",
+    '  if cmd "nearest type:24 875,1053 45" "innerhalb: ja"',
+    f"    {SQUAD}",
+    "    order attack nearest:type:24",
+    "  end",
+    "  wait 90",
+    "end",
+    # Die Spucker greifen von den Zonen aus Sigma 5 an. Alle gehen zum nächsten Auslöser, einzelne Späher starben
+    # unterwegs in jeder zweiten Saat.
+    SQUAD,
+    'order move 875,1053',
     'waitfor log "Spitters attacking Sigma5 triggered" 3000',
+    'order move 883,958',
     'objectives',
     'team',
     'shot welle9-c1m7-ss8.png',
-    '# Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.',
-    ('SQUAD', '869,856', 874),
-    ('SQUAD', '796,889', 373),
-    ('SQUAD', '746,903', 252),
-    ('SQUAD', '706,922', 219),
-    ('SQUAD', '672,955', 233),
-    ('SQUAD', '693,1007', 270),
-    ('SQUAD', '681,1042', 188),
-    ('SQUAD', '651,1086', 258),
-    ('SQUAD', '686,1129', 267),
-    ('SQUAD', '736,1171', 309),
-    ('SQUAD', '794,1216', 350),
-    ('SQUAD', '829,1227', 187),
-    ('SQUAD', '829,1225', 600),
-    ('SQUAD', '856,1220', 600),
-    ('SQUAD', '806,1210', 600),
-    ('SQUAD', '835,1203', 600),
-    ('SQUAD', '829,1227', 600),
-    ('SQUAD', '931,1242', 600),
-    ('SQUAD', '948,1236', 600),
-    ('SQUAD', '929,1251', 600),
-    ('SQUAD', '960,1228', 600),
+    'wait 600',
+    '# Die Spucker weichen nach dem Angriff aus den Zonen (0x4d2040, 0x4d20e0), nur die äußeren bleiben: erschießen.',
     'CLEAR',
     'team',
     'objectives',
@@ -293,6 +276,9 @@ ROUTE = [
     'waitfor state "eingabe_frei: ja" 9000',
     'select unit:96',
     'order move 1271,849',
+    'waitfor state "eingabe_frei: ja" 9000',
+    'select unit:97,unit:98',
+    'order move 1271,849',
     '# DeSilva nachholen (von SS6 über den Osten).',
     (DESILVA, '801,206', 947),
     (DESILVA, '916,221', 587),
@@ -304,6 +290,10 @@ ROUTE = [
     (DESILVA, '1033,899', 836),
     (DESILVA, '1149,808', 721),
     (DESILVA, '1271,849', 641),
+    # Allein nachsetzen: in der Gruppe mit dem abgeholten Leutnant bleibt ihr Platz neben der Zone.
+    'waitfor state "eingabe_frei: ja" 9000',
+    'select unit:99',
+    'order move 1271,849',
     'team',
     'retrieval',
     'objectives',
@@ -331,48 +321,32 @@ def care() -> list[str]:
     """Die Sanitäter folgen dem hintersten Soldaten und heilen jeden Verwundeten (die Befehle reihen sich ein, gesunde
     Ziele überspringt die Engine)."""
     out = ["select " + ",".join(f"unit:{m}" for m in MEDICS)]
-    out += [f"order follow unit:{u}" for u in ([int(x) for x in MEDIC_FOLLOWS.split(",")] if MEDIC_FOLLOWS else REAR)]
+    out += [f"order follow unit:{u}" for u in REAR]
     out += [f"order heal unit:{u}" for u in range(LEADER, MEDICS[-1] + 1)]
     return out
 
 
-def leg(sel: str, point: str, ticks: int, far: int, special: str) -> list[str]:
-    """Eine Strecke. far: bis zu diesem Abstand (m) greifen die Raketen- und Granatwerfer im Gehen an. Vor dem Tanker an
-    SS5 nur bis 60 m: ihre zehn Raketen je Werfer sind für den Tanker da, mit 90 m waren sie dort leer."""
-    if STAY and sel == DESILVA:  # DeSilva und der Leutnant gehen nur, ohne Angriffsbefehl
+def leg(sel: str, point: str, ticks: int, rescued: bool, special: str) -> list[str]:
+    """Eine Strecke. special: die Werfer, die im Gehen angreifen. rescued: DeSilva ist befreit, der Leutnant bleibt
+    bei ihr."""
+    if sel == DESILVA:  # DeSilva und der Leutnant gehen nur, ohne Angriffsbefehl
         return ['waitfor state "eingabe_frei: ja" 9000', f"select {DESILVA},unit:{LEADER}", f"order move {point}",
                 f"wait {ticks}"]
     # "team" und "SQUAD" sind die Soldaten ohne den Leutnant (er bekommt nie einen Angriffsbefehl, seit RST-4084 liefe
     # er dafür bis in Sichtweite des Ziels) und ohne die Sanitäter.
     choose = SQUAD if sel in ("SQUAD", "team") else "select " + sel
     follow = []
-    if sel in ("SQUAD", "team"):
-        if STAY and STAYING:
-            pass
-        elif LAG and len(POINTS) > LAG:
-            follow += [f"select unit:{LEADER}", f"order move {POINTS[-1 - LAG]}"]
-        else:
-            for u in ([int(x) for x in LEADER_FOLLOWS.split(",")] if LEADER_FOLLOWS else REAR):
-                follow += [f"select unit:{LEADER}", f"order follow unit:{u}"]
-        follow += care()
-    fire = [f"select {special}", "order attack nearest:fighter"]
-    if HOLE_FIRE:  # the rocket carriers take out a bug hole before they shoot at single bugs
-        fire = [choose, f'if cmd "nearest bughole sel {HOLE_FIRE}" "innerhalb: ja"', f"  select {special}", "  order attack nearest:bughole",
-                "else", *["  " + x for x in fire], "end"]
-    # Die Raketen sind gezählt (5 bis 10 je Werfer), ein Soldat mit leerem Werfer bleibt am Angriffsbefehl stehen: nach
-    # dem Tanker schießen die Träger nur noch auf Spucker, sonst marschieren sie mit.
-    attack = choose
-    if SAVE and special == ROCKETS and sel in ("SQUAD", "team"):
-        attack = "select " + ",".join(f"unit:{i}" for i in range(86, 97) if f"unit:{i}" not in ROCKETS.split(","))
-        fire = [f'if cmd "nearest type:24 sel {far}" "innerhalb: ja"', f"  select {special}", "  order attack nearest:type:24", "end"]
-        if SAVE == 2:  # EXP: no rocket at all until the spitter zones
-            fire = ["wait 1"]
+    if not rescued:
+        for u in MEDICS:  # der Leutnant folgt den Sanitätern, die dem Team folgen
+            follow += [f"select unit:{LEADER}", f"order follow unit:{u}"]
+    follow += care()
+    # zuerst ein nahes Wanzenloch, sonst der nächste Gegner
+    fire = [choose, f'if cmd "nearest bughole sel {HOLE_FIRE}" "innerhalb: ja"', f"  select {special}",
+            "  order attack nearest:bughole", "else", f"  select {special}", "  order attack nearest:fighter", "end"]
     rounds = math.ceil(ticks / 15) + 3
     out = [
         'waitfor state "eingabe_frei: ja" 9000',
         choose,
-        *([f"order formation {FORMATION}"] if FORMATION else []),
-        *([f"order behaviour {BEHAVIOUR}"] if BEHAVIOUR else []),
         f"order move {point}",
         *follow,
         # Jede Strecke beginnt mit zwei Runden Marsch (nur die Sonderwaffen feuern), damit ein Gegner, der nie angreift
@@ -380,69 +354,70 @@ def leg(sel: str, point: str, ticks: int, far: int, special: str) -> list[str]:
         # die Träger der Sonderwaffen, die zurückbleiben und schießen, überleben, wer vorausgeht, fällt.
         f"repeat {MARCH}",
         f"  {choose}",
-        f'  if cmd "nearest fighter sel {far}" "innerhalb: ja"',
+        f'  if cmd "nearest fighter sel {FAR}" "innerhalb: ja"',
     ]
     out += ["    " + x for x in fire] + ["  end", "  wait 15", "end"]
-    if MARCH_EVERY:  # EXP: blocks of MARCH_EVERY combat rounds, then march on
-        blocks = math.ceil(rounds / MARCH_EVERY)
-        out += [f"repeat {blocks}"]
-        rounds = MARCH_EVERY
-        march_on = [choose, f"order move {point}", *follow, "wait 60"]
-    head = len(out)
-    out += [f"repeat {rounds}", f"  {choose}", f'  if cmd "nearest fighter sel {NEAR}" "innerhalb: ja"', f"    {attack}", "    order attack nearest:fighter"]
+    out += [f"repeat {rounds}", f"  {choose}", f'  if cmd "nearest fighter sel {NEAR}" "innerhalb: ja"', f"    {MARCHERS}", "    order attack nearest:fighter"]
     out += ["    " + x for x in fire]
     out += [
         "    wait 20",
         "  else",
         f'    if cmd "nearest bughole sel {HOLE}" "innerhalb: ja"',
-        f"      {attack}",
+        f"      {MARCHERS}",
         "      order attack nearest:bughole",
         "      wait 20",
         "    else",
+        # Erst feuern, dann weitergehen: ein Soldat mit leerem Werfer bleibt sonst am Angriffsbefehl stehen, der als
+        # letzter kommt, und erreicht den Auslöser nie.
+        f"      {choose}",
+        f'      if cmd "nearest fighter sel {FAR}" "innerhalb: ja"',
+    ]
+    out += ["        " + x for x in fire]
+    out += [
+        "        wait 10",
+        "      end",
         f"      {choose}",
         f"      order move {point}",
         *["      " + x for x in care()],
-        f"      {choose}",
-        f'      if cmd "nearest fighter sel {far}" "innerhalb: ja"',
+        "      wait 15",
+        "    end",
+        "  end",
+        "end",
     ]
-    out += ["        " + x for x in fire]
-    out += ["      end", "      wait 15", "    end", "  end", "end"]
-    if MARCH_EVERY:
-        out += march_on + ["end"]
     return out
 
 
-def clear(rounds: int) -> list[str]:
-    """Die Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten (Bedingung des Skripts für
-    "Haul the brain away"): solange einer lebt, greift ihn das Team an."""
-    out = [f"repeat {rounds}"]
-    for zone in ("829,1225", "949,1236"):
-        out += [f'  if cmd "nearest type:24 {zone} 40" "innerhalb: ja"', f"    {SQUAD}", "    order behaviour aggressive",
-                f"    order move {zone}", "    wait 30", f"    order attack nearest:type:24", f"    select {ROCKETS}",
-                "    order attack nearest:type:24", "    wait 40", *["    " + x for x in care()], "  end"]
-    return out + ["  wait 10", "end"]
+def clear() -> list[str]:
+    """Die Spucker im Umkreis von 40 m um die zwei Zonenpunkte ausschalten (Bedingung des Skripts für "Haul the brain
+    away"): erst die Raketen, dann die Gewehre (der Angriffsbefehl führt sie auf 30 m heran). Ziel ist der Spucker am
+    Zonenpunkt, nicht der nächste beim Team: die ausgewichenen stehen außerhalb und teils neben dem Wegnetz."""
+    throwers = f"select {ROCKETS},{RESERVE}"
+    out = [throwers]
+    for rounds, group, ticks in ((20, throwers, 40), (CLEAR_ROUNDS, SQUAD, 90)):
+        out += [f"repeat {rounds}"]
+        for zone in ZONES:
+            out += [f'  if cmd "nearest type:24 {zone} 40" "innerhalb: ja"', f"    {group}",
+                    f"    order attack nearest:type:24@{zone}", f"    wait {ticks}", *["    " + x for x in care()], "  end"]
+        out += ["end"] if rounds != CLEAR_ROUNDS else ["  wait 10", "end"]
+    return out
 
 
 def build() -> str:
     out: list[str] = []
-    far = FAR_BEFORE
-    special = BEFORE  # EXP
+    special = "unit:86"  # bis zum Tanker nur ein Werfer, die Raketen sind für ihn da
+    rescued = False
     for item in ROUTE:
         if item == "CLEAR":
-            out.extend(clear(CLEAR_ROUNDS))
+            out.extend(clear())
         elif isinstance(item, str):
             out.append(item)
-            if item == 'waitfor log "(pSSTask=00000002)" 3000':
-                STAYING.append(1)
-                if STAY:
-                    out += [f"select unit:{LEADER}", "order stop"]
             if item == 'waitfor log "(pSSTask=00000001)" 3000':  # SS5 zu Ende, der Tanker ist tot
-                far = FAR
                 special = ROCKETS
+            if item == 'waitfor log "(pSSTask=00000002)" 3000':  # DeSilva ist befreit
+                rescued = True
+                out += [f"select unit:{LEADER}", "order stop"]
         else:
-            if item[0] in ("team", "SQUAD"):
-                POINTS.append(item[1])
-            out.extend(leg(*item, far, special))
+            out.extend(leg(*item, rescued, special))
     return "\n".join(out)
 
 

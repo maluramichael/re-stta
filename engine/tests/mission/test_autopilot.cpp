@@ -270,6 +270,9 @@ TEST("mission: autopilot gleiche Labels, nearest vom Ort der Auswahl") {
     // nearest ... sel misst wie der Angriffsbefehl von der Auswahl, ohne sel vom Team.
     CHECK(w.call("nearest bughole sel"));
     CHECK(w.said("kennung: 7"));
+    // nearest:ART@X,Y misst vom Punkt: ein Spieler klickt den Gegner dort, nicht den neben der Auswahl.
+    CHECK(w.call("order attack nearest:bughole@0,0"));
+    CHECK_EQ(w.unit(5).order.target, 6u);
 }
 
 TEST("mission: autopilot übergeht Einheiten mit UnitScripted, ohne Auswahl kein Befehl") {

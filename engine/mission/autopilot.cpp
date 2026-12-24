@@ -154,7 +154,7 @@ std::optional<int> formation_number(const debug::Args& args, size_t i) {
 
 constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
 constexpr const char* kOrderUsage =
-    "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
+    "order move X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
     "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe|cloak|medevac unit:ID";
 
@@ -258,9 +258,16 @@ Result<UnitId> Autopilot::target_label(std::string_view label, std::string& why)
 }
 
 Result<UnitId> Autopilot::target_nearest(std::string_view kind_word, std::string& why) const {
-    const std::optional<Enemy> kind = enemy_from(kind_word);
+    // ART@X,Y: the enemy a player clicks near that point, not the one next to the selection.
+    const size_t at = kind_word.find('@');
+    const std::optional<Enemy> kind = enemy_from(kind_word.substr(0, at));
     if (!kind) return Error{"nearest: bug, fighter, type:N, bughole oder structure, nicht " + std::string(kind_word)};
-    const std::optional<vec3> centre = selection_centre(units_);
+    std::optional<vec3> centre = selection_centre(units_);
+    if (at != std::string_view::npos) {
+        const Result<vec3> point = ground_point(kind_word.substr(at + 1));
+        if (!point) return Error{point.error()};
+        centre = *point;
+    }
     if (!centre) {
         why = "niemand, von dem aus gesucht wird";
         return units::kNoUnit;
