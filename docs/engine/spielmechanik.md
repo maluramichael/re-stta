@@ -94,6 +94,8 @@ Nvidia-Stand, belegt: Steht das Ziel eines Angriffsbefehls in Reichweite, prüft
 
 Engine: `WeaponSystem::no_sight` (letzte Prüfung trug `FireNoSight`), `MissionSystems` gibt `MovementSystem` dann fast keine Angriffsreichweite, der Soldat geht weiter, bis er sieht. Vorher blieb er mit Angriffsauftrag stehen und wurde dort getötet. Folge für Skripte: ein Angriffsbefehl auf ein verdecktes Ziel führt die Einheit hin, auch den Leutnant.
 
+Beim Anmarsch übernimmt der Beweger die Blickrichtung nicht, die die Waffen setzen (RST-5913): Das Original dreht erst in Reichweite zum Ziel (0x424f70 Fall 1, 0x4241d0). Sonst stand ein Soldat, dessen Weg vom Ziel weg begann, für immer.
+
 ## Heilen und Reparatur (#3251)
 
 Nvidia-Stand. Belegt:

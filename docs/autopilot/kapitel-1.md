@@ -65,3 +65,14 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 ### Lesson: 13 green seeds are one sample
 
 The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of 13 full runs. Extra ticks in front of the first order give new samples at no cost. They must come after the last `waitfor text` of the landing: before it the wait falls back into step and all runs are the same.
+
+## C1M7 in the debug script (RST-5913)
+
+`tools/restta-scripts/c1m7-sieg.txt` (generator `tools/gen_c1m7_sieg.py`, last leg of `kampagne-c1-sieg.txt`) is not a route: it uses `waitfor log` and `nearest:`. What decides the mission:
+
+- **Equipment:** eight missile launchers (`s2` to `s9`), a grenade launcher for the lieutenant and two medics.
+- **Lieutenant:** never gets an attack order. Without sight of the target they walk up to it and die.
+- **Tanker at SS5:** only two scouts step on the trigger, the squad waits 90 m back and the launchers shoot.
+- **Spit bugs:** the whole squad walks to the near trigger (875, 1053). After the attack the engine moves most spit bugs out of the two 40 m zones, as the original does (`0x4d2040`, `0x4d20e0`). The outer ones stay and are attacked with `order attack nearest:type:24@X,Y`.
+- **Retrieval:** the medics and DeSilva need their own move order into the zone.
+
