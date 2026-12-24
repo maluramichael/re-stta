@@ -13,13 +13,15 @@ Every bug type has three rule lists of 0x20-byte entries: condition (`list_entry
 | On foot it sees 15 m; a target runs `check_stop_or_chase_438a90`: above 40 % health (0x55c34c) it takes off, else it chases on foot | rule lists 0x446930 |
 | Take-off: "launch" clip, at frame 39 the flying flag 0x400000 is set and the flight controller starts with 10 m/s | `anim_event_callback_446c90`, `entity_init_430d60` |
 | In the air with a target: fly at it, 2 m above (0x55c358), search radius RANGE (80 m) | `pick_or_follow_436930`, `pick_target_435180` |
-| Without one: 40 m above its hole (0x55c4c4), else climb to 60 m (0x55c550) and glide down | `mode_select_438990` |
+| Without one: 40 m above its hole (0x55c4c4), else climb to 60 m (0x55c550) and glide down on the fixed yaw 0.3 (forward of the original is (-sin, -cos)) | `mode_select_438990` |
 | Swoop from more than 15 m height; one claw hit per pass (message 0x21b), the next one after it was 15 m away (0x55c4e4) | `state_blend_430450`, `dist_flags_update_4305a0` |
 | At 40 % health or less it falls; ground contact ends the flight (message 0x360) | think 0x213, `bounce_step_42fe10` |
 | Lift, thrust, drag, gravity 9.8, top speed 35, turn rates 1.2 rad/s with 4 rad/s²; the velocity turns with the body | `motion_accel_42fac0`, `ease_angles_430030`, `orientation_update_42f860`, `wander_angle_update_430b70` |
 | Pull up over low ground and before slopes | `move_probe_rays_42f3a0` |
 
 A pass ends far out: the flight has no turn-back order, a heading offset of up to 1.2 rad and, coasting, a velocity that lags the heading, so the next strike can take many seconds. The target is kept however far it gets (`dc_target_validate_43d6b0` has no range check in flight).
+
+A netted hopper stays in the air inside its bubble and the drop ship takes it from there (seen in a gameplay video of C1M5 at about 11 minutes; the net code was not read for this).
 
 Differences in the engine:
 

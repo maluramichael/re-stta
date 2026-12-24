@@ -253,8 +253,7 @@ inline constexpr int32_t kSpitProjectileType = 0x4e;
 inline constexpr float kSpitSpeed = 13.0f;
 inline constexpr float kSpitGravity = 9.0f;
 inline constexpr double kSpitLifetimeSeconds = 10.0;
-// Hopper (Klasse 0x91, dist_flags_update_4305a0): ein Treffer je Anflug; der nächste erst, nachdem er wieder mehr als
-// 15 m (0x55c4e4) weg war.
+// Hopper (Klasse 0x91): 15 m (0x55c4e4) aus dem Flugregler (state_blend_430450, ai/hopper_flight.cpp).
 inline constexpr float kHopperPassDistance = 15.0f;
 
 // Soldaten der Anzüge und Pioniere (id_class_41fae0: Typen 0x5c bis 0x5f, 0x62 bis 0x65, 0x68 bis 0x6b, 0x74, 0x75)

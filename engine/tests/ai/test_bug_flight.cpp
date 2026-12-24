@@ -84,6 +84,13 @@ TEST("ai: a hopper takes off, strikes once per pass and falls when wounded") {
             units.find(s)->position = {units.find(bug)->position.x + 10.0f, units.find(bug)->position.y, 0};
     }
     REQUIRE(units.find(bug)->airborne);
+    // Netted (the capture holds it as scripted): it hangs where it is.
+    units.find(bug)->flags |= restta::game::units::UnitScripted;
+    const vec3 caught = units.find(bug)->position;
+    r.run(ai, units, 90);
+    CHECK(units.find(bug)->airborne);
+    CHECK_EQ(units.find(bug)->position.z, caught.z);
+    units.find(bug)->flags &= ~static_cast<uint32_t>(restta::game::units::UnitScripted);
     units.find(bug)->health = 10.0f;
     for (int k = 0; k < 900 && units.find(bug)->airborne; ++k) r.run(ai, units, 1);
     CHECK(!units.find(bug)->airborne);

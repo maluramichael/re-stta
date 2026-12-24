@@ -72,7 +72,7 @@ bool BugAi::hopper(UnitList& units, Unit& u, BugBrain& b, uint64_t tick) {
 
 void BugAi::steer_flight(UnitList& units, Unit& u, BugBrain& b) {
     FlightState& s = *b.flight;
-    if (!u.alive() || u.has(game::units::UnitScripted) || wounded(u)) {
+    if (!u.alive() || wounded(u)) {
         set_flight_mode(s, FlightMode::Fall);
         return;
     }

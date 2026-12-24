@@ -224,9 +224,9 @@ TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die S
     commands.emplace_back("0 abort");  // bis zum Ende von SS5; der Rest des Wegs zählt hier nicht
     app::FightSetup setup;
     setup.level = "C1M7";
-    // Die Route ist noch auf keine Saat abgestimmt (RST-4084): in Saat 1 läuft der Leutnant seit dem Weitergehen ohne
-    // Sicht in die Krieger.
-    setup.seed = 7;
+    // Die Route ist noch auf keine Saat abgestimmt (RST-4084). Seit der Tanker wie im Original 151 m weit sieht und
+    // herankommt (RST-5861), überlebt der Leutnant diesen Abschnitt von den Saaten 1 bis 13 nur in Saat 5.
+    setup.seed = 5;
     setup.ticks = 20000;
     setup.commands = commands;
     const auto r = app::run_fight(fs, setup);

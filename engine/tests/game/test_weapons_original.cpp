@@ -281,7 +281,7 @@ TEST("game: Original Angriffstakt der Bugs aus den Animationen") {
     }
 }
 
-TEST("game: Original Königskrieger schlägt alle 1,8 s, der Hopper einmal je Anflug") {
+TEST("game: Original Königskrieger schlägt alle 1,8 s, der fliegende Hopper nur auf Meldung der AI") {
     {
         Fight f;
         const UnitId s = f.soldier({0, 0, 0}, 500.0f);
@@ -293,21 +293,18 @@ TEST("game: Original Königskrieger schlägt alle 1,8 s, der Hopper einmal je An
         f.step(180);  // 6 s: Treffer nach 0,33, 2,13, 3,93 und 5,73 s
         CHECK_EQ(f.weapons.counters().melee, 4u);
     }
+    // In der Luft schlägt der Hopper nicht nach eigenem Takt: der Flug meldet den Treffer (0x21b, bug-flight.md).
     Fight f;
     const UnitId s = f.soldier({0, 0, 0}, 500.0f);
     const UnitId h = f.bug(kHopper, {4, 0, 0});
     f.at(h).target = s;
-    f.at(h).max_speed = 60.0f * 0.2777778f;  // SPD 60
+    f.at(h).airborne = true;
+    f.step(60);
+    CHECK_EQ(f.weapons.counters().melee, 0u);
+    f.at(h).strike = s;
     f.step(1);
-    // Sofort getroffen, kein Stehenbleiben; der nächste Treffer erst nach 15 m hin und zurück (0x4305a0).
     CHECK_EQ(f.weapons.counters().melee, 1u);
     CHECK_NEAR(f.at(s).health, 465.0f, 1e-3f);
-    CHECK(!f.weapons.halted(h));
-    CHECK_NEAR(f.weapons.runtime(h, 0)->interval, 2.0f * kHopperPassDistance / f.at(h).max_speed, 1e-5f);
-    f.step(50);
-    CHECK_EQ(f.weapons.counters().melee, 1u);
-    f.step(10);
-    CHECK_EQ(f.weapons.counters().melee, 2u);
 }
 
 TEST("game: Original Spucker spuckt im Bogen mit Vorhalt und trifft alles im Umkreis") {

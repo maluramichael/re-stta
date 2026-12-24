@@ -436,15 +436,14 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
         if (u.kind != UnitKind::Bug) return;
         u.charging = false;
         u.strike = kNoUnit;
-        // A flyer that died, was netted or taken over by a script still has to come down.
-        const bool held =
-            !u.alive() || u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden);
-        if (held && !u.airborne) return;
-        BugBrain& b = brain_for(u);
-        if (held)
-            fly(units, u, b, tick);
-        else
-            tick_unit(units, events, u, b);
+        // A netted flyer hangs in its bubble until the drop ship takes it (video of C1M5), as does one a script holds;
+        // a dead one still has to come down.
+        const bool held = u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden);
+        if (held || !u.alive()) {
+            if (u.airborne && !u.alive()) fly(units, u, brain_for(u), tick);
+            return;
+        }
+        tick_unit(units, events, u, brain_for(u));
     });
     // Zustand verschwundener und toter Bugs verwerfen (ein toter Flieger erst, wenn er unten ist).
     for (auto it = brains_.begin(); it != brains_.end();) {

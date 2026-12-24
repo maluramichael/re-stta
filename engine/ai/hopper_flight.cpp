@@ -158,7 +158,8 @@ bool mode_setup(FlightState& s, Steer& st, float body_size, float dt) {
         }
         case FlightMode::Glide:
             st.want_pitch = -0.2f;
-            st.want_heading = 0.3f;  // +0x54 = 0x3e99999a, an absolute heading
+            // +0x54 = 0x3e99999a, an absolute yaw of the original, whose forward is (-sin, -cos)
+            st.want_heading = -0.3f - kHalfPi;
             s.flags |= kFlightNoProbe;
             s.lift_boost = 0.0f;
             return false;
