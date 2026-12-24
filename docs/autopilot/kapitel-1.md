@@ -43,6 +43,7 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 - **Equipment:** `AutoSelect` hands out the capture gun and gives it to the lieutenant. It is his only weapon, no weapon switch is needed.
 - **Rallying points:** without waits on the way the lieutenant runs ahead and reaches the fort alone. The route stops at (640,180), (410,164) and (232,178).
 - **Detour:** the straight way from the engineers to the family passes the tanker hole at (332,795) and costs half the platoon. The way over (235,721), (281,684) and (378,690) costs nobody.
+- **Tanker (since RST-5861):** it sees 151 m like in the original, leaves its hole and follows. After the family scene the two rocket launchers shoot it (four `attack nearest:bug`, counted as help: it has no name and stands off screen). The seed counts above are from before; measured on 2026-12-24 (Windows), seeds 1 to 4 of the full run are green before and after.
 - **Locked input:** after "Rescue family" (about 2600 ticks) and "Capture Hopper" (about 260 ticks) a scene holds the input and orders are lost. No visible sign shows the end, hence fixed waits.
 - **Way out of the family scene:** soldiers get stuck between the civilians and the engineers at about (495,752). The waypoint (504,762) leads around them.
 

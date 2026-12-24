@@ -1,6 +1,6 @@
 # C1M5 "Restore Hope": Fort Joe Smith, the engineers, the family, catch a Hopper with the capture gun, call retrieval,
 # everybody aboard, debriefing, up to the overview before C1M6. Format and verbs: engine/app/route.h. Starts in the
-# overview before C1M5 (end of 04_c1m4). Helps: none. Where the points and waits come from: docs/autopilot/kapitel-1.md 17.
+# overview before C1M5 (end of 04_c1m4). Helps: 4 target searches (tanker). Where the points and waits come from: docs/autopilot/kapitel-1.md 17.
 step C1M5 briefing
 # Auto pick hands out the required capture gun, the lieutenant carries it.
 click c5
@@ -35,6 +35,17 @@ waitfor text "Rescue family" 4000
 step C1M5 family
 # The scene with the engineers holds the input. Then north around the tanker hole at (332,795).
 wait 2600
+# The tanker sees 151 m like in the original and follows: the rocket launchers shoot it first. It has no name and
+# stands off screen, so the orders name it by target search (counted as help).
+select special
+attack nearest:bug
+wait 100
+attack nearest:bug
+wait 100
+attack nearest:bug
+wait 100
+attack nearest:bug
+wait 100
 select team
 move 235,721
 wait 1000
