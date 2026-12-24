@@ -88,6 +88,24 @@ TEST("mission: Angriff führt den Soldaten in Reichweite und hält ihn dort") {
     CHECK_NEAR(game::units::distance_xy(before, w.units.find(s)->position), 0.0f, 0.05f);
 }
 
+TEST("mission: a soldier walks to his target while the weapons turn him away from the route") {
+    // C1M7: the way to a spitter behind a wall starts away from it. The weapons turn the standing soldier to the target
+    // every tick; the mover took that facing over, never got past 90 degrees and the soldier stood for good.
+    World w;
+    MoveParams slow = quick_params();
+    slow.turn_rate = 3.14f;  // a soldier turns over several ticks
+    w.ms.set_params_source([slow](const Unit&) { return slow; });
+    w.ms.set_attack_range_source([](const Unit&) { return 28.0f; });
+    const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));
+    const UnitId b = w.units.add(make(game::units::UnitKind::Bug, game::units::Side::Computer, {60.0f, 0.0f, 0.0f}));
+    w.order(s, CommandKind::Attack, b);
+    for (int i = 0; i < 30 * 12; ++i) {
+        w.units.find(s)->yaw = 3.14159f;  // face_target: opposite to the next route point
+        w.step(1);
+    }
+    CHECK(w.units.find(s)->position.x > 20.0f);
+}
+
 TEST("mission: an order to lay mines leads into range of the point") {
     World w;
     const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));

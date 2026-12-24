@@ -499,8 +499,11 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
     for (const Body& b : bodies_) {
         Unit& u = *b.unit;
         UnitMove& m = *b.move;
-        // Ausrichtung von außen geändert (Waffen, Skript): übernehmen, solange die Einheit steht.
-        if (!m.moving && std::fabs(std::atan2(m.mover.heading.y, m.mover.heading.x) - u.yaw) > 1e-4f)
+        // Ausrichtung von außen geändert (Waffen, Skript): übernehmen, solange die Einheit steht. Nicht beim Anmarsch
+        // auf ein Ziel (0x424f70 Fall 1: außer Reichweite nur laufen, das Drehen zum Ziel 0x4241d0 kommt erst in
+        // Reichweite): die Waffen drehten den Stehenden sonst jeden Tick zurück, und er kam nie los.
+        if (!m.moving && !(m.active && approaches(u)) &&
+            std::fabs(std::atan2(m.mover.heading.y, m.mover.heading.x) - u.yaw) > 1e-4f)
             m.mover.heading = vec3{std::cos(u.yaw), std::sin(u.yaw), 0.0f};
         const vec3 old_pos = u.position;
         const float old_yaw = u.yaw;
