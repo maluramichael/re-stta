@@ -171,6 +171,7 @@ void check_values(const test::ExeImage& exe, const C1m7Values& v) {
     CHECK_EQ(exe.f32(0x55c568), v.target_dist_sq);
     CHECK_EQ(exe.f32(0x55c8b0), v.escort_near_dist_sq);
     CHECK_EQ(exe.f32(0x55c8b4), v.spitter_dist_sq);
+    CHECK_EQ(exe.f32(0x55c740), v.scatter_dist_sq);
     CHECK_EQ(exe.f32(0x55c89c), v.exit_y);
     CHECK_EQ(exe.f32(0x55c6d4), v.fade_scale);
     CHECK_EQ(exe.f32(0x55c898), v.exit_sound_y);
@@ -180,8 +181,10 @@ void check_values(const test::ExeImage& exe, const C1m7Values& v) {
     CHECK_EQ(exe.cstring(exe.u32(0x596478 + 9 * 200 + 4)), std::string("C1M7"));
     for (const C1m7Point* p : {&v.desilva_position, &v.desilva_facing, &v.haul_direction, &v.zim_target, &v.zim_exit,
                                &v.brain_position, &v.rockwall_position, &v.rockwall_facing, &v.flare_direction,
-                               &v.zone_a, &v.zone_b, &v.spitter_centre, &v.zim_beacon})
+                               &v.zone_a, &v.zone_b, &v.spitter_centre, &v.zim_beacon, &v.scatter_centre})
         check_point(exe, *p);
+    for (int zone = 0; zone < 2; ++zone)
+        for (const C1m7Point& p : c1m7_scatter_points(zone)) check_point(exe, p);
 }
 
 void check_code(const test::ExeImage& exe, const C1m7Values& v) {

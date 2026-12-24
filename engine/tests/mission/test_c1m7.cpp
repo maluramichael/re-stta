@@ -666,6 +666,23 @@ TEST("mission: C1M7 abgeholte (verborgene) Spucker halten die Zonen nicht besetz
     CHECK(r.logged("C1M7: Prepare to haul brain"));
 }
 
+TEST("mission: C1M7 die Spucker weichen nach dem Angriff aus den Zonen") {
+    Run r;
+    r.to_ss6();
+    r.sequence_ended(kC1m7SeqSs6);
+    r.node("SS7");
+    r.finish_dialogue(kC1m7Ss7);
+    r.seconds(17.2);
+    r.finish_dialogue(kC1m7Ss7b);
+    r.node("SS8");
+    r.seconds(1.2);
+    // Höchstens 60 m um 0x574c88: einer je Zone weicht zu einem Punkt außerhalb der 40 m, der ganz äußere bleibt.
+    const vec3 a = r.host.units().find(r.spitters[1])->order.point, b = r.host.units().find(r.spitters[2])->order.point;
+    CHECK(game::units::distance_xy(a, c1m7_values().zone_a.p) > c1m7_values().zone_radius);
+    CHECK(game::units::distance_xy(b, c1m7_values().zone_b.p) > c1m7_values().zone_radius);
+    CHECK_EQ(r.host.units().find(r.spitters[0])->order.point.x, r.host.node_position("Left")->x);
+}
+
 TEST("mission: C1M7 Kamerahalte blicken nach vorn") {
     // Halt 4 (Landung) blickt von (511, 116, 33) nach unten auf die Landezone.
     const vec3 t = c1m7_camera_target(c1m7_camera_keys()[4], kC1m7CameraTargetDistance);

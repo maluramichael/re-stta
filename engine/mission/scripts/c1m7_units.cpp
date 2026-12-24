@@ -349,8 +349,9 @@ void C1m7Script::send_zim_to_exit(ScriptHost& host) {
 }
 
 // grid_zone_query_4d1f90: lebende Spucker (Typ 0x18) im Umkreis von 40 m um 0x574c68 und 0x574c78 (Raster der Welt,
-// global_5b7ff4_get mit Radius 0x42200000); Zahl nach +0xc4. 0 ohne Zim. Die Rückrufe 0x4d2040/0x4d20e0 schicken
-// Spucker nahe 0x574c88 zusätzlich zu Zufallspunkten (0x33d, rand()); das fehlt hier.
+// global_5b7ff4_get mit Radius 0x42200000); Zahl nach +0xc4. 0 ohne Zim. Die Rückrufe 0x4d2040/0x4d20e0 räumen die
+// Zonen: Läuft der Zähler +0x58 über 1 s, bekommt jeder gezählte Spucker höchstens 60 m um 0x574c88 die Nachricht
+// 0x33d mit einem von 5 Punkten seiner Zone (rand() % 5), alle außerhalb der 40 m (hier Befehl Move, vermutet).
 // Verborgene zählen nicht: Ein vom Fangschiff abgeholter Bug bleibt in der Engine lebend und verborgen in der Liste
 // (ProjectileSystem::collect), im Original ist er aus der Welt (vermutet 0x114 mit der Nachricht 2 der Klasse 0xba).
 // Sonst bliebe die Zone nach einem Schuss mit dem Fanggewehr für immer besetzt.
@@ -358,11 +359,16 @@ int C1m7Script::zone_query(ScriptHost& host) {
     if (!host.units().find(zim_)) return 0;
     const C1m7Values& v = c1m7_values();
     spitters_near_ = 0;
-    for (const vec3 c : {v.zone_a.p, v.zone_b.p}) {
-        for (const UnitId id : host.units().within_xy(c, v.zone_radius, game::units::side_mask(Side::Computer))) {
+    const vec3 centres[2] = {v.zone_a.p, v.zone_b.p};
+    for (int zone = 0; zone < 2; ++zone) {
+        for (const UnitId id :
+             host.units().within_xy(centres[zone], v.zone_radius, game::units::side_mask(Side::Computer))) {
             const Unit* u = host.units().find(id);
-            if (u && !u->has(game::units::UnitHidden) && u->type == static_cast<game::units::TypeId>(v.spitbug_type))
-                ++spitters_near_;
+            if (!u || u->has(game::units::UnitHidden) || u->type != static_cast<game::units::TypeId>(v.spitbug_type))
+                continue;
+            ++spitters_near_;
+            if (zone_timer_ > v.zone_timer_seconds && dist_sq(v.scatter_centre.p, u->position) <= v.scatter_dist_sq)
+                move(host, id, c1m7_scatter_points(zone)[static_cast<size_t>(host.rng().next() % 5)].p);
         }
     }
     return spitters_near_ != 0 ? 1 : 0;

@@ -64,6 +64,9 @@ std::span<const C1m7Point> c1m7_escort_targets();
 // Ziele der Sigma-5-Soldaten 0x574b28 (5 Punkte, c1m7_enable_sigma5_4d1c00, c1m7_check_velocity_distance_4d2470).
 std::span<const C1m7Point> c1m7_sigma5_targets();
 
+// Zufallspunkte für Spucker außerhalb der Zonen, je 5: Zone a 0x574d70, Zone b 0x574db0 (0x4d2040, 0x4d20e0).
+std::span<const C1m7Point> c1m7_scatter_points(int zone);
+
 // Einzelwerte mit Quellenadresse (c1m7_table.cpp, Datentest gegen die Exe).
 struct C1m7Values {
     double dialog_clear_seconds{};    // 0x55c358 2.0: Bits 0 und 1 löschen nach dem Ende eines Dialogs
@@ -84,6 +87,7 @@ struct C1m7Values {
     float escort_near_dist_sq{};      // 0x55c8b0 1600: Kamera nahe Begleiterziel 0 (SS9)
     float spitter_dist_sq{};          // 0x55c8b4 12100: Spucker um 0x574c98 greifen Sigma 5 an
     float zone_radius{};              // 0x42200000 40 im Code von 0x4d1f90: Spucker nahe den Zonenpunkten
+    float scatter_dist_sq{};          // 0x55c740 3600: nur Spucker so nah an scatter_centre weichen aus
     float exit_y{};                   // 0x55c89c 1260: Ausgang (y) für die Ausblende
     float fade_scale{};               // 0x55c6d4 1/15
     float exit_sound_y{};             // 0x55c898 1230: Ton 0x183 an Zim
@@ -121,6 +125,7 @@ struct C1m7Values {
     C1m7Point zone_b;             // 0x574c78
     C1m7Point spitter_centre;     // 0x574c98 (c1m7_spitters_attack_sigma_4d34f0)
     C1m7Point zim_beacon;         // 0x574ca8 (Kartenmarke c1m7_init_list_entries_74_4d0ec0)
+    C1m7Point scatter_centre;     // 0x574c88 (0x4d2040, 0x4d20e0)
 };
 const C1m7Values& c1m7_values();
 

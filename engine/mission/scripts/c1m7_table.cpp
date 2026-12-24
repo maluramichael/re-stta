@@ -84,6 +84,21 @@ constexpr std::array<C1m7CameraKey, kC1m7CameraKeyCount> kCameraKeys = {{
      {0.626290023f, 0.115464002f, 0.139785007f, 0.758215010f}},
 }};
 
+constexpr std::array<C1m7Point, 5> kScatterA = {{
+    {0x574d70, {874.599976f, 1216.40002f, 6.30000019f}},
+    {0x574d7c, {882.900024f, 1221.90002f, 2.20000005f}},
+    {0x574d88, {877.700012f, 1224.09998f, 9.30000019f}},
+    {0x574d94, {883.599976f, 1227.80005f, 3.0f}},
+    {0x574da0, {883.299988f, 1217.30005f, 1.5f}},
+}};
+constexpr std::array<C1m7Point, 5> kScatterB = {{
+    {0x574db0, {907.5f, 1229.80005f, 7.5f}},
+    {0x574dbc, {901.400024f, 1221.40002f, 1.0f}},
+    {0x574dc8, {899.799988f, 1227.0f, 0.400000006f}},
+    {0x574dd4, {898.200012f, 1234.5f, 0.300000012f}},
+    {0x574de0, {906.099976f, 1225.0f, 4.69999981f}},
+}};
+
 // clang-format off
 constexpr C1m7Values kValues = {
     2.0f,                                                   // dialog_clear_seconds 0x55c358
@@ -104,6 +119,7 @@ constexpr C1m7Values kValues = {
     1600.0f,                                                // escort_near_dist_sq 0x55c8b0
     12100.0f,                                               // spitter_dist_sq 0x55c8b4
     40.0f,                                                  // zone_radius 0x42200000 in 0x4d1f90
+    3600.0f,                                                // scatter_dist_sq 0x55c740
     1260.0f,                                                // exit_y 0x55c89c
     0.0666666701f,                                          // fade_scale 0x55c6d4
     1230.0f,                                                // exit_sound_y 0x55c898
@@ -141,6 +157,7 @@ constexpr C1m7Values kValues = {
     {0x574c78, {948.599976f, 1236.09998f, 15.8999996f}},    // zone_b
     {0x574c98, {891.0f, 1195.5f, 2.0f}},                    // spitter_centre
     {0x574ca8, {917.799988f, 1223.0f, 14.8999996f}},        // zim_beacon
+    {0x574c88, {891.0f, 1226.5f, 0.0f}},                    // scatter_centre
 };
 // clang-format on
 
@@ -175,6 +192,10 @@ const C1m7Sequence* c1m7_sequence(int32_t index) {
 std::span<const C1m7CameraKey> c1m7_camera_keys() {
     return kCameraKeys;
 }
+std::span<const C1m7Point> c1m7_scatter_points(int zone) {
+    return zone == 0 ? kScatterA : kScatterB;
+}
+
 std::span<const C1m7Point> c1m7_flares() {
     return kFlares;
 }
