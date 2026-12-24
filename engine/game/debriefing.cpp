@@ -3,6 +3,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
 #include "game/units/rank_table.h"
 
@@ -161,6 +162,14 @@ void mark_dead(u::PlatoonSoldiers& soldiers, const CampaignResult& r) {
     }
 }
 
+void grant_platoon_medals(u::PlatoonSoldiers& soldiers, uint32_t mask) {
+    const int best = u::preset_leader_slot(soldiers);  // best_slot_le6_4affd0
+    if (best < 0) return;
+    u::Soldier& s = *soldiers[idx(best)];
+    for (const size_t k : {size_t{5}, size_t{6}})
+        if ((mask & (1u << k)) && s.awards[k] == 0) s.awards[k] = 2;
+}
+
 int count_strike_rank_slots(const u::PlatoonSoldiers& soldiers) {
     int n = 0;
     for (int i = 0; i < kStrikeRankSlots; ++i) n += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
@@ -303,6 +312,7 @@ Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const Campaig
     // Zug, wie ihn der Einsatz mit den Gefallenen schreibt (fn_4afa00 in fn_4edb00) und das Front End liest.
     u::PlatoonSoldiers ended = u::soldiers_from_platoon(platoon, t.types, run.diag);
     mark_dead(ended, result);
+    grant_platoon_medals(ended, result.platoon_medals);
     d.before = with_soldiers(platoon, ended, t, run.diag);
     const u::PlatoonSoldiers before = u::soldiers_from_platoon(d.before, t.types);
     // 1. Kopie: unit_new_4aef70 je belegtem Platz zieht ein rand() (danach überschrieben).

@@ -280,6 +280,38 @@ TEST("game: Kampagne Beförderung, Rangsperre, Zuwächse, keine Punkte nach Wied
     CHECK_EQ(at(d2.after, 36).ints_a[kExp], 800);
 }
 
+// Medals 5 and 6 come from the mission scripts and go to the soldier 0x4affd0 picks (highest rank up to 6, reserve
+// included); medal 7 goes to a soldier the medevac boat fetched.
+TEST("game: Kampagne Orden 5 bis 7 aus dem Einsatz") {
+    Tables t;
+    const game_data::PlatoonFile p = platoon(
+        t, {{36, soldier({"A", 1, 0, 0, 0})}, {37, soldier({"B", 0, 0, 0, 0})}, {0, soldier({"R", 2, 0, 0, 0})}},
+        "C2M2");
+    CampaignResult r;
+    r.level = "C2M2";
+    r.won = true;
+    r.platoon_medals = (1u << 5) | (1u << 6);
+    r.dead[1] = true;
+    r.evacuated[1] = true;
+    MsvcRand rng(3);
+    const game::Debriefing d = game::begin_debriefing(p, r, {t.view(), rng});
+    const game_data::SavedUnit& reserve = at(d.after, 0);
+    CHECK_EQ(reserve.ints_b[5], 2);  // Reserve: apply_mission only touches the strike team, the mark waits
+    CHECK_EQ(at(d.after, 37).ints_b[7], 1);
+    CHECK_EQ(at(d.after, 36).ints_b[5], 0);
+
+    // The best soldier in the strike team gets both at once, medal 6 with the health bonus.
+    const game_data::PlatoonFile p2 =
+        platoon(t, {{36, soldier({"A", 1, 0, 0, 0})}, {37, soldier({"B", 0, 0, 0, 0})}}, "C2M2");
+    r.dead[1] = false;
+    r.evacuated[1] = false;
+    const game::Debriefing d2 = game::begin_debriefing(p2, r, {t.view(), rng});
+    CHECK_EQ(at(d2.after, 36).ints_b[5], 1);
+    CHECK_EQ(at(d2.after, 36).ints_b[6], 1);
+    CHECK_EQ(at(d2.after, 36).values[kHp], (100.0f + 2.0f) * 1.2f);
+    CHECK_EQ(at(d2.after, 37).ints_b[5], 0);
+}
+
 TEST("game: Kampagne Niederlage bleibt im Level, ENDGAME am Ende") {
     Tables t;
     const game_data::PlatoonFile p = platoon(t, {{36, soldier({"A", 0, 0, 0, 0})}}, "C1M5");

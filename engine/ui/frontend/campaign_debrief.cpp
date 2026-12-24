@@ -30,6 +30,7 @@ void log_campaign_diag(const Diagnostics& diag) {
 game::CampaignResult CampaignScreen::campaign_result(const mission::MissionResult& r) {
     game::CampaignResult c;
     c.retries = r.retries;
+    c.platoon_medals = r.platoon_medals;
     c.level = r.level;
     c.won = r.outcome == mission::MissionOutcome::Won;
     for (const mission::SoldierResult& s : r.soldiers) {
@@ -88,8 +89,7 @@ void CampaignScreen::start_debriefing() {
     info.fallen = debrief_->fallen;
     log::info("Front End: Nachbesprechung %s: Punkte %d, UP %d, gefallen %d, Rekruten %d", cr.level.c_str(),
               debrief_->score, debrief_->after.upgrade_points, debrief_->fallen, debrief_->recruits);
-    // ExitDebrief erst im Zustand 2 (0x51fd40); vorher die Soldaten nacheinander (game::DebriefTally). Neustarts
-    // (0x5cee08) zählt die Engine nicht: 0.
+    // ExitDebrief erst im Zustand 2 (0x51fd40); vorher die Soldaten nacheinander (game::DebriefTally).
     disable(debrief_panel_, kExitDebrief);
     if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(false);
     tally_.start(*debrief_, cr.level, cr.retries);

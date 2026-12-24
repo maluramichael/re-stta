@@ -82,7 +82,8 @@ struct CampaignResult {
     std::array<bool, kStrikeTeamSlots> dead{};  // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
     // Fallen, but fetched by the medevac boat (flag 8 and +0xb4 = 2, 0x4a98f0): stays in the platoon.
     std::array<bool, kStrikeTeamSlots> evacuated{};
-    StrikeStats stats{};  // Werteblöcke je Platz 36 + i
+    uint32_t platoon_medals = 0;  // awards 5 and 6 set by the mission script (mission::MissionStatus)
+    StrikeStats stats{};          // Werteblöcke je Platz 36 + i
 };
 
 // Punkte nach Tötungen (Tabelle 0x56d3c0, 8 Paare int32: Höchstzahl, Punkte; score_rating_4b18f0 nimmt das erste
@@ -139,6 +140,10 @@ units::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const g
 // Flag 2 an den gefallenen Soldaten (0x4ef46b), Plätze 36 + i mit r.dead[i]; mit r.evacuated[i] dazu Flag 8 und
 // Auszeichnung 7 von 0 auf 2 (fieldb4_default2_4b16b0).
 void mark_dead(units::PlatoonSoldiers& soldiers, const CampaignResult& r);
+
+// Awards in mask (bits 5 and 6) from 0 to 2 for the soldier 0x4affd0 picks from all 57 slots, as the mission
+// scripts do (0x4b1650, 0x4b1680).
+void grant_platoon_medals(units::PlatoonSoldiers& soldiers, uint32_t mask);
 
 // Belegte Plätze 36..53 (count_slots_4b0590; ohne die Truppführer 54..56).
 int count_strike_rank_slots(const units::PlatoonSoldiers& soldiers);

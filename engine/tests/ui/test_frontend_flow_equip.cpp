@@ -246,15 +246,6 @@ TEST("ui: frontend Ausrüstung C1M2: Granatwerfer ablegen gibt den Start frei, d
 
 namespace {
 
-// Hauptmenü, Weiter, Übersicht, Besprechung: der Bildschirm der Kampagne (nullptr, wenn einer der Schritte scheitert).
-fe::CampaignScreen* continue_to_briefing(Rig& r) {
-    r.host.level_span = mission::level_table();
-    r.start(game::kFrontEndMainMenu);
-    if (!r.click(fe::kContinueGame) || !r.click(fe::kOverviewLaunch) || r.top_kind() != fe::CampaignScreen::kKind)
-        return nullptr;
-    return static_cast<fe::CampaignScreen*>(r.top());
-}
-
 // Klickziel item:NAME (Route): der Knopf mit dem Symbol; Waffen blättert die Liste ins Bild.
 void check_item_targets(const debug::Registry& reg, Rig& r, const fe::CampaignScreen* camp) {
     std::string err;
@@ -274,6 +265,29 @@ void check_item_targets(const debug::Registry& reg, Rig& r, const fe::CampaignSc
     CHECK(camp->weapon_list()[0] == missile || camp->weapon_list()[1] == missile || camp->weapon_list()[2] == missile);
     CHECK(!reg.resolve_target("item:SUIT_COMMAND_2", err, known).has_value());  // Rang 2 trägt ihn nicht
     CHECK(err.find("steht in keiner Liste") != std::string::npos);
+}
+
+std::string tooltip_over(Rig& r, int button) {
+    const ui::Widget* w = r.widget(button);
+    if (!w) return {};
+    const ui::RectF s = w->screen_rect();
+    r.host.tooltips.clear();
+    r.move(static_cast<int>((s.x0 + s.x1) / 2), static_cast<int>((s.y0 + s.y1) / 2));
+    r.tick();
+    return r.host.tooltips.empty() ? std::string() : r.host.tooltips.back();
+}
+
+// Item buttons name the item, soldier slots name the soldier and the main weapon (0x522140, 0x520b60).
+void check_item_tooltips(Rig& r, const fe::CampaignScreen* camp) {
+    CHECK_EQ(tooltip_over(r, fe::kEquipSuit1), std::string(r.host.locale_table.line(camp->suit_list()[0] + 1)));
+    CHECK_EQ(tooltip_over(r, fe::kEquipWeapon1), std::string(r.host.locale_table.line(camp->weapon_list()[0] + 1)));
+    const std::string soldier = tooltip_over(r, fe::kStrikeSlot1 + 1);
+    CHECK(soldier.find("Joey") != std::string::npos);
+    // The wording comes from the installation (1.0/1.1 exes or our own text): the part after the weapon name.
+    const std::string_view carrying = r.host.locale_table.line(0x404);
+    const size_t name = carrying.find("%s");
+    if (name != std::string_view::npos) CHECK(soldier.ends_with(carrying.substr(name + 2)));
+    CHECK(soldier.size() > std::string("Corporal Joey").size() + 5);
 }
 
 }  // namespace
@@ -321,6 +335,7 @@ TEST("ui: frontend Ausrüstung C1M7: Anzüge nach Rang, Geschlecht und Kapitel, 
     REQUIRE(r.click(fe::kEquipSuit1 + 1));
     CHECK(debug_has(reg, "frontend", "anzug: ST_UNIT_TYPE_SUIT_SCOUT_2 (Rang 2)"));
     check_item_targets(reg, r, camp);
+    check_item_tooltips(r, camp);
     // Ein Klick auf einen Knopf ohne Anzug ändert nichts.
     REQUIRE(r.click(fe::kEquipSuit1 + 4) || true);
     CHECK(debug_has(reg, "frontend", "anzug: ST_UNIT_TYPE_SUIT_SCOUT_2 (Rang 2)"));

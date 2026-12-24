@@ -100,6 +100,7 @@ void CampaignScreen::debug_page_lines(debug::Output& out) const {
     out.print("seite: %d (%s)", page_, page_ >= 0 && page_ <= kPageEquip ? kPageNames[page_] : "?");
     out.print("rollen: %d/%d", scroll_, scroll_max_);
     out.print("kartenmodus: %d", map_mode_);
+    if (page_ == kPageBriefing && map_mode_ == 1) debug_xeno_lines(out);
     if (map_rect_.empty()) {
         out.line("karte: keine");
     } else {
@@ -265,6 +266,8 @@ void CampaignScreen::set_map_mode(int mode) {
     // set_mode_b30_51e0c0: beide Knopflisten aus, dann die des Modus an. Gezeichnet wird im Modus 0 die Karte
     // (0x51d900), im Modus 1 der Xenograph (0x51dc70).
     map_mode_ = mode;
+    xeno_next_ = -1;
+    xeno_old_ = 1.0f;
     if (map_frame_) map_frame_.root->set_visible(mode == 0);
     if (xeno_frame_) xeno_frame_.root->set_visible(mode == 1);
 }
@@ -290,6 +293,7 @@ void CampaignScreen::clear_page() {
     picked_ = -1;
     map_frame_ = {};
     xeno_frame_ = {};
+    bug_icons_ = {};
     tacmap_ = {};
     tacmap_icons_ = {};
     map_rect_ = {};
@@ -338,6 +342,8 @@ void CampaignScreen::open_briefing() {
     page_frame_ = add_frame(kFrameMissionBrief, Anchor::TopLeft, page_root_);
     map_frame_ = add_frame(kFrameMissionMap, Anchor::TopRight, page_root_);
     xeno_frame_ = add_frame(kFrameXenograph, Anchor::TopRight, page_root_);
+    bug_icons_ = hidden_frame(kInterfaceB2d, kBugIconFrame, page_root_);
+    xeno_type_ = next_bug(-1, 1);
     set_map_mode(0);
     // +0x20 aus der Besprechung und Bild 2 von MissionBrief (fn_51cc70).
     const assets::B2dBitmap* box2 = ctx().bitmap(kFrameMissionBrief, 2);
@@ -397,6 +403,7 @@ void CampaignScreen::tick(const input::InputFrame& in, double tick_seconds) {
     if (drag_from_ >= 0 && (in.mouse().released & platform::MouseLeft)) finish_drag();
     if (page_ == kPagePlatoon) update_medal_buttons();
     map_time_ += tick_seconds;  // Art 8 von 0x29: +0x10 += frame_seconds_get
+    if (page_ == kPageBriefing) tick_xenograph(tick_seconds);
     if (page_ == kPageDebriefing && debrief_) tick_debriefing(in, tick_seconds);
     // Befehl campaign: Seite und Knopf zum Weitergehen.
     static constexpr const char* kPages[] = {"Kampagne", "Besprechung", "Nachbesprechung", "Platoon Setup",
@@ -457,6 +464,10 @@ void CampaignScreen::on_click(int id) {
             break;
         case kXenograph:
             if (page_ == kPageBriefing) set_map_mode(1);
+            break;
+        case kXenographBugUp:
+        case kXenographBugDown:
+            if (page_ == kPageBriefing) step_bug(id == kXenographBugUp ? -1 : 1);
             break;
         case kStToggleIconDisplay:  // 0x520f11: +0x1814 im Kreis 0 bis 4, dann 0x14 (entries_apply_5215c0)
             icon_mode_ = (icon_mode_ + 1) % 5;
@@ -589,6 +600,7 @@ void CampaignScreen::draw(Canvas& canvas) const {
     if (page_ == kPageBriefing && page_frame_) {
         draw_briefing(canvas);
         draw_map(canvas);
+        draw_xenograph(canvas);
     } else if (page_ == kPageDebriefing && page_frame_) {
         draw_debriefing(canvas);
         draw_results(canvas);

@@ -48,6 +48,7 @@ struct MissionResult {
     int enemies_killed = 0;               // tote Einheiten der Partei Computer
     int soldiers_killed = 0;              // tote Soldaten des Strike-Teams
     int retries = 0;                      // MissionStatus::retries
+    uint32_t platoon_medals = 0;          // MissionStatus::platoon_medals
 };
 
 // Ergebnis aus dem Laufzeitzustand am Ende des Einsatzes (vor dem Abbau der Szene).
@@ -61,6 +62,7 @@ inline MissionResult make_mission_result(const game::units::UnitList& units, con
     r.training = training;
     r.seconds = status.seconds;
     r.retries = status.retries;
+    r.platoon_medals = status.platoon_medals;
     units.for_each([&](const u::Unit& unit) {
         if (unit.side == u::Side::Computer && !unit.alive()) ++r.enemies_killed;
         if (unit.side != u::Side::Human || unit.platoon_slot < 0) return;

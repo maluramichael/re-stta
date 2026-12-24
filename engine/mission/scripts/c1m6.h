@@ -139,9 +139,6 @@ enum C1m6Marker : int32_t {
     kC1m6MarkerSs3 = 1,    // list_entry_add_4f9b40 an SS3 (+0x12c, Farbe 0xffffff00)
     kC1m6MarkerPoint = 2,  // list_entry_add_4f9b40 an (166, 461, 0) (+0x130)
 };
-// Zugwert setzen (slot_default_b0_4b1680 nach dem Fang, slot_default_ac_4b1650 bei der Rückholung mit lebendem Owen):
-// a = Offset 0xb0 bzw. 0xac im Zug (Bedeutung vermutet: Punkte der Nachbesprechung).
-inline constexpr std::string_view kSignalC1m6Platoon = "c1m6_platoon";
 // Nachricht an eine Einheit: seit Welle 10 EventKind::UnitControl (13.73) mit unit = Empfänger, a = Nummer, b = erster
 // Wert. Nur 0x277 (Zustand 0xf: an Owen, erster Wert 0x28, zweiter Wert Owens eigene Kennung = unit, 0x4e3aa5). Gelesen
 // im Zustandsobjekt der Terraner-KI (0x415574): ohne die Einheit des zweiten Werts Feld +0x70 = -1, sonst Zustand 0x11

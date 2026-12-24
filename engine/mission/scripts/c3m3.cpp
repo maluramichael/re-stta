@@ -167,6 +167,7 @@ void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
             logf(host, "C3M3: Unit retrieved. Unit ID=%u.", e.unit);
             if (index_of(technicians_, e.unit) >= 0) {
                 host.log("C3M3: Technician retrieved");
+                host.status().platoon_medals |= kAwardPlatoonHero;  // 0x4b1650
                 bits_ |= 0x1;
                 --technicians_left_;
             }

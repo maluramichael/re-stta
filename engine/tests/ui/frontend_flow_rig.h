@@ -102,6 +102,10 @@ struct Rig {
 
 // Spielordner: RESTTA_DATA oder ein Temp-Ordner mit der erfundenen Interface.b2d.
 std::string game_root(const char* name, bool* with_data);
+// The invented files alone, for tests that need their content even when game data is present.
+std::string fake_root(const char* name);
+// Main menu, Continue, overview, briefing: the campaign screen (nullptr if a step fails).
+restta::ui::frontend::CampaignScreen* continue_to_briefing(Rig& r);
 
 // Nach dem Ende: Task weg, beide Einhänger abgemeldet, genau ein ChildEnded an den Elter.
 void check_ended(const Rig& r, int64_t result);

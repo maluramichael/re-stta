@@ -136,6 +136,8 @@ enum ButtonId : int {
     kExitDebrief = 0x11,
     kMissionMap = 0x0b,  // Kartenseite der Besprechung (set_mode_b30_51e0c0 Modus 0)
     kXenograph = 0x0c,   // Xenograph (Modus 1)
+    kXenographBugUp = 0x0d,
+    kXenographBugDown = 0x0e,
     kNpPlatoonLeft = 0x12,
     kNpPlatoonRight = 0x13,
     kNpNameLeft = 0x14,

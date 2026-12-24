@@ -128,8 +128,10 @@ TEST("mission: C2M2 Ölarbeiter retten: Zaun, Boot, Rückholung erst danach") {
     s.g.killed(s.hole);
     s.g.step(3);
     CHECK_EQ(s.g.zone_count(RetrievalAction::Activate, "RZone"), 0);  // Arbeiter noch unterwegs
+    CHECK_EQ(s.g.host.status().platoon_medals, 0u);
     for (int i = 0; i < 4; ++i) s.g.node("OILW2", s.g.script.worker(i));
     CHECK_EQ(s.g.script.workers_gone(), 4);
+    CHECK_EQ(s.g.host.status().platoon_medals, kAwardPlatoonHero);
     CHECK_EQ(s.g.host.dialogues.back(), 7);
     CHECK_EQ(s.g.start_count(kC2m2SeqFarmerOut), 1);
     s.g.step();

@@ -235,7 +235,7 @@ void capture_chariot(Run& r) {
     CHECK_EQ(r.script.state(), 5);
     r.push(EventKind::CaptureCollected, r.chariots[0], 0x10);
     CHECK(r.logged(r.state_line(6)));
-    CHECK_EQ(r.signals(kSignalC1m6Platoon).back().a, 0xb0);
+    CHECK_EQ(r.host.status().platoon_medals, kAwardCapture);
     CHECK_EQ(r.last_dialogue(), 6);
     CHECK_EQ(r.host.objective_lines.back(), 0x2b1 + 1 + 6);
     r.finish_dialogue(6);
@@ -325,7 +325,7 @@ void retrieve_and_win(Run& r) {
     r.board(r.rifle);
     CHECK(r.logged(r.state_line(19)));
     CHECK_EQ(r.script.retrieved_count(), 3u);
-    CHECK_EQ(r.signals(kSignalC1m6Platoon).back().a, 0xac);
+    CHECK(r.host.status().platoon_medals & kAwardPlatoonHero);
     CHECK_EQ(r.events(EventKind::SequenceStart).back().a, static_cast<int32_t>(kC1m6SeqRetOut));
     CHECK_EQ(r.host.music.back(), 8);
     REQUIRE(r.sequence_ended(kC1m6SeqRetOut));
@@ -541,7 +541,7 @@ TEST("mission: C1M6 Owen tot: ohne Dialog 4 und ohne Zugwert 0xac zum Sieg") {
     REQUIRE(r.sequence_ended(kC1m6SeqRetIn));
     for (const UnitId id : {r.lieutenant, r.catcher, r.rifle}) r.board(id);
     CHECK_EQ(r.script.state(), 19);
-    for (const GameEvent& e : r.signals(kSignalC1m6Platoon)) CHECK(e.a != 0xac);
+    CHECK(!(r.host.status().platoon_medals & kAwardPlatoonHero));
     r.seconds(22.2);
     CHECK(r.host.outcome == MissionOutcome::Won);
 }

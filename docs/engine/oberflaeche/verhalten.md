@@ -141,6 +141,12 @@ Belegt aus `text_53.cpp`:
 - Mauszeiger: Bild und Animation aus Abschnitt 2.5; Zeichnen in `sorted_entry_draw_479b20` mit animierter Kachel (Zeit `0x5b1eb4`). Welcher Zeiger wann: Spiel setzt ihn über Nachrichten an `g_5b1c28` (0x14 bis 0x17, `input_dispatch_14_479fe0`, `send_15_479fc0`, `input_dispatch_16_47a150`, `input_dispatch_17_47a170`); Bedeutung der vier Nachrichten offen.
 - Sprechender Kopf: `common/talkinghead.b2d` Rahmen `TalkingHeadPanel` 264x78, HUD-Rahmen `talkhead`; Ablauf offen (Nachbar Ton: Dialogsprache).
 
+### 3.8a Xenograph und Tooltips der Kampagne
+
+- **Xenograph** (Seite `0x29`, `fn_51cc70` `0x51cc70`, Zeichner `crossfade_texts_draw_51dc70` `0x51dc70`): Liste sind die Bugs unter `[bugs]` der `interface.txt` in Typreihenfolge, beim Öffnen der erste. `XenographBugUp` (`0x0d`, `0x52b550`) und `XenographBugDown` (`0x0e`, `0x52b520`) blättern ohne Umlauf, gezählt ab dem gezeigten Bug. Der alte blendet in 1/3 s aus (`+0xb38` = -3.0, `+0xb34` von 1 auf 0), der neue ein. Bild: das Bild mit dem Typnamen im Rahmen `BugIcon` an Bild 1; Name (Locale-Zeile des Typs bis `:`, rot) an Bild 2, Beschreibung in Bild 3, Titel Locale `0x435` über Bild 1000. Für `XenographTextUp/Down` gibt es im Rahmen keine Knöpfe.
+- **Keine weitere Einheitendatenbank**: Rahmenliste und Handler haben nur `Xenograph`/`BugIcon` und das Soldatenblatt `UnitDescription`; eine Fan-FAQ von 2000 nennt als Nachschlagewerk ebenfalls nur den Xenograph.
+- **Tooltips** (Nachricht `0x82e`): Die Knöpfe der Ausrüstung nennen den Gegenstand, den sie zeigen (Locale-Zeile des Typs, `campaign_equipment_message_522140`). Plätze von Strike Team (`0x520b60`) und Reserve (`0x5201d0`): leer Locale `0x405`, sonst "Rang Name", bei einer Hauptwaffe mit Locale `0x404` dahinter. Alle anderen Knöpfe: Locale `0xd8 + 1 + Kennung`.
+
 ### 3.9 Ingame-Dialoge und HUD
 
 - Rahmen aus `Game.b2d` (Klasse `0x04` lädt sie): `Pause` 171x167, `GameOver` 364x146, Kameraleiste `CameraBar`; Tabelle der Rahmen `0x584bf8`, der Knopfnamen `0x584c20`. Beim Verlassen speichert die Missionssteuerung Zug und Abschüsse (`[MISSCONT]`-Logzeilen).

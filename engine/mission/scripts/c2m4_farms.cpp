@@ -258,6 +258,7 @@ void C2m4Script::farm_arrivals(ScriptHost& host, int i) {
         if (to_pad) {
             u->flags |= game::units::UnitHidden;                       // an Bord (vermutet)
             logf(host, "C2M4: Settler for farm %d retrieved", i + 1);  // 0x572e80
+            host.status().platoon_medals |= kAwardPlatoonHero;         // 0x4b1650
         } else {
             logf(host, "C2M4: Settler entered farm %d", i + 1);  // 0x572ea8
         }

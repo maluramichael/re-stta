@@ -152,6 +152,7 @@ void C2m7Script::scientist_gone(ScriptHost& host, UnitId id, Gone how) {
         (bits_ & (kC2m7ScientistsGone | (saved ? 0u : kC2m7Fight))))
         return;
     bits_ |= kC2m7ScientistsGone;
+    if (bits_ & kC2m7Saved) host.status().platoon_medals |= kAwardPlatoonHero;  // 0x4b1650
     boat_leaves(host);
     objective(host, c2m7_values().objective_holland);
     if (!saved && !(bits_ & kC2m7Saved)) {

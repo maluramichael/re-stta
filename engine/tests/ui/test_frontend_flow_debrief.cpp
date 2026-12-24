@@ -359,8 +359,11 @@ TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
     b.platoon_slot = 2;  // Zählung von game/units/unit.h
     b.kills = 5;
     r.soldiers = {a, b};
+    r.retries = 1;
+    r.platoon_medals = mission::kAwardCapture;
     const game::CampaignResult c = fe::CampaignScreen::campaign_result(r);
     CHECK(c.won);
+    CHECK_EQ(c.platoon_medals, mission::kAwardCapture);
     CHECK(c.dead[0]);
     CHECK_EQ(c.stats[0].kills, 3);
     CHECK_EQ(c.stats[0].bugholes, 1);
@@ -368,5 +371,5 @@ TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
     CHECK_EQ(c.stats[0].experience, 55);
     CHECK(!c.dead[2]);
     CHECK_EQ(c.stats[2].kills, 5);
-    CHECK_EQ(c.retries, 0);
+    CHECK_EQ(c.retries, 1);
 }

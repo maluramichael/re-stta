@@ -259,7 +259,7 @@ void C1m6Script::on_terran_killed(ScriptHost& host, UnitId unit) {
 // 0x91f (L_4e2f14): gefangener Bug abgeholt (Klasse 0xba, entry_ba_message_50de30), nur Typ 0x10 und nur einmal.
 void C1m6Script::on_capture_collected(ScriptHost& host, int32_t type) {
     if (type != c1m6_values().capture_type || (bits_ & kC1m6BitCaptured)) return;
-    signal(host, kSignalC1m6Platoon, {.a = 0xb0});  // slot_default_b0_4b1680(Zug)
+    host.status().platoon_medals |= kAwardCapture;  // slot_default_b0_4b1680(Zug)
     bits_ |= kC1m6BitCaptured;
     signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerPoint, .b = 0});  // list_delete_by_key_4f9c20(+0x130)
 }
@@ -539,7 +539,7 @@ void C1m6Script::update_retrieval(ScriptHost& host) {
             if (strike_team_in_field(host) == 0) bits_ |= kC1m6BitRetrieved;  // check_units_set_flag2000_4e3db0
             if (bits_ & kC1m6BitRetrieved) {
                 if (!(bits_ & kC1m6BitOwenDead))
-                    signal(host, kSignalC1m6Platoon, {.a = 0xac});  // slot_default_ac_4b1650
+                    host.status().platoon_medals |= kAwardPlatoonHero;  // slot_default_ac_4b1650
                 owen_timer_ = 0.0;
                 sequence(host, kC1m6SeqRetOut, kNoUnit);  // +0x44
                 change_state(host, 0x13);

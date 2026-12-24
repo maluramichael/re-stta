@@ -90,6 +90,7 @@ TEST("mission: C2M7 Sieg: Zombies, Forscher, Holland und Gehirn, Rückholung") {
     for (int i = 0; i < 5; ++i) s.g.node("DROP", s.g.script.scientist(i));
     CHECK(s.g.script.bit(kC2m7ScientistsGone));
     CHECK_EQ(s.g.start_count(kC2m7SeqBoatOut), 1);
+    CHECK_EQ(s.g.host.status().platoon_medals, kAwardPlatoonHero);
     s.g.node("SS4", s.g.team[1]);
     CHECK(s.g.objective_shown(0x32b));
     CHECK_EQ(s.g.start_count(kC2m7SeqDs10In), 1);
@@ -153,6 +154,7 @@ TEST("mission: C2M7 Niederlage: Bishop tot (0x319) nach 5 s; sterben die Forsche
     CHECK(s.g.script.bit(kC2m7ScientistsGone));
     CHECK_EQ(s.g.host.dialogues.back(), 9);
     CHECK(s.g.host.outcome == MissionOutcome::Running);
+    CHECK_EQ(s.g.host.status().platoon_medals, 0u);  // no scientist saved
     s.g.killed(s.g.script.bishop());
     s.g.seconds(4.5);
     CHECK(s.g.host.outcome == MissionOutcome::Running);

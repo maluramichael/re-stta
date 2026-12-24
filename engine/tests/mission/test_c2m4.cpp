@@ -228,6 +228,7 @@ TEST("mission: C2M4 Sieg: alle Höfe, Freigabe, Abholung eines Hofs, Rückholung
     for (int n = 0; n < 60 && s.g.script.farm(0).state != 4; ++n) s.live(1);
     CHECK_EQ(s.g.script.farm(0).pending, count);
     CHECK_EQ(s.g.count_signal(kSignalC2m4Dome, 0, 0), 1);
+    CHECK_EQ(s.g.host.status().platoon_medals, kAwardPlatoonHero);  // Siedler an Bord
 
     s.g.call_retrieval("RDoor");
     CHECK_EQ(s.g.count_line("C2M4:   SGF_C2M4_CLEARED_FOR_RETRIEVAL set."), 1);

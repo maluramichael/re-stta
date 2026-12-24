@@ -119,6 +119,7 @@ void C2m2Script::worker_boards(ScriptHost& host, UnitId id) {
     worker_gone(id);
     host.remove(id);  // 0x114: der Arbeiter ist an Bord
     if (workers_gone() >= 4 && !(bits_ & kC2m2WorkersDone)) {
+        host.status().platoon_medals |= kAwardPlatoonHero;  // 0x4b1650
         bits_ &= ~static_cast<uint32_t>(kC2m2WorkersMoving);
         play(host, 7);
         bits_ = (bits_ & ~static_cast<uint32_t>(kC2m2RetrievalOpen)) | kC2m2WorkersDone;

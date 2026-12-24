@@ -123,9 +123,15 @@ struct MissionStatus {
     int result_line = -1;
     // Retries of the result screen in this mission (0x5cee08); not 0: no upgrade points in the debriefing.
     int retries = 0;
+    // Medals the script grants the platoon's best soldier, bit k = award k (kAwardPlatoonHero 0x4b1650: +0xac,
+    // kAwardCapture 0x4b1680: +0xb0). The debriefing hands them out.
+    uint32_t platoon_medals = 0;
     // Ergänzung (#3547, ENDGAME): Blende, Namensliste und Schlusstext der Endsequenz.
     EndView end_view;
 };
+
+inline constexpr uint32_t kAwardPlatoonHero = 1u << 5;
+inline constexpr uint32_t kAwardCapture = 1u << 6;
 
 // Blick der Kamera für Skripte (Ergänzung der Vorbereitung von Welle 8, Wunsch w7-skripte-c1m2: Explosionen und
 // Leuchtkörper neben der Kamera, C1M2 Zustand 4). target = Zielpunkt, eye = Augpunkt, Welt in m.

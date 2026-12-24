@@ -32,11 +32,13 @@ inline const FrameBox* box_of(const FrameWidget* w, const assets::B2dFrame& f, s
 }
 
 // Symbol eines Einheitentyps: Box des Bildes mit dem Typnamen im gebauten Rahmen UnitTypeIcons (icons) aus
-// common/common.b2d, nullptr ohne Symbol. Wie unit_type_icons_load_4b08e0 (0x4b08e0) mit child_find_by_name_539f70
-// (0x539f70): Vergleich mit _strcmpi, also ohne Groß-/Kleinschreibung, in der Reihenfolge der Liste (umgekehrt zur
-// Datei, bei doppeltem Namen das letzte Bild); hat der Treffer keine Textur (+0x30), hat der Typ kein Symbol.
-inline const FrameBox* type_icon_box(const FrameRefs& icons, const assets::B2dDocument* common, std::string_view type) {
-    const assets::B2dFrame* f = common ? common->find_frame(kUnitTypeIcons) : nullptr;
+// common/common.b2d, nullptr ohne Symbol (frame: another sheet keyed by type name, e.g. BugIcon of interface.b2d). Wie
+// unit_type_icons_load_4b08e0 (0x4b08e0) mit child_find_by_name_539f70 (0x539f70): Vergleich mit _strcmpi, also ohne
+// Groß-/Kleinschreibung, in der Reihenfolge der Liste (umgekehrt zur Datei, bei doppeltem Namen das letzte Bild); hat
+// der Treffer keine Textur (+0x30), hat der Typ kein Symbol.
+inline const FrameBox* type_icon_box(const FrameRefs& icons, const assets::B2dDocument* common, std::string_view type,
+                                     std::string_view frame = kUnitTypeIcons) {
+    const assets::B2dFrame* f = common ? common->find_frame(frame) : nullptr;
     if (!f || type.empty()) return nullptr;
     for (size_t k = f->bitmaps.size(); k-- > 0;) {
         if (!files::iequals(f->bitmaps[k].name, type)) continue;

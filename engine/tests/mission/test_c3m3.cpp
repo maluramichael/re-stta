@@ -238,6 +238,7 @@ TEST("mission: C3M3 Techniker: SS11, einzeln wach, nach 80 s Zone und Boot") {
     r.end_sequence(kC3m3SeqTechIn);
     CHECK_EQ(r.zone_count(RetrievalAction::Unlock, "TDoor"), 1);
     for (int i = 0; i < kC3m3Technicians; ++i) r.retrieve(r.script.technician(i));
+    CHECK_EQ(r.host.status().platoon_medals, kAwardPlatoonHero);
     r.seconds(2.5);
     REQUIRE(r.running(kC3m3SeqTechOut));
     r.end_sequence(kC3m3SeqTechOut);

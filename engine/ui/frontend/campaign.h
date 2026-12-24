@@ -223,7 +223,12 @@ private:
 //   (font_get_402d70(0)), gezeichnet wird mit Schrift 1: Zeilen gesamt (repeat_538a30_until_done_538d30) minus Zeilen,
 //   die in Bild 2 passen (text_lines_while_below_538d70, solange Summe der Zeilenhöhen < h); passen alle, ist +0x20 die
 //   Zahl aller Zeilen (cmp/jle vor 0x51cef4). Test in tests/ui/test_frontend_flow.cpp.
-//   Offen: Xenograph (crossfade_texts_draw_51dc70, Bug-Liste über entry1c_next_state1_52b520), die Ansage des Levels
+//   Xenograph (campaign_xenograph.cpp, crossfade_texts_draw_51dc70): the bugs of interface.txt [bugs] in type order, at
+//   start the first; XenographBugUp/Down (0x0d/0x0e) step, no wrap-around, the old one fades out over 1/3 s. Picture:
+//   the bitmap of the type in the frame BugIcon at picture 1; name (locale line of the type up to ':', red) at picture
+//   2, description wrapped into picture 3; title locale 0x435 over picture 1000. The b2d has no buttons for
+//   XenographTextUp/Down. The original has no other unit database.
+//   Offen: die Ansage des Levels
 //   (+0x1c, sound_play_dialogue_4f4c30 im ersten Takt; FrontEndHost hat dafür keinen Weg).
 // Seite 2, Nachbesprechung 0x2a (entry_2a_message_51e550, Zeichner unit_screen_draw_51ecc0; seit Welle 7):
 //   Anlegen: Ergebnisblock b (0x2a4 Byte ab 0x5b7bd8) nach +0x30; Rahmen MissionDebrief (20) ohne rect_update_all,
@@ -302,8 +307,9 @@ private:
 //   Team. ABWEICHUNG: Das Original legt per Ziehen ab (Nachrichten ab 0x824, +0x1810 = 2 bzw. 3, Ablegen auf eqi1 bis
 //   eqi4); hier wählt ein Klick auf eqw/eqt den Gegenstand, ein Klick auf eqi legt ihn ab (auch per Debug-Befehl
 //   click). Anzüge eqs1 bis eqs7 (seit der Ausrüstungsarbeit #3251: game::suit_choices, Klick =
-//   unit_slot_assign_4aeec0, Klickziel item:NAME). Nicht nachgebaut: das 3D-Modell des Soldaten (hsetup),
-//   Tooltips der Gegenstände (Locale-Zeile des Typs).
+//   unit_slot_assign_4aeec0, Klickziel item:NAME). The tooltips name the item (locale line of its type) and, in the
+//   slots of strike team and reserve, the soldier and the main weapon (campaign_tooltips.cpp). Nicht nachgebaut: das
+//   3D-Modell des Soldaten (hsetup).
 class CampaignScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x28;
@@ -362,6 +368,7 @@ public:
     int scroll() const { return scroll_; }
     int scroll_max() const { return scroll_max_; }
     int map_mode() const { return map_mode_; }
+    int xeno_type() const { return xeno_type_; }  // +0xb3c: bug on the Xenograph, -1 none
     // Lage der Karte (Bild 0 von tacmap_<Level>) in logischen Pixeln; leer ohne Karte.
     RectF map_rect() const { return map_rect_; }
     const std::array<StrikeSlot, kStrikeSlots>& strike_slots() const { return slots_; }
@@ -382,8 +389,8 @@ public:
     static constexpr int kLineUpgradesPoints = 0x1ea;
     static constexpr int kLineUpgradesRetries = 0x3ee;  // "%d" Neustarts, "%s" 0x425 (einer) bzw. 0x426
     // Stand des Einsatzes für game/campaign aus dem Ergebnis der Engine (Platz = SoldierResult::platoon_slot; Plätze
-    // 0..20 werden wie 36..56 gelesen, siehe campaign.cpp). Felder, die MissionResult nicht trägt (Wanzenlöcher,
-    // Gefangene, Erfahrung, Wiederholungen), bleiben 0.
+    // 0..20 werden wie 36..56 gelesen, siehe campaign.cpp). Dazu Wiederholungen und die Orden der
+    // Skripte.
     static game::CampaignResult campaign_result(const mission::MissionResult& r);
     const std::optional<game::Debriefing>& debriefing() const { return debrief_; }
     const game::DebriefTally& tally() const { return tally_; }
@@ -442,10 +449,23 @@ private:
 
     void on_click(int id) override;
     void on_press(int id) override;
-    bool slot_click(int id);    // s1..s21, p1..p36, s19up..s21down; false bei anderen Kennungen
-    bool scroll_click(int id);  // BriefUp/Down, DebriefUp/Down; false bei anderen Kennungen
+    // Tooltips naming items and soldiers (campaign_tooltips.cpp).
+    void on_widget(const WidgetEvent& e) override;
+    std::optional<std::string> slot_tooltip(int button) const;
+    std::string_view item_name(int type) const;
+    int shown_item(int button) const;  // type on an equipment button, -1 none
+    bool slot_click(int id);           // s1..s21, p1..p36, s19up..s21down; false bei anderen Kennungen
+    bool scroll_click(int id);         // BriefUp/Down, DebriefUp/Down; false bei anderen Kennungen
     void upgrade_click(int id);
     void set_map_mode(int mode);
+    // Xenograph (campaign_xenograph.cpp)
+    static constexpr std::string_view kBugIconFrame = "BugIcon";
+    int next_bug(int from, int step) const;  // next type under [bugs] in direction step, -1 none
+    void step_bug(int step);
+    void tick_xenograph(double tick_seconds);
+    void draw_xenograph(Canvas& canvas) const;
+    void draw_bug(Canvas& canvas, int type, float share) const;
+    void debug_xeno_lines(debug::Output& out) const;
     // Seiten
     void clear_page();
     void open_briefing();
@@ -538,6 +558,10 @@ private:
     FrameRefs page_frame_;
     FrameRefs map_frame_;
     FrameRefs xeno_frame_;
+    FrameRefs bug_icons_;    // BugIcon, hidden
+    int xeno_type_ = -1;     // +0xb3c
+    int xeno_next_ = -1;     // +0xb40 while fading, else -1
+    float xeno_old_ = 1.0f;  // +0xb34: opacity of +0xb3c during the fade
     FrameRefs tacmap_;
     FrameRefs tacmap_icons_;
     FrameRefs unit_icons_;
@@ -582,8 +606,9 @@ private:
     std::array<int, 7> suit_shown_{-1, -1, -1, -1, -1, -1, -1};
     std::array<int, 3> weapon_shown_{-1, -1, -1};
     std::array<int, 3> tech_shown_{-1, -1, -1};
-    int weapon_scroll_ = 0;  // +0x34 (p[0xd])
-    int tech_scroll_ = 0;    // +0x38 (p[0xe])
+    std::array<int, 4> equip_shown_{-1, -1, -1, -1};  // items in eqi1..eqi4
+    int weapon_scroll_ = 0;                           // +0x34 (p[0xd])
+    int tech_scroll_ = 0;                             // +0x38 (p[0xe])
     int picked_ = -1;
     bool picked_tech_ = false;
     // Platoon Setup (seit Welle 9)

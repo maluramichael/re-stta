@@ -14,6 +14,7 @@
 #include "game/units/soldier.h"
 #include "game/units/type_catalog.h"
 #include "game_data/platoon_file.h"
+#include "mission/level_table.h"
 #include "ui/button.h"
 #include "ui/frame_widget.h"
 #include "ui/frontend/frontend_table.h"
@@ -119,6 +120,19 @@ constexpr std::string_view kFakeInterface =
     "D=\"Xenograph\" 313 301\n"
     "PB0=\"MissionMap\" \"map_icon\" 0 35 270 18 18\n"
     "PB1=\"Xenograph\" \"xenograph_icon\" 0 55 270 18 18\n"
+    "PB2=\"XenographBugUp\" \"scrollup\" 0 271 148 10 10\n"
+    "PB3=\"XenographBugDown\" \"scrolldn\" 0 271 166 10 10\n"
+    "B0=\"pic\" -1 1 38 39 252 128 0 0 0 0 0 0\n"
+    "B1=\"name\" -1 2 56 201 234 14 0 0 0 0 0 0\n"
+    "B2=\"info\" -1 3 39 218 251 48 0 0 0 0 0 0\n"
+    "B3=\"title\" -1 1000 176 277 128 9 0 0 0 0 0 0\n"
+    "[F19]\n"
+    "D=\"BugIcon\" 512 128\n"
+    "B0=\"ST_UNIT_TYPE_BUG_WARRIOR\" 77 0 0 0 256 128 0 0 0 0 0.5 1\n"
+    "B1=\"ST_UNIT_TYPE_BUG_WORKER\" 77 0 256 0 256 128 0 0 0.5 0 0.5 1\n"
+    "[T0]\n"
+    "F=\".\\bugs.ppm\"\n"
+    "UId=77\n"
     "[F11]\n"
     "D=\"NewPlatoon\" 640 480\n"
     "B0=\"name1\" -1 3 100 100 200 20 0 0 0 0 0 0\n"
@@ -498,12 +512,27 @@ std::string game_root(const char* name, bool* with_data) {
         }
     }
     *with_data = false;
+    return fake_root(name);
+}
+
+ui::frontend::CampaignScreen* continue_to_briefing(Rig& r) {
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    if (!r.click(ui::frontend::kContinueGame) || !r.click(ui::frontend::kOverviewLaunch) ||
+        r.top_kind() != ui::frontend::CampaignScreen::kKind)
+        return nullptr;
+    return static_cast<ui::frontend::CampaignScreen*>(r.top());
+}
+
+std::string fake_root(const char* name) {
     const std::string tmp = test::temp_dir(name);
     files::FileSystem fs(tmp);
     fs.write_text(ui::frontend::kInterfaceB2d, kFakeInterface);
     fs.write_text(ui::frontend::kTacMapsB2d, kFakeTacMaps);
     fs.write_text(ui::frontend::kCommonB2d, kFakeCommon);
     fs.write_text("missions/C1M1A/missiontext.eng", kFakeMissionText);
+    fs.write_text("missions/C1M1A/interface.txt",
+                  "[bugs]\nline0=ST_UNIT_TYPE_BUG_WARRIOR\nline1=ST_UNIT_TYPE_BUG_WORKER\n");
     return tmp;
 }
 

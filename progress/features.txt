@@ -40,7 +40,7 @@ Front end | Equipment screen with mandatory items | ui: frontend Ausrüstung, ga
 Front end | Platoon setup and auto select | game: Team
 Front end | Save and load games | ui: frontend Speichern, ui: frontend Spielstände
 Front end | Options menu | ui: frontend Optionen, platform: the built restta keeps a changed option
-Front end | Unit database (bug and equipment descriptions) | -
+Front end | Xenograph on the briefing screen and item tooltips | ui: frontend Xenograph, ui: frontend Ausrüstung C1M7
 
 Campaign | New campaign from the main menu | ui: frontend neuer Zug
 Campaign | Continue the campaign in progress | ui: frontend Weiterspielen
