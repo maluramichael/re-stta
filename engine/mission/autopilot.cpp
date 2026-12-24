@@ -94,6 +94,21 @@ Nearest nearest_enemy(const units::UnitList& list, const Enemy& kind, vec3 centr
     return n;
 }
 
+// Von dort, wo die Auswahl steht, ohne Auswahl vom Strike-Team.
+std::optional<vec3> selection_centre(const units::UnitList& list) {
+    vec3 sum;
+    int n = 0;
+    list.for_each([&](const Unit& u) {
+        if (!u.alive() || !u.selected()) return;
+        sum = sum + u.position;
+        ++n;
+    });
+    if (n > 0) return sum * (1.0f / static_cast<float>(n));
+    const std::optional<vec2> c = strike_team_centre(list);
+    if (!c) return std::nullopt;
+    return vec3{c->x, c->y, 0.0f};
+}
+
 // Warum ein Spieler die Einheit nicht wählen kann; nullptr: er kann (wie selectable in ui/ingame/gestures.cpp).
 const char* not_selectable(const Unit& u) {
     if (!u.alive()) return "tot";
@@ -182,7 +197,8 @@ void Autopilot::register_debug(debug::Registry& reg) {
         [this](const debug::Args& a, debug::Output& out) { return order(a, out); });
     add("team", "team: Soldaten des Strike-Teams (nur lesen)",
         [this](const debug::Args& a, debug::Output& out) { return team(a, out); });
-    add("nearest", "nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]: nächster lebender Gegner (nur lesen)",
+    add("nearest", "nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]: nächster lebender Gegner (nur lesen), vom Team "
+        "oder mit sel von der Auswahl",
         [this](const debug::Args& a, debug::Output& out) { return nearest(a, out); });
     regs_.emplace_back(reg, debug::add_waitcmd(reg));
     if (!dev_) return;
@@ -244,24 +260,12 @@ Result<UnitId> Autopilot::target_label(std::string_view label, std::string& why)
 Result<UnitId> Autopilot::target_nearest(std::string_view kind_word, std::string& why) const {
     const std::optional<Enemy> kind = enemy_from(kind_word);
     if (!kind) return Error{"nearest: bug, fighter, type:N, bughole oder structure, nicht " + std::string(kind_word)};
-    // Von dort, wo die Auswahl steht, ohne Auswahl vom Strike-Team.
-    vec3 sum;
-    int n = 0;
-    units_.for_each([&](const Unit& u) {
-        if (!u.alive() || !u.selected()) return;
-        sum = sum + u.position;
-        ++n;
-    });
-    vec3 centre = n > 0 ? sum * (1.0f / static_cast<float>(n)) : vec3{};
-    if (n == 0) {
-        const std::optional<vec2> c = strike_team_centre(units_);
-        if (!c) {
-            why = "niemand, von dem aus gesucht wird";
-            return units::kNoUnit;
-        }
-        centre = {c->x, c->y, 0.0f};
+    const std::optional<vec3> centre = selection_centre(units_);
+    if (!centre) {
+        why = "niemand, von dem aus gesucht wird";
+        return units::kNoUnit;
     }
-    const Nearest found = nearest_enemy(units_, *kind, centre);
+    const Nearest found = nearest_enemy(units_, *kind, *centre);
     if (found.id == units::kNoUnit) why = "keins da";
     return found.id;
 }
@@ -698,9 +702,9 @@ debug::Outcome Autopilot::team(const debug::Args& args, debug::Output& out) cons
 
 debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) const {
     if (args.empty() || args.size() > 3)
-        return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]");
+        return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]");
     const std::optional<Enemy> kind = enemy_from(args[0]);
-    if (!kind) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]");
+    if (!kind) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]");
     // Ein Wort ohne Komma am Ende ist der Radius ("nearest bug 40": steht ein Gegner so nah beim Team?), ein Spieler
     // sieht denselben Abstand auf dem Bildschirm.
     std::optional<float> radius;
@@ -711,9 +715,11 @@ debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) c
         radius = r;
         --used;
     }
-    if (used > 2) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]");
+    if (used > 2) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]");
     std::optional<vec3> centre;
-    if (used == 2) {
+    if (used == 2 && files::iequals(args[1], "sel")) {
+        centre = selection_centre(units_);  // as order attack nearest:ART measures
+    } else if (used == 2) {
         const Result<vec3> p = ground_point(args[1]);
         if (!p) return debug::Outcome::failed("nearest: " + p.error());
         centre = *p;
