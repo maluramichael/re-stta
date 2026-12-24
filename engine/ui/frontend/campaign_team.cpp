@@ -611,7 +611,7 @@ void CampaignScreen::refresh_equipment() {
         const FrameRefs& inv = k < 2 ? equip_weapon_inv_ : equip_tech_inv_;
         set_item_button(inv, kEquipSlot1 + k, type);
         const bool on = s && !spec && (k >= 2 || weapon_slots > k);
-        equip_shown_[static_cast<size_t>(k)] = on ? type : -1;
+        equip_shown_[static_cast<size_t>(k)] = type;  // a hidden button gets no pointer events
         if (Button* b = inv.button(kEquipSlot1 + k)) b->set_visible(on);
     }
 }

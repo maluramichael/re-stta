@@ -299,12 +299,10 @@ TEST("game: Kampagne Orden 5 bis 7 aus dem Einsatz") {
     CHECK_EQ(reserve.ints_b[5], 2);  // Reserve: apply_mission only touches the strike team, the mark waits
     CHECK_EQ(at(d.after, 37).ints_b[7], 1);
     CHECK_EQ(at(d.after, 36).ints_b[5], 0);
-
     // The best soldier in the strike team gets both at once, medal 6 with the health bonus.
     const game_data::PlatoonFile p2 =
         platoon(t, {{36, soldier({"A", 1, 0, 0, 0})}, {37, soldier({"B", 0, 0, 0, 0})}}, "C2M2");
-    r.dead[1] = false;
-    r.evacuated[1] = false;
+    r.dead[1] = r.evacuated[1] = false;
     const game::Debriefing d2 = game::begin_debriefing(p2, r, {t.view(), rng});
     CHECK_EQ(at(d2.after, 36).ints_b[5], 1);
     CHECK_EQ(at(d2.after, 36).ints_b[6], 1);

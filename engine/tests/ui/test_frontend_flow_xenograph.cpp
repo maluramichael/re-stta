@@ -66,7 +66,8 @@ TEST("ui: frontend Xenograph steps through the mission's bugs and cross-fades") 
     const std::string root = fake_root("frontend_xenograph");
     const std::string saves = test::temp_dir("frontend_xenograph_saves");
     REQUIRE(put_platoon(saves, game_data::kSlotInPlay, campaign_platoon("C1M1A")));
-    Rig r(root, false, saves);
+    const bool data = false;  // the invented files, also where game data is present
+    Rig r(root, data, saves);
     const int warrior = type_of("ST_UNIT_TYPE_BUG_WARRIOR"), worker = type_of("ST_UNIT_TYPE_BUG_WORKER");
     REQUIRE(warrior >= 0);
     REQUIRE(worker > warrior);
