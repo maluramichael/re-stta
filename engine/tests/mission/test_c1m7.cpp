@@ -680,7 +680,7 @@ TEST("mission: C1M7 die Spucker weichen nach dem Angriff aus den Zonen") {
     const vec3 a = r.host.units().find(r.spitters[1])->order.point, b = r.host.units().find(r.spitters[2])->order.point;
     CHECK(game::units::distance_xy(a, c1m7_values().zone_a.p) > c1m7_values().zone_radius);
     CHECK(game::units::distance_xy(b, c1m7_values().zone_b.p) > c1m7_values().zone_radius);
-    CHECK_EQ(r.host.units().find(r.spitters[0])->order.point.x, r.host.node_position("Left")->x);
+    CHECK_EQ(r.host.units().find(r.spitters[0])->order.point.x, 870.0f);  // Knoten "Left"
 }
 
 TEST("mission: C1M7 Kamerahalte blicken nach vorn") {
