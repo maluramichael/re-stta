@@ -62,6 +62,13 @@ struct Unit {
     float height = 2.0f;     // m
     float max_speed = 0.0f;  // m/s
     bool charging = false;   // rhino charge (game/rhino_charge.h): set by the bug AI, faster and striking
+    // Flight of the hopper (ai/bug_flight.cpp): the AI moves an airborne unit, movement leaves it alone and weapons
+    // only deliver the strike of a pass.
+    bool airborne = false;
+    UnitId strike = kNoUnit;
+    // Tanker coming out of its hole (mission::Bugholes sets -1, ai::BugAi counts the eruption down): no orders, no
+    // fire.
+    float emerge_left = 0.0f;
 
     UnitState state = UnitState::Idle;
     Behaviour behaviour = Behaviour::Normal;

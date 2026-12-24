@@ -37,6 +37,7 @@
 // Waffen (game/weapons) führen sie aus. Sie liest Lage, Waffenplätze und Flags und schreibt order und target.
 #pragma once
 
+#include "ai/hopper_flight.h"
 #include "core/debug_commands.h"
 #include "core/frame_clock.h"
 #include "core/math.h"
@@ -60,10 +61,19 @@ namespace restta::ai {
 // Werte einer Bug-Datendatei (mission::BugData, ki-missionen.md 2.5). Eigene Struktur, weil ai unter mission liegt
 // (architektur.md 2); die Umrechnung aus mission::BugData steht in mission/bugholes.h (bug_settings, configure_bug).
 struct BugSettings {
-    std::optional<int32_t> state;       // +0x18 der Datei, nur 1 oder 2; Wirkung offen (gespeichert, nicht genutzt)
-    std::vector<int32_t> groups;        // Gruppenschlüssel (keyed_list_add_49b340), der letzte steht in +0xb8
-    std::optional<int32_t> aggression;  // +0x54 (aggression bzw. psi_level); Wirkung offen (gespeichert)
-    std::optional<int32_t> psi_level;   // höchstens 5
+    std::optional<int32_t> state;        // +0x18 der Datei, nur 1 oder 2; Wirkung offen (gespeichert, nicht genutzt)
+    std::vector<int32_t> groups;         // Gruppenschlüssel (keyed_list_add_49b340), der letzte steht in +0xb8
+    std::optional<int32_t> aggression;   // +0x54 (aggression bzw. psi_level); Wirkung offen (gespeichert)
+    std::optional<int32_t> psi_level;    // höchstens 5
+    std::optional<int32_t> brain_group;  // brain_bughole_group: file id of the holes a brain opens (+0x30c)
+};
+
+// What the AI needs from the mission beyond the units. Empty functions: no ground (nobody flies), sight_range for
+// everyone, the default clip lengths.
+struct BugWorld {
+    GroundHeight ground;
+    std::function<float(const game::units::Unit&)> attr_range;  // RANGE of the type (+0x48 of st_db_attr)
+    std::function<float(const game::units::Unit&, const char* clip)> clip_seconds;  // 0: unknown
 };
 
 // Zustände wie target_state_step_4361e0 (Wählen 1, Annähern 2, Warten 3, Angreifen 4) und ohne Ziel.
@@ -87,6 +97,7 @@ struct BugAiParams {
     // Seit Welle 9: bis dahin bleibt ein Bug am Angreifer (RANGE des Kriegers in st_db_attr.txt; ABWEICHUNG: ein Wert
     // für alle Bugs, die KI kennt die Attributzeilen nicht).
     float alarm_range = 50.0f;
+    float brain_sight = 30.0f;  // object_init_4410d0: +0x88 = 30.0
 };
 
 // Zustand der KI je Bug (das Original hält ihn im Block an der Einheit).
@@ -107,6 +118,12 @@ struct BugBrain {
     // Seit Welle 9: Vergeltung.
     uint64_t seen_hit_tick = 0;                        // zuletzt ausgewerteter Unit::last_hit_tick
     game::units::UnitId alarm = game::units::kNoUnit;  // Angreifer, dem dieser Bug oder seine Gruppe nachgeht
+    // Hopper (ai/bug_flight.cpp).
+    std::optional<FlightState> flight;
+    float takeoff_left = 0.0f;  // s of the launch clip still to play
+    float chase_left = 0.0f;    // s the last sighting keeps it hunting in the air
+    bool climbed = false;       // reached the height, now gliding down
+    bool group_opened = false;  // brain: its holes are told to open
 };
 
 // Ausschluss eines Zieltyps wie target_find_nearest_423260 (mode_le_1: Modus des Blocks <= 1).
@@ -124,6 +141,10 @@ struct TargetQuery {
     bool keep_current = false;
     const LineOfSight* los = nullptr;
 };
+
+// candidate_valid_43e5d0 and dc_target_validate_43d6b0: a cloaked soldier has the sight factor 0, so no range reaches
+// him.
+bool can_be_target(const game::units::Unit& u);
 
 // Zielwahl wie target_find_nearest_423260 für self: nächste lebende, sichtbare gegnerische Einheit (hostile) mit
 // erlaubtem Typ, Abstand (3D) im Quadrat unter range². out_dist_sq: Abstand im Quadrat, 1e17 ohne Ziel.
@@ -144,6 +165,7 @@ public:
     // Werte einer Bug-Datendatei für diesen Bug (vor oder nach dem ersten Tick). Die Werte werden gespeichert und im
     // Debug gezeigt; ihre Wirkung im Original ist offen (Bericht w6-bugs), die KI nutzt sie noch nicht.
     void configure(game::units::Unit& u, const BugSettings& settings);
+    void set_world(BugWorld world) { world_ = std::move(world); }
 
     // Phase B: alle lebenden Einheiten der Art Bug ohne UnitScripted, UnitAsleep und UnitHidden.
     void tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick);
@@ -167,6 +189,20 @@ private:
     float reach(const game::units::Unit& u, const game::units::Unit& t) const;
     // Schadensmeldung seit dem letzten Tick auswerten: Alarm für den Bug und seine Gruppe.
     void retaliate(const game::units::UnitList& units, const game::units::Unit& u, BugBrain& b);
+    // One living or falling bug of a tick.
+    void tick_unit(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    float sight_of(const game::units::Unit& u) const;
+    // Think timer (+0xc4); true when the target search is due.
+    bool countdown_think(BugBrain& b) const;
+    // Brain bug: stands, strikes what is in reach and opens its holes at the first sighting.
+    void brain_step(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    // Tanker in its eruption; true while it lasts.
+    bool emerging(game::units::Unit& u, uint64_t tick) const;
+    // Hopper: true while it takes off or flies (no ground behaviour then).
+    bool hopper(game::units::UnitList& units, game::units::Unit& u, BugBrain& b, uint64_t tick);
+    void fly(game::units::UnitList& units, game::units::Unit& u, BugBrain& b, uint64_t tick);
+    // Flight mode and goal of this tick (rule list 2 of the hopper).
+    void steer_flight(game::units::UnitList& units, game::units::Unit& u, BugBrain& b);
     static void alarm(BugBrain& b, game::units::UnitId attacker);
     // Ziel verloren: eigenen Auftrag beenden, dann ohne Ziel weiter.
     void lose_target(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
@@ -182,9 +218,11 @@ private:
     const nav::NavMesh* nav_ = nullptr;
     LineOfSight los_;
     BugAiParams params_;
+    BugWorld world_;
     std::map<game::units::UnitId, BugBrain> brains_;
     const game::units::UnitList* last_units_ = nullptr;
     uint64_t last_total_ms_ = 0;
+    uint64_t tick_ = 0;
     bool have_total_ = false;
     uint32_t elapsed_ms_ = 0;
     float elapsed_s_ = 0.0f;

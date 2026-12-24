@@ -172,6 +172,12 @@ void MissionSystems::make_combat() {
 
     // Bug-KI (Phase B, w6-bugs), Zufall des Einsatzes.
     bug_ai_ = std::make_unique<ai::BugAi>(rt_.rng(), mesh);
+    bug_ai_->set_world(
+        {[g = ground()](float x, float y) { return g(x, y); },
+         [this](const units::Unit& u) { return projectiles_ ? projectiles_->values_of(u).sight_range : 0.0f; },
+         [this](const units::Unit& u, const char* clip) {
+             return weapons_ ? weapons_->clip_length(u, clip, 0.0f) : 0.0f;
+         }});
 }
 
 // Modelle der Einheiten: eine Bibliothek je Einsatz (die Texturkennungen enden mit TextureRegistry::purge).

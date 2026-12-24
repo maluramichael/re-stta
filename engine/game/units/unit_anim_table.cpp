@@ -426,6 +426,13 @@ AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
         case UnitAnim::Treat:
             slot = kSlotMedicHeal;  // Zustände 0x12 (Reparatur) und 0x13 (Heilen) in 0x4213a0
             break;
+        case UnitAnim::Launch:
+        case UnitAnim::Flap:
+        case UnitAnim::Glide:
+        case UnitAnim::Dive:
+        case UnitAnim::Strike:
+        case UnitAnim::Fall:
+            break;  // air clips, hopper only
     }
     const int index = soldier_index(group, slot, has);
     c.index = index;
@@ -482,6 +489,28 @@ AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
         case UnitAnim::Treat:  // nur Soldaten
         case UnitAnim::Special:
             slot = first_of(names, {"communicate", "erupt"});
+            c.mode = anim::EndMode::Hold;
+            break;
+        // Flight of the hopper (action_to_anim_index_446cf0).
+        case UnitAnim::Launch:
+            slot = first_of(names, {"launch"});
+            c.mode = anim::EndMode::Hold;
+            break;
+        case UnitAnim::Flap:
+            slot = first_of(names, {"flap"});
+            break;
+        case UnitAnim::Glide:
+            slot = first_of(names, {"glide"});
+            break;
+        case UnitAnim::Dive:
+            slot = first_of(names, {"attackdive"});
+            break;
+        case UnitAnim::Strike:
+            slot = first_of(names, {"airattack"});
+            c.mode = anim::EndMode::Hold;
+            break;
+        case UnitAnim::Fall:
+            slot = first_of(names, {"airwounded"});
             c.mode = anim::EndMode::Hold;
             break;
     }
@@ -549,6 +578,18 @@ std::string_view unit_anim_name(UnitAnim anim) {
             return "Special";
         case UnitAnim::Treat:
             return "Treat";
+        case UnitAnim::Launch:
+            return "Launch";
+        case UnitAnim::Flap:
+            return "Flap";
+        case UnitAnim::Glide:
+            return "Glide";
+        case UnitAnim::Dive:
+            return "Dive";
+        case UnitAnim::Strike:
+            return "Strike";
+        case UnitAnim::Fall:
+            return "Fall";
     }
     return "?";
 }

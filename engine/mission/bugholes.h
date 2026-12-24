@@ -57,6 +57,7 @@ inline ai::BugSettings bug_settings(const BugData& d) {
     s.groups = d.groups;
     s.aggression = d.level_54;
     s.psi_level = d.psi_level;
+    s.brain_group = d.brain_bughole_group;
     return s;
 }
 inline void configure_bug(ai::BugAi& ai, game::units::Unit& u, const BugData& d) {

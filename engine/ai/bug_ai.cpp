@@ -20,15 +20,16 @@ using game::units::UnitList;
 
 namespace {
 
+constexpr float kEruptFallbackSeconds = 2.0f;  // without models (tests)
+constexpr int32_t kHoleMessageWake = 0x344;    // mission::kHoleMsgWake, ai lies below mission
+
+bool is_brain_type(TypeId type) {
+    return type == 0x0d || type == 0x0e;  // BUG_BRAIN, BUG_HOLLAND (class 0x8c)
+}
+
 constexpr float kNoTargetDistSq = 1e17f;       // 0x5bb1a2bc
 constexpr float kRandScale = 1.0f / 32767.0f;  // 0x55c4ac (3,0518509e-05)
 constexpr float kTwoPi = 6.28318530718f;
-
-// candidate_valid_43e5d0 and dc_target_validate_43d6b0: a cloaked soldier has the sight factor 0, so no range reaches
-// him.
-bool can_be_target(const Unit& u) {
-    return u.alive() && !u.has(game::units::UnitHidden) && !u.unseen;
-}
 
 float dist_sq(vec3 a, vec3 b) {
     // Reihenfolge der Summe wie target_find_nearest_423260 (dz² + dy² + dx²).
@@ -48,6 +49,14 @@ bool countdown(uint32_t& left, uint32_t elapsed, uint32_t period) {
 }
 
 }  // namespace
+
+bool can_be_target(const Unit& u) {
+    return u.alive() && !u.has(game::units::UnitHidden) && !u.unseen;
+}
+
+bool BugAi::countdown_think(BugBrain& b) const {
+    return countdown(b.think_left_ms, elapsed_ms_, params_.think_ms);
+}
 
 const char* bug_ai_state_name(BugAiState s) {
     switch (s) {
@@ -206,7 +215,7 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     // nicht).
     const bool keep = b.retain > 0.0f;
     float d2 = kNoTargetDistSq;
-    std::optional<UnitId> t = find_target(units, u, {params_.sight_range, b.target, keep, &los_}, &d2);
+    std::optional<UnitId> t = find_target(units, u, {sight_of(u), b.target, keep, &los_}, &d2);
     // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer.
     if (!t && b.alarm != kNoUnit) {
         const Unit* a = units.find(b.alarm);
@@ -344,7 +353,75 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
     }
 }
 
-void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t /*tick*/) {
+void BugAi::tick_unit(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
+    if (b.retain > 0.0f) b.retain -= elapsed_s_;
+    // ABWEICHUNG (vermutet): Arbeiter-Bugs kämpfen nicht. Im Original laufen sie zu ihrem Loch und verschwinden
+    // (follow_target_30_437e80 Stufe 3 bis 5 nur für Typ 0x1b); ein Angriffsweg für Typ 0x1b ist nicht gefunden.
+    // Der Arbeiter-Bug im Käfig von C1M1A (c1m1a_respawn_worker_bug_4e8c30) bleibt so stehen.
+    if (u.type == kWorkerBugType) {
+        b.state = BugAiState::Idle;
+        return;
+    }
+    if (emerging(u, tick_)) return;
+    retaliate(units, u, b);
+    if (hopper(units, u, b, tick_)) return;
+    if (countdown_think(b)) think(units, u, b);
+    if (is_brain_type(u.type))
+        brain_step(units, events, u, b);
+    else
+        step(units, events, u, b);
+}
+
+float BugAi::sight_of(const Unit& u) const {
+    if (is_brain_type(u.type)) return params_.brain_sight;
+    // The tanker init puts RANGE of its type into +0x88 (0x44dd00, message 1); the others keep 15 m.
+    if (u.type == game::kTankerBugType && world_.attr_range) return world_.attr_range(u);
+    return params_.sight_range;
+}
+
+bool BugAi::emerging(Unit& u, uint64_t tick) const {
+    if (u.emerge_left == 0.0f) return false;
+    if (u.emerge_left < 0.0f) {
+        const float clip = world_.clip_seconds ? world_.clip_seconds(u, "erupt") : 0.0f;
+        u.emerge_left = clip > 0.0f ? clip : kEruptFallbackSeconds;
+        u.set_anim(game::units::UnitAnim::Special, tick);
+    }
+    u.emerge_left = std::max(u.emerge_left - elapsed_s_, 0.0f);
+    if (u.emerge_left > 0.0f) return true;
+    u.set_anim(game::units::UnitAnim::Idle, tick);
+    return false;
+}
+
+void BugAi::brain_step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
+    // Rule list 1 of the brain (0x43fe40): stand (0xf), follow a path (0x29), strike (0x10). No command moves it to a
+    // target; only scripts do, with their own orders.
+    const Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
+    if (t && !can_be_target(*t)) t = nullptr;
+    u.target = t ? t->id : kNoUnit;
+    if (t && !b.group_opened) {
+        // acquire_target_436d80: the first sighting wakes the holes with brain_bughole_group (0x344).
+        b.group_opened = true;
+        if (b.settings.brain_group) {
+            game::GameEvent e;
+            e.kind = game::EventKind::BugholeControl;
+            e.unit = u.id;
+            e.a = *b.settings.brain_group;
+            e.b = kHoleMessageWake;
+            events.push(std::move(e));
+        }
+    }
+    if (t && std::sqrt(dist_sq(u.position, t->position)) <= reach(u, *t)) {
+        b.state = BugAiState::Attack;
+        order(events, u, b, {OrderKind::Attack, t->position, t->id});
+        return;
+    }
+    b.state = BugAiState::Idle;
+    if (u.order.kind == OrderKind::Attack && u.order.serial == b.last_serial)
+        order(events, u, b, {OrderKind::Stop, u.position, kNoUnit});
+}
+
+void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick) {
+    tick_ = tick;
     last_units_ = &units;
     if (!have_total_) {
         elapsed_ms_ = static_cast<uint32_t>(std::llround(time.ms));
@@ -358,25 +435,21 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
     units.for_each([&](Unit& u) {
         if (u.kind != UnitKind::Bug) return;
         u.charging = false;
-        if (!u.alive()) return;
-        if (u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden)) return;
+        u.strike = kNoUnit;
+        // A flyer that died, was netted or taken over by a script still has to come down.
+        const bool held =
+            !u.alive() || u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden);
+        if (held && !u.airborne) return;
         BugBrain& b = brain_for(u);
-        if (b.retain > 0.0f) b.retain -= elapsed_s_;
-        // ABWEICHUNG (vermutet): Arbeiter-Bugs kämpfen nicht. Im Original laufen sie zu ihrem Loch und verschwinden
-        // (follow_target_30_437e80 Stufe 3 bis 5 nur für Typ 0x1b); ein Angriffsweg für Typ 0x1b ist nicht gefunden.
-        // Der Arbeiter-Bug im Käfig von C1M1A (c1m1a_respawn_worker_bug_4e8c30) bleibt so stehen.
-        if (u.type == kWorkerBugType) {
-            b.state = BugAiState::Idle;
-            return;
-        }
-        retaliate(units, u, b);
-        if (countdown(b.think_left_ms, elapsed_ms_, params_.think_ms)) think(units, u, b);
-        step(units, events, u, b);
+        if (held)
+            fly(units, u, b, tick);
+        else
+            tick_unit(units, events, u, b);
     });
-    // Zustand verschwundener und toter Bugs verwerfen.
+    // Zustand verschwundener und toter Bugs verwerfen (ein toter Flieger erst, wenn er unten ist).
     for (auto it = brains_.begin(); it != brains_.end();) {
         const Unit* u = units.find(it->first);
-        if (!u || !u->alive())
+        if (!u || (!u->alive() && !u->airborne))
             it = brains_.erase(it);
         else
             ++it;

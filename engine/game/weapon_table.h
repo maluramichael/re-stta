@@ -183,6 +183,8 @@ constexpr bool is_claw_weapon(int32_t t) {
 }
 inline constexpr int32_t kWarriorClawType = 148;
 inline constexpr int32_t kHopperClawType = 145;
+inline constexpr int32_t kHopperBugType = 19;  // ST_UNIT_TYPE_BUG_HOPPER
+inline constexpr int32_t kTankerBugType = 25;  // ST_UNIT_TYPE_BUG_TANKER
 
 // Seit Welle 10 (w10-gefecht-original)
 // Angriffstakt eines Bugs: Der Angriff beginnt, wenn 0x23f an die Waffe 1 liefert (Reichweite und Kegel,

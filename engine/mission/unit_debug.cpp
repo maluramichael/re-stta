@@ -142,6 +142,18 @@ std::string_view anim_name(game::units::UnitAnim a) {
             return "special";
         case game::units::UnitAnim::Treat:
             return "treat";
+        case game::units::UnitAnim::Launch:
+            return "launch";
+        case game::units::UnitAnim::Flap:
+            return "flap";
+        case game::units::UnitAnim::Glide:
+            return "glide";
+        case game::units::UnitAnim::Dive:
+            return "dive";
+        case game::units::UnitAnim::Strike:
+            return "strike";
+        case game::units::UnitAnim::Fall:
+            return "fall";
     }
     return "?";
 }

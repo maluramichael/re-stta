@@ -450,6 +450,7 @@ void Bugholes::spawn_tanker(Bughole& h, UnitList& units, game::EventQueue& event
     const UnitId id = make_bug(r, units, events);
     if (id == kNoUnit) return;
     h.tanker = id;
+    if (Unit* t = units.find(id)) t->emerge_left = -1.0f;  // action 6 of the tanker: the "erupt" clip
     register_child(h, id, r.type);
     report_spawn(h, {id, r.type}, r.position, events);
     log::info("[BUGHOLE] Tanker-Bug %u aus Loch %s", static_cast<unsigned>(id), h.note.c_str());

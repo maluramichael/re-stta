@@ -387,23 +387,19 @@ float WeaponSystem::clip_length(const Unit& u, std::string_view clip, float fall
     return fallback;
 }
 
+void WeaponSystem::strike_from_air(const Step& step, Unit& u) {
+    Unit* t = u.strike != kNoUnit ? step.units.find(u.strike) : nullptr;
+    const int slot = active_slot(u);
+    if (!t || !t->alive() || slot < 0) return;
+    swing_hit({step.units, step.events, 0.0f, step.tick}, u, slot, *t);
+}
+
 void WeaponSystem::start_swing(const Step& step, Unit& u, int slot, Unit& target) {
     const uint64_t tick = step.tick;
     const Step first{step.units, step.events, 0.0f, tick};
     const TypeId type = u.weapons[static_cast<size_t>(slot)].type;
     UnitSlots& s = units_[u.id];
     WeaponRuntime& rt = s.slots[static_cast<size_t>(slot)];
-    if (type == kHopperClawType) {
-        // ABWEICHUNG (Hopper): Im Original trifft er einmal je Anflug und erst wieder, nachdem er mehr als 15 m weg war
-        // (dist_flags_update_4305a0). Die Bewegung kennt keinen Flug; hier der Treffer sofort und dann als Takt die
-        // Zeit für 15 m hin und zurück mit seinem Tempo. Kein laufender Angriff: Er bleibt dabei nicht stehen.
-        rt.interval = 2.0f * kHopperPassDistance / std::max(u.max_speed, 1.0f);
-        rt.since_shot = 0.0f;
-        rt.last_fire_tick = tick;
-        u.set_anim(UnitAnim::Fire, tick);
-        swing_hit(first, u, slot, target);
-        return;
-    }
     const BugTiming* t = bug_timing(type);
     Swing sw;
     sw.active = true;

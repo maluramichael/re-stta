@@ -686,9 +686,14 @@ void WeaponSystem::tick_unit(const Step& step, Unit& u) {
         u.order.kind = OrderKind::None;
         u.order.target = kNoUnit;
     }
+    if (u.emerge_left != 0.0f) return;  // tanker still coming out of its hole
     if (active_slot(u) < 0) return;
     UnitSlots& s = units_[u.id];
     advance_runtimes(u, s, step.dt);
+    if (u.airborne) {
+        strike_from_air(step, u);
+        return;
+    }
 
     if (s.retain > 0.0f) s.retain -= step.dt;  // unit_command_update_424f70: +0x84 -= Bildzeit
     // Liegen und Zucken (Zustand 6/7 bzw. 9/10): kein Ziel, kein Schuss, kein Drehen.

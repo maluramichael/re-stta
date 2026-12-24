@@ -99,7 +99,24 @@ struct TechSlot {
 inline constexpr int kTechSlots = 2;
 
 // Was die Logik zeigen will; das Zeichnen wählt dazu die Animation des Modells (game/units/unit_draw).
-enum class UnitAnim : uint8_t { Idle, Walk, Run, Fire, Hit, Die, Dead, Special, Treat };
+// Launch to Fall: the air clips of the hopper (ai/bug_flight.cpp).
+enum class UnitAnim : uint8_t {
+    Idle,
+    Walk,
+    Run,
+    Fire,
+    Hit,
+    Die,
+    Dead,
+    Special,
+    Treat,
+    Launch,
+    Flap,
+    Glide,
+    Dive,
+    Strike,
+    Fall
+};
 
 // Waffenplatz. Die Waffenwerte setzt game::WeaponSystem beim Ausrüsten (Paket w6-waffen); KI und HUD lesen nur.
 struct WeaponState {

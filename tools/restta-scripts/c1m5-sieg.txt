@@ -149,15 +149,70 @@ wait 409
 waitfor state "eingabe_frei: ja" 9000
 order move 281,684
 wait 394
+# Seit RST-5861 sieht der Tanker wie im Original 151 m weit und kommt heran: erst ihn abschießen.
+if cmd "nearest type:25 90" "innerhalb: ja"
+  repeat 12
+    if cmd "nearest type:25 90" "innerhalb: ja"
+      waitfor state "eingabe_frei: ja" 9000
+      select unit:41,unit:42
+      order attack nearest:type:25
+      wait 100
+    end
+  end
+  nearest type:25
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+end
 waitfor state "eingabe_frei: ja" 9000
 order move 235,721
 wait 399
+# Seit RST-5861 sieht der Tanker wie im Original 151 m weit und kommt heran: erst ihn abschießen.
+if cmd "nearest type:25 90" "innerhalb: ja"
+  repeat 12
+    if cmd "nearest type:25 90" "innerhalb: ja"
+      waitfor state "eingabe_frei: ja" 9000
+      select unit:41,unit:42
+      order attack nearest:type:25
+      wait 100
+    end
+  end
+  nearest type:25
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+end
 waitfor state "eingabe_frei: ja" 9000
 order move 213.5,810.4
 wait 596
+# Seit RST-5861 sieht der Tanker wie im Original 151 m weit und kommt heran: erst ihn abschießen.
+if cmd "nearest type:25 90" "innerhalb: ja"
+  repeat 12
+    if cmd "nearest type:25 90" "innerhalb: ja"
+      waitfor state "eingabe_frei: ja" 9000
+      select unit:41,unit:42
+      order attack nearest:type:25
+      wait 100
+    end
+  end
+  nearest type:25
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+end
 waitcmd "objectives" "ziel: 2" 3000
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-pioniere.png
 waitcmd "objectives" "dropship 0 ss2 0" 3000
+if cmd "nearest type:25 140" "innerhalb: ja"
+  repeat 12
+    if cmd "nearest type:25 140" "innerhalb: ja"
+      waitfor state "eingabe_frei: ja" 9000
+      select unit:41,unit:42
+      order attack nearest:type:25
+      wait 100
+    end
+  end
+  nearest type:25
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+end
 step Find the family
 # Zur Familie.
 waitfor state "eingabe_frei: ja" 9000
@@ -168,6 +223,19 @@ waitcmd "objectives" "ziel: 4" 6000
 objectives
 team
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m5-familie.png
+if cmd "nearest type:25 140" "innerhalb: ja"
+  repeat 12
+    if cmd "nearest type:25 140" "innerhalb: ja"
+      waitfor state "eingabe_frei: ja" 9000
+      select unit:41,unit:42
+      order attack nearest:type:25
+      wait 100
+    end
+  end
+  nearest type:25
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+end
 step Capture a live bug
 # Fang (Ziel 4): Jeder getötete Hopper bringt einen neuen (0x91c, dispatch_113_computer_4b80b0). Zuerst am Depot 1
 # (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: der Angriff

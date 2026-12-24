@@ -139,6 +139,8 @@ public:
     // leer für Einheiten, die kein Depot sind.
     std::optional<float> dump_stock(units::UnitId id) const;
 
+    // Length of a clip of the unit model; fallback without models.
+    float clip_length(const units::Unit& u, std::string_view clip, float fallback) const;
     // Abstand, bis zu dem die aktive Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
     // Waffe. Für die Bewegung beim Auftrag Attack.
     static float attack_range(const units::Unit& u);
@@ -241,12 +243,13 @@ private:
     void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
     // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
     void update_halt(const units::UnitList& units, units::Unit& u, UnitSlots& s, const units::Unit* target);
+    // A flying hopper hits once per pass (message 0x21b, ai/bug_flight.cpp): the claw, without reach or interval.
+    void strike_from_air(const Step& step, units::Unit& u);
     void update_head(const units::Unit& u, UnitSlots& s, const units::Unit* target, float dt);  // Tanker
     // Vorgemerkte Treffer (Nachricht 0x219) in Niederschlag und Zucken umsetzen.
     void apply_reactions(units::UnitList& units, uint64_t tick);
     // Liegen, Zucken und der laufende Angriff eines Bugs; false: die Einheit handelt in diesem Tick nicht.
     bool update_reaction(const Step& step, units::Unit& u, UnitSlots& s);
-    float clip_length(const units::Unit& u, std::string_view clip, float fallback) const;
     // Angriff eines Bugs beginnen (Klaue, Spucke, Plasma) und seine Treffer ausführen.
     void start_swing(const Step& step, units::Unit& u, int slot, units::Unit& target);
     void advance_swing(const Step& step, units::Unit& u, UnitSlots& s);
