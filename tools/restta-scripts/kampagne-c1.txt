@@ -273,241 +273,119 @@ wait 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-29-besprechung-c1m7.png
 
-step Equip armour suits and heavy weapons
-# Ausrüstung C1M7 wie ein Spieler (Platoon Setup, Seite UnitEquip; docs/autopilot.md 15): die ersten sechs Soldaten im
-# Strike Team (nach AutoSelect nach Rang sortiert; der Rang entscheidet, welche Anzüge die Liste bietet, und hängt von
-# den Beförderungen der Saat ab) anklicken, den besten angebotenen Anzug anlegen (Kapitel 1: nur Klasse 2; Scout 2 vor
-# Command 2) und die Waffe wählen: Scout 2 trägt einen Raketenwerfer, Command 2 den Granatwerfer (die Vorgabewaffe des
-# Anzugs ersetzt die vorige). Der letzte Soldat (Rang 0, keinen Anzug erlaubt) bekommt den dritten Raketenwerfer. Die
-# Bedingung liest die Zeile "anzugliste" der Ausrüstungsseite (die Symbole auf eqs1 bis eqs7, "X, -" heißt: X ist
-# das letzte Symbol der Liste), also was ein Spieler an den Symbolen sieht.
+step Equip armour suits, heavy weapons and two medics
+# Ausrüstung C1M7 wie ein Spieler (Platoon Setup, Seite UnitEquip; docs/autopilot.md 15): zwei Reservesoldaten auf die
+# Spezialistenplätze s19 und s20 ziehen und mit dem Pfeil nach unten zu Sanitätern machen (RST-5913), den Leutnant mit
+# dem Granatwerfer, die Soldaten s2 bis s5 und s12 mit Raketenwerfern. Anzug, wo die Liste einen bietet (der Rang
+# entscheidet, er hängt von den Beförderungen der Saat ab). Die Bedingung liest die Zeile "anzugliste" der
+# Ausrüstungsseite ("X, -": X ist das letzte Symbol der Liste), also was ein Spieler an den Symbolen sieht.
 click UnitEquip
 waitfor ui SetDefaultWeapons 300
 wait 5
+drag 395,40 599,366
+wait 10
+click s19down
+wait 5
+drag 395,79 599,405
+wait 10
+click s20down
+wait 5
 click s1
 wait 5
-if cmd "frontend" "SCOUT_2, -"
-  click item:SUIT_SCOUT_2
-  wait 5
-  click item:WEAPON_MISSILE_0
-  wait 5
-  click eqi1
+if cmd "frontend" "COMMAND_2, -"
+  click item:SUIT_COMMAND_2
   wait 5
 else
-  if cmd "frontend" "SCOUT_2_FEM, -"
-    click item:SUIT_SCOUT_2
-    wait 5
-    click item:WEAPON_MISSILE_0
-    wait 5
-    click eqi1
+  if cmd "frontend" "COMMAND_2_FEM, -"
+    click item:SUIT_COMMAND_2
     wait 5
   else
-    if cmd "frontend" "COMMAND_2, -"
-      click item:SUIT_COMMAND_2
-      wait 5
-      click item:WEAPON_GRENADE_0
-      wait 5
-      click eqi1
+    if cmd "frontend" "SCOUT_2, -"
+      click item:SUIT_SCOUT_2
       wait 5
     else
-      if cmd "frontend" "COMMAND_2_FEM, -"
-        click item:SUIT_COMMAND_2
-        wait 5
-        click item:WEAPON_GRENADE_0
-        wait 5
-        click eqi1
+      if cmd "frontend" "SCOUT_2_FEM, -"
+        click item:SUIT_SCOUT_2
         wait 5
       end
     end
   end
 end
+click item:WEAPON_GRENADE_0
+wait 5
+click eqi1
+wait 5
 click s2
 wait 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
   wait 5
-  click item:WEAPON_MISSILE_0
-  wait 5
-  click eqi1
-  wait 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
     wait 5
-    click item:WEAPON_MISSILE_0
-    wait 5
-    click eqi1
-    wait 5
-  else
-    if cmd "frontend" "COMMAND_2, -"
-      click item:SUIT_COMMAND_2
-      wait 5
-      click item:WEAPON_GRENADE_0
-      wait 5
-      click eqi1
-      wait 5
-    else
-      if cmd "frontend" "COMMAND_2_FEM, -"
-        click item:SUIT_COMMAND_2
-        wait 5
-        click item:WEAPON_GRENADE_0
-        wait 5
-        click eqi1
-        wait 5
-      end
-    end
   end
 end
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
 click s3
 wait 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
   wait 5
-  click item:WEAPON_MISSILE_0
-  wait 5
-  click eqi1
-  wait 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
     wait 5
-    click item:WEAPON_MISSILE_0
-    wait 5
-    click eqi1
-    wait 5
-  else
-    if cmd "frontend" "COMMAND_2, -"
-      click item:SUIT_COMMAND_2
-      wait 5
-      click item:WEAPON_GRENADE_0
-      wait 5
-      click eqi1
-      wait 5
-    else
-      if cmd "frontend" "COMMAND_2_FEM, -"
-        click item:SUIT_COMMAND_2
-        wait 5
-        click item:WEAPON_GRENADE_0
-        wait 5
-        click eqi1
-        wait 5
-      end
-    end
   end
 end
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
 click s4
 wait 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
   wait 5
-  click item:WEAPON_MISSILE_0
-  wait 5
-  click eqi1
-  wait 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
     wait 5
-    click item:WEAPON_MISSILE_0
-    wait 5
-    click eqi1
-    wait 5
-  else
-    if cmd "frontend" "COMMAND_2, -"
-      click item:SUIT_COMMAND_2
-      wait 5
-      click item:WEAPON_GRENADE_0
-      wait 5
-      click eqi1
-      wait 5
-    else
-      if cmd "frontend" "COMMAND_2_FEM, -"
-        click item:SUIT_COMMAND_2
-        wait 5
-        click item:WEAPON_GRENADE_0
-        wait 5
-        click eqi1
-        wait 5
-      end
-    end
   end
 end
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
 click s5
 wait 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
   wait 5
-  click item:WEAPON_MISSILE_0
-  wait 5
-  click eqi1
-  wait 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
     wait 5
-    click item:WEAPON_MISSILE_0
-    wait 5
-    click eqi1
-    wait 5
-  else
-    if cmd "frontend" "COMMAND_2, -"
-      click item:SUIT_COMMAND_2
-      wait 5
-      click item:WEAPON_GRENADE_0
-      wait 5
-      click eqi1
-      wait 5
-    else
-      if cmd "frontend" "COMMAND_2_FEM, -"
-        click item:SUIT_COMMAND_2
-        wait 5
-        click item:WEAPON_GRENADE_0
-        wait 5
-        click eqi1
-        wait 5
-      end
-    end
   end
 end
-click s6
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+click s12
 wait 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
   wait 5
-  click item:WEAPON_MISSILE_0
-  wait 5
-  click eqi1
-  wait 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
     wait 5
-    click item:WEAPON_MISSILE_0
-    wait 5
-    click eqi1
-    wait 5
-  else
-    if cmd "frontend" "COMMAND_2, -"
-      click item:SUIT_COMMAND_2
-      wait 5
-      click item:WEAPON_GRENADE_0
-      wait 5
-      click eqi1
-      wait 5
-    else
-      if cmd "frontend" "COMMAND_2_FEM, -"
-        click item:SUIT_COMMAND_2
-        wait 5
-        click item:WEAPON_GRENADE_0
-        wait 5
-        click eqi1
-        wait 5
-      end
-    end
   end
 end
-click s12
-wait 5
 click item:WEAPON_MISSILE_0
 wait 5
 click eqi1

@@ -14,14 +14,30 @@ OUT = pathlib.Path(__file__).resolve().parent / "restta-scripts" / "c1m7-sieg.tx
 GRENADIER = "unit:85"  # der Granatwerfer (Platz 36, derselbe wie der Leutnant)
 LEADER = 85  # der Leutnant (Platz 36): sein Tod verliert den Einsatz, er geht hinter dem Team
 SQUAD = "select " + ",".join(f"unit:{i}" for i in range(86, 97))  # die Soldaten ohne den Leutnant
+MEDICS = (97, 98)  # zwei Sanitäter auf s19 und s20 (kampagne-c1.txt)
+DESILVA = "unit:99"
 REAR = range(91, 97)  # der Leutnant folgt dem hintersten lebenden dieser Soldaten (ein toter Befehlsempfänger tut nichts)
-NEAR = 28  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
+NEAR = 14  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
 HOLE = 45  # m: ein Wanzenloch so nah beim Team wird zerstört (es bringt immer neue Bugs)
 MARCH = 2  # Runden zu 15 Ticks Marsch am Anfang jeder Strecke
 FAR_BEFORE = 60  # m: wie FAR, aber bis SS5 (Raketen für den Tanker sparen)
 FLAME_SAFE = 40  # m: näher darf der Tanker dem Team nicht kommen (Flamme 25 m, Streuung 3 m), dann weicht es zurück
 RETREAT = "290.5,550.5"  # Ziel des Rückzugs vor dem Tanker, zurück auf dem Weg nach SS4
-FAR = 120  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13; nach dem Tanker mit 120 m Seed 1 bis zum Spuckerangriff, 90 m und 150 m fielen davor aus)
+ROCKETS = "unit:86,unit:87,unit:88,unit:89,unit:96"  # s2 bis s5 und s12 (kampagne-c1.txt), ohne den Leutnant
+LEADER_FOLLOWS = "97,98"  # EXP
+MEDIC_FOLLOWS = ""  # EXP
+MARCH_EVERY = 0  # EXP
+LAG = 0  # EXP
+HOLE_FIRE = 60  # EXP
+STAY = 1  # EXP
+SAVE = 2  # EXP
+BEHAVIOUR = ""  # EXP
+CLEAR_ROUNDS = 60  # EXP
+STAYING = []  # EXP
+POINTS: list = []  # EXP
+BEFORE = "unit:86"  # EXP
+FORMATION = 0  # EXP
+FAR = 60  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13; nach dem Tanker mit 120 m Seed 1 bis zum Spuckerangriff, 90 m und 150 m fielen davor aus)
 
 # Eintrag: eine Zeile des Skripts (str) oder eine Strecke (Auswahl, Ziel, Wartezeit in Ticks der alten Route).
 ROUTE = [
@@ -217,6 +233,7 @@ ROUTE = [
     ('SQUAD', '948,1236', 600),
     ('SQUAD', '929,1251', 600),
     ('SQUAD', '960,1228', 600),
+    'CLEAR',
     'team',
     'objectives',
     'nearest bug 829,1224',
@@ -277,16 +294,16 @@ ROUTE = [
     'select unit:96',
     'order move 1271,849',
     '# DeSilva nachholen (von SS6 über den Osten).',
-    ('unit:97', '801,206', 947),
-    ('unit:97', '916,221', 587),
-    ('unit:97', '1038,308', 732),
-    ('unit:97', '1102,353', 425),
-    ('unit:97', '1023,457', 649),
-    ('unit:97', '990,639', 882),
-    ('unit:97', '948,747', 586),
-    ('unit:97', '1033,899', 836),
-    ('unit:97', '1149,808', 721),
-    ('unit:97', '1271,849', 641),
+    (DESILVA, '801,206', 947),
+    (DESILVA, '916,221', 587),
+    (DESILVA, '1038,308', 732),
+    (DESILVA, '1102,353', 425),
+    (DESILVA, '1023,457', 649),
+    (DESILVA, '990,639', 882),
+    (DESILVA, '948,747', 586),
+    (DESILVA, '1033,899', 836),
+    (DESILVA, '1149,808', 721),
+    (DESILVA, '1271,849', 641),
     'team',
     'retrieval',
     'objectives',
@@ -310,58 +327,121 @@ ROUTE = [
 ]
 
 
+def care() -> list[str]:
+    """Die Sanitäter folgen dem hintersten Soldaten und heilen jeden Verwundeten (die Befehle reihen sich ein, gesunde
+    Ziele überspringt die Engine)."""
+    out = ["select " + ",".join(f"unit:{m}" for m in MEDICS)]
+    out += [f"order follow unit:{u}" for u in ([int(x) for x in MEDIC_FOLLOWS.split(",")] if MEDIC_FOLLOWS else REAR)]
+    out += [f"order heal unit:{u}" for u in range(LEADER, MEDICS[-1] + 1)]
+    return out
+
+
 def leg(sel: str, point: str, ticks: int, far: int, special: str) -> list[str]:
     """Eine Strecke. far: bis zu diesem Abstand (m) greifen die Raketen- und Granatwerfer im Gehen an. Vor dem Tanker an
     SS5 nur bis 60 m: ihre zehn Raketen je Werfer sind für den Tanker da, mit 90 m waren sie dort leer."""
-    choose = SQUAD if sel == "SQUAD" else "select " + sel
+    if STAY and sel == DESILVA:  # DeSilva und der Leutnant gehen nur, ohne Angriffsbefehl
+        return ['waitfor state "eingabe_frei: ja" 9000', f"select {DESILVA},unit:{LEADER}", f"order move {point}",
+                f"wait {ticks}"]
+    # "team" und "SQUAD" sind die Soldaten ohne den Leutnant (er bekommt nie einen Angriffsbefehl, seit RST-4084 liefe
+    # er dafür bis in Sichtweite des Ziels) und ohne die Sanitäter.
+    choose = SQUAD if sel in ("SQUAD", "team") else "select " + sel
     follow = []
-    if sel == "SQUAD":
-        for u in REAR:
-            follow += [f"select unit:{LEADER}", f"order follow unit:{u}"]
+    if sel in ("SQUAD", "team"):
+        if STAY and STAYING:
+            pass
+        elif LAG and len(POINTS) > LAG:
+            follow += [f"select unit:{LEADER}", f"order move {POINTS[-1 - LAG]}"]
+        else:
+            for u in ([int(x) for x in LEADER_FOLLOWS.split(",")] if LEADER_FOLLOWS else REAR):
+                follow += [f"select unit:{LEADER}", f"order follow unit:{u}"]
+        follow += care()
     fire = [f"select {special}", "order attack nearest:fighter"]
+    if HOLE_FIRE:  # the rocket carriers take out a bug hole before they shoot at single bugs
+        fire = [choose, f'if cmd "nearest bughole sel {HOLE_FIRE}" "innerhalb: ja"', f"  select {special}", "  order attack nearest:bughole",
+                "else", *["  " + x for x in fire], "end"]
+    # Die Raketen sind gezählt (5 bis 10 je Werfer), ein Soldat mit leerem Werfer bleibt am Angriffsbefehl stehen: nach
+    # dem Tanker schießen die Träger nur noch auf Spucker, sonst marschieren sie mit.
+    attack = choose
+    if SAVE and special == ROCKETS and sel in ("SQUAD", "team"):
+        attack = "select " + ",".join(f"unit:{i}" for i in range(86, 97) if f"unit:{i}" not in ROCKETS.split(","))
+        fire = [f'if cmd "nearest type:24 sel {far}" "innerhalb: ja"', f"  select {special}", "  order attack nearest:type:24", "end"]
+        if SAVE == 2:  # EXP: no rocket at all until the spitter zones
+            fire = ["wait 1"]
     rounds = math.ceil(ticks / 15) + 3
     out = [
         'waitfor state "eingabe_frei: ja" 9000',
         choose,
+        *([f"order formation {FORMATION}"] if FORMATION else []),
+        *([f"order behaviour {BEHAVIOUR}"] if BEHAVIOUR else []),
         f"order move {point}",
         *follow,
         # Jede Strecke beginnt mit zwei Runden Marsch (nur die Sonderwaffen feuern), damit ein Gegner, der nie angreift
         # und nicht zu erreichen ist, das Team nicht für immer festhält. Fünf Runden reinen Marschs waren schlechter:
         # die Träger der Sonderwaffen, die zurückbleiben und schießen, überleben, wer vorausgeht, fällt.
         f"repeat {MARCH}",
-        f'  if cmd "nearest fighter {far}" "innerhalb: ja"',
+        f"  {choose}",
+        f'  if cmd "nearest fighter sel {far}" "innerhalb: ja"',
     ]
     out += ["    " + x for x in fire] + ["  end", "  wait 15", "end"]
-    out += [f"repeat {rounds}", f'  if cmd "nearest fighter {NEAR}" "innerhalb: ja"', f"    {choose}", "    order attack nearest:fighter"]
+    if MARCH_EVERY:  # EXP: blocks of MARCH_EVERY combat rounds, then march on
+        blocks = math.ceil(rounds / MARCH_EVERY)
+        out += [f"repeat {blocks}"]
+        rounds = MARCH_EVERY
+        march_on = [choose, f"order move {point}", *follow, "wait 60"]
+    head = len(out)
+    out += [f"repeat {rounds}", f"  {choose}", f'  if cmd "nearest fighter sel {NEAR}" "innerhalb: ja"', f"    {attack}", "    order attack nearest:fighter"]
     out += ["    " + x for x in fire]
     out += [
         "    wait 20",
         "  else",
-        f'    if cmd "nearest bughole {HOLE}" "innerhalb: ja"',
-        f"      {choose}",
+        f'    if cmd "nearest bughole sel {HOLE}" "innerhalb: ja"',
+        f"      {attack}",
         "      order attack nearest:bughole",
         "      wait 20",
         "    else",
         f"      {choose}",
         f"      order move {point}",
-        f'      if cmd "nearest fighter {far}" "innerhalb: ja"',
+        *["      " + x for x in care()],
+        f"      {choose}",
+        f'      if cmd "nearest fighter sel {far}" "innerhalb: ja"',
     ]
     out += ["        " + x for x in fire]
     out += ["      end", "      wait 15", "    end", "  end", "end"]
+    if MARCH_EVERY:
+        out += march_on + ["end"]
     return out
+
+
+def clear(rounds: int) -> list[str]:
+    """Die Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten (Bedingung des Skripts für
+    "Haul the brain away"): solange einer lebt, greift ihn das Team an."""
+    out = [f"repeat {rounds}"]
+    for zone in ("829,1225", "949,1236"):
+        out += [f'  if cmd "nearest type:24 {zone} 40" "innerhalb: ja"', f"    {SQUAD}", "    order behaviour aggressive",
+                f"    order move {zone}", "    wait 30", f"    order attack nearest:type:24", f"    select {ROCKETS}",
+                "    order attack nearest:type:24", "    wait 40", *["    " + x for x in care()], "  end"]
+    return out + ["  wait 10", "end"]
 
 
 def build() -> str:
     out: list[str] = []
     far = FAR_BEFORE
-    special = GRENADIER  # bis SS5 feuert nur der Granatwerfer, die zwanzig Raketen sind für den Tanker
+    special = BEFORE  # EXP
     for item in ROUTE:
-        if isinstance(item, str):
+        if item == "CLEAR":
+            out.extend(clear(CLEAR_ROUNDS))
+        elif isinstance(item, str):
             out.append(item)
+            if item == 'waitfor log "(pSSTask=00000002)" 3000':
+                STAYING.append(1)
+                if STAY:
+                    out += [f"select unit:{LEADER}", "order stop"]
             if item == 'waitfor log "(pSSTask=00000001)" 3000':  # SS5 zu Ende, der Tanker ist tot
                 far = FAR
-                special = "special"
+                special = ROCKETS
         else:
+            if item[0] in ("team", "SQUAD"):
+                POINTS.append(item[1])
             out.extend(leg(*item, far, special))
     return "\n".join(out)
 
