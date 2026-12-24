@@ -480,7 +480,7 @@ bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, 
 }
 
 // Authoring of routes (tools/record_c1m7.py): the script goes on with the lines appended to the file RESTTA_FOLLOW, and
-// the game stands still until a whole line is there. 10 minutes without one end the engine (exit 3).
+// the game stands still until a whole line is there. Speed mode only. 10 minutes without one end the engine (exit 3).
 void DebugConsole::follow() {
     const auto give_up = std::chrono::steady_clock::now() + std::chrono::minutes(10);
     while (std::chrono::steady_clock::now() < give_up) {

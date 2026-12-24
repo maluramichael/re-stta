@@ -274,9 +274,9 @@ TEST("app: DebugConsole follow: the script goes on with whole lines of RESTTA_FO
     Fake f("dbg_follow_script", "echo a\necho \"route: ende x\"\necho b\n");
     set_follow("");
     REQUIRE(f.opened);
-    f.tick = 1;
-    for (int i = 0; i < 6 && !f.quit; ++i) f.picture();
-    CHECK_EQ(joined(f.ran), std::string("echo a@1 im Bild; echo c@1 im Bild; "));
+    f.console->after_tick(0);  // switches to speed mode, the only one that reads the file
+    for (int i = 0; i < 6 && !f.quit; ++i) f.speed_tick();
+    CHECK_EQ(joined(f.ran), std::string("echo a@1; echo c@2; "));
     CHECK_EQ(f.console->finish(0), 6);
 }
 
