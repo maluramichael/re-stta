@@ -135,7 +135,7 @@ void MissionSystems::make_sequences_and_retrieval() {
 namespace {
 
 // Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal and Medevac, Combat Engineer Repair and the mines,
-// MISt Snipe and Cloak, command suit and psychic their shields.
+// MISt Snipe and Cloak, command suit its shield, psychic his four powers.
 uint32_t special_bits_of_type(const units::Unit& u) {
     using ui::ingame::special_bit;
     using ui::ingame::SpecialCommand;
@@ -149,7 +149,9 @@ uint32_t special_bits_of_type(const units::Unit& u) {
     if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
     if (game::cloaks(u.type)) bits |= special_bit(SpecialCommand::Cloak);
     if (game::raises_power_shield(u.type)) bits |= special_bit(SpecialCommand::PowerShield);
-    if (game::raises_force_shield(u.type)) bits |= special_bit(SpecialCommand::ForceShield);
+    if (game::is_psychic(u.type))
+        bits |= special_bit(SpecialCommand::SenseBug) | special_bit(SpecialCommand::ControlMind) |
+                special_bit(SpecialCommand::ForceShield) | special_bit(SpecialCommand::PsychicShadow);
     if (game::calls_medevac(u.type)) bits |= special_bit(SpecialCommand::Medevac);
     return bits;
 }
@@ -211,6 +213,9 @@ static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::Special
 static_assert(game::kSpecialMicroRockets == static_cast<int32_t>(ui::ingame::SpecialCommand::MicroRocket));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
 static_assert(game::kSpecialCloak == static_cast<int32_t>(ui::ingame::SpecialCommand::Cloak));
+static_assert(game::kSpecialSenseBug == static_cast<int32_t>(ui::ingame::SpecialCommand::SenseBug));
+static_assert(game::kSpecialControlMind == static_cast<int32_t>(ui::ingame::SpecialCommand::ControlMind));
+static_assert(game::kSpecialPsychicShadow == static_cast<int32_t>(ui::ingame::SpecialCommand::PsychicShadow));
 static_assert(game::kSpecialForceShield == static_cast<int32_t>(ui::ingame::SpecialCommand::ForceShield));
 static_assert(game::kSpecialPowerShield == static_cast<int32_t>(ui::ingame::SpecialCommand::PowerShield));
 static_assert(game::kSpecialMedevac == static_cast<int32_t>(ui::ingame::SpecialCommand::Medevac));

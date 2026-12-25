@@ -232,6 +232,7 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
                                          reg->get_id(game::kMineBlastTexture), reg->get_id(game::kMineBlinkTexture)});
     tech_.shield_drawer =
         std::make_unique<game::ShieldDrawer>(*models_, [reg](render::TextureId id) { return reg->is_alpha(id); });
+    tech_.psychic_textures = {reg->get_id(game::kPsychicFlareTexture), reg->get_id(game::kSensedHoleTexture)};
     tech_.drawer = std::make_unique<game::TechDrawer>(
         *models_, game::TechDrawer::Look{lighting, [reg](render::TextureId id) { return reg->is_alpha(id); }});
 }

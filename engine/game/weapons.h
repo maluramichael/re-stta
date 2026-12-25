@@ -143,7 +143,6 @@ public:
     // Abstand, bis zu dem die aktive Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
     // Waffe. Für die Bewegung beim Auftrag Attack.
     static float attack_range(const units::Unit& u);
-    static float sight_factor(const units::Unit& target);  // answer to 0x250: factor on how far others see it
     // The last shot of the weapon in hand found no line of sight (bit 8 of attack_check_flags_42d650). With an attack
     // order the original then walks on to the target (cmd_target_step_4241d0 returns 3, case 1 of
     // unit_command_update_424f70 calls dispatch_by_mode64_429e90).
@@ -203,6 +202,7 @@ public:
     // Vergessen, was zur Einheit gehört (Aufräumen).
     void forget(units::UnitId id);
 
+    static float sight_factor(const units::Unit& target);  // answer to 0x250: factor on how far others see it
 private:
     // Die Listen und die Zeit des Schritts, in dem eine Einheit handelt (Phase C, Tick tick, Bildzeit dt).
     struct Step {

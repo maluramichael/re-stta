@@ -26,6 +26,8 @@
 //                              SpecialCommand like key L and a click, or key D)
 //   order cloak                selected MISt soldiers turn their cloak on or off (event SpecialCommand like key J)
 //   order shield               selected command suits and psychics raise or drop their dome (like key Q)
+//   order sense|shadow         selected psychics sense bugs (like Ctrl+E) or turn their shadow over (like J)
+//   order control ZIEL         a selected psychic takes over a bug (like K and a click)
 //   order medevac unit:ID      a selected medic calls the boat for a fallen soldier (event SpecialCommand like
 //                              Ctrl+H and a click on the body)
 //   order use ZIEL             bedienbares Ziel anklicken (Tor in C2M1, Geschütz; UnitUsable), ohne Auswahl, Ziel wie
@@ -112,6 +114,7 @@ private:
     debug::Outcome snipe(const debug::Args& args, debug::Output& out);
     debug::Outcome cloak(const debug::Args& args, debug::Output& out);
     debug::Outcome shield(const debug::Args& args, debug::Output& out);
+    debug::Outcome psychic(const debug::Args& args, debug::Output& out);  // "sense", "control" and "shadow"
     debug::Outcome medevac(const debug::Args& args, debug::Output& out);
     debug::Outcome use(const debug::Args& args, debug::Output& out);
     debug::Outcome team(const debug::Args& args, debug::Output& out) const;

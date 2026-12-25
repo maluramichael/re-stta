@@ -26,7 +26,7 @@ Ein Spezialist ist frei, sobald er in der `[excluded]`-Liste der `interface.txt`
 | MIST | C2M7 (ausgeschlossen bis C2M6) | Sniper-Gewehr | keinem |
 | Psychic | C3M4 (ausgeschlossen bis C3M3) | Leichtes Gewehr, ein Combat Booster | keinem |
 
-Beleg: `missions/<name>/interface.txt` `[excluded]`, `[mandatory]`; Typkatalog `engine/game/units/type_catalog_table.cpp:147-158`. Spezialisten können ihre Ausrüstung nicht wählen (`engine/game/campaign.cpp:665-686`, `weapon_choices` und `tech_choices` liefern für sie nichts). Von den Spezialistenfähigkeiten wirken Heilen, Medevac, Reparieren, Minen, Snipe, Tarnung und Schild; Psi ist in der Engine nicht umgesetzt (Karte #3857, Tasten in Abschnitt 1.6).
+Beleg: `missions/<name>/interface.txt` `[excluded]`, `[mandatory]`; Typkatalog `engine/game/units/type_catalog_table.cpp:147-158`. Spezialisten können ihre Ausrüstung nicht wählen (`engine/game/campaign.cpp:665-686`, `weapon_choices` und `tech_choices` liefern für sie nichts). Von den Spezialistenfähigkeiten wirken Heilen, Medevac, Reparieren, Minen, Snipe, Tarnung, Schild und die Psi-Kräfte (RST-6013, Tasten in Abschnitt 1.6).
 
 Weitere Waffen und Technik werden mit dem Fortschritt frei (Quelle ebenfalls `[excluded]`): Flammenwerfer ab C2M1 (ausgeschlossen in Training und C1M2 bis C1M7), Plasma-Gewehr und -Kanone ab C3M1 (ausgeschlossen bis C2M7), Nova-Bombe ab C3M1 (ausgeschlossen bis C2M7), Nervengas ab C1M5 (ausgeschlossen in C1M2 bis C1M4). Das Fanggewehr Typ 1 ist in C1M7, C3M1 und C3M7 ausgeschlossen, Typ 0 in C2M7. Die Nuke ist ausgeschlossen im Training C1M1C und in C1M7, C2M2, C3M1 und C3M7.
 

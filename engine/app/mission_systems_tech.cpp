@@ -51,6 +51,7 @@ void MissionTech::tick(units::UnitList& units, game::EventQueue& events, const F
     if (items) items->tick(units, events, t.tick);
     if (nova) nova->tick(units, events, t.tick);
     if (rockets) rockets->tick({units, events, t.seconds, t.tick});
+    if (psychic) psychic->tick(units, events, t.seconds);
     if (shields) shields->tick(units, events, t.seconds, t.tick);
 }
 
@@ -66,6 +67,7 @@ void MissionTech::draw(render::SceneSink& sink, const world::CameraView& view, c
     if (nova && items && drawer) drawer->draw(*nova, *items, sink, view);
     if (rockets) game::draw_micro_rockets(rockets->salvos(), sink, view, time);
     if (shields && shield_drawer) shield_drawer->draw(*shields, sink, view, time.tick);
+    if (psychic && drawn_units) game::draw_psychic({*psychic, *drawn_units, psychic_textures}, sink, view);
 }
 
 // Phase C before the weapons, hits through the damage path of the projectiles.
@@ -90,6 +92,9 @@ void MissionSystems::make_tech() {
         s.unblock = [this](uint32_t net) { (void)nav_->remove_dynamic_object(net); };
     }
     tech_.shields = make_shields(std::move(s));
+    tech_.psychic = std::make_unique<game::PsychicSystem>(*attr_, *tech_.shields);
+    tech_.psychic->set_sound(sound);
+    tech_.drawn_units = &rt_.units();
     tech_.nova = std::make_unique<game::NovaBombSystem>();
     tech_.nova->set_damage(damage);
     tech_.nova->set_sound(sound);

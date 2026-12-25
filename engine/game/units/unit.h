@@ -75,6 +75,7 @@ struct Unit {
     Behaviour behaviour = Behaviour::Normal;
     float health = 1.0f;
     float max_health = 1.0f;
+    float psi = 0.0f;  // PSI value (attribute column 15, soldiers with their rank): energy of the psychic
     UnitOrder order;
     UnitId target = kNoUnit;  // aktuelles Ziel von Waffen bzw. KI
     UnitId killer = kNoUnit;  // wer den tödlichen Treffer setzte
@@ -93,6 +94,10 @@ struct Unit {
     float opacity = 1.0f;
     // Shield domes over the unit (game::ShieldSystem): no damage, it does not move, orders are ignored.
     uint8_t shields = 0;
+    // Psychic powers (game::PsychicSystem): a controlled bug fights for the player's side, a soldier in the shadow is
+    // almost not seen.
+    bool controlled = false;
+    bool shadowed = false;
     std::array<WeaponState, kWeaponSlots> weapons{};
     std::array<TechSlot, kTechSlots> tech{};
     // Aktiver Waffenplatz 0..kWeaponSlots-1 (seit der Vorbereitung von Welle 9, Wunsch w8-hud): Markierung im HUD,
@@ -125,10 +130,15 @@ struct Unit {
     }
 };
 
+// Side the unit fights for; its side stays what it was spawned with.
+inline Side allegiance(const Unit& u) {
+    return u.controlled ? Side::Human : u.side;
+}
+
 // Gegner für Zielwahl und Waffen (candidate_valid_43e5d0 STTA 0x43e5d0): die andere Partei, für einen Kämpfer der
 // Arena dazu jeder andere Consort.
 inline bool hostile(const Unit& a, const Unit& b) {
-    return a.id != b.id && (a.side != b.side || (a.targets_consorts && b.type == kConsortType));
+    return a.id != b.id && (allegiance(a) != allegiance(b) || (a.targets_consorts && b.type == kConsortType));
 }
 
 // Abstand in der Ebene (x, y); Bewegung, Treffer der Gesten und Nähe nutzen ihn, Höhen zählen nicht.
@@ -206,7 +216,7 @@ public:
     std::vector<UnitId> within_xy(vec3 centre, float radius, uint32_t sides = kAllSides) const {
         std::vector<UnitId> out;
         for (const Slot& s : slots_)
-            if (s.used && s.unit.alive() && (side_mask(s.unit.side) & sides) != 0 &&
+            if (s.used && s.unit.alive() && (side_mask(allegiance(s.unit)) & sides) != 0 &&
                 distance_xy(s.unit.position, centre) <= radius)
                 out.push_back(s.unit.id);
         return out;
@@ -217,7 +227,8 @@ public:
         std::optional<UnitId> best;
         float best_d = max_radius;
         for (const Slot& s : slots_) {
-            if (!s.used || !s.unit.alive() || s.unit.id == exclude || (side_mask(s.unit.side) & sides) == 0) continue;
+            if (!s.used || !s.unit.alive() || s.unit.id == exclude || (side_mask(allegiance(s.unit)) & sides) == 0)
+                continue;
             const float d = distance_xy(s.unit.position, centre);
             if (d <= best_d && (!best || d < best_d)) {
                 best = s.unit.id;

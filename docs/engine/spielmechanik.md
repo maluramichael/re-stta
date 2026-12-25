@@ -281,6 +281,22 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - The HUD shows no bar for the store (the original has one value per suit for it).
 - Not compared with footage (no video of a raised dome found).
 
+## Psychic powers (RST-6013)
+
+Read in the Nvidia build, handler `terran_psychic_message_418ed0` (class 0xcd, types 126, 127, 132). Keys: Ctrl+E sense bug, K control mind, J psychic shadow, Q shield dome (above). Engine: `engine/game/psychic.{h,cpp}`, picture `psychic_draw.cpp`, tests `engine/tests/game/test_psychic.cpp`.
+
+**Energy** (`0x41b710`): one store per psychic, at most the PSI value (+0x264, attribute column PSI, 50 for a psychic). The dome and the shadow drain max/30 per second each (`0x55c3d4`), recharge is 0.2 * max per second (`0x55c3d0`) only while both are off.
+
+| Power | Message | Original |
+|---|---|---|
+| Sense bug | `0x25a` | sound 0x199; every chameleon bug (15) and bug hole (34) of the other side within 200 m (`0x55c3cc`) gets `0x22c` for (energy - PSI of its type) seconds; nothing is paid (`0x41b4e0`). A bug hole shows world icon 7 (`sprites/effects/world_bugs.ppm`, table `0x56b198`, `0x439d20`); a chameleon loses its camouflage (`0x431da0`, `0x43d7e0`) |
+| Control mind | `0x259` | click on a unit within 150 m (`0x55c3c8`), not types 13, 14, 25, 135 to 138, energy above the PSI value of the target type. A bug gets `0x231`: it fights for the psychic's side for (energy - PSI) seconds, a further control adds its seconds; the psychic pays the PSI value and gets 25 experience, sound 0x19c. A soldier gets `0x277(-1)`, which only ends the control of a brain bug |
+| Psychic shadow | `0x25c` | turns flag 0x800 over, sound 0x19a; every tick the own side within 10 m (`0x55c318`) gets `0x41a`: sight factor 0.01, opacity 0.4, both back when the last source is gone (`0x41b650`, `0x42a200`, `0x42a290`) |
+
+Differences of the engine: the controlled bug keeps its side and carries `Unit::controlled` (scripts must not count it as a soldier); control mind on a soldier does nothing (no brain control in the engine); chameleon camouflage is not built, so sense bug shows only bug holes; flare size and time, the glow of a controlled bug and the size of the icon are estimated; a change of behaviour does not end the shadow's sight factor.
+
+Autopilot: `order sense`, `order control ZIEL`, `order shadow`. Route: `sense`, `control <target>`, `shadow`. Debug: `psychic`.
+
 ## Medevac and the time limit of the fallen (RST-3857)
 
 **Proven** (Nvidia build, read in Ghidra):

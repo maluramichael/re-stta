@@ -147,7 +147,7 @@ std::optional<mission::Command> MissionGestures::pending_command(PendingCommand 
         return cmd;
     }
     if (pending == PendingCommand::Attack) {
-        if (u && u->alive() && u->side != units::Side::Human) {
+        if (u && u->alive() && units::allegiance(*u) != units::Side::Human) {
             cmd.kind = mission::CommandKind::Attack;
             cmd.target = t.id;
             cmd.point = u->position;
@@ -177,7 +177,7 @@ void MissionGestures::special_click(const ClickTarget& t, HudContext& ctx) {
 void MissionGestures::attack_or_move(const ClickTarget& t, HudContext& ctx, const ClickWords& words) {
     const units::Unit* u = t.unit;
     mission::Command cmd;
-    if (u && u->alive() && u->side != units::Side::Human) {
+    if (u && u->alive() && units::allegiance(*u) != units::Side::Human) {
         cmd.kind = mission::CommandKind::Attack;  // rect_click_apply_47f4d0: Angriff (0x264)
         cmd.target = t.id;
         cmd.point = u->position;

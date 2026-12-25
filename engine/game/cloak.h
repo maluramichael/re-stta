@@ -34,6 +34,7 @@ inline constexpr int32_t kSpecialCloak = 14;           // ui::ingame::SpecialCom
 inline constexpr double kCloakSeconds = 30.0;          // 0x55c3bc
 inline constexpr double kCloakRecharge = 3.0;          // 0x55c340, seconds of cloak per second
 inline constexpr float kCloakOpacity = 0.17f;          // 0x3e2e147b
+inline constexpr float kShadowOpacity = 0.4f;          // psychic shadow (game/psychic.h), 0x3ecccccd
 inline constexpr double kCloakOpacityPerSecond = 1.0;  // ramp_timer_update_42a420
 inline constexpr int kCloakOnSound = 0x194;
 inline constexpr int kCloakOffSound = 0x195;

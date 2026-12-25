@@ -48,20 +48,22 @@ void CloakSystem::take_commands(units::UnitList& units, const EventQueue& events
 }
 
 void CloakSystem::advance(Unit& u, double seconds) {
-    const auto it = states_.find(u.id);
-    if (it == states_.end()) return;  // never cloaked
-    State& s = it->second;
-    if (!u.alive()) {  // the body is solid again (field1b8_one_42a400)
-        u.cloaked = u.unseen = s.on = false;
-    } else if (s.on) {
-        if (u.behaviour != s.behaviour) u.unseen = false;  // 0x21e
-        s.behaviour = u.behaviour;
-        s.energy -= seconds;
-        if (s.energy < 0.0) set(u, Cloak::Off);
-    } else {
-        s.energy = std::min(s.energy + seconds * kCloakRecharge, kCloakSeconds);
+    if (const auto it = states_.find(u.id); it != states_.end()) {
+        State& s = it->second;
+        if (!u.alive()) {  // the body is solid again (field1b8_one_42a400)
+            u.cloaked = u.unseen = s.on = false;
+        } else if (s.on) {
+            if (u.behaviour != s.behaviour) u.unseen = false;  // 0x21e
+            s.behaviour = u.behaviour;
+            s.energy -= seconds;
+            if (s.energy < 0.0) set(u, Cloak::Off);
+        } else {
+            s.energy = std::min(s.energy + seconds * kCloakRecharge, kCloakSeconds);
+        }
     }
-    const float goal = u.cloaked ? kCloakOpacity : 1.0f;
+    // The opacity of everybody: the psychic's shadow fades the same way.
+    float goal = u.shadowed ? kShadowOpacity : 1.0f;
+    if (u.cloaked) goal = kCloakOpacity;
     const float step = static_cast<float>(seconds * kCloakOpacityPerSecond);
     u.opacity = u.opacity > goal ? std::max(u.opacity - step, goal) : std::min(u.opacity + step, goal);
 }

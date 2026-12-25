@@ -310,7 +310,8 @@ bool WeaponSystem::target_raised(UnitId id) const {
 
 float WeaponSystem::sight_factor(const Unit& target) {
     // Antwort auf 0x250: Terraner +0x68 (Tarnung 0.5, sonst 1.0), Klappziele 1.0 (0x473b10 +0x48).
-    if (target.unseen) return 0.0f;  // cloak of the MISt (game/cloak.h)
+    if (target.unseen) return 0.0f;                                     // cloak of the MISt (game/cloak.h)
+    if (target.shadowed && !target.cloaked) return kShadowSightFactor;  // psychic shadow (game/psychic.h)
     return target.behaviour == Behaviour::Stealth ? kStealthSightFactor : 1.0f;
 }
 

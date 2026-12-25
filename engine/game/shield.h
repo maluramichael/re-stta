@@ -107,6 +107,9 @@ public:
     bool raised(units::UnitId bearer) const;
     // Seconds of shield the bearer has left.
     double energy(const units::Unit& bearer) const;
+    // Takes seconds out of the store for the psychic's shadow and control mind (game/psychic.h): at most to 0, and
+    // nothing comes back in this tick.
+    void spend(const units::Unit& bearer, double seconds);
     const std::vector<Dome>& domes() const { return domes_; }
 
     void register_debug(debug::Registry& registry);
@@ -124,7 +127,8 @@ private:
         ShieldStore store;
         double left;
     };
-    std::unordered_map<units::UnitId, Energy> energy_;  // bearers that have used their shield
+    std::unordered_map<units::UnitId, Energy> energy_;  // bearers that have used their store
+    std::vector<units::UnitId> spent_;                  // by spend since the last tick
     Hooks hooks_;
     uint64_t cursor_ = 0;
     debug::Registration reg_;

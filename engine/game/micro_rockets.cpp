@@ -38,7 +38,7 @@ UnitId enemy_at(const UnitList& units, vec3 point) {
     UnitId best = kNoUnit;
     float best_distance = kMicroRocketSnap;
     units.for_each([&](const Unit& u) {
-        if (!u.alive() || u.side != units::Side::Computer || u.has(units::UnitHidden)) return;
+        if (!u.alive() || units::allegiance(u) != units::Side::Computer || u.has(units::UnitHidden)) return;
         const float d = length(u.position - point);
         if (d < best_distance) {
             best = u.id;

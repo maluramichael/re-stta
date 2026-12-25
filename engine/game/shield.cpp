@@ -44,6 +44,13 @@ double ShieldSystem::energy(const Unit& bearer) const {
     return it == energy_.end() ? shield_store(bearer.type).seconds : it->second.left;
 }
 
+void ShieldSystem::spend(const Unit& bearer, double seconds) {
+    const ShieldStore store = shield_store(bearer.type);
+    Energy& e = energy_.try_emplace(bearer.id, Energy{store, store.seconds}).first->second;
+    e.left = std::max(e.left - seconds, 0.0);
+    spent_.push_back(bearer.id);
+}
+
 void ShieldSystem::lower(UnitList& units, UnitId bearer, uint64_t tick) {
     for (Dome& d : domes_)
         if (d.owner == bearer && !d.falling) drop(units, d, tick);
@@ -123,6 +130,7 @@ void ShieldSystem::tick(UnitList& units, const EventQueue& events, double second
     take_commands(units, events, tick);
     for (auto& [id, e] : energy_) {
         if (!raised(id)) {
+            if (std::find(spent_.begin(), spent_.end(), id) != spent_.end()) continue;
             e.left = std::min(e.left + seconds * e.store.recharge, e.store.seconds);
             continue;
         }
@@ -131,6 +139,7 @@ void ShieldSystem::tick(UnitList& units, const EventQueue& events, double second
         e.left = 0.0;
         lower(units, id, tick);
     }
+    spent_.clear();
     for (Dome& d : domes_) {
         if (d.falling) continue;
         if (!can_hold(units.find(d.owner))) {

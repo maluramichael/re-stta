@@ -106,6 +106,7 @@ inline constexpr float kAggressiveEngageSq = 144.0f;
 // Tarnung halbiert den Sichtfaktor +0x68 der Einheit (0x21e: +0x68 = 0x3f000000); Gegner erfassen sie nur bis zur
 // halben Reichweite (target_find_nearest_423260 multipliziert mit der Antwort auf 0x250).
 inline constexpr float kStealthSightFactor = 0.5f;
+inline constexpr float kShadowSightFactor = 0.01f;  // psychic shadow, 0x3c23d70a in list3_add_42a200
 // In Reichweite heißt Abstand < (RANGE der Waffe - 2)², range_flag_update_4235f0 mit 0x55c358 = 2.0.
 inline constexpr float kInRangeMargin = 2.0f;
 // Leichtgewehr: Zittern des Strahlendes um 0x55c5c0 = 0.15 m (nur Darstellung).

@@ -123,10 +123,12 @@ void apply_soldier_base(Unit& u, const game::units::AttrRecord& a, const SpawnCo
     }
     const float spd = base->stats.spd + a.stats.spd;
     if (spd > 0.0f) u.max_speed = spd * kSpeedFromSpd;
+    u.psi += base->stats.psi;
 }
 
 // Werte aus st_db_attr (Kopf von units.h).
 void apply_attr(Unit& u, const game::units::AttrRecord& a, const SpawnContext& ctx) {
+    u.psi = a.stats.psi;
     // HP +0x44 -> Einheit +0x84 (Kopf von units.h).
     // ABWEICHUNG (offen): Waffentypen als Einheit (Twin50 0xc6, Twin80 0xc7: HP-Spalte ist der Schaden, -30 und
     // -40) und Spezialisten-Zeilen (z.B. 116 TERRAN_COMBATENG: HP 0, nur Zuschlag zum Grundtyp) haben keine
@@ -425,6 +427,7 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         const game::units::SoldierStats st = game::units::effective_stats(s, ctx.attr);
         u.health = st[static_cast<size_t>(game::units::SoldierStat::Hp)];
         u.max_health = u.health;
+        u.psi = st[static_cast<size_t>(game::units::SoldierStat::Psi)];
         // Integration Welle 9 (Befund w9-c1m2): auch das Tempo kommt aus dem Werteblock (SPD in km/h), sonst nahm die
         // Bewegung die SPD der Typzeile, bei Spezialisten 0.
         const float spd = st[static_cast<size_t>(game::units::SoldierStat::Spd)];

@@ -58,7 +58,7 @@ std::optional<Enemy> enemy_from(std::string_view word) {
 
 // Lebender, sichtbarer Gegner der Art.
 bool is_enemy(const Unit& u, const Enemy& enemy) {
-    if (!u.alive() || u.side != units::Side::Computer || u.has(units::UnitHidden)) return false;
+    if (!u.alive() || units::allegiance(u) != units::Side::Computer || u.has(units::UnitHidden)) return false;
     if (enemy.type && u.type != *enemy.type) return false;
     switch (enemy.kind) {
         case EnemyKind::Bug:
@@ -155,7 +155,9 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines X,Y|detonate|snipe|cloak|shield|medevac "
+    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines "
+    "X,Y|detonate|snipe|cloak|shield|sense|control "
+    "ZIEL|shadow|medevac "
     "unit:ID";
 
 // Whether a player could click the unit; why says what stands against it.
@@ -387,6 +389,9 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         {"snipe", &Autopilot::snipe},
         {"cloak", &Autopilot::cloak},
         {"shield", &Autopilot::shield},
+        {"sense", &Autopilot::psychic},
+        {"control", &Autopilot::psychic},
+        {"shadow", &Autopilot::psychic},
         {"medevac", &Autopilot::medevac},
         {"microrockets", &Autopilot::microrockets},
     };
@@ -447,7 +452,7 @@ debug::Outcome Autopilot::attack(const debug::Args& args, debug::Output& out) {
         if (!id) return debug::Outcome::failed("order " + args[0] + ": " + id.error());
         if (const Unit* u = units_.find(*id)) {
             // Ein Klick auf eine eigene Einheit wählt sie, er greift nie an.
-            if (hostile && u->side == units::Side::Human)
+            if (hostile && units::allegiance(*u) == units::Side::Human)
                 return debug::Outcome::failed("order attack: " + args[1] + " ist eine eigene Einheit");
             cmd.target = u->id;
             cmd.point = u->position;
