@@ -277,8 +277,8 @@ TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die S
     setup.commands = commands;
     setup.platoon = c1m7_platoon(fs);
     REQUIRE(!setup.platoon.empty());
-    // Die Route ist auf keine Saat abgestimmt, und das Gefecht läuft je nach Plattform anders (Gleitkommarechnung):
-    // Es genügt eine Saat, in der alles zutrifft (RST-5920, gemessen in docs/engine.md).
+    // Die Route ist auf keine Saat abgestimmt: Es genügt eine Saat, in der alles zutrifft (RST-5920, gemessen in
+    // docs/engine.md). Windows and Linux run the same fight (platform/posix_math.cpp, RST-6051).
     bool passed = false;
     for (uint32_t seed = 1; seed <= kSeeds && !passed; ++seed) {
         setup.seed = seed;

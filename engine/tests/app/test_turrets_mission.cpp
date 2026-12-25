@@ -76,7 +76,8 @@ void spawn_c3m4(const files::FileSystem& fs, const game::units::AttrTable& attr,
     const nav::NavMesh mesh = net.take();
     const std::vector<mission::MapFeature> features = mission::map_features(*map);
     mission::SpawnContext ctx{types, attr};
-    ctx.platoon = game::units::soldiers_from_platoon(*plt, types);
+    const game::units::PlatoonSoldiers platoon = game::units::soldiers_from_platoon(*plt, types);  // ctx holds a span
+    ctx.platoon = platoon;
     ctx.nav = &mesh;
     ctx.files = &loaded;
     ctx.features = features;

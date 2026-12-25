@@ -4,6 +4,7 @@
 #include "core/math.h"
 #include "core/tone.h"
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -120,4 +121,28 @@ TEST("tone: Sinus mit richtiger Frequenz") {
     int16_t peak = 0;
     for (const int16_t v : buf) peak = v > peak ? v : peak;
     CHECK(peak > 16000 && peak <= 16384);  // Amplitude 0.5
+}
+
+// The 32-bit Windows build computes float math in double and rounds (MSVC headers); Linux has to do the same
+// (platform/posix_math.cpp, RST-6051), else one bit in a yaw lets a fight with the same seed run differently.
+TEST("math: float functions round like the double ones") {
+    int different = 0;
+    for (int i = 1; i <= 100000; ++i) {
+        const volatile float v = static_cast<float>(i) * 1e-5f;  // volatile: nothing is computed at compile time
+        const float x = v, y = 1.5f - x;
+        const double dx = x, dy = y;
+        const auto same = [&different](float got, double want) { different += got != static_cast<float>(want); };
+        same(std::sin(x), std::sin(dx));
+        same(std::cos(x), std::cos(dx));
+        same(std::tan(x), std::tan(dx));
+        same(std::asin(x), std::asin(dx));
+        same(std::acos(x), std::acos(dx));
+        same(std::atan(x), std::atan(dx));
+        same(std::atan2(y, x), std::atan2(dy, dx));
+        same(std::exp(x), std::exp(dx));
+        same(std::log(x), std::log(dx));
+        same(std::log10(x), std::log10(dx));
+        same(std::pow(x, y), std::pow(dx, dy));
+    }
+    CHECK_EQ(different, 0);
 }

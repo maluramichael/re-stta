@@ -25,6 +25,15 @@ build-linux/restta --data <game folder>
 - Warnings are errors with MSVC, GCC and Clang on Windows and Linux (`engine/CMakeLists.txt`, RST-5803), so a newer
   compiler with new warnings stops the build. On macOS they are still only warnings.
 
+## Same seed, same fight (RST-6051)
+
+- Measured on 2026-12-25 with GCC: Windows (x86) and Linux (x86-64) have the same state in every one of the first
+  4000 ticks of the C1M7 fight, and the same state hash at the end of each of the 24 fights of the test suite.
+- The float functions are the difference that had to be closed: the MSVC x86 headers define `sinf`, `atan2f`, `powf`
+  and the others as the rounded result of the double function, glibc rounds some last bits differently.
+  `engine/platform/posix_math.cpp` replaces glibc's (test `math: float functions round like the double ones`).
+- macOS is not covered: it has its own libm and fuses multiply and add on arm64.
+
 ## Recording a platform
 
 `progress/engine-results.json` holds the Windows run. A run on another system adds only its `platform: ` cases:
