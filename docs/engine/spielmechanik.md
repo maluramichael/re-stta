@@ -258,6 +258,29 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 - At the start of the cloak the original also removes the effect node +0x2f8, probably the ground shadow (assumption). The engine draws no ground shadows.
 - Look without a picture to compare: in one playthrough on video, sampled every 4 s from C2M6 to the start of C3M4, no sample shows a selected MISt. Opacity and timing are the values read above.
 
+## Shield dome (RST-6012)
+
+**Proven** (Nvidia build, read in Ghidra):
+
+- **Offer:** types 92 to 95 (command suit) have bit 11, types 126, 127 and 132 (psychic, Colonel Cheng) bit 4 (`slot_flags_collect_4acf70`), key Q. One press sends `0x242(1, 1)` and `0x25b(1, 1)` to the selection: the suit turns over on `0x242`, the psychic on `0x25b`.
+- **On** (`hit_message_1c14_408110`): dome object `PE_DOME` (class 0xe2, `dome_message_46e050`) at the bearer, sound 0x196 (suit) or 0x19d (psychic), loop 0x198, a net object with radius 6.5 in the path net (it pushes movers away).
+- **Protection:** everybody of the own side within 5.5 m (3D, `0x55c348`) at that moment gets `0x242(3)`: flag 0x10 and a counter, his order ends. Message `0x21a` answers with the flag, `fn_4a5280` then does no damage. Move orders, attack orders and changes of behaviour are ignored (the berserk walk towards a target too, `cmd_target_step_4241d0`). He keeps shooting.
+- **Off** (`hit_message_1c15_408350`): sound 0x197, `0x242(4)`, the net object goes. Also at the death of the bearer.
+- **Energy:** both pay, the shield ends at 0 and there is no minimum for switching on. Command suit (`+0x1a8`, `suit_shield_energy_410c00`, full at the start): types 92 and 93 hold 40 s and are full again after 20 s, types 94 and 95 hold 20 s and are full after 10 s. Psychic (`fade_field8c_41b710`): 30 s, full after 5 s. A written walkthrough agrees that the suit shield has a time limit and that the suit keeps firing under it.
+- **Look:** sphere of `Export/Pows/commandsheild.pdo` or `psykersheild.pdo` (radius 0.01) times 600, so 6 m, both sides, at the bearer's feet. 40 of the 120 triangles stand at once, the other 80 follow two per frame and go in reverse order. The suit's texture scrolls (u 1 per second, v -0.1), the psychic's opacity pulses between 255 and 48 of 255 at 120 per second.
+- **C3M3:** at SS1 the script sends Cheng `0x25b` off. At creation it sends him `0x1c14`, which no handler of the unit takes, so his shield is not up at that point.
+
+**Engine:** `game/shield.h` (domes, members, energy), `game/shield_draw.h` (picture), `Unit::shields` (counter; read by `ProjectileSystem::apply_damage`, `apply_command` and `move_detail::movable`). Debug commands: `order shield`, `shields` (read only). Route: `shield`.
+
+**Assumed or different:**
+
+- The dome releases exactly the units it protected; the original takes whoever stands within 5.5 m when it goes.
+- A protected unit that dies, boards or is taken over by a script is released at once, so no mission can get stuck on it.
+- The dome builds up per logic tick (30 Hz), the original per frame.
+- The sparks of `laserhits02.ppm` at each new triangle are not drawn.
+- The HUD shows no bar for the store (the original has one value per suit for it).
+- Not compared with footage (no video of a raised dome found).
+
 ## Medevac and the time limit of the fallen (RST-3857)
 
 **Proven** (Nvidia build, read in Ghidra):

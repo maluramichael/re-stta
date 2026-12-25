@@ -37,6 +37,13 @@ std::unique_ptr<game::MicroRocketSystem> make_rockets(const RocketWorld& w, Msvc
     return rockets;
 }
 
+// Shield domes of the command suit and the psychic; their net objects go into the path net.
+std::unique_ptr<game::ShieldSystem> make_shields(game::ShieldSystem::Hooks h) {
+    auto shields = std::make_unique<game::ShieldSystem>();
+    shields->set_hooks(std::move(h));
+    return shields;
+}
+
 }  // namespace
 
 void MissionTech::tick(units::UnitList& units, game::EventQueue& events, const FrameTime& t) {
@@ -44,6 +51,7 @@ void MissionTech::tick(units::UnitList& units, game::EventQueue& events, const F
     if (items) items->tick(units, events, t.tick);
     if (nova) nova->tick(units, events, t.tick);
     if (rockets) rockets->tick({units, events, t.seconds, t.tick});
+    if (shields) shields->tick(units, events, t.seconds, t.tick);
 }
 
 std::vector<vec3> MissionTech::clouds() const {
@@ -57,6 +65,7 @@ std::vector<vec3> MissionTech::clouds() const {
 void MissionTech::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
     if (nova && items && drawer) drawer->draw(*nova, *items, sink, view);
     if (rockets) game::draw_micro_rockets(rockets->salvos(), sink, view, time);
+    if (shields && shield_drawer) shield_drawer->draw(*shields, sink, view, time.tick);
 }
 
 // Phase C before the weapons, hits through the damage path of the projectiles.
@@ -70,6 +79,14 @@ void MissionSystems::make_tech() {
     const auto sound = [this](int effect, vec3 at) {
         if (audio_) (void)audio_->play_effect(effect, at);
     };
+    game::ShieldSystem::Hooks s;
+    s.sound = sound;
+    s.loop = [this](int channel, int effect, const vec3* at) -> int {
+        if (!audio_) return audio::kNoChannel;
+        return audio_->follow_effect(channel, effect, at ? std::optional<vec3>(*at) : std::nullopt);
+    };
+    if (nav_) s.mesh = &*nav_;
+    tech_.shields = make_shields(std::move(s));
     tech_.nova = std::make_unique<game::NovaBombSystem>();
     tech_.nova->set_damage(damage);
     tech_.nova->set_sound(sound);

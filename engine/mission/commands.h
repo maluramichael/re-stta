@@ -66,7 +66,8 @@ inline int use_target(game::units::UnitList& units, game::units::UnitId target,
     if (restta::game::is_turret(t->type)) {
         for (const UnitId id : ids) {
             Unit* u = units.find(id);
-            if (!u || !u->alive() || u->has(UnitScripted) || !restta::game::mans_turrets(u->type)) continue;
+            if (!u || !u->alive() || u->has(UnitScripted) || u->shielded() || !restta::game::mans_turrets(u->type))
+                continue;
             u->order = {};
             u->order.kind = OrderKind::Man;
             u->order.target = target;
@@ -136,6 +137,14 @@ inline game::units::OrderKind order_kind_of(CommandKind kind) {
     return OrderKind::None;
 }
 
+// Whether the unit takes the command. Under a shield dome (game/shield.h) there are no move and attack orders and no
+// change of behaviour.
+inline bool takes_command(const game::units::Unit& u, const Command& cmd) {
+    if (!u.alive()) return false;
+    if (cmd.from_player && (u.side != game::units::Side::Human || u.has(game::units::UnitScripted))) return false;
+    return !u.shielded() || cmd.kind == CommandKind::Weapon;
+}
+
 // Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
 // oder vom Skript gelenkte Einheiten. serial zählt je Aufruf eins weiter (Wert im Auftrag). events: je Einheit
 // OrderIssued bzw. bei Behaviour ModeChanged (nullptr: keine). Rückgabe: Zahl der Einheiten, die den Befehl bekamen.
@@ -148,8 +157,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
     int n = 0;
     for (const UnitId id : ids) {
         Unit* u = units.find(id);
-        if (!u || !u->alive()) continue;
-        if (cmd.from_player && (u->side != Side::Human || u->has(UnitScripted))) continue;
+        if (!u || !takes_command(*u, cmd)) continue;
         if (cmd.kind == CommandKind::Behaviour) {
             set_behaviour(*u, cmd.behaviour, events);
             ++n;

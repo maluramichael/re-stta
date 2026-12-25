@@ -135,7 +135,7 @@ void MissionSystems::make_sequences_and_retrieval() {
 namespace {
 
 // Mask +0xdc4 per type (slot_flags_collect_4acf70): medic Heal and Medevac, Combat Engineer Repair and the mines,
-// MISt Snipe and Cloak.
+// MISt Snipe and Cloak, command suit and psychic their shields.
 uint32_t special_bits_of_type(const units::Unit& u) {
     using ui::ingame::special_bit;
     using ui::ingame::SpecialCommand;
@@ -148,6 +148,8 @@ uint32_t special_bits_of_type(const units::Unit& u) {
     if (game::fires_rockets(u.type)) bits |= special_bit(SpecialCommand::MicroRocket);
     if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
     if (game::cloaks(u.type)) bits |= special_bit(SpecialCommand::Cloak);
+    if (game::raises_power_shield(u.type)) bits |= special_bit(SpecialCommand::PowerShield);
+    if (game::raises_force_shield(u.type)) bits |= special_bit(SpecialCommand::ForceShield);
     if (game::calls_medevac(u.type)) bits |= special_bit(SpecialCommand::Medevac);
     return bits;
 }
@@ -209,6 +211,8 @@ static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::Special
 static_assert(game::kSpecialMicroRockets == static_cast<int32_t>(ui::ingame::SpecialCommand::MicroRocket));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
 static_assert(game::kSpecialCloak == static_cast<int32_t>(ui::ingame::SpecialCommand::Cloak));
+static_assert(game::kSpecialForceShield == static_cast<int32_t>(ui::ingame::SpecialCommand::ForceShield));
+static_assert(game::kSpecialPowerShield == static_cast<int32_t>(ui::ingame::SpecialCommand::PowerShield));
 static_assert(game::kSpecialMedevac == static_cast<int32_t>(ui::ingame::SpecialCommand::Medevac));
 static_assert(game::kSpecialSnipe == static_cast<int32_t>(ui::ingame::SpecialCommand::Snipe));
 static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));

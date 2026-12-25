@@ -32,14 +32,15 @@ struct Special {
 };
 
 // Tasten: 0x727(0, b) mit b = Index des Sonderbefehls (hud.b2d, commands_unique; eingabe.md 3.8): H = 0 Heal und 1
-// Repair, N = 8 Snipe, L = 6 LayMines, D = 9 DetonateMines, J = 10 Cloak (und 5), Strg+H = 7 Medevac, Strg+A = 13
-// Airstrike, F = 16 Artillery, Y = 15 MicroRocket.
+// Repair, N = 8 Snipe, L = 6 LayMines, D = 9 DetonateMines, J = 10 Cloak (und 5), Q = 11 PowerShield (und 4), Strg+H =
+// 7 Medevac, Strg+A = 13 Airstrike, F = 16 Artillery, Y = 15 MicroRocket.
 constexpr std::array kSpecials = {
-    Special{"heal", "H", Aim::Any},         Special{"repair", "H", Aim::Any},
-    Special{"snipe", "N", Aim::None},       Special{"mines", "L", Aim::Point},
-    Special{"detonate", "D", Aim::None},    Special{"cloak", "J", Aim::None},
-    Special{"medevac", "Ctrl+H", Aim::Any}, Special{"airstrike", "Ctrl+A", Aim::Any},
-    Special{"artillery", "F", Aim::Any},    Special{"microrockets", "Y", Aim::Any},
+    Special{"heal", "H", Aim::Any},           Special{"repair", "H", Aim::Any},
+    Special{"snipe", "N", Aim::None},         Special{"mines", "L", Aim::Point},
+    Special{"detonate", "D", Aim::None},      Special{"cloak", "J", Aim::None},
+    Special{"shield", "Q", Aim::None},        Special{"medevac", "Ctrl+H", Aim::Any},
+    Special{"airstrike", "Ctrl+A", Aim::Any}, Special{"artillery", "F", Aim::Any},
+    Special{"microrockets", "Y", Aim::Any},
 };
 
 void fail(Translation& t, std::string message) {

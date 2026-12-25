@@ -91,6 +91,8 @@ struct Unit {
     bool cloaked = false;
     bool unseen = false;
     float opacity = 1.0f;
+    // Shield domes over the unit (game::ShieldSystem): no damage, it does not move, orders are ignored.
+    uint8_t shields = 0;
     std::array<WeaponState, kWeaponSlots> weapons{};
     std::array<TechSlot, kTechSlots> tech{};
     // Aktiver Waffenplatz 0..kWeaponSlots-1 (seit der Vorbereitung von Welle 9, Wunsch w8-hud): Markierung im HUD,
@@ -106,6 +108,7 @@ struct Unit {
     bool alive() const { return (flags & UnitDead) == 0; }
     bool selected() const { return (flags & UnitSelected) != 0; }
     bool has(uint32_t f) const { return (flags & f) != 0; }
+    bool shielded() const { return shields != 0; }
     // Animation wechseln (nur bei Änderung, damit anim_since_tick den Beginn behält).
     void set_anim(UnitAnim a, uint64_t tick) {
         if (anim != a) {

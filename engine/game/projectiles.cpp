@@ -253,6 +253,7 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     r.d_health = hit.d_health;
     r.d_armor = hit.d_armor;
     if (target.has(UnitInvulnerable)) hit.apply = false;  // Skript (UnitFlag), wie der Spielschalter +0x80
+    if (target.shielded()) hit.apply = false;             // under a shield dome (0x21a)
     if (!hit.apply) return r;
 
     Vitals v = vitals(target);

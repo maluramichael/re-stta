@@ -155,7 +155,8 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines X,Y|detonate|snipe|cloak|medevac unit:ID";
+    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines X,Y|detonate|snipe|cloak|shield|medevac "
+    "unit:ID";
 
 // Whether a player could click the unit; why says what stands against it.
 bool clickable(const Unit& u, std::string& why) {
@@ -385,6 +386,7 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         {"detonate", &Autopilot::mines},
         {"snipe", &Autopilot::snipe},
         {"cloak", &Autopilot::cloak},
+        {"shield", &Autopilot::shield},
         {"medevac", &Autopilot::medevac},
         {"microrockets", &Autopilot::microrockets},
     };

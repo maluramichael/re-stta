@@ -4,6 +4,7 @@
 #include "core/files.h"
 #include "game/micro_rockets.h"
 #include "game/mines.h"
+#include "game/shield.h"
 
 #include <string>
 
@@ -15,7 +16,7 @@ using units::UnitId;
 
 namespace {
 
-constexpr const char* kSpecialUsage = "order microrockets ZIEL|X,Y, order mines X,Y, order detonate";
+constexpr const char* kSpecialUsage = "order microrockets ZIEL|X,Y, order mines X,Y, order detonate, order shield";
 
 }  // namespace
 
@@ -78,6 +79,29 @@ debug::Outcome Autopilot::mines(const debug::Args& args, debug::Output& out) {
         ++n;
     }
     out.line(lay ? "befehl: minen legen" : "befehl: minen zünden");
+    out.print("einheiten: %d", n);
+    if (n > 0) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// The shield domes like key Q: the event of the HUD for the selected command suits and psychics, game::ShieldSystem
+// does the rest.
+debug::Outcome Autopilot::shield(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 1) return debug::Outcome::failed(kSpecialUsage);
+    if (locked(out)) return debug::Outcome::done();
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialPowerShield;
+    e.b = 1;
+    int n = 0;
+    for (const UnitId s : units_.selected()) {
+        const Unit* u = units_.find(s);
+        if (!u || !u->alive() || u->has(units::UnitScripted)) continue;
+        if (!game::raises_power_shield(u->type) && !game::raises_force_shield(u->type)) continue;
+        e.unit = s;
+        ++n;
+    }
+    out.line("befehl: schild");
     out.print("einheiten: %d", n);
     if (n > 0) events_.push(std::move(e));
     return debug::Outcome::done();

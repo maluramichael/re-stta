@@ -28,7 +28,7 @@ inline vec3 normalize_plane(vec3 v) {
 }
 
 inline bool movable(const game::units::Unit& u) {
-    return u.alive() && !u.airborne && u.kind != game::units::UnitKind::Structure &&
+    return u.alive() && !u.airborne && !u.shielded() && u.kind != game::units::UnitKind::Structure &&
            u.kind != game::units::UnitKind::Object;
 }
 
