@@ -17,13 +17,14 @@ player can win it.
 
 ## Missions
 
-Won in the autopilot run with seed 1: C1M2, C1M3, C1M4, C1M6, C1M7 and C2M1. All other missions are open, none is known
+Won in the autopilot run with seed 1: C1M2, C1M3, C1M4, C1M6, C1M7, C2M1 and C2M2. All other missions are open, none is known
 to be unwinnable.
 
 - **C1M5 winnable**: the route wins the mission, but it shoots the tanker with a target search ("attack nearest bug"),
   because the tanker stands off screen. A player has to find it on the screen first. Card RST-6187.
-- **C2M2 winnable**, **C2M3 winnable**, **C2M4 winnable**: no route. The mission scripts run to the victory in a test,
-  nobody has played them through with the mouse. Card RST-5645.
+- **C2M3 winnable**: no route. The mission script runs to the victory in a test, nobody has played it through with
+  the mouse. Card RST-6280.
+- **C2M4 winnable**: same, no route. Card RST-6281.
 - **C2M5 winnable**, **C2M6 winnable**, **C2M7 winnable**: same, no route. Card RST-5646.
 - **C3M1 winnable**, **C3M2 winnable**, **C3M3 winnable**: same, no route. Card RST-5647.
 - **C3M4 winnable**, **C3M5 winnable**, **C3M6 winnable**, **C3M7 winnable**: same, no route. Card RST-5648.

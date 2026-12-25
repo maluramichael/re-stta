@@ -21,7 +21,6 @@ from record_c1m7 import Lost, point  # noqa: E402
 
 ROOT = c1.ROOT
 ROUTE_FILE = "08_c2m1.route"
-BEGIN = "# >>> mission, recorded by tools/record_c2m1.py"
 END = "# <<< mission"
 c1.QUERIES.add("retrieval")
 LEADER, BISHOP = 89, 106
@@ -301,10 +300,10 @@ class Player(c1.Player):
 
 
 def route_lines(record):
-    """c1.route_lines, plus the key of a special command (H for heal), which is the same in a route."""
+    """c1.route_lines, plus the key of a special command (H for heal, Ctrl+A for the air strike), which is the same in a route."""
     out, rest = [], []
     for line in record:
-        if re.fullmatch(r"key [A-Z]", line):
+        if re.fullmatch(r"key (Ctrl\+)?[A-Z]", line):
             out += c1.route_lines(rest) + [line]
             rest = []
         else:
@@ -312,8 +311,9 @@ def route_lines(record):
     return out + c1.route_lines(rest)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(cls=Player, route_file=ROUTE_FILE, mission="C2M1", doc=__doc__):
+    """Record one mission with the Player class cls; used by the recorders of the later missions as well."""
+    ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exe", type=pathlib.Path, default=ROOT / "build" / "Release" / "restta.exe")
     ap.add_argument("--data", type=pathlib.Path, required=True, help="game folder")
     ap.add_argument("--seed", type=int, default=1)
@@ -324,9 +324,9 @@ def main():
     ap.add_argument("--work", default="", help="work folder name under work/")
     args = ap.parse_args()
     args.exe, args.data = args.exe.resolve(), args.data.resolve()
-    work = ROOT / "work" / (args.work or f"record2-{args.seed}-{args.near}")
-    game = c1.Game(args, work, ROUTE_FILE, "C2M1", args.state.resolve() if args.state else None)
-    player = Player(game, args)
+    work = ROOT / "work" / (args.work or f"record-{mission.lower()}-{args.seed}-{args.near}")
+    game = c1.Game(args, work, route_file, mission, args.state.resolve() if args.state else None)
+    player = cls(game, args)
     try:
         player.play()
     except Lost as e:
@@ -337,10 +337,11 @@ def main():
         game.close()
     if args.state or args.stop:
         return 0
-    target = c1.PLAYTHROUGH / ROUTE_FILE
-    head, _, rest = target.read_text(encoding="utf-8").partition(BEGIN)
+    target = c1.PLAYTHROUGH / route_file
+    begin = f"# >>> mission, recorded by tools/record_{mission.lower()}.py"
+    head, _, rest = target.read_text(encoding="utf-8").partition(begin)
     tail = rest.partition(END)[2]
-    body = "\n".join([BEGIN, *route_lines(game.record), END])
+    body = "\n".join([begin, *route_lines(game.record), END])
     target.write_text(head + body + tail, encoding="utf-8", newline="\n")
     print(f"won, {target.name} rewritten")
     return 0

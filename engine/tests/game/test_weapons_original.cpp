@@ -483,6 +483,21 @@ TEST("game: Original Sicht gegen die Dreiecke der Modelle") {
     CHECK(f.at(b).health < 1000.0f);
 }
 
+// Engineer and medic carry no weapon: the knockdown has to run out for them as well (RST-5645).
+TEST("game: a knocked down soldier without a weapon gets up again") {
+    Fight f;
+    const UnitId s = f.add({kSoldier, UnitKind::Soldier, Side::Human, {0, 0, 0}, 500.0f, kBodyRadius});
+    const UnitId b = f.bug(kWarrior, {10, 0, 0}, 1000.0f);
+    f.at(b).flags |= UnitScripted;
+    f.hit(b, kWarriorClaw, s);
+    f.step(1);
+    REQUIRE(f.weapons.down(s));
+    f.ticks_while([&] { return f.weapons.down(s); });
+    CHECK(!f.weapons.down(s));
+    CHECK(!f.weapons.halted(s));
+    CHECK(f.at(s).anim != UnitAnim::Hit);
+}
+
 // (5) und (6) Anhalten
 
 TEST("game: Original Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf") {

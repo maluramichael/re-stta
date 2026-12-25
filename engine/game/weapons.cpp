@@ -689,7 +689,11 @@ void WeaponSystem::tick_unit(const Step& step, Unit& u) {
         u.order.target = kNoUnit;
     }
     if (u.emerge_left != 0.0f) return;  // tanker still coming out of its hole
-    if (active_slot(u) < 0) return;
+    if (active_slot(u) < 0) {
+        // Engineer and medic are knocked down like any soldier and have to get up again (RST-5645).
+        if (auto it = units_.find(u.id); it != units_.end()) update_reaction(step, u, it->second);
+        return;
+    }
     UnitSlots& s = units_[u.id];
     advance_runtimes(u, s, step.dt);
     if (u.airborne) {

@@ -49,7 +49,7 @@ Welt `mars`, Sektor 438, Skriptklasse 16.
 
 **Spezialaktionen.** Reparatur: der Pionier am Knoten (keine Taste, die Engine setzt es selbst um); Rückholung Strg+R.
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m2.cpp:91`); der Probelauf mit dem Leutnant als Pionier reparierte alle fünf Türme (Saaten 2, 3, 4) und verlor danach den Leutnant; mit eigenem Pionier ist nur der erste Turm nachgeprüft (Saat 2). Karten: #3859 (die Brandmarke hat keinen Leser). **Nicht belegt:** Schaden der Brandzone im Original.
+**Stand in der Engine.** *Gewinnbar*: die Route `tests/playthrough/09_c2m2.route` gewinnt mit Saat 1 nur mit Spielerbefehlen (RST-5645, [autopilot/kapitel-2.md](../autopilot/kapitel-2.md)). Unit-Test: `engine/tests/mission/test_c2m2.cpp:91`. Karten: #3859 (die Brandmarke hat keinen Leser). **Nicht belegt:** Schaden der Brandzone im Original.
 
 ### C2M3 "Hydra"
 
