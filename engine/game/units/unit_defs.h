@@ -105,7 +105,8 @@ struct TechSlot {
 inline constexpr int kTechSlots = 2;
 
 // Was die Logik zeigen will; das Zeichnen wählt dazu die Animation des Modells (game/units/unit_draw).
-// Launch to Fall: the air clips of the hopper (ai/bug_flight.cpp).
+// Launch to Fall: the air clips of the hopper (ai/bug_flight.cpp). Leap to LeapLand: the royal warrior's pounce
+// (ai/bug_pounce.cpp).
 enum class UnitAnim : uint8_t {
     Idle,
     Walk,
@@ -125,7 +126,10 @@ enum class UnitAnim : uint8_t {
     // Gunner of a Twin50 (game/turrets.h): standing at the gun, stepping round it while it turns.
     TurretHold,
     ShuffleLeft,
-    ShuffleRight
+    ShuffleRight,
+    Leap,
+    LeapLoop,
+    LeapLand
 };
 
 // Waffenplatz. Die Waffenwerte setzt game::WeaponSystem beim Ausrüsten (Paket w6-waffen); KI und HUD lesen nur.

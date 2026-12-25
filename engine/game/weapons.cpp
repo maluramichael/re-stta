@@ -41,6 +41,7 @@
 // - Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf; Strukturen halten an wie jedes Ziel.
 #include "game/weapons.h"
 
+#include "game/pounce.h"
 #include "game/units/unit_anim_table.h"
 #include "game/weapons_internal.h"
 
@@ -666,6 +667,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     const float dt = static_cast<float>(time.seconds_avg);
     tick_bursts(units, events, dt, tick);
     charge_.tick({units, events, attr_, catalog_, projectiles_, dt, tick});
+    pounce_strikes({units, events, attr_, catalog_, projectiles_, dt, tick});
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units);

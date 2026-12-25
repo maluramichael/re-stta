@@ -1,5 +1,6 @@
 #include "ai/bug_ai.h"
 
+#include "game/pounce.h"
 #include "game/rhino_charge.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
@@ -79,6 +80,8 @@ const char* bug_ai_state_name(BugAiState s) {
             return "greift_an";
         case BugAiState::Wander:
             return "wandert";
+        case BugAiState::Pounce:
+            return "springt";
     }
     return "?";
 }
@@ -225,8 +228,11 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer.
     if (!t && b.alarm != kNoUnit) {
         const Unit* a = units.find(b.alarm);
+        // The royal warrior keeps a target up to RANGE of its type (within_range_43d730), it leaps at far ones.
+        const float keep_range =
+            u.type == game::kRoyalWarriorType && world_.attr_range ? world_.attr_range(u) : params_.alarm_range;
         if (a && can_be_target(*a) && game::units::hostile(u, *a) &&
-            dist_sq(u.position, a->position) < seen_range_sq(params_.alarm_range, *a)) {
+            dist_sq(u.position, a->position) < seen_range_sq(keep_range, *a)) {
             t = a->id;
             d2 = dist_sq(u.position, a->position);
         } else {
@@ -278,12 +284,12 @@ void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
 }
 
 bool BugAi::approach(game::EventQueue& events, Unit& u, BugBrain& b, const Unit& t) {
-    // Zustand 2: kleinsten Abstand merken; nahe dran (unter Radius + Radius + 10) folgt im Original der Satz nach
-    // vorn (leap_forward_436080) und Zustand 3.
+    // Zustand 2: kleinsten Abstand merken; nahe dran (unter Radius + Radius + 10) folgt Zustand 3 (beim Rhino im
+    // Original nach einem kurzen Satz, leap_forward_436080).
     const float d2 = dist_sq(u.position, t.position);
     const float d = std::sqrt(d2);
     const float rr = u.radius + t.radius + params_.contact_extra;
-    // Rhino: charges while still closing or well away, else it chooses anew (no leap for it).
+    // Rhino: charges while still closing or well away, else it chooses anew.
     if (u.type == game::kRhinoType) {
         if (d < rr || (d2 > b.min_dist_sq && d < rr + params_.leave_extra)) {
             b.state = BugAiState::Attack;
@@ -309,6 +315,18 @@ void BugAi::lose_target(game::EventQueue& events, Unit& u, BugBrain& b) {
     wander(events, u, b);
 }
 
+BugAiState BugAi::choose(Unit& u, BugBrain& b, const Unit& t, float d2) {
+    if (u.type == game::kRoyalWarriorType) {
+        // pursue_4369f0 state 1: leap, else approach_target_435c10.
+        if (!may_pounce(u, t)) return BugAiState::Attack;
+        start_pounce(u, b, t, tick_);
+        return BugAiState::Pounce;
+    }
+    // Zustand 1: über 900 (30 m) annähern, sonst angreifen.
+    b.min_dist_sq = kNoTargetDistSq;
+    return d2 > params_.choose_far_sq ? BugAiState::Approach : BugAiState::Attack;
+}
+
 void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
     Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
     if (t && !can_be_target(*t)) t = nullptr;
@@ -328,15 +346,14 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
     for (int pass = 0; pass < 3; ++pass) {
         switch (b.state) {
             case BugAiState::Choose:
-                // Zustand 1: über 900 (30 m) annähern, sonst angreifen.
-                b.state = d2 > params_.choose_far_sq ? BugAiState::Approach : BugAiState::Attack;
-                b.min_dist_sq = kNoTargetDistSq;
+                b.state = choose(u, b, *t, d2);
+                if (b.state == BugAiState::Pounce) return;
                 continue;
             case BugAiState::Approach:
                 if (approach(events, u, b, *t)) continue;
                 return;
             case BugAiState::Wait:
-                // Zustand 3. ABWEICHUNG: kein Satz (die Bewegung kennt ihn nicht); der Bug läuft weiter zum Ziel und
+                // Zustand 3. ABWEICHUNG: kein kurzer Satz; der Bug läuft weiter zum Ziel und
                 // wählt neu, sobald er es erreicht oder es sich über Berührung + 8 (0x55c380) entfernt.
                 if (d <= reach(u, *t) || d >= rr + params_.leave_extra) {
                     b.state = BugAiState::Choose;
@@ -353,6 +370,7 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
                 return;
             case BugAiState::Idle:
             case BugAiState::Wander:
+            case BugAiState::Pounce:
                 b.state = BugAiState::Choose;
                 continue;
         }
@@ -369,6 +387,10 @@ void BugAi::tick_unit(UnitList& units, game::EventQueue& events, Unit& u, BugBra
         return;
     }
     if (emerging(u, tick_)) return;
+    if (b.pounce) {
+        pounce_step(units, u, b, tick_);
+        return;
+    }
     retaliate(units, u, b);
     if (hopper(units, u, b, tick_)) return;
     if (countdown_think(b)) think(units, u, b);
@@ -442,11 +464,21 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
         if (u.kind != UnitKind::Bug) return;
         u.charging = false;
         u.strike = kNoUnit;
+        u.landing = false;
         // A netted flyer hangs in its bubble until the drop ship takes it (video of C1M5), as does one a script holds;
         // a dead one still has to come down.
         const bool held = u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden);
         if (held || !u.alive()) {
-            if (u.airborne && !u.alive()) fly(units, u, brain_for(u), tick);
+            const auto it = brains_.find(u.id);
+            const bool leaping = it != brains_.end() && it->second.pounce;
+            if (u.airborne && !u.alive()) {
+                if (leaping)
+                    pounce_step(units, u, it->second, tick);
+                else
+                    fly(units, u, brain_for(u), tick);
+            } else if (leaping) {
+                end_pounce(u, it->second, tick);
+            }
             return;
         }
         tick_unit(units, events, u, brain_for(u));

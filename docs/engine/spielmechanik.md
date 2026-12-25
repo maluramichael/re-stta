@@ -292,7 +292,28 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 
 **Different:** every hostile unit in the corridor counts, not only the rhino's own target list; `+0x48` and `+0x50` are left as they are.
 
-**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, built: [`micro-rockets.md`](micro-rockets.md)), 198 and 199 Twin50 and Twin80 (map objects, built: see above). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce, and 181, brain control, have class 0 (no handler).
+**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, built: [`micro-rockets.md`](micro-rockets.md)), 198 and 199 Twin50 and Twin80 (map objects, built: see above). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce (see below), and 181, brain control, have class 0 (no handler).
+
+## Royal warrior pounce (RST-6003)
+
+**Proven** (Nvidia build, read in Ghidra and `units/st_db_attr.txt`):
+
+- **Who:** only the royal warrior (type 23, anim class 0x95; in C3M4 to C3M7). `royalwarrior_rule_lists_init_44b1d0` gives the rule "has a target" (condition 8) command 12, `pursue_4369f0`. The other warriors use command 6 (approach), the rhino command 9. `leap_forward_436080` is the rhino's short lunge at the end of a charge, not this leap.
+- **When:** the target stays up to RANGE (60 m). Farther than 20 m (400 = `0x55c3b8`, 3D) and no other bug after it, it pounces; else it walks up and claws. The target counts the bugs that have it (+0x20c: messages `0x22a` up, `0x22b` down, `0x229` asks, `unit_message_427ad0`).
+- **Wind-up:** stands, faces the target, plays `pounceleap`; the event of its frame 57 (1.9 s) starts the flight (`royalwarrior_message_44b840`).
+- **Flight** (`ballistic_launch_434680`): facing direction, 0.15 rad up, speed `sqrt(d² g / (2 cos a (tan a d - dz)))` with g = 9.8, 0 if the target lies too high; then `pounceloop` until the ground (`velocity_step_43d890`).
+- **Landing:** `pounceland`, and `neighbor_contacts_44c5c0` hits every enemy within twice the bug's SIZE (3.5 m) with row 149 (ARM 30, HP 30), its second weapon.
+
+**Engine:** `ai/bug_pounce.cpp` (wind-up, flight, landing; the unit is `airborne` meanwhile, so it neither claws nor flinches), `game/pounce.{h,cpp}` (speed, damage), `UnitAnim::Leap`, `LeapLoop`, `LeapLand`.
+
+**Assumed or different:**
+
+- Horizontal speed in flight is `v cos a`: the original leaves it to a physics node that was not read.
+- A target too high for the angle makes the bug hop on the spot, again and again. That follows from the formula above.
+- The counter is replaced by a look at the targets of the other bugs.
+- Not compared with footage: no leap was found in two longplays sampled every 5 s.
+
+**Seen in the engine** (C3M7, staged with `teleport`): 1.9 s wind-up, landing 0.4 m beside a lieutenant 40 m away, health 139 to 109.
 
 ## Twin50 and Twin80 gun turrets (RST-6001)
 

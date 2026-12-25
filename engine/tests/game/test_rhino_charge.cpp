@@ -4,6 +4,7 @@
 #include "weapon_test_support.h"
 
 #include "game/events.h"
+#include "game/pounce.h"
 #include "game/projectiles.h"
 #include "game/rhino_charge.h"
 #include "game/units/type_catalog.h"
@@ -57,4 +58,23 @@ TEST("game: Original a charging rhino hits each unit in its way once per 3 s") {
     const float rest = list.find(ahead)->health;
     for (int i = 0; i < 120; ++i) charge.tick(c);
     CHECK_NEAR(list.find(ahead)->health, rest, 1e-6);
+}
+
+TEST("game: Original a landing royal warrior hits and knocks down what stands within twice its size") {
+    const units::InstalledWeaponData data = units::load_installed_weapon_data();
+    const units::AttrTable& attr = *data.attr;
+    units::UnitList list;
+    units::Unit bug = units::make_unit({kRoyalWarriorType, units::UnitKind::Bug, units::Side::Computer, {0, 0, 0}});
+    bug.landing = true;
+    list.add(bug);
+    const units::UnitId near =
+        list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {3, 0, 0}}));
+    const units::UnitId far =
+        list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {4, 0, 0}}));
+    ProjectileSystem projectiles(attr, *data.mods);
+    const units::TypeCatalog catalog(units::type_table());
+    EventQueue events;
+    pounce_strikes({list, events, attr, catalog, projectiles, 1.0f / 30.0f, 1});
+    CHECK(list.find(near)->health < 100.0f);
+    CHECK_NEAR(list.find(far)->health, 100.0, 1e-6);
 }

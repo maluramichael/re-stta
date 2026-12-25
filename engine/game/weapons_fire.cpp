@@ -540,6 +540,7 @@ void WeaponSystem::apply_reactions(UnitList& units, uint64_t tick) {
         if (u->kind != UnitKind::Bug) continue;
         // msg_335_handle_43db70.
         s.wound_now -= r.d_health;
+        if (u->airborne) continue;  // a flying or pouncing bug does not flinch out of its clip
         const BugTiming* t = bug_timing(active_weapon(*u));
         if (!t) continue;
         double seconds = 0.0;

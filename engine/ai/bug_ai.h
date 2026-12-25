@@ -28,10 +28,13 @@
 // - Reichweite der Klaue: Der Bug hält an, sobald die Klaue trifft (approach_target_435c10 fragt sie mit 0x23f):
 //   SIZE + RANGE der Klaue + Radius des Ziels. Vorher lief er bis auf RANGE (2 m) an sein Opfer heran und stand darauf.
 //
+// The royal warrior does not run these states: its rule "has a target" starts pursue_4369f0, which leaps at a target
+// farther than 20 m that no other bug is after (ai/bug_pounce.cpp, game/pounce.h).
+//
 // Vereinfachungen (ABWEICHUNG, Begründung jeweils im Code): Kandidaten aus der UnitList statt der Sichtliste +0xf0
-// (Sichtlinie als übergebene Funktion), kein Satz nach
-// vorn (Zustand 3 wartet nur, bis der Bug das Ziel erreicht), ohne Ziel Wandern um den Startpunkt statt Zielstapel und
-// Knotenlauf, Arbeiter-Bugs (Typ 0x1b) kämpfen nicht und bleiben stehen.
+// (Sichtlinie als übergebene Funktion), kein kurzer Satz nach vorn beim Rhino (leap_forward_436080; Zustand 3 wartet
+// nur, bis der Bug das Ziel erreicht), ohne Ziel Wandern um den Startpunkt statt Zielstapel und Knotenlauf,
+// Arbeiter-Bugs (Typ 0x1b) kämpfen nicht und bleiben stehen.
 //
 // Die KI erteilt nur Aufträge (Unit::order, Move und Attack, Stop beim Verlust des Ziels); Bewegung (mission/move) und
 // Waffen (game/weapons) führen sie aus. Sie liest Lage, Waffenplätze und Flags und schreibt order und target.
@@ -77,7 +80,7 @@ struct BugWorld {
 };
 
 // Zustände wie target_state_step_4361e0 (Wählen 1, Annähern 2, Warten 3, Angreifen 4) und ohne Ziel.
-enum class BugAiState : uint8_t { Idle, Choose, Approach, Wait, Attack, Wander };
+enum class BugAiState : uint8_t { Idle, Choose, Approach, Wait, Attack, Wander, Pounce };
 const char* bug_ai_state_name(BugAiState s);
 
 struct BugAiParams {
@@ -98,6 +101,15 @@ struct BugAiParams {
     // für alle Bugs, die KI kennt die Attributzeilen nicht).
     float alarm_range = 50.0f;
     float brain_sight = 30.0f;  // object_init_4410d0: +0x88 = 30.0
+};
+
+// The royal warrior's pounce (ai/bug_pounce.cpp).
+struct Pounce {
+    enum class Phase : uint8_t { Windup, Air, Land };
+    Phase phase = Phase::Windup;
+    float left = 0.0f;  // s of the wind-up or of the landing clip
+    float age = 0.0f;   // s since the wind-up began
+    vec3 velocity;
 };
 
 // Zustand der KI je Bug (das Original hält ihn im Block an der Einheit).
@@ -124,6 +136,7 @@ struct BugBrain {
     float chase_left = 0.0f;    // s the last sighting keeps it hunting in the air
     bool climbed = false;       // reached the height, now gliding down
     bool group_opened = false;  // brain: its holes are told to open
+    std::optional<Pounce> pounce;
 };
 
 // Ausschluss eines Zieltyps wie target_find_nearest_423260 (mode_le_1: Modus des Blocks <= 1).
@@ -183,6 +196,8 @@ private:
     BugBrain& brain_for(game::units::Unit& u);
     void think(game::units::UnitList& units, game::units::Unit& u, BugBrain& b);
     void step(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    // State after the choice of a way to t; Pounce: the leap has begun.
+    BugAiState choose(game::units::Unit& u, BugBrain& b, const game::units::Unit& t, float d2);
     void wander(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     // State 2; true: the state changed, step goes on with it.
     bool approach(game::EventQueue& events, game::units::Unit& u, BugBrain& b, const game::units::Unit& t);
@@ -204,6 +219,12 @@ private:
     // Flight mode and goal of this tick (rule list 2 of the hopper).
     void steer_flight(game::units::UnitList& units, game::units::Unit& u, BugBrain& b);
     static void alarm(BugBrain& b, game::units::UnitId attacker);
+    // pursue_4369f0: farther than 20 m and no other bug is after t.
+    bool may_pounce(const game::units::Unit& u, const game::units::Unit& t) const;
+    void start_pounce(game::units::Unit& u, BugBrain& b, const game::units::Unit& t, uint64_t tick);
+    // One tick of a running pounce.
+    void pounce_step(game::units::UnitList& units, game::units::Unit& u, BugBrain& b, uint64_t tick);
+    void end_pounce(game::units::Unit& u, BugBrain& b, uint64_t tick);
     // Ziel verloren: eigenen Auftrag beenden, dann ohne Ziel weiter.
     void lose_target(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     struct OrderRequest {

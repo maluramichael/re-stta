@@ -363,6 +363,12 @@ std::string_view flight_clip(UnitAnim anim) {
             return "attackdive";
         case UnitAnim::Strike:
             return "airattack";
+        case UnitAnim::Leap:
+            return "pounceleap";
+        case UnitAnim::LeapLoop:
+            return "pounceloop";
+        case UnitAnim::LeapLand:
+            return "pounceland";
         default:
             return "airwounded";  // Fall
     }
@@ -371,7 +377,9 @@ std::string_view flight_clip(UnitAnim anim) {
 // A model without the clip shows its standing one.
 AnimChoice flight_anim(std::span<const std::string_view> names, UnitAnim anim) {
     AnimChoice c;
-    if (anim == UnitAnim::Launch || anim == UnitAnim::Strike || anim == UnitAnim::Fall) c.mode = anim::EndMode::Hold;
+    if (anim == UnitAnim::Launch || anim == UnitAnim::Strike || anim == UnitAnim::Fall || anim == UnitAnim::Leap ||
+        anim == UnitAnim::LeapLand)
+        c.mode = anim::EndMode::Hold;
     int slot = first_of(names, {flight_clip(anim)});
     if (slot < 0) slot = first_of(names, {"stationary"});
     if (slot >= 0) {
@@ -429,7 +437,6 @@ int turret_slot(UnitAnim anim) {
 AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
     const UnitAnim anim = q.anim;
     const float speed_mps = q.speed_mps;
-    const int group = std::clamp(q.group, 0, kSoldierAnimGroups - 1);
     // vermutet: Steuerblock +0x64 & 3 == 0 ist der Verhaltensmodus Stealth (unit_ai_init_4299a0 setzt +0x64 = 1).
     const bool stealth = q.behaviour == Behaviour::Stealth;
     AnimChoice c;
@@ -474,16 +481,18 @@ AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
         case UnitAnim::Dive:
         case UnitAnim::Strike:
         case UnitAnim::Fall:
-            break;  // air clips, hopper only
+        case UnitAnim::Leap:
+        case UnitAnim::LeapLoop:
+        case UnitAnim::LeapLand:
+            break;  // air clips of bugs only
         case UnitAnim::TurretHold:
         case UnitAnim::ShuffleLeft:
         case UnitAnim::ShuffleRight:
             slot = turret_slot(anim);
             break;
     }
-    const int index = soldier_index(group, slot, has);
-    c.index = index;
-    c.name = std::string(kSoldierNames[static_cast<size_t>(index)]);
+    c.index = soldier_index(std::clamp(q.group, 0, kSoldierAnimGroups - 1), slot, has);
+    c.name = std::string(kSoldierNames[static_cast<size_t>(c.index)]);
     return c;
 }
 
@@ -622,6 +631,12 @@ std::string_view unit_anim_name(UnitAnim anim) {
             return "ShuffleLeft";
         case UnitAnim::ShuffleRight:
             return "ShuffleRight";
+        case UnitAnim::Leap:
+            return "Leap";
+        case UnitAnim::LeapLoop:
+            return "LeapLoop";
+        case UnitAnim::LeapLand:
+            return "LeapLand";
     }
     return "?";
 }

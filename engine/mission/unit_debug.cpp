@@ -165,6 +165,12 @@ std::string_view anim_name(game::units::UnitAnim a) {
             return "shuffleleft";
         case game::units::UnitAnim::ShuffleRight:
             return "shuffleright";
+        case game::units::UnitAnim::Leap:
+            return "leap";
+        case game::units::UnitAnim::LeapLoop:
+            return "leaploop";
+        case game::units::UnitAnim::LeapLand:
+            return "leapland";
     }
     return "?";
 }
