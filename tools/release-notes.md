@@ -15,7 +15,7 @@ The engine is the one introduced in [0.4.0](https://github.com/maluramichael/re-
 
 ## What is still missing
 
-- **Campaign:** automated runs with a player's inputs win C1M2, C1M3, C1M4, C1M6 and C1M7. C1M5 is only won with a test help, and the later missions have not been played through.
+- **Campaign:** automated runs with a player's inputs win C1M2, C1M3, C1M4, C1M6, C1M7 and C2M1, the first mission of the second chapter. C1M5 is only won with a test help, and the later missions have not been played through.
 - **Spy camera** of the scout suit (E).
 - **Videos:** the intro movies are skipped.
 - **Windows XP** to 8.1: the programs load according to an import check, nobody has run them there.
