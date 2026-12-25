@@ -279,8 +279,8 @@ TEST("app: Schaufenster, Zeilen aus showcase.ps1 -DryRun des Playbooks lesen ohn
     CHECK(dashes.showcase && dashes.showcase_sound && dashes.showcase_hold);
     CHECK_EQ(dashes.speed_factor(), 4);
     CHECK(dashes.debug_interface());
-    const CommandLine single = parse({"--data", "E:/stta/restta", "-showcase", "-showcase-window",
-                                      "1920,0,1920,2088", "-showcase-speed", "4", "-showcase-sound", "-showcase-hold"});
+    const CommandLine single = parse({"--data", "E:/stta/restta", "-showcase", "-showcase-window", "1920,0,1920,2088",
+                                      "-showcase-speed", "4", "-showcase-sound", "-showcase-hold"});
     CHECK(single.warnings.empty());
     CHECK_EQ(single.showcase_window->x, 1920);
     // -Speed max: ungebremst.
