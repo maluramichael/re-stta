@@ -214,6 +214,9 @@ void Hud::draw_portraits(Canvas& canvas) const {
             canvas.quad(t, square_in(br), full, kWhite);
         else if (const FrameBox* icon = slot_type_icon_[static_cast<size_t>(i)])
             draw_box_in(canvas, *icon, square_in(br), kWhite);
+        if (slot_on_turret_[static_cast<size_t>(i)])
+            if (const FrameBox* icon = find_in(misc_icons_, kTurretIcon); icon && icon->drawn())
+                draw_box_in(canvas, *icon, square_in(br), kWhite);
         // Rangsymbol (slot_icons_submit_4abdb0): RankIcons[Rang] rechts oben, x = rechte Kante - Breite - 2, y = oben
         // + 2.
         if (const FrameBox* r = rank_icon(slot_portrait_[static_cast<size_t>(i)].rank); r && r->drawn())

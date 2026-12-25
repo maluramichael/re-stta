@@ -18,6 +18,7 @@ using game::TurretSystem;
 using game::units::OrderKind;
 using game::units::Side;
 using game::units::Unit;
+using game::units::UnitAnim;
 using game::units::UnitId;
 using game::units::UnitKind;
 
@@ -102,12 +103,17 @@ TEST("turrets: a soldier walks to the Twin50, turns it and kills the bug in fron
     CHECK_EQ(w.turrets->find(turret)->shots, 0u);  // 18 degrees at 1 rad/s need a third of a second
     CHECK(w.turrets->find(turret)->yaw > 0.0f);
     CHECK(w.turrets->find(turret)->yaw < 0.04f);
+    CHECK(w.at(soldier).anim == UnitAnim::ShuffleRight);  // the gun turns left, he steps round to the right
     w.step(60);
     CHECK(w.turrets->find(turret)->shots > 0);
     CHECK(!w.at(bug).alive());
     CHECK_EQ(w.at(soldier).credit.experience, 10);  // a tenth (0x55c33c)
     CHECK_NEAR(w.at(soldier).yaw, w.at(turret).yaw, 1e-4);
     CHECK(!w.at(soldier).has(game::units::UnitHidden));
+    CHECK(w.at(soldier).anim == UnitAnim::TurretHold);  // the bug is dead, the gun rests
+    w.at(soldier).order = {};
+    w.step(1);
+    CHECK(w.at(soldier).anim == UnitAnim::Idle);
 }
 
 TEST("turrets: the Twin50 does not turn past 40 degrees, only the Mobile Infantry mans it, one at a time") {

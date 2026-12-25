@@ -18,9 +18,9 @@
 #include "mission/units.h"
 #include "nav/nav_file.h"
 #include "nav/nav_mesh.h"
-#include "world/terrain_file.h"
 #include "quiet_log.h"
 #include "render/mesh_draw.h"
+#include "world/terrain_file.h"
 
 #include <cmath>
 #include <cstdio>

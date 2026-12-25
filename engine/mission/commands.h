@@ -29,7 +29,8 @@ enum class CommandKind : uint8_t {
     Weapon,     // Waffe in der Hand wechseln: Platz weapon (Nachricht 0x246, HUD weapon_1/2; kein Auftrag, seit der
                 // Integration von Welle 9)
     Tech,       // tech item of slot weapon (0 or 1) at point or on target (game/tech.h); the first unit that has one
-    Use,        // Geschütz: bemannen (game/turrets.h); sonst bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit #3251, UnitUsed an das Skript)
+    Use,  // Geschütz: bemannen (game/turrets.h); sonst bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit
+          // #3251, UnitUsed an das Skript)
 };
 
 struct Command {

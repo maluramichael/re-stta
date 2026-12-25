@@ -25,7 +25,7 @@ Welt `ice`, Sektor 67, Skriptklasse 15 (`engine/mission/level_table.cpp:69`, `mi
 
 **Gefahren und Verluste.** Bishops Tod verliert (Locale 0x319 laut Teilbericht). Brücken schmelzen nach 200 und 260 s.
 
-**Spezialaktionen.** Rückholung Strg+R. Tore und Geschütze bedienen: Linksklick auf das Ziel, in der Engine ohne Wirkung. Flammenwerfer: Waffenknopf, Angriff (A).
+**Spezialaktionen.** Rückholung Strg+R. Tore und Geschütze bedienen: Linksklick auf das Ziel (Geschütz: Mobile Infantry auswählen, `docs/engine/spielmechanik.md`). Flammenwerfer: Waffenknopf, Angriff (A).
 
 **Stand in der Engine.** *Gewinnbar*: die Route `tests/playthrough/08_c2m1.route` gewinnt mit Saat 1 nur mit Spielerbefehlen (RST-5644, [autopilot/kapitel-2.md](../autopilot/kapitel-2.md)). Die bemannbaren Kanonen an den Toren fehlen (RST-6001). Unit-Test: `engine/tests/mission/test_c2m1.cpp:114`. **Nicht belegt:** Schaden der Sprengung, Zahl der Kanonen an den Toren.
 

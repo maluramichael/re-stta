@@ -19,12 +19,12 @@ using units::UnitList;
 
 namespace {
 
-constexpr float kYaw50 = 0.6981317f;    // 40 degrees (+0x18 = 0x3f32b8c2)
-constexpr float kYaw80 = 2.0943951f;    // 120 degrees (0x1c22)
-constexpr float kPitch50 = 1.3962634f;  // 80 degrees (+0x14 = 0x3fb2b8c2)
-constexpr float kPitch80 = 1.0471976f;  // 60 degrees
-constexpr float kRate50Yaw = 1.0f;      // rad/s, the operator's own turn (0x42ad40)
-constexpr float kRate = 0.5f;           // 0x55c308: pitch, and both axes of the Twin80
+constexpr float kYaw50 = 0.6981317f;     // 40 degrees (+0x18 = 0x3f32b8c2)
+constexpr float kYaw80 = 2.0943951f;     // 120 degrees (0x1c22)
+constexpr float kPitch50 = 1.3962634f;   // 80 degrees (+0x14 = 0x3fb2b8c2)
+constexpr float kPitch80 = 1.0471976f;   // 60 degrees
+constexpr float kRate50Yaw = 1.0f;       // rad/s, the operator's own turn (0x42ad40)
+constexpr float kRate = 0.5f;            // 0x55c308: pitch, and both axes of the Twin80
 constexpr float kWindow50 = 0.0174533f;  // 1 degree (0x55c368)
 constexpr float kWindow80 = 0.0349066f;  // 2 degrees (0x55c74c)
 constexpr float kAimHeight = 0.5f;       // of the target's height
@@ -54,6 +54,10 @@ bool excluded(units::TypeId t) {
 
 vec3 aim_at(const Unit& t) {
     return t.position + vec3{0.0f, 0.0f, t.height * kAimHeight};
+}
+
+bool gunner_anim(units::UnitAnim a) {
+    return a == units::UnitAnim::TurretHold || a == units::UnitAnim::ShuffleLeft || a == units::UnitAnim::ShuffleRight;
 }
 
 bool may_aim(const Unit& by, const Unit& t) {
@@ -169,9 +173,10 @@ void TurretSystem::claim(UnitList& units) {
     });
 }
 
-void TurretSystem::release(UnitList& units, Turret& t) {
+void TurretSystem::release(UnitList& units, Turret& t, uint64_t tick) {
     Unit* soldier = units.find(t.operator_id);
     if (soldier && t.seated) soldier->flags &= ~static_cast<uint32_t>(units::UnitHidden);
+    if (soldier && soldier->alive() && gunner_anim(soldier->anim)) soldier->set_anim(units::UnitAnim::Idle, tick);
     t.operator_id = units::kNoUnit;
     t.target = units::kNoUnit;
     t.seated = false;
@@ -185,7 +190,7 @@ void TurretSystem::run(const Step& step, Unit& turret, Turret& t) {
         Unit* soldier = step.units.find(t.operator_id);
         if (!soldier || !soldier->alive() || soldier->order.kind != OrderKind::Man ||
             soldier->order.target != turret.id) {
-            release(step.units, t);
+            release(step.units, t, step.tick);
         } else {
             const vec3 seat = turret_seat(turret.type, turret.position, t.base, t.yaw);
             if (!t.seated && plane_dist_sq(seat, soldier->position) < kTurretArrive * kTurretArrive) {
@@ -194,10 +199,18 @@ void TurretSystem::run(const Step& step, Unit& turret, Turret& t) {
                 if (turret.type == kTwin80Type) soldier->flags |= units::UnitHidden;
             }
             if (t.seated) {
-                if (turret.type == kTwin50Type)
+                if (turret.type == kTwin50Type) {
+                    const float before = t.yaw;
                     gunner(step, turret, t, *soldier);
-                else
+                    // The seat circles behind the gun: a turn to the left is a step to the gunner's right.
+                    const float turned = t.yaw - before;
+                    soldier->set_anim(turned > 0.0f   ? units::UnitAnim::ShuffleRight
+                                      : turned < 0.0f ? units::UnitAnim::ShuffleLeft
+                                                      : units::UnitAnim::TurretHold,
+                                      step.tick);
+                } else {
                     automatic(step, turret, t, *soldier);
+                }
                 const vec3 at = turret_seat(turret.type, turret.position, t.base, t.yaw);
                 soldier->position = {at.x, at.y, soldier->position.z};
                 soldier->yaw = wrap(t.base + (turret.type == kTwin50Type ? t.yaw : 0.0f));
@@ -271,12 +284,10 @@ void TurretSystem::automatic(const Step& step, Unit& turret, Turret& t, Unit& so
     const float error = wrap(std::atan2(d.y, d.x) - (t.base + t.yaw));
     const float elevation = std::atan2(d.z, std::hypot(d.x, d.y));
     t.pitch = std::clamp(t.pitch + std::clamp(elevation - t.pitch, -kRate * dt, kRate * dt), -kPitch80, kPitch80);
-    if (std::abs(error) <= kWindow80)
-    {
+    if (std::abs(error) <= kWindow80) {
         const vec3 mount = pivot + flat(t.base + t.yaw) * kTwin80GunForward - vec3{0.0f, 0.0f, kTwin80GunDown};
         shoot(step, turret, t, *target, mount + barrel(t.base + t.yaw, t.pitch) * kTwin80Muzzle);
-    }
-    else
+    } else
         t.yaw = std::clamp(t.yaw + std::clamp(error, -kRate * dt, kRate * dt), -kYaw80, kYaw80);
 }
 

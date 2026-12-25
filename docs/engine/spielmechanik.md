@@ -292,7 +292,24 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 
 **Different:** every hostile unit in the corridor counts, not only the rhino's own target list; `+0x48` and `+0x50` are left as they are.
 
-**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, not built), 198 and 199 Twin50 and Twin80 (map objects, not built). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce, and 181, brain control, have class 0 (no handler).
+**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, not built), 198 and 199 Twin50 and Twin80 (map objects, built: see above). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce, and 181, brain control, have class 0 (no handler).
+
+## Twin50 and Twin80 gun turrets (RST-6001)
+
+The guns are units of types 198 and 199 (class 0xf0, `twin50_message_4759f0`) placed by the maps; the engine part is `engine/game/turrets.cpp`.
+
+**Proven** (Nvidia build, read in Ghidra, `units/st_db_attr.txt` and the models):
+
+- **Who:** the Twin50 stands in C1M5, C1M6, C2M5, C2M6, C2M7, C3M3, C3M4 and C3M6, the Twin80 only in C2M1 (six, locked until the script frees each with `c2m1_turret`). Only Mobile Infantry (122, 123, 135, 136) mans them, one soldier per gun.
+- **Manning:** a click on a free gun sends `0x27d`; the soldier takes order 0x13, the gun is taken at once (`0x1c15`), his weapon is put away (`0x423ca0`, flag 8 of the weapon answer) and his HUD slot shows `MISC_TURRET` (`MiscIcons` 6, `panel_draw_slot_icons_4abe30`). Any other order releases the gun (`0x416590`). In C2M7 the zombies man the nearest free guns closer than 20 m (`find_nearest_416410`).
+- **Gunner:** at the gun the soldier is in state `TURRETFIRE`: `turrethold`, `shuffleL`/`shuffleR` while he steps round (`0x421a47`, `0x421d54`).
+- **Twin50:** the soldier aims for it (`unit_aim_nearest_42ad40`): the nearest enemy he sees, within 40° of the gun's rest heading, turning 1 rad/s, pitch 0.5 rad/s, fires inside 1° once per 1/SPD, sound 0x2df to 0x2e2 on every other shot.
+- **Twin80:** aims on its own (`aim_track_target_477f50`): range 80, 120° to each side, 60° up and down, 0.5 rad/s, window 2°, two muzzles, sound 0x2c3 or 0x2c4. The operator is hidden inside; an empty gun turns back to rest.
+- **Credit:** a kill gives the operator a tenth of the experience (`0x55c33c`).
+
+**Checked against video** (original, mission "Restore Hope", C1M5): the soldier stands behind the gun with both hands on it, without his rifle, and his slot shows the turret symbol.
+
+**Assumptions / deviations:** the turret takes no damage and is not selectable; the engine has no hand cursor over usable units, so a free gun looks like any other object under the mouse.
 
 ## C3M4: Kampf der Consorts (#3251)
 

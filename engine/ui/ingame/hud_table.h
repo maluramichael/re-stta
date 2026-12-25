@@ -48,6 +48,7 @@ inline constexpr int kRankIconCount = 9;
 // Maßstab (Anteil, 1.0), z 1.0). Aktive Waffe: White32 (HUD +0x20, erste Box von white32) eine Einheit links oben vor
 // dem Knopf in 0xffffa800, z 1.8 (draw_quad_offset_4accf0).
 inline constexpr int kNoAmmoIcon = 4;
+inline constexpr int kTurretIcon = 6;  // MISC_TURRET: the weapon is put away for a gun (0x4abe30, weapon flag 8)
 inline constexpr int kAmmoBarBox = 1000;
 inline constexpr uint32_t kActiveWeaponColour = 0xffffa800u;
 // Index des Sonderbefehls "call retrieval" (Fall 12 der Tabelle 0x4ab070 in command_buttons_update_4a98f0, L_4aa6c7:
