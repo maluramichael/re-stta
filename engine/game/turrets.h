@@ -98,6 +98,9 @@ public:
     TurretSystem(ProjectileSystem& projectiles, const TurretSpecs& specs, Hooks hooks);
     TurretSystem(const TurretSystem&) = delete;
     TurretSystem& operator=(const TurretSystem&) = delete;
+    TurretSystem(TurretSystem&&) = delete;
+    TurretSystem& operator=(TurretSystem&&) = delete;
+    ~TurretSystem() = default;
 
     void tick(const Step& step);
     // Elevation of the guns for the drawing, 0 for any other unit.
@@ -107,15 +110,19 @@ public:
     void register_debug(debug::Registry& registry);  // "turrets"
 
 private:
+    struct Shot {
+        units::Unit& target;
+        vec3 muzzle;
+    };
     void discover(units::UnitList& units);
     void read_signals(const Step& step);
     void man_nearest(units::UnitList& units, units::Unit& soldier);
     void claim(units::UnitList& units);
-    void release(units::UnitList& units, Turret& t, uint64_t tick);
     void run(const Step& step, units::Unit& turret, Turret& t);
+    void serve(const Step& step, units::Unit& turret, Turret& t);
     void gunner(const Step& step, units::Unit& turret, Turret& t, units::Unit& soldier);     // Twin50
     void automatic(const Step& step, units::Unit& turret, Turret& t, units::Unit& soldier);  // Twin80
-    void shoot(const Step& step, units::Unit& turret, Turret& t, units::Unit& target, const vec3& muzzle);
+    void shoot(const Step& step, units::Unit& turret, Turret& t, const Shot& shot);
 
     ProjectileSystem& projectiles_;
     TurretSpecs specs_;

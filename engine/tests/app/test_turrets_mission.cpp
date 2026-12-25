@@ -58,6 +58,34 @@ bool has_line(const std::vector<std::string>& log, std::string_view part) {
     return false;
 }
 
+// The units of C3M4 as a mission spawns them, with the strike team of the training slot.
+void spawn_c3m4(const files::FileSystem& fs, const game::units::AttrTable& attr, game::units::UnitList& units) {
+    auto plt = game_data::load_platoon(fs, game_data::kSlotTraining);
+    const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), "C3M4");
+    REQUIRE(plt.ok() && level);
+    const game::units::TypeCatalog types(game::units::type_table());
+    auto files = mission::load_mission_files(fs, *level, types, nullptr);
+    auto map = world::load_map_file(fs, level->name);
+    auto nav_file = nav::load_nav_file(fs, level->name);
+    REQUIRE(files.ok() && map.ok() && nav_file.ok());
+    auto net = nav::NavMesh::build(*nav_file);
+    REQUIRE(net.ok());
+    MsvcRand rng(1);
+    Diagnostics diag;
+    const mission::MissionFiles loaded = files.take();
+    const nav::NavMesh mesh = net.take();
+    const std::vector<mission::MapFeature> features = mission::map_features(*map);
+    mission::SpawnContext ctx{types, attr};
+    ctx.platoon = game::units::soldiers_from_platoon(*plt, types);
+    ctx.nav = &mesh;
+    ctx.files = &loaded;
+    ctx.features = features;
+    ctx.rng = &rng;
+    ctx.diag = &diag;
+    ctx.log = [](std::string_view) {};
+    mission::spawn_mission_units(units, ctx);
+}
+
 }  // namespace
 
 TEST("turrets: the numbers of turrets.h are the nodes of the models (data)") {
@@ -112,31 +140,9 @@ TEST("turrets: a manned Twin50 of C3M4 kills a bug of the mission (data)") {
     const test_app::QuietLog quiet;
     auto attr = game::units::load_db_attr(fs);
     auto mods = game::units::load_weapon_mods(fs);
-    auto plt = game_data::load_platoon(fs, game_data::kSlotTraining);
-    const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), "C3M4");
-    REQUIRE(attr.ok() && mods.ok() && plt.ok() && level);
-    const game::units::TypeCatalog types(game::units::type_table());
-    auto files = mission::load_mission_files(fs, *level, types, nullptr);
-    auto map = world::load_map_file(fs, level->name);
-    auto nav_file = nav::load_nav_file(fs, level->name);
-    REQUIRE(files.ok() && map.ok() && nav_file.ok());
-    auto net = nav::NavMesh::build(*nav_file);
-    REQUIRE(net.ok());
-    MsvcRand rng(1);
-    Diagnostics diag;
-    mission::MissionFiles loaded = files.take();
-    const nav::NavMesh mesh = net.take();
-    const std::vector<mission::MapFeature> features = mission::map_features(*map);
-    mission::SpawnContext ctx{types, *attr};
-    ctx.platoon = game::units::soldiers_from_platoon(*plt, types);
-    ctx.nav = &mesh;
-    ctx.files = &loaded;
-    ctx.features = features;
-    ctx.rng = &rng;
-    ctx.diag = &diag;
-    ctx.log = [](std::string_view) {};
+    REQUIRE(attr.ok() && mods.ok());
     game::units::UnitList units;
-    mission::spawn_mission_units(units, ctx);
+    spawn_c3m4(fs, *attr, units);
 
     game::units::UnitId turret = game::units::kNoUnit, soldier = game::units::kNoUnit, bug = game::units::kNoUnit;
     units.for_each([&](const game::units::Unit& u) {
@@ -144,7 +150,9 @@ TEST("turrets: a manned Twin50 of C3M4 kills a bug of the mission (data)") {
         if (u.has(game::units::UnitLeader)) soldier = u.id;
         if (u.kind == game::units::UnitKind::Bug && bug == game::units::kNoUnit) bug = u.id;
     });
-    REQUIRE(turret != game::units::kNoUnit && soldier != game::units::kNoUnit && bug != game::units::kNoUnit);
+    REQUIRE(turret != game::units::kNoUnit);
+    REQUIRE(soldier != game::units::kNoUnit);
+    REQUIRE(bug != game::units::kNoUnit);
     const game::units::Unit& gun = *units.find(turret);
     // twin50Base02: local x axis (0.64, 0.77), so the gun looks south east.
     CHECK_NEAR(std::cos(gun.yaw), 0.77, 0.01);

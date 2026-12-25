@@ -263,7 +263,8 @@ private:
     void tick_unit(Entry& e, const Unit& u, const FrameTime& time, uint64_t tick);
     void sample_colour(Entry& e, const Unit& u, ColourMode mode);
     void draw_unit(DrawPass& pass, const Unit& u);
-    void draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world, float distance_sq);
+    mat4 world_of(const Unit& u, StructureRotation rotation, const vec3& pos, float yaw) const;
+    void draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world);
     static void draw_marker(DrawPass& pass, const Unit& u);
     std::optional<BugholeDraw> bughole_draw(const Unit& u) const;
     gfx::ModelId load(std::string_view path, float scale, Diagnostics* diag);

@@ -155,9 +155,14 @@ public:
     bool halted(units::UnitId id) const;
     // Niedergeschlagen (Zustand 6 oder 7 des Originals).
     bool down(units::UnitId id) const;
-    // Sight line for a gun that is no unit's weapon (game/turrets.h): world or another unit in the way.
-    bool line_blocked(const units::UnitList& units, const vec3& from, const vec3& to, units::UnitId shooter,
-                      units::UnitId target) const;
+    // Strecke der Sichtprobe von shooter auf target; auch für Geschütze (game/turrets.h).
+    struct Sightline {
+        vec3 from;
+        vec3 to;
+        units::UnitId shooter = units::kNoUnit;
+        units::UnitId target = units::kNoUnit;
+    };
+    bool sight_blocked(const units::UnitList& units, const Sightline& line) const;
     // Darf a b als Ziel nehmen (Partei, lebend, Typfilter, Klappziel oben)? choice Ordered: Auftrag Attack (ohne die
     // Typfilter der Modi).
     bool valid_target(const units::Unit& a, const units::Unit& b, TargetChoice choice) const;
@@ -205,13 +210,6 @@ private:
         EventQueue& events;
         float dt;
         uint64_t tick;
-    };
-    // Strecke der Sichtprobe von shooter auf target.
-    struct Sightline {
-        vec3 from;
-        vec3 to;
-        units::UnitId shooter = units::kNoUnit;
-        units::UnitId target = units::kNoUnit;
     };
 
     struct Shot;        // Schuss einer Waffe auf ein Ziel (weapons_fire.cpp)
@@ -263,7 +261,6 @@ private:
     void fire(const Step& step, units::Unit& u, int slot, units::Unit& target);
     static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
-    bool sight_blocked(const units::UnitList& units, const Sightline& line) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.
     bool world_blocks(const vec3& from, const vec3& to, const units::Unit* aim, float len) const;
     void debug_weapons(std::vector<std::string>& out, int& armed) const;
