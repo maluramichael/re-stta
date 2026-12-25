@@ -1,6 +1,6 @@
 # Modding and stable interfaces
 
-Status 24.12.2026 (cards #3806, #3989, #3776, RST-5473). Two things live here: the **mod system of the engine** (`restta.exe`, first section) and what became of the **mods for the older hook runtime** (second half).
+Status 25.12.2026 (cards #3806, #3989, #3776, RST-5473, RST-6054). Two things live here: the **mod system of the engine** (`restta.exe`, first section) and what became of the **mods for the older hook runtime** (second half).
 
 ## Mods for the engine
 
@@ -95,7 +95,7 @@ Example: [`examples/health-bars`](examples/health-bars) draws a health bar over 
 
 Up to 0.3.4 re-stta installed the hook rebuild (`stta.exe`, `stta-re.dll`, `D3D.dll`), and mods could replace the two DLLs. **Since 0.4.0 the setup installs the engine, and that interface is gone** (cards RST-5470, RST-5473). The engine has no DLLs to replace, a mod of the hook runtime does not load in it and the other way round.
 
-- **Federation War** by Dottorpelli, <https://github.com/Dottorpelli/federation-war>, was the first community mod (more soldiers and bugs, extended ranks and medals, HUD scale, four device slots). Its v0.1.14 (public source, read 24.12.2026) builds on re-stta **0.3.2** and replaces both DLLs in an installed 0.3.2 folder, next to its own folder `FederationWar/`. Thanks to Dottorpelli for building on this project.
+- **Federation War** by Dottorpelli, <https://github.com/Dottorpelli/federation-war>, was the first community mod (more soldiers and bugs, extended ranks and medals, HUD scale, four device slots). Its v0.1.14 (public source, read 25.12.2026) builds on re-stta **0.3.2** (its `overlay/apply.py` accepts only commit `4de6dc5`, tag `v0.3.2`) and replaces both DLLs in an installed 0.3.2 folder, next to its own folder `FederationWar/`. Thanks to Dottorpelli for building on this project.
 - The 0.3.x releases do not change any more. The downloads of 0.3.3 and 0.3.4 stay on the releases page; 0.3.0 to 0.3.2 have no setup file there (`docs/archiv/setup-inhalt.md`).
 - To build such a mod: pin this repository at a release tag, change `src/re/game/` and `src/d3d/game/`, build with the steps in `CLAUDE.md` (`cmake`, Win32) and ship the two DLLs plus your own folder. Ship nothing of the game. The sources stay on `master` as reference and test oracle of the engine and may change at any time, so pin a tag.
 - **The 0.4.0 setup over a modded folder** removes `stta-re.dll` and puts the game's own `D3D.dll` back, because both are in its manifest (`sttafix-backup/files.txt`). It never deletes a file that is not in the manifest, so `FederationWar/` and the saves stay.
