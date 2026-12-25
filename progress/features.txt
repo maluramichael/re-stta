@@ -160,7 +160,7 @@ Weapons | Pop-up targets in training | game: Waffen Klappziel, game: Klappziel z
 Weapons | Nova bombs | game: Nova-Bombe, game: Tech nova bomb
 Weapons | Mines and other placed equipment | mines:, game: Tech nerve gas
 Weapons | Tech items: targeting system, binoculars, booster | game: Tech targeting, game: Tech field binoculars, game: Tech combat booster
-Weapons | Spy camera of the scout suit | -
+Weapons | Spy camera of the scout suit | game: spy cam
 
 AI | Bugs pick targets, chase and attack | ai: Bug, ai: ohne Gegner, ai: Ziel verloren, ai: Zustand 2
 # The original gives a soldier no new target when hit (0x413930, message 0x219): a special weapon in hand is swapped
