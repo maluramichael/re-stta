@@ -1,6 +1,6 @@
 # Neubau: Eingabe (Maus, Tastatur, Tastenbelegung, Kamerasteuerung)
 
-Spezifikation für den Neubau in `engine/` (Branch `engine`, #3251). Grundlage: `docs/eingabe.md` (Geräteschicht BTINPUT), der 1:1-Nachbau in `src/re/game/*.cpp` und die Exe des Nvidia-Stands (`D:/Games/stta/restta/StarshipTroopers.exe`, SHA-1 `1e1ae372967b745f863bbb544d4cc2052ed85501`, gleich `stta-community-patch/work/nvidia`). Adressen gelten für den Nvidia-Stand. Funktionsnamen wie im Nachbau (`symbols/nvidia-StarshipTroopers-code.txt`, `progress/nvidia-StarshipTroopers-functions.csv`). Sprungmarken `L_xxxxxx` im naked asm des Nachbaus tragen die Adresse des Originalbefehls und dienen hier als Beleg für einzelne Zweige.
+Spezifikation für den Neubau in `engine/` (Branch `engine`, #3251). Grundlage: `docs/eingabe.md` (Geräteschicht BTINPUT), der 1:1-Nachbau in `src/re/game/*.cpp` und die Exe des Nvidia-Stands (`<game folder>/StarshipTroopers.exe`, SHA-1 `1e1ae372967b745f863bbb544d4cc2052ed85501`, gleich `stta-community-patch/work/nvidia`). Adressen gelten für den Nvidia-Stand. Funktionsnamen wie im Nachbau (`symbols/nvidia-StarshipTroopers-code.txt`, `progress/nvidia-StarshipTroopers-functions.csv`). Sprungmarken `L_xxxxxx` im naked asm des Nachbaus tragen die Adresse des Originalbefehls und dienen hier als Beleg für einzelne Zweige.
 
 Bits: "Bit n" ist die Bitnummer (Bit 0 = Wert 1, Bit 2 = Wert 4), "Bit `0x..`" oder "Wert `0x..`" ist der Maskenwert.
 

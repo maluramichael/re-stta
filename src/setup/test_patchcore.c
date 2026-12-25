@@ -290,14 +290,14 @@ static void test_shortcut(const wchar_t* desk) {
     join(lnk, desk, L"game.lnk");
 
     put(desk, L"game.lnk", "shortcut of A");
-    register_at(key, L"C:\\games\\A", lnk);
-    register_at(key, L"C:\\games\\B", NULL);
-    remove_setup_trace(L"C:\\games\\B", key);
+    register_at(key, L"E:\\sample\\A", lnk);
+    register_at(key, L"E:\\sample\\B", NULL);
+    remove_setup_trace(L"E:\\sample\\B", key);
     check(has(desk, L"game.lnk", "shortcut of A"), "B ohne Verknüpfung entfernt: Verknüpfung von A bleibt");
 
-    register_at(key, L"C:\\games\\A", lnk);
-    register_at(key, L"c:\\games\\a", NULL);
-    remove_setup_trace(L"C:\\games\\A", key);
+    register_at(key, L"E:\\sample\\A", lnk);
+    register_at(key, L"e:\\sample\\a", NULL);
+    remove_setup_trace(L"E:\\sample\\A", key);
     check(gone(desk, L"game.lnk"), "Update von A ohne Verknüpfung, dann entfernt: Verknüpfung weg");
 
     RegDeleteKeyW(HKEY_CURRENT_USER, key);

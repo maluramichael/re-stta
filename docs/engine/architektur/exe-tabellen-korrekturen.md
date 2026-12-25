@@ -26,7 +26,7 @@ Die neun Spezifikationen bleiben als Text unverändert; was die Pakete von Welle
 | S | `ticks_in_period` | zeigt im abschließenden Tick noch N | `core/frame_clock.cpp` |
 | S | 4.3 Skizzen | maßgeblich sind `core/frame_clock.h`, `core/tasks.h`, `core/timers.h`, `app/loop.h` | |
 | D `dateien-formate.md` | 5 | `3758161984` ist `0xE0010040` (Flagspalte als Bitmuster, kein Überlauf) | `game/units/attr_table.cpp` |
-| D | 2.1, Zahl der Missionstexte | 49 Dateien `missiontext.*` in der Installation, nicht 50 (je 25 eng/ger) | Zählung in `D:/Games/stta/restta` |
+| D | 2.1, Zahl der Missionstexte | 49 Dateien `missiontext.*` in der Installation, nicht 50 (je 25 eng/ger) | Zählung in `<game folder>` |
 | D | 2.9 POW | Felder `+0x0c`, `+0x14`, `+0x108` belegt; Kopf `+0x128` = `0x130` | `data/pow.h` |
 | D | 2.6 | acht Verweise je Zeile ist richtig | `game/units/attr_table.h` |
 | D, G | 4.2 Skizzen | Parser liefern `Result<T>` nach Abschnitt 9, keine eigenen Fehlertypen | |

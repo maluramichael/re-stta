@@ -37,7 +37,7 @@ Nicht übernommen (Entwicklerwerkzeuge, vermutlich im Spiel nicht erreichbar, ni
 
 ## 2. Dateien der Installation und Formate
 
-Es gibt **keine Datei mit Tastenbelegung**. Alle Tasten stehen fest im Code (Abschnitt 3.8). Gelesen in `D:/Games/stta/restta` am 30.11.2026:
+Es gibt **keine Datei mit Tastenbelegung**. Alle Tasten stehen fest im Code (Abschnitt 3.8). Gelesen in `<game folder>` am 30.11.2026:
 
 | Pfad | Anzahl | Größe | Inhalt | Beleg |
 |---|---|---|---|---|

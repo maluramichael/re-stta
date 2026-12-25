@@ -34,7 +34,29 @@ enable_language(ASM_MASM)
 add_library(xp_thunks OBJECT src/xp/xp_thunks.c src/xp/xp_imp.asm)
 set_source_files_properties(src/xp/xp_imp.asm PROPERTIES COMPILE_OPTIONS /safeseh)
 
-set(STTA_GAME_DIR "D:/Games/stta/restta" CACHE PATH "Spielordner (Nvidia-Stand), in den stta.exe und stta-re.dll kopiert werden")
+# No default: a folder of this machine comes from -DSTTA_GAME_DIR, the environment or the git-ignored .local/paths.env
+# (line STTA_GAME_DIR=folder, also read from the main working tree of a worktree). Without it nothing is installed
+# into a game folder.
+set(STTA_GAME_DIR "" CACHE PATH "Spielordner (Nvidia-Stand), in den stta.exe und stta-re.dll kopiert werden")
+if(NOT STTA_GAME_DIR AND DEFINED ENV{STTA_GAME_DIR})
+  file(TO_CMAKE_PATH "$ENV{STTA_GAME_DIR}" STTA_GAME_DIR)
+endif()
+if(NOT STTA_GAME_DIR)
+  find_package(Git QUIET)
+  execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --path-format=absolute --git-common-dir
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE _git_dir OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  get_filename_component(_main_tree "${_git_dir}" DIRECTORY)
+  foreach(_root "${CMAKE_SOURCE_DIR}" "${_main_tree}")
+    if(NOT STTA_GAME_DIR AND EXISTS "${_root}/.local/paths.env")
+      file(STRINGS "${_root}/.local/paths.env" _line REGEX "^STTA_GAME_DIR=")
+      string(REGEX REPLACE "^STTA_GAME_DIR=" "" _line "${_line}")
+      file(TO_CMAKE_PATH "${_line}" STTA_GAME_DIR)
+    endif()
+  endforeach()
+endif()
+if(NOT STTA_GAME_DIR)
+  message(STATUS "STTA_GAME_DIR not set (environment or .local/paths.env): cmake --install copies nothing into a game folder")
+endif()
 
 add_library(re_core STATIC src/re/hook.cpp src/re/log.cpp)
 target_include_directories(re_core PUBLIC src/re)
@@ -72,7 +94,9 @@ add_subdirectory(engine)
 # Probe für SPPD_Configure (ruft das Spiel nie): Aufruf mit dem Spielordner, siehe Kopf der Datei.
 add_executable(d3d_configure_probe tests/d3d_configure_probe.cpp)
 
-install(TARGETS stta stta_re RUNTIME DESTINATION "${STTA_GAME_DIR}")
+if(STTA_GAME_DIR)
+  install(TARGETS stta stta_re RUNTIME DESTINATION "${STTA_GAME_DIR}")
+endif()
 
 # Eigene D3D.dll: nachgebaute Exporte in src/d3d, alle übrigen leitet d3d.def an D3D_orig.dll weiter
 # (tools/gen_d3d_def.py). Vor der Installation muss tools/setup_d3d.ps1 die Original-DLL als D3D_orig.dll sichern.
@@ -81,10 +105,12 @@ add_library(d3d SHARED ${D3D_SOURCES} src/d3d/d3d.def)
 set_target_properties(d3d PROPERTIES OUTPUT_NAME D3D)
 target_link_libraries(d3d PRIVATE xp_thunks)
 target_link_options(d3d PRIVATE /SUBSYSTEM:WINDOWS,5.01)
-install(CODE "if(NOT EXISTS \"${STTA_GAME_DIR}/D3D_orig.dll\")
-  message(FATAL_ERROR \"D3D_orig.dll fehlt in ${STTA_GAME_DIR}: erst pwsh tools/setup_d3d.ps1\")
-endif()")
-install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")
+if(STTA_GAME_DIR)
+  install(CODE "if(NOT EXISTS \"${STTA_GAME_DIR}/D3D_orig.dll\")
+    message(FATAL_ERROR \"D3D_orig.dll fehlt in ${STTA_GAME_DIR}: erst pwsh tools/setup_d3d.ps1\")
+  endif()")
+  install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")
+endif()
 
 # Setup für Spieler (docs/installer.md), bettet Engine und Launcher ein.
 add_subdirectory(src/setup)

@@ -199,7 +199,7 @@ TEST("app: Schaufenster, Schalter der Kommandozeile mit einfachem und doppeltem 
         const std::string showcase = d + "showcase", window = d + "showcase-window", speed = d + "showcase-speed",
                           sound = d + "showcase-sound", hold = d + "showcase-hold";
         const CommandLine cl =
-            parse({"--data", "D:/Games/stta/restta", showcase, window, "0,40,960,540", speed, "4", sound, hold});
+            parse({"--data", "E:/stta/restta", showcase, window, "0,40,960,540", speed, "4", sound, hold});
         CHECK(cl.warnings.empty());
         CHECK(cl.showcase);
         REQUIRE(cl.showcase_window.has_value());
@@ -272,14 +272,14 @@ TEST("app: Schaufenster, Fenster genau auf der Kachel, ohne Fokus, nie Vollbild"
 
 TEST("app: Schaufenster, Zeilen aus showcase.ps1 -DryRun des Playbooks lesen ohne Warnung") {
     // Wörtlich aus dem Trockenlauf mit -Speed 4 -Sound -Hold (Eintrag mit "dash": "--" bzw. ohne, dann mit "-").
-    const CommandLine dashes = parse({"--data", "D:/Games/stta/restta", "--seed", "5", "--script",
+    const CommandLine dashes = parse({"--data", "E:/stta/restta", "--seed", "5", "--script",
                                       "tools/restta-scripts/kampagne-c1-sieg.txt", "--showcase", "--showcase-window",
                                       "0,0,1920,2088", "--showcase-speed", "4", "--showcase-sound", "--showcase-hold"});
     CHECK(dashes.warnings.empty());
     CHECK(dashes.showcase && dashes.showcase_sound && dashes.showcase_hold);
     CHECK_EQ(dashes.speed_factor(), 4);
     CHECK(dashes.debug_interface());
-    const CommandLine single = parse({"--data", "D:/Games/stta/restta", "-showcase", "-showcase-window",
+    const CommandLine single = parse({"--data", "E:/stta/restta", "-showcase", "-showcase-window",
                                       "1920,0,1920,2088", "-showcase-speed", "4", "-showcase-sound", "-showcase-hold"});
     CHECK(single.warnings.empty());
     CHECK_EQ(single.showcase_window->x, 1920);

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-DEFAULT_DLL = Path("D:/development/projects/re/stta-community-patch/work/nvidia/D3D.dll")
+DEFAULT_DLL = Path(__file__).resolve().parents[2] / "stta-community-patch/work/nvidia/D3D.dll")
 DATA_EXPORTS = {"SPPD_GUID"}
 NL = "\n"
 QUOTE = '"'

@@ -32,7 +32,7 @@ Nachbarn:
 
 ### 2.1 Übersicht
 
-Gemessen am 30.11.2026 in `D:/Games/stta/restta` (Größen `du -sk`, gerundet).
+Gemessen am 30.11.2026 in `<game folder>` (Größen `du -sk`, gerundet).
 
 | Ort | Inhalt | Anzahl | Größe |
 |---|---|---|---|

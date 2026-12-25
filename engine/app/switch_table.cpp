@@ -23,7 +23,7 @@ constexpr SwitchInfo kSwitches[] = {
     {"cbugeye", SwitchArg::None, {}, {}, kDev, "cbugeye (original switch, meaning unknown)"},
     {"--frames", SwitchArg::Int, {}, "600", kDev, "Quit after N frames"},
     {"--ticks", SwitchArg::Int, {}, "900", kDev, "Quit after N logic ticks"},
-    {"--data", SwitchArg::Text, {}, "D:/Games/stta", kGame, "Game folder"},
+    {"--data", SwitchArg::Text, {}, "E:/stta", kGame, "Game folder"},
     {"--mods", SwitchArg::Text, {}, "D:/mods", kMods, "Mods folder for this run"},
     {"--nomods", SwitchArg::None, {}, {}, kMods, "Start without mods"},
     {"--fullscreen", SwitchArg::None, {}, {}, kGfx, "Fullscreen (old switch)"},

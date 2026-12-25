@@ -27,7 +27,7 @@ Grenze des Subsystems im Neubau (Vorschlag): alles von der Datei bis zum Lautspr
 
 ## 2. Dateien und Formate
 
-### 2.1 Bestand der Installation (gemessen 30.11. in `D:/Games/stta/restta`)
+### 2.1 Bestand der Installation (gemessen 30.11. in `<game folder>`)
 
 | Pfad | Dateien | Byte | Inhalt |
 |---|---|---|---|

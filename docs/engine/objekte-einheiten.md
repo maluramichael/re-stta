@@ -1,6 +1,6 @@
 # Objekte und Einheiten (Spezifikation für den Neubau)
 
-Subsystem der eigenen Engine (`docs/engine.md`, Meilenstein 6, Teile schon ab Meilenstein 1 und 5): Einheitentypen, Trooper, Bugs, Waffen, Ausrüstung, Beförderung, Schaden, Animation. Grundlage ist der Nvidia-Stand: der 1:1-Nachbau in `src/re/game/*.cpp` (Funktionen mit `// FUNCTION: STTA 0xADRESSE`), die Docs `docs/objekte.md`, `docs/formate.md` und die Dateien der Installation `D:/Games/stta/restta`.
+Subsystem der eigenen Engine (`docs/engine.md`, Meilenstein 6, Teile schon ab Meilenstein 1 und 5): Einheitentypen, Trooper, Bugs, Waffen, Ausrüstung, Beförderung, Schaden, Animation. Grundlage ist der Nvidia-Stand: der 1:1-Nachbau in `src/re/game/*.cpp` (Funktionen mit `// FUNCTION: STTA 0xADRESSE`), die Docs `docs/objekte.md`, `docs/formate.md` und die Dateien der Installation `<game folder>`.
 
 Kennzeichnung: **belegt** heißt, Adresse, Datei oder Nachbau zeigen es. **vermutet** heißt, es ist aus Daten oder Namen geschlossen, aber nicht im Code verfolgt. Zahlen und Tabellen aus der Exe sind mit ihrer Adresse genannt. Wo der Nachbau eine Funktion nur als naked asm 1:1 enthält, ist nur ihre Struktur beschrieben, die Einzelheiten sind im Spiel zu vergleichen.
 

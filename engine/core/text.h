@@ -1,6 +1,6 @@
 // Text-Leser für die Tabellen und INI-artigen Dateien des Spiels. Arbeitet auf Bytes (Latin-1, keine Umwandlung).
 //
-// Belegte Eigenheiten der Dateien (docs/formate.md, docs/locale.md, Installation D:/Games/stta/restta):
+// Belegte Eigenheiten der Dateien (docs/formate.md, docs/locale.md, Installation des Spiels):
 // - Zeilenenden \r\n (localedata.eng), Leerzeichen am Zeilenende (units/st_db_attr.txt, units/st_promote.txt).
 // - Kommentarzeilen: Der Lader von st_db_attr.txt (0x4b0980) überspringt jede Zeile, die "//" irgendwo enthält
 // (strstr).

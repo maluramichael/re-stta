@@ -51,7 +51,7 @@ Der Neubau-Renderer (`engine/render/`) umfasst: GL-Kontextnutzung, Texturen samt
 
 ## 2. Dateien der Installation und Formate
 
-Gezählt am 30.11.2026 in `D:/Games/stta/restta` (Skript über alle Dateien, nur lesend).
+Gezählt am 30.11.2026 in `<game folder>` (Skript über alle Dateien, nur lesend).
 
 | Datei(en) | Anzahl, Größe | Rolle | im Neubau |
 |---|---|---|---|

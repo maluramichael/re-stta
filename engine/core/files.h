@@ -3,7 +3,7 @@
 //
 // Belege: Das Original öffnet jede Datei direkt per fopen mit Pfaden relativ zum Arbeitsverzeichnis, z.B.
 // "units/st_promote.txt" (promote_table_load 0x4aff40) und "Locale/LocaleData.<ext>" (locale_load 0x4017e0), siehe
-// docs/formate.md. Auf der Platte heißen die Dateien aber "locale/localedata.eng" (Installation D:/Games/stta/restta):
+// docs/formate.md. Auf der Platte heißen die Dateien aber "locale/localedata.eng" (Installation des Spiels):
 // unter Windows egal, unter Linux und macOS braucht es die Suche ohne Groß-/Kleinschreibung.
 //
 // Nicht threadsicher (Zwischenspeicher der Ordnerinhalte); Zugriffe aus einem Thread oder von außen sperren.

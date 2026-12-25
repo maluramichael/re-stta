@@ -16,7 +16,7 @@ $Arch = "x86"                          # Spiel und Engine sind 32 Bit (XP bis 11
 $Folders = "engine|src|tests"   # eigener Code
 $Extensions = "c|cpp|h"
 $TestExe = ".local/bin-{0}/restta_tests.exe"   # {0} = asan oder leak (ReCheck.cmake)
-$DataDir = if ($env:RESTTA_DATA) { $env:RESTTA_DATA } else { "D:/Games/stta/restta" }  # nur mit -Full
+$DataDir = & "$PSScriptRoot/local-path.ps1" RESTTA_DATA  # nur mit -Full
 $TestArgs = @()                        # eigener Testrahmen: ein Argument wäre dort ein Namensfilter
 $BackgroundEnv = "RESTTA_BACKGROUND"   # Abschnitt 18
 $CmakeArgs = @()
@@ -35,7 +35,7 @@ Set-Location $repo
 # Drosselung: der Rechner wird nebenher benutzt.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 # In einem Worktree liegen die Spieldaten im Hauptarbeitsbaum.
-if (-not (Test-Path $DataDir)) { $DataDir = Join-Path (Split-Path -Parent (git rev-parse --path-format=absolute --git-common-dir)) $DataDir }
+if ($DataDir -and -not (Test-Path $DataDir)) { $DataDir = Join-Path (Split-Path -Parent (git rev-parse --path-format=absolute --git-common-dir)) $DataDir }
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
 if (-not $vs) { throw "Visual Studio 2022 fehlt" }
 $llvm = "$vs\VC\Tools\Llvm\x64\bin"
@@ -115,7 +115,8 @@ function Invoke-Tests([string]$mode) {
 	# Ohne -Full fehlt die Variable ganz: so werden Daten-Fälle übersprungen statt an einem leeren Ordner zu scheitern.
 	if ($DataEnv) {
 		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
-		if ($Full -and (Test-Path $DataDir)) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+		if ($Full -and $DataDir -and (Test-Path $DataDir)) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+		elseif ($Full) { Write-Host "No game folder (RESTTA_DATA or .local/paths.env): tests with game data are skipped" }
 	}
 	& (Join-Path $repo ($exe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE

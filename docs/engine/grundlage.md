@@ -41,14 +41,14 @@ Backends: `win32_system.cpp` (Zeit, Dateien) bzw. `posix.cpp` gehören zu `restt
 # Windows (Build-Rechner)
 cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
 cmake --build build --config Release --target restta restta_tests
-RESTTA_DATA=D:/Games/stta/restta build/Release/restta_tests.exe     # ohne RESTTA_DATA werden die Datentests übersprungen
+RESTTA_DATA="<game folder>" build/Release/restta_tests.exe     # ohne RESTTA_DATA werden die Datentests übersprungen
 uv run --no-project python -I tools/xp_check.py build/Release/restta.exe
 uv run --no-project python -I tools/xp_check.py build/Release/restta_tests.exe
-cp build/Release/restta.exe D:/Games/stta/restta/ && D:/Games/stta/restta/restta.exe --frames 60 --background
+cp build/Release/restta.exe "<game folder>/" && "<game folder>/restta.exe" --frames 60 --background
 
 # Linux (WSL Ubuntu-24.04): außerhalb von Windows bindet die Wurzel-CMakeLists nur engine/ ein
 cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release && cmake --build build/linux -j8
-RESTTA_DATA=/mnt/d/Games/stta/restta build/linux/restta_tests
+RESTTA_DATA="<game folder>" build/linux/restta_tests
 ```
 
 Argumente von `restta`: `--frames N` (nach N Bildern beenden), `--data ORDNER` (sonst Ordner der Exe, dann `RESTTA_DATA`, dann Arbeitsverzeichnis), `--fullscreen`, `--background` (ohne Fokus), `--tone` (0,5 s Sinus 440 Hz), `--nosound`, `--debug` (jedes Ereignis ins Log). Später dazugekommen (vollständige Liste im Kopf von `engine/app/command_line.h`): `--settings`, `--click`, `--key`, `--shot` (Welle 4 und 5), `--script DATEI` und `--debug-dir ORDNER` (Abschnitt Debug-Schnittstelle, 3.12.), `--mission NAME` (direkt in den Einsatz NAME der Leveltabelle, Front End und Filme entfallen; unbekannter Name: Exit-Code 1) und `--seed N` (Saat jedes Einsatzes, ohne Schalter die Uhrzeit; Logzeile "Zufall: Saat N"), beide seit Welle 6.
@@ -59,8 +59,8 @@ Befund beim Testen: `units/st_db_attr.txt` enthält Werte wie `2684420160`, die 
 
 ### Stand der Prüfung (30.11.)
 
-- Windows: `restta` und `restta_tests` bauen ohne Warnung (`/W4`). `restta_tests`: 28 ok mit `RESTTA_DATA`, ohne 23 ok und 5 übersprungen. `check_xp.py`: beide "XP ok". Lauf in `D:/Games/stta/restta` mit `--frames 60 --background`: Exit 0, Log mit Spielordner, OpenGL 4.6 (RTX 3090), `glCreateShader` vorhanden, `waveOut` 22050 Hz offen, 60 Bilder.
-- Linux (WSL Ubuntu-24.04, g++ 13.3, CMake 3.28): `restta_core` und `restta_tests` bauen ohne Warnung (`-Wall -Wextra`), 28 ok mit `RESTTA_DATA=/mnt/d/Games/stta/restta`. Die Suche ohne Groß-/Kleinschreibung prüft der Test im Temp-Ordner (`/tmp`, ext4); `/mnt/d` ist DrvFs und taugt dafür nicht.
+- Windows: `restta` und `restta_tests` bauen ohne Warnung (`/W4`). `restta_tests`: 28 ok mit `RESTTA_DATA`, ohne 23 ok und 5 übersprungen. `check_xp.py`: beide "XP ok". Lauf in `<game folder>` mit `--frames 60 --background`: Exit 0, Log mit Spielordner, OpenGL 4.6 (RTX 3090), `glCreateShader` vorhanden, `waveOut` 22050 Hz offen, 60 Bilder.
+- Linux (WSL Ubuntu-24.04, g++ 13.3, CMake 3.28): `restta_core` und `restta_tests` bauen ohne Warnung (`-Wall -Wextra`), 28 ok mit `RESTTA_DATA=<game folder>`. Die Suche ohne Groß-/Kleinschreibung prüft der Test im Temp-Ordner (`/tmp`, ext4); `/mnt/d` ist DrvFs und taugt dafür nicht.
 - `restta` unter Linux: SDL2 fehlt in WSL, CMake baut dann nur Kern und Tests und warnt mit den Paketnamen. Einmalig nötig: `sudo apt install libsdl2-dev libgl-dev` (OpenGL-Kopf und `libGL.so` sind schon da). Geprüft ohne Installation: `sdl2.cpp` und `main.cpp` mit den Köpfen aus dem heruntergeladenen und nur entpackten Paket `libsdl2-dev` 2.30.0 übersetzt (ohne Warnung) und gegen `restta_core` gelinkt; offen bleiben dabei nur SDL- und GL-Symbole. Gelaufen ist `restta` unter Linux noch nicht.
 - macOS: gebaut und gelaufen seit 15.12.2026, siehe [../macos.md](../macos.md). `posix.cpp` hat den macOS-Zweig (`_NSGetExecutablePath`), Gleitkomma liest `text` per `strtod`, weil ältere libc++ kein `from_chars` für `float` kennen. Paket: `brew install sdl2`.
 

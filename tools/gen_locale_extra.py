@@ -17,14 +17,14 @@ from __future__ import annotations
 import argparse
 import re
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-WORK = Path("D:/development/projects/re/stta-community-patch/work")
+WORK = Path(__file__).resolve().parents[2] / "stta-community-patch/work"
 EXES = {"v1.0": WORK / "v1.0/StarshipTroopers.exe", "v1.1": WORK / "v1.1/StarshipTroopers.exe"}
 MAP = REPO / "tools/locale_extra_map.txt"
-OUT = Path("D:/Games/stta/restta/stta-re-locale.txt")
 
 
 class Pe:
@@ -74,11 +74,17 @@ def build_map(liste: Path) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--map", type=Path, help="Zuordnung aus einer Textliste neu erzeugen")
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--out", type=Path, help="Vorgabe: stta-re-locale.txt im Spielordner (STTA_GAME_DIR)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if args.map:
         return build_map(args.map)
+    if not args.out:
+        reader = [REPO / "tools/local-path.ps1", "STTA_GAME_DIR"]
+        folder = subprocess.run(["pwsh", "-NoProfile", "-File", *reader], capture_output=True, text=True, check=True)
+        if not folder.stdout.strip():
+            ap.error("no game folder: pass --out, or set STTA_GAME_DIR or .local/paths.env")
+        args.out = Path(folder.stdout.strip()) / "stta-re-locale.txt"
     pes = {k: Pe(p) for k, p in EXES.items()}
     texts: dict[str, str] = {}
     for raw in MAP.read_text(encoding="utf-8").split("\n"):

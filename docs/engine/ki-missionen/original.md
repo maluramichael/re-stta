@@ -35,7 +35,7 @@ Nicht im Neubau (Editorpfade): KI-Editor mit Registry `BTS\AI_Edit\v1.00.000` (`
 
 ### 2.1 Bestand der Installation
 
-Gezählt in `D:/Games/stta/restta/missions` (25 Ordner, 428 Dateien, 4,7 MB):
+Gezählt in `<game folder>/missions` (25 Ordner, 428 Dateien, 4,7 MB):
 
 | Datei | Anzahl | Byte gesamt | Lader |
 |---|---|---|---|

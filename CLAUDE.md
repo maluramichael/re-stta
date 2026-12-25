@@ -29,11 +29,13 @@ Hashes aller Dateien: `stta-community-patch/docs/dateien.md`. Die Patches sind k
 
 ## Pfade
 
-- Grundlage (nur lesen): `D:/development/projects/re/stta-community-patch`
+Ordner dieses Rechners stehen nie im Repo. `<game folder>` und `<games folder>` in Doku und Beispielen stehen für sie. Build, Hook und Skripte lesen `STTA_GAME_DIR` (Ziel von `cmake --install`, `tools/run.ps1`) und `RESTTA_DATA` (Spieldaten für Tests und Autopilot) aus der Umgebung oder aus der nicht eingecheckten Datei `.local/paths.env` (Zeilen `NAME=Ordner`, `tools/local-path.ps1`; ein Worktree liest die des Hauptordners). Ohne sie: nichts wird installiert, Autopilot und Datentests werden mit Meldung übersprungen.
+
+- Grundlage (nur lesen): `../stta-community-patch`
   - `docs/`: Ursachen, Adressen, Hashes
   - `work/ghidra/<stand>_<modul>.gpr`: die sechs Ghidra-Projekte der Patch-Arbeit (nur mit `-readOnly` öffnen)
   - `work/v1.0`, `work/v1.1`, `work/nvidia`: die Exes und DLLs
-- Ghidra 12.1.4: `C:/tools/ghidra_12.1.4_PUBLIC/support/analyzeHeadless.bat`
+- Ghidra 12.1.4: `<ghidra>/support/analyzeHeadless.bat`
 - Ghidra 12.1.4 lehnt Projektpfade mit einem Element ab, das mit `.` beginnt ("Path element starting with '.' is not permitted").
 - Rohausgaben und Logs der Skripte: `work/raw/`, `work/logs/` (gitignored)
 - Funktionsliste: `tools/inventory.py` mit `tools/ExportFunctionList.java` (liest `../re-stta-ghidra`)
@@ -57,10 +59,10 @@ pwsh tools/run.ps1 -Name <name> -Focus ...                # nur für Klicktests 
 pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nachbauten aus
 ```
 
-Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, installiert die Engine; Payload und Tests in `docs/installer.md`). Nur an Kopien testen (`D:/Games/stta/restta-inst11`), nie an `fresh10`/`fresh11` oder Ordnern der Community-Patch-Arbeit.
+Setup für Spieler: `build/src/setup/Release/restta-setup.exe` (baut mit, installiert die Engine; Payload und Tests in `docs/installer.md`). Nur an Kopien testen (`<games folder>/restta-inst11`), nie an `fresh10`/`fresh11` oder Ordnern der Community-Patch-Arbeit.
 
-- Testordner des Nachbaus `D:/Games/stta/restta`: Kopie von `nvidia-dgv` (Nvidia-Stand mit dgVoodoo im Fenster) ohne die `dinput.dll` des Community-Patches. Andere Ordner unter `D:/Games/stta` gehören der Community-Patch-Arbeit, nicht anfassen.
-- ISO nur für die Gegenprobe (`-Off`, `-Original`) nötig, der Nachbau startet seit #3247 ohne CD (CD-Prüfung `0x4012b0`): `Mount-DiskImage D:/development/projects/re/stta-community-patch/work/src/troopers.iso`. Registry-Werte sind gesetzt (stta-community-patch/tools/set-registry.ps1, nur lesen und nutzen).
+- Testordner des Nachbaus `<game folder>`: Kopie von `nvidia-dgv` (Nvidia-Stand mit dgVoodoo im Fenster) ohne die `dinput.dll` des Community-Patches. Andere Ordner unter `<games folder>` gehören der Community-Patch-Arbeit, nicht anfassen.
+- ISO nur für die Gegenprobe (`-Off`, `-Original`) nötig, der Nachbau startet seit #3247 ohne CD (CD-Prüfung `0x4012b0`): `Mount-DiskImage (Resolve-Path ../stta-community-patch/work/src/troopers.iso)`. Registry-Werte sind gesetzt (stta-community-patch/tools/set-registry.ps1, nur lesen und nutzen).
 - `stta-re.log` im Spielordner: welche Funktionen ersetzt wurden. Ohne Mausfix des Community-Patches ist der Spielcursor im Fenster unbrauchbar; für Screenshots reicht das.
 - Screenshots nach `~/.claude/screenshots/re-stta/`, nie löschen.
 

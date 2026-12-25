@@ -35,7 +35,7 @@ Dieses Subsystem fasst für den Neubau zusammen:
 
 ## 2. Dateien der Installation und ihre Formate
 
-### 2.1 Bestand (Installation `D:/Games/stta/restta`, englische Nvidia-Fassung)
+### 2.1 Bestand (Installation `<game folder>`, englische Nvidia-Fassung)
 
 | Ordner | Dateien | Größe | Inhalt (Hauptformate) |
 |---|---|---|---|

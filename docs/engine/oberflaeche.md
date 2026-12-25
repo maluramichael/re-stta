@@ -1,6 +1,6 @@
 # Subsystem Oberfläche: Frames, Menüs, Bildschirme, Knöpfe, Dialoge, HUD (Spezifikation für den Neubau)
 
-Stand 30.11.2026, Nvidia-Stand (`StarshipTroopers.exe`, Basis 0x400000, MD5 `1e9e6dcbc359de814ab4956b254bb993`, gleich der Datei in `stta-community-patch/work/nvidia`). Grundlage: Nachbau in `src/re/game/*.cpp` (Funktionen mit `// FUNCTION: STTA 0x...`), `docs/frame.md`, `docs/eingabe.md`, `docs/objekte.md`, `docs/locale.md`, `docs/renderer.md`, Datenabschnitt der Exe (Strings und Tabellen per Skript gelesen) und die Dateien der Installation `D:/Games/stta/restta`.
+Stand 30.11.2026, Nvidia-Stand (`StarshipTroopers.exe`, Basis 0x400000, MD5 `1e9e6dcbc359de814ab4956b254bb993`, gleich der Datei in `stta-community-patch/work/nvidia`). Grundlage: Nachbau in `src/re/game/*.cpp` (Funktionen mit `// FUNCTION: STTA 0x...`), `docs/frame.md`, `docs/eingabe.md`, `docs/objekte.md`, `docs/locale.md`, `docs/renderer.md`, Datenabschnitt der Exe (Strings und Tabellen per Skript gelesen) und die Dateien der Installation `<game folder>`.
 
 Kennzeichnung: **belegt** heißt mit Adresse, Datei oder Zählung an der Installation nachgewiesen. **Vermutet** heißt plausibel, aber nicht geprüft. Viele Bildschirm-Handler sind im Nachbau nur als naked asm 1:1 vorhanden (`text_w24_*.cpp`, `text_w23_*.cpp`); ihre Logik ist dort nicht in Worte gefasst. Was hier über sie steht, stammt aus Aufruflisten, Konstanten und Strings und ist entsprechend markiert.
 

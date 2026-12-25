@@ -4,11 +4,11 @@
 #   pwsh -File tools/try.ps1 c1m7 -Shot 600     unsichtbar (Hintergrund), Bild nach 600 Bildern unter work/try/
 #   pwsh -File tools/try.ps1 alle -Shot 300     jede Stelle der Reihe nach, je ein Bild
 #   pwsh -File tools/try.ps1 c1m2 -Seed 5       feste Saat des Zufalls
-# Pro neuem Merkmal eine Zeile in $stellen: Name, Argumente der Engine. Spieldaten: -Data oder RESTTA_DATA.
+# Pro neuem Merkmal eine Zeile in $stellen: Name, Argumente der Engine. Spieldaten: -Data, RESTTA_DATA oder .local/paths.env.
 param(
 	[Parameter(Position = 0)][string]$Was = '',
 	[string]$Exe = (Join-Path $PSScriptRoot '..\build\Release\restta.exe'),
-	[string]$Data = $(if ($env:RESTTA_DATA) { $env:RESTTA_DATA } else { 'D:/Games/stta/restta' }),
+	[string]$Data = (& (Join-Path $PSScriptRoot 'local-path.ps1') RESTTA_DATA),
 	[int]$Shot = 0,
 	[int]$Seed = 0,
 	[string]$Out = (Join-Path $PSScriptRoot '..\work\try')
@@ -34,6 +34,7 @@ if (-not $Was -or ($Was -ne 'alle' -and -not $stellen.Contains($Was))) {
 	Write-Host ('Stellen: ' + (($stellen.Keys + 'alle') -join ', '))
 	exit ([int][bool]$Was)
 }
+if (-not $Data) { throw 'No game folder: pass -Data, or set RESTTA_DATA or .local/paths.env' }
 $namen = if ($Was -eq 'alle') { @($stellen.Keys) } else { @($Was) }
 New-Item -ItemType Directory -Force $Out | Out-Null
 foreach ($n in $namen) {

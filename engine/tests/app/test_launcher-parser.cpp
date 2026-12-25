@@ -21,7 +21,7 @@ TEST("app: the parser of the engine reads every command line of the launcher wit
     re::launcher::ui::BoxView view(restta::launcher::theme());
     restta::launcher::Launcher launcher(restta::launcher::info(), view);
     view.attach(launcher);
-    launcher.start(root, {"-background", "-data", "D:\\Games\\mit Leer\\"});
+    launcher.start(root, {"-background", "-data", "E:\\stta\\mit Leer\\"});
     for (const restta::app::SwitchInfo& s : restta::app::switch_table()) {
         if (s.name == "--data") continue;
         const std::string id = s.name == "--mods" ? "mods_dir" : std::string(s.name);
@@ -53,7 +53,7 @@ TEST("app: the parser of the engine reads every command line of the launcher wit
 
     const restta::app::CommandLine cl = restta::app::parse_command_line(static_cast<int>(argv.size()), argv.data());
     for (const std::string& w : cl.warnings) test::fail(__FILE__, __LINE__, w);
-    CHECK_EQ(cl.data_dir, std::string("D:\\Games\\mit Leer\\"));
+    CHECK_EQ(cl.data_dir, std::string("E:\\stta\\mit Leer\\"));
     CHECK(cl.no_movies && cl.headless && cl.dev && cl.background && cl.no_sound);
     CHECK_EQ(cl.speed.value_or(-1), 8);
     CHECK_EQ(cl.clicks.size(), 1u);

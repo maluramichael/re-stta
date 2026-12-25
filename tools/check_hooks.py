@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-EXE = Path("D:/development/projects/re/stta-community-patch/work/nvidia/StarshipTroopers.exe")
+EXE = Path(__file__).resolve().parents[2] / "stta-community-patch/work/nvidia/StarshipTroopers.exe")
 HOOK = re.compile(r'RE_HOOK\(\s*(0x[0-9a-fA-F]+)\s*,\s*(\w+)\s*,\s*"([0-9a-fA-F ]+)"\s*\)')
 
 

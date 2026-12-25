@@ -43,7 +43,7 @@ Nachgebaut in `src/re/game/winmain.cpp`, `workdir.cpp`, `init.cpp` (engine_init,
 
 `set_working_directory(pfad)` `0x533b60`: relativ zu absolut (`_fullpath`), `_splitpath`, letzter Teil nur übernommen, wenn er keine Endung hat, `_makepath` nach `0x5bc840`, abschließenden Schrägstrich entfernen, `_chdir`. Aufrufer u.a. `engine_init`.
 
-Fehler im Original: Ein Ordner mit Punkt im letzten Namen (`STTA v1.1`, `v1.1-dgv`) gilt als Datei mit Endung, das Spiel landet im übergeordneten Ordner und bricht ab. **Behoben im Nachbau** (vorhandener Ordner bleibt vollständig). Beleg 28.11.2026 über eine Verzeichnisverknüpfung `D:\Games\stta\re.stta` auf den Testordner: mit `-Off set_working_directory` beendet sich das Spiel sofort, mit Nachbau Hauptmenü (Screenshots `punkt-original`, `punkt-nachbau` in `~/.claude/screenshots/re-stta/`).
+Fehler im Original: Ein Ordner mit Punkt im letzten Namen (`STTA v1.1`, `v1.1-dgv`) gilt als Datei mit Endung, das Spiel landet im übergeordneten Ordner und bricht ab. **Behoben im Nachbau** (vorhandener Ordner bleibt vollständig). Beleg 28.11.2026 über eine Verzeichnisverknüpfung `<games folder>\re.stta` auf den Testordner: mit `-Off set_working_directory` beendet sich das Spiel sofort, mit Nachbau Hauptmenü (Screenshots `punkt-original`, `punkt-nachbau` in `~/.claude/screenshots/re-stta/`).
 
 Ein Fehler in der Build-Zeile: Das Original übergibt die Adresse von `0x4042c0` statt ihres Ergebnisses an `%s` (fehlende Klammern im Quelltext, vermutlich). Ohne Folgen, weil das Log dort noch aus ist.
 

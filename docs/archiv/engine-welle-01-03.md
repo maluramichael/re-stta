@@ -36,11 +36,11 @@ Bauen seit diesem Schritt: `engine/CMakeLists.txt` sammelt Quellen je Modulordne
 ### Prüfung der Integration (Build-Rechner, 30.11.)
 
 - Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release), Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, mit `--clean-first`: 0 Warnungen (`/W4`), 0 Fehler.
-- `restta_tests` ohne `RESTTA_DATA`: 312 ok, 0 Fehler, 24 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 336 ok, 0 Fehler, 0 übersprungen.
+- `restta_tests` ohne `RESTTA_DATA`: 312 ok, 0 Fehler, 24 übersprungen. Mit `RESTTA_DATA=<game folder>`: 336 ok, 0 Fehler, 0 übersprungen.
 - `tools/check_xp.py ../re-stta/work/xp` für alle vier Exes: XP ok; bei `restta_tests.exe` mit dem Zusatz "nicht geprüft: msacm32.dll" (siehe Offen).
-- `restta.exe --frames 60 --background` in `D:/Games/stta/restta`: Exit 0, Log mit Spielordner, Raw-Input-Zeile, OpenGL 4.6 (RTX 3090), `waveOut` 22050 Hz, 60 Bilder.
+- `restta.exe --frames 60 --background` in `<game folder>`: Exit 0, Log mit Spielordner, Raw-Input-Zeile, OpenGL 4.6 (RTX 3090), `waveOut` 22050 Hz, 60 Bilder.
 - `restta_gltest --frames 60 --background`: Exit 0, 274 Prüfungen ok, 0 Fälle fehlen. `restta_platformtest --frames 30 --background`: Exit 0, Ergebnis ok.
-- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`). `restta_tests` ohne Daten 305 ok, 22 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 327 ok, 0 Fehler. Die 9 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (`GetPrivateProfileStringA`, msvcrt.dll/UCRT `sscanf`, ACM msacm32, `CreateThread`), die nur unter `_WIN32` übersetzt werden.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`). `restta_tests` ohne Daten 305 ok, 22 übersprungen; mit `RESTTA_DATA=<game folder>` 327 ok, 0 Fehler. Die 9 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (`GetPrivateProfileStringA`, msvcrt.dll/UCRT `sscanf`, ACM msacm32, `CreateThread`), die nur unter `_WIN32` übersetzt werden.
 
 ### Behobene Brüche
 
@@ -109,9 +109,9 @@ Beleg "Verhalten unverändert" für den Zahlenleser: Einmaliger Differenzlauf vo
 
 ### Prüfung (Build-Rechner, 30.11.)
 
-- Windows: voller Build ohne `RESTTA_ONLY` in `build/` mit `--clean-first` (`restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`): 0 Warnungen (`/W4`), 0 Fehler. `restta_tests` ohne `RESTTA_DATA`: 318 ok, 0 Fehler, 27 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 345 ok, 0 Fehler, 0 übersprungen.
-- `restta.exe --frames 60 --background --data D:/Games/stta/restta` aus `build/Release`: Exit 0. `restta_gltest --frames 60 --background` und `restta_platformtest --frames 30 --background`: Exit 0. `tools/check_xp.py` für alle vier Exes: XP ok.
-- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`); `restta_tests` ohne Daten 310 ok, 25 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 335 ok, 0 Fehler (die 10 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken).
+- Windows: voller Build ohne `RESTTA_ONLY` in `build/` mit `--clean-first` (`restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`): 0 Warnungen (`/W4`), 0 Fehler. `restta_tests` ohne `RESTTA_DATA`: 318 ok, 0 Fehler, 27 übersprungen; mit `RESTTA_DATA=<game folder>`: 345 ok, 0 Fehler, 0 übersprungen.
+- `restta.exe --frames 60 --background --data <game folder>` aus `build/Release`: Exit 0. `restta_gltest --frames 60 --background` und `restta_platformtest --frames 30 --background`: Exit 0. `tools/check_xp.py` für alle vier Exes: XP ok.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`); `restta_tests` ohne Daten 310 ok, 25 übersprungen; mit `RESTTA_DATA=<game folder>` 335 ok, 0 Fehler (die 10 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken).
 
 ## Welle 3 (30.11.)
 
@@ -137,11 +137,11 @@ Beleg "Verhalten unverändert" für den Zahlenleser: Einmaliger Differenzlauf vo
 ### Prüfung der Integration (Build-Rechner, 30.11.)
 
 - Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`: 0 Warnungen (`/W4`), 0 Fehler.
-- `restta_tests` ohne `RESTTA_DATA`: 595 ok, 0 Fehler, 60 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 655 ok, 0 Fehler, 0 übersprungen.
-- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle sieben Exes: XP ok.
-- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_platformtest --frames 30` ok, `restta_scenetest --frames 30` 1234 Prüfungen ok, `restta_texview --frames 30 --data D:/Games/stta/restta` 2244 Prüfungen ok; alle Exit 0.
-- `restta.exe --frames 120 --background` in `D:/Games/stta/restta`: Exit 0. `restta.log` hat die Marken in der Reihenfolge aus S 3.2 (`ROOT: Sound Init`, `START`, `PRECACHE`, `ROOT: START`, `ROOT: Load Fonts`, `ROOT: Platman Init`, `ROOT: Transition controller`, `ROOT: Input task`, `ROOT: First task created`, `ROOT: Done`, `CREATEGAME`), dazu `[ROOT]: Play movies!` und dreimal `Video übersprungen: FMV/...`. Schlusszeile: 120 Bilder, 112 Ticks (0 verworfen) in 3,75 s, 32 Bilder/s (vsync des Remote-Display-Adapters, 32 Hz), 29,8 Ticks/s. Das Fenster ist schwarz (einziger Zeichner ist `glClear` in `main.cpp`), darum kein Screenshot. Eine `restta.ini` entsteht noch nicht, weil `app::Engine` `config` nicht einbindet.
-- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release, `--clean-first`): `restta_core` und `restta_tests` ohne Compiler-Warnung (`-Wall -Wextra`, nur die erwartete CMake-Warnung zu SDL2). `restta_tests` ohne Daten 584 ok, 58 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 642 ok, 0 Fehler. Die 13 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (10 aus Welle 2, dazu `%f` gegen msvcrt.dll, `asctime` und `UuidFromStringA` aus `w3-plt`).
+- `restta_tests` ohne `RESTTA_DATA`: 595 ok, 0 Fehler, 60 übersprungen. Mit `RESTTA_DATA=<game folder>`: 655 ok, 0 Fehler, 0 übersprungen.
+- `tools/check_xp.py work/xp` für alle sieben Exes: XP ok.
+- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_platformtest --frames 30` ok, `restta_scenetest --frames 30` 1234 Prüfungen ok, `restta_texview --frames 30 --data <game folder>` 2244 Prüfungen ok; alle Exit 0.
+- `restta.exe --frames 120 --background` in `<game folder>`: Exit 0. `restta.log` hat die Marken in der Reihenfolge aus S 3.2 (`ROOT: Sound Init`, `START`, `PRECACHE`, `ROOT: START`, `ROOT: Load Fonts`, `ROOT: Platman Init`, `ROOT: Transition controller`, `ROOT: Input task`, `ROOT: First task created`, `ROOT: Done`, `CREATEGAME`), dazu `[ROOT]: Play movies!` und dreimal `Video übersprungen: FMV/...`. Schlusszeile: 120 Bilder, 112 Ticks (0 verworfen) in 3,75 s, 32 Bilder/s (vsync des Remote-Display-Adapters, 32 Hz), 29,8 Ticks/s. Das Fenster ist schwarz (einziger Zeichner ist `glClear` in `main.cpp`), darum kein Screenshot. Eine `restta.ini` entsteht noch nicht, weil `app::Engine` `config` nicht einbindet.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release, `--clean-first`): `restta_core` und `restta_tests` ohne Compiler-Warnung (`-Wall -Wextra`, nur die erwartete CMake-Warnung zu SDL2). `restta_tests` ohne Daten 584 ok, 58 übersprungen; mit `RESTTA_DATA=<game folder>` 642 ok, 0 Fehler. Die 13 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (10 aus Welle 2, dazu `%f` gegen msvcrt.dll, `asctime` und `UuidFromStringA` aus `w3-plt`).
 
 ### Behobene Brüche
 

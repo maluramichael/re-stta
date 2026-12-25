@@ -60,10 +60,10 @@ Architektur-Schritt vor zehn parallelen Paketen (Meilenstein 3, erster Ton, Meth
 ### Prüfung (Build-Rechner, 2.12.)
 
 - Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`: 0 Warnungen (`/W4`), 0 Fehler.
-- `restta_tests` ohne `RESTTA_DATA`: 601 ok, 0 Fehler, 62 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 663 ok, 0 Fehler, 0 übersprungen (neu: `line_of`, Benutzerordner, PNG, Videotabelle, Header von Welle 4).
-- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_scenetest --frames 30` 1234 Prüfungen ok (Linien jetzt als `GL_LINES`), `restta_platformtest --frames 30` ok, `restta_texview --frames 30 --data D:/Games/stta/restta` 2244 Prüfungen ok, `restta_b2d_compose` schreibt sein PNG über `assets/png.h`; alle Exit 0.
-- `restta.exe --frames 120 --background --data D:/Games/stta/restta`: Exit 0, Marken und drei Zeilen "Video übersprungen" wie nach Welle 3; im Spielordner entsteht keine `restta.ini` (Settings sind noch nicht eingebunden).
-- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle sieben Exes: XP ok.
+- `restta_tests` ohne `RESTTA_DATA`: 601 ok, 0 Fehler, 62 übersprungen; mit `RESTTA_DATA=<game folder>`: 663 ok, 0 Fehler, 0 übersprungen (neu: `line_of`, Benutzerordner, PNG, Videotabelle, Header von Welle 4).
+- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_scenetest --frames 30` 1234 Prüfungen ok (Linien jetzt als `GL_LINES`), `restta_platformtest --frames 30` ok, `restta_texview --frames 30 --data <game folder>` 2244 Prüfungen ok, `restta_b2d_compose` schreibt sein PNG über `assets/png.h`; alle Exit 0.
+- `restta.exe --frames 120 --background --data <game folder>`: Exit 0, Marken und drei Zeilen "Video übersprungen" wie nach Welle 3; im Spielordner entsteht keine `restta.ini` (Settings sind noch nicht eingebunden).
+- `tools/check_xp.py work/xp` für alle sieben Exes: XP ok.
 - Trockenbau aller neun `RESTTA_ONLY`-Ausdrücke der Aufträge mit den vorhandenen Dateien (je eigener Ordner, danach gelöscht): 9 von 9 ohne Warnung, `restta_tests` ohne und mit Daten grün, bei `w4-zusammenbau` auch `restta`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Datei oder ein Präfix eines anderen Welle-4-Pakets, jeder Ausdruck trifft die eigenen Quellen und Tests.
 - Andere Systeme nicht gebaut (ausgesetzt, 30.11.); `platform/posix.cpp` (`user_config_dir`) ist darum ungeprüft übersetzt.
 
@@ -87,9 +87,9 @@ Zehn Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abs
 ### Prüfung der Integration (Build-Rechner, 2.12.)
 
 - Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release). Mit `--clean-first` neu gebaut die neun Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler. (Die Warnungen des alten Nachbaus unter `src/re` gehören nicht zur Engine.)
-- `restta_tests` ohne `RESTTA_DATA`: 726 ok, 0 Fehler, 88 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 814 ok, 0 Fehler, 0 übersprungen. Neu von der Integration: `tests/app/test_front_end_integration.cpp` (zwei Tests, siehe unten).
-- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle neun Exes: XP ok.
-- `restta.exe --frames 300 --background --settings <Temp>/restta.ini` im Testordner `D:/Games/stta/restta`: Exit 0, Marken wie nach Welle 3, "Tonsystem: 44100 Hz, 2 Kanäle, 12 Effekte der Ladegruppe 0x8", "Musik 6 gestartet", Schlusszeile 300 Bilder, 281 Ticks, 0 verworfen, 31,9 Bilder/s (vsync des Remote-Display-Adapters), 29,9 Ticks/s, beim Beenden "Musik 6: 410001 Frames geliefert" (9,3 s bei 44100 Hz, also die ganze Laufzeit).
+- `restta_tests` ohne `RESTTA_DATA`: 726 ok, 0 Fehler, 88 übersprungen. Mit `RESTTA_DATA=<game folder>`: 814 ok, 0 Fehler, 0 übersprungen. Neu von der Integration: `tests/app/test_front_end_integration.cpp` (zwei Tests, siehe unten).
+- `tools/check_xp.py work/xp` für alle neun Exes: XP ok.
+- `restta.exe --frames 300 --background --settings <Temp>/restta.ini` im Testordner `<game folder>`: Exit 0, Marken wie nach Welle 3, "Tonsystem: 44100 Hz, 2 Kanäle, 12 Effekte der Ladegruppe 0x8", "Musik 6 gestartet", Schlusszeile 300 Bilder, 281 Ticks, 0 verworfen, 31,9 Bilder/s (vsync des Remote-Display-Adapters), 29,9 Ticks/s, beim Beenden "Musik 6: 410001 Frames geliefert" (9,3 s bei 44100 Hz, also die ganze Laufzeit).
 - Klickfolge Training mit `--click 380,445,40 --click 112,318,90 --click 563,458,140 --click 156,474,190` (Punkte aus `docs/eingabe.md`): Exit 0, "Musik 3 gestartet" in der Übersicht, "Front End: Einsatz gewählt: C1M1A (Training)", danach Wechsel auf die Benutzerauflösung; 0 Ticks verworfen.
 - Klickfolge Kampagne: ContinueGame bei 431,447 (SelectOption `PB5` bei 187 + 224, 389 + 38), dann c5 bei 563,458: Übersicht und Einsatzbesprechung der laufenden Kampagne.
 - Läufe mit `--shot`: Das Foto liest 307200 Pixel einzeln und hält die Schleife je Foto 7 bis 10 s an; die Zahl der verworfenen Ticks in diesen Läufen sagt darum nichts über die Schleife.

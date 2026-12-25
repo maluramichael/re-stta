@@ -1,6 +1,6 @@
 # Subsystem Grafik-Assets: Bilder, Texturen, B2D, Schriften, Materialien, Modelle (Spezifikation für den Neubau)
 
-Stand 30.11.2026, Nvidia-Stand (`StarshipTroopers.exe` Basis `0x400000`, `D3D.dll` Basis `0x10000000`). Grundlage: Nachbau in `src/re/game/*.cpp` (Marker `// FUNCTION: STTA 0x...`) und `src/d3d/game/*.cpp` (Marker `// FUNCTION: D3D 0x...`), Strings und Konstanten aus `StarshipTroopers.exe` und `D3D_orig.dll` im Testordner, Messungen an allen Dateien der Installation `D:/Games/stta/restta` (Skripte nur lokal, nicht eingecheckt).
+Stand 30.11.2026, Nvidia-Stand (`StarshipTroopers.exe` Basis `0x400000`, `D3D.dll` Basis `0x10000000`). Grundlage: Nachbau in `src/re/game/*.cpp` (Marker `// FUNCTION: STTA 0x...`) und `src/d3d/game/*.cpp` (Marker `// FUNCTION: D3D 0x...`), Strings und Konstanten aus `StarshipTroopers.exe` und `D3D_orig.dll` im Testordner, Messungen an allen Dateien der Installation `<game folder>` (Skripte nur lokal, nicht eingecheckt).
 
 Kennzeichnung: **belegt** heißt mit Adresse, String oder Messung an der Installation nachgewiesen. **Vermutet** heißt plausibel, aber nicht geprüft. "Daten" als Beleg heißt: an allen Dateien der Installation gemessen, Zahlen stehen dabei.
 

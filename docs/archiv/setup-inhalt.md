@@ -47,7 +47,7 @@ Entscheidung des Projektinhabers (15.12.2026): kein Original-Material im Setup, 
 - **Update einer re-stta-Installation.** Der alte Ablauf deinstalliert erst (Originale zurück, auch 1.0/1.1) und installiert neu. Ohne Deltas ginge das nicht mehr. Darum aktualisiert `core_update` (`patchcore.h`) an Ort und Stelle: Es prüft, dass `StarshipTroopers.orig.exe` und `D3D_orig.dll` die Nvidia-Dateien sind, überschreibt die Dateien des Setups, lässt Sicherung und Manifest stehen und trägt nur neue Dateien ein. Deinstallieren stellt danach wie vorher den Stand vor re-stta her. Gilt auch für Installationen der Setups 0.1.0 bis 0.3.2 (gleiches Manifest).
 - **Community-Patch.** Das Setup braucht ihn nicht mehr. Ist er installiert (Manifest, aber keine `StarshipTroopers.orig.exe`), prüft das Setup zuerst die Sicherung des Patches (`core_undo_leads_to_nvidia`): Ist die gesicherte `StarshipTroopers.exe` oder `D3D.dll` nicht der Nvidia-Stand (der Patch lag über 1.0/1.1), lehnt es ab und ändert nichts, sonst entfernt es ihn wie bisher (`core_undo`) und installiert frisch. Das Manifest und die Sicherung des Community-Patches haben dasselbe Format und denselben Ort (`sttafix-backup/files.txt`, `stta-community-patch/src/patcher/patchcore.h`).
 
-### Geprüft am Prototyp (15.12.2026, Kopien in `D:/Games/stta`)
+### Geprüft am Prototyp (15.12.2026, Kopien in `<games folder>`)
 
 - Setup gebaut: 3 834 880 Byte, Ressourcen nur `stta.exe`, `stta-re.dll`, `D3D.dll`, Lizenz, Hinweis, dgVoodoo (`work/peres.py`). 9 von 9 Tests des Projekts bleiben grün (`re_tests` mit dem neuen Textest).
 - 1.1-Kopie: `/install /quiet` endet mit 2, Meldung wie oben, keine Datei geändert.

@@ -1,6 +1,6 @@
 # Dateien und Formate (Nvidia-Stand)
 
-Nachgebaut bisher: `src/re/game/files.cpp` (Datei-Helfer, Prüfsumme, Beförderungstabelle). Beispieldateien liegen im Testordner `D:/Games/stta/restta` und werden nicht eingecheckt.
+Nachgebaut bisher: `src/re/game/files.cpp` (Datei-Helfer, Prüfsumme, Beförderungstabelle). Beispieldateien liegen im Testordner `<game folder>` und werden nicht eingecheckt.
 
 ## Dateischicht
 

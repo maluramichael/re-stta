@@ -32,7 +32,7 @@ Das Subsystem beschreibt, **was** eine Einheit ist und **wie** sie im Kampf Wert
 
 ## 2. Beteiligte Dateien und Formate
 
-### 2.1 Übersicht (Installation `D:/Games/stta/restta`, gemessen am 30.11.2026)
+### 2.1 Übersicht (Installation `<game folder>`, gemessen am 30.11.2026)
 
 | Pfad | Größe (Byte) | Inhalt | Lader im Original |
 |---|---|---|---|

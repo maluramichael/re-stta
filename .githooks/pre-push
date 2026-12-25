@@ -113,9 +113,15 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi
 fi
-# Autopilot (Handbuch 30): die Routen unter tests/playthrough mit Saat 1, nur wo ein Spielordner da ist (RESTTA_DATA,
-# sonst die Vorgabe von check.ps1). Ein grüner Lauf wird gemerkt; Änderungen nur an Doku danach zählen mit.
-data="${RESTTA_DATA:-D:/Games/stta/restta}"
+# Autopilot (Handbuch 30): die Routen unter tests/playthrough mit Saat 1, nur wo ein Spielordner da ist (RESTTA_DATA
+# in der Umgebung oder in .local/paths.env). Ein grüner Lauf wird gemerkt; Änderungen nur an Doku danach zählen mit.
+data=""
+if [ $windows = 1 ] && [ -f tools/local-path.ps1 ]; then
+  data=$(pwsh -NoProfile -File tools/local-path.ps1 RESTTA_DATA < /dev/null | tr -d '\r')
+  if [ ! -d "$data/missions" ]; then
+    echo "pre-push: no game folder (set RESTTA_DATA or .local/paths.env), autopilot and data tests skipped" >&2
+  fi
+fi
 if [ $windows = 1 ] && [ -f tools/autopilot.ps1 ] && [ -d "$data/missions" ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   key=""
   git diff --quiet HEAD && key=$(git ls-tree HEAD CMakeLists.txt cmake engine tests/playthrough tools/autopilot.py tools/autopilot.ps1 | git hash-object --stdin)

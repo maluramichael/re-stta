@@ -4,7 +4,7 @@
 # Voraussetzungen: Spielordner wie in docs/testaufbau.md, ISO eingebunden (Laufwerk "Troopers") nur für -Original und -Off, der Nachbau startet ohne CD (#3247).
 param(
     [Parameter(Mandatory)] [string] $Name,
-    [string] $Dir = 'D:\Games\stta\restta',
+    [string] $Dir = (& "$PSScriptRoot/local-path.ps1" STTA_GAME_DIR),
     [string] $Launcher = 'stta.exe',  # nach dem Setup (docs/archiv/installer-hook-nachbau.md): StarshipTroopers.exe, das Spiel läuft dann als StarshipTroopers.orig.exe
     [string] $Shots = '10',
     [string] $GameArgs = 'nomovies',
@@ -22,6 +22,7 @@ param(
     [string] $AltTab = '',         # Sekunden (Komma-Liste): dort echtes Alt+Tab (Tastendrücke), nach 3 s Fokus zurück, braucht -Focus
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
+if (-not $Dir) { throw 'No game folder: pass -Dir, or set STTA_GAME_DIR or .local/paths.env' }
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;

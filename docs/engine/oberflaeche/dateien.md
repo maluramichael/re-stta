@@ -48,7 +48,7 @@ Nicht übernommen wird `interface/textures/tcache/*.txf` und die übrigen `tcach
 
 ### 2.1 Übersicht
 
-Ordner der Installation `D:/Games/stta/restta` (gezählt am 30.11.2026):
+Ordner der Installation `<game folder>` (gezählt am 30.11.2026):
 
 | Ordner | Inhalt (Oberfläche) |
 |---|---|

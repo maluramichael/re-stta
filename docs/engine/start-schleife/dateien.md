@@ -39,7 +39,7 @@ Nachbarn:
 
 ## 2. Beteiligte Dateien und Formate
 
-### 2.1 Dateien der Installation (`D:/Games/stta/restta`, nur gelesen)
+### 2.1 Dateien der Installation (`<game folder>`, nur gelesen)
 
 | Pfad | Größe | Rolle für dieses Subsystem | Beleg |
 |---|---:|---|---|

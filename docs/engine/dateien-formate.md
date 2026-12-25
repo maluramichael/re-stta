@@ -1,6 +1,6 @@
 # Subsystem Dateischicht und Datenformate (Spezifikation für den Neubau)
 
-Stand 30.11.2026, Nvidia-Stand (`StarshipTroopers.exe`, 29.10.2001). Grundlage: `docs/formate.md`, `docs/locale.md`, `docs/start-und-schleife.md`, `docs/grundbibliothek.md`, der 1:1-Nachbau in `src/re/game/*.cpp` und `src/d3d/game/*.cpp`, Strings direkt aus der Exe des Nvidia-Stands gelesen (Adresse jeweils angegeben), Dateien der Installation `D:/Games/stta/restta` (nur gelesen).
+Stand 30.11.2026, Nvidia-Stand (`StarshipTroopers.exe`, 29.10.2001). Grundlage: `docs/formate.md`, `docs/locale.md`, `docs/start-und-schleife.md`, `docs/grundbibliothek.md`, der 1:1-Nachbau in `src/re/game/*.cpp` und `src/d3d/game/*.cpp`, Strings direkt aus der Exe des Nvidia-Stands gelesen (Adresse jeweils angegeben), Dateien der Installation `<game folder>` (nur gelesen).
 
 Kennzeichnung: **belegt** heißt Adresse im Code oder Datei als Beleg, **vermutet** heißt Schluss ohne vollständigen Beleg. Ohne Kennzeichnung gilt eine Aussage mit Adresse als belegt.
 
