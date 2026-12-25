@@ -221,10 +221,12 @@ private:
     static void alarm(BugBrain& b, game::units::UnitId attacker);
     // pursue_4369f0: farther than 20 m and no other bug is after t.
     bool may_pounce(const game::units::Unit& u, const game::units::Unit& t) const;
-    void start_pounce(game::units::Unit& u, BugBrain& b, const game::units::Unit& t, uint64_t tick);
+    static void start_pounce(game::units::Unit& u, BugBrain& b, const game::units::Unit& t, uint64_t tick);
     // One tick of a running pounce.
     void pounce_step(game::units::UnitList& units, game::units::Unit& u, BugBrain& b, uint64_t tick);
-    void end_pounce(game::units::Unit& u, BugBrain& b, uint64_t tick);
+    void wind_up(game::units::UnitList& units, game::units::Unit& u, BugBrain& b, uint64_t tick) const;
+    void pounce_flight(game::units::Unit& u, BugBrain& b, uint64_t tick);
+    static void end_pounce(game::units::Unit& u, BugBrain& b, uint64_t tick);
     // Ziel verloren: eigenen Auftrag beenden, dann ohne Ziel weiter.
     void lose_target(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     struct OrderRequest {

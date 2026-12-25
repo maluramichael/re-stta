@@ -54,47 +54,56 @@ void BugAi::end_pounce(Unit& u, BugBrain& b, uint64_t tick) {
     if (u.alive()) u.set_anim(UnitAnim::Idle, tick);
 }
 
+void BugAi::wind_up(UnitList& units, Unit& u, BugBrain& b, uint64_t tick) const {
+    Pounce& p = *b.pounce;
+    const Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
+    if (!u.alive() || !t || !can_be_target(*t)) {
+        end_pounce(u, b, tick);
+        return;
+    }
+    face(u, t->position);
+    u.target = t->id;
+    u.order = {};
+    u.set_anim(UnitAnim::Leap, tick);
+    p.left -= elapsed_s_;
+    if (p.left <= kDone) {
+        p.velocity = game::pounce_velocity(u.position, t->position, u.yaw);
+        p.phase = Pounce::Phase::Air;
+    }
+}
+
+void BugAi::pounce_flight(Unit& u, BugBrain& b, uint64_t tick) {
+    Pounce& p = *b.pounce;
+    p.velocity.z -= game::kPounceGravity * elapsed_s_;
+    u.position = u.position + p.velocity * elapsed_s_;
+    u.velocity = p.velocity;
+    if (u.alive()) {
+        const float leap = world_.clip_seconds ? world_.clip_seconds(u, "pounceleap") : 0.0f;
+        u.set_anim(p.age < leap ? UnitAnim::Leap : UnitAnim::LeapLoop, tick);
+    }
+    const float floor = world_.ground(u.position.x, u.position.y).value_or(u.position.z);
+    if (p.velocity.z >= 0.0f || u.position.z > floor) return;
+    u.position.z = floor;
+    u.velocity = {};
+    if (!u.alive()) {
+        end_pounce(u, b, tick);
+        return;
+    }
+    const float clip = world_.clip_seconds ? world_.clip_seconds(u, "pounceland") : 0.0f;
+    p.left = clip > 0.0f ? clip : kLandSeconds;
+    p.phase = Pounce::Phase::Land;
+    u.landing = true;
+    u.set_anim(UnitAnim::LeapLand, tick);
+}
+
 void BugAi::pounce_step(UnitList& units, Unit& u, BugBrain& b, uint64_t tick) {
     Pounce& p = *b.pounce;
     p.age += elapsed_s_;
+    // Each step may end the pounce, p is gone then.
     if (p.phase == Pounce::Phase::Windup) {
-        const Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
-        if (!u.alive() || !t || !can_be_target(*t)) {
-            end_pounce(u, b, tick);
-            return;
-        }
-        face(u, t->position);
-        u.target = t->id;
-        u.order = {};
-        u.set_anim(UnitAnim::Leap, tick);
-        p.left -= elapsed_s_;
-        if (p.left <= kDone) {
-            p.velocity = game::pounce_velocity(u.position, t->position, u.yaw);
-            p.phase = Pounce::Phase::Air;
-        }
+        wind_up(units, u, b, tick);
     } else if (p.phase == Pounce::Phase::Air) {
-        p.velocity.z -= game::kPounceGravity * elapsed_s_;
-        u.position = u.position + p.velocity * elapsed_s_;
-        u.velocity = p.velocity;
-        if (u.alive()) {
-            const float leap = world_.clip_seconds ? world_.clip_seconds(u, "pounceleap") : 0.0f;
-            u.set_anim(p.age < leap ? UnitAnim::Leap : UnitAnim::LeapLoop, tick);
-        }
-        const auto ground = world_.ground(u.position.x, u.position.y);
-        const float floor = ground.value_or(u.position.z);
-        if (p.velocity.z < 0.0f && u.position.z <= floor) {
-            u.position.z = floor;
-            u.velocity = {};
-            if (!u.alive()) {
-                end_pounce(u, b, tick);
-            } else {
-                const float clip = world_.clip_seconds ? world_.clip_seconds(u, "pounceland") : 0.0f;
-                p.left = clip > 0.0f ? clip : kLandSeconds;
-                p.phase = Pounce::Phase::Land;
-                u.landing = true;
-                u.set_anim(UnitAnim::LeapLand, tick);
-            }
-        }
+        pounce_flight(u, b, tick);
     } else {
         p.left -= elapsed_s_;
         if (!u.alive() || p.left <= kDone) end_pounce(u, b, tick);
