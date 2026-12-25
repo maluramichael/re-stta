@@ -27,8 +27,9 @@ namespace restta::game {
 
 inline constexpr float kDomeScale = 600.0f;  // 0x44160000
 
-// Triangles of the dome (of total) not drawn after age ticks of rising or falling.
-size_t dome_hidden_triangles(size_t total, uint64_t age, bool falling);
+// Triangles of the dome (of total) not drawn after age ticks of rising, or of falling.
+size_t dome_hidden_rising(size_t total, uint64_t age);
+size_t dome_hidden_falling(size_t total, uint64_t age);
 // Opacity of the psychic's dome at age ticks: down from 255 to 48, then from 96 up to 255 and so on.
 float dome_pulse(uint64_t age);
 

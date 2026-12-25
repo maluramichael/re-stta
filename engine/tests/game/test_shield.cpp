@@ -8,6 +8,7 @@
 #include "game/shield_draw.h"
 #include "mission/commands.h"
 #include "mission/move_detail.h"
+#include "nav/nav_mesh.h"
 
 #include <vector>
 
@@ -37,7 +38,8 @@ struct World {
             looping = at ? 1 : 0;
             return looping;
         };
-        h.mesh = &mesh;
+        h.block = [this](vec3 at, float radius) { return mesh.add_dynamic_object(at, radius, ""); };
+        h.unblock = [this](uint32_t net) { (void)mesh.remove_dynamic_object(net); };
         sys.set_hooks(std::move(h));
     }
     UnitId add(units::TypeId type, vec3 at = {}, units::Side side = units::Side::Human) {
@@ -248,12 +250,12 @@ TEST("shield: the dome goes with its bearer; a member that boards or goes to a s
 }
 
 TEST("shield: the dome builds from the top in 40 ticks and the psychic's pulses") {
-    CHECK_EQ(dome_hidden_triangles(120, 0, false), size_t{80});
-    CHECK_EQ(dome_hidden_triangles(120, 1, false), size_t{78});
-    CHECK_EQ(dome_hidden_triangles(120, kDomeSteps, false), size_t{0});
-    CHECK_EQ(dome_hidden_triangles(120, 1000, false), size_t{0});
-    CHECK_EQ(dome_hidden_triangles(120, 0, true), size_t{0});
-    CHECK_EQ(dome_hidden_triangles(120, kDomeSteps, true), size_t{80});
+    CHECK_EQ(dome_hidden_rising(120, 0), size_t{80});
+    CHECK_EQ(dome_hidden_rising(120, 1), size_t{78});
+    CHECK_EQ(dome_hidden_rising(120, kDomeSteps), size_t{0});
+    CHECK_EQ(dome_hidden_rising(120, 1000), size_t{0});
+    CHECK_EQ(dome_hidden_falling(120, 0), size_t{0});
+    CHECK_EQ(dome_hidden_falling(120, kDomeSteps), size_t{80});
     CHECK_NEAR(dome_pulse(0), 1.0, 1e-6);
     float low = 1.0f, high_after = 0.0f;
     for (uint64_t t = 0; t < 400; ++t) {

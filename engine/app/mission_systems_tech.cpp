@@ -85,7 +85,10 @@ void MissionSystems::make_tech() {
         if (!audio_) return audio::kNoChannel;
         return audio_->follow_effect(channel, effect, at ? std::optional<vec3>(*at) : std::nullopt);
     };
-    if (nav_) s.mesh = &*nav_;
+    if (nav_) {
+        s.block = [this](vec3 at, float radius) { return nav_->add_dynamic_object(at, radius, ""); };
+        s.unblock = [this](uint32_t net) { (void)nav_->remove_dynamic_object(net); };
+    }
     tech_.shields = make_shields(std::move(s));
     tech_.nova = std::make_unique<game::NovaBombSystem>();
     tech_.nova->set_damage(damage);

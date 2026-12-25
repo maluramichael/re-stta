@@ -27,10 +27,10 @@
 #include "core/math.h"
 #include "game/events.h"
 #include "game/units/unit.h"
-#include "nav/nav_mesh.h"
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -73,7 +73,9 @@ public:
         std::function<void(int effect, vec3 position)> sound;
         // Loop at a place, like MissionAudio::follow_effect: returns the channel, no position ends it.
         std::function<int(int channel, int effect, const vec3* position)> loop;
-        nav::NavMesh* mesh = nullptr;  // may stay empty (tests, maps without a path net)
+        // The net object of a dome in the path net; both may stay empty (maps without a path net).
+        std::function<uint32_t(vec3 position, float radius)> block;
+        std::function<void(uint32_t net)> unblock;
     };
     struct Member {
         units::UnitId id = units::kNoUnit;
@@ -86,7 +88,7 @@ public:
         uint64_t since = 0;    // tick of switching on, or off while falling
         bool falling = false;  // protects nobody any more, only the picture is left
         std::vector<Member> members;
-        nav::NodeIndex net = nav::kNoIndex;
+        std::optional<uint32_t> net;
         int channel = -1;
     };
 
@@ -100,8 +102,6 @@ public:
 
     void set_hooks(Hooks hooks) { hooks_ = std::move(hooks); }
 
-    // Raises or drops the dome of one living shield bearer; nothing happens for others or if it already is so.
-    void set(units::UnitList& units, units::UnitId bearer, bool on, uint64_t tick);
     // Phase C: takes SpecialCommand events, runs the energy, drops domes and releases members.
     void tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick);
     bool raised(units::UnitId bearer) const;
@@ -114,6 +114,9 @@ public:
 
 private:
     void take_commands(units::UnitList& units, const EventQueue& events, uint64_t tick);
+    // Raises the dome of a living shield bearer, nothing for others; lower drops it.
+    void raise(units::UnitList& units, units::UnitId bearer, uint64_t tick);
+    void lower(units::UnitList& units, units::UnitId bearer, uint64_t tick);
     void drop(units::UnitList& units, Dome& dome, uint64_t tick);
 
     std::vector<Dome> domes_;

@@ -21,10 +21,12 @@ constexpr int kPulseFull = 255, kPulseLow = 48, kPulseBack = 96;  // 0x46e050: b
 
 }  // namespace
 
-size_t dome_hidden_triangles(size_t total, uint64_t age, bool falling) {
-    const size_t rising = total - total / 3;  // 80 of 120
-    const size_t done = std::min<size_t>(static_cast<size_t>(age) * 2, rising);
-    return falling ? done : rising - done;
+size_t dome_hidden_falling(size_t total, uint64_t age) {
+    return std::min<size_t>(static_cast<size_t>(age) * 2, total - total / 3);  // 80 of 120
+}
+
+size_t dome_hidden_rising(size_t total, uint64_t age) {
+    return total - total / 3 - dome_hidden_falling(total, age);
 }
 
 float dome_pulse(uint64_t age) {
@@ -87,7 +89,8 @@ void ShieldDrawer::draw(const ShieldSystem& system, render::SceneSink& sink, con
             dv = static_cast<float>(-std::fmod(seconds * 0.1, 1.0));
         }
         for (assets::PdoNode& node : level.nodes) {
-            const size_t hidden = dome_hidden_triangles(node.triangles.size(), age, d.falling);
+            const size_t total = node.triangles.size();
+            const size_t hidden = d.falling ? dome_hidden_falling(total, age) : dome_hidden_rising(total, age);
             node.triangles.erase(node.triangles.begin(), node.triangles.begin() + static_cast<ptrdiff_t>(hidden));
             for (assets::PdoVertex& v : node.vertices) {
                 v.u += du;

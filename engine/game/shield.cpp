@@ -44,14 +44,14 @@ double ShieldSystem::energy(const Unit& bearer) const {
     return it == energy_.end() ? shield_store(bearer.type).seconds : it->second.left;
 }
 
-void ShieldSystem::set(UnitList& units, UnitId bearer, bool on, uint64_t tick) {
+void ShieldSystem::lower(UnitList& units, UnitId bearer, uint64_t tick) {
+    for (Dome& d : domes_)
+        if (d.owner == bearer && !d.falling) drop(units, d, tick);
+}
+
+void ShieldSystem::raise(UnitList& units, UnitId bearer, uint64_t tick) {
     Unit* u = units.find(bearer);
-    if (!u || on == raised(bearer)) return;
-    if (!on) {
-        for (Dome& d : domes_)
-            if (d.owner == bearer && !d.falling) drop(units, d, tick);
-        return;
-    }
+    if (!u || raised(bearer)) return;
     const bool force = raises_force_shield(u->type);
     if ((!force && !raises_power_shield(u->type)) || !can_hold(u)) return;
     // A dome still falling here gives way to the new one.
@@ -74,7 +74,7 @@ void ShieldSystem::set(UnitList& units, UnitId bearer, bool on, uint64_t tick) {
         if (o.state == units::UnitState::Moving) o.state = units::UnitState::Idle;
         dome.members.push_back({o.id, o.has(units::UnitScripted)});
     });
-    if (hooks_.mesh) dome.net = hooks_.mesh->add_dynamic_object(dome.position, kShieldNetRadius, "");
+    if (hooks_.block) dome.net = hooks_.block(dome.position, kShieldNetRadius);
     if (hooks_.sound) hooks_.sound(force ? kForceShieldOnSound : kPowerShieldOnSound, dome.position);
     log::info("shield: unit %u raises his dome over %zu", bearer, dome.members.size());
     domes_.push_back(std::move(dome));
@@ -83,8 +83,8 @@ void ShieldSystem::set(UnitList& units, UnitId bearer, bool on, uint64_t tick) {
 void ShieldSystem::drop(UnitList& units, Dome& dome, uint64_t tick) {
     for (const Member& m : dome.members) release(units, m);
     dome.members.clear();
-    if (hooks_.mesh && dome.net != nav::kNoIndex) (void)hooks_.mesh->remove_dynamic_object(dome.net);
-    dome.net = nav::kNoIndex;
+    if (hooks_.unblock && dome.net) hooks_.unblock(*dome.net);
+    dome.net.reset();
     if (hooks_.loop) dome.channel = hooks_.loop(dome.channel, kShieldLoopSound, nullptr);
     if (hooks_.sound) hooks_.sound(kShieldOffSound, dome.position);
     dome.falling = true;
@@ -111,7 +111,11 @@ void ShieldSystem::take_commands(UnitList& units, const EventQueue& events, uint
     });
     for (const UnitId id : actors) {
         const Unit* u = units.find(id);
-        if (u && u->side == units::Side::Human) set(units, id, !raised(id), tick);
+        if (!u || u->side != units::Side::Human) continue;
+        if (raised(id))
+            lower(units, id, tick);
+        else
+            raise(units, id, tick);
     }
 }
 
@@ -125,7 +129,7 @@ void ShieldSystem::tick(UnitList& units, const EventQueue& events, double second
         e.left -= seconds;
         if (e.left >= 0.0) continue;
         e.left = 0.0;
-        set(units, id, false, tick);
+        lower(units, id, tick);
     }
     for (Dome& d : domes_) {
         if (d.falling) continue;
