@@ -21,6 +21,7 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 | `tools/autopilot.py --seeds 1-26` (all routes, macOS, after RST-5641 on top of RST-4084) | 26 of 26 seeds (1 to 26) up to the overview before C1M7, end at the `gap` line of `22_ende.route`, 1 help (fixed seed) |
 | `tools/autopilot.py --seeds 1-8` (all routes, Windows, RST-5642) | **seed 1 wins C1M7** and ends before C2M1 (1 of 8); seeds 2, 3, 4, 7, 8 lose C1M7, seeds 5 and 6 stop in C1M4; 5 helps |
 | all routes, seeds 1 to 8, one run each (Windows, RST-5644) | **seed 1 wins C2M1** and ends before C2M2 (1 of 8); seeds 2, 3, 4, 7, 8 lose C1M7, seeds 5 and 6 stop in C1M4; 5 helps |
+| all routes, seed 1 (Windows, RST-5645) | **seed 1 wins C2M2** and ends before C2M3; 5 helps |
 | `tools/autopilot.ps1 -Seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
 | `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084; nach dessen Sichtfix Saaten 1 bis 8 nachgemessen: 8 von 8 gewinnen C1M2 bis C1M6, 0 C1M7) |
 | `kampagne-c1-sieg.txt`, seeds 1 to 8 (Windows, RST-5913) | **seed 4 wins C1M7** and the whole chapter; seeds 1, 2, 3, 6 and 8 lose before C1M7, seeds 5 and 7 reach it and fail there |
