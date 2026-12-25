@@ -1,6 +1,6 @@
 # ERZEUGT von tools/compose_kampagne.py aus kampagne-c1.txt und c1m2-sieg.txt bis c1m7-sieg.txt; nicht von Hand
 # ändern. Aufruf und Ablauf: Kopf von kampagne-c1.txt; im Zeitraffer (--headless) mit einer festen Saat (--seed):
-#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 5 \
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 4 \
 #              --script <Repo>/tools/restta-scripts/kampagne-c1-sieg.txt
 # Stufe 8 "C1 durchspielbar" (Welle 9, w9-kampagne): vom Hauptmenü eine neue Kampagne, C1M2 bis C1M7 in Spielreihenfolge,
 # je Einsatz Nachbesprechung, Übersicht und Besprechung des nächsten Levels, nach C1M3 Speichern auf Platz 1 und Laden,

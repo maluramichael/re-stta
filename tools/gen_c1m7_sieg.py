@@ -35,6 +35,7 @@ ZONES = ("829,1225", "949,1236")  # 0x574c68 und 0x574c78, je 40 m
 
 # Eintrag: eine Zeile des Skripts (str) oder eine Strecke (Auswahl, Ziel, Wartezeit in Ticks der alten Route).
 ROUTE = [
+    '# entwurf: direct start never won (seeds 1-24, RST-6082); C1M7 is covered by kampagne-c1-sieg and tests/playthrough/07_c1m7.route',
     '# ERZEUGT von tools/gen_c1m7_sieg.py (Weg und Kampfteil dort); nicht von Hand ändern. Abnahme C1M7: Weg der',
     '# Welle 9 durch die Tunnel, Kampf eines Spielers (Sonderwaffen auf Befehl, Halten bei Gegnern, Wanzenlöcher). Nie --dev.',
     '#   restta.exe ... --headless --background --nosound --mission C1M7 --seed 1 --script .../c1m7-sieg.txt',

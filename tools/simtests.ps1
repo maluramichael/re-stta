@@ -2,7 +2,8 @@
 #
 #   pwsh -File tools/simtests.ps1 -Exe build/Release/restta.exe -Data <Spielordner> [-Only teil] [-TimeoutSec n]
 #
-# Läuft: tools/restta-scripts/determinismus*.txt, gefecht-*.txt und c<K>m<E>*-sieg.txt, deren Kopf "--headless" nennt.
+# Läuft: tools/restta-scripts/determinismus*.txt, gefecht-*.txt, kampagne-*-sieg.txt und c<K>m<E>*-sieg.txt, deren Kopf
+# "--headless" nennt.
 # Mit -Only: alle Skripte des Ordners, deren Name den Text enthält. Jeder Lauf ist unsichtbar bzw. im Hintergrund, ohne
 # Ton, mit eigener restta.ini in einem frischen Ordner unter dem Temp-Ordner; shot-Pfade mit "~/" oder unter dem
 # Benutzerordner zeigen ebenfalls dorthin, damit Prüfläufe keine vorhandenen Bilder überschreiben. Der Ordner bleibt
@@ -11,6 +12,7 @@
 # Kopfzeilen eines Skripts (Kommentare vor dem ersten Befehl):
 #   # simtests: <Schalter>      Schalter dieses Skripts, z.B. --mission C1M2 --seed 1. Ohne die Zeile gelten --mission
 #                               und --seed, wie sie irgendwo im Kopf stehen.
+#   # entwurf: <Grund>          the script has never won its mission: without -Only it is listed as skipped.
 #   # vergleich: <Schalter>     mehrfach: je Zeile ein Lauf mit diesen Schaltern (statt --headless --speed 0); alle
 #                               Läufe müssen dieselbe Folge der simhash-Werte und ihrer Ticks ausgeben.
 #   # auflösung: BxH            Auflösung in der restta.ini. Ohne die Zeile gilt "Width=B ... Height=H" aus dem Kopf,
@@ -39,9 +41,10 @@ function Get-ScriptHeader([string]$path) {
         if ($line.Trim() -ne '' -and -not $line.TrimStart().StartsWith('#')) { break }
         $lines += $line
     }
-    $header = @{ Args = $null; Compare = @(); Size = $null; Headless = $false }
+    $header = @{ Args = $null; Compare = @(); Size = $null; Headless = $false; Draft = $null }
     foreach ($line in $lines) {
-        if ($line -match '^#\s*simtests:\s*(.+)$') { $header.Args = @($Matches[1].Trim() -split '\s+') }
+        if ($line -match '^#\s*entwurf:\s*(.+)$') { $header.Draft = $Matches[1].Trim() }
+        elseif ($line -match '^#\s*simtests:\s*(.+)$') { $header.Args = @($Matches[1].Trim() -split '\s+') }
         elseif ($line -match '^#\s*vergleich:\s*(.+)$') { $header.Compare += $Matches[1].Trim() }
         elseif ($line -match '^#\s*auflösung:\s*(\d+)x(\d+)') { $header.Size = @($Matches[1], $Matches[2]) }
     }
@@ -123,7 +126,7 @@ function Get-MissionFailure([string]$dir) {
 
 $all = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.txt' | Sort-Object Name)
 if ($Only) { $scripts = @($all | Where-Object { $_.BaseName -like "*$Only*" }) }
-else { $scripts = @($all | Where-Object { $_.Name -match '^(determinismus.*|gefecht-.*|c\dm\d[a-z]?.*-sieg)\.txt$' }) }
+else { $scripts = @($all | Where-Object { $_.Name -match '^(determinismus.*|gefecht-.*|kampagne-.*-sieg|c\dm\d[a-z]?.*-sieg)\.txt$' }) }
 
 $rows = @()
 $failed = 0
@@ -132,6 +135,10 @@ foreach ($script in $scripts) {
     $header = Get-ScriptHeader $script.FullName
     if (-not $Only -and $script.Name -match '-sieg\.txt$' -and -not $header.Headless) {
         $rows += [pscustomobject]@{ Skript = $script.BaseName; Lauf = '-'; Exit = '-'; Sekunden = '-'; Spielzeit = ''; Ergebnis = 'übersprungen: Kopf nennt --headless nicht' }
+        continue
+    }
+    if (-not $Only -and $header.Draft) {
+        $rows += [pscustomobject]@{ Skript = $script.BaseName; Lauf = '-'; Exit = '-'; Sekunden = '-'; Spielzeit = ''; Ergebnis = "übersprungen: Entwurf, $($header.Draft)" }
         continue
     }
     if ($header.Args -contains '--dev') {

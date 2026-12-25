@@ -1,3 +1,4 @@
+# entwurf: never won; C2M2 is covered by tests/playthrough/09_c2m2.route (RST-5645)
 # Abnahmeentwurf C2M2 (w10-wanzenloecher). STAND: noch nicht gewonnen. Probeläufe mit den Saaten 2, 3 und 4 reparieren
 # alle fünf Türme (c2m2_türme 0); danach stirbt der Leutnant auf dem Weg durch die Wanzenlöcher (Gefecht,
 # w10-gefecht-original). Befehle eines Spielers über den Autopiloten (13.46), nie --dev.

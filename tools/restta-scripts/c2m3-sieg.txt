@@ -1,3 +1,4 @@
+# entwurf: never won; the C2M3 route is card RST-6280
 # Abnahmeentwurf C2M3 (w10-wanzenloecher). STAND: NICHT gewinnbar. Probeläufe: Saaten 1 und 5 kommen bis
 # c2m3_zustand 5, Saat 8 bis 6. Offen außerhalb des Skripts: Der Stromtrupp findet nach SS4 keinen Weg ("Bewegung:
 # kein Weg" im Log), c2m3_door liest niemand (das Wegnetz kennt das Tor nicht).

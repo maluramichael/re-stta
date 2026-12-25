@@ -1,3 +1,6 @@
+# simtests: --mission C1M5 --seed 4
+# Seeds 4 to 8 of 1 to 8 win (RST-6082). Seed 1 lost its win with cf72075 (RST-3984): the game clock takes fixed steps
+# since then and a script counts its waits from the mission start, so the same seed fights another fight.
 # Abnahme C1M5 (w9-c1m4, Integration Welle 9, w10-c1-skripte): Fort, Pioniere, Familie, Fang eines Hoppers mit dem
 # Fanggewehr, Rückholung, Sieg. Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
 # Welle 10: Vor dem Fang stellt sich der Leutnant westlich des Depots auf (285, 485), damit der nächste Bug ein

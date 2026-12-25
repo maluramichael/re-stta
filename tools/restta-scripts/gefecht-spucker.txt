@@ -1,3 +1,4 @@
+# entwurf: never won (seeds 1-24, RST-6082); C1M7 is covered by kampagne-c1-sieg and tests/playthrough/07_c1m7.route
 # Gefechtsskript (Entscheidung 13.42, Paket w10-gefecht-original): das Strike-Team gegen die Spucker in C1M7. Weg wie
 # c1m7-sieg.txt (Stand Welle 9) durch Tunnel und Höhlen bis zum Ausschalten der Spucker um Sigma 5; wer vorher fällt,
 # beendet das Skript mit einem Fehler (Exit 3) oder das Spiel mit der Niederlage. Nur Befehle eines Spielers.
