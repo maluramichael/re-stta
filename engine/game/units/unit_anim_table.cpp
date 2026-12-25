@@ -235,9 +235,9 @@ constexpr std::array<std::string_view, kSoldierAnimCount> kSoldierNames = {
 // clang-format on
 
 // Namenslisten der Bug-Klassen (Adresse, Schleifengrenze im Klassencode).
-constexpr std::string_view kBrain[] = {// 0x564998 bis 0x5649c4 (mov esi 0x4403b6)
-                                       "walk",       "wounded",     "death1",         "pickedup", "carried",  "putdown",
-                                       "stationary", "communicate", "aggressivewalk", "death2",   "psyattack"};
+constexpr std::string_view kBrain[] = {  // 0x564998 bis 0x5649c4 (mov esi 0x4403b6)
+    "walk",       "wounded",     "death1",         "pickedup", "carried",  "putdown",
+    "stationary", "communicate", "aggressivewalk", "death2",   "psyattack"};
 constexpr std::string_view kChameleon[] = {
     // 0x564b28 bis 0x564b60 (0x4428b0)
     "walk",        "aggressivewalk", "stationary",           "communicate",    "knockedback",
@@ -246,44 +246,40 @@ constexpr std::string_view kChameleon[] = {
 constexpr std::string_view kChariot[] = {
     // 0x564bf4 bis 0x564c10 (0x443d91)
     "walk", "aggressivewalk", "knockedback", "wounded", "death1", "communicate", "stationary"};
-constexpr std::string_view kCherry[] = {// 0x564c28 bis 0x564c5c (0x445402)
-                                        "walk",        "aggressivewalk", "stationary",  "attack1", "deathexplosive",
-                                        "death1",      "death2",         "knockedback", "attack2", "wounded",
-                                        "communicate", "turn",           "spray"};
+constexpr std::string_view kCherry[] = {  // 0x564c28 bis 0x564c5c (0x445402)
+    "walk",        "aggressivewalk", "stationary", "attack1",     "deathexplosive", "death1", "death2",
+    "knockedback", "attack2",        "wounded",    "communicate", "turn",           "spray"};
 constexpr std::string_view kConsort[] = {
     // 0x564c9c bis 0x564cbc (0x4465da)
     "aggressivewalk", "walk", "attack1", "stationary", "death1", "communicate", "knockedback", "wounded"};
-constexpr std::string_view kHopper[] = {// 0x564cd4 bis 0x564d0c (0x4478ad)
-                                        "walk",          "stationary",  "launch",        "glide",         "flap",
-                                        "threatdisplay", "attackdive",  "airattack",     "attacktoglide", "airwounded",
-                                        "recover",       "injuredwalk", "injuredattack", "injureddeath"};
+constexpr std::string_view kHopper[] = {  // 0x564cd4 bis 0x564d0c (0x4478ad)
+    "walk",      "stationary",    "launch",     "glide",   "flap",        "threatdisplay", "attackdive",
+    "airattack", "attacktoglide", "airwounded", "recover", "injuredwalk", "injuredattack", "injureddeath"};
 constexpr std::string_view kLarval[] = {
     // 0x564db4 bis 0x564dd8 (0x44832d)
     "squirm", "stationary", "attack", "death1", "death2", "death3", "wounded", "knockedback", "communicate"};
-constexpr std::string_view kPlasma[] = {// 0x564e08 bis 0x564e14 (0x448f5b); "die", "explode" dahinter liegen
-                                        "attack", "stationary", "turnleft"};  // außerhalb der Schleife
-constexpr std::string_view kRhino[] = {                                       // 0x564e90 bis 0x564eb4 (0x44a801)
-                                       "walk",        "aggressivewalk", "stationaryalert", "stationary", "communicate",
-                                       "knockedback", "death1",         "wounded",         "attack1"};
+constexpr std::string_view kPlasma[] = {  // 0x564e08 bis 0x564e14 (0x448f5b); "die", "explode" dahinter liegen
+    "attack", "stationary", "turnleft"};  // außerhalb der Schleife
+constexpr std::string_view kRhino[] = {   // 0x564e90 bis 0x564eb4 (0x44a801)
+    "walk",        "aggressivewalk", "stationaryalert", "stationary", "communicate",
+    "knockedback", "death1",         "wounded",         "attack1"};
 constexpr std::string_view kRoyalWarrior[] = {
     // 0x564edc bis 0x564f20 (0x44c1d6)
     "walk",        "aggressivewalk", "communicate", "attack1",    "attackpause", "death1",
     "stationary",  "wounded",        "knockedback", "erupt",      "death2",      "attack2",
     "woundedwalk", "death3",         "pounceleap",  "pounceloop", "pounceland"};
-constexpr std::string_view kSpitbug[] = {// 0x564f7c bis 0x564fa4 (0x44cec4)
-                                         "walk",    "aggressivewalk", "attack1",     "death1",     "death2",
-                                         "wounded", "knockedback",    "communicate", "stationary", "jump"};
-constexpr std::string_view kTanker[] = {// 0x564fc4 bis 0x564ff4 (0x44e5fc); "die", "explode" außerhalb
-                                        "erupt",   "attack1",   "wounded",  "death",    "stationary", "headup",
-                                        "attack2", "turnRight", "turnLeft", "headDown", "newwalk",    "walkstart"};
-constexpr std::string_view kWarrior[] = {// 0x565090 bis 0x5650c8 (0x44fd78)
-                                         "walk",   "aggressivewalk", "communicate", "attack1",     "attackpause",
-                                         "death1", "stationary",     "wounded",     "knockedback", "erupt",
-                                         "death2", "attack2",        "woundedwalk", "death3"};
-constexpr std::string_view kWorker[] = {// 0x5650e0 bis 0x565114 (0x450ef8)
-                                        "walk",        "aggressivewalk",  "stationary", "pickupheavy", "pickuplight",
-                                        "carrywalk",   "carrystationary", "drop",       "death1",      "knockedback",
-                                        "communicate", "erupt",           "burrow"};
+constexpr std::string_view kSpitbug[] = {  // 0x564f7c bis 0x564fa4 (0x44cec4)
+    "walk",    "aggressivewalk", "attack1",     "death1",     "death2",
+    "wounded", "knockedback",    "communicate", "stationary", "jump"};
+constexpr std::string_view kTanker[] = {  // 0x564fc4 bis 0x564ff4 (0x44e5fc); "die", "explode" außerhalb
+    "erupt",   "attack1",   "wounded",  "death",    "stationary", "headup",
+    "attack2", "turnRight", "turnLeft", "headDown", "newwalk",    "walkstart"};
+constexpr std::string_view kWarrior[] = {  // 0x565090 bis 0x5650c8 (0x44fd78)
+    "walk",    "aggressivewalk", "communicate", "attack1", "attackpause", "death1",      "stationary",
+    "wounded", "knockedback",    "erupt",       "death2",  "attack2",     "woundedwalk", "death3"};
+constexpr std::string_view kWorker[] = {  // 0x5650e0 bis 0x565114 (0x450ef8)
+    "walk", "aggressivewalk", "stationary",  "pickupheavy", "pickuplight", "carrywalk", "carrystationary",
+    "drop", "death1",         "knockedback", "communicate", "erupt",       "burrow"};
 
 // Klassen 140 bis 153 (Typkatalog 13 bis 28). Modellpfad: push-Adresse in Klammern. Maßstab beim Laden ist SIZE
 // (Einheit +0xa4, Attribut +0x64; belegt am Warrior 0x44fcc0 und Arbeiter, für die übrigen vermutet), bei 0x8c mal 0.4.
