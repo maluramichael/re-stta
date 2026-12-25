@@ -33,7 +33,9 @@ jobs:
     # windows-2022 hat Visual Studio 2022 (17.14). windows-latest ist seit 2026 Server 2025 mit Visual Studio 2026;
     # dort gibt es den Generator "Visual Studio 17 2022" nicht.
     runs-on: windows-2022
-    timeout-minutes: 60
+    # clang-tidy takes about 14 s per changed .cpp at 4 jobs (RST-5827: 152 files, 35 min), the rest of the job about
+    # 30 min. 180 also covers a push that changes every linted file (636, about 2.5 h).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
         with:
