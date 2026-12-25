@@ -1,6 +1,6 @@
 # Micro rockets of the Marauder suits (RST-6002)
 
-Code: `engine/game/micro_rockets.{h,cpp}` (rules and flight), `micro_rockets_draw.{h,cpp}` (trail), wiring in `MissionSystems::make_micro_rockets`. Tests: `engine/tests/game/test_micro_rockets.cpp`. Debug: `order microrockets TARGET|X,Y` (like Y and a click), `salvos` (rockets in flight, exploded, salvos left).
+Code: `engine/game/micro_rockets.{h,cpp}` (rules and flight), `micro_rockets_draw.{h,cpp}` (trail), wiring in `engine/app/mission_systems_tech.cpp` (`make_rockets`). Tests: `engine/tests/game/test_micro_rockets.cpp`. Debug: `order microrockets TARGET|X,Y` (like Y and a click), `salvos` (rockets in flight, exploded, salvos left).
 
 ## Original (Nvidia build), read in the handlers
 

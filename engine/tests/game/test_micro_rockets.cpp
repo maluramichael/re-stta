@@ -9,8 +9,8 @@
 #include <vector>
 
 using namespace restta;
+using game::AreaHit;
 using game::MicroRocketSystem;
-using game::RocketHit;
 using game::units::OrderKind;
 using game::units::Unit;
 using game::units::UnitId;
@@ -27,7 +27,7 @@ struct Range {
     MsvcRand rng{7};
     MicroRocketSystem sys{rng, game::MicroRocketSpecs{}};
     uint64_t tick = 0;
-    std::vector<RocketHit> hits;
+    std::vector<AreaHit> hits;
     std::vector<int> sounds;
     bool wall = false;
     UnitId marauder;
@@ -35,19 +35,13 @@ struct Range {
     explicit Range(units::TypeId type = 98) : marauder(add({0, 0, 0}, type, units::Side::Human)) {
         MicroRocketSystem::Hooks h;
         h.blocked = [this](vec3, vec3 to) { return wall && to.x > 10.0f; };
-        h.damage = [this](UnitList&, game::EventQueue&, const RocketHit& x, uint64_t) { hits.push_back(x); };
+        h.damage = [this](UnitList&, game::EventQueue&, const AreaHit& x, uint64_t) { hits.push_back(x); };
         h.sound = [this](int effect, vec3) { sounds.push_back(effect); };
         sys.set_hooks(std::move(h));
         list.select(marauder);
     }
     UnitId add(vec3 at, units::TypeId type = 13, units::Side side = units::Side::Computer) {
-        Unit u;
-        u.type = type;
-        u.side = side;
-        u.health = u.max_health = 100.0f;
-        u.radius = 1.0f;
-        u.place(at, 0.0f);
-        return list.add(u);
+        return list.add(units::make_unit({type, units::UnitKind::Soldier, side, at, 100.0f, 1.0f}));
     }
     void run(double seconds) {
         for (int i = static_cast<int>(std::lround(seconds / kDt)); i > 0; --i) {
@@ -67,7 +61,7 @@ struct Range {
     }
     int left() const { return sys.left(*list.find(marauder)); }
     long hits_on(UnitId id) const {
-        return std::count_if(hits.begin(), hits.end(), [id](const RocketHit& h) { return h.target == id; });
+        return std::count_if(hits.begin(), hits.end(), [id](const AreaHit& h) { return h.target == id; });
     }
     long count(int sound) const { return std::count(sounds.begin(), sounds.end(), sound); }
 };
@@ -142,7 +136,7 @@ TEST("micro rockets: a ground click takes the bug within 5 m, a wall sets the ro
     r.sys.set_hooks([&r] {
         MicroRocketSystem::Hooks h;
         h.blocked = [](vec3, vec3 to) { return to.x > 10.0f; };
-        h.damage = [&r](UnitList&, game::EventQueue&, const RocketHit& x, uint64_t) { r.hits.push_back(x); };
+        h.damage = [&r](UnitList&, game::EventQueue&, const AreaHit& x, uint64_t) { r.hits.push_back(x); };
         return h;
     }());
     r.run(2.0);
@@ -169,7 +163,7 @@ TEST("micro rockets: the installed attribute table gives 2 salvos, 150 m, 10 m b
     r.run(1.5);
     Unit& u = *r.list.find(bug);
     const float before = u.health = u.max_health = 1000.0f;
-    for (const RocketHit& h : r.hits)
+    for (const AreaHit& h : r.hits)
         (void)projectiles.apply_damage(r.list, r.events, game::kMicroRocketType, h.owner, h.center, u, h.distance,
                                        u.position, h.direction, 0.0f, r.tick);
     CHECK_EQ(r.hits.size(), size_t{10});

@@ -22,8 +22,12 @@ namespace restta::game {
 
 // Additive strip that fades from colour at `from` to black at `to`, turned towards the camera. Also the trail of the
 // micro rockets.
-void draw_trail(render::SceneSink& sink, const world::CameraView& view, vec3 from, vec3 to, float width,
-                render::Argb colour);
+struct TrailStrip {
+    vec3 from, to;
+    float width = 0.0f;
+    render::Argb colour = 0;
+};
+void draw_trail(render::SceneSink& sink, const world::CameraView& view, const TrailStrip& strip);
 
 class AirstrikeDrawer {
 public:

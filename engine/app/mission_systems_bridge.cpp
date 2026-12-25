@@ -177,7 +177,8 @@ void MissionSystems::offer_special_commands() {
     hud_->set_mine_source([this](const units::Unit& u) {
         return mines_ && u.alive() && game::lays_mines(u.type) ? mines_->left(u.id) : 0;
     });
-    hud_->set_rocket_source([this](const units::Unit& u) { return rockets_ && u.alive() ? rockets_->left(u) : 0; });
+    hud_->set_rocket_source(
+        [this](const units::Unit& u) { return tech_.rockets && u.alive() ? tech_.rockets->left(u) : 0; });
     hud_->set_spent_special_commands([this](const units::Unit&) -> uint32_t {
         if (!medevac_ || medevac_->supply() > 0) return 0;
         return ui::ingame::special_bit(ui::ingame::SpecialCommand::Medevac);

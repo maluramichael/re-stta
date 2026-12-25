@@ -41,8 +41,6 @@
 #include "game/effects/effects.h"
 #include "game/lamps.h"
 #include "game/medevac.h"
-#include "game/micro_rockets.h"
-#include "game/micro_rockets_draw.h"
 #include "game/mines.h"
 #include "game/mines_draw.h"
 #include "game/projectiles.h"
@@ -167,7 +165,6 @@ private:
     mission::GroundFn ground() const;
     void make_airstrikes();
     void make_mines();
-    void make_micro_rockets();
     void make_turrets();
     void make_tech();
     // Sniper scope (game/sniper.h): input of the player while it is open, its picture and the view through it.
@@ -253,7 +250,6 @@ private:
     std::unique_ptr<game::AirstrikeDrawer> airstrike_drawer_;  // Modelle aus models_
     MissionTech tech_;
     std::unique_ptr<game::MineSystem> mines_;
-    std::unique_ptr<game::MicroRocketSystem> rockets_;
     std::unique_ptr<game::TurretSystem> turrets_;
     std::unique_ptr<game::MineDrawer> mine_drawer_;  // Modell aus models_
     std::unique_ptr<game::CloakSystem> cloaks_;

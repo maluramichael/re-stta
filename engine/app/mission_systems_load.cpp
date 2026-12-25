@@ -155,7 +155,6 @@ void MissionSystems::make_combat() {
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     make_airstrikes();
     make_mines();
-    make_micro_rockets();
     make_turrets();
     make_cloaks();
     make_medevac();

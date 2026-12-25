@@ -23,8 +23,8 @@ constexpr render::Argb kTrailNear = 0xff606468u;
 constexpr render::Argb kTrailFar = 0xff000000u;
 
 }  // namespace
-void draw_trail(render::SceneSink& sink, const world::CameraView& view, vec3 from, vec3 to, float width,
-                render::Argb colour) {
+void draw_trail(render::SceneSink& sink, const world::CameraView& view, const TrailStrip& strip) {
+    const auto& [from, to, width, colour] = strip;
     const vec3 a = transform_point(view.world_to_view, from);
     const vec3 b = transform_point(view.world_to_view, to);
     const vec3 d = b - a;
@@ -89,7 +89,7 @@ void AirstrikeDrawer::draw(const std::vector<AirstrikeSystem::Strike>& strikes, 
             draw_model(fighter_, at, yaw, scene);
             for (const float side : {-wing, wing}) {
                 const vec3 tip = at + right * side + vec3{0.0f, 0.0f, kTrailLift};
-                draw_trail(sink, view, tip, tip - s.direction * kTrailLength, kTrailWidth, kTrailNear);
+                draw_trail(sink, view, {tip, tip - s.direction * kTrailLength, kTrailWidth, kTrailNear});
             }
         }
         for (const AirstrikeSystem::Bomb& b : s.bombs) draw_model(bomb_, b.draw_position.at(time), yaw, scene);

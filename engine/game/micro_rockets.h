@@ -29,6 +29,7 @@
 #include "core/math.h"
 #include "core/random.h"
 #include "game/events.h"
+#include "game/nova_bomb.h"
 #include "game/units/unit.h"
 
 #include <array>
@@ -77,14 +78,6 @@ struct MicroRocketSpecs {
     float blast = 10.0f;         // RANGE of row 197
 };
 
-struct RocketHit {
-    units::UnitId target = units::kNoUnit;
-    units::UnitId owner = units::kNoUnit;
-    vec3 center;
-    float distance = 0.0f;  // square root of the distance, as the original hands it to the damage function
-    vec3 direction{0.0f, 0.0f, 1.0f};
-};
-
 class MicroRocketSystem {
 public:
     struct Hooks {
@@ -92,8 +85,8 @@ public:
         std::function<bool(vec3 from, vec3 to)> blocked;
         // Is the type of the unit a target (kMicroRocketTargetFlags)? Without it every unit is one.
         std::function<bool(const units::Unit& unit)> targetable;
-        std::function<void(units::UnitList&, EventQueue&, const RocketHit&, uint64_t tick)> damage;
-        std::function<void(int effect, vec3 position)> sound;
+        NovaBombSystem::Damage damage;
+        NovaBombSystem::Sound sound;
         std::function<void(vec3 position, float size, uint64_t tick)> explosion;
     };
     struct Step {

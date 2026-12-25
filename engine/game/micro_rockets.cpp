@@ -164,21 +164,22 @@ void MicroRocketSystem::explode(const Salvo& salvo, vec3 at, const Step& step) {
     ++explosions_;
     if (hooks_.explosion) hooks_.explosion(at, kMicroRocketBlastSize, step.tick);
     if (!hooks_.damage) return;
-    std::vector<RocketHit> hits;
+    std::vector<AreaHit> hits;
     step.units.for_each([&](const Unit& u) {
         if (!u.alive() || u.has(units::UnitHidden) || (hooks_.targetable && !hooks_.targetable(u))) return;
         const vec3 d = u.position + vec3{0.0f, 0.0f, kMicroRocketAimLift} - at;
         const float distance = length(d);
         if (distance >= specs_.blast + u.radius) return;
-        RocketHit h;
+        AreaHit h;
         h.target = u.id;
         h.owner = salvo.owner;
+        h.source = kMicroRocketType;
         h.center = at;
         h.distance = std::sqrt(distance);
         if (distance > kTiny) h.direction = d / distance;
         hits.push_back(h);
     });
-    for (const RocketHit& h : hits) hooks_.damage(step.units, step.events, h, step.tick);
+    for (const AreaHit& h : hits) hooks_.damage(step.units, step.events, h, step.tick);
 }
 
 // Is the salvo used up after this step?

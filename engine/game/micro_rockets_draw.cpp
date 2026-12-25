@@ -21,7 +21,7 @@ void draw_micro_rockets(const std::vector<MicroRocketSystem::Salvo>& salvos, ren
             vec3 head = r.draw_position.at(time);
             // The newest entry of the trail is the position one tick ago.
             for (size_t i = 0; i < r.trail.size(); ++i) {
-                draw_trail(sink, view, head, r.trail[i], kTrailWidth, i == 0 ? kHead : kTail);
+                draw_trail(sink, view, {head, r.trail[i], kTrailWidth, i == 0 ? kHead : kTail});
                 head = r.trail[i];
             }
         }

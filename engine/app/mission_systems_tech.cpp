@@ -7,10 +7,43 @@ namespace restta::app {
 
 namespace units = game::units;
 
+namespace {
+
+struct RocketWorld {
+    const units::AttrTable& attr;
+    const world::World& world;
+    game::ProjectileSystem& projectiles;
+};
+
+// Micro rockets of the Marauder suits: values from the attribute table, the world stops a rocket, the explosion picture
+// is that of the projectiles. Damage and sound come from the caller.
+std::unique_ptr<game::MicroRocketSystem> make_rockets(const RocketWorld& w, MsvcRand& rng,
+                                                      game::MicroRocketSystem::Hooks h) {
+    const units::AttrRecord& launcher = w.attr[game::kMicroRocketType];
+    game::MicroRocketSpecs specs;
+    specs.reach = w.attr[game::kMicroRocketReachType].stats.range;
+    specs.salvos = launcher.num_harness_clips;
+    specs.pack_price = w.attr[game::kMicroRocketAmmoType].context_value;
+    specs.blast = launcher.stats.range;
+    h.blocked = [ray = game::ray_test_for(w.world)](vec3 a, vec3 b) { return ray(a, b).has_value(); };
+    h.targetable = [&attr = w.attr](const units::Unit& u) {
+        return (attr[u.type].flags & game::kMicroRocketTargetFlags) != 0;
+    };
+    h.explosion = [&projectiles = w.projectiles](vec3 at, float size, uint64_t tick) {
+        projectiles.add_visual({game::ShotVisualKind::Blast, at, {size, 0.0f, 0.0f}, tick, game::kBlastTicks});
+    };
+    auto rockets = std::make_unique<game::MicroRocketSystem>(rng, specs);
+    rockets->set_hooks(std::move(h));
+    return rockets;
+}
+
+}  // namespace
+
 void MissionTech::tick(units::UnitList& units, game::EventQueue& events, const FrameTime& t) {
     frame_seconds = t.seconds_avg;
     if (items) items->tick(units, events, t.tick);
     if (nova) nova->tick(units, events, t.tick);
+    if (rockets) rockets->tick({units, events, t.seconds, t.tick});
 }
 
 std::vector<vec3> MissionTech::clouds() const {
@@ -21,8 +54,9 @@ std::vector<vec3> MissionTech::clouds() const {
     return out;
 }
 
-void MissionTech::draw(render::SceneSink& sink, const world::CameraView& view) const {
+void MissionTech::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
     if (nova && items && drawer) drawer->draw(*nova, *items, sink, view);
+    if (rockets) game::draw_micro_rockets(rockets->salvos(), sink, view, time);
 }
 
 // Phase C before the weapons, hits through the damage path of the projectiles.
@@ -39,6 +73,10 @@ void MissionSystems::make_tech() {
     tech_.nova = std::make_unique<game::NovaBombSystem>();
     tech_.nova->set_damage(damage);
     tech_.nova->set_sound(sound);
+    game::MicroRocketSystem::Hooks r;
+    r.damage = damage;
+    r.sound = sound;
+    tech_.rockets = make_rockets({*attr_, scene_.world(), *projectiles_}, rt_.rng(), std::move(r));
     game::TechSystem::Hooks h;
     h.open_hole = [this](units::UnitId id) {
         const mission::Bughole* hole = bugholes_ ? bugholes_->find(id) : nullptr;
