@@ -48,15 +48,15 @@ inline constexpr float kTurretSearchRange = 20.0f;  // nearest free turret witho
 inline constexpr float kTurretArrive = 3.0f;        // 0x55c404 = 9 m²
 
 // Nodes of the models, unscaled .pdo values times the scale of the structure (test: turrets against the models).
-inline constexpr float kTwin50Lift = 0.84f;    // 0x55c748: pivot ("swivel") above the map object
-inline constexpr float kTwin50Seat = 1.718f;   // node "hold" behind the pivot
-inline constexpr float kTwin50Muzzle = 2.01f;  // node "g" in front of it
-inline constexpr float kTwin80Lift = 1.2f;     // 0x55c398
-inline constexpr float kTwin80Seat = 4.0f;     // 0x55c744: behind the canopy
-inline constexpr float kTwin80GunSide = 1.39f;                       // canopy nodes "PL" / "PR": left and right,
-inline constexpr float kTwin80GunForward = 1.10f;                    // forward
-inline constexpr float kTwin80GunDown = 0.57f;                       // and below
-inline constexpr float kTwin80Muzzle = 3.80f;                        // node "ga" of the gun in front of its mount
+inline constexpr float kTwin50Lift = 0.84f;        // 0x55c748: pivot ("swivel") above the map object
+inline constexpr float kTwin50Seat = 1.718f;       // node "hold" behind the pivot
+inline constexpr float kTwin50Muzzle = 2.01f;      // node "g" in front of it
+inline constexpr float kTwin80Lift = 1.2f;         // 0x55c398
+inline constexpr float kTwin80Seat = 4.0f;         // 0x55c744: behind the canopy
+inline constexpr float kTwin80GunSide = 1.39f;     // canopy nodes "PL" / "PR": left and right,
+inline constexpr float kTwin80GunForward = 1.10f;  // forward
+inline constexpr float kTwin80GunDown = 0.57f;     // and below
+inline constexpr float kTwin80Muzzle = 3.80f;      // node "ga" of the gun in front of its mount
 
 inline constexpr int kTwin50Sound = 0x2df;  // to 0x2e2, one of four, on every second shot
 inline constexpr int kTwin80Sound = 0x2c3;  // or 0x2c4, on every second double shot
@@ -111,9 +111,9 @@ private:
     void read_signals(const Step& step);
     void man_nearest(units::UnitList& units, units::Unit& soldier);
     void claim(units::UnitList& units);
-    void release(units::UnitList& units, Turret& t);
+    void release(units::UnitList& units, Turret& t, uint64_t tick);
     void run(const Step& step, units::Unit& turret, Turret& t);
-    void gunner(const Step& step, units::Unit& turret, Turret& t, units::Unit& soldier);    // Twin50
+    void gunner(const Step& step, units::Unit& turret, Turret& t, units::Unit& soldier);     // Twin50
     void automatic(const Step& step, units::Unit& turret, Turret& t, units::Unit& soldier);  // Twin80
     void shoot(const Step& step, units::Unit& turret, Turret& t, units::Unit& target, const vec3& muzzle);
 

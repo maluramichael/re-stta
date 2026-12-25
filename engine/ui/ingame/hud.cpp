@@ -421,6 +421,7 @@ void Hud::update_portraits(const units::UnitList& list, const units::Unit* cur) 
         SlotPortrait p;
         if (u && slot_portraits_) p = slot_portraits_(*u);
         slot_portrait_[static_cast<size_t>(i)] = p;
+        slot_on_turret_[static_cast<size_t>(i)] = u && u->alive() && u->order.kind == units::OrderKind::Man;
         slot_face_tex_[static_cast<size_t>(i)] = face_texture(p.face, FaceImage::Normal);
         slot_type_icon_[static_cast<size_t>(i)] = symbol_of(u, slot_face_tex_[static_cast<size_t>(i)]);
     }

@@ -641,7 +641,8 @@ void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
     mat4 to_world = e->rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
     // The Twin50 model faces +x and pitches as a whole (0x1c1c).
     if (u.type == kTwin50Type)
-        to_world = mat4::translate(pos) * mat4::rotate_z(yaw) * mat4::rotate_y(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
+        to_world =
+            mat4::translate(pos) * mat4::rotate_z(yaw) * mat4::rotate_y(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
 
     // Sichtprüfung über die Hüllkugel des Modells (Kopf +0x38 Mitte, +0x34 Radius).
     uint32_t mask = pass.full_mask;
@@ -704,6 +705,8 @@ void UnitDrawer::draw_extras(DrawPass& pass, const Unit& u, const Entry& e, cons
 
     // Waffen: Punkt H1..H4 der Waffe auf den Anhängepunkt des Trägers (Grundfarbe des Trägers).
     for (const Entry::Weapon& w : e.weapons) {
+        // The order to man a gun puts the weapon away (0x247 through 0x423ca0).
+        if (u.order.kind == OrderKind::Man) break;
         if (w.parent_node < 0 || static_cast<size_t>(w.parent_node) >= pose_.nodes.size()) continue;
         const mat4 w_world = to_world * pose_.nodes[static_cast<size_t>(w.parent_node)] * w.child_inv;
         render::MeshDrawParams wp = pass.params;

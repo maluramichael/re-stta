@@ -358,6 +358,7 @@ private:
     std::vector<std::pair<Widget*, RectF>> design_rects_;
     StrikeSlots strike_slots_;
     std::array<const FrameBox*, kSlotCount> slot_type_icon_{};
+    std::array<bool, kSlotCount> slot_on_turret_{};
     const FrameBox* current_type_icon_ = nullptr;
     TextureId greyout_tex_ = kNoTexture;  // sprites/effects/greyout.ppm über Gefallenen
     Panel strike_, command_, info_, formation_panel_widget_;

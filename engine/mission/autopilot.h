@@ -27,8 +27,8 @@
 //   order cloak                selected MISt soldiers turn their cloak on or off (event SpecialCommand like key J)
 //   order medevac unit:ID      a selected medic calls the boat for a fallen soldier (event SpecialCommand like
 //                              Ctrl+H and a click on the body)
-//   order use ZIEL             bedienbares Ziel anklicken (Tor in C2M1, UnitUsable), ohne Auswahl, Ziel wie bei attack
-//   order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
+//   order use ZIEL             bedienbares Ziel anklicken (Tor in C2M1, Geschütz; UnitUsable), ohne Auswahl, Ziel wie
+//   bei attack order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
 //                              ZIEL: unit:ID, label:NAME oder nearest:bug|fighter|type:N|bughole|structure (nächster
 //                              lebender Gegner zum Schwerpunkt der Auswahl, ohne Auswahl des Teams). Ist das Ziel tot,
 //                              verborgen oder keins da, geschieht wie beim Klick nichts ("einheiten: 0").

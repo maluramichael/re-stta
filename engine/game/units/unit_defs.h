@@ -118,7 +118,11 @@ enum class UnitAnim : uint8_t {
     Glide,
     Dive,
     Strike,
-    Fall
+    Fall,
+    // Gunner of a Twin50 (game/turrets.h): standing at the gun, stepping round it while it turns.
+    TurretHold,
+    ShuffleLeft,
+    ShuffleRight
 };
 
 // Waffenplatz. Die Waffenwerte setzt game::WeaponSystem beim Ausrüsten (Paket w6-waffen); KI und HUD lesen nur.

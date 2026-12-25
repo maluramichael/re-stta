@@ -114,7 +114,7 @@ struct MapFeature {
     std::string class_name;  // Klassenname des Modells (FOBJ+0x14), wie tree_call_by_name1c_field_ec_54ac20 vergleicht
     std::string name;        // Instanzname (FOBI+0x00), nur für Log und Debug
     vec3 position;
-    uint32_t instance = 0;  // Index in MapFile::instances
+    uint32_t instance = 0;    // Index in MapFile::instances
     float heading = kPi / 2;  // forward of a gun turret: local x axis of the instance, turned by -90 degrees
 };
 // Alle Instanzen der Karte in Dateireihenfolge. Vergleich der Klasse wie strcmp (genaue Schreibung, vermutet).
