@@ -1,5 +1,4 @@
 // Systeme des Einsatzes zusammengesteckt (Integration Welle 6, architektur.md 14 Welle 6, Verbindungen 1 bis 4).
-//
 // MissionSystems hängt sich an die Einhängestellen der Szene (app/mission_scene.h) und besitzt alles, was die Pakete
 // der Welle 6 einzeln gebaut haben:
 //   Ladeschritte (Reihenfolge fn_4edb00, ki-missionen.md 3.1)

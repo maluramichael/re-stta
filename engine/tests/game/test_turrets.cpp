@@ -51,7 +51,7 @@ struct World {
         shots = std::make_unique<game::ProjectileSystem>(*attr, mods);
         turrets = std::make_unique<TurretSystem>(*shots, game::TurretSpecs{}, TurretSystem::Hooks{});
     }
-    game::units::AttrRecord& row(game::units::TypeId id) {
+    game::units::AttrRecord& row(game::units::TypeId id) const {
         attr->present[static_cast<size_t>(id)] = true;
         return attr->rows[static_cast<size_t>(id)];
     }

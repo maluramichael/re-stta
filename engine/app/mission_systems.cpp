@@ -408,7 +408,7 @@ void MissionSystems::make_turrets() {
     game::TurretSystem::Hooks h;
     h.blocked = [this](const units::UnitList& list, const vec3& from, const vec3& to, units::UnitId turret,
                        units::UnitId target) {
-        return weapons_ && weapons_->line_blocked(list, from, to, turret, target);
+        return weapons_ && weapons_->sight_blocked(list, {from, to, turret, target});
     };
     h.sound = [this](int effect, const vec3& at) {
         if (audio_) (void)audio_->play_effect(effect, at);

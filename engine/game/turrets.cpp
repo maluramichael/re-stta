@@ -60,6 +60,38 @@ bool gunner_anim(units::UnitAnim a) {
     return a == units::UnitAnim::TurretHold || a == units::UnitAnim::ShuffleLeft || a == units::UnitAnim::ShuffleRight;
 }
 
+void release(UnitList& units, TurretSystem::Turret& t, uint64_t tick) {
+    Unit* soldier = units.find(t.operator_id);
+    if (soldier && t.seated) soldier->flags &= ~static_cast<uint32_t>(units::UnitHidden);
+    if (soldier && soldier->alive() && gunner_anim(soldier->anim)) soldier->set_anim(units::UnitAnim::Idle, tick);
+    t.operator_id = units::kNoUnit;
+    t.target = units::kNoUnit;
+    t.seated = false;
+}
+
+// The soldier goes with the seat: behind the Twin50 he circles with the gun.
+void hold_seat(Unit& soldier, const Unit& turret, const TurretSystem::Turret& t, uint64_t tick) {
+    const vec3 at = turret_seat(turret.type, turret.position, t.base, t.yaw);
+    soldier.position = {at.x, at.y, soldier.position.z};
+    soldier.yaw = wrap(t.base + (turret.type == kTwin50Type ? t.yaw : 0.0f));
+    soldier.velocity = {};
+    soldier.draw_position.store(tick, soldier.position);
+    soldier.draw_yaw.store(tick, units::Heading{soldier.yaw});
+}
+
+// The gunner's pose: the seat circles behind the gun, so a turn to the left is a step to his right.
+units::UnitAnim pose(float turned) {
+    if (turned > 0.0f) return units::UnitAnim::ShuffleRight;
+    return turned < 0.0f ? units::UnitAnim::ShuffleLeft : units::UnitAnim::TurretHold;
+}
+
+// Elevates the guns towards d (from the pivot) by at most step and returns the turn still missing.
+float track(TurretSystem::Turret& t, const vec3& d, float step, float limit) {
+    const float elevation = std::atan2(d.z, std::hypot(d.x, d.y));
+    t.pitch = std::clamp(t.pitch + std::clamp(elevation - t.pitch, -step, step), -limit, limit);
+    return wrap(std::atan2(d.y, d.x) - (t.base + t.yaw));
+}
+
 bool may_aim(const Unit& by, const Unit& t) {
     return t.alive() && !t.has(units::UnitHidden) && !t.unseen && t.kind != units::UnitKind::Object &&
            !excluded(t.type) && !is_turret(t.type) && units::hostile(by, t);
@@ -173,53 +205,11 @@ void TurretSystem::claim(UnitList& units) {
     });
 }
 
-void TurretSystem::release(UnitList& units, Turret& t, uint64_t tick) {
-    Unit* soldier = units.find(t.operator_id);
-    if (soldier && t.seated) soldier->flags &= ~static_cast<uint32_t>(units::UnitHidden);
-    if (soldier && soldier->alive() && gunner_anim(soldier->anim)) soldier->set_anim(units::UnitAnim::Idle, tick);
-    t.operator_id = units::kNoUnit;
-    t.target = units::kNoUnit;
-    t.seated = false;
-}
-
 void TurretSystem::run(const Step& step, Unit& turret, Turret& t) {
     const float dt = static_cast<float>(step.seconds);
     // Message 0x213; the shot needs a full interval.
     t.reload += dt;
-    if (t.operator_id != units::kNoUnit) {
-        Unit* soldier = step.units.find(t.operator_id);
-        if (!soldier || !soldier->alive() || soldier->order.kind != OrderKind::Man ||
-            soldier->order.target != turret.id) {
-            release(step.units, t, step.tick);
-        } else {
-            const vec3 seat = turret_seat(turret.type, turret.position, t.base, t.yaw);
-            if (!t.seated && plane_dist_sq(seat, soldier->position) < kTurretArrive * kTurretArrive) {
-                t.seated = true;
-                // 0x228(0) and the cleared bits of +0x18: inside the Twin80 nobody sees or meets him.
-                if (turret.type == kTwin80Type) soldier->flags |= units::UnitHidden;
-            }
-            if (t.seated) {
-                if (turret.type == kTwin50Type) {
-                    const float before = t.yaw;
-                    gunner(step, turret, t, *soldier);
-                    // The seat circles behind the gun: a turn to the left is a step to the gunner's right.
-                    const float turned = t.yaw - before;
-                    soldier->set_anim(turned > 0.0f   ? units::UnitAnim::ShuffleRight
-                                      : turned < 0.0f ? units::UnitAnim::ShuffleLeft
-                                                      : units::UnitAnim::TurretHold,
-                                      step.tick);
-                } else {
-                    automatic(step, turret, t, *soldier);
-                }
-                const vec3 at = turret_seat(turret.type, turret.position, t.base, t.yaw);
-                soldier->position = {at.x, at.y, soldier->position.z};
-                soldier->yaw = wrap(t.base + (turret.type == kTwin50Type ? t.yaw : 0.0f));
-                soldier->velocity = {};
-                soldier->draw_position.store(step.tick, soldier->position);
-                soldier->draw_yaw.store(step.tick, units::Heading{soldier->yaw});
-            }
-        }
-    }
+    if (t.operator_id != units::kNoUnit) serve(step, turret, t);
     if (t.operator_id == units::kNoUnit && turret.type == kTwin80Type) {  // flag 0x100: back to rest
         t.yaw -= std::clamp(t.yaw, -kRate * dt, kRate * dt);
         t.pitch -= std::clamp(t.pitch, -kRate * dt, kRate * dt);
@@ -230,6 +220,30 @@ void TurretSystem::run(const Step& step, Unit& turret, Turret& t) {
         turret.flags &= ~static_cast<uint32_t>(units::UnitUsable);
     turret.yaw = wrap(t.base + t.yaw);
     turret.draw_yaw.store(step.tick, units::Heading{turret.yaw});
+}
+
+// The operator: released when he is gone or has another order, else he takes his seat and works the guns.
+void TurretSystem::serve(const Step& step, Unit& turret, Turret& t) {
+    Unit* soldier = step.units.find(t.operator_id);
+    if (!soldier || !soldier->alive() || soldier->order.kind != OrderKind::Man || soldier->order.target != turret.id) {
+        release(step.units, t, step.tick);
+        return;
+    }
+    const vec3 seat = turret_seat(turret.type, turret.position, t.base, t.yaw);
+    if (!t.seated && plane_dist_sq(seat, soldier->position) < kTurretArrive * kTurretArrive) {
+        t.seated = true;
+        // 0x228(0) and the cleared bits of +0x18: inside the Twin80 nobody sees or meets him.
+        if (turret.type == kTwin80Type) soldier->flags |= units::UnitHidden;
+    }
+    if (!t.seated) return;
+    if (turret.type == kTwin50Type) {
+        const float before = t.yaw;
+        gunner(step, turret, t, *soldier);
+        soldier->set_anim(pose(t.yaw - before), step.tick);
+    } else {
+        automatic(step, turret, t, *soldier);
+    }
+    hold_seat(*soldier, turret, t, step.tick);
 }
 
 // unit_aim_nearest_42ad40: the nearest enemy the soldier sees that the turret can turn to.
@@ -252,12 +266,9 @@ void TurretSystem::gunner(const Step& step, Unit& turret, Turret& t, Unit& soldi
     t.target = target ? target->id : units::kNoUnit;
     if (!target) return;  // the turret stays as it is
     const float dt = static_cast<float>(step.seconds);
-    const vec3 d = aim_at(*target) - pivot;
-    const float error = wrap(std::atan2(d.y, d.x) - (t.base + t.yaw));
-    const float elevation = std::atan2(d.z, std::hypot(d.x, d.y));
-    t.pitch = std::clamp(t.pitch + std::clamp(elevation - t.pitch, -kRate * dt, kRate * dt), -kPitch50, kPitch50);
+    const float error = track(t, aim_at(*target) - pivot, kRate * dt, kPitch50);
     if (std::abs(error) <= kWindow50)
-        shoot(step, turret, t, *target, pivot + barrel(t.base + t.yaw, t.pitch) * kTwin50Muzzle);
+        shoot(step, turret, t, {*target, pivot + barrel(t.base + t.yaw, t.pitch) * kTwin50Muzzle});
     else
         t.yaw = std::clamp(t.yaw + std::clamp(error, -kRate50Yaw * dt, kRate50Yaw * dt), -kYaw50, kYaw50);
 }
@@ -280,19 +291,18 @@ void TurretSystem::automatic(const Step& step, Unit& turret, Turret& t, Unit& so
     t.target = target ? target->id : units::kNoUnit;
     if (!target) return;
     const float dt = static_cast<float>(step.seconds);
-    const vec3 d = aim_at(*target) - pivot;
-    const float error = wrap(std::atan2(d.y, d.x) - (t.base + t.yaw));
-    const float elevation = std::atan2(d.z, std::hypot(d.x, d.y));
-    t.pitch = std::clamp(t.pitch + std::clamp(elevation - t.pitch, -kRate * dt, kRate * dt), -kPitch80, kPitch80);
+    const float error = track(t, aim_at(*target) - pivot, kRate * dt, kPitch80);
     if (std::abs(error) <= kWindow80) {
         const vec3 mount = pivot + flat(t.base + t.yaw) * kTwin80GunForward - vec3{0.0f, 0.0f, kTwin80GunDown};
-        shoot(step, turret, t, *target, mount + barrel(t.base + t.yaw, t.pitch) * kTwin80Muzzle);
+        shoot(step, turret, t, {*target, mount + barrel(t.base + t.yaw, t.pitch) * kTwin80Muzzle});
     } else
         t.yaw = std::clamp(t.yaw + std::clamp(error, -kRate * dt, kRate * dt), -kYaw80, kYaw80);
 }
 
 // 0x1c1a (one gun pair of the Twin50) and 0x1c23 (both guns of the Twin80): one damage, muzzle flash, sound.
-void TurretSystem::shoot(const Step& step, Unit& turret, Turret& t, Unit& target, const vec3& muzzle) {
+void TurretSystem::shoot(const Step& step, Unit& turret, Turret& t, const Shot& shot) {
+    Unit& target = shot.target;
+    const vec3 muzzle = shot.muzzle;
     const bool twin50 = turret.type == kTwin50Type;
     if (t.reload < (twin50 ? specs_.interval50 : specs_.interval80)) return;
     const vec3 aim = aim_at(target);
@@ -308,8 +318,8 @@ void TurretSystem::shoot(const Step& step, Unit& turret, Turret& t, Unit& target
         projectiles_.add_visual({ShotVisualKind::MuzzleFlash, at, at, step.tick, kFlashTicks, t.operator_id, -1});
     }
     if (!hooks_.sound || (rng_.next() & 1) == 0) return;
-    const int effect = twin50 ? kTwin50Sound + static_cast<int>(rng_.next() & 3)
-                              : ((rng_.next() & 1) != 0 ? kTwin80Sound : kTwin80Sound + 1);
+    const int effect =
+        twin50 ? kTwin50Sound + (rng_.next() & 3) : ((rng_.next() & 1) != 0 ? kTwin80Sound : kTwin80Sound + 1);
     hooks_.sound(effect, pivot_of(turret));
 }
 

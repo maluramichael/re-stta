@@ -416,6 +416,16 @@ std::string_view bug_model_path(const BugAnimTable& table, TypeId type) {
     return table.model;
 }
 
+namespace {
+
+// The poses of a Twin50 gunner.
+int turret_slot(UnitAnim anim) {
+    if (anim == UnitAnim::ShuffleLeft) return kSlotShuffleL;
+    return anim == UnitAnim::ShuffleRight ? kSlotShuffleR : kSlotTurretHold;
+}
+
+}  // namespace
+
 AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
     const UnitAnim anim = q.anim;
     const float speed_mps = q.speed_mps;
@@ -431,13 +441,9 @@ AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
         case UnitAnim::Walk:
         case UnitAnim::Run:
             // RUNNING (0x4216cc): Soldaten haben kein eigenes Gehen; Walk und Run zeigen dieselbe Animation.
-            if (stealth) {
-                slot = kSlotStealthWalk;
-                c.speed = move_speed(speed_mps, kStealthSpeedScale, kStealthSpeedMax);
-            } else {
-                slot = kSlotRun;
-                c.speed = move_speed(speed_mps, kRunSpeedScale, kRunSpeedMax);
-            }
+            slot = stealth ? kSlotStealthWalk : kSlotRun;
+            c.speed = stealth ? move_speed(speed_mps, kStealthSpeedScale, kStealthSpeedMax)
+                              : move_speed(speed_mps, kRunSpeedScale, kRunSpeedMax);
             break;
         case UnitAnim::Fire:
             // UPPER_FIRING (0x421ce1): fire1 mit Tempo 0 (0x421d69).
@@ -470,13 +476,9 @@ AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
         case UnitAnim::Fall:
             break;  // air clips, hopper only
         case UnitAnim::TurretHold:
-            slot = kSlotTurretHold;
-            break;
         case UnitAnim::ShuffleLeft:
-            slot = kSlotShuffleL;
-            break;
         case UnitAnim::ShuffleRight:
-            slot = kSlotShuffleR;
+            slot = turret_slot(anim);
             break;
     }
     const int index = soldier_index(group, slot, has);

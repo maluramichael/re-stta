@@ -615,6 +615,13 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
     last_stats_ = pass.st;
 }
 
+mat4 UnitDrawer::world_of(const Unit& u, StructureRotation rotation, const vec3& pos, float yaw) const {
+    // The Twin50 model faces +x and pitches as a whole (0x1c1c).
+    if (u.type == kTwin50Type)
+        return mat4::translate(pos) * mat4::rotate_z(yaw) * mat4::rotate_y(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
+    return rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
+}
+
 void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
     UnitDrawStats& st = pass.st;
     ++st.units;
@@ -638,11 +645,7 @@ void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
     const assets::PdoModel& model = e->loaded->model;
     const vec3 pos = u.draw_position.at(pass.time) + vec3{0.0f, 0.0f, e->lift};
     const float yaw = u.draw_yaw.at(pass.time).rad;
-    mat4 to_world = e->rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
-    // The Twin50 model faces +x and pitches as a whole (0x1c1c).
-    if (u.type == kTwin50Type)
-        to_world =
-            mat4::translate(pos) * mat4::rotate_z(yaw) * mat4::rotate_y(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
+    const mat4 to_world = world_of(u, e->rotation, pos, yaw);
 
     // Sichtprüfung über die Hüllkugel des Modells (Kopf +0x38 Mitte, +0x34 Radius).
     uint32_t mask = pass.full_mask;
@@ -677,12 +680,14 @@ void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
     ++st.drawn;
     e->drawn = true;
 
-    draw_extras(pass, u, *e, to_world, dot(d, d));
+    draw_extras(pass, u, *e, to_world);
     if (markers_ && u.selected()) draw_marker(pass, u);
 }
 
-void UnitDrawer::draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world, float distance_sq) {
+void UnitDrawer::draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world) {
     UnitDrawStats& st = pass.st;
+    const vec3 d = pass.view.eye - (u.draw_position.at(pass.time) + vec3{0.0f, 0.0f, e.lift});
+    const float distance_sq = dot(d, d);
     // Weitere Teile an derselben Lage, Ruhelage, Detailstufe nach demselben Abstand. The guns of the Twin80 hang at
     // the canopy nodes "PL" and "PR" (left gun first) and pitch there (0x1c22).
     for (size_t part = 0; part < e.parts.size(); ++part) {

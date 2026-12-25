@@ -460,11 +460,6 @@ bool WeaponSystem::valid_target(const Unit& a, const Unit& b, TargetChoice choic
     return true;
 }
 
-bool WeaponSystem::line_blocked(const UnitList& units, const vec3& from, const vec3& to, UnitId shooter,
-                                UnitId target) const {
-    return sight_blocked(units, {from, to, shooter, target});
-}
-
 vec3 WeaponSystem::muzzle_of(const Unit& u) {
     return u.position + vec3{0.0f, 0.0f, kMuzzleHeight};
 }
