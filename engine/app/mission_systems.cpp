@@ -197,7 +197,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     scene_.add_input_hook([this](const input::InputFrame& in, const FrameTime& t) { tick_input(in, t); });
     scene_.set_modal([this](const input::InputFrame& in) { return menu_tick(in); });
     scene_.set_action_sink([this](const input::ActionEvent& e) {
-        if (!hud_ || scope_action(e)) return;
+        if (!hud_ || scope_action(e) || spycam_action(e)) return;
         if (e.action == input::Action::GameMenu) return open_pause_menu();
         ui::ingame::HudContext ctx{rt_.units(), rt_.commands(), rt_.events()};
         if (!hud_->on_action(e, ctx)) log::debug("Einsatz: Aktion %u ohne Empfänger", static_cast<unsigned>(e.action));
@@ -236,7 +236,7 @@ MissionSystems::~MissionSystems() {
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
     if (menu_.is_open()) close_menu();
-    if (scope_shown_ && services_.capture_mouse) services_.capture_mouse(false);
+    if ((scope_shown_ || spycam_shown_) && services_.capture_mouse) services_.capture_mouse(false);
     if (mod_scripts_) mod_scripts_->mission_end(mission_outcome_text_en(rt_.outcome()));
     mod_scripts_.reset();
     if (controller_) controller_->destroy();
@@ -258,6 +258,7 @@ void MissionSystems::tick_input(const input::InputFrame& in, const FrameTime& t)
     }
     if (!hud_ || !gestures_) return;
     if (scope_open()) return steer_scope(in, t.tick);
+    if (spycam_open()) return steer_spycam(in);
     ui::ingame::HudContext ctx{rt_.units(), rt_.commands(), rt_.events()};
     hud_->tick_input(in, ctx);
     gestures_->tick(in, rt_.units(), rt_.commands(), rt_.events());
@@ -276,6 +277,8 @@ void MissionSystems::stage_c(const FrameTime& t) {
     if (sniper_) sniper_->tick({rt_.units(), rt_.events(), t.seconds, t.tick});
     scope_seconds_ += t.seconds;
     present_scope();
+    if (spycam_) spycam_->tick({rt_.units(), rt_.events(), t.seconds});
+    present_spycam();
 }
 
 void MissionSystems::stage_d(const FrameTime& t) {
@@ -443,7 +446,7 @@ void MissionSystems::make_medevac() {
 
 void MissionSystems::draw_fallen_marks(ui::Canvas& canvas, const ui::TextRenderer& text) const {
     const world::CameraView* view = scene_.last_view();
-    if (!medevac_ || !view || scope_open() || view_lock_.held()) return;
+    if (!medevac_ || !view || scope_open() || spycam_open() || view_lock_.held()) return;
     const ui::ingame::HudScale& scale = hud_->scale();
     std::vector<ui::ingame::FallenMark> marks;
     for (const auto& [id, f] : medevac_->fallen()) {
@@ -465,7 +468,7 @@ void MissionSystems::make_sniper() {
     });
     scope_textures_ =
         ui::ingame::load_scope_textures([t = services_.textures](std::string_view p) { return t->get_id(p); });
-    scene_.set_eye_view([this] { return scope_view(); });
+    scene_.set_eye_view([this] { return scope_open() ? scope_view() : spycam_view(); });
 }
 
 void MissionSystems::steer_scope(const input::InputFrame& in, uint64_t tick) {
@@ -568,6 +571,7 @@ void MissionSystems::show_result_screen() {
         sniper_->close(rt_.units());
         present_scope();
     }
+    close_spycam();
     ui::ingame::GameOverView v;
     v.lieutenant_dead = failed_ == mission::MissionOutcome::LieutenantDead;
     if (services_.locale && rt_.status().result_line >= 0)
@@ -598,16 +602,7 @@ ui::TextureId MissionSystems::leader_portrait() {
 std::optional<EngineMissionScene::EyeView> MissionSystems::scope_view() const {
     const std::optional<game::SniperSystem::Eye> eye = sniper_ ? sniper_->eye(rt_.units()) : std::nullopt;
     if (!eye) return std::nullopt;
-    constexpr float kQuarterTurn = restta::kPi * 0.5f;
-    const float heading = std::atan2(eye->direction.y, eye->direction.x);
-    EngineMissionScene::EyeView view;
-    view.pose.eye = eye->position;
-    view.pose.target = eye->position + eye->direction;
-    view.pose.distance = 0.0f;
-    view.pose.look_yaw = heading - kQuarterTurn;
-    view.pose.look_pitch = kQuarterTurn + std::asin(std::clamp(eye->direction.z, -1.0f, 1.0f));
-    view.pose.yaw = view.pose.look_yaw - restta::kPi;  // the compass reads the angle of the orbit camera
-    view.pose.pitch = kQuarterTurn - view.pose.look_pitch;
+    EngineMissionScene::EyeView view = look_from(eye->position, eye->direction);
     view.fov = game::scope_fov(sniper_->opened().zoom);
     return view;
 }

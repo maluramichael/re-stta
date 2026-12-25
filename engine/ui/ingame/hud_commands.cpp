@@ -60,7 +60,6 @@ SpecialAim special_aim(SpecialCommand c) {
         case SpecialCommand::ControlMind:
             return SpecialAim::Unit;
         case SpecialCommand::LayMines:
-        case SpecialCommand::SpyCam:
             return SpecialAim::Ground;
         case SpecialCommand::Airstrike:
         case SpecialCommand::Artillery:

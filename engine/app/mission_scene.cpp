@@ -240,6 +240,7 @@ void EngineMissionScene::leave_eye_view() {
     control_.cut(*pose_before_eye_);
     pose_before_eye_.reset();
     input_.state().special_mode = 0;
+    input_.state().command = 0;
     view_settings_.fov = world::MissionViewSettings{}.fov;
     fov_.reset(view_settings_.fov);
 }
@@ -250,12 +251,12 @@ bool EngineMissionScene::eye_view_tick(const input::InputFrame& in, const FrameT
         leave_eye_view();
         return false;
     }
-    constexpr int kScopeMode = 0xf;  // user input +0x50
     const bool first = !pose_before_eye_;
     if (first) pose_before_eye_ = control_.pose();
     // The bindings still run (keypad, cancel), what they do to the camera goes to a copy.
     input::CameraControl resting = control_;
-    input_.state().special_mode = kScopeMode;
+    input_.state().special_mode = view->mode;
+    input_.state().command = view->command;
     const render::Display& d = services_.renderer->display();
     input_.tick({in, t.seconds, d.logical_width(), d.logical_height()}, resting, *camera_, sink);
     view_settings_.fov = view->fov;

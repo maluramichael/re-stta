@@ -31,6 +31,7 @@
 #include "ai/formation_file.h"
 #include "app/mission_audio.h"
 #include "app/mission_scene.h"
+#include "app/mission_services.h"
 #include "app/mission_systems_tech.h"
 #include "audio/sound_system.h"
 #include "core/debug_commands.h"
@@ -46,6 +47,7 @@
 #include "game/projectiles.h"
 #include "game/sniper.h"
 #include "game/specialists.h"
+#include "game/spycam.h"
 #include "game/turrets.h"
 #include "game/units/attr_table.h"
 #include "game/units/soldier.h"
@@ -76,6 +78,7 @@
 #include "ui/ingame/hud.h"
 #include "ui/ingame/mission_menu.h"
 #include "ui/ingame/scope_view.h"
+#include "ui/ingame/spycam_view.h"
 
 #include <functional>
 #include <memory>
@@ -86,41 +89,12 @@
 
 namespace restta::app {
 
-// Was MissionSystems von der Engine braucht; alles lebt länger als der Einsatz.
-struct MissionSystemsServices {
-    const files::FileSystem* files = nullptr;
-    gfx::TextureRegistry* textures = nullptr;
-    audio::SoundSystem* sound = nullptr;
-    TimeSource* time = nullptr;  // die Zeitquelle der Schleife für den Ton des Einsatzes (Karte 3472), leer: ohne
-    std::string language_ext = "eng";
-    const game_data::LocaleTable* locale = nullptr;
-    const render::Renderer* renderer = nullptr;  // logische Fläche für das HUD
-    // Eingabe sperren bzw. freigeben (EngineMissionHost::set_input_enabled); leer: keine Wirkung.
-    std::function<bool(bool on)> set_input_enabled;
-    // Ist die Eingabe frei (EngineMissionHost::input_enabled)? Sperrt Autopilot-Befehle während Kamerafahrten wie die
-    // Eingabe eines Spielers (Integration Welle 9, w9-autopilot); leer: immer frei.
-    std::function<bool()> input_enabled;
-    // Sniper scope open: hide the cursor of the game and take the raw motion of the mouse alone. Empty: no effect.
-    std::function<void(bool on)> capture_mouse;
-    // Pause menu and result screen (ui/ingame/mission_menu.h). Empty: the pause menu does not stop the world, shows
-    // full volumes and no tooltips.
-    std::function<void(bool paused)> set_world_paused;
-    std::function<ui::ingame::MenuVolumes()> volumes;
-    std::function<void(const ui::ingame::MenuVolumes&)> set_volumes;
-    std::function<void(std::string_view tooltip)> set_tooltip;
-    // A failed mission shows the result screen (retry, restart, exit). Off: the outcome ends the mission at once
-    // (--sweep and tools without a player).
-    bool result_screen = false;
-    // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
-    bool dev = false;
-    int particle_detail = 2;  // Particle Quality of the options, 0 to 2
-    // Aktive Mods (mods/mod_set.h): ihre Lua-Skripte laufen je Einsatz. nullptr: ohne.
-    const mods::ModSet* mods = nullptr;
-};
-
 // Ladegruppe der Effekte je Missionsskript (Create lädt, Destroy gibt frei): C1M1A 0x4000000 (c1m1a_message_4e6b20),
 // C1M1D 0x20000000 (0x4eb210), sonst keine (Bericht w6-ton-einsatz, Befund 7). 0 ohne.
 uint32_t mission_sound_group(std::string_view level);
+
+// The pose of a view from eye along a normalised direction (sniper scope, spy cam).
+EngineMissionScene::EyeView look_from(vec3 eye, vec3 direction);
 
 class MissionSystems final : public SceneExtension {
 public:
@@ -191,6 +165,15 @@ private:
     }
     std::optional<EngineMissionScene::EyeView> scope_view() const;
     void present_scope();  // HUD, cursor and drawer follow the state of the scope
+
+    // Spy cam of the scout suit (game/spycam.h, app/mission_systems_spycam.cpp).
+    void make_spycam();
+    bool spycam_open() const { return spycam_ && spycam_->camera().has_value(); }
+    void steer_spycam(const input::InputFrame& in);
+    bool spycam_action(const input::ActionEvent& e);
+    void close_spycam();
+    std::optional<EngineMissionScene::EyeView> spycam_view() const;
+    void present_spycam();  // HUD and cursor follow the state of the camera
     void register_nodes_command();
     void start_mod_scripts();  // nach Create des Skripts
     // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
@@ -264,6 +247,10 @@ private:
     ui::ingame::ScopeTextures scope_textures_;
     double scope_seconds_ = 0.0;
     bool scope_shown_ = false;
+    std::unique_ptr<game::SpyCamSystem> spycam_;
+    ui::TextureId spycam_ring_ = ui::kNoTexture;
+    audio::Channel spycam_channel_ = audio::kNoChannel;
+    bool spycam_shown_ = false;
     std::unique_ptr<ai::BugAi> bug_ai_;
     std::unique_ptr<mission::Bugholes> bugholes_;
     std::unique_ptr<mission::MissionController> controller_;

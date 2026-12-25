@@ -147,6 +147,7 @@ uint32_t special_bits_of_type(const units::Unit& u) {
         bits |= special_bit(SpecialCommand::LayMines) | special_bit(SpecialCommand::DetonateMines);
     if (game::fires_rockets(u.type)) bits |= special_bit(SpecialCommand::MicroRocket);
     if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
+    if (game::carries_spy_cam(u.type)) bits |= special_bit(SpecialCommand::SpyCam);
     if (game::cloaks(u.type)) bits |= special_bit(SpecialCommand::Cloak);
     if (game::raises_power_shield(u.type)) bits |= special_bit(SpecialCommand::PowerShield);
     if (game::is_psychic(u.type))
@@ -221,12 +222,14 @@ static_assert(game::kSpecialPowerShield == static_cast<int32_t>(ui::ingame::Spec
 static_assert(game::kSpecialMedevac == static_cast<int32_t>(ui::ingame::SpecialCommand::Medevac));
 static_assert(game::kSpecialSnipe == static_cast<int32_t>(ui::ingame::SpecialCommand::Snipe));
 static_assert(game::kSpecialAirstrike == static_cast<int32_t>(ui::ingame::SpecialCommand::Airstrike));
+static_assert(game::kSpecialSpyCam == static_cast<int32_t>(ui::ingame::SpecialCommand::SpyCam));
 
 void MissionSystems::set_view_locked(bool locked) {
     if (locked && sniper_) {
         sniper_->close(rt_.units());  // the view belongs to the sequence
         present_scope();
     }
+    if (locked) close_spycam();
     if (services_.set_input_enabled) (void)services_.set_input_enabled(!locked);
     if (hud_) hud_->set_letterbox(locked);
 }

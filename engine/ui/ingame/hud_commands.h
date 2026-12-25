@@ -99,12 +99,13 @@ enum class SpecialCommand : uint8_t {
 inline constexpr int kSpecialCommandCount = 20;
 // Was der Klick nach dem Sonderbefehl treffen muss. ABGELEITET aus den Zeigerbildern (sprites/cursor: heal, repair,
 // airstrike, artillery, microrockets, medivac, mind_control, lay_mine, docs/engine/eingabe.md 2.2); der Zeigermodus
-// des Originals (mode_select_47e220) ist nicht je Befehl gelesen. SpyCam ist vermutet. Snipe hat
-// kein Ziel: command_buttons_update_4a98f0 (L_4aa507) öffnet das Zielfernrohr (game/sniper.h).
+// des Originals (mode_select_47e220) ist nicht je Befehl gelesen. Snipe und SpyCam
+// haben kein Ziel: command_buttons_update_4a98f0 öffnet das Zielfernrohr (game/sniper.h, L_4aa507) bzw. schickt die
+// Kamera los (game/spycam.h, Fall 14).
 enum class SpecialAim : uint8_t {
-    None,    // wirkt sofort (Snipe, Cloak, DetonateMines, die Schilde, SenseBug, PsychicShadow)
+    None,    // wirkt sofort (Snipe, SpyCam, Cloak, DetonateMines, die Schilde, SenseBug, PsychicShadow)
     Unit,    // eine Einheit (Heal, Repair, Medevac, ControlMind)
-    Ground,  // ein Punkt der Karte (LayMines, SpyCam)
+    Ground,  // ein Punkt der Karte (LayMines)
     Either,  // Einheit oder Punkt (Airstrike, Artillery, MicroRocket)
 };
 SpecialAim special_aim(SpecialCommand c);

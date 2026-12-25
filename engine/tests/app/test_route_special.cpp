@@ -86,6 +86,16 @@ TEST("app: Route, Minen legen zielt nur auf einen Punkt, Zünden und Tarnung hab
     check_rejected("cloak unit:Joe", "ohne Argumente");
 }
 
+TEST("app: route, spy cam: key E, then flight and turning, no click on a target") {
+    CHECK(translated("spycam\n") == Strings({"key E"}));
+    CHECK(translated("fly forward 60\n") == Strings({"spycam fly forward 60"}));
+    CHECK(translated("fly stop\n") == Strings({"spycam fly stop"}));
+    CHECK(translated("pan 500,-20 30\n") == Strings({"spycam turn 500,-20 30"}));
+    check_rejected("spycam unit:Joe");
+    check_rejected("fly up");
+    check_rejected("pan unit:Joe");
+}
+
 TEST("app: Route, Nuke: Waffe in die Hand und Angriff; Technik: Knopf tech_N und Klick auf das Ziel") {
     CHECK(translated("nuke 2 640.5,480\n") == Strings({"order weapon 2", "order attack 640.5,480"}));
     CHECK(translated("tech 1 100,200\n") == Strings({"click tech_1", "click world:100,200"}));

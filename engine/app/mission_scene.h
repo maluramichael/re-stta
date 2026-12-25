@@ -193,11 +193,14 @@ public:
     }
     // Aktionen der Belegung ohne Kamera (Befehle, Modi, Trupps) aus input::MissionInput; leer: nur Debug-Log.
     void set_action_sink(input::ActionSink sink) { action_sink_ = std::move(sink); }
-    // A view that takes the place of the mission camera (sniper scope): asked once per tick after the input hooks.
-    // While it answers, the camera rests and the bindings are in state 0xf; afterwards the camera is back where it was.
+    // A view that takes the place of the mission camera (sniper scope, spy cam): asked once per tick after the input
+    // hooks.
+    // While it answers, the camera rests and the bindings are in its state; afterwards the camera is back where it was.
     struct EyeView {
         input::CameraPose pose;
         float fov = world::MissionViewSettings{}.fov;
+        int mode = 0xf;   // user input +0x50: 0xf scope, 0x10 spy cam
+        int command = 0;  // user input +0x68: 0x1e with the spy cam, so that Space cancels
     };
     using EyeViewSource = std::function<std::optional<EyeView>()>;
     void set_eye_view(EyeViewSource source) { eye_source_ = std::move(source); }

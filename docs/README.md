@@ -40,6 +40,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [engine/debug-speed-menue.md](engine/debug-speed-menue.md): Debug-Schnittstelle, Speed-Modus, internes Menü
 - [engine/spielmechanik.md](engine/spielmechanik.md): Abspann, Tore, Schneehügel, Ausrüstung, Heilen, Sonderbefehle, Consorts
 - [engine/micro-rockets.md](engine/micro-rockets.md): micro rockets of the Marauder suits
+- [engine/spy-cam.md](engine/spy-cam.md): spy cam of the scout suit
 - [engine/lampen.md](engine/lampen.md): Suchscheinwerfer der Soldaten in den dunklen Einsätzen (RST-5835)
 - [engine/tech-items.md](engine/tech-items.md): nova bomb, nerve gas, booster, targeting system, binoculars (RST-5860)
 - [engine/effects.md](engine/effects.md): hit flashes, explosions, blood, smoke wave, camera shake (RST-5859)

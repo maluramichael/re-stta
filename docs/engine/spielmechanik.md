@@ -144,7 +144,7 @@ Dazu Airstrike für eine einzelne Einheit des Teams (+0x40 gleich dem des Eintra
 | sense bug | 0, 0xb | `0x25a` |
 | control mind | 3, 0xc | Klick auf eine Einheit |
 | airstrike | 4, 0x1c | Klick; nur solange `counter_below_field_9c_4f22a0` wahr ist und +0x28 ohne 0x800 |
-| spy cam | 0x1e | `0x11f`, `0x256` (Ansicht wie Snipe) |
+| spy cam | 0x10, 0x1e | **no click on a target**: `0x11f` and `0x256` send the camera out ([spy-cam.md](spy-cam.md)) |
 | Micro Rocket, Artillery | 2, 0x1f bzw. 0x20 | Klick aufs Ziel; bei bestimmtem Besitzerflag stattdessen `0x283` |
 
 Nachrichtenpaare: Beim MISt ist `0x25d` die Tarnung, für `0x25c` (Schatten des Psychic) hat sein Handler keinen Fall (Abschnitt Cloak). Für den Schatten und die beiden Schilde bleibt **vermutet**: die erste Nachricht schaltet den Befehl um, die zweite den Gegenpart aus.

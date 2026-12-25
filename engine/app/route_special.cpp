@@ -34,15 +34,16 @@ struct Special {
 // Tasten: 0x727(0, b) mit b = Index des Sonderbefehls (hud.b2d, commands_unique; eingabe.md 3.8): H = 0 Heal und 1
 // Repair, N = 8 Snipe, L = 6 LayMines, D = 9 DetonateMines, J = 10 Cloak (und 5), Q = 11 PowerShield (und 4), Strg+H =
 // 7 Medevac, Strg+A = 13 Airstrike, F = 16 Artillery, Y = 15 MicroRocket, Strg+E = 2 SenseBug, K = 3 ControlMind,
-// J = 5 PsychicShadow.
+// J = 5 PsychicShadow, E = 14 SpyCam.
 constexpr std::array kSpecials = {
-    Special{"heal", "H", Aim::Any},           Special{"repair", "H", Aim::Any},
-    Special{"snipe", "N", Aim::None},         Special{"mines", "L", Aim::Point},
-    Special{"detonate", "D", Aim::None},      Special{"cloak", "J", Aim::None},
-    Special{"shield", "Q", Aim::None},        Special{"medevac", "Ctrl+H", Aim::Any},
-    Special{"airstrike", "Ctrl+A", Aim::Any}, Special{"artillery", "F", Aim::Any},
-    Special{"microrockets", "Y", Aim::Any},   Special{"sense", "Ctrl+E", Aim::None},
-    Special{"control", "K", Aim::Any},        Special{"shadow", "J", Aim::None},
+    Special{"heal", "H", Aim::Any},         Special{"repair", "H", Aim::Any},
+    Special{"snipe", "N", Aim::None},       Special{"spycam", "E", Aim::None},
+    Special{"mines", "L", Aim::Point},      Special{"detonate", "D", Aim::None},
+    Special{"cloak", "J", Aim::None},       Special{"shield", "Q", Aim::None},
+    Special{"medevac", "Ctrl+H", Aim::Any}, Special{"airstrike", "Ctrl+A", Aim::Any},
+    Special{"artillery", "F", Aim::Any},    Special{"microrockets", "Y", Aim::Any},
+    Special{"sense", "Ctrl+E", Aim::None},  Special{"control", "K", Aim::Any},
+    Special{"shadow", "J", Aim::None},
 };
 
 void fail(Translation& t, std::string message) {
@@ -103,6 +104,19 @@ void tech_verb(const Args& a, Translation& t) {
         return fail(t, "tech 1|2 [unit:NAME|world:X,Y[,Z]|X,Y]");
     if (!append(t, "click", {"tech_" + a[0]})) return;
     if (a.size() == 2) click_target(a[1], Aim::Any, t);
+}
+
+// fly forward|back|stop [TICKS], pan DX,DY [TICKS]: the buttons and the mouse while the spy cam is out.
+void camera_verb(std::string_view verb, const Args& a, Translation& t) {
+    const bool fly = verb == "fly";
+    const bool known = !a.empty() && a.size() <= 2 &&
+                       (fly ? a[0] == "forward" || a[0] == "back" || a[0] == "stop"
+                            : a[0].find(',') != std::string::npos && a[0].find(':') == std::string::npos);
+    if (!known) return fail(t, fly ? "fly forward|back|stop [TICKS]" : "pan DX,DY [TICKS]");
+    std::string line = fly ? "spycam fly " : "spycam turn ";
+    line += a[0];
+    if (a.size() == 2) line += " " + a[1];
+    t.script.push_back(std::move(line));
 }
 
 // nuke SLOT X,Y: Waffe des Platzes in die Hand (Knopf weapon_1/2), Angriff auf den Boden bei X,Y.
@@ -177,6 +191,8 @@ bool translate_special(const debug::ParsedLine& line, Translation& out) {
     }
     if (line.name == "nuke")
         launch_verb(line.name, line.args, out);
+    else if (line.name == "fly" || line.name == "pan")
+        camera_verb(line.name, line.args, out);
     else if (line.name == "tech")
         tech_verb(line.args, out);
     else if (line.name == "transport")
@@ -199,7 +215,7 @@ bool translate_special(const debug::ParsedLine& line, Translation& out) {
 std::string special_verb_names() {
     std::string out;
     for (const Special& s : kSpecials) out += std::string(s.verb) + ", ";
-    return out + "tech, nuke, transport, beacon, squad, use, pickup, pick";
+    return out + "fly, pan, tech, nuke, transport, beacon, squad, use, pickup, pick";
 }
 
 }  // namespace restta::app::route

@@ -159,6 +159,7 @@ void MissionSystems::make_combat() {
     make_cloaks();
     make_medevac();
     make_sniper();
+    make_spycam();
     make_tech();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });

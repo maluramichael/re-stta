@@ -156,7 +156,7 @@ constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
     "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines "
-    "X,Y|detonate|snipe|cloak|shield|sense|control "
+    "X,Y|detonate|snipe|spycam|cloak|shield|sense|control "
     "ZIEL|shadow|medevac "
     "unit:ID";
 
@@ -387,6 +387,7 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         {"mines", &Autopilot::mines},
         {"detonate", &Autopilot::mines},
         {"snipe", &Autopilot::snipe},
+        {"spycam", &Autopilot::spycam},
         {"cloak", &Autopilot::cloak},
         {"shield", &Autopilot::shield},
         {"sense", &Autopilot::psychic},

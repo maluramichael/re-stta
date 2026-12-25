@@ -112,6 +112,7 @@ private:
     debug::Outcome mines(const debug::Args& args, debug::Output& out);
     debug::Outcome microrockets(const debug::Args& args, debug::Output& out);
     debug::Outcome snipe(const debug::Args& args, debug::Output& out);
+    debug::Outcome spycam(const debug::Args& args, debug::Output& out);
     debug::Outcome cloak(const debug::Args& args, debug::Output& out);
     debug::Outcome shield(const debug::Args& args, debug::Output& out);
     debug::Outcome psychic(const debug::Args& args, debug::Output& out);  // "sense", "control" and "shadow"

@@ -28,4 +28,4 @@ Pressing an armed button again cancels (`command_buttons_update_4a98f0`, cases 6
 - ABWEICHUNG: the nova bomb leaves no 4 m obstacle in the navigation mesh.
 - Assumption: a hole closed by gas counts for the mission like a destroyed one (`UnitKilled` with `b` = 1, no explosion), but not for the soldier's tally.
 - Assumption: sprites of the nova blast and of the gas cloud (the original's particle effects are not rebuilt).
-- The type catalog has no demolition charge and no sensor. Placed equipment is the nova bomb, the Combat Engineer mines and the nerve gas. The spy camera of the scout suit (class `0xf5`) is the only other thing a player sends out; it has its own card (RST-6014).
+- The type catalog has no demolition charge and no sensor. Placed equipment is the nova bomb, the Combat Engineer mines and the nerve gas. The spy camera of the scout suit (class `0xf5`) is the only other thing a player sends out; see [spy-cam.md](spy-cam.md).

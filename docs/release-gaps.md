@@ -44,11 +44,6 @@ to be unwinnable.
   library under the LGPL (decision 13.26). The sound of the films and their timing are done, the picture is not. No
   card: a decoder written from the format alone would be needed.
 
-## Weapons
-
-- **Spy camera of the scout suit**: the key E does nothing, the scout cannot look ahead with the spy camera. Card
-  RST-6014.
-
 ## Platforms
 
 - **Windows XP to 11**: Windows 11, Linux and macOS are proven with a window that reaches a mission. Windows XP is

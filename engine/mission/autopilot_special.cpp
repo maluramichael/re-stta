@@ -7,6 +7,7 @@
 #include "game/mines.h"
 #include "game/psychic.h"
 #include "game/shield.h"
+#include "game/spycam.h"
 
 #include <string>
 
@@ -20,7 +21,7 @@ namespace {
 
 constexpr const char* kSpecialUsage =
     "order microrockets ZIEL|X,Y, order mines X,Y, order detonate, order shield, order sense, order control ZIEL, "
-    "order shadow";
+    "order shadow, order spycam";
 
 // How many of the selection can take the command; unit is the last of them, the sender of the event.
 template <class Fits>
@@ -131,6 +132,21 @@ debug::Outcome Autopilot::psychic(const debug::Args& args, debug::Output& out) {
     out.line("befehl: " + args[0]);
     out.print("einheiten: %d", n);
     if (n > 0) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// The spy cam like key E: the event of the HUD for a selected scout, a second one takes it back.
+debug::Outcome Autopilot::spycam(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 1) return debug::Outcome::failed(kSpecialUsage);
+    if (locked(out)) return debug::Outcome::done();
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialSpyCam;
+    e.b = 1;
+    const int n = fitting(units_, e.unit, game::carries_spy_cam);
+    out.line("befehl: spionagekamera");
+    out.print("einheiten: %d", n ? 1 : 0);
+    if (n) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 
