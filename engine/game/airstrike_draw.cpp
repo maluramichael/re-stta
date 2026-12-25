@@ -22,23 +22,23 @@ constexpr float kWingShare = 0.6f;   // of the model radius, judged by eye
 constexpr render::Argb kTrailNear = 0xff606468u;
 constexpr render::Argb kTrailFar = 0xff000000u;
 
-void trail(render::SceneSink& sink, const world::CameraView& view, vec3 from, vec3 to) {
+}  // namespace
+void draw_trail(render::SceneSink& sink, const world::CameraView& view, vec3 from, vec3 to, float width,
+                render::Argb colour) {
     const vec3 a = transform_point(view.world_to_view, from);
     const vec3 b = transform_point(view.world_to_view, to);
     const vec3 d = b - a;
     const float len = std::hypot(d.x, d.y);
     if (len < 1e-4f) return;
-    const vec3 side{-d.y / len * kTrailWidth, d.x / len * kTrailWidth, 0.0f};
+    const vec3 side{-d.y / len * width, d.x / len * width, 0.0f};
     const std::array<render::PolyVertex, 4> v = {{
-        {a + side, kTrailNear, 0.0f, 0.0f},
+        {a + side, colour, 0.0f, 0.0f},
         {b + side, kTrailFar, 1.0f, 0.0f},
         {b - side, kTrailFar, 1.0f, 1.0f},
-        {a - side, kTrailNear, 0.0f, 1.0f},
+        {a - side, colour, 0.0f, 1.0f},
     }};
     sink.submit_polygon(render::PolyKind::Additive, v, render::kNoTexture);
 }
-
-}  // namespace
 
 AirstrikeDrawer::Model AirstrikeDrawer::load(gfx::ModelLibrary& models, const char* path, float scale) {
     Model m;
@@ -89,7 +89,7 @@ void AirstrikeDrawer::draw(const std::vector<AirstrikeSystem::Strike>& strikes, 
             draw_model(fighter_, at, yaw, scene);
             for (const float side : {-wing, wing}) {
                 const vec3 tip = at + right * side + vec3{0.0f, 0.0f, kTrailLift};
-                trail(sink, view, tip, tip - s.direction * kTrailLength);
+                draw_trail(sink, view, tip, tip - s.direction * kTrailLength, kTrailWidth, kTrailNear);
             }
         }
         for (const AirstrikeSystem::Bomb& b : s.bombs) draw_model(bomb_, b.draw_position.at(time), yaw, scene);

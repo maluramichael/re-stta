@@ -38,16 +38,17 @@ enum class Behaviour : uint8_t { Normal, Stealth, Aggressive, Berserk };
 
 enum class OrderKind : uint8_t {
     None,
-    Move,      // zum Punkt point (Formation formation, Blick facing)
-    Attack,    // auf target (oder den Boden bei point, wenn target kNoUnit)
-    Stop,      // anhalten, Befehl verwerfen ("Stop pressed", C1M1A)
-    Hold,      // stehen bleiben, nur zurückschießen
-    Follow,    // target folgen
-    Heal,      // target heilen (Sanitäter, game/specialists.h)
-    Repair,    // Panzerung von target reparieren (Combat Engineer)
-    LayMines,  // throw mines at point (Combat Engineer, game/mines.h)
-    UseTech,   // use the tech item of slot tech_slot at point or on target (game/tech.h)
-    Man,       // man the turret target, seat at point (game/turrets.h)
+    Move,          // zum Punkt point (Formation formation, Blick facing)
+    Attack,        // auf target (oder den Boden bei point, wenn target kNoUnit)
+    Stop,          // anhalten, Befehl verwerfen ("Stop pressed", C1M1A)
+    Hold,          // stehen bleiben, nur zurückschießen
+    Follow,        // target folgen
+    Heal,          // target heilen (Sanitäter, game/specialists.h)
+    Repair,        // Panzerung von target reparieren (Combat Engineer)
+    LayMines,      // throw mines at point (Combat Engineer, game/mines.h)
+    UseTech,       // use the tech item of slot tech_slot at point or on target (game/tech.h)
+    Man,           // man the turret target, seat at point (game/turrets.h)
+    MicroRockets,  // fire one salvo at target, or at point without one (Marauder, game/micro_rockets.h)
 };
 
 // Befehle, bei denen die Einheit an target herangeht und es behandelt.
@@ -80,6 +81,8 @@ constexpr const char* order_kind_name(OrderKind k) {
             return "UseTech";
         case OrderKind::Man:
             return "Man";
+        case OrderKind::MicroRockets:
+            return "MicroRockets";
     }
     return "?";
 }

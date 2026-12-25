@@ -632,9 +632,10 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     if (s.slots[static_cast<size_t>(slot)].class_id == kTankerFlameClass) update_head(u, s, t, step.dt);
     // Sonderwaffen feuern bei Soldaten nur auf einen Befehl (cmd_target_step_4241d0).
     // Wer ein Geschütz bedient, feuert die eigene Waffe nicht (Fälle 0x2f, 0x35 nur bei +0x1ec < 1).
-    const bool held =
-        u.order.kind == OrderKind::Man || (u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
-                                           is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
+    // With micro rockets ordered he walks into reach without firing, as the flag 0x200 path of the original does.
+    const bool held = u.order.kind == OrderKind::Man || u.order.kind == OrderKind::MicroRockets ||
+                      (u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
+                       is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
     if (t) {
         if (!held && !s.swing.active) {
             fire(step, u, slot, *t);

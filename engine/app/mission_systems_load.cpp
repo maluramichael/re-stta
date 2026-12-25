@@ -155,6 +155,7 @@ void MissionSystems::make_combat() {
         [this](const units::Unit& u, float armor) { projectiles_->set_armor(u, armor); }});
     make_airstrikes();
     make_mines();
+    make_micro_rockets();
     make_turrets();
     make_cloaks();
     make_medevac();
@@ -164,8 +165,10 @@ void MissionSystems::make_combat() {
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     // Without sight the reach is almost nothing: the soldier walks on until he sees (WeaponSystem::no_sight).
     const float mine_reach = game::mine_throw_reach((*attr_)[game::kMineLayerType].stats.range);
-    movement_->set_attack_range_source([this, mine_reach](const units::Unit& u) {
+    const float rocket_reach = (*attr_)[game::kMicroRocketReachType].stats.range;
+    movement_->set_attack_range_source([this, mine_reach, rocket_reach](const units::Unit& u) {
         if (u.order.kind == units::OrderKind::LayMines) return mine_reach;
+        if (u.order.kind == units::OrderKind::MicroRockets) return rocket_reach;
         if (u.order.kind == units::OrderKind::UseTech) return game::tech_reach(u);
         if (u.order.kind == units::OrderKind::Man) return game::kTurretArrive;
         if (!weapons_) return 0.0f;

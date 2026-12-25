@@ -269,6 +269,7 @@ void MissionSystems::stage_c(const FrameTime& t) {
     if (specialists_) specialists_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
     if (airstrikes_) airstrikes_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
     if (mines_) mines_->tick({rt_.units(), rt_.events(), t.seconds, t.tick});
+    if (rockets_) rockets_->tick({rt_.units(), rt_.events(), t.seconds, t.tick});
     if (turrets_) turrets_->tick({rt_.units(), rt_.events(), t.seconds, t.tick});
     if (cloaks_) cloaks_->tick(rt_.units(), rt_.events(), t.seconds);
     lamps_.tick(rt_.events());
@@ -334,6 +335,7 @@ void MissionSystems::draw_world(render::SceneSink& sink, const world::CameraView
     if (projectiles_) projectiles_->draw(sink, view, t);
     if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
     if (mines_ && mine_drawer_) mine_drawer_->draw(*mines_, sink, view, t);
+    if (rockets_) game::draw_micro_rockets(rockets_->salvos(), sink, view, t);
     tech_.draw(sink, view);
     if (effects_) effects_->draw(sink, view, t);
 }
@@ -382,7 +384,10 @@ void MissionSystems::make_mines() {
     specs.clip_price = (*attr_)[game::kMineAmmoType].context_value;
     mines_ = std::make_unique<game::MineSystem>(rt_.rng(), specs);
     if (weapons_)
-        weapons_->set_extra_supply([this](units::UnitId id, float& stock) { return mines_->refill(id, stock); });
+        weapons_->set_extra_supply([this](units::UnitId id, float& stock) {
+            const int magazines = mines_->refill(id, stock);
+            return magazines + (rockets_ ? rockets_->refill(id, stock) : 0);
+        });
     game::MineSystem::Hooks h;
     h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
     h.targetable = [this](const units::Unit& u) { return ((*attr_)[u.type].flags & game::kMineTargetFlags) != 0; };
@@ -395,6 +400,35 @@ void MissionSystems::make_mines() {
         if (audio_) (void)audio_->play_effect(effect, at);
     };
     mines_->set_hooks(std::move(h));
+}
+
+// Micro rockets of the Marauder suits (phase C): values from the attribute table, hits through the damage of the
+// projectiles, the explosion picture through their visuals.
+void MissionSystems::make_micro_rockets() {
+    const units::AttrRecord& launcher = (*attr_)[game::kMicroRocketType];
+    game::MicroRocketSpecs specs;
+    specs.reach = (*attr_)[game::kMicroRocketReachType].stats.range;
+    specs.salvos = launcher.num_harness_clips;
+    specs.pack_price = (*attr_)[game::kMicroRocketAmmoType].context_value;
+    specs.blast = launcher.stats.range;
+    rockets_ = std::make_unique<game::MicroRocketSystem>(rt_.rng(), specs);
+    game::MicroRocketSystem::Hooks h;
+    h.blocked = [ray = game::ray_test_for(scene_.world())](vec3 a, vec3 b) { return ray(a, b).has_value(); };
+    h.targetable = [this](const units::Unit& u) {
+        return ((*attr_)[u.type].flags & game::kMicroRocketTargetFlags) != 0;
+    };
+    h.damage = [this](units::UnitList& list, game::EventQueue& events, const game::RocketHit& hit, uint64_t tick) {
+        if (units::Unit* u = list.find(hit.target))
+            (void)projectiles_->apply_damage(list, events, game::kMicroRocketType, hit.owner, hit.center, *u,
+                                             hit.distance, u->position, hit.direction, 0.0f, tick);
+    };
+    h.sound = [this](int effect, vec3 at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    };
+    h.explosion = [this](vec3 at, float size, uint64_t tick) {
+        projectiles_->add_visual({game::ShotVisualKind::Blast, at, {size, 0.0f, 0.0f}, tick, game::kBlastTicks});
+    };
+    rockets_->set_hooks(std::move(h));
 }
 
 // Twin50 and Twin80 (phase C): reload and range from their attribute rows, sight line of the weapons.

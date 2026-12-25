@@ -107,6 +107,7 @@ private:
     debug::Outcome treat(const debug::Args& args, debug::Output& out);
     debug::Outcome airstrike(const debug::Args& args, debug::Output& out);
     debug::Outcome mines(const debug::Args& args, debug::Output& out);
+    debug::Outcome microrockets(const debug::Args& args, debug::Output& out);
     debug::Outcome snipe(const debug::Args& args, debug::Output& out);
     debug::Outcome cloak(const debug::Args& args, debug::Output& out);
     debug::Outcome medevac(const debug::Args& args, debug::Output& out);

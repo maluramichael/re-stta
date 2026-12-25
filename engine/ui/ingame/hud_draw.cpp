@@ -108,7 +108,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     canvas.set_layer(kLayerOverlay);
     draw_slots(canvas);
     draw_commands(canvas);
-    draw_mine_count(canvas, text);
+    draw_counts(canvas, text);
     draw_unit_face(canvas);
     // Munitionsbalken, aktive Waffe, Leer-Symbol (slot_entry_draw_4ac7a0, w8-hud).
     draw_unit_info_extras(canvas);
@@ -255,10 +255,15 @@ void Hud::draw_commands(Canvas& canvas) const {
     }
 }
 
-void Hud::draw_mine_count(Canvas& canvas, const TextRenderer& text) const {
+void Hud::draw_counts(Canvas& canvas, const TextRenderer& text) const {
+    draw_count(canvas, text, SpecialCommand::LayMines, mines_shown_);
+    draw_count(canvas, text, SpecialCommand::MicroRocket, rockets_shown_);
+}
+
+void Hud::draw_count(Canvas& canvas, const TextRenderer& text, SpecialCommand command, int count) const {
     // fn_4a90f0: the number right aligned in font 1 at the right edge of the button - 1, its lower edge - 8.
-    if (!command_.frame || !command_.frame->visible() || mines_shown_ <= 0) return;
-    const Button* b = button(special_button(SpecialCommand::LayMines));
+    if (!command_.frame || !command_.frame->visible() || count <= 0) return;
+    const Button* b = button(special_button(command));
     if (!b) return;
     const RectF br = hud_rect(*b);
     TextStyle style;
@@ -266,7 +271,7 @@ void Hud::draw_mine_count(Canvas& canvas, const TextRenderer& text) const {
     style.colour = kCountColour;
     style.align = TextAlign::Right;
     canvas.set_layer(kLayerText);
-    text.draw(canvas, std::to_string(mines_shown_), br.x1 - 1.0f, br.y1 - 8.0f, style);
+    text.draw(canvas, std::to_string(count), br.x1 - 1.0f, br.y1 - 8.0f, style);
     canvas.set_layer(kLayerOverlay);
 }
 

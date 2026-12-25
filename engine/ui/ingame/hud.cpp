@@ -493,6 +493,18 @@ void Hud::update_unit_buttons(const units::Unit* cur) {
 
 // Sonderbefehle
 
+int Hud::supply_of(const units::UnitList& list, const MineSource& source, SpecialCommand command, uint32_t& locked) {
+    if (!source) return 0;
+    int most = 0;
+    for (const units::UnitId id : list.selected())
+        if (const units::Unit* u = list.find(id)) most = std::max(most, source(*u));
+    if (most == 0 && (special_bits_ & special_bit(command))) {
+        special_bits_ &= ~special_bit(command);
+        locked |= special_bit(command);
+    }
+    return most;
+}
+
 void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
     special_bits_ = cur && special_source_ ? special_source_(*cur) : 0;
     special_slot_.fill(-1);
@@ -504,15 +516,8 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
     const bool leader = special_source_ && cur && cur->has(units::UnitLeader);
     uint32_t locked = cur && special_locked_source_ ? special_locked_source_(*cur) : 0;
     if (leader) locked |= special_bit(SpecialCommand::CallRetrieval);
-    mines_shown_ = 0;
-    if (mine_source_) {
-        for (const units::UnitId id : list.selected())
-            if (const units::Unit* u = list.find(id)) mines_shown_ = std::max(mines_shown_, mine_source_(*u));
-        if (mines_shown_ == 0 && (special_bits_ & special_bit(SpecialCommand::LayMines))) {
-            special_bits_ &= ~special_bit(SpecialCommand::LayMines);
-            locked |= special_bit(SpecialCommand::LayMines);
-        }
-    }
+    mines_shown_ = supply_of(list, mine_source_, SpecialCommand::LayMines, locked);
+    rockets_shown_ = supply_of(list, rocket_source_, SpecialCommand::MicroRocket, locked);
     const int k = assign_special_slots(cur, locked);
     for (int s = 0; s < k; ++s)
         if (!special_locked_[static_cast<size_t>(s)]) current_mask_ |= command_bit(kStdCommandCount + s);

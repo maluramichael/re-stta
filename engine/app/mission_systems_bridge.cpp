@@ -145,6 +145,7 @@ uint32_t special_bits_of_type(const units::Unit& u) {
         bits |= special_bit(*kind == units::OrderKind::Heal ? SpecialCommand::Heal : SpecialCommand::Repair);
     if (game::lays_mines(u.type))
         bits |= special_bit(SpecialCommand::LayMines) | special_bit(SpecialCommand::DetonateMines);
+    if (game::fires_rockets(u.type)) bits |= special_bit(SpecialCommand::MicroRocket);
     if (game::snipes(u.type)) bits |= special_bit(SpecialCommand::Snipe);
     if (game::cloaks(u.type)) bits |= special_bit(SpecialCommand::Cloak);
     if (game::calls_medevac(u.type)) bits |= special_bit(SpecialCommand::Medevac);
@@ -176,6 +177,7 @@ void MissionSystems::offer_special_commands() {
     hud_->set_mine_source([this](const units::Unit& u) {
         return mines_ && u.alive() && game::lays_mines(u.type) ? mines_->left(u.id) : 0;
     });
+    hud_->set_rocket_source([this](const units::Unit& u) { return rockets_ && u.alive() ? rockets_->left(u) : 0; });
     hud_->set_spent_special_commands([this](const units::Unit&) -> uint32_t {
         if (!medevac_ || medevac_->supply() > 0) return 0;
         return ui::ingame::special_bit(ui::ingame::SpecialCommand::Medevac);
@@ -203,6 +205,7 @@ void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& l
 static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialCommand::Heal));
 static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
 static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::SpecialCommand::LayMines));
+static_assert(game::kSpecialMicroRockets == static_cast<int32_t>(ui::ingame::SpecialCommand::MicroRocket));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
 static_assert(game::kSpecialCloak == static_cast<int32_t>(ui::ingame::SpecialCommand::Cloak));
 static_assert(game::kSpecialMedevac == static_cast<int32_t>(ui::ingame::SpecialCommand::Medevac));

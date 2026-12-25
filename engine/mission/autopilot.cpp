@@ -10,6 +10,7 @@
 #include "game/airstrike.h"
 #include "game/cloak.h"
 #include "game/medevac.h"
+#include "game/micro_rockets.h"
 #include "game/mines.h"
 #include "game/sniper.h"
 #include "game/specialists.h"
@@ -156,7 +157,7 @@ constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|mines X,Y|detonate|snipe|cloak|medevac unit:ID";
+    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines X,Y|detonate|snipe|cloak|medevac unit:ID";
 
 // Whether a player could click the unit; why says what stands against it.
 bool clickable(const Unit& u, std::string& why) {
@@ -370,12 +371,24 @@ void Autopilot::issue(const Command& cmd, debug::Output& out) {
 debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
     using Handler = debug::Outcome (Autopilot::*)(const debug::Args&, debug::Output&);
     static constexpr std::pair<std::string_view, Handler> kVerbs[] = {
-        {"formation", &Autopilot::formation}, {"move", &Autopilot::move},       {"attack", &Autopilot::attack},
-        {"follow", &Autopilot::attack},       {"stop", &Autopilot::stop},       {"hold", &Autopilot::stop},
-        {"behaviour", &Autopilot::behaviour}, {"weapon", &Autopilot::weapon},   {"use", &Autopilot::use},
-        {"heal", &Autopilot::treat},          {"repair", &Autopilot::treat},    {"airstrike", &Autopilot::airstrike},
-        {"mines", &Autopilot::mines},         {"detonate", &Autopilot::mines},  {"snipe", &Autopilot::snipe},
-        {"cloak", &Autopilot::cloak},         {"medevac", &Autopilot::medevac},
+        {"formation", &Autopilot::formation},
+        {"move", &Autopilot::move},
+        {"attack", &Autopilot::attack},
+        {"follow", &Autopilot::attack},
+        {"stop", &Autopilot::stop},
+        {"hold", &Autopilot::stop},
+        {"behaviour", &Autopilot::behaviour},
+        {"weapon", &Autopilot::weapon},
+        {"use", &Autopilot::use},
+        {"heal", &Autopilot::treat},
+        {"repair", &Autopilot::treat},
+        {"airstrike", &Autopilot::airstrike},
+        {"mines", &Autopilot::mines},
+        {"detonate", &Autopilot::mines},
+        {"snipe", &Autopilot::snipe},
+        {"cloak", &Autopilot::cloak},
+        {"medevac", &Autopilot::medevac},
+        {"microrockets", &Autopilot::microrockets},
     };
     for (const auto& [verb, handler] : kVerbs)
         if (files::iequals(args[0], verb)) return (this->*handler)(args, out);
@@ -555,6 +568,42 @@ debug::Outcome Autopilot::airstrike(const debug::Args& args, debug::Output& out)
     out.line("befehl: luftschlag");
     out.print("einheiten: %d", e.unit == units::kNoUnit ? 0 : 1);
     if (e.unit != units::kNoUnit) events_.push(std::move(e));
+    return debug::Outcome::done();
+}
+
+// Micro rockets like key Y and a click on a figure or on the ground: the event of the HUD for the selected Marauders,
+// game::MicroRocketSystem does the rest.
+debug::Outcome Autopilot::microrockets(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 2) return debug::Outcome::failed(kOrderUsage);
+    game::GameEvent e;
+    e.kind = game::EventKind::SpecialCommand;
+    e.a = game::kSpecialMicroRockets;
+    e.b = 1;
+    if (args[1].find(':') == std::string::npos) {
+        const Result<vec3> p = ground_point(args[1]);
+        if (!p) return debug::Outcome::failed("order microrockets: " + p.error());
+        e.pos = *p;
+    } else {
+        std::string why;
+        const Result<UnitId> id = target(args[1], why);
+        if (!id) return debug::Outcome::failed("order microrockets: " + id.error());
+        if (*id == units::kNoUnit) {
+            out.line("ziel: - (" + why + ")");
+            return debug::Outcome::done();
+        }
+        e.other = *id;
+    }
+    if (locked(out)) return debug::Outcome::done();
+    int n = 0;
+    for (const UnitId s : units_.selected()) {
+        const Unit* u = units_.find(s);
+        if (!u || !u->alive() || u->has(units::UnitScripted) || !game::fires_rockets(u->type)) continue;
+        e.unit = s;
+        ++n;
+    }
+    out.line("befehl: mikroraketen");
+    out.print("einheiten: %d", n);
+    if (n > 0) events_.push(std::move(e));
     return debug::Outcome::done();
 }
 

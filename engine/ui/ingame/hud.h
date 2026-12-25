@@ -198,6 +198,8 @@ public:
     // yellow in its lower right corner; at 0 it is locked (panel_slot_buttons_update_4ab6f0 case 6).
     using MineSource = std::function<int(const game::units::Unit& unit)>;
     void set_mine_source(MineSource source) { mine_source_ = std::move(source); }
+    // Micro rocket salvos a unit still carries, shown the same way on the button "Micro Rocket".
+    void set_rocket_source(MineSource source) { rocket_source_ = std::move(source); }
     // Umsetzung w8-hud (neue Abfragen): Bits der Quelle für die aktuelle Einheit nach dem letzten update.
     uint32_t special_commands() const { return special_bits_; }
     // Kennung des Knopfs, der den Sonderbefehl gerade trägt (command_14..17 bzw. command_11..13), -1 ohne.
@@ -327,7 +329,11 @@ private:
     void draw_slot_marks(Canvas& canvas, const FrameBox& white) const;
     void draw_portraits(Canvas& canvas) const;
     void draw_commands(Canvas& canvas) const;
-    void draw_mine_count(Canvas& canvas, const TextRenderer& text) const;
+    void draw_counts(Canvas& canvas, const TextRenderer& text) const;
+    void draw_count(Canvas& canvas, const TextRenderer& text, SpecialCommand command, int count) const;
+    // Most of the selected units, locks the button at 0.
+    int supply_of(const game::units::UnitList& list, const MineSource& source, SpecialCommand command,
+                  uint32_t& locked);
     const FrameBox* command_icon(int bit) const;
     void draw_unit_face(Canvas& canvas) const;
     void draw_unit_info_extras(Canvas& canvas) const;
@@ -388,6 +394,8 @@ private:
     SpecialCommandSource special_spent_source_;
     MineSource mine_source_;
     int mines_shown_ = 0;  // +0x2e30 of the original
+    MineSource rocket_source_;
+    int rockets_shown_ = 0;  // +0x2e2c of the original
     // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1
     // leer).
     uint32_t special_bits_ = 0;

@@ -6,11 +6,10 @@
 // ORIGINAL: Der Bedarf zählt ganze Magazine (Nachricht 0x261, unit_message_427ad0: Höchstzahl nach
 // mode_value_42e260 minus gehaltene); ein angebrochenes zählt hier nicht als fehlend (vermutet). Test in
 // test_weapons_dump.cpp.
-// ABWEICHUNGEN: Die Maske der Freunde (Nachricht 0x123) ist hier die Partei. Der zweite Durchgang für die
-// Marauder-Typen 0x62 bis 0x65 (Mikroraketen 0xc5) und das Nachrüsten des Nervengases 0xc3 fehlen, weil die Engine
-// keine Technik-Gegenstände führt (liegt 0xc5 in einem Waffenplatz, füllt ihn die Schleife wie jede Waffe); Anzeige des
-// Depots und Ton 0x321 beim Betreten fehlen. Die Minen des Pioniers stehen nicht in einem Waffenplatz: die füllt
-// MineSystem::refill über set_extra_supply (game/mines.h).
+// ABWEICHUNGEN: Die Maske der Freunde (Nachricht 0x123) ist hier die Partei. Das Nachrüsten des Nervengases 0xc3 fehlt,
+// weil die Engine keine Technik-Gegenstände führt; Anzeige des Depots und Ton 0x321 beim Betreten fehlen. Die Minen des
+// Pioniers und die Mikroraketen der Marauder (zweiter Durchgang des Originals, Typen 0x62 bis 0x65) stehen nicht in
+// einem Waffenplatz: die füllen MineSystem::refill und MicroRocketSystem::refill über set_extra_supply.
 #include "game/weapons.h"
 
 #include "core/log.h"

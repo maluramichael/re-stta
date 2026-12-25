@@ -63,6 +63,8 @@ std::string_view order_name(game::units::OrderKind kind) {
             return "technik";
         case game::units::OrderKind::Man:
             return "geschütz";
+        case game::units::OrderKind::MicroRockets:
+            return "mikroraketen";
     }
     return "?";
 }

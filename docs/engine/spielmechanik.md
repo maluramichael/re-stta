@@ -292,7 +292,7 @@ Code: `engine/game/mines.{h,cpp}` (Regeln), `mines_draw.{h,cpp}` (Bild), Verdrah
 
 **Different:** every hostile unit in the corridor counts, not only the rhino's own target list; `+0x48` and `+0x50` are left as they are.
 
-**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, not built), 198 and 199 Twin50 and Twin80 (map objects, built: see above). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce, and 181, brain control, have class 0 (no handler).
+**Weapons of the type catalog that no unit carries** (no row of `st_db_attr.txt` links them): 194 `CLASS1DOUBLE`, 197 `MICROROCKETS` (special command, built: [`micro-rockets.md`](micro-rockets.md)), 198 and 199 Twin50 and Twin80 (map objects, built: see above). 200 `ENGSHOCK` is the repair tool. 149, the royal warrior's pounce, and 181, brain control, have class 0 (no handler).
 
 ## Twin50 and Twin80 gun turrets (RST-6001)
 
