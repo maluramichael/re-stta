@@ -1463,13 +1463,11 @@ squad select 1
 stop
 drag 320,240 277,240 right 10
 select leader
-key Ctrl+A
-click world:727.5,220.4,17.9
+airstrike world:727.5,220.4,17.9
 wait 600
 drag 320,240 283,240 right 10
 select leader
-key Ctrl+A
-click world:781.6,548.2,30.6
+airstrike world:781.6,548.2,30.6
 wait 600
 squad select 1
 move 480,479 0

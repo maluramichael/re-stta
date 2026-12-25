@@ -300,14 +300,18 @@ class Player(c1.Player):
 
 
 def route_lines(record):
-    """c1.route_lines, plus the key of a special command (H for heal, Ctrl+A for the air strike), which is the same in a route."""
+    """c1.route_lines, plus the special commands: the key of a heal (H) is the same in a route, the air strike (Ctrl+A
+    and the click on its target) is the route verb `airstrike`."""
     out, rest = [], []
+    record = iter(record)
     for line in record:
-        if re.fullmatch(r"key (Ctrl\+)?[A-Z]", line):
-            out += c1.route_lines(rest) + [line]
-            rest = []
-        else:
+        if line == "key Ctrl+A":
+            line = "airstrike " + next(record).removeprefix("click ")
+        elif not re.fullmatch(r"key [A-Z]", line):
             rest.append(line)
+            continue
+        out += c1.route_lines(rest) + [line]
+        rest = []
     return out + c1.route_lines(rest)
 
 
