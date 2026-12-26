@@ -7,6 +7,7 @@
 #include "data/scan.h"
 #include "game/units/model_names.h"
 #include "mission/move.h"
+#include "mission/team_places.h"
 #include "nav/nav_mesh.h"
 
 #include <algorithm>

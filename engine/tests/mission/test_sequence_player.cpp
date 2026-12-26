@@ -156,6 +156,8 @@ TEST("mission: the camera leaves a landed dropship before the take-off (disembar
     CHECK_EQ(r.player->running().size(), size_t{1});  // the sequence itself runs on
 }
 
+namespace {
+
 // 10 s long: the camera on the ship, the door opens after 2 ticks.
 std::string disembark_def() {
     return def(48000, 3) +
@@ -190,6 +192,8 @@ void run_for(Rig& r, double seconds) {
 bool hidden(const Rig& r, units::UnitId id) {
     return r.units.find(id)->has(units::UnitHidden);
 }
+
+}  // namespace
 
 TEST("mission: the strike team leaves the landed dropship one by one while the sequence waits") {
     Rig r;

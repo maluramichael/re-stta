@@ -215,21 +215,6 @@ int land_strike_team(game::units::UnitList& units, vec3 position, vec3 facing, c
 int land_strike_team(game::units::UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
                      const GroundFn& ground, const nav::NavMesh* nav);
 
-// The places land_strike_team would set, without moving anyone, in the order of the team (the leader first).
-struct LandingSite {
-    vec3 position;
-    vec3 facing;
-    const ai::Formation* formation = nullptr;
-    GroundFn ground;
-    const nav::NavMesh* nav = nullptr;
-};
-struct TeamPlace {
-    game::units::UnitId id = game::units::kNoUnit;
-    vec3 position;
-    float yaw = 0.0f;
-};
-std::vector<TeamPlace> strike_team_places(game::units::UnitList& units, const LandingSite& site);
-
 // Schwerpunkt (x, y) der lebenden Einheiten mit UnitStrikeTeam, leer ohne (Startpose der Kamera, Entscheidung 13.9).
 std::optional<vec2> strike_team_centre(const game::units::UnitList& units);
 

@@ -34,6 +34,7 @@
 //   (vom Paket w8 festgelegt) und an die Komponenten, die eine Klasse beim Anlegen nennt.
 #include "mission/sequence_player.h"
 #include "mission/sequence_player_impl.h"
+#include "mission/team_places.h"
 #include "mission/units.h"
 
 #include "core/files.h"

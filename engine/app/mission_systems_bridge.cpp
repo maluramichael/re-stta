@@ -7,6 +7,7 @@
 #include "mission/scripts/c1m4.h"
 #include "mission/scripts/c1m6.h"
 #include "mission/scripts/c1m7.h"
+#include "mission/team_places.h"
 #include "world/sse_file.h"
 
 #include <algorithm>
