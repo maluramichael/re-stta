@@ -19,8 +19,6 @@ class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
 
-    // The background of the game's main menu from the player's data, empty without it.
-    re::launcher::Picture title_picture() override;
     // The command line of the engine, with -ini handed on as --settings.
     std::vector<std::string> arguments() override;
 

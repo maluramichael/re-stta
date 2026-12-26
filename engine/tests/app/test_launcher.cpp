@@ -240,13 +240,11 @@ TEST("app: the launcher names two mods that change the same text line, as the en
     CHECK(noted[1].what.find("gone.lua") != std::string::npos);
 }
 
-TEST("app: the launcher shows the title screen of the game, if there is one") {
-    const std::string data = test::data_dir();
-    if (data.empty()) SKIP("RESTTA_DATA fehlt");
-    Rig rig("launcher_title", {}, {}, data);
-    CHECK(rig.launcher.folder_state().ok);
-    const rl::Picture title = rig.launcher.title_picture();
-    CHECK(title.width >= 320);
-    CHECK(title.height >= 200);
-    CHECK(!title.empty());
+TEST("app: the launcher has its title picture, lettering and spine") {
+    const re::launcher::ui::Theme theme = restta::launcher::theme();
+    CHECK(theme.title.height > theme.title.width);
+    CHECK(!theme.lettering.empty());
+    CHECK(!theme.spine.empty());
+    CHECK(!theme.icon.empty());
+    CHECK((theme.lettering.argb.front() >> 24) == 0);  // transparent ground
 }

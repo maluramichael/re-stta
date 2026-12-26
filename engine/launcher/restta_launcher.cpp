@@ -4,8 +4,6 @@
 
 #include "app/command_line.h"
 #include "app/game_dir.h"
-#include "assets/b2d.h"
-#include "assets/image.h"
 #include "config/legacy_registry.h"
 #include "config/setting_keys.h"
 #include "config/settings.h"
@@ -18,8 +16,8 @@
 #include <filesystem>
 #include <string_view>
 
-extern const unsigned char restta_title[], restta_icon[];
-extern const unsigned int restta_title_size, restta_icon_size;
+extern const unsigned char restta_title[], restta_lettering[], restta_spine[], restta_icon[];
+extern const unsigned int restta_title_size, restta_lettering_size, restta_spine_size, restta_icon_size;
 
 namespace restta::launcher {
 
@@ -247,50 +245,12 @@ ui::Theme theme() {
     t.play = ui::rgb(0xC8331F);
     t.on_play = ui::rgb(0xFFFFFF);
     ui::decode_png(restta_title, restta_title_size, &t.title);
+    ui::decode_png(restta_lettering, restta_lettering_size, &t.lettering);
+    ui::decode_png(restta_spine, restta_spine_size, &t.spine);
     ui::decode_png(restta_icon, restta_icon_size, &t.icon);
-    t.title_focus_x = 0.2f;  // the logo of the game in its title screen
     t.name = "Starship Troopers";
     t.folder_hint = "Choose the folder of the installed game (with Locale, units and missions).";
     return t;
-}
-
-rl::Picture Launcher::title_picture() {
-    const files::FileSystem fs(ansi(folder()));
-    auto doc = assets::load_b2d(fs, "Interface/Interface.b2d");
-    if (!doc) return {};
-    const assets::B2dFrame* frame = doc.value().find_frame("StarshipTroopersBackground");
-    if (!frame || frame->width <= 0 || frame->height <= 0) return {};
-    rl::Picture out;
-    out.width = frame->width;
-    out.height = frame->height;
-    out.argb.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height), 0xff000000u);
-    for (const assets::B2dBitmap& b : frame->bitmaps) {
-        const assets::B2dTexture* texture = doc.value().find_texture(b.texture_uid);
-        if (!texture) continue;
-        const auto bytes = fs.read_all(doc.value().texture_path(*texture));
-        if (!bytes) continue;
-        const auto image = assets::decode_ppm(*bytes);
-        if (!image) continue;
-        const assets::Image& src = image.value();
-        for (int y = std::max(0, -b.y); y < b.h && b.y + y < out.height; ++y) {
-            const int sy =
-                std::clamp(static_cast<int>((b.v + b.dv * (static_cast<float>(y) + 0.5f) / static_cast<float>(b.h)) *
-                                            static_cast<float>(src.height)),
-                           0, src.height - 1);
-            for (int x = std::max(0, -b.x); x < b.w && b.x + x < out.width; ++x) {
-                const int sx = std::clamp(
-                    static_cast<int>((b.u + b.du * (static_cast<float>(x) + 0.5f) / static_cast<float>(b.w)) *
-                                     static_cast<float>(src.width)),
-                    0, src.width - 1);
-                const uint8_t* p =
-                    &src.pixels[static_cast<size_t>(sy * src.width + sx) * static_cast<size_t>(src.channels())];
-                if (src.channels() == 4 && p[3] < 128) continue;
-                out.argb[static_cast<size_t>((b.y + y) * out.width + b.x + x)] =
-                    0xff000000u | (uint32_t{p[0]} << 16) | (uint32_t{p[1]} << 8) | uint32_t{p[2]};
-            }
-        }
-    }
-    return out;
 }
 
 void Launcher::declare() {

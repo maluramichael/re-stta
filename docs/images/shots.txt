@@ -8,4 +8,4 @@ chapter2  | Chapter 2: the dropship flies in over the hydro plant | --mission C2
 chapter3  | Chapter 3: the strike team on the snow | --mission C3M2 --shot-tick 900 --ticks 901
 radio     | Strike team in formation with talking head and objective | --mission C1M2 --shot-tick 1200 --ticks 1201
 main-menu | Main menu | nomovies --script galerie-hauptmenue.txt
-launcher  | The launcher | launcher --mods mods
+launcher  | The launcher | launcher
