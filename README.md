@@ -102,6 +102,7 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 <table>
 <tr>
 <td align="center"><a href="https://github.com/maluramichael"><img src="https://github.com/maluramichael.png?size=96" width="72" height="72" alt="maluramichael"><br><sub><b>maluramichael</b></sub></a><br><sub>code</sub></td>
+<td align="center"><a href="https://github.com/Dottorpelli"><img src="https://github.com/Dottorpelli.png?size=96" width="72" height="72" alt="Dottorpelli"><br><sub><b>Dottorpelli</b></sub></a><br><sub>research,<br>crash fixes</sub></td>
 <td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
 </tr>
 </table>
