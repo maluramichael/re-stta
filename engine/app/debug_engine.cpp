@@ -26,6 +26,7 @@
 #include "app/engine.h"
 
 #include "app/debug_input.h"
+#include "app/recorder.h"
 #include "app/route_host.h"
 #include "app/speed.h"
 #include "core/debug_script.h"
@@ -593,6 +594,8 @@ void Engine::register_debug_commands() {
           [this](const debug::Args& a, debug::Output& out) {
               if (showcase_) showcase_->set_step(a.join(0));
               video_step_ = a.join(0);
+              // The time in the recorded video: the chapters of the YouTube description come from these lines.
+              if (recorder_) log::info("Aufnahme: Schritt %s bei %.1f s", video_step_.c_str(), recorder_->seconds());
               out.line("schritt: " + a.join(0));
               return debug::Outcome::done();
           });

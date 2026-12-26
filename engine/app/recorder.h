@@ -45,6 +45,7 @@ public:
     bool capture(const RecordFrame& frame, audio::Mixer* mixer);
     // Dateien schließen, zusammenführen, Zwischendateien löschen. false, wenn keine fertige MP4 entstanden ist.
     bool finish();
+    double seconds() const { return static_cast<double>(frames_) / fps_; }
 
 private:
     static constexpr double kFrameDue = 0.999999;
