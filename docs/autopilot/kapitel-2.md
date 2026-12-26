@@ -34,9 +34,9 @@ The manned turrets at the gates are not used (not built in the engine, RST-6001)
 uv run --no-project python -I tools/record_c2m2.py --exe build/Release/restta.exe --data <game folder> --near <metres>
 ```
 
-`--near` is the distance at which the squad stops to shoot (the committed route: 27); try several when a recording is lost. `--state <08_c2m1.plt>` enters at the section to try things.
+`--near` is the distance at which the squad stops to shoot (the committed route: 21); try several when a recording is lost. `--state <08_c2m1.plt>` enters at the section to try things.
 
-Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. The squad is used up on the way, only the lieutenant boards. It is a narrow win: of 30 recording attempts from the menu, with the recorder still being changed, one won.
+Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. The squad is used up on the way, only the lieutenant boards. It is a narrow win: of 30 recording attempts from the menu, with the recorder still being changed, one won. Recorded again for RST-6177 (the brain bug got its chariot escorts and mind control): one of twelve attempts won.
 
 **The way that wins:**
 

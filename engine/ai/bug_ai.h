@@ -80,7 +80,8 @@ struct BugWorld {
     std::function<float(const game::units::Unit&, const char* clip)> clip_seconds;  // 0: unknown
     // A new chariot bug (message 0x113); empty: a brain gets no escort.
     std::function<game::units::UnitId(game::units::UnitList&, game::EventQueue&, vec3)> spawn_chariot;
-    std::function<std::vector<vec3>()> open_holes;  // positions of the open bug holes
+    std::function<std::vector<vec3>()> open_holes;               // positions of the open bug holes
+    std::function<game::units::UnitId(vec3 from)> nearest_hole;  // unit of the nearest bug hole, open or not
     std::function<void(int effect, vec3 at)> sound;
     std::function<void(game::units::UnitId)> remove;  // a bug that has gone into a hole
 };
@@ -241,6 +242,7 @@ private:
     void finish_psy(game::units::UnitList& units, game::units::Unit& brain, Hive& h);
     void tick_possessions(game::units::UnitList& units);
     bool step_possession(game::units::Unit& v, Possession& p);
+    bool in_reach(const game::units::Unit& brain, const game::units::Unit& o) const;
     double clip_time(const game::units::Unit& u, const char* clip) const;
     game::units::Unit* draft_bug(game::units::UnitList& units, const game::units::Unit& brain) const;
     void disband(game::units::UnitList& units, game::EventQueue& events, const Hive& h);

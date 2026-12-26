@@ -205,11 +205,13 @@ double BugAi::clip_time(const Unit& u, const char* clip) const {
     return length > 0.0 ? length : kClipFallbackSeconds;
 }
 
-// nearest_entry_assign_441cc0: one more bug of the holes per think, the nearest to the brain.
+// nearest_entry_assign_441cc0: one more bug per think, only from the hole nearest to the brain.
 Unit* BugAi::draft_bug(UnitList& units, const Unit& brain) const {
+    const UnitId hole = world_.nearest_hole ? world_.nearest_hole(brain.position) : kNoUnit;
+    if (hole == kNoUnit) return nullptr;
     Unit* draft = nullptr;
     units.for_each([&](Unit& o) {
-        if (o.kind != UnitKind::Bug || !o.alive() || o.airborne || o.owner == kNoUnit) return;
+        if (o.kind != UnitKind::Bug || !o.alive() || o.airborne || o.owner != hole) return;
         if (o.type == kChariotBugType || o.type == kWorkerBugType || is_brain_type(o.type)) return;
         if (o.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden)) return;
         const auto it = brains_.find(o.id);
@@ -233,7 +235,8 @@ void BugAi::run_swarm(UnitList& units, game::EventQueue& events, const Unit& bra
             brains_.at(draft->id).master = brain.id;
             h.swarm.push_back(draft->id);
         }
-        bool there = !h.swarm.empty() && !draft;
+        // entry_update_441bd0: it moves off only with all six places filled and gathered.
+        bool there = h.swarm.size() == kSwarmMax;
         for (const UnitId id : h.swarm) {
             Unit* u = units.find(id);
             send(events, *u, brains_.at(id), rally);
@@ -304,6 +307,12 @@ void BugAi::run_hive(UnitList& units, game::EventQueue& events, UnitId brain_id,
     }
 }
 
+// The hit goes to the brain's current target (+0xe4, else +0xdc), and its target rules keep one only within its own
+// sight (dc_target_validate_43d6b0, acquire_target_436d80). assumption: the "stand" rule does not get past them.
+bool BugAi::in_reach(const Unit& brain, const Unit& o) const {
+    return dist(brain.position, o.position) <= params_.brain_sight * game::WeaponSystem::sight_factor(o);
+}
+
 void BugAi::start_possession(UnitList& units, Unit& brain, Hive& h) {
     // +0x308: one victim at a time.
     if (h.psy_left > 0.0f) return;
@@ -312,7 +321,7 @@ void BugAi::start_possession(UnitList& units, Unit& brain, Hive& h) {
     const Unit* pick = nullptr;
     for (const auto& k : h.known) {
         const Unit* o = units.find(k.first);
-        if (o && can_be_possessed(*o) && (!pick || choice_of(*o) > choice_of(*pick))) pick = o;
+        if (o && can_be_possessed(*o) && in_reach(brain, *o) && (!pick || choice_of(*o) > choice_of(*pick))) pick = o;
     }
     if (!pick) return;
     h.psy_target = pick->id;
@@ -325,8 +334,8 @@ void BugAi::finish_psy(UnitList& units, Unit& brain, Hive& h) {
     brain.set_anim(UnitAnim::Idle, tick_);
     Unit* v = units.find(h.psy_target);
     h.psy_target = kNoUnit;
-    if (!v || !v->alive() || !can_be_possessed(*v) || v->has(game::units::UnitHidden | game::units::UnitScripted))
-        return;
+    if (!v || !v->alive() || !can_be_possessed(*v) || !in_reach(brain, *v)) return;
+    if (v->has(game::units::UnitHidden | game::units::UnitScripted)) return;
     // 0x55c580 = 0.04 per root metre, 0x55c308 = 0.5 s per point.
     const float power = brain.psi - std::sqrt(dist(brain.position, v->position)) * 0.04f - v->psi;
     const double seconds = std::trunc(power * 0.5f);

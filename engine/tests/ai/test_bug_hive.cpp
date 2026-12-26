@@ -35,6 +35,7 @@ struct Lair {
         w.clip_seconds = [](const Unit&, const char*) { return 1.0f; };
         w.spawn_chariot = [this](UnitList&, EventQueue&, vec3 at) { return add(kChariotBugType, at); };
         w.open_holes = [this] { return holes; };
+        w.nearest_hole = [](vec3) { return UnitId{999}; };
         w.sound = [this](int effect, vec3) { sounds.push_back(effect); };
         w.remove = [this](UnitId id) { (void)units.remove(id); };
         ai.set_world(std::move(w));
@@ -139,15 +140,17 @@ TEST("ai: every ten seconds a chariot of the brain walks to a bug hole") {
     CHECK_EQ(visiting, 1);
 }
 
-TEST("ai: an alerted brain drafts bugs of its holes and sends them at the enemy") {
+TEST("ai: an alerted brain drafts six bugs of its nearest hole and sends them at the enemy") {
     Lair w;
     const UnitId brain = w.add(kBrain, {0, 0, 0});
     std::vector<UnitId> drafted;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 6; ++i) {
         drafted.push_back(w.add(kWarrior, {-10.0f, static_cast<float>(i) * 2.0f, 0}));
-        w.at(drafted.back()).owner = 999;  // from a bug hole
+        w.at(drafted.back()).owner = 999;  // from the nearest bug hole
     }
-    const UnitId placed = w.add(kWarrior, {-10, 8, 0});
+    const UnitId other_hole = w.add(kWarrior, {-6, 0, 0});
+    w.at(other_hole).owner = 998;
+    const UnitId placed = w.add(kWarrior, {-10, 14, 0});
     const UnitId far_one = w.add(kTrooper, {80, 0, 0});
     w.at(far_one).type = 0x5a;
     w.run(2.0);
@@ -161,6 +164,23 @@ TEST("ai: an alerted brain drafts bugs of its holes and sends them at the enemy"
     CHECK(w.hive(brain).attacking);
     for (const UnitId id : drafted) CHECK(w.ai.brain(id)->home == w.at(far_one).position);
     CHECK(w.ai.brain(placed)->master == kNoUnit);
+    CHECK(w.ai.brain(other_hole)->master == kNoUnit);
+}
+
+TEST("ai: a brain bug hears of a far trooper from a chariot but cannot take him over") {
+    Lair w;
+    w.holes = {{60, 0, 0}};
+    const UnitId brain = w.add(kBrain, {0, 0, 0});
+    const UnitId s = w.add(0x7a, {66, 0, 0});
+    bool heard = false;
+    bool taken = false;
+    for (int i = 0; i < 60; ++i) {
+        w.run(0.5f);
+        heard = heard || !w.hive(brain).known.empty();
+        taken = taken || w.at(s).possessed;
+    }
+    CHECK(heard);
+    CHECK(!taken);
 }
 
 TEST("ai: a brain bug takes over a trooper for half a second per PSI point and lets him go") {

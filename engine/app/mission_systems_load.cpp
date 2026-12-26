@@ -203,6 +203,17 @@ void MissionSystems::wire_hives(ai::BugWorld& world) {
                 if (h.state == mission::HoleState::Open) out.push_back(h.position);
         return out;
     };
+    world.nearest_hole = [this](vec3 from) {
+        units::UnitId best = units::kNoUnit;
+        float best_sq = 0.0f;
+        if (bugholes_)
+            for (const mission::Bughole& h : bugholes_->holes()) {
+                const vec3 d = h.position - from;
+                const float sq = d.x * d.x + d.y * d.y + d.z * d.z;
+                if (best == units::kNoUnit || sq < best_sq) best = h.unit, best_sq = sq;
+            }
+        return best;
+    };
     world.sound = [this](int effect, vec3 at) {
         if (audio_) (void)audio_->play_effect(effect, at);
     };
