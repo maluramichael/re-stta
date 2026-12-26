@@ -29,6 +29,7 @@ int restta_main(int, char**) {
 
 #include <windows.h>
 
+#include <algorithm>
 #include <deque>
 #include <fstream>
 #include <functional>
@@ -310,8 +311,8 @@ void plan(const Run& r, bool all) {
 int run(const Options& o) {
     std::vector<std::string> args = {"restta",     "--background",         "--nosound", "--data", o.data,
                                      "--settings", o.work + "/restta.ini", "--seed",    "1"};
-    std::vector<char*> argv;
-    for (std::string& a : args) argv.push_back(a.data());
+    std::vector<char*> argv(args.size());
+    std::transform(args.begin(), args.end(), argv.begin(), [](std::string& a) { return a.data(); });
     Engine engine(restta::app::parse_command_line(static_cast<int>(argv.size()), argv.data()));
     int code = 1;
     if (engine.start()) {
