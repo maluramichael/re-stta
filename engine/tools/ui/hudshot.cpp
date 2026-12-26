@@ -186,7 +186,9 @@ void play_state(ingame::Hud& hud, Mission& m, const ViewSize& size) {
     m.list.select(m.list.find(2)->id);
     hud.update(m.list, m.status);
     click(hud, m.ctx, ingame::kFormationIconButton, size);
-    hud.set_compass(0.6f);
+    restta::input::CameraPose camera;
+    camera.look_yaw = 0.6f;
+    hud.set_compass(camera);
     // Sprechkopf ganz eingeblendet (8 Takte), Zielzeile ausgeblinkt (30 Takte), Kinobalken ganz da (15 Takte).
     for (int i = 0; i < 40; ++i) hud.update(m.list, m.status);
     for (const std::string& l : hud.debug_lines()) rlog::info("hud| %s", l.c_str());

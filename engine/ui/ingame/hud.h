@@ -15,7 +15,8 @@
 //     UnitInfo         (0, 0)
 //   Zeichnen je Bild (fn_4a90f0): InfoBar bei (0, 0); Zielzeile bei (1, 1) in Schrift 1 (global_5b1910_get, "text
 //     blocks") Farbe 0xffcfe1ff, nach einer neuen Zeile (0x72b mit b = 1) 1 s blinkend (+0x3050 = 1.0, Bit 0x8000000
-//     wechselt je Bild); Kompass gedreht um (W - 64 · s, H - 138 - 64) mit s = 0.5 unter 1024 Pixel Breite (0x55c810);
+//     wechselt je Bild); Kompass mit Mitte (W - 64 · s, H - 138 - 64), s = 0.5 unter 1024 Pixel Breite (0x55c810),
+//     gedreht um das Blickgieren der Kamera (set_compass);
 //     ist das HUD an: StrikeTeam mit Abschluss StrikeTeamEnd bzw. StrikeTeamEnd2 und Knöpfen, Formationsleiste nur mit
 //     +0x1c Bit 8 (Knopf f, L_4a816d); mit gewählter Einheit Command mit Knöpfen (gedrückter Befehl rot mit white32,
 //     0xffff0000) und UnitInfo.
@@ -45,6 +46,7 @@
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "input/bindings.h"
+#include "input/camera_control.h"
 #include "input/input_frame.h"
 #include "mission/commands.h"
 #include "mission/script.h"
@@ -144,8 +146,10 @@ public:
     const StrikeSlots& strike_slots() const { return strike_slots_; }
 
     void set_locale(LocaleText text) { locale_ = std::move(text); }
-    // Gieren der Kamera für den Kompass (Bogenmaß); von der Integration je Tick gesetzt.
-    void set_compass(float yaw) { compass_yaw_ = yaw; }
+    // The compass turns by the look direction of the camera, clockwise on screen: up is north, looking east it points
+    // left. hud_draw_cb_4a90f0 reads camera +0x3c (message 0x639), which camera_update_47bfa0 copies from +0x4c
+    // (look yaw, orbit yaw + pi), not the orbit yaw +0x1c. Set every tick.
+    void set_compass(const input::CameraPose& camera) { compass_yaw_ = camera.look_yaw; }
     // Open sniper scope: draws its picture on the HUD area (width, height) instead of the HUD, only the compass stays.
     // Empty: the HUD again.
     using ScopePainter = std::function<void(Canvas& canvas, const TextRenderer& text, float width, float height)>;

@@ -127,7 +127,8 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
 }
 
 void Hud::draw_compass(Canvas& canvas) const {
-    // Kompass (draw_rotated_quad_4adbc0): Mitte (W - 64 · s, H - 138 - 64), vermutet Mitte statt Ecke.
+    // Kompass (draw_rotated_quad_4adbc0): (W - 64 · s, H - 138 - 64) is the centre, the function builds the four
+    // corners at half the image size (times s) around it and turns them clockwise by the angle (set_compass).
     if (frame_boxes_[kFrameCompass].empty()) return;
     const float w = scale_.width, h = scale_.height;
     const FrameBox& c = frame_boxes_[kFrameCompass].front();

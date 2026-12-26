@@ -10,6 +10,7 @@
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "input/bindings.h"
+#include "input/camera_control.h"
 #include "input/input_frame.h"
 #include "input_feed.h"
 #include "mission/commands.h"
@@ -20,6 +21,7 @@
 #include "ui/ingame/hud_table.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -715,6 +717,34 @@ TEST("ui: ingame HUD tactical map draws picture, units and camera where they are
 }
 
 }  // namespace
+
+TEST("ui: ingame HUD compass points up looking north and left looking east") {
+    std::string b2d(kTestB2d);
+    b2d += "[F11]\r\nD=\"compass\" 64 64\r\nB0=\"c\" 1 0 0 0 64 64 0 0 0.0 0.0 1.0 1.0\r\n";
+    const auto parsed = assets::parse_b2d(b2d);
+    REQUIRE(parsed.ok());
+    assets::B2dDocument doc = parsed.value();
+    doc.path = "hud/hud.b2d";
+    Built b;
+    REQUIRE(b.hud.build({doc, &b.head}, test_textures(), 640, 480));
+    input::CameraControl camera;
+    // Drawn angle of the only turned quad: clockwise on screen, 0 = the arrow of the picture points up.
+    const auto angle = [&] {
+        b.hud.set_compass(camera.pose());
+        ui::RecordingCanvas canvas;
+        const RecordingText text;
+        b.hud.draw(canvas, text);
+        for (const ui::DrawCall& c : canvas.calls())
+            if (c.kind == ui::DrawCall::Kind::QuadRotated) return c.angle;
+        return 100.0f;
+    };
+    camera.drag_rotate(0, 0);  // start heading, north: the view follows the orbit (look yaw = yaw + pi)
+    CHECK_NEAR(std::sin(angle()), 0.0, 1e-3);
+    CHECK_NEAR(std::cos(angle()), 1.0, 1e-3);
+    camera.drag_rotate(157, 0);  // 0.01 rad per count: orbit yaw 1.572, looking east
+    CHECK_NEAR(std::sin(angle()), -1.0, 1e-3);
+    CHECK_NEAR(std::cos(angle()), 0.0, 1e-3);
+}
 
 TEST("ui: ingame HUD shows the mines on the button Lay mines and locks it without any") {
     // The invented HUD has no special buttons: give the command frame one.

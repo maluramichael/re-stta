@@ -27,7 +27,7 @@ EngineMissionScene::EyeView look_from(vec3 eye, vec3 direction) {
     view.pose.distance = 0.0f;
     view.pose.look_yaw = std::atan2(direction.y, direction.x) - kQuarterTurn;
     view.pose.look_pitch = kQuarterTurn + std::asin(std::clamp(direction.z, -1.0f, 1.0f));
-    view.pose.yaw = view.pose.look_yaw - restta::kPi;  // the compass reads the angle of the orbit camera
+    view.pose.yaw = view.pose.look_yaw - restta::kPi;  // orbit yaw that belongs to this look yaw
     view.pose.pitch = kQuarterTurn - view.pose.look_pitch;
     return view;
 }

@@ -303,7 +303,7 @@ void MissionSystems::stage_d(const FrameTime& t) {
     }
     if (hud_) {
         const input::CameraPose pose = scene_.camera_control().pose();
-        hud_->set_compass(pose.yaw);
+        hud_->set_compass(pose);
         hud_->tactical_map().set_camera(pose.eye, pose.target);
         hud_->update(rt_.units(), rt_.status());
     }
