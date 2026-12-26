@@ -219,6 +219,18 @@ void apply_record_video(CommandLine& cl) {
     }
 }
 
+// -showcase-tempo N: 1 to 8 logic ticks per video frame.
+void parse_record_tempo(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    const auto s = next_value(args, i, cl);
+    if (!s) return;
+    double v = 0;
+    if (text::parse_double(*s, v) && v >= 1.0 && v <= 8.0)
+        cl.record_tempo = v;
+    else
+        bad_value(cl, a, *s, "1 bis 8");
+}
+
 void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
     const std::string_view a = args[i];
     const std::string_view name = showcase_switch(a);
@@ -232,13 +244,7 @@ void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> ar
         cl.no_music = true;
         cl.no_movies = true;  // the movies have their music baked into the sound track
     } else if (name == "showcase-tempo") {
-        if (const auto s = next_value(args, i, cl)) {
-            double v = 0;
-            if (text::parse_double(*s, v) && v >= 1.0 && v <= 8.0)
-                cl.record_tempo = v;
-            else
-                bad_value(cl, a, *s, "1 bis 8");
-        }
+        parse_record_tempo(cl, args, i);
     } else if (name == "showcase-record") {
         if (const auto s = next_value(args, i, cl)) cl.record_video_path = std::string(*s);
     } else if (name == "showcase-window") {
