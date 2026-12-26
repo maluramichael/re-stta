@@ -202,7 +202,7 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
         weapons_->set_bodies(std::make_shared<units::ModelBodies>(
             *models_, [this](const units::Unit& u) { return drawer_->model_path(u); }));
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
-    load_smoke_wave();
+    load_effect_models();
     load_lamps();
     render::MeshLighting lighting;
     if (const units::LevelLight* ll = units::level_light(scene_.map_name())) {
@@ -238,28 +238,63 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
         *models_, game::TechDrawer::Look{lighting, [reg](render::TextureId id) { return reg->is_alpha(id); }});
 }
 
-void MissionSystems::load_smoke_wave() {
-    const auto id = models_->load("Export/Pows/smokewave.pow", 1.0f);
-    if (!id) {
-        log::warn("effects: model smokewave: %s", id.error().c_str());
-        return;
-    }
-    const gfx::LoadedModel* wave = models_->get(*id);
-    if (!wave || wave->model.levels.empty()) return;
-    const std::vector<mat4> pose = render::rest_pose(wave->model);
-    std::vector<game::effects::RingCorner> corners;
-    render::TextureId texture = render::kNoTexture;
-    const auto& nodes = wave->model.levels[0].nodes;
-    for (size_t j = 0; j < nodes.size(); ++j) {
-        for (const assets::PdoTriangle& tri : nodes[j].triangles) {
-            if (tri.material < wave->material_textures.size()) texture = wave->material_textures[tri.material];
-            for (const uint32_t i : tri.v) {
-                const assets::PdoVertex& v = nodes[j].vertices[i];
-                corners.push_back({transform_point(pose[j], v.pos), v.u, v.v});
+void MissionSystems::load_effect_models() {
+    using game::effects::Mesh;
+    constexpr std::array<std::pair<Mesh, const char*>, 6> kModels = {{
+        {Mesh::SmokeWave, "Export/Pows/smokewave.pow"},
+        {Mesh::ShockWave, "Export/Pows/shockwave.pow"},
+        {Mesh::Rock1, "Export/Pows/rock01.pow"},
+        {Mesh::Rock2, "Export/Pows/rock02.pow"},
+        {Mesh::Rock3, "Export/Pows/rock03.pow"},
+        {Mesh::TankerChunk, "Export/Pows/tankerchunk.pow"},
+    }};
+    effects_->set_trail_texture(services_.textures->get_id("sprites/effects/smoketrail01.ppm"));
+    for (const auto& [mesh, path] : kModels) {
+        const auto id = models_->load(path, 1.0f);
+        if (!id) {
+            log::warn("effects: model %s: %s", path, id.error().c_str());
+            continue;
+        }
+        const gfx::LoadedModel* loaded = models_->get(*id);
+        if (!loaded || loaded->model.levels.empty()) continue;
+        const std::vector<mat4> pose = render::rest_pose(loaded->model);
+        std::vector<game::effects::RingCorner> corners;
+        render::TextureId texture = render::kNoTexture;
+        const auto& nodes = loaded->model.levels[0].nodes;
+        for (size_t j = 0; j < nodes.size(); ++j) {
+            for (const assets::PdoTriangle& tri : nodes[j].triangles) {
+                if (tri.material < loaded->material_textures.size()) texture = loaded->material_textures[tri.material];
+                for (const uint32_t i : tri.v) {
+                    const assets::PdoVertex& v = nodes[j].vertices[i];
+                    corners.push_back({transform_point(pose[j], v.pos), v.u, v.v});
+                }
             }
         }
+        effects_->set_mesh(mesh, std::move(corners), texture);
     }
-    effects_->set_ring_mesh(std::move(corners), texture);
+}
+
+void MissionSystems::show(const mission::ScriptVisual& v) {
+    if (!effects_) return;
+    using Kind = mission::ScriptVisual::Kind;
+    using game::effects::EmitterKind;
+    switch (v.kind) {
+        case Kind::Shake:
+            effects_->add_shake(scene_.camera_control().pose().eye, v.strength, v.seconds, v.radius);
+            break;
+        case Kind::Dust:
+            effects_->add_emitter(EmitterKind::Dust, v.at, v.seconds);
+            break;
+        case Kind::EndgameDust:
+            effects_->add_emitter(EmitterKind::EndgameDust, v.at, v.seconds);
+            break;
+        case Kind::Flare:
+            effects_->add_emitter(EmitterKind::Flare, v.at, v.seconds);
+            break;
+        case Kind::CampSmoke:
+            effects_->add_emitter(EmitterKind::CampSmoke, v.at, v.seconds);
+            break;
+    }
 }
 
 void MissionSystems::load_lamps() {
@@ -499,6 +534,7 @@ mission::MissionController::Links MissionSystems::script_links() {
         l.play_effect = [this](int effect, std::optional<vec3> pos) { (void)audio_->play_effect(effect, pos); };
     }
     add_camera_links(l);
+    l.show = [this](const mission::ScriptVisual& v) { show(v); };
     if (const game_data::LocaleTable* loc = services_.locale)
         l.locale_text = [loc](int line) { return std::string(loc->line(line)); };
     // Vorbereitung Welle 8: Blick der Kamera für Skripte (C1M2 Explosionen neben der Kamera).

@@ -551,6 +551,7 @@ void C1m3Script::camp_fire(ScriptHost& host) {
         // Licht 1 m über dem Feuer (+ 0x55c30c), Rauch 2 m darüber (spawn_smoke_c1m3_4b4910, Logzeile 0x56e93c).
         signal(host, kSignalC1m3Fire,
                {.a = i, .b = 0, .pos = f + vec3{0, 0, 1.0f}, .value = v.fire_light_radius * v.fire_light_range});
+        host.show({.kind = ScriptVisual::Kind::CampSmoke, .at = f + vec3{0, 0, 2.0f}});
         logf(host, "C1M3: Smoke created (%12.6f %12.6f %12.6f)", static_cast<double>(f.x), static_cast<double>(f.y),
              static_cast<double>(f.z + 2.0f));
     }

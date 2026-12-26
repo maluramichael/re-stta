@@ -80,6 +80,7 @@ bool C1m7Script::story_event(ScriptHost& host, uint32_t ev) {
             host.log("C1M7: Play SS3 crash sound");  // 0x575714
             bits_ |= ev;
             host.play_effect(c1m7_values().crash_sound);
+            host.show({.kind = ScriptVisual::Kind::Shake, .strength = 1.5f, .seconds = 2.0f, .radius = 250.0f});
             return true;
         case kC1m7BitTanker:
             host.log("C1M7: Tanker triggered (SS5)");  // 0x5756d8

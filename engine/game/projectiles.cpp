@@ -698,6 +698,8 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
         const vec3 b = transform_point(m, v.to);
         switch (v.kind) {
             case ShotVisualKind::Beam:
+                // game/effects draws the flames of the flamer (0xa2) and the tanker.
+                if (v.weapon_class == 0xa2 || v.weapon_class == kTankerFlameClass) break;
                 strip(sink, a, b, {kBeamWidth, kBeamColour, beam_tex});
                 break;
             case ShotVisualKind::Tracer:
@@ -712,6 +714,7 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
             case ShotVisualKind::GrenadeBlast:
             case ShotVisualKind::RocketBlast:
             case ShotVisualKind::Blast:
+            case ShotVisualKind::AirBomb:
                 break;
         }
     }

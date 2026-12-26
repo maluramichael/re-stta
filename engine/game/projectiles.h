@@ -162,6 +162,7 @@ enum class ShotVisualKind : uint8_t {
     GrenadeLaunch,
     GrenadeBlast,
     RocketBlast,
+    AirBomb,  // bomb of the air strike; to.x is its size
 };
 inline constexpr uint32_t kBlastTicks = 24;
 struct ShotVisual {

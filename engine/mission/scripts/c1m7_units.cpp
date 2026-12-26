@@ -239,6 +239,7 @@ void C1m7Script::create_flares(ScriptHost& host, int first, int last) {
         req.flags = game::units::UnitNoSelect;
         flares_[i] = host.spawn(req);
         signal(host, kSignalC1m7Flare, {.a = i, .unit = flares_[i], .pos = p, .value = 60.0f});
+        host.show({.kind = ScriptVisual::Kind::Flare, .at = p, .seconds = 60.0f});  // 0x4d29d0
     }
 }
 

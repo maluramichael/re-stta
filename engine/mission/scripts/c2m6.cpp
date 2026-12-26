@@ -116,6 +116,8 @@ void C2m6Script::trigger_volcano(ScriptHost& host, uint32_t b) {
             host.log("C2M6: Begin volcano erruption");  // 0x570274
             host.play_effect(0x115);
             signal(host, kSignalC2m6Volcano, {.a = 0});
+            // c2m6_volcano_rumble_4b9fe0
+            host.show({.kind = ScriptVisual::Kind::Shake, .strength = 1.0f, .seconds = 3.0f, .radius = 500.0f});
             signal(host, kSignalC2m6Camera, {.a = 0, .value = c2m6_values().camera_first});
             camera_ = 0.0f;
             camera_step_ = 1;

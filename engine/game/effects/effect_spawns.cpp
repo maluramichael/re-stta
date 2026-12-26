@@ -12,12 +12,14 @@ namespace {
 // Classes of the instant weapons (weapon_table.cpp).
 constexpr int32_t kLightRifleClass = 0x9c;   // 0x462c80
 constexpr int32_t kChainCannonClass = 0x9e;  // 0x45dcf0
+constexpr int32_t kFlamerClass = 0xa2;       // 0x45f7a0
 constexpr int32_t kSmartRifleClass = 0xa0;   // 0x468f70
 constexpr int32_t kShotgunClass = 0xed;      // 0x468020
 
 // Type flags (attribute column 29) shared by source and target of a hit (inflict_damage_4a5280).
 constexpr uint32_t kFlagPuff = 0x1000;   // message 0x1c14
 constexpr uint32_t kFlagBlood = 0x2000;  // message 0x1c13
+constexpr uint32_t kFlagBurn = 0x800;    // message 0x1c15
 
 // Hit flash of an instant weapon; one per shooter until it has played out.
 struct Flash {
@@ -68,6 +70,8 @@ uint8_t blood_def(units::TypeId type) {
 void EffectSystem::on_shot(const ShotVisual& v) {
     switch (v.kind) {
         case ShotVisualKind::Beam:
+            if (v.weapon_class == kFlamerClass || v.weapon_class == kTankerFlameClass) flame(v);
+            [[fallthrough]];
         case ShotVisualKind::Tracer:
             on_hit_flash(v);
             on_gun_smoke(v);
@@ -86,7 +90,10 @@ void EffectSystem::on_shot(const ShotVisual& v) {
             break;
         case ShotVisualKind::RocketBlast:  // 0x456ad0: explosion AirExplode2, size 9, speed 0.8, with a smoke wave
             spawn({0x23, 9.0f, 0.0f, 24.0f}, v.from);
-            rings_.push_back({v.from, 0.0f});
+            rings_.push_back({v.from});
+            break;
+        case ShotVisualKind::AirBomb:  // airstrike_message_459ea0 0x459ea0
+            air_bomb(v.from, v.to.x);
             break;
         case ShotVisualKind::Blast:  // bomb, cherrybomber, script; assumption: the sprite AirExplode
             spawn({0x22, v.to.x, 0.0f, 20.0f}, v.from);
@@ -117,6 +124,7 @@ void EffectSystem::on_damage(const GameEvent& e, const units::UnitList& units) {
     const uint32_t shared = attr_[static_cast<units::TypeId>(e.a)].flags & attr_[victim->type].flags;
     if (shared & kFlagPuff) hit_puff(victim->position + vec3{0.0f, 0.0f, victim->height * 0.5f});
     if (shared & kFlagBlood) blood(e, *victim, units);
+    if (shared & kFlagBurn) ignite(*victim);
 }
 
 void EffectSystem::hit_puff(vec3 at) {
@@ -148,9 +156,11 @@ void EffectSystem::blood(const GameEvent& e, const units::Unit& victim, const un
 }
 
 void EffectSystem::on_killed(const GameEvent& e, const units::UnitList& units) {
-    if (e.a != units::kBugholeType || e.b != 0) return;  // b = 1: closed by nerve gas, without explosion
-    const units::Unit* hole = units.find(e.unit);
-    bughole_destroyed(hole ? hole->position : e.pos);
+    const units::Unit* victim = units.find(e.unit);
+    const vec3 at = victim ? victim->position : e.pos;
+    if (e.a == kTankerBugType) tanker_destroyed(at);
+    // b = 1: closed by nerve gas, without explosion.
+    if (e.a == units::kBugholeType && e.b == 0) bughole_destroyed(at);
 }
 
 void EffectSystem::nova_blast(vec3 at) {
@@ -179,30 +189,9 @@ void EffectSystem::bughole_destroyed(vec3 at) {
     spawn({0x21, 10.0f}, up);
     spawn({0x21, 14.0f}, up + vec3{0.0f, 0.0f, 3.0f});
     add_shake(at, 0.7f, 1.2f, 70.0f);
-    emitters_.push_back({at});
-}
-
-void EffectSystem::emit(Emitter& e, float dt) {
-    // 25 particles of sprite 6 per second, half size 1.5 ± 0.3, up at 9 ± 0.4 m/s within 0.1 π of straight.
-    constexpr float kCone = 0.31415927f;
-    const float every = 1.0f / (25.0f * emitter_rate_);
-    e.due += dt;
-    const int count = static_cast<int>(e.due / every);
-    e.due -= static_cast<float>(count) * every;
-    for (int i = 0; i < count; ++i) {
-        Particle* p = spawn({6, random(1.2f, 1.8f), 0.0f, 30.0f, Blend::Alpha}, e.position);
-        if (!p) continue;
-        p->motion = Motion::Smoke;
-        const float a = random(-kCone, kCone), b = random(-kCone, kCone);
-        p->velocity = vec3{std::sin(b), std::sin(a), std::cos(a) * std::cos(b)} * random(8.6f, 9.4f);
-    }
-}
-
-void EffectSystem::rocket_smoke(std::span<const Projectile> projectiles) {
-    // DEVIATION: the original ties a smoke trail emitter (message 0x1313, 0x4a4b10) to the rocket; here one puff of
-    // smoke {8} per tick where the rocket is.
-    for (const Projectile& p : projectiles)
-        if (p.flight == ProjectileFlight::Rocket) spawn({kSmokeDef, 0.6f, 0.0f, 36.0f}, p.position);
+    add_emitter(EmitterKind::BugholeSmoke, at);
+    // spawn_random_debris_4722c0: seven rocks with force 7000.
+    throw_chunks(at, 7, Mesh::Rock1, 3, 7000.0f, 1.4f);
 }
 
 }  // namespace restta::game::effects

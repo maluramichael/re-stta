@@ -75,6 +75,7 @@ struct C2m1Values {
     std::array<float, 2> tanker_yaw{};    // aus den Richtungen dort
     std::array<vec3, 2> bridge_sound;     // 0x93e, 0x93f
     vec3 nuke_centre;                     // 0x573be0
+    std::array<vec3, 14> nuke_dust;       // 0x573d1c, z - 4: dust before the end
     float mound_radius{};                 // 5
     double disembark_seconds{};           // 6 (timer_ms_add 6000)
     float defend_after{};                 // 5 (Zustand 3)

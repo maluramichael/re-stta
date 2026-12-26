@@ -87,6 +87,7 @@ public:
         std::function<void(int effect, std::optional<vec3> position)> play_effect;
         std::function<void(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds)> camera_move;
         std::function<void()> camera_release;
+        std::function<void(const ScriptVisual&)> show;
         std::function<void(uint32_t buttons)> set_hud_enabled;
         std::function<void(std::string_view line)> log;
         std::function<std::string(int line)> locale_text;
@@ -161,6 +162,9 @@ public:
     void play_dialogue(int number, std::string_view name, const DialogueDef& def) override;
     void play_music(int track) override;
     void play_effect(int effect, std::optional<vec3> position = std::nullopt) override;
+    void show(const ScriptVisual& visual) override {
+        if (links_.show) links_.show(visual);
+    }
     void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) override;
     void camera_release() override;
     void camera_hold(vec3 target, vec3 eye) override {

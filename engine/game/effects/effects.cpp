@@ -1,5 +1,6 @@
-// Life and picture of the particles (see effects.h). Sheet steps of sprite_anim_step 0x536900, quads of
-// quad_draw_539920 0x539920, the list of the shake of 0x47a670 and 0x47be70.
+// Life and picture of the particles and the emitters (see effects.h). Sheet steps of sprite_anim_step 0x536900, quads
+// of quad_draw_539920 0x539920, emitter particles of particle_update_cb_4fd080 0x4fd080, the list of the shake of
+// 0x47a670 and 0x47be70.
 #include "game/effects/effects.h"
 
 #include <algorithm>
@@ -13,24 +14,45 @@ constexpr float kGravity = 9.8f;               // 0x55c464
 constexpr float kDropSeconds = 2.0f;           // 0x55c358
 constexpr float kPuffRise = 1.5f;              // 0x55c354
 constexpr float kPuffShrink = 0.9f;            // 0x55c4a8, once per frame of 1/30 s
-constexpr float kFrameRate = 30.0f;            // assumption: the original counts its speeds per frame at 30 Hz
 constexpr float kSplatSeconds = 3.0f;          // 0x55c340
 constexpr float kSplatFadeFrom = 1.0f;         // gib_fire_part_update_42f0b0
 constexpr float kSplatFadePerSecond = 127.5f;  // 0x55c4b8
 constexpr float kSplatLift = 0.05f;            // above the ground, so it does not fight with the terrain
 constexpr float kRingDrop = 0.4f;              // 0x55c34c, the wave lies this far under the point of the explosion
-// Emitter particle (flags 0x2f2): lives 1.5 s, the wind (assumption: none) takes its speed at 1 per second, its
-// size loses a fifth per second.
-constexpr float kSmokeSeconds = 1.5f;
-constexpr float kSmokeDrag = 1.0f;
-constexpr float kSmokeShrink = 0.2f;
+constexpr float kFireSeconds = 10.0f;          // burning ground, 0x4537c0
+
+// Template of message 0x1c13 to class 0x81 (emitter_mgr_on_message_4fc750). The wind of a level is always zero (nothing
+// writes 0x5b82a4), so the wind rate of a template is a plain drag.
+struct EmitterDef {
+    uint8_t def;  // sprite
+    Blend blend;
+    float rate;                 // particles per second
+    float half, half_spread;    // m
+    float cone;                 // rad to each side of the direction, which is straight up in every template used
+    float speed, speed_spread;  // m/s
+    float life;                 // s
+    float spin;                 // rad/s to each side
+    float growth;               // size gained per second, as a share of the size
+    float drag;                 // share of the way to `toward` per second
+    vec3 toward;                // m/s
+};
+constexpr float kCone = 0.31415927f;  // 0.1 pi
+constexpr std::array<EmitterDef, static_cast<size_t>(EmitterKind::Count)> kEmitters = {{
+    // Bug hole, flags 0x2f2.
+    {6, Blend::Alpha, 25.0f, 1.5f, 0.3f, kCone, 9.0f, 0.4f, 1.5f, 4.0f, -0.2f, 1.0f, {}},
+    // Dust, 0x2e2.
+    {6, Blend::Alpha, 12.0f, 7.0f, 0.3f, kCone, 14.4f, 0.4f, 4.5f, 4.0f, 0.4f, 0.0f, {}},
+    // Endgame, 0x2e2: half size 3 or 4, by chance.
+    {6, Blend::Alpha, 12.0f, 3.5f, 0.8f, kCone, 5.4f, 0.4f, 6.0f, 4.0f, 0.4f, 0.0f, {}},
+    // Flare, 0xf2 (additive), sprite smoke.ppm.
+    {9, Blend::Additive, 12.5f, 0.525f, 0.15f, kCone, 3.5f, 0.08f, 1.25f, 4.0f, -0.2f, 1.0f, {}},
+    // Camp fire, 0x2e2.
+    {6, Blend::Alpha, 25.0f, 1.5f, 0.3f, kCone, 5.4f, 0.4f, 1.5f, 4.0f, -0.2f, 0.0f, {}},
+    // Burning unit, 0x20e2: rises towards (0, 0, 2); the rate comes from the fuel.
+    {0x0f, Blend::Additive, 36.0f, 0.7f, 0.1f, 4.0f * kCone, 2.0f, 0.4f, 2.5f, 3.0f, -0.2f, 0.7f, {0.0f, 0.0f, 2.0f}},
+}};
 constexpr float kShakeRadians = 0.01f;  // 0x55c31c
 constexpr float kShakeAtRim = 0.5f;     // count 50 of the message times 0.01 (0x55c370)
-
-render::Argb grey(float level) {
-    const auto k = static_cast<uint32_t>(std::clamp(level, 0.0f, 1.0f) * 255.0f);
-    return (k << 24) | (k << 16) | (k << 8) | k;
-}
 
 std::array<render::PolyVertex, 4> quad(const std::array<vec3, 4>& at, const UvRect& uv, render::Argb colour) {
     return {{
@@ -134,13 +156,45 @@ bool EffectSystem::fall(Particle& p, float dt) {
 }
 
 bool EffectSystem::billow(Particle& p, float dt) {
-    p.velocity = p.velocity * (1.0f - kSmokeDrag * dt);
+    const EmitterDef& d = kEmitters[p.rule];
+    p.velocity += (d.toward - p.velocity) * (d.drag * dt);
     p.position += p.velocity * dt;
-    p.half *= 1.0f - kSmokeShrink * dt;
-    p.half_h *= 1.0f - kSmokeShrink * dt;
+    p.half *= 1.0f + d.growth * dt;
+    p.half_h *= 1.0f + d.growth * dt;
     p.frame = std::fmod(p.frame, static_cast<float>(kSpriteDefs[p.def].frames));
-    p.colour = grey(1.0f - p.age / kSmokeSeconds);
-    return p.age < kSmokeSeconds;
+    p.colour = grey(1.0f - p.age / d.life);
+    return p.age < d.life;
+}
+
+bool EffectSystem::emit(Emitter& e, float dt, const units::UnitList* units) {
+    const EmitterDef& d = kEmitters[static_cast<size_t>(e.kind)];
+    float rate = d.rate;
+    if (e.follow != units::kNoUnit) {
+        // entry_fade_42f2b0: the fuel burns at half a second per second, the flames thin out in the last six.
+        const units::Unit* u = units ? units->find(e.follow) : nullptr;
+        e.fuel -= 0.5f * dt;
+        if (!u || e.fuel <= 0.0f) return false;
+        e.position = u->position;
+        rate = std::min(d.rate, e.fuel * 6.0f);
+    }
+    if (e.seconds >= 0.0f && (e.seconds -= dt) < 0.0f) return false;
+    const float every = 1.0f / (rate * emitter_rate_);
+    e.due += dt;
+    const int count = static_cast<int>(e.due / every);
+    e.due -= static_cast<float>(count) * every;
+    for (int i = 0; i < count; ++i) {
+        const float half = random(d.half - d.half_spread, d.half + d.half_spread);
+        Particle* p = spawn({d.def, half, 0.0f, kFrameRate, d.blend}, e.position);
+        if (!p) continue;
+        p->motion = Motion::Emitted;
+        p->rule = static_cast<uint8_t>(e.kind);
+        p->angle = random(0.0f, 6.2831853f);
+        p->spin = random(-d.spin, d.spin);
+        const float a = random(-d.cone, d.cone), b = random(-d.cone, d.cone);
+        p->velocity = vec3{std::sin(b), std::sin(a), std::cos(a) * std::cos(b)} *
+                      random(d.speed - d.speed_spread, d.speed + d.speed_spread);
+    }
+    return true;
 }
 
 // One tick of a particle; false: it is gone.
@@ -148,9 +202,15 @@ bool EffectSystem::advance(Particle& p, float dt) {
     p.previous = p.position;
     p.age += dt;
     p.frame += p.rate * dt;
+    p.angle += p.spin * dt;
     if (p.motion == Motion::Puff) return drift(p, dt);
     if (p.motion == Motion::Drop) return fall(p, dt);
-    if (p.motion == Motion::Smoke) return billow(p, dt);
+    if (p.motion == Motion::Emitted) return billow(p, dt);
+    if (p.motion == Motion::Flame) return stream(p, dt);
+    if (p.motion == Motion::Fire) {
+        p.frame = std::fmod(p.frame, static_cast<float>(kSpriteDefs[p.def].frames));
+        return p.age < kFireSeconds;
+    }
     if (p.motion == Motion::Gas) {
         p.position += p.velocity * dt;
         const auto a = static_cast<uint32_t>(std::max(0.0f, 1.0f - p.age / kGasSeconds) * 140.0f);
@@ -165,7 +225,13 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
     dt_ = dt;
     std::erase_if(particles_, [&](Particle& p) { return !advance(p, dt); });
     std::erase_if(splats_, [&](Splat& s) { return (s.age += dt) > kSplatSeconds; });
-    std::erase_if(rings_, [&](Ring& r) { return (r.age += dt) * kRingGrowth > kRingSize; });
+    std::erase_if(rings_, [&](Ring& r) { return (r.age += dt) * r.growth > r.size; });
+    std::erase_if(bursts_, [&](Burst& b) {
+        if ((b.wait -= dt) > 0.0f) return false;
+        burst(b.position, b.size);
+        return true;
+    });
+    std::erase_if(chunks_, [&](Chunk& c) { return !tumble(c, dt); });
     std::erase_if(shakes_, [&](Shake& s) {
         s.age += dt;
         if (s.age > s.seconds) s.strength -= dt;
@@ -181,8 +247,8 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
     }
     for (const ShotVisual& v : in.visuals)
         if (v.created_tick == tick) on_shot(v);
-    rocket_smoke(in.projectiles);
-    for (Emitter& e : emitters_) emit(e, dt);
+    trails(in, dt);
+    std::erase_if(emitters_, [&](Emitter& e) { return !emit(e, dt, in.units); });
     if (tick % 3 == 0)
         for (const vec3 g : in.gas_clouds) gas_puff(g);
 }
@@ -198,10 +264,10 @@ ShakeAngles EffectSystem::shake_at(vec3 eye) const {
 
 void EffectSystem::draw_particle(render::SceneSink& sink, const mat4& view, const Particle& p, float alpha) const {
     const vec3 c = transform_point(view, p.previous + (p.position - p.previous) * alpha);
-    const float w = p.half, h = p.half_h;
+    const float cs = std::cos(p.angle), sn = std::sin(p.angle), w = p.half, h = p.half_h;
+    const auto at = [&](float x, float y) { return vec3{c.x + x * cs - y * sn, c.y + x * sn + y * cs, c.z}; };
     const auto v =
-        quad({{{c.x - w, c.y + h, c.z}, {c.x + w, c.y + h, c.z}, {c.x + w, c.y - h, c.z}, {c.x - w, c.y - h, c.z}}},
-             frame_uv(p.def, static_cast<int>(p.frame)), p.colour);
+        quad({at(-w, h), at(w, h), at(w, -h), at(-w, -h)}, frame_uv(p.def, static_cast<int>(p.frame)), p.colour);
     sink.submit_polygon(p.blend == Blend::Additive ? render::PolyKind::Additive : render::PolyKind::Alpha, v,
                         textures_[p.def]);
 }
@@ -225,21 +291,24 @@ void EffectSystem::draw_splat(render::SceneSink& sink, const mat4& view, const S
 }
 
 void EffectSystem::draw_ring(render::SceneSink& sink, const mat4& view, const Ring& r, float age) const {
-    const float size = age * kRingGrowth;
-    const render::Argb colour = grey(1.0f - size / kRingSize);
-    for (size_t i = 0; i + 3 <= ring_mesh_.size(); i += 3) {
+    const float size = age * r.growth;
+    const render::Argb colour = grey(1.0f - size / r.size);
+    const MeshData& mesh = meshes_[static_cast<size_t>(r.mesh)];
+    for (size_t i = 0; i + 3 <= mesh.corners.size(); i += 3) {
         std::array<render::PolyVertex, 3> v;
         for (size_t k = 0; k < 3; ++k) {
-            const RingCorner& c = ring_mesh_[i + k];
+            const RingCorner& c = mesh.corners[i + k];
             const vec3 world = r.position + c.pos * size - vec3{0.0f, 0.0f, kRingDrop};
             v[k] = {transform_point(view, world), colour, c.u, c.v};
         }
-        sink.submit_polygon(render::PolyKind::Additive, v, ring_texture_);
+        sink.submit_polygon(render::PolyKind::Additive, v, mesh.texture);
     }
 }
 
 void EffectSystem::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
+    for (const Chunk& c : chunks_) draw_chunk(sink, view.world_to_view, c, time.alpha);
     for (const Splat& s : splats_) draw_splat(sink, view.world_to_view, s);
+    for (const Trail& t : trails_) draw_trail(sink, view.world_to_view, t);
     for (const Ring& r : rings_)
         draw_ring(sink, view.world_to_view, r, std::max(0.0f, r.age - dt_ * (1.0f - time.alpha)));
     for (const Particle& p : particles_) draw_particle(sink, view.world_to_view, p, time.alpha);
@@ -251,6 +320,9 @@ void EffectSystem::clear() {
     shakes_.clear();
     rings_.clear();
     emitters_.clear();
+    chunks_.clear();
+    trails_.clear();
+    bursts_.clear();
 }
 
 }  // namespace restta::game::effects

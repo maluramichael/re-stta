@@ -7,6 +7,7 @@
 #include "mission/sequence_player.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -83,6 +84,13 @@ EndgameScript::EndgameScript(float display_height) : display_height_(display_hei
 
 void EndgameScript::create(ScriptHost& host) {
     host.log("ENDGAME: Create");
+    // Five columns of dust (dispatch_effect_1c13_4ed5b0, points 0x57ca80).
+    constexpr std::array<vec3, 5> kDust = {{{698.0f, 547.0f, 1.7f},
+                                            {706.0f, 622.0f, 0.9f},
+                                            {667.0f, 568.0f, 30.0f},
+                                            {684.0f, 577.0f, 1.9f},
+                                            {661.0f, 547.0f, 16.7f}}};
+    for (const vec3& p : kDust) host.show({.kind = ScriptVisual::Kind::EndgameDust, .at = p});
     cursor_ = host.events().next_seq();
     // Das Strike-Team steht: weder die Karte noch das Wanzenloch H_1 stören die Endsequenz (Abweichung im Kopf).
     host.units().for_each([](game::units::Unit& u) {

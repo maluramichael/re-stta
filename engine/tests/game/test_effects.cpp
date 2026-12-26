@@ -14,6 +14,10 @@ namespace {
 constexpr units::TypeId kRifle = 190;
 constexpr units::TypeId kClaws = 191;
 constexpr units::TypeId kBug = 26;
+constexpr units::TypeId kFlamer = 158;
+constexpr units::TypeId kTrooper = 30;
+constexpr units::TypeId kTanker = 25;
+constexpr int32_t kFlamerClass = 0xa2;
 constexpr float kStep = 1.0f / 30.0f;
 
 units::AttrTable make_attr() {
@@ -27,6 +31,14 @@ units::AttrTable make_attr() {
     row(kClaws, 0x1000);  // weapon that leaves a puff
     row(kBug, 0x3000);
     row(units::kBugholeType, 0);
+    row(kFlamer, 0x800);  // weapon that sets on fire
+    row(kTrooper, 0x800);
+    t.rows[kTrooper].stats.size = 30.0f;
+    row(kTanker, 0);
+    row(51, 0);  // rock
+    t.rows[51].stats.mass = 400.0f;
+    row(53, 0);  // piece of the tanker
+    t.rows[53].stats.mass = 400.0f;
     return t;
 }
 
@@ -36,11 +48,13 @@ struct Fixture {
     units::UnitList units;
     EventQueue events;
     std::vector<ShotVisual> visuals;
+    std::vector<Projectile> projectiles;
+    std::vector<TrailSource> jets;
     uint64_t tick = 0;
 
     void step(int n = 1) {
         for (int i = 0; i < n; ++i) {
-            fx.tick({&events, &units, visuals, {}}, kStep, ++tick);
+            fx.tick({&events, &units, visuals, projectiles, {}, jets}, kStep, ++tick);
         }
     }
     void shot(ShotVisualKind kind, int32_t weapon_class = -1, float size = 0.0f) {
@@ -212,7 +226,7 @@ TEST("game: effects, drawing uses the sprite texture and leaves the events alone
 
 TEST("game: effects, a rocket sends out a smoke wave that grows and is gone within a second") {
     Fixture f;
-    f.fx.set_ring_mesh({{{1, 0, 0}, 0, 0}, {{0, 1, 0}, 1, 0}, {{-1, 0, 0}, 0, 1}}, 9u);
+    f.fx.set_mesh(Mesh::SmokeWave, {{{1, 0, 0}, 0, 0}, {{0, 1, 0}, 1, 0}, {{-1, 0, 0}, 0, 1}}, 9u);
     f.shot(ShotVisualKind::RocketBlast);
     f.step(3);
     f.visuals.clear();
@@ -233,4 +247,168 @@ TEST("game: effects, a rocket sends out a smoke wave that grows and is gone with
     CHECK_EQ(waves, 1u);
     f.step(30);
     CHECK(f.fx.rings().empty());
+}
+
+TEST("game: effects, a flamer sends flames along the shot that grow and leave burning ground") {
+    Fixture f;
+    f.shot(ShotVisualKind::Beam, kFlamerClass);
+    f.step();
+    REQUIRE(count(f.fx, 0x0f) == 1);
+    const Particle first = f.fx.particles()[0];
+    CHECK(first.motion == Motion::Flame);
+    f.visuals.clear();
+    f.step(6);
+    REQUIRE(count(f.fx, 0x0f) == 1);
+    const Particle& later = f.fx.particles()[0];
+    CHECK(later.position.x > first.position.x + 2.0f);  // 12 m/s for 0.2 s
+    CHECK(later.half > first.half);
+    CHECK((later.colour & 0xff) < 0xff);  // darker the further it is
+    f.step(60);
+    CHECK_EQ(count(f.fx, 0x0f), 0);
+    // One flame in five sets the ground on fire, at most ten patches per shooter, each for ten seconds.
+    for (int i = 0; i < 120; ++i) {
+        f.shot(ShotVisualKind::Beam, kFlamerClass);
+        f.step();
+    }
+    f.visuals.clear();
+    f.step(60);
+    CHECK(count(f.fx, 0x10) > 0);
+    CHECK(count(f.fx, 0x10) <= 10);
+    CHECK_EQ(count(f.fx, 0x0f), 0);
+    f.step(300);
+    CHECK_EQ(count(f.fx, 0x10), 0);
+}
+
+TEST("game: effects, a unit hit by fire burns and the flames follow it") {
+    Fixture f;
+    const units::UnitId trooper = f.bug(kTrooper);
+    f.step();  // the frame time the fuel counts in
+    for (int i = 0; i < 4; ++i) {
+        f.hurt(trooper, kFlamer);
+        f.step();
+    }
+    REQUIRE(f.fx.emitters().size() == 1u);
+    CHECK(f.fx.emitters()[0].kind == EmitterKind::Burning);
+    f.units.find(trooper)->position = {20, 5, 0};
+    f.step(5);
+    CHECK_NEAR(f.fx.emitters()[0].position.x, 20.0f, 0.0f);
+    CHECK(count(f.fx, 0x0f) > 0);
+    f.step(400);  // 4 units of fuel at half a unit a second
+    CHECK(f.fx.emitters().empty());
+    CHECK_EQ(count(f.fx, 0x0f), 0);
+}
+
+TEST("game: effects, a rocket and a fighter draw smoke trails that fade out") {
+    Fixture f;
+    f.fx.set_trail_texture(8u);
+    Projectile rocket;
+    rocket.id = 4;
+    rocket.flight = ProjectileFlight::Rocket;
+    for (int i = 0; i < 6; ++i) {
+        rocket.position = {static_cast<float>(i), 0, 5};
+        f.projectiles.assign(1, rocket);
+        f.jets = {{1, {static_cast<float>(i) * 5.0f, 10, 40}, true}};
+        f.step();
+    }
+    REQUIRE(f.fx.trails().size() == 2u);
+    CHECK_EQ(f.fx.trails()[0].nodes.size(), size_t{6});
+    const world::CameraView view;
+    render::RecordingSceneSink sink;
+    DrawTime t;
+    t.tick = f.tick;
+    t.alpha = 1.0f;
+    f.fx.draw(sink, view, t);
+    size_t quads = 0;
+    for (const auto& p : sink.polygons) quads += p.texture == 8u ? 1u : 0u;
+    CHECK_EQ(quads, 10u);  // five segments each
+    // A source far from where it was starts a new trail.
+    f.jets = {{1, {500, 10, 40}, true}};
+    f.projectiles.clear();
+    f.step();
+    CHECK_EQ(f.fx.trails().size(), 3u);
+    f.jets.clear();
+    f.step(40);  // the rocket trail lives 1 s, the jet trails 4 s
+    CHECK_EQ(f.fx.trails().size(), 2u);
+    f.step(100);
+    CHECK(f.fx.trails().empty());
+}
+
+TEST("game: effects, an air strike bomb bursts twice, each time with a shock wave") {
+    Fixture f;
+    f.shot(ShotVisualKind::AirBomb, -1, 7.0f);
+    f.visuals[0].to.x = 7.0f;
+    f.step();
+    CHECK_EQ(f.fx.particles().size(), 2u);  // the explosion and a smaller one beside it
+    REQUIRE(f.fx.rings().size() == 2u);
+    CHECK(f.fx.rings()[0].mesh == Mesh::ShockWave);
+    CHECK_NEAR(f.fx.rings()[0].size, 25.0f, 0.0f);
+    CHECK(f.fx.rings()[1].size < 18.0f);
+    f.visuals.clear();
+    f.step(16);  // the second burst comes after half a second
+    CHECK(f.fx.rings().size() == 2u);
+    f.step(60);
+    CHECK(f.fx.rings().empty());
+    CHECK(f.fx.particles().empty());
+}
+
+TEST("game: effects, a closing bug hole throws rocks that come to rest on the ground") {
+    Fixture f;
+    f.fx.set_mesh(Mesh::Rock1, {{{1, 0, 0}, 0, 0}, {{0, 1, 0}, 1, 0}, {{0, 0, 1}, 0, 1}}, 6u);
+    const units::UnitId hole = f.bug(units::kBugholeType);
+    GameEvent e;
+    e.kind = EventKind::UnitKilled;
+    e.unit = hole;
+    e.a = units::kBugholeType;
+    f.events.push(std::move(e));
+    f.step();
+    REQUIRE(f.fx.chunks().size() == 7u);
+    f.step(10);
+    CHECK(f.fx.chunks()[0].position.z > 2.0f);
+    f.step(600);
+    for (const Chunk& c : f.fx.chunks()) {
+        CHECK(c.rest);
+        CHECK_NEAR(c.position.z, 0.0f, 0.0f);
+    }
+}
+
+TEST("game: effects, a dying tanker breaks into pieces and blood") {
+    Fixture f;
+    const units::UnitId tanker = f.bug(kTanker);
+    GameEvent e;
+    e.kind = EventKind::UnitKilled;
+    e.unit = tanker;
+    e.a = kTanker;
+    f.events.push(std::move(e));
+    f.step();
+    REQUIRE(f.fx.chunks().size() == 5u);
+    for (const Chunk& c : f.fx.chunks()) {
+        CHECK(c.mesh == Mesh::TankerChunk);
+        CHECK(c.scale >= 0.4f);
+        CHECK(c.scale <= 1.6f);
+    }
+    CHECK_EQ(count(f.fx, 2), 30);  // the colour of the tanker's blood
+}
+
+TEST("game: effects, the emitters of the mission scripts") {
+    Fixture f;
+    f.fx.add_emitter(EmitterKind::Flare, {0, 0, 1}, 1.0f);
+    f.step(15);
+    CHECK(count(f.fx, 9) >= 5);  // 12.5 a second
+    f.step(60);
+    CHECK(f.fx.emitters().empty());
+    CHECK_EQ(count(f.fx, 9), 0);
+    // Dust and camp fire smoke run on; dust rises fast and grows, without an end.
+    f.fx.add_emitter(EmitterKind::Dust, {0, 0, 1});
+    f.fx.add_emitter(EmitterKind::EndgameDust, {50, 0, 1});
+    f.fx.add_emitter(EmitterKind::CampSmoke, {100, 0, 1});
+    f.step(90);
+    CHECK_EQ(f.fx.emitters().size(), 3u);
+    float highest = 0.0f, widest = 0.0f;
+    for (const Particle& p : f.fx.particles()) {
+        if (p.position.x > 25.0f) continue;
+        highest = std::max(highest, p.position.z);
+        widest = std::max(widest, p.half);
+    }
+    CHECK(highest > 30.0f);
+    CHECK(widest > 10.0f);
 }

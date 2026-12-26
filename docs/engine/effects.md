@@ -1,6 +1,6 @@
-# Effects of the fight (RST-5859)
+# Effects of the fight (RST-5859, RST-6137)
 
-Hit flashes, gun smoke, explosions, smoke waves, bug blood and its splats, the end of a bug hole with its black smoke and the camera shake. Addresses: `StarshipTroopers.exe` (Nvidia build, base `0x400000`). Code: `engine/game/effects/`, tests `engine/tests/game/test_effects.cpp`.
+Hit flashes, gun smoke, explosions, smoke and shock waves, bug blood and its splats, flames and burning units, smoke trails, debris, the particle emitters, the end of a bug hole and the camera shake. Addresses: `StarshipTroopers.exe` (Nvidia build, base `0x400000`). Code: `engine/game/effects/`, tests `engine/tests/game/test_effects.cpp`.
 
 The engine system is display only: it reads shot pictures and events, has its own random numbers and writes nothing back. A recorded fight gives the same `sim_hash` with and without it.
 
@@ -12,6 +12,10 @@ The engine system is display only: it reads shot pictures and events, has its ow
 - **Smoke wave:** `shockwave_spawn_490fd0`, model `Export/Pows/smokewave.pow`. `effect_grids_draw_491120` scales it by a counter that runs from 0 to 1.25 times the first value of the message (`0x55c384`) at 100 times the second per second (`0x55c318`), 0.4 m under the point (`0x55c34c`), grey from white to black, additive. Rocket: 15 and 0.25, so size 18.75 after 0.75 s.
 - **Blood** (`inflict_damage_4a5280`): message `0x1c13` to the gib manager when source and target type share flag `0x2000`, `0x1c14` (hit puff) with `0x1000`. 0 to 3 drops with speeds 6, 6, 5, gravity 9.8, 2 s. The first one leaves a splat at one time in three; a splat fades after 1 s and goes after 3 s. Colour by the type of the bug.
 - **Emitters** (class `0x81`, object `0x5b7ee4`, message `0x1c13`, `emitter_mgr_on_message_4fc750`): a template of 29 values becomes an emitter; `emitter_tick_4fcc00` adds particles at its rate (scaled by the detail setting 0.3, 0.6, 1), `particle_update_cb_4fd080` moves them. The destroyed bug hole starts one with flags `0x2f2`: sprite `6` at 25 per second, half size 1.5 ± 0.3, up at 9 ± 0.4 m/s within 0.1 π, life 1.5 s, colour fading with age, wind taking the speed at 1 per second, size times 0.8 per second, drawn with alpha. Nothing releases it: the smoke stays to the end of the mission.
+- **Explosion manager message:** flags (`0x1` stays in the list, `0x4` extra entries at random, `0x8` colour, `0x10` speed, `0x20` smoke wave, `0x40` shock wave), sprite mask, count, size, repeat interval, lifetime, spread, ring size (times 1.25), ring growth (times 100), position (`0x490dc0`, `0x4907e0`).
+- **Smoke trails** (class `0xf2`, message `0x1313`, `0x4a4b10`): a ribbon with `sprites/effects/smoketrail01` to `04` that widens and fades with age.
+- **Debris** (class 188, `0x472440`): speed is impulse by mass, gravity 9.8, bounce `(v / |v| + (0, 0, 2)) * |v| * 0.25`, rest at 2 m/s or less.
+- **Wind:** the four values at `0x5b82a4` are only read, nothing writes them, so the level wind is always zero.
 - **Camera shake:** message `0x637` {point, strength, seconds, radius, 50}. After the time the strength drops by 1 per second (`0x47a670`). `0x47be70` adds, for each entry within the radius of the camera, `((0.5 - 1) * strength / radius * distance + strength) * 0.01` and applies it as a random offset of the two look angles.
 
 ## Spawn values
@@ -24,8 +28,28 @@ The engine system is display only: it reads shot pictures and events, has its ow
 | Revolver, shotgun hit | `0x16`, 1 (speed 5 and 1) | `0x467470`, `0x468020` |
 | Sniper hit | `0x1b`, 1 | `0x46a3d0` |
 | Grenade launch, explosion | `0x0c`, 1; `0x22`, 2 | `0x453ec0` |
-| Rocket explosion | `0x23`, 9, speed 0.8, smoke wave | `0x456ad0` |
+| Rocket explosion | `0x23`, 9, speed 0.8, smoke wave (15 times 1.25) | `0x456ad0` |
+| Air strike bomb | one of `0x22`, `0x24`, `0x25`, `0x27`, size 7 to 14, a second one of 10 to 69 percent beside it, shock wave ring 25 at 50 per second, again after 0.5 s | `0x459ea0` |
+| Rocket trail | width 0.1 to 0.75, 1 s, fades from half its life, alpha 220 | `0x456ad0` |
+| Fighter trails (two) | width 0.075 to 0.4, 4 s, fade from two thirds; 0.325 and 0.65 m beside the fighter, 0.48 m up | `0x470c10` |
+| Flame of a flamer or tanker | `0x0f` additive, one per firing tick within 3 degrees, 12 m/s to the target, half size 0.5 + d 0.05 (tanker 0.7 + d 0.2), colour divided by the whole metres | `0x48f550`, `0x48fc80` |
+| Burning ground | one flame in five at its end: `0x10`, half size 1 to 3, 10 s, at most 10 per shooter | `0x4537c0` |
+| Burning unit (weapon and victim share flag `0x800`) | fuel rises by frame time times the victim's `SIZE`, falls by 0.5 per second, rate 36 (fuel times 6 below 6) | `0x42eb90`, `0x42f2b0` |
+| Closing bug hole | 7 rocks (`rock01` to `03`, scale 1.4) with force 7000 | `0x4722c0` |
+| Dying tanker | 5 pieces (`tankerchunk.pow`), blood | `0x44dd00`, `0x44ef90` |
 | Destroyed bug hole | `10` (10), `0x21` (10 and 14), shake 0.7 for 1.2 s, radius 70 m, smoke emitter | `0x43b540` |
+
+## Mission scripts
+
+Scripts reach the effects through `ScriptHost::show(ScriptVisual)`. It is not a game event: `sim_hash` counts the events, and an effect must not change it.
+
+| Script | What | Source |
+|---|---|---|
+| C1M3 | camp fire smoke | `0x4b4910` |
+| C1M7 | signal flares for 60 s, shake at the crash (1.5, 2 s, radius 250) | `0x4d29d0` |
+| C2M1 | dust at 14 points when the countdown of the base passes 10 s | `0x4caaa0`, `0x4cf8b0` |
+| C2M6 | shake at the rumble (1.0, 3 s, radius 500) | `0x4b9fe0` |
+| Endgame | dust at 5 points | `0x4ed5b0` |
 
 ## Compared with footage
 
@@ -33,10 +57,16 @@ Checked against a longplay of the original: the white burst of a rocket followed
 
 Draw time of the whole picture in the fight of C1M2 (ticks 4000 to 4865, 1280x720, two runs each): 5.5 and 4.2 ms before, 3.6 and 4.4 ms with the effects. The difference is inside the noise of the machine.
 
+In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. No footage of the original with an air strike, a flamer or a dying tanker was found, so these are not compared with the original.
+
 ## Assumptions and gaps
 
 - The speeds of the sheets count frames of 1/30 s.
-- Hits of projectiles without their own effect and the psychic hit use `0x16`; bombs, the cherrybomber and script explosions use `0x22` with their radius.
-- The rocket trail is one smoke puff per tick; the original ties a trail emitter to the rocket (`0x1313`, `0x4a4b10`).
-- Smoke emitter: the level's wind is taken as zero, the sprites do not spin (the original turns them at up to ±4 per second), and a loaded game does not bring the smoke of bug holes destroyed earlier back.
-- Not built yet (follow-up card): the other users of the emitter (dust, sparks), flames and burning tankers, smoke trails of the air strike, debris and bug parts, the effects the mission scripts send, smoke wave of the air strike.
+- Hits of projectiles without their own effect and the psychic hit use `0x16`; the cherrybomber and script explosions use `0x22` with their radius.
+- The two widths of a trail message are read as half widths.
+- Flames: the second flamer type grows twice as fast in the original; the shot picture does not say which type fired, so every flamer uses the first.
+- Burning ground is a picture only. The original's also hurts (`0x453d90`); adding that changes the simulation.
+- Debris bounces as if the ground were level, and the pieces are drawn in one grey tone.
+- The exploding model of the tanker (`tankerexplode.pow` with `tankergibs.pow`) is not shown.
+- A loaded game does not bring the smoke of bug holes destroyed earlier back.
+- The fireballs of C2M6 and their shake are not built, nor the emitters of C2M4 and other scripts not listed above.

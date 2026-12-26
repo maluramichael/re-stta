@@ -99,6 +99,17 @@ struct SpawnRequest {
 };
 
 // Stand des Einsatzes für HUD, Log und Debug-Schnittstelle (Befehl "objectives").
+// What a script shows and the simulation never sees: the camera shake (message 0x637) and the emitters of message
+// 0x1c13. Display only, so it is no GameEvent (those count into sim_hash).
+struct ScriptVisual {
+    enum class Kind : uint8_t { Shake, Dust, EndgameDust, Flare, CampSmoke };
+    Kind kind = Kind::Shake;
+    vec3 at{};              // emitters; a shake is at the camera
+    float strength = 0.0f;  // shake
+    float seconds = -1.0f;  // shake: at full strength; emitter: how long, below zero to the end of the mission
+    float radius = 0.0f;    // shake
+};
+
 struct MissionStatus {
     std::string level;                   // "C1M1A"
     std::string script;                  // Name des Skripts, leer ohne
@@ -177,6 +188,7 @@ public:
     // GameEvent ScriptSignal mit text "camera".
     virtual void camera_move(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, double seconds) = 0;
     virtual void camera_release() = 0;  // camera_control_end_4f1bc0
+    virtual void show(const ScriptVisual& visual) { (void)visual; }
     // Pose der Kamera halten, ohne die Eingabe zu sperren und ohne Kinobalken (ENDGAME: orbit_camera_update_4ed6e0
     // setzt die Pose des Kameraknotens je Bild direkt; Esc bleibt frei). Vorgabe: Skriptfahrt ohne Dauer.
     virtual void camera_hold(vec3 target, vec3 eye) { camera_move(target, eye, target, eye, 0.0f); }

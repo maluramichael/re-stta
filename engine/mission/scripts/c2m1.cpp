@@ -579,6 +579,10 @@ void C2m1Script::frame_nuke(ScriptHost& host, float dt) {
         signal(host, kSignalC2m1Nuke, {.a = nuke_step_, .pos = c2m1_values().nuke_centre, .value = 150.0f});
         ++nuke_step_;
     }
+    // At 10 s before the end dust rises at 14 points around the base (0x4cf8b0), 6 m above the table.
+    if (nuke_left_ < 10.0f && nuke_left_ + dt >= 10.0f)
+        for (const vec3& p : c2m1_values().nuke_dust)
+            host.show({.kind = ScriptVisual::Kind::Dust, .at = p + vec3{0.0f, 0.0f, 6.0f}});
 }
 
 // Wellensteuerung +0x24
