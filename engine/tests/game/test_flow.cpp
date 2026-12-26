@@ -15,6 +15,7 @@
 #include <ranges>
 #include <source_location>
 #include <string>
+#include <utility>
 #include <vector>
 
 using restta::FrameClock;
