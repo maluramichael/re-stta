@@ -191,7 +191,7 @@ void EffectSystem::bughole_destroyed(vec3 at) {
     add_shake(at, 0.7f, 1.2f, 70.0f);
     add_emitter(EmitterKind::BugholeSmoke, at);
     // spawn_random_debris_4722c0: seven rocks with force 7000.
-    throw_chunks(at, 7, Mesh::Rock1, 3, 7000.0f, 1.4f);
+    throw_chunks(at, 7, {Mesh::Rock1, 3, 7000.0f, 1.4f});
 }
 
 }  // namespace restta::game::effects

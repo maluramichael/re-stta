@@ -33,7 +33,7 @@ void EffectSystem::feed(const TrailSource& s) {
         t.fed = true;
         return;
     }
-    trails_.push_back({s.key, s.jet, true, {{s.position}}});
+    trails_.push_back({.key = s.key, .jet = s.jet, .fed = true, .nodes = {{s.position}}});
 }
 
 void EffectSystem::trails(const EffectInput& in, float dt) {

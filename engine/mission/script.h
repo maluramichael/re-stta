@@ -106,7 +106,7 @@ struct ScriptVisual {
     Kind kind = Kind::Shake;
     vec3 at{};              // emitters; a shake is at the camera
     float strength = 0.0f;  // shake
-    float seconds = -1.0f;  // shake: at full strength; emitter: how long, below zero to the end of the mission
+    double seconds = -1.0;  // shake: at full strength; emitter: how long, below zero to the end of the mission
     float radius = 0.0f;    // shake
 };
 

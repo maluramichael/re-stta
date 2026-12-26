@@ -48,18 +48,18 @@ void EffectSystem::burst(vec3 at, float size) {
     rings_.push_back({beside, 0.0f, kShockSize * share, kShockGrowth, Mesh::ShockWave});
 }
 
-void EffectSystem::throw_chunks(vec3 at, int count, Mesh first, int variants, float force, float scale) {
-    const units::AttrRecord& r = attr_[first == Mesh::TankerChunk ? kTankerChunkType : kRockType];
+void EffectSystem::throw_chunks(vec3 at, int count, const Debris& debris) {
+    const units::AttrRecord& r = attr_[debris.first == Mesh::TankerChunk ? kTankerChunkType : kRockType];
     const float mass = r.stats.mass > 0.0f ? r.stats.mass : 400.0f;
     for (int i = 0; i < count; ++i) {
         if (chunks_.size() >= kMaxChunks) chunks_.erase(chunks_.begin());
         Chunk c;
-        c.mesh = static_cast<Mesh>(static_cast<int>(first) + rand_.next() % variants);
-        c.scale = scale;
+        c.mesh = static_cast<Mesh>(static_cast<int>(debris.first) + rand_.next() % debris.variants);
+        c.scale = debris.scale;
         c.position = at + vec3{0.0f, 0.0f, kLift};
         c.previous = c.position;
         const vec3 dir = normalize(vec3{random(-1.0f, 1.0f), random(-1.0f, 1.0f), random(0.0f, 2.0f)});
-        c.velocity = dir * (force * random(2.0f / 3.0f, 1.0f) / mass);
+        c.velocity = dir * (debris.force * random(2.0f / 3.0f, 1.0f) / mass);
         c.axis = normalize(vec3{random(-1.0f, 1.0f), random(-1.0f, 1.0f), random(-1.0f, 1.0f)});
         c.spin = random(0.0f, 1.0f) + kSpinBase;
         chunks_.push_back(c);
@@ -70,8 +70,9 @@ void EffectSystem::tanker_destroyed(vec3 at) {
     // Five chunks with a size of 20 to 79 percent of twice the model, and ten bursts of blood. The exploding model of
     // the original (tankerexplode.pow) is not shown.
     for (int i = 0; i < 5; ++i)
-        throw_chunks(at, 1, Mesh::TankerChunk, 1, random(4666.0f, 6999.0f),
-                     static_cast<float>(rand_.next() % 60 + 20) * 0.02f);
+        throw_chunks(
+            at, 1,
+            {Mesh::TankerChunk, 1, random(4666.0f, 6999.0f), static_cast<float>(rand_.next() % 60 + 20) * 0.02f});
     for (int i = 0; i < 30; ++i) {
         Particle* p = spawn({2, random(0.3f, 0.8f), 0.0f, 9.0f, Blend::Alpha}, at + vec3{0.0f, 0.0f, 2.0f});
         if (!p) return;
@@ -107,7 +108,7 @@ bool EffectSystem::tumble(Chunk& c, float dt) {
 void EffectSystem::draw_chunk(render::SceneSink& sink, const mat4& view, const Chunk& c, float alpha) const {
     const MeshData& mesh = meshes_[static_cast<size_t>(c.mesh)];
     const vec3 at = c.previous + (c.position - c.previous) * alpha;
-    constexpr render::Argb kLit = 0xffc8c8c8;
+    constexpr render::Argb kLit = 0xffc0c0c0;
     for (size_t i = 0; i + 3 <= mesh.corners.size(); i += 3) {
         std::array<render::PolyVertex, 3> v;
         for (size_t k = 0; k < 3; ++k) {

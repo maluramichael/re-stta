@@ -150,8 +150,7 @@ struct CaptureState {
 // Schussbild ohne Geschoss (Strahl, Leuchtspur, Mündungsfeuer), lebt life_ticks Ticks ab created_tick.
 // Blast: Explosion des Cherrybombers, to.x = Radius. ABWEICHUNG: Original Modell Export/Pows/cherry_exp.pow mit Spur
 // KABOOM, Effekt CherryBomberExpl und rotem Lichtpunkt (entry_a8_message_45bb50).
-// Since the effects (RST-5859) the hits and explosions (Impact onwards) are drawn by game/effects.
-// Blast: explosion of a bomb or a script, to.x = radius.
+// game/effects draws Impact onwards (RST-5859). Blast: a bomb or a script, to.x = radius. AirBomb: to.x = its size.
 enum class ShotVisualKind : uint8_t {
     Beam,
     Tracer,
@@ -162,7 +161,7 @@ enum class ShotVisualKind : uint8_t {
     GrenadeLaunch,
     GrenadeBlast,
     RocketBlast,
-    AirBomb,  // bomb of the air strike; to.x is its size
+    AirBomb,  // air strike
 };
 inline constexpr uint32_t kBlastTicks = 24;
 struct ShotVisual {

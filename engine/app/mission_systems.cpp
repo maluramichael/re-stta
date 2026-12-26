@@ -325,25 +325,6 @@ void MissionSystems::stage_e(const FrameTime& t) {
     if (mod_scripts_) mod_scripts_->after_tick(rt_.events(), t.tick);
 }
 
-// The two smoke trails of each fighter, 0.33 m to one side and 0.65 m to the other, 0.48 m up
-// (plane_slot_spawn_470c10).
-const std::vector<game::effects::TrailSource>& MissionSystems::jet_sources() {
-    jets_.clear();
-    if (!airstrikes_) return jets_;
-    const auto& strikes = airstrikes_->strikes();
-    for (size_t s = 0; s < strikes.size(); ++s) {
-        if (!strikes[s].flying) continue;
-        const vec3 side{strikes[s].direction.y, -strikes[s].direction.x, 0.0f};
-        for (size_t f = 0; f < strikes[s].fighters.size(); ++f) {
-            const vec3 at = strikes[s].fighters[f].position + vec3{0.0f, 0.0f, 0.48f};
-            const uint64_t key = (s * 16 + f) * 2;
-            jets_.push_back({key, at - side * 0.325f, true});
-            jets_.push_back({key + 1, at + side * 0.65f, true});
-        }
-    }
-    return jets_;
-}
-
 void MissionSystems::prepare_drawer() {
     Diagnostics diag;
     drawer_->prepare(rt_.units(), &diag);

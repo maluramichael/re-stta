@@ -24,17 +24,17 @@ constexpr float kFireSeconds = 10.0f;          // burning ground, 0x4537c0
 // Template of message 0x1c13 to class 0x81 (emitter_mgr_on_message_4fc750). The wind of a level is always zero (nothing
 // writes 0x5b82a4), so the wind rate of a template is a plain drag.
 struct EmitterDef {
-    uint8_t def;  // sprite
-    Blend blend;
-    float rate;                 // particles per second
-    float half, half_spread;    // m
-    float cone;                 // rad to each side of the direction, which is straight up in every template used
-    float speed, speed_spread;  // m/s
-    float life;                 // s
-    float spin;                 // rad/s to each side
-    float growth;               // size gained per second, as a share of the size
-    float drag;                 // share of the way to `toward` per second
-    vec3 toward;                // m/s
+    uint8_t def{};  // sprite
+    Blend blend{};
+    float rate{};                   // particles per second
+    float half{}, half_spread{};    // m
+    float cone{};                   // rad to each side of the direction, which is straight up in every template used
+    float speed{}, speed_spread{};  // m/s
+    float life{};                   // s
+    float spin{};                   // rad/s to each side
+    float growth{};                 // size gained per second, as a share of the size
+    float drag{};                   // share of the way to `toward` per second
+    vec3 toward{};                  // m/s
 };
 constexpr float kCone = 0.31415927f;  // 0.1 pi
 constexpr std::array<EmitterDef, static_cast<size_t>(EmitterKind::Count)> kEmitters = {{
