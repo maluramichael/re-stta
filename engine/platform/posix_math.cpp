@@ -47,7 +47,9 @@ float powf(float x, float y) noexcept {
 struct SinCos {
     float sin, cos;
 };
-SinCos __sincosf_stret(float x) noexcept {  // NOLINT(bugprone-reserved-identifier): the name the compiler calls
+// The compiler calls it by this name.
+// NOLINTNEXTLINE(bugprone-reserved-identifier,readability-identifier-naming)
+SinCos __sincosf_stret(float x) noexcept {
     return {static_cast<float>(__builtin_sin(x)), static_cast<float>(__builtin_cos(x))};
 }
 #else
