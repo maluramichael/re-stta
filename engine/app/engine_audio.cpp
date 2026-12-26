@@ -75,6 +75,8 @@ void Engine::start_sound(int rate, int channels) {
     sc.sfx = settings_.options.volume_effects;
     sc.music = settings_.options.volume_music;
     sc.dialogue = settings_.options.volume_speech;
+    sc.no_music = command_line_.no_music;
+    if (sc.no_music) log::info("Musik aus (-showcase-nomusic)");
     if (recorder_) sc.master /= 2;  // Aufnahme: bei voller Lautstärke übersteuert der Mix (Musik plus Waffen)
     Diagnostics diag;
     const Status st = sound_.init(files_, sc, {rate, channels}, &diag);

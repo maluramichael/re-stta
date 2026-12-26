@@ -1714,3 +1714,5 @@ wait 30
 click ExitDebrief
 waitfor ui c6 600
 wait 30
+# the last recorded mission: hold the overview, the video ends here
+wait 60

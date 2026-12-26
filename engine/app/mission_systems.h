@@ -106,6 +106,7 @@ public:
     MissionSystems& operator=(MissionSystems&&) = delete;
 
     void draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) override;
+    bool speaking() const override { return audio_ && audio_->voice().active(); }
     void debug_layers(std::vector<ui::DebugLayer>& out) const override;
 
 private:

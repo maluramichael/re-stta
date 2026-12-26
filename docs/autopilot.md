@@ -66,17 +66,13 @@ Measured on 2026-12-22 (macOS, release build, headless): seeds 1 to 13 are green
 
 `restta.exe -showcase-record DATEI.mp4` (auch im Launcher unter Developer) nimmt den Lauf auf: unsichtbar wie `--headless`, ohne Tongerät, ein Bild je Logiktick (30 Bilder/s, ohne `--res` 1920x1080), 48 kHz Ton aus dem Software-Mischer, Kodierung durch `ffmpeg` aus dem PATH (`engine/app/recorder.h`, `engine/platform/process.h`). Das Video läuft in Spielgeschwindigkeit, egal wie schnell gerechnet wird.
 
-`tools/video.py` baut daraus das Autopilot-Video: Videofassung von `tools/restta-scripts/kampagne-c1-sieg.txt` mit Pausen auf den Menüs, Zeitlimit, `.txt` mit Commit, Dauer, Endpunkt und Hilfen.
+For YouTube (handbook 42): `-showcase-nomusic` keeps the music bus and the two sequence music effects silent and skips the movies (effects and speech stay). `-showcase-tempo N` shortens a long run: missions write one video frame per N ticks, a spoken dialogue stays at one, menus at half speed. The logic ticks are the same either way.
+
+`tools/video.py` records the routes under `tests/playthrough/` with seed 1 (no music, tempo 3) and writes a `.txt` next to the video with commit, length, tempo, end point and helps. Missions run natively at 1920x1080, the menus are the original 640x480 pictures with a blurred border. Mission and current `step` line of the route are drawn top right (`step` lines cost no ticks).
 
 ```sh
-uv run --no-project python -I tools/video.py --data <Spielordner> --out <Videoordner> --cut "Spitters attacking Sigma5 triggered"
+uv run --no-project python -I tools/video.py --data <game folder> --out <video folder>
 ```
-
-Stand 10.12.2026: gewonnen werden C1M2 bis C1M6, C1M7 bleibt am Warten auf "Spitters attacking Sigma5 triggered" hängen. Die Routen unter `tests/playthrough/` reichen nur bis C1M2.
-
-Die Aufnahme blendet oben rechts Einsatz und Schritt ein (`step`-Zeilen der Routen, `tools/video.py` setzt Nummer und
-Anzahl davor). `step`-Zeilen kosten keine Ticks (gleicher Lauf, 152298 Ticks mit und ohne). Einsätze laufen nativ in
-1920x1080; die Menüs sind originale 640x480-Bilder und stehen mit weichgezeichnetem Rand in der Mitte.
 
 ## Gezielt anspielen (#3753)
 

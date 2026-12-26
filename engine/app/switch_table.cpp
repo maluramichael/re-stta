@@ -64,6 +64,8 @@ constexpr SwitchInfo kSwitches[] = {
     {"-showcase-speed", SwitchArg::Choice, "1|2|4|8|16|32|64|128|max", "4", kDev, "Showcase speed"},
     {"-showcase-sound", SwitchArg::None, {}, {}, kDev, "Showcase with sound (otherwise silent)"},
     {"-showcase-hold", SwitchArg::None, {}, {}, kDev, "Showcase: keep the window open at the end"},
+    {"-showcase-nomusic", SwitchArg::None, {}, {}, kDev, "No background music, no movies (video recording)"},
+    {"-showcase-tempo", SwitchArg::Text, {}, "3.0", kDev, "Recording: mission speed (dialogues 1x, menus half)"},
     {"-showcase-record",
      SwitchArg::Text,
      {},

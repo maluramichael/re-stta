@@ -28,6 +28,7 @@ struct RecordFrame {
     uint64_t tick = 0;
     int width = 0, height = 0;
     std::span<const uint8_t> rgb;
+    double tempo = 1.0;  // logic ticks per video frame at this tick
 };
 
 class Recorder {
@@ -35,7 +36,10 @@ public:
     // path: Zieldatei (UTF-8). Daneben entstehen path.video.mp4, path.audio.s16le und path.ffmpeg.log.
     Recorder(std::string path, int fps) : path_(std::move(path)), fps_(fps) {}
 
-    bool due(uint64_t tick) const { return !failed_ && tick > last_tick_; }
+    // True when tick owes at least one video frame at this tempo (drawing and reading back are skipped otherwise).
+    bool due(uint64_t tick, double tempo) const {
+        return !failed_ && tick > last_tick_ && owed_ + ticks_since(tick) / tempo > kFrameDue;
+    }
     // Seit dem letzten Aufruf übersprungene Ticks wiederholen
     // das Bild, damit der Ton nicht wegläuft. mixer == nullptr: Stille. false: Aufnahme abgebrochen (Meldung im Log).
     bool capture(const RecordFrame& frame, audio::Mixer* mixer);
@@ -43,6 +47,8 @@ public:
     bool finish();
 
 private:
+    static constexpr double kFrameDue = 0.999999;
+    double ticks_since(uint64_t tick) const { return last_tick_ != 0 ? static_cast<double>(tick - last_tick_) : 1.0; }
     bool fail(const char* what);
     bool open(int width, int height);
 
@@ -50,6 +56,7 @@ private:
     int fps_ = 30;
     int width_ = 0, height_ = 0;
     uint64_t last_tick_ = 0, frames_ = 0;
+    double owed_ = 0.0;  // video frames still to write
     bool failed_ = false, done_ = false;
     platform::ChildPipe video_;
     std::ofstream audio_;

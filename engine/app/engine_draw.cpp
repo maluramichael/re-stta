@@ -66,17 +66,24 @@ void Engine::frame_outputs(const DrawTime& t) {
         take_shot_tick(t.tick);
     }
     // -showcase-record: das ganze Fenster samt Rändern, je Tick einmal.
-    if (recorder_ && recorder_->due(t.tick) && renderer_.ready()) {
+    if (recorder_ && renderer_.ready() && recorder_->due(t.tick, record_tempo())) {
         int w = 0, h = 0;
         const std::vector<uint8_t> rgb = renderer_.read_window_rgb(w, h);
         audio::Mixer* mixer = sound_live_ ? &sound_.mixer() : nullptr;
-        if (!recorder_->capture({t.tick, w, h, rgb}, mixer)) loop_.request_quit();
+        if (!recorder_->capture({t.tick, w, h, rgb, record_tempo()}, mixer)) loop_.request_quit();
     }
     // Anzeige je Bild (Mausfang, app/display_control.h): nur im laufenden Einsatz mit freier Eingabe.
     if (display_) {
         const bool playing = active_scene_ && active_scene_->started() && !loop_.world_paused() && !debug_;
         display_->frame(playing, renderer_.display().viewport());
     }
+}
+
+double Engine::record_tempo() const {
+    const double tempo = command_line_.record_tempo;
+    if (tempo <= 1.0) return 1.0;
+    if (!active_scene_) return 0.5;  // menus: two frames per tick, so they can be read
+    return active_scene_->extension() && active_scene_->extension()->speaking() ? 1.0 : tempo;
 }
 
 void Engine::draw_internal_menu() {

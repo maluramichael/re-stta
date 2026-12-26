@@ -240,6 +240,22 @@ TEST("audio: SoundSystem music_play schließt nur seinen Platz") {
     CHECK(!snd.music_active(30));
 }
 
+TEST("audio: SoundSystem no_music keeps streams and sequence music silent") {
+    files::FileSystem fs(test::temp_dir("audio_snd_nomusic"));
+    write_sounddef(fs, {});
+    write_effect(fs, 127, 4000);  // C1M2_PLASMA_SEQUENCE_MUSIC
+    write_music(fs, 6, 4000);
+    audio::SoundSystem snd;
+    audio::SoundConfig cfg;
+    cfg.no_music = true;
+    REQUIRE(snd.init(fs, cfg, {44100, 2}).ok());
+    REQUIRE(snd.music_play(6));
+    CHECK(snd.play(127) != audio::kNoChannel);
+    snd.set_music(1.0f);  // the options menu must not bring the music back
+    CHECK_EQ(render(snd, 1024), 0);
+    CHECK(snd.music_active(6));
+}
+
 TEST("audio: SoundSystem stop_all lässt die Musik laufen") {
     files::FileSystem fs(test::temp_dir("audio_snd_stopall"));
     const int id = find_effect(audio::kModeFlat);

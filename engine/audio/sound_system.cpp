@@ -34,6 +34,7 @@ constexpr int kLoopPriority = 230;
 // Annahme (nicht gemessen): Vorgabepriorität von FSOUND_Sample_LoadWav nach FMOD-3-Doku. Sie bleibt bei allen
 // Effekten ohne kModePositional stehen, weil 0x4f42d0 vor dem Setzen der Priorität zurückkehrt.
 constexpr int kFmodDefaultPriority = 128;
+constexpr int kPlasmaSequenceMusic = 127, kFortSequenceMusic = 159;
 // Musik: Priorität und Grundlautstärke 255 (0x4f3ab0 setzt +0x0c und +0x10 der Musiktabelle).
 constexpr int kMusicVolume = 255;
 constexpr int kMusicPriority = 255;
@@ -106,6 +107,7 @@ struct SoundSystem::Impl {
     // Gruppenlautstärken wie gespeichert (0x4f3ab0 übernimmt die Optionen ungeklemmt, die Setzer klemmen).
     float sfx = 1.0f;
     float music_volume = 0.3f;
+    bool no_music = false;
     float dialogue = 0.8f;
     float master_option = 1.0f;  // 0x5b92ac, Faktor in 0x4f5720
 
@@ -189,7 +191,8 @@ Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config,
     s.music_volume = config.music;
     s.dialogue = config.dialogue;
     s.mixer.set_bus_volume(Bus::Sfx, clamp_volume(s.sfx));
-    s.mixer.set_bus_volume(Bus::Music, clamp_volume(s.music_volume));
+    s.no_music = config.no_music;
+    s.mixer.set_bus_volume(Bus::Music, s.no_music ? 0.0f : clamp_volume(s.music_volume));
     s.mixer.set_bus_volume(Bus::Dialogue, clamp_volume(s.dialogue));
     s.mixer.set_bus_volume(Bus::Video, 1.0f);  // ton-video.md 3.9.4, Vorschlag 7.10
     // ORIGINAL: 0x4f3ab0 ruft FSOUND_SetSFXMasterVolume nicht; die Master-Option wirkt erst über die Blende
@@ -305,6 +308,8 @@ Channel SoundSystem::Impl::play(int id, const vec3* pos, Bus bus) {
         v.pos = *pos;
         v.min_distance = p.min_distance;
     }
+    // Effects 127 and 159 are music pieces of two mission sequences (sounddef.txt: ..._SEQUENCE_MUSIC).
+    if (no_music && (id == kPlasmaSequenceMusic || id == kFortSequenceMusic)) v.bus = Bus::Music;
     const VoiceId vid = mixer.start(v);
     if (vid == kNoVoice) return kNoChannel;
     claim(vid, Owner::Effect, id);
@@ -437,7 +442,7 @@ float SoundSystem::set_music(float v) {
     Impl& s = *impl_;
     const float old = s.music_volume;
     s.music_volume = clamp_volume(v);
-    s.mixer.set_bus_volume(Bus::Music, s.music_volume);
+    s.mixer.set_bus_volume(Bus::Music, s.no_music ? 0.0f : s.music_volume);
     return old;
 }
 

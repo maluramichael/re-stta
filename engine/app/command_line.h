@@ -105,6 +105,9 @@
 //   -showcase-speed n          Zeitraffer 1 bis 128 oder max (ungebremst); --speed geht vor
 //   -showcase-sound            Ton an (sonst läuft der Lauf ohne Ton wie --headless)
 //   -showcase-hold             Fenster am Ende offen lassen (sonst beendet sich das Spiel 10 s nach "fertig")
+//   -showcase-nomusic          no background music in menus and missions, no movies; effects and speech stay
+//   -showcase-tempo N          recording: missions at N ticks per tick of video (1 to 8), dialogues stay at 1,
+//                              menus run at half speed so they can be read; the logic ticks are the same
 //   -showcase-record DATEI     unsichtbarer Lauf als MP4 in 1920x1080 mit Ton (app/recorder.h), ffmpeg im PATH
 #pragma once
 
@@ -198,6 +201,8 @@ struct CommandLine {
     bool showcase_sound = false;                    // -showcase-sound
     bool showcase_hold = false;                     // -showcase-hold
     std::string record_video_path;                  // -showcase-record DATEI
+    bool no_music = false;                          // -showcase-nomusic
+    double record_tempo = 1.0;                      // -showcase-tempo (recording only)
 
     // Debug-Schnittstelle an (--script oder --debug-dir).
     bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }

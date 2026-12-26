@@ -166,7 +166,7 @@ std::string_view showcase_switch(std::string_view a) {
     if (!a.starts_with("-")) return {};
     const std::string_view name = a.starts_with("--") ? a.substr(2) : a.substr(1);
     if (name == "showcase" || name == "showcase-window" || name == "showcase-speed" || name == "showcase-sound" ||
-        name == "showcase-hold" || name == "showcase-record")
+        name == "showcase-hold" || name == "showcase-record" || name == "showcase-nomusic" || name == "showcase-tempo")
         return name;
     return {};
 }
@@ -228,6 +228,17 @@ void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> ar
         cl.showcase_sound = true;
     } else if (name == "showcase-hold") {
         cl.showcase_hold = true;
+    } else if (name == "showcase-nomusic") {
+        cl.no_music = true;
+        cl.no_movies = true;  // the movies have their music baked into the sound track
+    } else if (name == "showcase-tempo") {
+        if (const auto s = next_value(args, i, cl)) {
+            double v = 0;
+            if (text::parse_double(*s, v) && v >= 1.0 && v <= 8.0)
+                cl.record_tempo = v;
+            else
+                bad_value(cl, a, *s, "1 bis 8");
+        }
     } else if (name == "showcase-record") {
         if (const auto s = next_value(args, i, cl)) cl.record_video_path = std::string(*s);
     } else if (name == "showcase-window") {

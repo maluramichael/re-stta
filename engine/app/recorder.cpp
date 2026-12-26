@@ -64,16 +64,16 @@ bool Recorder::open(int width, int height) {
 }
 
 bool Recorder::capture(const RecordFrame& frame, audio::Mixer* mixer) {
-    const auto& [tick, width, height, rgb] = frame;
-    if (!due(tick)) return !failed_;
+    const auto& [tick, width, height, rgb, tempo] = frame;
+    if (!due(tick, tempo)) return !failed_;
     if (rgb.size() != static_cast<size_t>(width) * height * 3 || rgb.empty()) return fail("Bild ohne Inhalt");
-    if (frames_ == 0 && !open(width, height)) return false;
+    if (width_ == 0 && !open(width, height)) return false;
     if (width != width_ || height != height_) return fail("Fenstergröße hat sich geändert");
-    const uint64_t steps = frames_ == 0 ? 1 : tick - last_tick_;
+    owed_ += ticks_since(tick) / tempo;
     last_tick_ = tick;
     const int per_frame = kRecordAudioRate / fps_;
     samples_.assign(static_cast<size_t>(per_frame) * 2, 0);
-    for (uint64_t i = 0; i < steps; ++i, ++frames_) {
+    for (; owed_ > kFrameDue; owed_ -= 1.0, ++frames_) {
         if (mixer) mixer->render(samples_.data(), per_frame);
         const std::span<const std::byte> sound = std::as_bytes(std::span(samples_));
         audio_.write(reinterpret_cast<const char*>(sound.data()), static_cast<std::streamsize>(sound.size()));

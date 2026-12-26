@@ -138,6 +138,8 @@ public:
     }
     // Ebenen für die Debug-Schnittstelle (ui, click, waitfor ui).
     virtual void debug_layers(std::vector<ui::DebugLayer>& out) const { (void)out; }
+    // A talking head is speaking (the recording then runs at tempo 1, the line stays whole).
+    virtual bool speaking() const { return false; }
 };
 
 class EngineMissionScene;

@@ -594,6 +594,17 @@ TEST("app: -autopilot-from and -autopilot-to choose sections of a route") {
     CHECK_EQ(parse({"--script", "x", "-autopilot-to"}).warnings.size(), size_t{1});
 }
 
+TEST("app: -showcase-nomusic turns off music and movies") {
+    const CommandLine a = parse({"-showcase-nomusic"});
+    CHECK(a.warnings.empty());
+    CHECK(a.no_music);
+    CHECK(a.no_movies);
+    CHECK(!parse({}).no_music);
+    CHECK_NEAR(parse({"-showcase-tempo", "2.6"}).record_tempo, 2.6, 1e-9);
+    CHECK_NEAR(parse({"-showcase-tempo", "0.5"}).record_tempo, 1.0, 1e-9);
+    CHECK_EQ(parse({"-showcase-tempo", "0.5"}).warnings.size(), size_t{1});
+}
+
 TEST("app: -showcase-record nimmt unsichtbar in 1920x1080 auf, --res geht vor") {
     const CommandLine a = parse({"-showcase-record", "lauf.mp4"});
     CHECK(a.warnings.empty());
