@@ -1,0 +1,89 @@
+# For coding agents
+
+re-stta is a complete reverse of Starship Troopers: Terran Ascendancy (PC, English, 2000). **Goal: a working program from our own code that starts the game with the assets of an existing installation, and a fully named analysis of the original.** People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is what you need on top of it.
+
+The product is our own engine (`engine/`, on `master`, there is no branch `engine`; [docs/engine.md](docs/engine.md)). The rebuild (`src/re`, `src/d3d`) is reference and test oracle. The setup installs the engine since 0.4.0, the releases up to 0.3.4 shipped the rebuild.
+
+Way of working and rules for the rebuild: [docs/architektur.md](docs/architektur.md). State: [docs/fortschritt.md](docs/fortschritt.md) (rebuild), [docs/engine-progress.md](docs/engine-progress.md) (engine). Platforms, the Linux build (WSL) and how to prove a platform: [docs/platforms.md](docs/platforms.md). What the engine still lacks: [docs/release-gaps.md](docs/release-gaps.md).
+
+## Hard limits
+
+- **No code of the original in this repository** (a listing requirement of public catalogues): no assembly listing of a function, no code or table copied from the exe (the few bytes a hook expects at its address only identify it). A function that cannot be written in C++ stays out: without `RE_HOOK` it runs from the player's own exe, and callers reach it by `re::orig`. Small x87 helpers that express one calculation are fine.
+- Never check in: game files, programs, DLLs, memory dumps, decompiled code, Ghidra projects or archives (`*.gpr`, `*.rep`, `*.gar`), credentials. Check `git status` before every commit.
+- Pictures made from the game's art are only the composed banner, the launcher art (`engine/launcher/art`) and the screenshots, never game files or single textures.
+- Game texts only as short quotes. The repository is public: no machine names, local paths or internal addresses.
+- Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does and write new code from that. Name program and address as the source.
+- Read foreign code only, copy nothing. Keep what is proven apart from what is assumed; only proven names go into `symbols/`.
+- Do not invent how the original behaves. Look in `docs/`, look at the original, or ask your user. Mark a guess as a guess.
+- Do not claim a test, a mission or a screenshot you did not run.
+- `tools/check_files.py` refuses game files and decompiler output in pull requests.
+
+## Versions of the original
+
+| Build | Exe base | DLL base | Role |
+|---|---|---|---|
+| `nvidia` (Nvidia patch, 29.10.2001) | `0x400000` | `0x10000000` | **main base**: all names and notes there first |
+| `v1.1` (patch 1.1, 21.11.2000) | `0x400000` | `0x10000000` | comparison |
+| `v1.0` (CD, 13.10.2000) | `0x400000` | `0x10000000` | comparison, still has many menu texts as literals |
+
+Hashes of all files: `docs/dateien.md` of [stta-community-patch](https://github.com/maluramichael/stta-community-patch). The patches are complete recompiles, addresses differ between the builds almost everywhere.
+
+## Folders
+
+Folders of a machine are never in the repo; `<game folder>` and `<games folder>` in docs and examples stand for them. Build, hook and scripts read `STTA_GAME_DIR` (target of `cmake --install`, `tools/run.ps1`) and `RESTTA_DATA` (game data for tests and autopilot) from the environment or from the file `.local/paths.env`, which is not checked in (lines `NAME=folder`, read by `tools/local-path.ps1`; a work tree reads the one of the main folder). Without them nothing is installed, autopilot and data tests are skipped with a message.
+
+## The engine
+
+Build and tests: [docs/building.md](docs/building.md). Before a commit: `pwsh -File tools/check.ps1` (on a Mac `tools/check.sh`, see [docs/macos.md](docs/macos.md): build, tests, autopilot, what the hook checks there, what needs Windows). Tests that need game data are skipped without it: report the number of skipped cases. Windows, tests and pictures run unseen and silent (`RESTTA_BACKGROUND=1`); a test never opens a visible window.
+
+## Building and testing the rebuild
+
+```sh
+cmake -S . -B build -G "Visual Studio 17 2022" -A Win32   # once
+cmake --build build --config Release && build/Release/re_tests.exe
+pwsh tools/setup_d3d.ps1                                  # once: keep the original D3D.dll as D3D_orig.dll
+uv run --no-project python -I tools/gen_locale_extra.py   # once: missing menu texts from the exes 1.0/1.1 (docs/locale.md)
+uv run --no-project python -I tools/gen_d3d_def.py        # after every change of // EXPORT in src/d3d
+cmake --install build --config Release                    # stta.exe, stta-re.dll, own D3D.dll into the install target; a script below .local/ runs afterwards if there is one
+<install target>/stta.exe --make-image                    # after every install: stta-image.bin and stta-d3d-image.bin that fit stta-re.dll and D3D.dll
+pwsh tools/run.ps1 -Name <name> -Shots '10,16' -Close     # game through stta.exe in the background (never takes focus), screenshots, logs; in the own image if stta-image.bin is there (-Hook: original exe)
+pwsh tools/run.ps1 -Name <name> -Focus ...                # only for click tests across a screen change (takes focus)
+pwsh tools/run.ps1 -Name <name>-orig -Off all             # counter-check: all rebuilt functions off
+```
+
+- Setup for players: `build/src/setup/Release/restta-setup.exe` (built along, installs the engine; payload and tests in [docs/installer.md](docs/installer.md)). Test it only on copies of a game folder.
+- `stta-re.log` in the game folder says which functions were replaced. Without the mouse fix of the community patch the game cursor is unusable in a window; for screenshots that is enough.
+- The rebuild starts without the CD (CD check `0x4012b0`); the counter-checks (`-Off`, `-Original`) need it.
+- Public parts: `src/launcher` (stta.exe), `src/re` (stta-re.dll, rebuilt functions in `src/re/game`), `tests/`, `tools/`. About 80 % of the functions are rebuilt as C++, the rest runs from the player's exe.
+- Function list and state: `progress/<build>-<module>-functions.csv` (`tools/inventory.py`), [docs/fortschritt.md](docs/fortschritt.md). Notes per subsystem in `docs/`.
+- Ghidra 12.1.4 refuses project paths with an element that starts with `.` ("Path element starting with '.' is not permitted").
+
+## Recipe: rebuild one function
+
+1. Choose from `progress/nvidia-StarshipTroopers-functions.csv` (address, bytes, name, callers, called functions). Go subsystem by subsystem, leaves (functions without calls that are not rebuilt) first: `uv run --no-project python -I tools/progress.py --blaetter 30` lists them, those with the most rebuilt callers first.
+2. Read it in your own Ghidra project (disassembly, decompile, callers, callees). `ghidra/dump.py <address>` in source comments means that call. Strings in `.data`: disassembly comment or Ghidra.
+3. Write it in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADDRESS`, the function with the identical calling convention, `RE_HOOK(0xADDRESS, name, "first 6 to 12 bytes")`. Original helpers as `auto* const name = re::orig<signature>(0x...)`, globals as `T& g_name = re::global<T>(0x...)`, so that `tools/progress.py` finds the names.
+4. Check: build, `re_tests`, `tools/run.ps1` (log says "ersetzt", the game reaches the screen in question), counter-check with `-Off <name>`. Pure computation goes into a header and is tested in `tests/tests.cpp`.
+5. Finish: `uv run --no-project python -I tools/progress.py` (writes `symbols/...-code.txt`, `docs/fortschritt.md`, history, curve and README status, reports contradictions), add the subsystem notes in `docs/<subsystem>.md`, commit.
+
+## Symbol format
+
+One line per symbol, `Name 0xADDRESS f|l` (f = function, l = location or variable), sorted by address, no comments, no empty lines. Two files per build and module:
+
+- `symbols/<build>-<module>.txt`: proven. Names from the file itself (exports, `entry`, resources, export names demangled by Ghidra) and names given by hand. Imported as `USER_DEFINED`.
+- `symbols/<build>-<module>-fid.txt`: library functions (MSVC CRT) that Ghidra's Function ID matched by hash. A strong hint, no proof from the file, hence separate. Imported as `ANALYSIS`.
+
+The lists are a snapshot from the time of the rebuild; new names live in the analysis only. `-code.txt` is written by `tools/progress.py` from the code, which reads `-fid.txt` for the CRT share.
+
+## Conventions
+
+- Base branch `master`, straight history without merge commits. Commit only your own files by path (`git add <paths>`, never `-A` or `.`).
+- Shared code: [anvil](https://github.com/maluramichael/anvil), fetched on a fixed tag in `cmake/anvil.cmake`, never on master and never changed inside this project (changes belong to anvil). Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to <tag> --cmd "pwsh -File tools/check.ps1 -Full"`. Choose the tag on purpose: v0.5.0 is tagged wrong, without the fix of the mouse mapping. After changes of a menu look at F10 with `restta_menushot --internal-menu <tab>`. Against a local checkout: `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`.
+- Progress with every push: `tools/progress.py` writes `progress/verlauf.csv`, `docs/fortschritt.svg` and the status block of the README, `tools/engine_progress.py` the engine's. The hook `.githooks/pre-push` refuses a push with a stale state (enable once per clone: `git config core.hooksPath .githooks`). If it reports stale progress: commit the named files, push again.
+- Clean code: `uv run --no-project python -I tools/sauber.py` lists findings with their task (layers from `docs/architecture.md`, `src/*/game/` excluded). The pre-push hook calls `--gate`, a ratchet against `.sauber-basis.json`: the numbers may only fall. Renew the baseline with `--update` after reducing, in its own commit. Self-test: `uv run --no-project python -m unittest tools/test_sauber.py`. `RE_CHECK_SKIP=1` skips check.ps1 and the gate, and CI does not make up for the gate.
+- Mods: only those of the engine ([docs/modding.md](docs/modding.md), test `mods: Schnittstelle`). The interface of the rebuild ended with 0.4.0. Setup and uninstall never delete files that are not in their own manifest (`FederationWar/`).
+- Language: README, CONTRIBUTING, this file, `docs/modding.md` and new notes are English, the older notes in `docs/` are German and stay so.
+- Notes: index [docs/README.md](docs/README.md) (enter a new file there), one topic per file, at most about 300 lines (else an index file and parts in a folder of the same name), finished logs to `docs/archiv/`. Results per subsystem as Markdown in `docs/`, every claim with address and evidence; in German text real umlauts, no em-dashes anywhere.
+- Python only through `uv run --no-project python -I`.
+- Releases: `tools/release.ps1`, text in `tools/release-notes.md`. Only the maintainer releases.
+- One topic per pull request, no unrelated clean-up. Fill in the template, with screenshots when something can be seen. Do not open issues or pull requests without your user having read them.

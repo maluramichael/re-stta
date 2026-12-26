@@ -9,7 +9,7 @@ endif()
 
 # Das Spiel ist 32 Bit und liegt fest bei 0x400000: alles hier muss Win32 sein.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-  message(FATAL_ERROR "Nur Win32: cmake -A Win32 (siehe CLAUDE.md)")
+  message(FATAL_ERROR "Nur Win32: cmake -A Win32 (siehe docs/building.md)")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)

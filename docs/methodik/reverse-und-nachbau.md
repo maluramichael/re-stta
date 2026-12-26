@@ -14,7 +14,7 @@ Starship Troopers: Terran Ascendancy ist ein PC-Spiel von Blue Tongue Software (
 | `v1.1` | 21.11.2000 (Patch) | Vergleich |
 | `nvidia` | 29.10.2001 (Nvidia-Patch) | Hauptbasis: alle Namen und Doku zuerst hier |
 
-Die Patches sind vollständige Neukompilate; Adressen unterscheiden sich zwischen den Ständen fast überall (`CLAUDE.md`, Abschnitt "Stände"). Die Exe liegt fest bei `0x400000`, die DLL bei `0x10000000`. Alle Adressen in diesem Dokument sind virtuelle Adressen des Nvidia-Stands.
+Die Patches sind vollständige Neukompilate; Adressen unterscheiden sich zwischen den Ständen fast überall (`AGENTS.md`, Abschnitt "Versions of the original"). Die Exe liegt fest bei `0x400000`, die DLL bei `0x10000000`. Alle Adressen in diesem Dokument sind virtuelle Adressen des Nvidia-Stands.
 
 ### Ausgangslage
 
