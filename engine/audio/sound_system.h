@@ -32,7 +32,8 @@ struct SoundConfig {
     float sfx = 1.0f;
     float music = 0.3f;
     float dialogue = 0.8f;
-    bool no_music = false;  // music bus stays silent whatever the options say; the streams still run (-showcase-nomusic)
+    bool no_music =
+        false;  // music bus stays silent whatever the options say; the streams still run (-showcase-nomusic)
 };
 
 // Rate (Hz) und Kanäle des geöffneten Tongeräts (Mixer::configure).

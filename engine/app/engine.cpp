@@ -284,7 +284,8 @@ LoopConfig Engine::loop_config() const {
     // der unsichtbare, Handbuch 31) und kann das Tempo mit den Tasten ändern, darum gelten die Rückrufe von Anfang an.
     if (command_line_.speed_mode() || showcase_) {
         c.draw_wanted = [this](uint64_t tick) {
-            return (recorder_ && recorder_->due(tick, record_tempo())) || wants_shot_tick(command_line_, tick) || (debug_ && debug_->wants_draw());
+            return (recorder_ && recorder_->due(tick, record_tempo())) || wants_shot_tick(command_line_, tick) ||
+                   (debug_ && debug_->wants_draw());
         };
         c.after_tick = [this](uint64_t tick) {
             if (debug_) debug_->after_tick(tick);
