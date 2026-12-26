@@ -45,6 +45,11 @@ behaviour aggressive
 key KpMinus
 key KpMinus
 key KpMinus
+# Back to the landing spot the march below was measured from: the team walks out of the dropship ahead of its doors
+# (RST-6183).
+select team
+move 466.5,718.8
+wait 900
 
 # Three clicks per hole, 300 ticks apart. A hole falls within 200 ticks, the others are for the rare run in which a
 # warrior stood in front of the hole and took the first one. More clicks in a row do harm: with an attack order a soldier

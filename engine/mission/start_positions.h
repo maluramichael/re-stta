@@ -33,6 +33,7 @@ enum class StartKind : uint8_t {
     ScriptLanding,  // das Skript landet selbst (Marke "launch_v"); node/point sind der Ort der Landung
     NavNode,        // Knoten des Wegnetzes mit Notiz node
     Point,          // fester Punkt point (x, y in m; z kommt vom Boden)
+    Dropship,       // point is the spot of the landing dropship: the team waits inside until its door opens
 };
 
 struct StartPlacement {

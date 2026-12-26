@@ -18,6 +18,10 @@
 # Befehle ändern den Zustand nur wie ein Spieler (drag, key, click). Weg und Kameradrehungen wie in c1m2-sieg.txt.
 
 # Start: Die Landesequenz sperrt die Eingabe bis vor Tick 1200 (#4072); danach steht der Trupp um (466, 716). Herauszoomen, Rahmen um den Trupp, Formation Extended Line.
+# The team leaves the dropship ahead of its doors (RST-6183): back to the landing spot the script starts from.
+waitfor state "tick: 900 " 100000
+select team
+order move 466.5,718.8
 waitfor state "tick: 1200 " 100000
 simhash
 key KpMinus

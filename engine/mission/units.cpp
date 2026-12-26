@@ -523,10 +523,11 @@ int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Form
     return land_strike_team(units, position, facing, formation, ground, nullptr);
 }
 
-int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
-                     const GroundFn& ground, const nav::NavMesh* nav) {
+std::vector<TeamPlace> strike_team_places(UnitList& units, const LandingSite& site) {
+    const auto& [position, facing, formation, ground, nav] = site;
     std::vector<Unit*> team = landing_team(units);
-    if (team.empty()) return 0;
+    std::vector<TeamPlace> out;
+    if (team.empty()) return out;
     std::optional<ai::Formation> prepared;
     if (formation && !formation->slots.empty()) {
         prepared = *formation;
@@ -538,7 +539,6 @@ int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Form
     // Führer im Netz? Sonst prüft das Original die Plätze nicht (trace_point_move_4a0350 liefert 0).
     const vec3 lead = ground_at(ground, position);
     const bool lead_in_net = nav && nav->region_at(lead).has_value();
-    int n = 0;
     for (size_t i = 0; i < team.size(); ++i) {
         vec3 p = position;
         vec3 dir = facing;
@@ -550,10 +550,16 @@ int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Form
         }
         p = ground_at(ground, p);
         if (lead_in_net && i > 0 && !nav->region_at(p)) p = last_point_in_net(*nav, ground, lead, p);
-        team[i]->place(p, yaw_from_direction(dir));
-        ++n;
+        out.push_back({team[i]->id, p, yaw_from_direction(dir)});
     }
-    return n;
+    return out;
+}
+
+int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
+                     const GroundFn& ground, const nav::NavMesh* nav) {
+    const std::vector<TeamPlace> places = strike_team_places(units, {position, facing, formation, ground, nav});
+    for (const TeamPlace& p : places) units.find(p.id)->place(p.position, p.yaw);
+    return static_cast<int>(places.size());
 }
 
 std::optional<vec2> strike_team_centre(const UnitList& units) {

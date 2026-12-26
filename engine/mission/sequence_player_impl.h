@@ -81,6 +81,21 @@ struct SequencePlayer::Impl {
         bool had_scripted = false;
         size_t comp = 0;
     };
+    // A soldier still in the ship and where he walks to.
+    struct Passenger {
+        game::units::UnitId id = game::units::kNoUnit;
+        vec3 place;
+    };
+    // SSDropShipLeave at work: the sequence is paused while the passengers leave one by one.
+    struct Leaving {
+        std::vector<Passenger> team;
+        std::array<vec3, 2> doors;  // left, right (DL, DR)
+        float yaw = 0.0f;           // out of the doors
+        size_t object = 0;          // the ship in Seq::objects
+        size_t next = 0;
+        double timer = 0.0;
+        double rate = 1.0;  // of the sequence before the pause
+    };
     struct Seq {
         int32_t id = 0;
         std::string path;
@@ -92,6 +107,7 @@ struct SequencePlayer::Impl {
         bool loop = false;
         bool camera_driving = false;
         double camera_release = 0.0;  // seconds until the camera goes back to the team (Disembark), 0: not waiting
+        std::optional<Leaving> leaving;
         std::array<game::units::UnitId, 2> args{game::units::kNoUnit,
                                                 game::units::kNoUnit};  // SequenceStart unit, other
         vec3 origin;  // SequenceStart pos, added to every key position (obj_inner_set_1c_51cb70, 0x51be70)
@@ -147,6 +163,7 @@ struct SequencePlayer::Impl {
     std::set<std::string> logged;
     SequenceCollapses collapses;
     uint32_t order_serial = sequence_detail::kSequenceOrderSerial;
+    std::vector<game::units::UnitId> aboard;  // strike team hidden in the dropship
 
     Impl(game::units::UnitList& u, game::EventQueue& e, Loader l, Hooks h)
         : units(u), events(e), loader(std::move(l)), hooks(std::move(h)), cursor(e.next_seq()) {}
@@ -219,7 +236,12 @@ struct SequencePlayer::Impl {
     void actor_command(Seq& s, const CommandCall& c);
     void push_landed(game::EventKind kind, const CommandCall& c);
     static void camera_lock(Seq& s, const CommandCall& c);
-    void disembark(Seq& s, Object& o) const;
+    void disembark(Seq& s, Object& o, std::string_view command);
+    // SSDropShipLeave (sequence_disembark.cpp)
+    void start_leaving(Seq& s, Object& o, std::string_view command);
+    void leave_tick(Seq& s, double seconds);
+    bool step_out(game::units::UnitId id);
+    void everyone_out(Seq* s);
     void create_bound_model(Seq& s, const CommandCall& c);
     void anim(Seq& s, const CommandCall& c);
     void release_state(Seq& s);

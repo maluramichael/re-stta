@@ -7,6 +7,11 @@
 waitfor state "einsatz: C1M5 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 waitfor state "eingabe_frei: ja" 6000
+# The team leaves the dropship ahead of its doors (RST-6183): back to the landing spot the script starts from.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 790.8,314.2
+wait 900
 waitfor state "eingabe_frei: ja" 9000
 select unit:40,unit:41,unit:42,unit:43,unit:44,unit:45
 waitfor state "eingabe_frei: ja" 9000

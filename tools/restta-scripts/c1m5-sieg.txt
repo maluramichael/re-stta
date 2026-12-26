@@ -13,6 +13,11 @@ waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
 step Clear the way to the fort
 waitfor state "eingabe_frei: ja" 6000
+# The team leaves the dropship ahead of its doors (RST-6183): back to the landing spot the script starts from.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 790.8,314.2
+wait 900
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000

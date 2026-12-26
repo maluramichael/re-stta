@@ -11,6 +11,7 @@
 #include "world/sse_file.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
@@ -153,6 +154,88 @@ TEST("mission: the camera leaves a landed dropship before the take-off (disembar
     for (int i = 0; i < 20; ++i) r.step();
     CHECK(released());
     CHECK_EQ(r.player->running().size(), size_t{1});  // the sequence itself runs on
+}
+
+// 10 s long: the camera on the ship, the door opens after 2 ticks.
+std::string disembark_def() {
+    return def(48000, 3) +
+           "[C0]\nName=Scene Root\nNCK=0\n"
+           "[C1]\nName=Camera\nNPK=1\nNRK=0\nNCK=0\nP0=0 0 0 0 0 0 0 0 0 500\n"
+           "[C2]\nName=Ship\nNPK=1\nNRK=0\nNCK=3\nP0=0 0 0 0 0 0 0 0 0 0\n"
+           "N0=0\nN0C0=7 \"SSDropShipM\" \"ShipTask\" \" \"\nN0C1=8 \"ShipTask\" \"DropShipSetName\" \"DS_1\"\n"
+           "N0C2=3 \"DS_1\"\n"
+           "N1=160\nN1C0=8 \"ShipTask\" \"CameraLock\" \"1 2 3 0 0 0\"\n"
+           "N2=320\nN2C0=8 \"ShipTask\" \"DropShipDoorOpen\" \" \"\n";
+}
+
+// Starts that sequence with `count` soldiers waiting inside the ship.
+std::vector<units::UnitId> board(Rig& r, int count) {
+    std::vector<units::UnitId> team;
+    for (int i = 0; i < count; ++i) {
+        units::Unit u;
+        u.platoon_slot = 36 + i;
+        u.flags = units::UnitCameraGroup;
+        team.push_back(r.units.add(u));
+    }
+    r.texts["a.sse"] = disembark_def();
+    (void)start_sequence(r.q, 4, "a.sse", game::kSequenceCamera);
+    r.player->board_strike_team();
+    return team;
+}
+
+void run_for(Rig& r, double seconds) {
+    for (int i = 0; i < static_cast<int>(seconds / kTick); ++i) r.step();
+}
+
+bool hidden(const Rig& r, units::UnitId id) {
+    return r.units.find(id)->has(units::UnitHidden);
+}
+
+TEST("mission: the strike team leaves the landed dropship one by one while the sequence waits") {
+    Rig r;
+    const std::vector<units::UnitId> team = board(r, 2);
+    CHECK(hidden(r, team[0]) && hidden(r, team[1]));
+
+    run_for(r, 0.5);  // the door is open, the sequence waits, the first is still inside
+    REQUIRE(r.player->running().size() == 1u);
+    CHECK_EQ(r.player->running()[0].rate, 0.0);
+    CHECK(hidden(r, team[0]));
+    run_for(r, 0.6);  // the first soldier is out after 0.8 s, at the left door of the ship (which looks along +x)
+    CHECK(!hidden(r, team[0]) && hidden(r, team[1]));
+    const units::Unit& first = *r.units.find(team[0]);
+    CHECK(std::abs(first.position.x + 1.35f) < 0.1f);
+    CHECK(std::abs(first.position.y - 2.17f) < 0.1f);
+    CHECK(first.order.kind == units::OrderKind::Move);
+    run_for(r, 0.8);  // the second at the right door
+    CHECK(!hidden(r, team[1]));
+    CHECK(r.units.find(team[1])->position.y < 0.0f);
+    CHECK_EQ(r.player->running()[0].rate, 0.0);
+    CHECK(r.cameras.back().has_value());
+    run_for(r, 2.2);  // 2 s after the last one the sequence runs on and the camera is back
+    CHECK_EQ(r.player->running()[0].rate, 1.0);
+    CHECK(!r.cameras.back().has_value());
+    CHECK_EQ(r.count(EventKind::SequenceEnded), 0);  // the pause made the sequence longer than its 10 s
+}
+
+TEST("mission: nobody stays in the dropship when its sequence stops early or never starts") {
+    Rig r;
+    const units::UnitId id = board(r, 1)[0];
+    r.step();
+    CHECK(hidden(r, id));
+    GameEvent stop;
+    stop.kind = EventKind::SequenceStop;
+    stop.a = 4;
+    r.q.push(stop);
+    r.step();
+    CHECK(!hidden(r, id));
+
+    Rig n;
+    units::Unit u;
+    u.flags = units::UnitCameraGroup;
+    const units::UnitId left = n.units.add(u);
+    n.player->board_strike_team();
+    n.step();
+    CHECK(!hidden(n, left));
 }
 
 TEST("mission: Sequenz endet nach Length/4800 s mit genau einem SequenceEnded, Rate 2 halbiert die Dauer") {

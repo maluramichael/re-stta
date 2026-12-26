@@ -1,6 +1,7 @@
 // Brücke der Skriptmarken, Sequenzen, Rückholung und Sonderbefehle des Einsatzes (app/mission_systems.h).
 #include "app/mission_systems.h"
 
+#include "ai/formation_file.h"
 #include "core/log.h"
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/c1m4.h"
@@ -105,6 +106,20 @@ void MissionSystems::make_sequences_and_retrieval() {
         if (controller_) controller_->play_effect(effect, pos);
     };
     sh.ground = [this](float x, float y) { return scene_.ground_height(x, y); };
+    // Where the soldiers leaving the dropship walk to: "launch_v" with the offsets times 1.2 (0x50f730).
+    sh.team_places = [this](vec3 centre, vec3 facing) {
+        std::vector<std::pair<units::UnitId, vec3>> out;
+        const ai::Formation* f = mission::find_formation(formations_, mission::kLandingFormation);
+        std::optional<ai::Formation> wide;
+        if (f) {
+            wide = *f;
+            for (ai::FormationSlot& slot : wide->slots) slot.offset = slot.offset * 1.2f;
+        }
+        const mission::LandingSite site{centre, facing, wide ? &*wide : nullptr, ground(), nav_ ? &*nav_ : nullptr};
+        for (const mission::TeamPlace& p : mission::strike_team_places(rt_.units(), site))
+            out.emplace_back(p.id, p.position);
+        return out;
+    };
     // Kamera der Sequenz (kSequenceCamera, 13.28): seit der Integration von Welle 9 verbunden (sequence_camera).
     sh.camera = [this](std::optional<mission::CameraLook> look) { sequence_camera(look); };
     // Einsturz einer Wand (C1M7 SS5, c1m7_ss5_message_509c80 Fall 0): das Kartenobjekt der Struktur (entry_eb_message_

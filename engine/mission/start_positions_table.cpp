@@ -28,8 +28,8 @@
 //      Landungsschiffs beim Befehl DoorOpen in der Sequenz, die das Skript in Create lädt (Quelle ist der Push des
 //      Pfads): linear zwischen den Schlüsseln P<n> um die Zeit des Befehls, cm durch 100. Die Türpunkte DL/DR selbst
 //      stehen im Modell des Schiffs (Export/Pows/DS10.pow), sie liegen wenige m neben diesem Punkt (vermutet).
-//      ABWEICHUNG: Das Original lässt die Einheiten nacheinander aus der Tür laufen; die Engine setzt alle sofort in
-//      die Formation (Entscheidung 13.20).
+//      Die Engine setzt das Team beim Laden an den Punkt der Tabelle (StartKind::Dropship), dort steht es verborgen im
+//      Schiff, bis die Tür aufgeht; dann steigt es wie im Original einzeln aus (sequence_disembark.cpp).
 //   c) Einzelne Punkte: C1M3 (c1m3_begin_camp_fire_scene_4b4490: "Trooper%02d" aus c1m3init.sse, Nachricht 0x24b je
 //      Einheit) und C3M1 (Skriptsequenz C3M1SS1, Handler c3m1_ss1_on_message_50aa70, bindet Point01 bis Point21 aus
 //      Ss_Intro.sse an die Einheiten und lässt sie laufen). ABWEICHUNG: Die Tabelle hat einen Punkt je Level; die
@@ -72,41 +72,41 @@ constexpr std::array<StartPlacement, 25> kStarts = {{
     // world::World::ground_height in 88 m ein Dach, dort stünde das Team nicht im Wegnetz.
     {"C1M1C", StartKind::NavNode, "Start", {}, kUp, "launch_v", 0x4e9c40},
     // 4 C1M2: Weg b, Export/SSE/c1m2/DropShip.SSE (Push bei 0x4b2481), Dropship01 DoorOpen bei t 68800.
-    {"C1M2", StartKind::Point, "", {466.50f, 718.79f, 9.77f}, kUp, "launch_v", 0x4b2481},
+    {"C1M2", StartKind::Dropship, "", {466.50f, 718.79f, 9.77f}, kUp, "launch_v", 0x4b2481},
     // 5 C1M3: Weg c, Export/SSE/C1M3/c1m3init.SSE (Push bei 0x4b32aa), Trooper01 (P0).
     {"C1M3", StartKind::Point, "", {593.42f, 1105.94f, 5.72f}, kUp, "launch_v", 0x4b32aa},
     // 6 C1M4: Weg b, Export/SSE/c1m4/c1m4_DropShip.SSE (Push bei 0x4b5588), Dropship01 DoorOpen bei t 53920.
-    {"C1M4", StartKind::Point, "", {441.69f, 623.31f, 18.49f}, kUp, "launch_v", 0x4b5588},
+    {"C1M4", StartKind::Dropship, "", {441.69f, 623.31f, 18.49f}, kUp, "launch_v", 0x4b5588},
     // 7 C1M5: Weg b, Export/SSE/c1m5/DropShip.SSE (Push bei 0x4b6ed9), Dropship01 DoorOpen bei t 53440.
-    {"C1M5", StartKind::Point, "", {790.80f, 314.21f, 23.95f}, kUp, "launch_v", 0x4b6ed9},
+    {"C1M5", StartKind::Dropship, "", {790.80f, 314.21f, 23.95f}, kUp, "launch_v", 0x4b6ed9},
     // 8 C1M6: Weg b, Export/SSE/c1m6/c1m6sDROP.SSE (Push bei 0x4e2918), Dropship01 DoorOpen bei t 53440.
-    {"C1M6", StartKind::Point, "", {241.65f, 1143.95f, 9.91f}, kUp, "launch_v", 0x4e2918},
+    {"C1M6", StartKind::Dropship, "", {241.65f, 1143.95f, 9.91f}, kUp, "launch_v", 0x4e2918},
     // 9 C1M7: c1m7_begin_mission_4d1380 schickt 0x915 mit dem Knoten "LZ" (Push 0x5753e0 bei 0x4d1393), der Handler
     // (0x4cffb0, L_4d07ab, "C1M7: Dropship landed" 0x575168) ruft dispatch_133_497b60("launch_v", Lage, (0, 1, 0)),
     // Push bei 0x4d07fd.
     {"C1M7", StartKind::ScriptLanding, "LZ", {}, kUp, "launch_v", 0x4d07fd},
     // 10 C2M1: Weg b, Export/SSE/c2m1/c2m1_DropShip.SSE (Push bei 0x4caf3d), Dropship01 DoorOpen bei t 80000.
-    {"C2M1", StartKind::Point, "", {983.78f, 103.96f, 8.04f}, kUp, "launch_v", 0x4caf3d},
+    {"C2M1", StartKind::Dropship, "", {983.78f, 103.96f, 8.04f}, kUp, "launch_v", 0x4caf3d},
     // 11 C2M2: Weg b, Export/SSE/c2m2/c2m2_DropShip.SSE (Push bei 0x4c31a7), Dropship01 DoorOpen bei t 78400.
-    {"C2M2", StartKind::Point, "", {135.84f, 847.37f, 15.00f}, kUp, "launch_v", 0x4c31a7},
+    {"C2M2", StartKind::Dropship, "", {135.84f, 847.37f, 15.00f}, kUp, "launch_v", 0x4c31a7},
     // 12 C2M3: Weg b, Export/SSE/c2m3/c2m3_DropShip.SSE (Push bei 0x4baf37), Dropship01 DoorOpen bei t 48000.
-    {"C2M3", StartKind::Point, "", {1117.17f, 834.13f, 3.83f}, kUp, "launch_v", 0x4baf37},
+    {"C2M3", StartKind::Dropship, "", {1117.17f, 834.13f, 3.83f}, kUp, "launch_v", 0x4baf37},
     // 13 C2M4: Weg b, Export/SSE/c2m4/c2m4_DropShip.SSE (Push bei 0x4c56c5), Dropship01 DoorOpen bei t 80000.
-    {"C2M4", StartKind::Point, "", {566.03f, 709.95f, 24.00f}, kUp, "launch_v", 0x4c56c5},
+    {"C2M4", StartKind::Dropship, "", {566.03f, 709.95f, 24.00f}, kUp, "launch_v", 0x4c56c5},
     // 14 C2M5: Weg b, Export/SSE/c2m5/c2m5_DropShip.SSE (Push bei 0x4bddce), Dropship01 DoorOpen bei t 48000.
-    {"C2M5", StartKind::Point, "", {153.52f, 208.41f, 26.57f}, kUp, "launch_v", 0x4bddce},
+    {"C2M5", StartKind::Dropship, "", {153.52f, 208.41f, 26.57f}, kUp, "launch_v", 0x4bddce},
     // 15 C2M6: Weg b, Export/SSE/C2M6/dropplusone.SSE (Push bei 0x4b8635), Dropship01 DoorOpen bei t 104000.
-    {"C2M6", StartKind::Point, "", {138.03f, 1068.47f, 73.63f}, kUp, "launch_v", 0x4b8635},
+    {"C2M6", StartKind::Dropship, "", {138.03f, 1068.47f, 73.63f}, kUp, "launch_v", 0x4b8635},
     // 16 C2M7: Weg b, Export/SSE/c2m7/c2m7_dropship.SSE (Push bei 0x4c0020), "DS10 Point" DoorOpen bei t 67040.
-    {"C2M7", StartKind::Point, "", {535.73f, 1111.25f, 19.60f}, kUp, "launch_v", 0x4c0020},
+    {"C2M7", StartKind::Dropship, "", {535.73f, 1111.25f, 19.60f}, kUp, "launch_v", 0x4c0020},
     // 17 C3M1: Weg c, Export/SSE/C3M1/Ss_Intro.sse (Push bei 0x4d37e5), Point01 am Ende der Sequenz (P4, t 48000).
     {"C3M1", StartKind::Point, "", {933.22f, 37.41f, 16.19f}, kUp, "launch_v", 0x4d37e5},
     // 18 C3M2: Weg b, Export/SSE/c3m2/c3m2_dropship.SSE (Push bei 0x4d577a), Dropship01 DoorOpen bei t 78720.
-    {"C3M2", StartKind::Point, "", {323.54f, 890.28f, 32.27f}, kUp, "launch_v", 0x4d577a},
+    {"C3M2", StartKind::Dropship, "", {323.54f, 890.28f, 32.27f}, kUp, "launch_v", 0x4d577a},
     // 19 C3M3: Weg b, Export/SSE/c3m3/c3m3_DropShip.SSE (Push bei 0x4d7e90), Dropship01 DoorOpen bei t 49920.
-    {"C3M3", StartKind::Point, "", {965.98f, 116.30f, 32.10f}, kUp, "launch_v", 0x4d7e90},
+    {"C3M3", StartKind::Dropship, "", {965.98f, 116.30f, 32.10f}, kUp, "launch_v", 0x4d7e90},
     // 20 C3M4: Weg b, Export/SSE/c3m4/c3m4_DropShip.SSE (Push bei 0x4dd082), Dropship01 DoorOpen bei t 94880.
-    {"C3M4", StartKind::Point, "", {246.71f, 1117.08f, 44.43f}, kUp, "launch_v", 0x4dd082},
+    {"C3M4", StartKind::Dropship, "", {246.71f, 1117.08f, 44.43f}, kUp, "launch_v", 0x4dd082},
     // 21 C3M5: c3m5_begin_mission_4e1220 schickt 0x915 mit den festen Vektoren 0x5792f0 (Lage) und 0x579300
     // (Richtung), Pushes bei 0x4e1234 und 0x4e122f; der Handler (Klasse 0x1a, 0x4e0640) ruft
     // dispatch_133_497b60("launch_v", ...), Push bei 0x4e0a6f.
@@ -119,7 +119,7 @@ constexpr std::array<StartPlacement, 25> kStarts = {{
      0x4e0a6f},
     // 22 C3M6: Weg b, Export/SSE/c3m6/c3m6_Drop.SSE (Push bei 0x4e3f54), Dropship-Cargo01 DoorOpen bei t 95840. Das
     // launch_v bei 0x4e4828 gehört zu einem Knotenauslöser mitten im Einsatz.
-    {"C3M6", StartKind::Point, "", {332.07f, 1133.05f, 56.58f}, kUp, "launch_v", 0x4e3f54},
+    {"C3M6", StartKind::Dropship, "", {332.07f, 1133.05f, 56.58f}, kUp, "launch_v", 0x4e3f54},
     // 23 C3M7: Create lädt Export/SSE/C3M7/C3m7_Intro.SSE (Push bei 0x4e5741); deren Skriptsequenz C3M7SS1
     // (c3m7_ss1_on_message_50c110) ruft bei Nachricht 1 dispatch_133_497b60("launch_v", Lage von "CAM TARG", ...),
     // Push bei 0x50c243. Punkt: "CAM TARG" P0. Blick vermutet (16 a), das Original dreht (0, 1, 0) mit der Drehung von

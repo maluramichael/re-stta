@@ -38,6 +38,8 @@ std::string_view kind_name(StartKind k) {
             return "knoten";
         case StartKind::Point:
             return "punkt";
+        case StartKind::Dropship:
+            return "schiff";
     }
     return "?";
 }

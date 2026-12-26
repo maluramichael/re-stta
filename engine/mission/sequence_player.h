@@ -19,7 +19,8 @@
 // "Trooper01" ...) bewegt er, solange die Sequenz läuft, und setzt sie danach frei (Flag UnitScripted).
 // Kamera: Nur mit kSequenceCamera führt die Komponente "Camera" (Ziel über Target=) die Ansicht über Hooks::camera;
 // "CameraLock"/"CameraTrack" eines Schiffs folgen dessen Modell mit Versatz und Winkeln, bis das Schiff die Tür
-// öffnet: dann hält die Kamera für die Dauer des Ausstiegs und geht zum Trupp zurück. Am Ende und bei SequenceStop
+// öffnet: dann hält die Sequenz an, das Strike-Team steigt einzeln aus (board_strike_team, sequence_disembark.cpp),
+// und die Kamera geht zum Trupp zurück. Am Ende und bei SequenceStop
 // ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei), damit keine Sequenz die Eingabe bis zum
 // Ende des Einsatzes sperrt (Befund nach Welle 7).
 //
@@ -55,6 +56,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace restta::world {
@@ -94,6 +96,9 @@ public:
         MsvcRand* rng = nullptr;
         // Grundfarbe, mit der die Einheit gezeichnet wird (RGB 0..255), nur für "sequences"; leer: ohne Angabe.
         std::function<std::optional<vec3>(game::units::UnitId id)> light;
+        // Where each soldier of the strike team walks to after leaving the dropship: the formation "launch_v" around
+        // centre, looking along facing, in the order in which they leave. Empty: each to where he stood.
+        std::function<std::vector<std::pair<game::units::UnitId, vec3>>(vec3 centre, vec3 facing)> team_places;
     };
     // Lädt eine Sequenz über ihren Spielpfad; Engine: world::load_sse über die Dateischicht, Tests: Daten im Speicher.
     using Loader = std::function<Result<world::SseFile>(std::string_view path)>;
@@ -122,6 +127,9 @@ public:
 
     // Je Tick in Phase D nach der Missionssteuerung: neue Ereignisse lesen, alle Sequenzen um seconds weiterführen.
     void tick(double seconds);
+    // The strike team that has just been set down is still in the dropship: hidden until the door of the landing
+    // sequence opens (SSDropShipLeave, sequence_disembark.cpp). Without a running sequence they come out at once.
+    void board_strike_team();
     // Laufende Sequenzen (Debug, Tests).
     std::vector<Running> running() const;
     void register_debug(debug::Registry& registry);

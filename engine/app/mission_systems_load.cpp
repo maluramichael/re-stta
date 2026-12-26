@@ -566,6 +566,8 @@ void MissionSystems::land_from_table(const char* why) {
     }
     log::info("%s (%s)", out.log_line.c_str(), why);
     after_landing(out, "tabelle");
+    // Set down by the table at the spot of the ship: there the team waits inside until the door opens.
+    if (s->kind == mission::StartKind::Dropship && sequences_) sequences_->board_strike_team();
     // Landung an das Skript melden wie 0x915 nach der Landung des Schiffs (seit der Vorbereitung von Welle 8 als
     // GameEvent DropshipLanded mit unit = kNoUnit, 13.27; die alten Marken je Level setzt bridge_legacy daraus).
     game::GameEvent e;

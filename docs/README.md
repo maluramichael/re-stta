@@ -46,6 +46,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [engine/effects.md](engine/effects.md): hit flashes, explosions, blood, smoke wave, camera shake (RST-5859)
 - [engine/tactical-map.md](engine/tactical-map.md): small and big map in the mission, map marks, assumptions (RST-5854)
 - [engine/waypoints.md](engine/waypoints.md): Wegpunkte setzen, abgehen, Patrouille (RST-6150)
+- [engine/dropship.md](engine/dropship.md): Ausstieg aus dem Landungsschiff, Sequenz wartet (RST-6183)
 - [engine/bug-flight.md](engine/bug-flight.md): hopper flight, tanker and brain bug as in the original (RST-5861)
 - [engine/architektur.md](engine/architektur.md): Module, Header, Entscheidungen 13.x, Wellenpläne
 - [engine/dateien-formate.md](engine/dateien-formate.md): Dateischicht und Datenformate

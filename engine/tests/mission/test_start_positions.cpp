@@ -88,7 +88,7 @@ TEST("mission: Startplätze 25 Einträge in Reihenfolge der Leveltabelle") {
         CHECK(s.kind != StartKind::Unknown);
         // Knoten oder Punkt: ScriptLanding und NavNode brauchen einen der beiden, Point einen Punkt.
         const bool point = s.point.x != 0.0f || s.point.y != 0.0f;
-        if (s.kind == StartKind::Point) CHECK(point && s.node.empty());
+        if (s.kind == StartKind::Point || s.kind == StartKind::Dropship) CHECK(point && s.node.empty());
         if (s.kind == StartKind::NavNode) CHECK(!s.node.empty());
         if (s.kind == StartKind::ScriptLanding) CHECK(point || !s.node.empty());
         CHECK(!s.formation.empty());

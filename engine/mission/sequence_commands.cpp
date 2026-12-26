@@ -49,11 +49,6 @@ units::UnitAnim anim_of(const std::string& state) {
     return units::UnitAnim::Special;
 }
 
-// SSDropShipLeave (class 0xf4, 0x50f730): one unit leaves every 0.8 s (0x55c330), 2 s (0x55c358) after the last one the
-// class ends.
-constexpr double kDisembarkStep = 0.8;
-constexpr double kDisembarkTail = 2.0;
-
 }  // namespace
 
 void SequencePlayer::Impl::command(Seq& s, CommandCall c) {
@@ -102,7 +97,7 @@ bool SequencePlayer::Impl::ship_command(Seq& s, const CommandCall& c) {
             camera_lock(s, c);
             break;
         case SequenceAction::Disembark:
-            disembark(s, o);
+            disembark(s, o, c.name);
             break;
         case SequenceAction::CameraTrack:
             if (!c.words.empty()) take_camera(s, o, c.words.front());
@@ -320,20 +315,6 @@ size_t SequencePlayer::Impl::argument_component(const Seq& s, const std::vector<
     if (at >= w.size()) return ci;
     const size_t i = component(s, w[at]);
     return i == kNoComponent ? ci : i;
-}
-
-// The original pauses the sequence while the strike team leaves the ship and gives the camera back when the last one is
-// out (0x50f730 message 2: 0xc1a to the ship clears the follow flag +0x90). So the camera never sees the take-off,
-// which would carry it past the edge of the map. DEVIATION: the sequence runs on and the team stands there already;
-// only the camera holds for the same time.
-void SequencePlayer::Impl::disembark(Seq& s, Object& o) const {
-    if (!o.camera_lock) return;
-    o.camera_lock = false;
-    size_t team = 0;
-    units.for_each([&team](const units::Unit& u) {
-        if (u.platoon_slot >= 0 && u.alive()) ++team;
-    });
-    s.camera_release = static_cast<double>(team) * kDisembarkStep + kDisembarkTail;
 }
 
 // Der Eintrag gibt die Kamera ab, das Objekt führt sie (0x636/0x62c, +0x90 = 1); ohne Eintrag nichts.

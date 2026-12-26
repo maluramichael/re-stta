@@ -34,6 +34,7 @@
 //   (vom Paket w8 festgelegt) und an die Komponenten, die eine Klasse beim Anlegen nennt.
 #include "mission/sequence_player.h"
 #include "mission/sequence_player_impl.h"
+#include "mission/units.h"
 
 #include "core/files.h"
 #include "core/log.h"
@@ -297,6 +298,8 @@ void SequencePlayer::Impl::end_object(Seq& s, Object& o) {
 // neuen Soldaten) vor dem Ende der Sequenz liest. Im Original kommen sie aus Nachricht 2 der Objekte, die nach dem
 // 0xc13 an den Besitzer läuft.
 void SequencePlayer::Impl::finish(Seq& s, Finish how) {
+    // Skipped, stopped or without a door: nobody stays in the ship.
+    if (s.leaving || s.camera()) everyone_out(&s);
     if (how == Finish::Ended) {
         for (size_t i = 0; i < s.objects.size(); ++i) {
             Object& o = s.objects[i];
@@ -325,6 +328,7 @@ int32_t SequencePlayer::Impl::clamp_time(const Seq& s, double t) {
 void SequencePlayer::Impl::advance(Seq& s, double seconds) {
     s.time += seconds * s.rate * world::kSseTicksPerSecond;
     if (s.time < 0.0) s.time = 0.0;
+    if (s.leaving) leave_tick(s, seconds);
     if (s.camera_release > 0.0) {
         s.camera_release -= seconds;  // real time like the class of the original, whatever the rate
         if (s.camera_release <= 0.0) camera(s, std::nullopt);
@@ -586,8 +590,19 @@ void SequencePlayer::tick(double seconds) {
         m.advance(s, seconds);
     }
     std::erase_if(m.seqs, [](const std::unique_ptr<Impl::Seq>& s) { return s->dead; });
+    if (m.seqs.empty()) m.everyone_out(nullptr);
     // Eigene Meldungen nicht wieder lesen; das eigene ScriptSignal "launch_v" passt auf keine Marke oben.
     m.cursor = m.events.next_seq();
+}
+
+void SequencePlayer::board_strike_team() {
+    // Without a formation the places are just the team, in its order.
+    for (const TeamPlace& p : strike_team_places(impl_->units, {.position = {}, .facing = {0.0f, 1.0f, 0.0f}})) {
+        game::units::Unit* u = impl_->units.find(p.id);
+        if (u->has(game::units::UnitHidden | game::units::UnitAsleep)) continue;
+        u->flags |= game::units::UnitHidden | game::units::UnitAsleep;
+        impl_->aboard.push_back(u->id);
+    }
 }
 
 std::vector<SequencePlayer::Running> SequencePlayer::running() const {
