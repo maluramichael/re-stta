@@ -85,7 +85,10 @@ enum SoldierAnimSlot : int {
     kSlotCelebrate = 0x21,          // celebrate (CELEBRATE)
     kSlotCommunicate = 0x24,        // communicate (COMMUNICATE)
     kSlotMedicHeal = 0x25,          // medicheal (Zustände 0x12, 0x13 in 0x4213a0)
-    kSlotShuffleL = 0x42,           // shuffleL, shuffleR, turrethold: state TURRETFIRE (0x421a47, 0x421d54)
+    kSlotGotoPossessed = 0x26,      // gotopossessed, possessed, outofpossessed: state 0xf in 0x4213a0
+    kSlotPossessed = 0x27,
+    kSlotOutOfPossessed = 0x28,
+    kSlotShuffleL = 0x42,  // shuffleL, shuffleR, turrethold: state TURRETFIRE (0x421a47, 0x421d54)
     kSlotShuffleR = 0x43,
     kSlotTurretHold = 0x45,
 };

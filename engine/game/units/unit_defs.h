@@ -128,6 +128,12 @@ enum class UnitAnim : uint8_t {
     Dead,
     Special,
     Treat,
+    // Mind control of the brain bug (ai/bug_hive.cpp): its "psyattack", and the soldier's "gotopossessed",
+    // "possessed" and "outofpossessed".
+    Psi,
+    GotoPossessed,
+    Possessed,
+    OutOfPossessed,
     Launch,
     Flap,
     Glide,

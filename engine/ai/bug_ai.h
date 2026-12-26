@@ -40,6 +40,7 @@
 // Waffen (game/weapons) führen sie aus. Sie liest Lage, Waffenplätze und Flags und schreibt order und target.
 #pragma once
 
+#include "ai/bug_hive.h"
 #include "ai/hopper_flight.h"
 #include "core/debug_commands.h"
 #include "core/frame_clock.h"
@@ -77,6 +78,11 @@ struct BugWorld {
     GroundHeight ground;
     std::function<float(const game::units::Unit&)> attr_range;  // RANGE of the type (+0x48 of st_db_attr)
     std::function<float(const game::units::Unit&, const char* clip)> clip_seconds;  // 0: unknown
+    // A new chariot bug (message 0x113); empty: a brain gets no escort.
+    std::function<game::units::UnitId(game::units::UnitList&, game::EventQueue&, vec3)> spawn_chariot;
+    std::function<std::vector<vec3>()> open_holes;  // positions of the open bug holes
+    std::function<void(int effect, vec3 at)> sound;
+    std::function<void(game::units::UnitId)> remove;  // a bug that has gone into a hole
 };
 
 // Zustände wie target_state_step_4361e0 (Wählen 1, Annähern 2, Warten 3, Angreifen 4) und ohne Ziel.
@@ -137,12 +143,24 @@ struct BugBrain {
     bool climbed = false;       // reached the height, now gliding down
     bool group_opened = false;  // brain: its holes are told to open
     std::optional<Pounce> pounce;
+    // Bugs of a brain (ai/bug_hive.cpp).
+    game::units::UnitId master = game::units::kNoUnit;    // the brain a chariot or drafted bug serves (+0xfc)
+    game::units::UnitId report = game::units::kNoUnit;    // chariot: the enemy it is running to its brain with
+    game::units::UnitId reported = game::units::kNoUnit;  // chariot: the last one it has delivered
+    float communicate_left = 0.0f;
+    bool going_home = false;   // its brain is dead: it walks to the hole at home and vanishes there
+    std::optional<Hive> hive;  // brain bugs
 };
 
 // Ausschluss eines Zieltyps wie target_find_nearest_423260 (mode_le_1: Modus des Blocks <= 1).
 bool excluded_target_type(game::units::TypeId type, bool mode_le_1 = true);
 // Arbeiter-Bug (Typ 0x1b, c1m1a_respawn_worker_bug_4e8c30, Zählung +0x120/+0x124 der Wanzenlöcher).
 inline constexpr game::units::TypeId kWorkerBugType = 0x1b;
+inline constexpr game::units::TypeId kChariotBugType = 0x10;
+// BUG_BRAIN and BUG_HOLLAND (class 0x8c): they run the same code.
+constexpr bool is_brain_type(game::units::TypeId type) {
+    return type == 0x0d || type == 0x0e;
+}
 
 using LineOfSight = std::function<bool(const game::units::Unit& from, const game::units::Unit& to)>;
 
@@ -211,6 +229,18 @@ private:
     bool countdown_think(BugBrain& b) const;
     // Brain bug: stands, strikes what is in reach and opens its holes at the first sighting.
     void brain_step(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    // Chariot bug (0x443890): wanders, runs to its brain on a sighting, never attacks.
+    void chariot_step(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
+    // Escort, swarm and mind control of every brain, after the units.
+    void run_hives(game::units::UnitList& units, game::EventQueue& events);
+    void run_hive(game::units::UnitList& units, game::EventQueue& events, game::units::UnitId brain, Hive& h);
+    void listen(const game::units::UnitList& units, const game::units::Unit& brain, Hive& h) const;
+    void run_swarm(game::units::UnitList& units, game::EventQueue& events, const game::units::Unit& brain, Hive& h);
+    void send(game::EventQueue& events, game::units::Unit& u, BugBrain& b, vec3 point);
+    void start_possession(game::units::UnitList& units, game::units::Unit& brain, Hive& h);
+    void finish_psy(game::units::UnitList& units, game::units::Unit& brain, Hive& h);
+    void tick_possessions(game::units::UnitList& units);
+    void disband(game::units::UnitList& units, game::EventQueue& events, const Hive& h);
     // Tanker in its eruption; true while it lasts.
     bool emerging(game::units::Unit& u, uint64_t tick) const;
     // Hopper: true while it takes off or flies (no ground behaviour then).
@@ -243,6 +273,7 @@ private:
     BugAiParams params_;
     BugWorld world_;
     std::map<game::units::UnitId, BugBrain> brains_;
+    std::map<game::units::UnitId, Possession> possessed_;
     const game::units::UnitList* last_units_ = nullptr;
     uint64_t last_total_ms_ = 0;
     uint64_t tick_ = 0;

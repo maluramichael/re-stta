@@ -92,6 +92,14 @@ void PsychicSystem::control(Unit& psychic, Unit& target) {
         log::info("psychic: unit %u has not enough energy for unit %u", psychic.id, target.id);
         return;
     }
+    // 0x277(-1) to a soldier: frees one a brain bug holds, costs nothing (0x418ed0, message 0x259).
+    if (target.possessed) {
+        target.possessed_left = 0.0f;
+        flares_.push_back({psychic.id, 0.0});
+        play(kControlSound, psychic.position);
+        log::info("psychic: unit %u frees unit %u", psychic.id, target.id);
+        return;
+    }
     if ((attr_[target.type].flags & units::kFlagArachnid) == 0) {
         log::info("psychic: control mind on unit %u without effect", target.id);
         return;

@@ -711,7 +711,7 @@ void WeaponSystem::tick_unit(const Step& step, Unit& u) {
 
     if (s.retain > 0.0f) s.retain -= step.dt;  // unit_command_update_424f70: +0x84 -= Bildzeit
     // Liegen und Zucken (Zustand 6/7 bzw. 9/10): kein Ziel, kein Schuss, kein Drehen.
-    if (update_reaction(step, u, s) && u.id != scope_user_) {
+    if (update_reaction(step, u, s) && u.id != scope_user_ && !u.possessed) {
         engage(step, u, s);
         apply_reactions(units, tick);  // Treffer dieser Einheit wirken sofort
     }

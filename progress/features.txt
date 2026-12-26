@@ -169,6 +169,8 @@ AI | Soldiers hit by the enemy draw the rifle and stop to fight | game: Gefecht 
 AI | Bug holes spawn waves and react to alarms | mission: Wanzenloch, mission: bh
 AI | Bug formations and swarm data | ai: Formation
 AI | Flying bugs, tanker and brain bug behaviour | ai: a hopper takes off, ai: a tanker comes out of its hole, ai: a brain bug stands
+AI | Brain bug chariot escorts and swarm attack | ai: a brain bug starts with ten chariots, ai: a chariot runs to its brain, ai: an alerted brain drafts bugs
+AI | Brain bug mind control | ai: a brain bug takes over a trooper, psychic: control mind frees a soldier
 
 Sequences | Scripted sequence files | world: sse
 Sequences | Dropships and cut scene objects with landing messages | mission: Sequenz

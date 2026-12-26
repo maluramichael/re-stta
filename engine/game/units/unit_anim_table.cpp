@@ -426,10 +426,24 @@ std::string_view bug_model_path(const BugAnimTable& table, TypeId type) {
 
 namespace {
 
-// The poses of a Twin50 gunner.
-int turret_slot(UnitAnim anim) {
-    if (anim == UnitAnim::ShuffleLeft) return kSlotShuffleL;
-    return anim == UnitAnim::ShuffleRight ? kSlotShuffleR : kSlotTurretHold;
+// The poses of a Twin50 gunner and of a possessed soldier (state 0xf); the clips of bugs keep him idle.
+int pose_slot(UnitAnim anim) {
+    switch (anim) {
+        case UnitAnim::TurretHold:
+            return kSlotTurretHold;
+        case UnitAnim::ShuffleLeft:
+            return kSlotShuffleL;
+        case UnitAnim::ShuffleRight:
+            return kSlotShuffleR;
+        case UnitAnim::GotoPossessed:
+            return kSlotGotoPossessed;
+        case UnitAnim::Possessed:
+            return kSlotPossessed;
+        case UnitAnim::OutOfPossessed:
+            return kSlotOutOfPossessed;
+        default:
+            return kSlotIdleLookAround;
+    }
 }
 
 }  // namespace
@@ -475,20 +489,9 @@ AnimChoice soldier_anim(const SoldierAnimQuery& q, const HasAnimationFn& has) {
         case UnitAnim::Treat:
             slot = kSlotMedicHeal;  // Zustände 0x12 (Reparatur) und 0x13 (Heilen) in 0x4213a0
             break;
-        case UnitAnim::Launch:
-        case UnitAnim::Flap:
-        case UnitAnim::Glide:
-        case UnitAnim::Dive:
-        case UnitAnim::Strike:
-        case UnitAnim::Fall:
-        case UnitAnim::Leap:
-        case UnitAnim::LeapLoop:
-        case UnitAnim::LeapLand:
-            break;  // air clips of bugs only
-        case UnitAnim::TurretHold:
-        case UnitAnim::ShuffleLeft:
-        case UnitAnim::ShuffleRight:
-            slot = turret_slot(anim);
+        default:  // turret, possessed, the air clips of bugs
+            slot = pose_slot(anim);
+            if (anim == UnitAnim::GotoPossessed || anim == UnitAnim::OutOfPossessed) c.mode = anim::EndMode::Hold;
             break;
     }
     c.index = soldier_index(std::clamp(q.group, 0, kSoldierAnimGroups - 1), slot, has);
@@ -543,9 +546,10 @@ AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
             c.mode = anim::EndMode::Hold;  // Kanalflags 9 (Warrior 0x45062f, Arbeiter 0x45177d)
             c.start_at_end = anim == UnitAnim::Dead;
             break;
+        case UnitAnim::Psi:    // only the brain has "psyattack" (brain_message_440190, clip 10)
         case UnitAnim::Treat:  // nur Soldaten
         case UnitAnim::Special:
-            slot = first_of(names, {"communicate", "erupt"});
+            slot = first_of(names, {"psyattack", "communicate", "erupt"});
             c.mode = anim::EndMode::Hold;
             break;
     }
@@ -613,6 +617,14 @@ std::string_view unit_anim_name(UnitAnim anim) {
             return "Special";
         case UnitAnim::Treat:
             return "Treat";
+        case UnitAnim::Psi:
+            return "Psi";
+        case UnitAnim::GotoPossessed:
+            return "GotoPossessed";
+        case UnitAnim::Possessed:
+            return "Possessed";
+        case UnitAnim::OutOfPossessed:
+            return "OutOfPossessed";
         case UnitAnim::Launch:
             return "Launch";
         case UnitAnim::Flap:

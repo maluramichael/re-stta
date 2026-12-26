@@ -1,6 +1,6 @@
-# Flying bugs, tanker and brain bug (RST-5861)
+# Flying bugs, tanker and brain bug (RST-5861, RST-6177)
 
-Addresses are those of the `nvidia` build. Code: `engine/ai/hopper_flight.cpp` (flight model), `engine/ai/bug_flight.cpp` (hopper), `engine/ai/bug_ai.cpp` (tanker, brain). Tests: `engine/tests/ai/test_bug_flight.cpp`.
+Addresses are those of the `nvidia` build. Code: `engine/ai/hopper_flight.cpp` (flight model), `engine/ai/bug_flight.cpp` (hopper), `engine/ai/bug_ai.cpp` (tanker, brain), `engine/ai/bug_hive.cpp` (chariots, mind control). Tests: `engine/tests/ai/test_bug_flight.cpp`, `engine/tests/ai/test_bug_hive.cpp`.
 
 ## How the original decides
 
@@ -45,4 +45,44 @@ Differences in the engine:
 - Sight 30 m (`object_init_4410d0`).
 - On its first target it sends message 0x344 (wake) to every bughole whose id equals `brain_bughole_group` of its data file (`send_344_if_match_43e170`).
 - `psi_level`: the init stores `rand() % 6` in +0x54 and adds 5 × level to the energy (+0x1fc). The attack subtracts the PSI column of its weapon, 0 for weapon 182 in `st_db_attr`, so the level has no visible effect (conclusion from the values).
-- Not built: the ten escort chariots (`dispatch_113_loop_441280`) and mind control (message 0x277). Follow-up cards.
+
+## Chariots of the brain (type 16, class 0x8e, `chariot_message_443c90`)
+
+A chariot has 30 HP, sight 15 m and no weapon: it never damages anyone.
+
+| Behaviour | Original |
+|---|---|
+| A brain starts with ten chariots at its position; they patrol a zone of 20 m around it, which moves with it | `dispatch_113_loop_441280`, `patrol_zone_node_create_43eb90` (radius 20, ten members) |
+| While fewer than ten are left, one per think of the brain comes out of the nearest open bug hole | `dispatch_113_337_441e60` |
+| On a sighting it runs to the brain (radii + 3 m, 0x55c340), turns, "communicate", and the zone is alerted | rule lists `0x443890`, `follow_target_fc_438810` |
+| Without a brain (the placed chariots of C1M6) it wanders and does not chase | same function, `target_pick_loop_437a00` |
+| Every 10 s one of them walks to a random bug hole | `random_entry_dispatch_441450` |
+| The brain and the bugs that serve it report every enemy they see; the brain remembers 25 for 15 s (0x55c4e4) | `send_362_to_targets_43e230`, `slots_expire_434a80` |
+
+## Attack of an alerted brain
+
+1. All enemy units are clustered within 20 m. A cluster weighs 2 per unit (times its sight factor and a mass term), times (1 - 20 / distance to the brain): nothing within 20 m counts (`cluster_collect_441540`, `entry_weights_4417d0`).
+2. A swarm node appears near the brain towards the best cluster; each think one bug of the nearest hole joins, at most six (`entries_update_441b90`, `nearest_entry_assign_441cc0`).
+3. Once all of them are at the node, it moves to the best cluster and they go with it. A new swarm forms when all are dead.
+
+## Mind control (messages 0x21b and 0x277)
+
+- The brain has one victim at a time (+0x308). It picks a mobile infantry trooper (types 122 and 123) it has heard of: the behaviour first, then the weapon 0xad > 0xac > 0xab > 0xaa > 0x9f > 0x9e (`select_group_member_43e2e0`).
+- It plays "psyattack"; at the clip's event x = PSI(brain) - 0.04 * sqrt(distance) - PSI(victim) (0x55c580). With x > 0 the victim is held for `ftol(x * 0.5)` seconds (0x55c308), sound 0x298 (`0x44061c`). Brain PSI 60 against trooper PSI 20 gives about 19 s.
+- The victim plays "gotopossessed", "possessed", "outofpossessed" (soldier state 0xf, order 0x11). He stands, takes no order and does not fire; he is not turned against his own side (`terran_trooper_message_413930`, `unit_command_update_424f70`, `unit_anim_state_update_4213a0`).
+- It ends after its time, when the brain dies, or when a psychic uses control mind on him (`terran_psychic_message_418ed0`, `0x277(-1)`, free of charge).
+
+## Death of the brain
+
+The chariots and the swarm walk to the nearest open hole and vanish in it (`send_23b_32c_to_targets_441fe0`, `follow_target_30_437e80`, message 0x114). Without an open hole they stay.
+
+## Differences and open points
+
+- assumption: a bug is in its hole 3 m from it.
+- Not built: all arachnids get message 0x33f(1, 20) when a brain dies (flags 0x2028, state 8 for 20 s); its effect was not read completely.
+- Not built: a chariot walking to a bug within 10 m to "communicate" with it (command 0x1a).
+- Not built: the mass term of the cluster weight (engine units have no mass).
+- assumption: the brain thinks every 200 ms; an enemy within 20 m of it alerts its zone as a chariot report does.
+- assumption: the swarm node stands 10 m from the brain.
+- assumption: a free mind control goes before the strike (the original lets the strike's priority decay by 2.5 per second), and it does not strike while "psyattack" plays.
+- assumption: soldier behaviour ranks Stealth < Normal < Aggressive < Berserk (struct +0x64).

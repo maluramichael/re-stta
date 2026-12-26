@@ -95,6 +95,9 @@ struct Unit {
     float opacity = 1.0f;
     // Shield domes over the unit (game::ShieldSystem): no damage, it does not move, orders are ignored.
     uint8_t shields = 0;
+    // Mind control of a brain bug (ai/bug_hive.cpp): he stands, takes no order and does not fire.
+    bool possessed = false;
+    float possessed_left = 0.0f;  // s left to hold him (+0x70); 0 lets him go
     // Psychic powers (game::PsychicSystem): a controlled bug fights for the player's side, a soldier in the shadow is
     // almost not seen.
     bool controlled = false;
@@ -115,6 +118,7 @@ struct Unit {
     bool selected() const { return (flags & UnitSelected) != 0; }
     bool has(uint32_t f) const { return (flags & f) != 0; }
     bool shielded() const { return shields != 0; }
+    bool held() const { return shielded() || possessed; }  // stands and takes no order
     // Animation wechseln (nur bei Änderung, damit anim_since_tick den Beginn behält).
     void set_anim(UnitAnim a, uint64_t tick) {
         if (anim != a) {

@@ -134,6 +134,18 @@ TEST("psychic: control mind respects range, excluded types, energy and who is a 
     CHECK(w.sounds.empty());
 }
 
+TEST("psychic: control mind frees a soldier a brain bug holds, for nothing") {
+    World w;
+    const UnitId psy = w.add(kPsychic), soldier = w.add(kSoldier, {10, 0, 0});
+    w.at(soldier).possessed = true;
+    w.at(soldier).possessed_left = 19.0f;
+    w.press(psy, kSpecialControlMind, soldier);
+    CHECK_EQ(w.at(soldier).possessed_left, 0.0f);  // the brain's next tick lets him come out
+    CHECK_NEAR(w.sys.energy(w.at(psy)), kPsi, 1e-4);
+    CHECK_EQ(w.at(psy).credit.experience, 0);
+    CHECK(w.sounds == std::vector<int>{kControlSound});
+}
+
 TEST("psychic: a controlled bug that dies is an enemy body again") {
     World w;
     const UnitId psy = w.add(kPsychic), bug = w.bug(kWarrior, {10, 0, 0});

@@ -147,6 +147,14 @@ std::string_view anim_name(game::units::UnitAnim a) {
             return "special";
         case game::units::UnitAnim::Treat:
             return "treat";
+        case game::units::UnitAnim::Psi:
+            return "psi";
+        case game::units::UnitAnim::GotoPossessed:
+            return "gotopossessed";
+        case game::units::UnitAnim::Possessed:
+            return "possessed";
+        case game::units::UnitAnim::OutOfPossessed:
+            return "outofpossessed";
         case game::units::UnitAnim::Launch:
             return "launch";
         case game::units::UnitAnim::Flap:

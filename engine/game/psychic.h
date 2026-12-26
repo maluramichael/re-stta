@@ -20,8 +20,8 @@
 // DEVIATIONS: the controlled bug keeps its side and carries Unit::controlled, so no script counts it as a soldier. The
 // flares are one sprite that grows for a second, the controlled bug carries a steady one (the original uses a quad of
 // its raster list, 0x491450); size of the icon over a sensed bug hole estimated. A change of behaviour does not end the
-// shadow's sight factor. The engine has no camouflage of the chameleon bug yet and no brain control over soldiers, so
-// sense shows only bug holes and control mind frees nobody.
+// shadow's sight factor. The engine has no camouflage of the chameleon bug yet, so sense shows only bug holes. Control
+// mind on a soldier a brain bug holds (ai/bug_hive.cpp) frees him, plays flare and sound and costs nothing.
 #pragma once
 
 #include "core/debug_commands.h"

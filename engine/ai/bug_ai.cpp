@@ -25,10 +25,6 @@ namespace {
 constexpr float kEruptFallbackSeconds = 2.0f;  // without models (tests)
 constexpr int32_t kHoleMessageWake = 0x344;    // mission::kHoleMsgWake, ai lies below mission
 
-bool is_brain_type(TypeId type) {
-    return type == 0x0d || type == 0x0e;  // BUG_BRAIN, BUG_HOLLAND (class 0x8c)
-}
-
 constexpr float kNoTargetDistSq = 1e17f;       // 0x5bb1a2bc
 constexpr float kRandScale = 1.0f / 32767.0f;  // 0x55c4ac (3,0518509e-05)
 constexpr float kTwoPi = 6.28318530718f;
@@ -262,6 +258,8 @@ void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
     }
     b.state = BugAiState::Wander;
     if (u.order.kind == OrderKind::Move) return;  // läuft noch
+    // An escort patrols the zone of its brain (radius 20, 0x43eb90).
+    const float radius = u.type == kChariotBugType && b.master != kNoUnit ? 20.0f : params_.wander_radius;
     if (b.wander_left_ms > elapsed_ms_) {
         b.wander_left_ms -= elapsed_ms_;
         return;
@@ -274,7 +272,7 @@ void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
                               : 0;
     for (int attempt = 0; attempt < 3; ++attempt) {
         const float ang = static_cast<float>(rand_.next()) * kRandScale * kTwoPi;
-        const float dist = static_cast<float>(rand_.next()) * kRandScale * params_.wander_radius;
+        const float dist = static_cast<float>(rand_.next()) * kRandScale * radius;
         const vec3 p{b.home.x + std::cos(ang) * dist, b.home.y + std::sin(ang) * dist, b.home.z};
         if (nav_ && !nav_->region_at(p)) continue;
         order(events, u, b, {OrderKind::Move, p, kNoUnit});
@@ -393,9 +391,15 @@ void BugAi::tick_unit(UnitList& units, game::EventQueue& events, Unit& u, BugBra
     }
     retaliate(units, u, b);
     if (hopper(units, u, b, tick_)) return;
+    if (b.going_home) {
+        order(events, u, b, {OrderKind::Move, b.home, kNoUnit});
+        return;
+    }
     if (countdown_think(b)) think(units, u, b);
     if (is_brain_type(u.type))
         brain_step(units, events, u, b);
+    else if (u.type == kChariotBugType)
+        chariot_step(units, events, u, b);
     else
         step(units, events, u, b);
 }
@@ -426,6 +430,7 @@ void BugAi::brain_step(UnitList& units, game::EventQueue& events, Unit& u, BugBr
     const Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
     if (t && !can_be_target(*t)) t = nullptr;
     u.target = t ? t->id : kNoUnit;
+    if (!b.hive) b.hive.emplace();
     if (t && !b.group_opened) {
         // acquire_target_436d80: the first sighting wakes the holes with brain_bughole_group (0x344).
         b.group_opened = true;
@@ -438,7 +443,8 @@ void BugAi::brain_step(UnitList& units, game::EventQueue& events, Unit& u, BugBr
             events.push(std::move(e));
         }
     }
-    if (t && std::sqrt(dist_sq(u.position, t->position)) <= reach(u, *t)) {
+    // No strike while the mind control clip plays.
+    if (t && !(b.hive->psy_left > 0.0f) && std::sqrt(dist_sq(u.position, t->position)) <= reach(u, *t)) {
         b.state = BugAiState::Attack;
         order(events, u, b, {OrderKind::Attack, t->position, t->id});
         return;
@@ -483,6 +489,8 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
         }
         tick_unit(units, events, u, brain_for(u));
     });
+    run_hives(units, events);
+    tick_possessions(units);
     // Zustand verschwundener und toter Bugs verwerfen (ein toter Flieger erst, wenn er unten ist).
     for (auto it = brains_.begin(); it != brains_.end();) {
         const Unit* u = units.find(it->first);

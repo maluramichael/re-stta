@@ -177,12 +177,36 @@ void MissionSystems::make_combat() {
 
     // Bug-KI (Phase B, w6-bugs), Zufall des Einsatzes.
     bug_ai_ = std::make_unique<ai::BugAi>(rt_.rng(), mesh);
-    bug_ai_->set_world(
-        {[g = ground()](float x, float y) { return g(x, y); },
-         [this](const units::Unit& u) { return projectiles_ ? projectiles_->values_of(u).sight_range : 0.0f; },
-         [this](const units::Unit& u, const char* clip) {
-             return weapons_ ? weapons_->clip_length(u, clip, 0.0f) : 0.0f;
-         }});
+    ai::BugWorld world{
+        [g = ground()](float x, float y) { return g(x, y); },
+        [this](const units::Unit& u) { return projectiles_ ? projectiles_->values_of(u).sight_range : 0.0f; },
+        [this](const units::Unit& u, const char* clip) {
+            return weapons_ ? weapons_->clip_length(u, clip, 0.0f) : 0.0f;
+        }};
+    wire_hives(world);
+    bug_ai_->set_world(std::move(world));
+}
+
+// Chariots of the brain bug, its swarm and its mind control (ai/bug_hive.cpp).
+void MissionSystems::wire_hives(ai::BugWorld& world) {
+    world.spawn_chariot = [this](units::UnitList&, game::EventQueue&, vec3 at) {
+        mission::SpawnRequest q;
+        q.type = ai::kChariotBugType;
+        q.side = units::Side::Computer;
+        q.position = at;
+        return spawn(q);
+    };
+    world.open_holes = [this] {
+        std::vector<vec3> out;
+        if (bugholes_)
+            for (const mission::Bughole& h : bugholes_->holes())
+                if (h.state == mission::HoleState::Open) out.push_back(h.position);
+        return out;
+    };
+    world.sound = [this](int effect, vec3 at) {
+        if (audio_) (void)audio_->play_effect(effect, at);
+    };
+    world.remove = [this](units::UnitId id) { (void)remove(id); };
 }
 
 // Modelle der Einheiten: eine Bibliothek je Einsatz (die Texturkennungen enden mit TextureRegistry::purge).

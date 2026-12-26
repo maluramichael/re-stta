@@ -195,6 +195,7 @@ private:
     Status load_tables(Diagnostics* diag);
     void make_movement();
     void make_combat();
+    void wire_hives(ai::BugWorld& world);
     void make_unit_drawer(Diagnostics* diag);
     void make_bugholes(Diagnostics* diag);
     void make_hud();

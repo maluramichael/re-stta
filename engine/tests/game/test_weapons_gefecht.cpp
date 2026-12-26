@@ -453,3 +453,15 @@ TEST("game: Gefecht Saatreihe sechs gegen sechs mit den Werten der Installation"
         CHECK(dead_total + bugs_total > 0);
     }
 }
+
+TEST("weapons: a possessed soldier does not fire") {
+    Fight f;
+    const UnitId s = f.soldier({0, 0, 0});
+    f.at(s).possessed = true;
+    f.warrior({12, 0, 0});
+    f.step(60);
+    CHECK_EQ(f.fired(s, kRifle), 0);
+    f.at(s).possessed = false;
+    f.step(60);
+    CHECK(f.fired(s, kRifle) > 0);
+}

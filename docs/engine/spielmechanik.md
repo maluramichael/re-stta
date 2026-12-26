@@ -293,7 +293,7 @@ Read in the Nvidia build, handler `terran_psychic_message_418ed0` (class 0xcd, t
 | Control mind | `0x259` | click on a unit within 150 m (`0x55c3c8`), not types 13, 14, 25, 135 to 138, energy above the PSI value of the target type. A bug gets `0x231`: it fights for the psychic's side for (energy - PSI) seconds, a further control adds its seconds; the psychic pays the PSI value and gets 25 experience, sound 0x19c. A soldier gets `0x277(-1)`, which only ends the control of a brain bug |
 | Psychic shadow | `0x25c` | turns flag 0x800 over, sound 0x19a; every tick the own side within 10 m (`0x55c318`) gets `0x41a`: sight factor 0.01, opacity 0.4, both back when the last source is gone (`0x41b650`, `0x42a200`, `0x42a290`) |
 
-Differences of the engine: the controlled bug keeps its side and carries `Unit::controlled` (scripts must not count it as a soldier); control mind on a soldier does nothing (no brain control in the engine); chameleon camouflage is not built, so sense bug shows only bug holes; flare size and time, the glow of a controlled bug and the size of the icon are estimated; a change of behaviour does not end the shadow's sight factor.
+Differences of the engine: the controlled bug keeps its side and carries `Unit::controlled` (scripts must not count it as a soldier); control mind on a soldier only frees him from a brain bug ([`bug-flight.md`](bug-flight.md)); chameleon camouflage is not built, so sense bug shows only bug holes; flare size and time, the glow of a controlled bug and the size of the icon are estimated; a change of behaviour does not end the shadow's sight factor.
 
 Autopilot: `order sense`, `order control ZIEL`, `order shadow`. Route: `sense`, `control <target>`, `shadow`. Debug: `psychic`.
 

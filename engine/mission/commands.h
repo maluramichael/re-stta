@@ -72,7 +72,7 @@ inline int use_target(game::units::UnitList& units, game::units::UnitId target,
     if (restta::game::is_turret(t->type)) {
         for (const UnitId id : ids) {
             Unit* u = units.find(id);
-            if (!u || !u->alive() || u->has(UnitScripted) || u->shielded() || !restta::game::mans_turrets(u->type))
+            if (!u || !u->alive() || u->has(UnitScripted) || u->held() || !restta::game::mans_turrets(u->type))
                 continue;
             u->order = {};
             u->order.kind = OrderKind::Man;
@@ -152,7 +152,7 @@ inline game::units::OrderKind order_kind_of(CommandKind kind) {
 inline bool takes_command(const game::units::Unit& u, const Command& cmd) {
     if (!u.alive()) return false;
     if (cmd.from_player && (u.side != game::units::Side::Human || u.has(game::units::UnitScripted))) return false;
-    return !u.shielded() || cmd.kind == CommandKind::Weapon;
+    return !u.held() || cmd.kind == CommandKind::Weapon;
 }
 
 // SetRoute, GotoRoute, Patrol: only soldiers carry waypoints. Returns whether the unit took it.
