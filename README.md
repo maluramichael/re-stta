@@ -21,7 +21,7 @@ The project started as a function by function rebuild of the original executable
 ## Status
 
 <!-- engine-status:start -->
-**Engine rewrite (`restta`): 168 of 189 game features with a passing test (89 %).** Files 12/12, Front end 13/14, Campaign 6/6, Missions 58/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 11/11, AI 5/5, Sequences 3/3, Retrieval 2/2, HUD 9/9, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 3/3, Platforms 1/2. As of 2026-12-26 05:38, details in [docs/engine-progress.md](docs/engine-progress.md).
+**Engine rewrite (`restta`): 170 of 191 game features with a passing test (89 %).** Files 12/12, Front end 13/14, Campaign 6/6, Missions 58/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 11/11, AI 7/7, Sequences 3/3, Retrieval 2/2, HUD 9/9, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 3/3, Platforms 1/2. As of 2026-12-26 08:05, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 ![Engine progress](docs/engine-progress.svg)
 <!-- engine-status:end -->
