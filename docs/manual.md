@@ -1,0 +1,59 @@
+# Manual
+
+## Install
+
+You need your own copy of the game, installed from the CD (version 1.0, patch 1.1 or the Nvidia patch).
+
+1. Download `restta-setup-<version>.exe` from the [latest release](https://github.com/maluramichael/re-stta/releases/latest) and run it. The setup is not signed, so Windows SmartScreen may warn: "More info", then "Run anyway".
+2. Click Install. It finds the game folder, or you choose it. The engine and its launcher are put next to the game, and `StarshipTroopers.exe`, the only file of the game that is replaced, is backed up.
+3. Start the game with the desktop shortcut (the launcher) or with `StarshipTroopers.exe`.
+
+Uninstall from "Apps" or with `restta-uninstall.exe` in the game folder: the original files come back, your saves stay.
+
+The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Community Patch](https://github.com/maluramichael/stta-community-patch): it removes their files and restores the game's own. The CD is not needed to play. Details of the setup: [installer.md](installer.md) (German).
+
+## Systems
+
+| Platform | What you need | State |
+|---|---|---|
+| Windows 10 and 11 | the game, a graphics card with OpenGL 2.1. No wrapper such as dgVoodoo | tested on Windows 11 |
+| Windows XP SP3 to 8.1 | the same | the programs pass an import check against XP SP3, nobody has run them on XP to 8.1 |
+| Linux | build from source (SDL2, OpenGL 2.1), no package yet: [platforms.md](platforms.md) | automated runs reach a mission under WSL, not tested on real hardware or with sound |
+| macOS | build from source (SDL2), no package yet: [macos.md](macos.md) | automated runs reach a mission, not played with sound |
+
+## Launcher
+
+![The launcher of re-stta](images/launcher.jpg)
+
+`restta-launcher.exe` finds the game folder and has a control for every setting of `restta.ini`, the list of mods and, on its Workshop page, every start switch. "Start mission directly" there takes a mission code such as `C1M5`.
+
+## Playing
+
+Mouse and keyboard work as in the original. F10 opens the settings in the game, Alt+Enter switches between window and full screen. Missions use your screen's resolution and widescreen if you like, the menus stay 4:3 with blurred or black borders. The engine reads the interface texts of your copy in English, German, French or Spanish (setting "Language" on the Game page of the launcher).
+
+Saves use the original format. They are written to the game folder, or to `%APPDATA%\restta\` if Windows does not allow writing there (an installation under `C:\Program Files`).
+
+## What is not there yet
+
+- Not every mission has been won by a player's inputs: [release-gaps.md](release-gaps.md) lists the open ones. All 25 load and their scripts reach victory in tests.
+- The intro films are skipped, there is no Indeo 5 picture decoder.
+- Folders whose names use characters outside your Windows code page (for example Cyrillic) need Windows 10 version 1903 or newer.
+
+The release can be behind `master`, see [testing.md](testing.md#what-the-current-release-can-play). To play the campaign through there is the older rebuild of the original program, release [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4): uninstall a newer release first, 0.3.4 needs the Nvidia patch.
+
+## Trouble
+
+- **The setup refuses the folder:** it needs `StarshipTroopers.exe`, the folders `Locale`, `units` and `missions` and `Fonts/font.b2d`. Choose the folder the game is installed in.
+- **The game closes or shows a black window:** open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta.log` from the game folder or from `%APPDATA%\restta\`.
+
+Bugs, questions, ideas: the [Discord](https://malura.de/go/discord?ref=re-stta) is open too.
+
+## Mods
+
+The engine replaces data files, single texts and table values, and runs Lua scripts: [modding.md](modding.md).
+
+[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots. It is built for the older rebuild of re-stta 0.3.2 and does not run in the engine. Thanks to Dottorpelli for building on this project.
+
+## Related
+
+[stta-community-patch](https://github.com/maluramichael/stta-community-patch): unofficial patch for the original program that restores missing menu texts and fixes the mouse and the startup crash. Its findings are the starting point of this project.

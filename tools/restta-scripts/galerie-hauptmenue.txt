@@ -1,4 +1,4 @@
-# Galerie (tools/shots.ps1, docs/images/shots.txt): Hauptmenü. shots.ps1 kopiert das Skript in einen eigenen
+# Galerie (tools/shots.py, docs/images/shots.txt): Hauptmenü. shots.py kopiert das Skript in einen eigenen
 # Temp-Ordner, "shot bild.png" schreibt also dorthin.
 waitfor ui Training 1800
 waitfor state "bildschirmblende: aus" 900

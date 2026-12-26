@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/images/banner.jpg" alt="Starship Troopers: Terran Ascendancy, an open-source engine written in C++" width="100%">
+
 # re-stta
 
 <!-- links:start -->
@@ -7,16 +11,29 @@
 [![Listed on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/starship-troopers-terran-ascendancy-pc-windows)
 [![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/3241-starship-troopers-terran-ascendancy/)
 <!-- links:end -->
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A new engine for **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000), written from scratch. `restta` reads the data files of your own installation and runs no original code, no wrapper and no memory patches. It is still in development: see [what does not work yet](#what-does-not-work-yet).
+**An open-source engine for Starship Troopers: Terran Ascendancy (2000), written from scratch in C++.**
 
-- **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface, and 4:3 menus with blurred or black borders.
-- **All 25 missions load and run**, with the mission scripts of all three chapters. Automated runs with a player's inputs win four campaign missions so far, with saving and loading in the original save format.
-- **Mods:** replace textures, sounds, texts and table values, or add Lua scripts. The launcher lists them and shows conflicts ([`docs/modding.md`](docs/modding.md)).
+You lead a strike team against the bugs.<br>
+Bring your own copy of the game, the engine does the rest.
+
+**[Download](https://github.com/maluramichael/re-stta/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/engine-progress.md) · [Discord](https://malura.de/go/discord?ref=re-stta)
+
+</div>
+
+## Testers wanted
+
+Do you remember how this game played? Play a mission next to the original and tell us what is off: how the squad moves, speeds, health and damage, the bugs, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
+
+## What you get
+
+- **All 25 missions load and run**, with the mission scripts of the three chapters. Automated runs with a player's inputs win seven campaign missions so far.
+- **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface.
+- **Saves** in the original format.
+- **A launcher** with a control for every setting.
+- **Mods:** replace textures, sounds, texts and table values, or add Lua scripts.
 - **One code base** for Windows, Linux and macOS, with OpenGL 2.1.
-- **Works with the data of the 1.0 CD, patch 1.1 or the Nvidia patch.** This repository contains no game files.
-
-The project started as a function by function rebuild of the original executable (`stta.exe` and `stta-re.dll`). It was what the releases up to 0.3.4 installed and now serves as the reference for the engine. Functions that were kept as assembly listings of the original are no longer in the repository: they run from your own `StarshipTroopers.exe` and `D3D.dll`, and the numbers below count them as not rebuilt.
 
 ## Status
 
@@ -32,110 +49,67 @@ The project started as a function by function rebuild of the original executable
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->
 
+These figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play). Still missing: most missions have not been won by playing, and the intro films are not shown. The first block counts the engine, the second the older rebuild of the original program, which is its reference.
+
 ## Screenshots
 
-The engine on `master`, running with the data of an installed game. `tools/shots.ps1` takes all pictures from the programs' own buffers.
-
 <!-- gallery:start -->
-| | |
-|---|---|
-| ![Squad firefight at a bughole, first campaign mission](docs/images/firefight.jpg)<br>Squad firefight at a bughole, first campaign mission | ![Chapter 2: the dropship flies in over the hydro plant](docs/images/chapter2.jpg)<br>Chapter 2: the dropship flies in over the hydro plant |
-| ![Chapter 3: the strike team on the snow](docs/images/chapter3.jpg)<br>Chapter 3: the strike team on the snow | ![Strike team in formation with talking head and objective](docs/images/radio.jpg)<br>Strike team in formation with talking head and objective |
-| ![Main menu](docs/images/main-menu.jpg)<br>Main menu | ![The launcher](docs/images/launcher.jpg)<br>The launcher |
+<table>
+<tr>
+<td width="50%"><img src="docs/images/firefight.jpg" alt="Squad firefight at a bughole, first campaign mission"><br>Squad firefight at a bughole, first campaign mission</td>
+<td width="50%"><img src="docs/images/chapter2.jpg" alt="Chapter 2: the dropship flies in over the hydro plant"><br>Chapter 2: the dropship flies in over the hydro plant</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/chapter3.jpg" alt="Chapter 3: the strike team on the snow"><br>Chapter 3: the strike team on the snow</td>
+<td width="50%"><img src="docs/images/radio.jpg" alt="Strike team in formation with talking head and objective"><br>Strike team in formation with talking head and objective</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/main-menu.jpg" alt="Main menu"><br>Main menu</td>
+<td width="50%"><img src="docs/images/launcher.jpg" alt="The launcher"><br>The launcher</td>
+</tr>
+</table>
 <!-- gallery:end -->
 
-## Install
+The pictures are from the engine itself and show data of the original game.
 
-You need your own copy of the game, installed from the CD (version 1.0, patch 1.1 or the Nvidia patch).
+## Get started
 
-1. Download `restta-setup-<version>.exe` (0.4.0 or newer) from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, puts the engine and its launcher next to the game and backs up `StarshipTroopers.exe`, the only file of the game it replaces.
-2. Start the game from the desktop shortcut (the launcher) or with `StarshipTroopers.exe`. F10 opens the settings in the game.
-3. Uninstall from "Apps" or with `restta-uninstall.exe` in the game folder: the original files come back, your saves stay.
+1. Download `restta-setup-<version>.exe` from the [latest release](https://github.com/maluramichael/re-stta/releases/latest) and run it.
+2. Point it to your installed game (CD version 1.0, patch 1.1 or the Nvidia patch) and click Install.
+3. Start the launcher from the desktop shortcut and press Play.
 
-The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Community Patch](https://github.com/maluramichael/stta-community-patch): it removes their files and restores the game's own. The CD is not needed to play.
+The setup backs up the one file it replaces, and uninstalling brings it back. It is developed and tested on Windows 11; Windows XP to 8.1 have not been tried. The file is not signed, so Windows SmartScreen may warn: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
-### Requirements
+## Documentation
 
-| Platform | What you need | State |
-|---|---|---|
-| Windows 10 and 11 | the game, a graphics card with OpenGL 2.1. No wrapper such as dgVoodoo | tested on Windows 11 |
-| Windows XP SP3 to 8.1 | the same | the programs pass an import check against XP SP3, nobody has run them on XP to 8.1 |
-| Linux | build from source (SDL2, OpenGL 2.1), no package yet: [`docs/platforms.md`](docs/platforms.md) | automated runs reach a mission under WSL, not tested on real hardware or with sound |
-| macOS | build from source (SDL2): [`docs/macos.md`](docs/macos.md), no package yet | automated runs reach a mission, not played with sound |
+| Document | What is in it |
+|---|---|
+| [Manual](docs/manual.md) | setup, systems, launcher, saves, trouble |
+| [Help test](docs/testing.md), [Contributing](CONTRIBUTING.md) | what to test, how to send a change |
+| [Building](docs/building.md) | tools, tests, folders |
+| [Architecture](docs/architecture.md), [Modding](docs/modding.md) | how the engine is built, what mods can do |
+| [Platforms](docs/platforms.md), [macOS](docs/macos.md) | Linux and Mac |
+| [Progress](docs/engine-progress.md), [Gaps](docs/release-gaps.md) | every feature with its state |
+| [Index](docs/README.md) | notes on the game and the original program (mostly German) |
 
-### Build it yourself
+## Contributors
 
-You need Windows 10 or 11 with Visual Studio 2022 (desktop C++), CMake 3.24 or newer, Git and Python 3. From the repository root:
+Playing a mission and writing down what is off counts as much as code. Everyone who helps gets a place here.
 
-```sh
-cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
-cmake --build build --config Release --target restta restta-launcher
-build/Release/restta.exe --data <game folder>
-```
+AI tools are welcome, for code, texts and research. The same rules hold as without them: you have run it, you can explain it, and the code is written for this engine, not pasted from a decompiler.
 
-- `build/Release/restta-launcher.exe` is the launcher of the engine: it finds the game folder, has every setting of `restta.ini`, the mod list and, on its Workshop page, every start switch.
-- `pwsh -File tools/build-setup.ps1` (PowerShell 7, desktop C++ with MASM) builds `restta-setup.exe` ([`docs/installer.md`](docs/installer.md), German).
+<!-- contributors: one <td> per person, GitHub login and what they did (code, testing, translation, research). Ask first. -->
+<table>
+<tr>
+<td align="center"><a href="https://github.com/maluramichael"><img src="https://github.com/maluramichael.png?size=96" width="72" height="72" alt="maluramichael"><br><sub><b>maluramichael</b></sub></a><br><sub>code</sub></td>
+<td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
+</tr>
+</table>
 
-## What does not work yet
+The crash fixes for large numbers of soldiers and bugs follow findings and patches by [Dottorpelli](https://github.com/Dottorpelli/federation-war).
 
-The engine cannot yet finish the campaign that the rebuild of 0.3.x plays through. For that, use release [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4) (uninstall 0.4.0 first; 0.3.4 needs the Nvidia patch).
+## Legal
 
-- **Campaign:** automated runs with a player's inputs only win C1M2, C1M3, C1M4 and C1M6. All 25 missions load and their scripts reach victory in tests, but nobody has played the other missions through. The list of open missions is in [`docs/release-gaps.md`](docs/release-gaps.md).
-- **Special commands:** the spy camera (E) and waypoints with patrol do nothing yet.
-- **Behaviour:** the brain bug has no chariot escorts and no mind control, royal warriors do not leap, bugs see stealthed soldiers at full range, and soldiers can get stuck on other units.
-- **Picture:** flames, air strike smoke and debris are missing, the compass on the HUD points the wrong way, and soldiers do not leave the dropship one by one.
-- **Videos:** the intro movies are skipped, there is no Indeo 5 decoder.
-- **Game folders** whose names use characters outside your Windows code page (for example Cyrillic) need Windows 10 version 1903 or newer.
+This repository contains no code from the original programs and no game files; the banner and the screenshots show artwork of the original game. Starship Troopers: Terran Ascendancy, its data and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
-The full feature list with the state of each entry is in [`docs/engine-progress.md`](docs/engine-progress.md).
-
-## Troubleshooting
-
-- **The setup refuses the folder:** it needs `StarshipTroopers.exe`, the `Locale`, `units` and `missions` folders and `Fonts/font.b2d`. Choose the folder the game is installed in.
-- **The game closes or shows a black window:** open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta.log` from the game folder. If Windows does not allow writing there (an installation under `C:\Program Files`), the log and the saves are in `%APPDATA%\restta\`.
-
-Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-stta).
-
-## Layout
-
-How the engine is put together: [`docs/architecture.md`](docs/architecture.md), plan and history: [`docs/engine.md`](docs/engine.md) (German).
-
-- `engine/`: the engine (`restta`), its launcher and tests. Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
-- `src/setup`: `restta-setup.exe`, setup and uninstaller for players.
-- `src/launcher`, `src/re`, `src/d3d`: the rebuild: `stta.exe`, `stta-re.dll` with each rebuilt function marked by its original address, and an own `D3D.dll`.
-- `symbols/`: symbol lists (`Name 0xADDRESS f|l`) per game version and module.
-- `progress/`: function lists, the feature list of the engine and the progress histories, the basis for the numbers above.
-- `docs/`: notes per subsystem, every claim with address and evidence (German), see the [index](docs/README.md).
-- `tests/`, `tools/`: unit tests of the rebuild, autopilot routes, test runners, progress and screenshot scripts.
-
-Building and testing the rebuild: `CLAUDE.md` (German).
-
-## Mods
-
-The engine has its own mod system: replace data files, single texts and table values, or add Lua scripts ([`docs/modding.md`](docs/modding.md)).
-
-[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots. It is built for the hook rebuild of re-stta 0.3.2 and does not run in the engine. Thanks to Dottorpelli for building on this project. The downloads of 0.3.3 and 0.3.4, the last rebuild releases, stay on the releases page.
-
-## Related
-
-- [stta-community-patch](https://github.com/maluramichael/stta-community-patch): unofficial patch that restores missing menu texts and fixes the mouse and the startup crash. Its findings are the starting point here.
-
-## License
-
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-
-The code in this repository is licensed under the [Apache License 2.0](LICENSE), see [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Starship Troopers: Terran Ascendancy and its assets belong to their respective owners.
-
-## More reverse engineering projects
-
-| Project | Game | What it is |
-|---|---|---|
-| [re-evermore](https://github.com/maluramichael/re-evermore) | Secret of Evermore (SNES) | A new C++ engine that converts your own ROM once and then runs on its own data. |
-| [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) | Secret of Evermore (SNES) | Reverse-engineering notes, labels and extraction tools. Ships no game data. |
-| [re-sacredgold](https://github.com/maluramichael/re-sacredgold) | Sacred Gold (2004) | A from-scratch C++ engine that runs on Windows XP and modern Windows and reads the original game data. |
-| [re-gruntz](https://github.com/maluramichael/re-gruntz) | Gruntz (1999) | A from-scratch C++ engine that runs on Windows XP and reads the original game data. |
-| [re-silver](https://github.com/maluramichael/re-silver) | Silver (1999) | A from-scratch C++ engine that runs on Windows XP and reads the original game data. |
-| [re-nfsu](https://github.com/maluramichael/re-nfsu) | Need for Speed Underground (2003) | A from-scratch C++ engine that runs on Windows XP and reads the original game data. |
-| [stta-community-patch](https://github.com/maluramichael/stta-community-patch) | Starship Troopers: Terran Ascendancy (2000) | Unofficial patch that restores missing menu texts, fixes the mouse and the startup crash, and runs on Windows XP. |
-| [azeroth-survivors-re](https://github.com/maluramichael/azeroth-survivors-re) | World of Warcraft 1.12.1 | A survivors roguelite on a from-scratch client engine (Rust and Bevy). |
-| [dll-proxy-generator](https://github.com/maluramichael/dll-proxy-generator) | any | A tool that creates a proxy DLL between a game and the original DLL. |
+Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Built on [anvil](https://github.com/maluramichael/anvil), Lua and the font Archivo, see [NOTICE](NOTICE).

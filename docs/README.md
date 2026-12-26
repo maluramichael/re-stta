@@ -4,6 +4,9 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 
 ## Einstieg und Stand
 
+- [manual.md](manual.md): installation, systems, launcher, saves, trouble (english)
+- [building.md](building.md): build, tests, folders (english)
+- [testing.md](testing.md): what testers can play and what to look at (english)
 - [architektur.md](architektur.md): Weg und Regeln des Nachbaus (DLL mit Hooks, eigenes Image)
 - [architecture.md](architecture.md): Architektur der eigenen Engine, englisch (Schichten, Module, Datenfluss)
 - [methodik.md](methodik.md): vom Reverse Engineering über den Nachbau zur Engine, Lehren, Anleitung

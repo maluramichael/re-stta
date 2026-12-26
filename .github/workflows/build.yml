@@ -54,7 +54,7 @@ jobs:
       - name: Galerie prüfen
         shell: pwsh
         run: |
-          pwsh -NoProfile -File tools/shots.ps1 -Check
+          python -I tools/shots.py --check
           if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
 
       # The pre-push hook runs this on Windows only (RST-5734), pushes from a Mac are checked here.

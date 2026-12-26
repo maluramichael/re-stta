@@ -221,9 +221,10 @@ def svg(rows: list[dict]) -> str:
 
 NATIVE_BLOCK = r"<!-- status:start -->.*?<!-- status:end -->"  # Nachbau, geschrieben von tools/progress.py
 ENGINE_BLOCK = r"<!-- engine-status:start -->.*?<!-- engine-status:end -->"
-# Was nicht vor den Statusblöcken stehen darf: Galerie, Bilder (außer Badges, also verlinkten Bildern am Zeilenanfang) und andere Überschriften.
+# Was nicht vor den Statusblöcken stehen darf: Galerie, Bilder (außer Badges und dem Kopfbild docs/images/banner.*) und
+# andere Überschriften (außer "Testers wanted" und "What you get").
 BELOW_STATUS = re.compile(
-    r"^(?:<!-- gallery:start -->|## (?!Status$)|(?!\[!\[|[^\n]*/assets/badge/)[^\n]*(?:!\[|<img\b))", re.M)
+    r"^(?:<!-- gallery:start -->|## (?!Status$|What you get$|Testers wanted$)|(?!\[!\[|[^\n]*(?:/assets/badge/|docs/images/banner\.))[^\n]*(?:!\[|<img\b))", re.M)
 
 
 def place_status(text: str, block: str) -> str:
