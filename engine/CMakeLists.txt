@@ -32,6 +32,10 @@ if(MSVC)
 else()
   add_compile_options(-Wall -Wextra -Wno-missing-field-initializers
                       "$<$<COMPILE_LANG_AND_ID:CXX,GNU>:-Wno-stringop-overflow>")
+  if(APPLE)
+    # arm64 would fuse multiply and add, which rounds once less than the other platforms (docs/platforms.md).
+    add_compile_options(-ffp-contract=off)
+  endif()
   if(NOT APPLE)
     add_compile_options(-Werror)
   endif()

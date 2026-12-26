@@ -31,8 +31,9 @@ build-linux/restta --data <game folder>
   4000 ticks of the C1M7 fight, and the same state hash at the end of each of the 24 fights of the test suite.
 - The float functions are the difference that had to be closed: the MSVC x86 headers define `sinf`, `atan2f`, `powf`
   and the others as the rounded result of the double function, glibc rounds some last bits differently.
-  `engine/platform/posix_math.cpp` replaces glibc's (test `math: float functions round like the double ones`).
-- macOS is not covered: it has its own libm and fuses multiply and add on arm64.
+  `engine/platform/posix_math.cpp` replaces them (test `math: float functions round like the double ones`).
+- macOS uses the same replacements and is built with `-ffp-contract=off`, since arm64 would fuse multiply and add.
+  The fights there have not been compared with Windows yet.
 
 ## Recording a platform
 
