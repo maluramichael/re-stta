@@ -77,6 +77,7 @@ struct Unit {
     float max_health = 1.0f;
     float psi = 0.0f;  // PSI value (attribute column 15, soldiers with their rank): energy of the psychic
     UnitOrder order;
+    Route route;
     UnitId target = kNoUnit;  // aktuelles Ziel von Waffen bzw. KI
     UnitId killer = kNoUnit;  // wer den tödlichen Treffer setzte
     // Consorts sind Ziele, auch die der eigenen Partei (Bug-KI +0x5c Bit 4, Nachricht 0x332); setzt nur C3M4.

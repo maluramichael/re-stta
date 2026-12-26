@@ -363,4 +363,37 @@ TEST("ui: ingame Gesten Sonderbefehl: der Linksklick nach der Taste gibt das Zie
     CHECK(s.sink.issued.empty());
 }
 
+TEST("ui: ingame Gesten COM7 sets waypoints by left clicks on the world, also on a unit") {
+    Scene s;
+    std::string b2d(kHudB2d);  // add COM7 to the command frame
+    b2d.insert(b2d.find("[F2]"), "PB2=\"command_7\" \"my_button\" 0 8 152 32 32\r\n");
+    auto doc = assets::parse_b2d(b2d);
+    REQUIRE(doc.ok());
+    doc->path = "hud/hud.b2d";
+    ingame::Hud hud;
+    REQUIRE(hud.build({*doc}, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
+    s.gestures.set_hud(&hud);
+    Feed f;
+    s.click(f, 100, 100);  // a
+    ingame::HudContext ctx{s.list, s.sink, s.events};
+    input::ActionEvent e;
+    e.action = input::Action::HudCommand;
+    e.a = 1;
+    e.b = static_cast<int>(ingame::StdCommand::AssignWaypoints);
+    hud.update(s.list, mission::MissionStatus{});
+    CHECK(hud.on_action(e, ctx));
+    REQUIRE(hud.pending() == ingame::PendingCommand::Waypoints);
+    s.click(f, 400, 200);
+    CHECK_EQ(hud.waypoints().size(), size_t{1});
+    s.picker.spots[s.b] = {240, 200};  // out from under the unit panel
+    s.click(f, 240, 200);              // on soldier b: a point, no selection change
+    CHECK_EQ(hud.waypoints().size(), size_t{2});
+    s.click(f, 300, 300);  // on the bug: a point, no attack
+    CHECK_EQ(hud.waypoints().size(), size_t{3});
+    CHECK(s.sink.issued.empty());
+    CHECK(s.list.selected() == std::vector<units::UnitId>{s.a});
+    s.click(f, 500, 200, platform::MouseRight);
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+}
+
 }  // namespace restta

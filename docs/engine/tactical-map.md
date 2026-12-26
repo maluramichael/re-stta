@@ -35,7 +35,6 @@ Neither map moves the camera on a click. A click on the big map orders the selec
 
 ## Open
 
-- Waypoint placing on the big map is not built.
 - The mouse cursor does not change over the map.
 - Marks are not saved; the engine only saves between missions.
 

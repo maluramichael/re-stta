@@ -67,6 +67,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -235,6 +236,12 @@ public:
     // Zeigermodus (für die Gesten)
     PendingCommand pending() const { return pending_; }
     void clear_pending();
+    // COM7: the points placed so far, empty outside the placing mode (maps and world show them).
+    std::span<const vec3> waypoints() const {
+        return pending_ == PendingCommand::Waypoints ? std::span<const vec3>(route_) : std::span<const vec3>();
+    }
+    // A click while placing (world or big map); the ninth stores the route and ends placing.
+    void add_waypoint(const vec3& point, HudContext& ctx);
     // Der Sonderbefehl, dessen Ziel der nächste Linksklick gibt (nur bei pending() == Special).
     SpecialCommand pending_special() const { return pending_special_; }
     // Klick auf das Ziel des gewählten Sonderbefehls (Aufgabe 6): GameEvent SpecialCommand mit unit = aktuelle Einheit,
@@ -310,6 +317,8 @@ private:
     void press(int id, HudContext& ctx);
     void press_command(int bit, HudContext& ctx);
     void press_tech(int slot, HudContext& ctx);
+    void press_route(int bit, HudContext& ctx);  // COM7 to COM9
+    void store_route(HudContext& ctx);
     void set_behaviour(int level, HudContext& ctx);
     void select_slot(int slot, bool add, HudContext& ctx) const;
     void select_group(int group, HudContext& ctx) const;
@@ -434,6 +443,7 @@ private:
     PendingCommand pending_ = PendingCommand::None;
     SpecialCommand pending_special_ = SpecialCommand::CallRetrieval;  // gültig bei pending_ == Special
     int pending_tech_ = 0;                                            // tech slot, valid with pending_ == Tech
+    std::vector<vec3> route_;                                         // valid with pending_ == Waypoints
     int pressed_command_ = -1;  // +0x2e3c: zuletzt gedrückter Befehlsknopf (Bit), rot hinterlegt
     int objective_line_ = -1;
     std::string objective_text_;

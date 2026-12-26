@@ -146,6 +146,8 @@ std::string_view pending_name(PendingCommand p) {
             return "attack";
         case PendingCommand::Guard:
             return "guard";
+        case PendingCommand::Waypoints:
+            return "waypoints";
         case PendingCommand::Tech:
             return "tech";
         case PendingCommand::Special:

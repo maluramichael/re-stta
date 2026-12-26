@@ -189,6 +189,9 @@ private:
     void stage_e(const FrameTime& t);
     void draw_world(render::SceneSink& sink, const world::CameraView& view, const DrawTime& t);
     void prepare_drawer();  // Modelle der Einheiten vorbereiten, Meldungen ins Log
+    // Cursor of the waypoint mode: placing or not possible here, the arrow otherwise.
+    void present_cursor(const input::InputFrame& in, const ui::ingame::WorldPicker& picker);
+    void set_cursor(int shape);
     Status load_tables(Diagnostics* diag);
     void make_movement();
     void make_combat();
@@ -250,6 +253,7 @@ private:
     ui::ingame::ScopeTextures scope_textures_;
     double scope_seconds_ = 0.0;
     bool scope_shown_ = false;
+    int cursor_shape_ = 0;
     std::unique_ptr<game::SpyCamSystem> spycam_;
     ui::TextureId spycam_ring_ = ui::kNoTexture;
     audio::Channel spycam_channel_ = audio::kNoChannel;

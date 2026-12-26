@@ -214,13 +214,15 @@ void TacticalMap::add_unit(const game::units::Unit& u) {
         points_.push_back({u.kind == UnitKind::Structure ? MapIcon::Building : MapIcon::Trooper, 0, u.position});
 }
 
-void TacticalMap::update(const game::units::UnitList& units) {
+void TacticalMap::update(const game::units::UnitList& units, std::span<const vec3> waypoints) {
     points_.clear();
     for (const MapMark& m : marks_.marks()) {
         const game::units::Unit* u = units.find(m.unit);
         if (points_.size() < kMaxPoints) points_.push_back({m.icon, m.ping, u ? u->position : m.pos});
     }
     units.for_each([this](const game::units::Unit& u) { add_unit(u); });
+    for (const vec3& p : waypoints)
+        if (points_.size() < kMaxPoints) points_.push_back({MapIcon::Waypoint, 0, p});
 }
 
 void TacticalMap::tick(double seconds) {

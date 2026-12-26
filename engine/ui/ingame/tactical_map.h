@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -94,7 +95,7 @@ public:
     MapMarks& marks() { return marks_; }
     const MapMarks& marks() const { return marks_; }
     // Units and marks of this tick; bugholes stay on the map once seen (point_add_for_entry_4f7aa0).
-    void update(const game::units::UnitList& units);
+    void update(const game::units::UnitList& units, std::span<const vec3> waypoints = {});
     void tick(double seconds);
     const std::vector<MapPoint>& points() const { return points_; }
 

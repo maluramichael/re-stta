@@ -6,6 +6,7 @@
 #include "assets/b2d.h"
 #include "core/log.h"
 #include "game/campaign.h"
+#include "game/route.h"
 #include "game/units/platoon_presets.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
@@ -15,6 +16,7 @@
 #include "nav/nav_file.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
+#include "ui/cursor.h"
 #include "ui/frontend/frontend_table.h"
 #include "ui/ingame/hud_table.h"
 #include "ui/ingame/ui_scale.h"
@@ -204,6 +206,7 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
     });
 
     rt_.add(MissionStage::A, [this](const FrameTime& t) {
+        game::tick_routes(rt_.units());  // the next waypoint before movement reads the orders
         if (movement_) movement_->tick(rt_.units(), rt_.events(), t, t.tick);
         // Vorbereitung Welle 10 (13.75): Wecken schlafender Einheiten für alle Einsätze (Platzhalter bis w10-wecken).
         (void)wake_.update(rt_.units(), rt_.events(), t.tick);
@@ -237,6 +240,7 @@ MissionSystems::~MissionSystems() {
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
     if (menu_.is_open()) close_menu();
     if ((scope_shown_ || spycam_shown_) && services_.capture_mouse) services_.capture_mouse(false);
+    set_cursor(ui::kCursorDefault);
     if (mod_scripts_) mod_scripts_->mission_end(mission_outcome_text_en(rt_.outcome()));
     mod_scripts_.reset();
     if (controller_) controller_->destroy();
@@ -262,6 +266,7 @@ void MissionSystems::tick_input(const input::InputFrame& in, const FrameTime& t)
     ui::ingame::HudContext ctx{rt_.units(), rt_.commands(), rt_.events()};
     hud_->tick_input(in, ctx);
     gestures_->tick(in, rt_.units(), rt_.commands(), rt_.events());
+    present_cursor(in, *picker_);
 }
 
 void MissionSystems::stage_c(const FrameTime& t) {
@@ -338,6 +343,7 @@ void MissionSystems::draw_world(render::SceneSink& sink, const world::CameraView
     if (airstrikes_ && airstrike_drawer_) airstrike_drawer_->draw(airstrikes_->strikes(), sink, view, t);
     if (mines_ && mine_drawer_) mine_drawer_->draw(*mines_, sink, view, t);
     tech_.draw(sink, view, t);
+    if (hud_ && tech_.drawer) tech_.drawer->draw_waypoints(hud_->waypoints(), sink, view);
     if (effects_) effects_->draw(sink, view, t);
 }
 
@@ -506,6 +512,7 @@ void MissionSystems::open_pause_menu() {
     if (!menu_.loaded() || menu_.is_open() || rt_.outcome() != mission::MissionOutcome::Running) return;
     menu_.open_pause(services_.volumes ? services_.volumes() : ui::ingame::MenuVolumes{});
     set_world_paused(true);
+    set_cursor(ui::kCursorDefault);
     log::info("Pause menu: open");
 }
 

@@ -7,6 +7,7 @@
 #include "game/units/unit_types.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace restta::game::units {
 
@@ -95,6 +96,16 @@ struct UnitOrder {
     vec3 facing;              // Blickrichtung am Ziel, Nullvektor = keine
     uint32_t serial = 0;      // fortlaufend je erteiltem Befehl (Systeme erkennen daran einen neuen Befehl)
     int tech_slot = -1;       // UseTech: 0 or 1
+    bool route = false;       // Move: a leg of the unit's Route (game/route.h)
+};
+
+// Waypoints of a soldier (count +0xec, next +0xf0, direction +0xf4, points +0xf8). They outlive other orders; an order
+// with UnitOrder::route walks them (game/route.h).
+struct Route {
+    std::vector<vec3> points;  // at most game::kMaxRoutePoints
+    int next = 0;
+    bool back = false;  // ping-pong: walking towards the first point
+    bool once = false;  // "goto": ends at the last point and forgets the route, otherwise patrol
 };
 
 // Tech item of a soldier (+0x90, +0x94; message 0x240), game/tech.h.

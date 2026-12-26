@@ -203,6 +203,13 @@ void MissionGestures::left_click(int x, int y, bool add, HudContext& ctx) {
         if (hud_->give_tech_target(id, picker_.ground_at(x, y), ctx)) last_ = "linksklick (Technik)";
         return;
     }
+    if (pending == PendingCommand::Waypoints) {  // units under the pointer do not count, only the ground (0x47f4d0)
+        if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
+            hud_->add_waypoint(*g, ctx);
+            last_ = "linksklick wegpunkt";
+        }
+        return;
+    }
     if (pending != PendingCommand::None) {
         if (const std::optional<mission::Command> cmd = pending_command(pending, t)) {
             hud_->clear_pending();

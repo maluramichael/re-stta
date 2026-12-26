@@ -41,6 +41,16 @@ private:
     uint64_t hash_ = 0xcbf29ce484222325ull;
 };
 
+// Only with waypoints, so hashes without them stay.
+void add_route(Fnv& h, const game::units::Unit& u) {
+    if (u.route.points.empty()) return;
+    h.u32(u.order.route ? 1u : 0u);
+    for (const vec3& p : u.route.points) h.vec(p);
+    h.i32(u.route.next);
+    h.u32(u.route.back ? 1u : 0u);
+    h.u32(u.route.once ? 1u : 0u);
+}
+
 void add_unit(Fnv& h, const game::units::Unit& u) {
     h.u32(u.id);
     h.i32(static_cast<int32_t>(u.type));
@@ -92,6 +102,7 @@ void add_unit(Fnv& h, const game::units::Unit& u) {
         h.u32(t.used ? 1u : 0u);
     }
     h.i32(u.order.tech_slot);
+    add_route(h, u);
 
     h.u32(static_cast<uint32_t>(u.anim));
     h.u64(u.anim_since_tick);

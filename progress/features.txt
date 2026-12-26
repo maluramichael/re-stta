@@ -183,6 +183,7 @@ HUD | Command, mode and formation buttons | ui: ingame HUD Move-Knopf, ui: ingam
 HUD | Special commands and retrieval button | ui: ingame HUD Sonderbefehl, ui: ingame HUD Truck, ui: ingame HUD Ext COM
 HUD | Talking heads and objective line | ui: ingame Sprechk, ui: ingame HUD Zielzeile
 HUD | Tactical map | ui: tactical map, ui: ingame HUD tactical map
+HUD | Waypoints: set in the world and on the big map, walk once or patrol | game: waypoints, ui: ingame HUD waypoints, COM7 sets waypoints
 HUD | In-game menu, pause and mission options | ui: ingame pause menu, app: pause menu, mission: retry
 HUD | Interface scales with the window | ui: ingame HUD Maßstab, ui: ingame HUD Tafeln, ui: ingame HUD MaxScale
 

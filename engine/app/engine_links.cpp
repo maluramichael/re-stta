@@ -256,6 +256,7 @@ MissionSystemsServices Engine::mission_systems_services() {
     ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
     ms.input_enabled = [this] { return mission_host_.input_enabled(); };
     ms.capture_mouse = [this](bool on) { set_mouse_captured(on); };
+    ms.cursor_shape = [this](int shape) { cursor_.set_shape(shape); };
     ms.particle_detail = settings_.options.level_18;
     wire_mission_menu(ms);
     ms.dev = command_line_.dev;

@@ -3,6 +3,7 @@
 #include "ui/ingame/hud.h"
 
 #include "core/log.h"
+#include "game/route.h"
 #include "game/tech.h"
 #include "ui/ingame/hud_detail.h"
 
@@ -147,6 +148,11 @@ void Hud::press_command(int bit, HudContext& ctx) {
             cmd.kind = mission::CommandKind::Hold;
             issue(cmd, ctx, "hold (Knopf)");
             return;
+        case StdCommand::AssignWaypoints:
+        case StdCommand::GotoWaypoints:
+        case StdCommand::PatrolWaypoints:
+            press_route(bit, ctx);
+            return;
         case StdCommand::Light:  // the HudCommand event above is all (game/lamps.h)
             clear_pending();
             return;
@@ -156,6 +162,49 @@ void Hud::press_command(int bit, HudContext& ctx) {
             log::info("HUD: Befehl %s nicht umgesetzt", std::string(command_name(bit)).c_str());
             return;
     }
+}
+
+// COM7 to COM9 (0x4a98f0 cases 0x1f to 0x21): COM7 places points by clicks and cancels on the second press, COM8
+// and COM9 send them (0x21f) and walk the route once or as a patrol (0x26a). Without new points the stored route is
+// walked again.
+void Hud::press_route(int bit, HudContext& ctx) {
+    const bool placing = pending_ == PendingCommand::Waypoints;
+    if (bit == static_cast<int>(StdCommand::AssignWaypoints)) {
+        if (placing) {
+            clear_pending();
+        } else {
+            route_.clear();
+            pending_ = PendingCommand::Waypoints;
+        }
+        last_command_ = placing ? "waypoints cancelled" : "waypoints: points by clicks";
+        log::info("HUD: %s", last_command_.c_str());
+        return;
+    }
+    if (placing && !route_.empty()) store_route(ctx);
+    clear_pending();
+    mission::Command cmd;
+    const bool once = bit == static_cast<int>(StdCommand::GotoWaypoints);
+    cmd.kind = once ? mission::CommandKind::GotoRoute : mission::CommandKind::Patrol;
+    issue(cmd, ctx, once ? "goto waypoints" : "patrol waypoints");
+}
+
+void Hud::store_route(HudContext& ctx) {
+    mission::Command cmd;
+    cmd.kind = mission::CommandKind::SetRoute;
+    cmd.route = route_;
+    issue(cmd, ctx, std::to_string(route_.size()) + " waypoints");
+}
+
+void Hud::add_waypoint(const vec3& point, HudContext& ctx) {
+    if (route_.size() >= game::kMaxRoutePoints) {  // state 0xc of the original
+        store_route(ctx);
+        clear_pending();
+        return;
+    }
+    route_.push_back(point);
+    last_command_ =
+        "waypoint " + std::to_string(route_.size()) + format(" bei %.1f,%.1f,%.1f", point.x, point.y, point.z);
+    log::info("HUD: %s", last_command_.c_str());
 }
 
 void Hud::issue(const mission::Command& cmd, HudContext& ctx, std::string_view how) {
@@ -432,11 +481,16 @@ void Hud::cycle_map() {
 // armed, a move otherwise. The original moves the camera from neither map.
 void Hud::map_order(const vec3& point, HudContext& ctx) {
     if (ctx.units.selected().empty()) return;
+    const float z = ground_ ? ground_(point.x, point.y).value_or(0.0f) : 0.0f;
+    if (pending_ == PendingCommand::Waypoints) {
+        add_waypoint({point.x, point.y, z}, ctx);
+        return;
+    }
     if (pending_ != PendingCommand::None && pending_ != PendingCommand::Move && pending_ != PendingCommand::Attack)
         return;
     mission::Command cmd;
     cmd.kind = pending_ == PendingCommand::Attack ? mission::CommandKind::Attack : mission::CommandKind::Move;
-    cmd.point = {point.x, point.y, ground_ ? ground_(point.x, point.y).value_or(0.0f) : 0.0f};
+    cmd.point = {point.x, point.y, z};
     if (cmd.kind == mission::CommandKind::Move) cmd.formation = formation();
     clear_pending();
     issue(cmd, ctx, "tactical map");

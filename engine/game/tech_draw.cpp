@@ -26,7 +26,8 @@ TechDrawer::Model TechDrawer::load(gfx::ModelLibrary& models, const char* path) 
 TechDrawer::TechDrawer(gfx::ModelLibrary& models, Look look)
     : look_(std::move(look)),
       bomb_(load(models, "Export/Pows/novabomb.pow")),
-      grenade_(load(models, "Export/Pows/grenade.pow")) {}
+      grenade_(load(models, "Export/Pows/grenade.pow")),
+      waypoint_(load(models, "Export/Pows/DNYFormationGO.pow")) {}
 
 void TechDrawer::draw_model(const Model& m, vec3 at, render::SceneSink& sink, const world::CameraView& view) const {
     if (!m.model) return;
@@ -50,6 +51,11 @@ void TechDrawer::draw(const NovaBombSystem& bombs, const TechSystem& tech, rende
     for (const vec3 p : bombs.lying()) draw_model(bomb_, p + kOnGround, sink, view);
     for (const TechSystem::Gas& g : tech.gas())
         if (!g.landed) draw_model(grenade_, g.position, sink, view);
+}
+
+void TechDrawer::draw_waypoints(std::span<const vec3> points, render::SceneSink& sink,
+                                const world::CameraView& view) const {
+    for (const vec3& p : points) draw_model(waypoint_, p, sink, view);
 }
 
 }  // namespace restta::game

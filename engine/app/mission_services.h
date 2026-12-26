@@ -31,6 +31,8 @@ struct MissionSystemsServices {
     std::function<bool()> input_enabled;
     // Sniper scope open: hide the cursor of the game and take the raw motion of the mouse alone. Empty: no effect.
     std::function<void(bool on)> capture_mouse;
+    // Shape of the game's cursor (index of ui/cursor_table.cpp), 0 the arrow. Empty: no effect.
+    std::function<void(int shape)> cursor_shape;
     // Pause menu and result screen (ui/ingame/mission_menu.h). Empty: the pause menu does not stop the world, shows
     // full volumes and no tooltips.
     std::function<void(bool paused)> set_world_paused;

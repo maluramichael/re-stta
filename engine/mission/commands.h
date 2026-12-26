@@ -11,10 +11,12 @@
 #pragma once
 
 #include "game/events.h"
+#include "game/route.h"
 #include "game/turrets.h"
 #include "game/units/unit.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace restta::mission {
@@ -31,6 +33,9 @@ enum class CommandKind : uint8_t {
     Tech,       // tech item of slot weapon (0 or 1) at point or on target (game/tech.h); the first unit that has one
     Use,  // Geschütz: bemannen (game/turrets.h); sonst bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit
           // #3251, UnitUsed an das Skript)
+    SetRoute,   // waypoints route for the soldiers, no order yet (0x21f)
+    GotoRoute,  // walk the stored waypoints once (0x26a with 1)
+    Patrol,     // walk them back and forth (0x26a with 0)
 };
 
 struct Command {
@@ -43,6 +48,7 @@ struct Command {
     game::units::Behaviour behaviour = game::units::Behaviour::Normal;
     bool from_player = true;  // false: Skript; Spielerbefehle übergehen Einheiten mit UnitScripted
     int weapon = -1;          // CommandKind::Weapon: Waffenplatz 0 oder 1 (seit der Integration von Welle 9)
+    std::vector<vec3> route;  // CommandKind::SetRoute
 };
 
 class CommandSink {
@@ -132,7 +138,11 @@ inline game::units::OrderKind order_kind_of(CommandKind kind) {
         case CommandKind::Weapon:
         case CommandKind::Use:
         case CommandKind::Tech:
+        case CommandKind::SetRoute:
             break;
+        case CommandKind::GotoRoute:
+        case CommandKind::Patrol:
+            return OrderKind::Move;
     }
     return OrderKind::None;
 }
@@ -143,6 +153,37 @@ inline bool takes_command(const game::units::Unit& u, const Command& cmd) {
     if (!u.alive()) return false;
     if (cmd.from_player && (u.side != game::units::Side::Human || u.has(game::units::UnitScripted))) return false;
     return !u.shielded() || cmd.kind == CommandKind::Weapon;
+}
+
+// SetRoute, GotoRoute, Patrol: only soldiers carry waypoints. Returns whether the unit took it.
+inline bool take_route(game::units::Unit& u, const Command& cmd, game::EventQueue* events) {
+    if (u.kind != game::units::UnitKind::Soldier) return false;
+    if (cmd.kind == CommandKind::SetRoute) {
+        restta::game::set_route(u, cmd.route);
+        return true;
+    }
+    if (!restta::game::start_route(u, cmd.kind == CommandKind::GotoRoute)) return false;
+    if (events)
+        events->push(game::EventKind::OrderIssued, u.id, game::units::kNoUnit, static_cast<int32_t>(u.order.kind), 0);
+    return true;
+}
+
+// The commands that write no order: behaviour, weapon in hand, waypoints. nullopt: cmd is an order. Returns whether
+// the unit took it.
+inline std::optional<bool> apply_setting(game::units::Unit& u, const Command& cmd, game::EventQueue* events) {
+    switch (cmd.kind) {
+        case CommandKind::Behaviour:
+            set_behaviour(u, cmd.behaviour, events);
+            return true;
+        case CommandKind::Weapon:
+            return take_in_hand(u, cmd.weapon);
+        case CommandKind::SetRoute:
+        case CommandKind::GotoRoute:
+        case CommandKind::Patrol:
+            return take_route(u, cmd, events);
+        default:
+            return std::nullopt;
+    }
 }
 
 // Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
@@ -158,19 +199,15 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
     for (const UnitId id : ids) {
         Unit* u = units.find(id);
         if (!u || !takes_command(*u, cmd)) continue;
-        if (cmd.kind == CommandKind::Behaviour) {
-            set_behaviour(*u, cmd.behaviour, events);
-            ++n;
-            continue;
-        }
-        if (cmd.kind == CommandKind::Weapon) {
-            if (take_in_hand(*u, cmd.weapon)) ++n;
+        if (const std::optional<bool> took = apply_setting(*u, cmd, events)) {
+            n += *took ? 1 : 0;
             continue;
         }
         if (cmd.kind == CommandKind::Tech) {
             if (send_tech(*u, cmd, serial, events)) return 1;  // one item for one click
             continue;
         }
+        if (cmd.kind == CommandKind::Follow) u->route = {};  // guard forgets the waypoints (0x26c, 0x424f10)
         UnitOrder o;
         o.kind = order_kind_of(cmd.kind);
         o.point = cmd.point;

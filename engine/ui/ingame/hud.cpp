@@ -336,7 +336,7 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     if (pending_ != PendingCommand::None && !cur) clear_pending();
     update_portraits(list, cur);
     talking_head_.update(status, locale_);
-    map_.update(list);
+    map_.update(list, waypoints());
     map_.tick(hud_detail::kTickSeconds);
     update_letterbox();
 
