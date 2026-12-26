@@ -147,7 +147,7 @@ struct BugBrain {
     game::units::UnitId master = game::units::kNoUnit;    // the brain a chariot or drafted bug serves (+0xfc)
     game::units::UnitId report = game::units::kNoUnit;    // chariot: the enemy it is running to its brain with
     game::units::UnitId reported = game::units::kNoUnit;  // chariot: the last one it has delivered
-    float communicate_left = 0.0f;
+    double communicate_left = 0.0;
     bool going_home = false;   // its brain is dead: it walks to the hole at home and vanishes there
     std::optional<Hive> hive;  // brain bugs
 };
@@ -240,6 +240,9 @@ private:
     void start_possession(game::units::UnitList& units, game::units::Unit& brain, Hive& h);
     void finish_psy(game::units::UnitList& units, game::units::Unit& brain, Hive& h);
     void tick_possessions(game::units::UnitList& units);
+    bool step_possession(game::units::Unit& v, Possession& p);
+    double clip_time(const game::units::Unit& u, const char* clip) const;
+    game::units::Unit* draft_bug(game::units::UnitList& units, const game::units::Unit& brain) const;
     void disband(game::units::UnitList& units, game::EventQueue& events, const Hive& h);
     // Tanker in its eruption; true while it lasts.
     bool emerging(game::units::Unit& u, uint64_t tick) const;

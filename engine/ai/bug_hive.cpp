@@ -11,7 +11,6 @@
 
 namespace restta::ai {
 
-using game::units::Behaviour;
 using game::units::kNoUnit;
 using game::units::OrderKind;
 using game::units::TypeId;
@@ -27,14 +26,14 @@ constexpr int kEscorts = 10;                  // patrol zone of the brain: at mo
 constexpr float kEscortZone = 20.0f;          // its radius, also the radius of the swarm's node
 constexpr float kReportExtra = 3.0f;          // 0x55c340: a chariot is at its brain within the radii plus this
 constexpr float kHoleArrive = 3.0f;           // assumption: this close it is in the hole
-constexpr float kThinkSeconds = 0.2f;         // message 0x213 (assumption: the think interval of the other bugs)
-constexpr float kVisitSeconds = 10.0f;        // timer 6
-constexpr float kRememberSeconds = 15.0f;     // 0x55c4e4
+constexpr double kThinkSeconds = 0.2;         // message 0x213 (assumption: the think interval of the other bugs)
+constexpr double kVisitSeconds = 10.0;        // timer 6
+constexpr double kRememberSeconds = 15.0;     // 0x55c4e4
 constexpr size_t kRememberMax = 25;           // slots at +0x234
 constexpr size_t kSwarmMax = 6;               //
 constexpr float kRallyDistance = 10.0f;       // assumption: the swarm's node "near the brain towards the cluster"
 constexpr float kClusterRadiusSq = 400.0f;    // cluster_collect_441540
-constexpr float kClipFallbackSeconds = 1.0f;  // without models (tests)
+constexpr double kClipFallbackSeconds = 1.0;  // without models (tests)
 constexpr int kPossessSound = 0x298;          // brainpsi.wav
 
 // select_group_member_43e2e0: only the mobile infantry (types 0x7a, 0x7b).
@@ -153,8 +152,7 @@ void BugAi::chariot_step(UnitList& units, game::EventQueue& events, Unit& u, Bug
             return;
         }
         order(events, u, b, {OrderKind::Stop, u.position, kNoUnit});
-        const float clip = world_.clip_seconds ? world_.clip_seconds(u, "communicate") : 0.0f;
-        b.communicate_left = clip > 0.0f ? clip : kClipFallbackSeconds;
+        b.communicate_left = clip_time(u, "communicate");
         u.set_anim(UnitAnim::Special, tick_);
         return;
     }
@@ -202,6 +200,25 @@ void BugAi::listen(const UnitList& units, const Unit& brain, Hive& h) const {
     });
 }
 
+double BugAi::clip_time(const Unit& u, const char* clip) const {
+    const double length = world_.clip_seconds ? world_.clip_seconds(u, clip) : 0.0f;
+    return length > 0.0 ? length : kClipFallbackSeconds;
+}
+
+// nearest_entry_assign_441cc0: one more bug of the holes per think, the nearest to the brain.
+Unit* BugAi::draft_bug(UnitList& units, const Unit& brain) const {
+    Unit* draft = nullptr;
+    units.for_each([&](Unit& o) {
+        if (o.kind != UnitKind::Bug || !o.alive() || o.airborne || o.owner == kNoUnit) return;
+        if (o.type == kChariotBugType || o.type == kWorkerBugType || is_brain_type(o.type)) return;
+        if (o.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden)) return;
+        const auto it = brains_.find(o.id);
+        if (it == brains_.end() || it->second.master != kNoUnit) return;
+        if (!draft || dist(brain.position, o.position) < dist(brain.position, draft->position)) draft = &o;
+    });
+    return draft;
+}
+
 void BugAi::run_swarm(UnitList& units, game::EventQueue& events, const Unit& brain, Hive& h) {
     if (h.swarm.empty()) h.attacking = false;
     const std::optional<vec3> cluster = best_cluster(units, brain);
@@ -211,18 +228,7 @@ void BugAi::run_swarm(UnitList& units, game::EventQueue& events, const Unit& bra
         const float len = std::sqrt(to.x * to.x + to.y * to.y);
         const float k = len > 0.0f ? kRallyDistance / len : 0.0f;
         const vec3 rally{brain.position.x + to.x * k, brain.position.y + to.y * k, brain.position.z};
-        // nearest_entry_assign_441cc0: one more bug of the holes per think.
-        Unit* draft = nullptr;
-        if (h.swarm.size() < kSwarmMax) {
-            units.for_each([&](Unit& o) {
-                if (o.kind != UnitKind::Bug || !o.alive() || o.airborne || o.owner == kNoUnit) return;
-                if (o.type == kChariotBugType || o.type == kWorkerBugType || is_brain_type(o.type)) return;
-                if (o.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden)) return;
-                const auto it = brains_.find(o.id);
-                if (it == brains_.end() || it->second.master != kNoUnit) return;
-                if (!draft || dist(brain.position, o.position) < dist(brain.position, draft->position)) draft = &o;
-            });
-        }
+        Unit* draft = h.swarm.size() < kSwarmMax ? draft_bug(units, brain) : nullptr;
         if (draft) {
             brains_.at(draft->id).master = brain.id;
             h.swarm.push_back(draft->id);
@@ -310,8 +316,7 @@ void BugAi::start_possession(UnitList& units, Unit& brain, Hive& h) {
     }
     if (!pick) return;
     h.psy_target = pick->id;
-    const float clip = world_.clip_seconds ? world_.clip_seconds(brain, "psyattack") : 0.0f;
-    h.psy_left = clip > 0.0f ? clip : kClipFallbackSeconds;
+    h.psy_left = clip_time(brain, "psyattack");
     brain.set_anim(UnitAnim::Psi, tick_);
 }
 
@@ -324,21 +329,42 @@ void BugAi::finish_psy(UnitList& units, Unit& brain, Hive& h) {
         return;
     // 0x55c580 = 0.04 per root metre, 0x55c308 = 0.5 s per point.
     const float power = brain.psi - std::sqrt(dist(brain.position, v->position)) * 0.04f - v->psi;
-    const float seconds = std::trunc(power * 0.5f);
-    if (!(seconds > 0.0f)) return;
+    const double seconds = std::trunc(power * 0.5f);
+    if (!(seconds > 0.0)) return;
     v->possessed = true;
-    v->possessed_left = seconds;
+    v->possessed_left = static_cast<float>(seconds);
     v->order = {};
     v->velocity = {};
     if (v->state == game::units::UnitState::Moving || v->state == game::units::UnitState::Attacking)
         v->state = game::units::UnitState::Idle;
-    const float clip = world_.clip_seconds ? world_.clip_seconds(*v, "H1_gotopossessed") : 0.0f;
-    possessed_[v->id] = {brain.id, 0, clip > 0.0f ? clip : kClipFallbackSeconds};
+    possessed_[v->id] = {brain.id, 0, clip_time(*v, "H1_gotopossessed")};
     if (world_.sound) world_.sound(kPossessSound, v->position);
     log::info("brain: unit %u takes over unit %u for %.0f s", brain.id, v->id, seconds);
 }
 
-// State 0xf of the soldier (order 0x11 in unit_command_update_424f70): going under, held, coming out.
+// State 0xf of the soldier (order 0x11 in unit_command_update_424f70): going under (stage 0), held (1), coming out
+// (2). False once he is himself again.
+bool BugAi::step_possession(Unit& v, Possession& p) {
+    if (p.stage == 1) {
+        v.possessed_left -= elapsed_s_;
+        if (!(v.possessed_left > 0.0f)) {
+            p.stage = 2;
+            p.stage_left = clip_time(v, "H1_outofpossessed");
+        }
+        return true;
+    }
+    p.stage_left -= elapsed_s_;
+    if (p.stage_left > 0.0f) return true;
+    if (p.stage == 0) {
+        p.stage = 1;
+        return true;
+    }
+    v.possessed = false;
+    v.possessed_left = 0.0f;
+    v.set_anim(UnitAnim::Idle, tick_);
+    return false;
+}
+
 void BugAi::tick_possessions(UnitList& units) {
     constexpr UnitAnim kStage[] = {UnitAnim::GotoPossessed, UnitAnim::Possessed, UnitAnim::OutOfPossessed};
     for (auto it = possessed_.begin(); it != possessed_.end();) {
@@ -348,30 +374,13 @@ void BugAi::tick_possessions(UnitList& units) {
             it = possessed_.erase(it);
             continue;
         }
-        Possession& p = it->second;
-        const Unit* brain = units.find(p.brain);
+        const Unit* brain = units.find(it->second.brain);
         if (!brain || !brain->alive()) v->possessed_left = 0.0f;
-        if (p.stage == 1) {
-            v->possessed_left -= elapsed_s_;
-            if (!(v->possessed_left > 0.0f)) {
-                p.stage = 2;
-                const float clip = world_.clip_seconds ? world_.clip_seconds(*v, "H1_outofpossessed") : 0.0f;
-                p.stage_left = clip > 0.0f ? clip : kClipFallbackSeconds;
-            }
-        } else {
-            p.stage_left -= elapsed_s_;
-            if (!(p.stage_left > 0.0f)) {
-                if (p.stage == 2) {
-                    v->possessed = false;
-                    v->possessed_left = 0.0f;
-                    v->set_anim(UnitAnim::Idle, tick_);
-                    it = possessed_.erase(it);
-                    continue;
-                }
-                p.stage = 1;
-            }
+        if (!step_possession(*v, it->second)) {
+            it = possessed_.erase(it);
+            continue;
         }
-        if (v->anim != UnitAnim::Hit) v->set_anim(kStage[p.stage], tick_);
+        if (v->anim != UnitAnim::Hit) v->set_anim(kStage[it->second.stage], tick_);
         ++it;
     }
 }

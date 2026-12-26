@@ -75,7 +75,7 @@ struct Lair {
         });
         return out;
     }
-    const restta::ai::Hive& hive(UnitId brain) { return *ai.brain(brain)->hive; }
+    const restta::ai::Hive& hive(UnitId brain) const { return *ai.brain(brain)->hive; }
 };
 
 }  // namespace
