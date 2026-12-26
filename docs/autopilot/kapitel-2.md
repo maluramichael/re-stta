@@ -34,14 +34,14 @@ The manned turrets at the gates are not used (not built in the engine, RST-6001)
 uv run --no-project python -I tools/record_c2m2.py --exe build/Release/restta.exe --data <game folder> --near <metres>
 ```
 
-`--near` is the distance at which the squad stops to shoot (the committed route: 21); try several when a recording is lost. `--state <08_c2m1.plt>` enters at the section to try things.
+`--near` is the distance at which the squad stops to shoot (the committed route: 23); try several when a recording is lost. `--state <08_c2m1.plt>` enters at the section to try things.
 
 Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. The squad is used up on the way, only the lieutenant boards. It is a narrow win: of 30 recording attempts from the menu, with the recorder still being changed, one won. Recorded again for RST-6177 (the brain bug got its chariot escorts and mind control): one of twelve attempts won.
 
 **The way that wins:**
 
 - **Equipment:** by hand in the route: troopers alternate missile launcher and smart rifle, the lieutenant takes the command suit 2.
-- **Lieutenant:** their death loses the mission and no objective needs them, so they wait alone and aggressive south of the landing zone (110,875). A drag box over everybody else makes them squad 1 (`key Alt+1`).
+- **Lieutenant:** their death loses the mission and no objective needs them, so they wait alone and aggressive south of the landing zone (110,875). The whole team is stored as squad 1 (`key Alt+1`) and the lieutenant then leaves it for squad 2: a soldier is in one squad only, and a drag box would depend on where the dropship set the team down.
 - **Derricks:** REP1, REP2 (with the bug hole at (566,811) on the way), REP4, REP5 (after the hole at (478,280)), REP3 from the north. The squad holds beside the node, the engineer alone walks onto it.
 - **Bug holes:** hole by hole with ammo from the depot (480,479) in between. Two air strikes (Ctrl+A) take the far eastern hole (727,220) and one beside the brain bug (781,548).
 - **Retrieval:** the lieutenant walks to (390,135), calls with `command_14` from within 40 m and boards with whoever is left.
