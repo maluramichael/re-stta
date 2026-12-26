@@ -40,17 +40,25 @@ int training_button(std::string_view level) {
     return -1;
 }
 
-Result<game_data::PlatoonFile> new_platoon(const files::FileSystem& fs, const game_data::LocaleTable& locale,
-                                           const Tables& t, const TeleportRequest& req, Diagnostics* diag) {
+// What building the squad of one jump reads.
+struct Jump {
+    const files::FileSystem& fs;
+    const Tables& t;
+    const mission::LevelEntry& level;
+    Diagnostics* diag;
+};
+
+Result<game_data::PlatoonFile> new_platoon(const Jump& jump, const game_data::LocaleTable& locale, uint32_t seed) {
+    const auto& [fs, t, level, diag] = jump;
     const units::NameFile names = units::NameFile::load(fs);
     const units::PresetContext ctx{t.attr, t.promote, t.catalog, t.types,
                                    units::installation_name_source(names, locale)};
-    MsvcRand rng(req.seed);
+    MsvcRand rng(seed);
     const std::time_t now = std::time(nullptr);
     std::tm tm{};
     if (const std::tm* lt = std::localtime(&now)) tm = *lt;
     const units::PresetRun run{ctx, rng, diag};
-    if (const int button = training_button(req.level.name); button >= 0)
+    if (const int button = training_button(level.name); button >= 0)
         return units::new_platoon_from_preset(ui::frontend::kTrainingPresets[static_cast<size_t>(button)], run, tm);
     units::PlatoonTemplate block;
     block.lieutenant = "Tester";
@@ -89,8 +97,8 @@ bool has_strike_team(const units::PlatoonSoldiers& soldiers) {
 }
 
 // AutoSelect of the Platoon Setup: fills the strike team up to the limits of the level, with what it demands.
-void fill_strike_team(units::PlatoonSoldiers& soldiers, const game_data::PlatoonFile& platoon, const Tables& t,
-                      const files::FileSystem& fs, const mission::LevelEntry& level, Diagnostics* diag) {
+void fill_strike_team(units::PlatoonSoldiers& soldiers, const game_data::PlatoonFile& platoon, const Jump& jump) {
+    const auto& [fs, t, level, diag] = jump;
     const auto mi = game_data::load_mission_interface(fs, level.name);
     const game_data::InterfaceTable it =
         mi ? game_data::resolve_mission_interface(*mi, t.types) : game_data::InterfaceTable{};
@@ -129,6 +137,7 @@ Result<MissionPlatoon> teleport_platoon(const files::FileSystem& fs, const game_
     if (!promote) return Error{promote.error()};
     const Tables t{attr.take(), promote.take()};
 
+    const Jump jump{fs, t, req.level, diag};
     const bool training = training_button(req.level.name) >= 0;
     const int slot = training ? game_data::kSlotTraining : game_data::kSlotInPlay;
     MissionPlatoon out;
@@ -143,7 +152,7 @@ Result<MissionPlatoon> teleport_platoon(const files::FileSystem& fs, const game_
         }
     }
     if (!carried) {
-        auto made = new_platoon(fs, locale, t, req, diag);
+        auto made = new_platoon(jump, locale, req.seed);
         if (!made) return Error{made.error()};
         out.file = made.take();
         out.from_preset = true;
@@ -154,8 +163,7 @@ Result<MissionPlatoon> teleport_platoon(const files::FileSystem& fs, const game_
     units::PlatoonSoldiers soldiers = units::soldiers_from_platoon(out.file, t.types, diag);
     if (req.kit == TeleportKit::Everything) give_everything(soldiers, out.file, t, req.level);
     // A training platoon comes with its team; a new campaign platoon has only the lieutenant until AutoSelect.
-    if (!training && (!carried || !has_strike_team(soldiers)))
-        fill_strike_team(soldiers, out.file, t, fs, req.level, diag);
+    if (!training && (!carried || !has_strike_team(soldiers))) fill_strike_team(soldiers, out.file, jump);
     units::soldiers_to_platoon(soldiers, out.file, {t.types, units::face_is_female, diag});
     return out;
 }

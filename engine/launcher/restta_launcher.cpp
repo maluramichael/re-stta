@@ -87,6 +87,12 @@ const char* page_of(const config::SettingKey& k) {
     return "game";
 }
 
+// The switch for testers has its own group and says what it does.
+void describe_testing(Control& c, const std::string& key) {
+    if (key == "Cheats")
+        c.in_group("Testing").with_help("In the game F10 opens a menu that takes you into every mission.");
+}
+
 // One control per row of the settings table.
 void declare_settings(rl::Model& model) {
     for (const config::SettingKey& k : config::setting_keys()) {
@@ -132,8 +138,7 @@ void declare_settings(rl::Model& model) {
         }
         c->with_default(std::string(k.def)).stored(kIni, section, key);
         c->with_help("restta.ini [" + section + "] " + key);
-        if (key == "Cheats")
-            c->in_group("Testing").with_help("In the game F10 opens a menu that takes you into every mission.");
+        describe_testing(*c, key);
         if (one_of(k.key, {"unknown_14", "flag_1c", "value_28", "unknown_38", "level_18"}))
             c->in_group("Original options of unknown meaning");
         if (key == "Fullscreen") {

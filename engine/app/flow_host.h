@@ -23,7 +23,6 @@
 #include <functional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace restta::app {
@@ -104,7 +103,11 @@ public:
     // Levelname aus platoons/inplay.plt (game_data::load_platoon mit kSlotInPlay, Feld CurrentLevel +0xd8 aus
     // 0x4af440(0x5bb1a8)), dann links().level_index. -1 ohne Spielstand, ohne Namen oder ohne Einhänger.
     int campaign_level_index() override;
-    bool take_teleported() override { return std::exchange(teleported_, false); }
+    bool take_teleported() override {
+        const bool was = teleported_;
+        teleported_ = false;
+        return was;
+    }
     void set_teleported() { teleported_ = true; }
 
     void request_quit() override;

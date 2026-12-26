@@ -10,11 +10,13 @@
 #include "app/command_line.h"
 #include "app/engine.h"
 #include "app/teleport.h"
+#include "core/files.h"
 #include "core/log.h"
 #include "platform/platform.h"
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #ifndef _WIN32
 
@@ -57,15 +59,19 @@ BOOL CALLBACK own_window(HWND hwnd, LPARAM out) {
     return FALSE;
 }
 
-// One message as the keyboard would send it; repeat: the key is already down.
-void post(int vk, bool down, bool repeat = false) {
+// Repeat: the key is already down.
+enum class Press : uint8_t { Down, Repeat, Up };
+
+// One message as the keyboard would send it.
+void post(int vk, Press press) {
     HWND hwnd = nullptr;
     EnumWindows(own_window, reinterpret_cast<LPARAM>(&hwnd));
     LPARAM l = 1 | (static_cast<LPARAM>(MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC)) << 16);
     if (vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT) l |= 1LL << 24;
-    if (repeat) l |= 1LL << 30;
-    if (!down) l |= static_cast<LPARAM>(0xC0000000u);
+    if (press == Press::Repeat) l |= 1LL << 30;
+    if (press == Press::Up) l |= static_cast<LPARAM>(0xC0000000u);
     const bool system = vk == VK_F10;
+    const bool down = press != Press::Up;
     const UINT message = down ? (system ? WM_SYSKEYDOWN : WM_KEYDOWN) : (system ? WM_SYSKEYUP : WM_KEYUP);
     PostMessageW(hwnd, message, static_cast<WPARAM>(vk), l);
 }
@@ -94,9 +100,9 @@ public:
     // Press, a frame, release, a frame: both in one frame get lost.
     void press(int vk, int times = 1) {
         for (int i = 0; i < times; ++i) {
-            then([vk] { post(vk, true); });
+            then([vk] { post(vk, Press::Down); });
             frames(1);
-            then([vk] { post(vk, false); });
+            then([vk] { post(vk, Press::Up); });
             frames(1);
         }
     }
@@ -165,9 +171,9 @@ void tap_until(Script& s, const std::string& what, std::function<int()> key, std
         if (phase == 0) {
             if (done()) return true;
             vk = key();
-            post(vk, true);
+            post(vk, Press::Down);
         }
-        if (phase == 2) post(vk, false);
+        if (phase == 2) post(vk, Press::Up);
         phase = (phase + 1) % 4;
         return false;
     });
@@ -203,100 +209,134 @@ void jump(Script& s, Engine& e, int level, int kit) {
     choose("teleport.kit", kit);
     row(2);
     // Enter on Jump, held for a few repeats: none of it may reach the game.
-    s.then([] { post(VK_RETURN, true); });
+    s.then([] { post(VK_RETURN, Press::Down); });
     s.frames(2);
-    s.then([] { post(VK_RETURN, true, true); });
+    s.then([] { post(VK_RETURN, Press::Repeat); });
     s.frames(2);
-    s.then([] { post(VK_RETURN, false); });
+    s.then([] { post(VK_RETURN, Press::Up); });
 }
 
 // In a level: open, close with a held Esc; the game must not open its own menu.
 void close_with_held_escape(Script& s, Engine& e) {
     s.press(VK_F10);
     s.check("F10 opens the menu in a level", [&e] { return menu_open(e) && e.loop().world_paused(); });
-    s.then([] { post(VK_ESCAPE, true); });
+    s.then([] { post(VK_ESCAPE, Press::Down); });
     s.frames(2);
     for (int i = 0; i < 3; ++i) {
-        s.then([] { post(VK_ESCAPE, true, true); });
+        s.then([] { post(VK_ESCAPE, Press::Repeat); });
         s.frames(2);
     }
-    s.then([] { post(VK_ESCAPE, false); });
+    s.then([] { post(VK_ESCAPE, Press::Up); });
     s.frames(30);
     s.check("the held Esc that closed the menu does nothing in the game",
             [&e] { return !menu_open(e) && !e.loop().world_paused(); });
 }
 
-}  // namespace
-
-int restta_main(int argc, char** argv) {
-    std::string data, work;
+struct Options {
+    std::string data;
+    std::string work;
     bool all = false;
+};
+
+Options parse_options(int argc, char** argv) {
+    Options o;
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
         if (a == "--data" && i + 1 < argc)
-            data = argv[++i];
+            o.data = argv[++i];
         else if (a == "--work" && i + 1 < argc)
-            work = argv[++i];
+            o.work = argv[++i];
         else if (a == "--all")
-            all = true;
+            o.all = true;
     }
-    if (data.empty() || work.empty()) return 2;
-    restta::platform::make_dir(work);
-    rlog::open(work + "/restta_teleporttest.log");
+    return o;
+}
+
+// Settings with cheats on and two saved games that must stay as they are.
+void prepare(const std::string& work) {
     restta::platform::make_dir(work + "/platoons");
     std::ofstream(work + "/platoons/sg1.plt", std::ios::binary) << kSaved;
     std::ofstream(work + "/platoons/inplay.plt", std::ios::binary) << kSaved;
     std::ofstream(work + "/restta.ini", std::ios::binary) << "[Game]\r\nCheats=1\r\n[Display]\r\nVSync=0\r\n";
-    _putenv_s("RESTTA_MENU_TEST", "1");
+}
 
-    const std::string settings = work + "/restta.ini";
-    const char* args[] = {"restta",     "--background",   "--nosound", "--data", data.c_str(),
-                          "--settings", settings.c_str(), "--seed",    "1"};
-    const restta::app::CommandLine cmd =
-        restta::app::parse_command_line(static_cast<int>(std::size(args)), const_cast<char**>(args));
+bool saves_kept(const std::string& work) {
+    return read_file(work + "/platoons/sg1.plt") == kSaved && read_file(work + "/platoons/inplay.plt") == kSaved;
+}
 
-    int code = 1;
-    {
-        Engine engine(cmd);
-        if (engine.start()) {
-            const auto levels = restta::app::teleport_levels(engine.files());
-            Script s(engine);
-            engine.loop().add_draw([&s](const auto&) { s.frame(); });
-            const auto index_of = [&levels, &s](std::string_view name) {
-                for (size_t i = 0; i < levels.size(); ++i)
-                    if (restta::files::iequals(levels[i]->name, name)) return static_cast<int>(i);
-                s.fail("the tab has no level " + std::string(name));
-                return 0;
-            };
-            s.add("the main menu", [&engine] { return in_front_end(engine); });
-            s.frames(30);
-            const auto go = [&](int level, int kit) {
-                jump(s, engine, level, kit);
-                const std::string_view name = levels[static_cast<size_t>(level)]->name;
-                s.add("level " + std::string(name), [&engine, name] { return in_level(engine, name); });
-                s.frames(120);
-                s.check("still in " + std::string(name), [&engine, name] { return in_level(engine, name); });
-                s.then([name, kit] {
-                    rlog::info("teleporttest: %.*s reached, equipment %d", static_cast<int>(name.size()), name.data(),
-                               kit);
-                });
-            };
-            if (all) {
-                for (size_t i = 0; i < levels.size(); ++i) go(static_cast<int>(i), static_cast<int>(i % 3));
-            } else {
-                go(index_of("c1m3"), 1);
-                close_with_held_escape(s, engine);
-                go(index_of("c2m1"), 2);
-                go(index_of("c1m1a"), 0);
-            }
-            engine.run();
-            const bool saves_kept =
-                read_file(work + "/platoons/sg1.plt") == kSaved && read_file(work + "/platoons/inplay.plt") == kSaved;
-            if (!saves_kept) s.fail("a jump changed a saved game");
-            code = s.failed() ? 1 : 0;
-        }
-        engine.stop();
+using Levels = std::vector<const restta::mission::LevelEntry*>;
+
+// What every jump of the run needs.
+struct Run {
+    Script& s;
+    Engine& engine;
+    const Levels& levels;
+};
+
+// Jumps into level number i of the tab and waits until it runs.
+void go(const Run& r, size_t i, int kit) {
+    const auto& [s, engine, levels] = r;
+    jump(s, engine, static_cast<int>(i), kit);
+    const std::string_view name = levels[i]->name;
+    s.add("level " + std::string(name), [&engine, name] { return in_level(engine, name); });
+    s.frames(120);
+    s.check("still in " + std::string(name), [&engine, name] { return in_level(engine, name); });
+    s.then([name, kit] {
+        rlog::info("teleporttest: %.*s reached, equipment %d", static_cast<int>(name.size()), name.data(), kit);
+    });
+}
+
+size_t index_of(Script& s, const Levels& levels, std::string_view name) {
+    for (size_t i = 0; i < levels.size(); ++i)
+        if (restta::files::iequals(levels[i]->name, name)) return i;
+    s.fail("the tab has no level " + std::string(name));
+    return 0;
+}
+
+void plan(const Run& r, bool all) {
+    const auto& [s, engine, levels] = r;
+    s.add("the main menu", [&engine] { return in_front_end(engine); });
+    s.frames(30);
+    if (all) {
+        for (size_t i = 0; i < levels.size(); ++i) go(r, i, static_cast<int>(i % 3));
+        return;
     }
+    go(r, index_of(s, levels, "c1m3"), 1);
+    close_with_held_escape(s, engine);
+    go(r, index_of(s, levels, "c2m1"), 2);
+    go(r, index_of(s, levels, "c1m1a"), 0);
+}
+
+int run(const Options& o) {
+    std::vector<std::string> args = {"restta",     "--background",         "--nosound", "--data", o.data,
+                                     "--settings", o.work + "/restta.ini", "--seed",    "1"};
+    std::vector<char*> argv;
+    for (std::string& a : args) argv.push_back(a.data());
+    Engine engine(restta::app::parse_command_line(static_cast<int>(argv.size()), argv.data()));
+    int code = 1;
+    if (engine.start()) {
+        const Levels levels = restta::app::teleport_levels(engine.files());
+        Script s(engine);
+        engine.loop().add_draw([&s](const auto&) { s.frame(); });
+        plan({s, engine, levels}, o.all);
+        engine.run();
+        if (!saves_kept(o.work)) s.fail("a jump changed a saved game");
+        code = s.failed() ? 1 : 0;
+    }
+    engine.stop();
+    return code;
+}
+
+}  // namespace
+
+int restta_main(int argc, char** argv) {
+    const Options o = parse_options(argc, argv);
+    if (o.data.empty() || o.work.empty()) return 2;
+    restta::platform::make_dir(o.work);
+    rlog::open(o.work + "/restta_teleporttest.log");
+    prepare(o.work);
+    _putenv_s("RESTTA_MENU_TEST", "1");
+    const int code = run(o);
     rlog::info("teleporttest: %s", code == 0 ? "PASSED" : "FAILED");
     std::printf("teleporttest: %s\n", code == 0 ? "PASSED" : "FAILED");
     rlog::close();

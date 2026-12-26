@@ -15,7 +15,6 @@
 #include <ranges>
 #include <source_location>
 #include <string>
-#include <utility>
 #include <vector>
 
 using restta::FrameClock;
@@ -63,7 +62,11 @@ public:
     void checkpoint(std::string_view name) override { calls.push_back("mark:" + std::string(name)); }
     std::string locale_text(int line) override { return "TEXT" + std::to_string(line); }
     bool campaign_fresh_start() override { return fresh; }
-    bool take_teleported() override { return std::exchange(teleported, false); }
+    bool take_teleported() override {
+        const bool was = teleported;
+        teleported = false;
+        return was;
+    }
     int campaign_level_index() override { return level; }
     void request_quit() override { calls.push_back("quit"); }
     void set_world_paused(bool paused) override { calls.push_back(paused ? "pause:1" : "pause:0"); }

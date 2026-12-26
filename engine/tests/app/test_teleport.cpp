@@ -22,24 +22,26 @@ int strike_team(const restta::game_data::PlatoonFile& p) {
     return n;
 }
 
+void check_squad(const restta::files::FileSystem& fs, const restta::app::TeleportRequest& req) {
+    const auto p = restta::app::teleport_platoon(fs, restta::game_data::LocaleTable{}, req);
+    REQUIRE(p);
+    CHECK_EQ(p->file.current_level, std::string(req.level.name));
+    CHECK(strike_team(p->file) > 0);
+    if (req.kit == TeleportKit::Everything) CHECK(!p->file.upgrades.empty());
+    if (req.kit == TeleportKit::NewGame) CHECK(p->file.upgrades.empty());
+}
+
 }  // namespace
 
 TEST("app: teleporter reaches every level of the installation with a squad for each equipment choice") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const restta::files::FileSystem fs(dir);
-    const restta::game_data::LocaleTable locale;
     const auto levels = restta::app::teleport_levels(fs);
     CHECK_EQ(levels.size(), restta::mission::level_table().size());
     for (const auto* level : levels) {
-        for (const TeleportKit kit : {TeleportKit::Carried, TeleportKit::NewGame, TeleportKit::Everything}) {
-            const auto p = restta::app::teleport_platoon(fs, locale, {*level, kit, 1});
-            REQUIRE(p);
-            CHECK_EQ(p->file.current_level, std::string(level->name));
-            CHECK(strike_team(p->file) > 0);
-            if (kit == TeleportKit::Everything) CHECK(!p->file.upgrades.empty());
-            if (kit == TeleportKit::NewGame) CHECK(p->file.upgrades.empty());
-        }
+        for (const TeleportKit kit : {TeleportKit::Carried, TeleportKit::NewGame, TeleportKit::Everything})
+            check_squad(fs, {*level, kit, 1});
     }
 }
 

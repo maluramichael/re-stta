@@ -253,6 +253,7 @@ private:
     void draw_internal_menu();
     void make_internal_menu();
     bool menu_allowed() const;
+    bool swallow_closing_key(const platform::Event& e);
     TeleportMenu teleport_menu();
     // Teleporter for testers (app/teleport.h): from the front end or from a running mission into level.
     void teleport(const mission::LevelEntry& level, TeleportKit kit);
