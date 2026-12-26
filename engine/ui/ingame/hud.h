@@ -205,6 +205,10 @@ public:
     void set_mine_source(MineSource source) { mine_source_ = std::move(source); }
     // Micro rocket salvos a unit still carries, shown the same way on the button "Micro Rocket".
     void set_rocket_source(MineSource source) { rocket_source_ = std::move(source); }
+    // Air strikes and medevac boats left in the mission, the same for every caller. Their buttons show the number like
+    // the mines, at 0 none (hud_draw_cb_4a90f0, panel +0x2e1c and +0x2e20).
+    using StockSource = std::function<int(SpecialCommand command)>;
+    void set_stock_source(StockSource source) { stock_source_ = std::move(source); }
     // Umsetzung w8-hud (neue Abfragen): Bits der Quelle für die aktuelle Einheit nach dem letzten update.
     uint32_t special_commands() const { return special_bits_; }
     // Kennung des Knopfs, der den Sonderbefehl gerade trägt (command_14..17 bzw. command_11..13), -1 ohne.
@@ -360,6 +364,7 @@ private:
     std::string button_meaning(int id) const;
     void debug_special_lines(std::vector<std::string>& out) const;
     void debug_ammo_lines(std::vector<std::string>& out) const;
+    void debug_stock_lines(std::vector<std::string>& out) const;
     // Symbole
     const FrameBox* type_icon(std::string_view type_name) const;  // UnitTypeIcons zum Typnamen, nullptr ohne
     const FrameBox* rank_icon(int rank) const;
@@ -407,6 +412,7 @@ private:
     SpecialCommandSource special_spent_source_;
     MineSource mine_source_;
     int mines_shown_ = 0;  // +0x2e30 of the original
+    StockSource stock_source_;
     MineSource rocket_source_;
     int rockets_shown_ = 0;  // +0x2e2c of the original
     // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1

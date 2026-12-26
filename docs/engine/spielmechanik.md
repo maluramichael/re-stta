@@ -161,6 +161,7 @@ Code: `engine/game/airstrike.{h,cpp}` (Regeln), `airstrike_draw.{h,cpp}` (Bild),
 | Sperre durch die Mission | Nachricht 0x738 mit 0 nimmt den Knopf weg, mit 1 kommt er zurück | `dispatch_738_then_723_4ae120` |
 | Vorrat | Leveltabelle +0x9c: C1M2 bis C1M6 1; C2M1 bis C2M3, C2M5 bis C2M7, C3M2 bis C3M4, C3M6, ENDGAME 2; sonst 0 | `counter_below_field_9c_4f22a0`, Zähler `0x5b8370` |
 | Verbrauch | beim Klick, nicht beim Treffer; leerer Vorrat zeigt das Bild gesperrt | `0x4f22e0`, `panel_slot_buttons_update_4ab6f0` |
+| Zahl im HUD | Stufenvorrat minus Verbrauch am Knopf "Air strike", gelb, Schrift 1, unten rechts wie bei den Minen; bei 0 ist der Knopf gesperrt und die Zahl weg | `0x4a90f0` (Knopf +0x2e1c, Bit 0x200, Wert `field_9c_minus_counter_clamped_4f22c0`), `panel_slot_buttons_update_4ab6f0` Fall 13 |
 | Auslösen | Ton 0x17c, Nachricht 0x276 mit dem Punkt, Objekt Typ 143 | `command_buttons_update_4a98f0`, `0x428812` |
 | Anflug | 5 Jäger (`tacfighter.pow`) im V, 160 m/s, Richtung vom Kartenursprung zum Ziel, nach 13,75 s am Ziel, nach 19,375 s weg | `slot_spawn_effects_45aa20`, `0x55c688`, `0x55c684` |
 | Höhe | 40 m über Ziel und Boden, 30 m Vorausschau, Steigen mit dt² · 80 | `airstrike_message_459ea0`, `0x55c4c4`, `0x55c3bc`, `0x55c66c` |
@@ -317,6 +318,8 @@ Autopilot: `order sense`, `order control ZIEL`, `order shadow`. Route: `sense`, 
 - The body disappears when the door closes, it does not hang on the boat before that.
 - The other marks of `uniticon.b2d` (rank, health, fuel over the living) are not built.
 - No footage of a medevac was found to compare with; places, times and colours are the values read above.
+
+The HUD shows the boats left in yellow on the medevac button, placed like the mine count (`0x4a90f0`: button +0x2e20, panel bit 0x400, value `dispatch_f15_493a60`, message 0xf15). Without a boat `panel_slot_buttons_update_4ab6f0` case 7 sets no bit, so no number is drawn.
 
 ## Rhino charge (RST-3858)
 

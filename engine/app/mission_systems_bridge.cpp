@@ -173,6 +173,12 @@ uint32_t special_bits_of_type(const units::Unit& u) {
     return bits;
 }
 
+// Air strikes or medevac boats left in the mission, the numbers on their HUD buttons.
+int stock_left(const game::AirstrikeSystem* strikes, const game::MedevacSystem* boats, ui::ingame::SpecialCommand c) {
+    if (c == ui::ingame::SpecialCommand::Airstrike) return strikes ? strikes->left() : 0;
+    return boats ? boats->supply() : 0;
+}
+
 }  // namespace
 
 // "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
@@ -200,6 +206,8 @@ void MissionSystems::offer_special_commands() {
     });
     hud_->set_rocket_source(
         [this](const units::Unit& u) { return tech_.rockets && u.alive() ? tech_.rockets->left(u) : 0; });
+    hud_->set_stock_source(
+        [this](ui::ingame::SpecialCommand c) { return stock_left(airstrikes_.get(), medevac_.get(), c); });
     hud_->set_spent_special_commands([this](const units::Unit&) -> uint32_t {
         if (!medevac_ || medevac_->supply() > 0) return 0;
         return ui::ingame::special_bit(ui::ingame::SpecialCommand::Medevac);

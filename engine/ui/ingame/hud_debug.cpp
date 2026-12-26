@@ -188,8 +188,15 @@ void Hud::debug_special_lines(std::vector<std::string>& out) const {
                 kStdCommandCount + 1 + k));
     if (mine_source_ && mines_shown_ > 0) out.push_back(format("minen: %d", mines_shown_));
     if (rocket_source_ && rockets_shown_ > 0) out.push_back(format("raketensalven: %d", rockets_shown_));
+    debug_stock_lines(out);
     out.push_back(format("truck: %s%s", truck_on_ ? "an" : "aus", truck_mode_ ? "" : " (ohne modus)"));
     out.push_back(format("hudstate: 0x%08x", static_cast<unsigned>(hud_state_)));
+}
+
+void Hud::debug_stock_lines(std::vector<std::string>& out) const {
+    for (const SpecialCommand c : {SpecialCommand::Airstrike, SpecialCommand::Medevac})
+        if (const int left = stock_source_ && button(special_button(c)) ? stock_source_(c) : 0; left > 0)
+            out.push_back(format("vorrat: %s %d", std::string(special_command_name(c)).c_str(), left));
 }
 
 void Hud::debug_ammo_lines(std::vector<std::string>& out) const {

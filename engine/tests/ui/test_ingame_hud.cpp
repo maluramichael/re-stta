@@ -465,4 +465,47 @@ TEST("ui: ingame HUD shows the mines on the button Lay mines and locks it withou
     CHECK_EQ(b.hud.special_button(ingame::SpecialCommand::LayMines), -1);
 }
 
+TEST("ui: ingame HUD shows the air strikes and medevac boats left on their buttons") {
+    std::string b2d(kTestB2d);
+    b2d.insert(b2d.find("[F2]"),
+               "PB4=\"command_14\" \"my_button\" 0 12 152 32 32\r\n"
+               "PB5=\"command_15\" \"my_button\" 0 47 152 32 32\r\n");
+    const auto parsed = assets::parse_b2d(b2d);
+    REQUIRE(parsed.ok());
+    assets::B2dDocument doc = parsed.value();
+    doc.path = "hud/hud.b2d";
+    Built b;
+    REQUIRE(b.hud.build({doc, &b.head}, test_textures(), 640, 480));
+    World w;
+    const uint32_t both =
+        ingame::special_bit(ingame::SpecialCommand::Airstrike) | ingame::special_bit(ingame::SpecialCommand::Medevac);
+    b.hud.set_special_commands([&](const units::Unit&) { return both; });
+    int strikes = 3, boats = 2;
+    b.hud.set_stock_source(
+        [&](ingame::SpecialCommand c) { return c == ingame::SpecialCommand::Airstrike ? strikes : boats; });
+    w.list.select(w.a);
+    b.hud.update(w.list, w.status);
+    // The number in the lower right corner of the button of this command, empty without one.
+    auto number = [&](ingame::SpecialCommand c) -> std::string {
+        const ui::RectF r = rect_of(b.hud, b.hud.special_button(c));
+        ui::RecordingCanvas canvas;
+        const RecordingText text;
+        b.hud.draw(canvas, text);
+        for (const auto& d : text.drawn)
+            if (d.colour == 0xffffff00u && d.x == r.x1 - 1.0f && d.y == r.y1 - 8.0f) return d.text;
+        return {};
+    };
+    CHECK_EQ(number(ingame::SpecialCommand::Airstrike), std::string("3"));
+    CHECK_EQ(number(ingame::SpecialCommand::Medevac), std::string("2"));
+    // One of each used; at 0 the number is gone.
+    strikes = 2;
+    boats = 1;
+    CHECK_EQ(number(ingame::SpecialCommand::Airstrike), std::string("2"));
+    CHECK_EQ(number(ingame::SpecialCommand::Medevac), std::string("1"));
+    strikes = 0;
+    boats = 0;
+    CHECK_EQ(number(ingame::SpecialCommand::Airstrike), std::string());
+    CHECK_EQ(number(ingame::SpecialCommand::Medevac), std::string());
+}
+
 }  // namespace restta

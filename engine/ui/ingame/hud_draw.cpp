@@ -259,6 +259,9 @@ void Hud::draw_commands(Canvas& canvas) const {
 void Hud::draw_counts(Canvas& canvas, const TextRenderer& text) const {
     draw_count(canvas, text, SpecialCommand::LayMines, mines_shown_);
     draw_count(canvas, text, SpecialCommand::MicroRocket, rockets_shown_);
+    if (!stock_source_) return;
+    for (const SpecialCommand c : {SpecialCommand::Airstrike, SpecialCommand::Medevac})
+        draw_count(canvas, text, c, stock_source_(c));
 }
 
 void Hud::draw_count(Canvas& canvas, const TextRenderer& text, SpecialCommand command, int count) const {
