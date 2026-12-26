@@ -9,12 +9,15 @@
 // sofort. Im Hintergrundmodus und bei Skript, Aufzeichnung und Wiederholung öffnet das Menü nie (Handbuch 18, 30).
 // Änderungen gelten ab dem nächsten Start (wie die Bedienelemente des Launchers); take_changes liefert sie.
 //
+// Tab Teleporter (only with cheats, app/teleport.h): level, equipment and a row that jumps there.
+//
 // Reiter Language (die Auswahl Language) und Saves: eine Zeile je Stand (platoons/*.plt außer inplay.plt und
 // training.plt) mit Löschen nach zweimaligem Enter. Einen Stand laden oder speichern gibt es hier nicht: die Engine
 // hat keine Zwischenstände, Stände entstehen und gelten nur über die Spielmenüs des Front Ends.
 #pragma once
 
 #include "app/settings_model.h"
+#include "app/teleport.h"
 #include "config/settings.h"
 #include "platform/platform.h"
 #include "ui/canvas.h"
@@ -41,6 +44,12 @@ struct SaveList {
     std::function<bool(const std::string&)> remove;
 };
 
+// Levels of the tab Teleporter (menu labels; empty: no tab) and what a jump does with the chosen row.
+struct TeleportMenu {
+    std::vector<std::string> levels;
+    std::function<void(int level, TeleportKit kit)> jump;
+};
+
 // Wie das Menü im Lauf steht: developer = Reiter Developer sichtbar, allowed = false: öffnet nie.
 struct MenuMode {
     bool developer = false;
@@ -49,7 +58,7 @@ struct MenuMode {
 
 class InternalMenu {
 public:
-    InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves = {});
+    InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves = {}, TeleportMenu teleport = {});
     // Die Rückrufe des Menüs zeigen auf dieses Objekt: nicht kopier- und nicht verschiebbar.
     InternalMenu(const InternalMenu&) = delete;
     InternalMenu& operator=(const InternalMenu&) = delete;
@@ -77,11 +86,13 @@ private:
     std::string label(std::string_view id) const;
     void write_back();
     void build_saves();
+    void build_teleporter();
     void on_action(std::string_view id);
 
     SettingsModel model_;
     platform::Key key_ = platform::Key::F10;
     SaveList saves_;
+    TeleportMenu teleport_;
     std::string armed_;  // Stand, dessen Löschen schon einmal bestätigt wurde (zweiter Enter löscht)
     std::unordered_map<std::string, std::string> save_names_;  // Zeilen-Id zu Dateiname
     std::unordered_map<std::string, bool> removed_;            // Zeilen-Id zu "gelöscht"

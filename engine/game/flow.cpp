@@ -249,9 +249,10 @@ void RootTask::on_transition_shown(TaskKernel& k, const MsgArgs& args) {
     }
     if (args.a != kMissionClass) return;
     const int64_t r = args.b;
+    const bool teleported = host.take_teleported();
     // Vergleich ohne Vorzeichen (ja bei 0x402c0a): negative Werte zählen als groß.
     if (r >= 0 && r <= 3) {
-        if (r == 1) {
+        if (r == 1 && !teleported) {
             if (host.campaign_fresh_start()) {
                 k.spawn(kFrontEndClass, id(), ab(kFrontEndTraining, 0));
             } else if (host.campaign_level_index() == kLastCampaignLevel) {

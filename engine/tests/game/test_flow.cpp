@@ -36,6 +36,7 @@ public:
     Calls calls;
     bool display_ok = true;
     bool fresh = false;
+    bool teleported = false;
     int level = 3;
     int root_ticks = 0;
     int volumes = 0;
@@ -61,6 +62,7 @@ public:
     void checkpoint(std::string_view name) override { calls.push_back("mark:" + std::string(name)); }
     std::string locale_text(int line) override { return "TEXT" + std::to_string(line); }
     bool campaign_fresh_start() override { return fresh; }
+    bool take_teleported() override { return std::exchange(teleported, false); }
     int campaign_level_index() override { return level; }
     void request_quit() override { calls.push_back("quit"); }
     void set_world_paused(bool paused) override { calls.push_back(paused ? "pause:1" : "pause:0"); }
@@ -399,6 +401,15 @@ TEST("game: Flow Einsatz Ergebnis 1: Kampagne, Training oder Hauptmenü") {
         const auto fe = finish_transition(h, 1);
         REQUIRE(fe.size() == 1);
         CHECK_EQ(fe[0].a, kFrontEndMainMenu);
+    }
+    {
+        Harness h;  // teleporter for testers: no debriefing, it would write platoons/inplay.plt
+        h.host.teleported = true;
+        mission_ends(h, 1);
+        const auto fe = finish_transition(h, 1);
+        REQUIRE(fe.size() == 1);
+        CHECK_EQ(fe[0].a, kFrontEndMainMenu);
+        CHECK(!h.host.teleported);
     }
 }
 

@@ -84,10 +84,11 @@ TEST("app: internes Menü hat nur bedienbare Einstellungen, Developer nur mit --
     const auto plain_tabs = plain.menu().tabs();
     const auto dev_tabs = dev.menu().tabs();
     CHECK(std::find(plain_tabs.begin(), plain_tabs.end(), "Developer") == plain_tabs.end());
-    // Einstellungen im Reiter Developer gibt es heute keine (nur Startschalter): dann auch mit --dev kein Reiter.
+    // Einstellungen im Reiter Developer gibt es heute nur Cheats, und die setzt nur der Launcher: auch mit --dev
+    // kein Reiter.
     const bool has_dev_keys =
         std::any_of(restta::config::setting_keys().begin(), restta::config::setting_keys().end(),
-                    [](const auto& k) { return k.tab == restta::config::LauncherTab::Developer; });
+                    [](const auto& k) { return k.tab == restta::config::LauncherTab::Developer && k.key != "Cheats"; });
     CHECK_EQ(std::find(dev_tabs.begin(), dev_tabs.end(), "Developer") != dev_tabs.end(), has_dev_keys);
 }
 
@@ -216,4 +217,31 @@ TEST("app: internes Menü lässt Werte stehen, die es nicht darstellen kann") {
     const auto next = m.take_changes(base);
     REQUIRE(next.has_value());
     CHECK_EQ(next->options.unknown_38, 4000000000U);
+}
+
+TEST("app: the tab Teleporter only with levels, Jump reports level and equipment and closes the menu") {
+    const Settings s;
+    InternalMenu without(s, kUser);
+    without.on_key(Key::F10);
+    const auto plain = without.menu().tabs();
+    CHECK(std::find(plain.begin(), plain.end(), "Teleporter") == plain.end());
+
+    int level = -1;
+    auto kit = restta::app::TeleportKit::Carried;
+    InternalMenu m(s, kUser, {}, {{"C1M2", "C1M3"}, [&](int l, restta::app::TeleportKit k) { level = l, kit = k; }});
+    m.on_key(Key::F10);
+    REQUIRE(go_to_tab(m, "Teleporter"));
+    REQUIRE(m.menu().rows().size() == 3);
+    m.on_key(Key::Right);  // second level
+    m.on_key(Key::Down);
+    m.on_key(Key::Right);  // second equipment
+    m.on_key(Key::Down);
+    m.on_key(Key::Enter);
+    CHECK_EQ(level, 1);
+    CHECK(kit == restta::app::TeleportKit::NewGame);
+    CHECK(!m.is_open());
+    // The rows of the teleporter are no settings, and cheats are switched on in the launcher only.
+    CHECK(!m.take_changes(s).has_value());
+    for (std::size_t t = 0; t < without.menu().tabs().size(); ++t, without.on_key(Key::Tab))
+        for (const menu::Entry* e : without.menu().rows()) CHECK(std::string_view(e->id) != "Game/Cheats");
 }

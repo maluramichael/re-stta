@@ -94,6 +94,7 @@
 #include "app/showcase.h"
 #include "app/startup.h"
 #include "app/sweep.h"
+#include "app/teleport.h"
 #include "audio/sound_system.h"
 #include "config/settings.h"
 #include "core/files.h"
@@ -199,6 +200,7 @@ public:
     // Aufzeichnung bzw. Wiederholung der Eingabe (app/replay.h).
     bool background() const { return background_; }
     DisplayControl* display_control() { return display_.get(); }
+    const InternalMenu* internal_menu() const { return menu_.get(); }
     ReplayControl& replay() { return replay_; }
     // Szene des laufenden Einsatzes (nullptr ohne) und ihre zuletzt gezeichnete Ansicht (Quelle der Klickziele unit:
     // und world:; nullptr vor dem ersten Bild).
@@ -250,6 +252,10 @@ private:
     void draw_cursor();
     void draw_internal_menu();
     void make_internal_menu();
+    bool menu_allowed() const;
+    TeleportMenu teleport_menu();
+    // Teleporter for testers (app/teleport.h): from the front end or from a running mission into level.
+    void teleport(const mission::LevelEntry& level, TeleportKit kit);
     void wire_mission_menu(MissionSystemsServices& ms);
     void save_settings_file();
     // app/engine_options.cpp: the options page of the front end.
@@ -351,8 +357,12 @@ private:
     // Internes Menü (Handbuch 37, app/internal_menu.h): Taste MenuKey (F10), nur in einem Lauf mit Fenster und ohne
     // Automatik.
     std::unique_ptr<InternalMenu> menu_;
-    bool menu_paused_before_ = false;  // Zustand von loop_.world_paused() beim Öffnen
-    uint64_t last_shot_tick_ = 0;      // --shot-tick: zuletzt aufgenommener Tick
+    std::optional<std::pair<const mission::LevelEntry*, TeleportKit>>
+        jump_;                                            // chosen in the menu, done after it closed
+    std::optional<MissionPlatoon> teleport_platoon_;      // squad of the jump, also for a restart
+    platform::Key closing_key_ = platform::Key::Unknown;  // closed the menu: nothing of it reaches the game
+    bool menu_paused_before_ = false;                     // Zustand von loop_.world_paused() beim Öffnen
+    uint64_t last_shot_tick_ = 0;                         // --shot-tick: zuletzt aufgenommener Tick
     // Hilfen des Laufs (app/help_counter.h) und Schaufenster (app/showcase.h, nur mit -showcase).
     HelpCounter helps_;
     std::unique_ptr<Showcase> showcase_;

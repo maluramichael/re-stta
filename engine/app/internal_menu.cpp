@@ -71,11 +71,13 @@ std::optional<platform::Key> menu_key_from_name(std::string_view name) {
     return std::nullopt;
 }
 
-InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves) : saves_(std::move(saves)) {
+InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves, TeleportMenu teleport)
+    : saves_(std::move(saves)), teleport_(std::move(teleport)) {
     model_.load(current);
     key_ = menu_key_from_name(current.menu_key).value_or(platform::Key::F10);
     build_entries();
     build_saves();
+    build_teleporter();
     re::menu::Hooks hooks;
     hooks.label = [this](std::string_view id) { return label(id); };
     hooks.act = [this](const char* id) { on_action(id); };
@@ -96,7 +98,7 @@ void InternalMenu::build_entries() {
     const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
     for (const SettingControl& c : model_.controls()) {
         const SettingKey* k = c.setting;
-        if (!k || c.read_only) continue;
+        if (!k || c.read_only || k->key == "Cheats") continue;  // cheats are switched on in the launcher only
         // Die Sprache hat einen eigenen Reiter (Handbuch 37), sonst gilt der Reiter der Tabelle.
         const char* tab = keep(k->key == "Language" ? "Language" : tab_name(k->tab));
         Entry e{keep(c.id()), tab, Kind::Toggle, keep(k->section), keep(k->key)};
@@ -141,7 +143,35 @@ void InternalMenu::build_saves() {
     // Ohne Stände bleibt der Reiter leer, also gibt es ihn nicht.
 }
 
+void InternalMenu::build_teleporter() {
+    if (teleport_.levels.empty()) return;
+    const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
+    const auto choice = [&](const char* id, std::vector<const char*>& names) {
+        Entry e{id, "Teleporter", Kind::Choice};
+        e.names = names.data();
+        e.max = static_cast<int>(names.size()) - 1;
+        entries_.push_back(e);
+    };
+    std::vector<const char*>& levels = name_lists_.emplace_back();
+    for (const std::string& l : teleport_.levels) levels.push_back(keep(l));
+    std::vector<const char*>& kits = name_lists_.emplace_back();
+    for (const char* kit : {"as carried", "as in a new game", "everything"}) kits.push_back(kit);
+    choice("teleport.level", levels);
+    choice("teleport.kit", kits);
+    entries_.push_back(Entry{"teleport.go", "Teleporter", Kind::Action});
+    labels_["teleport.level"] = "Level";
+    labels_["teleport.kit"] = "Equipment";
+    labels_["teleport.go"] = "Jump (Enter)";
+}
+
 void InternalMenu::on_action(std::string_view id) {
+    if (id == "teleport.go") {
+        const int level = menu_->value("teleport.level");
+        const auto kit = static_cast<TeleportKit>(menu_->value("teleport.kit"));
+        menu_->close();
+        if (teleport_.jump) teleport_.jump(level, kit);
+        return;
+    }
     const auto it = save_names_.find(std::string(id));
     if (it == save_names_.end() || removed_[it->first]) return;
     if (armed_ != it->first) {  // erster Enter: nachfragen

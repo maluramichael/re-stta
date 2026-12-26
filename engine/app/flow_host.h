@@ -23,6 +23,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace restta::app {
@@ -103,6 +104,8 @@ public:
     // Levelname aus platoons/inplay.plt (game_data::load_platoon mit kSlotInPlay, Feld CurrentLevel +0xd8 aus
     // 0x4af440(0x5bb1a8)), dann links().level_index. -1 ohne Spielstand, ohne Namen oder ohne Einhänger.
     int campaign_level_index() override;
+    bool take_teleported() override { return std::exchange(teleported_, false); }
+    void set_teleported() { teleported_ = true; }
 
     void request_quit() override;
     void set_world_paused(bool paused) override;
@@ -113,6 +116,7 @@ private:
     FlowLinks links_;
     bool fresh_start_ = false;
     bool center_warned_ = false;
+    bool teleported_ = false;  // the running or next mission comes from the teleporter for testers
 };
 
 // Klasse beim Task-Kern eintragen (Teil von tables_register_all_403110). Die Integration trägt so das Front End

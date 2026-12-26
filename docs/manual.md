@@ -29,7 +29,7 @@ The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Communi
 
 ## Playing
 
-Mouse and keyboard work as in the original. F10 opens the settings in the game, Alt+Enter switches between window and full screen. Missions use your screen's resolution and widescreen if you like, the menus stay 4:3 with blurred or black borders. The engine reads the interface texts of your copy in English, German, French or Spanish (setting "Language" on the Game page of the launcher).
+Mouse and keyboard work as in the original. F10 opens the settings in the game (the key can be changed; with "Teleporter for testers" switched on in the launcher it also jumps into any mission, see [testing.md](testing.md#how-it-works)), Alt+Enter switches between window and full screen. Missions use your screen's resolution and widescreen if you like, the menus stay 4:3 with blurred or black borders. The engine reads the interface texts of your copy in English, German, French or Spanish (setting "Language" on the Game page of the launcher).
 
 Saves use the original format. They are written to the game folder, or to `%APPDATA%\restta\` if Windows does not allow writing there (an installation under `C:\Program Files`).
 

@@ -97,6 +97,9 @@ public:
     // Index der Stufe des laufenden Zugs (index_by_name_59647c_4f0380 auf den Namen +0xd8 des Objekts aus
     // 0x4af440(0x5bb1a8)); -1, wenn unbekannt.
     virtual int campaign_level_index() = 0;
+    // Whether the mission that just ended was entered by the teleporter for testers (asked once per end, then false
+    // again): its win leads to the main menu, the debriefing would overwrite the saved campaign. No original.
+    virtual bool take_teleported() { return false; }
 
     // Schleife.
     virtual void request_quit() = 0;                 // quit_request 0x533f60

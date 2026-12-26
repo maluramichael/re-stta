@@ -132,6 +132,8 @@ void declare_settings(rl::Model& model) {
         }
         c->with_default(std::string(k.def)).stored(kIni, section, key);
         c->with_help("restta.ini [" + section + "] " + key);
+        if (key == "Cheats")
+            c->in_group("Testing").with_help("In the game F10 opens a menu that takes you into every mission.");
         if (one_of(k.key, {"unknown_14", "flag_1c", "value_28", "unknown_38", "level_18"}))
             c->in_group("Original options of unknown meaning");
         if (key == "Fullscreen") {

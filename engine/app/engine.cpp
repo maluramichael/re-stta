@@ -616,11 +616,20 @@ void Engine::on_event(const platform::Event& e) {
 // Einstellungen gehen sofort in restta.ini.
 bool Engine::menu_event(const platform::Event& e) {
     if (!menu_) return false;
+    // The key that closed the menu does nothing in the game, also while it is held down.
+    if (e.key == closing_key_ && closing_key_ != platform::Key::Unknown) {
+        if (e.type == platform::EventType::KeyUp) {
+            closing_key_ = platform::Key::Unknown;
+            return true;
+        }
+        if (e.type == platform::EventType::KeyDown && e.repeat) return true;
+    }
     const bool was_open = menu_->is_open();
     bool used = false;
     if (e.type == platform::EventType::KeyDown) {
         if (e.repeat && e.key == menu_->key()) return true;
         used = menu_->on_key(e.key);
+        if (was_open && !menu_->is_open()) closing_key_ = e.key;
     } else if (was_open && (e.type == platform::EventType::MouseDown || e.type == platform::EventType::MouseUp ||
                             e.type == platform::EventType::MouseWheel)) {
         used = true;
@@ -640,16 +649,71 @@ bool Engine::menu_event(const platform::Event& e) {
         settings_ = *next;
         save_settings_file();
     }
+    // After the pause of the menu is undone: the jump ends a mission or the front end.
+    if (const auto jump = std::exchange(jump_, std::nullopt)) teleport(*jump->first, jump->second);
     return used;
 }
 
 void Engine::make_internal_menu() {
     menu_ = std::make_unique<InternalMenu>(
-        settings_,
-        MenuMode{.developer = command_line_.dev,
-                 .allowed = !background_ && !showcase_ && !command_line_.debug_interface() &&
-                            command_line_.record_path.empty() && command_line_.replay_path.empty()},
-        save_list());
+        settings_, MenuMode{.developer = command_line_.dev, .allowed = menu_allowed()}, save_list(), teleport_menu());
+}
+
+// Never unattended (Handbuch 18, 30). A test opens it in the background with RESTTA_MENU_TEST=1.
+bool Engine::menu_allowed() const {
+    if (showcase_ || !command_line_.record_path.empty() || !command_line_.replay_path.empty()) return false;
+    const char* test = std::getenv("RESTTA_MENU_TEST");
+    if (test && std::string_view(test) == "1") return true;
+    return !background_ && !command_line_.debug_interface();
+}
+
+TeleportMenu Engine::teleport_menu() {
+    TeleportMenu menu;
+    if (!settings_.cheats || !has_game_data_) return menu;
+    const std::vector<const mission::LevelEntry*> levels = teleport_levels(files_);
+    for (const mission::LevelEntry* e : levels) menu.levels.push_back(teleport_label(*e, locale_));
+    menu.jump = [this, levels](int level, TeleportKit kit) {
+        if (level >= 0 && static_cast<size_t>(level) < levels.size())
+            jump_.emplace(levels[static_cast<size_t>(level)], kit);
+    };
+    return menu;
+}
+
+void Engine::teleport(const mission::LevelEntry& level, TeleportKit kit) {
+    const bool in_mission = active_scene_ && active_scene_->started() &&
+                            active_scene_->runtime().outcome() == mission::MissionOutcome::Running;
+    TaskId front;
+    kernel_.for_each_task([&front](const Task& task, int) {
+        if (task.task_class() == game::kFrontEndClass) front = task.id();
+    });
+    // While a transition loads or a mission ends there is nothing to jump from.
+    if (!flow_ || kernel_.get(flow_->transition()) || (!in_mission && !front)) {
+        log::warn("Teleporter: not now, the game is between two screens");
+        return;
+    }
+    Diagnostics diag;
+    const TeleportRequest req{level, kit, mission_seed(command_line_, std::time(nullptr)).seed};
+    auto platoon = teleport_platoon(files_, locale_, req, &diag);
+    for (const Diagnostic& d : diag) log::debug("Teleporter: %s (%s)", d.text.c_str(), d.code.c_str());
+    if (!platoon) {
+        log::error("Teleporter: %s", platoon.error().c_str());
+        return;
+    }
+    teleport_platoon_ = platoon.take();
+    flow_host_.set_teleported();
+    helps_.add_cheat("teleporter");
+    const auto training = mission::training_levels();
+    front_end_.preselect_mission(level.name,
+                                 std::any_of(training.begin(), training.end(),
+                                             [&level](std::string_view n) { return files::iequals(n, level.name); }),
+                                 "Teleporter");
+    if (in_mission) {
+        loop_.set_world_paused(false);  // also out of the pause menu of the mission
+        active_scene_->request_end(mission::MissionOutcome::Restart);
+    } else {
+        front_end_.stop_music();
+        kernel_.finish(front, game::kFrontEndStartMission);
+    }
 }
 
 void Engine::save_settings_file() {

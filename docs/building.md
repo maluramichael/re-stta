@@ -25,6 +25,8 @@ cmake --build build --config Release --target restta_tests
 build/Release/restta_tests.exe          # an argument filters by name
 ```
 
+`restta_teleporttest --data <game folder> --work <empty folder>` (Windows, unseen) jumps with the teleporter of the F10 menu from the main menu and from inside missions with real window messages; `--all` loads every mission once. `RESTTA_MENU_TEST=1` opens the F10 menu in background and script runs.
+
 The cases that need game data are skipped without it. Point `RESTTA_DATA` to your installation, or write a line `RESTTA_DATA=<folder>` into `.local/paths.env` (ignored by git).
 
 `pwsh -File tools/check.ps1` checks format, lint and the tests under AddressSanitizer, with `-Full` also for memory leaks. `tools/autopilot.py` plays missions with the inputs of a player ([autopilot.md](autopilot.md)).

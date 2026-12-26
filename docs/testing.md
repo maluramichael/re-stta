@@ -18,6 +18,7 @@ Newer on `master` and missing in 0.4.1, so no need to report them: the shields, 
 
 1. Install the [latest release](https://github.com/maluramichael/re-stta/releases/latest) into your game folder ([manual](manual.md)).
 2. Pick a mission from the tables. To jump to it, open the launcher, go to Workshop, type the code (for example `C1M5`) into "Start mission directly" and press Play. You land in the mission without briefing and equipment screens, with a template platoon and the items the mission requires. For the briefing, the equipment screen and your own soldiers, play the campaign from the main menu.
+   In a build from `master` (not in 0.4.1) there is also a teleporter: tick "Teleporter for testers" in the Testing group of the Workshop page, start the game and press F10. The tab Teleporter has every mission the game folder holds and lets you choose the equipment: as carried (your saved campaign platoon), as in a new game, or everything (top rank, all upgrades, the best suits). It works from the main menu and from inside a mission. A teleported mission does not write your saved games by itself, and winning it leads back to the main menu.
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-stta/issues/new) and tell us what differs. "Everything felt right" is a useful report too.
 

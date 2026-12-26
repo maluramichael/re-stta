@@ -230,12 +230,21 @@ MissionSceneServices Engine::mission_scene_services(const mission::LevelEntry& l
     h.area_width = renderer_.display().logical_width();
     h.area_height = renderer_.display().logical_height();
     replay_.mission_started(h);
+    s.platoon = teleport_platoon_;
     s.released = [this] { purge_pending_ = true; };
     // Welle 7 (w7-ablauf): Ergebnis beim ersten Ausgang ungleich Running (vor Schlussblende und Abbau), Training
     // wie beim Anlegen (die Wahl kann beim Ende schon auf dem nächsten Einsatz stehen); Abbau der Szene an den
     // Durchlauf (Ladefehler).
-    s.ended = [this](const EngineMissionScene& sc) { mission_host_.store_result(sc.runtime().result(sc.training())); };
+    s.ended = [this](const EngineMissionScene& sc) {
+        mission_host_.store_result(sc.runtime().result(sc.training()));
+        // A restart keeps the squad of a jump, every other end drops it.
+        if (sc.runtime().outcome() != mission::MissionOutcome::Restart) teleport_platoon_.reset();
+    };
     s.closing = [this](const EngineMissionScene& sc) {
+        if (!sc.started()) {  // the level did not load: the next mission is an ordinary one
+            teleport_platoon_.reset();
+            (void)flow_host_.take_teleported();
+        }
         if (sweep_) sweep_->scene_closed(sc.started());
         replay_.mission_ended();  // --record schreibt die Aufzeichnung (app/replay.h)
     };

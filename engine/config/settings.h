@@ -84,6 +84,9 @@ struct Settings {
     bool skip_intro = true;
     // Taste des internen Menüs (Handbuch 37): ein Name aus der Auswahl von MenuKey in setting_keys(), Vorgabe F10.
     std::string menu_key = "F10";
+    // Teleporter for testers: the internal menu gets a tab into every level (app/teleport.h). Only the launcher sets
+    // it.
+    bool cheats = false;
     std::string cd_dir;  // CD-Ersatz-Ordner (nativer Pfad), leer = keiner
 };
 

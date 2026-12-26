@@ -116,6 +116,8 @@ struct MissionSceneServices {
     std::function<void(const EngineMissionScene& scene)> closing;
     // Seit der Vorbereitung von Welle 9: fester Trupp (--platoon, mission_platoon_from_bytes); leer: Vorgabe.
     std::string platoon_path;
+    // Squad of a jump of the teleporter for testers (app/teleport.h), goes before everything else.
+    std::optional<MissionPlatoon> platoon;
 };
 
 // Systeme der Integration, die die Szene besitzt (app/mission_systems.h, Integration Welle 6). Die Szene baut die

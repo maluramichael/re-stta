@@ -125,7 +125,9 @@ Status EngineMissionScene::load_platoon(Diagnostics* diag) {
     if (!services_.files) return Error{"keine Dateischicht"};
     const files::FileSystem& fs = *services_.files;
     Result<MissionPlatoon> p = Error{"kein Zug"};
-    if (!services_.platoon_path.empty()) {
+    if (services_.platoon) {
+        p = *services_.platoon;  // teleporter for testers
+    } else if (!services_.platoon_path.empty()) {
         // Fester Trupp (--platoon, Vorbereitung Welle 9): Datei am nativen Pfad, ohne Rückfall auf die Vorgabe.
         if (const std::optional<std::string> text = read_native_file(services_.platoon_path)) {
             const std::vector<uint8_t> bytes(text->begin(), text->end());
