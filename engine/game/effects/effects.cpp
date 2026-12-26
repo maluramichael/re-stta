@@ -177,7 +177,10 @@ bool EffectSystem::emit(Emitter& e, float dt, const units::UnitList* units) {
         e.position = u->position;
         rate = std::min(d.rate, e.fuel * 6.0f);
     }
-    if (e.seconds >= 0.0f && (e.seconds -= dt) < 0.0f) return false;
+    if (e.seconds >= 0.0f) {
+        e.seconds -= dt;
+        if (e.seconds < 0.0f) return false;
+    }
     const float every = 1.0f / (rate * emitter_rate_);
     e.due += dt;
     const int count = static_cast<int>(e.due / every);
@@ -227,7 +230,8 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
     std::erase_if(splats_, [&](Splat& s) { return (s.age += dt) > kSplatSeconds; });
     std::erase_if(rings_, [&](Ring& r) { return (r.age += dt) * r.growth > r.size; });
     std::erase_if(bursts_, [&](Burst& b) {
-        if ((b.wait -= dt) > 0.0f) return false;
+        b.wait -= dt;
+        if (b.wait > 0.0f) return false;
         burst(b.position, b.size);
         return true;
     });
