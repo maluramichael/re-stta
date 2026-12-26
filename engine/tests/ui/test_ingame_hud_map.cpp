@@ -218,7 +218,7 @@ struct Waypoints {
                    "PB4=\"command_7\" \"my_button\" 0 12 152 32 32\r\n"
                    "PB5=\"command_8\" \"my_button\" 0 47 152 32 32\r\n"
                    "PB6=\"command_9\" \"my_button\" 0 12 188 32 32\r\n");
-        assets::B2dDocument doc = parsed(b2d, "hud/hud.b2d");
+        const assets::B2dDocument doc = parsed(b2d, "hud/hud.b2d");
         REQUIRE(b.hud.build({doc, &b.head}, test_textures(), screen, screen * 3 / 4));
         add_test_map(b.hud);
         w.list.select(w.a);
