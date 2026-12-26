@@ -1,6 +1,6 @@
 # ERZEUGT von tools/compose_kampagne.py aus kampagne-c1.txt und c1m2-sieg.txt bis c1m7-sieg.txt; nicht von Hand
 # ändern. Aufruf und Ablauf: Kopf von kampagne-c1.txt; im Zeitraffer (--headless) mit einer festen Saat (--seed):
-#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 4 \
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 1 \
 #              --script <Repo>/tools/restta-scripts/kampagne-c1-sieg.txt
 # Stufe 8 "C1 durchspielbar" (Welle 9, w9-kampagne): vom Hauptmenü eine neue Kampagne, C1M2 bis C1M7 in Spielreihenfolge,
 # je Einsatz Nachbesprechung, Übersicht und Besprechung des nächsten Levels, nach C1M3 Speichern auf Platz 1 und Laden,
@@ -748,6 +748,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-21-c1m4-star
 # ---------------------------------------------------------------- Befehle C1M4
 step March to the depot
 waitfor state "eingabe_frei: ja" 6000
+# The team leaves the dropship ahead of its doors (RST-6183): back to the landing spot the script starts from.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 441.7,623.3
+wait 900
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -854,6 +859,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-24-c1m5-star
 # ---------------------------------------------------------------- Befehle C1M5
 step Clear the way to the fort
 waitfor state "eingabe_frei: ja" 6000
+# The team leaves the dropship ahead of its doors (RST-6183): back to the landing spot the script starts from.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 790.8,314.2
+wait 900
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000

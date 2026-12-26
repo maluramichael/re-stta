@@ -6,7 +6,7 @@ kill whoever steps in while a derrick burns), every open bug hole is destroyed, 
     uv run --no-project python -I tools/record_c2m2.py --exe <restta> --data <game folder>
 
 `--state <08_c2m1.plt>` enters at the section instead, to try things; such a recording is not written.
-The committed route was recorded with `--near 21`.
+The committed route was recorded with `--near 23`.
 """
 import math
 import pathlib
@@ -99,11 +99,12 @@ class Player(c2.Player):
 
     def park_lieutenant(self):
         """The lieutenant's death loses the mission and no derrick or hole needs them: they walk a little south of
-        the landing zone, and a drag box over everybody else makes them squad 1."""
+        the landing zone. Everybody else is squad 1: the whole team is stored, then the lieutenant leaves it for squad 2
+        (a soldier is in one squad only). A drag box would depend on where the dropship set the team down."""
         _, pos = self.unit(c2.LEADER)
         self.click_on("wait 1", pos, 0.9, "order move 136,808", "wait 600")
-        self.do("drag 630,20 170,220 left 10", "key Alt+1")
-        self.do("select leader", "order behaviour aggressive", "order move 110,875 0")
+        self.do("select team", "key Alt+1")
+        self.do("select leader", "key Alt+2", "order behaviour aggressive", "order move 110,875 0")
 
     def care(self):
         """The medic treats the two who must not die."""

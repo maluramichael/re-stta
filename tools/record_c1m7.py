@@ -13,7 +13,7 @@ briefing of the route:
 It plays the route from the main menu, not from the save before C1M7: how the fights go depends on the tick the mission
 starts at, so only a recording made that way wins in the full run.
 
-The route is rewritten only when the run wins. `--near` is the knob to try when it does not (16 to 30; 20 won on 2026-12-24).
+The route is rewritten only when the run wins. `--near` is the knob to try when it does not (16 to 30; 17, 18 and 19 won on 2026-12-26).
 """
 import argparse
 import math

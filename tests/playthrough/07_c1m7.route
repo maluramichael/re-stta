@@ -187,9 +187,6 @@ move 484.0,120.5
 select team
 move 484.0,120.5
 wait 15
-select team
-move 484.0,120.5
-wait 15
 select special
 click world:492.7,148.4,16.5
 wait 120
@@ -263,6 +260,9 @@ select team
 move 484.0,120.5
 wait 15
 select team
+move 484.0,120.5
+wait 15
+select team
 move 492.0,139.0
 select team
 move 492.0,139.0
@@ -595,6 +595,51 @@ move 490.0,218.0
 wait 15
 select team
 move 470.0,229.0
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
+select team
+move 470.0,229.0
+wait 15
 select team
 move 470.0,229.0
 wait 15
@@ -654,9 +699,6 @@ select team
 move 425.0,217.0
 wait 15
 select team
-move 425.0,217.0
-wait 15
-select team
 move 409.0,222.0
 select team
 move 409.0,222.0
@@ -671,6 +713,9 @@ select team
 move 409.0,222.0
 wait 15
 select team
+move 409.0,222.0
+wait 15
+select team
 move 385.0,218.5
 select team
 move 385.0,218.5
@@ -698,27 +743,6 @@ wait 15
 select team
 move 361.0,215.0
 wait 15
-select team
-move 361.0,215.0
-wait 15
-select team
-move 377.9,232.3
-wait 20
-select team
-stop
-wait 20
-select team
-stop
-wait 20
-select team
-stop
-wait 20
-select team
-stop
-wait 20
-select team
-stop
-wait 20
 select team
 move 361.0,215.0
 wait 15
@@ -730,9 +754,6 @@ move 361.0,215.0
 wait 15
 select team
 move 334.0,200.0
-select team
-move 334.0,200.0
-wait 15
 select team
 move 334.0,200.0
 wait 15
@@ -759,6 +780,57 @@ move 334.0,200.0
 wait 15
 select team
 move 307.0,185.0
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
+select team
+move 307.0,185.0
+wait 15
 select team
 move 307.0,185.0
 wait 15
@@ -801,7 +873,112 @@ select team
 move 286.3,172.0
 wait 15
 select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
+move 286.3,172.0
+wait 15
+select team
 move 265.7,159.0
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
+select team
+move 265.7,159.0
+wait 15
 select team
 move 265.7,159.0
 wait 15
@@ -822,6 +999,57 @@ move 265.7,159.0
 wait 15
 select team
 move 245.0,146.0
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
+select team
+move 245.0,146.0
+wait 15
 select team
 move 245.0,146.0
 wait 15
@@ -855,9 +1083,6 @@ select team
 move 227.5,125.5
 wait 15
 select team
-move 227.5,125.5
-wait 15
-select team
 move 210.0,105.0
 select team
 move 210.0,105.0
@@ -877,26 +1102,80 @@ wait 15
 select team
 move 210.0,105.0
 wait 15
+select team
+move 206.6,110.6
+wait 20
+select team
+move 206.9,110.7
+wait 20
+select team
+move 206.9,110.7
+wait 20
+select team
+move 206.9,110.7
+wait 20
+select team
+move 206.9,110.7
+wait 20
 select team
 move 194.0,107.5
 select team
 move 194.0,107.5
 wait 15
 select team
-move 200.4,108.1
-wait 20
+move 194.0,107.5
+wait 15
 select team
-move 200.4,108.1
-wait 20
+move 194.0,107.5
+wait 15
 select team
-move 200.4,108.1
-wait 20
+move 194.0,107.5
+wait 15
 select team
-move 200.4,108.1
-wait 20
+move 194.0,107.5
+wait 15
 select team
-move 200.4,108.1
-wait 20
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
+select team
+move 194.0,107.5
+wait 15
 select team
 move 194.0,107.5
 wait 15
@@ -1041,14 +1320,17 @@ wait 15
 select team
 move 147.0,130.0
 wait 15
-drag 320,240 209,240 right 10
+select team
+move 147.0,130.0
+wait 15
+drag 320,240 222,240 right 10
 select special
-click world:93.7,147.9,10.5
+click world:94.9,154.9,10.7
 wait 120
 select team
 stop
 wait 60
-drag 320,240 373,240 right 10
+drag 320,240 364,240 right 10
 select special
 click world:113.0,170.9,11.2
 wait 120
@@ -1104,9 +1386,6 @@ select team
 move 147.0,130.0
 wait 15
 select team
-move 147.0,130.0
-wait 15
-select team
 move 135.0,146.5
 select team
 move 135.0,146.5
@@ -1645,142 +1924,22 @@ wait 15
 select team
 move 178.0,336.0
 wait 15
-drag 320,240 408,240 right 10
+drag 320,240 391,240 right 10
 select special
-click world:182.6,370.9,8.6
+click world:174.8,373.3,8.0
 wait 120
 select team
 stop
 wait 60
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 178.0,336.0
-wait 15
-select team
-move 190.0,354.0
-select team
-move 190.0,354.0
-wait 15
 drag 320,240 369,240 right 10
 select special
-click world:207.9,371.0,9.8
+click world:202.5,373.3,9.9
 wait 120
 select team
 stop
 wait 60
 select team
 move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
-select team
-move 190.0,354.0
-wait 15
 select team
 move 190.0,354.0
 wait 15
@@ -1799,407 +1958,94 @@ select team
 move 202.0,372.0
 wait 15
 select team
-move 202.0,372.0
-wait 15
+move 204.7,363.3
+wait 20
 select team
-move 202.0,372.0
-wait 15
+move 204.7,363.3
+wait 20
 select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 202.0,372.0
-wait 15
-select team
-move 212.5,392.0
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 212.5,392.0
-wait 15
-select team
-move 223.0,412.0
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,412.0
-wait 15
-select team
-move 223.0,428.5
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 223.0,428.5
-wait 15
-select team
-move 236.0,457.0
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-drag 320,240 184,240 right 10
-select special
-click world:203.4,477.2,8.1
 stop
+wait 20
+select team
+stop
+wait 20
+select team
+stop
+wait 20
+select team
+stop
+wait 20
+select team
+move 212.5,392.0
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 212.5,392.0
+wait 15
+select team
+move 223.0,412.0
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,412.0
+wait 15
+select team
+move 223.0,428.5
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 223.0,428.5
+wait 15
+select team
+move 236.0,457.0
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+select team
+move 236.0,457.0
+wait 15
+drag 320,240 228,240 right 10
+select special
+click world:207.9,485.9,9.2
 wait 120
 select team
 stop
 wait 60
 select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
-move 236.0,457.0
-wait 15
-select team
 move 244.0,479.0
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
-select team
-move 244.0,479.0
-wait 15
 select team
 move 244.0,479.0
 wait 15
@@ -2220,32 +2066,84 @@ wait 15
 select team
 move 255.0,505.0
 wait 15
-select team
-move 255.0,505.0
-wait 15
-select team
-move 255.0,505.0
-wait 15
-select team
-move 255.0,505.0
-wait 15
-drag 320,240 229,240 right 10
+drag 320,240 262,240 right 10
 select special
-click world:214.9,507.6,8.5
+click world:215.3,511.9,7.9
+stop
 wait 120
 select team
 stop
 wait 60
 select team
 move 263.0,520.5
-drag 320,240 500,240 right 10
+drag 320,240 437,240 right 10
 select special
-click world:270.9,544.4,17.7
+click world:267.8,539.0,18.3
 wait 120
 select team
 stop
 wait 60
 select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
+move 263.0,520.5
+wait 15
+select team
 move 271.0,536.0
 select team
 move 271.0,536.0
@@ -2284,6 +2182,9 @@ move 290.5,550.5
 wait 15
 select team
 move 310.0,565.0
+select team
+move 310.0,565.0
+wait 15
 select team
 move 310.0,565.0
 wait 15
@@ -2332,9 +2233,6 @@ move 352.0,563.0
 wait 15
 select team
 move 375.0,549.5
-select team
-move 375.0,549.5
-wait 15
 select team
 move 375.0,549.5
 wait 15
@@ -2352,6 +2250,9 @@ move 375.0,549.5
 wait 15
 select team
 move 398.0,536.0
+select team
+move 398.0,536.0
+wait 15
 select team
 move 398.0,536.0
 wait 15
@@ -2372,9 +2273,6 @@ move 398.0,536.0
 wait 15
 select team
 move 414.5,526.0
-select team
-move 414.5,526.0
-wait 15
 select team
 move 414.5,526.0
 wait 15
@@ -2389,6 +2287,9 @@ move 414.5,526.0
 wait 15
 select team
 move 431.0,516.0
+select team
+move 431.0,516.0
+wait 15
 select team
 move 431.0,516.0
 wait 15
@@ -2403,9 +2304,6 @@ move 431.0,516.0
 wait 15
 select team
 move 452.0,506.0
-select team
-move 452.0,506.0
-wait 15
 select team
 move 452.0,506.0
 wait 15
@@ -2451,21 +2349,18 @@ select team
 stop
 select special
 move 505.5,501.0
-wait 210
+wait 250
 select special
 move 452.0,506.0
-drag 320,240 442,202 right 10
+drag 320,240 446,202 right 10
 select special
-click world:562.4,489.6,8.7
+click world:561.0,487.6,8.9
 wait 10
 select special
-click world:552.4,494.5,9.5
+click world:550.6,491.3,9.6
 wait 10
 select special
-click world:547.3,496.7,9.8
-wait 10
-select special
-click world:542.2,498.8,10.0
+click world:545.3,493.1,10.0
 wait 10
 select team
 move 565,542
@@ -2671,11 +2566,14 @@ move 727,392
 wait 15
 select team
 move 727,392
+wait 15
+select team
+move 727,392
 wait 270
 select team
 move 727,392
 wait 15
-drag 320,240 574,278 right 10
+drag 320,240 587,278 right 10
 click world:720.0,385.9,3.5
 squad store 2
 squad select 1
@@ -2692,22 +2590,9 @@ wait 15
 squad select 1
 move 929,258
 wait 15
-squad select 1
-move 929,258
-wait 15
-squad select 1
-move 929,258
-wait 15
-drag 320,240 212,240 right 10
+drag 320,240 177,240 right 10
 select special
-click world:738.0,321.4,6.7
-wait 120
-squad select 1
-stop
-wait 60
-drag 320,240 390,240 right 10
-select special
-click world:718.7,313.8,6.3
+click world:746.8,323.6,7.4
 wait 120
 squad select 1
 stop
@@ -2721,6 +2606,25 @@ wait 15
 squad select 1
 move 929,258
 wait 15
+squad select 1
+move 929,258
+wait 15
+squad select 1
+move 929,258
+wait 15
+drag 320,240 414,240 right 10
+select special
+click world:723.5,302.5,6.4
+wait 120
+squad select 1
+stop
+wait 60
+squad select 1
+move 774.4,338.6
+wait 20
+squad select 1
+move 774.4,338.6
+wait 20
 squad select 1
 move 929,258
 wait 15
@@ -2944,23 +2848,29 @@ wait 15
 squad select 1
 move 1029,375
 wait 15
-drag 320,240 574,240 right 10
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+drag 320,240 566,240 right 10
 select special
 wait 121
 squad select 1
 stop
 wait 60
 squad select 1
-move 1045.9,366.6
+move 1044.1,372.2
 wait 20
 squad select 1
-move 1045.9,366.6
+move 1044.1,372.2
 wait 20
 squad select 1
-move 1045.9,366.6
-wait 20
-squad select 1
-stop
+move 1044.1,372.2
 wait 20
 squad select 1
 stop
@@ -2969,28 +2879,10 @@ squad select 1
 stop
 wait 20
 squad select 1
-move 1062.1,375.4
+move 1060.8,376.2
 wait 20
 squad select 1
-move 1062.1,375.4
-wait 20
-squad select 1
-stop
-wait 20
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1042.6,377.2
-wait 20
-squad select 1
-move 1042.6,377.2
-wait 20
-squad select 1
-move 1042.6,377.2
-wait 20
-squad select 1
-move 1048.4,394.7
+move 1060.8,376.2
 wait 20
 squad select 1
 stop
@@ -3005,372 +2897,259 @@ squad select 1
 stop
 wait 20
 squad select 1
-move 1029,375
-wait 15
+stop
+wait 20
 squad select 1
-move 1029,375
-wait 15
+stop
+wait 20
 squad select 1
-move 1029,375
-wait 15
+stop
+wait 20
 squad select 1
-move 1029,375
-wait 15
+move 1055.3,390.5
+wait 20
 squad select 1
-move 1029,375
-wait 15
+move 1055.3,390.5
+wait 20
 squad select 1
-move 1029,375
-wait 15
+move 1055.3,390.5
+wait 20
 squad select 1
-move 1029,375
-wait 15
+stop
+wait 20
 squad select 1
-move 1029,375
-wait 15
+stop
+wait 20
 squad select 1
-move 1029,375
-wait 15
+stop
+wait 20
 squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1029,375
-wait 15
-squad select 1
-move 1014,521
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 1014,521
-wait 15
-squad select 1
-move 987,680
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 987,680
-wait 15
-squad select 1
-move 887,800
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-squad select 1
-move 887,800
-wait 15
-drag 320,240 230,202 right 10
+stop
+wait 20
+drag 320,240 174,240 right 10
 select special
-click world:871.5,762.5,10.0
-wait 120
-squad select 1
-stop
-wait 60
-drag 320,240 320,278 right 10
-select special
-click world:870.7,771.9,9.2
-wait 120
-squad select 1
-stop
-wait 60
-drag 320,240 385,202 right 10
-select special
-click world:894.7,802.7,5.9
+click world:1030.0,385.4,15.4
 wait 120
 squad select 1
 stop
 wait 60
 squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1029,375
+wait 15
+squad select 1
+move 1014,521
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 1014,521
+wait 15
+squad select 1
+move 987,680
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 987,680
+wait 15
+squad select 1
+move 887,800
+squad select 1
 move 887,800
 wait 15
 squad select 1
@@ -3404,127 +3183,230 @@ squad select 1
 move 887,800
 wait 15
 squad select 1
-move 883,958
-squad select 1
-move 883,958
+move 887,800
 wait 15
 squad select 1
-move 883,958
+move 887,800
 wait 15
 squad select 1
-move 883,958
+move 887,800
 wait 15
 squad select 1
-move 883,958
+move 887,800
 wait 15
 squad select 1
-move 883,958
+move 887,800
 wait 15
 squad select 1
-move 883,958
+move 887,800
 wait 15
 squad select 1
-move 883,958
+move 887,800
 wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
-squad select 1
-move 883,958
-wait 15
+drag 320,240 372,202 right 10
 select special
-click world:875.2,990.1,12.8
+click world:875.3,752.4,10.6
+stop
 wait 120
 squad select 1
 stop
 wait 60
 squad select 1
 stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 887,800
+wait 15
+squad select 1
+move 895.4,802.9
+wait 20
+squad select 1
+move 895.4,802.9
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+stop
+wait 20
+squad select 1
+move 883,958
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+squad select 1
+move 883,958
+wait 15
+drag 320,240 390,278 right 10
 select special
-click world:880.0,1043.0,11.4
+click world:872.0,990.8,13.1
+wait 120
+squad select 1
+stop
+wait 60
+squad select 1
+stop
+drag 320,240 320,202 right 10
+select special
+click world:879.7,1045.1,11.4
 wait 90
-drag 320,240 350,240 right 10
+drag 320,240 355,240 right 10
 select special
-click world:888.4,1038.6,11.4
+click world:887.3,1039.4,11.5
 wait 90
-drag 320,240 285,240 right 10
+drag 320,240 280,240 right 10
 select special
-click world:840.8,1071.2,19.4
+click world:840.7,1074.2,19.9
 wait 90
 select special
-click world:840.0,1070.7,19.4
+click world:840.0,1070.8,19.5
 wait 1080
 squad select 1
 move 875,1053
+squad select 1
+move 875,1053
+wait 30
+squad select 1
+move 875,1053
+wait 30
 squad select 1
 move 875,1053
 wait 30
@@ -3544,41 +3426,38 @@ select special
 move 900,1085
 wait 900
 select special
-click world:825.7,1228.4,16.5
+click world:820.7,1225.9,16.4
 wait 240
 select special
-click world:822.8,1222.1,16.4
+click world:823.8,1220.0,16.4
 wait 240
 select special
-click world:822.8,1214.7,16.4
+click world:821.5,1221.6,16.4
 wait 240
 select special
-click world:821.4,1218.1,16.4
+click world:818.5,1225.8,16.4
 wait 240
 select special
-click world:823.3,1219.5,16.4
+click world:827.7,1221.1,16.4
 wait 240
 select special
-click world:825.7,1215.3,16.4
+click world:825.0,1222.0,16.4
 wait 240
 select special
-click world:822.8,1228.8,16.4
+click world:817.3,1217.8,16.4
 wait 240
 select special
-click world:824.4,1220.0,16.4
+click world:824.8,1227.1,16.5
 wait 240
 select special
-click world:825.9,1218.7,16.4
+click world:832.8,1215.7,16.6
 wait 240
 select special
-click world:817.9,1219.0,16.4
+click world:827.9,1218.4,16.4
 wait 240
 select special
-click world:827.5,1199.7,16.6
-wait 240
-select special
-click world:805.1,1208.1,16.6
-wait 1170
+click world:799.2,1209.9,16.6
+wait 1200
 squad select 1
 move 883,958
 squad select 1
@@ -4371,18 +4250,6 @@ move 1210,827
 wait 15
 squad select 1
 move 1271,849
-squad select 1
-move 1271,849
-wait 15
-squad select 1
-move 1271,849
-wait 15
-squad select 1
-move 1271,849
-wait 15
-squad select 1
-move 1271,849
-wait 15
 squad select 1
 move 1271,849
 wait 15
@@ -4594,10 +4461,10 @@ move 1271,849
 wait 120
 squad select 2
 move 1271,849
-wait 120
+wait 330
 select team
 move 1271,849
-wait 240
+wait 60
 # <<< mission
 expect log "Einsatz beendet: C1M7, gewonnen" 3000
 step C1M7 debriefing
