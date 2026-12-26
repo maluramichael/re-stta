@@ -57,7 +57,7 @@ Checked against a longplay of the original: the white burst of a rocket followed
 
 Draw time of the whole picture in the fight of C1M2 (ticks 4000 to 4865, 1280x720, two runs each): 5.5 and 4.2 ms before, 3.6 and 4.4 ms with the effects. The difference is inside the noise of the machine.
 
-In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. No footage of the original with an air strike, a flamer or a dying tanker was found, so these are not compared with the original.
+In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. A longplay of the original's mission "Black Ice" shows tanker flames, a small flamer jet and a dying tanker. The flames match in colour and brightness (other level and camera, so sizes are not measured). The dying tanker differs: the original also plays `tankerexplode.pow` and `tankergibs.pow` (`0x44ef90`) and shows a white flash, a flat ring and many more pieces (assumption: these come from the two models), while the engine only throws the chunks and the blood. No footage of an air strike was found, so it is not compared with the original.
 
 ## Assumptions and gaps
 
