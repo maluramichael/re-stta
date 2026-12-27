@@ -32,7 +32,9 @@ public:
 private:
     game::units::UnitId anchor_ = game::units::kNoUnit;
     vec3 target_;
+    float pitch_ = 0.0f;
     double last_ = 0.0;
+    double logged_ = 0.0;
     bool placed_ = false;
 };
 

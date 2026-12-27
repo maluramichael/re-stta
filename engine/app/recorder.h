@@ -23,13 +23,13 @@ inline constexpr int kRecordAudioRate = 48000;
 std::vector<std::string> record_video_command(int width, int height, int fps, const std::string& video);
 std::vector<std::string> record_mux_command(const std::string& video, const std::string& audio, const std::string& out);
 
-// Idle time may be cut, this lets idle time be cut: a silent picture that has not changed for limit frames is not
-// written again (playbook 42).
+// Idle time may be cut, this lets idle time be cut: a picture without speech that has not changed for limit frames is
+// not written again (playbook 42).
 struct IdleCut {
     int limit = 0;
     int still = 0;
-    bool drop(bool same_picture, bool silent) {
-        still = same_picture && silent ? still + 1 : 0;
+    bool drop(bool same_picture, bool quiet) {  // quiet: nobody speaks; ambience may be cut
+        still = same_picture && quiet ? still + 1 : 0;
         return still > limit;
     }
 };

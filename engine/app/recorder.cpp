@@ -79,7 +79,7 @@ bool Recorder::capture(const RecordFrame& frame, audio::Mixer* mixer) {
     bool same = std::ranges::equal(rgb, last_rgb_);
     for (; owed_ > kFrameDue; owed_ -= 1.0) {
         if (mixer) mixer->render(samples_.data(), per_frame);
-        if (idle_.drop(same, std::ranges::all_of(samples_, [](int16_t s) { return s == 0; }))) continue;
+        if (idle_.drop(same, !mixer || !mixer->bus_busy(audio::Bus::Dialogue))) continue;
         same = true;
         ++frames_;
         const std::span<const std::byte> sound = std::as_bytes(std::span(samples_));

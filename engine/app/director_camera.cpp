@@ -1,5 +1,7 @@
 #include "app/director_camera.h"
 
+#include "core/log.h"
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -8,13 +10,33 @@ namespace restta::app {
 
 namespace {
 
-constexpr float kPitch = 0.6f;      // looking down, radians
-constexpr float kDistance = 28.0f;  // m from the followed soldier
-constexpr double kTurn = 0.035;     // radians per second of video: about 2 degrees
-constexpr double kEase = 0.5;       // seconds until the camera has made most of a move
-constexpr float kKeep = 12.0f;      // m the followed soldier may be further from the middle than the best one
-constexpr float kCut = 60.0f;       // m: further away is a cut, not a ride
-constexpr float kClearance = 3.0f;  // eye above the ground
+constexpr float kPitches[] = {0.6f, 0.8f, 1.0f, 1.2f, 1.4f};  // looking down, radians, flattest first
+constexpr float kDistance = 28.0f;                            // m from the followed soldier
+constexpr double kTurn = 0.035;                               // radians per second of video: about 2 degrees
+constexpr double kEase = 0.5;                                 // seconds until the camera has made most of a move
+constexpr float kGroup = 12.0f;                               // m: soldiers this close belong to one group
+constexpr float kCut = 60.0f;                                 // m: further away is a cut, not a ride
+constexpr float kClearance = 3.0f;                            // eye above the ground
+
+// Orbit like the camera of the game (orbit_pos_47c790).
+vec3 orbit(vec3 target, float yaw, float pitch) {
+    return target +
+           vec3{-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)} * kDistance;
+}
+
+// The flattest look from which no ground hides the target.
+float clear_pitch(vec3 target, float yaw, const DirectorCamera::Ground& ground) {
+    for (const float pitch : kPitches) {
+        const vec3 ray = orbit(target, yaw, pitch) - target;
+        bool clear = true;
+        for (int i = 1; i <= 10 && clear && ground; ++i) {
+            const vec3 p = target + ray * (static_cast<float>(i) * 0.1f);
+            clear = ground(p) < p.z - 0.5f;
+        }
+        if (clear) return pitch;
+    }
+    return std::end(kPitches)[-1];
+}
 
 }  // namespace
 
@@ -30,23 +52,31 @@ void DirectorCamera::aim(input::CameraPose& pose, std::span<const Subject> squad
         middle = middle + s.position;
         n += 1.0f;
     }
+    const double dt = std::max(0.0, seconds - last_);
+    bool cut = false;
     if (n > 0.0f) {
         middle = middle / n;
+        // The densest group is where things happen; a straggler near the middle of a split squad is not.
+        const auto group = [&](const Subject& of) {
+            return std::ranges::count_if(
+                squad, [&](const Subject& s) { return counts(s) && distance(s.position, of.position) < kGroup; });
+        };
         const Subject* best = nullptr;
         const Subject* kept = nullptr;
         for (const Subject& s : squad) {
             if (!counts(s)) continue;
-            if (!best || distance(s.position, middle) < distance(best->position, middle)) best = &s;
+            if (!best || group(s) > group(*best) ||
+                (group(s) == group(*best) && distance(s.position, middle) < distance(best->position, middle)))
+                best = &s;
             if (s.id == anchor_) kept = &s;
         }
-        const Subject& goal =
-            kept && distance(kept->position, middle) <= distance(best->position, middle) + kKeep ? *kept : *best;
+        const Subject& goal = kept && group(*kept) + 1 >= group(*best) ? *kept : *best;
         anchor_ = goal.id;
-        if (!placed_ || distance(goal.position, target_) > kCut)
+        cut = !placed_ || distance(goal.position, target_) > kCut;
+        if (cut)
             target_ = goal.position;
         else
-            target_ = target_ + (goal.position - target_) *
-                                    static_cast<float>(1.0 - std::exp(-std::max(0.0, seconds - last_) / kEase));
+            target_ = target_ + (goal.position - target_) * static_cast<float>(1.0 - std::exp(-dt / kEase));
         placed_ = true;
     }
     last_ = seconds;
@@ -54,15 +84,21 @@ void DirectorCamera::aim(input::CameraPose& pose, std::span<const Subject> squad
 
     const float yaw = static_cast<float>(std::fmod(seconds * kTurn, 2.0 * static_cast<double>(kPi)));
     const vec3 target = target_ + vec3{0.0f, 0.0f, 1.5f};
-    // Orbit like the camera of the game (orbit_pos_47c790).
-    vec3 eye = target +
-               vec3{-std::sin(yaw) * std::cos(kPitch), std::cos(yaw) * std::cos(kPitch), std::sin(kPitch)} * kDistance;
+    const float want = clear_pitch(target, yaw, ground);
+    pitch_ = cut ? want : pitch_ + (want - pitch_) * static_cast<float>(1.0 - std::exp(-dt / kEase));
+    vec3 eye = orbit(target, yaw, pitch_);
     if (ground) eye.z = std::max(eye.z, ground(eye) + kClearance);
+    if (seconds - logged_ >= 2.0 || cut) {
+        logged_ = seconds;
+        log::debug("Aufnahme: Kamera bei %.1f s auf Einheit %u (%.0f, %.0f, %.0f), Auge z %.0f, Nicken %.2f", seconds,
+                   static_cast<unsigned>(anchor_), static_cast<double>(target.x), static_cast<double>(target.y),
+                   static_cast<double>(target.z), static_cast<double>(eye.z), static_cast<double>(pitch_));
+    }
     const vec3 forward = normalize(target - eye);
     pose.target = target;
     pose.eye = eye;
     pose.yaw = yaw;
-    pose.pitch = kPitch;
+    pose.pitch = pitch_;
     pose.look_yaw = yaw + kPi;
     pose.look_pitch = std::acos(std::clamp(-forward.z, -1.0f, 1.0f));
     pose.distance = distance(eye, target);

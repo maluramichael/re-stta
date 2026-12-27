@@ -70,7 +70,7 @@ For YouTube (handbook 42): `-showcase-nomusic` keeps the music bus and the two s
 
 `tools/video.py` records the routes under `tests/playthrough/` with seed 1 (no music, tempo 3) and writes a `.txt` next to the video with commit, length, tempo, end point and helps. The routes click by screen position and only hold in the 640x480 view they were recorded in (a 16:9 view loses missions), so `-showcase-classicview` keeps that view and scales it into the 1920x1080 picture with blurred borders.
 
-The pictures of a mission come from a follow camera (`engine/app/director_camera.h`): it stays on the squad and turns slowly. Input and simulation keep the camera of the route. A silent picture that stands still is cut after 15 s. Mission and current `step` line of the route are drawn top right (`step` lines cost no ticks).
+The pictures of a mission come from a follow camera (`engine/app/director_camera.h`): it stays on the squad and turns slowly. Input and simulation keep the camera of the route. A picture that stands still while nobody speaks is cut after 15 s. Mission and current `step` line of the route are drawn top right (`step` lines cost no ticks).
 
 ```sh
 uv run --no-project python -I tools/video.py --data <game folder> --out <video folder>

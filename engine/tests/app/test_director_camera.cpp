@@ -8,11 +8,17 @@
 using restta::vec3;
 using restta::app::DirectorCamera;
 
+namespace {
+constexpr bool kSelected = true;
+constexpr bool kSame = true;
+constexpr bool kQuiet = true;
+}
+
 TEST("app: DirectorCamera follows the selected soldiers and keeps its soldier (RST-6388)") {
     DirectorCamera camera;
     restta::input::CameraPose pose;
     std::vector<DirectorCamera::Subject> squad{
-        {1, {0.0f, 0.0f, 0.0f}, false}, {2, {100.0f, 0.0f, 0.0f}, true}, {3, {108.0f, 0.0f, 0.0f}, true}};
+        {1, {0.0f, 0.0f, 0.0f}}, {2, {100.0f, 0.0f, 0.0f}, kSelected}, {3, {108.0f, 0.0f, 0.0f}, kSelected}};
     camera.aim(pose, squad, 1.0, {});
     CHECK_EQ(camera.anchor(), 2u);
     CHECK(pose.target.x == 100.0f);
@@ -28,17 +34,33 @@ TEST("app: DirectorCamera keeps the pose of the tick without soldiers, stays abo
     const vec3 before = pose.eye;
     camera.aim(pose, {}, 1.0, {});
     CHECK(pose.eye.x == before.x && pose.eye.z == before.z);
-    const std::vector<DirectorCamera::Subject> squad{{1, {0.0f, 0.0f, 0.0f}, false}};
+    const std::vector<DirectorCamera::Subject> squad{{1, {0.0f, 0.0f, 0.0f}}};
     camera.aim(pose, squad, 2.0, [](vec3) { return 50.0f; });
     CHECK(pose.eye.z == 53.0f);
 }
 
-TEST("app: IdleCut drops only silent pictures that stood still too long (RST-6388)") {
+TEST("app: DirectorCamera looks down more when a hill hides the soldier, follows the densest group (RST-6388)") {
+    DirectorCamera camera;
+    restta::input::CameraPose pose;
+    const std::vector<DirectorCamera::Subject> squad{
+        {1, {0.0f, 0.0f, 0.0f}}, {2, {60.0f, 0.0f, 0.0f}}, {3, {64.0f, 0.0f, 0.0f}}};
+    camera.aim(pose, squad, 1.0, {});
+    CHECK_EQ(camera.anchor(), 2u);
+    CHECK(pose.pitch == 0.6f);
+    DirectorCamera hidden;
+    // ground 10 m high everywhere but close to the soldier
+    hidden.aim(pose, squad, 1.0, [](vec3 p) {
+        return restta::distance(vec3{p.x, p.y, 0.0f}, {60.0f, 0.0f, 0.0f}) < 8.0f ? 0.0f : 10.0f;
+    });
+    CHECK(pose.pitch > 0.6f);
+}
+
+TEST("app: IdleCut drops only pictures without speech that stood still too long (RST-6388)") {
     restta::app::IdleCut cut{2};
-    CHECK(!cut.drop(false, true));
-    CHECK(!cut.drop(true, true));
-    CHECK(!cut.drop(true, true));
-    CHECK(cut.drop(true, true));
-    CHECK(!cut.drop(true, false));  // sound: keep
-    CHECK(!cut.drop(true, true));
+    CHECK(!cut.drop(!kSame, kQuiet));
+    CHECK(!cut.drop(kSame, kQuiet));
+    CHECK(!cut.drop(kSame, kQuiet));
+    CHECK(cut.drop(kSame, kQuiet));
+    CHECK(!cut.drop(kSame, !kQuiet));  // speech: keep
+    CHECK(!cut.drop(kSame, kQuiet));
 }
