@@ -1,5 +1,6 @@
 // Trennen der Einheiten, Anlehnen am besetzten Ziel und Hinderniskugeln (mission/move.h; Belege im Kopf von
 // move.cpp, Abschnitte "Trennen der Einheiten" und "Hinderniskugeln").
+#include "core/zones.h"
 #include "mission/move.h"
 #include "mission/move_detail.h"
 #include "nav/obstacles.h"
@@ -24,6 +25,7 @@ constexpr float kObstacleReach = 0.5f;
 }  // namespace
 
 bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt) {
+    const prof::Scope zone(prof::Zone::Separation);
     Unit& u = *self.unit;
     UnitMove& m = *self.move;
     m.blocked = false;
@@ -128,6 +130,7 @@ bool MovementSystem::hold_before_obstacle(const Body& self, game::EventQueue& ev
 }
 
 MovementSystem::Push MovementSystem::neighbour_push(const Body& self) const {
+    const prof::Scope zone(prof::Zone::Separation);
     const Unit& u = *self.unit;
     const UnitMove& m = *self.move;
     Push push;
@@ -160,6 +163,7 @@ void MovementSystem::separate(const Body& self, float dt) {
 }
 
 void MovementSystem::return_home(Unit& u, UnitMove& m) {
+    const prof::Scope zone(prof::Zone::Separation);
     // Niemand berührt sie mehr: zurück an den gemerkten Platz (0x49e08c, node_list_rebuild_49cef0).
     const vec3 home = *m.home;
     if (game::units::distance_xy(u.position, home) < m.params.follow.arrive_radius) {

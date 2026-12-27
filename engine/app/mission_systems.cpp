@@ -1,6 +1,8 @@
 // Systeme des Einsatzes zusammengesteckt (app/mission_systems.h).
 #include "app/mission_systems.h"
 
+#include "core/zones.h"
+
 #include "app/command_line.h"
 #include "app/debug_console.h"
 #include "assets/b2d.h"
@@ -277,6 +279,7 @@ void MissionSystems::tick_input(const input::InputFrame& in, const FrameTime& t)
 }
 
 void MissionSystems::stage_c(const FrameTime& t) {
+    const prof::Scope zone(prof::Zone::Specials);  // the weapons count their own
     tech_.tick(rt_.units(), rt_.events(), t);
     if (weapons_) weapons_->tick(rt_.units(), rt_.events(), t, t.tick);
     if (specialists_) specialists_->tick(rt_.units(), rt_.events(), static_cast<float>(t.seconds), t.tick);
@@ -294,6 +297,7 @@ void MissionSystems::stage_c(const FrameTime& t) {
 }
 
 void MissionSystems::stage_d(const FrameTime& t) {
+    const prof::Scope zone(prof::Zone::Script);
     if (controller_) {
         controller_->tick(t.seconds);
         rt_.status() = controller_->status_view();
@@ -314,6 +318,7 @@ void MissionSystems::stage_d(const FrameTime& t) {
         if (!landed_) land_from_table("ohne launch_v im ersten Tick");
     }
     if (hud_) {
+        const prof::Scope hud_zone(prof::Zone::Hud);
         const input::CameraPose pose = scene_.camera_control().pose();
         hud_->set_compass(pose);
         hud_->tactical_map().set_camera(pose.eye, pose.target);
@@ -322,6 +327,7 @@ void MissionSystems::stage_d(const FrameTime& t) {
 }
 
 void MissionSystems::stage_e(const FrameTime& t) {
+    const prof::Scope zone(prof::Zone::Effects);
     if (audio_) {
         // What is heard is what is shown: the follow camera of a recording, else the camera of the tick.
         if (const world::CameraView* v = scene_.follow().view_or(scene_.last_view()))

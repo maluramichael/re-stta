@@ -28,10 +28,28 @@
 #include "core/result.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
+namespace restta::render {
+class Renderer;
+class TerrainRenderer;
+}  // namespace restta::render
+namespace restta::gfx {
+class TextureRegistry;
+}  // namespace restta::gfx
+
 namespace restta::app {
+
+class EngineMissionScene;
+
+// A window to draw into (all three set, renderer initialised), for restta_simbench. Empty: nothing is drawn.
+struct FightGraphics {
+    render::Renderer* renderer = nullptr;
+    gfx::TextureRegistry* textures = nullptr;
+    render::TerrainRenderer* terrain = nullptr;
+};
 
 struct FightSetup {
     std::string level;     // Name der Leveltabelle ("C1M2")
@@ -42,6 +60,9 @@ struct FightSetup {
     // Sonderzeile "<tick> abort" bricht den Einsatz ab (Prüfung des Abbaus mitten im Lauf).
     std::vector<std::string> commands;
     bool stop_on_end = true;  // beim Ausgang des Einsatzes (gewonnen, verloren) anhalten
+    // Called before the first tick and after every tick, may change the world; false ends the run.
+    std::function<bool(EngineMissionScene&, uint64_t tick)> probe;
+    FightGraphics graphics;
 };
 
 struct FightReport {

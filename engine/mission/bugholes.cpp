@@ -32,6 +32,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "core/zones.h"
 #include "data/scan.h"
 #include "mission/float32.h"
 
@@ -520,6 +521,7 @@ void Bugholes::on_event(const game::GameEvent& e, UnitList& units, game::EventQu
 }
 
 void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t /*tick*/) {
+    const prof::Scope zone(prof::Zone::Bugholes);
     HoleStep step;
     step.elapsed_ms = elapsed_ms(time);
     step.seconds = float32(time.seconds_avg);  // frame_seconds_avg, float im Original

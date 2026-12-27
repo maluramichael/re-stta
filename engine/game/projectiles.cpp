@@ -1,6 +1,7 @@
 // Geschosse, Schussbilder und Schaden (Kopf in game/projectiles.h).
 #include "game/projectiles.h"
 
+#include "core/zones.h"
 #include "game/credit.h"
 
 #include "core/files.h"
@@ -620,6 +621,7 @@ bool ProjectileSystem::step_rocket(const ProjectileStep& s, Projectile& p) {
 }
 
 void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick) {
+    const prof::Scope zone(prof::Zone::Projectiles);
     const ProjectileStep s{units, events, static_cast<float>(time.seconds_avg), tick};
 
     // Sterbende werden Dead.

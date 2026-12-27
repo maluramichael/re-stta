@@ -41,6 +41,7 @@
 // - Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf; Strukturen halten an wie jedes Ziel.
 #include "game/weapons.h"
 
+#include "core/zones.h"
 #include "game/pounce.h"
 #include "game/route.h"
 #include "game/units/unit_anim_table.h"
@@ -496,6 +497,7 @@ bool WeaponSystem::world_blocks(const vec3& from, const vec3& to, const Unit* ai
 }
 
 bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) const {
+    const prof::Scope zone(prof::Zone::SightCheck);
     const vec3 from = line.from;
     const vec3 to = line.to;
     const UnitId shooter = line.shooter;
@@ -597,6 +599,7 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
 // keep: das bisherige Ziel bleibt, wenn erfasst; hidden: es geht nur vor, wenn kein anderes erfasst ist.
 WeaponSystem::TargetScan WeaponSystem::scan_targets(const UnitList& units, const Unit& u, bool keep,
                                                     bool hidden) const {
+    const prof::Scope zone(prof::Zone::TargetSearch);
     const float sight = projectiles_.values_of(u).sight_range;
     TargetScan scan;
     float best_d2 = 1e17f;  // ohne Ziel 1e17 (target_find_nearest_423260)
@@ -670,6 +673,7 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
 }
 
 void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick) {
+    const prof::Scope zone(prof::Zone::Weapons);
     last_units_ = &units;
     last_tick_ = tick;
     const float dt = static_cast<float>(time.seconds_avg);

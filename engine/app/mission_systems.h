@@ -109,6 +109,10 @@ public:
     bool speaking() const override { return audio_ && audio_->voice().active(); }
     void debug_layers(std::vector<ui::DebugLayer>& out) const override;
 
+    // A unit like the script spawns it: weapons equipped, UnitCreated pushed (also restta_simbench).
+    game::units::UnitId spawn(const mission::SpawnRequest& req);
+    const nav::NavMesh* nav_mesh() const { return nav_ ? &*nav_ : nullptr; }
+
 private:
     class Picker;
 
@@ -119,7 +123,6 @@ private:
     Status load_strike_team(Diagnostics* diag);
     Status load_script(Diagnostics* diag);
 
-    game::units::UnitId spawn(const mission::SpawnRequest& req);
     bool remove(game::units::UnitId id);
     void equip(game::units::Unit& u);
     void bridge_signals(uint64_t tick);

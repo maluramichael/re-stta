@@ -164,6 +164,8 @@ public:
     Result<FightReport> run();
 
 private:
+    render::Renderer& renderer() { return setup_.graphics.renderer ? *setup_.graphics.renderer : renderer_; }
+    gfx::TextureRegistry& textures() { return setup_.graphics.textures ? *setup_.graphics.textures : textures_; }
     void link_host();
     void register_commands();
     void register_basic_commands();
@@ -254,8 +256,9 @@ void Fight::link_host() {
 std::unique_ptr<mission::MissionScene> Fight::make_scene(const mission::LevelEntry& level) {
     MissionSceneServices s;
     s.files = &fs_;
-    s.renderer = &renderer_;
-    s.textures = [this](std::string_view path) { return textures_.get_id(path); };
+    s.renderer = &renderer();
+    s.terrain = setup_.graphics.terrain;
+    s.textures = [this](std::string_view path) { return textures().get_id(path); };
     s.locale = &locale_;
     s.training = host_.training();
     s.seed = setup_.seed;
@@ -266,11 +269,11 @@ std::unique_ptr<mission::MissionScene> Fight::make_scene(const mission::LevelEnt
     auto scene = std::make_unique<EngineMissionScene>(s, level, &scene_);
     MissionSystemsServices ms;
     ms.files = &fs_;
-    ms.textures = &textures_;
+    ms.textures = &textures();
     ms.sound = &sound_;
     ms.language_ext = std::string(game_data::language_ext(game_data::Language::English));
     ms.locale = &locale_;
-    ms.renderer = &renderer_;
+    ms.renderer = &renderer();
     ms.set_input_enabled = [this](bool on) { return host_.set_input_enabled(on); };
     ms.input_enabled = [this] { return host_.input_enabled(); };
     scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
@@ -418,7 +421,8 @@ void Fight::after_tick(uint64_t tick) {
         log::warn("run_fight: Befehle in Tick %llu abgebrochen, Lauf beendet", static_cast<unsigned long long>(tick));
     }
     const bool ended = !scene_ || (setup_.stop_on_end && scene_->outcome() != mission::MissionOutcome::Running);
-    if (abort_ || commands_failed_ || ended || tick >= setup_.ticks) runner_.request_quit();
+    const bool stopped = setup_.probe && scene_ && !setup_.probe(*scene_, tick);
+    if (abort_ || commands_failed_ || ended || stopped || tick >= setup_.ticks) runner_.request_quit();
 }
 
 void Fight::collect(bool aborted) {
@@ -457,7 +461,7 @@ Result<FightReport> Fight::run() {
         locale_ = loc.take();
     else
         log::warn("Locale: %s, weiter mit leerer Tabelle", loc.error().c_str());
-    renderer_.display().set_logical_size(kWidth, kHeight);
+    renderer().display().set_logical_size(kWidth, kHeight);
     sampler_.set_view(kWidth, kHeight);
     sampler_.set_cursor_area(input::Rect{0, 0, kWidth, kHeight});
 

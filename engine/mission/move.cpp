@@ -58,6 +58,7 @@
 #include "mission/move.h"
 
 #include "core/log.h"
+#include "core/zones.h"
 #include "game/rhino_charge.h"
 #include "mission/move_detail.h"
 #include "nav/obstacles.h"
@@ -187,6 +188,7 @@ void MovementSystem::build_route(const Unit& u, UnitMove& m) {
     q.to = m.target;
     q.max_cost_class = m.params.max_cost_class;
     q.min_width = m.params.follow.radius;
+    const prof::Scope zone(prof::Zone::Paths);
     const nav::PathResult r = search_.find(*mesh_, q);
     if (!r.found) {
         m.no_path = true;
@@ -430,6 +432,7 @@ uint32_t MovementSystem::reroute(const Unit& u, UnitMove& m) {
     q.from = u.position;
     q.max_cost_class = m.params.max_cost_class;
     q.min_width = m.params.follow.radius;
+    const prof::Scope zone(prof::Zone::Paths);
     const nav::PathResult r = search_.find(*mesh_, q);
     if (r.found) {
         m.route.nodes = r.nodes;
@@ -483,6 +486,7 @@ void MovementSystem::finish_unit(Unit& u, UnitMove& m, game::EventQueue& events,
 
 void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time,
                           uint64_t tick) {
+    const prof::Scope zone(prof::Zone::Movement);
     units_ = &units;
     take_orders(units, tick);
     bodies_.clear();

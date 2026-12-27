@@ -1,5 +1,6 @@
 #include "ai/bug_ai.h"
 
+#include "core/zones.h"
 #include "game/pounce.h"
 #include "game/rhino_charge.h"
 #include "game/weapon_table.h"
@@ -94,6 +95,7 @@ bool excluded_target_type(TypeId type, bool mode_le_1) {
 
 std::optional<UnitId> find_target(const UnitList& units, const Unit& self, const TargetQuery& query,
                                   float* out_dist_sq) {
+    const prof::Scope zone(prof::Zone::TargetSearch);
     const UnitId current = query.current;
     const bool keep_current = query.keep_current;
     const bool check_los = query.los && *query.los;
@@ -455,6 +457,7 @@ void BugAi::brain_step(UnitList& units, game::EventQueue& events, Unit& u, BugBr
 }
 
 void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick) {
+    const prof::Scope zone(prof::Zone::BugAi);
     tick_ = tick;
     last_units_ = &units;
     if (!have_total_) {
