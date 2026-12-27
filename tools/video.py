@@ -42,7 +42,7 @@ def main() -> int:
     p.add_argument("--out", required=True, type=Path, help="Zielordner der Videos")
     p.add_argument("--exe", type=Path, default=ROOT / "build" / "Release" / "restta.exe")
     p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--tempo", type=float, default=3.0, help="Ticks je Videobild im Einsatz (Dialoge 1, Menüs 0,5)")
+    p.add_argument("--tempo", type=float, default=3.2, help="Ticks je Videobild im Einsatz (Menüs und Dialoge 1)")
     p.add_argument("--timeout-s", type=int, default=14400)
     a = p.parse_args()
 
@@ -66,7 +66,7 @@ def main() -> int:
     s = summary(log)
     text = (f"Commit: {commit}\n"
             f"Dauer: {int(seconds // 3600)}:{int(seconds % 3600 // 60):02}:{int(seconds % 60):02}\n"
-            f"Tempo: Einsätze {a.tempo}x, Dialoge 1x, Menüs 0,5x\n"
+            f"Tempo: Einsätze {a.tempo}x, Menüs und Dialoge 1x\n"
             f"Weg: eigene Engine restta.exe, tests/playthrough, Saat {a.seed}, ohne Intro-Filme und Hintergrundmusik\n"
             f"Endpunkt: {s['won']} Einsätze gewonnen ({', '.join(s['loaded'][:s['won']])}), Exit {code}\n"
             f"Hilfen: {s['helps']}. Keine Cheats, kein Teleport, kein --dev.\n")

@@ -81,8 +81,7 @@ void Engine::frame_outputs(const DrawTime& t) {
 
 double Engine::record_tempo() const {
     const double tempo = command_line_.record_tempo;
-    if (tempo <= 1.0) return 1.0;
-    if (!active_scene_) return 0.5;  // menus: two frames per tick, so they can be read
+    if (tempo <= 1.0 || !active_scene_) return 1.0;  // menus and their voice-overs stay as a player sees them
     return active_scene_->extension() && active_scene_->extension()->speaking() ? 1.0 : tempo;
 }
 
