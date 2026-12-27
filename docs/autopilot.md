@@ -68,7 +68,7 @@ Measured on 2026-12-22 (macOS, release build, headless): seeds 1 to 13 are green
 
 For YouTube (handbook 42): `-showcase-nomusic` keeps the music bus and the two sequence music effects silent and skips the movies (effects and speech stay). `-showcase-tempo N` shortens a long run: missions write one video frame per N ticks, a spoken dialogue and the menus stay at one. The logic ticks are the same either way.
 
-`tools/video.py` records the routes under `tests/playthrough/` with seed 1 (no music, tempo 3) and writes a `.txt` next to the video with commit, length, tempo, end point and helps. Missions run natively at 1920x1080, the menus are the original 640x480 pictures with a blurred border. Mission and current `step` line of the route are drawn top right (`step` lines cost no ticks).
+`tools/video.py` records the routes under `tests/playthrough/` with seed 1 (no music, tempo 3) and writes a `.txt` next to the video with commit, length, tempo, end point and helps. The routes click by screen position and only hold in the 640x480 view they were recorded in (a 16:9 view loses missions), so `-showcase-classicview` keeps that view and scales it into the 1920x1080 picture with blurred borders. Mission and current `step` line of the route are drawn top right (`step` lines cost no ticks).
 
 ```sh
 uv run --no-project python -I tools/video.py --data <game folder> --out <video folder>

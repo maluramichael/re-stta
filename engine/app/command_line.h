@@ -198,7 +198,7 @@ struct CommandLine {
     bool showcase_sound = false;                    // -showcase-sound
     bool showcase_hold = false;                     // -showcase-hold
     std::string record_video_path;                  // -showcase-record DATEI
-    bool no_music = false;                          // -showcase-nomusic: no background music, no movies
+    bool no_music = false, classic_view = false;    // -showcase-nomusic (and no movies), -showcase-classicview
     double record_tempo = 1.0;                      // -showcase-tempo: recording, ticks per frame in missions
 
     // Debug-Schnittstelle an (--script oder --debug-dir).

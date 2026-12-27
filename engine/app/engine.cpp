@@ -375,8 +375,9 @@ bool Engine::load_settings() {
         }
     }
     const config::DisplaySettings shown = effective_display(settings_.display, command_line_);  // mit --res
-    flow_host_.links().game_width = shown.width;
-    flow_host_.links().game_height = shown.height;
+    // -showcase-classicview: the recorded autopilot routes click by screen position, they only hold at 640x480.
+    flow_host_.links().game_width = command_line_.classic_view ? config::kMinWidth : shown.width;
+    flow_host_.links().game_height = command_line_.classic_view ? config::kMinHeight : shown.height;
     const gfx::DetailFlags detail = gfx::detail_flags(settings_.options.detail_10);
     if (detail.applies) textures_.set_low_res_effects(detail.effects_low_res);
     set_save_root();

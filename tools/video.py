@@ -32,7 +32,7 @@ def summary(log: str) -> dict:
 
 def command(exe: Path, data: str, ini: Path, video: Path, seed: int, tempo: float) -> list[str]:
     return [str(exe), "nomovies", "--data", data, "--settings", str(ini), "--background", "-autopilot-seed", str(seed),
-            "--script", str(ROOT / "tests" / "playthrough"), "-showcase-nomusic", "-showcase-tempo", str(tempo),
+            "--script", str(ROOT / "tests" / "playthrough"), "-showcase-nomusic", "-showcase-classicview", "-showcase-tempo", str(tempo),
             "-showcase-record", str(video)]
 
 
@@ -53,6 +53,8 @@ def main() -> int:
     work = ROOT / "work" / "video" / stem
     work.mkdir(parents=True, exist_ok=True)
     video = a.out / f"{stem}.mp4"
+    # the 640x480 view fills the height of the 1920x1080 picture instead of stopping at the whole factor 2
+    (work / "restta.ini").write_text("[Display]\nIntegerScale=0\n", encoding="utf-8")
     env = dict(os.environ, RESTTA_BACKGROUND="1", USERPROFILE=str(work))  # saves of the run stay in work
     cmd = command(a.exe, a.data, work / "restta.ini", video, a.seed, a.tempo)
     code = subprocess.run(cmd, env=env, timeout=a.timeout_s, check=False).returncode
@@ -68,6 +70,7 @@ def main() -> int:
             f"Dauer: {int(seconds // 3600)}:{int(seconds % 3600 // 60):02}:{int(seconds % 60):02}\n"
             f"Tempo: Einsätze {a.tempo}x, Menüs und Dialoge 1x\n"
             f"Weg: eigene Engine restta.exe, tests/playthrough, Saat {a.seed}, ohne Intro-Filme und Hintergrundmusik\n"
+            f"Bild: Spielansicht 640x480 (die Routen klicken an Bildschirmpositionen), auf 1920x1080 mit Rand\n"
             f"Endpunkt: {s['won']} Einsätze gewonnen ({', '.join(s['loaded'][:s['won']])}), Exit {code}\n"
             f"Hilfen: {s['helps']}. Keine Cheats, kein Teleport, kein --dev.\n")
     video.with_suffix(".txt").write_text(text, encoding="utf-8")
