@@ -38,7 +38,7 @@ Build and tests: [docs/building.md](docs/building.md). Before a commit: `pwsh -F
 
 The pre-push hook runs only what the pushed files can break (`tools/affected.py`, the map is its table `RULES`; where no game folder is, it builds and runs nothing): a mod or launcher change runs unit tests, one mission script its own mission, the simulation core a small smoke set, a path no rule names everything. `uv run --no-project python -I tools/affected.py` shows the selection, `--run` runs it. A new test, sim script or route section needs its rule there.
 
-The full run (`tools/affected.py --full`: all unit tests with game data, the tests of the rebuild, every sim script and route) is the nightly run and the condition of a release: `tools/release.ps1` refuses code without a passed one.
+The full run (`tools/affected.py --full`: all unit tests with game data, the tests of the rebuild, every sim script and route) is the condition of a release (`tools/release.ps1` refuses code without a passed one) and the command for a nightly run; nothing starts it on a schedule yet.
 
 ## Building and testing the rebuild
 
