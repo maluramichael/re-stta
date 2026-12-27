@@ -173,6 +173,17 @@ TEST("app: DebugConsole in speed mode: a mission restarts the picture grid of a 
     }
 }
 
+TEST("app: DebugConsole in speed mode: a frame nobody asked for leaves the texts alone (RST-6388)") {
+    Fake f("dbg_extra", "waitfor text x\n");
+    REQUIRE(f.opened);
+    f.console->after_tick(0);
+    f.speed_tick();  // the command itself draws one picture, without any text
+    REQUIRE(!f.console->wants_draw());
+    f.console->record_text({"recorded frame", 0, 0});
+    f.picture();
+    CHECK(f.console->last_texts().empty());
+}
+
 TEST("app: DebugConsole im Speed-Modus: Zeitüberschreitung zählt Ticks") {
     Fake f("dbg_zeit", "waitfor text x\n");
     REQUIRE(f.opened);

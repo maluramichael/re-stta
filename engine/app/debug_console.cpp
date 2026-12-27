@@ -430,6 +430,12 @@ void DebugConsole::deliver_scheduled() {
 
 void DebugConsole::after_frame(uint64_t frame) {
     frame_ = frame;
+    // Speed mode: a frame the console did not ask for (video recording, --shot-tick) must not change the texts the
+    // script reads, or waitfor text fires earlier than in a run without it.
+    if (per_tick_ && !wants_draw_) {
+        current_texts_.clear();
+        return;
+    }
     last_texts_.swap(current_texts_);
     current_texts_.clear();
 
