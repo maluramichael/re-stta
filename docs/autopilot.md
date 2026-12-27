@@ -60,6 +60,8 @@ uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game fol
 restta --script tests/playthrough -autopilot-seed 1 -autopilot-from 03 -autopilot-to 03                      # the engine directly
 ```
 
+`tools/affected.py` (the pre-push hook) does this by itself and keeps the states of the last run from the start in `.local/route-states` of the main work tree. Measured on 2026-12-28 (Windows, seed 1, each section alone with the state the same code had just written): `02` to `06` and `22_ende` are green, `07_c1m7`, `08_c2m1` and `09_c2m2` stop at a click that lies outside the picture. Something besides the platoon carries over from the sections before; the tool then repeats from the start.
+
 Measured on 2026-12-22 (macOS, release build, headless): seeds 1 to 13 are green up to the gap in `04_c1m4`, and for each seed the entries at 02, 03 and 04 give the same log per section as the full run (camera tick numbers left out). Details: [section 9](autopilot/umsetzung.md).
 
 ## Video (#3890)

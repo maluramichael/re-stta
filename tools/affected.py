@@ -332,7 +332,8 @@ def autopilot(data: str, what: str, *options: str, script: str = "tests/playthro
 
 
 # A run from the start leaves the platoon after every section; a later run enters with the one before its first
-# section. They are kept beside the main work tree, so that all work trees have them.
+# section. They are kept beside the main work tree, so that all work trees have them. Not every section can be entered
+# like this (docs/autopilot.md, "Test from the changed place"), so a red partial run is repeated from the start.
 def states() -> tuple[Path, Path]:
     return (main_tree() / ".local" / "route-states",
             ROOT / "work" / "autopilot" / f"saat-{SEED}" / "autopilot" / f"seed-{SEED}")
@@ -359,7 +360,7 @@ def run_section_range(data: str, first: str, last: str, before: str) -> None:
                       "--from", first, "--to", last)
             return
         except Failed:
-            print("affected: red with the kept platoon, which may be old: again from the start", flush=True)
+            print("affected: red when entered with the kept platoon: again from the start", flush=True)
     run_from_start(data, last)
 
 
