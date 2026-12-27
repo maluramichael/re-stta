@@ -38,45 +38,48 @@ float clear_pitch(vec3 target, float yaw, const DirectorCamera::Ground& ground) 
     return std::end(kPitches)[-1];
 }
 
+using Subject = DirectorCamera::Subject;
+
+// The soldier to follow. The selected ones are where the player acts, without a selection the whole squad; the densest
+// group is where things happen, not a straggler near the middle of a split squad. nullptr: no soldiers.
+const Subject* pick(std::span<const Subject> squad, game::units::UnitId followed) {
+    const bool any_selected = std::ranges::any_of(squad, &Subject::selected);
+    std::vector<const Subject*> pool;
+    vec3 middle{};
+    for (const Subject& s : squad) {
+        if (any_selected && !s.selected) continue;
+        pool.push_back(&s);
+        middle = middle + s.position;
+    }
+    if (pool.empty()) return nullptr;
+    middle = middle / static_cast<float>(pool.size());
+    const auto group = [&pool](const Subject* of) {
+        return std::ranges::count_if(pool,
+                                     [of](const Subject* s) { return distance(s->position, of->position) < kGroup; });
+    };
+    const Subject* best = pool.front();
+    const Subject* kept = nullptr;
+    for (const Subject* s : pool) {
+        const auto size = group(s), top = group(best);
+        if (size > top || (size == top && distance(s->position, middle) < distance(best->position, middle))) best = s;
+        if (s->id == followed) kept = s;
+    }
+    return kept && group(kept) + 1 >= group(best) ? kept : best;
+}
+
 }  // namespace
 
 void DirectorCamera::aim(input::CameraPose& pose, std::span<const Subject> squad, double seconds,
                          const Ground& ground) {
-    // The selected soldiers are where the player acts; without a selection the whole squad.
-    const bool any_selected = std::ranges::any_of(squad, &Subject::selected);
-    const auto counts = [any_selected](const Subject& s) { return s.selected || !any_selected; };
-    vec3 middle{};
-    float n = 0.0f;
-    for (const Subject& s : squad) {
-        if (!counts(s)) continue;
-        middle = middle + s.position;
-        n += 1.0f;
-    }
     const double dt = std::max(0.0, seconds - last_);
     bool cut = false;
-    if (n > 0.0f) {
-        middle = middle / n;
-        // The densest group is where things happen; a straggler near the middle of a split squad is not.
-        const auto group = [&](const Subject& of) {
-            return std::ranges::count_if(
-                squad, [&](const Subject& s) { return counts(s) && distance(s.position, of.position) < kGroup; });
-        };
-        const Subject* best = nullptr;
-        const Subject* kept = nullptr;
-        for (const Subject& s : squad) {
-            if (!counts(s)) continue;
-            if (!best || group(s) > group(*best) ||
-                (group(s) == group(*best) && distance(s.position, middle) < distance(best->position, middle)))
-                best = &s;
-            if (s.id == anchor_) kept = &s;
-        }
-        const Subject& goal = kept && group(*kept) + 1 >= group(*best) ? *kept : *best;
-        anchor_ = goal.id;
-        cut = !placed_ || distance(goal.position, target_) > kCut;
+    if (const Subject* goal = pick(squad, anchor_)) {
+        anchor_ = goal->id;
+        cut = !placed_ || distance(goal->position, target_) > kCut;
         if (cut)
-            target_ = goal.position;
+            target_ = goal->position;
         else
-            target_ = target_ + (goal.position - target_) * static_cast<float>(1.0 - std::exp(-dt / kEase));
+            target_ = target_ + (goal->position - target_) * static_cast<float>(1.0 - std::exp(-dt / kEase));
         placed_ = true;
     }
     last_ = seconds;
