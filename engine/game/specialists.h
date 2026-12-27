@@ -55,18 +55,26 @@ public:
                 units::UnitId target);
 
     // Je Tick: neue Ereignisse SpecialCommand (Heal, Repair; HUD und Autopilot) an die Auswahl bzw. e.unit geben,
-    // danach die laufenden Behandlungen fortsetzen. Das Herangehen macht mission::MovementSystem.
-    void tick(units::UnitList& units, const EventQueue& events, double seconds, uint64_t tick);
+    // danach die laufenden Behandlungen fortsetzen. Das Herangehen macht mission::MovementSystem. Endet die Behandlung
+    // eines Ziels (voll, Abbruch, Tod), geht ein UnitHealed bzw. UnitRepaired mit der Summe der Punkte hinaus.
+    void tick(units::UnitList& units, EventQueue& events, double seconds, uint64_t tick);
 
 private:
+    struct Treatment {
+        units::UnitId patient = units::kNoUnit;
+        units::OrderKind kind = units::OrderKind::Heal;
+        float points = 0.0f;  // restored so far
+    };
     void take_commands(units::UnitList& units, const EventQueue& events);
-    void advance(units::UnitList& units, units::Unit& u, const Step& step);
+    void advance(units::UnitList& units, units::Unit& u, const Step& step, EventQueue& events);
+    void report(units::UnitId healer, EventQueue& events);
     bool needs(const units::Unit& healer, const units::Unit& target, units::OrderKind kind) const;
     void treat(units::Unit& u, units::Unit& t, units::OrderKind kind, const Step& step);
 
     Armor armor_;
     // Zielliste je Behandler (+0x1f0 des Originals), vorn das laufende Ziel.
     std::unordered_map<units::UnitId, std::vector<units::UnitId>> queues_;
+    std::unordered_map<units::UnitId, Treatment> treating_;  // per healer, until reported
     uint64_t cursor_ = 0;
     uint32_t serial_ = 0;
 };

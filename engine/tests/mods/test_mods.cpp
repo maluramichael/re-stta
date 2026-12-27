@@ -140,6 +140,7 @@ struct LuaRig {
     game::EventQueue events;
     mission::DirectCommandSink commands{units, &events};
     game::units::UnitId own = 0, bug = 0;
+    game::units::PlatoonSoldiers soldiers;
 
     LuaRig() {
         game::units::Unit u;
@@ -161,7 +162,7 @@ struct LuaRig {
         info.script_ok = true;
         info.source = source;
         set.mods.push_back(std::move(info));
-        return mods::ModScripts(set, {units, commands, "C1M1A", {}, {}}, 1);
+        return mods::ModScripts(set, {units, commands, "C1M1A", {}, {}, &soldiers}, 1);
     }
 };
 
@@ -235,13 +236,72 @@ TEST("mods: Beispiel-Mod läuft und zeichnet einen Balken je Gegner im Bild") {
     info.source = *source;
     set.mods.push_back(std::move(info));
     const auto screen = [](vec3) -> std::optional<std::pair<int, int>> { return std::pair<int, int>{100, 50}; };
-    mods::ModScripts scripts(set, {rig.units, rig.commands, "C1M1A", screen, {}}, 1);
+    mods::ModScripts scripts(set, {rig.units, rig.commands, "C1M1A", screen, {}, nullptr}, 1);
     scripts.after_tick(rig.events, 1);
     CHECK(scripts.messages().empty());
     CHECK_EQ(scripts.draws().size(), static_cast<size_t>(1));
     const auto ini = repo.read_text("docs/examples/health-bars/mod.ini");
     REQUIRE(ini.has_value());
     CHECK(ini->find("api = 1") != std::string::npos);
+}
+
+TEST("mods: healing, repair, equipment use and mission result reach Lua once each") {
+    LuaRig rig;
+    auto scripts = rig.load(R"lua(
+        engine.register_handler("on_unit_healed", function(id, by, points) engine.log("healed", id, by, points) end)
+        engine.register_handler("on_unit_repaired", function(id, by, points) engine.log("repaired", id, by, points) end)
+        engine.register_handler("on_equipment_used", function(id, item) engine.log("used", id, item) end)
+        engine.register_handler("on_mission_end", function(outcome, lost, kills) engine.log("end", outcome, lost, kills) end)
+    )lua");
+    rig.events.begin_tick(1);
+    game::GameEvent e;
+    e.kind = game::EventKind::UnitHealed;
+    e.unit = rig.own;
+    e.other = rig.bug;
+    e.value = 12.5f;
+    rig.events.push(e);
+    e.kind = game::EventKind::UnitRepaired;
+    e.value = 4.0f;
+    rig.events.push(e);
+    rig.events.push(game::EventKind::TechUsed, rig.own, game::units::kNoUnit, 195);
+    scripts.after_tick(rig.events, 1);
+    scripts.after_tick(rig.events, 2);  // nothing is delivered twice
+    scripts.mission_end("won", 2, 31);
+    CHECK(scripts.messages().empty());
+    REQUIRE(scripts.output().size() == 4);
+    CHECK(has(scripts.output(), "healed\t1\t2\t12.5"));
+    CHECK(has(scripts.output(), "repaired\t1\t2\t4.0"));
+    CHECK(has(scripts.output(), "used\t1\t195"));
+    CHECK(has(scripts.output(), "end\twon\t2\t31"));
+}
+
+TEST("mods: soldier.* reads the platoon record of the unit") {
+    LuaRig rig;
+    game::units::Soldier s;
+    s.rank = 3;
+    s.level = 17;
+    s.experience = 1234;
+    s.kills = 22;
+    s.missions = 5;
+    s.awards[3] = 1;
+    s.equipment[game::units::kTech0] = 195;
+    rig.soldiers[36] = s;
+    rig.units.find(rig.own)->platoon_slot = 36;
+    auto scripts = rig.load(R"lua(
+        engine.register_handler("on_tick", function()
+            local me, bug = unit.id(1), unit.id(2)
+            engine.log(soldier.rank(me), soldier.level(me), soldier.experience(me), soldier.kills(me), soldier.missions(me))
+            engine.log(soldier.award(me, 4), soldier.award(me, 1), soldier.award(me, 9))
+            engine.log(soldier.equipment(me, 3), soldier.equipment(me, 1), soldier.equipment(me, 0))
+            engine.log(soldier.rank(bug), soldier.rank(999))
+        end)
+    )lua");
+    scripts.after_tick(rig.events, 1);
+    CHECK(scripts.messages().empty());
+    CHECK(has(scripts.output(), "3\t17\t1234\t22\t5"));
+    CHECK(has(scripts.output(), "1\t0\tnil"));
+    CHECK(has(scripts.output(), "195\tnil\tnil"));
+    CHECK(has(scripts.output(), "nil\tnil"));
 }
 
 // Jeder Name der Schnittstelle steht in docs/modding.md (Handbuch 36: nur erweitern, nie still ändern).

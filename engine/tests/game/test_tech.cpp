@@ -55,7 +55,7 @@ struct Field {
     UnitId soldier = kNoUnit, hole = kNoUnit;
     bool hole_open = true;
     uint64_t tick = 0, cursor = 0;
-    std::vector<GameEvent> bombs;
+    std::vector<GameEvent> bombs, used;  // NovaBomb, TechUsed
     std::vector<AreaHit> hits;
     std::vector<int> sounds;
     std::vector<UnitId> closed;
@@ -99,6 +99,7 @@ struct Field {
             nova.tick(list, events, tick);
             events.read(cursor, [&](const GameEvent& e) {
                 if (e.kind == EventKind::NovaBomb) bombs.push_back(e);
+                if (e.kind == EventKind::TechUsed) used.push_back(e);
             });
         }
     }
@@ -214,4 +215,18 @@ TEST("game: Tech command takes no used or empty slot") {
     f.unit().tech[0] = {};
     f.use({1, 0, 0});
     CHECK_EQ(f.commands.last_count(), 0);
+}
+
+TEST("game: Tech every item sends one TechUsed with the soldier who used it") {
+    for (const TypeId item : {kBooster1, kNerveGasType, kNovaBombType}) {
+        Field f(item);
+        f.unit().position = {16, 0, 0};  // close enough for the gas, the bomb is laid where he stands
+        f.use(item == kNerveGasType ? vec3{30, 0, 0} : vec3{16, 0, 0}, item == kNerveGasType ? f.hole : kNoUnit);
+        f.step(5);
+        f.use({16, 0, 0}, f.hole);  // the slot is used up
+        f.step(5);
+        REQUIRE(f.used.size() == 1);
+        CHECK_EQ(f.used[0].unit, f.soldier);
+        CHECK_EQ(f.used[0].a, static_cast<int32_t>(item));
+    }
 }

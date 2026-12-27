@@ -114,6 +114,11 @@ enum class EventKind : uint16_t {
                // Ziel mit 0x24f (Modus 3 oder 4) und schickt ihm 0x22f (rect_click_apply_47f4d0). unit = Ziel, other =
                // erste gewählte Einheit (kNoUnit ohne)
     TechCommand,  // HUD/autopilot -> TechSystem: unit, a = tech slot, b = serial, other = target, pos = point
+
+    // For Lua mods (docs/modding.md), appended:
+    UnitHealed,    // unit = patient, other = medic, value = hit points of one finished treatment
+    UnitRepaired,  // unit = patient, other = combat engineer, value = armour points of one finished treatment
+    TechUsed,      // unit, a = type of the tech item it used up
 };
 
 // Nummern der Steuerblöcke von EventKind::UnitControl (a), seit der Vorbereitung von Welle 10.

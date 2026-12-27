@@ -53,6 +53,7 @@ void TechSystem::command(UnitList& units, EventQueue& events, const GameEvent& e
         const float percent = r ? r->stats.hp : 0.0f;
         u->health = std::min(u->max_health, u->health + u->max_health * percent * 0.01f);  // 0x55c370
         slot.used = true;
+        events.push(EventKind::TechUsed, u->id, units::kNoUnit, slot.type);
         log::info("Booster %d: Einheit %u auf %.1f von %.1f", slot.type, u->id, static_cast<double>(u->health),
                   static_cast<double>(u->max_health));
         return;
@@ -86,6 +87,7 @@ void TechSystem::use_ordered(UnitList& units, EventQueue& events, uint64_t tick)
             if (plane_distance(goal, u->position) > tech_reach(*u)) continue;  // still on the way
             if (gas) {
                 u->tech[static_cast<size_t>(slot)].used = true;
+                events.push(EventKind::TechUsed, u->id, units::kNoUnit, kNerveGasType);
                 throw_gas(*u, *hole);
             } else {
                 (void)nova_.lay(units, events, id, tick);

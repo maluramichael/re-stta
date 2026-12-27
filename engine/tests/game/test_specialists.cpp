@@ -30,7 +30,8 @@ struct World {
                                                      return v;
                                                  },
                                                  [this](const Unit& u, float a) { armor[u.id] = a; }}};
-    uint64_t tick = 0;
+    uint64_t tick = 0, cursor = 0;
+    std::vector<game::GameEvent> treated;  // UnitHealed and UnitRepaired
 
     UnitId add(game::units::TypeId type, float x, float health = 50.0f) {
         Unit u;
@@ -48,6 +49,10 @@ struct World {
         for (int i = 0; i < n; ++i) {
             events.begin_tick(++tick);
             sys.tick(units, events, 0.1f, tick);
+            events.read(cursor, [this](const game::GameEvent& e) {
+                if (e.kind == game::EventKind::UnitHealed || e.kind == game::EventKind::UnitRepaired)
+                    treated.push_back(e);
+            });
         }
     }
 };
@@ -157,4 +162,40 @@ TEST("specialists: das Ereignis SpecialCommand geht an die Auswahl") {
     CHECK(w.at(medic).order.kind == OrderKind::Heal);
     CHECK(w.at(other).order.kind == OrderKind::Heal);
     CHECK_NEAR(w.at(hurt).health, 22.0f, 1e-3f);  // beide heilen
+}
+
+TEST("specialists: one UnitHealed per finished treatment, with patient, medic and points") {
+    World w;
+    const UnitId medic = w.add(kMedic, 0.0f);
+    const UnitId first = w.add(kRifle, 1.0f, 45.0f);
+    const UnitId second = w.add(kRifle, 2.0f, 10.0f);
+    w.sys.command(w.units, OrderKind::Heal, {medic}, first);
+    w.sys.command(w.units, OrderKind::Heal, {medic}, second);
+    w.step(3);
+    CHECK(w.treated.empty());  // still treating the first one
+    w.step(3);
+    REQUIRE(w.treated.size() == 1);
+    CHECK(w.treated[0].kind == game::EventKind::UnitHealed);
+    CHECK_EQ(w.treated[0].unit, first);
+    CHECK_EQ(w.treated[0].other, medic);
+    CHECK_NEAR(w.treated[0].value, 5.0f, 1e-3f);
+    w.at(medic).order = {};  // interrupted: the second one gets what was restored so far
+    w.step(3);
+    REQUIRE(w.treated.size() == 2);
+    CHECK_EQ(w.treated[1].unit, second);
+    CHECK_NEAR(w.treated[1].value, w.at(second).health - 10.0f, 1e-3f);
+}
+
+TEST("specialists: one UnitRepaired per finished repair") {
+    World w;
+    const UnitId eng = w.add(kEngineer, 0.0f);
+    const UnitId hurt = w.add(kRifle, 3.0f);
+    w.armor[hurt] = 22.0f;
+    w.sys.command(w.units, OrderKind::Repair, {eng}, hurt);
+    w.step(30);
+    REQUIRE(w.treated.size() == 1);
+    CHECK(w.treated[0].kind == game::EventKind::UnitRepaired);
+    CHECK_EQ(w.treated[0].unit, hurt);
+    CHECK_EQ(w.treated[0].other, eng);
+    CHECK_NEAR(w.treated[0].value, 8.0f, 1e-3f);
 }

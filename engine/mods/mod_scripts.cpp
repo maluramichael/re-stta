@@ -54,6 +54,16 @@ LuaValue with_unit(ApiContext& c, const Args& a, Fn&& fn) {
     return u ? fn(*u) : LuaValue();
 }
 
+// The platoon record of the unit in argument 1; nil for units without one (bugs, rescued civilians ...).
+template <typename Fn>
+LuaValue with_soldier(ApiContext& c, const Args& a, Fn&& fn) {
+    const Unit* u = unit_arg(c, a);
+    if (!u || !c.mission.soldiers || u->platoon_slot < 0) return LuaValue();
+    const auto slot = static_cast<size_t>(u->platoon_slot);
+    if (slot >= c.mission.soldiers->size() || !(*c.mission.soldiers)[slot]) return LuaValue();
+    return fn(*(*c.mission.soldiers)[slot]);
+}
+
 const char* kind_name(game::units::UnitKind k) {
     constexpr const char* kNames[] = {"soldier", "bug", "vehicle", "structure", "object"};
     return kNames[static_cast<size_t>(k)];
@@ -187,6 +197,32 @@ constexpr ApiFunction kApi[] = {
          cmd.kind = mission::CommandKind::Stop;
          return order(c, a, cmd);
      }},
+    {"soldier", "rank",
+     [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.rank); }); }},
+    {"soldier", "level",
+     [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.level); }); }},
+    {"soldier", "experience",
+     [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.experience); }); }},
+    {"soldier", "kills",
+     [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.kills); }); }},
+    {"soldier", "missions",
+     [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.missions); }); }},
+    {"soldier", "award",
+     [](ApiContext& c, const Args& a) {
+         const int n = int_arg(a, 1);
+         return with_soldier(c, a, [n](const auto& s) {
+             return n >= 1 && n <= game::units::kAwardCount ? of(s.awards[static_cast<size_t>(n - 1)]) : LuaValue();
+         });
+     }},
+    {"soldier", "equipment",
+     [](ApiContext& c, const Args& a) {
+         const int n = int_arg(a, 1);
+         return with_soldier(c, a, [n](const auto& s) {
+             if (n < 1 || n > game::units::kEquipmentSlots) return LuaValue();
+             const auto item = s.equipment[static_cast<size_t>(n - 1)];
+             return item == game::units::kNoType ? LuaValue() : of(item);
+         });
+     }},
     {"ui", "text",
      [](ApiContext& c, const Args& a) {
          if (a.size() < 3 || a[2].type != LuaValue::Type::String)
@@ -290,6 +326,12 @@ struct ModScripts::Impl {
                 return emit("on_unit_killed", {of(e.unit), of(e.other), of(e.a)});
             case K::WeaponFired:
                 return emit("on_weapon_fired", {of(e.unit), of(e.b)});
+            case K::UnitHealed:
+                return emit("on_unit_healed", {of(e.unit), of(e.other), of_real(e.value)});
+            case K::UnitRepaired:
+                return emit("on_unit_repaired", {of(e.unit), of(e.other), of_real(e.value)});
+            case K::TechUsed:
+                return emit("on_equipment_used", {of(e.unit), of(e.a)});
             default:
                 return;
         }
@@ -324,8 +366,8 @@ void ModScripts::after_tick(const game::EventQueue& events, uint64_t tick) {
     impl_->emit("on_tick", {of(static_cast<int64_t>(tick))});
 }
 
-void ModScripts::mission_end(const std::string& outcome) {
-    impl_->emit("on_mission_end", {LuaValue::make_text(outcome)});
+void ModScripts::mission_end(const std::string& outcome, int soldiers_lost, int enemies_killed) {
+    impl_->emit("on_mission_end", {LuaValue::make_text(outcome), of(soldiers_lost), of(enemies_killed)});
 }
 
 void ModScripts::key(const std::string& name) {

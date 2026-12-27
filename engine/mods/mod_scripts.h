@@ -10,6 +10,7 @@
 
 #include "core/math.h"
 #include "game/events.h"
+#include "game/units/soldier.h"
 #include "game/units/unit.h"
 #include "mission/commands.h"
 #include "mods/mod_set.h"
@@ -32,6 +33,8 @@ struct ModMission {
     // Bildpunkt eines Weltpunkts in logischen Pixeln; leer: nicht im Bild. Darf fehlen (Tests).
     std::function<std::optional<std::pair<int, int>>(vec3)> screen;
     std::function<std::pair<int, int>()> screen_size;  // logische Fläche; darf fehlen
+    // Platoon records behind soldier.*, as they were when the mission started; may be missing (tests).
+    const game::units::PlatoonSoldiers* soldiers = nullptr;
 };
 
 // Was ein Mod in diesem Tick zeichnet (ui.text, ui.bar), in logischen Pixeln.
@@ -45,9 +48,9 @@ inline constexpr size_t kMaxModDraws = 256;
 inline constexpr size_t kMaxModTextBytes = 200;
 
 // Namen für engine.register_handler.
-inline constexpr const char* kModEvents[] = {"on_mission_start", "on_tick",        "on_unit_created",
-                                             "on_unit_damaged",  "on_unit_killed", "on_weapon_fired",
-                                             "on_mission_end",   "on_key"};
+inline constexpr const char* kModEvents[] = {
+    "on_mission_start", "on_tick", "on_unit_created", "on_unit_damaged",  "on_unit_killed",   "on_weapon_fired",
+    "on_mission_end",   "on_key",  "on_unit_healed",  "on_unit_repaired", "on_equipment_used"};
 
 class ModScripts {
 public:
@@ -62,7 +65,7 @@ public:
     // Am Ende eines Ticks: die Zeichnungen des vorigen verfallen, die Ereignisse der Warteschlange seit dem letzten
     // Aufruf gehen an die Mods, dann on_tick.
     void after_tick(const game::EventQueue& events, uint64_t tick);
-    void mission_end(const std::string& outcome);
+    void mission_end(const std::string& outcome, int soldiers_lost = 0, int enemies_killed = 0);
     void key(const std::string& name);
 
     const std::vector<ModDraw>& draws() const;

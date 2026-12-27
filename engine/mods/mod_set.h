@@ -23,7 +23,7 @@ namespace restta::mods {
 
 // Stand der Mod-Schnittstelle: "min_engine" in mod.ini und die Lua-Version "api". kLuaApiVersion wächst nur, wenn
 // etwas wegfällt oder sich ändert.
-inline constexpr const char* kEngineVersion = "0.4";
+inline constexpr const char* kEngineVersion = "0.5";
 inline constexpr const char* kLuaApiVersion = "1";
 inline constexpr const char* kLoadOrderFile = "load_order.txt";
 inline constexpr const char* kModIniFile = "mod.ini";

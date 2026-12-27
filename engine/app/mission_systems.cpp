@@ -241,7 +241,10 @@ MissionSystems::~MissionSystems() {
     if (menu_.is_open()) close_menu();
     if ((scope_shown_ || spycam_shown_) && services_.capture_mouse) services_.capture_mouse(false);
     set_cursor(ui::kCursorDefault);
-    if (mod_scripts_) mod_scripts_->mission_end(mission_outcome_text_en(rt_.outcome()));
+    if (mod_scripts_) {
+        const mission::MissionResult r = rt_.result(false);  // the counts do not depend on training
+        mod_scripts_->mission_end(mission_outcome_text_en(r.outcome), r.soldiers_killed, r.enemies_killed);
+    }
     mod_scripts_.reset();
     if (controller_) controller_->destroy();
     // Vorbereitung Welle 10 (Audit nach Welle 9, Use-after-free): ~SequencePlayer gibt die Kamera frei
@@ -730,7 +733,7 @@ void MissionSystems::draw_mods(ui::Canvas& canvas, const ui::TextRenderer& text)
 
 void MissionSystems::start_mod_scripts() {
     if (!services_.mods || services_.mods->mods.empty()) return;
-    mods::ModMission m{rt_.units(), rt_.commands(), scene_.map_name(), {}, {}};
+    mods::ModMission m{rt_.units(), rt_.commands(), scene_.map_name(), {}, {}, &soldiers_};
     m.screen = [this](vec3 p) -> std::optional<std::pair<int, int>> {
         const world::CameraView* view = scene_.last_view();
         if (!view) return std::nullopt;

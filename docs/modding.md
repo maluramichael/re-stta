@@ -4,7 +4,7 @@ Status 25.12.2026 (cards #3806, #3989, #3776, RST-5473, RST-6054). Two things li
 
 ## Mods for the engine
 
-Engine mod version: 0.4
+Engine mod version: 0.5
 Lua API version: 1
 
 A mod can replace game data (data mod) and run Lua code that reacts to a mission (logic mod). Both come in one folder under `mods/` next to `restta.exe`. The launcher lists them on its **Mods** tab: tick, order, description, conflicts. The engine never changes the game folder. Names on this page are only added to. A change that breaks a mod gets a new Lua API version and a note in the release notes; the test `mods: Schnittstelle` fails when a name disappears from this page.
@@ -68,9 +68,14 @@ Register with `engine.register_handler(name, function)`; an unknown name is an e
 | `on_unit_created` | unit id |
 | `on_unit_damaged` | unit id, attacker id (0: none), damage |
 | `on_unit_killed` | unit id, attacker id, unit type of the victim |
+| `on_unit_healed` | unit id of the patient, unit id of the medic, hit points. Once per treatment: when the patient is full or the medic stops, turns to another patient or dies. A treatment still running when the mission ends is not reported (0.5) |
+| `on_unit_repaired` | unit id, unit id of the combat engineer, armour points. Same rule as healing (0.5) |
+| `on_equipment_used` | unit id, type number of the item it used up: nerve gas, nova bomb, combat booster (0.5). A booster fires only this, not `on_unit_healed` |
 | `on_weapon_fired` | unit id, weapon type |
-| `on_mission_end` | `"won"`, `"lost"`, `"restart"` or `"aborted"` |
+| `on_mission_end` | `"won"`, `"lost"`, `"restart"` or `"aborted"`; soldiers of the strike team that fell, dead units of the computer side (the two numbers since 0.5) |
 | `on_key` | key name (`"F6"`, `"A"`, `"Kp1"`, `"Space"` ...). The key still does what it does in the game, so pick a free one |
+
+The `soldier` functions read the platoon record as it was when the mission started: what happens in the mission is added in the debriefing. For units without a record (bugs, civilians) they return `nil`. A mod that uses names marked 0.5 sets `min_engine = 0.5`.
 
 Unit ids start at 1. A function given an id that does not exist returns `nil` (or `false` for orders).
 
@@ -85,6 +90,10 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `unit.screen_x(id)`, `unit.screen_y(id)` | pixel above the unit, `nil` off screen |
 | `unit.heal(id, points)`, `unit.hurt(id, points)` | change health, return the points applied; hurt leaves at least 1 and skips invulnerable units |
 | `unit.move(id, x, y)`, `unit.attack(id, target)`, `unit.stop(id)` | give an order as the player would (own, unscripted units only), return `true` or `false` |
+| `soldier.rank(id)`, `soldier.level(id)`, `soldier.experience(id)` | rank 0 to 8, level 1 to 50, experience of a strike team soldier (0.5) |
+| `soldier.kills(id)`, `soldier.missions(id)` | kills and missions of the soldier's career (0.5) |
+| `soldier.award(id, n)` | value of award slot n (1 to 8), 0: none (0.5) |
+| `soldier.equipment(id, slot)` | unit type number of the item in slot 1 or 2 (weapons) and 3 or 4 (devices), `nil` if empty (0.5) |
 | `ui.text(x, y, text)`, `ui.bar(x, y, w, h, fraction)` | draw until the next tick, so call them from `on_tick` |
 | `ui.width()`, `ui.height()` | size of the picture |
 | `engine.log(...)`, `engine.random([m [, n]])`, `engine.api` | log to `restta.log`, mod random number, API version |

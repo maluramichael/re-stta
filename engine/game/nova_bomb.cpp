@@ -38,6 +38,7 @@ bool NovaBombSystem::lay(UnitList& units, EventQueue& events, UnitId unit, uint6
                                    [](const units::TechSlot& t) { return t.type == kNovaBombType && !t.used; });
     if (slot == u->tech.end()) return false;
     slot->used = true;
+    events.push(EventKind::TechUsed, u->id, units::kNoUnit, kNovaBombType);
     ++laid_;
     push_bomb(events, u->id, u->position, kNovaBombLaid);
     if (held_)
