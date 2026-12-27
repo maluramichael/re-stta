@@ -23,6 +23,17 @@ inline constexpr int kRecordAudioRate = 48000;
 std::vector<std::string> record_video_command(int width, int height, int fps, const std::string& video);
 std::vector<std::string> record_mux_command(const std::string& video, const std::string& audio, const std::string& out);
 
+// Idle time may be cut, this lets idle time be cut: a silent picture that has not changed for limit frames is not
+// written again (playbook 42).
+struct IdleCut {
+    int limit = 0;
+    int still = 0;
+    bool drop(bool same_picture, bool silent) {
+        still = same_picture && silent ? still + 1 : 0;
+        return still > limit;
+    }
+};
+
 // Das ganze Fenster nach dem Zeichnen von tick.
 struct RecordFrame {
     uint64_t tick = 0;
@@ -49,6 +60,7 @@ public:
 
 private:
     static constexpr double kFrameDue = 0.999999;
+    static constexpr int kIdleSeconds = 15;  // a still picture stays this long at most
     double ticks_since(uint64_t tick) const { return last_tick_ != 0 ? static_cast<double>(tick - last_tick_) : 1.0; }
     bool fail(const char* what);
     bool open(int width, int height);
@@ -62,6 +74,8 @@ private:
     platform::ChildPipe video_;
     std::ofstream audio_;
     std::vector<int16_t> samples_;
+    std::vector<uint8_t> last_rgb_;
+    IdleCut idle_;
 };
 
 }  // namespace restta::app

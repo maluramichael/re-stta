@@ -24,6 +24,7 @@ void Engine::link_draw_layers() {
     layers.world = [this](const DrawTime& t) {
         // Welt des Einsatzes (Kartenobjekte, Terrain über render::SceneSink, später Modelle); die Szene schickt ihre
         // Durchgänge selbst ab (flush, flush_alpha), bevor die Oberfläche kommt.
+        if (recorder_ && active_scene_) active_scene_->follow().video_seconds = recorder_->seconds();
         if (renderer_.ready()) mission_host_.draw_world(t);
     };
     layers.surface = [this](const DrawTime&) { draw_surface_layer(); };
@@ -164,6 +165,7 @@ void Engine::draw_cursor() {
     // Bildschirmen (300) und ihrer Blende. Ob das Original den Zeiger auch über der Blende der Wurzel zeichnet, ist
     // offen (Bericht w4-zusammenbau); hier liegt er darüber, wo die Tiefe es zulässt.
     if (!renderer_.ready() || !own_cursor_ || mouse_captured_ || !front_end_.links().canvas) return;
+    if (active_scene_ && active_scene_->follow().on) return;  // the clicks belong to the camera of the tick
     cursor_.draw(canvas_);
     cursor_.draw_tooltip(canvas_, fonts_);
     renderer_.flush_hud();

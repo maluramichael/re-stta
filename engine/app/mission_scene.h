@@ -37,6 +37,7 @@
 // (inline) und sind in Tests direkt nutzbar.
 #pragma once
 
+#include "app/director_camera.h"
 #include "app/mission_host.h"
 #include "app/mission_runtime.h"
 #include "core/files.h"
@@ -189,6 +190,7 @@ public:
     // Changes the camera pose of a picture only (the shake of game/effects); the simulation keeps the pose of the tick.
     using PosePicture = std::function<void(input::CameraPose& pose)>;
     void set_picture_pose(PosePicture hook) { picture_pose_ = std::move(hook); }
+    FollowShot& follow() { return follow_; }  // -showcase-record: camera of the video (app/director_camera.h)
     // Search lights of the frame (render/lighting.h), asked before the terrain is drawn; torch is their ground texture.
     using LampSource = std::function<std::span<const render::Lamp>(const DrawTime& t)>;
     void set_lamp_source(LampSource source, render::TextureId torch) {
@@ -198,8 +200,7 @@ public:
     // Aktionen der Belegung ohne Kamera (Befehle, Modi, Trupps) aus input::MissionInput; leer: nur Debug-Log.
     void set_action_sink(input::ActionSink sink) { action_sink_ = std::move(sink); }
     // A view that takes the place of the mission camera (sniper scope, spy cam): asked once per tick after the input
-    // hooks.
-    // While it answers, the camera rests and the bindings are in its state; afterwards the camera is back where it was.
+    // hooks. While it answers, the camera rests and the bindings are in its state; afterwards the camera is back.
     struct EyeView {
         input::CameraPose pose;
         float fov = world::MissionViewSettings{}.fov;
@@ -216,8 +217,7 @@ public:
     SceneExtension* extension() { return ext_.get(); }
     const SceneExtension* extension() const { return ext_.get(); }
     const mission::LevelEntry& level() const { return *level_; }
-    // Seit Welle 7 (w7-ablauf): Training wie beim Anlegen (MissionSceneServices::training; die Wahl des Front Ends
-    // kann beim Ende schon auf dem nächsten Einsatz stehen, --sweep).
+    // Seit Welle 7 (w7-ablauf): Training wie beim Anlegen (die Wahl des Front Ends kann schon weiter stehen, --sweep).
     bool training() const { return services_.training; }
     // Ende von außen verlangen (MissionRuntime::request_end); outcome() liefert es vor dem Stand der Steuerung.
     void request_end(mission::MissionOutcome o) { runtime_.request_end(o); }
@@ -277,6 +277,7 @@ private:
     std::vector<DrawHook> draw_hooks_;
     LampSource lamp_source_;
     PosePicture picture_pose_;
+    FollowShot follow_;
     render::TextureId torch_ = render::kNoTexture;
     world::CameraView last_view_;
     bool has_view_ = false;

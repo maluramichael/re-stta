@@ -316,7 +316,9 @@ void MissionSystems::stage_d(const FrameTime& t) {
 
 void MissionSystems::stage_e(const FrameTime& t) {
     if (audio_) {
-        if (const world::CameraView* v = scene_.last_view()) audio_->update_listener(v->eye, v->world_to_view);
+        // What is heard is what is shown: the follow camera of a recording, else the camera of the tick.
+        if (const world::CameraView* v = scene_.follow().view_or(scene_.last_view()))
+            audio_->update_listener(v->eye, v->world_to_view);
         audio_->tick();
     }
     if (drawer_) {
@@ -451,7 +453,7 @@ void MissionSystems::make_medevac() {
 }
 
 void MissionSystems::draw_fallen_marks(ui::Canvas& canvas, const ui::TextRenderer& text) const {
-    const world::CameraView* view = scene_.last_view();
+    const world::CameraView* view = scene_.follow().view_or(scene_.last_view());
     if (!medevac_ || !view || scope_open() || spycam_open() || view_lock_.held()) return;
     const ui::ingame::HudScale& scale = hud_->scale();
     std::vector<ui::ingame::FallenMark> marks;
@@ -701,7 +703,7 @@ void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& te
         draw_fallen_marks(canvas, text);
         hud_->draw(canvas, text);
     }
-    if (gestures_ && !scope_open() && !menu_.is_open()) gestures_->draw(canvas);
+    if (gestures_ && !scope_open() && !menu_.is_open() && !scene_.follow().on) gestures_->draw(canvas);
     draw_mods(canvas, text);
     menu_.draw(canvas, text);
 }

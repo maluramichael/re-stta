@@ -343,8 +343,13 @@ void EngineMissionScene::draw(const DrawTime& t) {
     world::MissionViewSettings settings = view_settings_;
     settings.fov = fov_.at(t);
     input::CameraPose shown = pose;
+    follow_.on = follow_.video_seconds && !pose_before_eye_ && !camera_->script_active();
+    if (follow_.on)
+        follow_.aim(shown, runtime_.units(), t,
+                    [this](vec3 p) { return world_.ground_below(p.x, p.y, p.z + 200.0f).value_or(p.z - 1000.0f); });
     if (picture_pose_) picture_pose_(shown);
     const world::CameraView cv = world::make_camera_view(shown, d.logical_width(), d.logical_height(), settings);
+    if (follow_.on) follow_.view = cv;
     render::RendererSceneSink sink(r, services_.terrain);
     // Ansichtsknoten view_draw 0x5363c0 mit den Zeichenrückrufen aus fn_4edb00 (render/scene_sink.h).
     sink.set_view(cv.view);
