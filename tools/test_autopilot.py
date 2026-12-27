@@ -194,8 +194,9 @@ class WinsTest(unittest.TestCase):
             Path(folder, "02_a.route").write_text("step C1M2 briefing\nclick x\nstep C1M2 retrieval\n")
             Path(folder, "03_b.route").write_text("step C1M2 debriefing\nstep C1M3 briefing\nstep ENDGAME credits\n")
             found = ap.route_missions(Path(folder))
-        self.assertEqual(found, {"C1M2": ("03_b", "03_b.route", ("02_a", "03_b")), "C1M3": ("03_b", "03_b.route", ("03_b",)),
-                                 "ENDGAME": ("03_b", "03_b.route", ("03_b",))})  # outside the repository: the name only
+            file = ap.relative(Path(folder, "03_b.route"))  # the name only, or the path when TMP lies in the repository
+        self.assertEqual(found, {"C1M2": ("03_b", file, ("02_a", "03_b")), "C1M3": ("03_b", file, ("03_b",)),
+                                 "ENDGAME": ("03_b", file, ("03_b",))})
         real = ap.route_missions(ap.ROOT / "tests" / "playthrough")
         self.assertEqual(real["C1M2"][:2], ("02_c1m2", "tests/playthrough/02_c1m2.route"))
         self.assertNotIn("New game", real)
