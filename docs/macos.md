@@ -44,9 +44,11 @@ What the pre-push hook checks:
 | History, progress, mod interface, script marks | yes | yes | progress |
 | Format, engine tests with AddressSanitizer | `check.ps1` | `check.sh` (64 bit) | `check.ps1` |
 | `sauber.py --gate` with clang-tidy | yes | yes, engine only | no |
-| Lint of `.clang-tidy` | yes | no: reports the 64-bit layout and libc++ | yes |
+| Lint of `.clang-tidy`, changed files | yes | yes, engine only, without the checks that give false alarms on a Mac (`TIDY_OFF` in `check.sh`) | yes |
 | Duplicate type names, gallery | yes | no | yes |
 | Tests of `src/`, setup, leak check | no | no | yes |
+
+`.tidy-basis-posix.txt` lists the 85 old findings of that lint per file and rule, one more stops the push. Nearly all are `*optional` behind a check that clang-tidy does not follow; the CI passes the same files. Do not raise a number for new code: check the optional, or keep it in a variable. After removing old ones `sh tools/check.sh --basis` writes the list again (about 13 minutes).
 
 After a push to `master` from a Mac look at the CI run (`gh run list -L 3`): `src/`, the setup and the launcher are only compiled there.
 

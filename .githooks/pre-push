@@ -36,8 +36,8 @@ fi
 refs=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 1
 # check.ps1 and check-names.ps1 need pwsh and Visual Studio. Elsewhere (macOS, Linux) tools/check.sh takes
-# the place of check.ps1 (format, engine tests with AddressSanitizer), sauber.py --gate runs in full, and the CI does
-# the rest: lint, leak check, type names, 32-bit build (PLY-5689, RST-5734).
+# the place of check.ps1 (format, lint of the changed engine files, engine tests with AddressSanitizer), sauber.py --gate runs in full, and
+# the CI does the rest: leak check, type names, 32-bit build (PLY-5689, RST-5734).
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
 [ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks type names, no autopilot" >&2
 # In einem verlinkten Worktree setzt git dem Hook GIT_DIR. Kind-Prozesse mit eigenem Repo (FetchContent von anvil in
