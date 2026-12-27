@@ -183,18 +183,19 @@ uint64_t inject_drag(const DebugInputContext& ctx, const DragPath& path, const D
     down.button = o.button;
     con.inject(move);
     con.inject(down);
-    int last_x = move.x, last_y = move.y;
+    debug::Point last = p1;
     for (int i = 1; i <= steps; ++i) {
         platform::Event m;
         m.type = platform::EventType::MouseMove;
-        place_event(d, debug::Point{p1.x + (p2.x - p1.x) * i / steps, p1.y + (p2.y - p1.y) * i / steps}, m);
+        const debug::Point at{p1.x + (p2.x - p1.x) * i / steps, p1.y + (p2.y - p1.y) * i / steps};
+        place_event(d, at, m);
         // Rohbewegung wie WM_INPUT (Kamera dreht über InputFrame dx/dy, input/mission_input.cpp).
         platform::Event delta;
         delta.type = platform::EventType::MouseDelta;
-        delta.dx = m.x - last_x;
-        delta.dy = m.y - last_y;
-        last_x = m.x;
-        last_y = m.y;
+        // In logical pixels, not window pixels: a drag turns the camera by the same angle at every window size.
+        delta.dx = at.x - last.x;
+        delta.dy = at.y - last.y;
+        last = at;
         con.schedule(delta, t0 + static_cast<uint64_t>(i));
         con.schedule(m, t0 + static_cast<uint64_t>(i));
     }
