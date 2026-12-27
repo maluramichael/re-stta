@@ -28,9 +28,9 @@ fi
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
 # 6. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
 #    .sauber-basis.json, neue Dateien sauber. RE_CHECK_SKIP=1 überspringt auch das, die CI holt es nicht nach.
-# 7. tools/autopilot.ps1 -Seeds 1, wenn ein Spielordner da ist (Handbuch 30). RE_CHECK_SKIP=1 überspringt auch das.
-# 8. tools/simtests.ps1 (scripts with a pinned seed, about 7 min) with the same exe and game folder: GitHub has no
-#    game data, so only this hook keeps them green (RST-6082).
+# 7. tools/affected.py, where a game folder is there (Handbuch 30): builds and runs only what the pushed files can break,
+#    the map is in the tool. GitHub has no game data, so only this hook and the full run (affected.py --full, required by
+#    tools/release.ps1) keep sim scripts and routes green. RE_CHECK_SKIP=1 überspringt auch das.
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
@@ -86,7 +86,7 @@ fi
 uv run --no-project python -I tools/shots.py --check < /dev/null >&2 || fail "gallery out of date (tools/shots.py)"
 
 # Autopilot-Werkzeug und Liste der Lücken (docs/release-gaps.md): Rechenlogik von --record und --check
-for t in tools/test_autopilot.py tools/test_engine_progress.py tools/test_shots.py tools/test_check_files.py; do
+for t in tools/test_autopilot.py tools/test_engine_progress.py tools/test_shots.py tools/test_check_files.py tools/test_affected.py; do
   if [ -f "$t" ]; then uv run --no-project python -I "$t" >&2 < /dev/null || fail "$t fehlgeschlagen"; fi
 done
 
@@ -113,27 +113,11 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi
 fi
-# Autopilot (Handbuch 30): die Routen unter tests/playthrough mit Saat 1, nur wo ein Spielordner da ist (RESTTA_DATA
-# in der Umgebung oder in .local/paths.env). Ein grüner Lauf wird gemerkt; Änderungen nur an Doku danach zählen mit.
-data=""
-if [ $windows = 1 ] && [ -f tools/local-path.ps1 ]; then
-  data=$(pwsh -NoProfile -File tools/local-path.ps1 RESTTA_DATA < /dev/null | tr -d '\r')
-  if [ ! -d "$data/missions" ]; then
-    echo "pre-push: no game folder (set RESTTA_DATA or .local/paths.env), autopilot and data tests skipped" >&2
-  fi
-fi
-if [ $windows = 1 ] && [ -f tools/autopilot.ps1 ] && [ -d "$data/missions" ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
-  key=""
-  git diff --quiet HEAD && key=$(git ls-tree HEAD CMakeLists.txt cmake engine tests/playthrough tools/autopilot.py tools/autopilot.ps1 tools/simtests.ps1 tools/restta-scripts | git hash-object --stdin)
-  if [ -n "$key" ] && [ "$(cat .local/autopilot-passed.txt 2>/dev/null)" = "$key" ]; then
-    echo "pre-push: Autopilot für diesen Stand schon gelaufen" >&2
-  else
-    { [ -f build/CMakeCache.txt ] || cmake -S . -B build -G "Visual Studio 17 2022" -A Win32; } >&2 < /dev/null || fail "cmake fehlgeschlagen"
-    cmake --build build --config Release --target restta >&2 < /dev/null || fail "Build von restta fehlgeschlagen"
-    pwsh -NoProfile -File tools/autopilot.ps1 -Data "$data" -Seeds 1 >&2 < /dev/null || fail "Autopilot rot (Logs unter work/autopilot)"
-    pwsh -NoProfile -File tools/simtests.ps1 -Data "$data" >&2 < /dev/null || fail "tools/simtests.ps1 is red (output folder named above)"
-    if [ -n "$key" ]; then mkdir -p .local && echo "$key" > .local/autopilot-passed.txt; fi
-  fi
+# tools/affected.py (step 7): the changed files decide which unit tests, sim scripts and autopilot sections are built
+# and run, and it prints what and why. Without a game folder (RESTTA_DATA or .local/paths.env) it only prints that.
+if [ $windows = 1 ] && [ -f tools/affected.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+  printf '%s\n' "$refs" | uv run --no-project python -I tools/affected.py --pre-push >&2 ||
+    fail "tools/affected.py is red (logs under work/autopilot, the sim scripts name their folder above)"
 fi
 global=$(git config --global --path core.hooksPath)
 if [ -n "$global" ] && [ -x "$global/pre-push" ]; then

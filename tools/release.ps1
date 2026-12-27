@@ -15,6 +15,9 @@ try {
 	git fetch -q origin
 	if ((git rev-parse HEAD) -ne (git rev-parse origin/master)) { throw "HEAD ist nicht origin/master: erst pushen bzw. pullen" }
 	if (git tag -l $tag) { throw "Tag $tag gibt es schon" }
+	# GitHub has no game data: a release needs a full run of all tests, sim scripts and routes on this code.
+	uv run --no-project python -I tools/affected.py --released
+	if ($LASTEXITCODE -ne 0) { throw "no passed full run for this code: tools/affected.py --full" }
 
 	$github = @(git remote get-url --push --all origin) | Where-Object { $_ -match 'github\.com[:/](.+?)(\.git)?$' } | Select-Object -First 1
 	if (-not $github) { throw "origin hat keine GitHub-Push-Adresse (HANDBUCH.md Abschnitt 15)" }

@@ -22,7 +22,7 @@ build/Release/restta.exe --data <game folder>
 
 ```sh
 cmake --build build --config Release --target restta_tests
-build/Release/restta_tests.exe          # an argument filters by name
+build/Release/restta_tests.exe          # arguments filter by name, tests/<folder>/ by test folder
 ```
 
 `restta_teleporttest --data <game folder> --work <empty folder>` (Windows, unseen) jumps with the teleporter of the F10 menu from the main menu and from inside missions with real window messages; `--all` loads every mission once. `RESTTA_MENU_TEST=1` opens the F10 menu in background and script runs.

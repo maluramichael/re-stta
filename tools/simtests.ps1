@@ -4,6 +4,7 @@
 #
 # Läuft: tools/restta-scripts/determinismus*.txt, gefecht-*.txt, kampagne-*-sieg.txt und c<K>m<E>*-sieg.txt, deren Kopf
 # "--headless" nennt.
+# With -Names a,b: exactly these scripts of the folder (tools/affected.py).
 # Mit -Only: alle Skripte des Ordners, deren Name den Text enthält. Jeder Lauf ist unsichtbar bzw. im Hintergrund, ohne
 # Ton, mit eigener restta.ini in einem frischen Ordner unter dem Temp-Ordner; shot-Pfade mit "~/" oder unter dem
 # Benutzerordner zeigen ebenfalls dorthin, damit Prüfläufe keine vorhandenen Bilder überschreiben. Der Ordner bleibt
@@ -23,6 +24,7 @@ param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\build\Release\restta.exe'),
     [string]$Data = $env:RESTTA_DATA,
     [string]$Only = '',
+    [string]$Names = '',
     [int]$TimeoutSec = 900
 )
 
@@ -126,6 +128,11 @@ function Get-MissionFailure([string]$dir) {
 
 $all = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.txt' | Sort-Object Name)
 if ($Only) { $scripts = @($all | Where-Object { $_.BaseName -like "*$Only*" }) }
+elseif ($Names) {
+    $wanted = @($Names -split ',')
+    $scripts = @($all | Where-Object { $wanted -contains $_.BaseName })
+    if ($scripts.Count -ne $wanted.Count) { Write-Host "Skript fehlt: $Names"; exit 1 }
+}
 else { $scripts = @($all | Where-Object { $_.Name -match '^(determinismus.*|gefecht-.*|kampagne-.*-sieg|c\dm\d[a-z]?.*-sieg)\.txt$' }) }
 
 $rows = @()

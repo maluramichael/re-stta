@@ -1,4 +1,6 @@
-// Runner der Engine-Tests: alle registrierten Tests, optional gefiltert nach Teil des Namens. Rückgabe 1 bei Fehlern.
+// Runner der Engine-Tests: alle registrierten Tests, optional gefiltert nach Teil des Namens oder, mit
+// "tests/<folder>/", nach dem Ordner der Testdatei (tools/affected.py); mehrere Filter addieren sich. Rückgabe 1 bei
+// Fehlern.
 // Ein Lauf ohne Filter schreibt test-results.json neben die Exe (Handbuch 16), Eingabe für tools/engine_progress.py.
 #include "test.h"
 
@@ -172,6 +174,19 @@ void write_results(const std::string& results_path, const Results& results) {
         std::printf("Hinweis: %s nicht geschrieben\n", results_path.c_str());
 }
 
+// A filter with a '/' at its end names the folder of a test file, any other one a part of the test name.
+bool selected(const Entry& t, const std::vector<std::string>& filters) {
+    if (filters.empty()) return true;
+    std::string file = t.file;
+    for (char& c : file)
+        if (c == '\\') c = '/';
+    for (const std::string& f : filters) {
+        if (f.back() == '/' ? file.find(f) != std::string::npos : std::strstr(t.name, f.c_str()) != nullptr)
+            return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 Registrar::Registrar(const char* name, const char* file, Fn fn) {
@@ -223,26 +238,32 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);          // bei einem Absturz steht der letzte Fall in der Ausgabe
     restta::log::set_level(restta::log::Level::Warn);  // Tests sollen still sein, Warnungen sichtbar
     restta::log::set_echo(true);
-    const char* filter = argc > 1 && *argv[1] ? argv[1] : nullptr;
+    std::vector<std::string> filters;
+    std::string filter_list;
+    for (int i = 1; i < argc; ++i) {
+        if (!*argv[i]) continue;
+        filters.emplace_back(argv[i]);
+        filter_list += " " + filters.back();
+    }
     // Vor dem Lauf entfernen: bricht er ab, bleibt kein altes Ergebnis zum Aufzeichnen liegen.
     const std::string results_path = restta::platform::exe_dir() + "test-results.json";  // mit '/' am Ende
-    if (!filter) restta::platform::remove_file(results_path);
+    if (filters.empty()) restta::platform::remove_file(results_path);
     test::Results results;
     test::Tally tally;
     for (const auto& t : test::registry()) {
-        if (filter && !std::strstr(t.name, filter)) continue;
+        if (!test::selected(t, filters)) continue;
         test::run_and_report(t, results, tally);
     }
     // Ein Lauf, in dem nichts lief, ist kein grüner Lauf (Tippfehler im Filter, Datenordner als Argument, Fälle nicht
     // gelinkt; Handbuch 26).
     if (tally.passed + tally.failed + tally.skipped == 0) {
-        std::printf("FEHLER: kein Testfall lief%s%s\n", filter ? " mit dem Filter " : "", filter ? filter : "");
+        std::printf("FEHLER: kein Testfall lief%s%s\n", filters.empty() ? "" : " mit dem Filter", filter_list.c_str());
         ++tally.failed;
     }
     std::printf("\n%d ok, %d Fehler, %d übersprungen\n", tally.passed, tally.failed, tally.skipped);
     const std::string& temp_root = test::run_state().temp_root;
     if (!temp_root.empty()) test::remove_tree(temp_root);  // nichts im Temp-Ordner zurücklassen
-    if (!filter) {
+    if (filters.empty()) {
         results.failures = tally.failed;
         test::write_results(results_path, results);
     }
