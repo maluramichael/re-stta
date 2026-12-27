@@ -1,0 +1,154 @@
+# Mod tables, limits and Lua outside missions (concept, RST-6520)
+
+Status: **proposal**, nothing here is implemented. It fixes the formats and rules for the cards of epic RST-6519 (6521 to 6526, 6529 to 6531). The interface that exists today is [docs/modding.md](../modding.md); everything below only adds to it, the Lua API stays version 1. Without a mod the campaign behaves and saves as today. The unit limits behind the bounds are measured in [scale.md](scale.md).
+
+## Format
+
+One INI file per topic under `tables/`, read like `mod.ini` (sections, `key = value`, UTF-8). Reasons: the engine already reads INI, a person can write it by hand, and a key is the natural unit for merging and for conflicts.
+
+| File | Sections | Card |
+|---|---|---|
+| `tables/ranks.ini` | `[rank.<n>]` | 6522 |
+| `tables/medals.ini` | `[medal.<id>]` | 6522 |
+| `tables/equipment.ini` | `[device.<id>]` | 6523 |
+| `tables/research.ini` | `[research.<id>]` | 6524 |
+| `tables/limits.ini` | `[limits]`, `[mission.<folder>]` | 6525, 6531 |
+
+Rules that hold for all five:
+
+- **Key by key.** A mod writes only what it changes. A missing key keeps the value below it (base game or a mod lower in `load_order.txt`).
+- **Ids** are lower case `a-z0-9_`. The base game's entries have fixed ids, so a mod can override them. A mod's new entry is stored in the save as `<mod folder>:<id>`, so two mods never share an entry by accident and a save keeps the entry while its mod is switched off (6521).
+- **Conflict:** two active mods set the same file, section and key. The top line of `load_order.txt` wins. It is reported exactly like today's conflicts: one line in `restta.log` and on the launcher's Mods tab, `tables/ranks.ini [rank.9] xp: <winner> over <loser>`.
+- **Errors:** an unknown key, an unknown id in a reference or a value outside its bounds rejects **that key**, with file, line and reason in `restta.log` and the launcher. A broken file never stops the game.
+- Texts are not in the tables: `name` and `text` hold plain strings, or `@line<n>` for a line of the mod's `text/<lang>.txt`.
+
+### ranks.ini
+
+```ini
+[rank.9]                 ; 0..8 are the base ranks, higher numbers extend the list without gaps
+name = Major
+icon = textures/rank_major.ppm
+xp = 24000               ; strictly increasing
+per_platoon = 1          ; soldiers of this rank allowed in a platoon
+acc = 10                 ; percent: str acc range hp spd psi arm
+armour_points = 18       ; flat
+```
+
+Bounds: at most 32 ranks, `xp` up to 2,000,000,000, percent -90 to 500.
+
+### medals.ini
+
+```ini
+[medal.reaper]
+name = Arachnid Reaper
+icon = textures/medal_reaper.ppm
+needs = kills 500        ; up to 4 of: kills, sorties, wins, xp, theatre_wins; all must hold
+hp = 15
+acc = 10
+```
+
+The eight base awards have the ids `award1` to `award8` and only accept bonus keys: how the original awards them stays as it is. At most 64 medals.
+
+### equipment.ini
+
+```ini
+[device.comm]
+name = Command link
+icon = textures/dev_comm.ppm
+slot = tech              ; weapon or tech: which of the four places it takes
+ranks = 4-8              ; who may carry it
+leader_only = 1
+requires = comm_research ; research id, optional
+range = 10               ; passive effect in percent, same keys as ranks
+squad_radius = 15        ; 0 (default) only the carrier, else soldiers of the squad within that many metres
+```
+
+A mod device is **passive**: it changes stats, it has no own action. Active behaviour is Lua on a base weapon or device. At most 32 devices; the four places per soldier stay (the save format and the screens have four).
+
+### research.ini
+
+```ini
+[research.comm_research]
+name = Command link
+cost = 3                 ; upgrade points, the game's own currency (save key UP=)
+requires = base_armour1  ; comma separated, no cycles
+unlocks = device:comm    ; device:<id> or type:<unit type number>
+```
+
+The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compiled today. At most 64 entries.
+
+### limits.ini
+
+```ini
+[limits]
+platoon = 64             ; soldiers in a platoon (today 57)
+strike_team = 36         ; soldiers deployed (today 21)
+squads = 4               ; today 3
+
+[mission.c3m7]
+bugs_total = 800         ; automatic production of the whole mission
+nest_passive = 34        ; insects of a quiet nest
+nest_alert = 96
+```
+
+## Which limits become run-time values
+
+| Value | Today | Where | Upper bound with mods | Why this bound |
+|---|---|---|---|---|
+| platoon slots | 57 | `platoon_file.h` `kPlatoonUnitSlots`, 9 files | 96 | screen lists, save size |
+| strike team | 21 | defined four times (debriefing, mission units, campaign screen, C1M5) | 48 | drop ship walk out, HUD |
+| squad groups | 3 | `hud_table.h` | 4 | HUD space |
+| reserve | 36 | `debriefing.h` | platoon minus 21, at least 36 | follows the platoon |
+| unit types on a soldier | 4 places | `soldier.h` | 4, not raised | save format and screens |
+| children of a bug hole | 40 | `bugholes.h` | 120 | |
+| bugs of a mission | per level table | `bugholes` | 800 | tick budget, see scale.md |
+| living units | unlimited | | 1000 (soft: holes wait) | tick budget, see scale.md |
+
+Order for every limit: one named constant in one header first, then read from the merged limits, then the screens. A save written with a raised limit and loaded without the mod keeps the extra soldiers aside and writes them back (6521); it never drops them.
+
+**Fixed, not moddable:** tick rate (30), weapon slots per type, the 214 unit types of the attribute table (cells stay moddable), everything compiled that no card asks for (mission XP, recruit rules, weapon class rules).
+
+## Conflicts in the launcher
+
+Nothing new to learn: the same list on the Mods tab as for files, texts and cells, with the table key as the "what". Added: a mod with a rejected key gets the warning sign it gets today for a skipped mod, with the first reason in the tooltip.
+
+## Lua outside missions
+
+Today one Lua machine per mod lives for one mission. Added:
+
+- A second kind of machine, **one per mod and session** (from the start of the front end to quit), for the menu and campaign events: `on_campaign_loaded`, `on_screen_open(name)`, `on_screen_close(name)`, `on_soldier_shown(soldier)`, `on_debriefing(results)`. It only reads campaign data and draws panels, icons and tooltips (6526).
+- The mission machine stays as it is. The two share nothing but the mod save data (6521): mission results reach the menu through the save.
+- Same sandbox, same limits (2 million instructions per call, 48 MB). A menu call that runs longer than 2 ms twice in a row is reported once in `restta.log`.
+- Campaign state changes only through named functions that check the tables' bounds (for example `campaign.award(soldier, "reaper")`), never by writing fields.
+
+## Replay, record, sweep, autopilot
+
+| Run | Mods |
+|---|---|
+| `--sweep`, `-showcase`, `--record`, `--replay` | none unless `--mods DIR` is given (as today) |
+| `--script`, `-autopilot-*`, `--mission` | load `mods/` next to the exe (as today) |
+| a recording made with `--mods` | the recording stores folder, version and table hash of each mod; a replay with another set stops with the difference |
+
+Menu machines do not run in unattended runs. Changing the two last points is part of the card that needs it (6521).
+
+## Example mod folder (on paper)
+
+A mod with a longer career, one new device and a bigger platoon:
+
+```
+mods/federation-career/
+  mod.ini                  [mod] name, version, min_engine = 0.5, script = main.lua, api = 1
+  main.lua                 menu panel: career record of the shown soldier
+  tables/
+    ranks.ini              [rank.0..14]: XP ladder, percent bonuses, per_platoon caps
+    medals.ini             [medal.reaper], [medal.veteran]: needs + bonus
+    equipment.ini          [device.comm]
+    research.ini           [research.comm_research]
+    limits.ini             [limits] platoon = 64, strike_team = 36, squads = 4
+  textures/                rank, medal and device icons
+  text/eng.txt             names
+```
+
+What the engine does with it: reads the five tables over the base values, lists any overlap with other mods, offers the research on the upgrade screen, shows the device in the loadout once researched, opens a fourth squad, and writes the new ranks, medals and the extra soldiers into the mod's part of the save. Without the mod, the same save loads with nine ranks and 57 soldiers, and switching it on again restores the rest.
+
+Not covered by tables or Lua, and therefore not promised to Federation War: new formation templates beyond what 6525 builds for four squads, destructible objects the level does not define, renderer and HUD scale changes (the engine has its own settings for those).
