@@ -24,20 +24,21 @@ include(${CMAKE_CURRENT_LIST_DIR}/../cmake/anvil.cmake)
 # Warnungen sind Fehler (Handbuch 26, Entscheidungen 13.48 und 13.68), immer und ohne Schalter, für alle Ziele dieses
 # Ordners: restta, restta_core, restta_gl, restta_platform, restta_tests, die Werkzeuge und restta-launcher. Auch beim
 # Bau nur der Engine (cmake -S engine) mit MSVC. GCC and Clang
-# (RST-5803): -Wall -Wextra, on Linux also -Werror (Apple Clang is not checked yet). Switched off:
+# (RST-5803): -Wall -Wextra -Werror. Switched off:
 # -Wmissing-field-initializers (aggregates name only what differs from the member defaults, MSVC does not warn either)
 # and, GCC only, -Wstringop-overflow (false positives inside libstdc++ on vector push_back/insert, GCC 13).
 if(MSVC)
   add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/WX>")
 else()
-  add_compile_options(-Wall -Wextra -Wno-missing-field-initializers
+  add_compile_options(-Wall -Wextra -Werror -Wno-missing-field-initializers
                       "$<$<COMPILE_LANG_AND_ID:CXX,GNU>:-Wno-stringop-overflow>")
   if(APPLE)
     # arm64 would fuse multiply and add, which rounds once less than the other platforms (docs/platforms.md).
     add_compile_options(-ffp-contract=off)
-  endif()
-  if(NOT APPLE)
-    add_compile_options(-Werror)
+    # Names each library once for the linker, which warns about a repeated one.
+    if(POLICY CMP0156)
+      cmake_policy(SET CMP0156 NEW)
+    endif()
   endif()
 endif()
 

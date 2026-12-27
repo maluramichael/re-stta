@@ -22,8 +22,8 @@ build-linux/restta --data <game folder>
 
 - Xvfb has no vsync. Scripts count frames in `waitfor`, so set `MaxFps=60` under `[Display]` in the settings file of
   a script run, else long walks time out.
-- Warnings are errors with MSVC, GCC and Clang on Windows and Linux (`engine/CMakeLists.txt`, RST-5803), so a newer
-  compiler with new warnings stops the build. On macOS they are still only warnings.
+- Warnings are errors with MSVC, GCC and Clang on Windows, Linux and macOS (`engine/CMakeLists.txt`, RST-5803), so a newer
+  compiler with new warnings stops the build.
 
 ## Same seed, same fight (RST-6051)
 
