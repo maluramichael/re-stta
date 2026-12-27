@@ -1,5 +1,4 @@
 #include "app/director_camera.h"
-#include "app/recorder.h"
 
 #include "test.h"
 
@@ -10,8 +9,6 @@ using restta::app::DirectorCamera;
 
 namespace {
 constexpr bool kSelected = true;
-constexpr bool kSame = true;
-constexpr bool kQuiet = true;
 }
 
 TEST("app: DirectorCamera follows the selected soldiers and keeps its soldier (RST-6388)") {
@@ -53,14 +50,4 @@ TEST("app: DirectorCamera looks down more when a hill hides the soldier, follows
         return restta::distance(vec3{p.x, p.y, 0.0f}, {60.0f, 0.0f, 0.0f}) < 8.0f ? 0.0f : 10.0f;
     });
     CHECK(pose.pitch > 0.6f);
-}
-
-TEST("app: IdleCut drops only pictures without speech that stood still too long (RST-6388)") {
-    restta::app::IdleCut cut{2};
-    CHECK(!cut.drop(!kSame, kQuiet));
-    CHECK(!cut.drop(kSame, kQuiet));
-    CHECK(!cut.drop(kSame, kQuiet));
-    CHECK(cut.drop(kSame, kQuiet));
-    CHECK(!cut.drop(kSame, !kQuiet));  // speech: keep
-    CHECK(!cut.drop(kSame, kQuiet));
 }

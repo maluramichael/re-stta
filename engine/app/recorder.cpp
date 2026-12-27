@@ -3,8 +3,6 @@
 #include "audio/mixer.h"
 #include "core/log.h"
 
-#include <algorithm>
-
 namespace restta::app {
 
 std::vector<std::string> record_video_command(int width, int height, int fps, const std::string& video) {
@@ -75,19 +73,13 @@ bool Recorder::capture(const RecordFrame& frame, audio::Mixer* mixer) {
     last_tick_ = tick;
     const int per_frame = kRecordAudioRate / fps_;
     samples_.assign(static_cast<size_t>(per_frame) * 2, 0);
-    idle_.limit = kIdleSeconds * fps_;
-    bool same = std::ranges::equal(rgb, last_rgb_);
-    for (; owed_ > kFrameDue; owed_ -= 1.0) {
+    for (; owed_ > kFrameDue; owed_ -= 1.0, ++frames_) {
         if (mixer) mixer->render(samples_.data(), per_frame);
-        if (idle_.drop(same, !mixer || !mixer->bus_busy(audio::Bus::Dialogue))) continue;
-        same = true;
-        ++frames_;
         const std::span<const std::byte> sound = std::as_bytes(std::span(samples_));
         audio_.write(reinterpret_cast<const char*>(sound.data()), static_cast<std::streamsize>(sound.size()));
         if (!audio_) return fail("Ton nicht schreibbar");
         if (!video_.write(rgb.data(), rgb.size())) return fail("ffmpeg nimmt keine Bilder mehr an");
     }
-    last_rgb_.assign(rgb.begin(), rgb.end());
     return true;
 }
 

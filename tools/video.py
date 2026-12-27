@@ -16,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXIT_GAP = 20  # the routes end at the known gap after the last recorded mission
+STILL_S = 18  # a picture standing still this long is cut down (playbook 42 allows 20 s)
+KEEP_S = 15  # of a still stretch this much stays
 
 
 def summary(log: str) -> dict:
@@ -34,6 +36,41 @@ def command(exe: Path, data: str, ini: Path, video: Path, seed: int, tempo: floa
     return [str(exe), "nomovies", "--data", data, "--settings", str(ini), "--background", "-autopilot-seed", str(seed),
             "--script", str(ROOT / "tests" / "playthrough"), "-showcase-nomusic", "-showcase-classicview", "-showcase-tempo", str(tempo),
             "-showcase-record", str(video)]
+
+
+def cuts(freeze_log: str) -> list[tuple[float, float]]:
+    """Idle time to cut out of the still stretches ffmpeg freezedetect reports: after KEEP_S, up to 1 s before the end."""
+    starts = [float(x) for x in re.findall(r"freeze_start: ([0-9.]+)", freeze_log)]
+    ends = [float(x) for x in re.findall(r"freeze_end: ([0-9.]+)", freeze_log)]
+    return [(start + KEEP_S, end - 1.0) for start, end in zip(starts, ends) if end - 1.0 > start + KEEP_S]
+
+
+def cut_command(video: Path, out: Path, spans: list[tuple[float, float]]) -> list[str]:
+    keep = zip([0.0] + [end for _, end in spans], [start for start, _ in spans] + [None])
+    parts, labels, n = [], "", 0
+    for start, end in keep:
+        span = f"start={start}" + ("" if end is None else f":end={end}")
+        parts.append(f"[0:v]trim={span},setpts=PTS-STARTPTS[v{n}];[0:a]atrim={span},asetpts=PTS-STARTPTS[a{n}]")
+        labels += f"[v{n}][a{n}]"
+        n += 1
+    graph = (";".join(parts) + f";{labels}concat=n={n}:v=1:a=1[c][a];"
+             "[c]setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv[v]")
+    return ["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-filter_complex", graph, "-map", "[v]", "-map",
+            "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac",
+            "-b:a", "192k", "-movflags", "+faststart", str(out)]
+
+
+def cut_stills(video: Path) -> list[tuple[float, float]]:
+    """Cuts idle time out of the finished file. It cannot tell speech from ambience: listen to the reported spans."""
+    probe = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-an", "-vf",
+                            f"fps=2,scale=480:-2,freezedetect=n=-60dB:d={STILL_S}", "-f", "null", "-"],
+                           capture_output=True, text=True, errors="replace", check=True)
+    spans = cuts(probe.stderr)
+    if spans:
+        out = video.with_suffix(".cut.mp4")
+        subprocess.run(cut_command(video, out, spans), check=True)
+        out.replace(video)
+    return spans
 
 
 def main() -> int:
@@ -63,6 +100,7 @@ def main() -> int:
     if not video.exists() or code != EXIT_GAP:
         print(f"Aufnahme gescheitert, Exit {code}, Log {work / 'restta.log'}")
         return 1
+    spans = cut_stills(video)
     seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
                                     "csv=p=0", str(video)], capture_output=True, text=True, check=True).stdout)
     s = summary(log)
@@ -72,7 +110,8 @@ def main() -> int:
             f"Weg: eigene Engine restta.exe, tests/playthrough, Saat {a.seed}, ohne Intro-Filme und Hintergrundmusik\n"
             f"Bild: Spielansicht 640x480 (die Routen klicken an Bildschirmpositionen), auf 1920x1080 mit Rand\n"
             f"Endpunkt: {s['won']} Einsätze gewonnen ({', '.join(s['loaded'][:s['won']])}), Exit {code}\n"
-            f"Hilfen: {s['helps']}. Keine Cheats, kein Teleport, kein --dev.\n")
+            f"Hilfen: {s['helps']}. Keine Cheats, kein Teleport, kein --dev.\n"
+            f"Schnitte (Standbild): {', '.join(f'{a:.1f}-{b:.1f} s' for a, b in spans) or 'keine'}\n")
     video.with_suffix(".txt").write_text(text, encoding="utf-8")
     print(video)
     print(text, end="")

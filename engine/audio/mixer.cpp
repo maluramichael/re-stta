@@ -258,7 +258,6 @@ VoiceId Mixer::start(const VoiceStart& s) {
     slot.id = id;
     slot.priority = prio;
     slot.order = next_order_++;
-    slot.bus = s.bus;
 
     Command c;
     c.type = CmdType::Start;

@@ -23,7 +23,6 @@
 #include "audio/spatial.h"
 #include "core/math.h"
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -163,9 +162,6 @@ public:
     void stop_all();  // 0x4f4d60 stoppt alle 56
     // Stand des Spiegels: läuft, bis stop, Raub oder eine von poll abgeholte Ende-Meldung.
     bool playing(VoiceId id) const;
-    bool bus_busy(Bus b) const {
-        return std::ranges::any_of(slots_, [b](const Slot& s) { return s.id != kNoVoice && s.bus == b; });
-    }
     int active_voices() const;
     void set_voice_volume(VoiceId id, float volume);
     void set_voice_spatial(VoiceId id, const vec3& pos, const vec3& velocity);
@@ -215,7 +211,6 @@ private:
         uint32_t generation = 0;
         int priority = 0;
         uint64_t order = 0;
-        Bus bus = Bus::Sfx;
     };
     struct Voice;  // Zustand im Ton-Thread (mixer.cpp)
 

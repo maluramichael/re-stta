@@ -17,6 +17,14 @@ class VideoTest(unittest.TestCase):
                '[4] Hilfen: 1 (fester Seed 1)\n')
         self.assertEqual(video.summary(log), {"won": 1, "loaded": ["C1M2", "C1M3"], "helps": "1 (fester Seed 1)"})
 
+    def test_cuts_keep_the_start_of_a_still_and_join_the_rest(self):
+        log = "freeze_start: 100\nfreeze_duration: 30\nfreeze_end: 130\nfreeze_start: 500\n"
+        self.assertEqual(video.cuts(log), [(115.0, 129.0)])
+        graph = video.cut_command(Path("a.mp4"), Path("b.mp4"), [(115.0, 129.0)])[7]
+        self.assertIn("trim=start=0.0:end=115.0", graph)
+        self.assertIn("trim=start=129.0,", graph)
+        self.assertIn("concat=n=2", graph)
+
 
 if __name__ == "__main__":
     unittest.main()
