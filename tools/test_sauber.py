@@ -1,11 +1,13 @@
 """Selbsttest für sauber.py: jede Textregel schlägt an der eingebauten Stelle an, sauberer Code bleibt still,
-die Sperrklinke wird bei einem neuen Fund rot. Aufruf: uv run python -m unittest templates/tools/test_sauber.py
+die Sperrklinke wird bei einem neuen Fund rot.
+Aufruf: uv run --no-project python -m unittest discover -s tools -p test_sauber.py
 """
 
 from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -133,6 +135,12 @@ class SauberTest(unittest.TestCase):
         self.assertIn("engine/core/a.cpp", cpp)
         self.assertNotIn("tests/crowd/fake.cpp", cpp)
 
+    def test_files_finds_duplicates_in_other_files(self) -> None:
+        for name, expected in (("a", True), ("b", True), ("other", False)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                sauber.main(["--repo", str(self.repo), "--only", "text", "--files", f"engine/core/{name}.cpp"])
+            self.assertEqual("[sauber-doppelt]" in out.getvalue(), expected, name)
+
     def run_with_non_blocking_pipe(self, *args: str) -> tuple[int, str]:
         """As a program under git push: ssh has made the shared pipe non-blocking, and the reader is slow."""
         read, write = os.pipe()
@@ -169,6 +177,41 @@ class SauberTest(unittest.TestCase):
         now = sauber.counts([])
         self.assertEqual({"a.cpp|readability-function-size": 2},
                          sauber.updated_basis(now, basis, ran_text=True, ran_tidy=False))
+
+    def test_posix_basis_holds_only_what_windows_does_not_see(self) -> None:
+        self.write(sauber.BASIS, '{"engine/core/a.cpp|readability-function-size": 1}\n')
+        rules = ["readability-function-size", "misc-const-correctness"]
+        old = sauber.tidy_checks, sauber.WINDOWS
+        sauber.WINDOWS = False
+        sauber.tidy_checks = lambda *_: [sauber.Finding("engine/core/a.cpp", i, rule, "m") for i, rule in enumerate(rules)]
+        try:
+            run = lambda *args: self.run_sauber("--only", "tidy", *args)  # noqa: E731, the later --only wins
+            self.assertEqual(1, run("--gate"))
+            self.assertEqual(0, run("--update"))
+            self.assertEqual({"engine/core/a.cpp|misc-const-correctness": 1},
+                             json.loads((self.repo / sauber.POSIX_BASIS).read_text(encoding="utf-8")))
+            self.assertIn("function-size", (self.repo / sauber.BASIS).read_text(encoding="utf-8"))
+            self.assertEqual(0, run("--gate"))
+            rules.append("misc-const-correctness")
+            self.assertEqual(1, run("--gate"))
+            self.assertEqual(1, run("--update"))
+            sauber.WINDOWS = True
+            self.assertEqual(1, run("--gate"))  # the file of the Mac does not loosen Windows
+        finally:
+            sauber.tidy_checks, sauber.WINDOWS = old
+
+    def test_befund_list_is_found_from_a_linked_worktree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            befund = root / "re-playbook/templates/.clang-tidy-befund"
+            befund.parent.mkdir(parents=True)
+            befund.write_text("Checks: '-*'\n", encoding="utf-8")
+            main = root / "re-spiel"
+            main.mkdir()
+            git(main, "init", "-q")
+            git(main, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a", "--allow-empty")
+            git(main, "worktree", "add", "-q", ".local/wt/x")
+            self.assertEqual(befund, sauber.befund_config(main / ".local/wt/x").resolve())
 
 
 if __name__ == "__main__":
