@@ -153,7 +153,7 @@ def main() -> int:
         return 0
 
     sym = REPO / "symbols" / f"{args.stand}-StarshipTroopers-code.txt"
-    sym.write_text("".join(f"{n.name} 0x{n.addr:08x} {n.kind}\n" for n in names), encoding="utf-8", newline="\n")
+    write_if_changed(sym, "".join(f"{n.name} 0x{n.addr:08x} {n.kind}\n" for n in names))
 
     with open(REPO / "progress" / f"{args.stand}-D3D-functions.csv", encoding="utf-8") as f:
         d3d_funcs = {int(r["adresse"], 16) for r in csv.DictReader(f)}
@@ -191,10 +191,17 @@ Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.s
 Namen aus dem Code (Adresse, Name, Art): `symbols/{args.stand}-StarshipTroopers-code.txt`. Wo eine Funktion nachgebaut ist,
 zeigt ihr Marker `STTA 0x...` in `src/re/game`.
 """
-    (REPO / "docs" / "fortschritt.md").write_text(doc, encoding="utf-8", newline="\n")
+    write_if_changed(REPO / "docs" / "fortschritt.md", doc)
     write_status(len(done), total_n, done_b, total_b, len(d3d_own), d3d_exports)
     print(f"geschrieben: {sym.relative_to(REPO)}, docs/fortschritt.md, progress/verlauf.csv, docs/fortschritt.svg, README.md")
     return 1 if problems else 0
+
+
+def write_if_changed(path: Path, text: str) -> None:
+    # A rewrite of the same content turns the CRLF of a checkout with core.autocrlf into LF: git status then lists the
+    # file as modified with an empty diff, and that blocks the next rebase. read_text() hides the line ending.
+    if not path.exists() or path.read_text(encoding="utf-8") != text:
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 VERLAUF_KOPF = "zeit,funktionen,funktionen_gesamt,byte,byte_gesamt,d3d_exporte,d3d_exporte_gesamt"
@@ -207,9 +214,9 @@ def write_status(n: int, n_total: int, b: int, b_total: int, d3d: int, d3d_total
     werte = f"{n},{n_total},{b},{b_total},{d3d},{d3d_total}"
     if lines[-1].split(",", 1)[1] != werte:
         lines.append(f"{datetime.now().astimezone().isoformat(timespec='minutes')},{werte}")
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        write_if_changed(path, "\n".join(lines) + "\n")
     rows = [r.split(",") for r in lines[1:]]
-    (REPO / "docs" / "fortschritt.svg").write_text(svg(rows), encoding="utf-8", newline="\n")
+    write_if_changed(REPO / "docs" / "fortschritt.svg", svg(rows))
 
     block = (  # README ist englisch (GitHub)
         f"**Rebuilt: {n} of {n_total} functions ({pct(n, n_total)}), {b} of {b_total} bytes ({pct(b, b_total)}). "
@@ -219,7 +226,7 @@ def write_status(n: int, n_total: int, b: int, b_total: int, d3d: int, d3d_total
     readme = REPO / "README.md"
     text = re.sub(r"(<!-- status:start -->\n).*?(<!-- status:end -->)", lambda m: m[1] + block + "\n" + m[2],
                   readme.read_text(encoding="utf-8"), flags=re.S)
-    readme.write_text(text, encoding="utf-8", newline="\n")
+    write_if_changed(readme, text)
 
 
 def svg(rows: list[list[str]]) -> str:

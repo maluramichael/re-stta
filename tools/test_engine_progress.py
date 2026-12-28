@@ -4,11 +4,13 @@ uv run --no-project python -I tools/test_engine_progress.py
 """
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine_progress as ep  # noqa: E402
+import progress  # noqa: E402
 
 FEATURES = ep.parse_features("""A | Done feature | game: ok
 A | Open feature | game: later
@@ -54,6 +56,17 @@ class WinsTest(unittest.TestCase):
         for area, name, tests in ep.parse_features(ep.read_text(ep.FEATURES)):
             if name.endswith(" winnable") or " winnable " in name:
                 self.assertEqual(tests, [ep.WIN_CASE + name.split()[0]], name)
+
+
+class WriteIfChangedTest(unittest.TestCase):
+    def test_same_content_keeps_the_line_ending_of_the_checkout(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent) as folder:
+            path = Path(folder) / "generated.md"
+            path.write_bytes(b"a\r\nb\r\n")
+            progress.write_if_changed(path, "a\nb\n")
+            self.assertEqual(path.read_bytes(), b"a\r\nb\r\n")
+            progress.write_if_changed(path, "a\nc\n")
+            self.assertEqual(path.read_bytes(), b"a\nc\n")
 
 
 if __name__ == "__main__":
