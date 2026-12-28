@@ -40,10 +40,10 @@ TEST("unit index: a box query gives what a filtered for_each gives, in its order
     CHECK(got == want);
 
     // Wide bodies and units added later come wherever they stand, still in id order.
-    std::vector<UnitId> far;
+    std::vector<UnitId> outside;
     index.each_in(units, {1000.0f, 1000.0f, 1001.0f, 1001.0f}, std::nullopt,
-                  [&](const Unit& u) { far.push_back(u.id); });
-    CHECK(far == (std::vector<UnitId>{wide, spawned}));
+                  [&](const Unit& u) { outside.push_back(u.id); });
+    CHECK(outside == (std::vector<UnitId>{wide, spawned}));
 
     index.clear();
     size_t all = 0;
