@@ -12,150 +12,150 @@ waitfor state "eingabe_frei: ja" 6000
 waitfor state "eingabe_frei: ja" 9000
 select team
 order move 790.8,314.2
-wait 900
+waitticks 900
 waitfor state "eingabe_frei: ja" 9000
 select unit:40,unit:41,unit:42,unit:43,unit:44,unit:45
 waitfor state "eingabe_frei: ja" 9000
 order behaviour aggressive
 waitfor state "eingabe_frei: ja" 9000
 order move 771.0,279.0
-wait 287
+waitticks 287
 waitfor state "eingabe_frei: ja" 9000
 order move 752.0,244.0
-wait 283
+waitticks 283
 waitfor state "eingabe_frei: ja" 9000
 order move 743.0,208.0
-wait 267
+waitticks 267
 waitfor state "eingabe_frei: ja" 9000
 order move 710.0,180.0
-wait 304
+waitticks 304
 waitfor state "eingabe_frei: ja" 9000
 order move 671.0,180.0
-wait 279
+waitticks 279
 waitfor state "eingabe_frei: ja" 9000
 order move 640.0,180.0
-wait 231
+waitticks 231
 waitfor state "eingabe_frei: ja" 9000
 order move 612.0,180.0
-wait 213
+waitticks 213
 waitfor state "eingabe_frei: ja" 9000
 order move 594.0,179.0
-wait 153
+waitticks 153
 waitfor state "eingabe_frei: ja" 9000
 order move 554.0,168.0
-wait 293
+waitticks 293
 waitfor state "eingabe_frei: ja" 9000
 order move 518.0,179.0
-wait 270
+waitticks 270
 waitfor state "eingabe_frei: ja" 9000
 order move 484.0,172.0
-wait 253
+waitticks 253
 waitfor state "eingabe_frei: ja" 9000
 order move 447.0,161.0
-wait 276
+waitticks 276
 waitfor state "eingabe_frei: ja" 9000
 order move 410.0,164.0
-wait 267
+waitticks 267
 waitfor state "eingabe_frei: ja" 9000
 order move 372.0,161.0
-wait 273
+waitticks 273
 waitfor state "eingabe_frei: ja" 9000
 order move 335.0,165.0
-wait 268
+waitticks 268
 waitfor state "eingabe_frei: ja" 9000
 order move 294.0,165.0
-wait 291
+waitticks 291
 waitfor state "eingabe_frei: ja" 9000
 order move 256.0,167.0
-wait 273
+waitticks 273
 waitfor state "eingabe_frei: ja" 9000
 order move 232.0,178.0
-wait 203
+waitticks 203
 waitfor state "eingabe_frei: ja" 9000
 order move 253.0,210.0
-wait 274
+waitticks 274
 waitfor state "eingabe_frei: ja" 9000
 order move 283.0,238.0
-wait 291
+waitticks 291
 waitfor state "eingabe_frei: ja" 9000
 order move 316.0,264.0
-wait 297
+waitticks 297
 waitfor state "eingabe_frei: ja" 9000
 order move 348.0,290.0
-wait 292
+waitticks 292
 waitfor state "eingabe_frei: ja" 9000
 order move 376.0,320.0
-wait 291
+waitticks 291
 waitfor state "eingabe_frei: ja" 9000
 order move 398.0,354.0
-wait 287
+waitticks 287
 waitfor state "eingabe_frei: ja" 9000
 order move 397.0,390.0
-wait 261
+waitticks 261
 waitfor state "eingabe_frei: ja" 9000
 order move 372.0,420.0
-wait 279
+waitticks 279
 waitfor state "eingabe_frei: ja" 9000
 order move 338.0,440.0
-wait 281
+waitticks 281
 waitfor state "eingabe_frei: ja" 9000
 order move 302.0,445.0
-wait 263
+waitticks 263
 waitfor state "eingabe_frei: ja" 9000
 order move 277.0,415.0
-wait 279
+waitticks 279
 waitfor state "eingabe_frei: ja" 9000
 order move 252.0,382.0
-wait 293
+waitticks 293
 waitfor state "eingabe_frei: ja" 9000
 order move 226.0,349.0
-wait 297
+waitticks 297
 waitfor state "eingabe_frei: ja" 9000
 order move 207.0,321.0
-wait 248
+waitticks 248
 waitfor state "eingabe_frei: ja" 9000
 order move 199.5,308.8
-wait 130
+waitticks 130
 waitcmd "objectives" "ziel: 1" 900
 objectives
 waitfor state "eingabe_frei: ja" 9000
 select unit:40,unit:41,unit:42,unit:43,unit:44,unit:45
 waitfor state "eingabe_frei: ja" 9000
 order move 227,371
-wait 453
+waitticks 453
 waitfor state "eingabe_frei: ja" 9000
 order move 259,422
-wait 406
+waitticks 406
 waitfor state "eingabe_frei: ja" 9000
 order move 318,413
-wait 403
+waitticks 403
 waitfor state "eingabe_frei: ja" 9000
 order move 370,392
-wait 381
+waitticks 381
 waitfor state "eingabe_frei: ja" 9000
 order move 399,419
-wait 282
+waitticks 282
 waitfor state "eingabe_frei: ja" 9000
 order move 375,473
-wait 399
+waitticks 399
 waitfor state "eingabe_frei: ja" 9000
 order move 352,530
-wait 413
+waitticks 413
 waitfor state "eingabe_frei: ja" 9000
 order move 344,589
-wait 402
+waitticks 402
 waitfor state "eingabe_frei: ja" 9000
 order move 326,647
-wait 409
+waitticks 409
 waitfor state "eingabe_frei: ja" 9000
 order move 281,684
-wait 394
+waitticks 394
 waitfor state "eingabe_frei: ja" 9000
 order move 235,721
-wait 399
+waitticks 399
 waitfor state "eingabe_frei: ja" 9000
 order move 213.5,810.4
-wait 596
+waitticks 596
 waitcmd "objectives" "ziel: 2" 3000
 waitcmd "objectives" "dropship 0 ss2 0" 3000
 waitfor state "eingabe_frei: ja" 9000
@@ -170,7 +170,7 @@ simhash
 team
 repeat 60
   if cmd "state" "ausgang: läuft"
-    wait 30
+    waitticks 30
   end
 end
 echo Kampfende

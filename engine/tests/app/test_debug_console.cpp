@@ -114,6 +114,19 @@ TEST("app: DebugConsole ohne Speed-Modus: Skript je Bild wie bisher") {
     CHECK_EQ(f.console->finish(0), 5);
 }
 
+TEST("app: DebugConsole without speed mode: waitticks counts ticks, not frames") {
+    Fake f("dbg_waitticks", "waitticks 2\necho a\n");
+    REQUIRE(f.opened);
+    f.tick = 1;
+    f.picture();
+    f.picture();
+    f.picture();  // frames without a tick do not count
+    CHECK(f.ran.empty());
+    f.tick = 3;
+    f.picture();
+    CHECK_EQ(joined(f.ran), std::string("echo a@3 im Bild; "));
+}
+
 TEST("app: DebugConsole im Speed-Modus: je Tick, Wartezeiten in Ticks, Bildbefehle nach einem Bild desselben Ticks") {
     Fake f("dbg_tick", "# Kopf\necho a\n\nwait 3\nsimhash\nshot x\ntexts\necho b\nquit\n");
     REQUIRE(f.opened);

@@ -80,7 +80,7 @@ TEST("app: Route, erlaubte Verben werden gelesen und in Befehle der Debug-Schnit
             "weapon 2\n"
             "hold\n"
             "stop\n"
-            "wait 60\n"
+            "waitticks 60\n"
             "waitfor ui LaunchTeam 600\n"
             "waitfor text \"Mission Briefing\" 300\n"
             "expect log \"SUCCESS\" 3000\n"
@@ -104,7 +104,7 @@ TEST("app: Route, erlaubte Verben werden gelesen und in Befehle der Debug-Schnit
                           "order weapon 2",
                           "order hold",
                           "order stop",
-                          "wait 60",
+                          "waitticks 60",
                           "waitfor ui LaunchTeam 600",
                           "waitfor text \"Mission Briefing\" 300",
                           "waitfor log \"SUCCESS\" 3000",
@@ -213,13 +213,14 @@ TEST("app: Route, verbotene Argumente in erlaubten Verben") {
     check_rejected("expect state \"x\"");
     check_rejected("key Gibtsnicht", "unbekannte Taste");
     check_rejected("key Space 0");
-    check_rejected("wait -1");
+    check_rejected("waitticks -1");
+    check_rejected("wait 1");  // counts frames outside speed mode
     check_rejected("step Größe", "ASCII");
     check_rejected("hold now");
 }
 
 TEST("app: Route, mehrere Fehler stehen mit Abschnitt und Zeile da, das Skript bleibt leer") {
-    const route::Plan p = plan_of({{"01_a", "click A\nstate\n"}, {"02_b", "wait 1\nteleport unit:1 1,2\ngod on\n"}});
+    const route::Plan p = plan_of({{"01_a", "click A\nstate\n"}, {"02_b", "waitticks 1\nteleport unit:1 1,2\ngod on\n"}});
     CHECK(!p.ok());
     CHECK_EQ(p.errors.size(), 3u);
     CHECK_EQ(p.errors[0].where, std::string("01_a:2"));
@@ -252,7 +253,7 @@ TEST("app: Route, Hilfen werden gezählt, je Zeile eine") {
 }
 
 TEST("app: Route, hilfenfreie Route zählt null") {
-    const route::Plan p = one("click NewGame\nwaitfor ui NP_Cancel 300\nwait 5\nkey R\n");
+    const route::Plan p = one("click NewGame\nwaitfor ui NP_Cancel 300\nwaitticks 5\nkey R\n");
     REQUIRE(p.ok());
     CHECK_EQ(p.helps.count(), 0);
     CHECK_EQ(p.helps.summary(), std::string("Hilfen: 0"));
@@ -464,7 +465,7 @@ TEST("app: Route, Namen der Abschnitte") {
 TEST("app: Route, UTF-8-Kennung, Windows-Zeilenenden und Kommentare am Zeilenende") {
     const route::Plan p =
         one("\xEF\xBB\xBF"
-            "click NewGame # Hauptmenü\r\nwait 5\r\n\r\n# nur Kommentar\r\n");
+            "click NewGame # Hauptmenü\r\nwaitticks 5\r\n\r\n# nur Kommentar\r\n");
     REQUIRE(p.ok());
-    CHECK((body_of(p, "01_x") == Strings{"click NewGame", "wait 5"}));
+    CHECK((body_of(p, "01_x") == Strings{"click NewGame", "waitticks 5"}));
 }

@@ -26,7 +26,7 @@ repeat 40
     waitfor state "eingabe_frei: ja" 9000
     select team
     order move 380,490
-    wait 150
+    waitticks 150
   end
 end
 shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-depot.png
@@ -37,7 +37,7 @@ repeat 60
     waitfor state "eingabe_frei: ja" 9000
     select team
     order move 148.8,703.4
-    wait 150
+    waitticks 150
   end
 end
 waitcmd "objectives" "c2m1_zustand: 1" 30
@@ -48,12 +48,12 @@ if cmd "state" "ausgang: läuft"
   waitfor state "eingabe_frei: ja" 9000
   select team
   order move 285,830 0
-  wait 30
+  waitticks 30
 end
 repeat 400
   if cmd "state" "ausgang: läuft"
     if not cmd "team" "in_bewegung: 0"
-      wait 30
+      waitticks 30
     end
   end
 end
@@ -75,7 +75,7 @@ repeat 40
         order attack unit:63
       end
     end
-    wait 90
+    waitticks 90
   end
 end
 objectives
@@ -97,12 +97,12 @@ if cmd "state" "ausgang: läuft"
   waitfor state "eingabe_frei: ja" 9000
   select team
   order move 205.7,1050 0
-  wait 30
+  waitticks 30
 end
 repeat 400
   if cmd "state" "ausgang: läuft"
     if not cmd "team" "in_bewegung: 0"
-      wait 30
+      waitticks 30
     end
   end
 end
@@ -115,7 +115,7 @@ repeat 20
         select label:Bishop
         order move 205.7,1065
       end
-      wait 150
+      waitticks 150
     end
   end
 end
@@ -128,7 +128,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-tor.png
 repeat 400
   if cmd "state" "ausgang: läuft"
     if not cmd "objectives" "c2m1_zustand: 5"
-      wait 60
+      waitticks 60
     end
   end
 end
@@ -183,7 +183,7 @@ repeat 40
         order follow unit:90
       end
     end
-    wait 30
+    waitticks 30
   end
 end
 repeat 45
@@ -228,7 +228,7 @@ repeat 45
         order follow unit:90
       end
     end
-    wait 30
+    waitticks 30
   end
 end
 repeat 55
@@ -273,7 +273,7 @@ repeat 55
         order follow unit:90
       end
     end
-    wait 30
+    waitticks 30
   end
 end
 repeat 35
@@ -318,7 +318,7 @@ repeat 35
         order follow unit:90
       end
     end
-    wait 30
+    waitticks 30
   end
 end
 repeat 100
@@ -363,7 +363,7 @@ repeat 100
         order follow unit:90
       end
     end
-    wait 30
+    waitticks 30
   end
 end
 if cmd "state" "ausgang: läuft"
@@ -381,7 +381,7 @@ if cmd "state" "ausgang: läuft"
   repeat 200
     if cmd "state" "ausgang: läuft"
       if not cmd "retrieval" "zustand=Open"
-        wait 60
+        waitticks 60
       end
     end
   end
@@ -391,7 +391,7 @@ repeat 30
     waitfor state "eingabe_frei: ja" 9000
     select team
     order move 282.4,131.3 0
-    wait 150
+    waitticks 150
   end
 end
 # <<< Befehle im Einsatz

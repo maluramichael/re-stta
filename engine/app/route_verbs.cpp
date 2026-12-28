@@ -180,10 +180,10 @@ void verb_type(const Args& a, Translation& t) {
     for (std::string& k : keys) emit(t, std::move(k));
 }
 
-void verb_wait(const Args& a, Translation& t) {
+void verb_waitticks(const Args& a, Translation& t) {
     const auto n = a.integer(0);
-    if (a.size() != 1 || !n || *n < 0 || *n > kMaxCount) return fail(t, "wait N mit N von 0 bis 1000000");
-    emit(t, "wait " + a[0]);
+    if (a.size() != 1 || !n || *n < 0 || *n > kMaxCount) return fail(t, "waitticks N mit N von 0 bis 1000000");
+    emit(t, "waitticks " + a[0]);
 }
 
 // Die Wartezeit T (Bilder bzw. Ticks) hinter dem Ziel von waitfor und expect, leer ohne.
@@ -339,7 +339,7 @@ struct Verb {
 
 constexpr std::array kVerbs = {
     Verb{"click", verb_click},   Verb{"drag", verb_drag},           Verb{"key", verb_key},
-    Verb{"type", verb_type},     Verb{"wait", verb_wait},           Verb{"waitfor", verb_waitfor},
+    Verb{"type", verb_type},     Verb{"waitticks", verb_waitticks},           Verb{"waitfor", verb_waitfor},
     Verb{"expect", verb_expect}, Verb{"select", verb_select},       Verb{"move", verb_move},
     Verb{"attack", verb_attack}, Verb{"formation", verb_formation}, Verb{"behaviour", verb_behaviour},
     Verb{"weapon", verb_weapon}, Verb{"hold", verb_hold},           Verb{"stop", verb_stop},
@@ -416,7 +416,7 @@ Translation translate_line(const debug::ParsedLine& line) {
     }
     t.error = "unbekanntes Verb '" + line.name +
               "' (erlaubt: click, drag, key, type, select, move, attack, formation, behaviour, weapon, hold, stop, "
-              "wait, waitfor, expect, step, shot, echo, " +
+              "waitticks, waitfor, expect, step, shot, echo, " +
               special_verb_names() + ")";
     return t;
 }

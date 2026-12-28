@@ -27,7 +27,7 @@ texts
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-c1m2-besprechung.png
 click ExitCampaign
-wait 60
+waitticks 60
 waitfor state "bildschirmblende: aus" 300
 ui
 
@@ -37,7 +37,7 @@ click c4
 waitfor ui LS_1 300
 waitfor state "bildschirmblende: aus" 300
 click LS_1
-wait 5
+waitticks 5
 key Backspace
 key Backspace
 key Backspace
@@ -53,7 +53,7 @@ key L
 key E
 key Space
 key 7
-wait 5
+waitticks 5
 ui
 shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-speichern.png
 click LS_SAVE_OK
@@ -70,7 +70,7 @@ click LoadGame
 waitfor ui LS_1 300
 waitfor state "bildschirmblende: aus" 300
 click LS_1
-wait 5
+waitticks 5
 ui
 texts
 shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-laden.png
@@ -88,7 +88,7 @@ click LaunchTeam
 waitfor state "einsatz: C1M2 läuft" 1800
 waitfor log "Einsatz geladen: C1M2" 900
 waitfor state "wurzelblende: aus" 300
-wait 60
+waitticks 60
 state
 start
 units

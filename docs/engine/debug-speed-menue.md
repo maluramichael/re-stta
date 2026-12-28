@@ -43,6 +43,7 @@ Wartezeiten zählen gezeichnete Bilder, Eingaben zählen Logikticks: Drücken so
 | `state` | Zeilen `schlüssel: wert`: `bild`, `tick` (verworfen), `fps`, `eingabe` (frontend/einsatz), `welt_pausiert`, `bildschirme` (oberster zuerst, Kennung und Klasse), `oberster`, `ladebildschirm`, `bildschirmblende` und `wurzelblende` (Deckkraft 1 bis 255 oder `aus`), `tasks` (Baumreihenfolge, `>` je Tiefe), `einsatz` (`nein`, `<Karte> lädt`, `<Karte> läuft`), `kamera` (Ziel, Auge, Abstand, Gieren, Nicken); im Einsatz seit Welle 6 `einheiten`, `gewählt` (Auswahl der Einheiten), `ziel`, `dialog` (laufender Sprechkopf oder `-`), `ausgang`, `saat`, `eingabe_frei`, `schlussblende`; `einsatzwahl` (Wahl des Einsatzes, bis Welle 5 hieß sie `gewählt`) |
 | `stats` | Zählungen des letzten Bildes: Renderer (Polygone, weggeschnitten, abgelehnt, Linien, Aufrufe, Ecken), Zahl der Texte, im Einsatz Terrain und Kartenobjekte (`WorldDrawStats`, `TerrainDrawStats`) und die Logzeile wie bei `--shot` |
 | `wait N` | N Bilder warten |
+| `waitticks N` | N Logikticks warten, auch ohne Speed-Modus; Skripte und Routen des Repositorys nehmen nur dieses (`tools/test_scripts.py`) |
 | `waitfor text "X" [T]` | bis ein Text des letzten Bildes X enthält (ohne Groß-/Kleinschreibung bei A bis Z) |
 | `waitfor ui NAME [T]` | bis `click NAME` gelingen würde (dieselben Bedingungen) |
 | `waitfor log "X" [T]` | bis eine Logzeile seit dem Start X enthält (ohne die eigenen Zeilen `dbg\|`); in einer Route seit dem Beginn des Abschnitts (`route_section`) |

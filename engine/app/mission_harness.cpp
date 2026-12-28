@@ -343,11 +343,13 @@ void Fight::register_basic_commands() {
         abort_ = true;
         return debug::Outcome::pending([] { return false; }, 0, "Abbruch");
     });
-    registry_.add("wait", "wait N: N Ticks warten", [](const debug::Args& a, debug::Output&) {
-        const auto n = a.integer(0);
-        if (!n || *n < 0 || a.size() != 1) return debug::Outcome::failed("wait N erwartet eine Zahl ab 0");
-        return debug::Outcome::frames(*n);
-    });
+    // Here every step is one tick, so wait and waitticks are the same.
+    for (const char* name : {"wait", "waitticks"})
+        registry_.add(name, "wait N: N Ticks warten", [](const debug::Args& a, debug::Output&) {
+            const auto n = a.integer(0);
+            if (!n || *n < 0 || a.size() != 1) return debug::Outcome::failed("wait N erwartet eine Zahl ab 0");
+            return debug::Outcome::frames(*n);
+        });
     registry_.add("echo", "echo TEXT", [](const debug::Args& a, debug::Output& out) {
         out.line(a.join(0));
         return debug::Outcome::done();

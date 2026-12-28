@@ -191,6 +191,14 @@ bool DebugConsole::open() {
     log::set_sink(&DebugConsole::log_sink, this);
     debug::set_active(&registry_);
     if (config_.script_text) add_route_commands();
+    // "wait" counts drawn frames outside speed mode; scripts and routes of the repository use this one (tools/test_scripts.py).
+    registry_.add("waitticks", "waitticks N: wait N logic ticks", [this](const debug::Args& a, debug::Output&) {
+        const auto n = a.integer(0);
+        if (!n || *n < 0 || a.size() != 1) return debug::Outcome::failed("waitticks N expects a number from 0");
+        if (*n == 0) return debug::Outcome::done();
+        const uint64_t until = ticks() + static_cast<uint64_t>(*n);
+        return debug::Outcome::pending([this, until] { return ticks() >= until; }, 0, "waitticks " + a[0]);
+    });
 
     if (!config_.debug_dir.empty()) {
         live_dir_ = with_sep(config_.debug_dir);

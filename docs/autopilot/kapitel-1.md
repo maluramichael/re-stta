@@ -24,7 +24,7 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 
 ### C1M4 "Paradise Lost"
 
-- Die Zielzeile "Locate Munitions Depot" steht schon während der Landung, Befehle nimmt der Einsatz erst rund 900 Ticks später an ("eingabe: gesperrt"). Kein sichtbares Zeichen zeigt den Wechsel, darum `wait 1500`.
+- Die Zielzeile "Locate Munitions Depot" steht schon während der Landung, Befehle nimmt der Einsatz erst rund 900 Ticks später an ("eingabe: gesperrt"). Kein sichtbares Zeichen zeigt den Wechsel, darum `waitticks 1500`.
 - Am Depot (752.4,910.3) erscheint der Knopf `command_13` und startet die Transporter. Der Zug läuft voraus zum Flughafen (383,126) und wartet auf "Go to Retrieval Zone".
 - Ruf von (357,138) in Formation 5, Einsteigen in Formation 0 mit zehn Befehlen auf (383.3,126.2). Eine Route hat keine Schleife, darum mit Reserve: nach dem Ende des Einsatzes werden `select` und die Befehle ignoriert wie Eingaben auf der Nachbesprechung (RST-5811).
 

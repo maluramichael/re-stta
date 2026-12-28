@@ -55,10 +55,10 @@ class Player(c2.Player):
         if bomber:
             if bomber[1] < 18:
                 self.fall_back(bomber[2])
-                self.q("wait 45")
+                self.q("waitticks 45")
             else:
                 self.do(SQUAD, "order stop")
-                self.click_on(SQUAD, bomber[2], 1.0, "wait 15", "order stop", "wait 10")
+                self.click_on(SQUAD, bomber[2], 1.0, "waitticks 15", "order stop", "waitticks 10")
             return False
         tanker = self.target("type:25", 90)
         foe = tanker or self.target("fighter", self.near)
@@ -71,7 +71,7 @@ class Player(c2.Player):
             self.shoot(foe)
             if foe == tanker and foe[1] < 35:  # its flame reaches 25 m
                 self.fall_back(foe[2])
-            self.q("wait 45")
+            self.q("waitticks 45")
             return False
         return True
 
@@ -102,7 +102,7 @@ class Player(c2.Player):
         the landing zone. Everybody else is squad 1: the whole team is stored, then the lieutenant leaves it for squad 2
         (a soldier is in one squad only). A drag box would depend on where the dropship set the team down."""
         _, pos = self.unit(c2.LEADER)
-        self.click_on("wait 1", pos, 0.9, "order move 136,808", "wait 600")
+        self.click_on("waitticks 1", pos, 0.9, "order move 136,808", "waitticks 600")
         self.do("select team", "key Alt+1")
         self.do("select leader", "key Alt+2", "order behaviour aggressive", "order move 110,875 0")
 
@@ -117,7 +117,7 @@ class Player(c2.Player):
     def engineer_to(self, node):
         """The engineer alone (clicked) walks there."""
         _, pos = self.unit(ENGINEER)
-        self.click_on("wait 1", pos, 0.9, f"order move {node}")
+        self.click_on("waitticks 1", pos, 0.9, f"order move {node}")
 
     def repair(self, node):
         """The squad holds beside the node, the engineer alone walks onto it; done when the counter drops."""
@@ -132,7 +132,7 @@ class Player(c2.Player):
             self.fight()
             if n % 6 == 0:  # also in a fight: the squad's attack clicks give the engineer an order they cannot carry out
                 self.engineer_to(node)
-            self.q("wait 30")
+            self.q("waitticks 30")
         raise Lost(f"derrick {node} not repaired")
 
     def march(self, goal, radius=14, limit=240):
@@ -144,7 +144,7 @@ class Player(c2.Player):
                 return
             if self.fight() and n % 4 == 0:
                 self.do(SQUAD, f"order move {point(*self.centre)}{self.formation}")
-            self.q("wait 30")
+            self.q("waitticks 30")
 
     def clear(self, kind, radius, frm, limit=60):
         """Attack the target, but the bugs that come at the squad first."""
@@ -156,7 +156,7 @@ class Player(c2.Player):
             if not foe:
                 return True
             self.shoot(foe)
-            self.q("wait 90")
+            self.q("waitticks 90")
         return False
 
     def strike(self, spot):
@@ -168,7 +168,7 @@ class Player(c2.Player):
         x, y, z = foe[2]
         self.do("select leader", "key Ctrl+A", f"click world:{x:.1f},{y:.1f},{z + 0.5:.1f}")
         for _ in range(60):
-            self.q("wait 30")
+            self.q("waitticks 30")
             self.status()
             if "airstrike_active: 0" in self.q("airstrikes"):
                 break
@@ -245,7 +245,7 @@ class Player(c2.Player):
             for w in way:
                 if w == "DEPOT":  # it only fills who stands next to it
                     self.march("480,479", radius=5, limit=400)
-                    self.q("wait 600")
+                    self.q("waitticks 600")
                 else:
                     self.march(w, radius=15, limit=400)
             self.smash(spot)
@@ -267,13 +267,13 @@ class Player(c2.Player):
             if math.dist(st["soldiers"][c2.LEADER][:2], (390, 135)) < 8:
                 break
             self.fight()
-            self.q("wait 30")
+            self.q("waitticks 30")
         for _ in range(60):
             self.status()
             if "Ready" in self.q("retrieval"):
                 break
             self.fight()
-            self.q("wait 30")
+            self.q("waitticks 30")
         self.do("select leader", "click command_14")
         for n in range(200):
             self.status()
@@ -282,7 +282,7 @@ class Player(c2.Player):
                 return
             if n % 6 == 0:
                 self.do("select team", "order move 375,101.8 0")
-            self.q("wait 60")
+            self.q("waitticks 60")
         raise Lost("not everybody aboard")
 
     STAGES = ("rep1", "rep2", "rep4", "rep5", "rep3", "holes", "retrieve")

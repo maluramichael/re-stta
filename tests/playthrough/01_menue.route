@@ -4,24 +4,24 @@
 # docs/autopilot.md Abschnitt 12 (tools/autopilot.py --launcher).
 step New game
 waitfor ui NewGame 900
-wait 30
+waitticks 30
 click NewGame
 waitfor ui NP_Cancel 300
-wait 30
+waitticks 30
 
 # Wahl des Spielers: anderes Abzeichen für den Zug (Pfeil rechts), dann wieder das erste (Pfeil links); der Zugname folgt
 # dem Abzeichen ("Apache" ist das erste). Das Gesicht des Leutnants (NP_NameLeft und NP_NameRight) bleibt: mit dem
 # nächsten Gesicht verlor der Zug C1M2 in vier von dreizehn Saaten (der Ausgang hängt also am Profil).
 click NP_PlatoonRight
-wait 5
+waitticks 5
 click NP_PlatoonLeft
-wait 5
+waitticks 5
 
 # Name des Leutnants: das zweite Eingabefeld des Bildschirms (unter "Enter Lieutenant Name") anklicken und tippen. Der
 # Name steht danach im Feld und in der Begrüßung oben, erst dann gibt NP_OK frei. Only the common part of the greeting is
 # checked: its wording is ours unless stta-re-locale.txt lies in the game folder (docs/locale.md).
 click field:2
-wait 5
+waitticks 5
 type "rico"
 waitfor text "Lieutenant rico" 60
 waitfor ui NP_OK 120
@@ -29,4 +29,4 @@ click NP_OK
 
 # Übersicht der Kampagne vor C1M2: von hier geht es zur Besprechung (02_c1m2) und, nach dem Abschnitt, zum Spielstand.
 waitfor ui c5 600
-wait 30
+waitticks 30

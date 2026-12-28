@@ -14,7 +14,7 @@ waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
 step Destroy bug hole 1 of 5
 waitfor state "eingabe_frei: ja" 6000
-wait 30
+waitticks 30
 waitfor state "zeile 658)" 3600
 waitfor state "eingabe_frei: ja" 900
 waitfor state "eingabe_frei: ja" 9000
@@ -29,33 +29,33 @@ waitfor state "eingabe_frei: ja" 9000
 order move 576,456
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
 waitcmd "objectives" "c1m2_löcher: 4" 1800
@@ -67,33 +67,33 @@ waitfor state "eingabe_frei: ja" 9000
 order move 266,651
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:5
 waitcmd "objectives" "c1m2_löcher: 3" 1800
@@ -105,33 +105,33 @@ waitfor state "eingabe_frei: ja" 9000
 order move 296,376
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:3
 waitcmd "objectives" "c1m2_löcher: 2" 1800
@@ -143,33 +143,33 @@ waitfor state "eingabe_frei: ja" 9000
 order move 161,345
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:4
 waitcmd "objectives" "c1m2_löcher: 1" 1800
@@ -181,33 +181,33 @@ waitfor state "eingabe_frei: ja" 9000
 order move 665,716 5
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 order attack label:1
 waitcmd "objectives" "c1m2_löcher: 0" 1800
@@ -225,7 +225,7 @@ repeat 60
     waitfor state "eingabe_frei: ja" 9000
     select team
     order move 594.3,145.3
-    wait 150
+    waitticks 150
   end
 end
 waitcmd "retrieval" "ruf_frei: ja" 600
@@ -244,7 +244,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 state
 texts
 campaign
@@ -252,7 +252,7 @@ result
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-nachbesprechung.png
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m2-nachbesprechung-ende.png
 click ExitDebrief
 waitfor ui c5 600

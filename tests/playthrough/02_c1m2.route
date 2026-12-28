@@ -4,18 +4,18 @@
 step C1M2 briefing
 click c5
 waitfor ui AutoSelect 600
-wait 30
+waitticks 30
 
 # Platoon Setup: ein Reservist wird auf den zweiten Platz des Strike Teams gezogen, AutoSelect füllt das Team und
 # verteilt die Pflichtausrüstung. Die Besprechung zeigt sie links unten als "Required Items"; sind beide erfüllt,
 # steht dort "1/1 MXL Grenade Launcher" und "2/2 MR59 Missile Launchers".
 click UnitDescription
 waitfor ui p1 300
-wait 5
+waitticks 5
 drag 395,40 395,366
-wait 5
+waitticks 5
 click AutoSelect
-wait 5
+waitticks 5
 click UnitEquip
 waitfor ui SetDefaultWeapons 300
 
@@ -23,11 +23,11 @@ waitfor ui SetDefaultWeapons 300
 # wählen (eqt1, Kampfgurt) und auf seinen Technikplatz legen (eqi3). Die Waffen wählen eqw1 bis eqw3 und eqi1/eqi2 ebenso;
 # die Pflichtausrüstung bleibt erfüllt.
 click s5
-wait 5
+waitticks 5
 click eqt1
-wait 5
+waitticks 5
 click eqi3
-wait 5
+waitticks 5
 waitfor text "2/2 MR59 Missile Launchers" 60
 click MissionBriefing
 waitfor ui BriefDown 300
@@ -49,7 +49,7 @@ key KpMinus
 # (RST-6183).
 select team
 move 466.5,718.8
-wait 900
+waitticks 900
 
 # Three clicks per hole, 300 ticks apart. A hole falls within 200 ticks, the others are for the rare run in which a
 # warrior stood in front of the hole and took the first one. More clicks in a row do harm: with an attack order a soldier
@@ -57,65 +57,65 @@ wait 900
 # Loch 2: Marsch zum Halteplatz (576,456), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 598.48,453.67,15.09).
 select team
 move 576,456
-wait 1800
+waitticks 1800
 drag 237,240 403,240 right 10
-wait 10
+waitticks 10
 click world:598.48,453.67,15.09 right
-wait 300
+waitticks 300
 click world:598.48,453.67,15.09 right
-wait 300
+waitticks 300
 click world:598.48,453.67,15.09 right
 waitfor text "There are 4 Bugholes left to destroy" 1800
 
 # Loch 5: Marsch zum Halteplatz (266.4,657.2), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 246.04,648.79,11.80).
 select team
 move 266.4,657.2
-wait 2400
+waitticks 2400
 drag 187,240 452,240 right 10
-wait 10
+waitticks 10
 click world:246.04,648.79,11.80 right
-wait 300
+waitticks 300
 click world:246.04,648.79,11.80 right
-wait 300
+waitticks 300
 click world:246.04,648.79,11.80 right
 waitfor text "There are 3 Bugholes left to destroy" 1800
 
 # Loch 3: Marsch zum Halteplatz (290.3,382.8), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 301.76,355.11,22.13).
 select team
 move 290.3,382.8
-wait 2200
+waitticks 2200
 drag 398,240 241,240 right 10
-wait 10
+waitticks 10
 click world:301.76,355.11,22.13 right
-wait 300
+waitticks 300
 click world:301.76,355.11,22.13 right
-wait 300
+waitticks 300
 click world:301.76,355.11,22.13 right
 waitfor text "There are 2 Bugholes left to destroy" 1800
 
 # Loch 4: Marsch zum Halteplatz (152.6,360.4), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 152.57,325.42,15.74).
 select team
 move 152.6,360.4
-wait 1200
+waitticks 1200
 drag 300,240 339,240 right 10
-wait 10
+waitticks 10
 click world:152.57,325.42,15.74 right
-wait 300
+waitticks 300
 click world:152.57,325.42,15.74 right
-wait 300
+waitticks 300
 click world:152.57,325.42,15.74 right
 waitfor text "Bughole left to destroy" 1800
 
 # Loch 1: Marsch zum Halteplatz (665,716), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 686.90,716.95,14.36).
 select team
 move 665,716 5
-wait 3600
+waitticks 3600
 drag 400,240 239,240 right 10
-wait 10
+waitticks 10
 click world:686.90,716.95,14.36 right
-wait 300
+waitticks 300
 click world:686.90,716.95,14.36 right
-wait 300
+waitticks 300
 click world:686.90,716.95,14.36 right
 waitfor text "All bugholes have been destroyed" 1800
 
@@ -125,7 +125,7 @@ step C1M2 retrieval
 select team
 formation 5
 move 594.3,145.3
-wait 3500
+waitticks 3500
 select leader
 waitfor ui command_14 1800
 click command_14
@@ -134,7 +134,7 @@ expect log "Missionssteuerung: Ausgang gewonnen" 3000
 # Nachbesprechung bis zur Übersicht vor C1M3.
 key Space
 waitfor ui ExitDebrief 1800
-wait 30
+waitticks 30
 click ExitDebrief
 waitfor ui c5 600
-wait 30
+waitticks 30

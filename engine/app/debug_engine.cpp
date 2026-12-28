@@ -5,6 +5,7 @@
 //   help                          alle Befehle
 //   echo TEXT                     TEXT ausgeben
 //   wait N                        N Bilder warten
+//   waitticks N                   wait N logic ticks (app/debug_console.cpp)
 //   quit [CODE]                   Engine beenden, Exit-Code CODE (Vorgabe 0)
 //   ui                            Widget-Bäume aller Ebenen, oberste zuerst
 //   texts                         Texte des letzten Bildes (Zeichenschicht ui::FontSet)

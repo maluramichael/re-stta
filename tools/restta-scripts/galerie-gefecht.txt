@@ -16,13 +16,13 @@ waitfor state "eingabe_frei: ja" 9000
 order move 576,456
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
 order attack label:2
-wait 120
+waitticks 120
 drag 200,240 460,240 right 10
-wait 60
+waitticks 60
 shot bild.png
 quit 0

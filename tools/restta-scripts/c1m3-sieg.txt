@@ -15,7 +15,7 @@ waitfor state "einsatz: C1M3 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
 waitfor state "eingabe_frei: ja" 6000
-wait 30
+waitticks 30
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -28,7 +28,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 318,850
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 repeat 30
@@ -39,7 +39,7 @@ repeat 30
     order attack unit:5
     select rifles
     order attack unit:19
-    wait 100
+    waitticks 100
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -53,7 +53,7 @@ repeat 60
     waitfor state "eingabe_frei: ja" 9000
     order attack unit:5
     order attack unit:19
-    wait 60
+    waitticks 60
   end
 end
 # Noch am Leben: zurück auf Abstand und mit allen.
@@ -64,7 +64,7 @@ if not cmd "objectives" "c1m3_plasma_bugs: 2"
   order move 318,850
   repeat 300
     if not cmd "team" "in_bewegung: 0"
-      wait 30
+      waitticks 30
     end
   end
   repeat 30
@@ -72,7 +72,7 @@ if not cmd "objectives" "c1m3_plasma_bugs: 2"
       waitfor state "eingabe_frei: ja" 9000
       select team
       order attack unit:5
-      wait 100
+      waitticks 100
     end
   end
 end
@@ -88,7 +88,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 508,469
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -97,7 +97,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 501,444
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -106,7 +106,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 519,450
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -115,7 +115,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 535,454
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -124,7 +124,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 540,433
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -133,7 +133,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 559,432
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor log "Found all wounded troopers" 600
@@ -147,10 +147,10 @@ waitfor state "eingabe_frei: ja" 9000
 order move 691,378
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
-wait 60
+waitticks 60
 weapons
 step Plasma Bug 2 of 3
 # Plasma-Bug 6 im Nordosten aus rund 60 m.
@@ -160,7 +160,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 800,262
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 repeat 30
@@ -172,7 +172,7 @@ repeat 30
     select rifles
     order attack unit:16
     order attack unit:15
-    wait 100
+    waitticks 100
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -187,7 +187,7 @@ repeat 60
     order attack unit:6
     order attack unit:16
     order attack unit:15
-    wait 60
+    waitticks 60
   end
 end
 # Noch am Leben: zurück auf Abstand und mit allen.
@@ -198,7 +198,7 @@ if not cmd "objectives" "c1m3_plasma_bugs: 1"
   order move 800,262
   repeat 300
     if not cmd "team" "in_bewegung: 0"
-      wait 30
+      waitticks 30
     end
   end
   repeat 30
@@ -206,7 +206,7 @@ if not cmd "objectives" "c1m3_plasma_bugs: 1"
       waitfor state "eingabe_frei: ja" 9000
       select team
       order attack unit:6
-      wait 100
+      waitticks 100
     end
   end
 end
@@ -222,10 +222,10 @@ waitfor state "eingabe_frei: ja" 9000
 order move 691,378
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
-wait 60
+waitticks 60
 weapons
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -233,7 +233,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 430,140
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 repeat 30
@@ -244,7 +244,7 @@ repeat 30
     order attack unit:7
     select rifles
     order attack unit:14
-    wait 100
+    waitticks 100
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -258,7 +258,7 @@ repeat 60
     waitfor state "eingabe_frei: ja" 9000
     order attack unit:7
     order attack unit:14
-    wait 60
+    waitticks 60
   end
 end
 # Noch am Leben: zurück auf Abstand und mit allen.
@@ -269,7 +269,7 @@ if not cmd "objectives" "c1m3_plasma_bugs: 0"
   order move 430,140
   repeat 300
     if not cmd "team" "in_bewegung: 0"
-      wait 30
+      waitticks 30
     end
   end
   repeat 30
@@ -277,7 +277,7 @@ if not cmd "objectives" "c1m3_plasma_bugs: 0"
       waitfor state "eingabe_frei: ja" 9000
       select team
       order attack unit:7
-      wait 100
+      waitticks 100
     end
   end
 end
@@ -295,7 +295,7 @@ waitfor state "eingabe_frei: ja" 9000
 order move 235,483 7
 repeat 600
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 waitfor state "eingabe_frei: ja" 9000
@@ -306,20 +306,20 @@ waitfor state "eingabe_frei: ja" 9000
 select rifles
 waitfor state "eingabe_frei: ja" 9000
 order move 170,555
-wait 300
+waitticks 300
 waitfor state "eingabe_frei: ja" 9000
 select special
 waitfor state "eingabe_frei: ja" 9000
 order move 170,555
 waitfor log "Zustand 3 Ready" 5400
-wait 150
+waitticks 150
 team
 retrieval
 waitfor state "eingabe_frei: ja" 9000
 select leader
 waitfor ui command_14 900
 click command_14
-wait 30
+waitticks 30
 sequences
 waitfor log "C1M3: Retrieval boat landed" 3600
 retrieval
@@ -330,7 +330,7 @@ repeat 12
   if cmd "state" "ausgang: läuft"
     select team
     order move 138.6,540.9 0
-    wait 90
+    waitticks 90
   end
 end
 waitfor log "C1M3: Mission completed" 3600
@@ -341,7 +341,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-c1m3-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 3000
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 state
 texts
 campaign

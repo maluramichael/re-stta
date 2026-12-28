@@ -5,15 +5,15 @@
 waitfor state "einsatz: C3M1 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 waitfor state "eingabe_frei: ja" 20000
-wait 900
+waitticks 900
 select leader
-wait 30
+waitticks 30
 click tech_1
 click world:931,70,16.5
 waitcmd "nova" "nova_gelegt: 1" 1800
 nova
 waitcmd "nova" "nova_gezündet: 1" 600
-wait 120
+waitticks 120
 nova
 team
 quit 0

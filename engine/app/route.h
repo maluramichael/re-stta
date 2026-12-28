@@ -29,7 +29,7 @@
 //   tech 1|2 [TARGET]  nuke 1|2 X,Y  transport X,Y  beacon X,Y  pickup X,Y  squad store|select N
 //   use unit:NAME|world:X,Y,Z  pick unit:NAME [unit:NAME ...]
 //                                                weitere Spielereingaben (app/route_special.h, docs/autopilot.md 14)
-//   wait N                                       N Bilder bzw. im Zeitraffer Ticks warten
+//   waitticks N                                  wait N logic ticks
 //   waitfor text "X" [T] | waitfor ui NAME [T]   auf einen sichtbaren Text bzw. ein klickbares Widget warten
 //   expect log "X" [T]                           Prüfung am Ende eines Abschnitts (Logzeile), zählt nicht als Hilfe;
 //                                                like waitfor log it only sees lines of the current section (file)

@@ -24,7 +24,7 @@ RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken probe
 | `key NAME [TICKS]`, `type "TEXT"` | `key ...` | Namen wie `--key` (geprüft mit `key_from_name`); `type` nur Buchstaben, Ziffern, Leerzeichen |
 | `select team\|leader\|special\|rifles\|squad:N` | `select ...` | Auswahl wie im HUD |
 | `move X,Y [F]`, `attack X,Y`, `formation N`, `behaviour W`, `weapon 1\|2`, `hold`, `stop` | `order ...` | Befehle des Spielers an die Auswahl, Weltpunkt in m |
-| `wait N`, `waitfor text "X" [T]`, `waitfor ui NAME [T]` | wie gleichnamig | Warten auf Sichtbares |
+| `waitticks N`, `waitfor text "X" [T]`, `waitfor ui NAME [T]` | wie gleichnamig | Warten auf Sichtbares |
 | `expect log "X" [T]` | `waitfor log ...` | Prüfung am Ende eines Abschnitts (nur Zeilen dieses Abschnitts), keine Hilfe |
 | `step TEXT`, `shot PFAD`, `echo TEXT` | wie gleichnamig | Beschriftung des Schaufensters, Bild, Ausgabe |
 | `save off`, `gap MELDUNG` | (Leser) | siehe unten |
@@ -80,7 +80,7 @@ Ausgewertet werden: die letzte Zeile "Hilfen: n (Art k, ...)" des Logs (`Engine:
 |---|---|---|
 | `waitfor state "einsatz: C1M2 läuft"`, `"wurzelblende: aus"`, `"eingabe_frei: ja"`, `"zeile 658)"` | `waitfor text "There are 5 Bugholes left to destroy"` | Die Zielzeile oben links erscheint bei Tick 1264, im selben Tick wird `eingabe_frei` wieder `ja` (davor, ab Tick 309: `nein`, Landung mit Kinobalken, Zielzeile leer; Lauf mit `state`, `texts`). Ein Spieler sieht die Zeile und kann ab dann Befehle geben |
 | `waitcmd "objectives" "c1m2_löcher: N"` | `waitfor text "There are N Bugholes left to destroy"`, bei einem Loch "Bughole left to destroy", bei keinem "All bugholes have been destroyed" | `texts` im Einsatz (HUD-Zielzeile, Text aus der Locale 0x291 bis 0x293, `engine/mission/scripts/c1m2.cpp`); `waitfor text` liest dieselben Texte wie `texts` |
-| `if not cmd "team" "in_bewegung: 0"` (Warten auf die Ankunft) | feste Wartezeit `wait N` | Kein Bildmerkmal zeigt die Ankunft; gemessene Marschzeiten im alten Lauf (Saat 1): 1350, 1919, 1769, 779, 2969 Ticks. Die Wartezeiten der Route (1800, 2400, 2200, 1200, 3600) liegen darüber; ein früh angekommener Zug steht am Halteplatz, der außerhalb der Reichweite des Lochs liegt |
+| `if not cmd "team" "in_bewegung: 0"` (Warten auf die Ankunft) | feste Wartezeit `waitticks N` | Kein Bildmerkmal zeigt die Ankunft; gemessene Marschzeiten im alten Lauf (Saat 1): 1350, 1919, 1769, 779, 2969 Ticks. Die Wartezeiten der Route (1800, 2400, 2200, 1200, 3600) liegen darüber; ein früh angekommener Zug steht am Halteplatz, der außerhalb der Reichweite des Lochs liegt |
 | `order attack label:N` | `click world:X,Y,Z right` auf das Loch | siehe unten |
 | `waitcmd "retrieval" "ruf_frei: ja"` | `select leader`, `waitfor ui command_14` | Der Knopf `command_14` (Befehl `unique_1`, Ruf des Rückholboots) ist in der Leiste versteckt, bis der Ruf frei ist; `waitfor ui` wartet auf sichtbar und aktiv |
 | `waitfor state "dialog: -"`, `"einsatz: nein"`, `"bildschirmblende: aus"` | entfallen; nach dem Sieg `key Space` und `waitfor ui ExitDebrief` | die Route lief ohne die Zustandswartezeiten durch |

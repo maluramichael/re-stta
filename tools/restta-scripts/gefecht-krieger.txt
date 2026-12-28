@@ -9,7 +9,7 @@
 waitfor state "einsatz: C1M2 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 waitfor state "eingabe_frei: ja" 6000
-wait 30
+waitticks 30
 waitfor state "zeile 658)" 3600
 waitfor state "eingabe_frei: ja" 9000
 select unit:14,unit:15,unit:16,unit:17,unit:18,unit:19
@@ -20,7 +20,7 @@ simhash
 order move 576,456
 repeat 150
   if not cmd "team" "in_bewegung: 0"
-    wait 30
+    waitticks 30
   end
 end
 repeat 60
@@ -28,7 +28,7 @@ repeat 60
     if not cmd "objectives" "c1m2_löcher: 4"
       select unit:14,unit:15,unit:16,unit:17,unit:18,unit:19
       order attack label:2
-      wait 60
+      waitticks 60
     end
   end
 end

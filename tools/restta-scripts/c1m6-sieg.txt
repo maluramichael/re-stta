@@ -8,231 +8,231 @@ step Regroup the strike team
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "C1M6 Changed State [3]" 3000
 waitfor state "eingabe_frei: ja" 900
-wait 30
+waitticks 30
 state
 sequences
 shot welle9-c1m6-start.png
 # Kamera zurück (Stufe 3), Strike-Team per Rahmen wählen.
-wait 30
+waitticks 30
 waitfor state "eingabe_frei: ja" 9000
 select team
 step First waypoint
 # SS1: Dialog 1, danach 15 s.
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 231.7,1116.5
-wait 162
+waitticks 162
 waitfor log "C1M6 Changed State [5]" 3000
 objectives
 shot welle9-c1m6-klick-ss1.png
 step March to the station
 # Weg Richtung Station (erste rund 900 m).
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 209.8,1110.7
-wait 143
+waitticks 143
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 187.9,1104.8
-wait 143
+waitticks 143
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 166.0,1099.0
-wait 143
-wait 5
+waitticks 143
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 162.5,1080.0
-wait 126
+waitticks 126
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 159.0,1061.0
-wait 126
-wait 5
+waitticks 126
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 163.3,1037.0
-wait 151
+waitticks 151
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 167.7,1013.0
-wait 151
+waitticks 151
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 172.0,989.0
-wait 151
+waitticks 151
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 174.0,960.0
-wait 175
+waitticks 175
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 176.0,931.0
-wait 175
-wait 5
+waitticks 175
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 164.0,906.0
-wait 168
+waitticks 168
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 154.5,880.0
-wait 168
+waitticks 168
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 145.0,854.0
-wait 168
-wait 5
+waitticks 168
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 142.3,827.0
-wait 165
+waitticks 165
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 139.7,800.0
-wait 165
+waitticks 165
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 137.0,773.0
-wait 165
-wait 5
+waitticks 165
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 126.5,756.0
-wait 129
-wait 5
+waitticks 129
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 129.0,726.0
-wait 180
-wait 5
+waitticks 180
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 142.0,713.0
-wait 121
-wait 5
+waitticks 121
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 142.0,689.0
-wait 150
+waitticks 150
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 141.0,664.0
-wait 155
+waitticks 155
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 134.0,636.0
-wait 174
+waitticks 174
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 132.0,615.5
-wait 132
+waitticks 132
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 130.0,595.0
-wait 132
-wait 5
+waitticks 132
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 136.0,579.0
-wait 115
+waitticks 115
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 142.0,563.0
-wait 115
-wait 5
+waitticks 115
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 159.0,547.5
-wait 145
+waitticks 145
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 176.0,532.0
-wait 145
-wait 5
+waitticks 145
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 170.8,508.5
-wait 150
+waitticks 150
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 165.5,485.0
-wait 150
+waitticks 150
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 160.2,461.5
-wait 150
+waitticks 150
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 155.0,438.0
-wait 150
-wait 5
+waitticks 150
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 164.2,412.8
-wait 164
+waitticks 164
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 173.5,387.5
-wait 164
+waitticks 164
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 182.8,362.2
-wait 164
+waitticks 164
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 192.0,337.0
-wait 164
-wait 5
+waitticks 164
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 210.5,321.0
-wait 152
+waitticks 152
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
 order move 229.0,305.0
-wait 152
+waitticks 152
 team
 objectives
 shot welle9-c1m6-klick-weg.png
@@ -257,7 +257,7 @@ select team
 waitfor state "eingabe_frei: ja" 9000
 order move 540.15,1133.1
 waitfor log "C1M6 Changed State [12]" 6000
-wait 90
+waitticks 90
 sequences
 shot welle9-c1m6-ss4-owen.png
 waitfor log "C1M6 Changed State [14]" 3000
@@ -291,7 +291,7 @@ repeat 8
   if cmd "state" "ausgang: läuft"
     select team
     order move 632.6,1140.0 0
-    wait 75
+    waitticks 75
   end
 end
 team
@@ -304,7 +304,7 @@ shot welle9-c1m6-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 3000
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 state
 texts
 campaign

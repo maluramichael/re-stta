@@ -13,34 +13,34 @@ waitfor state "einsatz: C1M2 läuft" 1800
 waitfor state "wurzelblende: aus" 900
 # Erst mit laufender Welt wählen Klicks etwas.
 waitfor state "welt_pausiert: nein" 900
-wait 30
+waitticks 30
 replay
 # Herauszoomen, Strike-Team mit dem Rahmen wählen (Start neben dem HUD-Feld oben links), Formation Extended Line.
 key KpMinus
 key KpMinus
-wait 5
+waitticks 5
 drag 200,170 900,640 left 10
 waitfor state "gewählt: 12" 90
 key F3
-wait 5
+waitticks 5
 # Bewegungsbefehl per Rechtsklick auf den Boden vor dem Team, danach die Kamera: ein Stück schieben (Taste gehalten)
 # und mit der rechten Taste drehen. Rechtsklicks in Bildschirmpunkten treffen immer, wohin die Kamera auch zeigt.
 click 640,260 right
-wait 60
+waitticks 60
 key Up 12
-wait 5
+waitticks 5
 drag 400,380 560,380 right 10
-wait 10
+waitticks 10
 click 700,300 right
-wait 90
+waitticks 90
 state
 # Ein Klick auf eine einzelne Einheit, ein Befehl für sie, dann wieder alle und noch ein Befehl.
 click unit:14
-wait 10
+waitticks 10
 click 420,280 right
-wait 10
+waitticks 10
 drag 200,170 980,700 left 8
-wait 5
+waitticks 5
 click 560,240 right
 waitfor log "Einsatztick 600 (" 3000
 simhash

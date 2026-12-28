@@ -22,7 +22,7 @@ waitfor ui NP_Cancel 300
 waitfor state "bildschirmblende: aus" 300
 # Zugname kommt aus dem Abzeichen (Vorgabe), der Leutnant heißt "rico" (Eingabefeld 0x19).
 click 0x19
-wait 5
+waitticks 5
 key R
 key I
 key C
@@ -49,35 +49,35 @@ step Platoon setup
 # Mitten aus "ui").
 click UnitDescription
 waitfor ui p1 300
-wait 5
+waitticks 5
 ui
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-05-platoon-setup.png
 drag 395,40 395,366
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-06-gezogen.png
 
 # AutoSelect: Strike Team voll, Pflichtausrüstung verteilt, LaunchTeam frei.
 click AutoSelect
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-07-autoselect.png
 click UnitEquip
 waitfor ui SetDefaultWeapons 300
-wait 5
+waitticks 5
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-08-ausruestung.png
 click MissionBriefing
 # Die Leiste meldet ihren Klick zwei Takte später: auf ein Element der neuen Seite warten.
 waitfor ui BriefDown 300
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-09-start-frei.png
 click LaunchTeam
 waitfor state "einsatz: C1M2 läuft" 1800
 waitfor log "Einsatz geladen: C1M2" 900
 waitfor state "wurzelblende: aus" 300
-wait 60
+waitticks 60
 units
 objectives
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-10-c1m2-start.png
@@ -88,13 +88,13 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-10-c1m2-star
 step Debriefing and briefing C1M3
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 campaign
 result
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-11-c1m2-nachbesprechung.png
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-12-c1m2-nachbesprechung-ende.png
 click ExitDebrief
 waitfor ui c5 600
@@ -107,13 +107,13 @@ waitfor state "bildschirmblende: aus" 300
 # Verluste ersetzen und Pflichtausrüstung verteilen (in C1M3 sind die Seiten der Leiste gesperrt, 0x528870).
 click AutoSelect
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-14-besprechung-c1m3.png
 click LaunchTeam
 waitfor state "einsatz: C1M3 läuft" 1800
 waitfor state "wurzelblende: aus" 600
-wait 60
+waitticks 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-15-c1m3-start.png
 
 # >>> hier läuft c1m3-sieg.txt <<<
@@ -122,11 +122,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-15-c1m3-star
 step Debriefing C1M3
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 campaign
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-16-c1m3-nachbesprechung.png
 click ExitDebrief
 waitfor ui c4 600
@@ -179,13 +179,13 @@ waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
 click AutoSelect
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-20-besprechung-c1m4.png
 click LaunchTeam
 waitfor state "einsatz: C1M4 läuft" 1800
 waitfor state "wurzelblende: aus" 600
-wait 60
+waitticks 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-21-c1m4-start.png
 
 # >>> hier läuft c1m4-sieg.txt <<<
@@ -194,11 +194,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-21-c1m4-star
 step Debriefing and briefing C1M5
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 campaign
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-22-c1m4-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
@@ -209,13 +209,13 @@ waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
 click AutoSelect
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-23-besprechung-c1m5.png
 click LaunchTeam
 waitfor state "einsatz: C1M5 läuft" 1800
 waitfor state "wurzelblende: aus" 600
-wait 60
+waitticks 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-24-c1m5-start.png
 
 # >>> hier läuft c1m5-sieg.txt <<<
@@ -224,11 +224,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-24-c1m5-star
 step Debriefing and briefing C1M6
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 campaign
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-25-c1m5-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
@@ -239,13 +239,13 @@ waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
 click AutoSelect
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-26-besprechung-c1m6.png
 click LaunchTeam
 waitfor state "einsatz: C1M6 läuft" 1800
 waitfor state "wurzelblende: aus" 600
-wait 60
+waitticks 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-27-c1m6-start.png
 
 # >>> hier läuft c1m6-sieg.txt <<<
@@ -254,11 +254,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-27-c1m6-star
 step Debriefing and briefing C1M7
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 campaign
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-28-c1m6-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
@@ -269,7 +269,7 @@ waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
 click AutoSelect
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-29-besprechung-c1m7.png
 
@@ -281,170 +281,170 @@ step Equip armour suits, heavy weapons and two medics
 # Ausrüstungsseite ("X, -": X ist das letzte Symbol der Liste), also was ein Spieler an den Symbolen sieht.
 click UnitEquip
 waitfor ui SetDefaultWeapons 300
-wait 5
+waitticks 5
 drag 395,40 599,366
-wait 10
+waitticks 10
 click s19down
-wait 5
+waitticks 5
 drag 395,79 599,405
-wait 10
+waitticks 10
 click s20down
-wait 5
+waitticks 5
 click s1
-wait 5
+waitticks 5
 if cmd "frontend" "COMMAND_2, -"
   click item:SUIT_COMMAND_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "COMMAND_2_FEM, -"
     click item:SUIT_COMMAND_2
-    wait 5
+    waitticks 5
   else
     if cmd "frontend" "SCOUT_2, -"
       click item:SUIT_SCOUT_2
-      wait 5
+      waitticks 5
     else
       if cmd "frontend" "SCOUT_2_FEM, -"
         click item:SUIT_SCOUT_2
-        wait 5
+        waitticks 5
       end
     end
   end
 end
 click item:WEAPON_GRENADE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s2
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s3
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s4
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s5
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s6
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s7
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s8
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 click s9
-wait 5
+waitticks 5
 if cmd "frontend" "SCOUT_2, -"
   click item:SUIT_SCOUT_2
-  wait 5
+  waitticks 5
 else
   if cmd "frontend" "SCOUT_2_FEM, -"
     click item:SUIT_SCOUT_2
-    wait 5
+    waitticks 5
   end
 end
 click item:WEAPON_MISSILE_0
-wait 5
+waitticks 5
 click eqi1
-wait 5
+waitticks 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/ausruestung-c1m7.png
 click MissionBriefing
 waitfor ui BriefDown 300
 waitfor ui LaunchTeam 60
-wait 5
+waitticks 5
 click LaunchTeam
 waitfor state "einsatz: C1M7 läuft" 1800
 waitfor state "wurzelblende: aus" 600
-wait 60
+waitticks 60
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-30-c1m7-start.png
 
 # >>> hier läuft c1m7-sieg.txt <<<
@@ -453,11 +453,11 @@ shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-30-c1m7-star
 step Debriefing and briefing C2M1
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 campaign
 key Space
 waitfor ui ExitDebrief 600
-wait 30
+waitticks 30
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-31-c1m7-nachbesprechung.png
 click ExitDebrief
 waitfor ui c5 600
@@ -468,7 +468,7 @@ click c5
 waitfor ui AutoSelect 600
 waitfor state "bildschirmblende: aus" 300
 click AutoSelect
-wait 5
+waitticks 5
 campaign
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-33-besprechung-c2m1.png

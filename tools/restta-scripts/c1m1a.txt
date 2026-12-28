@@ -1,3 +1,4 @@
+# simtests: --seed 1
 # Hauptmenü über Training bis zur Karte C1M1A (Klickfolge aus Welle 4 und 5, docs/engine.md), nur über Steuernamen.
 # Aufruf im Spielordner:
 #   restta.exe --background --settings <Temp>/restta.ini --script <Repo>/tools/restta-scripts/c1m1a.txt
@@ -45,7 +46,7 @@ click LaunchTeam
 waitfor state "einsatz: C1M1A läuft" 100000
 waitfor log "Ladebildschirm aus" 100000
 waitfor state "wurzelblende: aus" 100000
-wait 15
+waitticks 15
 state
 stats
 texts
@@ -54,17 +55,17 @@ shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-start.png
 # Seit Welle 7 führt das Skript C1M1A die Kamera zu Beginn (zwei Kamerafahrten mit Kinobalken, Eingabe gesperrt bis zum
 # Ende des Dialogs SS1, camera_control_end_4f1bc0); erst danach wirken Ziehen und Tasten.
 waitfor log "Kamerafahrt des Skripts beendet" 100000
-wait 30
+waitticks 30
 state
 shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-nach-fahrt.png
 
 # Kamera mit gedrückter rechter Taste drehen (Ziehen), danach Zoomstufe über den Ziffernblock.
 drag 320,240 440,240 right 10
-wait 5
+waitticks 5
 state
 shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-gedreht.png
 key KpPlus
-wait 10
+waitticks 10
 stats
 shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-kpplus.png
 quit 0

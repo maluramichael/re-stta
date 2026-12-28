@@ -10,12 +10,12 @@ waitfor state "eingabe_frei: ja" 9000
 select team
 order formation 5
 order move 340,725
-wait 900
+waitticks 900
 team
 select team
 order formation 5
 order move 340,725
-wait 600
+waitticks 600
 team
 order use label:ic3m5IsleStat08
 waitcmd "team" "schwerpunkt: 503" 200

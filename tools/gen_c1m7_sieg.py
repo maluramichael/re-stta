@@ -44,55 +44,55 @@ ROUTE = [
     '# >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)',
     'waitfor state "eingabe_frei: ja" 6000',
     'waitfor log "Make Strike team non-passive" 3000',
-    'wait 200',
+    'waitticks 200',
     'shot welle9-c1m7-start.png',
     '# Kamera zurück (Stufe 3) und halb herumdrehen (am Kartenrand liegt das Team sonst unter dem Bild), Rahmen.',
-    'wait 60',
+    'waitticks 60',
     'waitfor state "eingabe_frei: ja" 9000',
     'select team',
     '# Weg zum ersten Tunnel (SS1).',
-    'wait 5',
+    'waitticks 5',
     ('team', '524.0,57.0', 148),
     ('team', '516.0,77.0', 137),
-    'wait 5',
+    'waitticks 5',
     ('team', '498.0,94.0', 153),
-    'wait 5',
+    'waitticks 5',
     ('team', '484.0,120.5', 179),
-    'wait 5',
+    'waitticks 5',
     ('team', '492.0,139.0', 130),
     ('team', '497.0,155.0', 113),
     ('team', '506.5,170.0', 118),
-    'wait 5',
+    'waitticks 5',
     ('team', '503.0,201.5', 188),
-    'wait 5',
+    'waitticks 5',
     ('team', '490.0,218.0', 135),
-    'wait 5',
+    'waitticks 5',
     ('team', '470.0,229.0', 144),
-    'wait 5',
+    'waitticks 5',
     ('team', '455.5,220.5', 114),
-    'wait 5',
+    'waitticks 5',
     ('team', '425.0,217.0', 183),
-    'wait 5',
+    'waitticks 5',
     ('team', '409.0,222.0', 113),
-    'wait 5',
+    'waitticks 5',
     ('team', '385.0,218.5', 151),
     ('team', '361.0,215.0', 151),
-    'wait 5',
+    'waitticks 5',
     ('team', '334.0,200.0', 184),
     ('team', '307.0,185.0', 184),
     ('team', '286.3,172.0', 152),
     ('team', '265.7,159.0', 152),
     ('team', '245.0,146.0', 152),
-    'wait 5',
+    'waitticks 5',
     ('team', '227.5,125.5', 164),
     ('team', '210.0,105.0', 164),
-    'wait 5',
+    'waitticks 5',
     ('team', '194.0,107.5', 110),
     ('team', '178.0,110.0', 110),
-    'wait 5',
+    'waitticks 5',
     ('team', '162.5,120.0', 122),
     ('team', '147.0,130.0', 122),
-    'wait 5',
+    'waitticks 5',
     ('team', '135.0,146.5', 132),
     ('team', '123.0,163.0', 132),
     'waitfor log "C1M7: Play SS1 dialogue" 3000',
@@ -101,7 +101,7 @@ ROUTE = [
     '# SS2: Bericht von Captain Barrie.',
     ('team', '113.5,187.0', 159),
     ('team', '104.0,211.0', 159),
-    'wait 5',
+    'waitticks 5',
     ('team', '118.0,231.0', 152),
     ('team', '132.0,251.0', 152),
     ('team', '145.0,269.0', 141),
@@ -118,29 +118,29 @@ ROUTE = [
     '# 20 s Absturz, 15 s Notruf von Ensign DeSilva.',
     'waitfor log "End dialog C1M7_Dialogue_SS4" 3000',
     '# SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.',
-    'wait 5',
+    'waitticks 5',
     ('team', '223.0,428.5', 112),
-    'wait 5',
+    'waitticks 5',
     ('team', '236.0,457.0', 186),
     ('team', '244.0,479.0', 147),
     ('team', '255.0,505.0', 171),
     ('team', '263.0,520.5', 117),
     ('team', '271.0,536.0', 117),
-    'wait 5',
+    'waitticks 5',
     ('team', '290.5,550.5', 151),
     ('team', '310.0,565.0', 151),
-    'wait 5',
+    'waitticks 5',
     ('team', '331.0,564.0', 135),
     ('team', '352.0,563.0', 135),
-    'wait 5',
+    'waitticks 5',
     ('team', '375.0,549.5', 163),
     ('team', '398.0,536.0', 163),
     ('team', '414.5,526.0', 126),
     ('team', '431.0,516.0', 126),
     ('team', '452.0,506.0', 146),
-    'wait 5',
+    'waitticks 5',
     ('team', '469.0,481.0', 181),
-    'wait 5',
+    'waitticks 5',
     # Den Auslöser SS5 (auf dem Weg zu 505.5,501.0) betreten nur zwei Späher. Der Tanker kommt von Osten (540,484), sieht
     # 151 m und seine Flamme (25 m) löschte das ganze Team binnen 2 s aus, wenn es selbst am Auslöser stand. So wartet es
     # 90 m zurück, und die Raketen (30 bis 150 m) treffen den Tanker auf dem Weg dorthin.
@@ -171,7 +171,7 @@ ROUTE = [
     "      order attack nearest:type:25",
     "    end",
     "  end",
-    "  wait 10",
+    "  waitticks 10",
     "end",
     '',
     'waitfor log "(pSSTask=00000001)" 3000',
@@ -204,7 +204,7 @@ ROUTE = [
     f"    {SQUAD}",
     "    order attack nearest:type:24",
     "  end",
-    "  wait 90",
+    "  waitticks 90",
     "end",
     # Die Spucker greifen von den Zonen aus Sigma 5 an. Alle gehen zum nächsten Auslöser, einzelne Späher starben
     # unterwegs in jeder zweiten Saat.
@@ -215,7 +215,7 @@ ROUTE = [
     'objectives',
     'team',
     'shot welle9-c1m7-ss8.png',
-    'wait 600',
+    'waitticks 600',
     '# Die Spucker weichen nach dem Angriff aus den Zonen (0x4d2040, 0x4d20e0), nur die äußeren bleiben: erschießen.',
     'CLEAR',
     'team',
@@ -307,7 +307,7 @@ ROUTE = [
     '# <<< Befehle im Einsatz',
     'waitfor state "einsatz: nein" 3000',
     'waitfor state "bildschirmblende: aus" 600',
-    'wait 60',
+    'waitticks 60',
     'state',
     'texts',
     'campaign',
@@ -332,7 +332,7 @@ def leg(sel: str, point: str, ticks: int, rescued: bool, special: str) -> list[s
     bei ihr."""
     if sel == DESILVA:  # DeSilva und der Leutnant gehen nur, ohne Angriffsbefehl
         return ['waitfor state "eingabe_frei: ja" 9000', f"select {DESILVA},unit:{LEADER}", f"order move {point}",
-                f"wait {ticks}"]
+                f"waitticks {ticks}"]
     # "team" und "SQUAD" sind die Soldaten ohne den Leutnant (er bekommt nie einen Angriffsbefehl, seit RST-4084 liefe
     # er dafür bis in Sichtweite des Ziels) und ohne die Sanitäter.
     choose = SQUAD if sel in ("SQUAD", "team") else "select " + sel
@@ -357,16 +357,16 @@ def leg(sel: str, point: str, ticks: int, rescued: bool, special: str) -> list[s
         f"  {choose}",
         f'  if cmd "nearest fighter sel {FAR}" "innerhalb: ja"',
     ]
-    out += ["    " + x for x in fire] + ["  end", "  wait 15", "end"]
+    out += ["    " + x for x in fire] + ["  end", "  waitticks 15", "end"]
     out += [f"repeat {rounds}", f"  {choose}", f'  if cmd "nearest fighter sel {NEAR}" "innerhalb: ja"', f"    {MARCHERS}", "    order attack nearest:fighter"]
     out += ["    " + x for x in fire]
     out += [
-        "    wait 20",
+        "    waitticks 20",
         "  else",
         f'    if cmd "nearest bughole sel {HOLE}" "innerhalb: ja"',
         f"      {MARCHERS}",
         "      order attack nearest:bughole",
-        "      wait 20",
+        "      waitticks 20",
         "    else",
         # Erst feuern, dann weitergehen: ein Soldat mit leerem Werfer bleibt sonst am Angriffsbefehl stehen, der als
         # letzter kommt, und erreicht den Auslöser nie.
@@ -375,12 +375,12 @@ def leg(sel: str, point: str, ticks: int, rescued: bool, special: str) -> list[s
     ]
     out += ["        " + x for x in fire]
     out += [
-        "        wait 10",
+        "        waitticks 10",
         "      end",
         f"      {choose}",
         f"      order move {point}",
         *["      " + x for x in care()],
-        "      wait 15",
+        "      waitticks 15",
         "    end",
         "  end",
         "end",
@@ -398,8 +398,8 @@ def clear() -> list[str]:
         out += [f"repeat {rounds}"]
         for zone in ZONES:
             out += [f'  if cmd "nearest type:24 {zone} 40" "innerhalb: ja"', f"    {group}",
-                    f"    order attack nearest:type:24@{zone}", f"    wait {ticks}", *["    " + x for x in care()], "  end"]
-        out += ["end"] if rounds != CLEAR_ROUNDS else ["  wait 10", "end"]
+                    f"    order attack nearest:type:24@{zone}", f"    waitticks {ticks}", *["    " + x for x in care()], "  end"]
+        out += ["end"] if rounds != CLEAR_ROUNDS else ["  waitticks 10", "end"]
     return out
 
 

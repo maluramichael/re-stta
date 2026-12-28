@@ -57,6 +57,13 @@ jobs:
           python -I tools/shots.py --check
           if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
 
+      # No "wait N" and no unpinned seed in scripts and routes (tools/test_scripts.py, no game data needed).
+      - name: Skripte prüfen
+        shell: pwsh
+        run: |
+          python -I tools/test_scripts.py
+          if ($LASTEXITCODE -ne 0) { throw "tools/test_scripts.py fehlgeschlagen" }
+
       # The pre-push hook runs this on Windows only (RST-5734), pushes from a Mac are checked here.
       - name: Typnamen prüfen
         shell: pwsh

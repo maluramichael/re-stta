@@ -7,14 +7,14 @@ waitfor state "wurzelblende: aus" 6000
 # >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "Make Strike team non-passive" 3000
-wait 200
+waitticks 200
 shot welle9-c1m7-start.png
 # Kamera zurück (Stufe 3) und halb herumdrehen (am Kartenrand liegt das Team sonst unter dem Bild), Rahmen.
-wait 60
+waitticks 60
 waitfor state "eingabe_frei: ja" 9000
 select team
 # Weg zum ersten Tunnel (SS1).
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 524.0,57.0
@@ -55,7 +55,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -70,12 +70,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -87,7 +87,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 524.0,57.0
@@ -112,7 +112,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -156,7 +156,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -171,12 +171,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -188,7 +188,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 516.0,77.0
@@ -213,11 +213,11 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 498.0,94.0
@@ -258,7 +258,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -273,12 +273,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -290,7 +290,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 498.0,94.0
@@ -315,11 +315,11 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 484.0,120.5
@@ -360,7 +360,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 15
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -375,12 +375,12 @@ repeat 15
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -392,7 +392,7 @@ repeat 15
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 484.0,120.5
@@ -417,11 +417,11 @@ repeat 15
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 492.0,139.0
@@ -462,7 +462,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -477,12 +477,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -494,7 +494,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 492.0,139.0
@@ -519,7 +519,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -563,7 +563,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -578,12 +578,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -595,7 +595,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 497.0,155.0
@@ -620,7 +620,7 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -664,7 +664,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -679,12 +679,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -696,7 +696,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 506.5,170.0
@@ -721,11 +721,11 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 503.0,201.5
@@ -766,7 +766,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 16
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -781,12 +781,12 @@ repeat 16
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -798,7 +798,7 @@ repeat 16
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 503.0,201.5
@@ -823,11 +823,11 @@ repeat 16
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 490.0,218.0
@@ -868,7 +868,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -883,12 +883,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -900,7 +900,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 490.0,218.0
@@ -925,11 +925,11 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 470.0,229.0
@@ -970,7 +970,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -985,12 +985,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1002,7 +1002,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 470.0,229.0
@@ -1027,11 +1027,11 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 455.5,220.5
@@ -1072,7 +1072,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1087,12 +1087,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1104,7 +1104,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 455.5,220.5
@@ -1129,11 +1129,11 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 425.0,217.0
@@ -1174,7 +1174,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 16
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1189,12 +1189,12 @@ repeat 16
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1206,7 +1206,7 @@ repeat 16
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 425.0,217.0
@@ -1231,11 +1231,11 @@ repeat 16
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 409.0,222.0
@@ -1276,7 +1276,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1291,12 +1291,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1308,7 +1308,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 409.0,222.0
@@ -1333,11 +1333,11 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 385.0,218.5
@@ -1378,7 +1378,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1393,12 +1393,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1410,7 +1410,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 385.0,218.5
@@ -1435,7 +1435,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -1479,7 +1479,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1494,12 +1494,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1511,7 +1511,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 361.0,215.0
@@ -1536,11 +1536,11 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 334.0,200.0
@@ -1581,7 +1581,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 16
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1596,12 +1596,12 @@ repeat 16
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1613,7 +1613,7 @@ repeat 16
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 334.0,200.0
@@ -1638,7 +1638,7 @@ repeat 16
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -1682,7 +1682,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 16
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1697,12 +1697,12 @@ repeat 16
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1714,7 +1714,7 @@ repeat 16
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 307.0,185.0
@@ -1739,7 +1739,7 @@ repeat 16
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -1783,7 +1783,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1798,12 +1798,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1815,7 +1815,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 286.3,172.0
@@ -1840,7 +1840,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -1884,7 +1884,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1899,12 +1899,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -1916,7 +1916,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 265.7,159.0
@@ -1941,7 +1941,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -1985,7 +1985,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2000,12 +2000,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2017,7 +2017,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 245.0,146.0
@@ -2042,11 +2042,11 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 227.5,125.5
@@ -2087,7 +2087,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2102,12 +2102,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2119,7 +2119,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 227.5,125.5
@@ -2144,7 +2144,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -2188,7 +2188,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2203,12 +2203,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2220,7 +2220,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 210.0,105.0
@@ -2245,11 +2245,11 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 194.0,107.5
@@ -2290,7 +2290,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2305,12 +2305,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2322,7 +2322,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 194.0,107.5
@@ -2347,7 +2347,7 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -2391,7 +2391,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2406,12 +2406,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2423,7 +2423,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 178.0,110.0
@@ -2448,11 +2448,11 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 162.5,120.0
@@ -2493,7 +2493,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2508,12 +2508,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2525,7 +2525,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 162.5,120.0
@@ -2550,7 +2550,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -2594,7 +2594,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2609,12 +2609,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2626,7 +2626,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 147.0,130.0
@@ -2651,11 +2651,11 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 135.0,146.5
@@ -2696,7 +2696,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2711,12 +2711,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2728,7 +2728,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 135.0,146.5
@@ -2753,7 +2753,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -2797,7 +2797,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2812,12 +2812,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2829,7 +2829,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 123.0,163.0
@@ -2854,7 +2854,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -2902,7 +2902,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -2917,12 +2917,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -2934,7 +2934,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 113.5,187.0
@@ -2959,7 +2959,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3003,7 +3003,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3018,12 +3018,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3035,7 +3035,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 104.0,211.0
@@ -3060,11 +3060,11 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 118.0,231.0
@@ -3105,7 +3105,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3120,12 +3120,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3137,7 +3137,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 118.0,231.0
@@ -3162,7 +3162,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3206,7 +3206,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3221,12 +3221,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3238,7 +3238,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 132.0,251.0
@@ -3263,7 +3263,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3307,7 +3307,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3322,12 +3322,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3339,7 +3339,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 145.0,269.0
@@ -3364,7 +3364,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3408,7 +3408,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3423,12 +3423,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3440,7 +3440,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 158.0,287.0
@@ -3465,7 +3465,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3509,7 +3509,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3524,12 +3524,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3541,7 +3541,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 168.0,311.5
@@ -3566,7 +3566,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3610,7 +3610,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3625,12 +3625,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3642,7 +3642,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 178.0,336.0
@@ -3667,7 +3667,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3711,7 +3711,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3726,12 +3726,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3743,7 +3743,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 190.0,354.0
@@ -3768,7 +3768,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3812,7 +3812,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3827,12 +3827,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3844,7 +3844,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 202.0,372.0
@@ -3869,7 +3869,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -3913,7 +3913,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -3928,12 +3928,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -3945,7 +3945,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 212.5,392.0
@@ -3970,7 +3970,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4014,7 +4014,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4029,12 +4029,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4046,7 +4046,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 223.0,412.0
@@ -4071,7 +4071,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4081,7 +4081,7 @@ shot welle9-c1m7-ss2.png
 # 20 s Absturz, 15 s Notruf von Ensign DeSilva.
 waitfor log "End dialog C1M7_Dialogue_SS4" 3000
 # SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 223.0,428.5
@@ -4122,7 +4122,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4137,12 +4137,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4154,7 +4154,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 223.0,428.5
@@ -4179,11 +4179,11 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 236.0,457.0
@@ -4224,7 +4224,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 16
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4239,12 +4239,12 @@ repeat 16
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4256,7 +4256,7 @@ repeat 16
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 236.0,457.0
@@ -4281,7 +4281,7 @@ repeat 16
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4325,7 +4325,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4340,12 +4340,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4357,7 +4357,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 244.0,479.0
@@ -4382,7 +4382,7 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4426,7 +4426,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 15
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4441,12 +4441,12 @@ repeat 15
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4458,7 +4458,7 @@ repeat 15
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 255.0,505.0
@@ -4483,7 +4483,7 @@ repeat 15
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4527,7 +4527,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4542,12 +4542,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4559,7 +4559,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 263.0,520.5
@@ -4584,7 +4584,7 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4628,7 +4628,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 11
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4643,12 +4643,12 @@ repeat 11
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4660,7 +4660,7 @@ repeat 11
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 271.0,536.0
@@ -4685,11 +4685,11 @@ repeat 11
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 290.5,550.5
@@ -4730,7 +4730,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4745,12 +4745,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4762,7 +4762,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 290.5,550.5
@@ -4787,7 +4787,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -4831,7 +4831,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4846,12 +4846,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4863,7 +4863,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 310.0,565.0
@@ -4888,11 +4888,11 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 331.0,564.0
@@ -4933,7 +4933,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -4948,12 +4948,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -4965,7 +4965,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 331.0,564.0
@@ -4990,7 +4990,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5034,7 +5034,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5049,12 +5049,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5066,7 +5066,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 352.0,563.0
@@ -5091,11 +5091,11 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 375.0,549.5
@@ -5136,7 +5136,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5151,12 +5151,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5168,7 +5168,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 375.0,549.5
@@ -5193,7 +5193,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5237,7 +5237,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 14
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5252,12 +5252,12 @@ repeat 14
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5269,7 +5269,7 @@ repeat 14
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 398.0,536.0
@@ -5294,7 +5294,7 @@ repeat 14
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5338,7 +5338,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5353,12 +5353,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5370,7 +5370,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 414.5,526.0
@@ -5395,7 +5395,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5439,7 +5439,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 12
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5454,12 +5454,12 @@ repeat 12
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5471,7 +5471,7 @@ repeat 12
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 431.0,516.0
@@ -5496,7 +5496,7 @@ repeat 12
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5540,7 +5540,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 13
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5555,12 +5555,12 @@ repeat 13
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5572,7 +5572,7 @@ repeat 13
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 452.0,506.0
@@ -5597,11 +5597,11 @@ repeat 13
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 469.0,481.0
@@ -5642,7 +5642,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 16
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5657,12 +5657,12 @@ repeat 16
       select unit:86
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5674,7 +5674,7 @@ repeat 16
           select unit:86
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 469.0,481.0
@@ -5699,11 +5699,11 @@ repeat 16
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
-wait 5
+waitticks 5
 waitfor state "eingabe_frei: ja" 9000
 select team
 order stop
@@ -5731,7 +5731,7 @@ repeat 100
       order attack nearest:type:25
     end
   end
-  wait 10
+  waitticks 10
 end
 
 waitfor log "(pSSTask=00000001)" 3000
@@ -5776,7 +5776,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 21
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5791,12 +5791,12 @@ repeat 21
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5808,7 +5808,7 @@ repeat 21
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 565,542
@@ -5833,7 +5833,7 @@ repeat 21
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5877,7 +5877,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 27
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5892,12 +5892,12 @@ repeat 27
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -5909,7 +5909,7 @@ repeat 27
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 592,473
@@ -5934,7 +5934,7 @@ repeat 27
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -5978,7 +5978,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 27
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -5993,12 +5993,12 @@ repeat 27
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6010,7 +6010,7 @@ repeat 27
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 656,433
@@ -6035,7 +6035,7 @@ repeat 27
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6079,7 +6079,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 29
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6094,12 +6094,12 @@ repeat 29
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6111,7 +6111,7 @@ repeat 29
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 727,392
@@ -6136,7 +6136,7 @@ repeat 29
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6184,7 +6184,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 37
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6199,12 +6199,12 @@ repeat 37
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6216,7 +6216,7 @@ repeat 37
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 929,258
@@ -6241,7 +6241,7 @@ repeat 37
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6281,7 +6281,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 30
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6296,12 +6296,12 @@ repeat 30
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6313,7 +6313,7 @@ repeat 30
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1029,375
@@ -6338,7 +6338,7 @@ repeat 30
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6378,7 +6378,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 30
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6393,12 +6393,12 @@ repeat 30
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6410,7 +6410,7 @@ repeat 30
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1014,521
@@ -6435,7 +6435,7 @@ repeat 30
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6475,7 +6475,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 30
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6490,12 +6490,12 @@ repeat 30
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6507,7 +6507,7 @@ repeat 30
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 987,680
@@ -6532,7 +6532,7 @@ repeat 30
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6572,7 +6572,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 37
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6587,12 +6587,12 @@ repeat 37
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6604,7 +6604,7 @@ repeat 37
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 887,800
@@ -6629,7 +6629,7 @@ repeat 37
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6669,7 +6669,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 30
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6684,12 +6684,12 @@ repeat 30
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6701,7 +6701,7 @@ repeat 30
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 883,958
@@ -6726,7 +6726,7 @@ repeat 30
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -6738,7 +6738,7 @@ repeat 15
     select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
     order attack nearest:type:24
   end
-  wait 90
+  waitticks 90
 end
 select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
 order move 875,1053
@@ -6747,14 +6747,14 @@ order move 883,958
 objectives
 team
 shot welle9-c1m7-ss8.png
-wait 600
+waitticks 600
 # Die Spucker weichen nach dem Angriff aus den Zonen (0x4d2040, 0x4d20e0), nur die äußeren bleiben: erschießen.
 select unit:89,unit:90,unit:91,unit:92,unit:93,unit:86,unit:87,unit:88
 repeat 20
   if cmd "nearest type:24 829,1225 40" "innerhalb: ja"
     select unit:89,unit:90,unit:91,unit:92,unit:93,unit:86,unit:87,unit:88
     order attack nearest:type:24@829,1225
-    wait 40
+    waitticks 40
     select unit:97,unit:98
     order follow unit:91
     order follow unit:92
@@ -6780,7 +6780,7 @@ repeat 20
   if cmd "nearest type:24 949,1236 40" "innerhalb: ja"
     select unit:89,unit:90,unit:91,unit:92,unit:93,unit:86,unit:87,unit:88
     order attack nearest:type:24@949,1236
-    wait 40
+    waitticks 40
     select unit:97,unit:98
     order follow unit:91
     order follow unit:92
@@ -6808,7 +6808,7 @@ repeat 60
   if cmd "nearest type:24 829,1225 40" "innerhalb: ja"
     select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
     order attack nearest:type:24@829,1225
-    wait 90
+    waitticks 90
     select unit:97,unit:98
     order follow unit:91
     order follow unit:92
@@ -6834,7 +6834,7 @@ repeat 60
   if cmd "nearest type:24 949,1236 40" "innerhalb: ja"
     select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
     order attack nearest:type:24@949,1236
-    wait 90
+    waitticks 90
     select unit:97,unit:98
     order follow unit:91
     order follow unit:92
@@ -6857,7 +6857,7 @@ repeat 60
     order heal unit:97
     order heal unit:98
   end
-  wait 10
+  waitticks 10
 end
 team
 objectives
@@ -6906,7 +6906,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 25
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -6921,12 +6921,12 @@ repeat 25
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -6938,7 +6938,7 @@ repeat 25
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 996,1218
@@ -6963,7 +6963,7 @@ repeat 25
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7003,7 +7003,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 22
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7018,12 +7018,12 @@ repeat 22
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7035,7 +7035,7 @@ repeat 22
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1050,1199
@@ -7060,7 +7060,7 @@ repeat 22
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7100,7 +7100,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 18
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7115,12 +7115,12 @@ repeat 18
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7132,7 +7132,7 @@ repeat 18
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1059,1155
@@ -7157,7 +7157,7 @@ repeat 18
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7197,7 +7197,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 23
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7212,12 +7212,12 @@ repeat 23
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7229,7 +7229,7 @@ repeat 23
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1067,1095
@@ -7254,7 +7254,7 @@ repeat 23
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7294,7 +7294,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 18
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7309,12 +7309,12 @@ repeat 18
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7326,7 +7326,7 @@ repeat 18
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1060,1053
@@ -7351,7 +7351,7 @@ repeat 18
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7391,7 +7391,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 26
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7406,12 +7406,12 @@ repeat 26
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7423,7 +7423,7 @@ repeat 26
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1045,983
@@ -7448,7 +7448,7 @@ repeat 26
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7488,7 +7488,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 24
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7503,12 +7503,12 @@ repeat 24
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7520,7 +7520,7 @@ repeat 24
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1001,936
@@ -7545,7 +7545,7 @@ repeat 24
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7585,7 +7585,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 19
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7600,12 +7600,12 @@ repeat 19
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7617,7 +7617,7 @@ repeat 19
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1033,899
@@ -7642,7 +7642,7 @@ repeat 19
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7682,7 +7682,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 21
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7697,12 +7697,12 @@ repeat 21
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7714,7 +7714,7 @@ repeat 21
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1076,863
@@ -7739,7 +7739,7 @@ repeat 21
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7779,7 +7779,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 32
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7794,12 +7794,12 @@ repeat 32
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7811,7 +7811,7 @@ repeat 32
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1149,808
@@ -7836,7 +7836,7 @@ repeat 32
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7876,7 +7876,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 24
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7891,12 +7891,12 @@ repeat 24
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -7908,7 +7908,7 @@ repeat 24
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1210,827
@@ -7933,7 +7933,7 @@ repeat 24
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -7973,7 +7973,7 @@ repeat 2
       order attack nearest:fighter
     end
   end
-  wait 15
+  waitticks 15
 end
 repeat 24
   select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -7988,12 +7988,12 @@ repeat 24
       select unit:89,unit:90,unit:91,unit:92,unit:93
       order attack nearest:fighter
     end
-    wait 20
+    waitticks 20
   else
     if cmd "nearest bughole sel 45" "innerhalb: ja"
       select unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order attack nearest:bughole
-      wait 20
+      waitticks 20
     else
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       if cmd "nearest fighter sel 60" "innerhalb: ja"
@@ -8005,7 +8005,7 @@ repeat 24
           select unit:89,unit:90,unit:91,unit:92,unit:93
           order attack nearest:fighter
         end
-        wait 10
+        waitticks 10
       end
       select unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
       order move 1271,849
@@ -8030,7 +8030,7 @@ repeat 24
       order heal unit:96
       order heal unit:97
       order heal unit:98
-      wait 15
+      waitticks 15
     end
   end
 end
@@ -8077,43 +8077,43 @@ order move 1271,849
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 801,206
-wait 947
+waitticks 947
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 916,221
-wait 587
+waitticks 587
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 1038,308
-wait 732
+waitticks 732
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 1102,353
-wait 425
+waitticks 425
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 1023,457
-wait 649
+waitticks 649
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 990,639
-wait 882
+waitticks 882
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 948,747
-wait 586
+waitticks 586
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 1033,899
-wait 836
+waitticks 836
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 1149,808
-wait 721
+waitticks 721
 waitfor state "eingabe_frei: ja" 9000
 select unit:99,unit:85
 order move 1271,849
-wait 641
+waitticks 641
 waitfor state "eingabe_frei: ja" 9000
 select unit:99
 order move 1271,849
@@ -8129,7 +8129,7 @@ shot welle9-c1m7-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 3000
 waitfor state "bildschirmblende: aus" 600
-wait 60
+waitticks 60
 state
 texts
 campaign

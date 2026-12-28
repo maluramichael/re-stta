@@ -93,11 +93,11 @@ class Player(c1.Player):
             if hp <= 0 or hp >= want:
                 break
             if not self.fight():
-                self.q("wait 60")
+                self.q("waitticks 60")
                 continue
-            self.click_on("wait 1", self.unit(medic)[1], 0.9)
+            self.click_on("waitticks 1", self.unit(medic)[1], 0.9)
             self.turn_to(pos)
-            self.do("key H", f"click world:{pos[0]:.1f},{pos[1]:.1f},{pos[2] + 1:.1f}", "wait 150")
+            self.do("key H", f"click world:{pos[0]:.1f},{pos[1]:.1f},{pos[2] + 1:.1f}", "waitticks 150")
         self.note(f"healed {uid}: {self.unit(uid)[0]:.0f}")
 
     def fall_back(self, pos, metres=25):
@@ -113,20 +113,20 @@ class Player(c1.Player):
             self.shoot(tanker)
             if tanker[1] < 35:
                 self.fall_back(tanker[2])
-            self.q("wait 60")
+            self.q("waitticks 60")
             return False
         # A cherry bomber blows up some seconds after it dies: shot from afar, never walked at.
         bomber = self.target(f"type:{BOMBER}", 55)
         if bomber:
             if bomber[1] < 22:
                 self.fall_back(bomber[2])
-                self.q("wait 45")
+                self.q("waitticks 45")
             else:
                 self.do("select team", "order stop")
-                self.click_on("select special", bomber[2], 1.0, "wait 20", "order stop", "wait 10")
+                self.click_on("select special", bomber[2], 1.0, "waitticks 20", "order stop", "waitticks 10")
             return False
         if self.target("fighter", self.near):
-            self.do("select team", "order stop", "wait 30")
+            self.do("select team", "order stop", "waitticks 30")
             return False
         return True
 
@@ -144,7 +144,7 @@ class Player(c1.Player):
             if self.fight():
                 if n % 4 == 0:
                     self.move(goal)
-                self.q("wait 30")
+                self.q("waitticks 30")
                 stuck = stuck + 1 if last and math.dist(self.centre, last) < 0.5 else 0
                 last = self.centre
                 if stuck > 20:
@@ -158,7 +158,7 @@ class Player(c1.Player):
             if not foe:
                 return True
             self.shoot(foe)
-            self.q("wait 90")
+            self.q("waitticks 90")
         return False
 
     def stage_bridge(self):
@@ -189,14 +189,14 @@ class Player(c1.Player):
                     continue
                 if n % 6 == 0:
                     self.click_on("select leader", pos, 2.0)
-                self.q("wait 45")
+                self.q("waitticks 45")
             self.note(f"mound {uid}: {self.unit(uid)[0]:.0f}")
 
     def stage_door(self):
         self.march("351,890", radius=12, limit=300)
         self.note("middle door")
         for _ in range(5):
-            self.click_on("select team", self.unit(DOOR)[1], 1.5, "wait 60")
+            self.click_on("select team", self.unit(DOOR)[1], 1.5, "waitticks 60")
             if self.status()["c2m1_tore"] != "0 0 0 0 (bedienbar 1 1 1)":
                 break
         self.note(f"door {self.status()['c2m1_tore']}")
@@ -206,7 +206,7 @@ class Player(c1.Player):
     def bishop_to(self, goal):
         """Bishop alone (clicked) walks there."""
         _, pos = self.unit(BISHOP)
-        self.click_on("wait 1", pos, 0.9, f"order move {goal}")
+        self.click_on("waitticks 1", pos, 0.9, f"order move {goal}")
 
     def hold(self, post, until, limit=900):
         px, py = map(float, post.split(","))
@@ -217,7 +217,7 @@ class Player(c1.Player):
             if self.fight() and n % 8 == 0:
                 if math.dist(self.centre, (px, py)) > 15:
                     self.do("select team", f"order move {post}")
-            self.q("wait 30")
+            self.q("waitticks 30")
             if n % 60 == 59:
                 self.note(f"holding, zustand {st.get('c2m1_zustand')} zeit {st.get('c2m1_zeit')}")
         raise Lost(f"held too long at {post}")
@@ -231,7 +231,7 @@ class Player(c1.Player):
             if math.dist(pos[:2], (205.7, 1065)) > 4 and st["c2m1_zustand"] == "2" and n % 4 == 0:
                 self.bishop_to("205.7,1065")
             if self.fight():
-                self.q("wait 90")
+                self.q("waitticks 90")
         self.note("Bishop inside")
 
     def stage_defend(self):
@@ -267,14 +267,14 @@ class Player(c1.Player):
             if "Ready" in out:
                 break
             self.fight()
-            self.q("wait 30")
+            self.q("waitticks 30")
         self.do("select leader", "click command_14")
         for n in range(200):
             self.status()
             if "Open" in self.q("retrieval"):
                 break
             self.fight()
-            self.q("wait 30")
+            self.q("waitticks 30")
         self.note("boat is down")
         for n in range(200):
             self.status()
@@ -283,7 +283,7 @@ class Player(c1.Player):
                 return
             if n % 6 == 0:
                 self.do("select team", "order move 282,131 0")
-            self.q("wait 60")
+            self.q("waitticks 60")
             if n % 20 == 19:
                 self.note("boarding")
         raise Lost("not everybody aboard")

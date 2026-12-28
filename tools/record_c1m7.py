@@ -118,7 +118,7 @@ class Game:
             if row.startswith("FEHLER"):
                 bad = next(r for r in reversed(out[:i]) if r.startswith("> [")).split("] ", 1)[1]
                 if bad in inputs:
-                    inputs[inputs.index(bad)] = "wait 1"
+                    inputs[inputs.index(bad)] = "waitticks 1"
         self.record += inputs
 
     def logged(self, text):
@@ -160,7 +160,7 @@ class Player:
         for _ in range(600):
             if "eingabe_frei: ja" in self.q("state"):
                 return self.q(*lines)
-            self.q("wait 15")
+            self.q("waitticks 15")
         raise Lost("input stays locked")
 
     def target(self, kind, radius, frm=None):
@@ -201,17 +201,17 @@ class Player:
         if foe and foe[1] >= 31 and foe[0] not in self.salvos:
             self.salvos.add(foe[0])
             self.shoot(foe)
-            self.q("wait 120")
-            self.do(self.group, "order stop", "wait 60")
+            self.q("waitticks 120")
+            self.do(self.group, "order stop", "waitticks 60")
             return False
         bug = self.target("fighter", self.near)
         if bug:
             if bug[1] > CLOSE_M:
-                self.do(self.group, f"order move {point(*bug[2][:2])}", "wait 20")
+                self.do(self.group, f"order move {point(*bug[2][:2])}", "waitticks 20")
             else:
-                self.do(self.group, "order stop", "wait 20")
+                self.do(self.group, "order stop", "waitticks 20")
             return False
-        self.do(self.group, f"order move {goal}", "wait 15")
+        self.do(self.group, f"order move {goal}", "waitticks 15")
         return True
 
     def leg(self, goal, ticks):
@@ -234,7 +234,7 @@ class Player:
             foe = self.target("fighter", self.near)
             if foe:
                 self.shoot(foe)
-            self.q("wait 30")
+            self.q("waitticks 30")
         raise Lost(f"never logged: {text}")
 
     def tanker(self):
@@ -246,7 +246,7 @@ class Player:
             if self.target("type:25", 150):
                 break
             self.status()
-            self.q("wait 10")
+            self.q("waitticks 10")
         self.do("select special", "order move 452.0,506.0")
         for _ in range(400):
             self.status()
@@ -257,7 +257,7 @@ class Player:
                 self.do("select team", f"order move {RETREAT}")
             elif self.target("type:25", 150):
                 self.shoot(foe)
-            self.q("wait 10")
+            self.q("waitticks 10")
 
     def leave_desilva(self):
         """DeSilva alone (clicked) becomes squad 2, everybody else goes on as squad 1 (stored before the rescue)."""
@@ -274,7 +274,7 @@ class Player:
             foe = self.target("type:24", 45, "875,1053")
             if foe:
                 self.shoot(foe)
-            self.q("wait 90")
+            self.q("waitticks 90")
         self.do(self.group, "order move 875,1053")
         for _ in range(200):
             self.status()
@@ -283,11 +283,11 @@ class Player:
             foe = self.target("fighter", self.near)
             if foe:
                 self.shoot(foe)
-                self.q("wait 20")
+                self.q("waitticks 20")
             else:
-                self.do(self.group, "order move 875,1053", "wait 30")
-        self.do(self.group, "order move 883,958", "wait 600")
-        self.do("select special", f"order move {FIRING_SPOT}", "wait 900")
+                self.do(self.group, "order move 875,1053", "waitticks 30")
+        self.do(self.group, "order move 883,958", "waitticks 600")
+        self.do("select special", f"order move {FIRING_SPOT}", "waitticks 900")
         for _ in range(40):
             self.status()
             if self.g.logged("Haul the brain away"):
@@ -296,9 +296,9 @@ class Player:
             foe = next((f for f in found if f), None)
             if foe:
                 self.shoot(foe)
-                self.q("wait 240")
+                self.q("waitticks 240")
             else:
-                self.q("wait 90")
+                self.q("waitticks 90")
         raise Lost("spit bugs left in the zones")
 
     def walk_desilva(self, goal):
@@ -309,7 +309,7 @@ class Player:
                 return
             if i % 4 == 0:
                 self.do("key 2", f"order move {goal}")
-            self.q("wait 30")
+            self.q("waitticks 30")
 
     def go_home(self):
         self.wait_log("Haul the brain away")
@@ -325,7 +325,7 @@ class Player:
                 return
             if i % 20 == 0:
                 self.do("select team", "order move 1271,849")
-            self.q("wait 60")
+            self.q("waitticks 60")
         raise Lost("not everybody aboard")
 
     def play(self):
@@ -347,7 +347,7 @@ class Player:
                 if goal == "1029,375":
                     self.leg(DEPOT[0].strip(), 200)
                     for spot in DEPOT:
-                        self.do("select special", f"order move {spot}", "wait 200")
+                        self.do("select special", f"order move {spot}", "waitticks 200")
                 self.leg(goal, ticks)
             elif item == 'waitfor log "Tanker triggered" 3000':
                 print("tanker", flush=True)
@@ -362,7 +362,7 @@ class Player:
 def verb(line):
     """A debug command as the route verb with the same effect."""
     word, _, rest = line.partition(" ")
-    if word in ("wait", "select", "click", "drag"):
+    if word in ("waitticks", "select", "click", "drag"):
         return line
     if word == "key":
         m = re.fullmatch(r"(Alt\+)?([1-9])", rest)
@@ -375,8 +375,8 @@ def verb(line):
 def route_lines(record):
     out = []
     for line in map(verb, record):
-        if line.startswith("wait ") and out and out[-1].startswith("wait "):
-            out[-1] = f"wait {int(out[-1][5:]) + int(line[5:])}"
+        if line.startswith("waitticks ") and out and out[-1].startswith("waitticks "):
+            out[-1] = f"waitticks {int(out[-1][5:]) + int(line[5:])}"
         else:
             out.append(line)
     return out

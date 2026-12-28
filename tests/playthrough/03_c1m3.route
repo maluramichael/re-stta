@@ -5,7 +5,7 @@
 step C1M3 briefing
 click c5
 waitfor ui AutoSelect 600
-wait 30
+waitticks 30
 click AutoSelect
 waitfor ui LaunchTeam 60
 click LaunchTeam
@@ -19,67 +19,67 @@ key KpMinus
 key KpMinus
 key KpMinus
 move 268,826
-wait 8000
+waitticks 8000
 drag 360,240 285,240 right 10
-wait 10
+waitticks 10
 select team
 click world:257.59,835.42,45 right
-wait 300
+waitticks 300
 select team
 click world:257.59,835.42,45 right
-wait 600
+waitticks 600
 select team
 click world:257.59,835.42,45 right
-wait 900
+waitticks 900
 step C1M3 wake the wounded
 # Jeder Verwundete schließt sich dem Zug an, wenn eine Einheit auf 10 m herankommt.
 move 508,469
-wait 4000
+waitticks 4000
 move 501,444
-wait 1100
+waitticks 1100
 move 519,450
-wait 1100
+waitticks 1100
 move 535,454
-wait 1000
+waitticks 1000
 move 540,433
-wait 1100
+waitticks 1100
 move 559,432
-wait 1100
+waitticks 1100
 move 691,378
-wait 6000
+waitticks 6000
 step C1M3 Plasma Bugs 2 and 3
 move 800,262
-wait 2500
+waitticks 2500
 select team
 move 836,236
-wait 800
+waitticks 800
 drag 70,240 383,240 right 10
-wait 10
+waitticks 10
 select team
 click world:847.86,223.54,23 right
-wait 300
+waitticks 300
 select team
 click world:847.86,223.54,23 right
-wait 600
+waitticks 600
 select team
 click world:847.86,223.54,23 right
-wait 900
+waitticks 900
 select team
 move 691,378
-wait 2400
+waitticks 2400
 move 430,140
-wait 2600
+waitticks 2600
 select team
 move 378,140
-wait 700
+waitticks 700
 drag 251,240 390,240 right 10
-wait 10
+waitticks 10
 select team
 click world:369.08,127.71,42 right
-wait 300
+waitticks 300
 select team
 click world:369.08,127.71,42 right
-wait 300
+waitticks 300
 select team
 click world:369.08,127.71,42 right
 step C1M3 retrieval
@@ -95,55 +95,55 @@ click command_14
 # ends 1220 ticks after the first order at the earliest, and then no order may follow.
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 select team
 move 138.6,540.9 0
-wait 75
+waitticks 75
 step C1M3 debriefing
 expect log "Einsatz beendet: C1M3, gewonnen" 3000
-wait 600
+waitticks 600
 key Space
-wait 300
+waitticks 300
 key Space
 key Space
 waitfor ui ExitDebrief 1800
-wait 30
+waitticks 30
 click ExitDebrief
 waitfor ui c5 600
-wait 30
+waitticks 30
