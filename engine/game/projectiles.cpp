@@ -207,9 +207,12 @@ ProjectileSystem::ProjectileSystem(const AttrTable& attr, const WeaponMods& mods
     : attr_(attr), mods_(mods), ray_(std::move(ray)) {}
 
 CombatValues ProjectileSystem::values_of(const Unit& u) const {
-    if (values_)
-        if (auto v = values_(u)) return *v;
-    return combat_values_from_attr(attr_[u.type]);
+    std::optional<CombatValues> own;
+    if (values_) own = values_(u);
+    CombatValues v = own ? *own : combat_values_from_attr(attr_[u.type]);
+    v.accuracy *= u.factors.of(units::UnitStat::Accuracy);
+    v.sight_range *= u.factors.of(units::UnitStat::Sight);
+    return v;
 }
 
 Vitals ProjectileSystem::vitals(const Unit& u) const {
@@ -248,6 +251,8 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     const vec3* hit_dir = dir == vec3{} ? nullptr : &dir;
     const HitParams params{distance, &at, hit_dir, nullptr, mods_, static_cast<float>(frame_seconds), invulnerable_};
     if (!compute_hit(src, dst, params, hit)) return r;
+    factor *= target.factors.of(units::UnitStat::DamageTaken);
+    if (const Unit* by = units.find(shooter)) factor *= by->factors.of(units::UnitStat::DamageDealt);
     hit.d_health *= factor;
     hit.d_armor *= factor;
     r.d_health = hit.d_health;

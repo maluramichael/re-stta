@@ -25,6 +25,14 @@
 
 namespace restta::mods {
 
+// Support calls of the mission (support.*). Empty functions: none (tests).
+struct ModSupport {
+    std::function<int()> air_strikes_left, medevacs_left;
+    // caller kNoUnit: the first soldier who can call one. false: nobody can or none is left.
+    std::function<bool(game::units::UnitId caller, float x, float y)> air_strike;
+    std::function<bool(game::units::UnitId body)> medevac;
+};
+
 // Der Einsatz, wie ein Mod ihn sieht. units und commands müssen ModScripts überdauern.
 struct ModMission {
     game::units::UnitList& units;
@@ -35,7 +43,11 @@ struct ModMission {
     std::function<std::pair<int, int>()> screen_size;  // logische Fläche; darf fehlen
     // Platoon records behind soldier.*, as they were when the mission started; may be missing (tests).
     const game::units::PlatoonSoldiers* soldiers = nullptr;
+    ModSupport support = {};
 };
+
+inline constexpr float kMaxModFactor = 10.0f;
+inline constexpr double kMaxModFactorSeconds = 3600.0;
 
 // Was ein Mod in diesem Tick zeichnet (ui.text, ui.bar), in logischen Pixeln.
 struct ModDraw {

@@ -56,7 +56,7 @@ bool same(const Settings& a, const Settings& b) {
            a.display.fullscreen_mode == b.display.fullscreen_mode &&
            a.display.integer_scale == b.display.integer_scale && a.display.borders == b.display.borders &&
            a.display.mouse_capture == b.display.mouse_capture && a.display.max_scale == b.display.max_scale &&
-           a.skip_intro == b.skip_intro && a.cd_dir == b.cd_dir;
+           a.skip_intro == b.skip_intro && a.cd_dir == b.cd_dir && a.attack_move == b.attack_move;
 }
 
 Settings sample() {
@@ -79,6 +79,7 @@ Settings sample() {
     s.display.mouse_capture = false;
     s.display.max_scale = 2.5f;
     s.skip_intro = false;
+    s.attack_move = true;
     s.cd_dir = " D:/CD Ersatz/Troopers ";  // Leerzeichen am Rand bleiben erhalten
     return s;
 }
@@ -281,9 +282,9 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     // Kaputt: Language, SkipIntro, Width, Height, MaxFps, level_18, volume_music, unknown_38.
     const DiagCounts c = count_broken_ini_diag(diag);
     CHECK_EQ(c.bad, 8);
-    // Fehlend: MenuKey, Cheats, CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync, MouseCapture,
-    // unknown_14, flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
-    CHECK_EQ(c.missing, 16);
+    // Fehlend: MenuKey, Cheats, AttackMove, CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync,
+    // MouseCapture, unknown_14, flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
+    CHECK_EQ(c.missing, 17);
     CHECK_EQ(c.unknown, 1);
     CHECK(has_text(diag, "[Game] Colour"));
     CHECK(has_text(diag, "[Display] Width"));

@@ -69,6 +69,7 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
     if (in.focus_lost()) reset();
     HudContext ctx{list, commands, events};
     const bool add = in.shift() || in.ctrl();
+    ctrl_ = in.ctrl();
     left_button(in.mouse(), add, ctx);
     right_button(in.mouse(), ctx);
 }
@@ -186,6 +187,7 @@ void MissionGestures::attack_or_move(const ClickTarget& t, HudContext& ctx, cons
         cmd.kind = mission::CommandKind::Move;  // Bewegung (0x266/0x283)
         cmd.point = *g;
         cmd.formation = hud_ ? hud_->formation() : -1;
+        cmd.attack_move = ctrl_ && attack_move_ && attack_move_();
         command(cmd, ctx, words.move);
     }
 }

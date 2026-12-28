@@ -7,6 +7,7 @@
 //   <script>                 Lua-Einstieg laut mod.ini
 //   text/<sprache>.txt       Zeilen "line<n>=Text" ersetzen einzelne Texte von Locale/LocaleData.<sprache> (cp1252)
 //   tables/st_db_attr.csv    einzelne Zellen von units/st_db_attr.txt: Kopfzeile "type,HP,SPD", je Zeile ein Typ
+//   tables/support.csv       air strikes and medevacs of a mission: header "level,air_strikes,medevacs"
 //   alles andere             ersetzt die Datei gleichen Pfads im Spielordner (außer platoons/, *.lua und readme*)
 // Der Spielordner wird nie verändert. mods/load_order.txt: eine Zeile je Ordner, die oberste gewinnt,
 // "# <ordner>" ist ausgeschaltet.
@@ -15,6 +16,7 @@
 #include "core/files.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,6 +59,13 @@ struct ModConflict {
 // Eine Zelle: Typ der Zeile und Spalte (Index in der Datei, attr_column).
 using CellKey = std::pair<int, int>;
 
+// Support calls of one mission; empty: as the game has it.
+struct SupportCounts {
+    std::optional<int> air_strikes, medevacs;
+};
+inline constexpr int kMaxSupportCount = 99;
+inline constexpr const char* kAllLevels = "*";
+
 // Die geladene Auswahl, der wichtigste Mod zuerst.
 struct ModSet {
     std::vector<ModInfo> mods;
@@ -65,7 +74,11 @@ struct ModSet {
     std::map<std::string, std::string> files;  // files::overlay_key -> native Datei
     std::map<int, std::string> texts;          // Locale-Zeile -> Text
     std::map<CellKey, std::string> cells;
+    std::map<std::string, SupportCounts> support;  // level name in upper case, or kAllLevels
 };
+
+// The row of the level wins over the row for all levels, per column.
+SupportCounts support_for(const ModSet& set, std::string_view level);
 
 // Liest die aktiven Mods der Zeilen aus mods_dir; language_ext: "eng", "ger", ... für text/<sprache>.txt.
 ModSet build_mods(const std::string& mods_dir, const std::vector<LoadLine>& lines, const std::string& language_ext);

@@ -156,3 +156,13 @@ TEST("medevac: the limit ends at once without a boat or without a living medic")
     w.step();
     CHECK(w.fate(w.body) == Fate::Lost);
 }
+
+TEST("medevac: a mod calls the boat through the first living medic") {
+    World w(1);
+    w.step();
+    CHECK(!w.sys.call(w.units, w.medic));  // alive, not waiting
+    CHECK(w.sys.call(w.units, w.body));
+    CHECK_EQ(w.sys.supply(), 0);
+    CHECK(w.fate(w.body) == Fate::Evacuated);
+    CHECK(!w.sys.call(w.units, w.body));  // none left
+}

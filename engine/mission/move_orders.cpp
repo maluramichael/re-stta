@@ -193,8 +193,10 @@ void MovementSystem::refresh_move(const Unit& u, UnitMove& m, bool fresh) const 
     } else if (game::units::distance_xy(u.position, m.left_at) > kMovedByOthers) {
         m.region = nav::kNoIndex;
     }
-    if (m.charging != u.charging) {
+    const float speed = u.factors.of(game::units::UnitStat::Speed);
+    if (m.charging != u.charging || m.speed_factor != speed) {
         m.charging = u.charging;
+        m.speed_factor = speed;
         m.params = params_for(u);
     }
 }

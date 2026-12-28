@@ -267,6 +267,7 @@ MissionSystemsServices Engine::mission_systems_services() {
     ms.capture_mouse = [this](bool on) { set_mouse_captured(on); };
     ms.cursor_shape = [this](int shape) { cursor_.set_shape(shape); };
     ms.particle_detail = settings_.options.level_18;
+    ms.attack_move = [this] { return settings_.attack_move; };
     wire_mission_menu(ms);
     ms.dev = command_line_.dev;
     ms.mods = &mods_;

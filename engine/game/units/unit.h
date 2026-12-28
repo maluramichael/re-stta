@@ -67,8 +67,7 @@ struct Unit {
     bool airborne = false;
     UnitId strike = kNoUnit;
     bool landing = false;  // the royal warrior comes down this tick (game/pounce.h)
-    // Tanker coming out of its hole (mission::Bugholes sets -1, ai::BugAi counts the eruption down): no orders, no
-    // fire.
+    // Tanker coming out of its hole (mission::Bugholes sets -1, ai::BugAi counts it down): no orders, no fire.
     float emerge_left = 0.0f;
 
     UnitState state = UnitState::Idle;
@@ -111,6 +110,7 @@ struct Unit {
     UnitAnim anim = UnitAnim::Idle;
     uint64_t anim_since_tick = 0;  // Tick, in dem anim gesetzt wurde
 
+    StatFactors factors;  // of Lua mods, aged by mods::ModScripts
     Interpolated<vec3> draw_position;
     Interpolated<Heading> draw_yaw;
 

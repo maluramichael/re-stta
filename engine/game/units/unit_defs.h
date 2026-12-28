@@ -6,6 +6,8 @@
 #include "core/math.h"
 #include "game/units/unit_types.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -90,13 +92,27 @@ constexpr const char* order_kind_name(OrderKind k) {
 
 struct UnitOrder {
     OrderKind kind = OrderKind::None;
-    vec3 point;               // Move, Attack auf den Boden
-    UnitId target = kNoUnit;  // Attack, Follow
-    int formation = -1;       // 0..3 (V, C, X, Z; input::Action::Formation), -1 ohne
-    vec3 facing;              // Blickrichtung am Ziel, Nullvektor = keine
-    uint32_t serial = 0;      // fortlaufend je erteiltem Befehl (Systeme erkennen daran einen neuen Befehl)
-    int tech_slot = -1;       // UseTech: 0 or 1
-    bool route = false;       // Move: a leg of the unit's Route (game/route.h)
+    vec3 point;                // Move, Attack auf den Boden
+    UnitId target = kNoUnit;   // Attack, Follow
+    int formation = -1;        // 0..3 (V, C, X, Z; input::Action::Formation), -1 ohne
+    vec3 facing;               // Blickrichtung am Ziel, Nullvektor = keine
+    uint32_t serial = 0;       // fortlaufend je erteiltem Befehl (Systeme erkennen daran einen neuen Befehl)
+    int tech_slot = -1;        // UseTech: 0 or 1
+    bool route = false;        // Move: a leg of the unit's Route (game/route.h)
+    bool attack_move = false;  // Move: stop to fight every enemy in reach, then walk on (not in the original)
+};
+
+// Values a Lua mod can raise or lower for a while (unit.modify, docs/modding.md). The original has no such thing.
+enum class UnitStat : uint8_t { Accuracy, Sight, Speed, DamageDealt, DamageTaken };
+inline constexpr const char* kUnitStatNames[] = {"accuracy", "sight", "speed", "damage_dealt", "damage_taken"};
+inline constexpr int kUnitStats = 5;
+struct StatFactor {
+    float factor = 1.0f;
+    uint32_t ticks = 0;  // left until the factor is 1 again, 0: not set
+};
+struct StatFactors {
+    std::array<StatFactor, kUnitStats> by_stat{};
+    float of(UnitStat s) const { return by_stat[static_cast<size_t>(s)].factor; }
 };
 
 // Waypoints of a soldier (count +0xec, next +0xf0, direction +0xf4, points +0xf8). They outlive other orders; an order

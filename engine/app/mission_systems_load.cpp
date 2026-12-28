@@ -408,6 +408,7 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     make_hud();
     gestures_ = std::make_unique<ui::ingame::MissionGestures>(make_picker());
     gestures_->set_hud(hud_.get());
+    gestures_->set_attack_move(services_.attack_move);
     connect_presentation();
 
     // Autopilot (Vorbereitung Welle 9, 13.46): Spielerbefehle aus Skripten über dieselbe Senke wie die Gesten;

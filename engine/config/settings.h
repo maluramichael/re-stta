@@ -88,6 +88,8 @@ struct Settings {
     // it.
     bool cheats = false;
     std::string cd_dir;  // CD-Ersatz-Ordner (nativer Pfad), leer = keiner
+    // Ctrl + click on the ground is an attack-move (soldiers fight on the way). The original has no such order.
+    bool attack_move = false;
 };
 
 // Sprachkennung wie locale_find_by_ext 0x401960 (_strcmpi gegen eng, ger, fre, spa): Treffer in Kleinbuchstaben,

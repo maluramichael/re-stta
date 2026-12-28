@@ -409,8 +409,10 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
         const float range = attack_range(u);
         const bool in_range = d2 < range * range;
         // On a route the soldier stops for every target close by, in any mode (order 5 of 0x424f70; not bug holes).
-        const bool on_route = u.order.route && d2 < kRouteEngage * kRouteEngage && target->type != units::kBugholeType;
-        halt = in_range && ((mode <= 1 && s.hit) || (mode == 2 && d2 < kAggressiveEngageSq) || on_route) &&
+        // Attack-move does the same at any distance in reach: at a bug hole he would stand until his ammo is gone.
+        const bool engage = (u.order.attack_move || (u.order.route && d2 < kRouteEngage * kRouteEngage)) &&
+                            target->type != units::kBugholeType;
+        halt = in_range && ((mode <= 1 && s.hit) || (mode == 2 && d2 < kAggressiveEngageSq) || engage) &&
                !sight_blocked(units, {muzzle_of(u), aim_point(*target), u.id, target->id});
     }
     if (halt) {
@@ -586,6 +588,7 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
     const vec3 d = t->position - u.position;
     const float d2 = dot(d, d);
     if (u.order.route) return d2 < kRouteEngage * kRouteEngage ? best : kNoUnit;  // every mode, 0x424f70 case 5
+    if (u.order.attack_move) return best;
     if (mode == 0 && !(d2 < kStealthEngageSq)) return kNoUnit;
     if (mode == 2 && !(d2 < kAggressiveEngageSq)) return kNoUnit;
     return best;

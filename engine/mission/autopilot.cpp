@@ -153,7 +153,8 @@ std::optional<int> formation_number(const debug::Args& args, size_t i) {
 
 constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
 constexpr const char* kOrderUsage =
-    "order move X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow ZIEL|stop|hold|behaviour "
+    "order move X,Y [F]|attackmove X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow "
+    "ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
     "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines "
     "X,Y|detonate|snipe|spycam|cloak|shield|sense|control "
@@ -372,29 +373,18 @@ void Autopilot::issue(const Command& cmd, debug::Output& out) {
 debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
     using Handler = debug::Outcome (Autopilot::*)(const debug::Args&, debug::Output&);
     static constexpr std::pair<std::string_view, Handler> kVerbs[] = {
-        {"formation", &Autopilot::formation},
-        {"move", &Autopilot::move},
-        {"attack", &Autopilot::attack},
-        {"follow", &Autopilot::attack},
-        {"stop", &Autopilot::stop},
-        {"hold", &Autopilot::stop},
-        {"behaviour", &Autopilot::behaviour},
-        {"weapon", &Autopilot::weapon},
-        {"use", &Autopilot::use},
-        {"heal", &Autopilot::treat},
-        {"repair", &Autopilot::treat},
-        {"airstrike", &Autopilot::airstrike},
-        {"mines", &Autopilot::mines},
-        {"detonate", &Autopilot::mines},
-        {"snipe", &Autopilot::snipe},
-        {"spycam", &Autopilot::spycam},
-        {"cloak", &Autopilot::cloak},
-        {"shield", &Autopilot::shield},
-        {"sense", &Autopilot::psychic},
-        {"control", &Autopilot::psychic},
-        {"shadow", &Autopilot::psychic},
-        {"medevac", &Autopilot::medevac},
-        {"microrockets", &Autopilot::microrockets},
+        {"formation", &Autopilot::formation}, {"move", &Autopilot::move},
+        {"attackmove", &Autopilot::move},     {"attack", &Autopilot::attack},
+        {"follow", &Autopilot::attack},       {"stop", &Autopilot::stop},
+        {"hold", &Autopilot::stop},           {"behaviour", &Autopilot::behaviour},
+        {"weapon", &Autopilot::weapon},       {"use", &Autopilot::use},
+        {"heal", &Autopilot::treat},          {"repair", &Autopilot::treat},
+        {"airstrike", &Autopilot::airstrike}, {"mines", &Autopilot::mines},
+        {"detonate", &Autopilot::mines},      {"snipe", &Autopilot::snipe},
+        {"spycam", &Autopilot::spycam},       {"cloak", &Autopilot::cloak},
+        {"shield", &Autopilot::shield},       {"sense", &Autopilot::psychic},
+        {"control", &Autopilot::psychic},     {"shadow", &Autopilot::psychic},
+        {"medevac", &Autopilot::medevac},     {"microrockets", &Autopilot::microrockets},
     };
     for (const auto& [verb, handler] : kVerbs)
         if (files::iequals(args[0], verb)) return (this->*handler)(args, out);
@@ -423,13 +413,14 @@ debug::Outcome Autopilot::move(const debug::Args& args, debug::Output& out) {
     cmd.kind = CommandKind::Move;
     cmd.point = *p;
     cmd.formation = formation_;
+    cmd.attack_move = files::iequals(args[0], "attackmove");
     if (args.size() == 3) {
         const std::optional<int> f = formation_number(args, 2);
         if (!f) return debug::Outcome::failed("order move: F von 0 bis 7");
         cmd.formation = *f;
     }
     if (locked(out)) return debug::Outcome::done();
-    out.line("befehl: bewegen");
+    out.line(cmd.attack_move ? "befehl: angriffsbewegung" : "befehl: bewegen");
     out.line("punkt: " + point_text(cmd.point));
     out.line("formation: " + (cmd.formation < 0 ? std::string("-") : std::to_string(cmd.formation)));
     if (mesh_) out.line(mesh_->region_at(cmd.point) ? "im_wegnetz: ja" : "im_wegnetz: nein");

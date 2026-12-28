@@ -46,9 +46,10 @@ struct Command {
     int formation = -1;  // 0..3, -1 = keine
     vec3 facing;         // Nullvektor = keine
     game::units::Behaviour behaviour = game::units::Behaviour::Normal;
-    bool from_player = true;  // false: Skript; Spielerbefehle übergehen Einheiten mit UnitScripted
-    int weapon = -1;          // CommandKind::Weapon: Waffenplatz 0 oder 1 (seit der Integration von Welle 9)
-    std::vector<vec3> route;  // CommandKind::SetRoute
+    bool from_player = true;   // false: Skript; Spielerbefehle übergehen Einheiten mit UnitScripted
+    int weapon = -1;           // CommandKind::Weapon: Waffenplatz 0 oder 1 (seit der Integration von Welle 9)
+    std::vector<vec3> route;   // CommandKind::SetRoute
+    bool attack_move = false;  // CommandKind::Move, see UnitOrder::attack_move
 };
 
 class CommandSink {
@@ -215,6 +216,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         o.formation = cmd.formation;
         o.facing = cmd.facing;
         o.serial = serial;
+        o.attack_move = cmd.attack_move && o.kind == OrderKind::Move;
         u->order = o;
         if (events)
             events->push(game::EventKind::OrderIssued, id, cmd.target, static_cast<int32_t>(o.kind),

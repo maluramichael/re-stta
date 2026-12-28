@@ -176,7 +176,9 @@ private:
     std::optional<EngineMissionScene::EyeView> spycam_view() const;
     void present_spycam();  // HUD and cursor follow the state of the camera
     void register_nodes_command();
-    void start_mod_scripts();  // nach Create des Skripts
+    void start_mod_scripts();                 // nach Create des Skripts
+    mods::SupportCounts mod_support() const;  // tables/support.csv of the mods for this level
+    mods::ModSupport make_mod_support();
     // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
     // für Kamera, HUD, Ton und Zeichner.
     void land_from_table(const char* why);

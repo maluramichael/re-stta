@@ -364,8 +364,9 @@ ui::ingame::WorldPicker& MissionSystems::make_picker() {
 // Luftschlag (Phase C): Vorrat aus der Leveltabelle, Treffer über den Schadensweg der Geschosse.
 void MissionSystems::make_airstrikes() {
     const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), scene_.map_name());
-    airstrikes_ = std::make_unique<game::AirstrikeSystem>(rt_.rng(), level ? level->air_strikes : 0,
-                                                          (*attr_)[game::kAirstrikeType].stats.range);
+    const int supply = mod_support().air_strikes.value_or(level ? level->air_strikes : 0);
+    airstrikes_ =
+        std::make_unique<game::AirstrikeSystem>(rt_.rng(), supply, (*attr_)[game::kAirstrikeType].stats.range);
     game::AirstrikeSystem::Hooks h;
     h.ground = ground();
     h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
@@ -449,7 +450,7 @@ void MissionSystems::make_cloaks() {
 // The medevac of the medic (phase C) and the marks over the fallen.
 void MissionSystems::make_medevac() {
     const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), scene_.map_name());
-    medevac_ = std::make_unique<game::MedevacSystem>(level ? level->medevacs : 0);
+    medevac_ = std::make_unique<game::MedevacSystem>(mod_support().medevacs.value_or(level ? level->medevacs : 0));
     medevac_->set_voice([this](int entry) {
         if (audio_) audio_->play_voice(game::kMedevacVoiceGroup, entry);
     });
@@ -733,26 +734,6 @@ void MissionSystems::draw_mods(ui::Canvas& canvas, const ui::TextRenderer& text)
             (void)text.draw(canvas, d.text, x, y, style);
         }
     }
-}
-
-void MissionSystems::start_mod_scripts() {
-    if (!services_.mods || services_.mods->mods.empty()) return;
-    mods::ModMission m{rt_.units(), rt_.commands(), scene_.map_name(), {}, {}, &soldiers_};
-    m.screen = [this](vec3 p) -> std::optional<std::pair<int, int>> {
-        const world::CameraView* view = scene_.last_view();
-        if (!view) return std::nullopt;
-        std::string ignored;
-        const auto point = world_to_screen(*view, p, ignored);
-        if (!point) return std::nullopt;
-        return std::pair<int, int>{point->x, point->y};
-    };
-    if (const render::Renderer* r = services_.renderer)
-        m.screen_size = [r]() {
-            return std::pair<int, int>{r->display().logical_width(), r->display().logical_height()};
-        };
-    mod_scripts_ = std::make_unique<mods::ModScripts>(*services_.mods, std::move(m), rt_.seed());
-    log::info("Mod-Skripte: %zu laufen, %zu gestoppt", mod_scripts_->running(), mod_scripts_->stopped());
-    mod_scripts_->mission_start();
 }
 
 void MissionSystems::debug_layers(std::vector<ui::DebugLayer>& out) const {

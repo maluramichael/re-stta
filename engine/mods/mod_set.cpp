@@ -175,6 +175,48 @@ void merge_cells(Merger& m, const ModInfo& mod, const std::string& content) {
     }
 }
 
+std::string upper(std::string_view s) {
+    std::string out(s);
+    for (char& ch : out)
+        if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+    return out;
+}
+
+struct SupportCell {
+    std::string level, column;
+    std::string_view value;
+};
+
+void merge_support_cell(Merger& m, const std::string& mod, const SupportCell& cell) {
+    const auto& [level, column, value] = cell;
+    std::optional<int> SupportCounts::* member = nullptr;
+    if (column == "AIR_STRIKES") member = &SupportCounts::air_strikes;
+    if (column == "MEDEVACS") member = &SupportCounts::medevacs;
+    if (!member || value.empty()) return;  // empty cells change nothing
+    const std::string what = "support " + level + " " + column;
+    int32_t n = 0;
+    if (level.empty() || !text::parse_int(value, n) || n < 0 || n > kMaxSupportCount)
+        m.set.skipped.push_back(mod + ": " + what + ": not a number from 0 to 99: " + std::string(value));
+    else if (m.claim(what, mod))
+        m.set.support[level].*member = n;
+}
+
+// "level,air_strikes,medevacs" with one row per level name (or "*"); columns in any order.
+void merge_support(Merger& m, const ModInfo& mod, const std::string& content) {
+    std::vector<std::string> header;
+    for (std::string_view line : lines_of(content)) {
+        line = text::trim(line);
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        const std::vector<std::string_view> f = text::split(line, ',');
+        if (header.empty()) {
+            for (const std::string_view name : f) header.push_back(upper(text::trim(name)));
+            continue;
+        }
+        for (size_t i = 1; i < f.size() && i < header.size(); ++i)
+            merge_support_cell(m, mod.name, {upper(text::trim(f[0])), header[i], text::trim(f[i])});
+    }
+}
+
 void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const std::string& language_ext) {
     const files::FileSystem dir(mods_dir + "/" + mod.folder);
     std::vector<std::string> all;
@@ -187,6 +229,7 @@ void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const
     }
     if (auto t = read_in(dir, "text/" + language_ext + ".txt")) merge_texts(m, mod, *t);
     if (auto t = read_in(dir, "tables/st_db_attr.csv")) merge_cells(m, mod, *t);
+    if (auto t = read_in(dir, "tables/support.csv")) merge_support(m, mod, *t);
 }
 
 bool blank(char c) {
@@ -338,6 +381,17 @@ void apply_mods(ModSet& set, files::FileSystem& fs) {
         if (std::find(used.begin(), used.end(), key) == used.end())
             set.skipped.push_back("st_db_attr: no row for type " + std::to_string(key.first) + ", column " +
                                   kAttrColumns[key.second]);
+}
+
+SupportCounts support_for(const ModSet& set, std::string_view level) {
+    SupportCounts out;
+    for (const std::string& key : {upper(level), std::string(kAllLevels)}) {
+        const auto it = set.support.find(key);
+        if (it == set.support.end()) continue;
+        if (!out.air_strikes) out.air_strikes = it->second.air_strikes;
+        if (!out.medevacs) out.medevacs = it->second.medevacs;
+    }
+    return out;
 }
 
 void log_mods(const ModSet& set) {

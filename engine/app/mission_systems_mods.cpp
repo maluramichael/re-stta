@@ -1,0 +1,57 @@
+// Lua mods of a mission: what they see and may call (mods/mod_scripts.h), and tables/support.csv.
+#include "app/debug_console.h"
+#include "app/mission_systems.h"
+#include "core/log.h"
+#include "render/projection.h"
+#include "render/scene_state.h"
+
+#include <utility>
+
+namespace restta::app {
+
+namespace units = game::units;
+
+mods::SupportCounts MissionSystems::mod_support() const {
+    return services_.mods ? mods::support_for(*services_.mods, scene_.map_name()) : mods::SupportCounts{};
+}
+
+// support.* of the mod scripts: the same calls and limits as the player's buttons.
+mods::ModSupport MissionSystems::make_mod_support() {
+    mods::ModSupport s;
+    s.air_strikes_left = [this] { return airstrikes_ ? airstrikes_->left() : 0; };
+    s.medevacs_left = [this] { return medevac_ ? medevac_->supply() : 0; };
+    s.air_strike = [this](units::UnitId caller, float x, float y) {
+        if (!airstrikes_) return false;
+        if (caller == units::kNoUnit)
+            rt_.units().for_each([&](const units::Unit& u) {
+                if (caller == units::kNoUnit && u.alive() && airstrikes_->ready(u)) caller = u.id;
+            });
+        const auto height = ground()(x, y);
+        return height && airstrikes_->order(rt_.units(), caller, {x, y, *height});
+    };
+    s.medevac = [this](units::UnitId body) { return medevac_ && medevac_->call(rt_.units(), body); };
+    return s;
+}
+
+void MissionSystems::start_mod_scripts() {
+    if (!services_.mods || services_.mods->mods.empty()) return;
+    mods::ModMission m{rt_.units(), rt_.commands(), scene_.map_name(), {}, {}, &soldiers_};
+    m.screen = [this](vec3 p) -> std::optional<std::pair<int, int>> {
+        const world::CameraView* view = scene_.last_view();
+        if (!view) return std::nullopt;
+        std::string ignored;
+        const auto point = world_to_screen(*view, p, ignored);
+        if (!point) return std::nullopt;
+        return std::pair<int, int>{point->x, point->y};
+    };
+    if (const render::Renderer* r = services_.renderer)
+        m.screen_size = [r]() {
+            return std::pair<int, int>{r->display().logical_width(), r->display().logical_height()};
+        };
+    m.support = make_mod_support();
+    mod_scripts_ = std::make_unique<mods::ModScripts>(*services_.mods, std::move(m), rt_.seed());
+    log::info("Mod-Skripte: %zu laufen, %zu gestoppt", mod_scripts_->running(), mod_scripts_->stopped());
+    mod_scripts_->mission_start();
+}
+
+}  // namespace restta::app

@@ -1,6 +1,6 @@
 # Modding and stable interfaces
 
-Status 25.12.2026 (cards #3806, #3989, #3776, RST-5473, RST-6054). Two things live here: the **mod system of the engine** (`restta.exe`, first section) and what became of the **mods for the older hook runtime** (second half).
+Status 28.12.2026 (cards #3806, #3989, #3776, RST-5473, RST-6054, RST-6528). Two things live here: the **mod system of the engine** (`restta.exe`, first section) and what became of the **mods for the older hook runtime** (second half).
 
 ## Mods for the engine
 
@@ -20,6 +20,7 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       textures/..., sound/...   files that replace game files of the same path
       text/eng.txt              single texts
       tables/st_db_attr.csv     single table cells
+      tables/support.csv        air strikes and medevacs per mission
 ```
 
 ### load_order.txt
@@ -50,8 +51,17 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | any other path, for example `textures/BUG.PPM` or `missions/c1m1a/...` | the whole game file of the same path (case does not matter); a path the game does not have is found when something asks for it by name |
 | `text/<lang>.txt` with `line<n>=Text` (`eng`, `ger`, `fre`, `spa`; cp1252) | single lines of `locale/localedata.<lang>` |
 | `tables/st_db_attr.csv` | single cells of `units/st_db_attr.txt` |
+| `tables/support.csv` | how many air strikes and medevacs a mission gives (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
+
+`tables/support.csv` has the header `level,air_strikes,medevacs` and one row per level name (`C1M2`, `C2M7` ...) or `*` for all levels; the row of a level wins over `*`. Numbers from 0 to 99, empty cells keep what the game gives. A level where the game gives none offers the support as soon as the number is above 0, to the same soldiers as usual (air strike: the lieutenant, medevac: the medics).
+
+```
+level,air_strikes,medevacs
+*,,4
+C1M2,2,
+```
 
 Not replaced: `platoons/` (the player's saves), `*.lua`, `mod.ini` and `readme*`. Two mods can change different lines or cells of the same table; the same file, line or cell twice is a conflict, listed in the launcher and in `restta.log`.
 
@@ -90,6 +100,12 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `unit.screen_x(id)`, `unit.screen_y(id)` | pixel above the unit, `nil` off screen |
 | `unit.heal(id, points)`, `unit.hurt(id, points)` | change health, return the points applied; hurt leaves at least 1 and skips invulnerable units |
 | `unit.move(id, x, y)`, `unit.attack(id, target)`, `unit.stop(id)` | give an order as the player would (own, unscripted units only), return `true` or `false` |
+| `unit.attack_move(id, x, y)` | like `unit.move`, but a soldier stops for every enemy in reach and walks on when it is gone (0.5) |
+| `unit.modify(id, stat, factor, seconds)` | multiply a value of a unit for a while, see below; `false` for a dead or unknown unit (0.5) |
+| `unit.modifier(id, stat)` | factor in force now, 1 without one (0.5) |
+| `support.airstrikes()`, `support.medevacs()` | how many are left in this mission (0.5) |
+| `support.airstrike(x, y [, id])` | call an air strike on the point, by unit `id` or else the first soldier who can; `false` when nobody can or none is left (0.5) |
+| `support.medevac(id)` | call the boat for the fallen soldier `id`, by a living medic; `false` without medic, boat or a soldier still waiting (0.5) |
 | `soldier.rank(id)`, `soldier.level(id)`, `soldier.experience(id)` | rank 0 to 8, level 1 to 50, experience of a strike team soldier (0.5) |
 | `soldier.kills(id)`, `soldier.missions(id)` | kills and missions of the soldier's career (0.5) |
 | `soldier.award(id, n)` | value of award slot n (1 to 8), 0: none (0.5) |
@@ -98,7 +114,9 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `ui.width()`, `ui.height()` | size of the picture |
 | `engine.log(...)`, `engine.random([m [, n]])`, `engine.api` | log to `restta.log`, mod random number, API version |
 
-Example: [`examples/health-bars`](examples/health-bars) draws a health bar over every enemy (F6 switches it). Copy the folder to `mods/` and tick it in the launcher.
+`stat` is one of `"accuracy"` (hit chance), `"sight"` (how far the unit looks for targets), `"speed"`, `"damage_dealt"` or `"damage_taken"`. The factor goes from 0 to 10 and the time from 0 to 3600 seconds (30 ticks each). A unit has one factor per stat: a new call replaces the running one, also the one of another mod, so calling it again and again from `on_tick` renews a bonus without stacking it. When the time is over the factor is 1 again. Weapons with a fixed accuracy of their own are not affected by `"accuracy"`.
+
+Examples: [`examples/health-bars`](examples/health-bars) draws a health bar over every enemy (F6 switches it). [`examples/leadership`](examples/leadership) gives the soldiers near the highest ranked one a bonus that ends when they walk away. Copy a folder to `mods/` and tick it in the launcher.
 
 ## Mods for the hook rebuild (re-stta 0.3.x)
 

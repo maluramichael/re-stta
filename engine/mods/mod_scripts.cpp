@@ -16,6 +16,8 @@ using Args = std::vector<LuaValue>;
 using game::units::Unit;
 using game::units::UnitId;
 
+constexpr double kTicksPerSecond = 30.0;  // logic ticks (core/clock.h)
+
 struct ApiContext {
     ModMission& mission;
     std::vector<ModDraw>& draws;
@@ -89,6 +91,14 @@ LuaValue order(ApiContext& c, const Args& a, mission::Command cmd) {
     cmd.units = {u->id};
     c.mission.commands.issue(cmd);
     return of_bool(true);
+}
+
+// The stat named in argument 2 of unit.modify and unit.modifier.
+size_t stat_arg(const Args& a) {
+    if (a.size() > 1 && a[1].type == LuaValue::Type::String)
+        for (size_t i = 0; i < game::units::kUnitStats; ++i)
+            if (a[1].text == game::units::kUnitStatNames[i]) return i;
+    throw std::runtime_error("argument 2 must be accuracy, sight, speed, damage_dealt or damage_taken");
 }
 
 using ScreenPoint = std::pair<int, int>;
@@ -196,6 +206,55 @@ constexpr ApiFunction kApi[] = {
          mission::Command cmd;
          cmd.kind = mission::CommandKind::Stop;
          return order(c, a, cmd);
+     }},
+    {"unit", "attack_move",
+     [](ApiContext& c, const Args& a) {
+         mission::Command cmd;
+         cmd.kind = mission::CommandKind::Move;
+         cmd.attack_move = true;
+         Unit* u = unit_arg(c, a);
+         cmd.point = {static_cast<float>(number_arg(a, 1)), static_cast<float>(number_arg(a, 2)),
+                      u ? u->position.z : 0.0f};
+         return order(c, a, cmd);
+     }},
+    {"unit", "modify",
+     [](ApiContext& c, const Args& a) {
+         const size_t stat = stat_arg(a);
+         const float factor = std::clamp(static_cast<float>(number_arg(a, 2)), 0.0f, kMaxModFactor);
+         const double seconds = std::clamp(number_arg(a, 3), 0.0, kMaxModFactorSeconds);
+         Unit* u = unit_arg(c, a);
+         if (!u || !u->alive()) return of_bool(false);
+         const auto ticks = static_cast<uint32_t>(std::lround(seconds * kTicksPerSecond));
+         // One factor per stat: a new call replaces the running one, so an aura can repeat it without stacking.
+         u->factors.by_stat[stat] = ticks > 0 ? game::units::StatFactor{factor, ticks} : game::units::StatFactor{};
+         return of_bool(true);
+     }},
+    {"unit", "modifier",
+     [](ApiContext& c, const Args& a) {
+         const size_t stat = stat_arg(a);
+         return with_unit(c, a, [stat](Unit& u) { return of_real(u.factors.by_stat[stat].factor); });
+     }},
+    {"support", "airstrikes",
+     [](ApiContext& c, const Args&) {
+         return of(c.mission.support.air_strikes_left ? c.mission.support.air_strikes_left() : 0);
+     }},
+    {"support", "medevacs",
+     [](ApiContext& c, const Args&) {
+         return of(c.mission.support.medevacs_left ? c.mission.support.medevacs_left() : 0);
+     }},
+    {"support", "airstrike",
+     [](ApiContext& c, const Args& a) {
+         const float x = static_cast<float>(number_arg(a, 0));
+         const float y = static_cast<float>(number_arg(a, 1));
+         const int caller = a.size() > 2 && a[2].type != LuaValue::Type::Nil ? int_arg(a, 2) : 0;
+         if (!c.mission.support.air_strike || caller < 0) return of_bool(false);
+         return of_bool(c.mission.support.air_strike(static_cast<UnitId>(caller), x, y));
+     }},
+    {"support", "medevac",
+     [](ApiContext& c, const Args& a) {
+         const int body = int_arg(a, 0);
+         if (!c.mission.support.medevac || body <= 0) return of_bool(false);
+         return of_bool(c.mission.support.medevac(static_cast<UnitId>(body)));
      }},
     {"soldier", "rank",
      [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.rank); }); }},
@@ -361,6 +420,14 @@ void ModScripts::mission_start() {
 
 void ModScripts::after_tick(const game::EventQueue& events, uint64_t tick) {
     impl_->context.tick = tick;
+    // Before the handlers: a factor set in this tick holds for its full time.
+    impl_->mission.units.for_each([](Unit& u) {
+        for (game::units::StatFactor& f : u.factors.by_stat) {
+            if (f.ticks == 0) continue;
+            --f.ticks;
+            if (f.ticks == 0) f.factor = 1.0f;
+        }
+    });
     impl_->draws.clear();
     events.read(impl_->cursor, [this](const game::GameEvent& e) { impl_->dispatch(e); });
     impl_->emit("on_tick", {of(static_cast<int64_t>(tick))});

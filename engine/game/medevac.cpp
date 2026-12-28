@@ -48,11 +48,22 @@ MedevacSystem::MedevacSystem(int supply) : supply_(supply) {
     if (debug::Registry* r = debug::active()) register_debug(*r);
 }
 
-void MedevacSystem::order(units::UnitList& units, UnitId medic, UnitId body) {
-    if (supply_ < 1) return say(kMedevacVoiceNone);
+bool MedevacSystem::call(units::UnitList& units, UnitId body) {
+    UnitId medic = units::kNoUnit;
+    units.for_each([&](const Unit& u) {
+        if (medic == units::kNoUnit && of_platoon(u) && u.alive() && calls_medevac(u.type)) medic = u.id;
+    });
+    return medic != units::kNoUnit && supply_ > 0 && order(units, medic, body);
+}
+
+bool MedevacSystem::order(units::UnitList& units, UnitId medic, UnitId body) {
+    if (supply_ < 1) {
+        say(kMedevacVoiceNone);
+        return false;
+    }
     const auto it = fallen_.find(body);
     Unit* u = units.find(body);
-    if (!u || it == fallen_.end() || it->second.fate != Fate::Waiting) return;
+    if (!u || it == fallen_.end() || it->second.fate != Fate::Waiting) return false;
     --supply_;
     it->second.fate = Fate::Evacuated;
     it->second.boat = kMedevacBoatSeconds;
@@ -60,6 +71,7 @@ void MedevacSystem::order(units::UnitList& units, UnitId medic, UnitId body) {
     if (Unit* m = units.find(medic); m && calls_medevac(m->type)) m->credit.experience += kMedevacExperience;
     say(kMedevacVoiceComing);
     log::info("medevac: unit %u, boat in %.0f s, only %d left", body, kMedevacBoatSeconds, supply_);
+    return true;
 }
 
 void MedevacSystem::pick_up(units::UnitList& units, vec3 at) {

@@ -137,6 +137,7 @@ MoveParams MovementSystem::params_for(const Unit& u) const {
         p.max_speed *= game::kChargeSpeedFactor;
         p.acceleration *= game::kChargeForceFactor;
     }
+    p.max_speed *= u.factors.of(game::units::UnitStat::Speed);
     return p;
 }
 

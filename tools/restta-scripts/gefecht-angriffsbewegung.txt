@@ -1,0 +1,28 @@
+# simtests: --mission C1M2 --seed 1
+# Attack-move (RST-6528): the six soldiers of gefecht-krieger (units 14 to 19) walk from the landing place past bug
+# hole 1 to 700,740 with "order attackmove" in the normal mode. They meet its bugs on the way, stop to fight and walk
+# on.
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --nosound --mission C1M2 --seed N \
+#              --script <Repo>/tools/restta-scripts/gefecht-angriffsbewegung.txt
+# Read: "weapons" (shots and halts), "team" (the six are at the target, "in_bewegung: 0"), the log lines "Tod: ...".
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 6000
+waitticks 30
+waitfor state "zeile 658)" 3600
+waitfor state "eingabe_frei: ja" 9000
+select unit:14,unit:15,unit:16,unit:17,unit:18,unit:19
+order formation 7
+echo Abmarsch
+weapons
+order attackmove 700,740
+repeat 200
+  if not cmd "team" "in_bewegung: 0"
+    waitticks 30
+  end
+end
+echo Angekommen
+team
+weapons
+simhash
+quit 0

@@ -245,6 +245,7 @@ static void parse_game_section(Reader& r, Settings& s) {
     r.flag(kGame, "SkipIntro", s.skip_intro);
     read_word(r, "MenuKey", s.menu_key, normalize_menu_key);
     r.flag(kGame, "Cheats", s.cheats);
+    r.flag(kGame, "AttackMove", s.attack_move);
     if (const auto v = r.raw(kGame, "CdDir")) s.cd_dir = std::string(*v);
     r.unknown_keys(kGame);
 }
@@ -332,6 +333,8 @@ void format_game(Lines& out, const Settings& s) {
     out.kv("MenuKey", s.menu_key);
     out.line("; Cheats: 1 = the internal menu has a tab Teleporter into every level, for testers");
     out.kv("Cheats", flag_text(s.cheats));
+    out.line("; AttackMove: 1 = Ctrl + click on the ground moves and fights on the way (not in the original)");
+    out.kv("AttackMove", flag_text(s.attack_move));
     out.line("; CdDir: folder used in place of the CD, empty = none");
     const std::string cd = one_line(s.cd_dir);
     out.kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand

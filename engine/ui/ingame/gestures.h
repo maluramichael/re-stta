@@ -32,6 +32,7 @@
 #include "ui/canvas.h"
 #include "ui/ingame/hud_commands.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -77,6 +78,8 @@ public:
 
     // HUD für Klicktest (Hud::over_hud), Zeigermodus und Formation; nullptr: ohne HUD.
     void set_hud(Hud* hud) { hud_ = hud; }
+    // The setting AttackMove: while it says yes, Ctrl + click on the ground is an attack-move. Empty: never.
+    void set_attack_move(std::function<bool()> enabled) { attack_move_ = std::move(enabled); }
 
     // Ein Tick (Phase Input, nach Hud::tick_input).
     void tick(const input::InputFrame& in, game::units::UnitList& list, mission::CommandSink& commands,
@@ -124,6 +127,8 @@ private:
 
     WorldPicker& picker_;
     Hud* hud_ = nullptr;
+    std::function<bool()> attack_move_;
+    bool ctrl_ = false;  // Ctrl held in this tick
     bool left_down_ = false;
     int left_x0_ = 0, left_y0_ = 0, left_x_ = 0, left_y_ = 0;
     bool right_down_ = false;

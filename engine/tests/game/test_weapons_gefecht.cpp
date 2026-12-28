@@ -465,3 +465,21 @@ TEST("weapons: a possessed soldier does not fire") {
     f.step(60);
     CHECK(f.fired(s, kRifle) > 0);
 }
+
+TEST("game: attack-move fights the bugs on the way and reaches the target") {
+    Fight f;
+    const UnitId s = f.soldier({0, 0, 0});
+    f.at(s).behaviour = Behaviour::Normal;  // a plain move stops only after being hit
+    const UnitId w = f.warrior({10, 0, 0});
+    f.at(w).flags |= UnitScripted;
+    f.at(s).order.kind = OrderKind::Move;
+    f.at(s).order.point = {20, 0, 0};
+    f.at(s).order.attack_move = true;
+    f.step(2);
+    CHECK(f.weapons.halted(s));
+    CHECK_NEAR(f.at(s).position.x, 0.0, 0.5);
+    f.step(600);
+    CHECK(!f.at(w).alive());
+    CHECK(f.at(s).alive());
+    CHECK_NEAR(f.at(s).position.x, 20.0, 0.1);
+}

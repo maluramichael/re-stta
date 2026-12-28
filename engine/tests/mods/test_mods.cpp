@@ -318,3 +318,93 @@ TEST("mods: Schnittstelle steht in docs/modding.md") {
     CHECK(doc->find("Lua API version: " + std::string(mods::kLuaApiVersion)) != std::string::npos);
     CHECK(doc->find("Engine mod version: " + std::string(mods::kEngineVersion)) != std::string::npos);
 }
+
+TEST("mods: unit.modify holds for its time, then the value is as before") {
+    LuaRig rig;
+    auto scripts = rig.load(R"lua(
+        engine.register_handler("on_tick", function(tick)
+            local me = unit.id(1)
+            if tick == 1 then
+                engine.log("set", unit.modify(me, "accuracy", 2, 1), unit.modify(me, "speed", 99, 1e9))
+                engine.log("dead", unit.modify(999, "accuracy", 2, 1))
+            end
+            if tick == 30 or tick == 31 then engine.log(tick, unit.modifier(me, "accuracy"), unit.modifier(me, "speed")) end
+        end)
+    )lua");
+    for (uint64_t t = 1; t <= 31; ++t) scripts.after_tick(rig.events, t);
+    CHECK(scripts.messages().empty());
+    CHECK(has(scripts.output(), "set\ttrue\ttrue"));
+    CHECK(has(scripts.output(), "dead\tfalse"));
+    CHECK(has(scripts.output(), "30\t2.0\t10.0"));  // factors are capped
+    CHECK(has(scripts.output(), "31\t1.0\t10.0"));
+    auto typo = rig.load("engine.register_handler('on_tick', function() unit.modify(1, 'aim', 2, 1) end)");
+    typo.after_tick(rig.events, 1);
+    CHECK(has(typo.messages(), "argument 2 must be"));
+}
+
+TEST("mods: the leadership example helps the soldiers near the leader until they walk away") {
+    const files::FileSystem repo(test::repo_dir());
+    const auto source = repo.read_text("docs/examples/leadership/main.lua");
+    REQUIRE(source.has_value());
+    LuaRig rig;
+    game::units::Soldier s;
+    s.rank = 5;
+    rig.soldiers[36] = s;
+    s.rank = 1;
+    rig.soldiers[37] = s;
+    rig.units.find(rig.own)->platoon_slot = 36;
+    game::units::Unit second = *rig.units.find(rig.own);
+    second.platoon_slot = 37;
+    second.position = {5, 0, 0};
+    const game::units::UnitId private_id = rig.units.add(second);
+    auto scripts = rig.load(*source);
+    const auto accuracy = [&](game::units::UnitId id) {
+        return rig.units.find(id)->factors.of(game::units::UnitStat::Accuracy);
+    };
+    uint64_t tick = 0;
+    while (tick < 60) scripts.after_tick(rig.events, ++tick);
+    CHECK(scripts.messages().empty());
+    CHECK_NEAR(accuracy(private_id), 1.25, 1e-6);
+    CHECK_NEAR(rig.units.find(private_id)->factors.of(game::units::UnitStat::DamageTaken), 0.8, 1e-6);
+    CHECK_NEAR(accuracy(rig.own), 1.0, 1e-6);  // the leader gets none
+    rig.units.find(private_id)->position = {50, 0, 0};
+    while (tick < 120) scripts.after_tick(rig.events, ++tick);
+    CHECK_NEAR(accuracy(private_id), 1.0, 1e-6);
+}
+
+TEST("mods: tables/support.csv and support.* for air strikes and medevacs") {
+    const std::string mods_dir = test::temp_dir("mods_support");
+    put(mods_dir, "a/tables/support.csv", "level,medevacs,air_strikes\r\n*,4,\r\nc1m2,,2\r\nC1M3,100,x\r\n");
+    put(mods_dir, "load_order.txt", "a\r\n");
+    const mods::ModSet set = mods::load_mods(mods_dir, "eng");
+    const mods::SupportCounts m2 = mods::support_for(set, "C1M2");
+    CHECK_EQ(m2.air_strikes.value_or(-1), 2);
+    CHECK_EQ(m2.medevacs.value_or(-1), 4);
+    CHECK(!mods::support_for(set, "C1M3").air_strikes.has_value());
+    CHECK_EQ(mods::support_for(set, "C1M3").medevacs.value_or(-1), 4);
+    CHECK_EQ(set.skipped.size(), static_cast<size_t>(2));
+
+    LuaRig rig;
+    mods::ModSet lua;
+    mods::ModInfo info;
+    info.name = "test";
+    info.script = "main.lua";
+    info.script_ok = true;
+    info.source = R"lua(
+        engine.register_handler("on_tick", function()
+            engine.log(support.airstrikes(), support.medevacs(), support.airstrike(3, 4), support.airstrike(3, 4, 1),
+                       support.medevac(2), support.medevac(0))
+        end)
+    )lua";
+    lua.mods.push_back(std::move(info));
+    mods::ModMission mission{rig.units, rig.commands, "C1M2", {}, {}, nullptr, {}};
+    mission.support.air_strikes_left = [] { return 2; };
+    mission.support.air_strike = [](game::units::UnitId caller, float x, float y) {
+        return caller == 0 && x == 3.0f && y == 4.0f;
+    };
+    mission.support.medevac = [](game::units::UnitId body) { return body == 2; };
+    mods::ModScripts scripts(lua, mission, 1);
+    scripts.after_tick(rig.events, 1);
+    CHECK(scripts.messages().empty());
+    CHECK(has(scripts.output(), "2\t0\ttrue\tfalse\ttrue\tfalse"));
+}

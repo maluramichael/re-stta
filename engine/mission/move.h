@@ -46,13 +46,14 @@ namespace restta::mission {
 struct UnitMove {
     uint32_t serial = 0;  // zuletzt übernommener Auftrag (UnitOrder::serial)
     game::units::OrderKind kind = game::units::OrderKind::None;
-    vec3 order_point;       // Punkt des übernommenen Auftrags (KI schreibt Aufträge evtl. ohne neue serial)
-    bool active = false;    // fährt einen Auftrag ab
-    bool straight = false;  // ohne Route geradeaus (kein Netz oder Punkt außerhalb)
-    bool moving = false;    // war seit dem letzten Halt schneller als die Grenze
-    bool charging = false;  // Unit::charging the params were computed with
-    vec3 target;            // eigenes Ziel (Formationsplatz)
-    vec3 facing;            // Blickrichtung am Formationsplatz (0x24b, Nullvektor = keine)
+    vec3 order_point;           // Punkt des übernommenen Auftrags (KI schreibt Aufträge evtl. ohne neue serial)
+    bool active = false;        // fährt einen Auftrag ab
+    bool straight = false;      // ohne Route geradeaus (kein Netz oder Punkt außerhalb)
+    bool moving = false;        // war seit dem letzten Halt schneller als die Grenze
+    bool charging = false;      // Unit::charging the params were computed with
+    float speed_factor = 1.0f;  // UnitStat::Speed the params were computed with
+    vec3 target;                // eigenes Ziel (Formationsplatz)
+    vec3 facing;                // Blickrichtung am Formationsplatz (0x24b, Nullvektor = keine)
     nav::Route route;
     uint32_t progress = 0;                    // Eintrag der Route, dessen Portal angesteuert wird
     nav::RegionIndex region = nav::kNoIndex;  // Region unter der Einheit (Beweger +0x9c)

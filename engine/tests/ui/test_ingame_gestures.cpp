@@ -202,6 +202,27 @@ TEST("ui: ingame Gesten Rechtsklick gibt Move bzw. Attack") {
     CHECK(s.sink.issued[2].kind == mission::CommandKind::Attack);
 }
 
+TEST("ui: ingame Gesten Ctrl + click is an attack-move only with the setting on") {
+    Scene s;
+    Feed f;
+    s.click(f, 100, 100);
+    bool enabled = false;
+    s.gestures.set_attack_move([&] { return enabled; });
+    const auto ctrl_click = [&] {
+        f.key_down(platform::Key::LeftCtrl);
+        s.click(f, 420, 260);
+        f.key_up(platform::Key::LeftCtrl);
+        return s.sink.issued.back().attack_move;
+    };
+    CHECK(!ctrl_click());
+    enabled = true;
+    CHECK(ctrl_click());
+    CHECK(s.list.find(s.a)->order.attack_move);
+    s.click(f, 430, 260);
+    CHECK(!s.sink.issued.back().attack_move);  // a plain click stays a move
+    CHECK(!s.list.find(s.a)->order.attack_move);
+}
+
 TEST("ui: ingame Gesten Linksklick auf ein bedienbares Tor bedient es, ein verschlossenes greift an") {
     Scene s;
     Feed f;

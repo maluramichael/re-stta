@@ -81,6 +81,8 @@ public:
     void tick(units::UnitList& units, EventQueue& events, double seconds);
 
     int supply() const { return supply_; }
+    // Orders the boat for a fallen soldier by the first medic alive (support.medevac of a mod). false: nothing ordered.
+    bool call(units::UnitList& units, units::UnitId body);
     const std::map<units::UnitId, Fallen>& fallen() const { return fallen_; }
 
     void register_debug(debug::Registry& registry);
@@ -89,7 +91,7 @@ public:
 private:
     void find_fallen(const units::UnitList& units);
     void read_events(units::UnitList& units, const EventQueue& events);
-    void order(units::UnitList& units, units::UnitId medic, units::UnitId body);
+    bool order(units::UnitList& units, units::UnitId medic, units::UnitId body);
     void pick_up(units::UnitList& units, vec3 at);
     void say(int entry) const {
         if (voice_) voice_(entry);
