@@ -203,6 +203,7 @@ The script runs a second time in a menu machine that lives from the start of the
 | `on_campaign_loaded` | none, once per visit of the menus when a platoon is there (0.5) |
 | `on_soldier_shown` | platoon slot of the soldier selected on the platoon or equipment screen (0.5) |
 | `on_debriefing` | outcome as in `on_mission_end`, level name, soldiers lost, enemies killed; when the debriefing is shown (0.5) |
+| `on_promotion` | platoon slot, old rank, new rank (0 to 8, like the field `"rank"`); once for every soldier the debriefing promotes, right after `on_debriefing`. Until the debriefing is closed, `campaign.soldier` still reads the record from before the mission; closing it may move the soldier to another slot (0.5) |
 
 Platoon slots count from 1: 1 to 36 are the reserve, 37 to 57 the strike team. The functions that change something follow the rules of the screens and return `false` when the rules or the open screen do not allow it.
 

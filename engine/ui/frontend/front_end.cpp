@@ -356,7 +356,7 @@ private:
         const mission::MissionResult* r = host_.last_mission_result();
         if (name == "debriefing" && r && !debriefing_reported_) {
             debriefing_reported_ = true;
-            mods_->debriefing({mission::outcome_text_en(r->outcome), r->level, r->soldiers_killed, r->enemies_killed});
+            mods_->debriefing(menu_debriefing(*r, *screens_));
         }
         // After the screens, so that the mod's tooltip wins over the button below it.
         if (const std::string* tip = mods_->ui().tooltip_update()) host_.set_tooltip(*tip);

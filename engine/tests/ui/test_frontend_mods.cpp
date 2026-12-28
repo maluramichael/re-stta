@@ -39,6 +39,32 @@ constexpr const char* kMenuMod = R"lua(
 
 }  // namespace
 
+TEST("ui: frontend Mod hört die Beförderung der Nachbesprechung, ohne eine nichts") {
+    // 100 XP per mission leave a recruit in rank 0, rank 1 starts at 800.
+    for (const int extra_xp : {700, 0}) {
+        const std::string root = fake_root("frontend_mods_promotion");
+        const game_data::PlatoonFile platoon = campaign_platoon("C1M2");
+        REQUIRE(put_platoon(root, game_data::kSlotInPlay, platoon));
+        mods::MenuScripts menus(one_mod(R"lua(
+            engine.register_handler("on_debriefing", function(outcome) engine.log("debriefing " .. outcome) end)
+            engine.register_handler("on_promotion", function(slot, old, new)
+                engine.log("promotion", slot, old, new, campaign.soldier(slot, "name"), campaign.soldier(slot, "rank"))
+            end)
+        )lua"));
+        Rig r(root, false, test::temp_dir("frontend_mods_promotion_saves"));
+        r.host.mods = &menus;
+        r.host.level_span = mission::level_table();
+        r.host.result = won_result(platoon, "C1M2", -1);
+        r.host.result->soldiers.at(1).experience = extra_xp;  // platoon slot 37, Lua slot 38
+        r.start(game::kFrontEndCampaign);
+        for (int i = 0; i < 5; ++i) r.tick();
+        for (const std::string& m : menus.messages()) test::fail(__FILE__, __LINE__, m);
+        CHECK(has(menus.output(), "debriefing won"));
+        CHECK_EQ(menus.output().size(), static_cast<size_t>(extra_xp > 0 ? 2 : 1));
+        if (extra_xp > 0) CHECK(has(menus.output(), "promotion\t38\t0\t1\tS37\t0"));
+    }
+}
+
 TEST("ui: frontend Mod im Menü: Ereignisse, Knopf, Zug ändern, Fehler") {
     debug::Registry reg;
     const ActiveRegistry active(reg);

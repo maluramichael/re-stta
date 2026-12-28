@@ -232,6 +232,14 @@ struct Debriefing {
 Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const CampaignResult& result,
                             const CampaignRun& run);
 
+// A soldier the debriefing promoted: platoon slot and rank 0..8 before and after.
+struct Promotion {
+    int slot = 0;
+    int old_rank = 0;
+    int new_rank = 0;
+};
+std::vector<Promotion> promotions(const Debriefing& d);
+
 // Nachbesprechung abschließen wie replace_field18_by_field304_51fce0 ohne das Schreiben: swap_best,
 // copy_next_name_d8_4b1700 (next_level; leer: Level bleibt, ABWEICHUNG hinter ENDGAME wie mission::next_level),
 // free_unrevalidated. Den Zug schreibt der Aufrufer (fn_4afa00 nach "platoons/inplay.plt").

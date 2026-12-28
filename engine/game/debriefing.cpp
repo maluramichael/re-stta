@@ -347,6 +347,17 @@ Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const Campaig
     return d;
 }
 
+std::vector<Promotion> promotions(const Debriefing& d) {
+    std::vector<Promotion> out;
+    for (int slot = kStrikeTeamFirstSlot; slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++slot) {
+        const auto& before = d.before.units[idx(slot)];
+        const auto& after = d.after.units[idx(slot)];
+        if (before && after && after->ints_a[0] > before->ints_a[0])
+            out.push_back({slot, before->ints_a[0], after->ints_a[0]});
+    }
+    return out;
+}
+
 game_data::PlatoonFile finish_debriefing(const game_data::PlatoonFile& after, std::string_view next_level,
                                          const CampaignTables& t, Diagnostics* diag) {
     const u::LoadoutContext ctx{t.attr, t.catalog, {}};

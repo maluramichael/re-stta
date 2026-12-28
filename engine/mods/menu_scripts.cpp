@@ -191,6 +191,8 @@ void MenuScripts::tick(std::string_view screen) {
 void MenuScripts::debriefing(const MenuDebriefing& r) {
     impl_->emit("on_debriefing", {LuaValue::make_text(r.outcome), LuaValue::make_text(r.level), of(r.soldiers_lost),
                                   of(r.enemies_killed)});
+    for (const game::Promotion& p : r.promotions)
+        impl_->emit("on_promotion", {of(p.slot + 1), of(p.old_rank), of(p.new_rank)});
 }
 
 std::optional<Soldier> MenuScripts::soldier(int slot) const {

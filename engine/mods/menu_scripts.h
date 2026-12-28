@@ -3,6 +3,7 @@
 // changes it only through named functions that follow the rules of the screens, and draws with ui.*.
 #pragma once
 
+#include "game/debriefing.h"
 #include "game/units/soldier.h"
 #include "mods/mod_set.h"
 #include "mods/mod_ui.h"
@@ -35,16 +36,17 @@ struct MenuCampaign {
     std::function<bool(int row)> research;  // buys, or gives back a bought one
 };
 
-// Result of the last mission, for on_debriefing.
+// Result of the last mission, for on_debriefing and on_promotion.
 struct MenuDebriefing {
     std::string outcome;  // "won", "lost", "restart", "aborted"
     std::string level;
     int soldiers_lost = 0;
     int enemies_killed = 0;
+    std::vector<game::Promotion> promotions{};
 };
 
-inline constexpr const char* kMenuEvents[] = {"on_campaign_loaded", "on_screen_open",   "on_screen_close",
-                                              "on_menu_tick",       "on_soldier_shown", "on_debriefing"};
+inline constexpr const char* kMenuEvents[] = {"on_campaign_loaded", "on_screen_open", "on_screen_close", "on_menu_tick",
+                                              "on_soldier_shown",   "on_debriefing",  "on_promotion"};
 
 class MenuScripts {
 public:
