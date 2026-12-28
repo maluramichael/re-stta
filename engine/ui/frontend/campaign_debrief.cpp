@@ -284,7 +284,7 @@ void CampaignScreen::draw_mod_medal(Canvas& canvas) const {
     const std::optional<FrameBox> box =
         medal_box(i, ctx().career_art(), [&](int n) { return medals ? medals->find_box(n) : nullptr; });
     if (!box || !box->drawn()) return;
-    const float x = o.x0 + static_cast<float>(bm->x) - box->rect.width() * 0.5f;
+    const float x = o.x0 + static_cast<float>(bm->x + bm->w / 2) - box->rect.width() * 0.5f;
     const float y = o.y0 + static_cast<float>(bm->y) - box->rect.height();
     canvas.quad(box->texture, RectF::xywh(x, y, box->rect.width(), box->rect.height()), box->uv,
                 tally_.medal_colour(i));
