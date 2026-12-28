@@ -38,7 +38,7 @@ Do you remember how this game played? Play a mission next to the original and te
 ## Status
 
 <!-- engine-status:start -->
-**Engine rewrite (`restta`): 172 of 192 game features with a passing test (90 %).** Files 12/12, Front end 13/14, Campaign 6/6, Missions 59/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 11/11, AI 7/7, Sequences 3/3, Retrieval 2/2, HUD 9/9, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 4/4, Platforms 1/2. As of 2026-12-28 13:05, details in [docs/engine-progress.md](docs/engine-progress.md).
+**Engine rewrite (`restta`): 173 of 193 game features with a passing test (90 %).** Files 12/12, Front end 13/14, Campaign 6/6, Missions 59/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 11/11, AI 7/7, Sequences 3/3, Retrieval 2/2, HUD 9/9, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 5/5, Platforms 1/2. As of 2026-12-28 19:27, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 ![Engine progress](docs/engine-progress.svg)
 <!-- engine-status:end -->
