@@ -34,7 +34,7 @@ struct Table : ModTable {
                       std::to_string(static_cast<long long>(max)) + ": " + std::string(e.value));
         return false;
     }
-    bool text_value(const TableEntry& e, std::string& out) {
+    bool text_value(const TableEntry& e, std::string& out) const {
         if (e.value.empty() || e.value.size() > kMaxNameBytes) {
             reject(e, "empty or longer than 80 bytes");
             return false;
@@ -43,7 +43,7 @@ struct Table : ModTable {
         return true;
     }
     // The percent keys and armour_points; false: not one of them.
-    bool bonus(const TableEntry& e, u::CareerBonus& to) {
+    bool bonus(const TableEntry& e, u::CareerBonus& to) const {
         double v = 0;
         if (e.key == "armour_points") {
             if (number(e, -kMaxArmour, kMaxArmour, v)) to.armour = static_cast<float>(v);
@@ -58,21 +58,25 @@ struct Table : ModTable {
     }
 };
 
+// name, short and icon of a rank.
+void rank_text(Table& t, const TableEntry& e, int n) {
+    std::string s;
+    if (!t.text_value(e, s) || !t.claim(t.where(e))) return;
+    u::RankRule& rank = t.set.career.ranks[n];
+    if (e.key == "name") rank.name = s;
+    if (e.key == "short") rank.short_name = s;
+    if (e.key == "icon") rank.icon = s;
+}
+
 void rank_entry(Table& t, const TableEntry& e) {
     int32_t n = -1;
     if (!e.section.starts_with("rank.") || !text::parse_int(e.section.substr(5), n) || n < 0 || n >= u::kMaxRanks)
         return t.reject(e, "not a section [rank.0] to [rank.31]");
+    if (e.key == "name" || e.key == "short" || e.key == "icon") return rank_text(t, e, n);
     // Built aside first: a rejected value must not claim the key or create the rank.
     u::RankRule given;
     double v = 0;
-    if (e.key == "name" || e.key == "short") {
-        std::string s;
-        if (!t.text_value(e, s) || !t.claim(t.where(e))) return;
-        (e.key == "name" ? t.set.career.ranks[n].name : t.set.career.ranks[n].short_name) = s;
-    } else if (e.key == "icon") {
-        std::string s;
-        if (t.text_value(e, s) && t.claim(t.where(e))) t.set.career.ranks[n].icon = s;
-    } else if (e.key == "xp") {
+    if (e.key == "xp") {
         if (t.number(e, 0, kMaxXp, v) && t.claim(t.where(e))) t.set.career.ranks[n].xp = static_cast<int32_t>(v);
     } else if (e.key == "per_platoon") {
         if (t.number(e, 0, u::kMaxPerPlatoon, v) && t.claim(t.where(e)))
@@ -94,9 +98,9 @@ bool parse_needs(std::string_view value, std::vector<std::pair<u::MedalNeed, int
         const auto* kind = std::find_if(std::begin(kNeeds), std::end(kNeeds),
                                         [&](const auto& k) { return k.first == part.substr(0, space); });
         double v = 0;
-        if (space == std::string_view::npos || kind == std::end(kNeeds) ||
-            !text::parse_double(text::trim(part.substr(space)), v) || !(v >= 0 && v <= kMaxNeed))
-            return false;
+        const bool good = space != std::string_view::npos && kind != std::end(kNeeds) &&
+                          text::parse_double(text::trim(part.substr(space)), v) && v >= 0 && v <= kMaxNeed;
+        if (!good) return false;
         out.emplace_back(kind->second, static_cast<int32_t>(v));
     }
     return !out.empty() && out.size() <= kMaxNeeds;

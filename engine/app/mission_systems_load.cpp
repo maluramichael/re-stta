@@ -53,6 +53,11 @@ const units::Soldier* soldier_in(const units::PlatoonSoldiers& soldiers, const u
     return soldiers[u.platoon_slot] ? &*soldiers[u.platoon_slot] : nullptr;
 }
 
+// The rank on the HUD, the ranks of mods included.
+int shown_rank(const units::Soldier& s, const mods::ModSet* mods) {
+    return units::career_rank(s.rank, s.mod_data, mods ? &mods->career : nullptr);
+}
+
 }  // namespace
 
 Status MissionSystems::load_nav(Diagnostics* diag) {
@@ -625,7 +630,7 @@ void MissionSystems::connect_presentation() {
             ui::ingame::Hud::SlotPortrait p;
             if (const units::Soldier* s = soldier_of(u)) {
                 p.face = s->face;
-                p.rank = units::career_rank(s->rank, s->mod_data, services_.mods ? &services_.mods->career : nullptr);
+                p.rank = shown_rank(*s, services_.mods);
                 // Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
                 for (size_t k = 0; k < p.weapons.size(); ++k)
                     if (units::valid_type(s->equipment[k]))

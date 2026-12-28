@@ -2,7 +2,6 @@
 // debriefing, the bonuses and what the save game keeps.
 #include "../test.h"
 
-#include "core/files.h"
 #include "game/campaign.h"
 #include "game/debriefing.h"
 #include "game/units/loadout.h"
@@ -11,25 +10,16 @@
 #include "game/units/soldier.h"
 #include "game/units/type_catalog.h"
 #include "game_data/platoon_file.h"
+#include "mod_test_util.h"
 #include "mods/mod_set.h"
 #include "ui/career_view.h"
 
-#include <algorithm>
-
 using namespace restta;
 namespace u = restta::game::units;
+using mod_test::has;
+using mod_test::put;
 
 namespace {
-
-void put(const std::string& root, const std::string& path, const std::string& content) {
-    files::FileSystem fs(root);
-    REQUIRE(fs.write_text(path, content));
-}
-
-bool has(const std::vector<std::string>& lines, const std::string& part) {
-    return std::any_of(lines.begin(), lines.end(),
-                       [&](const std::string& l) { return l.find(part) != std::string::npos; });
-}
 
 // A ladder of 15 ranks, 100 XP apart, and one medal.
 mods::ModSet career_mod() {
@@ -53,7 +43,7 @@ struct Tables {
     u::PromoteTable promote;
     u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
     u::TypeCatalog types{u::type_table()};
-    game::CampaignTables view(const u::CareerRules* career) {
+    game::CampaignTables view(const u::CareerRules* career) const {
         return game::CampaignTables{attr, promote, catalog, types, {}, nullptr, career};
     }
 };
@@ -83,7 +73,7 @@ game_data::PlatoonFile platoon_of(const Tables& t, const u::Soldier& s) {
 }
 
 // One won mission of the platoon, written to a save game and read back.
-game_data::PlatoonFile after_mission(Tables& t, const game_data::PlatoonFile& p, const u::CareerRules* career) {
+game_data::PlatoonFile after_mission(const Tables& t, const game_data::PlatoonFile& p, const u::CareerRules* career) {
     game::CampaignResult r;
     r.level = "c1m2";
     r.won = true;
@@ -104,7 +94,7 @@ TEST("mods: career tables with 15 ranks and one medal, through save and load") {
     CHECK_EQ(u::rank_count(&career), 15);
     CHECK_EQ(u::medal_count(&career), 9);
 
-    Tables t;
+    const Tables t;
     // 1100 XP plus the 100 of the mission: rank 12 of the mod, 8 as far as the save game is concerned.
     const game_data::PlatoonFile saved = after_mission(t, platoon_of(t, veteran("A", 0, 1100)), &career);
     REQUIRE(saved.units[kSlot].has_value());  // swap_best leaves the first row of the strike team
@@ -136,7 +126,7 @@ TEST("mods: career tables with 15 ranks and one medal, through save and load") {
 
 TEST("mods: career limit per platoon and unchanged promotion without tables") {
     const mods::ModSet set = career_mod();
-    Tables t;
+    const Tables t;
     u::PlatoonSoldiers soldiers;
     for (size_t i = 0; i < 4; ++i) soldiers[kSlot + i] = veteran("B", 0, 1100);
     game::StrikeStats stats{};
