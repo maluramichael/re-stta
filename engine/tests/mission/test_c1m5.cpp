@@ -655,13 +655,13 @@ TEST("mission: C1M5 mit Fanggerät kein Verlust, nach dem Fang zählt es nicht m
     CHECK(r3.host.outcome == MissionOutcome::Lost);
     // Nur die ersten sechs Plätze zählen (+0x1f4 bis +0x208): ein Fanggerät auf Platz 42 (dem siebten) hilft nicht.
     Run r5(Capture::Without);
-    Unit far;
-    far.side = Side::Human;
-    far.flags = game::units::UnitStrikeTeam;
-    far.platoon_slot = 42;
-    far.weapons[1].type = static_cast<game::units::TypeId>(0xbb);
-    r5.host.units().add(far);
-    Unit near6 = far;
+    Unit far_unit;
+    far_unit.side = Side::Human;
+    far_unit.flags = game::units::UnitStrikeTeam;
+    far_unit.platoon_slot = 42;
+    far_unit.weapons[1].type = static_cast<game::units::TypeId>(0xbb);
+    r5.host.units().add(far_unit);
+    Unit near6 = far_unit;
     near6.platoon_slot = 41;
     Run r6(Capture::Without);
     r6.host.units().add(near6);

@@ -67,14 +67,14 @@ TEST("game: Original a landing royal warrior hits and knocks down what stands wi
     units::Unit bug = units::make_unit({kRoyalWarriorType, units::UnitKind::Bug, units::Side::Computer, {0, 0, 0}});
     bug.landing = true;
     list.add(bug);
-    const units::UnitId near =
+    const units::UnitId near_id =
         list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {3, 0, 0}}));
-    const units::UnitId far =
+    const units::UnitId far_id =
         list.add(units::make_unit({0x76, units::UnitKind::Soldier, units::Side::Human, {4, 0, 0}}));
     ProjectileSystem projectiles(attr, *data.mods);
     const units::TypeCatalog catalog(units::type_table());
     EventQueue events;
     pounce_strikes({list, events, attr, catalog, projectiles, 1.0f / 30.0f, 1});
-    CHECK(list.find(near)->health < 100.0f);
-    CHECK_NEAR(list.find(far)->health, 100.0, 1e-6);
+    CHECK(list.find(near_id)->health < 100.0f);
+    CHECK_NEAR(list.find(far_id)->health, 100.0, 1e-6);
 }

@@ -198,8 +198,8 @@ TEST("turrets: a Twin80 is locked until C2M1 frees it, hides its operator and fi
 
 TEST("turrets: the zombies of C2M7 man the nearest free turrets and shoot the soldiers") {
     World w;
-    const UnitId near = w.add(198, {0, 0, 0});
-    const UnitId far = w.add(198, {100, 0, 0});
+    const UnitId near_id = w.add(198, {0, 0, 0});
+    const UnitId far_id = w.add(198, {100, 0, 0});
     const UnitId zombie = w.add(kZombie, {-5, 0, 0}, Side::Computer);
     const UnitId soldier = w.add(kMi, {20, 0, 0}, Side::Human, 500.0f);
     w.events.begin_tick(++w.tick);
@@ -208,11 +208,11 @@ TEST("turrets: the zombies of C2M7 man the nearest free turrets and shoot the so
     e.text = std::string(game::kSignalC2m7Zombies);
     w.events.push(std::move(e));
     w.turrets->tick({w.units, w.events, 1.0 / 30.0, w.tick});
-    CHECK_EQ(w.at(zombie).order.target, near);
-    CHECK_EQ(w.turrets->find(near)->operator_id, zombie);
-    CHECK_EQ(w.turrets->find(far)->operator_id, game::units::kNoUnit);
+    CHECK_EQ(w.at(zombie).order.target, near_id);
+    CHECK_EQ(w.turrets->find(near_id)->operator_id, zombie);
+    CHECK_EQ(w.turrets->find(far_id)->operator_id, game::units::kNoUnit);
     w.at(zombie).position = {-2, 0, 0};
     w.step(30);
-    CHECK(w.turrets->find(near)->shots > 0);
+    CHECK(w.turrets->find(near_id)->shots > 0);
     CHECK(w.at(soldier).health < 500.0f);
 }

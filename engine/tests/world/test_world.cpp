@@ -241,18 +241,18 @@ TEST("world: World lädt erfundene Karte, Himmel eingepasst, Texturen je Materia
     CHECK_EQ(tex.asked[1], std::string("Export/Terrain/testmap/tsource/sky.ppm"));
     // Himmel eingepasst: weitester Punkt 499 m von (0, 0, kleinstes z), Pol mit UV 1/128.
     const ModelPart& sky = w.map().models[1].parts[0];
-    float far = 0.0f;
-    for (const ModelVertex& v : sky.vertices) far = std::fmax(far, distance(v.pos, {0, 0, 10}));
-    CHECK_NEAR(far, 499.0, 1e-2);
+    float farthest = 0.0f;
+    for (const ModelVertex& v : sky.vertices) farthest = std::fmax(farthest, distance(v.pos, {0, 0, 10}));
+    CHECK_NEAR(farthest, 499.0, 1e-2);
     CHECK_EQ(sky.vertices[0].uv.x, kSkyPoleUv);
     // The dome follows the view distance of the level (0x4efe98): beyond the far plane the sky turns black.
     World near_world;
     near_world.set_view_distance(100.0f);
     REQUIRE(near_world.load(test_map(), tex.fn()).ok());
-    far = 0.0f;
+    farthest = 0.0f;
     for (const ModelVertex& v : near_world.map().models[1].parts[0].vertices)
-        far = std::fmax(far, distance(v.pos, {0, 0, 10}));
-    CHECK_NEAR(far, 99.0, 1e-2);
+        farthest = std::fmax(farthest, distance(v.pos, {0, 0, 10}));
+    CHECK_NEAR(farthest, 99.0, 1e-2);
     // Ohne Karte und mit leerer Karte: Fehler.
     MapFile empty = test_map();
     empty.instances.resize(0);

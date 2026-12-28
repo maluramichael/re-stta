@@ -80,8 +80,8 @@ struct Bombs {
 
 TEST("game: Nova-Bombe wird am Ort des Trägers gelegt und zündet nach 5 s mit Treffern im Umkreis") {
     Bombs g;
-    const UnitId near = g.add({13, 24, 0});
-    const UnitId far = g.add({10, 20 + kNovaBombRadius + 1, 0});
+    const UnitId near_id = g.add({13, 24, 0});
+    const UnitId far_id = g.add({10, 20 + kNovaBombRadius + 1, 0});
     const UnitId dead = g.add({11, 20, 0});
     g.list.find(dead)->flags |= units::UnitDead;
     CHECK(g.lay(g.carrier));
@@ -107,8 +107,8 @@ TEST("game: Nova-Bombe wird am Ort des Trägers gelegt und zündet nach 5 s mit 
     CHECK_EQ(g.sounds[0], kNovaBombSound);
     // Treffer: der Nahe (3-4-0 m, dazu 2 m Höhe), nicht der Ferne und nicht der Tote; der Träger ist 190 m weg.
     REQUIRE(g.hits.size() == 1);
-    CHECK_EQ(g.hits[0].target, near);
-    CHECK(g.hits[0].target != far);
+    CHECK_EQ(g.hits[0].target, near_id);
+    CHECK(g.hits[0].target != far_id);
     CHECK_EQ(g.hits[0].owner, g.carrier);
     CHECK_NEAR(g.hits[0].distance, std::sqrt(9.0 + 16.0 + 4.0), 1e-4);
     CHECK_NEAR(length(g.hits[0].direction), 1.0, 1e-4);

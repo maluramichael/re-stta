@@ -596,7 +596,8 @@ TEST("mission: Rückholung, höchstens 5 Zonen (ORIGINAL), Ereignisse erst ab de
     add_soldier(list, offset(kRZone, 1.0f), units::UnitLeader);
     for (int i = 0; i < 6; ++i) {
         const std::string n = "Z" + std::to_string(i);
-        restta::mission::retrieval_zone(q, RetrievalAction::Create, n, i == 3 ? vec3{} : offset(kRZone, 100.0f * i), 1);
+        restta::mission::retrieval_zone(q, RetrievalAction::Create, n,
+                                        i == 3 ? vec3{} : offset(kRZone, 100.0f * static_cast<float>(i)), 1);
     }
     step(q, r, tick);
     REQUIRE(r.zones().size() == 5u);

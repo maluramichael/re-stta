@@ -170,15 +170,15 @@ TEST("game: effects, a destroyed bug hole explodes and shakes the camera for a w
     CHECK_EQ(count(f.fx, 0x21), 2);
     CHECK_EQ(count(f.fx, 10), 1);
     REQUIRE(f.fx.shakes().size() == 1u);
-    float shaken = 0.0f, far = 0.0f;
+    float shaken = 0.0f, shaken_far = 0.0f;
     for (int i = 0; i < 20; ++i) {
         f.step();
         shaken = std::max(shaken, std::abs(f.fx.shake_at({10, 0, 0}).pitch));
-        far = std::max(far, std::abs(f.fx.shake_at({200, 0, 0}).pitch));
+        shaken_far = std::max(shaken_far, std::abs(f.fx.shake_at({200, 0, 0}).pitch));
     }
     CHECK(shaken > 0.001f);
     CHECK(shaken <= 0.007f);  // strength 0.7 times 0.01
-    CHECK_NEAR(far, 0.0f, 0.0f);
+    CHECK_NEAR(shaken_far, 0.0f, 0.0f);
     f.step(60);
     CHECK(f.fx.shakes().empty());
     // The black smoke stays: 25 particles a second that live 1.5 s.

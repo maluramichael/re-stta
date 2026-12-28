@@ -76,7 +76,7 @@ SpyCamInput forward() {
     return in;
 }
 
-bool near(float a, float b) {
+bool is_near(float a, float b) {
     return std::abs(a - b) < 0.01f;
 }
 
@@ -109,8 +109,8 @@ TEST("game: spy cam starts 10 m above the scout, who becomes the only selected u
     CHECK(!w.cam.open(w.units, soldier));
     CHECK(w.cam.open(w.units, scout));
     CHECK(!w.cam.open(w.units, scout));
-    CHECK(near(w.cam.flying().position.z, 13.0f));
-    CHECK(near(w.cam.flying().yaw, w.units.find(scout)->yaw));
+    CHECK(is_near(w.cam.flying().position.z, 13.0f));
+    CHECK(is_near(w.cam.flying().yaw, w.units.find(scout)->yaw));
     CHECK(w.cam.flying().battery == kBattery);
     CHECK(w.units.selected() == std::vector<UnitId>{scout});
     CHECK(w.sound_on);
@@ -122,21 +122,21 @@ TEST("game: spy cam left button flies forward, right button back, the mouse turn
     w.step();
     REQUIRE(w.cam.camera().has_value());
     w.step(10, forward());  // 0.5 s at 50 m/s
-    CHECK(near(w.cam.flying().position.x, 125.0f));
+    CHECK(is_near(w.cam.flying().position.x, 125.0f));
     SpyCamInput back;
     back.back = true;
     w.step(10, back);
-    CHECK(near(w.cam.flying().position.x, 100.0f));
+    CHECK(is_near(w.cam.flying().position.x, 100.0f));
     SpyCamInput both = forward();
     both.back = true;  // the left button wins
     w.step(1, both);
-    CHECK(near(w.cam.flying().position.x, 102.5f));
+    CHECK(is_near(w.cam.flying().position.x, 102.5f));
     SpyCamInput turn;
     turn.dx = 500;   // 1 rad to the right
     turn.dy = -250;  // 0.5 rad up
     w.step(1, turn);
-    CHECK(near(w.cam.flying().yaw, -1.0f));
-    CHECK(near(w.cam.flying().pitch, 0.5f));
+    CHECK(is_near(w.cam.flying().yaw, -1.0f));
+    CHECK(is_near(w.cam.flying().pitch, 0.5f));
     turn.dx = 0;
     turn.dy = -100000;
     w.step(1, turn);
@@ -149,20 +149,20 @@ TEST("game: spy cam walls stop it, ground, ceiling and border keep it in") {
     w.step();
     w.wall = true;
     w.step(20, forward());
-    CHECK(near(w.cam.flying().position.x, 107.5f));  // the step that would reach it does not happen
+    CHECK(is_near(w.cam.flying().position.x, 107.5f));  // the step that would reach it does not happen
     w.wall = false;
     w.step(100, forward());
-    CHECK(near(w.cam.flying().position.x, 200.0f));  // border
+    CHECK(is_near(w.cam.flying().position.x, 200.0f));  // border
     SpyCamInput down;
     down.dy = 100000;
     w.step(1, down);
     w.step(20, forward());
-    CHECK(near(w.cam.flying().position.z, kSpyCamClearance));
+    CHECK(is_near(w.cam.flying().position.z, kSpyCamClearance));
     SpyCamInput up;
     up.dy = -100000;
     w.step(1, up);
     w.step(40, forward());
-    CHECK(near(w.cam.flying().position.z, 40.0f));
+    CHECK(is_near(w.cam.flying().position.z, 40.0f));
 }
 
 TEST("game: spy cam the battery drains faster in flight and ends it when empty") {
@@ -172,9 +172,9 @@ TEST("game: spy cam the battery drains faster in flight and ends it when empty")
     w.step();
     const float start = w.cam.flying().battery;
     w.step(20);  // 1 s idle at 1 per second
-    CHECK(near(start - w.cam.flying().battery, 1.0f));
+    CHECK(is_near(start - w.cam.flying().battery, 1.0f));
     w.step(20, forward());  // 1 s flying at 7.5 per second
-    CHECK(near(start - w.cam.flying().battery, 8.5f));
+    CHECK(is_near(start - w.cam.flying().battery, 8.5f));
     w.step(2830);  // 141.5 s idle
     CHECK(!w.cam.camera().has_value());
     CHECK(!w.sound_on);
@@ -216,9 +216,9 @@ TEST("game: spy cam debug commands fly and turn") {
     w.step();
     CHECK(call(registry, "spycam fly forward 10"));
     w.step(12);
-    CHECK(near(w.cam.flying().position.x, 125.0f));
+    CHECK(is_near(w.cam.flying().position.x, 125.0f));
     CHECK(call(registry, "spycam turn 500,0 10"));
     w.step(10);
-    CHECK(near(w.cam.flying().yaw, -1.0f));
+    CHECK(is_near(w.cam.flying().yaw, -1.0f));
     CHECK(w.cam.debug_lines().front().find("battery") != std::string::npos);
 }

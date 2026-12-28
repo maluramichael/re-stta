@@ -434,10 +434,10 @@ void check_unit_command(const debug::Registry& reg, debug::Output& out) {
 void check_behind_camera(const world::CameraView& view, const input::CameraPose& pose) {
     std::string error;
     units::UnitList behind;
-    units::Unit far;
-    far.label = "Hinten";
-    far.place(pose.eye + (pose.eye - pose.target) * 2.0f, 0.0f);
-    behind.add(far);
+    units::Unit far_unit;
+    far_unit.label = "Hinten";
+    far_unit.place(pose.eye + (pose.eye - pose.target) * 2.0f, 0.0f);
+    behind.add(far_unit);
     UnitDebug dbg2(behind, catalog());
     dbg2.set_view_source([&view]() -> std::optional<world::CameraView> { return view; });
     CHECK(!dbg2.resolve("Hinten", error).has_value());

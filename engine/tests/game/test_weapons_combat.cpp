@@ -504,13 +504,13 @@ TEST("game: Waffen Gaswolke des Cherrybombers bis RANGE mal 0,7 (#3858)") {
 TEST("game: Waffen Blitz des Consorts springt auf Einheiten beider Parteien (#3858)") {
     Fixture f(bug_attr());
     const UnitId s = f.add({kSoldier, UnitKind::Soldier, Side::Human, {15, 0, 0}, 1000.0f});
-    const UnitId near = f.add({kSoldier, UnitKind::Soldier, Side::Human, {5, 4, 0}, 1000.0f});
+    const UnitId near_id = f.add({kSoldier, UnitKind::Soldier, Side::Human, {5, 4, 0}, 1000.0f});
     const UnitId bug = f.add({26, UnitKind::Bug, Side::Computer, {6, -4, 0}, 1000.0f});
-    const UnitId far = f.add({kSoldier, UnitKind::Soldier, Side::Human, {10, 30, 0}, 1000.0f});
+    const UnitId far_id = f.add({kSoldier, UnitKind::Soldier, Side::Human, {10, 30, 0}, 1000.0f});
     add_attacker(f, 18, s);
     f.step(30);
-    for (const UnitId id : {s, near, bug}) CHECK_NEAR(f.at(id).health, 990.0f, 1e-2f);  // HP -10 je Sekunde
-    CHECK_EQ(f.at(far).health, 1000.0f);
+    for (const UnitId id : {s, near_id, bug}) CHECK_NEAR(f.at(id).health, 990.0f, 1e-2f);  // HP -10 je Sekunde
+    CHECK_EQ(f.at(far_id).health, 1000.0f);
 }
 
 TEST("game: Waffen Schleim der Larve trifft erst nach dem Flug (#3858)") {
@@ -542,7 +542,7 @@ TEST("game: Waffen toter Cherrybomber explodiert drei von fünf Mal (#3858)") {
         Fixture f(bug_attr());
         f.rng.seed(static_cast<uint32_t>(seed));
         const UnitId s = f.add({kSoldier, UnitKind::Soldier, Side::Human, {6, 0, 0}, 1000.0f});
-        const UnitId far = f.add({kSoldier, UnitKind::Soldier, Side::Human, {13, 0, 0}, 1000.0f});
+        const UnitId far_id = f.add({kSoldier, UnitKind::Soldier, Side::Human, {13, 0, 0}, 1000.0f});
         const UnitId b = f.add({17, UnitKind::Bug, Side::Computer, {0, 0, 0}});
         f.at(b).state = UnitState::Dead;
         GameEvent e;
@@ -554,7 +554,7 @@ TEST("game: Waffen toter Cherrybomber explodiert drei von fünf Mal (#3858)") {
         f.step(30);
         CHECK_EQ(f.at(s).health, 1000.0f);  // erst nach "attack2"
         f.step(40);
-        CHECK_EQ(f.at(far).health, 1000.0f);
+        CHECK_EQ(f.at(far_id).health, 1000.0f);
         if (!f.at(b).has(UnitHidden)) {
             CHECK_EQ(f.at(s).health, 1000.0f);
             continue;

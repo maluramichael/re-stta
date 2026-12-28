@@ -415,22 +415,22 @@ TEST("game: Waffen Flamme trifft alle Gegner am Strahl, keinen Kameraden (#3858)
 TEST("game: Waffen außer Reichweite und zu nah kein Schuss") {
     Fixture f;
     const UnitId s = add_soldier(f, {0, 0, 0});
-    const UnitId far = f.add({26, UnitKind::Bug, Side::Computer, {40, 0, 0}});
+    const UnitId far_id = f.add({26, UnitKind::Bug, Side::Computer, {40, 0, 0}});
     f.step(10);
     // Erfasst (RANGE des Soldaten 80), aber außer Reichweite der Waffe (30): Bit 4, kein Schuss.
-    CHECK_EQ(f.at(s).target, far);
+    CHECK_EQ(f.at(s).target, far_id);
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);
     REQUIRE(f.weapons.runtime(s, 0) != nullptr);
     CHECK((f.weapons.runtime(s, 0)->last_check & FireOutOfRange) != 0);
     CHECK_EQ(f.at(s).weapons[0].ammo, 750);
     // Zu nah: Mindestabstand 1.5 m der Smart Rifle (Abstand Mündung zum Zielpunkt).
-    f.at(far).place({1.0f, 0, 0.2f}, 0.0f);
-    f.at(far).height = 2.0f;
+    f.at(far_id).place({1.0f, 0, 0.2f}, 0.0f);
+    f.at(far_id).height = 2.0f;
     f.step(5);
     CHECK_EQ(f.count(EventKind::WeaponFired), 0);
     CHECK((f.weapons.runtime(s, 0)->last_check & FireTooClose) != 0);
     // Außerhalb der Erfassung (RANGE 80): kein Ziel.
-    f.at(far).place({100.0f, 0, 0}, 0.0f);
+    f.at(far_id).place({100.0f, 0, 0}, 0.0f);
     f.step(1);
     CHECK_EQ(f.at(s).target, kNoUnit);
 }

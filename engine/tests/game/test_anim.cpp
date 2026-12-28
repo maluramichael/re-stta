@@ -87,7 +87,7 @@ vec3 origin(const mat4& m) {
     return transform_point(m, {0, 0, 0});
 }
 
-bool near(vec3 a, vec3 b, float eps = 1e-5f) {
+bool is_near(vec3 a, vec3 b, float eps = 1e-5f) {
     return near_equal(a.x, b.x, eps) && near_equal(a.y, b.y, eps) && near_equal(a.z, b.z, eps);
 }
 // q und -q sind dieselbe Drehung: Vergleich über |Skalarprodukt|.
@@ -110,7 +110,7 @@ TEST("game: anim Quaternionen wie 0x53cef0 und 0x53cde0") {
     CHECK(quat_mul({1, 0, 0, 0}, {0, 1, 0, 0}) == (vec4{0, 0, 1, 0}));
     CHECK(quat_mul({0, 1, 0, 0}, {1, 0, 0, 0}) == (vec4{0, 0, -1, 0}));
     // Drehung um z um 90 Grad: x-Achse wird y-Achse.
-    CHECK(near(transform_dir(quat_to_mat4(rot_z(kPi / 2)), {1, 0, 0}), {0, 1, 0}));
+    CHECK(is_near(transform_dir(quat_to_mat4(rot_z(kPi / 2)), {1, 0, 0}), {0, 1, 0}));
     // Matrix des Produkts = Produkt der Matrizen (Reihenfolge wie tqs_stack_push_53d780).
     const vec4 a = normalize(vec4{0.3f, -0.2f, 0.5f, 0.7f}), b = normalize(vec4{-0.6f, 0.1f, 0.2f, 0.4f});
     CHECK(near_equal(quat_to_mat4(quat_mul(a, b)), quat_to_mat4(a) * quat_to_mat4(b), 1e-5f));
@@ -130,21 +130,21 @@ TEST("game: anim Spur mit zwei Schlüsseln bei halber Zeit") {
     Builder b;
     const auto keys = b.track({{0.0f, {0, 0, 0}, rot_z(0)}, {4800.0f, {2, 4, 6}, rot_z(kPi / 2)}});
     const NodeTransform t = sample_track(keys, b.pools, {2400.0f, 1.0f}, {});
-    CHECK(near(t.pos, {1, 2, 3}));
+    CHECK(is_near(t.pos, {1, 2, 3}));
     CHECK(same_rotation(t.rot, rot_z(kPi / 4)));  // nlerp in der Mitte ist genau der halbe Winkel
     CHECK(near_equal(length(t.rot), 1.0f));
     // Maßstab der Art (+0x58) wirkt auf die Lage, nicht auf die Drehung.
     const NodeTransform s = sample_track(keys, b.pools, {2400.0f, 2.0f}, {});
-    CHECK(near(s.pos, {2, 4, 6}));
+    CHECK(is_near(s.pos, {2, 4, 6}));
     // Ein Viertel: Lage linear, Drehung nlerp (nicht slerp: Winkel etwas anders als 22,5 Grad).
     const NodeTransform q = sample_track(keys, b.pools, {1200.0f, 1.0f}, {});
-    CHECK(near(q.pos, {0.5f, 1, 1.5f}));
+    CHECK(is_near(q.pos, {0.5f, 1, 1.5f}));
     const vec4 expect = normalize(rot_z(0) + (rot_z(kPi / 2) - rot_z(0)) * 0.25f);
     CHECK(same_rotation(q.rot, expect));
     CHECK(!same_rotation(q.rot, rot_z(kPi / 8), 1e-6f));
     // Knotenmatrix: erst drehen, dann verschieben.
     const mat4 m = node_matrix(t);
-    CHECK(near(transform_point(m, {1, 0, 0}), vec3{1 + kHalfSqrt2, 2 + kHalfSqrt2, 3}));
+    CHECK(is_near(transform_point(m, {1, 0, 0}), vec3{1 + kHalfSqrt2, 2 + kHalfSqrt2, 3}));
 }
 
 TEST("game: anim Ende der Spur und ein Schlüssel") {
@@ -154,19 +154,19 @@ TEST("game: anim Ende der Spur und ein Schlüssel") {
     // Ab der Zeit des letzten Schlüssels gilt er unverändert.
     for (const float t : {200.0f, 250.0f, 1e6f}) {
         const NodeTransform e = sample_track(keys, b.pools, {t, 1.0f}, {});
-        CHECK(near(e.pos, {5, 0, 0}));
+        CHECK(is_near(e.pos, {5, 0, 0}));
         CHECK(e.rot == rot_z(1));
     }
     // Genau auf einem Schlüssel: dieser (Anteil 0 zum nächsten).
-    CHECK(near(sample_track(keys, b.pools, {100.0f, 1.0f}, {}).pos, {1, 0, 0}));
-    CHECK(near(sample_track(keys, b.pools, {150.0f, 1.0f}, {}).pos, {3, 0, 0}));
+    CHECK(is_near(sample_track(keys, b.pools, {100.0f, 1.0f}, {}).pos, {1, 0, 0}));
+    CHECK(is_near(sample_track(keys, b.pools, {150.0f, 1.0f}, {}).pos, {3, 0, 0}));
 
     // Ein Schlüssel ergibt Stillstand.
     Builder c;
     const auto one = c.track({{0.0f, {7, 8, 9}, rot_z(0.3f)}});
     for (const float t : {0.0f, 160.0f, 4799.0f, 1e5f}) {
         const NodeTransform e = sample_track(one, c.pools, {t, 1.0f}, {});
-        CHECK(near(e.pos, {7, 8, 9}));
+        CHECK(is_near(e.pos, {7, 8, 9}));
         CHECK(e.rot == rot_z(0.3f));
     }
     // Ohne Schlüssel oder mit Index außerhalb der Pools: Ersatzwert.
@@ -182,7 +182,7 @@ TEST("game: anim vor dem ersten Schlüssel") {
     Builder b;
     const auto keys = b.track({{100.0f, {0, 0, 0}, rot_z(0)}, {200.0f, {10, 0, 0}, rot_z(1)}});
     const NodeTransform t = sample_track(keys, b.pools, {50.0f, 1.0f}, {});
-    CHECK(near(t.pos, {-5, 0, 0}));
+    CHECK(is_near(t.pos, {-5, 0, 0}));
     CHECK(same_rotation(t.rot, rot_z(0)));
 }
 
@@ -195,15 +195,15 @@ TEST("game: anim Kind folgt dem Elter") {
     const Pose p = sample_pose(m, {0, 0, 2400.0f}, b.pools);
     REQUIRE(p.nodes.size() == 3);
     CHECK(near_equal(p.nodes[0], mat4::identity()));
-    CHECK(near(origin(p.nodes[1]), {1, 0, 0}));
-    CHECK(near(origin(p.nodes[2]), {1, 1, 0}));
-    CHECK(near(transform_dir(p.nodes[2], {1, 0, 0}), {0, 1, 0}));
+    CHECK(is_near(origin(p.nodes[1]), {1, 0, 0}));
+    CHECK(is_near(origin(p.nodes[2]), {1, 1, 0}));
+    CHECK(is_near(transform_dir(p.nodes[2], {1, 0, 0}), {0, 1, 0}));
     // Zeit 0: alles gestreckt.
     const Pose p0 = sample_pose(m, {0, 0, 0.0f}, b.pools);
-    CHECK(near(origin(p0.nodes[2]), {2, 0, 0}));
+    CHECK(is_near(origin(p0.nodes[2]), {2, 0, 0}));
     // Ohne Animation: Ruhelage (hier alles im Ursprung).
     const Pose r = sample_pose(m, {0, -1, 2400.0f}, b.pools);
-    CHECK(near(origin(r.nodes[2]), {0, 0, 0}));
+    CHECK(is_near(origin(r.nodes[2]), {0, 0, 0}));
     // Abschnitt außerhalb: leere Pose.
     CHECK(sample_pose(m, {5, 0, 0.0f}, b.pools).nodes.empty());
     // Elternindex nach dem Kind (nicht in den Daten): wird nachgereicht.
@@ -211,7 +211,7 @@ TEST("game: anim Kind folgt dem Elter") {
     m2.animations[0].tracks[1].keys = b.track({{0.0f, {1, 0, 0}, rot_z(0)}});
     m2.animations[0].tracks[2].keys = b.track({{0.0f, {1, 0, 0}, rot_z(kPi / 2)}});
     const Pose q = sample_pose(m2, {0, 0, 0.0f}, b.pools);
-    CHECK(near(origin(q.nodes[1]), {1, 1, 0}));
+    CHECK(is_near(origin(q.nodes[1]), {1, 1, 0}));
 }
 
 TEST("game: anim Wurzel und statischer Knoten") {
@@ -226,11 +226,11 @@ TEST("game: anim Wurzel und statischer Knoten") {
     m.animations[0].tracks[2].keys = b.track({{0.0f, {50, 0, 0}, rot_z(1)}});
     const Pose p = sample_pose(m, {0, 0, 0.0f}, b.pools);
     CHECK(near_equal(p.nodes[0], mat4::identity()));
-    CHECK(near(origin(p.nodes[2]), {1, 0, 3}));
-    CHECK(near(transform_dir(p.nodes[2], {1, 0, 0}), {0, 1, 0}));  // Drehung des Elters
+    CHECK(is_near(origin(p.nodes[2]), {1, 0, 3}));
+    CHECK(is_near(transform_dir(p.nodes[2], {1, 0, 0}), {0, 1, 0}));  // Drehung des Elters
     // Ein Knoten mit Art 1 (Bit 0) wird abgetastet.
     m.levels[0].nodes[2].kind = 1;
-    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[2]), {1, 50, 0}));
+    CHECK(is_near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[2]), {1, 50, 0}));
 }
 
 TEST("game: anim Ruhelage aus dem letzten Abschnitt") {
@@ -242,14 +242,14 @@ TEST("game: anim Ruhelage aus dem letzten Abschnitt") {
     set_rest(second.nodes[1], {0, 2, 0}, rot_z(0));
     m.levels.push_back(second);
     m.scale = 2.0f;
-    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[1]), {0, 2, 0}));
-    CHECK(near(origin(sample_pose(m, {1, 0, 0.0f}, b.pools).nodes[1]), {0, 2, 0}));
+    CHECK(is_near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[1]), {0, 2, 0}));
+    CHECK(is_near(origin(sample_pose(m, {1, 0, 0.0f}, b.pools).nodes[1]), {0, 2, 0}));
     const NodeTransform r = rest_transform(m, 1);
-    CHECK(near(r.pos, {0, 2, 0}));
+    CHECK(is_near(r.pos, {0, 2, 0}));
     // Abgetastete Lagen dagegen mit Maßstab.
     m.levels[0].nodes[1].kind = 0;
     m.animations[0].tracks[1].keys = b.track({{0.0f, {1, 0, 0}, rot_z(0)}});
-    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[1]), {2, 0, 0}));
+    CHECK(is_near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[1]), {2, 0, 0}));
 }
 
 TEST("game: anim Schleife und Halt") {
@@ -331,7 +331,7 @@ TEST("game: anim Interpolation der Zeit zwischen zwei Ticks") {
     Pose pose;
     p.pose_at({1, 0.5f}, b.pools, 0, pose);
     REQUIRE(pose.nodes.size() == 2);
-    CHECK(near(origin(pose.nodes[1]), {7.5f, 0, 0}, 1e-4f));
+    CHECK(is_near(origin(pose.nodes[1]), {7.5f, 0, 0}, 1e-4f));
     p.tick(frame(2, kStep));  // 300
     p.tick(frame(3, kStep));  // 450 -> Umlauf 0
     // Über das Ende vorwärts: zwischen 300 und 450 (= 0), nicht rückwärts über 150.
@@ -355,7 +355,7 @@ TEST("game: anim Anhängepunkt per Name") {
     Builder b;
     set_rest(m.levels[0].nodes[2], {0, 0, 1}, rot_z(0));
     m.animations[0].tracks[2].keys = b.track({{0.0f, {5, 5, 5}, rot_z(0)}});
-    CHECK(near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[2]), {0, 0, 1}));
+    CHECK(is_near(origin(sample_pose(m, {0, 0, 0.0f}, b.pools).nodes[2]), {0, 0, 1}));
 }
 
 TEST("game: anim Zeitbasis 4800 in der Exe") {

@@ -27,7 +27,7 @@ const input::InputFrame& no_input() {
 // Zähler für Aufrufe, in denen Bildschirme Rückrufe bekommen; Zerstörtes wird erst am Ende freigegeben.
 struct Busy {
     int& n;
-    explicit Busy(int& n) : n(n) { ++n; }
+    explicit Busy(int& counter) : n(counter) { ++n; }
     ~Busy() { --n; }
     Busy(const Busy&) = delete;
     Busy& operator=(const Busy&) = delete;

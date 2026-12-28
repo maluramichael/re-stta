@@ -147,9 +147,9 @@ TEST("world: map_objects Himmel einpassen wie vertex_array_recenter_scale_4efa50
     CHECK_EQ(p.bounds.center.x, 0.0f);
     CHECK_EQ(p.bounds.center.y, 0.0f);
     CHECK_EQ(p.bounds.center.z, 4.0f);
-    float far = 0;
-    for (const ModelVertex& v : p.vertices) far = std::fmax(far, distance(v.pos, {0, 0, 2}));
-    CHECK_NEAR(far, 499.0, 1e-2);
+    float farthest = 0;
+    for (const ModelVertex& v : p.vertices) farthest = std::fmax(farthest, distance(v.pos, {0, 0, 2}));
+    CHECK_NEAR(farthest, 499.0, 1e-2);
 
     // Ohne Punkt über z = 0 bleibt die UV unverändert; ohne Ausdehnung bleibt alles.
     ModelPart flat = make_part({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, {{{0, 1, 2}}});

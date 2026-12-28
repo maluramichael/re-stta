@@ -320,19 +320,19 @@ TEST("game: Original Spucker spuckt im Bogen mit Vorhalt und trifft alles im Umk
     Fight f;
     const UnitId s = f.soldier({0, 0, 0}, 100.0f);
     const UnitId mate = f.soldier({0, 3, 0}, 100.0f);
-    const UnitId far = f.soldier({0, 9, 0}, 100.0f);
+    const UnitId far_id = f.soldier({0, 9, 0}, 100.0f);
     const UnitId b = f.bug(kSpitter, {20, 0, 0});
     f.at(b).target = s;
     const TypeId none[] = {kNoType};
-    for (const UnitId id : {s, mate, far}) f.weapons.equip(f.at(id), none);  // sie schießen nicht zurück
-    f.step(12);                                                              // Ereignis nach 0,36 s
+    for (const UnitId id : {s, mate, far_id}) f.weapons.equip(f.at(id), none);  // sie schießen nicht zurück
+    f.step(12);                                                                 // Ereignis nach 0,36 s
     REQUIRE(f.proj.projectiles().size() == 1u);
     CHECK(f.proj.projectiles()[0].flight == ProjectileFlight::Spit);
     CHECK_EQ(f.proj.projectiles()[0].type, kSpit);
     f.step(60);
     CHECK(f.at(s).health < 100.0f);
     CHECK(f.at(mate).health < 100.0f);  // 3 m neben dem Aufschlag, RANGE 4
-    CHECK_NEAR(f.at(far).health, 100.0f, 0.0f);
+    CHECK_NEAR(f.at(far_id).health, 100.0f, 0.0f);
 }
 
 TEST("game: Original Spucker springt zwischen zwei Spucken seitwärts") {

@@ -41,6 +41,8 @@ else()
     endif()
   endif()
 endif()
+# Clang builds also stop at what only MSVC rejects (PLY-6664).
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/ReWarnings.cmake)
 
 set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission mods ui app)
 set(RESTTA_ONLY "" CACHE STRING "Nur Dateien, deren Pfad relativ zu engine/ auf einen dieser Ausdrücke passt (leer: alle)")
@@ -257,6 +259,12 @@ if(MSVC)
     endif()
   endforeach()
 endif()
+
+foreach(t restta restta_tests ${_restta_tool_targets})
+  if(TARGET ${t})
+    re_reserve_windows_names(${t})
+  endif()
+endforeach()
 
 # Exe und Tests direkt unter build/<Konfiguration> wie die übrigen Ziele (build/Release/restta.exe). In den
 # Prüf-Builds (RE_CHECK) gilt der Ordner aus cmake/ReCheck.cmake.

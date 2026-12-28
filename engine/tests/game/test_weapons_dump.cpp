@@ -102,22 +102,22 @@ struct Depot {
 TEST("weapons: Munitionsdepot füllt fehlende Magazine in SIZE + 4,5 m nach und zieht den Preis ab") {
     Depot d;
     const UnitId depot = d.dump({0.0f, 0.0f, 0.0f});
-    const UnitId near = d.soldier({9.0f, 0.0f, 0.0f});  // 9 m < 5 + 4,5
-    const UnitId far = d.soldier({12.0f, 0.0f, 0.0f});
+    const UnitId near_id = d.soldier({9.0f, 0.0f, 0.0f});  // 9 m < 5 + 4,5
+    const UnitId far_id = d.soldier({12.0f, 0.0f, 0.0f});
     d.step();
-    CHECK_EQ(d.units.find(near)->weapons[0].ammo, 750);
+    CHECK_EQ(d.units.find(near_id)->weapons[0].ammo, 750);
     CHECK_NEAR(*d.weapons.dump_stock(depot), 10000.0f, 1e-3f);  // voll: nichts gekauft
     // Gewehre leer schießen (Laufzeit direkt, wie nach 750 Schüssen).
-    for (const UnitId id : {near, far}) {
+    for (const UnitId id : {near_id, far_id}) {
         const WeaponRuntime* rt = d.weapons.runtime(id, 0);
         REQUIRE(rt != nullptr);
         const_cast<WeaponRuntime*>(rt)->ammo = 0.0f;
     }
     d.step();
-    CHECK_EQ(d.units.find(near)->weapons[0].ammo, 750);
-    CHECK_EQ(d.units.find(far)->weapons[0].ammo, 0);
+    CHECK_EQ(d.units.find(near_id)->weapons[0].ammo, 750);
+    CHECK_EQ(d.units.find(far_id)->weapons[0].ammo, 0);
     CHECK_NEAR(*d.weapons.dump_stock(depot), 10000.0f - 5 * 50.0f, 1e-3f);
-    CHECK(!d.weapons.dump_stock(near).has_value());
+    CHECK(!d.weapons.dump_stock(near_id).has_value());
 }
 
 TEST("weapons: Munitionsdepot gibt nur ganze Magazine und nur, solange der Vorrat reicht") {
@@ -137,7 +137,7 @@ TEST("weapons: Munitionsdepot gibt nur ganze Magazine und nur, solange der Vorra
 TEST("weapons: an ammo dump also asks for what a unit in reach carries outside its weapon slots") {
     Depot d;
     const UnitId depot = d.dump({0.0f, 0.0f, 0.0f});
-    const UnitId near = d.soldier({9.0f, 0.0f, 0.0f});
+    const UnitId near_id = d.soldier({9.0f, 0.0f, 0.0f});
     d.soldier({12.0f, 0.0f, 0.0f});
     std::vector<UnitId> asked;
     d.weapons.set_extra_supply([&](UnitId id, float& stock) {
@@ -147,6 +147,6 @@ TEST("weapons: an ammo dump also asks for what a unit in reach carries outside i
     });
     d.step();
     REQUIRE(asked.size() == 1);
-    CHECK_EQ(asked[0], near);
+    CHECK_EQ(asked[0], near_id);
     CHECK_NEAR(*d.weapons.dump_stock(depot), 9800.0f, 1e-3f);
 }

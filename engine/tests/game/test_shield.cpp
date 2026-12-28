@@ -120,20 +120,20 @@ TEST("shield: one press of Q turns every selected bearer over once, whichever of
 
 TEST("shield: the own side within 5.5 m at switching on is protected until the dome goes") {
     World w;
-    const UnitId suit = w.add(kSuit), near = w.add(kSoldier, {5.4f, 0, 0}), far = w.add(kSoldier, {5.6f, 0, 0}),
+    const UnitId suit = w.add(kSuit), near_id = w.add(kSoldier, {5.4f, 0, 0}), far_id = w.add(kSoldier, {5.6f, 0, 0}),
                  high = w.add(kSoldier, {4, 0, 4}), foe = w.add(kSoldier, {1, 0, 0}, units::Side::Computer);
     w.press(suit);
     CHECK(w.at(suit).shielded());
-    CHECK(w.at(near).shielded());
-    CHECK(!w.at(far).shielded());
+    CHECK(w.at(near_id).shielded());
+    CHECK(!w.at(far_id).shielded());
     CHECK(!w.at(high).shielded());  // the distance is measured in 3D
     CHECK(!w.at(foe).shielded());
-    w.at(far).position = {1, 0, 0};  // walking in later does not help
+    w.at(far_id).position = {1, 0, 0};  // walking in later does not help
     w.step();
-    CHECK(!w.at(far).shielded());
+    CHECK(!w.at(far_id).shielded());
     w.press(suit);
     CHECK(!w.at(suit).shielded());
-    CHECK(!w.at(near).shielded());
+    CHECK(!w.at(near_id).shielded());
 }
 
 TEST("shield: two domes over a soldier, he is free when both are gone") {
