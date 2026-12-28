@@ -108,7 +108,6 @@ public:
     void draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) override;
     bool speaking() const override { return audio_ && audio_->voice().active(); }
     void debug_layers(std::vector<ui::DebugLayer>& out) const override;
-
     // A unit like the script spawns it: weapons equipped, UnitCreated pushed (also restta_simbench).
     game::units::UnitId spawn(const mission::SpawnRequest& req);
     const nav::NavMesh* nav_mesh() const { return nav_ ? &*nav_ : nullptr; }
