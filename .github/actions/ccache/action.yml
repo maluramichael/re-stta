@@ -19,3 +19,6 @@ runs:
           .local/tools
         key: ccache-${{ inputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: ccache-${{ inputs.name }}-
+    # The statistics travel with the cache: count this run only, the job notes its hits at the end.
+    - shell: pwsh
+      run: Get-ChildItem .local/tools/*/ccache.exe -ErrorAction SilentlyContinue | ForEach-Object { & $_ -z }
