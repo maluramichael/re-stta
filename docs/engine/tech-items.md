@@ -24,7 +24,7 @@ Pressing an armed button again cancels (`command_buttons_update_4a98f0`, cases 6
 ## Engine
 
 - The HUD shows the item symbol on `tech_1`/`tech_2` and removes it once used. The command is `CommandKind::Tech`; the gestures give the target with the next click. Route verb: `tech 1|2 [TARGET]` (the same two clicks).
-- ABWEICHUNG: targeting system and binoculars add their ACC and RANGE of `st_db_attr.txt` to the soldier's values in the mission. In the original they have no effect at all.
+- ABWEICHUNG: targeting system and binoculars add their ACC and RANGE of `st_db_attr.txt` to the soldier's values in the mission and on the value sheet of the equipment screen (`game::tech_bonus`). In the original they have no effect at all.
 - ABWEICHUNG: the nova bomb leaves no 4 m obstacle in the navigation mesh.
 - Assumption: a hole closed by gas counts for the mission like a destroyed one (`UnitKilled` with `b` = 1, no explosion), but not for the soldier's tally.
 - Assumption: sprites of the nova blast and of the gas cloud (the original's particle effects are not rebuilt).

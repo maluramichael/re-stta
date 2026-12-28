@@ -673,11 +673,9 @@ std::optional<game::CombatValues> MissionSystems::combat_values(const units::Uni
     v.accuracy = s[static_cast<size_t>(units::SoldierStat::Acc)];
     v.sight_range = s[static_cast<size_t>(units::SoldierStat::Range)];
     // Targeting systems and binoculars of the device places (ABWEICHUNG, game/tech.h).
-    for (const int place : units::kDevicePlaceOrder) {
-        const auto [acc, range] = game::tech_bonus(units::item_in_use(soldier, place, rules), units::kNoType, *attr_);
-        v.accuracy += acc;
-        v.sight_range += range;
-    }
+    const auto [acc, range] = game::tech_bonus(soldier, rules, *attr_);
+    v.accuracy += acc;
+    v.sight_range += range;
     v.armor = s[static_cast<size_t>(units::SoldierStat::Arm)];
     return v;
 }

@@ -422,6 +422,49 @@ TEST("ui: frontend the value sheet counts the passive devices of mods (data)") {
     CHECK(hp() >= 2 * plain);
 }
 
+TEST("ui: frontend the value sheet counts targeting systems and binoculars (data)") {
+    bool data = false;
+    const std::string root = game_root("frontend_sheet_tech", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (Rahmen UnitDescription)");
+    const std::string saves = test::temp_dir("frontend_sheet_tech_saves");
+    // Places 36 to 38: nothing, a targeting system, binoculars on the first device place.
+    game_data::PlatoonFile p = campaign_platoon("C1M2");
+    const std::array<const char*, 3> items{"", "ST_UNIT_TYPE_TECH_TARGETING_SYSTEM_1",
+                                           "ST_UNIT_TYPE_TECH_FIELD_BINOCULARS_1"};
+    for (size_t i = 0; i < items.size(); ++i) {
+        p.units[36 + i] = p.units[36];
+        p.units[36 + i]->type_names[3 + 2] = items[i];  // equipment place 2, after base, suit and specialist
+    }
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kContinueGame));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    REQUIRE(r.click(fe::kUnitDescription));
+    const ui::RectF o = camp->page_frame().root->screen_rect();
+    // ACC (picture 321) and RANGE (322), the number without the green or red part behind it.
+    const auto value = [&](int picture) {
+        const ui::RectF at = bitmap_at(r, fe::kFrameUnitDescription, picture);
+        r.draw();
+        for (const DrawnText& d : r.host.text_renderer.drawn)
+            if (d.x == o.x0 + at.x0 && d.y == o.y0 + at.y0) return std::stoi(d.text);
+        return -1;
+    };
+    REQUIRE(r.click(fe::kStrikeSlot1));
+    const int acc = value(321), range = value(322);
+    REQUIRE(acc > 0);
+    REQUIRE(range > 0);
+    REQUIRE(r.click(fe::kStrikeSlot1 + 1));
+    CHECK(value(321) > acc);
+    CHECK_EQ(value(322), range);
+    REQUIRE(r.click(fe::kStrikeSlot1 + 2));
+    CHECK_EQ(value(321), acc);
+    CHECK(value(322) > range);
+}
+
 TEST("ui: frontend Nachbesprechung zeigt das Gesicht des gezählten Soldaten an Bild 20 (0x51f080)") {
     debug::Registry reg;
     const ActiveRegistry active(reg);

@@ -19,6 +19,7 @@
 #include "game/events.h"
 #include "game/nova_bomb.h"
 #include "game/units/attr_table.h"
+#include "game/units/soldier.h"
 #include "game/units/unit.h"
 
 #include <cstdint>
@@ -67,6 +68,8 @@ struct TechBonus {
 
 // ACC and RANGE of the targeting systems and binoculars of two tech slots (see the ABWEICHUNG above).
 TechBonus tech_bonus(units::TypeId first, units::TypeId second, const units::AttrTable& attr);
+// The same for the device places of a soldier: combat values of the mission and value sheet.
+TechBonus tech_bonus(const units::Soldier& s, const units::EquipmentRules* equipment, const units::AttrTable& attr);
 
 class TechSystem {
 public:

@@ -34,6 +34,16 @@ TechBonus tech_bonus(units::TypeId first, units::TypeId second, const units::Att
     return bonus;
 }
 
+TechBonus tech_bonus(const units::Soldier& s, const units::EquipmentRules* equipment, const units::AttrTable& attr) {
+    TechBonus sum;
+    for (const int place : units::kDevicePlaceOrder) {
+        const TechBonus one = tech_bonus(units::item_in_use(s, place, equipment), units::kNoType, attr);
+        sum.acc += one.acc;
+        sum.range += one.range;
+    }
+    return sum;
+}
+
 void TechSystem::tick(UnitList& units, EventQueue& events, uint64_t tick) {
     std::vector<GameEvent> commands;
     events.read(cursor_, [&](const GameEvent& e) {

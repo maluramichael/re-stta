@@ -2,6 +2,7 @@
 // Ausrüstung 0x2e, Prüfung für LaunchTeam. Belege in campaign.h, Regeln in game/campaign.h.
 #include "ui/frontend/campaign_team.h"
 #include "core/log.h"
+#include "game/tech.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
 #include "game_data/platoon_layout.h"
@@ -422,10 +423,14 @@ void CampaignScreen::draw_sheet_rows(Canvas& canvas, const u::Soldier& s) const 
 
 void CampaignScreen::draw_sheet_stats(Canvas& canvas, const u::Soldier& s, const u::AttrTable& attr) const {
     // Werte (0x40d bis 0x413 an 300..306, Zahlen an 320..326): wirksam, dahinter der Anteil von Anzug oder
-    // Spezialist (mit Mods auch von Rang, Medaillen und Geräten) grün bzw. rot. Formate 0x5610d4,
+    // Spezialist (mit Mods auch von Rang, Medaillen und Geräten) grün bzw. rot, dazu Zielsysteme und Ferngläser
+    // (ABWEICHUNG, game/tech.h). Formate 0x5610d4,
     // 0x58b660 (ACC mit %), 0x58b654 (RANGE mit m), 0x58b668.
     const RectF o = frame_rect(page_frame_);
-    const u::SoldierStats total = u::effective_stats(s, attr, ctx().career(), {equipment_rules()});
+    u::SoldierStats total = u::effective_stats(s, attr, ctx().career(), {equipment_rules()});
+    const auto [acc, range] = game::tech_bonus(s, equipment_rules(), attr);
+    total[static_cast<size_t>(u::SoldierStat::Acc)] += acc;
+    total[static_cast<size_t>(u::SoldierStat::Range)] += range;
     for (int i = 0; i < u::kSoldierStatCount; ++i) {
         const size_t k = static_cast<size_t>(i);
         const char* unit_text = i == 1 ? "%" : i == 2 ? "m" : "";
