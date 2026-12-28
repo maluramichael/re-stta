@@ -115,7 +115,12 @@ public:
         mesh_.lo = {-1, 0, 0};
         mesh_.hi = {1, 0, 2};
     }
-    const HitMesh* mesh(const Unit&) override { return &mesh_; }
+    const HitMesh* mesh(const Unit&) override {
+        ++lookups_;
+        return &mesh_;
+    }
+    float reach(const Unit&) override { return 1.0f; }
+    int lookups() const { return lookups_; }
     std::optional<float> clip_seconds(const Unit&, std::string_view clip) override {
         if (clip == "H1_bodyhitF") return 0.5f;
         return std::nullopt;
@@ -123,6 +128,7 @@ public:
 
 private:
     HitMesh mesh_;
+    int lookups_ = 0;
 };
 
 struct Fight {
@@ -460,6 +466,22 @@ TEST("game: Original Bugs zucken ab 10 Schaden je 200 ms, Rückstoßquellen sofo
 }
 
 // (4) Sicht
+
+TEST("game: sight check looks up no mesh for units away from the line") {
+    Fight f;
+    const UnitId s = f.soldier({0, 0, 0});
+    const UnitId b = f.bug(kWarrior, {20, 0, 0}, 1000.0f);
+    const UnitId mate = f.add({kSoldier, UnitKind::Soldier, Side::Human, {5, 5, 0}, 50.0f, kBodyRadius});
+    const auto bodies = std::make_shared<WallBodies>();
+    f.weapons.set_bodies(bodies);
+    f.at(mate).yaw = 0.0f;  // the wall lies along world y, across the line
+    const WeaponSystem::Sightline line{{0, 0, 1}, {20, 0, 1}, s, b};
+    CHECK(!f.weapons.sight_blocked(f.units, line));
+    CHECK_EQ(bodies->lookups(), 0);
+    f.at(mate).position = {5, 0.9f, 0};
+    CHECK(f.weapons.sight_blocked(f.units, line));
+    CHECK_EQ(bodies->lookups(), 1);
+}
 
 TEST("game: Original Sicht gegen die Dreiecke der Modelle") {
     Fight f;

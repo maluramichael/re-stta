@@ -50,6 +50,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <string>
 
 namespace restta::game {
@@ -512,6 +513,9 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
         if (blocked || u.id == shooter || u.id == target || !u.alive() || u.has(UnitHidden)) return;
         if (u.kind == UnitKind::Object) return;
         if (is_pop_target(u) && !target_raised(u.id)) return;
+        // Most units are nowhere near the line: test that before the mesh lookup.
+        constexpr float kAnyHeight = std::numeric_limits<float>::infinity();
+        if (bodies_ && !segment_cylinder(from, to, {u.position, bodies_->reach(u), -kAnyHeight, kAnyHeight})) return;
         if (const HitMesh* mesh = bodies_ ? bodies_->mesh(u) : nullptr) {
             blocked = segment_mesh(*mesh, world_to_unit_model(from, u.position, u.yaw),
                                    world_to_unit_model(to, u.position, u.yaw))

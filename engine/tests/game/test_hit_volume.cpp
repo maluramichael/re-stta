@@ -134,11 +134,14 @@ TEST("game: Sicht Rumpf der Modelle") {
     CHECK_NEAR(width[3] / 1.4f, 0.75f, 0.1f);  // Krieger: halbe Breite je SIZE, Ersatz in game/weapons.cpp
 
     // ModelBodies findet nur, was schon geladen ist, und liefert die Länge der Animationen (1/4800 s).
-    ModelBodies bodies(models, [](const Unit& u) { return u.model; });
+    ModelBodies bodies(models, [](const Unit& u) { return u.model; }, [](const Unit&) { return uint64_t{0}; });
     Unit u;
     u.model = "export/pows/tcapmamanims.pdo";
     CHECK(bodies.mesh(u) != nullptr);
     CHECK_EQ(bodies.cached(), 1u);
+    const HitMesh* mesh = bodies.mesh(u);
+    CHECK(bodies.reach(u) >= std::max(mesh->hi.x, -mesh->lo.x));
+    CHECK(bodies.reach(u) >= std::max(mesh->hi.y, -mesh->lo.y));
     const auto hit = bodies.clip_seconds(u, "H1_bodyhitF");
     REQUIRE(hit.has_value());
     CHECK_NEAR(*hit, 5280.0f / 4800.0f, 1e-4f);  // wie kBodyHitSeconds in game/weapon_table.h
@@ -148,6 +151,7 @@ TEST("game: Sicht Rumpf der Modelle") {
     CHECK(!bodies.clip_seconds(u, "gibt es nicht").has_value());
     u.model = "export/pows/cworkm.pdo";  // nicht geladen
     CHECK(bodies.mesh(u) == nullptr);
+    CHECK_EQ(bodies.reach(u), body_cylinder(u).radius);
     u.model.clear();
     CHECK(bodies.mesh(u) == nullptr);
 }

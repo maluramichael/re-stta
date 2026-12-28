@@ -17,7 +17,9 @@
 #include "core/math.h"
 #include "game/units/unit.h"
 
+#include <cstdint>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -83,6 +85,9 @@ public:
     virtual ~UnitBodies() = default;
     // Dreiecke der Einheit oder nullptr (dann gilt der Rumpfzylinder).
     virtual const HitMesh* mesh(const Unit& u) = 0;
+    // No line farther than this (in xy) from the unit's position hits mesh(u) or, without one, body_cylinder(u).
+    // Infinite if unknown.
+    virtual float reach(const Unit& /*u*/) { return std::numeric_limits<float>::infinity(); }
     // Länge der Animation clip des Modells in Sekunden (bei Tempo 1), leer ohne Modell oder Animation.
     virtual std::optional<float> clip_seconds(const Unit& u, std::string_view clip) = 0;
 };
@@ -93,17 +98,24 @@ public:
 class ModelBodies final : public UnitBodies {
 public:
     using ModelPathFn = std::function<std::string(const Unit&)>;
+    // Cheap key of everything model_path reads besides Unit::model (Engine: UnitDrawer::model_key).
+    using ModelKeyFn = std::function<uint64_t(const Unit&)>;
     // models lebt länger als dieses Objekt.
-    ModelBodies(const gfx::ModelLibrary& models, ModelPathFn model_path);
+    ModelBodies(const gfx::ModelLibrary& models, ModelPathFn model_path, ModelKeyFn model_key);
 
     const HitMesh* mesh(const Unit& u) override;
+    float reach(const Unit& u) override;
     std::optional<float> clip_seconds(const Unit& u, std::string_view clip) override;
     size_t cached() const { return meshes_.size(); }
 
 private:
     const gfx::ModelLibrary& models_;
     ModelPathFn model_path_;
+    ModelKeyFn model_key_;
     std::unordered_map<int32_t, HitMesh> meshes_;  // je Modellkennung
+    // Reach of the mesh per Unit::model, else per model_key; negative: no mesh, the body cylinder counts.
+    std::unordered_map<std::string, float> reach_by_model_;
+    std::unordered_map<uint64_t, float> reach_by_key_;
 };
 
 }  // namespace restta::game::units

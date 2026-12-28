@@ -174,8 +174,8 @@ std::optional<float> segment_cylinder(vec3 a, vec3 b, const Cylinder& cylinder) 
     return t0;
 }
 
-ModelBodies::ModelBodies(const gfx::ModelLibrary& models, ModelPathFn model_path)
-    : models_(models), model_path_(std::move(model_path)) {}
+ModelBodies::ModelBodies(const gfx::ModelLibrary& models, ModelPathFn model_path, ModelKeyFn model_key)
+    : models_(models), model_path_(std::move(model_path)), model_key_(std::move(model_key)) {}
 
 const HitMesh* ModelBodies::mesh(const Unit& u) {
     const std::string path = model_path_ ? model_path_(u) : u.model;
@@ -189,6 +189,26 @@ const HitMesh* ModelBodies::mesh(const Unit& u) {
         it = meshes_.emplace(id, build_hit_mesh(m->model, models_.key_pools())).first;
     }
     return it->second.triangles.empty() ? nullptr : &it->second;
+}
+
+float ModelBodies::reach(const Unit& u) {
+    const auto from = [&](auto& cache, const auto& key) {
+        auto it = cache.find(key);
+        if (it == cache.end()) {
+            float r = -1.0f;
+            if (const HitMesh* m = mesh(u)) {
+                // Farthest corner of the bounds, so it holds for every yaw.
+                r = std::hypot(std::max(-m->lo.x, m->hi.x), std::max(-m->lo.y, m->hi.y));
+            } else {
+                // A model the drawer has not loaded yet may still come: do not keep that.
+                const std::string path = model_path_ ? model_path_(u) : u.model;
+                if (!path.empty() && models_.find(path) == gfx::kNoModel) return body_cylinder(u).radius;
+            }
+            it = cache.emplace(key, r).first;
+        }
+        return it->second < 0.0f ? body_cylinder(u).radius : it->second;
+    };
+    return u.model.empty() ? from(reach_by_key_, model_key_(u)) : from(reach_by_model_, u.model);
 }
 
 std::optional<float> ModelBodies::clip_seconds(const Unit& u, std::string_view clip) {

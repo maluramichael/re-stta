@@ -233,6 +233,8 @@ public:
 
     // Modellpfad, den prepare für die Einheit nimmt (".pow" wie das Original), leer ohne.
     std::string model_path(const Unit& unit) const;
+    // Changes whenever model_path of a unit without Unit::model can, without building the string.
+    uint64_t model_key(const Unit& unit) const;
     // Maßstab beim Laden (SIZE der Attributzeile, Klasse 0x8c mal 0.4), 1 ohne Attribute. Seit Welle 7 für
     // Strukturen und Wanzenlöcher nach ihrer Tabelle.
     float model_scale(const Unit& unit) const;

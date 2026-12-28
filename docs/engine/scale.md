@@ -121,6 +121,8 @@ Each step is playable, can be pushed alone and keeps the state hash. Proof for e
 
 About 250 changed lines in 8 files. No new dependency, no save change, no change of unit ids (the index stores them and returns candidates in id order, which is the order the loops use today), plain C++ for 32-bit Windows including XP, Linux and macOS. Without a mod the campaign plays as before.
 
+Step 1 is built (RST-6670): same nine state hashes as before at 100, 500 and 1000 units; fight with 1000 units 66 → 31 to 35 ms median per tick, sight check 46 → 10 ms (same machine, before and after in one session; the tables above are the older measurement).
+
 ## What this means for the dependent cards
 
 | card | effect |

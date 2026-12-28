@@ -235,7 +235,8 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
     // Sichtlinie und Längen des Niederschlags aus den Modellen (w10-gefecht-original, game/units/hit_volume.h).
     if (weapons_)
         weapons_->set_bodies(std::make_shared<units::ModelBodies>(
-            *models_, [this](const units::Unit& u) { return drawer_->model_path(u); }));
+            *models_, [this](const units::Unit& u) { return drawer_->model_path(u); },
+            [this](const units::Unit& u) { return drawer_->model_key(u); }));
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
     load_effect_models();
     load_lamps();
