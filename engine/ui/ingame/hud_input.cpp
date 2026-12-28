@@ -96,14 +96,15 @@ void Hud::press(int id, HudContext& ctx) {
         set_behaviour(id - kAggButtonFirst, ctx);  // L_4a8a97 bis L_4a8b2b: 0x21e(0..3)
     } else if (id >= kFormButtonFirst && id < kFormButtonFirst + kFormCount) {
         set_formation(id - kFormButtonFirst, "Knopf", ctx);
-    } else if (id >= kWeaponButtonFirst && id < kWeaponButtonFirst + 2) {
+    } else if ((id >= kWeaponButtonFirst && id < kWeaponButtonFirst + 2) || id == weapon_button(2) ||
+               id == weapon_button(3)) {
         // Integration Welle 9: weapon_1/2 (0x246 an die gewählten Einheiten) nimmt die Waffe des Platzes in die Hand.
         mission::Command cmd;
         cmd.kind = mission::CommandKind::Weapon;
-        cmd.weapon = id - kWeaponButtonFirst;
+        cmd.weapon = id < kHudButtonCount ? id - kWeaponButtonFirst : id - weapon_button(2) + 2;
         issue(cmd, ctx, "waffe " + std::to_string(cmd.weapon + 1));
-    } else if (id >= kTechButtonFirst && id < kTechButtonFirst + units::kTechSlots) {
-        press_tech(id - kTechButtonFirst, ctx);  // 0x4a73d0, buttons 0x2c and 0x2d
+    } else if ((id >= kTechButtonFirst && id < kTechButtonFirst + 2) || id == tech_button(2) || id == tech_button(3)) {
+        press_tech(id < kHudButtonCount ? id - kTechButtonFirst : id - tech_button(2) + 2, ctx);  // 0x4a73d0
     } else {
         // is (0x734): nicht umgesetzt.
         log::info("HUD: Knopf %s ohne Wirkung (nicht umgesetzt)", std::string(button_name(id)).c_str());

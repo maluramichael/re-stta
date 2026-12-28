@@ -70,17 +70,61 @@ SoldierStats attr_block(const AttrRecord& r) {
     return {a.str, a.acc, a.range, a.hp, a.spd, a.psi, a.arm};
 }
 
-SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career) {
-    SoldierStats out = s.stats;
-    if (s.suit == kNoType && s.specialist == kNoType) {
-        apply_bonus(out, bonus_of({s.rank, s.awards, s.mod_data}, career));
-        return out;
+namespace {
+
+// Percent of every carried device in an open place, added up per stat.
+void add_devices(SoldierStats& out, const Soldier& s, const EquipmentRules& rules) {
+    SoldierStats percent{};
+    for (int place = 0; place < kPlaceCount; ++place) {
+        if (!rules.open(place)) continue;
+        if (const ModDevice* d = rules.device(s.item(place)))
+            for (size_t i = 0; i < percent.size(); ++i) percent[i] += d->percent[i];
     }
-    const TypeId extra = s.specialist == kNoType ? s.suit : s.specialist;
-    const SoldierStats add = attr_block(attr[extra]);
-    for (int i = 0; i < kSoldierStatCount; ++i)
-        out[static_cast<size_t>(i)] = out[static_cast<size_t>(i)] + add[static_cast<size_t>(i)];  // floats7_add_4b13e0
+    for (size_t i = 0; i < percent.size(); ++i) out[i] *= 1.0f + percent[i] * 0.01f;
+}
+
+// What the Unit line cannot hold goes into the engine's [MODDATA] section under a name no mod folder can have: mod
+// devices on places 0..3 (the line says NULL there) and everything on places 4..7. Key: the place, value: the type name
+// or "<mod>:<id>".
+constexpr const char* kPlacesData = ".equipment";
+
+void read_places(Soldier& s, const game_data::UnitTypeLookup& types, Diagnostics* diag, const std::string& prefix) {
+    const auto found = s.mod_data.find(kPlacesData);
+    if (found == s.mod_data.end()) return;
+    for (const auto& [key, value] : found->second) {
+        if (key.size() != 1 || key[0] < '0' || key[0] >= '0' + kPlaceCount) continue;
+        const int place = key[0] - '0';
+        if (s.item(place) != kNoType) continue;  // the line wins
+        s.item(place) =
+            value.find(':') == std::string::npos ? type_from_name(value, types, diag, prefix) : mod_item_id(value);
+    }
+    s.mod_data.erase(found);
+}
+
+void write_places(const Soldier& s, game_data::SavedUnit& u, const game_data::UnitTypeLookup& types,
+                  Diagnostics* diag) {
+    u.mod_data.erase(kPlacesData);
+    for (int place = 0; place < kPlaceCount; ++place) {
+        const TypeId t = s.item(place);
+        if (is_mod_item(t))
+            u.mod_data[kPlacesData][std::to_string(place)] = std::string(mod_item_key(t));
+        else if (place >= kEquipmentSlots && t != kNoType)
+            u.mod_data[kPlacesData][std::to_string(place)] = type_name(t, types, diag);
+    }
+}
+
+}  // namespace
+
+SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career,
+                             const EquipmentRules* equipment) {
+    SoldierStats out = s.stats;
+    if (s.suit != kNoType || s.specialist != kNoType) {
+        const TypeId worn = s.specialist == kNoType ? s.suit : s.specialist;
+        const SoldierStats add = attr_block(attr[worn]);
+        for (size_t i = 0; i < out.size(); ++i) out[i] = out[i] + add[i];  // floats7_add_4b13e0
+    }
     apply_bonus(out, bonus_of({s.rank, s.awards, s.mod_data}, career));
+    if (equipment) add_devices(out, s, *equipment);
     return out;
 }
 
@@ -168,6 +212,7 @@ Soldier soldier_from_saved(const game_data::SavedUnit& u, int slot, const game_d
     if (s.base == kNoType) note(diag, game_data::kPltDiagNoBase, prefix + "kein gültiger Grundtyp (0x56d5e0)");
     s.level = level_for_experience(s.experience).level;
     s.mod_data = u.mod_data;
+    read_places(s, types, diag, prefix);
     return s;
 }
 
@@ -185,7 +230,7 @@ game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup&
     u.type_names[kSuit] = type_name(s.suit, types, diag);
     u.type_names[kSpecialist] = type_name(s.specialist, types, diag);
     for (size_t i = 0; i < static_cast<size_t>(kEquipmentSlots); ++i)
-        u.type_names[kEquipment0 + i] = type_name(s.equipment[i], types, diag);
+        u.type_names[kEquipment0 + i] = type_name(is_mod_item(s.equipment[i]) ? kNoType : s.equipment[i], types, diag);
     u.ints_b = s.awards;
     // fn_4afa00 vergleicht die Namen mit "NULL" (ohne Groß-/Kleinschreibung) und meldet nur, geschrieben wird trotzdem.
     auto is_null = [&](size_t k) { return files::iequals(u.type_names[k], game_data::kNoTypeName); };
@@ -193,6 +238,7 @@ game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup&
         note(diag, kSoldierDiagSaveNoTypes, "Typname zur Kennung fehlt (0x56d9f4)");
     if (is_null(kBase)) note(diag, kSoldierDiagSaveNoBase, "kein Grundtyp (0x56d9d8)");
     u.mod_data = s.mod_data;
+    write_places(s, u, types, diag);
     return u;
 }
 

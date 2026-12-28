@@ -26,6 +26,7 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       tables/research.ini       research with cost, prerequisites and effects
       tables/ranks.ini          ranks, XP thresholds, limits per platoon, bonuses
       tables/medals.ini         new medals and bonuses of the awards
+      tables/equipment.ini      equipment places, new devices, limits
 ```
 
 ### load_order.txt
@@ -61,6 +62,7 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | `tables/bugs.ini` | how bugs of a type notice, chase and share targets, see [Bug values](#bug-values) (0.5) |
 | `tables/research.ini` | adds to the upgrades after a mission, see [Research](#research) (0.5) |
 | `tables/ranks.ini`, `tables/medals.ini` | ranks, XP thresholds, limits per platoon, medals and their bonuses, see [Careers](#careers) (0.5) |
+| `tables/equipment.ini` | equipment places of a soldier, new passive devices, pieces per strike team, see [Equipment](#equipment) (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
 
@@ -211,6 +213,33 @@ hp = 15
 - **Save game:** ranks 0 to 8 are stored as before. A higher rank and new medals are [saved data](#saved-data) of the soldier, so the save loads without the mod with nine ranks and the eight awards, and gets the rest back with it.
 - At most 32 ranks and 64 medals. A picture is drawn in the size of the game's rank or medal icon; a medal without `icon` shows only its name in the debriefing.
 
+### Equipment
+
+`tables/equipment.ini` has the same format as `combat.ini`. Every key is optional.
+
+```ini
+[slots]
+weapons = 3                ; weapon places of a soldier, 2 (the game's) to 4
+devices = 4                ; device places of a soldier, 2 (the game's) to 4
+
+[limits]
+206 = 2                    ; unit type number = pieces the strike team may carry, 0..99
+
+[device.comm]              ; a new device; id a-z, 0-9, _
+name = Command link        ; default: the id
+icon = textures/comm.ppm   ; required, the picture on the equipment screen and in the HUD
+ranks = 4-8                ; who may carry it: one rank or a range, 0..8 (higher ranks of mods count as 8)
+limit = 2                  ; pieces the strike team may carry
+acc = 10                   ; effect on the carrier in percent, -90..500: str acc range hp spd psi arm
+hp = 5
+```
+
+A new device is **passive**: it changes the stats of the soldier who carries it, as long as the mod is on. It has no button function; anything active is Lua on a device of the game. Several devices multiply. At most 32 new devices over all mods.
+
+The extra places show on the equipment screen between the two inventory groups and, in a mission, at the bottom of the unit panel once the soldier carries something there. AutoSelect fills only the game's own places; the launch check counts all of them.
+
+The save keeps the four places of the original as before. A new device and the extra places go into the engine's own section of the `.plt` as `<mod folder>:<id>`, so a save keeps them while the mod is off and the hook rebuild ignores them.
+
 ### Lua mods
 
 A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission. What has to last goes into the save with `store` (below).
@@ -255,7 +284,7 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `soldier.rank(id)`, `soldier.level(id)`, `soldier.experience(id)` | rank 0 to 8 (higher with a career mod), level 1 to 50, experience of a strike team soldier (0.5) |
 | `soldier.kills(id)`, `soldier.missions(id)` | kills and missions of the soldier's career (0.5) |
 | `soldier.award(id, n)` | value of award slot n (1 to 8), 0: none (0.5) |
-| `soldier.equipment(id, slot)` | unit type number of the item in slot 1 or 2 (weapons) and 3 or 4 (devices), `nil` if empty (0.5) |
+| `soldier.equipment(id, slot)` | unit type number of the item in slot 1 or 2 (weapons), 3 or 4 (devices), 5 or 6 (extra devices), 7 or 8 (extra weapons); a device of a mod is the string `<mod folder>:<id>`; `nil` if empty (0.5) |
 | `soldier.slot(id)` | platoon slot of a strike team soldier, for `ui.preview` (0.5) |
 | `ui.text(x, y, text)`, `ui.bar(x, y, w, h, fraction)` | draw until the next tick, so call them from `on_tick` |
 | `ui.width()`, `ui.height()` | size of the picture |

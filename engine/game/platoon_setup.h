@@ -35,15 +35,20 @@ struct LaunchCheck {
     int max_units = 0;
     int max_leaders = 0;
 };
-// Grenzen des Levels: Level +0x90 (Plätze 36..53) und +0x94 (Plätze 54..56), Leveltabelle 0x596478.
+// Grenzen des Levels: Level +0x90 (Plätze 36..53) und +0x94 (Plätze 54..56), Leveltabelle 0x596478. equipment: the
+// limits of the mods (units/equipment_rules.h).
 struct SquadLimits {
     int max_units = 0;
     int max_leaders = 0;
+    const units::EquipmentRules* equipment = nullptr;
 };
 // Zahl wie count_slots_or_matching_529280 (Typ e, ohne Grundtyp-Auflösung).
 int count_for_launch(const units::PlatoonSoldiers& soldiers, units::TypeId e, const units::AttrTable& attr);
 // Stück von t in den Ausrüstungsplätzen der Plätze 36..53 (count_matching_88_all_5220a0).
 int count_equipped(const units::PlatoonSoldiers& soldiers, units::TypeId t);
+// Pieces of t the strike team may take: the smaller of [tech] in interface.txt and the limit of the mods, -1: any
+// number.
+int strike_limit(const game_data::InterfaceTable& it, const units::EquipmentRules* equipment, units::TypeId t);
 LaunchCheck check_launch(const units::PlatoonSoldiers& soldiers, const game_data::InterfaceTable& it,
                          const units::AttrTable& attr, SquadLimits limits);
 
@@ -65,6 +70,10 @@ struct TechContext {
     const units::PlatoonUpgrades& upgrades;
     const game_data::InterfaceTable& it;
     const units::AttrTable& attr;
+    const units::EquipmentRules* equipment = nullptr;  // of the mods
+
+    // Would a soldier on platoon slot `slot` take one piece of t more than the strike team may?
+    bool full(int slot, units::TypeId t) const;
 };
 std::vector<EquipChoice> weapon_choices(const units::Soldier& s, const units::PlatoonUpgrades& up,
                                         const game_data::InterfaceTable& it, const units::LoadoutContext& ctx);
@@ -79,10 +88,12 @@ std::vector<EquipChoice> tech_choices(const units::Soldier& s, int slot, const T
 std::vector<units::TypeId> suit_choices(const units::Soldier& s, int chapter, const units::AttrTable& attr);
 // Zahl der Waffenplätze des Soldaten (Zeile der Tragfähigkeit [0], table_row_for_object_4b0ff0): eqi1 ab 1, eqi2 ab 2.
 int weapon_slot_count(const units::Soldier& s, const units::LoadoutContext& ctx);
-// Waffe auf Platz 0 oder 1 ablegen (Ablegen auf eqi1/eqi2: row_slot_set_4b1180 = units::equip_item).
+// Waffe auf Platz 0 oder 1 (or an extra weapon place of a mod, 6 or 7) ablegen (Ablegen auf eqi1/eqi2:
+// row_slot_set_4b1180 = units::equip_item).
 bool equip_weapon(units::Soldier& s, units::ItemSlot drop, const units::LoadoutContext& ctx,
                   Diagnostics* diag = nullptr);
-// Technik auf Platz 2 oder 3 ablegen (0x5231bd): im Strike-Team nur, solange die [tech]-Zahl im Zug nicht erreicht ist.
+// Technik auf Platz 2 oder 3 (or an extra device place of a mod, 4 or 5) ablegen (0x5231bd): im Strike-Team nur,
+// solange die [tech]-Zahl (strike_limit) im Zug nicht erreicht ist. A device of a mod also needs the rank it asks for.
 // platoon_slot: Platz des Soldaten im Zug.
 bool equip_tech(units::Soldier& s, int platoon_slot, units::ItemSlot drop, const TechContext& ctx);
 // SetDefaultWeapons 0x7f (unit_apply_type_rows_4b0420, dann slots88_revalidate_4b1560) und SetDefaultTech 0x80
@@ -99,10 +110,11 @@ void default_tech(units::Soldier& s, const units::PlatoonUpgrades& up, const uni
 // Was die Regeln lesen. limits sind Level +0x90 und +0x94 (Leveltabelle 0x596478).
 struct TeamContext {
     const units::LoadoutContext& loadout;
-    const game_data::InterfaceTable& it;     // missions/<level>/interface.txt
-    const units::PlatoonUpgrades& upgrades;  // [UPGRADES] des Zugs
-    int max_units = 0;                       // Plätze 36..53
-    int max_leaders = 0;                     // Plätze 54..56
+    const game_data::InterfaceTable& it;               // missions/<level>/interface.txt
+    const units::PlatoonUpgrades& upgrades;            // [UPGRADES] des Zugs
+    int max_units = 0;                                 // Plätze 36..53
+    int max_leaders = 0;                               // Plätze 54..56
+    const units::EquipmentRules* equipment = nullptr;  // of the mods
 };
 
 inline constexpr int kStrikeLeaderFirstSlot = kStrikeTeamFirstSlot + kStrikeRankSlots;  // 54 (0x36)

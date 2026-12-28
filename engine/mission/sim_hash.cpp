@@ -108,7 +108,9 @@ void add_unit(Fnv& h, const game::units::Unit& u) {
         h.u32(w.shots);
     }
     h.i32(u.active_weapon);
-    for (const game::units::TechSlot& t : u.tech) {
+    for (size_t i = 0; i < u.tech.size(); ++i) {
+        const game::units::TechSlot& t = u.tech[i];
+        if (i >= 2 && t.type == game::units::kNoType) continue;  // the slots of mods, so that old hashes stay
         h.i32(static_cast<int32_t>(t.type));
         h.u32(t.used ? 1u : 0u);
     }

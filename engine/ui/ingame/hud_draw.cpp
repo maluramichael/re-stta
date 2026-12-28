@@ -293,7 +293,7 @@ void Hud::draw_unit_face(Canvas& canvas) const {
     // linken oberen Ecke). ABWEICHUNG: hier über den Knopf gezeichnet, das Knopfbild selbst bleibt.
     for (size_t k = 0; k < current_weapon_icons_.size(); ++k) {
         const FrameBox* icon = current_weapon_icons_[k];
-        const Button* b = buttons_[kWeaponButtonFirst + k];
+        const Button* b = buttons_[static_cast<size_t>(weapon_button(static_cast<int>(k)))];
         if (!icon || !b) continue;
         const RectF br = hud_rect(*b);
         draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
@@ -301,7 +301,7 @@ void Hud::draw_unit_face(Canvas& canvas) const {
     if (info_.frame && info_.frame->visible())
         for (size_t k = 0; k < current_tech_icons_.size(); ++k) {
             const FrameBox* icon = current_tech_icons_[k];
-            const Button* b = buttons_[kTechButtonFirst + k];
+            const Button* b = buttons_[static_cast<size_t>(tech_button(static_cast<int>(k)))];
             if (!icon || !b) continue;
             const RectF br = hud_rect(*b);
             draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
@@ -330,7 +330,7 @@ void Hud::draw_unit_info_extras(Canvas& canvas) const {
     // Markierung der aktiven Waffe (draw_quad_offset_4accf0 mit dem Bild +0x20 = white32): Bildgröße, eine Einheit
     // links oben vor dem Knopf.
     if (active_weapon_ >= 0 && !frame_boxes_[kFrameWhite32].empty())
-        if (const Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + active_weapon_)]) {
+        if (const Button* b = buttons_[static_cast<size_t>(weapon_button(active_weapon_))]) {
             const FrameBox& white = frame_boxes_[kFrameWhite32].front();
             const RectF br = hud_rect(*b);
             draw_box_in(canvas, white, RectF::xywh(br.x0 - 1.0f, br.y0 - 1.0f, white.rect.width(), white.rect.height()),
@@ -339,9 +339,9 @@ void Hud::draw_unit_info_extras(Canvas& canvas) const {
     // Leer-Symbol (quad_submit_53a900 mit MiscIcons[4]) oben links auf dem Knopf der leeren Waffe.
     const FrameBox* icon = find_in(misc_icons_, kNoAmmoIcon);
     if (!icon || !icon->drawn()) return;
-    for (int k = 0; k < 2; ++k)
+    for (int k = 0; k < game::units::kWeaponSlots; ++k)
         if (weapon_empty_[static_cast<size_t>(k)])
-            if (const Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + k)]) {
+            if (const Button* b = buttons_[static_cast<size_t>(weapon_button(k))]) {
                 const RectF br = hud_rect(*b);
                 draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
             }

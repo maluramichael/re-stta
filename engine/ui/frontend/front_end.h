@@ -37,6 +37,7 @@ struct Research;
 }
 namespace restta::game::units {
 struct CareerRules;
+struct EquipmentRules;
 }  // namespace restta::game::units
 
 namespace restta::mods {
@@ -146,6 +147,8 @@ public:
     virtual const game::Research* research() const { return nullptr; }
     // Rank and medal tables of mods (game/units/career.h). nullptr: none.
     virtual const game::units::CareerRules* career_rules() const { return nullptr; }
+    // Equipment of the mods (tables/equipment.ini). nullptr: no mods.
+    virtual const game::units::EquipmentRules* equipment_rules() const { return nullptr; }
 
     // Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

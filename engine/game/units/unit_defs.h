@@ -125,12 +125,13 @@ struct Route {
     bool once = false;  // "goto": ends at the last point and forgets the route, otherwise patrol
 };
 
-// Tech item of a soldier (+0x90, +0x94; message 0x240), game/tech.h.
+// Tech item of a soldier (+0x90, +0x94; message 0x240), game/tech.h. Two slots in the original, two more for the extra
+// device places of mods.
 struct TechSlot {
     TypeId type = kNoType;
     bool used = false;  // bits 0x80, 0x100 of the soldier's +0x44
 };
-inline constexpr int kTechSlots = 2;
+inline constexpr int kTechSlots = 4;
 
 // Was die Logik zeigen will; das Zeichnen wählt dazu die Animation des Modells (game/units/unit_draw).
 // Launch to Fall: the air clips of the hopper (ai/bug_flight.cpp). Leap to LeapLand: the royal warrior's pounce

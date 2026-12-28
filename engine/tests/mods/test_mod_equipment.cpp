@@ -1,0 +1,214 @@
+// tables/equipment.ini of the mods (mods/mod_equipment.h) and what it changes: places, devices, limits, the save, the
+// launch check, AutoSelect and the unit of a mission.
+#include "test.h"
+
+#include "mod_test_util.h"
+
+#include "core/files.h"
+#include "game/platoon_setup.h"
+#include "game/units/platoon_presets.h"
+#include "game/units/soldier.h"
+#include "game/units/type_catalog.h"
+#include "game_data/mod_save.h"
+#include "game_data/platoon_file.h"
+#include "mission/units.h"
+#include "mods/mod_set.h"
+
+#include <algorithm>
+#include <string>
+
+using namespace restta;
+namespace u = restta::game::units;
+using mod_test::has;
+
+namespace {
+
+constexpr u::TypeId kMan = 122, kBinoculars = 206;
+
+// Four device places and one new device, two of which the strike team may take.
+constexpr std::string_view kTable =
+    "[slots]\n"
+    "devices = 4\n"
+    "weapons = 3\n"
+    "[device.comm]\n"
+    "name = Command link\n"
+    "icon = textures/comm.ppm\n"
+    "ranks = 0-4\n"
+    "acc = 50\n"
+    "hp = 10\n"
+    "limit = 2\n"
+    "[limits]\n"
+    "206 = 1\n";
+
+mods::ModSet load(std::string_view table) {
+    const std::string dir = test::temp_dir("mods_equipment");
+    files::FileSystem fs(dir);
+    REQUIRE(fs.write_text("fed/tables/equipment.ini", std::string(table)));
+    return mods::build_mods(dir, mods::parse_load_order("fed\n"), "eng");
+}
+
+struct Tables {
+    u::AttrTable attr;
+    u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
+    u::TypeCatalog types{u::type_table()};
+
+    Tables() {
+        u::AttrRecord& man = attr.rows[kMan];
+        man.id = kMan;
+        man.stats.hp = 100;
+        attr.present[kMan] = true;
+    }
+};
+
+u::Soldier soldier(int slot) {
+    u::Soldier s;
+    s.name = "S" + std::to_string(slot);
+    s.slot = slot;
+    s.stats = {10, 40, 30, 100, 5, 0, 0};
+    return s;
+}
+
+}  // namespace
+
+TEST("mods: tables/equipment.ini places, devices, limits and bad keys") {
+    const mods::ModSet set = load(
+        "[slots]\n"
+        "devices = 4\n"
+        "weapons = 9\n"
+        "[device.comm]\n"
+        "name = Command link\n"
+        "icon = textures/comm.ppm\n"
+        "ranks = 4-8\n"
+        "acc = 10\n"
+        "range = 900\n"
+        "slot = weapon\n"
+        "[device.No]\n"
+        "icon = a.ppm\n"
+        "[device.blind]\n"
+        "acc = 1\n"
+        "[limits]\n"
+        "999 = 1\n"
+        "206 = 2\n");
+    const u::EquipmentRules& rules = set.equipment;
+    CHECK_EQ(rules.device_places, 4);
+    CHECK_EQ(rules.weapon_places, 2);
+    REQUIRE(rules.devices.size() == 1);
+    const u::ModDevice& d = rules.devices[0];
+    CHECK_EQ(u::mod_item_key(d.id), "fed:comm");
+    CHECK_EQ(d.name, "Command link");
+    CHECK_EQ(d.rank_min, 4);
+    CHECK_EQ(d.percent[1], 10.0f);
+    CHECK_EQ(d.percent[2], 0.0f);
+    CHECK_EQ(rules.limit_of(kBinoculars), 2);
+    CHECK_EQ(rules.limit_of(d.id), -1);
+    CHECK(rules.open(5));
+    CHECK(!rules.open(6));
+    for (const char* why : {"weapons: not a number", "range: not a percentage", "only tech devices", "device id is",
+                            "blind: a device needs an icon", "999: not a unit type"})
+        CHECK(has(set.skipped, why));
+}
+
+TEST("mods: a device and the extra places go through the save, and stay while the mod is off") {
+    const mods::ModSet set = load(kTable);
+    const Tables t;
+    REQUIRE(set.equipment.devices.size() == 1);
+    const u::TypeId comm = set.equipment.devices[0].id;
+
+    u::PlatoonSoldiers team;
+    team[36] = soldier(36);
+    team[36]->equipment = {190, u::kNoType, comm, u::kNoType};
+    team[36]->item(4) = kBinoculars;
+    team[36]->item(6) = 190;
+    game_data::PlatoonFile file;
+    file.save_name = "Test";  // what parse_platoon asks of a header
+    file.lieutenant = "Anna Probe";
+    file.platoon_name = "Testzug";
+    file.profile = 1;
+    file.insignia = 1;
+    file.current_level = "T1M1";
+    u::soldiers_to_platoon(team, file, {t.types, {}, nullptr});
+    REQUIRE(file.units[36].has_value());
+    // The line of the original says NULL for the device, the engine's own section holds it.
+    CHECK_EQ(file.units[36]->type_names[5], "NULL");
+    const std::vector<uint8_t> bytes = game_data::write_platoon(file, "Mon Jan 01 00:00:00 2001\n");
+    const auto read = game_data::parse_platoon(bytes);
+    REQUIRE(read.ok());
+    u::PlatoonSoldiers again = u::soldiers_from_platoon(*read, t.types);
+    REQUIRE(again[36].has_value());
+    CHECK_EQ(again[36]->item(2), comm);
+    CHECK_EQ(again[36]->item(4), kBinoculars);
+    CHECK_EQ(again[36]->item(6), 190);
+    CHECK(again[36]->mod_data.empty());
+    game_data::PlatoonFile second = *read;
+    u::soldiers_to_platoon(again, second, {t.types, {}, nullptr});
+    CHECK(second == *read);
+
+    // Without the mod the number has no rules: no effect, but the key is written again.
+    const u::EquipmentRules none;
+    CHECK_EQ(u::effective_stats(*again[36], t.attr, nullptr, &none)[1], 40.0f);
+    CHECK_EQ(u::effective_stats(*again[36], t.attr, nullptr, &set.equipment)[1], 60.0f);
+    CHECK_EQ(second.units[36]->mod_data.at(".equipment").at("2"), "fed:comm");
+
+    // A soldier without anything of a mod writes no section.
+    u::PlatoonSoldiers plain;
+    plain[36] = soldier(36);
+    game_data::PlatoonFile bare;
+    u::soldiers_to_platoon(plain, bare, {t.types, {}, nullptr});
+    CHECK(bare.units[36]->mod_data.empty());
+}
+
+TEST("mods: devices are offered by rank and limit, launch check and AutoSelect keep the limit") {
+    const mods::ModSet set = load(kTable);
+    const Tables t;
+    const u::TypeId comm = set.equipment.devices.at(0).id;
+    u::PlatoonSoldiers team;
+    for (const int slot : {36, 37, 38}) team[static_cast<size_t>(slot)] = soldier(slot);
+    const game_data::InterfaceTable it{};
+    const u::PlatoonUpgrades up;
+    const game::TechContext tech{team, up, it, t.attr, &set.equipment};
+
+    CHECK(game::equip_tech(*team[36], 36, {comm, 2}, tech));
+    CHECK(game::equip_tech(*team[37], 37, {comm, 4}, tech));
+    CHECK(!game::equip_tech(*team[38], 38, {comm, 2}, tech));  // the third piece
+    team[38]->rank = 5;
+    CHECK(!game::equip_tech(*team[38], 0, {comm, 2}, tech));  // ranks 0 to 4 only
+    const auto offered = game::tech_choices(*team[36], 36, tech);
+    CHECK(std::any_of(offered.begin(), offered.end(),
+                      [&](const game::EquipChoice& c) { return c.type == comm && c.blocked; }));
+
+    CHECK(game::check_launch(team, it, t.attr, {18, 3, &set.equipment}).ok);
+    team[38]->item(2) = comm;
+    const game::LaunchCheck over = game::check_launch(team, it, t.attr, {18, 3, &set.equipment});
+    CHECK(!over.ok);
+    REQUIRE(over.too_many.size() == 1);
+    CHECK_EQ(over.too_many[0], comm);
+
+    const u::LoadoutContext loadout{t.attr, t.catalog, {}};
+    const game::TeamContext ctx{loadout, it, up, 18, 3, &set.equipment};
+    game::auto_select(team, ctx);
+    CHECK_EQ(game::count_equipped(team, comm), 2);
+    CHECK(game::check_launch(team, it, t.attr, {18, 3, &set.equipment}).ok);
+}
+
+TEST("mods: the unit of a soldier carries the devices of the open places") {
+    const mods::ModSet set = load(kTable);
+    const Tables t;
+    const u::TypeId comm = set.equipment.devices.at(0).id;
+    std::array<std::optional<u::Soldier>, game_data::kPlatoonUnitSlots> platoon;
+    platoon[36] = soldier(36);
+    platoon[36]->equipment = {190, u::kNoType, comm, u::kNoType};
+    platoon[36]->item(4) = kBinoculars;
+
+    for (const bool with_mod : {true, false}) {
+        mission::SpawnContext ctx{t.types, t.attr};
+        ctx.platoon = platoon;
+        ctx.equipment = with_mod ? &set.equipment : nullptr;
+        u::UnitList units;
+        REQUIRE(mission::spawn_strike_team(units, ctx, nullptr) == 1);
+        units.for_each([&](const u::Unit& unit) {
+            CHECK_EQ(unit.tech[0].type, comm);
+            CHECK_EQ(unit.tech[2].type, with_mod ? kBinoculars : u::kNoType);
+            CHECK_EQ(unit.max_health, with_mod ? 110.0f : 100.0f);
+        });
+    }
+}

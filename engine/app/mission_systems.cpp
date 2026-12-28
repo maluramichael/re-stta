@@ -647,8 +647,13 @@ void MissionSystems::equip(units::Unit& u) {
         // Waffen aus der Ausrüstung des Soldaten (Plätze 0 und 1, Soldat +0x88/+0x8c, Nachricht 0x23c); Kampfgeschirr
         // (Typ 203) in der Ausrüstung: NumHarnessClips (vermutet, w6-waffen).
         const units::Soldier& s = *soldiers_[u.platoon_slot];
-        const bool harness = std::find(s.equipment.begin(), s.equipment.end(), units::TypeId{203}) != s.equipment.end();
-        const std::array<units::TypeId, 2> carried{s.equipment[units::kWeapon0], s.equipment[units::kWeapon1]};
+        const units::EquipmentRules* rules = services_.mods ? &services_.mods->equipment : nullptr;
+        bool harness = false;
+        for (int place = 0; place < units::kPlaceCount; ++place)
+            harness = harness || units::item_in_use(s, place, rules) == units::TypeId{203};
+        std::array<units::TypeId, units::kMaxWeaponPlaces> carried{};
+        for (size_t k = 0; k < carried.size(); ++k)
+            carried[k] = units::item_in_use(s, units::kWeaponPlaceOrder[k], rules);
         if (weapons_->equip(u, std::span<const units::TypeId>(carried), harness) > 0) return;
     }
     (void)weapons_->equip(u);
@@ -663,13 +668,17 @@ std::optional<game::CombatValues> MissionSystems::combat_values(const units::Uni
     const units::AttrRecord* rec = attr_->find(u.type);
     game::CombatValues v = rec ? game::combat_values_from_attr(*rec) : game::CombatValues{};
     const units::Soldier& soldier = *soldiers_[u.platoon_slot];
+    const units::EquipmentRules* rules = services_.mods ? &services_.mods->equipment : nullptr;
     const units::SoldierStats s =
-        units::effective_stats(soldier, *attr_, services_.mods ? &services_.mods->career : nullptr);
-    // Targeting systems and binoculars of the tech slots (ABWEICHUNG, game/tech.h).
-    const auto [acc, range] =
-        game::tech_bonus(soldier.equipment[units::kTech0], soldier.equipment[units::kTech1], *attr_);
-    v.accuracy = s[static_cast<size_t>(units::SoldierStat::Acc)] + acc;
-    v.sight_range = s[static_cast<size_t>(units::SoldierStat::Range)] + range;
+        units::effective_stats(soldier, *attr_, services_.mods ? &services_.mods->career : nullptr, rules);
+    v.accuracy = s[static_cast<size_t>(units::SoldierStat::Acc)];
+    v.sight_range = s[static_cast<size_t>(units::SoldierStat::Range)];
+    // Targeting systems and binoculars of the device places (ABWEICHUNG, game/tech.h).
+    for (const int place : units::kDevicePlaceOrder) {
+        const auto [acc, range] = game::tech_bonus(units::item_in_use(soldier, place, rules), units::kNoType, *attr_);
+        v.accuracy += acc;
+        v.sight_range += range;
+    }
     v.armor = s[static_cast<size_t>(units::SoldierStat::Arm)];
     return v;
 }

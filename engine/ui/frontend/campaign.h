@@ -14,6 +14,7 @@
 #pragma once
 
 #include "game/campaign.h"
+#include "game/units/equipment_rules.h"
 #include "game_data/mission_text.h"
 #include "mission/mission_result.h"
 #include "mods/menu_scripts.h"
@@ -566,6 +567,13 @@ private:
     int chapter() const;      // Kapitel der Kampagne des Levels (Leveltabelle +0xc), 0 ohne Level
     void draw_equipment(Canvas& canvas) const;
     void set_item_button(const FrameRefs& refs, int id, int type);
+    // Places and devices of mods (campaign_equip_mods.cpp).
+    const game::units::EquipmentRules* equipment_rules() const;
+    void add_extra_places();  // the buttons eqi5 to eqi8 of the places the mods open
+    static bool is_equip_button(int id);
+    void refresh_places(const game::units::Soldier* s, bool spec, int weapon_slots);
+    static int place_of_button(int id);     // equipment place of eqi1 to eqi8, -1 for another button
+    TextureId device_icon(int type) const;  // of a device of a mod, kNoTexture for every other type
     // Hilfsrahmen aus b2d (versteckt, nur für Texturen und Lagen ihrer Bilder).
     FrameRefs hidden_frame(std::string_view b2d, std::string_view frame, Widget* parent);
 
@@ -630,9 +638,9 @@ private:
     std::array<int, 7> suit_shown_{-1, -1, -1, -1, -1, -1, -1};
     std::array<int, 3> weapon_shown_{-1, -1, -1};
     std::array<int, 3> tech_shown_{-1, -1, -1};
-    std::array<int, 4> equip_shown_{-1, -1, -1, -1};  // items in eqi1..eqi4
-    int weapon_scroll_ = 0;                           // +0x34 (p[0xd])
-    int tech_scroll_ = 0;                             // +0x38 (p[0xe])
+    std::array<int, 8> equip_shown_{-1, -1, -1, -1, -1, -1, -1, -1};  // items in eqi1..eqi8, by place
+    int weapon_scroll_ = 0;                                           // +0x34 (p[0xd])
+    int tech_scroll_ = 0;                                             // +0x38 (p[0xe])
     int picked_ = -1;
     bool picked_tech_ = false;
     // Platoon Setup (seit Welle 9)

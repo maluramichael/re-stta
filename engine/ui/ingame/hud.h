@@ -44,6 +44,7 @@
 #include "core/debug_commands.h"
 #include "core/result.h"
 #include "game/events.h"
+#include "game/units/equipment_rules.h"
 #include "game/units/unit.h"
 #include "input/bindings.h"
 #include "input/camera_control.h"
@@ -148,6 +149,8 @@ public:
     const StrikeSlots& strike_slots() const { return strike_slots_; }
 
     void set_locale(LocaleText text) { locale_ = std::move(text); }
+    // Devices of mods, for their icons and the buttons of the extra places; before load() or build().
+    void set_equipment(const game::units::EquipmentRules* equipment) { equipment_ = equipment; }
     // The compass turns by the look direction of the camera, clockwise on screen: up is north, looking east it points
     // left. hud_draw_cb_4a90f0 reads camera +0x3c (message 0x639), which camera_update_47bfa0 copies from +0x4c
     // (look yaw, orbit yaw + pi), not the orbit yaw +0x1c. Set every tick.
@@ -173,7 +176,7 @@ public:
         float hp = 0.0f;
         // Typnamen der Waffenplätze (Soldat +0x88, +0x8c), leer ohne. panel_slots_refresh_4ab3c0 setzt in weapon_1/2
         // das Symbol des Typs (Tabelle 0x5b7ff0, UnitTypeIcons; Bild per Typname, unit_type_icons_load_4b08e0).
-        std::array<std::string, 2> weapons{};
+        std::array<std::string, game::units::kWeaponSlots> weapons{};
     };
     using SlotPortraitSource = std::function<SlotPortrait(const game::units::Unit& unit)>;
     void set_slot_portraits(SlotPortraitSource source) { slot_portraits_ = std::move(source); }
@@ -225,7 +228,9 @@ public:
     // und leere Waffen (Leer-Symbol auf weapon_1/2).
     float ammo_fraction() const { return ammo_bar_; }
     int active_weapon() const { return active_weapon_; }
-    bool weapon_empty(int k) const { return k >= 0 && k < 2 && weapon_empty_[static_cast<size_t>(k)]; }
+    bool weapon_empty(int k) const {
+        return k >= 0 && k < game::units::kWeaponSlots && weapon_empty_[static_cast<size_t>(k)];
+    }
 
     // je Tick
     // Phase Input: Zeigerereignisse an die Knöpfe (UiRoot::update); gedrückte Knöpfe wirken sofort (0x81f).
@@ -312,6 +317,7 @@ private:
     void update_portraits(const game::units::UnitList& list, const game::units::Unit* cur);
     void update_letterbox();
     void update_selection_buttons();
+    void update_equipment_buttons(const game::units::Unit* cur);  // weapon_N and tech_N
     void update_unit_buttons(const game::units::Unit* cur);
     void update_specials(const game::units::UnitList& list, const game::units::Unit* cur);
     int assign_special_slots(const game::units::Unit* cur, uint32_t locked);
@@ -408,10 +414,12 @@ private:
     TextureId current_face_tex_ = kNoTexture;
     float current_health_ = 0.0f, current_max_health_ = 0.0f;  // aktuelle Einheit, für den Lebensring
     std::array<const FrameBox*, game::units::kTechSlots> current_tech_icons_{};
-    std::array<const FrameBox*, 2> current_weapon_icons_{};
+    std::array<const FrameBox*, game::units::kWeaponSlots> current_weapon_icons_{};
     float letterbox_ = 0.0f, letterbox_target_ = 0.0f;
     mission::EndView end_view_;  // Endsequenz (ENDGAME, ui/ingame/end_view.h); mit hud_hidden zeichnet draw nur sie
-    std::array<Button*, kHudButtonCount> buttons_{};
+    void add_extra_buttons();    // weapon_3/4 and tech_3/4 of the places of mods, hidden until the unit uses one
+    std::array<Button*, kHudAllButtons> buttons_{};
+    const game::units::EquipmentRules* equipment_ = nullptr;
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
     SpecialCommandSource special_locked_source_;
     SpecialCommandSource special_spent_source_;
@@ -433,8 +441,8 @@ private:
     float ammo_bar_ = 0.0f;
     int active_weapon_ = -1;
     bool has_weapon_ = false;
-    std::array<bool, 2> weapon_empty_{};
-    std::array<int32_t, 2> weapon_ammo_{-1, -1}, weapon_max_{-1, -1};
+    std::array<bool, game::units::kWeaponSlots> weapon_empty_{};
+    std::array<int32_t, game::units::kWeaponSlots> weapon_ammo_{-1, -1, -1, -1}, weapon_max_{-1, -1, -1, -1};
 
     // Stand
     std::array<game::units::UnitId, kSlotCount> slots_{};  // wählbare Mitglieder (strike_slots_.present)

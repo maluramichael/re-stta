@@ -160,7 +160,7 @@ bool CampaignScreen::mod_equip(int slot, mods::EquipPlace place, int type) {
         case mods::EquipPlace::Weapon1:
         case mods::EquipPlace::Weapon2: {
             const int hand = place == mods::EquipPlace::Weapon2 ? 1 : 0;
-            if (hand >= game::weapon_slot_count(s, team->loadout) ||
+            if (hand >= game::weapon_slot_count(s, team->loadout) || team->tech().full(slot, item) ||
                 !offered(game::weapon_choices(s, team->upgrades, team->ctx.it, team->loadout)) ||
                 !game::equip_weapon(s, {item, hand}, team->loadout))
                 return false;
@@ -168,7 +168,7 @@ bool CampaignScreen::mod_equip(int slot, mods::EquipPlace place, int type) {
         }
         case mods::EquipPlace::Tech1:
         case mods::EquipPlace::Tech2: {
-            const game::TechContext tech{team->soldiers, team->upgrades, team->ctx.it, team->tables.attr};
+            const game::TechContext tech = team->tech();
             const int at = place == mods::EquipPlace::Tech2 ? 3 : 2;
             if (!offered(game::tech_choices(s, slot, tech)) || !game::equip_tech(s, slot, {item, at}, tech))
                 return false;

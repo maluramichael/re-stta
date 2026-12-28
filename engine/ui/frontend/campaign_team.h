@@ -24,13 +24,15 @@ struct CampaignScreen::Team {
           loadout{tables.attr, tables.catalog, {}},
           upgrades(game::platoon_upgrades(platoon, tables.types, tables.research)),
           soldiers(game::units::soldiers_from_platoon(platoon, tables.types, nullptr, tables.career)),
-          ctx{loadout, it, upgrades, max_units, max_leaders} {}
+          ctx{loadout, it, upgrades, max_units, max_leaders, tables.equipment} {}
     // ctx und loadout zeigen in das eigene Objekt: weder kopieren noch verschieben.
     ~Team() = default;
     Team(const Team&) = delete;
     Team& operator=(const Team&) = delete;
     Team(Team&&) = delete;
     Team& operator=(Team&&) = delete;
+
+    game::TechContext tech() const { return {soldiers, upgrades, ctx.it, tables.attr, tables.equipment}; }
 
     // Soldat auf dem Platz slot; nullptr ohne Platz (slot < 0) oder ohne Soldat.
     const game::units::Soldier* soldier_at(int slot) const {

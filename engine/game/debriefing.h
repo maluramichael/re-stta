@@ -127,6 +127,7 @@ struct CampaignTables {
     RecruitNameSource names;
     const Research* research = nullptr;          // of the mods (game/research.h); nullptr: the upgrades of the original
     const units::CareerRules* career = nullptr;  // tables of mods (mods/mod_career.h)
+    const units::EquipmentRules* equipment = nullptr;  // of the mods (tables/equipment.ini)
 };
 
 // Was ein Fortschreiben außer dem Zug liest und verändert: Tabellen, Zufall (ein rand() je Zug wie das Original) und

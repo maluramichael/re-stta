@@ -21,6 +21,16 @@ using hud_detail::group_slots;
 
 namespace {
 
+// The buttons of the extra places of mods: one row at the bottom of UnitInfo (155 x 156), sized as weapon_1.
+constexpr float kExtraButtonSize = 32.0f;
+constexpr float kExtraButtonY = 126.0f;
+constexpr std::array<std::pair<int, const char*>, 4> kExtraButtons{{
+    {tech_button(2), "tech_3"},
+    {tech_button(3), "tech_4"},
+    {weapon_button(2), "weapon_3"},
+    {weapon_button(3), "weapon_4"},
+}};
+
 // Kinobalken: Wechsel in 0,5 s (send_1213_to_5b7ffc_52cf50 mit 0x3f000000).
 constexpr float kLetterboxSeconds = 0.5f;
 constexpr float kFormationPanelInset = 18.0f;  // 0x55c758
@@ -45,6 +55,7 @@ float ammo_share(const units::WeaponState& w) {
 
 // Typname aus dem Katalog, leer für kNoType und unbekannte Nummern.
 std::string_view type_name_of(units::TypeId type) {
+    if (units::is_mod_item(type)) return units::mod_item_key(type);
     const auto types = units::type_table();
     return type >= 0 && static_cast<size_t>(type) < types.size() ? types[static_cast<size_t>(type)].name
                                                                  : std::string_view{};
@@ -113,6 +124,7 @@ bool Hud::build(const Documents& docs, const TextureLookup& textures, int width,
     info_ = build_panel(doc, kFrameUnitInfo, textures);
     if (!strike_.frame || !formation_panel_widget_.frame || !command_.frame || !info_.frame) return false;
     init_button_images();
+    add_extra_buttons();
     // Lage aller Widgets in der HUD-Fläche, wie gebaut; layout streckt sie auf logische Pixel.
     remember_design_rects(ui_.widgets());
     built_ = true;
@@ -122,6 +134,20 @@ bool Hud::build(const Documents& docs, const TextureLookup& textures, int width,
               static_cast<int>(std::count_if(buttons_.begin(), buttons_.end(), [](Button* b) { return b; })), width,
               height);
     return true;
+}
+
+void Hud::add_extra_buttons() {
+    if (!equipment_ || (equipment_->weapon_places <= 2 && equipment_->device_places <= 2)) return;
+    float x = 6.0f;
+    for (const auto& [id, name] : kExtraButtons) {
+        Button& b = info_.frame->emplace<Button>(RectF::xywh(x, kExtraButtonY, kExtraButtonSize, kExtraButtonSize), id);
+        b.set_control_name(name);
+        b.set_image(ButtonState::Normal, {kNoTexture, {}, kExtraButtonSize, kExtraButtonSize});
+        b.set_tint(0x80000000);  // no panel art behind it
+        b.set_visible(false);
+        buttons_[static_cast<size_t>(id)] = &b;
+        x += kExtraButtonSize + 3.0f;
+    }
 }
 
 void Hud::load_common(const assets::B2dDocument* common, const TextureLookup& textures) {
@@ -143,6 +169,14 @@ void Hud::load_common(const assets::B2dDocument* common, const TextureLookup& te
         for (const assets::B2dBitmap& bm : f->bitmaps)
             if (const FrameBox b = make_frame_box(*common, bm, textures); b.drawn())
                 type_icons_.emplace_back(bm.name, b);
+    if (equipment_)  // the devices of mods, by the key type_name_of gives for them
+        for (const units::ModDevice& d : equipment_->devices) {
+            FrameBox b;
+            b.rect = RectF::xywh(0.0f, 0.0f, kExtraButtonSize, kExtraButtonSize);
+            b.uv = RectF{0.0f, 0.0f, 1.0f, 1.0f};
+            b.texture = textures ? textures(d.icon) : kNoTexture;
+            if (b.drawn()) type_icons_.emplace_back(std::string(units::mod_item_key(d.id)), b);
+        }
     if (!talking_head_.has_icons() || rank_icons_.empty())
         log::warn("HUD: %s ohne [%s] oder [%s]", std::string(kCommonB2dPath).c_str(),
                   std::string(kTalkingHeadIconsFrame).c_str(), std::string(kRankIconsFrame).c_str());
@@ -304,7 +338,7 @@ void Hud::set_scale_options(bool integer_scale, float max_scale) {
 }
 
 Button* Hud::button(int id) const {
-    return id >= 0 && id < kHudButtonCount ? buttons_[static_cast<size_t>(id)] : nullptr;
+    return id >= 0 && id < kHudAllButtons ? buttons_[static_cast<size_t>(id)] : nullptr;
 }
 
 units::UnitId Hud::slot_unit(int slot) const {
@@ -470,19 +504,27 @@ void Hud::update_selection_buttons() {
     if (Button* b = buttons_[kFormationIconButton]) b->enabled = (enabled_ & kHudFormations) != 0;
 }
 
+void Hud::update_equipment_buttons(const units::Unit* cur) {
+    static_assert(units::kWeaponSlots == units::kTechSlots);
+    for (int k = 0; k < units::kWeaponSlots; ++k) {
+        const bool weapon = cur && cur->weapons[static_cast<size_t>(k)].type != units::kNoType;
+        const bool tech = cur && cur->tech[static_cast<size_t>(k)].type != units::kNoType;
+        if (Button* b = buttons_[static_cast<size_t>(weapon_button(k))]) {
+            b->enabled = (enabled_ & kHudEquipment) && weapon;
+            if (k >= 2) b->set_visible(weapon);  // no panel art: only there when the unit has something in it
+        }
+        if (Button* b = buttons_[static_cast<size_t>(tech_button(k))]) {
+            b->enabled = (enabled_ & kHudEquipment) && tech && !cur->tech[static_cast<size_t>(k)].used;
+            if (k >= 2) b->set_visible(tech);
+        }
+    }
+}
+
 void Hud::update_unit_buttons(const units::Unit* cur) {
+    update_equipment_buttons(cur);
     for (int bit = 0; bit < kCommandBits; ++bit)
         if (Button* b = buttons_[static_cast<size_t>(kCommandButtonFirst + bit)])
             b->enabled = (enabled_ & command_bit(bit)) && (current_mask_ & command_bit(bit));
-    for (int k = 0; k < 2; ++k) {
-        if (Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + k)])
-            b->enabled =
-                (enabled_ & kHudEquipment) && cur && cur->weapons[static_cast<size_t>(k)].type != units::kNoType;
-        if (Button* b = buttons_[static_cast<size_t>(kTechButtonFirst + k)])
-            b->enabled = (enabled_ & kHudEquipment) && cur &&
-                         cur->tech[static_cast<size_t>(k)].type != units::kNoType &&
-                         !cur->tech[static_cast<size_t>(k)].used;
-    }
     for (int k = 0; k < kAggCount; ++k)
         if (Button* b = buttons_[static_cast<size_t>(kAggButtonFirst + k)]) {
             b->enabled = (enabled_ & kHudAggression) && cur && cur->kind == units::UnitKind::Soldier;
@@ -571,16 +613,16 @@ void Hud::update_ammo(const units::Unit* cur) {
     has_weapon_ = false;
     active_weapon_ = -1;
     ammo_bar_ = 0.0f;
-    weapon_empty_ = {false, false};
-    weapon_ammo_ = {-1, -1};
-    weapon_max_ = {-1, -1};
+    weapon_empty_.fill(false);
+    weapon_ammo_.fill(-1);
+    weapon_max_.fill(-1);
     if (!cur || !cur->alive()) return;
     const int hand = hand_slot(*cur);
     if (hand < 0) return;
     has_weapon_ = true;
     ammo_bar_ = ammo_share(cur->weapons[static_cast<size_t>(hand)]);
-    active_weapon_ = hand < 2 ? hand : -1;
-    for (size_t k = 0; k < 2; ++k) {
+    active_weapon_ = hand;
+    for (size_t k = 0; k < weapon_ammo_.size(); ++k) {
         const units::WeaponState& w = cur->weapons[k];
         weapon_ammo_[k] = w.ammo;
         weapon_max_[k] = w.max_ammo;

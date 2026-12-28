@@ -12,6 +12,7 @@
 //   tables/bugs.ini          detection, pursuit and attackers per target of bug types (mods/mod_bugs.h)
 //   tables/research.ini      research entries with cost, needs and effects (mods/mod_research.h)
 //   tables/ranks.ini, tables/medals.ini   ranks, XP, limits, medals and their bonuses (mods/mod_career.h)
+//   tables/equipment.ini     more places for weapons and devices, new passive devices, limits (mods/mod_equipment.h)
 //   alles andere             ersetzt die Datei gleichen Pfads im Spielordner (außer platoons/, *.lua und readme*)
 // Der Spielordner wird nie verändert. mods/load_order.txt: eine Zeile je Ordner, die oberste gewinnt,
 // "# <ordner>" ist ausgeschaltet.
@@ -22,6 +23,7 @@
 #include "game/combat_rules.h"
 #include "game/research.h"
 #include "game/units/career.h"
+#include "game/units/equipment_rules.h"
 
 #include <map>
 #include <optional>
@@ -87,6 +89,7 @@ struct ModSet {
     game::BugRuleMap bugs;                         // tables/bugs.ini (mods/mod_bugs.h)
     game::Research research;                       // tables/research.ini (mods/mod_research.h)
     game::units::CareerRules career;               // tables/ranks.ini, medals.ini (mods/mod_career.h)
+    game::units::EquipmentRules equipment;         // tables/equipment.ini (mods/mod_equipment.h)
 };
 
 // The row of the level wins over the row for all levels, per column.

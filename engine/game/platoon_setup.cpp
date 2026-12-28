@@ -37,7 +37,7 @@ int count_in(const u::Soldier& s, u::TypeId t) {
         b = e->upgraded;
     }
     int n = 0;
-    for (const u::TypeId x : s.equipment) n += (x == a || x == b) ? 1 : 0;
+    for (int place = 0; place < u::kPlaceCount; ++place) n += (s.item(place) == a || s.item(place) == b) ? 1 : 0;
     return n;
 }
 
@@ -62,6 +62,33 @@ int count_equipped(const u::PlatoonSoldiers& soldiers, u::TypeId t) {
     for (int i = 0; i < kStrikeEquipSlots; ++i)
         if (const auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)]) n += count_in(*s, t);
     return n;
+}
+
+int strike_limit(const game_data::InterfaceTable& it, const u::EquipmentRules* equipment, u::TypeId t) {
+    const int mod = equipment ? equipment->limit_of(t) : -1;
+    if (!u::valid_type(t) || !it[idx(t)].tech) return mod;
+    const int level = it[idx(t)].tech_count;
+    return mod < 0 ? level : std::min(mod, level);
+}
+
+namespace {
+
+// Every type with a limit: unit types and the devices of the mods.
+std::vector<u::TypeId> limited_types(const game_data::InterfaceTable& it, const u::EquipmentRules* equipment) {
+    std::vector<u::TypeId> out;
+    for (int i = 0; i < u::kTypeCount; ++i)
+        if (strike_limit(it, equipment, tid(i)) >= 0) out.push_back(tid(i));
+    if (equipment)
+        for (const u::ModDevice& d : equipment->devices)
+            if (d.limit >= 0) out.push_back(d.id);
+    return out;
+}
+
+}  // namespace
+
+bool TechContext::full(int slot, u::TypeId t) const {
+    const int limit = strike_limit(it, equipment, t);
+    return limit >= 0 && slot >= kStrikeTeamFirstSlot && count_equipped(soldiers, t) >= limit;
 }
 
 int count_for_launch(const u::PlatoonSoldiers& soldiers, u::TypeId e, const u::AttrTable& attr) {
@@ -89,10 +116,8 @@ LaunchCheck check_launch(const u::PlatoonSoldiers& soldiers, const game_data::In
         if (!u::valid_type(e)) continue;
         if (count_for_launch(soldiers, e, attr) < it[idx(e)].mandatory_count) c.missing.push_back(tid(i));
     }
-    for (int i = 0; i < u::kTypeCount; ++i) {
-        if (!it[idx(i)].tech) continue;
-        if (count_equipped(soldiers, tid(i)) > it[idx(i)].tech_count) c.too_many.push_back(tid(i));
-    }
+    for (const u::TypeId t : limited_types(it, limits.equipment))
+        if (count_equipped(soldiers, t) > strike_limit(it, limits.equipment, t)) c.too_many.push_back(t);
     c.strike = count_strike_rank_slots(soldiers);
     for (int i = kStrikeRankSlots; i < kStrikeTeamSlots; ++i)
         c.leaders += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
@@ -144,16 +169,15 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const TechC
         if ((attr_flags(ctx.attr, t) & 0xffu & 0x21u) != 0x21u) continue;  // record_with_flags_21_4b0cb0
         if (!ctx.it[idx(t)].tech) continue;                                // entry1c_if_state1_52b580
         if (!offered_variant(ctx.upgrades, t) || held_back(ctx.upgrades, ctx.it, t)) continue;
-        bool blocked = count_equipped(ctx.soldiers, t) >= ctx.it[idx(t)].tech_count && slot >= kStrikeTeamFirstSlot;
-        auto carried = [&](u::TypeId x) {
-            int n = 0;
-            for (const u::TypeId e : s.equipment) n += e == x ? 1 : 0;
-            return n > 0;
-        };
-        if (t == u::kHarnessType && (s.suit != u::kNoType || carried(t))) blocked = true;  // 0xcb
+        bool blocked = ctx.full(slot, t);
+        if (t == u::kHarnessType && (s.suit != u::kNoType || count_in(s, t) > 0)) blocked = true;  // 0xcb
         if ((t == 0xce || t == 0xcf || t == 0xcc || t == 0xcd) && count_in(s, t) > 0) blocked = true;
         out.push_back({t, blocked});
     }
+    if (!ctx.equipment) return out;
+    for (const u::ModDevice& d : ctx.equipment->devices)  // one of each per soldier
+        if (s.rank >= d.rank_min && s.rank <= d.rank_max)
+            out.push_back({d.id, ctx.full(slot, d.id) || count_in(s, d.id) > 0});
     return out;
 }
 
@@ -196,32 +220,40 @@ int weapon_slot_count(const u::Soldier& s, const u::LoadoutContext& ctx) {
 }
 
 bool equip_weapon(u::Soldier& s, u::ItemSlot drop, const u::LoadoutContext& ctx, Diagnostics* diag) {
-    if (drop.slot < 0 || drop.slot > 1) return false;
+    if (!u::is_weapon_place(drop.slot)) return false;
     return u::equip_item(s, drop, ctx, diag);
 }
 
 bool equip_tech(u::Soldier& s, int platoon_slot, u::ItemSlot drop, const TechContext& ctx) {
-    if (drop.slot < 2 || drop.slot > 3 || !u::valid_type(drop.item)) return false;
-    if (platoon_slot >= kStrikeTeamFirstSlot && ctx.it[idx(drop.item)].tech &&
-        count_equipped(ctx.soldiers, drop.item) >= ctx.it[idx(drop.item)].tech_count)
-        return false;
-    s.equipment[idx(drop.slot)] = drop.item;  // mov [Soldat + Kennung * 4 - 0x1b0], Typ (0x523239)
+    if (!u::is_device_place(drop.slot)) return false;
+    if (drop.slot >= u::kEquipmentSlots && !(ctx.equipment && ctx.equipment->open(drop.slot))) return false;
+    const u::ModDevice* d = ctx.equipment ? ctx.equipment->device(drop.item) : nullptr;
+    if (d ? s.rank < d->rank_min || s.rank > d->rank_max : !u::valid_type(drop.item)) return false;
+    if (ctx.full(platoon_slot, drop.item)) return false;
+    s.item(drop.slot) = drop.item;  // mov [Soldat + Kennung * 4 - 0x1b0], Typ (0x523239)
     return true;
 }
 
+namespace {
+
+// apply_defaults for one half only: the places that pick names keep what they hold.
+template <typename Pick>
+void defaults_keeping(u::Soldier& s, const u::LoadoutContext& ctx, Pick keep) {
+    const u::Soldier before = s;
+    u::apply_defaults(s, ctx);
+    for (int place = 0; place < u::kPlaceCount; ++place)
+        if (keep(place)) s.item(place) = before.item(place);
+}
+
+}  // namespace
+
 void default_weapons(u::Soldier& s, const u::PlatoonUpgrades& up, const u::LoadoutContext& ctx) {
-    const auto tech = std::array<u::TypeId, 2>{s.equipment[2], s.equipment[3]};
-    u::apply_defaults(s, ctx);  // 0x4b0420 ist der Waffenteil von apply_defaults
-    s.equipment[2] = tech[0];
-    s.equipment[3] = tech[1];
+    defaults_keeping(s, ctx, u::is_device_place);  // 0x4b0420 ist der Waffenteil von apply_defaults
     u::revalidate_equipment(s, &up, ctx);
 }
 
 void default_tech(u::Soldier& s, const u::PlatoonUpgrades& up, const u::LoadoutContext& ctx) {
-    const auto weapons = std::array<u::TypeId, 2>{s.equipment[0], s.equipment[1]};
-    u::apply_defaults(s, ctx);  // 0x4b0490 ist der Technikteil von apply_defaults
-    s.equipment[0] = weapons[0];
-    s.equipment[1] = weapons[1];
+    defaults_keeping(s, ctx, u::is_weapon_place);  // 0x4b0490 ist der Technikteil von apply_defaults
     u::revalidate_equipment(s, &up, ctx);
 }
 
@@ -274,10 +306,7 @@ void reset_suit(u::Soldier& s, const TeamContext& ctx) {  // unit_reset_field4c_
 }
 
 void weapon_defaults(u::Soldier& s, const TeamContext& ctx) {  // unit_apply_type_rows_4b0420
-    const auto tech = std::array<u::TypeId, 2>{s.equipment[2], s.equipment[3]};
-    u::apply_defaults(s, ctx.loadout);
-    s.equipment[2] = tech[0];
-    s.equipment[3] = tech[1];
+    defaults_keeping(s, ctx.loadout, u::is_device_place);
 }
 
 void clear_marks(u::PlatoonSoldiers& soldiers) {  // array164_clear_flag2_521ab0
@@ -337,22 +366,26 @@ bool remove_tech(u::PlatoonSoldiers& soldiers, u::TypeId type, const TeamContext
     for (int k = 0; k < kStrikeRankSlots; ++k) {
         auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
         if (!s) continue;
-        for (size_t e = 0; e < s->equipment.size(); ++e) {
-            if (s->equipment[e] != type) continue;
+        for (int e = 0; e < u::kPlaceCount; ++e) {
+            if (s->item(e) != type) continue;
             if (type == u::kHarnessType) weapon_defaults(*s, ctx);
-            s->equipment[e] = u::kNoType;
+            s->item(e) = u::kNoType;
+            // A weapon over its limit (only mods set one): back to the default weapons, without the limited one.
+            if (u::is_weapon_place(e) && s->item(0) == u::kNoType) {
+                weapon_defaults(*s, ctx);
+                for (const int w : {0, 1})
+                    if (s->item(w) == type) s->item(w) = u::kNoType;
+            }
             return true;
         }
     }
     return false;
 }
 
-// Schritt 2: [tech] höchstens so oft wie genannt.
+// Schritt 2: [tech] (and the limits of the mods) höchstens so oft wie genannt.
 void auto_trim_tech(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
-    for (int t = 0; t < u::kTypeCount; ++t) {
-        if (!ctx.it[idx(t)].tech) continue;
-        const u::TypeId type = tid(t);
-        while (count_equipped(soldiers, type) > ctx.it[idx(t)].tech_count) {
+    for (const u::TypeId type : limited_types(ctx.it, ctx.equipment)) {
+        while (count_equipped(soldiers, type) > strike_limit(ctx.it, ctx.equipment, type)) {
             // Die Zählung nimmt beide Fassungen einer Aufrüstung, gesucht wird nur der genannte Typ (das Original
             // läuft dann endlos).
             if (!remove_tech(soldiers, type, ctx)) break;
@@ -643,7 +676,8 @@ void auto_select(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnosti
 
 bool complete_mandatory(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
     const auto lacks = [&](const u::PlatoonSoldiers& s) {
-        return !check_launch(s, ctx.it, ctx.loadout.attr, {ctx.max_units, ctx.max_leaders}).missing.empty();
+        return !check_launch(s, ctx.it, ctx.loadout.attr, {ctx.max_units, ctx.max_leaders, ctx.equipment})
+                    .missing.empty();
     };
     if (!lacks(soldiers)) return false;
     u::PlatoonSoldiers team = soldiers;

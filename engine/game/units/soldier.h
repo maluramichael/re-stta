@@ -10,6 +10,7 @@
 #include "core/result.h"
 #include "game/units/attr_table.h"
 #include "game/units/career.h"
+#include "game/units/equipment_rules.h"
 #include "game/units/promote_table.h"
 #include "game/units/unit_types.h"
 #include "game_data/platoon_file.h"
@@ -75,6 +76,18 @@ struct Soldier {
     std::array<int32_t, kAwardCount> awards{};  // +0x98..+0xb4: Auszeichnungen und Merker (objekte-einheiten.md 3.5)
     int32_t unknown_b8 = 0;                     // +0xb8: beim Anlegen 0 (heap_alloc_zero), Nutzung nicht gefunden
     game_data::ModValues mod_data;              // of Lua mods: not in the original, moves with the soldier
+    // Places 4..7 of the mods (equipment_rules.h), saved in mod_data.
+    std::array<TypeId, kPlaceCount - kEquipmentSlots> extra{kNoType, kNoType, kNoType, kNoType};
+
+    // The item on place 0..7: the original's four, then the extra ones.
+    TypeId item(int place) const {
+        return place < kEquipmentSlots ? equipment[static_cast<size_t>(place)]
+                                       : extra[static_cast<size_t>(place - kEquipmentSlots)];
+    }
+    TypeId& item(int place) {
+        return place < kEquipmentSlots ? equipment[static_cast<size_t>(place)]
+                                       : extra[static_cast<size_t>(place - kEquipmentSlots)];
+    }
 
     // Spezialist vor Anzug vor Grundtyp: der letzte der drei, der nicht -1 ist, sonst der Grundtyp
     // (last_not_minus1_of3_at48_4aea90).
@@ -82,13 +95,21 @@ struct Soldier {
     float stat(SoldierStat s) const { return stats[static_cast<size_t>(s)]; }
 };
 
+// The item on a place the soldier can use: the extra places count only while a mod opens them, else kNoType.
+inline TypeId item_in_use(const Soldier& s, int place, const EquipmentRules* equipment) {
+    const bool open = place < kEquipmentSlots || (equipment && equipment->open(place));
+    return open ? s.item(place) : kNoType;
+}
+
 // Die sieben Werte einer Attributzeile in Soldatenreihenfolge (copy_fields_38_to_block_4b1430):
 // STR = +0x54, ACC = +0x38, RANGE = +0x48, HP = +0x44, SPD = +0x50, PSI = +0x4c, ARM = +0x40.
 SoldierStats attr_block(const AttrRecord& r);
 
 // Wirksame Werte (add_slot_block_4b1470): eigener Block plus Block des Spezialisten, sonst des Anzugs; ohne beide nur
-// der eigene Block. career: rank and medal bonuses of mods on top.
-SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career = nullptr);
+// der eigene Block. With mods the rank and medal bonuses of career and the percent values of the carried devices come
+// on top.
+SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career = nullptr,
+                             const EquipmentRules* equipment = nullptr);
 
 // Zufallsfaktor des Werteblocks (block_5c_copy_scaled_4b04e0, Modus 1): (105 - rand() % 10) * 0.01 in float
 // (0x55c840 = 105.0, 0x55c370 = 0.01), also 0.96 bis 1.05. Zieht genau ein rand().

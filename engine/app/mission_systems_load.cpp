@@ -320,6 +320,7 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
     spawn_ctx_.emplace(mission::SpawnContext{catalog_, *attr_});
     if (services_.mods) spawn_ctx_->career = &services_.mods->career;
     mission::SpawnContext& ctx = *spawn_ctx_;
+    ctx.equipment = services_.mods ? &services_.mods->equipment : nullptr;
     ctx.nav = nav_ ? &*nav_ : nullptr;
     ctx.files = files_ ? &*files_ : nullptr;
     ctx.features = features_;
@@ -449,6 +450,7 @@ void MissionSystems::make_hud() {
     }
     gfx::TextureRegistry* reg = services_.textures;
     if (services_.mods) hud_->set_career({&services_.mods->career, services_.mod_image});
+    if (services_.mods) hud_->set_equipment(&services_.mods->equipment);
     if (const Status st = hud_->load(
             *services_.files, [reg](std::string_view p) { return reg->get_id(p); }, w, h);
         !st) {
@@ -613,6 +615,19 @@ void MissionSystems::equip_mandatory(const game_data::PlatoonFile& platoon, Diag
                   scene_.map_name().c_str());
 }
 
+namespace {
+
+// Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
+void set_weapon_names(ui::ingame::Hud::SlotPortrait& p, const units::Soldier& s, const units::EquipmentRules* equipment,
+                      const units::TypeCatalog& catalog) {
+    for (size_t k = 0; k < p.weapons.size(); ++k) {
+        const units::TypeId w = units::item_in_use(s, units::kWeaponPlaceOrder[k], equipment);
+        if (units::valid_type(w)) p.weapons[k] = std::string(catalog.name_of(w));
+    }
+}
+
+}  // namespace
+
 void MissionSystems::connect_presentation() {
     // Sprechkopf aus dem laufenden Sprachablauf (w7-hud-ton): Kopf, Beschriftung, Deckkraft.
     if (hud_ && audio_) {
@@ -631,10 +646,7 @@ void MissionSystems::connect_presentation() {
             if (const units::Soldier* s = soldier_of(u)) {
                 p.face = s->face;
                 p.rank = shown_rank(*s, services_.mods);
-                // Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
-                for (size_t k = 0; k < p.weapons.size(); ++k)
-                    if (units::valid_type(s->equipment[k]))
-                        p.weapons[k] = std::string(catalog_.name_of(s->equipment[k]));
+                set_weapon_names(p, *s, spawn_ctx_ ? spawn_ctx_->equipment : nullptr, catalog_);
             }
             return p;
         });

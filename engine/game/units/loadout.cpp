@@ -24,8 +24,8 @@ int32_t row_value(const CarryRow& row, int bit) {
 }
 
 bool has_item(const Soldier& s, TypeId t) {
-    for (const TypeId e : s.equipment)
-        if (e == t) return true;
+    for (int place = 0; place < kPlaceCount; ++place)
+        if (s.item(place) == t) return true;
     return false;
 }
 
@@ -80,9 +80,15 @@ bool equip_item(Soldier& s, ItemSlot put, const LoadoutContext& ctx, Diagnostics
     const TypeId item = put.item;
     const int slot = put.slot;
     if (check_item(s, item, ctx) != EquipCheck::Ok) return false;
-    if (slot < 0 || slot >= kEquipmentSlots) return false;
+    const bool extra = slot >= kFirstExtraWeaponPlace && slot < kPlaceCount;
+    if (slot < 0 || (slot >= kEquipmentSlots && !extra)) return false;
     const CarryRow* row = carry_row_for(s, ctx);  // check_item hat die Zeile schon gefunden
     const int32_t v = row_value(*row, highest_bit(ctx.catalog.common_hardpoints(s.effective_type(), item)));
+    if (extra) {  // a further weapon place of a mod takes weapons of one place only
+        if (v != 1) return false;
+        s.item(slot) = item;
+        return true;
+    }
     if (v == 1) {
         if (weapon0_row_value(s, ctx) > 1) s.equipment[kWeapon0] = s.equipment[kWeapon1] = kNoType;  // 0x4b1160
         s.equipment[static_cast<size_t>(slot)] = item;
@@ -100,6 +106,7 @@ bool equip_item(Soldier& s, ItemSlot put, const LoadoutContext& ctx, Diagnostics
 void apply_defaults(Soldier& s, const LoadoutContext& ctx) {
     const LoadoutType& e = ctx.catalog[s.effective_type()];
     s.equipment[kWeapon0] = s.equipment[kWeapon1] = kNoType;
+    s.extra.fill(kNoType);
     if (e.default_weapons[0] != kNoType) equip_item(s, {e.default_weapons[0], kWeapon0}, ctx);
     // ORIGINAL: Platz 1 bekommt Vorgabewaffe 0 (unit_apply_type_rows_4b0420 liest +0x10 statt +0x14).
     if (e.default_weapons[1] != kNoType) equip_item(s, {e.default_weapons[0], kWeapon1}, ctx);
@@ -135,15 +142,15 @@ bool revalidate_equipment(Soldier& s, const PlatoonUpgrades* platoon, const Load
     s.flags = 0;
     if ((flags & kSoldierDead) && !(flags & kSoldierFlag8)) return false;
     if (!platoon) return true;
-    for (int i = 0; i < kEquipmentSlots; ++i) {
-        const TypeId item = s.equipment[static_cast<size_t>(i)];
+    for (int i = 0; i < kPlaceCount; ++i) {
+        const TypeId item = s.item(i);
         if (item == kNoType) continue;
         const UpgradeEntry* e = find_upgrade(item);
         if (!e || !upgrade_unlocked(*platoon, item) || item != e->base) continue;
-        if (i <= kWeapon1)
+        if (is_weapon_place(i))
             equip_item(s, {e->upgraded, i}, ctx);  // bleibt der Grundtyp, wenn die Prüfung den aufgerüsteten ablehnt
         else
-            s.equipment[static_cast<size_t>(i)] = e->upgraded;
+            s.item(i) = e->upgraded;
     }
     return true;
 }

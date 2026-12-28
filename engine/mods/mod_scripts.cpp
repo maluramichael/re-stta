@@ -249,8 +249,10 @@ constexpr ApiFunction<ApiContext> kApi[] = {
      [](ApiContext& c, const Args& a) {
          const int n = int_arg(a, 1);
          return with_soldier(c, a, [n](const auto& s) {
-             if (n < 1 || n > game::units::kEquipmentSlots) return LuaValue();
-             const auto item = s.equipment[static_cast<size_t>(n - 1)];
+             if (n < 1 || n > game::units::kPlaceCount) return LuaValue();
+             const auto item = s.item(n - 1);
+             if (game::units::is_mod_item(item))
+                 return LuaValue::make_text(std::string(game::units::mod_item_key(item)));
              return item == game::units::kNoType ? LuaValue() : of(item);
          });
      }},

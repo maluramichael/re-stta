@@ -183,7 +183,8 @@ void FrontEndContext::campaign_lines(debug::Output& out) const {
 
 game::CampaignTables FrontEndContext::campaign_tables() {
     const UnitData& u = unit_data();
-    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names_, host_.research(), career()};
+    return game::CampaignTables{u.attr,         u.promote,        u.catalog, u.types,
+                                recruit_names_, host_.research(), career(),  host_.equipment_rules()};
 }
 
 CareerArt FrontEndContext::career_art() const {

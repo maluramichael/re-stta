@@ -26,7 +26,10 @@ void CampaignScreen::on_widget(const WidgetEvent& e) {
 }
 
 std::string_view CampaignScreen::item_name(int type) const {
-    // locale_get_string_offset(0, type): the line of the type.
+    // locale_get_string_offset(0, type): the line of the type. A device of a mod has its own name.
+    const game::units::EquipmentRules* rules = equipment_rules();
+    if (const game::units::ModDevice* d = rules ? rules->device(static_cast<game::units::TypeId>(type)) : nullptr)
+        return d->name;
     return ctx().line(type + 1);
 }
 
@@ -37,8 +40,7 @@ int CampaignScreen::shown_item(int button) const {
         return weapon_shown_[static_cast<size_t>(button - kEquipWeapon1)];
     if (button >= kEquipTech1 && button < kEquipTech1 + 3)
         return tech_shown_[static_cast<size_t>(button - kEquipTech1)];
-    if (button >= kEquipSlot1 && button < kEquipSlot1 + 4)
-        return equip_shown_[static_cast<size_t>(button - kEquipSlot1)];
+    if (const int place = place_of_button(button); place >= 0) return equip_shown_[static_cast<size_t>(place)];
     return -1;
 }
 

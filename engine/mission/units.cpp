@@ -425,7 +425,7 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         // Lage (0, 0, 0) und Blick (0, 1, 0) wie die Beschreibung in 0x4f00e0; das Skript setzt das Team ab.
         Unit u = make_unit(type, Side::Human, {vec3{}, yaw_from_direction({0.0f, 1.0f, 0.0f})}, ctx);
         // Nachricht 0x233 mit add_slot_block_4b1470: wirksame Werte des Soldaten.
-        const game::units::SoldierStats st = game::units::effective_stats(s, ctx.attr, ctx.career);
+        const game::units::SoldierStats st = game::units::effective_stats(s, ctx.attr, ctx.career, ctx.equipment);
         u.health = st[static_cast<size_t>(game::units::SoldierStat::Hp)];
         u.max_health = u.health;
         u.psi = st[static_cast<size_t>(game::units::SoldierStat::Psi)];
@@ -435,10 +435,10 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         if (spd > 0.0f) u.max_speed = spd * kSpeedFromSpd;
         // Nachricht 0x23c je Waffe (Soldat +0x88, +0x8c); die Werte setzt game::WeaponSystem beim Ausrüsten.
         // Tech items (+0x90, +0x94, message 0x240), game/tech.h.
-        u.tech[0].type = s.equipment[game::units::kTech0];
-        u.tech[1].type = s.equipment[game::units::kTech1];
-        u.weapons[0].type = s.equipment[game::units::kWeapon0];
-        u.weapons[1].type = s.equipment[game::units::kWeapon1];
+        for (size_t k = 0; k < u.tech.size(); ++k)
+            u.tech[k].type = game::units::item_in_use(s, game::units::kDevicePlaceOrder[k], ctx.equipment);
+        for (size_t k = 0; k < u.weapons.size(); ++k)
+            u.weapons[k].type = game::units::item_in_use(s, game::units::kWeaponPlaceOrder[k], ctx.equipment);
         u.flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;
         if (slot == kLieutenantSlot) u.flags |= game::units::UnitLeader;
         u.platoon_slot = slot;

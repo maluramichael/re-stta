@@ -5,6 +5,7 @@
 #include "mods/mod_bugs.h"
 #include "mods/mod_career.h"
 #include "mods/mod_combat.h"
+#include "mods/mod_equipment.h"
 #include "mods/mod_research.h"
 #include "re/mod_manifest.h"
 
@@ -240,6 +241,7 @@ void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const
     if (auto t = read_in(dir, kResearchTablePath)) merge_research(m.set, mod, *t, claim);
     if (auto t = read_in(dir, kRanksTablePath)) merge_ranks(m.set, mod, *t, claim);
     if (auto t = read_in(dir, kMedalsTablePath)) merge_medals(m.set, mod, *t, claim);
+    if (auto t = read_in(dir, kEquipmentTablePath)) merge_equipment(m.set, mod, *t, claim);
 }
 
 bool blank(char c) {

@@ -119,6 +119,7 @@ void Engine::link_front_end() {
     fe.menu_scripts = [this] { return menu_scripts_.get(); };
     fe.research = [this] { return &mods_.research; };
     fe.career_rules = [this] { return &mods_.career; };
+    fe.equipment_rules = [this] { return &mods_.equipment; };
     wire_options_page(fe);
 }
 

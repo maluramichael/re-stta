@@ -76,6 +76,8 @@ public:
 
     std::string operator()(int t) {
         if (t < 0) return "-";
+        const auto type = static_cast<game::units::TypeId>(t);
+        if (game::units::is_mod_item(type)) return std::string(game::units::mod_item_key(type));
         if (!tables_) tables_.emplace(ctx_.campaign_tables());
         const std::string_view n = tables_->types.name_of(t);
         return n.empty() ? std::to_string(t) : std::string(n);
@@ -174,6 +176,8 @@ void CampaignScreen::debug_equip_lines(debug::Output& out, TypeNames& type_name)
         out.print("ausruestung: Platz %d %s, Waffen %s / %s, Technik %s / %s", selected_slot_, u.name.c_str(),
                   u.type_names[3].c_str(), u.type_names[4].c_str(), u.type_names[5].c_str(), u.type_names[6].c_str());
         out.print("anzug: %s (Rang %d)", u.type_names[1].c_str(), u.ints_a[0]);
+        if (const auto places = u.mod_data.find(".equipment"); places != u.mod_data.end())
+            for (const auto& [place, item] : places->second) out.print("mod_platz %s: %s", place.c_str(), item.c_str());
     } else {
         out.line("ausruestung: kein Soldat");
     }
@@ -187,7 +191,7 @@ void CampaignScreen::debug_equip_lines(debug::Output& out, TypeNames& type_name)
               chapter() + 1);
     out.print("gewaehlter_gegenstand: %s", type_name(picked_).c_str());
     out.line(
-        "knoepfe_ausruestung: eqs1..eqs7 (Anzug anlegen), eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi4 (ablegen), "
+        "knoepfe_ausruestung: eqs1..eqs7 (Anzug anlegen), eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi8 (ablegen), "
         "UEWeaponUp, "
         "UEWeaponDown, UETechUp, UETechDown, SetDefaultWeapons, SetDefaultTech");
 }
@@ -424,7 +428,7 @@ void CampaignScreen::on_click(int id) {
         upgrade_click(id);
         return;
     }
-    if (page_ == kPageEquip && id >= kWeaponUp && id <= kEquipSlot1 + 3) {
+    if (page_ == kPageEquip && is_equip_button(id)) {
         equip_click(id);
         return;
     }

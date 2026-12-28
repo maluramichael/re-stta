@@ -481,7 +481,7 @@ void CampaignScreen::update_launch() {
         return;
     }
     launch_ = game::check_launch(team->soldiers, team->ctx.it, team->tables.attr,
-                                 {team->ctx.max_units, team->ctx.max_leaders});
+                                 {team->ctx.max_units, team->ctx.max_leaders, team->tables.equipment});
     set_enabled(panel_, kLaunchTeam, launch_.ok);
     for (int i = 0; i < u::kTypeCount; ++i) {
         const game_data::InterfaceEntry& e = team->ctx.it[static_cast<size_t>(i)];
@@ -491,6 +491,10 @@ void CampaignScreen::update_launch() {
         for (const u::TypeId m : launch_.missing) r.reached = r.reached && m != type;
         required_.push_back(r);
     }
+    // Over a limit of [tech] or of a mod: the line says why LaunchTeam is off.
+    for (const u::TypeId t : launch_.too_many)
+        required_.push_back({t, game::count_equipped(team->soldiers, t),
+                             game::strike_limit(team->ctx.it, team->tables.equipment, t), false});
 }
 
 void CampaignScreen::draw_required(Canvas& canvas) const {
@@ -502,8 +506,10 @@ void CampaignScreen::draw_required(Canvas& canvas) const {
     float y = o.y0 + static_cast<float>(b->y);
     const float step = static_cast<float>(ctx().host().text().line_height(FontId::TextBlocks));
     for (const Required& r : required_) {
-        const std::string text = std::to_string(r.have) + "/" + std::to_string(r.need) + " " +
-                                 std::string(ctx().host().locale().line(0, r.type)) + (r.need != 1 ? "s" : "");
+        const std::string_view name =
+            u::is_mod_item(static_cast<u::TypeId>(r.type)) ? item_name(r.type) : ctx().host().locale().line(0, r.type);
+        const std::string text =
+            std::to_string(r.have) + "/" + std::to_string(r.need) + " " + std::string(name) + (r.need != 1 ? "s" : "");
         draw_text(canvas, text, {x, y}, {.colour = r.reached ? kRequiredDone : kRequiredOpen, .shadow = Shadow::On});
         y += step;
     }
@@ -527,6 +533,7 @@ void CampaignScreen::open_equipment() {
     equip_tech_ = sub(kFrameUnitEquipTech);
     equip_weapon_inv_ = sub(kFrameUnitEquipWeaponInv);
     equip_tech_inv_ = sub(kFrameUnitEquipTechInv);
+    add_extra_places();
     weapon_scroll_ = 0;
     tech_scroll_ = 0;
     refresh_equipment();
@@ -537,6 +544,17 @@ void CampaignScreen::set_item_button(const FrameRefs& refs, int id, int type) {
     if (!b) return;
     b->clear_image(ButtonState::Pressed);
     b->clear_image(ButtonState::Hover);
+    b->set_tint(0xffffffff);
+    if (const TextureId icon = device_icon(type); icon != kNoTexture) {
+        b->set_image(ButtonState::Normal, {icon, RectF{0.0f, 0.0f, 1.0f, 1.0f}, b->rect.width(), b->rect.height()});
+        return;
+    }
+    // An extra place of a mod has no box painted on the page: an empty one shows as a pale square.
+    if (type < 0 && place_of_button(id) >= u::kBasePlaces) {
+        b->set_tint(0x30ffffff);
+        b->set_image(ButtonState::Normal, {kNoTexture, {}, b->rect.width(), b->rect.height()});
+        return;
+    }
     const FrameBox* box = nullptr;
     if (type >= 0) box = type_icon_box(unit_icons_, ctx().common_doc(), ctx().campaign_tables().types.name_of(type));
     if (box && box->drawn()) {
@@ -551,15 +569,14 @@ void CampaignScreen::refresh_equipment() {
     weapon_shown_ = {-1, -1, -1};
     tech_shown_ = {-1, -1, -1};
     suit_shown_ = {-1, -1, -1, -1, -1, -1, -1};
-    equip_shown_ = {-1, -1, -1, -1};
+    equip_shown_.fill(-1);
     const std::unique_ptr<Team> team = make_team();
     const u::Soldier* s = team ? team->soldier_at(selected_slot_) : nullptr;
     std::vector<game::EquipChoice> weapons, tech;
     int weapon_slots = 0;
     if (s) {
         weapons = game::weapon_choices(*s, team->upgrades, team->ctx.it, team->loadout);
-        tech =
-            game::tech_choices(*s, selected_slot_, {team->soldiers, team->upgrades, team->ctx.it, team->tables.attr});
+        tech = game::tech_choices(*s, selected_slot_, team->tech());
         weapon_slots = game::weapon_slot_count(*s, team->loadout);
         // collect_matching_records_523ab0: die ersten sieben Anzüge (Versatz +0x30 bleibt 0).
         const std::vector<u::TypeId> suits = game::suit_choices(*s, chapter(), team->tables.attr);
@@ -574,9 +591,10 @@ void CampaignScreen::refresh_equipment() {
     tech_scroll_ = std::clamp(tech_scroll_, 0, std::max(0, static_cast<int>(tech.size()) - 3));
     for (int k = 0; k < 3; ++k) {
         const size_t wi = static_cast<size_t>(weapon_scroll_ + k), ti = static_cast<size_t>(tech_scroll_ + k);
-        if (wi < weapons.size()) weapon_shown_[static_cast<size_t>(k)] = weapons[wi].type;
+        if (wi < weapons.size() && !team->tech().full(selected_slot_, weapons[wi].type))
+            weapon_shown_[static_cast<size_t>(k)] = weapons[wi].type;
         if (ti < tech.size() && !tech[ti].blocked) tech_shown_[static_cast<size_t>(k)] = tech[ti].type;
-        set_item_button(equip_weapons_, kEquipWeapon1 + k, weapon_shown_[static_cast<size_t>(k)]);
+        set_item_button(equip_weapons_, kEquipWeapon1 + k, wi < weapons.size() ? weapons[wi].type : -1);
         set_item_button(equip_tech_, kEquipTech1 + k, ti < tech.size() ? tech[ti].type : -1);
         set_enabled(equip_weapons_, kEquipWeapon1 + k, weapon_shown_[static_cast<size_t>(k)] >= 0);
         set_enabled(equip_tech_, kEquipTech1 + k, tech_shown_[static_cast<size_t>(k)] >= 0);
@@ -588,14 +606,7 @@ void CampaignScreen::refresh_equipment() {
     set_enabled(equip_front_, kTechDown, tech_scroll_ + 3 < static_cast<int>(tech.size()));
     // Plätze: eqi1 ab einem, eqi2 ab zwei Waffenplätzen; Technik immer (für Spezialisten alles aus).
     const bool spec = !s || (weapons.empty() && tech.empty() && weapon_slots == 0);
-    for (int k = 0; k < 4; ++k) {
-        const int type = s ? s->equipment[static_cast<size_t>(k)] : -1;
-        const FrameRefs& inv = k < 2 ? equip_weapon_inv_ : equip_tech_inv_;
-        set_item_button(inv, kEquipSlot1 + k, type);
-        const bool on = s && !spec && (k >= 2 || weapon_slots > k);
-        equip_shown_[static_cast<size_t>(k)] = type;  // a hidden button gets no pointer events
-        if (Button* b = inv.button(kEquipSlot1 + k)) b->set_visible(on);
-    }
+    refresh_places(s, spec, weapon_slots);
 }
 
 void CampaignScreen::equip_click(int id) {
@@ -664,7 +675,11 @@ std::optional<debug::Point> CampaignScreen::item_point(std::string_view name, st
     }
     const u::Soldier& s = *team->soldiers[static_cast<size_t>(selected_slot_)];
     const std::string want = item_key(name);
-    auto matches = [&](int type) { return type >= 0 && item_key(team->tables.types.name_of(type)) == want; };
+    auto matches = [&](int type) {
+        const std::string_view key = u::mod_item_key(static_cast<u::TypeId>(type));  // "<mod>:<id>" of a device
+        if (!key.empty()) return item_key(key.substr(key.find(':') + 1)) == want;
+        return type >= 0 && item_key(team->tables.types.name_of(type)) == want;
+    };
     auto centre = [&](const FrameRefs& refs, int id) -> std::optional<debug::Point> {
         const Button* b = refs.button(id);
         if (!b || !b->visible() || !b->enabled) return std::nullopt;
@@ -682,8 +697,7 @@ std::optional<debug::Point> CampaignScreen::item_point(std::string_view name, st
         }
         return centre(equip_weapons_, kEquipWeapon1 + static_cast<int>(i) - weapon_scroll_);
     }
-    const auto tech =
-        game::tech_choices(s, selected_slot_, {team->soldiers, team->upgrades, team->ctx.it, team->tables.attr});
+    const auto tech = game::tech_choices(s, selected_slot_, team->tech());
     for (size_t i = 0; i < tech.size(); ++i) {
         if (!matches(tech[i].type) || tech[i].blocked) continue;
         if (static_cast<int>(i) < tech_scroll_ || static_cast<int>(i) >= tech_scroll_ + 3) {
@@ -718,7 +732,8 @@ bool CampaignScreen::equip_suit(int id) {
 
 bool CampaignScreen::equip_change(int id) {
     const std::unique_ptr<Team> team = make_team();
-    const bool drop = id >= kEquipSlot1 && id < kEquipSlot1 + 4;
+    const int place = place_of_button(id);
+    const bool drop = place >= 0;
     const int item = picked_;
     if (drop) picked_ = -1;
     if (!team || selected_slot_ < 0 || !team->soldiers[static_cast<size_t>(selected_slot_)]) return false;
@@ -728,19 +743,18 @@ bool CampaignScreen::equip_change(int id) {
     } else if (id == kDefaultTech) {
         game::default_tech(s, team->upgrades, team->loadout);
     } else if (drop && item >= 0) {
-        const int slot = id - kEquipSlot1;
         const auto type = static_cast<u::TypeId>(item);
         bool done = false;
-        if (!picked_tech_ && slot < 2) {
+        if (!picked_tech_ && u::is_weapon_place(place) && !team->tech().full(selected_slot_, type)) {
             Diagnostics diag;
-            done = game::equip_weapon(s, {type, slot}, team->loadout, &diag);
-        } else if (picked_tech_ && slot >= 2) {
-            done = game::equip_tech(s, selected_slot_, {type, slot},
-                                    {team->soldiers, team->upgrades, team->ctx.it, team->tables.attr});
+            done = game::equip_weapon(s, {type, place}, team->loadout, &diag);
+        } else if (picked_tech_ && u::is_device_place(place)) {
+            done = game::equip_tech(s, selected_slot_, {type, place}, team->tech());
         }
         if (!done) return false;
+        const std::string_view key = u::mod_item_key(type);
         log::info("Front End: Ausrüstung: Platz %d, %s auf Ausrüstungsplatz %d", selected_slot_,
-                  std::string(team->tables.types.name_of(item)).c_str(), slot);
+                  std::string(key.empty() ? team->tables.types.name_of(item) : key).c_str(), place);
     } else {
         return false;
     }

@@ -104,9 +104,10 @@ void Hud::debug_unit_lines(std::vector<std::string>& out) const {
         out.push_back("lebensring: -");
     }
     for (size_t k = 0; k < current_weapon_icons_.size(); ++k)
-        out.push_back(format("waffe_%zu: %s%s", k + 1,
-                             current_portrait_.weapons[k].empty() ? "-" : current_portrait_.weapons[k].c_str(),
-                             current_weapon_icons_[k] ? " symbol" : ""));
+        if (k < 2 || !current_portrait_.weapons[k].empty())
+            out.push_back(format("waffe_%zu: %s%s", k + 1,
+                                 current_portrait_.weapons[k].empty() ? "-" : current_portrait_.weapons[k].c_str(),
+                                 current_weapon_icons_[k] ? " symbol" : ""));
     out.push_back(format("kinobalken: %.3f", static_cast<double>(letterbox_)));
     out.push_back("auswahl: " + hud_detail::id_list(selected_));
     out.push_back(format("aktuell: %u", static_cast<unsigned>(current_)));
@@ -130,6 +131,9 @@ std::string Hud::button_meaning(int id) const {
     }
     if (id < kFormationIconButton) return format("gruppe %d", id - kGroupButtonFirst + 1);
     if (id == kFormationIconButton) return "formationsleiste";
+    if (id >= kHudButtonCount)
+        return id < tech_button(2) ? format("waffe %d", id - weapon_button(2) + 3)
+                                   : format("technik %d", id - tech_button(2) + 3);
     if (id < kWeaponButtonFirst)
         return format("befehl %d %s", id - kCommandButtonFirst,
                       std::string(command_name(id - kCommandButtonFirst)).c_str());
@@ -143,7 +147,7 @@ std::string Hud::button_meaning(int id) const {
 }
 
 void Hud::debug_button_lines(std::vector<std::string>& out) const {
-    for (int id = 0; id < kHudButtonCount; ++id) {
+    for (int id = 0; id < kHudAllButtons; ++id) {
         const Button* b = buttons_[static_cast<size_t>(id)];
         if (!b) continue;
         const std::string meaning = button_meaning(id);
@@ -205,9 +209,10 @@ void Hud::debug_ammo_lines(std::vector<std::string>& out) const {
         return;
     }
     out.push_back(format("munition: anteil %.3f aktiv %d", static_cast<double>(ammo_bar_), active_weapon_ + 1));
-    for (size_t k = 0; k < 2; ++k)
-        out.push_back(
-            format("munition_%zu: %d/%d%s", k + 1, weapon_ammo_[k], weapon_max_[k], weapon_empty_[k] ? " leer" : ""));
+    for (size_t k = 0; k < weapon_ammo_.size(); ++k)
+        if (k < 2 || weapon_max_[k] >= 0)
+            out.push_back(format("munition_%zu: %d/%d%s", k + 1, weapon_ammo_[k], weapon_max_[k],
+                                 weapon_empty_[k] ? " leer" : ""));
 }
 
 }  // namespace restta::ui::ingame

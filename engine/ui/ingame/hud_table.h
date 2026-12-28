@@ -132,6 +132,15 @@ inline constexpr int kFormButtonFirst = 50;  // form_1 .. form_8
 inline constexpr int kFormCount = 8;
 inline constexpr int kIconSwapButton = 58;  // is (0x734)
 inline constexpr int kHudButtonCount = 59;
+// Engine only: weapon_3, weapon_4, tech_3 and tech_4 of the extra places of mods, after the original's buttons.
+inline constexpr int kHudAllButtons = kHudButtonCount + 4;
+// Button of weapon or tech slot k (0..3) of a unit.
+constexpr int weapon_button(int k) {
+    return k < 2 ? kWeaponButtonFirst + k : kHudButtonCount + k - 2;
+}
+constexpr int tech_button(int k) {
+    return k < 2 ? kTechButtonFirst + k : kHudButtonCount + k;
+}
 
 // Rahmenliste 0x56bd58, 22 Einträge.
 std::span<const HudFrameEntry> hud_frames();

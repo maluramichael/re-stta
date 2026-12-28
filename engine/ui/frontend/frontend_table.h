@@ -164,18 +164,19 @@ enum ButtonId : int {
     kRosterSlot36 = 0x78,
     kMedalLeft = 0x79,  // Medaillen des Soldatenblatts (0x524800)
     kMedalRight = 0x7a,
-    kWeaponUp = 0x7b,        // UEWeaponUp (0x522db0: +0x34 - 1)
-    kWeaponDown = 0x7c,      // UEWeaponDown (+0x34 + 1)
-    kTechUp = 0x7d,          // UETechUp (+0x38 - 1)
-    kTechDown = 0x7e,        // UETechDown (+0x38 + 1)
-    kDefaultWeapons = 0x7f,  // SetDefaultWeapons (0x522e12)
-    kDefaultTech = 0x80,     // SetDefaultTech (0x522e55)
-    kEquipSuit1 = 0x81,      // eqs1 bis eqs7: 0x81 bis 0x87, Anzug des gewählten Soldaten (0x522ee6)
-    kEquipWeapon1 = 0x88,    // eqw1 bis eqw3: 0x88 bis 0x8a
-    kEquipTech1 = 0x8b,      // eqt1 bis eqt3: 0x8b bis 0x8d
-    kEquipSlot1 = 0x8e,      // eqi1 bis eqi4: 0x8e bis 0x91 = Ausrüstungsplätze +0x88 bis +0x94 (0x523175)
-    kTrainingCancel = 0x92,  // TR_CANCEL
-    kTraining1 = 0x93,       // TR_1 bis TR_4: 0x93 bis 0x96
+    kWeaponUp = 0x7b,           // UEWeaponUp (0x522db0: +0x34 - 1)
+    kWeaponDown = 0x7c,         // UEWeaponDown (+0x34 + 1)
+    kTechUp = 0x7d,             // UETechUp (+0x38 - 1)
+    kTechDown = 0x7e,           // UETechDown (+0x38 + 1)
+    kDefaultWeapons = 0x7f,     // SetDefaultWeapons (0x522e12)
+    kDefaultTech = 0x80,        // SetDefaultTech (0x522e55)
+    kEquipSuit1 = 0x81,         // eqs1 bis eqs7: 0x81 bis 0x87, Anzug des gewählten Soldaten (0x522ee6)
+    kEquipWeapon1 = 0x88,       // eqw1 bis eqw3: 0x88 bis 0x8a
+    kEquipTech1 = 0x8b,         // eqt1 bis eqt3: 0x8b bis 0x8d
+    kEquipSlot1 = 0x8e,         // eqi1 bis eqi4: 0x8e bis 0x91 = Ausrüstungsplätze +0x88 bis +0x94 (0x523175)
+    kEquipExtraPlace1 = 0x300,  // eqi5 bis eqi8 of the engine: places 4..7 of the mods
+    kTrainingCancel = 0x92,     // TR_CANCEL
+    kTraining1 = 0x93,          // TR_1 bis TR_4: 0x93 bis 0x96
     kTraining4 = 0x96,
     kLoadSlot0 = 0x99,  // LS_0 bis LS_10: 0x99 bis 0xa3
     kLoadSlot10 = 0xa3,
