@@ -19,7 +19,7 @@ CloakSystem::CloakSystem() {
 void CloakSystem::set(Unit& u, Cloak to) {
     const bool on = to == Cloak::On;
     if (!cloaks(u.type) || !u.alive() || u.cloaked == on) return;
-    State& s = states_[u.id];
+    State& s = states_.try_emplace(u.id, State{full_}).first->second;
     s.on = on;
     s.behaviour = u.behaviour;
     u.cloaked = u.unseen = on;
@@ -29,7 +29,7 @@ void CloakSystem::set(Unit& u, Cloak to) {
 
 double CloakSystem::energy(UnitId id) const {
     const auto it = states_.find(id);
-    return it == states_.end() ? kCloakSeconds : it->second.energy;
+    return it == states_.end() ? full_ : it->second.energy;
 }
 
 void CloakSystem::take_commands(units::UnitList& units, const EventQueue& events) {
@@ -58,7 +58,7 @@ void CloakSystem::advance(Unit& u, double seconds) {
             s.energy -= seconds;
             if (s.energy < 0.0) set(u, Cloak::Off);
         } else {
-            s.energy = std::min(s.energy + seconds * kCloakRecharge, kCloakSeconds);
+            s.energy = std::min(s.energy + seconds * recharge_, full_);
         }
     }
     // The opacity of everybody: the psychic's shadow fades the same way.

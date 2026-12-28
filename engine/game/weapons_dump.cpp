@@ -26,7 +26,6 @@ namespace {
 // Nachbau src/re/game/text_46.cpp unit_refill_in_range_46d0d0 und entry_be_message_46d730: Klasse 0xbe, Reichweite
 // SIZE des Depots plus 4,5 m (0x55c718) im Raum.
 constexpr int32_t kAmmoDumpClass = 0xbe;
-constexpr float kRefillReach = 4.5f;
 
 }  // namespace
 
@@ -49,7 +48,7 @@ int WeaponSystem::refill_from_dump(const Unit& dump, float& stock, Unit& u) {
     if (u.id == dump.id || !u.alive() || u.side != dump.side || u.has(UnitHidden) || u.state == UnitState::Dying ||
         (attr_[u.type].flags & kFlagTerran) == 0)
         return 0;
-    const float reach = dump.radius + kRefillReach;
+    const float reach = dump.radius + rules_.refill_reach;
     const vec3 d = u.position - dump.position;
     if (!(reach * reach > dot(d, d))) return 0;
     int refilled = extra_supply_ ? extra_supply_(u.id, stock) : 0;

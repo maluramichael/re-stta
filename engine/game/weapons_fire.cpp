@@ -122,9 +122,11 @@ struct WeaponSystem::Firing {
         if (c.kind != FireKind::Psychic && ws.sight_blocked(units, {s.from, s.to, s.u.id, s.target.id}))
             flags |= FireNoSight;
         // Wurf in jedem Versuch: rand() % 100 + 1 > trunc(ACC) + 40 heißt verfehlt (ACC: Träger +0x78 oder fest).
-        const float acc = c.fixed_accuracy >= 0.0f ? c.fixed_accuracy : ws.projectiles_.values_of(s.u).accuracy;
+        float acc = c.fixed_accuracy >= 0.0f ? c.fixed_accuracy : ws.projectiles_.values_of(s.u).accuracy;
+        if (const auto it = ws.rules_.weapons.find(s.w.type); it != ws.rules_.weapons.end())
+            acc = it->second.accuracy.value_or(acc);
         const int roll = ws.rng_.next() % 100 + 1;
-        if (static_cast<int>(acc) + kHitChanceBase < roll) flags |= FireMissed;
+        if (static_cast<int>(acc) + ws.rules_.hit_chance_base < roll) flags |= FireMissed;
         if (c.cone_ignored) flags &= ~static_cast<uint32_t>(FireNotAimed);
         return flags;
     }

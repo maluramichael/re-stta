@@ -22,6 +22,7 @@
 #include "core/frame_clock.h"
 #include "core/math.h"
 #include "game/events.h"
+#include "game/specialists.h"
 #include "game/units/attr_table.h"
 #include "game/units/unit.h"
 #include "mission/move_steer.h"
@@ -113,6 +114,7 @@ public:
     // Waffe (range_flag_update_4235f0: RANGE - 2) und hält ihn dort; das Ziel wird wie beim Folgen nachgeführt. Ohne
     // Quelle bewegt Attack wie bisher nicht.
     void set_attack_range_source(RangeFn fn) { range_fn_ = std::move(fn); }
+    void set_treat_range(float metres) { treat_range_ = metres; }  // mods
     // Integration Welle 9 (Befund w9-c1m6, Tunnel in C1M7): Boden je Teilschritt von der Lage plus kStepUp nach unten
     // statt der höchsten Fläche an (x, y); ohne Quelle gilt GroundFn.
     void set_ground_below(GroundBelowFn fn) { ground_below_ = std::move(fn); }
@@ -220,6 +222,7 @@ private:
     ParamsFn params_fn_;
     HoldFn hold_fn_;
     RangeFn range_fn_;
+    float treat_range_ = game::kTreatRange;
     GroundBelowFn ground_below_;
     const world::World* world_ = nullptr;                           // set_object_ground
     std::vector<std::vector<uint32_t>> region_objects_;             // je Region die Instanzen der F-Zeilen

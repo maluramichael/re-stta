@@ -49,6 +49,9 @@ public:
     };
     explicit SpecialistSystem(Armor armor) : armor_(std::move(armor)) {}
 
+    // Points per second and the distance to treat from (mods); MovementSystem walks up to the same distance.
+    void set_rates(float heal, float repair, float range) { heal_ = heal, repair_ = repair, range_ = range; }
+
     // Befehl des Spielers: Von actors nehmen die lebenden eigenen Einheiten der passenden Art ohne UnitScripted das
     // Ziel an, wenn es Bedarf hat. Rückgabe: Zahl dieser Einheiten.
     int command(units::UnitList& units, units::OrderKind kind, const std::vector<units::UnitId>& actors,
@@ -72,6 +75,8 @@ private:
     void treat(units::Unit& u, units::Unit& t, units::OrderKind kind, const Step& step);
 
     Armor armor_;
+    float heal_ = static_cast<float>(kHealPerSecond), repair_ = static_cast<float>(kRepairPerSecond);
+    float range_ = kTreatRange;
     // Zielliste je Behandler (+0x1f0 des Originals), vorn das laufende Ziel.
     std::unordered_map<units::UnitId, std::vector<units::UnitId>> queues_;
     std::unordered_map<units::UnitId, Treatment> treating_;  // per healer, until reported

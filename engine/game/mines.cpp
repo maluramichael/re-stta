@@ -130,10 +130,10 @@ void MineSystem::work(Unit& engineer, const Step& step) {
 void MineSystem::throw_line(const Unit& engineer, vec3 point) {
     const vec3 dir = throw_direction(engineer, point);
     const vec3 across{dir.y, -dir.x, 0.0f};
-    const float gap = kMineLineWidth / static_cast<float>(specs_.per_throw);
+    const float gap = specs_.line_width / static_cast<float>(specs_.per_throw);
     for (int i = 0; i < specs_.per_throw; ++i) {
-        const float side = gap * static_cast<float>(i) - kMineLineWidth * 0.5f;
-        const float along = static_cast<float>(rng_.next() % 100) * kMineScatter * 0.01f;
+        const float side = gap * static_cast<float>(i) - specs_.line_width * 0.5f;
+        const float along = static_cast<float>(rng_.next() % 100) * specs_.scatter * 0.01f;
         vec3 at = point + across * side + dir * along;
         if (hooks_.below)
             if (const std::optional<float> z = hooks_.below({at.x, at.y, point.z + kRayLift})) at.z = *z;
@@ -198,7 +198,7 @@ bool MineSystem::goes_off(Mine& mine, const Step& step) {
         return false;
     }
     const bool fused = mine.fuse && *mine.fuse <= 0.0;
-    std::vector<MineHit> hits = reached(step.units, mine, specs_.range * kMineContactShare);
+    std::vector<MineHit> hits = reached(step.units, mine, specs_.range * specs_.trigger);
     if (hits.empty() && !fused) {
         mine.blink += step.seconds;
         if (mine.blink > kMineBlinkSeconds) {

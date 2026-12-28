@@ -66,11 +66,11 @@ bool MedevacSystem::order(units::UnitList& units, UnitId medic, UnitId body) {
     if (!u || it == fallen_.end() || it->second.fate != Fate::Waiting) return false;
     --supply_;
     it->second.fate = Fate::Evacuated;
-    it->second.boat = kMedevacBoatSeconds;
+    it->second.boat = boat_;
     u->credit.evacuated = true;
     if (Unit* m = units.find(medic); m && calls_medevac(m->type)) m->credit.experience += kMedevacExperience;
     say(kMedevacVoiceComing);
-    log::info("medevac: unit %u, boat in %.0f s, only %d left", body, kMedevacBoatSeconds, supply_);
+    log::info("medevac: unit %u, boat in %.0f s, only %d left", body, boat_, supply_);
     return true;
 }
 
@@ -96,7 +96,7 @@ void MedevacSystem::read_events(units::UnitList& units, const EventQueue& events
 
 void MedevacSystem::find_fallen(const units::UnitList& units) {
     units.for_each([&](const Unit& u) {
-        if (of_platoon(u) && !u.alive()) fallen_.try_emplace(u.id);
+        if (of_platoon(u) && !u.alive()) fallen_.try_emplace(u.id, Fallen{Fate::Waiting, wait_});
     });
 }
 

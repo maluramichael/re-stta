@@ -184,6 +184,8 @@ WeaponState WeaponSystem::make_weapon(TypeId weapon, bool harness) const {
     if (c.class_id == kTankerFlameClass) w.range = r.stats.range * kTankerFlameRangeFactor;
     if (c.class_id == kBugGasClass) w.range = r.stats.range * kBugGasRangeFactor;
     w.min_range = is_heavy_rocket_launcher(weapon) ? kHeavyRocketMinRange : c.min_range;
+    if (const auto it = rules_.weapons.find(weapon); it != rules_.weapons.end())
+        w.min_range = it->second.min_range.value_or(w.min_range);
     const WeaponRuntime rt = make_runtime(weapon, harness);
     w.ammo = rt.ammo < 0.0f ? -1 : static_cast<int32_t>(std::ceil(rt.ammo));
     w.max_ammo = w.ammo;  // Nenner des Munitionsbalkens (13.37 c)
@@ -262,9 +264,9 @@ int WeaponSystem::equip(Unit& u, std::span<const TypeId> weapons, bool harness) 
 
 // Abfragen
 
-float WeaponSystem::attack_range(const Unit& u) {
+float WeaponSystem::attack_range(const Unit& u) const {
     const int slot = active_slot(u);
-    return slot < 0 ? 0.0f : std::max(0.0f, u.weapons[static_cast<size_t>(slot)].range - kInRangeMargin);
+    return slot < 0 ? 0.0f : std::max(0.0f, u.weapons[static_cast<size_t>(slot)].range - rules_.in_range_margin);
 }
 
 bool WeaponSystem::no_sight(const Unit& u) const {
@@ -414,7 +416,9 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
         // Attack-move does the same at any distance in reach: at a bug hole he would stand until his ammo is gone.
         const bool engage = (u.order.attack_move || (u.order.route && d2 < kRouteEngage * kRouteEngage)) &&
                             target->type != units::kBugholeType;
-        halt = in_range && ((mode <= 1 && s.hit) || (mode == 2 && d2 < kAggressiveEngageSq) || engage) &&
+        halt = in_range &&
+               ((mode <= 1 && s.hit) || (mode == 2 && d2 < rules_.aggressive_engage * rules_.aggressive_engage) ||
+                engage) &&
                !sight_blocked(units, {muzzle_of(u), aim_point(*target), u.id, target->id});
     }
     if (halt) {
@@ -587,7 +591,7 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
     if (best == kNoUnit)
         s.retain = -1.0f;
     else if (mode != 3 && s.retain <= 0.0f)
-        s.retain = kTargetRetainSeconds;
+        s.retain = rules_.retain_seconds;
     if (best == kNoUnit || !moving_order(u)) return best;
     // Unterwegs (dispatch_by_mode64_429e90): Tarnung nur in 7.5 m, Angriffslust in 12 m, sonst jeder erfasste Gegner.
     const Unit* t = units.find(best);
@@ -595,8 +599,8 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
     const float d2 = dot(d, d);
     if (u.order.route) return d2 < kRouteEngage * kRouteEngage ? best : kNoUnit;  // every mode, 0x424f70 case 5
     if (u.order.attack_move) return best;
-    if (mode == 0 && !(d2 < kStealthEngageSq)) return kNoUnit;
-    if (mode == 2 && !(d2 < kAggressiveEngageSq)) return kNoUnit;
+    if (mode == 0 && !(d2 < rules_.stealth_engage * rules_.stealth_engage)) return kNoUnit;
+    if (mode == 2 && !(d2 < rules_.aggressive_engage * rules_.aggressive_engage)) return kNoUnit;
     return best;
 }
 

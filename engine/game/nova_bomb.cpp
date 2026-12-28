@@ -56,7 +56,7 @@ void NovaBombSystem::detonate(UnitList& units, EventQueue& events, const Pending
         if (!u.alive() || u.has(units::UnitHidden)) return;
         const vec3 d = u.position + vec3{0.0f, 0.0f, kNovaBombHeight} - bomb.position;
         const float len = length(d);
-        if (len > kNovaBombRadius) return;
+        if (len > radius_) return;
         AreaHit h;
         h.target = u.id;
         h.owner = bomb.owner;

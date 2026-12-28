@@ -86,6 +86,7 @@ public:
 
     void set_damage(Damage damage) { damage_ = std::move(damage); }
     void set_sound(Sound sound) { sound_ = std::move(sound); }
+    void set_radius(float metres) { radius_ = metres; }  // mods
 
     // Legt eine Bombe an der Lage der Einheit (Nachricht 0x23b des Gegenstands). false ohne lebende Einheit mit
     // unbenutzter Bombe.
@@ -111,6 +112,7 @@ private:
     std::vector<Pending> pending_;
     std::vector<vec3> lying_;
     uint64_t cursor_ = 0;
+    float radius_ = kNovaBombRadius;
     bool held_ = false;
     int laid_ = 0;
     int detonated_ = 0;

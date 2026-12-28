@@ -136,7 +136,7 @@ void SpecialistSystem::advance(units::UnitList& units, Unit& u, const Step& step
     if (const auto open = treating_.find(u.id);
         open != treating_.end() && (open->second.patient != t->id || open->second.kind != kind))
         report(u.id, events);
-    if (units::distance_xy(u.position, t->position) >= kTreatRange) return end_pose(u, tick);
+    if (units::distance_xy(u.position, t->position) >= range_) return end_pose(u, tick);
     treat(u, *t, kind, step);
     if (!needs(u, *t, kind)) report(u.id, events);
 }
@@ -149,11 +149,11 @@ void SpecialistSystem::treat(Unit& u, Unit& t, OrderKind kind, const Step& step)
     open.kind = kind;
     if (kind == OrderKind::Heal) {
         const float before = t.health;
-        t.health = std::min(before + static_cast<float>(seconds * kHealPerSecond), t.max_health);
+        t.health = std::min(before + static_cast<float>(seconds * heal_), t.max_health);
         open.points += t.health - before;
     } else {
         const units::Vitals v = armor_.vitals(t);
-        const float armor = std::min(v.armor + static_cast<float>(seconds * kRepairPerSecond), v.armor_max);
+        const float armor = std::min(v.armor + static_cast<float>(seconds * repair_), v.armor_max);
         armor_.set(t, armor);
         open.points += armor - v.armor;
     }

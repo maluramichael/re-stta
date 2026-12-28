@@ -161,6 +161,7 @@ void MissionSystems::make_combat() {
     make_sniper();
     make_spycam();
     make_tech();
+    apply_mod_combat();
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     // Without sight the reach is almost nothing: the soldier walks on until he sees (WeaponSystem::no_sight).

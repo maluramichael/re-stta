@@ -35,6 +35,21 @@ mods::ModSupport MissionSystems::make_mod_support() {
     return s;
 }
 
+// The combat values of the mods into the systems of the mission; without a mod they keep their own constants.
+void MissionSystems::apply_mod_combat() {
+    if (!services_.mods) return;
+    const game::CombatRules& r = services_.mods->combat;
+    mods_->pairs = r.damage;
+    weapons_->set_rules(r);
+    specialists_->set_rates(r.heal_per_second, r.repair_per_second, r.treat_range);
+    movement_->set_treat_range(r.treat_range);
+    mines_->set_shape(r.mine_line_width, r.mine_scatter, r.mine_trigger);
+    cloaks_->set_timing(r.cloak_seconds, r.cloak_recharge);
+    medevac_->set_times(r.fallen_seconds, r.medevac_boat_seconds);
+    tech_.psychic->set_ranges(r.sense_range, r.control_range, r.shadow_range);
+    tech_.nova->set_radius(r.nova_radius);
+}
+
 void MissionSystems::start_mod_scripts() {
     if (!services_.mods || services_.mods->mods.empty()) return;
     mods::ModMission m{rt_.units(), rt_.commands(), scene_.map_name(), {}, {}, &soldiers_};

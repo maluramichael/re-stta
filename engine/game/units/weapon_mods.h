@@ -12,13 +12,18 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string_view>
+#include <utility>
 
 namespace restta::game::units {
 
 inline constexpr int kWeaponModRows = 48;  // Schadensarten der Quelle, Tabelle 0x5cb020
 inline constexpr int kWeaponModCols = 51;  // Rüstungsarten des Ziels, Zeilenlänge 0xcc = 51 float
 inline constexpr int kWeaponModValueCount = kWeaponModRows * kWeaponModCols + 2 * kTypeCount;  // 2876
+
+// Factors for single pairs of (source type, target type), before the table.
+using DamageFactors = std::map<std::pair<TypeId, TypeId>, float>;
 
 struct WeaponMods {
     static constexpr std::array<int32_t, kTypeCount> none() {
@@ -30,6 +35,7 @@ struct WeaponMods {
     std::array<std::array<float, kWeaponModCols>, kWeaponModRows> factor{};
     std::array<int32_t, kTypeCount> source_row = none();  // Zeile je Quelltyp, -1 = keine (0x5cd9c0)
     std::array<int32_t, kTypeCount> target_col = none();  // Spalte je Zieltyp, -1 = keine (0x5cd660)
+    DamageFactors pairs;                                  // of mods (tables/combat.ini)
 
     // Faktor für Quelle und Ziel wie fn_4a5280: 1.0, wenn Zeile oder Spalte negativ ist.
     // ABWEICHUNG: Typ außerhalb 0..213 oder Zeile/Spalte über der Tabelle ergibt ebenfalls 1.0 (das Original liest

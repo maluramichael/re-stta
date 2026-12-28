@@ -80,6 +80,9 @@ struct MineSpecs {
     float range = 5.0f;         // RANGE of the mine
     int clip = 10;              // AMMO of the clip
     float clip_price = 200.0f;  // ContextSensitiveValue of the clip, paid by the ammo dump
+    float line_width = kMineLineWidth;
+    float scatter = kMineScatter;
+    float trigger = kMineContactShare;  // of range
 };
 
 struct MineHit {
@@ -134,6 +137,10 @@ public:
     ~MineSystem() = default;
 
     void set_hooks(Hooks hooks) { hooks_ = std::move(hooks); }
+    // How a throw spreads and how near a unit sets a mine off (mods).
+    void set_shape(float line_width, float scatter, float trigger) {
+        specs_.line_width = line_width, specs_.scatter = scatter, specs_.trigger = trigger;
+    }
 
     // Mines the engineer still carries.
     int left(units::UnitId engineer) const;

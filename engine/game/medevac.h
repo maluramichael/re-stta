@@ -75,6 +75,8 @@ public:
     ~MedevacSystem() = default;
 
     void set_voice(Voice voice) { voice_ = std::move(voice); }
+    // How long a fallen soldier waits and how long the boat takes (mods).
+    void set_times(double fallen, double boat) { wait_ = fallen, boat_ = boat; }
 
     // Phase C: takes SpecialCommand events (without a target: the button was pressed with no boat left), runs the
     // limits and the boats, hides who was picked up.
@@ -98,6 +100,7 @@ private:
     }
 
     int supply_ = 0;
+    double wait_ = kFallenSeconds, boat_ = kMedevacBoatSeconds;
     Voice voice_;
     std::map<units::UnitId, Fallen> fallen_;
     uint64_t cursor_ = 0;

@@ -21,6 +21,7 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       text/eng.txt              single texts
       tables/st_db_attr.csv     single table cells
       tables/support.csv        air strikes and medevacs per mission
+      tables/combat.ini         combat values and single damage factors
 ```
 
 ### load_order.txt
@@ -52,6 +53,7 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | `text/<lang>.txt` with `line<n>=Text` (`eng`, `ger`, `fre`, `spa`; cp1252) | single lines of `locale/localedata.<lang>` |
 | `tables/st_db_attr.csv` | single cells of `units/st_db_attr.txt` |
 | `tables/support.csv` | how many air strikes and medevacs a mission gives (0.5) |
+| `tables/combat.ini` | combat values the original has in its code, and single damage factors, see [Combat values](#combat-values) (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
 
@@ -64,6 +66,65 @@ C1M2,2,
 ```
 
 Not replaced: `platoons/` (the player's saves), `*.lua`, `mod.ini` and `readme*`. Two mods can change different lines or cells of the same table; the same file, line or cell twice is a conflict, listed in the launcher and in `restta.log`.
+
+### Combat values
+
+Where a value lives decides how a mod changes it. **Cells** are rows of `units/st_db_attr.txt` and go into `tables/st_db_attr.csv`; the row number is the unit type of the weapon, the ammunition or the projectile (Smart Rifle 190, its clip 7, the mine 82, the mine layer 169).
+
+| Value | Where a mod changes it |
+|---|---|
+| range of a weapon, blast radius of a projectile or mine | cell `RANGE` |
+| damage to health and armour (bullets, grenades, rockets, mines) | cells `HP` and `ARM` of the weapon or projectile, negative numbers |
+| damage of one kind against one kind of unit | `[damage.<source type>]` in `combat.ini`; the whole table is `units/ST_WeaponMods.txt` |
+| rate of fire, accuracy of a soldier | cells `SPD` (shots per second) and `ACC` |
+| ammunition: rounds per magazine, magazines carried | `AMMO` of the clip, `NumClips` and `NumHarnessClips` of the weapon |
+| mines: per throw, seconds between throws, throw distance, magazines | `AMMO`, `SPD`, `RANGE` and `NumHarnessClips` of 169 |
+| resupply: stock of an ammo dump, price of a magazine | cell `ContextSensitiveValue` of the dump and of the clip |
+| air strikes and medevacs of a mission | `tables/support.csv` |
+| everything in the next block | `tables/combat.ini` |
+
+**Not moddable:** the aiming cone, fire rules per weapon class (beam, single shot, launcher, claw), which weapon may target what, the stealth and shadow sight factors, the pounce and charge of the bugs, the shield domes, the reach of nerve gas and nova bomb placement, the sniper scope and the turrets.
+
+`tables/combat.ini` holds sections of `key = value`; `;` and `#` start a comment. Every key is optional, the value shown is the game's own.
+
+```ini
+[targeting]
+retain_seconds = 0.4       ; a new target is kept this long before the nearest wins again
+stealth_engage = 7.5       ; metres a soldier on the move fires from in stealth ...
+aggressive_engage = 12     ; ... and in aggressive mode, where he also stops to fight
+hit_chance_base = 40       ; a shot hits if rand 1..100 <= accuracy + this
+in_range_margin = 2        ; he walks up to RANGE minus this
+
+[weapon.170]               ; unit type of one weapon
+min_range = 30             ; metres, closer it does not fire
+accuracy = 100             ; fixed hit chance in place of the soldier's ACC
+
+[damage.82]                ; unit type of what hits: the weapon for rifles and claws, else the projectile
+13 = 1.5                   ; unit type of the target = factor, instead of the one of the damage table
+
+[mines]
+line_width = 15            ; metres the mines of one throw are spread over
+scatter = 3                ; metres of random spread along the throw
+trigger = 0.5              ; share of the mine's RANGE at which a unit sets it off
+
+[abilities]
+heal_per_second = 10
+repair_per_second = 5
+treat_range = 5
+cloak_seconds = 30
+cloak_recharge = 3         ; seconds of cloak won back per second
+sense_range = 200
+control_range = 150
+shadow_range = 10
+medevac_boat_seconds = 15
+fallen_seconds = 30        ; how long a fallen soldier waits for the boat
+nova_radius = 150
+
+[resupply]
+reach = 4.5                ; metres beyond the SIZE of the dump
+```
+
+Two mods that set the same section and key are a conflict: the upper mod wins and the launcher lists it. A key that is unknown or out of bounds is left out, with file, line and reason in `restta.log` and in the launcher.
 
 ### Lua mods
 

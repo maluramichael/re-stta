@@ -57,6 +57,8 @@ public:
     ~CloakSystem() = default;
 
     void set_sound(Sound sound) { sound_ = std::move(sound); }
+    // Full energy and seconds of cloak won back per second (mods).
+    void set_timing(double seconds, double recharge) { full_ = seconds, recharge_ = recharge; }
 
     // Cloak of one living MISt soldier on or off; nothing happens for others or if it already is so.
     void set(units::Unit& u, units::Cloak to);
@@ -70,7 +72,7 @@ public:
 
 private:
     struct State {
-        double energy = kCloakSeconds;
+        double energy = 0.0;
         units::Behaviour behaviour = units::Behaviour::Normal;  // when the sight factor was written last
         bool on = false;
     };
@@ -78,6 +80,7 @@ private:
     void advance(units::Unit& u, double seconds);
 
     std::unordered_map<units::UnitId, State> states_;
+    double full_ = kCloakSeconds, recharge_ = kCloakRecharge;
     Sound sound_;
     uint64_t cursor_ = 0;
     debug::Registration reg_;

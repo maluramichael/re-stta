@@ -110,7 +110,7 @@ void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::Un
                            u.order.target == game::units::kNoUnit);
     const Unit* t = at_point ? nullptr : units.find(u.order.target);
     const bool treat = game::units::is_treatment(u.order.kind);
-    const float range = treat ? game::kTreatRange : range_fn_(u);
+    const float range = treat ? treat_range_ : range_fn_(u);
     if ((!at_point && (!t || !t->alive())) || !(range > 0.0f)) {
         m.active = false;  // die Waffen verwerfen den Auftrag
         return;

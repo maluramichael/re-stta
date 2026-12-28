@@ -77,6 +77,8 @@ public:
     ~PsychicSystem() = default;
 
     void set_sound(Sound sound) { sound_ = std::move(sound); }
+    // Reach of sense, control and shadow in metres (mods).
+    void set_ranges(float sense, float control, float shadow) { sense_ = sense, control_ = control, shadow_ = shadow; }
 
     // Phase C, before the shields: takes SpecialCommand events, runs control, reveal and shadow.
     void tick(units::UnitList& units, const EventQueue& events, double seconds);
@@ -107,6 +109,7 @@ private:
 
     const units::AttrTable& attr_;
     ShieldSystem& shields_;
+    float sense_ = kSenseRange, control_ = kControlRange, shadow_ = kShadowRange;
     std::map<units::UnitId, double> controlled_;  // seconds of control left
     std::map<units::UnitId, double> revealed_;    // seconds left
     std::vector<units::UnitId> shadows_;          // psychics whose shadow is on

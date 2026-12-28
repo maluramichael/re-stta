@@ -39,6 +39,7 @@
 #include "core/debug_commands.h"
 #include "core/frame_clock.h"
 #include "core/random.h"
+#include "game/combat_rules.h"
 #include "game/events.h"
 #include "game/projectiles.h"
 #include "game/rhino_charge.h"
@@ -102,10 +103,10 @@ public:
     WeaponSystem(WeaponSystem&&) = delete;
     WeaponSystem& operator=(WeaponSystem&&) = delete;
 
-    // Zielwahl mit Auftrag Attack (ohne die Typfilter der Modi) oder frei.
-    enum class TargetChoice { Free, Ordered };
+    enum class TargetChoice { Free, Ordered };  // Auftrag Attack (ohne die Typfilter der Modi) oder frei
 
     void set_ray_test(RayTest ray) { ray_ = std::move(ray); }
+    void set_rules(const CombatRules& rules) { rules_ = rules; }  // mods, before the units are equipped
     // Sichtlinie auf Strukturen ohne eigenes Modell (Schneehügel): das Kartenobjekt des Ziels versperrt nicht.
     void set_own_ray_test(OwnRayTest ray) { own_ray_ = std::move(ray); }
     // Seit Welle 10: Körper der Einheiten aus den Modellen (Engine: units::ModelBodies mit UnitDrawer::model_path) für
@@ -129,8 +130,7 @@ public:
     int raise_targets(units::UnitList& units, units::TypeId type, bool up, uint64_t tick);
     // Nachricht 0x241 (send_241_to_computer_type_4e8b50): 1 erlaubt Aufklappen bei Nähe eines Terraners, 0 sperrt es.
     int enable_targets(units::UnitList& units, units::TypeId type, bool on);
-    // Nachricht 0x242 (0x473b10): Gesundheit und Höchstwert mal factor.
-    int scale_targets(units::UnitList& units, units::TypeId type, float factor) const;
+    int scale_targets(units::UnitList& units, units::TypeId type, float factor) const;  // 0x242: Gesundheit mal factor
     bool is_pop_target(const units::Unit& u) const;
     bool target_raised(units::UnitId id) const;
 
@@ -142,7 +142,7 @@ public:
     float clip_length(const units::Unit& u, std::string_view clip, float fallback) const;
     // Abstand, bis zu dem die aktive Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
     // Waffe. Für die Bewegung beim Auftrag Attack.
-    static float attack_range(const units::Unit& u);
+    float attack_range(const units::Unit& u) const;
     // The last shot of the weapon in hand found no line of sight (bit 8 of attack_check_flags_42d650). With an attack
     // order the original then walks on to the target (cmd_target_step_4241d0 returns 3, case 1 of
     // unit_command_update_424f70 calls dispatch_by_mode64_429e90).
@@ -199,8 +199,7 @@ public:
     // Ausgabe des Befehls als Zeilen (auch für Tests).
     std::vector<std::string> debug_lines() const;
 
-    // Vergessen, was zur Einheit gehört (Aufräumen).
-    void forget(units::UnitId id);
+    void forget(units::UnitId id);  // Vergessen, was zur Einheit gehört (Aufräumen).
 
     static float sight_factor(const units::Unit& target);  // answer to 0x250: factor on how far others see it
 private:
@@ -274,6 +273,7 @@ private:
     const units::WeaponMods& mods_;
     MsvcRand& rng_;
     ProjectileSystem& projectiles_;
+    CombatRules rules_;
     RayTest ray_;
     OwnRayTest own_ray_;
     std::shared_ptr<units::UnitBodies> bodies_;

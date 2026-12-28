@@ -71,7 +71,7 @@ void PsychicSystem::sense(UnitList& units, const Unit& psychic) {
     units.for_each([&](Unit& o) {
         if (!o.alive() || o.has(units::UnitHidden) || !units::hostile(psychic, o)) return;
         if (o.type != kChameleonBugType && o.type != units::kBugholeType) return;
-        if (!within(o.position, psychic.position, kSenseRange)) return;
+        if (!within(o.position, psychic.position, sense_)) return;
         const double seconds = whole(points - attr_[o.type].stats.psi);
         if (seconds <= 0.0) return;
         double& left = revealed_[o.id];
@@ -85,7 +85,7 @@ void PsychicSystem::sense(UnitList& units, const Unit& psychic) {
 
 void PsychicSystem::control(Unit& psychic, Unit& target) {
     if (!target.alive() || target.has(units::UnitHidden | units::UnitScripted)) return;
-    if (resists_control(target.type) || !within(target.position, psychic.position, kControlRange)) return;
+    if (resists_control(target.type) || !within(target.position, psychic.position, control_)) return;
     const float cost = attr_[target.type].stats.psi;
     const double rest = energy(psychic) - cost;
     if (rest <= 0.0) {
@@ -179,7 +179,7 @@ void PsychicSystem::run_shadow(UnitList& units, double seconds) {
         o.shadowed = o.alive() && o.kind == units::UnitKind::Soldier && !o.has(units::UnitHidden) &&
                      std::any_of(shadows_.begin(), shadows_.end(), [&](UnitId id) {
                          const Unit* by = units.find(id);
-                         return by && by->side == o.side && within(o.position, by->position, kShadowRange);
+                         return by && by->side == o.side && within(o.position, by->position, shadow_);
                      });
     });
 }

@@ -368,6 +368,8 @@ std::vector<rl::ModConflict> Launcher::mod_conflicts() {
     for (const mods::ModInfo& m : set.mods)
         if (!m.script.empty() && !m.script_ok && !m.note.empty())
             out.push_back({rl::from_ansi(m.name + ": " + m.note), {}, {}});
+    // Mods left out and keys that a table rejected.
+    for (const std::string& s : set.skipped) out.push_back({rl::from_ansi(s), {}, {}});
     return out;
 }
 

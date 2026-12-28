@@ -150,3 +150,16 @@ TEST("weapons: an ammo dump also asks for what a unit in reach carries outside i
     CHECK_EQ(asked[0], near_id);
     CHECK_NEAR(*d.weapons.dump_stock(depot), 9800.0f, 1e-3f);
 }
+
+TEST("weapons: a mod sets how far an ammo dump reaches") {
+    Depot d;
+    restta::game::CombatRules rules;
+    rules.refill_reach = 8.0f;
+    d.weapons.set_rules(rules);
+    d.dump({0.0f, 0.0f, 0.0f});
+    const UnitId far_id = d.soldier({12.0f, 0.0f, 0.0f});  // 12 m < 5 + 8, beyond 5 + 4,5
+    d.step();
+    const_cast<WeaponRuntime*>(d.weapons.runtime(far_id, 0))->ammo = 0.0f;
+    d.step();
+    CHECK_EQ(d.units.find(far_id)->weapons[0].ammo, 750);
+}

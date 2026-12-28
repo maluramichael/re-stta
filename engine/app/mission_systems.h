@@ -180,8 +180,8 @@ private:
     void start_mod_scripts();                 // nach Create des Skripts
     mods::SupportCounts mod_support() const;  // tables/support.csv of the mods for this level
     mods::ModSupport make_mod_support();
-    // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
-    // für Kamera, HUD, Ton und Zeichner.
+    void apply_mod_combat();  // tables/combat.ini of the mods
+    // Seit Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger für Kamera, HUD, Ton.
     void land_from_table(const char* why);
     void after_landing(const mission::StartLanding& landing, const char* source);
     void equip_mandatory(const game_data::PlatoonFile& platoon, Diagnostics* diag);
