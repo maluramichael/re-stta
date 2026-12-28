@@ -258,6 +258,7 @@ constexpr ApiFunction<ApiContext> kApi[] = {
 std::vector<std::string> mod_api_names() {
     std::vector<std::string> out = ui_api_names();
     for (const ApiFunction<ApiContext>& f : kApi) out.push_back(std::string(f.table) + "." + f.name);
+    for (std::string& name : store_function_names()) out.push_back(std::move(name));
     return out;
 }
 
@@ -273,6 +274,19 @@ struct ModScripts::Impl {
         scripts = std::make_unique<ScriptSet>(set, seed, [this](ScriptSet::Script& s) { add_api(s); });
     }
 
+    // store.soldier takes a unit id; the values are kept by the slot the soldier has in the file.
+    StoreAccess store_access() {
+        return {[this] { return mission.save; },
+                {},
+                [this](int id) {
+                    const Unit* u = id > 0 ? mission.units.find(static_cast<UnitId>(id)) : nullptr;
+                    if (!u || !mission.soldiers || u->platoon_slot < 0) return -1;
+                    const auto slot = static_cast<size_t>(u->platoon_slot);
+                    if (slot >= mission.soldiers->size() || !(*mission.soldiers)[slot]) return -1;
+                    return (*mission.soldiers)[slot]->slot;
+                }};
+    }
+
     void add_api(ScriptSet::Script& s) {
         for (const ApiFunction<ApiContext>& f : kApi) {
             auto call = f.call;
@@ -284,6 +298,7 @@ struct ModScripts::Impl {
             ui_contexts.back()->height = [this] { return mission.screen_size().second; };
         }
         add_ui_functions(*s.host, *ui_contexts.back());
+        add_store_functions(*s.host, s.folder, store_access());
     }
 
     void emit(const char* event, const Args& args) const { scripts->emit(event, args); }

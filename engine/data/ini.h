@@ -54,6 +54,8 @@ public:
     // Abschnittsnamen und Schlüssel eines Abschnitts in Dateireihenfolge (für Prüfungen und Differenztests).
     std::vector<std::string_view> sections() const;
     std::vector<std::string_view> keys(std::string_view section) const;
+    // The values to keys(), in the same order.
+    std::vector<std::string_view> values(std::string_view section) const;
 
     // line0, line1, ... wie ini_read_section 0x403820: fn(index, wert) bis fn false liefert oder der Schlüssel fehlt.
     // stop_after_missing > 0: erst nach so vielen fehlenden Schlüsseln in Folge aufhören (Original: mehr als 10).

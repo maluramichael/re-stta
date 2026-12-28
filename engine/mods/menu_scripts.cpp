@@ -1,6 +1,7 @@
 #include "mods/menu_scripts.h"
 
 #include "core/log.h"
+#include "mods/mod_store.h"
 #include "mods/script_set.h"
 
 #include <iterator>
@@ -122,6 +123,7 @@ std::vector<std::string> menu_api_names() {
 
 struct MenuScripts::Impl {
     CampaignContext context;
+    game_data::ModSave save;  // the copy store.* works on during one call
     ModUi ui;
     std::vector<std::unique_ptr<UiContext>> ui_contexts;  // one per machine
     std::unique_ptr<ScriptSet> scripts;
@@ -136,6 +138,23 @@ struct MenuScripts::Impl {
         }
         ui_contexts.push_back(std::make_unique<UiContext>(UiContext{ui, s.folder, {}, {}, {}}));
         add_ui_functions(*s.host, *ui_contexts.back());
+        add_store_functions(*s.host, s.folder, store_access());
+    }
+
+    // store.soldier takes a platoon slot, counted from 1 like campaign.*.
+    // ponytail: copies the whole mod data per call; cache it per tick if a mod makes that show.
+    StoreAccess store_access() {
+        return {[this]() -> game_data::ModSave* {
+                    std::optional<game_data::ModSave> now =
+                        context.campaign.mod_save ? context.campaign.mod_save() : std::nullopt;
+                    if (!now) return nullptr;
+                    save = std::move(*now);
+                    return &save;
+                },
+                [this] {
+                    if (context.campaign.set_mod_save) context.campaign.set_mod_save(save);
+                },
+                [](int slot) { return slot - 1; }};
     }
 
     void emit(const char* event, const Args& args = {}) const { scripts->emit(event, args); }

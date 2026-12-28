@@ -372,6 +372,10 @@ public:
     bool mod_research(int row);
     bool mod_researched(int row) const;
     int mod_points() const;
+    // The platoon the open debriefing will save, nullptr before and after it.
+    game_data::PlatoonFile* mod_debrief_platoon() {
+        return debrief_ && !debrief_finished_ ? &debrief_->after : nullptr;
+    }
 
     int scroll() const { return scroll_; }
     int scroll_max() const { return scroll_max_; }

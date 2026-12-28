@@ -73,6 +73,7 @@ struct Soldier {
     std::array<TypeId, kEquipmentSlots> equipment{kNoType, kNoType, kNoType, kNoType};  // +0x88..+0x94
     std::array<int32_t, kAwardCount> awards{};  // +0x98..+0xb4: Auszeichnungen und Merker (objekte-einheiten.md 3.5)
     int32_t unknown_b8 = 0;                     // +0xb8: beim Anlegen 0 (heap_alloc_zero), Nutzung nicht gefunden
+    game_data::ModValues mod_data;              // of Lua mods: not in the original, moves with the soldier
 
     // Spezialist vor Anzug vor Grundtyp: der letzte der drei, der nicht -1 ist, sonst der Grundtyp
     // (last_not_minus1_of3_at48_4aea90).

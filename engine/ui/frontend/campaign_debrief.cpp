@@ -80,6 +80,8 @@ void CampaignScreen::start_debriefing() {
     game::CampaignResult cr = campaign_result(*r);
     const mission::LevelEntry* e = ctx().level_entry();
     cr.level = e ? std::string(e->name) : ctx().campaign().level;
+    // Before the debriefing moves and removes soldiers: what the mods wrote goes with each of them.
+    if (r->mod_save) game_data::apply_mod_save(*r->mod_save, *ctx().campaign().platoon);
     Diagnostics diag;
     debrief_ = game::begin_debriefing(*ctx().campaign().platoon, cr, {ctx().campaign_tables(), ctx().rng(), &diag});
     log_campaign_diag(diag);

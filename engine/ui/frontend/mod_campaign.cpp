@@ -34,6 +34,14 @@ std::optional<u::Soldier> soldier_at(FrontEndContext& ctx, int slot) {
     return u::soldier_from_saved(*platoon->units[static_cast<size_t>(slot)], slot, ctx.campaign_tables().types);
 }
 
+// The platoon store.* reads and writes: in the debriefing the one it is about to save.
+game_data::PlatoonFile* saved_platoon(FrontEndContext& ctx, const ScreenHost& screens) {
+    if (CampaignScreen* c = campaign_screen(screens))
+        if (game_data::PlatoonFile* p = c->mod_debrief_platoon()) return p;
+    auto& platoon = ctx.campaign().platoon;
+    return platoon ? &*platoon : nullptr;
+}
+
 }  // namespace
 
 std::string_view screen_name(const Screen* top) {
@@ -108,6 +116,14 @@ mods::MenuCampaign menu_campaign(FrontEndContext& ctx, const ScreenHost& screens
     m.research = [&screens](int row) {
         CampaignScreen* c = campaign_screen(screens);
         return c && c->mod_research(row);
+    };
+    m.mod_save = [&ctx, &screens]() -> std::optional<game_data::ModSave> {
+        const game_data::PlatoonFile* p = saved_platoon(ctx, screens);
+        if (!p) return std::nullopt;
+        return game_data::mod_save_of(*p);
+    };
+    m.set_mod_save = [&ctx, &screens](const game_data::ModSave& save) {
+        if (game_data::PlatoonFile* p = saved_platoon(ctx, screens)) game_data::apply_mod_save(save, *p);
     };
     return m;
 }

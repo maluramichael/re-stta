@@ -26,6 +26,7 @@
 
 #include "core/files.h"
 #include "core/result.h"
+#include "game_data/mod_data.h"
 #include "game_data/unit_type_lookup.h"
 
 #include <array>
@@ -62,6 +63,7 @@ inline constexpr std::string_view kPltDiagNoBase = "plt.unit_no_base";      // e
 inline constexpr std::string_view kPltDiagEmptyName =
     "plt.empty_name";  // Schreiber: leerer Name ersetzt (0x56dc14 ...)
 inline constexpr std::string_view kPltDiagNotFinite = "plt.not_finite";  // Schreiber: NaN/Unendlich als 0 geschrieben
+inline constexpr std::string_view kPltDiagModData = "plt.mod_data";      // [MODDATA] lines dropped (mod_data.h)
 
 // Kennung am Anfang eines Fehlertexts ("plt.unit: ..." -> "plt.unit"), leer ohne Kennung.
 std::string_view platoon_error_code(std::string_view error_text);
@@ -93,6 +95,7 @@ struct SavedUnit {
     std::array<std::string, 7> type_names;  // Felder 15 bis 21, %s: drei Grundtypen (u+0x48, u+0x4c, u+0x50),
                                             // vier weitere (u+0x88 bis u+0x94); "NULL" = keiner
     std::array<int32_t, 8> ints_b{};        // Felder 22 bis 29, %d (u+0x98 bis u+0xb4)
+    ModValues mod_data;                     // not in the Unit line: [MODDATA] u<slot>
 
     bool operator==(const SavedUnit&) const = default;
 };
@@ -110,6 +113,7 @@ struct PlatoonFile {
     int32_t upgrade_points = 0;  // UP (+0x158)
     std::array<std::optional<SavedUnit>, kPlatoonUnitSlots> units;
     std::vector<std::string> upgrades;  // [UPGRADES] Typnamen in Dateireihenfolge
+    ModData mod_data;                   // [MODDATA], the engine's own section
 
     bool operator==(const PlatoonFile&) const = default;
 };

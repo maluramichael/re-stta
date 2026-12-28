@@ -12,10 +12,12 @@
 #pragma once
 
 #include "game/units/unit.h"
+#include "game_data/mod_save.h"
 #include "mission/mission_task.h"
 #include "mission/script.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -49,6 +51,9 @@ struct MissionResult {
     int soldiers_killed = 0;              // tote Soldaten des Strike-Teams
     int retries = 0;                      // MissionStatus::retries
     uint32_t platoon_medals = 0;          // MissionStatus::platoon_medals
+    // What Lua mods keep in the save; none without mod scripts. Shared, not copied: on_mission_end runs after
+    // the result is taken and still writes into it.
+    std::shared_ptr<game_data::ModSave> mod_save;
 };
 
 // Outcome as the Lua events on_mission_end and on_debriefing name it (docs/modding.md).

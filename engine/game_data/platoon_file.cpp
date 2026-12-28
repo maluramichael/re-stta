@@ -10,6 +10,7 @@
 #include "core/binary.h"
 #include "data/ini.h"
 #include "data/scan.h"
+#include "game_data/mod_save.h"
 
 #include <algorithm>
 #include <charconv>
@@ -379,6 +380,7 @@ Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* di
     if (const Status st = read_fields(ini, text, p, diag); !st) return Error{st.error()};
     if (const Status st = read_units(ini, p, diag); !st) return Error{st.error()};
     read_upgrades(ini, p, diag);
+    read_mod_section(ini, p, diag);
     return p;
 }
 
@@ -463,6 +465,7 @@ std::vector<uint8_t> write_platoon(const PlatoonFile& p, std::string_view ctime_
     for (size_t k = 0; k < p.upgrades.size(); ++k) {
         t += "unit" + int_text(static_cast<int64_t>(k)) + "=" + p.upgrades[k] + "\n";
     }
+    write_mod_section(t, p);
     t += "[END]\n";
 
     std::vector<uint8_t> out;

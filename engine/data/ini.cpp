@@ -239,6 +239,16 @@ std::vector<std::string_view> Ini::keys(std::string_view section) const {
     return out;
 }
 
+std::vector<std::string_view> Ini::values(std::string_view section) const {
+    std::vector<std::string_view> out;
+    if (!impl_) return out;
+    if (const Impl::Section* s = impl_->find_section(section)) {
+        out.reserve(s->entries.size());
+        for (const auto& e : s->entries) out.push_back(e.value);
+    }
+    return out;
+}
+
 void Ini::for_each_line(std::string_view section, std::string_view prefix,
                         const std::function<bool(int, std::string_view)>& fn, int stop_after_missing) const {
     // ini_read_section 0x403820: Schlüssel prefix + n, Wert über einen Puffer von 1000 Zeichen.

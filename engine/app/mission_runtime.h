@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -86,8 +87,12 @@ public:
     mission::MissionResult result(bool training) const {
         mission::MissionStatus s = status_;
         s.outcome = outcome();
-        return mission::make_mission_result(units_, s, training);
+        mission::MissionResult r = mission::make_mission_result(units_, s, training);
+        r.mod_save = mod_save_;
+        return r;
     }
+    // The mod data of the save while this mission runs (mods/mod_store.h).
+    void set_mod_save(std::shared_ptr<game_data::ModSave> save) { mod_save_ = std::move(save); }
 
     // Anfang eines Ticks (Phase Input, architektur.md 14 Verbindungen 2): EventQueue::begin_tick. Mehrfach im selben
     // Tick ohne Wirkung (die Szene ruft es auch in Phase A, falls die Eingabe gesperrt war).
@@ -156,6 +161,7 @@ private:
     uint64_t tick_ = 0;
     bool begun_ = false;
     mission::MissionOutcome requested_ = mission::MissionOutcome::Running;
+    std::shared_ptr<game_data::ModSave> mod_save_;
     std::array<std::vector<Hook>, kMissionStageCount> hooks_;
     uint32_t next_ = 1;
     int depth_ = 0;

@@ -5,6 +5,7 @@
 
 #include "game/debriefing.h"
 #include "game/units/soldier.h"
+#include "game_data/mod_save.h"
 #include "mods/mod_set.h"
 #include "mods/mod_ui.h"
 
@@ -34,6 +35,9 @@ struct MenuCampaign {
     std::function<bool(int from, int to)> move;
     std::function<bool(int slot, EquipPlace place, int type)> equip;
     std::function<bool(int row)> research;  // buys, or gives back a bought one
+    // Behind store.*: the mod data of the platoon as it is now, and writing it back.
+    std::function<std::optional<game_data::ModSave>()> mod_save;
+    std::function<void(const game_data::ModSave&)> set_mod_save;
 };
 
 // Result of the last mission, for on_debriefing and on_promotion.

@@ -128,7 +128,7 @@ Two mods that set the same section and key are a conflict: the upper mod wins an
 
 ### Lua mods
 
-A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission.
+A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission. What has to last goes into the save with `store` (below).
 
 Register with `engine.register_handler(name, function)`; an unknown name is an error. Handlers run at the end of a logic tick (30 per second), the bottom mod first.
 
@@ -221,6 +221,31 @@ Platoon slots count from 1: 1 to 36 are the reserve, 37 to 57 the strike team. T
 The HUD scale and the renderer cannot be changed by a mod.
 
 Examples: [`examples/platoon-panel`](examples/platoon-panel) puts a panel with picture, button, tooltip and soldier model on platoon setup and one into the HUD. [`examples/health-bars`](examples/health-bars) draws a health bar over every enemy (F6 switches it). [`examples/leadership`](examples/leadership) gives the soldiers near the highest ranked one a bonus that ends when they walk away. Copy a folder to `mods/` and tick it in the launcher.
+
+### Saved data
+
+The `store` table keeps values in the save game, so they are there in the next mission and after loading (0.5). Every mod sees only its own values, kept under the name of its folder: renaming the folder loses them.
+
+| Function | Result |
+|---|---|
+| `store.campaign(key)`, `store.set_campaign(key, value)` | a value of the campaign |
+| `store.platoon(key)`, `store.set_platoon(key, value)` | a value of the platoon |
+| `store.soldier(id, key)`, `store.set_soldier(id, key, value)` | a value of one soldier: in a mission `id` is the unit id, in the menus the platoon slot as in `campaign.soldier` |
+| `store.version()`, `store.set_version(n)` | the version of your own data, 0 until you set one: check it after an update of your mod and convert old values |
+
+A value is a text, a number or a boolean; `nil` removes the key. The setters return `false` and change nothing when there is no platoon or no such soldier, the key is longer than 64 bytes, a text is longer than 1024 bytes, or the mod would keep more than 64 KiB (all mods together: 256 KiB; every entry counts its key, its value and 8 bytes).
+
+- What a mission writes is saved after a **won campaign mission**. A lost, restarted or aborted mission and the training leave the save as it was.
+- What the menus write is part of the loaded platoon and is saved with it, like the changes made in platoon setup. Before a platoon is loaded, and while the script loads, there is nothing to read or write.
+- A soldier keeps the values when the platoon setup or the debriefing moves them to another slot. The values of a fallen soldier go with them; a recruit starts empty.
+- The data of a mod that is switched off or missing stays in the save. The original game loads such a save but drops the data when it saves.
+
+```lua
+engine.register_handler("on_mission_end", function(outcome)
+    if outcome ~= "won" then return end
+    store.set_campaign("missions", (store.campaign("missions") or 0) + 1)
+end)
+```
 
 ## Mods for the hook rebuild (re-stta 0.3.x)
 

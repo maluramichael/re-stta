@@ -67,6 +67,10 @@ void MissionSystems::start_mod_scripts() {
         };
     m.support = make_mod_support();
     m.hud_scale = [this] { return hud_ ? hud_->scale().factor : 1.0f; };
+    const auto save = std::make_shared<game_data::ModSave>(
+        scene_.platoon() ? game_data::mod_save_of(scene_.platoon()->file) : game_data::ModSave{});
+    rt_.set_mod_save(save);  // to the debriefing with the result
+    m.save = save.get();
     mod_scripts_ = std::make_unique<mods::ModScripts>(*services_.mods, std::move(m), rt_.seed());
     log::info("Mod-Skripte: %zu laufen, %zu gestoppt", mod_scripts_->running(), mod_scripts_->stopped());
     mod_scripts_->mission_start();

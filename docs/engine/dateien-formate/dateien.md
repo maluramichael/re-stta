@@ -197,6 +197,8 @@ Aufbau (Formatstrings des Schreibers, Adressen):
 | `[END]` | | `0x56d948` | | |
 | 4 Byte | Prüfsumme, int32 little endian | | | |
 
+Eigener Zusatz der Engine (RST-6521): vor `[END]` steht `[MODDATA]` mit den Daten der Lua-Mods, aber nur wenn es welche gibt (Format in `engine/game_data/mod_data.h`, API in `docs/modding.md`). Das Original liest den Abschnitt nicht und schreibt ihn beim Speichern nicht zurück.
+
 GUID `0x55c830`: Bytes `be 92 d1 b7 ee d3 26 41 a5 f1 5e 00 45 ff 98 97`, als Text `b7d192be-d3ee-4126-a5f1-5e0045ff9897` (so in beiden Spielständen der Installation).
 
 Einheitenzeile (Schreiber `fn_4afa00`, Einheit `u`):

@@ -161,6 +161,7 @@ Soldier soldier_from_saved(const game_data::SavedUnit& u, int slot, const game_d
         note(diag, game_data::kPltDiagNoTypes, prefix + "kein gültiger Typ für den Soldaten (0x56d644)");
     if (s.base == kNoType) note(diag, game_data::kPltDiagNoBase, prefix + "kein gültiger Grundtyp (0x56d5e0)");
     s.level = level_for_experience(s.experience).level;
+    s.mod_data = u.mod_data;
     return s;
 }
 
@@ -185,6 +186,7 @@ game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup&
     if (is_null(kBase) && is_null(kSuit) && is_null(kSpecialist))
         note(diag, kSoldierDiagSaveNoTypes, "Typname zur Kennung fehlt (0x56d9f4)");
     if (is_null(kBase)) note(diag, kSoldierDiagSaveNoBase, "kein Grundtyp (0x56d9d8)");
+    u.mod_data = s.mod_data;
     return u;
 }
 

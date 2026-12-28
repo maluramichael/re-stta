@@ -14,6 +14,7 @@
 #include "game/units/unit.h"
 #include "mission/commands.h"
 #include "mods/mod_set.h"
+#include "mods/mod_store.h"
 #include "mods/mod_ui.h"
 
 #include <cstdint>
@@ -46,6 +47,7 @@ struct ModMission {
     const game::units::PlatoonSoldiers* soldiers = nullptr;
     ModSupport support = {};
     std::function<float()> hud_scale = [] { return 1.0f; };  // ui.scale()
+    game_data::ModSave* save = nullptr;                      // behind store.*; must outlive ModScripts
 };
 
 inline constexpr float kMaxModFactor = 10.0f;
