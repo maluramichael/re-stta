@@ -227,6 +227,7 @@ Mods | Lua mods with events, game state, orders and drawing, sandboxed | mods: L
 Mods | Mod list in the launcher with order and conflicts | mods: Launcher-Liste
 Mods | Combat values and single damage factors from a mod table | mods: tables/combat.ini, mods: combat values, mods: the trigger share, mods: the medic heals, mods: a test mod changes
 Mods | Equipment from a mod table: places, new passive devices and limits | mods: tables/equipment.ini, mods: a device and the extra places, mods: devices are offered, mods: the unit of a soldier
+Mods | Devices for squad leaders and squads, their line names and the extra places in Lua menus | mods: a leader_only device, mods: squad_radius, mods: campaign.soldier and campaign.equip, ui: frontend mod equipment
 
 # XP needs a run on real hardware (card RST-3948); no case exists for it yet, so the line stays open.
 Platforms | Windows XP to 11 | platform: Windows window, platform: XP hardware
