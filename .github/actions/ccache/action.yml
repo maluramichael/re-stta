@@ -1,0 +1,21 @@
+# Keeps the compile cache of cmake/ReCache.cmake (and the ccache it fetches) between runs of a job.
+name: compile cache
+description: Restores the ccache folders before the build and saves them after a green job.
+inputs:
+  name:
+    description: one cache per kind of build
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      run: |
+        "CCACHE_DIR=$env:GITHUB_WORKSPACE\.local\ccache" >> $env:GITHUB_ENV
+        "CCACHE_MAXSIZE=500M" >> $env:GITHUB_ENV
+    - uses: actions/cache@v6
+      with:
+        path: |
+          .local/ccache
+          .local/tools
+        key: ccache-${{ inputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-${{ inputs.name }}-

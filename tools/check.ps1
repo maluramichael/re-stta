@@ -1,9 +1,10 @@
 # Prüft den eigenen C++-Code: Format, Lint, Tests mit AddressSanitizer, Leckprüfung (HANDBUCH.md Abschnitt 26).
-#   pwsh -File tools/check.ps1                 Format (alle), Lint (geänderte), Tests mit ASan ohne Spieldaten (Pre-Push)
+#   pwsh -File tools/check.ps1                 Format (alle), Lint (geänderte), Tests mit ASan ohne Spieldaten
 #   pwsh -File tools/check.ps1 -Full           dazu die Leckprüfung, Tests mit Spieldaten, wenn vorhanden (CI)
 #   pwsh -File tools/check.ps1 -Fix            formatiert alle Dateien
 #   pwsh -File tools/check.ps1 -Only format,tidy [-All]     einzelne Schritte; -All: Lint über alle Dateien
-#   Step linux (a default step): builds the repo in WSL with clang, as .github/workflows/platforms.yml does.
+#   Step linux: builds the repo in WSL with clang, as .github/workflows/platforms.yml does. Without -Only or -Full it
+#   runs only when platform code changed (engine/platform, CMake files); GitHub builds Linux after every push anyway.
 #   -Base <ref>   womit "geändert" verglichen wird (Vorgabe: der zuletzt gepushte Stand des Zweigs, sonst origin/master)
 # Alle Werkzeuge kommen aus Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 mit ASan), nichts aus dem PATH,
 # damit lokal und auf GitHub dieselben Fassungen laufen. Prüf-Builds liegen in .local/build-check (höchstens 4 Jobs).
@@ -184,6 +185,22 @@ timeout 1800 cmake --build "$root/build" --parallel 4 -- -k 0 > "$root/build.log
 	if ($built -ne 0) { throw "Linux build (clang in WSL) fehlgeschlagen" }
 }
 
+# Files changed since the last push (or -Base), with the uncommitted ones; $null without a commit to compare with.
+function Get-ChangedFiles {
+	$from = $null
+	foreach ($ref in $(if ($Base) { $Base } else { "@{push}", "origin/master" })) {
+		$from = git merge-base HEAD $ref 2>$null
+		if ($from) { break }
+	}
+	if (-not $from) { return $null }
+	# Reine Format-Commits (.git-blame-ignore-revs, volle Hashes) zählen nicht als Änderung, sonst wäre nach
+	# dem ersten "Format" jede Datei neu und jeder alte Lint-Fund Pflicht.
+	$skip = @(if (Test-Path .git-blame-ignore-revs) { Get-Content .git-blame-ignore-revs | Where-Object { $_ -match '^[0-9a-f]{40}' } })
+	$changed = @(git rev-list "$from..HEAD" | Where-Object { $skip -notcontains $_ } | ForEach-Object { git diff-tree --no-commit-id --name-only -r --diff-filter=ACMR $_ })
+	$changed += @(git diff --name-only --diff-filter=ACMR HEAD) + @(git ls-files --others --exclude-standard)
+	return , $changed
+}
+
 foreach ($step in $steps) {
 	Write-Host "== check: $step"
 	switch ($step) {
@@ -211,20 +228,9 @@ foreach ($step in $steps) {
 		"tidy" {
 			$files = $sources
 			if (-not $All) {
-				$from = $null
-				foreach ($ref in $(if ($Base) { $Base } else { "@{push}", "origin/master" })) {
-					$from = git merge-base HEAD $ref 2>$null
-					if ($from) { break }
-				}
-				if (-not $from) { Write-Host "keine Vergleichsbasis gefunden, prüfe alle Dateien" }
-				else {
-					# Reine Format-Commits (.git-blame-ignore-revs, volle Hashes) zählen nicht als Änderung, sonst wäre nach
-					# dem ersten "Format" jede Datei neu und jeder alte Lint-Fund Pflicht.
-					$skip = @(if (Test-Path .git-blame-ignore-revs) { Get-Content .git-blame-ignore-revs | Where-Object { $_ -match '^[0-9a-f]{40}' } })
-					$changed = @(git rev-list "$from..HEAD" | Where-Object { $skip -notcontains $_ } | ForEach-Object { git diff-tree --no-commit-id --name-only -r --diff-filter=ACMR $_ })
-					$changed += @(git diff --name-only --diff-filter=ACMR HEAD) + @(git ls-files --others --exclude-standard)
-					$files = @($sources | Where-Object { $changed -contains $_ })
-				}
+				$changed = Get-ChangedFiles
+				if ($null -eq $changed) { Write-Host "keine Vergleichsbasis gefunden, prüfe alle Dateien" }
+				else { $files = @($sources | Where-Object { $changed -contains $_ }) }
 			}
 			# ponytail: Header werden nur über eine geprüfte .cpp mitgeprüft; reine Header-Änderungen fängt -All.
 			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and (-not $TidySkip -or $_ -notmatch $TidySkip) })
@@ -244,7 +250,11 @@ foreach ($step in $steps) {
 		}
 		"asan" { Invoke-Tests "asan" }
 		"leak" { Invoke-Tests "leak" }
-		"linux" { Invoke-Linux }
+		"linux" {
+			$changed = if ($Only.Count -or $Full) { $null } else { Get-ChangedFiles }
+			if ($null -ne $changed -and -not ($changed -match '^(engine/platform/|cmake/)|CMakeLists\.txt$')) { Write-Host "no platform code changed: Linux build skipped (-Only linux runs it), GitHub builds it after the push" }
+			else { Invoke-Linux }
+		}
 		default { throw "unbekannter Schritt '$step' (format, tidy, asan, leak, linux)" }
 	}
 }

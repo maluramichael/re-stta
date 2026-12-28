@@ -18,6 +18,10 @@ build/Release/restta.exe --data <game folder>
 - `pwsh -File tools/build-setup.ps1` (PowerShell 7, desktop C++ with MASM) builds `restta-setup.exe`, see [installer.md](installer.md) (German).
 - Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 
+## Compile cache
+
+MSVC builds compile through [ccache](https://ccache.dev) (`cmake/ReCache.cmake`): a second work tree or a new build folder only compiles what was not compiled before, its build takes about a tenth of the time. CMake downloads a fixed ccache release once, checks its SHA-256 and keeps it in `.local/tools` of the main work tree. The cache is ccache's own folder of your user (`%LOCALAPPDATA%\ccache`, or `CCACHE_DIR`). `-DRE_CCACHE=OFF` builds without it, `CCACHE_DISABLE=1` skips it for one build. ccache turns paths into relative ones, so `__FILE__` is relative: tests find files of the repository through `test::repo_dir()`.
+
 ## Tests and checks
 
 ```sh
@@ -29,7 +33,9 @@ build/Release/restta_tests.exe          # arguments filter by name, tests/<folde
 
 The cases that need game data are skipped without it. Point `RESTTA_DATA` to your installation, or write a line `RESTTA_DATA=<folder>` into `.local/paths.env` (ignored by git).
 
-`pwsh -File tools/check.ps1` checks format, lint and the tests under AddressSanitizer, with `-Full` also for memory leaks. `tools/autopilot.py` plays missions with the inputs of a player ([autopilot.md](autopilot.md)).
+`pwsh -File tools/check.ps1` checks format, lint and the tests under AddressSanitizer, with `-Full` also for memory leaks. It builds Linux in WSL too when platform code changed (`engine/platform`, CMake files), else `-Only linux` asks for it.
+
+On GitHub, `build.yml` runs format and lint, the AddressSanitizer tests and the release build with the setup as parallel jobs, `platforms.yml` builds Linux. The leak check runs every night and before a release. A branch `ci/<name>` runs both workflows, to try a change to the builds. `tools/autopilot.py` plays missions with the inputs of a player ([autopilot.md](autopilot.md)).
 
 Enable the hook once per clone: `git config core.hooksPath .githooks`. It keeps the progress figures and the gallery in step with the code.
 
