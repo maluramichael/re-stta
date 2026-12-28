@@ -10,6 +10,7 @@
 //   tables/support.csv       air strikes and medevacs of a mission: header "level,air_strikes,medevacs"
 //   tables/combat.ini        combat values the original compiles in and single damage factors (mods/mod_combat.h)
 //   tables/bugs.ini          detection, pursuit and attackers per target of bug types (mods/mod_bugs.h)
+//   tables/research.ini      research entries with cost, needs and effects (mods/mod_research.h)
 //   alles andere             ersetzt die Datei gleichen Pfads im Spielordner (außer platoons/, *.lua und readme*)
 // Der Spielordner wird nie verändert. mods/load_order.txt: eine Zeile je Ordner, die oberste gewinnt,
 // "# <ordner>" ist ausgeschaltet.
@@ -18,6 +19,7 @@
 #include "core/files.h"
 #include "game/bug_rules.h"
 #include "game/combat_rules.h"
+#include "game/research.h"
 
 #include <map>
 #include <optional>
@@ -81,6 +83,7 @@ struct ModSet {
     std::map<std::string, SupportCounts> support;  // level name in upper case, or kAllLevels
     game::CombatRules combat;                      // tables/combat.ini (mods/mod_combat.h)
     game::BugRuleMap bugs;                         // tables/bugs.ini (mods/mod_bugs.h)
+    game::Research research;                       // tables/research.ini (mods/mod_research.h)
 };
 
 // The row of the level wins over the row for all levels, per column.

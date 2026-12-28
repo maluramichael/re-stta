@@ -4,6 +4,7 @@
 #include "core/text.h"
 #include "mods/mod_bugs.h"
 #include "mods/mod_combat.h"
+#include "mods/mod_research.h"
 #include "re/mod_manifest.h"
 
 #include <algorithm>
@@ -236,6 +237,8 @@ void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const
         merge_combat(m.set, mod.name, *t, [&](const std::string& what) { return m.claim(what, mod.name); });
     if (auto t = read_in(dir, kBugTablePath))
         merge_bugs(m.set, mod.name, *t, [&](const std::string& what) { return m.claim(what, mod.name); });
+    if (auto t = read_in(dir, kResearchTablePath))
+        merge_research(m.set, mod, *t, [&](const std::string& what) { return m.claim(what, mod.name); });
 }
 
 bool blank(char c) {
@@ -364,6 +367,7 @@ ModSet build_mods(const std::string& mods_dir, const std::vector<LoadLine>& line
         merge_mod(merger, mods_dir, info, language_ext);
         set.mods.push_back(std::move(info));
     }
+    game::order_research(set.research, set.skipped);  // needs may point into a mod below
     return set;
 }
 

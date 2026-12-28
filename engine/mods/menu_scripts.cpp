@@ -26,6 +26,12 @@ int index_arg(const Args& a, size_t i) {
     return int_arg(a, i) - 1;
 }
 
+// campaign.research and campaign.researched take a row of the screen or an id ("base_3", "my-mod:rounds").
+int research_arg(const CampaignContext& c, const Args& a) {
+    if (a.empty() || a[0].type != LuaValue::Type::String) return index_arg(a, 0);
+    return c.campaign.research_row ? c.campaign.research_row(a[0].text) : -1;
+}
+
 LuaValue of(int64_t v) {
     return LuaValue::make_int(v);
 }
@@ -91,7 +97,7 @@ constexpr ApiFunction<CampaignContext> kApi[] = {
      [](CampaignContext& c, const Args&) { return of(c.campaign.points ? c.campaign.points() : 0); }},
     {"campaign", "researched",
      [](CampaignContext& c, const Args& a) {
-         const int row = index_arg(a, 0);
+         const int row = research_arg(c, a);
          return LuaValue::make_bool(c.campaign.researched && c.campaign.researched(row));
      }},
     {"campaign", "move",
@@ -108,7 +114,7 @@ constexpr ApiFunction<CampaignContext> kApi[] = {
      }},
     {"campaign", "research",
      [](CampaignContext& c, const Args& a) {
-         const int row = index_arg(a, 0);
+         const int row = research_arg(c, a);
          return LuaValue::make_bool(c.campaign.research && c.campaign.research(row));
      }},
 };

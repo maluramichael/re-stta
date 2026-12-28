@@ -183,7 +183,7 @@ void FrontEndContext::campaign_lines(debug::Output& out) const {
 
 game::CampaignTables FrontEndContext::campaign_tables() {
     const UnitData& u = unit_data();
-    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names_};
+    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names_, host_.research()};
 }
 
 std::string FrontEndContext::next_level_name() const {

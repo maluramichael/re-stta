@@ -9,6 +9,8 @@
 #include "core/tasks.h"
 #include "game/campaign.h"
 #include "game/flow.h"
+#include "game/research.h"
+#include "game/units/loadout_table.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
 #include "game/units/soldier.h"
@@ -372,4 +374,62 @@ TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
     CHECK(!c.dead[2]);
     CHECK_EQ(c.stats[2].kills, 5);
     CHECK_EQ(c.retries, 1);
+}
+
+TEST("ui: frontend Nachbesprechung: a mod's research on the second page is bought and saved") {
+    bool data = false;
+    const std::string root = game_root("frontend_debrief_research", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt");  // needs the upgrade frame of the game
+    game::Research tree;
+    game::ResearchEntry rounds;
+    rounds.id = "test:rounds";
+    rounds.name = "Heavy rounds";
+    rounds.cost = 20;
+    rounds.needs = {"base_11"};
+    tree.entries.push_back(rounds);
+
+    game_data::PlatoonFile p = campaign_platoon("C1M3");
+    p.upgrade_points = 500;
+    const std::string saves = test::temp_dir("frontend_debrief_research_saves");
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.host.research_tree = &tree;
+    r.host.result = won_result(p, "C1M3", -1);
+    r.start(game::kFrontEndCampaign);
+    REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+    auto* camp = static_cast<fe::CampaignScreen*>(r.top());
+    for (int i = 0; i < 61; ++i) r.tick();
+    r.key(platform::Key::Space);
+    for (int i = 0; i < 100 && !r.widget(fe::kExitDebrief); ++i) r.tick();
+    REQUIRE(camp->debrief_state() == game::DebriefTally::kUpgrades);
+    REQUIRE(camp->tally().upgrades());
+    const int points = camp->debriefing()->after.upgrade_points;
+
+    // Page 1: the game's rows. Page 2: the one of the mod, locked until base_11 (38 points) is bought.
+    r.draw();
+    CHECK(r.host.text_renderer.find("<  1/2  >") != nullptr);
+    CHECK(r.host.text_renderer.find("Heavy rounds") == nullptr);
+    r.key(platform::Key::PageDown);
+    r.draw();
+    CHECK(r.host.text_renderer.find("Heavy rounds") != nullptr);
+    CHECK(r.widget(fe::kUpgrade0) == nullptr);
+    // Hovering the gray row names what it waits for.
+    r.move(static_cast<int>(camp->upgrades_frame().root->rect.x0) + 120, 52);
+    r.tick();
+    CHECK(!r.host.tooltips.empty() && r.host.tooltips.back().starts_with("Requires: "));
+    r.key(platform::Key::PageDown);  // round to page 1
+    REQUIRE(r.click(fe::kUpgrade0 + 10));
+    r.key(platform::Key::PageDown);
+    REQUIRE(r.click(fe::kUpgrade0));
+    CHECK_EQ(camp->debriefing()->after.upgrade_points, points - 38 - 20);
+    CHECK(camp->mod_researched(camp->mod_research_row("test:rounds")));
+
+    REQUIRE(r.click(fe::kExitDebrief));
+    REQUIRE(!r.host.written.empty());
+    const auto after = check_written(r.host.written.back().second);
+    REQUIRE(after.has_value());
+    CHECK_EQ(after->upgrade_points, points - 38 - 20);
+    CHECK(game::researched(tree, game::units::kUpgradeCount, *after,
+                           game::units::TypeCatalog{game::units::type_table()}));
 }

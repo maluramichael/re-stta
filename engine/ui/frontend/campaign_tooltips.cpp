@@ -1,6 +1,7 @@
 // Tooltips of the campaign screen that name what a button shows: the items of the equipment page
 // (campaign_equipment_message_522140, message 0x82e) and the soldiers in the slots of the strike team and the
-// reserve (0x520b60, 0x5201d0). Every other button keeps the line of the locale for its id.
+// reserve (0x520b60, 0x5201d0), and the rows of a further research page. Every other button keeps the line of the
+// locale for its id.
 #include "ui/frontend/campaign.h"
 
 #include <string>
@@ -43,6 +44,11 @@ int CampaignScreen::shown_item(int button) const {
 
 std::optional<std::string> CampaignScreen::slot_tooltip(int button) const {
     if (const int type = page_ == kPageEquip ? shown_item(button) : -1; type >= 0) return std::string(item_name(type));
+    // The game's lines name its own rows, not the entries of a further page.
+    if (button >= kUpgrade0 && button <= kUpgrade13 && upgrade_page_ > 0) {
+        const int row = upgrade_page_ * (kUpgrade13 - kUpgrade0 + 1) + (button - kUpgrade0);
+        if (row < static_cast<int>(research().entries.size())) return research_name(row);
+    }
     int slot = -1;
     if (button >= kStrikeSlot1 && button <= kStrikeSlot21) slot = kStrikeFirstSlot + (button - kStrikeSlot1);
     if (button >= kRosterSlot1 && button <= kRosterSlot36) slot = button - kRosterSlot1;

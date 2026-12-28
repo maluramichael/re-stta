@@ -113,6 +113,11 @@ bool offered_variant(const u::PlatoonUpgrades& up, u::TypeId t) {
     return !u::find_upgrade(t) || u::is_current_variant(up, t);
 }
 
+// A research of a mod keeps a type back, except one the level demands.
+bool held_back(const u::PlatoonUpgrades& up, const game_data::InterfaceTable& it, u::TypeId t) {
+    return up.locked[idx(t)] && !it[idx(t)].mandatory;
+}
+
 }  // namespace
 
 std::vector<EquipChoice> weapon_choices(const u::Soldier& s, const u::PlatoonUpgrades& up,
@@ -125,7 +130,7 @@ std::vector<EquipChoice> weapon_choices(const u::Soldier& s, const u::PlatoonUpg
         if ((attr_flags(ctx.attr, t) & 0xffu & 0x9u) != 0x9u) continue;
         if (u::check_item(s, t, ctx) != u::EquipCheck::Ok) continue;
         if (it[idx(t)].excluded) continue;
-        if (!offered_variant(up, t)) continue;
+        if (!offered_variant(up, t) || held_back(up, it, t)) continue;
         out.push_back({t, false});
     }
     return out;
@@ -138,7 +143,7 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const TechC
         const u::TypeId t = tid(i);
         if ((attr_flags(ctx.attr, t) & 0xffu & 0x21u) != 0x21u) continue;  // record_with_flags_21_4b0cb0
         if (!ctx.it[idx(t)].tech) continue;                                // entry1c_if_state1_52b580
-        if (!offered_variant(ctx.upgrades, t)) continue;
+        if (!offered_variant(ctx.upgrades, t) || held_back(ctx.upgrades, ctx.it, t)) continue;
         bool blocked = count_equipped(ctx.soldiers, t) >= ctx.it[idx(t)].tech_count && slot >= kStrikeTeamFirstSlot;
         auto carried = [&](u::TypeId x) {
             int n = 0;

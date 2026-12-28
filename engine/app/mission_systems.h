@@ -181,6 +181,8 @@ private:
     mods::SupportCounts mod_support() const;  // tables/support.csv of the mods for this level
     mods::ModSupport make_mod_support();
     void apply_mod_combat();  // tables/combat.ini of the mods
+    // The attribute cells of the researched entries (tables/research.ini) into the table of this mission.
+    void apply_mod_research();
     // Seit Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger für Kamera, HUD, Ton.
     void land_from_table(const char* why);
     void after_landing(const mission::StartLanding& landing, const char* source);

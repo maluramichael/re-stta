@@ -116,12 +116,15 @@ inline constexpr std::string_view kCampaignDiagNoName = "campaign.no_name";     
 inline constexpr std::string_view kCampaignDiagNoStart = "campaign.no_starters";  // 0x4b18f0 teilt durch 0
 
 // Tabellen, die das Fortschreiben braucht (wie das Front End sie für neue Züge lädt, ui/frontend/frontend_screen.cpp).
+struct Research;  // game/research.h
+
 struct CampaignTables {
     const units::AttrTable& attr;
     const units::PromoteTable& promote;
     const units::LoadoutCatalog& catalog;
     const game_data::UnitTypeLookup& types;
     RecruitNameSource names;
+    const Research* research = nullptr;  // of the mods (game/research.h); nullptr: the upgrades of the original
 };
 
 // Was ein Fortschreiben außer dem Zug liest und verändert: Tabellen, Zufall (ein rand() je Zug wie das Original) und

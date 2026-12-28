@@ -204,49 +204,4 @@ bool DebriefTally::medal_announced(int i) const {
     return !(e.flags & u::kSoldierDead) && e.before[idx(i)] != 1 && e.after[idx(i)] == 1;
 }
 
-// Aufrüstungen der Nachbesprechung
-
-namespace {
-
-// [UPGRADES] aus den Merkern neu, in Typreihenfolge.
-void set_upgrade_names(game_data::PlatoonFile& p, const u::PlatoonUpgrades& up,
-                       const game_data::UnitTypeLookup& types) {
-    p.upgrades.clear();
-    for (int t = 0; t < u::kTypeCount; ++t)
-        if (up.unlocked[idx(t)]) p.upgrades.push_back(std::string(types.name_of(t)));
-}
-
-}  // namespace
-
-UpgradeRow upgrade_row(const UpgradePage& page, int row, const game_data::UnitTypeLookup& types,
-                       const u::LoadoutRules& rules) {
-    if (row < 0 || row >= u::kUpgradeCount) return UpgradeRow::Locked;
-    const u::UpgradeEntry& e = u::upgrade_table()[idx(row)];
-    if (u::upgrade_unlocked(platoon_upgrades(page.before, types), e.base) || !page.allowed) return UpgradeRow::Locked;
-    const u::PlatoonUpgrades now = platoon_upgrades(page.after, types);
-    if (u::upgrade_unlocked(now, e.base)) return UpgradeRow::Bought;
-    if (u::upgrade_affordable(now, e.base, rules)) return UpgradeRow::Affordable;
-    return UpgradeRow::TooExpensive;
-}
-
-bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
-                    const u::LoadoutRules& rules) {
-    if (row < 0 || row >= u::kUpgradeCount) return false;
-    const u::UpgradeEntry& e = u::upgrade_table()[idx(row)];
-    u::PlatoonUpgrades up = platoon_upgrades(after, types);
-    if (!u::valid_type(e.base)) return false;
-    if (u::upgrade_unlocked(up, e.base)) {
-        // 0x51ebb8: Kosten zurück, Merker des Grundtyps 0.
-        up.unlocked[idx(e.base)] = false;
-        after.upgrade_points += e.cost;
-    } else {
-        // entry_56d318_take_4b1880: nur bezahlbar.
-        if (!u::upgrade_affordable(up, e.base, rules)) return false;
-        up.unlocked[idx(e.base)] = true;
-        after.upgrade_points -= e.cost;
-    }
-    set_upgrade_names(after, up, types);
-    return true;
-}
-
 }  // namespace restta::game

@@ -371,6 +371,7 @@ public:
     bool mod_equip(int slot, mods::EquipPlace place, int type);
     bool mod_research(int row);
     bool mod_researched(int row) const;
+    int mod_research_row(std::string_view id) const;  // -1: no such research
     int mod_points() const;
     // The platoon the open debriefing will save, nullptr before and after it.
     game_data::PlatoonFile* mod_debrief_platoon() {
@@ -396,8 +397,8 @@ public:
     static constexpr int kLineMedalBase = 0x1c6;     // Name der Medaille i: locale_text_1c6 (0x4aed50)
     static constexpr int kLinePromoted = 0x3ed;      // "%s" = neuer Rang (0x51f080)
     static constexpr int kLineUpgradesHead = 0x1e7;  // "%s" = Zugname (+0x90), rows_14_draw_51fdd0
-    static constexpr int kLineUpgradesName = 0x1e8;
-    static constexpr int kLineUpgradesCost = 0x1e9;
+    static constexpr int kLineUpgradesWeapons = 0x1e8;
+    static constexpr int kLineUpgradesTech = 0x1e9;
     static constexpr int kLineUpgradesPoints = 0x1ea;
     static constexpr int kLineUpgradesRetries = 0x3ee;  // "%d" Neustarts, "%s" 0x425 (einer) bzw. 0x426
     // Stand des Einsatzes für game/campaign aus dem Ergebnis der Engine (Platz = SoldierResult::platoon_slot; Plätze
@@ -468,7 +469,14 @@ private:
     int shown_item(int button) const;  // type on an equipment button, -1 none
     bool slot_click(int id);           // s1..s21, p1..p36, s19up..s21down; false bei anderen Kennungen
     bool scroll_click(int id);         // BriefUp/Down, DebriefUp/Down; false bei anderen Kennungen
+    // Upgrades and the research of mods (campaign_research.cpp).
     void upgrade_click(int id);
+    void toggle_research(int row);
+    void turn_research_page(int step);
+    void tick_research(const input::InputFrame& in);
+    const game::Research& research() const;
+    int research_pages() const;
+    std::string research_name(int row) const;
     void set_map_mode(int mode);
     // Xenograph (campaign_xenograph.cpp)
     static constexpr std::string_view kBugIconFrame = "BugIcon";
@@ -598,6 +606,8 @@ private:
     bool debrief_tried_ = false;
     bool debrief_finished_ = false;
     bool upgrades_shown_ = false;
+    int upgrade_page_ = 0;
+    std::string research_hint_;  // tooltip shown for the hovered row
     FrameRefs results_frame_;
     FrameRefs upgrades_frame_;
     FrameRefs overlays_;          // DBOverlays (Rahmen 30), versteckt

@@ -117,6 +117,7 @@ void Engine::link_front_end() {
     fe.random_seed = [this] { return command_line_.seed; };
     fe.image = [this](std::string_view path) { return textures_.get_id(path); };
     fe.menu_scripts = [this] { return menu_scripts_.get(); };
+    fe.research = [this] { return &mods_.research; };
     wire_options_page(fe);
 }
 

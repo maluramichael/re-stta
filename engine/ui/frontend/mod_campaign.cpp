@@ -113,6 +113,10 @@ mods::MenuCampaign menu_campaign(FrontEndContext& ctx, const ScreenHost& screens
         CampaignScreen* c = campaign_screen(screens);
         return c && c->mod_equip(slot, place, type);
     };
+    m.research_row = [&screens](const std::string& id) {
+        const CampaignScreen* c = campaign_screen(screens);
+        return c ? c->mod_research_row(id) : -1;
+    };
     m.research = [&screens](int row) {
         CampaignScreen* c = campaign_screen(screens);
         return c && c->mod_research(row);
@@ -182,19 +186,22 @@ bool CampaignScreen::mod_equip(int slot, mods::EquipPlace place, int type) {
 
 bool CampaignScreen::mod_research(int row) {
     if (page_ != kPageDebriefing || !debrief_ || tally_.state() != game::DebriefTally::kUpgrades ||
-        !tally_.upgrades() || row < 0 || row >= u::kUpgradeCount)
+        !tally_.upgrades() || row < 0 || row >= static_cast<int>(research().entries.size()))
         return false;
-    const int points = debrief_->after.upgrade_points;
-    upgrade_click(kUpgrade0 + row);
-    return debrief_->after.upgrade_points != points;
+    const game_data::PlatoonFile before = debrief_->after;
+    toggle_research(row);
+    return debrief_->after != before;
 }
 
 bool CampaignScreen::mod_researched(int row) const {
     const auto& platoon = ctx().campaign().platoon;
-    if (row < 0 || row >= u::kUpgradeCount || (!debrief_ && !platoon)) return false;
+    if (!debrief_ && !platoon) return false;
     const game_data::PlatoonFile& p = debrief_ ? debrief_->after : *platoon;
-    return u::upgrade_unlocked(game::platoon_upgrades(p, ctx().campaign_tables().types),
-                               u::upgrade_table()[static_cast<size_t>(row)].base);
+    return game::researched(research(), row, p, ctx().campaign_tables().types);
+}
+
+int CampaignScreen::mod_research_row(std::string_view id) const {
+    return research().row_of(id);
 }
 
 int CampaignScreen::mod_points() const {

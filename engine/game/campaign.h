@@ -5,6 +5,7 @@
 
 #include "game/debriefing.h"
 #include "game/platoon_setup.h"
+#include "game/research.h"
 #include "game_data/platoon_file.h"
 #include "game_data/unit_type_lookup.h"
 #include "render/types.h"
@@ -120,29 +121,5 @@ private:
     float points_ = 0;        // +0x2fc
     int points_target_ = 0;
 };
-
-// Aufrüstungen der Nachbesprechung (seit Welle 8)
-// Seite Upgrades (rows_14_draw_51fdd0, Klick auf UG0 bis UG13 in 0x51e550 bei 0x51eb9a): Zeile i ist Eintrag i der
-// Tabelle 0x56d318 (units::upgrade_table). Farben und Sichtbarkeit des Knopfs:
-//   gesperrt (0xff646464, Knopf aus): schon im alten Zug freigeschaltet oder +0x300 == 0;
-//   gekauft (0xff008000, an): im neuen Zug freigeschaltet;   bezahlbar (0xff00e600, an): table_entry_match_4b1830;
-//   zu teuer (0xffc80000, aus).
-// Klick: im neuen Zug freigeschaltet -> Kosten zurück, Merker 0; sonst entry_56d318_take_4b1880 (kaufen, wenn
-// bezahlbar).
-enum class UpgradeRow : int { Locked = 0, Bought = 1, Affordable = 2, TooExpensive = 3 };
-inline constexpr uint32_t kUpgradeRowColours[4] = {0xff646464, 0xff008000, 0xff00e600, 0xffc80000};
-
-// Stand der Seite: alter Zug (Block +0x18), neuer Zug (+0x304), Aufrüstungen erlaubt (+0x300).
-struct UpgradePage {
-    const game_data::PlatoonFile& before;
-    const game_data::PlatoonFile& after;
-    bool allowed = false;
-};
-UpgradeRow upgrade_row(const UpgradePage& page, int row, const game_data::UnitTypeLookup& types,
-                       const units::LoadoutRules& rules = {});
-// Kauf oder Rückgabe; true, wenn sich der Zug geändert hat. [UPGRADES] bleibt bei einer Änderung nach Typnummer
-// geordnet (fn_4afa00 schreibt die Merker in Typreihenfolge).
-bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
-                    const units::LoadoutRules& rules = {});
 
 }  // namespace restta::game

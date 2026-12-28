@@ -28,9 +28,10 @@ struct MenuCampaign {
     std::function<std::string()> level;
     std::function<bool()> training;
     std::function<std::optional<game::units::Soldier>(int slot)> soldier;
-    std::function<int()> selected;            // -1: none
-    std::function<int()> points;              // unspent research points
-    std::function<bool(int row)> researched;  // research row 0..13
+    std::function<int()> selected;                           // -1: none
+    std::function<int()> points;                             // unspent research points
+    std::function<bool(int row)> researched;                 // research row, 0..13 the upgrades of the original
+    std::function<int(const std::string& id)> research_row;  // -1: no such research
     // false: the rules or the open screen do not allow it.
     std::function<bool(int from, int to)> move;
     std::function<bool(int slot, EquipPlace place, int type)> equip;

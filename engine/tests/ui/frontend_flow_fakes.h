@@ -144,6 +144,8 @@ public:
     void load_effects(uint32_t mask) override { effect_groups.push_back({true, mask}); }
     void free_effects(uint32_t mask) override { effect_groups.push_back({false, mask}); }
     void set_tooltip(std::string_view text) override { tooltips.push_back(std::string(text)); }
+    const game::Research* research() const override { return research_tree; }
+    const game::Research* research_tree = nullptr;  // of a test mod
     // Schreibt nie in den Spielordner (RESTTA_DATA bleibt unberührt), zeichnet nur auf. Mit persist zusätzlich nach
     // platoons/ der ersten Wurzel (ein Temp-Ordner vor dem Spielordner, wie Entscheidung 13.14).
     bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) override {

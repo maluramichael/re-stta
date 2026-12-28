@@ -1,6 +1,6 @@
 # Mod tables, limits and Lua outside missions (concept, RST-6520)
 
-Status: **proposal**; of the tables only `tables/combat.ini` (RST-6529, [docs/modding.md](../modding.md)) exists. It fixes the formats and rules for the cards of epic RST-6519 (6521 to 6526, 6529 to 6531). The interface that exists today is [docs/modding.md](../modding.md); everything below only adds to it, the Lua API stays version 1. Without a mod the campaign behaves and saves as today. The unit limits behind the bounds are measured in [scale.md](scale.md).
+Status: **proposal**; of the tables `tables/combat.ini` (RST-6529) and `tables/research.ini` (RST-6524) exist, see [docs/modding.md](../modding.md). It fixes the formats and rules for the cards of epic RST-6519 (6521 to 6526, 6529 to 6531). The interface that exists today is [docs/modding.md](../modding.md); everything below only adds to it, the Lua API stays version 1. Without a mod the campaign behaves and saves as today. The unit limits behind the bounds are measured in [scale.md](scale.md).
 
 ## Format
 
@@ -72,11 +72,12 @@ A mod device is **passive**: it changes stats, it has no own action. Active beha
 [research.comm_research]
 name = Command link
 cost = 3                 ; upgrade points, the game's own currency (save key UP=)
-requires = base_armour1  ; comma separated, no cycles
-unlocks = device:comm    ; device:<id> or type:<unit type number>
+requires = base_11       ; comma separated, no cycles
+unlocks = type:195       ; type:<unit type number>; device:<id> comes with the devices of 6523
+191.HP = -12             ; attribute cells in force in missions once researched
 ```
 
-The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compiled today. At most 64 entries.
+The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compiled today. At most 64 entries. As built: [docs/modding.md](../modding.md#research). Bought entries of mods are stored as the mod's platoon value `research.<id>`.
 
 ### limits.ini
 

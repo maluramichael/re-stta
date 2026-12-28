@@ -1,6 +1,6 @@
 # Modding and stable interfaces
 
-Status 28.12.2026 (cards #3806, #3989, #3776, RST-5473, RST-6054, RST-6528). Two things live here: the **mod system of the engine** (`restta.exe`, first section) and what became of the **mods for the older hook runtime** (second half).
+Status 28.12.2026 (cards #3806, #3989, #3776, RST-5473, RST-6054, RST-6524, RST-6528). Two things live here: the **mod system of the engine** (`restta.exe`, first section) and what became of the **mods for the older hook runtime** (second half).
 
 ## Mods for the engine
 
@@ -23,6 +23,7 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       tables/support.csv        air strikes and medevacs per mission
       tables/combat.ini         combat values and single damage factors
       tables/bugs.ini           detection, pursuit and attackers per target of bug types
+      tables/research.ini       research with cost, prerequisites and effects
 ```
 
 ### load_order.txt
@@ -56,6 +57,7 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | `tables/support.csv` | how many air strikes and medevacs a mission gives (0.5) |
 | `tables/combat.ini` | combat values the original has in its code, and single damage factors, see [Combat values](#combat-values) (0.5) |
 | `tables/bugs.ini` | how bugs of a type notice, chase and share targets, see [Bug values](#bug-values) (0.5) |
+| `tables/research.ini` | adds to the upgrades after a mission, see [Research](#research) (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
 
@@ -147,6 +149,33 @@ attackers = 6
 
 `attackers` counts the bugs of all types and is a preference for bugs that look for a target on the ground; a bug that was just shot, or whose group was, goes for the attacker anyway. Two mods that set the same section and key are a conflict: the upper mod wins and the launcher lists it.
 
+### Research
+
+The upgrade screen after a mission sells the game's 14 upgrades for upgrade points. `tables/research.ini` adds entries of your own and can change the price and the prerequisites of the game's. One section per entry, `;` and `#` start a comment:
+
+```ini
+[research.hollow_point]
+name = Hollow point rounds   ; or @line<n>, a line of your text/<lang>.txt
+cost = 10                    ; upgrade points, a new entry needs it
+requires = base_11           ; comma separated, all of them have to be researched first
+191.HP = -12                 ; cells of units/st_db_attr.txt, in force in missions once researched
+191.ARM = -12
+
+[research.gas_training]
+name = Nerve gas training
+cost = 15
+unlocks = type:195           ; the equipment screen offers this type only once researched
+```
+
+- **Ids** are 1 to 32 characters of `a-z0-9_`. The game's upgrades are `base_1` to `base_14` in the order of the screen; a section for one of them takes `name`, `cost`, `requires`, `unlocks` and cells, and the upgrade itself stays as it is. Your own entries are known as `<mod folder>:<id>`; in your own `requires` the folder may be left out.
+- **Effects:** `<type>.<column>` is one cell of the attribute table with the column names of `tables/st_db_attr.csv`. It applies to what a mission creates from the table (weapons, ammunition, projectiles, bugs, structures), not to the own stats of the soldiers in your platoon. When an entry and one it requires set the same cell, the later one in the chain wins. `unlocks` takes `type:<unit type number>` of weapons and devices; a type a level demands is offered anyway, and soldiers keep what they already carry.
+- **Screen:** the 14 rows of the original are the first page; the mods' entries follow on further pages, listed behind what they need. Turn pages with the pager below the rows, the mouse wheel or PageUp and PageDown. A gray row waits for another research: the tooltip names it.
+- **Rules** are those of the game's upgrades: buy and give back on this screen, as long as nothing else that is researched needs the entry. At most 64 entries, the 14 included.
+- **Save:** what is bought stays in the save game next to the mod's [saved data](#saved-data) (`store.platoon("research.<id>")` reads `true`). With the mod switched off it stays there and returns with the mod; the original game drops it when it saves.
+- A reference to an unknown entry, a circle of prerequisites, an unknown key or a value out of bounds drops that key, with file, line and reason in `restta.log` and in the launcher. Two mods that change the same key of a `base_` entry are a conflict: the upper mod wins.
+
+[`examples/research-tree`](examples/research-tree) adds two Smart Rifle upgrades and a nerve gas research.
+
 ### Lua mods
 
 A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission. What has to last goes into the save with `store` (below).
@@ -234,10 +263,10 @@ Platoon slots count from 1: 1 to 36 are the reserve, 37 to 57 the strike team. T
 | `campaign.soldier(slot, field)` | `nil` for an empty slot. Fields: `"name"`, `"rank"`, `"level"`, `"experience"`, `"kills"`, `"missions"`, `"type"`, `"suit"`, `"weapon1"`, `"weapon2"`, `"tech1"`, `"tech2"` (the last six are unit type numbers, `nil` if empty) (0.5) |
 | `campaign.award(slot, n)` | value of award slot n (1 to 8), 0: none (0.5) |
 | `campaign.selected()` | slot of the selected soldier, `nil` without (0.5) |
-| `campaign.points()`, `campaign.researched(row)` | unspent research points; whether row 1 to 14 of the research screen is bought (0.5) |
+| `campaign.points()`, `campaign.researched(row)` | unspent research points; whether a research is bought. `row` counts the rows of the research screen (1 to 14 the game's upgrades, then the mods') or is an id such as `"base_11"` or `"my-mod:hollow_point"` (0.5) |
 | `campaign.move(from, to)` | drag a soldier to another slot, on the campaign screens except the debriefing (0.5) |
 | `campaign.equip(slot, place, type)` | put an item on: `place` is `"weapon1"`, `"weapon2"`, `"tech1"`, `"tech2"` or `"suit"`; only items the equipment screen offers (0.5) |
-| `campaign.research(row)` | buy or give back a row, on the research screen after a mission (0.5) |
+| `campaign.research(row)` | buy or give back a research (row or id as above), on the research screen after a mission (0.5) |
 
 The HUD scale and the renderer cannot be changed by a mod.
 

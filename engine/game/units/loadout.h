@@ -52,6 +52,7 @@ struct LoadoutContext {
 struct PlatoonUpgrades {
     int32_t points = 0;
     std::array<bool, kTypeCount> unlocked{};
+    std::array<bool, kTypeCount> locked{};  // by a research of a mod (game/research.h)
 };
 
 // Ergebnis von row_check_4b1050.

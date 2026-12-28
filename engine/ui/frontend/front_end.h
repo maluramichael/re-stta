@@ -32,6 +32,10 @@
 #include <string_view>
 #include <vector>
 
+namespace restta::game {
+struct Research;
+}
+
 namespace restta::mods {
 class MenuScripts;
 }  // namespace restta::mods
@@ -135,6 +139,8 @@ public:
 
     // Lua mods of the menus (mods/menu_scripts.h), one for the whole session. nullptr: no mods.
     virtual mods::MenuScripts* menu_scripts() { return nullptr; }
+    // The research tree with the entries of the mods (game/research.h). nullptr: the upgrades of the original.
+    virtual const game::Research* research() const { return nullptr; }
 
     // Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

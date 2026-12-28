@@ -93,6 +93,7 @@ Status MissionSystems::load_tables(Diagnostics* diag) {
     auto attr = units::load_db_attr(fs, diag);
     if (!attr) return Error{"st_db_attr: " + attr.error()};
     attr_.emplace(attr.take());
+    apply_mod_research();
     auto mods = units::load_weapon_mods(fs, diag);
     if (!mods) return Error{"ST_WeaponMods: " + mods.error()};
     mods_.emplace(mods.take());

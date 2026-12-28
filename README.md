@@ -32,7 +32,7 @@ Do you remember how this game played? Play a mission next to the original and te
 - **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface.
 - **Saves** in the original format.
 - **A launcher** with a control for every setting.
-- **Mods:** replace textures, sounds, texts and table values, or add Lua scripts.
+- **Mods:** replace textures, sounds, texts and table values, add research to the upgrade screen, or add Lua scripts.
 - **One code base** for Windows, Linux and macOS, with OpenGL 2.1.
 
 ## Status

@@ -3,6 +3,7 @@
 #include "app/mission_mods.h"
 #include "app/mission_systems.h"
 #include "core/log.h"
+#include "game/research.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
 #include "ui/mod_layer.h"
@@ -48,6 +49,22 @@ void MissionSystems::apply_mod_combat() {
     medevac_->set_times(r.fallen_seconds, r.medevac_boat_seconds);
     tech_.psychic->set_ranges(r.sense_range, r.control_range, r.shadow_range);
     tech_.nova->set_radius(r.nova_radius);
+}
+
+void MissionSystems::apply_mod_research() {
+    const auto& platoon = scene_.platoon();
+    if (!services_.mods || !platoon) return;
+    const auto cells = game::research_cells(services_.mods->research, platoon->file, catalog_);
+    if (cells.empty()) return;
+    const auto base = services_.files->read_text(mods::kAttrTablePath);  // with the cells of the data mods
+    if (!base) return;
+    auto patched = units::parse_db_attr(mods::patch_attr_table(*base, cells));
+    if (!patched) {
+        log::warn("Mod research: st_db_attr: %s", patched.error().c_str());
+        return;
+    }
+    attr_ = patched.take();
+    log::info("Mod research: %zu attribute cells", cells.size());
 }
 
 void MissionSystems::start_mod_scripts() {

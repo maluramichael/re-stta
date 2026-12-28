@@ -108,31 +108,9 @@ void CampaignScreen::tick_debriefing(const input::InputFrame& in, double tick_se
     }
     tally_.tick(static_cast<float>(tick_seconds), &effects);
     for (const int e : effects) ctx().host().play_effect(e);
-    if (tally_.state() == game::DebriefTally::kUpgrades && !upgrades_shown_) show_upgrades();
-}
-
-void CampaignScreen::show_upgrades() {
-    // obj_mode_init_51fd40: ExitDebrief (0x11) zeigen, die Knöpfe der Upgrades (+0x24) aus, wenn +0x300 == 0;
-    // 0x51ecc0 zeichnet im Zustand 2 Upgrades statt MissionResults.
-    upgrades_shown_ = true;
-    if (results_frame_) results_frame_.root->set_visible(false);
-    if (upgrades_frame_) upgrades_frame_.root->set_visible(true);
-    if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(true);
-    enable(debrief_panel_, kExitDebrief);
-    update_upgrade_buttons();
-    log::info("Front End: Nachbesprechung: Zählung fertig, ExitDebrief frei");
-}
-
-void CampaignScreen::update_upgrade_buttons() {
-    // rows_14_draw_51fdd0: je Zeile den Knopf erst aus, bei "gekauft" und "bezahlbar" an.
-    if (!debrief_) return;
-    const game::CampaignTables t = ctx().campaign_tables();
-    for (int row = 0; row < game::units::kUpgradeCount; ++row) {
-        const game::UpgradeRow r =
-            game::upgrade_row({debrief_->before, debrief_->after, tally_.upgrades()}, row, t.types);
-        if (Button* b = upgrades_frame_.button(kUpgrade0 + row))
-            b->set_visible(r == game::UpgradeRow::Bought || r == game::UpgradeRow::Affordable);
-    }
+    if (tally_.state() != game::DebriefTally::kUpgrades) return;
+    if (!upgrades_shown_) show_upgrades();
+    tick_research(in);
 }
 
 void CampaignScreen::finish_debriefing() {
@@ -159,6 +137,8 @@ void CampaignScreen::open_debriefing() {
     upgrades_frame_ = add_frame(kFrameUpgrades, Anchor::TopRight, page_root_);  // mit UG0 bis UG13
     if (upgrades_frame_) upgrades_frame_.root->set_visible(false);
     upgrades_shown_ = false;
+    upgrade_page_ = 0;
+    research_hint_.clear();
     {
         const auto list = frame_list();
         overlays_ = hidden_frame(kInterfaceB2d, list[static_cast<size_t>(kFrameDbOverlays)].name, page_root_);
@@ -174,17 +154,6 @@ void CampaignScreen::open_debriefing() {
                                         : 0;
     ctx().host().play_music(kMusicMainMenu);  // sound_stream_play_4f5260(6) bei 0x51e7c5
     start_debriefing();
-}
-
-void CampaignScreen::upgrade_click(int id) {
-    // 0x51eb9a: UG0 bis UG13 kaufen bzw. geben zurück, nur im Zustand 2.
-    if (page_ != kPageDebriefing || !debrief_ || tally_.state() != game::DebriefTally::kUpgrades) return;
-    const game::CampaignTables t = ctx().campaign_tables();
-    if (game::toggle_upgrade(debrief_->after, id - kUpgrade0, t.types)) {
-        tally_.set_points_target(debrief_->after.upgrade_points);
-        log::info("Front End: Nachbesprechung: Aufrüstung %d, UP %d", id - kUpgrade0, debrief_->after.upgrade_points);
-    }
-    update_upgrade_buttons();
 }
 
 void CampaignScreen::draw_debriefing(Canvas& canvas) const {
@@ -292,39 +261,6 @@ void CampaignScreen::draw_result_marks(Canvas& canvas) const {
         text_at(canvas,
                 format_line(ctx().line(kLinePromoted), ctx().host().locale().line(kLineRankBase, after->ints_a[0])),
                 at(50), announce);
-}
-
-void CampaignScreen::draw_upgrades(Canvas& canvas) const {
-    if (!upgrades_frame_) return;
-    const RectF u = frame_rect(upgrades_frame_);
-    draw_centered(canvas, ctx().line(kLineUpgradesTitle), {ctx().bitmap(kFrameUpgrades, 1000), {u.x0, u.y0}},
-                  kTitleStyle);
-    if (!debrief_) return;
-    auto text = [&](int id, std::string_view s, const LineStyle& style) {
-        text_at(canvas, s, {ctx().bitmap(kFrameUpgrades, id), {u.x0, u.y0}}, style);
-    };
-    const LineStyle left{.colour = kTextColour};
-    const LineStyle right{.align = TextAlign::Right, .colour = kTextColour};
-    // rows_14_draw_51fdd0: Kopf mit Zugname (+0x90) mittig über Bild 1, Spaltenköpfe an 100 und 101.
-    draw_centered(canvas, format_line(ctx().line(kLineUpgradesHead), debrief_->after.platoon_name),
-                  {ctx().bitmap(kFrameUpgrades, 1), {u.x0, u.y0}});
-    text(100, ctx().line(kLineUpgradesName), left);
-    text(101, ctx().line(kLineUpgradesCost), left);
-    // Zeilen: Name (Locale-Zeile des Grundtyps) an 10, 12, ... 30, 50, 52, 54, Kosten rechtsbündig daneben.
-    const game::CampaignTables t = ctx().campaign_tables();
-    const auto& table = game::units::upgrade_table();
-    for (int row = 0; row < game::units::kUpgradeCount; ++row) {
-        const int name_id = row < 11 ? 10 + 2 * row : 50 + 2 * (row - 11);
-        const game::UpgradeRow r =
-            game::upgrade_row({debrief_->before, debrief_->after, tally_.upgrades()}, row, t.types);
-        const Argb colour = game::kUpgradeRowColours[static_cast<int>(r)];
-        const game::units::UpgradeEntry& e = table[static_cast<size_t>(row)];
-        text(name_id, ctx().host().locale().line(0, e.base), {.colour = colour});
-        text(name_id + 1, std::to_string(e.cost), {.align = TextAlign::Right, .colour = colour});
-    }
-    // Bild 102: 0x1ea, nach Neustarts 0x3ee (die Engine zählt keine Neustarts); Bild 103: UP (+0x2fc) rechtsbündig.
-    text(102, ctx().line(kLineUpgradesPoints), left);
-    text(103, std::to_string(static_cast<int>(tally_.points_shown())), right);
 }
 
 void CampaignScreen::debug_debrief_lines(debug::Output& out) const {
