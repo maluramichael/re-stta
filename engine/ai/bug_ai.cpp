@@ -63,6 +63,15 @@ std::map<UnitId, int> count_attackers(const std::map<UnitId, BugBrain>& brains, 
     return out;
 }
 
+// A living enemy of a type that is picked without an order, whatever the distance.
+bool is_enemy_candidate(const Unit& self, const Unit& o) {
+    if (!can_be_target(o)) return false;
+    // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123), für Kämpfer der Arena dazu die Consorts.
+    if (!game::units::hostile(self, o)) return false;
+    if (o.kind == UnitKind::Object) return false;  // ohne Typ: kein Objekt der Spielerlisten
+    return !excluded_target_type(o.type);
+}
+
 }  // namespace
 
 bool can_be_target(const Unit& u) {
@@ -118,12 +127,7 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, const
     const std::optional<game::units::Side> own =
         self.targets_consorts ? std::nullopt : std::optional(game::units::allegiance(self));
     const auto visit = [&](const Unit& o) {
-        if (kept) return;
-        if (!can_be_target(o)) return;
-        // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123), für Kämpfer der Arena dazu die Consorts.
-        if (!game::units::hostile(self, o)) return;
-        if (o.kind == UnitKind::Object) return;  // ohne Typ: kein Objekt der Spielerlisten
-        if (excluded_target_type(o.type)) return;
+        if (kept || !is_enemy_candidate(self, o)) return;
         const float d2 = dist_sq(self.position, o.position);
         if (d2 >= seen_range_sq(query.range, o)) return;  // ORIGINAL: FCOMPP mit TEST AH,1, NaN gilt als in Reichweite
         if (check_los && !(*query.los)(self, o)) return;
