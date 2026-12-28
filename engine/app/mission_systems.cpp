@@ -5,6 +5,7 @@
 
 #include "app/command_line.h"
 #include "app/debug_console.h"
+#include "app/mission_mods.h"
 #include "assets/b2d.h"
 #include "core/log.h"
 #include "game/campaign.h"
@@ -22,6 +23,7 @@
 #include "ui/frontend/frontend_table.h"
 #include "ui/ingame/hud_table.h"
 #include "ui/ingame/ui_scale.h"
+#include "ui/mod_layer.h"
 #include "world/sse_file.h"
 
 #include <algorithm>
@@ -164,24 +166,7 @@ private:
 
 // Aufbau
 
-namespace {
-
-// Ausgang für on_mission_end (Lua, englisch; docs/modding.md).
-const char* mission_outcome_text_en(mission::MissionOutcome outcome) {
-    switch (outcome) {
-        case mission::MissionOutcome::Won:
-            return "won";
-        case mission::MissionOutcome::Lost:
-        case mission::MissionOutcome::LieutenantDead:
-            return "lost";
-        case mission::MissionOutcome::Restart:
-            return "restart";
-        default:
-            return "aborted";
-    }
-}
-
-}  // namespace
+namespace {}  // namespace
 
 MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices services)
     : scene_(scene), services_(std::move(services)), rt_(scene.runtime()), catalog_(units::type_table()) {
@@ -249,7 +234,7 @@ MissionSystems::~MissionSystems() {
     set_cursor(ui::kCursorDefault);
     if (mod_scripts_) {
         const mission::MissionResult r = rt_.result(false);  // the counts do not depend on training
-        mod_scripts_->mission_end(mission_outcome_text_en(r.outcome), r.soldiers_killed, r.enemies_killed);
+        mod_scripts_->mission_end(mission::outcome_text_en(r.outcome), r.soldiers_killed, r.enemies_killed);
     }
     mod_scripts_.reset();
     if (controller_) controller_->destroy();
@@ -273,8 +258,9 @@ void MissionSystems::tick_input(const input::InputFrame& in, const FrameTime& t)
     if (scope_open()) return steer_scope(in, t.tick);
     if (spycam_open()) return steer_spycam(in);
     ui::ingame::HudContext ctx{rt_.units(), rt_.commands(), rt_.events()};
-    hud_->tick_input(in, ctx);
-    gestures_->tick(in, rt_.units(), rt_.commands(), rt_.events());
+    const input::InputFrame below = mod_input(mod_scripts_.get(), in, services_);
+    hud_->tick_input(below, ctx);
+    gestures_->tick(below, rt_.units(), rt_.commands(), rt_.events());
     present_cursor(in, *picker_);
 }
 
@@ -718,28 +704,9 @@ void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& te
         hud_->draw(canvas, text);
     }
     if (gestures_ && !scope_open() && !menu_.is_open() && !scene_.follow().on) gestures_->draw(canvas);
-    draw_mods(canvas, text);
+    if (mod_scripts_) ui::draw_mod_ui(canvas, text, mod_scripts_->ui(), services_.mod_image);
+    queue_mod_previews(mod_scripts_.get(), services_, menu_.is_open() ? nullptr : &soldiers_);
     menu_.draw(canvas, text);
-}
-
-void MissionSystems::draw_mods(ui::Canvas& canvas, const ui::TextRenderer& text) {
-    if (!mod_scripts_) return;
-    for (const mods::ModDraw& d : mod_scripts_->draws()) {
-        const float x = static_cast<float>(d.x), y = static_cast<float>(d.y);
-        if (d.bar) {
-            const float w = static_cast<float>(d.w), h = static_cast<float>(d.h);
-            canvas.quad(ui::kNoTexture, {x, y, x + w, y + h}, {}, 0xc0000000u);
-            const auto red = static_cast<uint32_t>((1.0f - d.fraction) * 255.0f);
-            const auto green = static_cast<uint32_t>(d.fraction * 255.0f);
-            canvas.quad(ui::kNoTexture, {x, y, x + w * d.fraction, y + h}, {},
-                        0xff000000u | (red << 16) | (green << 8));
-        } else {
-            ui::TextStyle style;
-            style.font = ui::FontId::TextBlocks;
-            style.shadow = true;
-            (void)text.draw(canvas, d.text, x, y, style);
-        }
-    }
 }
 
 void MissionSystems::debug_layers(std::vector<ui::DebugLayer>& out) const {

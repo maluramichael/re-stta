@@ -16,6 +16,7 @@
 #include "game/campaign.h"
 #include "game_data/mission_text.h"
 #include "mission/mission_result.h"
+#include "mods/menu_scripts.h"
 #include "ui/editbox.h"
 #include "ui/frontend/frontend_screen.h"
 
@@ -364,6 +365,13 @@ public:
     const FrameRefs& xenograph_frame() const { return xeno_frame_; }
     const FrameRefs& strike_team() const { return strike_team_; }
     void set_page(int page);
+
+    // Lua mods (campaign.*, mod_campaign.cpp): the rules of the mouse. false: not allowed now.
+    bool mod_move(int from, int to);
+    bool mod_equip(int slot, mods::EquipPlace place, int type);
+    bool mod_research(int row);
+    bool mod_researched(int row) const;
+    int mod_points() const;
 
     int scroll() const { return scroll_; }
     int scroll_max() const { return scroll_max_; }

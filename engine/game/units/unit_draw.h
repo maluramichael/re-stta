@@ -173,7 +173,7 @@ uint32_t unit_lod_level(float distance_sq, size_t levels);
 class UnitDrawer {
 public:
     // models und types leben länger als der Zeichner. types: in der Engine type_table().
-    UnitDrawer(gfx::ModelLibrary& models, std::span<const TypeEntry> types);
+    UnitDrawer(gfx::ModelLibrary& models, std::span<const TypeEntry> types, bool debug_commands = true);
     ~UnitDrawer();
     UnitDrawer(const UnitDrawer&) = delete;
     UnitDrawer& operator=(const UnitDrawer&) = delete;

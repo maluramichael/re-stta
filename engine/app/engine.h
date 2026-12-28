@@ -92,6 +92,7 @@
 #include "app/replay.h"
 #include "app/route_states.h"
 #include "app/showcase.h"
+#include "app/soldier_preview.h"
 #include "app/startup.h"
 #include "app/sweep.h"
 #include "app/teleport.h"
@@ -106,6 +107,7 @@
 #include "game_data/locale.h"
 #include "gfx/texture_registry.h"
 #include "input/input_frame.h"
+#include "mods/menu_scripts.h"
 #include "mods/mod_set.h"
 #include "platform/platform.h"
 #include "render/canvas_renderer.h"
@@ -118,6 +120,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -244,9 +247,11 @@ private:
     void close_graphics();
     void on_event(const platform::Event& e);
     void on_input(const FrameTime& t);
-    void draw_surface_layer();
-    void frame_outputs(const DrawTime& t);  // nach end_frame: Fotos, Videoaufnahme, Mausfang
-    void frame_script(const DrawTime& t);   // Debug-Schnittstelle und Testschalter je Bild
+    void draw_surface_layer(const DrawTime& t);
+    void draw_mod_previews(const DrawTime& t);
+    ui::TextureId mod_image(std::string_view path);  // kNoTexture without the file
+    void frame_outputs(const DrawTime& t);           // nach end_frame: Fotos, Videoaufnahme, Mausfang
+    void frame_script(const DrawTime& t);            // Debug-Schnittstelle und Testschalter je Bild
     void draw_loading_screen(const DrawTime& t);
     void draw_fade();
     void draw_cursor();
@@ -302,6 +307,12 @@ private:
     render::CanvasRenderer canvas_{renderer_};  // Zeichenfläche der Oberfläche (begin_frame je Bild)
     render::GlTextureBackend gl_textures_;      // vor textures_: das Register hält einen Zeiger darauf
     gfx::TextureRegistry textures_;
+    // Lua mods outside the mission (mods/menu_scripts.h), nullptr without mods. The 3D soldiers of all mods: created
+    // at the first one, the mission queues its own for the frame.
+    std::unique_ptr<mods::MenuScripts> menu_scripts_;
+    std::unique_ptr<SoldierPreview> preview_;
+    std::span<const mods::ModDraw> preview_draws_;
+    SoldierPreview::Soldiers preview_soldiers_;
     ui::FontSet fonts_;       // die vier Schriften, geladen bei "ROOT: Load Fonts"
     ui::MouseCursor cursor_;  // eigener Mauszeiger, Bilder mit den Schriften geladen
     LoadingLayer loading_;    // Ladebildschirm des Übergangs 0x3b (Rahmen und Texturen je Übergang neu)

@@ -32,6 +32,10 @@
 #include <string_view>
 #include <vector>
 
+namespace restta::mods {
+class MenuScripts;
+}  // namespace restta::mods
+
 namespace restta::ui::frontend {
 
 // A resolution of the list on the options page.
@@ -128,6 +132,9 @@ public:
     virtual void preview_volumes(const ingame::MenuVolumes& volumes) { (void)volumes; }  // heard, not stored
     virtual void store_options(const OptionsValues& values) { (void)values; }
     virtual void play_dialogue(int sound_id) { (void)sound_id; }  // sound_play_dialogue_4f4c30
+
+    // Lua mods of the menus (mods/menu_scripts.h), one for the whole session. nullptr: no mods.
+    virtual mods::MenuScripts* menu_scripts() { return nullptr; }
 
     // Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

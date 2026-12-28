@@ -1,9 +1,11 @@
 // Lua mods of a mission: what they see and may call (mods/mod_scripts.h), and tables/support.csv.
 #include "app/debug_console.h"
+#include "app/mission_mods.h"
 #include "app/mission_systems.h"
 #include "core/log.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
+#include "ui/mod_layer.h"
 
 #include <utility>
 
@@ -49,9 +51,26 @@ void MissionSystems::start_mod_scripts() {
             return std::pair<int, int>{r->display().logical_width(), r->display().logical_height()};
         };
     m.support = make_mod_support();
+    m.hud_scale = [this] { return hud_ ? hud_->scale().factor : 1.0f; };
     mod_scripts_ = std::make_unique<mods::ModScripts>(*services_.mods, std::move(m), rt_.seed());
     log::info("Mod-Skripte: %zu laufen, %zu gestoppt", mod_scripts_->running(), mod_scripts_->stopped());
     mod_scripts_->mission_start();
+}
+
+input::InputFrame mod_input(mods::ModScripts* scripts, const input::InputFrame& in, const MissionSystemsServices& s) {
+    if (!scripts) return in;
+    const bool taken = scripts->ui().pointer(ui::mod_pointer(in));
+    if (const std::string* tip = scripts->ui().tooltip_update(); tip && s.set_tooltip) s.set_tooltip(*tip);
+    return taken ? ui::without_left_button(in) : in;
+}
+
+void queue_mod_previews(const mods::ModScripts* scripts, const MissionSystemsServices& s,
+                        const units::PlatoonSoldiers* soldiers) {
+    if (!scripts || !soldiers || !s.queue_previews) return;
+    s.queue_previews(scripts->draws(), [soldiers](int slot) -> std::optional<units::Soldier> {
+        if (slot < 0 || static_cast<size_t>(slot) >= soldiers->size()) return std::nullopt;
+        return (*soldiers)[static_cast<size_t>(slot)];
+    });
 }
 
 }  // namespace restta::app

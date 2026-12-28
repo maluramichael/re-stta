@@ -116,7 +116,7 @@ Nothing new to learn: the same list on the Mods tab as for files, texts and cell
 
 Today one Lua machine per mod lives for one mission. Added:
 
-- A second kind of machine, **one per mod and session** (from the start of the front end to quit), for the menu and campaign events: `on_campaign_loaded`, `on_screen_open(name)`, `on_screen_close(name)`, `on_soldier_shown(soldier)`, `on_debriefing(results)`. It only reads campaign data and draws panels, icons and tooltips (6526).
+- A second kind of machine, **one per mod and session** (from the start of the front end to quit), for the menu and campaign events: `on_campaign_loaded`, `on_screen_open(name)`, `on_screen_close(name)`, `on_menu_tick(name)` (to draw), `on_soldier_shown(slot)`, `on_debriefing(outcome, level, lost, kills)`. It reads campaign data and draws panels, pictures, buttons, tooltips and the soldier model. Built in RST-6526, names in [modding.md](../modding.md).
 - The mission machine stays as it is. The two share nothing but the mod save data (6521): mission results reach the menu through the save.
 - Same sandbox, same limits (2 million instructions per call, 48 MB). A menu call that runs longer than 2 ms twice in a row is reported once in `restta.log`.
 - Campaign state changes only through named functions that check the tables' bounds (for example `campaign.award(soldier, "reaper")`), never by writing fields.

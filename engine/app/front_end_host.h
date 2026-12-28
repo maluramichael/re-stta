@@ -87,6 +87,8 @@ public:
         std::function<void(bool training)> set_training;
         // Seit der Integration von Welle 9: Saat neuer Züge (Engine: --seed). Leer: Uhrzeit.
         std::function<std::optional<uint32_t>()> random_seed;
+        // Lua mods of the menus. Empty: none.
+        std::function<mods::MenuScripts*()> menu_scripts;
         // Single images as textures, the soldier portraits (engine: gfx::TextureRegistry::get_id). Empty: no portraits.
         std::function<ui::TextureId(std::string_view)> image;
         // Options page 0x36 (engine: app/engine_options.cpp). Empty: defaults, nothing stored.
@@ -140,6 +142,7 @@ public:
     const mission::MissionResult* last_mission_result() const override {
         return links_.last_mission_result ? links_.last_mission_result() : nullptr;
     }
+    mods::MenuScripts* menu_scripts() override { return links_.menu_scripts ? links_.menu_scripts() : nullptr; }
     std::optional<uint32_t> random_seed() const override {
         return links_.random_seed ? links_.random_seed() : std::nullopt;
     }

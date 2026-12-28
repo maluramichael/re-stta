@@ -4,6 +4,7 @@
 
 #include "core/files.h"
 #include "mission/commands.h"
+#include "mods/menu_scripts.h"
 #include "mods/mod_scripts.h"
 #include "mods/mod_set.h"
 
@@ -311,6 +312,11 @@ TEST("mods: Schnittstelle steht in docs/modding.md") {
     for (const std::string& name : mods::mod_api_names())
         if (doc->find("`" + name + "(") == std::string::npos) test::fail(__FILE__, __LINE__, "fehlt: " + name);
     for (const char* event : mods::kModEvents)
+        if (doc->find("`" + std::string(event) + "`") == std::string::npos)
+            test::fail(__FILE__, __LINE__, std::string("fehlt: ") + event);
+    for (const std::string& name : mods::menu_api_names())
+        if (doc->find("`" + name + "(") == std::string::npos) test::fail(__FILE__, __LINE__, "fehlt: " + name);
+    for (const char* event : mods::kMenuEvents)
         if (doc->find("`" + std::string(event) + "`") == std::string::npos)
             test::fail(__FILE__, __LINE__, std::string("fehlt: ") + event);
     for (const char* key : {"name", "version", "author", "description", "min_engine", "script", "api"})

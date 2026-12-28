@@ -14,6 +14,7 @@
 #include "game/units/unit.h"
 #include "mission/commands.h"
 #include "mods/mod_set.h"
+#include "mods/mod_ui.h"
 
 #include <cstdint>
 #include <functional>
@@ -44,20 +45,11 @@ struct ModMission {
     // Platoon records behind soldier.*, as they were when the mission started; may be missing (tests).
     const game::units::PlatoonSoldiers* soldiers = nullptr;
     ModSupport support = {};
+    std::function<float()> hud_scale = [] { return 1.0f; };  // ui.scale()
 };
 
 inline constexpr float kMaxModFactor = 10.0f;
 inline constexpr double kMaxModFactorSeconds = 3600.0;
-
-// Was ein Mod in diesem Tick zeichnet (ui.text, ui.bar), in logischen Pixeln.
-struct ModDraw {
-    bool bar = false;
-    int x = 0, y = 0, w = 0, h = 0;  // bar
-    float fraction = 0.0f;           // bar: gefüllter Anteil 0..1
-    std::string text;                // cp1252
-};
-inline constexpr size_t kMaxModDraws = 256;
-inline constexpr size_t kMaxModTextBytes = 200;
 
 // Namen für engine.register_handler.
 inline constexpr const char* kModEvents[] = {
@@ -81,6 +73,7 @@ public:
     void key(const std::string& name);
 
     const std::vector<ModDraw>& draws() const;
+    ModUi& ui();                                       // the mouse of the tick goes in here, before after_tick
     size_t running() const;                            // Mods mit Skript, die noch laufen
     size_t stopped() const;                            // gestoppt oder nicht geladen
     const std::vector<std::string>& messages() const;  // Fehler und Grenzen, auch im Log

@@ -1,5 +1,6 @@
 // Kampagnenbildschirm 0x28, Teil Zug: Strike Team 0x2b, Platoon Setup 0x2c (Reserve) und Soldatenblatt 0x2d,
 // Ausrüstung 0x2e, Prüfung für LaunchTeam. Belege in campaign.h, Regeln in game/campaign.h.
+#include "ui/frontend/campaign_team.h"
 #include "core/log.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
@@ -45,35 +46,6 @@ std::string format_number(std::string_view fmt, int value) {
 }
 
 }  // namespace
-
-// Alles, was die Regeln aus game/campaign.h lesen, für die Dauer einer Änderung.
-struct CampaignScreen::Team {
-    game::CampaignTables tables;
-    u::LoadoutContext loadout;
-    u::PlatoonUpgrades upgrades;
-    u::PlatoonSoldiers soldiers;
-    game::TeamContext ctx;
-
-    Team(game::CampaignTables t, const game_data::PlatoonFile& platoon, const game_data::InterfaceTable& it,
-         int max_units, int max_leaders)
-        : tables(std::move(t)),
-          loadout{tables.attr, tables.catalog, {}},
-          upgrades(game::platoon_upgrades(platoon, tables.types)),
-          soldiers(u::soldiers_from_platoon(platoon, tables.types)),
-          ctx{loadout, it, upgrades, max_units, max_leaders} {}
-    // ctx und loadout zeigen in das eigene Objekt: weder kopieren noch verschieben.
-    ~Team() = default;
-    Team(const Team&) = delete;
-    Team& operator=(const Team&) = delete;
-    Team(Team&&) = delete;
-    Team& operator=(Team&&) = delete;
-
-    // Soldat auf dem Platz slot; nullptr ohne Platz (slot < 0) oder ohne Soldat.
-    const u::Soldier* soldier_at(int slot) const {
-        if (slot < 0 || !soldiers[static_cast<size_t>(slot)]) return nullptr;
-        return &*soldiers[static_cast<size_t>(slot)];
-    }
-};
 
 std::unique_ptr<CampaignScreen::Team> CampaignScreen::make_team() const {
     if (!ctx().campaign().platoon || !interface_) return nullptr;

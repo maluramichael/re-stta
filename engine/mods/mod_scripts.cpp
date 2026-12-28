@@ -1,12 +1,11 @@
 #include "mods/mod_scripts.h"
 
-#include "core/log.h"
-#include "re/lua_host.h"
+#include "mods/script_set.h"
 
 #include <algorithm>
-#include <cmath>
 #include <iterator>
 #include <stdexcept>
+#include <utility>
 
 namespace restta::mods {
 namespace {
@@ -20,19 +19,8 @@ constexpr double kTicksPerSecond = 30.0;  // logic ticks (core/clock.h)
 
 struct ApiContext {
     ModMission& mission;
-    std::vector<ModDraw>& draws;
     uint64_t tick = 0;
 };
-
-double number_arg(const Args& a, size_t i) {
-    if (i < a.size() && a[i].type == LuaValue::Type::Integer) return static_cast<double>(a[i].integer);
-    if (i < a.size() && a[i].type == LuaValue::Type::Number && std::isfinite(a[i].number)) return a[i].number;
-    throw std::runtime_error("argument " + std::to_string(i + 1) + " must be a number");
-}
-
-int int_arg(const Args& a, size_t i) {
-    return static_cast<int>(std::clamp(number_arg(a, i), -1e9, 1e9));
-}
 
 // Die Einheit aus Argument 1; nullptr, wenn es sie nicht gibt (die Funktion liefert dann nil bzw. tut nichts).
 Unit* unit_arg(ApiContext& c, const Args& a) {
@@ -111,30 +99,7 @@ LuaValue screen_of(ApiContext& c, const Args& a, int ScreenPoint::* axis) {
     });
 }
 
-// UTF-8 nach cp1252 (die Schrift des Spiels): bis U+00FF derselbe Code, alles andere '?'.
-std::string font_text(const std::string& utf8) {
-    std::string out;
-    for (size_t i = 0; i < utf8.size() && out.size() < kMaxModTextBytes;) {
-        const auto c = static_cast<unsigned char>(utf8[i++]);
-        if (c < 0x80) {
-            out += static_cast<char>(c);
-            continue;
-        }
-        unsigned code = c & 0x1f;
-        if ((c & 0xe0) == 0xc0 && i < utf8.size()) code = (code << 6) | (static_cast<unsigned char>(utf8[i]) & 0x3f);
-        out += (c & 0xe0) == 0xc0 && code < 0x100 ? static_cast<char>(code) : '?';
-        while (i < utf8.size() && (static_cast<unsigned char>(utf8[i]) & 0xc0) == 0x80) ++i;
-    }
-    return out;
-}
-
-struct ApiFunction {
-    const char* table;
-    const char* name;
-    LuaValue (*call)(ApiContext& c, const Args& a);
-};
-
-constexpr ApiFunction kApi[] = {
+constexpr ApiFunction<ApiContext> kApi[] = {
     {"game", "level", [](ApiContext& c, const Args&) { return LuaValue::make_text(c.mission.level); }},
     {"game", "tick", [](ApiContext& c, const Args&) { return of(static_cast<int64_t>(c.tick)); }},
     {"unit", "count", [](ApiContext& c, const Args&) { return of(static_cast<int64_t>(c.mission.units.size())); }},
@@ -282,99 +247,48 @@ constexpr ApiFunction kApi[] = {
              return item == game::units::kNoType ? LuaValue() : of(item);
          });
      }},
-    {"ui", "text",
+    {"soldier", "slot",
      [](ApiContext& c, const Args& a) {
-         if (a.size() < 3 || a[2].type != LuaValue::Type::String)
-             throw std::runtime_error("argument 3 must be a string");
-         if (c.draws.size() < kMaxModDraws)
-             c.draws.push_back({false, int_arg(a, 0), int_arg(a, 1), 0, 0, 0.0f, font_text(a[2].text)});
-         return LuaValue();
+         return with_unit(c, a, [](Unit& u) { return u.platoon_slot >= 0 ? of(u.platoon_slot + 1) : LuaValue(); });
      }},
-    {"ui", "bar",
-     [](ApiContext& c, const Args& a) {
-         const float fraction = static_cast<float>(std::clamp(number_arg(a, 4), 0.0, 1.0));
-         if (c.draws.size() < kMaxModDraws)
-             c.draws.push_back({true, int_arg(a, 0), int_arg(a, 1), int_arg(a, 2), int_arg(a, 3), fraction, {}});
-         return LuaValue();
-     }},
-    {"ui", "width",
-     [](ApiContext& c, const Args&) { return c.mission.screen_size ? of(c.mission.screen_size().first) : of(640); }},
-    {"ui", "height",
-     [](ApiContext& c, const Args&) { return c.mission.screen_size ? of(c.mission.screen_size().second) : of(480); }},
 };
 
 }  // namespace
 
 std::vector<std::string> mod_api_names() {
-    std::vector<std::string> out;
-    for (const ApiFunction& f : kApi) out.push_back(std::string(f.table) + "." + f.name);
+    std::vector<std::string> out = ui_api_names();
+    for (const ApiFunction<ApiContext>& f : kApi) out.push_back(std::string(f.table) + "." + f.name);
     return out;
 }
 
 struct ModScripts::Impl {
-    struct Script {
-        std::string name;
-        uint32_t state = 1;  // xorshift32 für engine.random
-        std::unique_ptr<re::LuaHost> host;
-    };
-
     ModMission mission;
-    std::vector<ModDraw> draws;
+    ModUi ui;
     ApiContext context;
-    std::vector<std::unique_ptr<Script>> scripts;
-    std::vector<std::string> messages, output;
-    size_t failed = 0;
+    std::vector<std::unique_ptr<UiContext>> ui_contexts;  // one per machine
+    std::unique_ptr<ScriptSet> scripts;
     uint64_t cursor = 0;
 
-    explicit Impl(ModMission m) : mission(std::move(m)), context{mission, draws} {}
-
-    void note(const std::string& text) {
-        messages.push_back(text);
-        log::warn("Mod-Skript: %s", text.c_str());
+    Impl(const ModSet& set, ModMission m, uint32_t seed) : mission(std::move(m)), context{mission} {
+        scripts = std::make_unique<ScriptSet>(set, seed, [this](ScriptSet::Script& s) { add_api(s); });
     }
 
-    void add(const ModInfo& mod, uint32_t seed) {
-        auto script = std::make_unique<Script>();
-        Script* s = script.get();
-        s->name = mod.name;
-        s->state = seed != 0 ? seed : 0x9e3779b9u;
-        re::LuaHostOptions o;
-        o.name = mod.name;
-        o.api_version = kLuaApiVersion;
-        o.known_events.assign(std::begin(kModEvents), std::end(kModEvents));
-        o.random = [s]() {
-            s->state ^= s->state << 13;
-            s->state ^= s->state >> 17;
-            s->state ^= s->state << 5;
-            return s->state;
-        };
-        o.log = [this, s](const std::string& line) {
-            if (output.size() < 1000) output.push_back(s->name + ": " + line);
-            log::info("Mod %s: %s", s->name.c_str(), line.c_str());
-        };
-        o.report = [this, s](const re::LuaReport& r) {
-            const char* what = r.kind == re::LuaFault::InstructionLimit ? "instruction limit exceeded"
-                               : r.kind == re::LuaFault::MemoryLimit    ? "memory limit exceeded"
-                                                                        : "error";
-            note(s->name + " stopped (" + what + ", " + r.where + "): " + r.message);
-        };
-        s->host = std::make_unique<re::LuaHost>(std::move(o));
-        if (s->host->usable()) {
-            for (const ApiFunction& f : kApi) {
-                auto call = f.call;
-                s->host->add_function(f.table, f.name, [this, call](const Args& a) { return call(context, a); });
-            }
-            s->host->load_script(mod.script, mod.source);
+    void add_api(ScriptSet::Script& s) {
+        for (const ApiFunction<ApiContext>& f : kApi) {
+            auto call = f.call;
+            s.host->add_function(f.table, f.name, [this, call](const Args& a) { return call(context, a); });
         }
-        scripts.push_back(std::move(script));
+        ui_contexts.push_back(std::make_unique<UiContext>(UiContext{ui, s.folder, {}, {}, mission.hud_scale}));
+        if (mission.screen_size) {
+            ui_contexts.back()->width = [this] { return mission.screen_size().first; };
+            ui_contexts.back()->height = [this] { return mission.screen_size().second; };
+        }
+        add_ui_functions(*s.host, *ui_contexts.back());
     }
 
-    void emit(const char* event, const Args& args) {
-        for (const auto& s : scripts)
-            if (s->host->usable() && s->host->handler_count(event) > 0) (void)s->host->emit(event, args);
-    }
+    void emit(const char* event, const Args& args) const { scripts->emit(event, args); }
 
-    void dispatch(const game::GameEvent& e) {
+    void dispatch(const game::GameEvent& e) const {
         using K = game::EventKind;
         switch (e.kind) {
             case K::UnitCreated:
@@ -398,19 +312,7 @@ struct ModScripts::Impl {
 };
 
 ModScripts::ModScripts(const ModSet& set, ModMission mission, uint32_t seed)
-    : impl_(std::make_unique<Impl>(std::move(mission))) {
-    // Der unterste Mod zuerst: der oberste (der bei Dateien gewinnt) kommt bei jedem Ereignis zuletzt an die Reihe.
-    for (size_t k = set.mods.size(); k-- > 0;) {
-        const ModInfo& mod = set.mods[k];
-        if (mod.script.empty()) continue;
-        if (!mod.script_ok) {
-            ++impl_->failed;
-            impl_->note(mod.name + ": " + mod.note);
-            continue;
-        }
-        impl_->add(mod, seed * 2654435761u + static_cast<uint32_t>(k + 1) * 40503u);
-    }
-}
+    : impl_(std::make_unique<Impl>(set, std::move(mission), seed)) {}
 
 ModScripts::~ModScripts() = default;
 
@@ -428,7 +330,7 @@ void ModScripts::after_tick(const game::EventQueue& events, uint64_t tick) {
             if (f.ticks == 0) f.factor = 1.0f;
         }
     });
-    impl_->draws.clear();
+    impl_->ui.begin_tick();
     events.read(impl_->cursor, [this](const game::GameEvent& e) { impl_->dispatch(e); });
     impl_->emit("on_tick", {of(static_cast<int64_t>(tick))});
 }
@@ -442,24 +344,27 @@ void ModScripts::key(const std::string& name) {
 }
 
 const std::vector<ModDraw>& ModScripts::draws() const {
-    return impl_->draws;
+    return impl_->ui.draws();
+}
+
+ModUi& ModScripts::ui() {
+    return impl_->ui;
 }
 
 size_t ModScripts::running() const {
-    return static_cast<size_t>(
-        std::count_if(impl_->scripts.begin(), impl_->scripts.end(), [](const auto& s) { return s->host->usable(); }));
+    return impl_->scripts->running();
 }
 
 size_t ModScripts::stopped() const {
-    return impl_->failed + (impl_->scripts.size() - running());
+    return impl_->scripts->stopped();
 }
 
 const std::vector<std::string>& ModScripts::messages() const {
-    return impl_->messages;
+    return impl_->scripts->messages();
 }
 
 const std::vector<std::string>& ModScripts::output() const {
-    return impl_->output;
+    return impl_->scripts->output();
 }
 
 }  // namespace restta::mods

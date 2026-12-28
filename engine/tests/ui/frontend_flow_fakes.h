@@ -154,6 +154,7 @@ public:
         }
         return true;
     }
+    mods::MenuScripts* menu_scripts() override { return mods; }
     // Ergebnis des letzten Einsatzes (seit Welle 7, Engine-Seite w7-ablauf).
     const mission::MissionResult* last_mission_result() const override { return result ? &*result : nullptr; }
 
@@ -178,6 +179,7 @@ public:
     std::span<const mission::LevelEntry> level_span = kFakeLevels;
     std::optional<mission::MissionResult> result;
     bool persist = false;
+    mods::MenuScripts* mods = nullptr;
 };
 
 }  // namespace frontend_flow

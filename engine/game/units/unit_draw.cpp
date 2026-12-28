@@ -139,8 +139,9 @@ struct UnitDrawer::Entry {
     bool drawn = false;
 };
 
-UnitDrawer::UnitDrawer(gfx::ModelLibrary& models, std::span<const TypeEntry> types) : models_(models), types_(types) {
-    if (debug::Registry* r = debug::active()) register_debug(*r);
+UnitDrawer::UnitDrawer(gfx::ModelLibrary& models, std::span<const TypeEntry> types, bool debug_commands)
+    : models_(models), types_(types) {
+    if (debug::Registry* r = debug_commands ? debug::active() : nullptr) register_debug(*r);
 }
 
 UnitDrawer::~UnitDrawer() = default;

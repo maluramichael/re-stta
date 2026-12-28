@@ -4,12 +4,17 @@
 #include "app/mission_scene.h"
 #include "audio/sound_system.h"
 #include "core/files.h"
+#include "game/units/soldier.h"
 #include "game_data/locale.h"
 #include "gfx/texture_registry.h"
 #include "mods/mod_scripts.h"
+#include "mods/mod_ui.h"
+#include "ui/canvas.h"
 #include "ui/ingame/mission_menu.h"
 
 #include <functional>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -49,6 +54,10 @@ struct MissionSystemsServices {
     std::function<bool()> attack_move;
     // Aktive Mods (mods/mod_set.h): ihre Lua-Skripte laufen je Einsatz. nullptr: ohne.
     const mods::ModSet* mods = nullptr;
+    // Their pictures (game path to texture) and the 3D soldiers they placed, drawn after the canvas. Empty: none.
+    std::function<ui::TextureId(std::string_view path)> mod_image;
+    std::function<void(std::span<const mods::ModDraw>, std::function<std::optional<game::units::Soldier>(int slot)>)>
+        queue_previews;
 };
 
 }  // namespace restta::app

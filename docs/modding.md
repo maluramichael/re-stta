@@ -67,7 +67,7 @@ Not replaced: `platoons/` (the player's saves), `*.lua`, `mod.ini` and `readme*`
 
 ### Lua mods
 
-A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables live only for one mission.
+A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission.
 
 Register with `engine.register_handler(name, function)`; an unknown name is an error. Handlers run at the end of a logic tick (30 per second), the bottom mod first.
 
@@ -110,13 +110,55 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `soldier.kills(id)`, `soldier.missions(id)` | kills and missions of the soldier's career (0.5) |
 | `soldier.award(id, n)` | value of award slot n (1 to 8), 0: none (0.5) |
 | `soldier.equipment(id, slot)` | unit type number of the item in slot 1 or 2 (weapons) and 3 or 4 (devices), `nil` if empty (0.5) |
+| `soldier.slot(id)` | platoon slot of a strike team soldier, for `ui.preview` (0.5) |
 | `ui.text(x, y, text)`, `ui.bar(x, y, w, h, fraction)` | draw until the next tick, so call them from `on_tick` |
 | `ui.width()`, `ui.height()` | size of the picture |
 | `engine.log(...)`, `engine.random([m [, n]])`, `engine.api` | log to `restta.log`, mod random number, API version |
 
 `stat` is one of `"accuracy"` (hit chance), `"sight"` (how far the unit looks for targets), `"speed"`, `"damage_dealt"` or `"damage_taken"`. The factor goes from 0 to 10 and the time from 0 to 3600 seconds (30 ticks each). A unit has one factor per stat: a new call replaces the running one, also the one of another mod, so calling it again and again from `on_tick` renews a bonus without stacking it. When the time is over the factor is 1 again. Weapons with a fixed accuracy of their own are not affected by `"accuracy"`.
 
-Examples: [`examples/health-bars`](examples/health-bars) draws a health bar over every enemy (F6 switches it). [`examples/leadership`](examples/leadership) gives the soldiers near the highest ranked one a bonus that ends when they walk away. Copy a folder to `mods/` and tick it in the launcher.
+#### Panels
+
+Both kinds of Lua machine draw with the same functions. Everything lasts one tick, so draw again in every `on_tick` or `on_menu_tick`. Coordinates are pixels of the game picture (640 by 480 in the menus); later calls lie on top. At most 256 draws per tick.
+
+| Function | Result |
+|---|---|
+| `ui.panel(x, y, w, h)` | a framed dark box. A left click on a panel or button stays with the mod and does not reach the game below (0.5) |
+| `ui.image(x, y, w, h, path)` | a picture of the game or of the mod folder, stretched into the box. PPM files only, like the textures of the game: `<mod>/textures/name.ppm` is `"textures/name.ppm"`. A missing file draws nothing (0.5) |
+| `ui.button(id, x, y, w, h, label)` | a button; returns `true` in the tick after the player clicked it. `id` names it within the mod (0.5) |
+| `ui.tooltip(x, y, w, h, text)` | shows `text` at the mouse pointer while it is over the box (0.5) |
+| `ui.preview(x, y, w, h, slot)` | the 3D model of the soldier on platoon slot `slot` with suit and weapons. At most 4; drawn over everything else of the picture (0.5) |
+| `ui.scale()` | how many pixels one point of the mission HUD is, 1 in the menus. Read only: the scale is a setting of the player (0.5) |
+
+#### Menus and campaign
+
+The script runs a second time in a menu machine that lives from the start of the front end to the end of the program, with the same limits; a call that takes more than 2 ms twice in a row is reported once in `restta.log`. It has `engine`, `ui` and `campaign`, but no `game`, `unit`, `support` or `soldier`; the mission machine has no `campaign`. Both accept all event names, so one file can handle both: call anything but `engine` only inside handlers. The two machines share no variables. Unattended runs without `--mods` load no mods.
+
+| Event | Arguments |
+|---|---|
+| `on_screen_open` | screen name: `"main_menu"`, `"new_platoon"`, `"load_save"`, `"overview"`, `"briefing"`, `"debriefing"`, `"research"`, `"platoon"`, `"equipment"`, `"training_select"`, `"options"`, `"movie"` (0.5) |
+| `on_screen_close` | screen name (0.5) |
+| `on_menu_tick` | screen name, every tick while a menu is shown (0.5) |
+| `on_campaign_loaded` | none, once per visit of the menus when a platoon is there (0.5) |
+| `on_soldier_shown` | platoon slot of the soldier selected on the platoon or equipment screen (0.5) |
+| `on_debriefing` | outcome as in `on_mission_end`, level name, soldiers lost, enemies killed; when the debriefing is shown (0.5) |
+
+Platoon slots count from 1: 1 to 36 are the reserve, 37 to 57 the strike team. The functions that change something follow the rules of the screens and return `false` when the rules or the open screen do not allow it.
+
+| Function | Result |
+|---|---|
+| `campaign.level()`, `campaign.training()` | next level of the platoon (`nil` without platoon); boolean (0.5) |
+| `campaign.soldier(slot, field)` | `nil` for an empty slot. Fields: `"name"`, `"rank"`, `"level"`, `"experience"`, `"kills"`, `"missions"`, `"type"`, `"suit"`, `"weapon1"`, `"weapon2"`, `"tech1"`, `"tech2"` (the last six are unit type numbers, `nil` if empty) (0.5) |
+| `campaign.award(slot, n)` | value of award slot n (1 to 8), 0: none (0.5) |
+| `campaign.selected()` | slot of the selected soldier, `nil` without (0.5) |
+| `campaign.points()`, `campaign.researched(row)` | unspent research points; whether row 1 to 14 of the research screen is bought (0.5) |
+| `campaign.move(from, to)` | drag a soldier to another slot, on the campaign screens except the debriefing (0.5) |
+| `campaign.equip(slot, place, type)` | put an item on: `place` is `"weapon1"`, `"weapon2"`, `"tech1"`, `"tech2"` or `"suit"`; only items the equipment screen offers (0.5) |
+| `campaign.research(row)` | buy or give back a row, on the research screen after a mission (0.5) |
+
+The HUD scale and the renderer cannot be changed by a mod.
+
+Examples: [`examples/platoon-panel`](examples/platoon-panel) puts a panel with picture, button, tooltip and soldier model on platoon setup and one into the HUD. [`examples/health-bars`](examples/health-bars) draws a health bar over every enemy (F6 switches it). [`examples/leadership`](examples/leadership) gives the soldiers near the highest ranked one a bonus that ends when they walk away. Copy a folder to `mods/` and tick it in the launcher.
 
 ## Mods for the hook rebuild (re-stta 0.3.x)
 

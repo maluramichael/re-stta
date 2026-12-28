@@ -45,11 +45,15 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "game/flow.h"
+#include "mission/mission_result.h"
+#include "mods/menu_scripts.h"
 #include "ui/frontend/campaign.h"
 #include "ui/frontend/frontend_screen.h"
 #include "ui/frontend/main_menu.h"
+#include "ui/frontend/mod_campaign.h"
 #include "ui/frontend/options_screen.h"
 #include "ui/frontend/training_select.h"
+#include "ui/mod_layer.h"
 #include "ui/movie_screen.h"
 #include "video/video_table.h"
 
@@ -323,23 +327,58 @@ private:
             k.finish(self, game::kFrontEndQuit);
             return;
         }
-        input_ = host_.add_input([this](const input::InputFrame& in, double tick_seconds) {
-            if (screens_) screens_->update(in, tick_seconds);
-        });
-        draw_ = host_.add_draw([this](Canvas& canvas) {
-            if (screens_) screens_->draw(canvas);
-        });
+        mods_ = host_.menu_scripts();
+        input_ =
+            host_.add_input([this](const input::InputFrame& in, double tick_seconds) { update(in, tick_seconds); });
+        draw_ = host_.add_draw([this](Canvas& canvas) { draw(canvas); });
         auto root = std::make_unique<FrontEndRoot>(*ctx_);
         FrontEndRoot* r = root.get();
         screens_->set_root(std::move(root));
         r->start(args.a, args.b);
+        if (mods_) {
+            mods_->attach(menu_campaign(*ctx_, *screens_));
+            debriefing_reported_ = false;
+        }
         host_.settle_clock();  // frame_stats_warmup
+    }
+
+    void update(const input::InputFrame& in, double tick_seconds) {
+        if (!screens_) return;
+        if (!mods_) {
+            screens_->update(in, tick_seconds);
+            return;
+        }
+        const bool taken = mods_->ui().pointer(mod_pointer(in));
+        screens_->update(taken ? without_left_button(in) : in, tick_seconds);
+        if (!screens_) return;  // the tick ended the front end
+        const std::string_view name = screen_name(screens_->top());
+        mods_->tick(name);
+        const mission::MissionResult* r = host_.last_mission_result();
+        if (name == "debriefing" && r && !debriefing_reported_) {
+            debriefing_reported_ = true;
+            mods_->debriefing({mission::outcome_text_en(r->outcome), r->level, r->soldiers_killed, r->enemies_killed});
+        }
+        // After the screens, so that the mod's tooltip wins over the button below it.
+        if (const std::string* tip = mods_->ui().tooltip_update()) host_.set_tooltip(*tip);
+    }
+
+    void draw(Canvas& canvas) const {
+        if (!screens_) return;
+        screens_->draw(canvas);
+        if (mods_) draw_mod_ui(canvas, host_.text(), mods_->ui(), [this](std::string_view p) { return mod_image(p); });
+    }
+
+    TextureId mod_image(std::string_view path) const {
+        auto* images = dynamic_cast<ImageSource*>(&host_);
+        return images ? images->image(path) : kNoTexture;
     }
 
     void shut_down() {
         if (input_) host_.remove(input_);
         if (draw_) host_.remove(draw_);
         input_ = draw_ = 0;
+        if (mods_) mods_->detach();  // its campaign points into ctx_
+        mods_ = nullptr;
         screens_.reset();
         ctx_.reset();
         // sample_free_by_mask_4f4590(8) als letzter Schritt von Art 2 (0x52aef9); nur einmal je Anlegen.
@@ -353,6 +392,8 @@ private:
     FrontEndHost& host_;
     std::unique_ptr<FrontEndContext> ctx_;
     std::unique_ptr<ScreenHost> screens_;
+    mods::MenuScripts* mods_ = nullptr;
+    bool debriefing_reported_ = false;
     uint32_t input_ = 0;
     uint32_t draw_ = 0;
     bool effects_loaded_ = false;

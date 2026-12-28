@@ -9,6 +9,7 @@
 #include "render/scene_state.h"
 #include "ui/cursor_table.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -27,7 +28,7 @@ void Engine::link_draw_layers() {
         if (recorder_ && active_scene_) active_scene_->follow().video_seconds = recorder_->seconds();
         if (renderer_.ready()) mission_host_.draw_world(t);
     };
-    layers.surface = [this](const DrawTime&) { draw_surface_layer(); };
+    layers.surface = [this](const DrawTime& t) { draw_surface_layer(t); };
     layers.loading = [this](const DrawTime& t) { draw_loading_screen(t); };
     layers.fade = [this](const DrawTime&) { draw_fade(); };
     layers.cursor = [this](const DrawTime&) {
@@ -43,7 +44,7 @@ void Engine::link_draw_layers() {
     add_draw_layers([this](DrawFn fn) { return loop_.add_draw(std::move(fn)); }, layers);
 }
 
-void Engine::draw_surface_layer() {
+void Engine::draw_surface_layer(const DrawTime& t) {
     // Oberfläche und HUD; danach wie am Ende eines Ansichtsknotens (view_draw 0x5363c0) alles abschicken, damit
     // die Blende darüber liegt (der HUD-Durchgang sortiert nach Textur, nicht nach Einreichung).
     if (!renderer_.ready()) return;
@@ -54,7 +55,31 @@ void Engine::draw_surface_layer() {
         renderer_.flush(false);
         renderer_.flush_alpha();
         renderer_.flush_hud();
+        draw_mod_previews(t);
     }
+}
+
+// The soldiers Lua mods placed, over the canvas: those of the menus, or those the mission queued for this frame.
+void Engine::draw_mod_previews(const DrawTime& t) {
+    std::span<const mods::ModDraw> draws = preview_draws_;
+    SoldierPreview::Soldiers soldiers = std::move(preview_soldiers_);
+    preview_draws_ = {};
+    preview_soldiers_ = {};
+    if (menu_scripts_ && !menu_scripts_->ui().draws().empty()) {
+        draws = menu_scripts_->ui().draws();
+        soldiers = [this](int slot) { return menu_scripts_->soldier(slot); };
+    }
+    if (std::none_of(draws.begin(), draws.end(),
+                     [](const mods::ModDraw& d) { return d.kind == mods::ModDrawKind::Preview; }))
+        return;
+    if (!preview_) preview_ = std::make_unique<SoldierPreview>(files_, textures_);
+    preview_->draw(renderer_, draws, soldiers, t);
+}
+
+ui::TextureId Engine::mod_image(std::string_view path) {
+    const render::TextureId id = textures_.get_id(path);
+    const gfx::TextureInfo* info = textures_.info(id);
+    return info && info->file_found ? id : ui::kNoTexture;
 }
 
 // Nach end_frame: Bildschirmfotos (--shot, --shot-tick), Videoaufnahme und Mausfang der Anzeige.

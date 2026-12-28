@@ -419,6 +419,7 @@ void Engine::set_save_root() {
 // Datenmods (docs/modding.md): mods/ neben der Exe bzw. --mods. Unbeaufsichtigte Läufe (--sweep, -showcase,
 // --record, --replay) bleiben ohne Mods, solange --mods sie nicht ausdrücklich verlangt.
 void Engine::load_active_mods() {
+    menu_scripts_.reset();
     mods_ = {};
     const bool unattended = command_line_.sweep > 0 || command_line_.showcase || !command_line_.record_path.empty() ||
                             !command_line_.replay_path.empty();
@@ -428,6 +429,7 @@ void Engine::load_active_mods() {
     mods_ = mods::load_mods(dir, std::string(game_data::language_ext(language)));
     mods::apply_mods(mods_, files_);
     mods::log_mods(mods_);
+    if (!mods_.mods.empty()) menu_scripts_ = std::make_unique<mods::MenuScripts>(mods_);
 }
 
 // Spielstände für den Reiter Saves des internen Menüs: platoons/*.plt außer den Dateien der Kampagne (inplay.plt) und
@@ -455,6 +457,7 @@ void Engine::purge_mission_textures() {
     // Danach lädt der Rundruf GraphicsReload der Wurzel Schriften, Zeiger und Blende neu (load_surface,
     // reload_fade_image); der Ladebildschirm baut seinen Bildschirm beim nächsten Übergang neu.
     purge_pending_ = false;
+    preview_.reset();  // its models hold texture ids
     if (!renderer_.ready()) return;
     const size_t n = textures_.size();
     loading_.clear();

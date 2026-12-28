@@ -162,7 +162,6 @@ private:
     bool holds_failure() const;  // the outcome waits for the player's answer on the result screen
     void show_result_screen();
     ui::TextureId leader_portrait();
-    void draw_mods(ui::Canvas& canvas, const ui::TextRenderer& text);
     void set_world_paused(bool paused) const {
         if (services_.set_world_paused) services_.set_world_paused(paused);
     }

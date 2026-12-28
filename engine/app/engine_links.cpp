@@ -116,6 +116,7 @@ void Engine::link_front_end() {
     // Integration Welle 9: --seed gilt auch für neue Züge (Abnahmeläufe über eine neue Kampagne wiederholbar).
     fe.random_seed = [this] { return command_line_.seed; };
     fe.image = [this](std::string_view path) { return textures_.get_id(path); };
+    fe.menu_scripts = [this] { return menu_scripts_.get(); };
     wire_options_page(fe);
 }
 
@@ -271,6 +272,11 @@ MissionSystemsServices Engine::mission_systems_services() {
     wire_mission_menu(ms);
     ms.dev = command_line_.dev;
     ms.mods = &mods_;
+    ms.mod_image = [this](std::string_view path) { return mod_image(path); };
+    ms.queue_previews = [this](std::span<const mods::ModDraw> draws, SoldierPreview::Soldiers soldiers) {
+        preview_draws_ = draws;
+        preview_soldiers_ = std::move(soldiers);
+    };
     return ms;
 }
 

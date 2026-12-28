@@ -51,6 +51,21 @@ struct MissionResult {
     uint32_t platoon_medals = 0;          // MissionStatus::platoon_medals
 };
 
+// Outcome as the Lua events on_mission_end and on_debriefing name it (docs/modding.md).
+inline const char* outcome_text_en(MissionOutcome outcome) {
+    switch (outcome) {
+        case MissionOutcome::Won:
+            return "won";
+        case MissionOutcome::Lost:
+        case MissionOutcome::LieutenantDead:
+            return "lost";
+        case MissionOutcome::Restart:
+            return "restart";
+        default:
+            return "aborted";
+    }
+}
+
 // Ergebnis aus dem Laufzeitzustand am Ende des Einsatzes (vor dem Abbau der Szene).
 inline MissionResult make_mission_result(const game::units::UnitList& units, const MissionStatus& status,
                                          bool training) {
