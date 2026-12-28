@@ -4,7 +4,6 @@
 #include "mods/mod_store.h"
 #include "mods/script_set.h"
 
-#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -37,8 +36,28 @@ LuaValue of(int64_t v) {
     return LuaValue::make_int(v);
 }
 
+// A device of a mod is its key "<mod folder>:<id>", as in soldier.equipment: the number is only of this run.
 LuaValue item(game::units::TypeId type) {
+    if (game::units::is_mod_item(type)) return LuaValue::make_text(std::string(game::units::mod_item_key(type)));
     return type == game::units::kNoType ? LuaValue() : of(type);
+}
+
+struct PlaceName {
+    const char* name;
+    int place;
+};
+using game::units::kDevicePlaceOrder;
+using game::units::kWeaponPlaceOrder;
+constexpr PlaceName kPlaces[] = {
+    {"weapon1", kWeaponPlaceOrder[0]}, {"weapon2", kWeaponPlaceOrder[1]}, {"weapon3", kWeaponPlaceOrder[2]},
+    {"weapon4", kWeaponPlaceOrder[3]}, {"tech1", kDevicePlaceOrder[0]},   {"tech2", kDevicePlaceOrder[1]},
+    {"tech3", kDevicePlaceOrder[2]},   {"tech4", kDevicePlaceOrder[3]},   {"suit", kSuitPlace},
+};
+
+const PlaceName* find_place(const std::string& name) {
+    for (const PlaceName& p : kPlaces)
+        if (name == p.name) return &p;
+    return nullptr;
 }
 
 // One value of a soldier by name; nil for an unknown name.
@@ -51,19 +70,19 @@ LuaValue field(const Soldier& s, const std::string& name, const game::units::Car
     if (name == "missions") return of(s.missions);
     if (name == "type") return item(s.effective_type());
     if (name == "suit") return item(s.suit);
-    if (name == "weapon1") return item(s.equipment[game::units::kWeapon0]);
-    if (name == "weapon2") return item(s.equipment[game::units::kWeapon1]);
-    if (name == "tech1") return item(s.equipment[game::units::kTech0]);
-    if (name == "tech2") return item(s.equipment[game::units::kTech1]);
+    if (const PlaceName* p = find_place(name); p && p->place != kSuitPlace) return item(s.item(p->place));
     return LuaValue();
 }
 
-EquipPlace place_arg(const Args& a, size_t i) {
-    static constexpr const char* kPlaces[] = {"weapon1", "weapon2", "tech1", "tech2", "suit"};
-    const std::string& name = string_arg(a, i);
-    for (size_t k = 0; k < std::size(kPlaces); ++k)
-        if (name == kPlaces[k]) return static_cast<EquipPlace>(k);
-    throw std::runtime_error("argument 2 must be weapon1, weapon2, tech1, tech2 or suit");
+int place_arg(const Args& a, size_t i) {
+    if (const PlaceName* p = find_place(string_arg(a, i))) return p->place;
+    throw std::runtime_error("argument 2 must be weapon1 to weapon4, tech1 to tech4 or suit");
+}
+
+// A unit type number, or the key of a mod's device; an unknown key is no item.
+int item_arg(const Args& a, size_t i) {
+    if (i < a.size() && a[i].type == LuaValue::Type::String) return game::units::find_mod_item(a[i].text);
+    return int_arg(a, i);
 }
 
 constexpr ApiFunction<CampaignContext> kApi[] = {
@@ -109,8 +128,8 @@ constexpr ApiFunction<CampaignContext> kApi[] = {
     {"campaign", "equip",
      [](CampaignContext& c, const Args& a) {
          const int slot = index_arg(a, 0);
-         const EquipPlace place = place_arg(a, 1);
-         const int type = int_arg(a, 2);
+         const int place = place_arg(a, 1);
+         const int type = item_arg(a, 2);
          return LuaValue::make_bool(c.campaign.equip && c.campaign.equip(slot, place, type));
      }},
     {"campaign", "research",

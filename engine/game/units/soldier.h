@@ -20,8 +20,10 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace restta::game::units {
 
@@ -109,6 +111,16 @@ inline std::array<TypeId, kMaxWeaponPlaces> carried_weapons(const Soldier& s, co
     return carried;
 }
 
+// The devices of mods that act for their carrier: in an open place, a leader_only one only on a squad leader.
+std::vector<const ModDevice*> acting_devices(const Soldier& s, const EquipmentRules& rules);
+
+// The equipment of the mods as far as it changes a soldier's values. from_squad: devices squad mates share
+// (squad_devices.h), they count for acc and range only, and a device the soldier carries too counts once.
+struct Gear {
+    const EquipmentRules* rules = nullptr;
+    std::span<const TypeId> from_squad;
+};
+
 // Die sieben Werte einer Attributzeile in Soldatenreihenfolge (copy_fields_38_to_block_4b1430):
 // STR = +0x54, ACC = +0x38, RANGE = +0x48, HP = +0x44, SPD = +0x50, PSI = +0x4c, ARM = +0x40.
 SoldierStats attr_block(const AttrRecord& r);
@@ -117,7 +129,7 @@ SoldierStats attr_block(const AttrRecord& r);
 // der eigene Block. With mods the rank and medal bonuses of career and the percent values of the carried devices come
 // on top.
 SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career = nullptr,
-                             const EquipmentRules* equipment = nullptr);
+                             const Gear& gear = {});
 
 // Zufallsfaktor des Werteblocks (block_5c_copy_scaled_4b04e0, Modus 1): (105 - rand() % 10) * 0.01 in float
 // (0x55c840 = 105.0, 0x55c370 = 0.01), also 0.96 bis 1.05. Zieht genau ein rand().

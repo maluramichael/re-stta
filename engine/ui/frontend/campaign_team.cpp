@@ -509,10 +509,11 @@ void CampaignScreen::draw_required(Canvas& canvas) const {
     float y = o.y0 + static_cast<float>(b->y);
     const float step = static_cast<float>(ctx().host().text().line_height(FontId::TextBlocks));
     for (const Required& r : required_) {
-        const std::string_view name =
-            u::is_mod_item(static_cast<u::TypeId>(r.type)) ? item_name(r.type) : ctx().host().locale().line(0, r.type);
+        const std::string name = u::is_mod_item(static_cast<u::TypeId>(r.type))
+                                     ? item_name(r.type)
+                                     : std::string(ctx().host().locale().line(0, r.type));
         const std::string text =
-            std::to_string(r.have) + "/" + std::to_string(r.need) + " " + std::string(name) + (r.need != 1 ? "s" : "");
+            std::to_string(r.have) + "/" + std::to_string(r.need) + " " + name + (r.need != 1 ? "s" : "");
         draw_text(canvas, text, {x, y}, {.colour = r.reached ? kRequiredDone : kRequiredOpen, .shadow = Shadow::On});
         y += step;
     }

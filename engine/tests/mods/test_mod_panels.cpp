@@ -121,6 +121,37 @@ TEST("mods: Menü-Ereignisse, Zug lesen, Funktionen und Zeichnen") {
     CHECK(menus.ui().draws().empty());
 }
 
+TEST("mods: campaign.soldier and campaign.equip know the extra places") {
+    std::vector<std::string> calls;
+    mods::MenuScripts menus(one_mod(R"lua(
+        engine.register_handler("on_soldier_shown", function(slot)
+            engine.log("items", campaign.soldier(slot, "tech3"), campaign.soldier(slot, "weapon3"),
+                       campaign.soldier(slot, "tech4"))
+            for _, place in ipairs({"weapon3", "weapon4", "tech3", "tech4"}) do campaign.equip(slot, place, 206) end
+            campaign.equip(slot, "tech1", "m:gun")
+            campaign.equip(slot, "tech1", "m:unknown")
+        end)
+    )lua"));
+    const game::units::TypeId gun = game::units::mod_item_id("m:gun");
+    mods::MenuCampaign campaign = campaign_of_one(calls);
+    campaign.soldier = [gun](int) -> std::optional<game::units::Soldier> {
+        game::units::Soldier s;
+        s.item(4) = 206;
+        s.item(6) = gun;
+        return s;
+    };
+    campaign.equip = [&calls](int, int place, int type) {
+        calls.push_back(std::to_string(place) + " " + std::to_string(type));
+        return true;
+    };
+    menus.attach(campaign);
+    menus.tick("equipment");
+    for (const std::string& m : menus.messages()) test::fail(__FILE__, __LINE__, m);
+    CHECK(has(menus.output(), "items\t206\tm:gun\tnil"));
+    const std::vector<std::string> expected{"6 206", "7 206", "4 206", "5 206", "2 " + std::to_string(gun), "2 -1"};
+    CHECK(calls == expected);
+}
+
 TEST("mods: ein Fehler im Menü stoppt den Mod") {
     mods::MenuScripts menus(one_mod(R"lua(
         engine.register_handler("on_menu_tick", function() ui.panel(0, 0, 9, 9); unit.count() end)

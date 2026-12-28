@@ -231,15 +231,21 @@ devices = 4                ; device places of a soldier, 2 (the game's) to 4
 206 = 2                    ; unit type number = pieces the strike team may carry, 0..99
 
 [device.comm]              ; a new device; id a-z, 0-9, _
-name = Command link        ; default: the id
+name = Command link        ; default: the id; UTF-8, or @line<n> for a line of text/<lang>.txt
 icon = textures/comm.ppm   ; required, the picture on the equipment screen and in the HUD
 ranks = 4-8                ; who may carry it: one rank or a range, 0..8 (higher ranks of mods count as 8)
 limit = 2                  ; pieces the strike team may carry
+leader_only = 1            ; 1: only a squad leader, default 0
+squad_radius = 15          ; metres, 0 to 100: the squad mates within get acc and range too, default 0
 acc = 10                   ; effect on the carrier in percent, -90..500: str acc range hp spd psi arm
 hp = 5
 ```
 
-A new device is **passive**: it changes the stats of the soldier who carries it, as long as the mod is on. It has no button function; anything active is Lua on a device of the game. Several devices multiply. At most 32 new devices over all mods.
+A new device is **passive**: it changes the stats of the soldier who carries it, as long as the mod is on. It has no button function; anything active is Lua on a device of the game. The percentages of several devices add up. At most 32 new devices over all mods.
+
+- **Squads** are the strike team slots in sixes: 37 to 42, 43 to 48, 49 to 54. The first of each (37, 43, 49) is the squad leader. Slots 55 to 57, the specialists' places, are in no squad.
+- **`leader_only`:** the equipment screen offers the device to a squad leader only. Moved to another slot, the soldier keeps it without effect.
+- **`squad_radius`:** acc and range also reach the living soldiers of the carrier's squad within that many metres, in the mission and as long as they stay close. str, hp, spd, psi and arm are fixed when the soldier appears and stay with the carrier. A device a soldier gets twice, carried or shared, counts once.
 
 The extra places show on the equipment screen between the two inventory groups and, in a mission, at the bottom of the unit panel once the soldier carries something there. AutoSelect fills only the game's own places; the launch check counts all of them.
 
@@ -329,12 +335,12 @@ Platoon slots count from 1: 1 to 36 are the reserve, 37 to 57 the strike team. T
 | Function | Result |
 |---|---|
 | `campaign.level()`, `campaign.training()` | next level of the platoon (`nil` without platoon); boolean (0.5) |
-| `campaign.soldier(slot, field)` | `nil` for an empty slot. Fields: `"name"`, `"rank"`, `"level"`, `"experience"`, `"kills"`, `"missions"`, `"type"`, `"suit"`, `"weapon1"`, `"weapon2"`, `"tech1"`, `"tech2"` (the last six are unit type numbers, `nil` if empty) (0.5) |
+| `campaign.soldier(slot, field)` | `nil` for an empty slot. Fields: `"name"`, `"rank"`, `"level"`, `"experience"`, `"kills"`, `"missions"`, `"type"`, `"suit"`, `"weapon1"` to `"weapon4"`, `"tech1"` to `"tech4"` (`"type"` and the places are unit type numbers, a device of a mod is the string `<mod folder>:<id>`, `nil` if empty) (0.5) |
 | `campaign.award(slot, n)` | value of award slot n (1 to 8), 0: none (0.5) |
 | `campaign.selected()` | slot of the selected soldier, `nil` without (0.5) |
 | `campaign.points()`, `campaign.researched(row)` | unspent research points; whether a research is bought. `row` counts the rows of the research screen (1 to 14 the game's upgrades, then the mods') or is an id such as `"base_11"` or `"my-mod:hollow_point"` (0.5) |
 | `campaign.move(from, to)` | drag a soldier to another slot, on the campaign screens except the debriefing (0.5) |
-| `campaign.equip(slot, place, type)` | put an item on: `place` is `"weapon1"`, `"weapon2"`, `"tech1"`, `"tech2"` or `"suit"`; only items the equipment screen offers (0.5) |
+| `campaign.equip(slot, place, type)` | put an item on: `place` is `"weapon1"` to `"weapon4"`, `"tech1"` to `"tech4"` or `"suit"`, the third and fourth only while a mod opens them; `type` is a unit type number or `<mod folder>:<id>`; only items the equipment screen offers (0.5) |
 | `campaign.research(row)` | buy or give back a research (row or id as above), on the research screen after a mission (0.5) |
 
 The HUD scale and the renderer cannot be changed by a mod.

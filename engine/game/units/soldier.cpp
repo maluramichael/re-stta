@@ -66,6 +66,16 @@ TypeId Soldier::effective_type() const {
     return base;
 }
 
+std::vector<const ModDevice*> acting_devices(const Soldier& s, const EquipmentRules& rules) {
+    std::vector<const ModDevice*> out;
+    for (int place = 0; place < kPlaceCount; ++place) {
+        if (!rules.open(place)) continue;
+        if (const ModDevice* d = rules.device(s.item(place)); d && (!d->leader_only || is_squad_leader(s.slot)))
+            out.push_back(d);
+    }
+    return out;
+}
+
 SoldierStats attr_block(const AttrRecord& r) {
     const AttrStats& a = r.stats;
     return {a.str, a.acc, a.range, a.hp, a.spd, a.psi, a.arm};
@@ -73,13 +83,20 @@ SoldierStats attr_block(const AttrRecord& r) {
 
 namespace {
 
-// Percent of every carried device in an open place, added up per stat.
-void add_devices(SoldierStats& out, const Soldier& s, const EquipmentRules& rules) {
+// Percent of every device that reaches the soldier, added up per stat: the own ones and those of squad mates.
+void add_devices(SoldierStats& out, const Soldier& s, const Gear& gear) {
+    const EquipmentRules& rules = *gear.rules;
+    std::vector<const ModDevice*> acting = acting_devices(s, rules);
     SoldierStats percent{};
-    for (int place = 0; place < kPlaceCount; ++place) {
-        if (!rules.open(place)) continue;
-        if (const ModDevice* d = rules.device(s.item(place)))
-            for (size_t i = 0; i < percent.size(); ++i) percent[i] += d->percent[i];
+    for (const ModDevice* d : acting)
+        for (size_t i = 0; i < percent.size(); ++i) percent[i] += d->percent[i];
+    // acc and range are read on every shot; the other stats are fixed when the unit appears.
+    for (const TypeId t : gear.from_squad) {
+        const ModDevice* d = rules.device(t);
+        if (!d || std::find(acting.begin(), acting.end(), d) != acting.end()) continue;
+        acting.push_back(d);
+        for (const SoldierStat shared : {SoldierStat::Acc, SoldierStat::Range})
+            percent[static_cast<size_t>(shared)] += d->percent[static_cast<size_t>(shared)];
     }
     for (size_t i = 0; i < percent.size(); ++i) out[i] *= 1.0f + percent[i] * 0.01f;
 }
@@ -116,8 +133,7 @@ void write_places(const Soldier& s, game_data::SavedUnit& u, const game_data::Un
 
 }  // namespace
 
-SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career,
-                             const EquipmentRules* equipment) {
+SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career, const Gear& gear) {
     SoldierStats out = s.stats;
     if (s.suit != kNoType || s.specialist != kNoType) {
         const TypeId worn = s.specialist == kNoType ? s.suit : s.specialist;
@@ -125,7 +141,7 @@ SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const Care
         for (size_t i = 0; i < out.size(); ++i) out[i] = out[i] + add[i];  // floats7_add_4b13e0
     }
     apply_bonus(out, bonus_of({s.rank, s.awards, s.mod_data}, career));
-    if (equipment) add_devices(out, s, *equipment);
+    if (gear.rules) add_devices(out, s, gear);
     return out;
 }
 

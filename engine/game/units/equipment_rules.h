@@ -6,6 +6,7 @@
 #pragma once
 
 #include "game/units/unit_types.h"
+#include "game_data/platoon_layout.h"
 
 #include <array>
 #include <map>
@@ -43,18 +44,41 @@ constexpr bool is_mod_item(TypeId t) {
 }
 // The number of a key, a new one the first time. kNoType when the table is full.
 TypeId mod_item_id(std::string_view key);
+// The number of a key already known, else kNoType.
+TypeId find_mod_item(std::string_view key);
 // Empty for every other number.
 std::string_view mod_item_key(TypeId id);
 
+// The trooper places of the strike team are three squads of six (0x4ec690), the squad leader is the first of each
+// (HUD slots 36, 42, 48). The specialists behind them are in no squad.
+inline constexpr int kSquadSize = 6;
+static_assert(game_data::kTrooperSlotCount % kSquadSize == 0);
+constexpr bool is_squad_leader_place(int place) {  // strike team place, game_data::strike_place
+    return place >= 0 && place < game_data::kTrooperSlotCount && place % kSquadSize == 0;
+}
+constexpr bool is_squad_leader(int platoon_slot) {
+    return is_squad_leader_place(game_data::strike_place(platoon_slot));
+}
+constexpr int squad_of(int platoon_slot) {  // -1: no squad
+    const int place = game_data::strike_place(platoon_slot);
+    return place >= 0 && place < game_data::kTrooperSlotCount ? place / kSquadSize : -1;
+}
+
 struct ModDevice {
     TypeId id = kNoType;
-    std::string name;  // shown to the player
+    std::string name;  // shown to the player, UTF-8 or "@line<n>"
     std::string icon;  // game path of a PPM, "textures/dev_comm.ppm"
     int rank_min = 0;
     int rank_max = 8;
+    bool leader_only = false;   // only a squad leader may carry it, elsewhere it has no effect
+    float squad_radius = 0.0f;  // metres: acc and range also reach the squad mates within, 0 = the carrier only
     // Percent added to the stats of the carrier in SoldierStat order: str acc range hp spd psi arm.
     std::array<float, 7> percent{};
     int limit = -1;  // pieces in the strike team, -1: any number
+
+    bool fits(int rank, int platoon_slot) const {
+        return rank >= rank_min && rank <= rank_max && (!leader_only || is_squad_leader(platoon_slot));
+    }
 };
 
 struct EquipmentRules {

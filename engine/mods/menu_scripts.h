@@ -19,8 +19,8 @@
 
 namespace restta::mods {
 
-// Where an item sits on a soldier (campaign.equip).
-enum class EquipPlace : uint8_t { Weapon1, Weapon2, Tech1, Tech2, Suit };
+// The place of campaign.equip that is no place of the soldier (the others are those of equipment_rules.h).
+inline constexpr int kSuitPlace = -1;
 
 // The campaign as a mod sees it, implemented by the front end (ui/frontend/mod_campaign.h). Every function may be
 // empty (tests, no campaign): a mod then reads nil and writes nothing. Slots are platoon slots 0..56.
@@ -34,7 +34,7 @@ struct MenuCampaign {
     std::function<int(const std::string& id)> research_row;  // -1: no such research
     // false: the rules or the open screen do not allow it.
     std::function<bool(int from, int to)> move;
-    std::function<bool(int slot, EquipPlace place, int type)> equip;
+    std::function<bool(int slot, int place, int type)> equip;
     std::function<bool(int row)> research;  // buys, or gives back a bought one
     // Behind store.*: the mod data of the platoon as it is now, and writing it back.
     std::function<std::optional<game_data::ModSave>()> mod_save;

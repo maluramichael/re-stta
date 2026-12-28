@@ -111,7 +111,7 @@ mods::MenuCampaign menu_campaign(FrontEndContext& ctx, const ScreenHost& screens
         CampaignScreen* c = campaign_screen(screens);
         return c && c->mod_move(from, to);
     };
-    m.equip = [&screens](int slot, mods::EquipPlace place, int type) {
+    m.equip = [&screens](int slot, int place, int type) {
         CampaignScreen* c = campaign_screen(screens);
         return c && c->mod_equip(slot, place, type);
     };
@@ -145,7 +145,7 @@ bool CampaignScreen::mod_move(int from, int to) {
     return true;
 }
 
-bool CampaignScreen::mod_equip(int slot, mods::EquipPlace place, int type) {
+bool CampaignScreen::mod_equip(int slot, int place, int type) {
     // As on the equipment page: only there for levels that have it, and only items its lists offer.
     if (page_ == kPageDebriefing || restricted_level(ctx().campaign().level) || !in_platoon(slot)) return false;
     const std::unique_ptr<Team> team = make_team();
@@ -156,32 +156,27 @@ bool CampaignScreen::mod_equip(int slot, mods::EquipPlace place, int type) {
         return std::any_of(choices.begin(), choices.end(),
                            [item](const game::EquipChoice& c) { return c.type == item && !c.blocked; });
     };
-    switch (place) {
-        case mods::EquipPlace::Weapon1:
-        case mods::EquipPlace::Weapon2: {
-            const int hand = place == mods::EquipPlace::Weapon2 ? 1 : 0;
-            if (hand >= game::weapon_slot_count(s, team->loadout) || team->tech().full(slot, item) ||
-                !offered(game::weapon_choices(s, team->upgrades, team->ctx.it, team->loadout)) ||
-                !game::equip_weapon(s, {item, hand}, team->loadout))
-                return false;
-            break;
-        }
-        case mods::EquipPlace::Tech1:
-        case mods::EquipPlace::Tech2: {
-            const game::TechContext tech = team->tech();
-            const int at = place == mods::EquipPlace::Tech2 ? 3 : 2;
-            if (!offered(game::tech_choices(s, slot, tech)) || !game::equip_tech(s, slot, {item, at}, tech))
-                return false;
-            break;
-        }
-        case mods::EquipPlace::Suit: {
-            const auto suits = game::suit_choices(s, chapter(), team->tables.attr);
-            if (std::find(suits.begin(), suits.end(), item) == suits.end()) return false;
-            u::assign_type(s, {item, u::sex_of_face(s.face), &team->upgrades}, team->loadout);
-            break;
-        }
+    // The places the equipment page shows: the extra ones only while a mod opens them.
+    const game::units::EquipmentRules* rules = equipment_rules();
+    if (place >= u::kBasePlaces && !(rules && rules->open(place))) return false;
+    if (place == mods::kSuitPlace) {
+        const auto suits = game::suit_choices(s, chapter(), team->tables.attr);
+        if (std::find(suits.begin(), suits.end(), item) == suits.end()) return false;
+        u::assign_type(s, {item, u::sex_of_face(s.face), &team->upgrades}, team->loadout);
+    } else if (u::is_weapon_place(place)) {
+        const int hands = game::weapon_slot_count(s, team->loadout);
+        if (place < u::kBasePlaces ? place >= hands : hands == 0) return false;
+        if (team->tech().full(slot, item) ||
+            !offered(game::weapon_choices(s, team->upgrades, team->ctx.it, team->loadout)) ||
+            !game::equip_weapon(s, {item, place}, team->loadout))
+            return false;
+    } else {
+        const game::TechContext tech = team->tech();
+        if (!offered(game::tech_choices(s, slot, tech)) || !game::equip_tech(s, slot, {item, place}, tech))
+            return false;
     }
-    log::info("Front End: Mod: Platz %d, Ausrüstung %s", slot, std::string(team->tables.types.name_of(type)).c_str());
+    const std::string_view name = u::is_mod_item(item) ? u::mod_item_key(item) : team->tables.types.name_of(type);
+    log::info("Front End: Mod: Platz %d, Ausrüstung %s", slot, std::string(name).c_str());
     commit_team(*team);
     return true;
 }

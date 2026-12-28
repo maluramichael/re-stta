@@ -16,10 +16,15 @@ constexpr size_t kMaxModItems = std::numeric_limits<TypeId>::max() - kFirstModIt
 
 }  // namespace
 
+TypeId find_mod_item(std::string_view key) {
+    const std::vector<std::string>& keys = mod_item_keys();
+    const auto it = std::find(keys.begin(), keys.end(), key);
+    return it == keys.end() ? kNoType : static_cast<TypeId>(kFirstModItem + (it - keys.begin()));
+}
+
 TypeId mod_item_id(std::string_view key) {
     std::vector<std::string>& keys = mod_item_keys();
-    const auto it = std::find(keys.begin(), keys.end(), key);
-    if (it != keys.end()) return static_cast<TypeId>(kFirstModItem + (it - keys.begin()));
+    if (const TypeId known = find_mod_item(key); known != kNoType) return known;
     if (keys.size() >= kMaxModItems) return kNoType;
     keys.emplace_back(key);
     return static_cast<TypeId>(kFirstModItem + keys.size() - 1);

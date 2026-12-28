@@ -3,6 +3,7 @@
 // reserve (0x520b60, 0x5201d0), and the rows of a further research page. Every other button keeps the line of the
 // locale for its id.
 #include "game_data/platoon_layout.h"
+#include "ui/career_view.h"
 #include "ui/frontend/campaign.h"
 
 #include <string>
@@ -26,12 +27,12 @@ void CampaignScreen::on_widget(const WidgetEvent& e) {
     FrontEndScreen::on_widget(e);
 }
 
-std::string_view CampaignScreen::item_name(int type) const {
+std::string CampaignScreen::item_name(int type) const {
     // locale_get_string_offset(0, type): the line of the type. A device of a mod has its own name.
     const game::units::EquipmentRules* rules = equipment_rules();
     if (const game::units::ModDevice* d = rules ? rules->device(static_cast<game::units::TypeId>(type)) : nullptr)
-        return d->name;
-    return ctx().line(type + 1);
+        return table_text(ctx().host().locale(), d->name);
+    return std::string(ctx().line(type + 1));
 }
 
 int CampaignScreen::shown_item(int button) const {
@@ -46,7 +47,7 @@ int CampaignScreen::shown_item(int button) const {
 }
 
 std::optional<std::string> CampaignScreen::slot_tooltip(int button) const {
-    if (const int type = page_ == kPageEquip ? shown_item(button) : -1; type >= 0) return std::string(item_name(type));
+    if (const int type = page_ == kPageEquip ? shown_item(button) : -1; type >= 0) return item_name(type);
     // The game's lines name its own rows, not the entries of a further page.
     if (button >= kUpgrade0 && button <= kUpgrade13 && upgrade_page_ > 0) {
         const int row = upgrade_page_ * (kUpgrade13 - kUpgrade0 + 1) + (button - kUpgrade0);

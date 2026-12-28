@@ -13,6 +13,7 @@
 #pragma once
 
 #include "game/events.h"
+#include "game/units/equipment_rules.h"
 #include "game/units/unit.h"
 #include "game_data/platoon_layout.h"
 
@@ -27,8 +28,7 @@ inline bool carries_lamp(const units::Unit& u) {
     if (u.side != units::Side::Human) return false;
     if (u.type >= 104 && u.type <= 109) return true;  // SUIT_SCOUT_0..2, male and female
     if (u.platoon_slot < 0) return false;
-    const int place = game_data::unit_strike_place(u.platoon_slot);
-    return place == 0 || place == 6 || place == 12;
+    return units::is_squad_leader_place(game_data::unit_strike_place(u.platoon_slot));
 }
 
 class LampSystem {

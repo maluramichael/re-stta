@@ -8,6 +8,7 @@
 #include "game/platoon_setup.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/soldier.h"
+#include "game/units/squad_devices.h"
 #include "game/units/type_catalog.h"
 #include "game_data/mod_save.h"
 #include "game_data/platoon_file.h"
@@ -145,8 +146,8 @@ TEST("mods: a device and the extra places go through the save, and stay while th
 
     // Without the mod the number has no rules: no effect, but the key is written again.
     const u::EquipmentRules none;
-    CHECK_EQ(u::effective_stats(*again[36], t.attr, nullptr, &none)[1], 40.0f);
-    CHECK_EQ(u::effective_stats(*again[36], t.attr, nullptr, &set.equipment)[1], 60.0f);
+    CHECK_EQ(u::effective_stats(*again[36], t.attr, nullptr, {&none})[1], 40.0f);
+    CHECK_EQ(u::effective_stats(*again[36], t.attr, nullptr, {&set.equipment})[1], 60.0f);
     CHECK_EQ(second.units[36]->mod_data.at(".equipment").at("2"), "fed:comm");
 
     // A soldier without anything of a mod writes no section.
@@ -224,4 +225,84 @@ TEST("mods: the weapons of a soldier fill the unit's slots without a gap") {
     CHECK_EQ(carried[1], 191);
     CHECK_EQ(carried[2], u::kNoType);
     CHECK_EQ(u::carried_weapons(s, nullptr)[1], u::kNoType);
+}
+
+TEST("mods: a leader_only device is offered to and acts on a squad leader only") {
+    const mods::ModSet set = load(
+        "[device.flag]\n"
+        "icon = textures/flag.ppm\n"
+        "name = @line900\n"
+        "leader_only = 1\n"
+        "acc = 50\n"
+        "[device.bad]\n"
+        "icon = a.ppm\n"
+        "leader_only = yes\n"
+        "squad_radius = 500\n");
+    CHECK(has(set.skipped, "not 0 or 1"));
+    CHECK(has(set.skipped, "not a distance"));
+    const Tables t;
+    const u::TypeId flag = set.equipment.devices.at(0).id;
+    CHECK_EQ(set.equipment.devices[0].name, "@line900");
+
+    const u::PlatoonSoldiers team;
+    const game_data::InterfaceTable it{};
+    const u::PlatoonUpgrades up;
+    const game::TechContext tech{team, up, it, t.attr, &set.equipment};
+    // Strike team places 36, 42 and 48 lead a squad, 54 is a specialist's place.
+    for (const int slot : {0, 36, 37, 42, 48, 54}) {
+        const bool leader = slot == 36 || slot == 42 || slot == 48;
+        u::Soldier s = soldier(slot);
+        const auto offered = game::tech_choices(s, slot, tech);
+        CHECK_EQ(
+            std::any_of(offered.begin(), offered.end(), [&](const game::EquipChoice& c) { return c.type == flag; }),
+            leader);
+        CHECK_EQ(game::equip_tech(s, slot, {flag, 2}, tech), leader);
+        s.item(2) = flag;  // moved off the leader's place with it
+        CHECK_EQ(u::effective_stats(s, t.attr, nullptr, {&set.equipment})[1], leader ? 60.0f : 40.0f);
+    }
+}
+
+TEST("mods: squad_radius shares acc and range with the living squad mates within reach") {
+    const mods::ModSet set = load(
+        "[device.link]\n"
+        "icon = textures/link.ppm\n"
+        "squad_radius = 10\n"
+        "acc = 50\n"
+        "range = 100\n"
+        "hp = 50\n");
+    const Tables t;
+    const u::TypeId link = set.equipment.devices.at(0).id;
+
+    u::PlatoonSoldiers team;
+    u::UnitList units;
+    const auto add = [&](int slot, float x) {
+        team[static_cast<size_t>(slot)] = soldier(slot);
+        u::Unit unit;
+        unit.platoon_slot = slot;
+        unit.position = {x, 0.0f, 0.0f};
+        return units.add(unit);
+    };
+    const u::UnitId carrier = add(37, 0.0f), near = add(38, 10.0f), far = add(39, 10.5f), other = add(42, 1.0f);
+    team[37]->item(2) = link;
+
+    const auto shared = [&](u::UnitId id) {
+        return u::devices_from_squad(units, *units.find(id), team, &set.equipment);
+    };
+    CHECK(shared(carrier).empty());
+    CHECK(shared(far).empty());
+    CHECK(shared(other).empty());  // another squad
+    REQUIRE(shared(near).size() == 1);
+
+    const auto stats = [&](int slot, const std::vector<u::TypeId>& from_squad) {
+        return u::effective_stats(*team[static_cast<size_t>(slot)], t.attr, nullptr, {&set.equipment, from_squad});
+    };
+    const u::SoldierStats mate = stats(38, shared(near));
+    CHECK_EQ(mate[1], 60.0f);   // acc
+    CHECK_EQ(mate[2], 60.0f);   // range
+    CHECK_EQ(mate[3], 100.0f);  // hp stays with the carrier
+    team[38]->item(3) = link;   // carried and shared counts once
+    CHECK_EQ(stats(38, shared(near))[1], 60.0f);
+
+    units.find(carrier)->flags |= u::UnitDead;
+    CHECK(shared(near).empty());
 }

@@ -367,7 +367,7 @@ public:
 
     // Lua mods (campaign.*, mod_campaign.cpp): the rules of the mouse. false: not allowed now.
     bool mod_move(int from, int to);
-    bool mod_equip(int slot, mods::EquipPlace place, int type);
+    bool mod_equip(int slot, int place, int type);
     bool mod_research(int row);
     bool mod_researched(int row) const;
     int mod_research_row(std::string_view id) const;  // -1: no such research
@@ -465,7 +465,7 @@ private:
     // Tooltips naming items and soldiers (campaign_tooltips.cpp).
     void on_widget(const WidgetEvent& e) override;
     std::optional<std::string> slot_tooltip(int button) const;
-    std::string_view item_name(int type) const;
+    std::string item_name(int type) const;
     int shown_item(int button) const;  // type on an equipment button, -1 none
     bool slot_click(int id);           // s1..s21, p1..p36, s19up..s21down; false bei anderen Kennungen
     bool scroll_click(int id);         // BriefUp/Down, DebriefUp/Down; false bei anderen Kennungen

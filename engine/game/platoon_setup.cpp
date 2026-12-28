@@ -175,7 +175,7 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const TechC
     }
     if (!ctx.equipment) return out;
     for (const u::ModDevice& d : ctx.equipment->devices)  // one of each per soldier
-        if (s.rank >= d.rank_min && s.rank <= d.rank_max && !ctx.upgrades.locked.contains(d.id))
+        if (d.fits(s.rank, slot) && !ctx.upgrades.locked.contains(d.id))
             out.push_back({d.id, ctx.full(slot, d.id) || count_in(s, d.id) > 0});
     return out;
 }
@@ -227,7 +227,7 @@ bool equip_tech(u::Soldier& s, int platoon_slot, u::ItemSlot drop, const TechCon
     if (!u::is_device_place(drop.slot)) return false;
     if (drop.slot >= u::kEquipmentSlots && !(ctx.equipment && ctx.equipment->open(drop.slot))) return false;
     const u::ModDevice* d = ctx.equipment ? ctx.equipment->device(drop.item) : nullptr;
-    if (d ? s.rank < d->rank_min || s.rank > d->rank_max : !u::valid_type(drop.item)) return false;
+    if (d ? !d->fits(s.rank, platoon_slot) : !u::valid_type(drop.item)) return false;
     if (ctx.full(platoon_slot, drop.item)) return false;
     s.item(drop.slot) = drop.item;  // mov [Soldat + Kennung * 4 - 0x1b0], Typ (0x523239)
     return true;

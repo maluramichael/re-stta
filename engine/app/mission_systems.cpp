@@ -11,6 +11,7 @@
 #include "game/campaign.h"
 #include "game/route.h"
 #include "game/units/platoon_presets.h"
+#include "game/units/squad_devices.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/c1m4.h"
@@ -666,8 +667,9 @@ std::optional<game::CombatValues> MissionSystems::combat_values(const units::Uni
     game::CombatValues v = rec ? game::combat_values_from_attr(*rec) : game::CombatValues{};
     const units::Soldier& soldier = *soldiers_[u.platoon_slot];
     const units::EquipmentRules* rules = services_.mods ? &services_.mods->equipment : nullptr;
+    const std::vector<units::TypeId> shared = units::devices_from_squad(rt_.units(), u, soldiers_, rules);
     const units::SoldierStats s =
-        units::effective_stats(soldier, *attr_, services_.mods ? &services_.mods->career : nullptr, rules);
+        units::effective_stats(soldier, *attr_, services_.mods ? &services_.mods->career : nullptr, {rules, shared});
     v.accuracy = s[static_cast<size_t>(units::SoldierStat::Acc)];
     v.sight_range = s[static_cast<size_t>(units::SoldierStat::Range)];
     // Targeting systems and binoculars of the device places (ABWEICHUNG, game/tech.h).

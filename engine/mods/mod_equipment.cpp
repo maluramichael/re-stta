@@ -17,6 +17,7 @@ using game::units::ModDevice;
 constexpr int kMaxLimit = 99, kMaxRank = 8;
 constexpr size_t kMaxDevices = 32, kMaxIdBytes = 32, kMaxNameBytes = 64;
 constexpr double kMinPercent = -90, kMaxPercent = 500;
+constexpr float kMaxRadius = 100;
 // SoldierStat order.
 constexpr std::array<std::string_view, 7> kStatKeys{"str", "acc", "range", "hp", "spd", "psi", "arm"};
 
@@ -98,6 +99,14 @@ struct Table {
                 d.limit = -1;
                 note(e, "not a number from 0 to 99: " + std::string(e.value));
             }
+        } else if (e.key == "leader_only") {
+            if (e.value != "0" && e.value != "1") return note(e, "not 0 or 1: " + std::string(e.value));
+            d.leader_only = e.value == "1";
+        } else if (e.key == "squad_radius") {
+            float metres = 0;
+            if (!text::parse_float(e.value, metres) || std::isnan(metres) || metres < 0 || metres > kMaxRadius)
+                return note(e, "not a distance from 0 to 100 metres: " + std::string(e.value));
+            d.squad_radius = metres;
         } else if (e.key == "slot") {
             if (e.value != "tech") note(e, "only tech devices so far");
         } else {
