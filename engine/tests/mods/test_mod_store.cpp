@@ -51,10 +51,10 @@ TEST("mods: store keeps values for the next mission") {
     game_data::ModSave save;
     const auto first = run("one", save, R"lua(
         engine.register_handler("on_mission_end", function()
-            local me = unit.id(1)
+            local me, yes = unit.id(1), true
             engine.log(store.version(), store.campaign("n"), store.soldier(me, "xp"))
             engine.log(store.set_version(2), store.set_campaign("n", 1.5), store.set_platoon("name", "Alpha 1"),
-                       store.set_soldier(me, "xp", 40), store.set_soldier(me, "medal", true))
+                       store.set_soldier(me, "xp", 40), store.set_soldier(me, "medal", yes))
             engine.log(store.set_soldier(2, "xp", 1), store.set_soldier(999, "xp", 1), store.soldier(2, "xp"),
                        store.set_platoon("gone", 1), store.set_platoon("gone", nil), store.set_campaign("inf", 1/0))
         end)

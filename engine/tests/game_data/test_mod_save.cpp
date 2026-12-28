@@ -118,7 +118,7 @@ TEST("game_data: mod data of a soldier moves with the soldier") {
     public:
         std::optional<int> index_of(std::string_view) const override { return std::nullopt; }
         std::string_view name_of(int) const override { return {}; }
-    } types;
+    } const types;
     PlatoonFile p = platoon();
     p.units[36]->mod_data["m"]["xp"] = "i7";
 
