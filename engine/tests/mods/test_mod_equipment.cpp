@@ -282,27 +282,27 @@ TEST("mods: squad_radius shares acc and range with the living squad mates within
         unit.position = {x, 0.0f, 0.0f};
         return units.add(unit);
     };
-    const u::UnitId carrier = add(37, 0.0f), near = add(38, 10.0f), far = add(39, 10.5f), other = add(42, 1.0f);
+    const u::UnitId carrier = add(37, 0.0f), close_by = add(38, 10.0f), too_far = add(39, 10.5f), other = add(42, 1.0f);
     team[37]->item(2) = link;
 
     const auto shared = [&](u::UnitId id) {
         return u::devices_from_squad(units, *units.find(id), team, &set.equipment);
     };
     CHECK(shared(carrier).empty());
-    CHECK(shared(far).empty());
+    CHECK(shared(too_far).empty());
     CHECK(shared(other).empty());  // another squad
-    REQUIRE(shared(near).size() == 1);
+    REQUIRE(shared(close_by).size() == 1);
 
     const auto stats = [&](int slot, const std::vector<u::TypeId>& from_squad) {
         return u::effective_stats(*team[static_cast<size_t>(slot)], t.attr, nullptr, {&set.equipment, from_squad});
     };
-    const u::SoldierStats mate = stats(38, shared(near));
+    const u::SoldierStats mate = stats(38, shared(close_by));
     CHECK_EQ(mate[1], 60.0f);   // acc
     CHECK_EQ(mate[2], 60.0f);   // range
     CHECK_EQ(mate[3], 100.0f);  // hp stays with the carrier
     team[38]->item(3) = link;   // carried and shared counts once
-    CHECK_EQ(stats(38, shared(near))[1], 60.0f);
+    CHECK_EQ(stats(38, shared(close_by))[1], 60.0f);
 
     units.find(carrier)->flags |= u::UnitDead;
-    CHECK(shared(near).empty());
+    CHECK(shared(close_by).empty());
 }

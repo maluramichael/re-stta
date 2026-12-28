@@ -186,6 +186,34 @@ TEST("ui: frontend Ausrüstung C1M1C: ohne Pflichtwaffe kein Start, Fanggewehr s
     CHECK(debug_has(reg, "frontend", "Waffen ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0"));
 }
 
+TEST("ui: frontend mod equipment C1M1C: campaign.equip takes the extra places a mod opens") {
+    bool data = false;
+    const std::string root = game_root("frontend_equip_mod", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, interface.txt)");
+    Rig r(root, data, test::temp_dir("frontend_equip_mod_saves"));
+    r.host.level_span = mission::level_table();
+    r.host.persist = false;
+    game::units::EquipmentRules rules;
+    rules.device_places = 4;
+    game::units::ModDevice link;
+    link.id = game::units::mod_item_id("test:link");
+    link.icon = "textures/link.ppm";
+    link.leader_only = true;
+    rules.devices = {link};
+    r.host.equipment = &rules;
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kTraining));
+    REQUIRE(r.click(fe::kTraining4));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+    auto* camp = static_cast<fe::CampaignScreen*>(r.top());
+    // Slot 36 leads the first squad. Device places 4 and 5 are open, weapon places 6 and 7 are not.
+    CHECK(camp->mod_equip(36, 4, link.id));
+    CHECK(!camp->mod_equip(36, 5, link.id));  // one of each per soldier
+    CHECK(!camp->mod_equip(36, 6, type_of("ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0")));
+    CHECK(camp->mod_equip(36, 0, type_of("ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0")));
+}
+
 TEST("ui: frontend Ausrüstung C1M2: Granatwerfer ablegen gibt den Start frei, der Zug trägt ihn") {
     bool data = false;
     const std::string root = game_root("frontend_equip_c1m2", &data);
