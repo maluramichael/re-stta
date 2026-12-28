@@ -103,6 +103,11 @@ jobs:
         run: |
           pwsh -File tools/check.ps1 -Only asan
           if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 fehlgeschlagen" }
+      - name: Treffer des Compile-Cache
+        shell: pwsh
+        run: |
+          $stats = Get-ChildItem .local/tools/*/ccache.exe | ForEach-Object { & $_ -s } | Select-String "Cacheable calls|Hits:" | Select-Object -First 2
+          Write-Output "::notice::ccache: $($stats -replace '\s+', ' ')"
 
   leak:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
@@ -118,6 +123,11 @@ jobs:
         run: |
           pwsh -File tools/check.ps1 -Only leak
           if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 fehlgeschlagen" }
+      - name: Treffer des Compile-Cache
+        shell: pwsh
+        run: |
+          $stats = Get-ChildItem .local/tools/*/ccache.exe | ForEach-Object { & $_ -s } | Select-String "Cacheable calls|Hits:" | Select-Object -First 2
+          Write-Output "::notice::ccache: $($stats -replace '\s+', ' ')"
 
   build:
     if: github.event_name != 'schedule'
@@ -154,6 +164,11 @@ jobs:
           name: ${{ env.PROJECT }}-setup
           path: ${{ env.SETUP }}
           if-no-files-found: error
+      - name: Treffer des Compile-Cache
+        shell: pwsh
+        run: |
+          $stats = Get-ChildItem .local/tools/*/ccache.exe | ForEach-Object { & $_ -s } | Select-String "Cacheable calls|Hits:" | Select-Object -First 2
+          Write-Output "::notice::ccache: $($stats -replace '\s+', ' ')"
 
   release:
     if: github.ref_type == 'tag'
