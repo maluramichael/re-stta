@@ -77,14 +77,14 @@ struct Table {
     }
 
     void name(std::string_view v) {
-        if (v.empty() || v.size() > kMaxNameBytes) return reject("name: 1 to 64 characters");
+        if (v.empty() || v.size() > kMaxNameBytes) return reject("1 to 64 characters");
         if (take("name")) entry().name = std::string(v);
     }
 
     void cost(std::string_view v) {
         int32_t n = 0;
         if (!text::parse_int(v, n) || n < 0 || n > kMaxCost)
-            return reject("cost: not a number from 0 to 1000000: " + std::string(v));
+            return reject("not a number from 0 to 1000000: " + std::string(v));
         if (take("cost")) entry().cost = n;
     }
 
@@ -95,7 +95,7 @@ struct Table {
             if (id.empty()) continue;
             const size_t colon = id.rfind(':');
             if (!valid_id(colon == std::string_view::npos ? id : id.substr(colon + 1)))
-                return reject("requires: not an id: " + std::string(id));
+                return reject("not an id: " + std::string(id));
             ids.push_back(full_id(id));
         }
         if (take("requires")) entry().needs = std::move(ids);
@@ -136,8 +136,8 @@ struct Table {
         const bool typed =
             dot != std::string_view::npos && text::parse_int(key.substr(0, dot), type) && units::valid_type(type);
         const int column = typed ? attr_column(key.substr(dot + 1)) : -1;
-        if (column < 0) return reject(std::string(key) + ": unknown key");
-        if (!valid_number(v)) return reject(std::string(key) + ": not a number: " + std::string(v));
+        if (column < 0) return reject("unknown key");
+        if (!valid_number(v)) return reject("not a number: " + std::string(v));
         if (take(std::to_string(type) + " " + std::to_string(column))) entry().cells[{type, column}] = std::string(v);
     }
 

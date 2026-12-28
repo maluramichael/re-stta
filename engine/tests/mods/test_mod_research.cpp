@@ -220,7 +220,7 @@ TEST("mods: tables/research.ini keys, references, circles and conflicts") {
     CHECK(has(set.skipped, "requires unknown entry gone:thing"));
     CHECK(has(set.skipped, "top:a: requires itself over other entries"));
     CHECK(has(set.skipped, "999.HP: unknown key"));
-    CHECK(has(set.skipped, "13.HP: not a number: much"));
+    CHECK(has(set.skipped, "top: tables/research.ini line 14 [research.c] 13.HP: not a number: much"));
     CHECK(has(set.skipped, "unlocks: not type:<unit type number> or device:<id>: 13"));
     CHECK(has(set.skipped, "top:free: no cost, left out"));
     CHECK(has(set.skipped, "the game has base_1 to base_14"));
