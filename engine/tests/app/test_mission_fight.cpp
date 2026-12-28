@@ -64,12 +64,7 @@ void dump_tail(const std::vector<std::string>& log, size_t count = 25) {
 // Befehle im Einsatz aus einem Abnahmeskript: die Zeilen zwischen den Marken ">>>" und "<<<" (wie
 // tools/compose_kampagne.py), bis einschließlich der Zeile, die last enthält (leer: alle). Jede mit Tick 0.
 std::vector<std::string> script_commands(const char* file, std::string_view last = {}) {
-    std::string root = __FILE__;  // <repo>/engine/tests/app/test_mission_fight.cpp
-    for (int up = 0; up < 4; ++up) {
-        const size_t cut = root.find_last_of("/\\");
-        root = cut == std::string::npos ? std::string() : root.substr(0, cut);
-    }
-    const files::FileSystem repo(root.empty() ? std::string(".") : root);
+    const files::FileSystem repo(test::repo_dir());
     const auto text = repo.read_text(std::string("tools/restta-scripts/") + file);
     std::vector<std::string> out;
     if (!text) return out;

@@ -26,6 +26,9 @@ struct Skip {     // von SKIP geworfen
 
 // Spielordner aus RESTTA_DATA (mit '/' am Ende) oder leer.
 std::string data_dir();
+// Folder of the repository (mit '/' am Ende), found upwards from the test program: __FILE__ is relative where the
+// compile cache is on (cmake/ReCache.cmake).
+std::string repo_dir();
 // Frischer leerer Arbeitsordner für einen Test (unter dem Temp-Ordner des Systems), mit '/' am Ende.
 std::string temp_dir(const char* name);
 

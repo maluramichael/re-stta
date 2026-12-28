@@ -19,14 +19,10 @@ namespace route = restta::app::route;
 
 namespace {
 
-// Ordner tests/playthrough: RESTTA_PLAYTHROUGH, sonst vom Pfad dieser Datei aus (engine/tests/app/ liegt im Repo).
+// Ordner tests/playthrough: RESTTA_PLAYTHROUGH, sonst im Repo.
 std::string playthrough_dir() {
     if (const char* env = std::getenv("RESTTA_PLAYTHROUGH"); env && *env) return env;
-    std::string here = __FILE__;
-    std::replace(here.begin(), here.end(), '\\', '/');
-    const size_t at = here.rfind("/engine/tests/app/");
-    if (at == std::string::npos) return {};
-    return here.substr(0, at) + "/tests/playthrough";
+    return test::repo_dir() + "tests/playthrough";
 }
 
 std::vector<std::string> route_files(const std::string& dir) {

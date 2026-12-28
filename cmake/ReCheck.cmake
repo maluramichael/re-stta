@@ -17,7 +17,7 @@ if(RE_CHECK)
   if(RE_CHECK STREQUAL "asan")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
     # Nur für C und C++: ml (MASM) bricht an den Schaltern mit A4018 ab.
-    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/fsanitize=address;/Zi>")
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/fsanitize=address;/Z7>")
     # LARGEADDRESSAWARE: x86 mit eingeblendeten Spieldaten geht sonst unter ASan der Adressraum aus.
     add_link_options(/INCREMENTAL:NO /DEBUG /LARGEADDRESSAWARE)
   elseif(RE_CHECK STREQUAL "leak")

@@ -223,8 +223,7 @@ TEST("mods: ein Mod mit Fehler oder Endlosschleife wird gestoppt") {
 }
 
 TEST("mods: Beispiel-Mod läuft und zeichnet einen Balken je Gegner im Bild") {
-    const std::string here = __FILE__;
-    const files::FileSystem repo(here.substr(0, here.find("engine")));
+    const files::FileSystem repo(test::repo_dir());
     const auto source = repo.read_text("docs/examples/health-bars/main.lua");
     REQUIRE(source.has_value());
     LuaRig rig;
@@ -306,8 +305,7 @@ TEST("mods: soldier.* reads the platoon record of the unit") {
 
 // Jeder Name der Schnittstelle steht in docs/modding.md (Handbuch 36: nur erweitern, nie still ändern).
 TEST("mods: Schnittstelle steht in docs/modding.md") {
-    const std::string here = __FILE__;
-    const files::FileSystem repo(here.substr(0, here.find("engine")));
+    const files::FileSystem repo(test::repo_dir());
     const auto doc = repo.read_text("docs/modding.md");
     REQUIRE(doc.has_value());
     for (const std::string& name : mods::mod_api_names())

@@ -290,9 +290,8 @@ def build(selection: Selection) -> None:
         targets.append("re_tests")
     if not (ROOT / "build" / "CMakeCache.txt").is_file():
         run(["cmake", "-S", ".", "-B", "build", "-G", "Visual Studio 17 2022", "-A", "Win32"], "cmake")
-    # One project at a time and four compilers in it: without /MP a first build compiles one file after another.
-    run(["cmake", "--build", "build", "--config", "Release", "--target", *targets], "build " + ", ".join(targets),
-        {**os.environ, "CL": "/MP4"})
+    # cmake/ReCache.cmake compiles the files side by side.
+    run(["cmake", "--build", "build", "--config", "Release", "--target", *targets], "build " + ", ".join(targets))
 
 
 def test_environment(data: str) -> dict[str, str]:

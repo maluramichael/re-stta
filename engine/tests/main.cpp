@@ -206,6 +206,15 @@ std::string data_dir() {
     return s;
 }
 
+std::string repo_dir() {
+    std::string dir = restta::platform::exe_dir();  // build/Release or .local/bin-asan, both inside the repository
+    while (!dir.empty() && !restta::platform::file_exists(dir + "engine/tests/test.h")) {
+        dir.pop_back();
+        dir.erase(dir.find_last_of("/\\") + 1);  // npos + 1 is 0: ends the loop
+    }
+    return dir;
+}
+
 std::string temp_dir(const char* name) {
     std::string& temp_root = run_state().temp_root;
     if (temp_root.empty()) {

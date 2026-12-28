@@ -1,4 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
+# Debug information inside the object files (/Z7): the compile cache cannot keep objects that share a .pdb (/Zi).
+if(POLICY CMP0141)
+  cmake_policy(SET CMP0141 NEW)
+  set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+endif()
 project(re_stta LANGUAGES C CXX)
 
 # Außerhalb von Windows gibt es nur die eigene Engine (docs/engine.md, Abschnitt Grundlage); alles Weitere hier ist Win32.
@@ -23,6 +28,8 @@ add_compile_definitions(NOMINMAX)
 # Prüf-Builds für tools/check.ps1 (RE_CHECK=asan|leak, Handbuch 26): nach den eigenen Einstellungen, vor allen Zielen.
 # Der Wächter oben (32 Bit) lässt sie durch, check.ps1 baut mit vcvarsall x86.
 include(cmake/ReCheck.cmake)
+# Before the first target, anvil's too.
+include(cmake/ReCache.cmake)
 # Nach den eigenen Einstellungen, vor /W4 /WX: anvil setzt seine Warnungen selbst.
 include(cmake/anvil.cmake)
 # Warnungen sind Fehler (Handbuch 1 und 26, Entscheidung 13.68): jedes Ziel, auch der Nachbau, ohne Schalter.
