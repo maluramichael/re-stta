@@ -28,7 +28,7 @@ Do you remember how this game played? Play a mission next to the original and te
 
 ## What you get
 
-- **All 25 missions load and run**, with the mission scripts of the three chapters. Automated runs with a player's inputs win seven campaign missions so far.
+- **All 25 missions load and run**, with the mission scripts of the three chapters. Automated runs with a player's inputs win eight campaign missions so far.
 - **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface.
 - **Saves** in the original format.
 - **A launcher** with a control for every setting.

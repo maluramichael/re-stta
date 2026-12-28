@@ -8,7 +8,7 @@ The automated tests know that a mission script can reach victory. They do not kn
 
 Release 0.4.1 loads all 25 missions. That does not mean you can finish all of them:
 
-- Automated runs with a player's clicks and keys win six campaign missions: C1M2, C1M3, C1M4, C1M6, C1M7 and C2M1. The `master` branch adds C2M2, which is in no release yet.
+- Automated runs with a player's clicks and keys win six campaign missions: C1M2, C1M3, C1M4, C1M6, C1M7 and C2M1. The `master` branch adds C1M5 and C2M2, which no release has yet.
 - Nobody has played the other missions through. If one of them gets stuck or cannot be won, that is the report we want most.
 - The intro films are not shown.
 
