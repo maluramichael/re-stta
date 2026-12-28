@@ -59,6 +59,17 @@ Draw time of the whole picture in the fight of C1M2 (ticks 4000 to 4865, 1280x72
 
 In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. A longplay of the original's mission "Black Ice" shows tanker flames, a small flamer jet and a dying tanker. The flames match in colour and brightness (other level and camera, so sizes are not measured). The dying tanker differs: the original also plays `tankerexplode.pow` and `tankergibs.pow` (`0x44ef90`) and shows a white flash, a flat ring and many more pieces (assumption: these come from the two models), while the engine only throws the chunks and the blood. No footage of an air strike was found, so it is not compared with the original.
 
+## Straight edges of the large fire sprites (RST-6833)
+
+The fire of an air strike or a rocket can end in a ruler straight line at the bottom. **The original does the same, so the engine is left as it is.**
+
+- `view_nodes_draw_539b50` hands the particle to `quad_draw_539920` `0x539920`: four corners in view space, centre plus and minus the two half sizes, **all with the depth of the centre**.
+- The explosion manager adds its sprites additive (flags `0x180888`, `0x490dc0`). The pass of `D3D.dll` for them tests the depth (`LESSEQUAL`), writes none and has `ZBIAS` 16 ([renderer/verhalten.md](renderer/verhalten.md) 3.5).
+- The ground is drawn before, so it cuts the flat quad where the two meet. On level ground that is a straight horizontal line. A ridge in front cuts the same way.
+- Footage of the original shows it: [21:13](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=1273s) (C1M3, also a straight slanted side edge) and [36:24](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=2184s) (C1M4, flat bottom on the grass).
+- The side edge is partly in the art: some frames of `airexplode4.ppm` and `airexplode6.ppm` are lit up to their right border.
+- Sizes and heights were checked again and agree: a bomb bursts 2 to 4 m above its impact with a half size of 7 to 14 (`0x45a5c1` to `0x45a691`, `engine/game/airstrike.cpp`), a bug hole 5 and 8 m above (`0x43b540`), a rocket at its impact point (`0x456ad0`).
+
 ## Assumptions and gaps
 
 - The speeds of the sheets count frames of 1/30 s.
