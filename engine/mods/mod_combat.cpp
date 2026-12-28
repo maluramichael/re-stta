@@ -70,7 +70,8 @@ struct Table {
     }
     // The value within its bounds; true if this mod is the one that sets the key.
     bool take(const Entry& e, double min, double max, double& out) {
-        if (!text::parse_double(e.value, out) || !(out >= min && out <= max)) {
+        const bool inside = text::parse_double(e.value, out) && out >= min && out <= max;  // false for NaN
+        if (!inside) {
             reject(e, "not a number from " + std::to_string(static_cast<int>(min)) + " to " +
                           std::to_string(static_cast<int>(max)) + ": " + std::string(e.value));
             return false;
@@ -93,7 +94,8 @@ struct Table {
         if (!text::parse_int(e.key, target) || target < 0 || target >= game::units::kTypeCount)
             return reject(e, "not a unit type number");
         double v = 0;
-        if (take(e, 0, kMaxFactor, v)) set.combat.damage[{source, static_cast<game::units::TypeId>(target)}] = static_cast<float>(v);
+        if (take(e, 0, kMaxFactor, v))
+            set.combat.damage[{source, static_cast<game::units::TypeId>(target)}] = static_cast<float>(v);
     }
 
     void entry(const Entry& e) {

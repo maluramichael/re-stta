@@ -591,7 +591,7 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
     if (best == kNoUnit)
         s.retain = -1.0f;
     else if (mode != 3 && s.retain <= 0.0f)
-        s.retain = rules_.retain_seconds;
+        s.retain = static_cast<float>(rules_.retain_seconds);
     if (best == kNoUnit || !moving_order(u)) return best;
     // Unterwegs (dispatch_by_mode64_429e90): Tarnung nur in 7.5 m, Angriffslust in 12 m, sonst jeder erfasste Gegner.
     const Unit* t = units.find(best);

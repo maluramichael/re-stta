@@ -28,14 +28,14 @@ struct WeaponRule {
 
 struct CombatRules {
     // Targeting
-    float retain_seconds = kTargetRetainSeconds;
+    double retain_seconds = kTargetRetainSeconds;
     float stealth_engage = 7.5f;      // metres, kStealthEngageSq
     float aggressive_engage = 12.0f;  // metres, kAggressiveEngageSq
     int hit_chance_base = kHitChanceBase;
     float in_range_margin = kInRangeMargin;
     // Abilities
-    float heal_per_second = static_cast<float>(kHealPerSecond);
-    float repair_per_second = static_cast<float>(kRepairPerSecond);
+    double heal_per_second = kHealPerSecond;
+    double repair_per_second = kRepairPerSecond;
     float treat_range = kTreatRange;
     double cloak_seconds = kCloakSeconds;
     double cloak_recharge = kCloakRecharge;

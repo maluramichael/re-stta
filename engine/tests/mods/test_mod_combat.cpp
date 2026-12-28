@@ -62,7 +62,7 @@ TEST("mods: tables/combat.ini keys, bounds and conflicts") {
     put(mods_dir, "load_order.txt", "top\r\nlow\r\n");
 
     const mods::ModSet set = mods::load_mods(mods_dir, "eng");
-    CHECK_NEAR(set.combat.retain_seconds, 2.0f, 0.0f);  // the top mod wins
+    CHECK_NEAR(set.combat.retain_seconds, 2.0, 0.0);  // the top mod wins
     CHECK_NEAR(set.combat.stealth_engage, 20.0f, 0.0f);
     CHECK_EQ(set.combat.hit_chance_base, kHitChanceBase);  // out of bounds: as before
     CHECK_NEAR(set.combat.weapons.at(190).min_range.value_or(-1), 6.0f, 0.0f);

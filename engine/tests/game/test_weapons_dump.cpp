@@ -87,6 +87,8 @@ struct Depot {
         u.place(pos, 0.0f);
         return units.add(std::move(u));
     }
+    // Sets the rounds in the rifle, as if it had fired the rest.
+    void load(UnitId id, float ammo) { const_cast<WeaponRuntime*>(weapons.runtime(id, 0))->ammo = ammo; }
     void step(int n = 1) {
         for (int i = 0; i < n; ++i) {
             ++tick;
@@ -109,9 +111,8 @@ TEST("weapons: Munitionsdepot füllt fehlende Magazine in SIZE + 4,5 m nach und 
     CHECK_NEAR(*d.weapons.dump_stock(depot), 10000.0f, 1e-3f);  // voll: nichts gekauft
     // Gewehre leer schießen (Laufzeit direkt, wie nach 750 Schüssen).
     for (const UnitId id : {near_id, far_id}) {
-        const WeaponRuntime* rt = d.weapons.runtime(id, 0);
-        REQUIRE(rt != nullptr);
-        const_cast<WeaponRuntime*>(rt)->ammo = 0.0f;
+        REQUIRE(d.weapons.runtime(id, 0) != nullptr);
+        d.load(id, 0.0f);
     }
     d.step();
     CHECK_EQ(d.units.find(near_id)->weapons[0].ammo, 750);
@@ -126,7 +127,7 @@ TEST("weapons: Munitionsdepot gibt nur ganze Magazine und nur, solange der Vorra
     const UnitId depot = d.dump({0.0f, 0.0f, 0.0f});
     const UnitId s = d.soldier({3.0f, 0.0f, 0.0f});
     d.step();
-    const_cast<WeaponRuntime*>(d.weapons.runtime(s, 0))->ammo = 100.0f;  // 650 fehlen: 4 ganze Magazine
+    d.load(s, 100.0f);  // 650 fehlen: 4 ganze Magazine
     d.step();
     CHECK_EQ(d.units.find(s)->weapons[0].ammo, 400);  // 100 + 2 * 150
     CHECK_NEAR(*d.weapons.dump_stock(depot), 20.0f, 1e-3f);
@@ -159,7 +160,7 @@ TEST("weapons: a mod sets how far an ammo dump reaches") {
     d.dump({0.0f, 0.0f, 0.0f});
     const UnitId far_id = d.soldier({12.0f, 0.0f, 0.0f});  // 12 m < 5 + 8, beyond 5 + 4,5
     d.step();
-    const_cast<WeaponRuntime*>(d.weapons.runtime(far_id, 0))->ammo = 0.0f;
+    d.load(far_id, 0.0f);
     d.step();
     CHECK_EQ(d.units.find(far_id)->weapons[0].ammo, 750);
 }

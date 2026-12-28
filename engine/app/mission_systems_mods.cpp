@@ -37,7 +37,7 @@ mods::ModSupport MissionSystems::make_mod_support() {
 
 // The combat values of the mods into the systems of the mission; without a mod they keep their own constants.
 void MissionSystems::apply_mod_combat() {
-    if (!services_.mods) return;
+    if (!services_.mods || !mods_) return;
     const game::CombatRules& r = services_.mods->combat;
     mods_->pairs = r.damage;
     weapons_->set_rules(r);
