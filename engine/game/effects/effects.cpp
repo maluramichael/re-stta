@@ -266,16 +266,6 @@ ShakeAngles EffectSystem::shake_at(vec3 eye) const {
     return {noise_.pitch * sum, noise_.yaw * sum};
 }
 
-void EffectSystem::draw_particle(render::SceneSink& sink, const mat4& view, const Particle& p, float alpha) const {
-    const vec3 c = transform_point(view, p.previous + (p.position - p.previous) * alpha);
-    const float cs = std::cos(p.angle), sn = std::sin(p.angle), w = p.half, h = p.half_h;
-    const auto at = [&](float x, float y) { return vec3{c.x + x * cs - y * sn, c.y + x * sn + y * cs, c.z}; };
-    const auto v =
-        quad({at(-w, h), at(w, h), at(w, -h), at(-w, -h)}, frame_uv(p.def, static_cast<int>(p.frame)), p.colour);
-    sink.submit_polygon(p.blend == Blend::Additive ? render::PolyKind::Additive : render::PolyKind::Alpha, v,
-                        textures_[p.def]);
-}
-
 void EffectSystem::draw_splat(render::SceneSink& sink, const mat4& view, const Splat& s) const {
     const float cs = std::cos(s.angle) * s.half, sn = std::sin(s.angle) * s.half;
     const std::array<vec3, 4> corners = {
@@ -315,7 +305,8 @@ void EffectSystem::draw(render::SceneSink& sink, const world::CameraView& view, 
     for (const Trail& t : trails_) draw_trail(sink, view.world_to_view, t);
     for (const Ring& r : rings_)
         draw_ring(sink, view.world_to_view, r, std::max(0.0f, r.age - dt_ * (1.0f - time.alpha)));
-    for (const Particle& p : particles_) draw_particle(sink, view.world_to_view, p, time.alpha);
+    const DrawCamera camera{view.world_to_view, inverse(view.world_to_view)};
+    for (const Particle& p : particles_) draw_particle(sink, camera, p, time.alpha);
 }
 
 void EffectSystem::clear() {

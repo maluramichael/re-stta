@@ -44,7 +44,8 @@ units::AttrTable make_attr() {
 
 struct Fixture {
     units::AttrTable attr = make_attr();
-    EffectSystem fx{attr, [](float, float) -> std::optional<float> { return 0.0f; }};
+    float ground = 0.0f;
+    EffectSystem fx{attr, [this](float, float) -> std::optional<float> { return ground; }};
     units::UnitList units;
     EventQueue events;
     std::vector<ShotVisual> visuals;
@@ -216,12 +217,52 @@ TEST("game: effects, drawing uses the sprite texture and leaves the events alone
     t.tick = f.tick;
     t.alpha = 1.0f;
     f.fx.draw(sink, view, t);
-    REQUIRE(sink.polygons.size() == 1u);
-    CHECK(sink.polygons[0].kind == render::PolyKind::Additive);
-    CHECK_EQ(sink.polygons[0].texture, 5u);
+    REQUIRE(!sink.polygons.empty());
+    for (const auto& polygon : sink.polygons) {
+        CHECK(polygon.kind == render::PolyKind::Additive);
+        CHECK_EQ(polygon.texture, 5u);
+    }
     CHECK_EQ(f.events.next_seq(), seq);
     f.fx.clear();
     CHECK(f.fx.particles().empty());
+}
+
+TEST("game: effects, a particle fades out towards the ground") {
+    Fixture f;
+    f.shot(ShotVisualKind::GrenadeBlast);  // half size 2 at a height of 1: reaches down to -1
+    f.step();
+    REQUIRE(f.fx.particles().size() == 1u);
+    const render::Argb colour = f.fx.particles()[0].colour;
+    // Looks level along y: up in the picture is up in the world.
+    world::CameraView view;
+    view.world_to_view = mat4::look_at({0, -20, 0}, {0, 0, 0}, {0, 0, 1});
+    const mat4 to_world = inverse(view.world_to_view);
+    DrawTime t;
+    t.tick = f.tick;
+    t.alpha = 1.0f;
+    render::RecordingSceneSink low;
+    f.fx.draw(low, view, t);
+    int dark = 0, full = 0;
+    for (const auto& polygon : low.polygons) {
+        for (const auto& v : polygon.vertices) {
+            const float z = transform_point(to_world, v.pos).z;
+            CHECK(z > -0.01f);  // cut at the ground
+            if (z < 0.01f) {
+                CHECK_EQ(v.colour & 0x00ffffffu, 0u);
+                ++dark;
+            }
+            if (z >= 0.7f) {
+                CHECK_EQ(v.colour, colour);
+                ++full;
+            }
+        }
+    }
+    CHECK(dark > 0);
+    CHECK(full > 0);
+    f.ground = -10.0f;
+    render::RecordingSceneSink high;
+    f.fx.draw(high, view, t);
+    CHECK_EQ(high.polygons.size(), 1u);
 }
 
 TEST("game: effects, a rocket sends out a smoke wave that grows and is gone within a second") {

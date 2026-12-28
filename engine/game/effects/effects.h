@@ -110,6 +110,11 @@ private:
     void gas_puff(vec3 at);
     bool emit(Emitter& e, float dt, const units::UnitList* units);  // false: it is over
 
+    // effect_soft.cpp
+    struct DrawCamera {
+        mat4 view, world;  // world to view and back
+    };
+    void draw_particle(render::SceneSink& sink, const DrawCamera& camera, const Particle& p, float alpha) const;
     // effect_flames.cpp
     void flame(const ShotVisual& v);
     bool stream(Particle& p, float dt);
@@ -132,7 +137,6 @@ private:
     bool fall(Particle& p, float dt);           // blood drop
     static bool billow(Particle& p, float dt);  // emitter particle
     void land(const Particle& drop, float ground);
-    void draw_particle(render::SceneSink& sink, const mat4& view, const Particle& p, float alpha) const;
     void draw_splat(render::SceneSink& sink, const mat4& view, const Splat& s) const;
     void draw_ring(render::SceneSink& sink, const mat4& view, const Ring& r, float age) const;
 
