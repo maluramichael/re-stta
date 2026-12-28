@@ -231,6 +231,11 @@ TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit 
     }
 }
 
+TEST("app: --log names the log file of a run") {
+    CHECK(parse({"--log", "D:/tmp/run/restta.log"}).log_path == "D:/tmp/run/restta.log");
+    CHECK(parse({}).log_path.empty());
+}
+
 TEST("app: Debug-Schnittstelle --script und --debug-dir") {
     const CommandLine none = parse({"--frames", "10"});
     CHECK(!none.debug_interface());

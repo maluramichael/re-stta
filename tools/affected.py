@@ -13,6 +13,7 @@ says which unit test folders, sim scripts and autopilot sections it selects, a f
 
 Running needs the game folder (RESTTA_DATA or .local/paths.env). Without it nothing runs and the exit code is 0,
 except for --full.
+Sim scripts and routes run at the same time, RESTTA_JOBS games at most (default 3, tools/simtests.ps1).
 """
 
 from __future__ import annotations
@@ -24,8 +25,12 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the folder out
+from autopilot import default_jobs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ALL = "*"
@@ -304,11 +309,11 @@ def run_units(selection: Selection, data: str) -> None:
         run([str(ROOT / "build" / "Release" / "re_tests.exe")], "tests of the rebuild", env, 1800)
 
 
-def run_sims(selection: Selection, data: str) -> None:
+def run_sims(selection: Selection, data: str, jobs: int) -> None:
     if not selection.sims:
         return
     names = [] if ALL in selection.sims else ["-Names", ",".join(sorted(selection.sims))]
-    run(["pwsh", "-NoProfile", "-File", "tools/simtests.ps1", "-Data", data, *names],
+    run(["pwsh", "-NoProfile", "-File", "tools/simtests.ps1", "-Data", data, "-Jobs", str(jobs), *names],
         "sim scripts " + (", ".join(sorted(selection.sims)) if names else "(all)"), timeout=7200)
 
 
@@ -379,8 +384,16 @@ def run_routes(selection: Selection, data: str) -> None:
 def execute(selection: Selection, data: str) -> None:
     build(selection)
     run_units(selection, data)
-    run_sims(selection, data)
-    run_routes(selection, data)
+    jobs = default_jobs()
+    if not (selection.sims and selection.routes) or jobs == 1:
+        run_sims(selection, data, jobs)
+        run_routes(selection, data)
+        return
+    # The routes are one long chain (one platoon carries through): they take one job, the sim scripts the others.
+    with ThreadPoolExecutor(2) as pool:
+        both = [pool.submit(run_routes, selection, data), pool.submit(run_sims, selection, data, jobs - 1)]
+    for one in both:
+        one.result()
 
 
 def full() -> int:

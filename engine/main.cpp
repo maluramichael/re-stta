@@ -29,11 +29,12 @@ namespace rlog = restta::log;
 
 int restta_main(int argc, char** argv) {
     // A game folder under Program Files is not writable: the log then goes where the saves go (RST-5473).
-    if (!rlog::open(pf::exe_dir() + "restta.log") && !pf::user_config_dir().empty()) {
+    const restta::app::CommandLine cmd = restta::app::parse_command_line(argc, argv);
+    const std::string log_path = cmd.log_path.empty() ? pf::exe_dir() + "restta.log" : cmd.log_path;
+    if (!rlog::open(log_path) && !pf::user_config_dir().empty()) {
         pf::make_dir(pf::user_config_dir());
         rlog::open(pf::user_config_dir() + "restta.log");
     }
-    const restta::app::CommandLine cmd = restta::app::parse_command_line(argc, argv);
     if (cmd.debug) rlog::set_level(rlog::Level::Debug);
 
     // Without the files of the game there is nothing to show: say so instead of running on a black screen.

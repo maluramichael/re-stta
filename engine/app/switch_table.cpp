@@ -39,6 +39,7 @@ constexpr SwitchInfo kSwitches[] = {
     {"--shot", SwitchArg::List, {}, "60", kDev, "Screenshot after frame"},
     {"--script", SwitchArg::Text, {}, "run.txt", kDev, "Debug script"},
     {"--debug-dir", SwitchArg::Text, {}, "dbg", kDev, "Live debug folder"},
+    {"--log", SwitchArg::Text, {}, "restta.log", kDev, "Log file for this run"},
     {"--mission", SwitchArg::Text, {}, "C1M2", kDev, "Start mission directly"},
     {"--seed", SwitchArg::Int, {}, "1", kDev, "Random seed"},
     // Autopilot (Handbuch 30): mit einfachem Strich geschrieben, die Engine nimmt auch "--" (app/command_line.h).

@@ -1,3 +1,4 @@
+# simtests: --mission C1M2 --seed 1
 # Gefechtsskript (Entscheidung 13.42, Paket w10-gefecht-original): sechs Soldaten (Einheiten 14 bis 19, mit dem
 # Leutnant) gegen die Krieger des Wanzenlochs 2 in C1M2. Weg wie c1m2-sieg.txt (Formation 7, Berserker), dann Angriff
 # auf das Loch, bis es fällt oder niemand der sechs mehr lebt. Nur Befehle eines Spielers (Autopilot, 13.46).

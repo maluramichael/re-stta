@@ -298,6 +298,7 @@ constexpr TextSwitch kTextSwitches[] = {
     {"--mods", &CommandLine::mods_dir},
     {"--settings", &CommandLine::settings_path},
     {"--script", &CommandLine::script_path},
+    {"--log", &CommandLine::log_path},
     {"--debug-dir", &CommandLine::debug_dir},
     // Prüfung gegen die Leveltabelle erst im Startablauf (resolve_mission), damit ein falscher Name den Start mit
     // Exit-Code ungleich 0 beendet statt nur als Warnung durchzugehen.

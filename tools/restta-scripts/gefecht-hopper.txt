@@ -1,3 +1,4 @@
+# simtests: --mission C1M5 --seed 1
 # Gefechtsskript (Entscheidung 13.42, Paket w10-gefecht-original): sechs Soldaten (Einheiten 40 bis 45, mit dem
 # Leutnant) gegen die Hopper in C1M5. Weg wie c1m5-sieg.txt (Stand Welle 9) bis zur Familie (Ziel 4, dann kommen die
 # Hopper aus Loch H_1; jeder getötete bringt einen neuen), dann 60 s ohne neuen Befehl. Nur Befehle eines Spielers.

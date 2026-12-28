@@ -17,7 +17,7 @@ ein einzelner Lauf belegt keine Ursache.
       (nur ein voller Lauf der ganzen Strecke; Regeln und Zählung: Abschnitt "Siege" in docs/autopilot.md)
 
 Die Grenze eines Laufs sind Logikticks (--ticks, Handbuch 30: "Läufe in Spielbildern begrenzen, nicht in Sekunden");
-die Wanduhr (--timeout-s) ist nur eine Wache gegen Hänger. Die Läufe gehen nacheinander: restta.log liegt neben der Exe.
+die Wanduhr (--timeout-s) ist nur eine Wache gegen Hänger. --jobs seeds run side by side (default RESTTA_JOBS or 3).
 Jede Saat bekommt einen eigenen Ordner unter --out mit restta.ini, Log, debug_out.txt und dem übersetzten Verlauf.
 Ein grüner Lauf ab dem Start behält dort die Stände je Abschnitt (autopilot/seed-N/, engine/app/route_states.h); --from
 steigt mit ihnen ein und ergibt denselben Lauf wie die ganze Strecke.
@@ -34,6 +34,7 @@ import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -46,6 +47,9 @@ EXIT_SCRIPT_UNFINISHED = 4
 EXIT_GAP = 20
 EXIT_GAP_CLOSED = 21
 EXIT_WATCHDOG = 124
+
+# Below normal: whoever uses the machine comes first (no such flag outside Windows).
+PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 DEFAULT_TICKS = 300000  # rund 2,8 Stunden Spielzeit bei 30 Ticks je Sekunde
 DEFAULT_TIMEOUT_S = 3600
@@ -295,7 +299,7 @@ def summary_lines(rows: list[Row]) -> list[str]:
 
 def build_command(exe: str, data: str, script: str, seed: int, ini: str, options: "Options") -> list[str]:
     """Kommandozeile eines Laufs: im Hintergrund, kopflos, Zeitraffer, mit Saat, Route und Grenze in Ticks."""
-    args = ["nomovies", "--data", data, "--settings", ini, "--background", "--nosound", "--headless", "--speed", "0"]
+    args = ["nomovies", "--data", data, "--settings", ini, "--log", str(Path(ini).with_name("restta.log")), "--background", "--nosound", "--headless", "--speed", "0"]
     args += ["-autopilot-seed", str(seed), "--ticks", str(options.ticks), "--script", script]
     for name, value in (("-autopilot-from", options.from_), ("-autopilot-to", options.to)):
         if value:
@@ -348,20 +352,25 @@ def run_seed(seed: int, options: Options) -> Row:
     folder.mkdir(parents=True, exist_ok=True)
     ini = folder / "restta.ini"
     ini.write_text("[Display]\nWidth=640\nHeight=480\n", encoding="utf-8")
-    exe_log = Path(options.exe).resolve().parent / "restta.log"
-    exe_log.unlink(missing_ok=True)
+    log = folder / "restta.log"
+    log.unlink(missing_ok=True)
     cmd = build_command(str(Path(options.exe).resolve()), str(Path(options.data).resolve()), str(Path(options.script).resolve()), seed, str(ini), options)
     started = time.monotonic()
     exit_code: int | None
     try:
-        done = subprocess.run(cmd, cwd=folder, env=build_env(options, str(folder)), timeout=options.timeout_s, check=False)
+        done = subprocess.run(cmd, cwd=folder, env=build_env(options, str(folder)), timeout=options.timeout_s, check=False,
+                              creationflags=PRIORITY)
         exit_code = done.returncode
     except subprocess.TimeoutExpired:
         exit_code = None
     seconds = time.monotonic() - started
-    log_text = read_text(exe_log)
-    (folder / "restta.log").write_text(log_text, encoding="utf-8")
-    return Row(seed, exit_code, seconds, parse_log(log_text, read_text(folder / "debug_out.txt")))
+    return Row(seed, exit_code, seconds, parse_log(read_text(log), read_text(folder / "debug_out.txt")))
+
+
+def default_jobs() -> int:
+    """RESTTA_JOBS or 3: at most that many games of one test run at once."""
+    text = os.environ.get("RESTTA_JOBS", "")
+    return max(1, int(text)) if text.isdigit() else 3
 
 
 def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
@@ -377,11 +386,12 @@ def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
     ap.add_argument("--probe-gaps", action="store_true", help="RESTTA_PLAY_PROBE_GAPS: Zeilen hinter gap spielen")
     ap.add_argument("--via-launcher", action="store_true", help="Start über restta-launcher.exe -play (Programmstart wie ein Spieler)")
     ap.add_argument("--out", default=str(ROOT / "work" / "autopilot"), help="Ordner für Läufe, Logs und Tabelle")
+    ap.add_argument("--jobs", type=int, default=default_jobs(), help="seeds side by side (default RESTTA_JOBS or 3)")
     ap.add_argument("--dry-run", action="store_true", help="nur die Kommandozeilen zeigen, nichts starten")
     ap.add_argument("--record", action="store_true", help="gewonnene Einsätze nach progress/engine-wins.json (ganze Strecke)")
     args = ap.parse_args(argv)
-    if args.ticks < 1 or args.timeout_s < 1:
-        ap.error("--ticks und --timeout-s ab 1")
+    if args.ticks < 1 or args.timeout_s < 1 or args.jobs < 1:
+        ap.error("--ticks, --timeout-s und --jobs ab 1")
     if args.record and (args.from_ or args.to or args.probe_gaps or args.via_launcher):
         ap.error("--record nur für die ganze Strecke ohne --from, --to, --probe-gaps und --via-launcher")
     try:
@@ -408,10 +418,13 @@ def main(argv: list[str] | None = None) -> int:
     if not options.data or not Path(options.data).is_dir():
         print("Spielordner fehlt (--data oder RESTTA_DATA)", file=sys.stderr)
         return 1
-    rows = []
-    for seed in seeds:
+    def play(seed: int) -> Row:
         print(f"Saat {seed} ...", flush=True)
-        rows.append(run_seed(seed, options))
+        return run_seed(seed, options)
+
+    # The launcher writes its own log and settings beside the exe: one at a time with it.
+    with ThreadPoolExecutor(1 if args.via_launcher else args.jobs) as pool:
+        rows = list(pool.map(play, seeds))
     table = format_table(rows)
     if options.from_ or options.to:
         table += "\nTeillauf: zählt nicht als Abnahme (Handbuch 30), vor dem Push die ganze Strecke fahren"

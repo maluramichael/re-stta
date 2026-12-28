@@ -28,6 +28,16 @@ FEHLER: ein zweiter Fehler
 """
 
 
+class ParallelTest(unittest.TestCase):
+    def test_every_seed_writes_its_own_log(self):
+        options = ap.Options("restta.exe", "data", "route", Path("out"))
+        logs = []
+        for seed in (1, 2):
+            command = ap.build_command("restta.exe", "data", "route", seed, str(Path(f"saat-{seed}") / "restta.ini"), options)
+            logs.append(command[command.index("--log") + 1])
+        self.assertEqual(logs, [str(Path(f"saat-{seed}") / "restta.log") for seed in (1, 2)])
+
+
 class SeedsTest(unittest.TestCase):
     def test_ranges_and_lists(self):
         self.assertEqual(ap.parse_seeds("1-4"), [1, 2, 3, 4])

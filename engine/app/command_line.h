@@ -169,7 +169,7 @@ struct CommandLine {
     std::vector<ScriptedKey> keys;           // --key
     std::vector<int> shots;                  // --shot, aufsteigend ohne doppelte
     std::string script_path;                 // --script DATEI, leer = ohne
-    std::string debug_dir;                   // --debug-dir ORDNER, leer = ohne
+    std::string debug_dir, log_path;         // --debug-dir ORDNER (leer = ohne), --log FILE (empty = beside exe)
     std::string mission;                     // --mission NAME, leer = Start im Hauptmenü
     std::optional<uint32_t> seed;            // --seed N oder -autopilot-seed N (s. command_line.cpp), leer = Uhrzeit
     std::optional<uint32_t> autopilot_seed;  // -autopilot-seed N: Saat eines Autopilot-Laufs

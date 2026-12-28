@@ -12,6 +12,7 @@ Wunsch (3.12.): Agenten sehen selbst, was die Engine tut, und bedienen sie ohne 
 |---|---|
 | `--script DATEI` | Befehle Zeile für Zeile (`#` Kommentar), je gezeichnetem Bild so viele, bis einer wartet. Fehler, Zeitüberschreitung oder unbekannter Befehl: Fehlerzeile und Ende mit Exit-Code 3. Endet die Engine vorher (`--frames`, Fenster zu): Exit-Code 4. Skript nicht lesbar: Start scheitert (Exit-Code 1). |
 | `--debug-dir ORDNER` | Live-Kanal über Dateien (ohne Sockets, auf allen Systemen gleich). Der Client schreibt `ORDNER/cmd.tmp` und benennt sie in `cmd.txt` um; die Engine prüft je Bild, ob `cmd.txt` da ist (nur wenn keine Anfrage läuft), liest und löscht sie, führt die Zeilen aus und schreibt die Antwort über `out.txt.tmp` nach `out.txt`. Ein Fehler beendet nur die Anfrage. Beim Start löscht die Engine alte `cmd.txt`, `cmd.tmp`, `out.txt` und `out.txt.tmp` im Ordner. |
+| `--log FILE` | Write the log to FILE instead of `restta.log` beside the exe. Test runners give every run its own, so runs side by side share nothing. |
 
 Ohne beide Schalter legt die Engine nichts davon an: kein Beobachter an der Schrift, keine Logsenke, kein aktives Register, die Zeichenebenen prüfen nur einen leeren Zeiger. Geprüft mit der Klickfolge aus Welle 5 ohne Schalter: Exit 0, Einsatz geladen, keine Zeile `dbg|` im Log.
 

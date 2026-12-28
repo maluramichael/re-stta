@@ -1,6 +1,6 @@
 # Kopflose Skripttests der Engine (Paket w9-zeitraffer, Entscheidungen 13.42 und 13.43, Handbuch 29).
 #
-#   pwsh -File tools/simtests.ps1 -Exe build/Release/restta.exe -Data <Spielordner> [-Only teil] [-TimeoutSec n]
+#   pwsh -File tools/simtests.ps1 -Exe build/Release/restta.exe -Data <Spielordner> [-Only teil] [-TimeoutSec n] [-Jobs n]
 #
 # Läuft: tools/restta-scripts/determinismus*.txt, gefecht-*.txt, kampagne-*-sieg.txt und c<K>m<E>*-sieg.txt, deren Kopf
 # "--headless" nennt.
@@ -19,21 +19,23 @@
 #   # auflösung: BxH            Auflösung in der restta.ini. Ohne die Zeile gilt "Width=B ... Height=H" aus dem Kopf,
 #                               sonst 640x480 (Prüfläufe hängen nie an der Auflösung des Rechners).
 # Exit-Code 0: alles gut; 1: ein Lauf oder Vergleich schlug fehl oder nichts zu tun.
-# Nicht zwei Läufe derselben Exe gleichzeitig: restta.log liegt neben ihr.
+# -Jobs: runs side by side, default RESTTA_JOBS or 3, 1 = one after another; the slowest scripts start first. Every run
+# writes only into its own folder (--log), so several can also share one exe.
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\build\Release\restta.exe'),
     [string]$Data = $env:RESTTA_DATA,
     [string]$Only = '',
     [string]$Names = '',
-    [int]$TimeoutSec = 900
+    [int]$TimeoutSec = 900,
+    [int]$Jobs = 0
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Jobs -lt 1) { $Jobs = if ($env:RESTTA_JOBS) { [Math]::Max(1, [int]$env:RESTTA_JOBS) } else { 3 } }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 if (-not (Test-Path -LiteralPath $Exe)) { Write-Host "Exe fehlt: $Exe"; exit 1 }
 if (-not $Data -or -not (Test-Path -LiteralPath $Data)) { Write-Host 'Spielordner fehlt (-Data oder RESTTA_DATA)'; exit 1 }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-$log = Join-Path (Split-Path -Parent $Exe) 'restta.log'
 $scriptDir = Join-Path $PSScriptRoot 'restta-scripts'
 $out = Join-Path ([IO.Path]::GetTempPath()) ('restta-simtests-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$PID")
 
@@ -63,7 +65,7 @@ function Get-ScriptHeader([string]$path) {
     return $header
 }
 
-function Invoke-Run([IO.FileInfo]$script, $header, [string]$mode, [string]$dir) {
+function Start-Run([IO.FileInfo]$script, $header, [string]$mode, [string]$dir) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # Kopie des Skripts: shot-Pfade unter dem Benutzerordner werden zu "~/" (also hierher), ihre Ordner angelegt.
     $homes = [regex]::Escape(($env:USERPROFILE -replace '\\', '/')).Replace('/', '[/\\]')
@@ -85,23 +87,29 @@ function Invoke-Run([IO.FileInfo]$script, $header, [string]$mode, [string]$dir) 
     $psi.UseShellExecute = $false
     $psi.WorkingDirectory = $dir
     $psi.Environment['USERPROFILE'] = $dir
-    $list = @('nomovies', '--data', $Data, '--settings', $ini, '--background', '--nosound') +
+    $list = @('nomovies', '--data', $Data, '--settings', $ini, '--log', (Join-Path $dir 'restta.log'), '--background', '--nosound') +
         @($mode -split '\s+') + @($header.Args) + @('--script', $copy)
     foreach ($a in $list) { $psi.ArgumentList.Add($a) }
 
-    if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $process = [Diagnostics.Process]::Start($psi)
+    try { $process.PriorityClass = 'BelowNormal' } catch {}  # whoever uses the machine comes first
+    return @{ Process = $process; Watch = $watch; Dir = $dir }
+}
+
+function Complete-Run($run) {
+    $process = $run.Process
+    $dir = $run.Dir
     $result = @{ Exit = $null; Seconds = 0.0; Speed = ''; Hashes = @(); Error = '' }
-    if (-not $process.WaitForExit($TimeoutSec * 1000)) {
+    if (-not $process.HasExited) {
         $process.Kill()
-        $process.WaitForExit()
         $result.Error = "Abbruch nach $TimeoutSec s"
     }
+    $process.WaitForExit()
     $result.Exit = $process.ExitCode
-    $result.Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1)
+    $result.Seconds = [Math]::Round(($process.ExitTime - $process.StartTime).TotalSeconds, 1)
+    $log = Join-Path $dir 'restta.log'
     if (Test-Path -LiteralPath $log) {
-        Copy-Item -LiteralPath $log -Destination (Join-Path $dir 'restta.log')
         $line = Get-Content -LiteralPath $log -Encoding utf8 | Where-Object { $_ -match 'Spielzeit in' } | Select-Object -Last 1
         if ($line -match 'Speed-Modus:\s*(.+)$') { $result.Speed = $Matches[1] }
     }
@@ -135,62 +143,95 @@ elseif ($Names) {
 }
 else { $scripts = @($all | Where-Object { $_.Name -match '^(determinismus.*|gefecht-.*|kampagne-.*-sieg|c\dm\d[a-z]?.*-sieg)\.txt$' }) }
 
-$rows = @()
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$rows = [ordered]@{}  # script name (and run) -> table row, in the order of the scripts
+$runs = @()
 $failed = 0
-$ran = 0
+function Add-Row($name, $mode, $exit, $seconds, $speed, $verdict) {
+    $rows["$name|$mode"] = [pscustomobject]@{ Skript = $name; Lauf = $mode; Exit = $exit; Sekunden = $seconds; Spielzeit = $speed; Ergebnis = $verdict }
+}
 foreach ($script in $scripts) {
     $header = Get-ScriptHeader $script.FullName
     if (-not $Only -and $script.Name -match '-sieg\.txt$' -and -not $header.Headless) {
-        $rows += [pscustomobject]@{ Skript = $script.BaseName; Lauf = '-'; Exit = '-'; Sekunden = '-'; Spielzeit = ''; Ergebnis = 'übersprungen: Kopf nennt --headless nicht' }
+        Add-Row $script.BaseName '-' '-' '-' '' 'übersprungen: Kopf nennt --headless nicht'
         continue
     }
     if (-not $Only -and $header.Draft) {
-        $rows += [pscustomobject]@{ Skript = $script.BaseName; Lauf = '-'; Exit = '-'; Sekunden = '-'; Spielzeit = ''; Ergebnis = "übersprungen: Entwurf, $($header.Draft)" }
+        Add-Row $script.BaseName '-' '-' '-' '' "übersprungen: Entwurf, $($header.Draft)"
         continue
     }
     if ($header.Args -contains '--dev') {
-        $rows += [pscustomobject]@{ Skript = $script.BaseName; Lauf = '-'; Exit = '-'; Sekunden = '-'; Spielzeit = ''; Ergebnis = 'FEHLER: --dev ist in Prüfläufen nicht erlaubt' }
+        Add-Row $script.BaseName '-' '-' '-' '' 'FEHLER: --dev ist in Prüfläufen nicht erlaubt'
         $failed++
         continue
     }
     $modes = if ($header.Compare.Count -gt 0) { $header.Compare } else { @('--headless --speed 0') }
-    $reference = $null
     $index = 0
     foreach ($mode in $modes) {
         $index++
-        $ran++
-        $result = Invoke-Run $script $header $mode (Join-Path $out "$($script.BaseName)-$index")
-        $verdict = 'ok'
-        if ($result.Exit -ne 0 -or $result.Error) {
-            $verdict = "FEHLER: Exit $($result.Exit) $($result.Error)".TrimEnd()
-        }
-        elseif ($script.BaseName -like '*-sieg' -and ($outcome = Get-MissionFailure (Join-Path $out "$($script.BaseName)-$index"))) {
-            $verdict = "FEHLER: $outcome"
-        }
-        elseif ($header.Compare.Count -gt 0) {
-            $values = @($result.Hashes | Where-Object { $_ -like 'simhash:*' })
-            if ($values.Count -eq 0 -or $values -contains 'simhash: 0000000000000000') {
-                $verdict = 'FEHLER: keine simhash-Werte'
-            }
-            elseif ($null -eq $reference) {
-                $reference = $result.Hashes
-                $verdict = "ok, $($values.Count) simhash-Werte"
-            }
-            elseif (($reference -join "`n") -ne ($result.Hashes -join "`n")) {
-                $at = 0
-                while ($at -lt [Math]::Min($reference.Count, $result.Hashes.Count) -and $reference[$at] -eq $result.Hashes[$at]) { $at++ }
-                $verdict = "FEHLER: weicht ab (Zeile $($at + 1): '$($reference[$at])' gegen '$($result.Hashes[$at])')"
-            }
-            else { $verdict = "ok, gleich wie Lauf 1 ($($values.Count) Werte)" }
-        }
-        if ($verdict.StartsWith('FEHLER')) { $failed++ }
-        $rows += [pscustomobject]@{ Skript = $script.BaseName; Lauf = $mode; Exit = $result.Exit; Sekunden = $result.Seconds; Spielzeit = $result.Speed; Ergebnis = $verdict }
+        Add-Row $script.BaseName $mode '' '' '' ''
+        $runs += @{ Script = $script; Header = $header; Mode = $mode; Dir = (Join-Path $out "$($script.BaseName)-$index") }
     }
 }
 
-$rows | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Write-Host
+# The longest first: otherwise it starts last and the others wait for it. Measured, the rest is short and alike.
+$slowest = @('kampagne-c1-sieg', 'determinismus-c1m2')
+$queue = [Collections.Generic.Queue[object]]::new()
+$runs | Sort-Object -Stable { $at = $slowest.IndexOf($_.Script.BaseName); if ($at -lt 0) { $slowest.Count } else { $at } } |
+    ForEach-Object { $queue.Enqueue($_) }
+
+$active = [Collections.Generic.List[object]]::new()
+while ($queue.Count -gt 0 -or $active.Count -gt 0) {
+    while ($queue.Count -gt 0 -and $active.Count -lt $Jobs) {
+        $next = $queue.Dequeue()
+        $next.Run = Start-Run $next.Script $next.Header $next.Mode $next.Dir
+        $active.Add($next)
+    }
+    Start-Sleep -Milliseconds 100
+    foreach ($done in @($active | Where-Object { $_.Run.Process.HasExited -or $_.Run.Watch.Elapsed.TotalSeconds -gt $TimeoutSec })) {
+        $done.Result = Complete-Run $done.Run
+        [void]$active.Remove($done)
+    }
+}
+
+# Judged in the order of the scripts: the first run of a comparison is the reference of the others.
+$reference = @{}
+foreach ($run in $runs) {
+    $script = $run.Script
+    $header = $run.Header
+    $result = $run.Result
+    $verdict = 'ok'
+    if ($result.Exit -ne 0 -or $result.Error) {
+        $verdict = "FEHLER: Exit $($result.Exit) $($result.Error)".TrimEnd()
+    }
+    elseif ($script.BaseName -like '*-sieg' -and ($outcome = Get-MissionFailure $run.Dir)) {
+        $verdict = "FEHLER: $outcome"
+    }
+    elseif ($header.Compare.Count -gt 0) {
+        $values = @($result.Hashes | Where-Object { $_ -like 'simhash:*' })
+        $first = $reference[$script.BaseName]
+        if ($values.Count -eq 0 -or $values -contains 'simhash: 0000000000000000') {
+            $verdict = 'FEHLER: keine simhash-Werte'
+        }
+        elseif ($null -eq $first) {
+            $reference[$script.BaseName] = $result.Hashes
+            $verdict = "ok, $($values.Count) simhash-Werte"
+        }
+        elseif (($first -join "`n") -ne ($result.Hashes -join "`n")) {
+            $at = 0
+            while ($at -lt [Math]::Min($first.Count, $result.Hashes.Count) -and $first[$at] -eq $result.Hashes[$at]) { $at++ }
+            $verdict = "FEHLER: weicht ab (Zeile $($at + 1): '$($first[$at])' gegen '$($result.Hashes[$at])')"
+        }
+        else { $verdict = "ok, gleich wie Lauf 1 ($($values.Count) Werte)" }
+    }
+    if ($verdict.StartsWith('FEHLER')) { $failed++ }
+    Add-Row $script.BaseName $run.Mode $result.Exit $result.Seconds $result.Speed $verdict
+}
+
+$rows.Values | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Write-Host
 Write-Host "Ausgaben: $out"
-if ($ran -eq 0) { Write-Host 'Kein Skript gelaufen'; exit 1 }
+Write-Host "$($runs.Count) Läufe, $Jobs nebeneinander: $([Math]::Round($clock.Elapsed.TotalSeconds)) s"
+if ($runs.Count -eq 0) { Write-Host 'Kein Skript gelaufen'; exit 1 }
 if ($failed -gt 0) { Write-Host "$failed Fehler"; exit 1 }
-Write-Host "$ran Läufe ok"
+Write-Host "$($runs.Count) Läufe ok"
 exit 0
