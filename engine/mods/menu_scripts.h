@@ -46,7 +46,7 @@ struct MenuDebriefing {
     std::string level;
     int soldiers_lost = 0;
     int enemies_killed = 0;
-    std::vector<game::Promotion> promotions{};
+    std::vector<game::Promotion> promotions;
 };
 
 inline constexpr const char* kMenuEvents[] = {"on_campaign_loaded", "on_screen_open", "on_screen_close", "on_menu_tick",
