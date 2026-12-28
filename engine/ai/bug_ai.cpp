@@ -53,6 +53,16 @@ bool countdown(uint32_t& left, uint32_t elapsed, uint32_t period) {
     return true;
 }
 
+// Bugs per target; empty without a mod that limits them.
+std::map<UnitId, int> count_attackers(const std::map<UnitId, BugBrain>& brains, const game::BugRuleMap& rules) {
+    std::map<UnitId, int> out;
+    if (std::none_of(rules.begin(), rules.end(), [](const auto& r) { return r.second.attackers.has_value(); }))
+        return out;
+    for (const auto& [id, b] : brains)
+        if (b.target != kNoUnit) ++out[b.target];
+    return out;
+}
+
 }  // namespace
 
 bool can_be_target(const Unit& u) {
@@ -514,11 +524,7 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
     last_total_ms_ = time.total_ms;
     elapsed_s_ = static_cast<float>(time.seconds);
 
-    attackers_.clear();
-    if (std::any_of(world_.rules.begin(), world_.rules.end(), [](const auto& r) { return r.second.attackers; }))
-        for (const auto& [id, b] : brains_)
-            if (b.target != kNoUnit) ++attackers_[b.target];
-
+    attackers_ = count_attackers(brains_, world_.rules);
     units.for_each([&](Unit& u) {
         if (u.kind != UnitKind::Bug) return;
         u.charging = false;

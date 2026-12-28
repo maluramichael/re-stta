@@ -85,7 +85,7 @@ struct BugWorld {
     std::function<game::units::UnitId(vec3 from)> nearest_hole;  // unit of the nearest bug hole, open or not
     std::function<void(int effect, vec3 at)> sound;
     std::function<void(game::units::UnitId)> remove;  // a bug that has gone into a hole
-    game::BugRuleMap rules = {};                      // of the mods (tables/bugs.ini)
+    game::BugRuleMap rules;                           // of the mods (tables/bugs.ini)
 };
 
 // Zustände wie target_state_step_4361e0 (Wählen 1, Annähern 2, Warten 3, Angreifen 4) und ohne Ziel.

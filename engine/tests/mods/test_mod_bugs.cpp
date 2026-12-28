@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 using namespace restta;
 using game::units::kNoUnit;
@@ -117,8 +118,8 @@ TEST("mods: \"attackers\" spreads bugs over the targets and leaves none idle") {
     const mods::ModSet set = load("mods_bugs_cap", "[bug.26]\nattackers = 2\n");
     for (const bool modded : {false, true}) {
         Field f(modded ? set.bugs : game::BugRuleMap{});
-        std::vector<UnitId> bugs;
-        for (int i = 0; i < 5; ++i) bugs.push_back(f.add(UnitKind::Bug, {0, static_cast<float>(i), 0}));
+        std::vector<UnitId> bugs(5);
+        for (int i = 0; i < 5; ++i) bugs[static_cast<size_t>(i)] = f.add(UnitKind::Bug, {0, static_cast<float>(i), 0});
         const UnitId near_one = f.add(UnitKind::Soldier, {8, 2, 0});
         const UnitId far_one = f.add(UnitKind::Soldier, {12, 2, 0});
         f.run(60);

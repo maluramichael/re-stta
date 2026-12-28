@@ -12,8 +12,7 @@ namespace restta::mods {
 
 inline constexpr const char* kBugTablePath = "tables/bugs.ini";
 
-// Takes the keys of one mod into set.bugs. claim(what) is true if no mod above has set it. A key that is unknown or out
-// of its bounds goes to set.skipped with its line, the rest of the file still counts.
+// Takes the keys of one mod into set.bugs, like mods/mod_table.h.
 void merge_bugs(ModSet& set, const std::string& mod, std::string_view content,
                 const std::function<bool(const std::string& what)>& claim);
 

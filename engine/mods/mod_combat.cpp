@@ -1,6 +1,7 @@
 #include "mods/mod_combat.h"
 
 #include "core/text.h"
+#include "mods/mod_table.h"
 
 #include <type_traits>
 
@@ -54,81 +55,44 @@ bool type_of(std::string_view section, std::string_view prefix, game::units::Typ
     return n >= 0 && n < game::units::kTypeCount;
 }
 
-struct Entry {
-    std::string_view section, key, value;
-};
+void weapon_entry(const ModTable& t, const TableEntry& e, game::units::TypeId type) {
+    std::optional<float> WeaponRule::* member = nullptr;
+    double max = 0;
+    if (e.key == "min_range") member = &WeaponRule::min_range, max = kMaxWeaponRange;
+    if (e.key == "accuracy") member = &WeaponRule::accuracy, max = kMaxAccuracy;
+    if (!member) return t.reject(e, "unknown key");
+    double v = 0;
+    if (t.take(e, 0, max, v)) t.set.combat.weapons[type].*member = static_cast<float>(v);
+}
 
-struct Table {
-    ModSet& set;
-    const std::string& mod;
-    const std::function<bool(const std::string&)>& claim;
-    int line = 0;
+void damage_entry(const ModTable& t, const TableEntry& e, game::units::TypeId source) {
+    int32_t target = -1;
+    if (!text::parse_int(e.key, target) || target < 0 || target >= game::units::kTypeCount)
+        return t.reject(e, "not a unit type number");
+    double v = 0;
+    if (t.take(e, 0, kMaxFactor, v))
+        t.set.combat.damage[{source, static_cast<game::units::TypeId>(target)}] = static_cast<float>(v);
+}
 
-    void reject(const Entry& e, const std::string& why) {
-        set.skipped.push_back(mod + ": " + kCombatTablePath + " line " + std::to_string(line) + " [" +
-                              std::string(e.section) + "] " + std::string(e.key) + ": " + why);
-    }
-    // The value within its bounds; true if this mod is the one that sets the key.
-    bool take(const Entry& e, double min, double max, double& out) {
-        const bool inside = text::parse_double(e.value, out) && out >= min && out <= max;  // false for NaN
-        if (!inside) {
-            reject(e, "not a number from " + std::to_string(static_cast<int>(min)) + " to " +
-                          std::to_string(static_cast<int>(max)) + ": " + std::string(e.value));
-            return false;
-        }
-        return claim(std::string(kCombatTablePath) + " [" + std::string(e.section) + "] " + std::string(e.key));
-    }
-
-    void weapon(const Entry& e, game::units::TypeId type) {
-        std::optional<float> WeaponRule::* member = nullptr;
-        double max = 0;
-        if (e.key == "min_range") member = &WeaponRule::min_range, max = kMaxWeaponRange;
-        if (e.key == "accuracy") member = &WeaponRule::accuracy, max = kMaxAccuracy;
-        if (!member) return reject(e, "unknown key");
+void combat_entry(const ModTable& t, const TableEntry& e) {
+    game::units::TypeId type = 0;
+    if (type_of(e.section, "weapon.", type)) return weapon_entry(t, e, type);
+    if (type_of(e.section, "damage.", type)) return damage_entry(t, e, type);
+    for (const Key& k : kKeys) {
+        if (k.section != e.section || k.name != e.key) continue;
         double v = 0;
-        if (take(e, 0, max, v)) set.combat.weapons[type].*member = static_cast<float>(v);
+        if (t.take(e, k.min, k.max, v)) k.set(t.set.combat, v);
+        return;
     }
-
-    void damage(const Entry& e, game::units::TypeId source) {
-        int32_t target = -1;
-        if (!text::parse_int(e.key, target) || target < 0 || target >= game::units::kTypeCount)
-            return reject(e, "not a unit type number");
-        double v = 0;
-        if (take(e, 0, kMaxFactor, v))
-            set.combat.damage[{source, static_cast<game::units::TypeId>(target)}] = static_cast<float>(v);
-    }
-
-    void entry(const Entry& e) {
-        game::units::TypeId type = 0;
-        if (type_of(e.section, "weapon.", type)) return weapon(e, type);
-        if (type_of(e.section, "damage.", type)) return damage(e, type);
-        for (const Key& k : kKeys) {
-            if (k.section != e.section || k.name != e.key) continue;
-            double v = 0;
-            if (take(e, k.min, k.max, v)) k.set(set.combat, v);
-            return;
-        }
-        reject(e, "unknown key");
-    }
-};
+    t.reject(e, "unknown key");
+}
 
 }  // namespace
 
 void merge_combat(ModSet& set, const std::string& mod, std::string_view content,
                   const std::function<bool(const std::string& what)>& claim) {
-    Table table{set, mod, claim};
-    if (content.starts_with("\xEF\xBB\xBF")) content.remove_prefix(3);
-    text::LineReader reader(content);
-    std::string_view line, section, key, value;
-    while (reader.next(line)) {
-        line = text::trim(line.substr(0, line.find_first_of(";#")));
-        if (line.empty() || text::parse_section(line, section)) continue;
-        table.line = reader.line_number();
-        if (text::parse_key_value(line, key, value))
-            table.entry({section, key, value});
-        else
-            table.reject({section, line, {}}, "line without key = value");
-    }
+    ModTable table{set, mod, kCombatTablePath, claim};
+    table.read(content, [&](const TableEntry& e) { combat_entry(table, e); });
 }
 
 }  // namespace restta::mods
