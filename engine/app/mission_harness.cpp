@@ -269,6 +269,7 @@ std::unique_ptr<mission::MissionScene> Fight::make_scene(const mission::LevelEnt
     auto scene = std::make_unique<EngineMissionScene>(s, level, &scene_);
     MissionSystemsServices ms;
     ms.files = &fs_;
+    ms.mods = setup_.mods;
     ms.textures = &textures();
     ms.sound = &sound_;
     ms.language_ext = std::string(game_data::language_ext(game_data::Language::English));

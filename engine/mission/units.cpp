@@ -12,8 +12,10 @@
 #include "nav/nav_mesh.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -235,12 +237,18 @@ private:
     int n_ = 0;
 };
 
+// A soldier on a place only mods have (tables/limits.ini).
+bool on_added_place(const Unit& u) {
+    return u.has(game::units::UnitStrikeTeam) && game_data::strike_place(u.platoon_slot) >= game_data::kStrikeTeamSlots;
+}
+
 // formation_apply_492390: Einheiten der Gruppe mit Flag 23, höchstens 24, der Führer vorn (dort: Kennung gleich
 // leader_key oder größter Rang +0x58; hier UnitLeader).
 std::vector<Unit*> landing_team(UnitList& units) {
     std::vector<Unit*> team;
     units.for_each([&](Unit& u) {
-        if (u.alive() && u.has(game::units::UnitCameraGroup) && team.size() < kFormationMaxUnits) team.push_back(&u);
+        if (u.alive() && u.has(game::units::UnitCameraGroup) && (team.size() < kFormationMaxUnits || on_added_place(u)))
+            team.push_back(&u);
     });
     for (size_t i = 1; i < team.size(); ++i) {
         if (team[i]->has(game::units::UnitLeader) && !team[0]->has(game::units::UnitLeader)) {
@@ -264,6 +272,82 @@ vec3 last_point_in_net(const nav::NavMesh& nav, const GroundFn& ground, vec3 lea
     }
     return ground_at(ground, lead + (p - lead) * lo);
 }
+
+// Where the soldiers go the formation has no slot for. The wedge of Launch_V has rows 2 m apart with places 4 m apart,
+// staggered; more such rows follow behind it. Where they leave the net, rings around the leader take over.
+class ExtraPlaces {
+public:
+    ExtraPlaces(const LandingSite& site, const ai::Formation& formation, const Rotation& rot)
+        : site_(site), lead_(ground_at(site.ground, site.position)) {
+        const vec3 ahead = formation.slots[0].orientation;
+        const vec3 back{-ahead.x, -ahead.y, 0.0f};
+        const vec3 side{ahead.y, -ahead.x, 0.0f};
+        float depth = 0.0f;
+        for (const ai::FormationSlot& s : formation.slots) depth = std::max(depth, dot(s.offset, back));
+        for (int row = 1; row <= kRows; ++row) {
+            for (const float x : row % 2 ? kOddRow : kEvenRow) {
+                if (row % 2 && x == 0.0f) continue;
+                candidates_.push_back(site.position + rot.apply(back * (depth + 2.0f * row) + side * x));
+            }
+        }
+        for (int ring = 1; ring <= kRings; ++ring) {
+            const int steps = 8 * ring;
+            for (int k = 0; k < steps; ++k) {
+                const float a = 6.2831853f * static_cast<float>(k) / static_cast<float>(steps);
+                const float r = 2.0f * static_cast<float>(ring);
+                candidates_.push_back(site.position + vec3{r * std::cos(a), r * std::sin(a), 0.0f});
+            }
+        }
+    }
+
+    // A free place in the net, first one reached in a straight line from the leader. Some levels put the leader next to
+    // the net (C2M5): then from the first soldier who stands in it.
+    std::optional<vec3> take(const std::vector<TeamPlace>& taken) const {
+        vec3 from = lead_;
+        if (site_.nav && !site_.nav->region_at(from)) {
+            const auto in = std::find_if(taken.begin(), taken.end(), [this](const TeamPlace& t) {
+                return site_.nav->region_at(t.position).has_value();
+            });
+            if (in != taken.end()) from = in->position;
+        }
+        for (const bool straight : {true, false}) {
+            for (const vec3& c : candidates_) {
+                const vec3 p = ground_at(site_.ground, c);
+                if (free(p, taken) &&
+                    (!site_.nav || (straight ? reachable(from, p) : site_.nav->region_at(p).has_value())))
+                    return p;
+            }
+        }
+        return std::nullopt;
+    }
+
+private:
+    static constexpr int kRows = 10;
+    static constexpr int kRings = 20;  // 40 m
+    static constexpr float kApart = 1.5f;
+    static constexpr std::array<float, 5> kOddRow{-6.0f, -2.0f, 0.0f, 2.0f, 6.0f};
+    static constexpr std::array<float, 5> kEvenRow{-8.0f, -4.0f, 0.0f, 4.0f, 8.0f};
+
+    static bool free(vec3 p, const std::vector<TeamPlace>& taken) {
+        return std::none_of(taken.begin(), taken.end(), [p](const TeamPlace& t) {
+            const float x = t.position.x - p.x, y = t.position.y - p.y;
+            return x * x + y * y < kApart * kApart;
+        });
+    }
+    bool reachable(vec3 from, vec3 p) const {
+        const vec3 way = p - from;
+        const int steps = 1 + static_cast<int>(length(way));
+        for (int i = 1; i <= steps; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(steps);
+            if (!site_.nav->region_at(ground_at(site_.ground, from + way * t))) return false;
+        }
+        return true;
+    }
+
+    const LandingSite& site_;
+    vec3 lead_;
+    std::vector<vec3> candidates_;
+};
 
 }  // namespace
 
@@ -411,7 +495,9 @@ int spawn_nav_objects(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
 
 int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* report) {
     int n = 0;
-    for (const int slot : game_data::kStrikeSlots) {
+    // By place, so the original's 36 to 56 come first; a platoon has soldiers only on the places its mods give it.
+    for (int place = 0; place < game_data::kMaxStrikePlaces; ++place) {
+        const int slot = game_data::strike_slot(place);
         if (static_cast<size_t>(slot) >= ctx.platoon.size() || !ctx.platoon[static_cast<size_t>(slot)]) continue;
         const game::units::Soldier& s = *ctx.platoon[static_cast<size_t>(slot)];
         char line[160];
@@ -538,6 +624,10 @@ std::vector<TeamPlace> strike_team_places(UnitList& units, const LandingSite& si
     const Rotation rot = prepared ? rotation_between(prepared->slots[0].orientation, facing) : Rotation{};
     size_t limit = team.size();
     if (prepared) limit = std::min(limit, static_cast<size_t>(std::max(prepared->count, 1)));
+    // Without mods the soldiers beyond Count stay where they are, as in the original.
+    std::optional<ExtraPlaces> extra;
+    if (prepared && std::any_of(team.begin(), team.end(), [](const Unit* u) { return on_added_place(*u); }))
+        extra.emplace(site, *prepared, rot);
     // Führer im Netz? Sonst prüft das Original die Plätze nicht (trace_point_move_4a0350 liefert 0).
     const vec3 lead = ground_at(ground, position);
     const bool lead_in_net = nav && nav->region_at(lead).has_value();
@@ -548,7 +638,12 @@ std::vector<TeamPlace> strike_team_places(UnitList& units, const LandingSite& si
             p = position + rot.apply(prepared->slots[i].offset);
             dir = rot.apply(prepared->slots[i].orientation);
         } else if (prepared && i >= limit) {
-            continue;  // dort: Schleife endet bei prog+0x68 (Count)
+            if (!extra) continue;  // dort: Schleife endet bei prog+0x68 (Count)
+            if (const std::optional<vec3> free = extra->take(out))
+                out.push_back({team[i]->id, *free, yaw_from_direction(dir)});
+            else
+                log::warn("Strike-Team: kein freier Platz für Einheit %u", team[i]->id);
+            continue;
         }
         p = ground_at(ground, p);
         if (lead_in_net && i > 0 && !nav->region_at(p)) p = last_point_in_net(*nav, ground, lead, p);

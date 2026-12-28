@@ -4,6 +4,7 @@
 #include "mission/scripts/c1m7.h"
 
 #include "core/files.h"
+#include "game_data/platoon_layout.h"
 #include "mission/commands.h"
 #include "mission/scripts/script_support.h"
 
@@ -31,6 +32,9 @@ constexpr SlotGroup kSlotGroups[] = {
     {"C1M7: Squad2 Slot=%d UnitID=%d set to non-passive", 6, 6},       // 0x57581c, +0x20c..+0x224
     {"C1M7: Squad3 Slot=%d UnitID=%d set to non-passive", 12, 6},      // 0x5757e8, +0x224..+0x23c
     {"C1M7: Specialist Slot=%d UnitID=%d set to non-passive", 18, 3},  // 0x5757b0, +0x23c..+0x248
+    // Places of mods (tables/limits.ini), empty without.
+    {"C1M7: Added Slot=%d UnitID=%d set to non-passive", game_data::kStrikeTeamSlots,
+     game_data::kMaxStrikePlaces - game_data::kStrikeTeamSlots},
 };
 
 // Fields of a message to a unit besides its number (UnitControl, see c1m7.h): b = value, value = float value, pos.

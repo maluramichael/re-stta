@@ -270,7 +270,8 @@ specialists = 4            ; specialists this level lets deploy
 - **The reserve** is `platoon - strike_team` and has at least 36 places, the strike team keeps at least 18 troopers beside its specialists. A key no mod sets follows from the others: `specialists = 4` alone gives a strike team of 22 and a platoon of 58. A value that does not fit is left out with file, line and reason.
 - **Levels keep their own limits.** `[limits]` makes places, a `[mission.<folder>]` section raises what one level lets deploy. It never lowers it.
 - Platoon setup, AutoSelect, the debriefing, recruits and the rank limits count the whole platoon.
-- **Not on screen yet:** the screens, the HUD and the landing still show and place the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save and in the rules.
+- **In the mission** every soldier of the strike team is created and lands. The first 22 take the places of the game's formation `[Launch_V]`, the others stand in further rows behind it, or near the leader where the rows leave the walkable ground.
+- **Not on screen yet:** the screens and the HUD still show the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save, in the rules and in the mission, but they are in no squad.
 - **Save game:** soldiers on added places are the unit lines `Unit57` and up, written only when occupied. Without the mod the engine does not use them and writes them back, with their [saved data](#saved-data), so the save gets them back with the mod. The original game skips these lines.
 
 ### Lua mods

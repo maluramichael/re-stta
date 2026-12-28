@@ -177,6 +177,7 @@ int spawn_features(game::units::UnitList& units, const SpawnContext& ctx, SpawnR
 int spawn_nav_objects(game::units::UnitList& units, const SpawnContext& ctx, SpawnReport* report = nullptr);
 // Schritt 8: Strike-Team aus ctx.platoon, Plätze 36..56, Lage (0, 0, Boden), Blick +y wie das Original; Flags
 // UnitStrikeTeam | UnitCameraGroup, Platz 36 zusätzlich UnitLeader; platoon_slot = Platz.
+// With a bigger strike team of mods (tables/limits.ini) also the added slots, after the original ones.
 int spawn_strike_team(game::units::UnitList& units, const SpawnContext& ctx, SpawnReport* report = nullptr);
 
 // Für ScriptHost::spawn der Missionssteuerung: Typ über type oder type_name ("ST_UNIT_TYPE_..."); ohne Typ mit model
@@ -202,6 +203,7 @@ const ai::Formation* find_formation(const ai::FormationFile& file, std::string_v
 // ABWEICHUNG: Das Original schickt jeder Einheit Nachricht 0x24b (Ziel, Blick) und prüft das Ziel mit
 // trace_point_move_4a0350; hier wird jede Einheit sofort dorthin gesetzt (Unit::place), ohne Strahltest. Ohne Formation
 // stehen alle an position. Rückgabe: Zahl der gesetzten Einheiten.
+// With soldiers on added places of mods all of them are set: those beyond Count get free places behind the formation.
 int land_strike_team(game::units::UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
                      const GroundFn& ground);
 // Dasselbe mit Prüfung der Plätze gegen das Wegnetz (seit w7-einsatzstart, additiv): formation_apply_492390 schickt

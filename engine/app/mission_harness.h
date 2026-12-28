@@ -40,6 +40,10 @@ namespace restta::gfx {
 class TextureRegistry;
 }  // namespace restta::gfx
 
+namespace restta::mods {
+struct ModSet;
+}  // namespace restta::mods
+
 namespace restta::app {
 
 class EngineMissionScene;
@@ -63,6 +67,7 @@ struct FightSetup {
     // Called before the first tick and after every tick, may change the world; false ends the run.
     std::function<bool(EngineMissionScene&, uint64_t tick)> probe;
     FightGraphics graphics;
+    const mods::ModSet* mods = nullptr;  // like --mods
 };
 
 struct FightReport {

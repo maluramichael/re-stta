@@ -8,6 +8,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "game/airstrike.h"
+#include "game_data/platoon_layout.h"
 #include "mission/commands.h"
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m1a.h"
@@ -375,7 +376,7 @@ void C1m1cScript::update(ScriptHost& host) {
 void C1m1cScript::begin(ScriptHost& host) {
     const C1m1cValues& v = c1m1c_values();
     next_loser_ = 0;
-    for (int slot = 0; slot < 21; ++slot) {
+    for (int slot = 0; slot < game_data::kMaxStrikePlaces; ++slot) {
         UnitId id = kNoUnit;
         host.units().for_each([&](const Unit& u) {
             if (id == kNoUnit && u.side == Side::Human && strike_team_place(u) == slot) id = u.id;

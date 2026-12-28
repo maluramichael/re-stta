@@ -575,7 +575,7 @@ bool C1m1dScript::squad_selected(ScriptHost& host, int squad) {
     const int first = (squad - 1) * size;
     bool ok = true;
     host.units().for_each([&](const Unit& u) {
-        if (u.side != Side::Human || strike_team_place(u) < 0 || strike_team_place(u) > 20) return;
+        if (u.side != Side::Human || strike_team_place(u) < 0) return;
         const bool in = strike_team_place(u) >= first && strike_team_place(u) < first + size;
         if (in != u.selected()) ok = false;
     });
