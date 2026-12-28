@@ -220,7 +220,8 @@ TEST("app: Route, verbotene Argumente in erlaubten Verben") {
 }
 
 TEST("app: Route, mehrere Fehler stehen mit Abschnitt und Zeile da, das Skript bleibt leer") {
-    const route::Plan p = plan_of({{"01_a", "click A\nstate\n"}, {"02_b", "waitticks 1\nteleport unit:1 1,2\ngod on\n"}});
+    const route::Plan p =
+        plan_of({{"01_a", "click A\nstate\n"}, {"02_b", "waitticks 1\nteleport unit:1 1,2\ngod on\n"}});
     CHECK(!p.ok());
     CHECK_EQ(p.errors.size(), 3u);
     CHECK_EQ(p.errors[0].where, std::string("01_a:2"));

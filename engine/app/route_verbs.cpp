@@ -339,7 +339,7 @@ struct Verb {
 
 constexpr std::array kVerbs = {
     Verb{"click", verb_click},   Verb{"drag", verb_drag},           Verb{"key", verb_key},
-    Verb{"type", verb_type},     Verb{"waitticks", verb_waitticks},           Verb{"waitfor", verb_waitfor},
+    Verb{"type", verb_type},     Verb{"waitticks", verb_waitticks}, Verb{"waitfor", verb_waitfor},
     Verb{"expect", verb_expect}, Verb{"select", verb_select},       Verb{"move", verb_move},
     Verb{"attack", verb_attack}, Verb{"formation", verb_formation}, Verb{"behaviour", verb_behaviour},
     Verb{"weapon", verb_weapon}, Verb{"hold", verb_hold},           Verb{"stop", verb_stop},

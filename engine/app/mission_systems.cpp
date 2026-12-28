@@ -236,10 +236,10 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 }
 
 MissionSystems::~MissionSystems() {
-    // The end state of every mission of a run: two runs of a script or route are compared by it.
-    log::info("Mission end: simhash %016llx, tick %llu",
-              static_cast<unsigned long long>(mission::sim_hash(rt_.units(), rt_.rng().state(), rt_.events().next_seq() - 1)),
-              static_cast<unsigned long long>(rt_.tick()));
+    log::info(
+        "Mission end: simhash %016llx, tick %llu",
+        static_cast<unsigned long long>(mission::sim_hash(rt_.units(), rt_.rng().state(), rt_.events().next_seq() - 1)),
+        static_cast<unsigned long long>(rt_.tick()));
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
     if (menu_.is_open()) close_menu();
