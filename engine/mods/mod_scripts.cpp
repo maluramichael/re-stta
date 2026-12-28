@@ -226,7 +226,10 @@ constexpr ApiFunction<ApiContext> kApi[] = {
          return of_bool(c.mission.support.medevac(static_cast<UnitId>(body)));
      }},
     {"soldier", "rank",
-     [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.rank); }); }},
+     [](ApiContext& c, const Args& a) {
+         return with_soldier(
+             c, a, [&c](const auto& s) { return of(game::units::career_rank(s.rank, s.mod_data, c.mission.career)); });
+     }},
     {"soldier", "level",
      [](ApiContext& c, const Args& a) { return with_soldier(c, a, [](const auto& s) { return of(s.level); }); }},
     {"soldier", "experience",

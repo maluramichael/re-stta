@@ -56,7 +56,9 @@ std::optional<std::string> CampaignScreen::slot_tooltip(int button) const {
     if (slot < 0 || !platoon) return std::nullopt;
     const auto& unit = platoon->units[static_cast<size_t>(slot)];
     if (!unit) return std::string(ctx().line(kLineEmptySlot));
-    std::string tip = std::string(ctx().host().locale().line(kLineRankBase, unit->ints_a[0])) + " " + unit->name;
+    std::string tip =
+        rank_title(ctx().host().locale(), {kLineRankBase}, game::career_rank(*unit, ctx().career()), ctx().career()) +
+        " " + unit->name;
     const std::optional<int> weapon = ctx().campaign_tables().types.index_of(unit->type_names[3]);
     if (weapon) tip += format_line(ctx().line(kLineCarrying), item_name(*weapon));
     return tip;

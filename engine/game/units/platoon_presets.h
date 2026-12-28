@@ -115,6 +115,7 @@ struct PresetContext {
     const LoadoutCatalog& catalog;
     const game_data::UnitTypeLookup& types;
     PresetNameSource names;
+    const CareerRules* career = nullptr;  // tables of mods
 };
 
 // Zugblock von platoon_new_from_template_4af050 (0x88 Byte, nach Zug +0x50 kopiert).

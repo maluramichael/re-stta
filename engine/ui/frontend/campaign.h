@@ -406,6 +406,7 @@ public:
     // Skripte.
     static game::CampaignResult campaign_result(const mission::MissionResult& r);
     const std::optional<game::Debriefing>& debriefing() const { return debrief_; }
+    const game::units::CareerRules* career() const { return ctx().career(); }
     const game::DebriefTally& tally() const { return tally_; }
     // +0x2d8: Zustand der Zählung (game::DebriefTally); ohne Ergebnis 2 (ExitDebrief sofort, wie Welle 6).
     int debrief_state() const { return debrief_ ? tally_.state() : 2; }
@@ -498,7 +499,7 @@ private:
     void debug_soldier_lines(debug::Output& out) const;
     void debug_equip_lines(debug::Output& out, TypeNames& type_name) const;
     void debug_debrief_lines(debug::Output& out) const;
-    static void debug_result_line(debug::Output& out, const game::Debriefing& d, int i);
+    void debug_result_line(debug::Output& out, const game::Debriefing& d, int i) const;
     // Plätze, Platoon Setup
     StrikeSlot apply_slot(Button* b, const game_data::SavedUnit* unit, SlotSymbol symbol);
     // Symbolbox eines Soldaten (nullptr ohne), name bekommt die Kennung für StrikeSlot::icon.
@@ -550,6 +551,7 @@ private:
     void text_at(Canvas& canvas, std::string_view s, const BitmapPlace& place, const LineStyle& style) const;
     void draw_results(Canvas& canvas) const;
     void draw_result_marks(Canvas& canvas) const;  // Medaillen, Gefallene, Beförderung
+    void draw_mod_medal(Canvas& canvas) const;
     void draw_upgrades(Canvas& canvas) const;
     // Start und Ausrüstung
     void load_interface();

@@ -99,7 +99,7 @@ CampaignScreen::StrikeSlot CampaignScreen::apply_slot(Button* b, const game_data
         return s;
     }
     s.used = true;
-    s.rank = unit->ints_a[0];
+    s.rank = game::career_rank(*unit, ctx().career());
     const FrameBox* box = slot_icon(*unit, symbol, s.icon);
     if (b) {
         // entries_apply_5215c0: Normalbild = Symbol (ohne Symbol keins), gedrückt und Zeiger darüber leer.
@@ -232,7 +232,8 @@ void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, Slo
         const Button* b = frame.button(range.first_button + static_cast<int>(i));
         if (!s.used || !b) continue;
         const RectF sr = b->screen_rect();
-        const FrameBox* r = ranks ? ranks->find_box(s.rank) : nullptr;
+        const std::optional<FrameBox> r =
+            rank_box(s.rank, ctx().career_art(), [&](int n) { return ranks ? ranks->find_box(n) : nullptr; });
         if (r && r->drawn())
             canvas.quad(r->texture,
                         RectF::xywh(sr.x1 - r->rect.width() - 2.0f, sr.y0 + 2.0f, r->rect.width(), r->rect.height()),
@@ -343,7 +344,8 @@ void CampaignScreen::draw_description(Canvas& canvas) const {
     const game::CampaignTables t = ctx().campaign_tables();
     const u::Soldier s = u::soldier_from_saved(*unit, selected_slot_, t.types);
     // Bild 400: "Rang, Name" (0x58b3ec; im Original ein Eingabefeld zum Umbenennen).
-    sheet_text(canvas, 400, std::string(ctx().host().locale().line(kLineRankBase, s.rank)) + ", " + s.name,
+    const int rank = u::career_rank(s.rank, s.mod_data, ctx().career());
+    sheet_text(canvas, 400, rank_title(ctx().host().locale(), {kLineRankBase}, rank, ctx().career()) + ", " + s.name,
                {.colour = kTextColour});
     // Bild 401: Gesicht (0x58b4d8).
     if (const assets::B2dBitmap* b = ctx().bitmap(kFrameUnitDescription, 401))
@@ -385,9 +387,13 @@ void CampaignScreen::draw_sheet_icons(Canvas& canvas, const u::Soldier& s,
     // Medaillen (+0x98.., list_slots_update_525a40): bis zu drei ab +0x20 an den Bildern 500 bis 502.
     const FrameWidget* medals = frame_widget(medal_icons_);
     int shown = 0;
-    for (int i = medal_scroll_; i < game::kTallyMedals && shown < 3; ++i)
-        if (s.awards[static_cast<size_t>(i)] == 1)
-            sheet_icon(canvas, 500 + shown++, medals ? medals->find_box(i) : nullptr);
+    const CareerArt art = ctx().career_art();
+    for (int i = medal_scroll_; i < u::medal_count(art.rules) && shown < 3; ++i) {
+        if (!u::has_medal({s.rank, s.awards, s.mod_data}, i, art.rules)) continue;
+        const std::optional<FrameBox> box =
+            medal_box(i, art, [&](int n) { return medals ? medals->find_box(n) : nullptr; });
+        sheet_icon(canvas, 500 + shown++, box ? &*box : nullptr);
+    }
 }
 
 void CampaignScreen::draw_sheet_rows(Canvas& canvas, const u::Soldier& s) const {
@@ -397,7 +403,9 @@ void CampaignScreen::draw_sheet_rows(Canvas& canvas, const u::Soldier& s) const 
         std::string value;
     };
     const Row rows[] = {
-        {200, 201, 0x408, std::string(ctx().host().locale().line(kLineShortRankBase, s.rank))},
+        {200, 201, 0x408,
+         rank_title(ctx().host().locale(), {kLineShortRankBase, true},
+                    u::career_rank(s.rank, s.mod_data, ctx().career()), ctx().career())},
         {202, 203, 0x409, format_number(ctx().line(kLineLevelFormat), s.level)},
         {206, 207, 0x40a, std::to_string(s.kills)},
         {208, 209, 0x40b, std::to_string(s.missions)},
@@ -413,7 +421,7 @@ void CampaignScreen::draw_sheet_stats(Canvas& canvas, const u::Soldier& s, const
     // Werte (0x40d bis 0x413 an 300..306, Zahlen an 320..326): wirksam, dahinter der Anteil von Anzug oder
     // Spezialist grün bzw. rot. Formate 0x5610d4, 0x58b660 (ACC mit %), 0x58b654 (RANGE mit m), 0x58b668.
     const RectF o = frame_rect(page_frame_);
-    const u::SoldierStats total = u::effective_stats(s, attr);
+    const u::SoldierStats total = u::effective_stats(s, attr, ctx().career());
     for (int i = 0; i < u::kSoldierStatCount; ++i) {
         const size_t k = static_cast<size_t>(i);
         const char* unit_text = i == 1 ? "%" : i == 2 ? "m" : "";
@@ -435,8 +443,9 @@ void CampaignScreen::update_medal_buttons() {
     const auto& platoon = ctx().campaign().platoon;
     if (platoon && selected_slot_ >= 0) {
         const auto& unit = platoon->units[static_cast<size_t>(selected_slot_)];
-        for (int i = medal_scroll_; unit && i < game::kTallyMedals; ++i)
-            hits += unit->ints_b[static_cast<size_t>(i)] == 1 ? 1 : 0;
+        const u::CareerRules* career = ctx().career();
+        for (int i = medal_scroll_; unit && i < u::medal_count(career); ++i)
+            hits += u::has_medal({unit->ints_a[0], unit->ints_b, unit->mod_data}, i, career) ? 1 : 0;
     }
     set_enabled(page_frame_, kMedalLeft, medal_scroll_ > 0);
     set_enabled(page_frame_, kMedalRight, hits > 3);
@@ -748,8 +757,9 @@ void CampaignScreen::draw_equipment(Canvas& canvas) const {
     if (!platoon || selected_slot_ < 0) return;
     const auto& unit = platoon->units[static_cast<size_t>(selected_slot_)];
     if (!unit) return;
-    draw_centered(canvas, std::string(ctx().host().locale().line(kLineRankBase, unit->ints_a[0])) + " " + unit->name,
-                  {ctx().bitmap(kFrameUnitEquip, 2), {o.x0, o.y0}});
+    const std::string rank =
+        rank_title(ctx().host().locale(), {kLineRankBase}, game::career_rank(*unit, ctx().career()), ctx().career());
+    draw_centered(canvas, rank + " " + unit->name, {ctx().bitmap(kFrameUnitEquip, 2), {o.x0, o.y0}});
 }
 
 }  // namespace restta::ui::frontend

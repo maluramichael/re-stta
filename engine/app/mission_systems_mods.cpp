@@ -88,6 +88,7 @@ void MissionSystems::start_mod_scripts() {
     if (const auto& platoon = scene_.platoon()) *save = game_data::mod_save_of(platoon->file);
     rt_.set_mod_save(save);  // to the debriefing with the result
     m.save = save.get();
+    m.career = &services_.mods->career;
     mod_scripts_ = std::make_unique<mods::ModScripts>(*services_.mods, std::move(m), rt_.seed());
     log::info("Mod-Skripte: %zu laufen, %zu gestoppt", mod_scripts_->running(), mod_scripts_->stopped());
     mod_scripts_->mission_start();

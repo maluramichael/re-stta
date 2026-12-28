@@ -35,6 +35,7 @@
 #include "core/random.h"
 #include "core/result.h"
 #include "game/units/attr_table.h"
+#include "game/units/career.h"
 #include "game/units/loadout.h"
 #include "game/units/promote_table.h"
 #include "game/units/soldier.h"
@@ -124,7 +125,8 @@ struct CampaignTables {
     const units::LoadoutCatalog& catalog;
     const game_data::UnitTypeLookup& types;
     RecruitNameSource names;
-    const Research* research = nullptr;  // of the mods (game/research.h); nullptr: the upgrades of the original
+    const Research* research = nullptr;          // of the mods (game/research.h); nullptr: the upgrades of the original
+    const units::CareerRules* career = nullptr;  // tables of mods (mods/mod_career.h)
 };
 
 // Was ein Fortschreiben außer dem Zug liest und verändert: Tabellen, Zufall (ein rand() je Zug wie das Original) und
@@ -236,13 +238,15 @@ struct Debriefing {
 Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const CampaignResult& result,
                             const CampaignRun& run);
 
-// A soldier the debriefing promoted: platoon slot and rank 0..8 before and after.
+// A soldier the debriefing promoted: platoon slot and rank before and after (0..8, higher with a mod).
 struct Promotion {
     int slot = 0;
     int old_rank = 0;
     int new_rank = 0;
 };
-std::vector<Promotion> promotions(const Debriefing& d);
+std::vector<Promotion> promotions(const Debriefing& d, const units::CareerRules* career = nullptr);
+// The rank a saved soldier has, the ranks of mods included.
+int career_rank(const game_data::SavedUnit& u, const units::CareerRules* career);
 
 // Nachbesprechung abschließen wie replace_field18_by_field304_51fce0 ohne das Schreiben: swap_best,
 // copy_next_name_d8_4b1700 (next_level; leer: Level bleibt, ABWEICHUNG hinter ENDGAME wie mission::next_level),

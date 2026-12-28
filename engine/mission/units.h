@@ -142,6 +142,7 @@ struct SpawnContext {
     Diagnostics* diag = nullptr;
     // Logzeilen wie das Original (ohne Zeilenumbruch); leer: restta::log::info.
     std::function<void(std::string_view)> log;
+    const game::units::CareerRules* career = nullptr;  // tables of mods: bonuses of rank and medals
 };
 
 // Ergebnis eines Anlegens.

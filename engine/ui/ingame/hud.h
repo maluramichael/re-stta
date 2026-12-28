@@ -52,6 +52,7 @@
 #include "mission/script.h"
 #include "ui/button.h"
 #include "ui/canvas.h"
+#include "ui/career_view.h"
 #include "ui/debug_ui.h"
 #include "ui/frame_widget.h"
 #include "ui/ingame/hud_commands.h"
@@ -176,6 +177,8 @@ public:
     };
     using SlotPortraitSource = std::function<SlotPortrait(const game::units::Unit& unit)>;
     void set_slot_portraits(SlotPortraitSource source) { slot_portraits_ = std::move(source); }
+    // Rank pictures of mods (game/units/career.h); before load.
+    void set_career(CareerArt art) { career_ = std::move(art); }
     // Kinobalken während einer Skriptfahrt der Kamera (camera_control_flag1_set_4f19e0 send_1213_to_5b7ffc_52cf50(1,
     // 0.5), camera_control_end_4f1bc0 (0, 0.5); draw_bars_52cec0 zeichnet oben und unten Balken der Höhe
     // Zustand · 64). Je update() läuft der Zustand in 0,5 s auf das Ziel.
@@ -368,6 +371,8 @@ private:
     // Symbole
     const FrameBox* type_icon(std::string_view type_name) const;  // UnitTypeIcons zum Typnamen, nullptr ohne
     const FrameBox* rank_icon(int rank) const;
+    void add_career_ranks();
+    CareerArt career_;
     TextureId face_texture(int face, FaceImage image);
     const FrameBox* box(int frame, int id) const;
 

@@ -84,7 +84,7 @@ mods::MenuDebriefing menu_debriefing(const mission::MissionResult& result, const
     mods::MenuDebriefing m{
         mission::outcome_text_en(result.outcome), result.level, result.soldiers_killed, result.enemies_killed, {}};
     const CampaignScreen* c = campaign_screen(screens);
-    if (c && c->debriefing()) m.promotions = game::promotions(*c->debriefing());
+    if (c && c->debriefing()) m.promotions = game::promotions(*c->debriefing(), c->career());
     return m;
 }
 

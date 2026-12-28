@@ -13,13 +13,22 @@ size_t idx(int i) {
     return static_cast<size_t>(i);
 }
 
+// 1 per medal the soldier has, those of mods after the eight of the game.
+template <typename Array>
+void copy_medals(Array& out, const game_data::SavedUnit& s, const u::CareerRules* career) {
+    for (int k = 0; k < kTallyMedals; ++k) out[idx(k)] = s.ints_b[idx(k)];
+    for (int k = kTallyMedals; k < u::medal_count(career); ++k)
+        out[idx(k)] = u::has_medal({s.ints_a[0], s.ints_b, s.mod_data}, k, career) ? 1 : 0;
+}
+
 }  // namespace
 
 // Zählung der Nachbesprechung
 
-void DebriefTally::start(const Debriefing& d, std::string_view level, int retries) {
+void DebriefTally::start(const Debriefing& d, std::string_view level, int retries, const u::CareerRules* career) {
     *this = DebriefTally{};
     started_ = true;
+    medals_ = u::medal_count(career);
     upgrades_ = upgrades_allowed(level, retries);
     for (int i = 0; i < kStrikeTeamSlots; ++i) {
         const size_t slot = idx(kStrikeTeamFirstSlot + i);
@@ -30,10 +39,9 @@ void DebriefTally::start(const Debriefing& d, std::string_view level, int retrie
         e.survived = a.has_value();
         if (b) {
             e.flags = b->flags;
-            for (int k = 0; k < kTallyMedals; ++k) e.before[idx(k)] = b->ints_b[idx(k)];
+            copy_medals(e.before, *b, career);
         }
-        if (a)
-            for (int k = 0; k < kTallyMedals; ++k) e.after[idx(k)] = a->ints_b[idx(k)];
+        if (a) copy_medals(e.after, *a, career);
     }
     points_target_ = d.after.upgrade_points;
     points_ = static_cast<float>(d.after.upgrade_points);  // fild +0x158, fstp +0x2fc am Ende von 0x51f9b0
@@ -67,7 +75,7 @@ int DebriefTally::next_medal(std::vector<int>* effects) {
     if (slot_ < 0) return -1;
     const Entry& e = entries_[idx(slot_)];
     if (!e.survived) return -1;  // 0x51f840: ohne Soldat im neuen Zug (other == 0) keine Medaille
-    for (int i = medal_ + 1; i < kTallyMedals; ++i) {
+    for (int i = medal_ + 1; i < medals_; ++i) {
         if (e.after[idx(i)] == e.before[idx(i)]) continue;
         medal_ = i;
         step_time_ = 0;
@@ -184,7 +192,7 @@ int DebriefTally::fallen_overlay() const {
 }
 
 uint32_t DebriefTally::medal_colour(int i) const {
-    if (slot_ < 0 || i < 0 || i >= kTallyMedals) return kMedalGrey;
+    if (slot_ < 0 || i < 0 || i >= medals_) return kMedalGrey;
     const Entry& e = entries_[idx(slot_)];
     if (e.flags & u::kSoldierDead) return kMedalGrey;
     if (e.before[idx(i)] == 1) return kMedalWhite;

@@ -91,6 +91,8 @@ public:
         std::function<mods::MenuScripts*()> menu_scripts;
         // The research tree of the mods (mods::ModSet::research). Empty: the original's upgrades.
         std::function<const game::Research*()> research;
+        // Rank and medal tables of mods. Empty: none.
+        std::function<const game::units::CareerRules*()> career_rules;
         // Single images as textures, the soldier portraits (engine: gfx::TextureRegistry::get_id). Empty: no portraits.
         std::function<ui::TextureId(std::string_view)> image;
         // Options page 0x36 (engine: app/engine_options.cpp). Empty: defaults, nothing stored.
@@ -146,6 +148,9 @@ public:
     }
     mods::MenuScripts* menu_scripts() override { return links_.menu_scripts ? links_.menu_scripts() : nullptr; }
     const game::Research* research() const override { return links_.research ? links_.research() : nullptr; }
+    const game::units::CareerRules* career_rules() const override {
+        return links_.career_rules ? links_.career_rules() : nullptr;
+    }
     std::optional<uint32_t> random_seed() const override {
         return links_.random_seed ? links_.random_seed() : std::nullopt;
     }

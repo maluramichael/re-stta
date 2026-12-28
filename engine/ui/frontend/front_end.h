@@ -35,6 +35,9 @@
 namespace restta::game {
 struct Research;
 }
+namespace restta::game::units {
+struct CareerRules;
+}  // namespace restta::game::units
 
 namespace restta::mods {
 class MenuScripts;
@@ -141,6 +144,8 @@ public:
     virtual mods::MenuScripts* menu_scripts() { return nullptr; }
     // The research tree with the entries of the mods (game/research.h). nullptr: the upgrades of the original.
     virtual const game::Research* research() const { return nullptr; }
+    // Rank and medal tables of mods (game/units/career.h). nullptr: none.
+    virtual const game::units::CareerRules* career_rules() const { return nullptr; }
 
     // Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

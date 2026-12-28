@@ -136,6 +136,7 @@ void Hud::load_common(const assets::B2dDocument* common, const TextureLookup& te
         talking_head_.set_icons(make_frame_boxes(*common, *f, textures));
     if (const assets::B2dFrame* f = common->find_frame(kRankIconsFrame))
         rank_icons_ = make_frame_boxes(*common, *f, textures);
+    add_career_ranks();
     // unit_type_icons_load_4b08e0: je Typ das Bild mit dem Typnamen, nur mit Textur.
     type_icons_.clear();
     if (const assets::B2dFrame* f = common->find_frame(kUnitTypeIconsFrame))
@@ -601,6 +602,19 @@ void Hud::apply_visibility() {
 }
 
 // Gesichter und Symbole
+
+void Hud::add_career_ranks() {
+    if (!career_.rules || career_.rules->ranks.empty()) return;
+    const std::vector<FrameBox> game = rank_icons_;
+    const auto of_game = [&game](int rank) { return find_in(game, rank); };
+    for (int rank = 0; rank < game::units::rank_count(career_.rules); ++rank) {
+        const std::optional<FrameBox> own = rank_box(rank, career_, of_game);
+        if (!own) continue;
+        std::erase_if(rank_icons_, [rank](const FrameBox& b) { return b.id == rank; });
+        rank_icons_.push_back(*own);
+        rank_icons_.back().id = rank;
+    }
+}
 
 const FrameBox* Hud::rank_icon(int rank) const {
     return rank >= 0 ? find_in(rank_icons_, rank) : nullptr;

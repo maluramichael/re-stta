@@ -24,6 +24,8 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       tables/combat.ini         combat values and single damage factors
       tables/bugs.ini           detection, pursuit and attackers per target of bug types
       tables/research.ini       research with cost, prerequisites and effects
+      tables/ranks.ini          ranks, XP thresholds, limits per platoon, bonuses
+      tables/medals.ini         new medals and bonuses of the awards
 ```
 
 ### load_order.txt
@@ -58,6 +60,7 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | `tables/combat.ini` | combat values the original has in its code, and single damage factors, see [Combat values](#combat-values) (0.5) |
 | `tables/bugs.ini` | how bugs of a type notice, chase and share targets, see [Bug values](#bug-values) (0.5) |
 | `tables/research.ini` | adds to the upgrades after a mission, see [Research](#research) (0.5) |
+| `tables/ranks.ini`, `tables/medals.ini` | ranks, XP thresholds, limits per platoon, medals and their bonuses, see [Careers](#careers) (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
 
@@ -176,6 +179,37 @@ unlocks = type:195           ; the equipment screen offers this type only once r
 
 [`examples/research-tree`](examples/research-tree) adds two Smart Rifle upgrades and a nerve gas research.
 
+### Careers
+
+`tables/ranks.ini` changes the nine ranks of the game and adds more, `tables/medals.ini` adds medals (0.5). Both merge key by key like `combat.ini`. A complete mod: [`examples/career`](examples/career).
+
+```ini
+[rank.9]                 ; 0 to 8 are the ranks of the game, 9 to 31 are new
+name = Major             ; UTF-8, or @line<n> for a line of text/<lang>.txt
+short = Maj              ; the short name in the list of platoon setup
+icon = textures/rank_major.ppm
+xp = 24000               ; more than the rank below
+per_platoon = 1          ; soldiers of this rank in a platoon, 0 to 96
+acc = 10                 ; percent: str acc range hp spd psi arm, -90 to 500
+armour_points = 18       ; flat
+
+[medal.reaper]           ; in medals.ini; the id has a-z, 0-9 and _
+name = Arachnid Reaper
+icon = textures/medal_reaper.ppm
+needs = kills 500        ; up to 4 of kills, sorties, wins, xp, theatre_wins, comma separated; all must hold
+theatre = c1m2, c1m3     ; the levels that count for theatre_wins
+hp = 15
+```
+
+- **XP of the game's ranks 0 to 8:** 0, 800, 1800, 3500, 6000, 9500, 12500, 15500, 47000. A new rank 9 therefore needs rank 8 to be lowered too.
+- **New ranks** need `xp`, without gaps in the numbers. `per_platoon` is not limited if left out. The game allows **no** soldier of rank 7 and 8, so a longer ladder sets `per_platoon` for them.
+- **Promotion** is in the debriefing as before: the highest rank the XP reaches that has a free place. The values of `units/st_promote.txt` are added up to rank 8, new ranks give their bonus only.
+- **Bonuses** of the current rank (not the ones below) and of all medals add up and apply to the soldier's effective values, in the mission and on the platoon sheet. Suits and squad roles see a rank above 8 as 8.
+- **Medals** go to surviving soldiers of the strike team after a won mission. `sorties` and `wins` are both the soldier's count of missions, the game counts only won ones. A medal without `needs` is only given by a script (`store.set_soldier(id, "medal.<id>", true)`, read the same way).
+- The awards of the game are `[medal.award1]` to `[medal.award8]` (the order of `soldier.award`) and take bonus keys only.
+- **Save game:** ranks 0 to 8 are stored as before. A higher rank and new medals are [saved data](#saved-data) of the soldier, so the save loads without the mod with nine ranks and the eight awards, and gets the rest back with it.
+- At most 32 ranks and 64 medals. A picture is drawn in the size of the game's rank or medal icon; a medal without `icon` shows only its name in the debriefing.
+
 ### Lua mods
 
 A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission. What has to last goes into the save with `store` (below).
@@ -217,7 +251,7 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `support.airstrikes()`, `support.medevacs()` | how many are left in this mission (0.5) |
 | `support.airstrike(x, y [, id])` | call an air strike on the point, by unit `id` or else the first soldier who can; `false` when nobody can or none is left (0.5) |
 | `support.medevac(id)` | call the boat for the fallen soldier `id`, by a living medic; `false` without medic, boat or a soldier still waiting (0.5) |
-| `soldier.rank(id)`, `soldier.level(id)`, `soldier.experience(id)` | rank 0 to 8, level 1 to 50, experience of a strike team soldier (0.5) |
+| `soldier.rank(id)`, `soldier.level(id)`, `soldier.experience(id)` | rank 0 to 8 (higher with a career mod), level 1 to 50, experience of a strike team soldier (0.5) |
 | `soldier.kills(id)`, `soldier.missions(id)` | kills and missions of the soldier's career (0.5) |
 | `soldier.award(id, n)` | value of award slot n (1 to 8), 0: none (0.5) |
 | `soldier.equipment(id, slot)` | unit type number of the item in slot 1 or 2 (weapons) and 3 or 4 (devices), `nil` if empty (0.5) |
@@ -253,7 +287,7 @@ The script runs a second time in a menu machine that lives from the start of the
 | `on_campaign_loaded` | none, once per visit of the menus when a platoon is there (0.5) |
 | `on_soldier_shown` | platoon slot of the soldier selected on the platoon or equipment screen (0.5) |
 | `on_debriefing` | outcome as in `on_mission_end`, level name, soldiers lost, enemies killed; when the debriefing is shown (0.5) |
-| `on_promotion` | platoon slot, old rank, new rank (0 to 8, like the field `"rank"`); once for every soldier the debriefing promotes, right after `on_debriefing`. Until the debriefing is closed, `campaign.soldier` still reads the record from before the mission; closing it may move the soldier to another slot (0.5) |
+| `on_promotion` | platoon slot, old rank, new rank (like the field `"rank"`); once for every soldier the debriefing promotes, right after `on_debriefing`. Until the debriefing is closed, `campaign.soldier` still reads the record from before the mission; closing it may move the soldier to another slot (0.5) |
 
 Platoon slots count from 1: 1 to 36 are the reserve, 37 to 57 the strike team. The functions that change something follow the rules of the screens and return `false` when the rules or the open screen do not allow it.
 

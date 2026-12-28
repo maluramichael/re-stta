@@ -127,7 +127,7 @@ PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetRun& run, 
     MsvcRand& rng = run.rng;
     Diagnostics* const diag = run.diag;
     const PlatoonTemplate* const template_block = leader.block;
-    const SoldierTables tables{ctx.attr, ctx.catalog, ctx.promote};
+    const SoldierTables tables{ctx.attr, ctx.catalog, ctx.promote, ctx.career};
     const LoadoutContext lctx{ctx.attr, ctx.catalog, {}};
     const PlatoonUpgrades upgrades{};  // platoon_new_4aedc0: UP 0, keine Aufrüstung freigeschaltet
     PlatoonSoldiers out;
@@ -144,7 +144,7 @@ PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetRun& run, 
         const Sex sex = sex_of_face(s.face);
         assign_type(s, {sex == Sex::Female ? kDefaultSoldierTypeFem : kDefaultSoldierType, sex, &upgrades}, lctx);
         copy_scaled_stats(s, ctx.attr, stat_scale(rng));  // block_5c_copy_scaled_4b04e0(u, 1), zweites rand()
-        reset_level(s, ctx.promote);                      // table_level_reset_4ae7b0
+        reset_level(s, ctx.promote, ctx.career);          // table_level_reset_4ae7b0
         out[static_cast<size_t>(i)] = std::move(s);
     }
     return out;

@@ -429,7 +429,8 @@ void CampaignScreen::on_click(int id) {
         return;
     }
     if (page_ == kPagePlatoon && (id == kMedalLeft || id == kMedalRight)) {  // list_slots_update_525a40
-        medal_scroll_ = std::clamp(medal_scroll_ + (id == kMedalRight ? 1 : -1), 0, game::kTallyMedals - 1);
+        medal_scroll_ =
+            std::clamp(medal_scroll_ + (id == kMedalRight ? 1 : -1), 0, game::units::medal_count(ctx().career()) - 1);
         update_medal_buttons();
         return;
     }

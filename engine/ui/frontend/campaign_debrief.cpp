@@ -94,7 +94,7 @@ void CampaignScreen::start_debriefing() {
     // ExitDebrief erst im Zustand 2 (0x51fd40); vorher die Soldaten nacheinander (game::DebriefTally).
     disable(debrief_panel_, kExitDebrief);
     if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(false);
-    tally_.start(*debrief_, cr.level, cr.retries);
+    tally_.start(*debrief_, cr.level, cr.retries, ctx().career());
     log::info("Front End: Nachbesprechung: Zählung beginnt, Aufrüstungen %s", tally_.upgrades() ? "erlaubt" : "aus");
 }
 
@@ -210,7 +210,10 @@ void CampaignScreen::draw_results(Canvas& canvas) const {
     const LineStyle label{.colour = kTextColour};
     const LineStyle value{.align = TextAlign::Right, .colour = kTextColour};
     // "%s %s" (0x56c64c) aus Rangname (0x4aed10) und Name an Bild 1.
-    text(1, std::string(ctx().host().locale().line(kLineRankBase, b->ints_a[0])) + " " + b->name, label);
+    text(1,
+         rank_title(ctx().host().locale(), {kLineRankBase}, game::career_rank(*b, ctx().career()), ctx().career()) +
+             " " + b->name,
+         label);
     if (const assets::B2dBitmap* bm = ctx().bitmap(kFrameMissionResults, 20))  // 0x58afb8
         draw_face(canvas, portrait(*b), {o.x0 + static_cast<float>(bm->x), o.y0 + static_cast<float>(bm->y)});
     text(30, ctx().line(kLineResultKills), label);
@@ -249,6 +252,7 @@ void CampaignScreen::draw_result_marks(Canvas& canvas) const {
         icon(medal_icons_, i, 10 + i, tally_.medal_colour(i));
         if (tally_.medal_announced(i)) text_at(canvas, ctx().host().locale().line(kLineMedalBase, i), at(18), announce);
     }
+    draw_mod_medal(canvas);
     if (const int ov = tally_.fallen_overlay()) {
         // Bild 60 (0x58b048), Helligkeit +0x2e4 * 255 (g_volume_scale, vermutet 255).
         const uint32_t c =
@@ -257,10 +261,33 @@ void CampaignScreen::draw_result_marks(Canvas& canvas) const {
         return;
     }
     // Beförderung: Rang im neuen Zug anders als im alten -> Locale 0x3ed mit dem neuen Rang über Bild 50 (0x58b03c).
-    if (before && after && before->ints_a[0] != after->ints_a[0])
+    if (!before || !after) return;
+    const int from = game::career_rank(*before, ctx().career());
+    const int to = game::career_rank(*after, ctx().career());
+    if (from != to)
         text_at(canvas,
-                format_line(ctx().line(kLinePromoted), ctx().host().locale().line(kLineRankBase, after->ints_a[0])),
+                format_line(ctx().line(kLinePromoted),
+                            rank_title(ctx().host().locale(), {kLineRankBase}, to, ctx().career())),
                 at(50), announce);
+}
+
+// Medals of mods have no place among the eight of the screen: the announced one stands with its name over picture 18.
+void CampaignScreen::draw_mod_medal(Canvas& canvas) const {
+    const int i = tally_.medal();
+    if (i < game::kTallyMedals || !tally_.medal_announced(i)) return;
+    const assets::B2dBitmap* bm = ctx().bitmap(kFrameMissionResults, 18);
+    if (!bm) return;
+    const RectF o = frame_rect(results_frame_);
+    const std::string name = medal_title(ctx().host().locale(), kLineMedalBase, i, ctx().career());
+    text_at(canvas, name, {bm, {o.x0, o.y0}}, {.align = TextAlign::Center, .colour = 0xffff0000});
+    const FrameWidget* medals = frame_widget(medal_icons_);
+    const std::optional<FrameBox> box =
+        medal_box(i, ctx().career_art(), [&](int n) { return medals ? medals->find_box(n) : nullptr; });
+    if (!box || !box->drawn()) return;
+    const float x = o.x0 + static_cast<float>(bm->x) - box->rect.width() * 0.5f;
+    const float y = o.y0 + static_cast<float>(bm->y) - box->rect.height();
+    canvas.quad(box->texture, RectF::xywh(x, y, box->rect.width(), box->rect.height()), box->uv,
+                tally_.medal_colour(i));
 }
 
 void CampaignScreen::debug_debrief_lines(debug::Output& out) const {
@@ -289,7 +316,7 @@ void CampaignScreen::debug_debrief_lines(debug::Output& out) const {
                                  : "key Space oder Escape (überspringen)");
 }
 
-void CampaignScreen::debug_result_line(debug::Output& out, const game::Debriefing& d, int i) {
+void CampaignScreen::debug_result_line(debug::Output& out, const game::Debriefing& d, int i) const {
     const int slot = kStrikeFirstSlot + i;
     const auto& before = d.before.units[static_cast<size_t>(slot)];
     if (!before) return;
@@ -299,16 +326,19 @@ void CampaignScreen::debug_result_line(debug::Output& out, const game::Debriefin
         out.print("soldat %d: %s, gefallen", slot, before->name.c_str());
         return;
     }
-    const bool promoted = before->ints_a[0] != after->ints_a[0];
+    const game::units::CareerRules* rules = ctx().career();
+    const int rank = game::career_rank(*after, rules);
+    const bool promoted = game::career_rank(*before, rules) != rank;
     std::string medals;
-    for (int k = 0; k < game::kTallyMedals; ++k)
-        if (after->ints_b[static_cast<size_t>(k)] != before->ints_b[static_cast<size_t>(k)])
+    for (int k = 0; k < game::units::medal_count(rules); ++k)
+        if (game::units::has_medal({after->ints_a[0], after->ints_b, after->mod_data}, k, rules) !=
+            game::units::has_medal({before->ints_a[0], before->ints_b, before->mod_data}, k, rules))
             medals += (medals.empty() ? "" : " ") + std::to_string(k);
     out.print(
         "soldat %d: %s, lebt, Rang %d%s, Tötungen %d (+%d), Erfahrung %d (+%d), Einsätze %d, neue "
         "Medaillen %s",
-        slot, after->name.c_str(), after->ints_a[0], promoted ? " (befördert)" : "", after->ints_a[1], st.kills,
-        after->ints_a[2], st.experience, after->ints_a[3], medals.empty() ? "-" : medals.c_str());
+        slot, after->name.c_str(), rank, promoted ? " (befördert)" : "", after->ints_a[1], st.kills, after->ints_a[2],
+        st.experience, after->ints_a[3], medals.empty() ? "-" : medals.c_str());
 }
 
 }  // namespace restta::ui::frontend

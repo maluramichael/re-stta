@@ -48,6 +48,7 @@ struct ModMission {
     ModSupport support = {};
     std::function<float()> hud_scale = [] { return 1.0f; };  // ui.scale()
     game_data::ModSave* save = nullptr;                      // behind store.*; must outlive ModScripts
+    const game::units::CareerRules* career = nullptr;        // ranks above 8 for soldier.rank
 };
 
 inline constexpr float kMaxModFactor = 10.0f;

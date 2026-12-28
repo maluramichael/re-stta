@@ -26,6 +26,7 @@
 #include "game/units/platoon_presets.h"
 #include "game_data/platoon_file.h"
 #include "mission/level_table.h"
+#include "ui/career_view.h"
 #include "ui/frontend/campaign_state.h"
 #include "ui/frontend/front_end.h"
 #include "ui/frontend/frontend_draw.h"
@@ -140,6 +141,9 @@ public:
     // recruit_names_. Vorgabe: die Namensdatei der Installation (Entscheidung 13.10: die Namenstabellen 0x592098 bis
     // 0x5923cc stehen nicht im Repo; ohne Datei "Name").
     game::CampaignTables campaign_tables();
+    // Rank and medal tables of mods, their names and pictures (ui/career_view.h); rules nullptr: no mod.
+    const game::units::CareerRules* career() const { return host_.career_rules(); }
+    CareerArt career_art() const;
     // restta-names.txt (game::units::NameFile), beim Anlegen gelesen; ohne Datei leer.
     const game::units::NameFile& names() const { return names_; }
     // Porträts (Gesichtertabelle 0x592488)

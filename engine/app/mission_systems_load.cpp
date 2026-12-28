@@ -313,6 +313,7 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
     // (Schritte 5 bis 7, mission/units.h).
     features_ = mission::map_features(scene_.world().map());
     spawn_ctx_.emplace(mission::SpawnContext{catalog_, *attr_});
+    if (services_.mods) spawn_ctx_->career = &services_.mods->career;
     mission::SpawnContext& ctx = *spawn_ctx_;
     ctx.nav = nav_ ? &*nav_ : nullptr;
     ctx.files = files_ ? &*files_ : nullptr;
@@ -442,6 +443,7 @@ void MissionSystems::make_hud() {
         h = services_.renderer->display().logical_height();
     }
     gfx::TextureRegistry* reg = services_.textures;
+    if (services_.mods) hud_->set_career({&services_.mods->career, services_.mod_image});
     if (const Status st = hud_->load(
             *services_.files, [reg](std::string_view p) { return reg->get_id(p); }, w, h);
         !st) {
@@ -623,7 +625,7 @@ void MissionSystems::connect_presentation() {
             ui::ingame::Hud::SlotPortrait p;
             if (const units::Soldier* s = soldier_of(u)) {
                 p.face = s->face;
-                p.rank = s->rank;
+                p.rank = units::career_rank(s->rank, s->mod_data, services_.mods ? &services_.mods->career : nullptr);
                 // Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
                 for (size_t k = 0; k < p.weapons.size(); ++k)
                     if (units::valid_type(s->equipment[k]))

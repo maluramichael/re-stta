@@ -183,7 +183,11 @@ void FrontEndContext::campaign_lines(debug::Output& out) const {
 
 game::CampaignTables FrontEndContext::campaign_tables() {
     const UnitData& u = unit_data();
-    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names_, host_.research()};
+    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names_, host_.research(), career()};
+}
+
+CareerArt FrontEndContext::career_art() const {
+    return {career(), [this](std::string_view path) { return images_ ? images_->image(path) : kNoTexture; }};
 }
 
 std::string FrontEndContext::next_level_name() const {
@@ -230,8 +234,8 @@ std::string_view FrontEndContext::platoon_file_name() const {
 
 std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int preset) {
     const UnitData& u = unit_data();
-    const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
-                                        game::units::installation_name_source(names_, host_.locale())};
+    const game::units::PresetContext pc{
+        u.attr, u.promote, u.catalog, u.types, game::units::installation_name_source(names_, host_.locale()), career()};
     Diagnostics diag;
     auto p = game::units::new_platoon_from_preset(preset, {pc, rng_, &diag}, clock_());
     log_diagnostics("Trainingszug", diag);
@@ -244,8 +248,8 @@ std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int 
 
 game_data::PlatoonFile FrontEndContext::new_campaign_platoon() {
     const UnitData& u = unit_data();
-    const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
-                                        game::units::installation_name_source(names_, host_.locale())};
+    const game::units::PresetContext pc{
+        u.attr, u.promote, u.catalog, u.types, game::units::installation_name_source(names_, host_.locale()), career()};
     game::units::PlatoonTemplate block;
     block.lieutenant = campaign_.lieutenant;
     block.platoon_name = campaign_.platoon_name;

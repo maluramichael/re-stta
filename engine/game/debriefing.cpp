@@ -8,6 +8,7 @@
 #include "game/units/preset_table.h"
 #include "game/units/rank_table.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -46,10 +47,10 @@ float& stat(u::Soldier& s, u::SoldierStat k) {
 }
 
 // 0x4ae620: Soldaten mit diesem Rang in allen 57 Plätzen.
-int count_rank(const u::PlatoonSoldiers& soldiers, int rank) {
+int count_rank(const u::PlatoonSoldiers& soldiers, int rank, const u::CareerRules* career) {
     int n = 0;
     for (const auto& s : soldiers)
-        if (s && s->rank == rank) ++n;
+        if (s && u::career_rank(s->rank, s->mod_data, career) == rank) ++n;
     return n;
 }
 
@@ -80,10 +81,13 @@ void add_experience(u::Soldier& s, SlotStats& st) {
 // apply_mission 3.: Beförderung bis zum ersten Rang unter seiner Höchstzahl.
 void promote(u::Soldier& s, const u::PlatoonSoldiers& soldiers, const MissionAward& award) {
     const u::LoadoutContext ctx{award.tables.attr, award.tables.catalog, {}};
-    int target = u::level_for_experience(s.experience).rank;
-    while (target > s.rank) {
-        if (count_rank(soldiers, target) < u::rank_limit(target)) {
-            u::apply_ranks(s, target, award.tables.promote);
+    const u::CareerRules* career = award.tables.career;
+    int target = u::rank_for_experience(s.experience, career);
+    while (target > u::career_rank(s.rank, s.mod_data, career)) {
+        if (count_rank(soldiers, target, career) < u::rank_capacity(target, career)) {
+            // Ranks above 8 have no line in st_promote.txt: their gain is the bonus of the table.
+            u::apply_ranks(s, std::min(target, u::kRankCount - 1), award.tables.promote);
+            u::set_career_rank(s.mod_data, target);
             s.suit = u::kNoType;  // unit_reset_field4c_notify_4b1390
             u::assign_type(s, {s.effective_type(), u::sex_of_face(s.face), &award.upgrades}, ctx);
             break;
@@ -93,7 +97,7 @@ void promote(u::Soldier& s, const u::PlatoonSoldiers& soldiers, const MissionAwa
 }
 
 // apply_mission 5., 6.: Auszeichnungen der Level c1m3, c2m2, c3m3 und einmalige Zuwächse.
-void grant_awards(u::Soldier& s, std::string_view level) {
+void grant_awards(u::Soldier& s, std::string_view level, const u::CareerRules* career) {
     for (size_t k = 0; k < kAwardLevels.size(); ++k)
         if (files::iequals(level, kAwardLevels[k])) s.awards[k] = 1;
     if (s.kills > 20 && s.awards[3] == 0) {
@@ -112,6 +116,7 @@ void grant_awards(u::Soldier& s, std::string_view level) {
         s.awards[6] = 1;
     }
     if (s.awards[7] == 2) s.awards[7] = 1;
+    u::award_medals(s.mod_data, {s.kills, s.missions, s.experience}, level, career);
 }
 
 // Name des Rekruten aus der Quelle (zwei rand() wie random_name_4b0280); leer ohne Text, dann mit Diagnose.
@@ -228,7 +233,7 @@ void apply_mission(u::PlatoonSoldiers& soldiers, StrikeStats& stats, const Missi
         // 4.: Tötungen und Einsätze.
         s.kills += st.kills;
         s.missions += 1;
-        grant_awards(s, award.level);
+        grant_awards(s, award.level, award.tables.career);
     }
 }
 
@@ -248,7 +253,7 @@ bool upgrades_allowed(std::string_view level, int retries) {
 
 int add_recruits(u::PlatoonSoldiers& soldiers, int n, const u::PlatoonUpgrades& upgrades, const CampaignRun& run) {
     const CampaignTables& t = run.tables;
-    const u::SoldierTables st{t.attr, t.catalog, t.promote};
+    const u::SoldierTables st{t.attr, t.catalog, t.promote, t.career};
     const u::LoadoutContext ctx{t.attr, t.catalog, {}};
     int added = 0;
     for (int k = 0; k < n; ++k) {
@@ -350,13 +355,18 @@ Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const Campaig
     return d;
 }
 
-std::vector<Promotion> promotions(const Debriefing& d) {
+int career_rank(const game_data::SavedUnit& u, const u::CareerRules* career) {
+    return u::career_rank(u.ints_a[0], u.mod_data, career);
+}
+
+std::vector<Promotion> promotions(const Debriefing& d, const u::CareerRules* career) {
     std::vector<Promotion> out;
     for (int slot = kStrikeTeamFirstSlot; slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++slot) {
         const auto& before = d.before.units[idx(slot)];
         const auto& after = d.after.units[idx(slot)];
-        if (before && after && after->ints_a[0] > before->ints_a[0])
-            out.push_back({slot, before->ints_a[0], after->ints_a[0]});
+        if (!before || !after) continue;
+        const int from = career_rank(*before, career), to = career_rank(*after, career);
+        if (to > from) out.push_back({slot, from, to});
     }
     return out;
 }

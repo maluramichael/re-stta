@@ -9,6 +9,7 @@
 #include "core/random.h"
 #include "core/result.h"
 #include "game/units/attr_table.h"
+#include "game/units/career.h"
 #include "game/units/promote_table.h"
 #include "game/units/unit_types.h"
 #include "game_data/platoon_file.h"
@@ -86,8 +87,8 @@ struct Soldier {
 SoldierStats attr_block(const AttrRecord& r);
 
 // Wirksame Werte (add_slot_block_4b1470): eigener Block plus Block des Spezialisten, sonst des Anzugs; ohne beide nur
-// der eigene Block.
-SoldierStats effective_stats(const Soldier& s, const AttrTable& attr);
+// der eigene Block. career: rank and medal bonuses of mods on top.
+SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career = nullptr);
 
 // Zufallsfaktor des Werteblocks (block_5c_copy_scaled_4b04e0, Modus 1): (105 - rand() % 10) * 0.01 in float
 // (0x55c840 = 105.0, 0x55c370 = 0.01), also 0.96 bis 1.05. Zieht genau ein rand().
@@ -101,7 +102,7 @@ void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote);
 // Stufe zurücksetzen (table_level_reset_4ae7b0): Erfahrung = Schwelle der ersten Stufe des aktuellen Rangs, Rang 0,
 // dann Ränge bis zum Rang dieser Stufe wieder aufbauen (promote_to_table_level_4ae680). Wirkt also wie "Werte für den
 // Rang neu addieren".
-void reset_level(Soldier& s, const PromoteTable& promote);
+void reset_level(Soldier& s, const PromoteTable& promote, const CareerRules* career = nullptr);
 
 // Tabellen, die das Anlegen braucht. catalog: Werte des Typkatalogs 0x58e9f0 (Exe-Tabelle ab Welle 4, bis dahin vom
 // Aufrufer gefüllt, loadout.h).
@@ -109,6 +110,7 @@ struct SoldierTables {
     const AttrTable& attr;
     const LoadoutCatalog& catalog;
     const PromoteTable& promote;
+    const CareerRules* career = nullptr;  // tables of mods
 };
 
 // Neuer Soldat wie unit_new_4aef70: Name "Name", Grundtyp 122, Gesicht 22, Rang 0, Werte mit Zufallsfaktor (ein

@@ -19,6 +19,7 @@ constexpr double kSlowCallMs = 2.0;  // a menu call above this twice in a row is
 
 struct CampaignContext {
     MenuCampaign campaign;
+    const game::units::CareerRules* career = nullptr;
 };
 
 // Lua counts platoon slots and research rows from 1.
@@ -41,9 +42,9 @@ LuaValue item(game::units::TypeId type) {
 }
 
 // One value of a soldier by name; nil for an unknown name.
-LuaValue field(const Soldier& s, const std::string& name) {
+LuaValue field(const Soldier& s, const std::string& name, const game::units::CareerRules* career) {
     if (name == "name") return LuaValue::make_text(s.name);
-    if (name == "rank") return of(s.rank);
+    if (name == "rank") return of(game::units::career_rank(s.rank, s.mod_data, career));
     if (name == "level") return of(s.level);
     if (name == "experience") return of(s.experience);
     if (name == "kills") return of(s.kills);
@@ -78,7 +79,7 @@ constexpr ApiFunction<CampaignContext> kApi[] = {
          const std::string& name = string_arg(a, 1);
          if (!c.campaign.soldier) return LuaValue();
          const std::optional<Soldier> s = c.campaign.soldier(slot);
-         return s ? field(*s, name) : LuaValue();
+         return s ? field(*s, name, c.career) : LuaValue();
      }},
     {"campaign", "award",
      [](CampaignContext& c, const Args& a) {
@@ -181,6 +182,7 @@ struct MenuScripts::Impl {
 };
 
 MenuScripts::MenuScripts(const ModSet& set) : impl_(std::make_unique<Impl>()) {
+    impl_->context.career = &set.career;
     // A fixed seed: menus have no mission seed, and runs must stay repeatable.
     impl_->scripts = std::make_unique<ScriptSet>(set, 1u, [this](ScriptSet::Script& s) { impl_->add_api(s); });
     impl_->scripts->warn_slow_calls(kSlowCallMs);

@@ -663,7 +663,8 @@ std::optional<game::CombatValues> MissionSystems::combat_values(const units::Uni
     const units::AttrRecord* rec = attr_->find(u.type);
     game::CombatValues v = rec ? game::combat_values_from_attr(*rec) : game::CombatValues{};
     const units::Soldier& soldier = *soldiers_[u.platoon_slot];
-    const units::SoldierStats s = units::effective_stats(soldier, *attr_);
+    const units::SoldierStats s =
+        units::effective_stats(soldier, *attr_, services_.mods ? &services_.mods->career : nullptr);
     // Targeting systems and binoculars of the tech slots (ABWEICHUNG, game/tech.h).
     const auto [acc, range] =
         game::tech_bonus(soldier.equipment[units::kTech0], soldier.equipment[units::kTech1], *attr_);

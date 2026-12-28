@@ -4,6 +4,7 @@
 #include "game/units/loadout.h"
 #include "game/units/rank_table.h"
 
+#include <algorithm>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -69,13 +70,17 @@ SoldierStats attr_block(const AttrRecord& r) {
     return {a.str, a.acc, a.range, a.hp, a.spd, a.psi, a.arm};
 }
 
-SoldierStats effective_stats(const Soldier& s, const AttrTable& attr) {
+SoldierStats effective_stats(const Soldier& s, const AttrTable& attr, const CareerRules* career) {
     SoldierStats out = s.stats;
-    if (s.suit == kNoType && s.specialist == kNoType) return out;
+    if (s.suit == kNoType && s.specialist == kNoType) {
+        apply_bonus(out, bonus_of({s.rank, s.awards, s.mod_data}, career));
+        return out;
+    }
     const TypeId extra = s.specialist == kNoType ? s.suit : s.specialist;
     const SoldierStats add = attr_block(attr[extra]);
     for (int i = 0; i < kSoldierStatCount; ++i)
         out[static_cast<size_t>(i)] = out[static_cast<size_t>(i)] + add[static_cast<size_t>(i)];  // floats7_add_4b13e0
+    apply_bonus(out, bonus_of({s.rank, s.awards, s.mod_data}, career));
     return out;
 }
 
@@ -99,17 +104,18 @@ void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote) {
     s.level = level_for_experience(s.experience).level;
 }
 
-void reset_level(Soldier& s, const PromoteTable& promote) {
-    s.experience = first_level_of_rank(s.rank).xp_threshold;
+void reset_level(Soldier& s, const PromoteTable& promote, const CareerRules* career) {
+    s.experience = rank_xp(s.rank, career);
     s.level = level_for_experience(s.experience).level;
     s.rank = 0;
-    apply_ranks(s, level_for_experience(s.experience).rank, promote);  // promote_to_table_level_4ae680
+    const int rank = std::min(rank_for_experience(s.experience, career), kRankCount - 1);
+    apply_ranks(s, rank, promote);  // promote_to_table_level_4ae680
 }
 
 Soldier new_soldier(const SoldierTables& t, MsvcRand& rng) {
     Soldier s;  // Name "Name", +0x40 = 0, Grundtyp 122, Anzug und Spezialist -1, Gesicht 22, Rang 0
     copy_scaled_stats(s, t.attr, stat_scale(rng));
-    reset_level(s, t.promote);
+    reset_level(s, t.promote, t.career);
     const LoadoutContext ctx{t.attr, t.catalog, {}};
     assign_type(s, {kDefaultSoldierType, Sex::Male, nullptr}, ctx);  // Grundtyp ist gesetzt, sex ohne Wirkung
     return s;
@@ -124,7 +130,7 @@ Soldier make_soldier(const SoldierSpec& spec, const SoldierTables& t, MsvcRand& 
     // Grundtyp ist gesetzt (122 aus new_soldier), sex ohne Wirkung.
     assign_type(s, {spec.type, Sex::Male, nullptr}, ctx);
     copy_scaled_stats(s, t.attr, stat_scale(rng));
-    reset_level(s, t.promote);
+    reset_level(s, t.promote, t.career);
     apply_defaults(s, ctx);
     return s;
 }

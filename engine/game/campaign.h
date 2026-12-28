@@ -60,7 +60,8 @@ public:
     enum Step : int { kCounting = 0, kMedal = 1, kPause = 2 };
 
     // Zustand nach Create (0x51e7b9): Zustand 0, Platz -1, angezeigte UP = UP des neuen Zugs (Ende von 0x51f9b0).
-    void start(const Debriefing& d, std::string_view level, int retries);
+    // career: medals of mods are announced after the eight of the game.
+    void start(const Debriefing& d, std::string_view level, int retries, const units::CareerRules* career = nullptr);
     // Ein Takt der Seite (Art 8). effects bekommt die Töne des Takts (Index der Effekttabelle), wenn gesetzt.
     void tick(float seconds, std::vector<int>* effects = nullptr);
     // Escape oder Leertaste (0x51ea72): außer im Zustand 2 alle übrigen Soldaten, dann Zustand 2.
@@ -95,11 +96,11 @@ public:
 
 private:
     struct Entry {
-        bool present = false;                        // Soldat im alten Zug (Block +0x18)
-        bool survived = false;                       // Soldat im neuen Zug (+0x304)
-        uint32_t flags = 0;                          // Flags im alten Zug (+0x44)
-        std::array<int32_t, kTallyMedals> before{};  // +0x98.. im alten Zug
-        std::array<int32_t, kTallyMedals> after{};   // im neuen Zug
+        bool present = false;                                            // Soldat im alten Zug (Block +0x18)
+        bool survived = false;                                           // Soldat im neuen Zug (+0x304)
+        uint32_t flags = 0;                                              // Flags im alten Zug (+0x44)
+        std::array<int32_t, kTallyMedals + units::kMaxMedals> before{};  // +0x98.. im alten Zug
+        std::array<int32_t, kTallyMedals + units::kMaxMedals> after{};   // im neuen Zug
     };
     int advance(std::vector<int>* effects);                 // advance_item_slot_51f8c0
     int next_medal(std::vector<int>* effects);              // find_next_differing_slot_51f840
@@ -109,6 +110,7 @@ private:
     std::array<Entry, kStrikeTeamSlots> entries_{};
     bool started_ = false;
     bool upgrades_ = false;
+    int medals_ = kTallyMedals;  // with those of mods
     int state_ = kWaiting;
     int step_ = kCounting;
     int slot_ = -1;
