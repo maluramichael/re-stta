@@ -51,11 +51,12 @@ struct Landing {
 };
 
 Landing land(const files::FileSystem& fs, const std::string& level, const mods::ModSet& mods,
-             const std::string& platoon, uint64_t ticks) {
+             const std::string& platoon) {
     Landing out;
     app::FightSetup setup;
     setup.level = level;
-    setup.ticks = ticks;
+    // Long enough for the dropship to arrive and for the last soldier to walk to his place.
+    setup.ticks = 2400;
     setup.platoon = platoon;
     setup.mods = &mods;
     setup.probe = [&out](app::EngineMissionScene& scene, uint64_t) {
@@ -99,8 +100,7 @@ TEST("app: 28 Soldaten eines Mods landen jeder auf einem eigenen Platz im Wegnet
         const game_data::PlatoonFile platoon = full_strike_team(fs, *level, mods.platoon);
         const std::vector<uint8_t> bytes = game_data::write_platoon(platoon, "Mon Jan 01 00:00:00 2001\n");
         REQUIRE(temp.write_text("team.plt", std::string(bytes.begin(), bytes.end())));
-        // Long enough for the dropship to arrive and for the last soldier to walk to his place.
-        const Landing l = land(fs, std::string(level->name), mods, mod_dir + "/team.plt", 2400);
+        const Landing l = land(fs, std::string(level->name), mods, mod_dir + "/team.plt");
         int close = 0, outside = 0;
         for (size_t i = 0; i < l.team.size(); ++i) {
             outside += l.team[i].in_nav ? 0 : 1;
