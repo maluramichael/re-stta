@@ -60,9 +60,8 @@ std::optional<std::string> decode(std::string_view s) {
 template <typename T>
 std::optional<T> number(std::string_view s) {
     T v{};
-    const char* end = s.data() + s.size();
-    const auto r = std::from_chars(s.data(), end, v);
-    if (s.empty() || r.ec != std::errc() || r.ptr != end) return std::nullopt;
+    const auto r = std::from_chars(s.data(), s.data() + s.size(), v);
+    if (s.empty() || r.ec != std::errc() || r.ptr != s.data() + s.size()) return std::nullopt;
     return v;
 }
 
@@ -125,14 +124,14 @@ ModSave mod_save_of(const PlatoonFile& p) {
     ModSave save;
     save.data = p.mod_data;
     for (size_t i = 0; i < p.units.size(); ++i)
-        if (p.units[i]) save.soldiers[i] = p.units[i]->mod_data;
+        if (const auto& unit = p.units[i]) save.soldiers[i] = unit->mod_data;
     return save;
 }
 
 void apply_mod_save(const ModSave& save, PlatoonFile& p) {
     p.mod_data = save.data;
     for (size_t i = 0; i < p.units.size(); ++i)
-        if (p.units[i]) p.units[i]->mod_data = save.soldiers[i];
+        if (auto& unit = p.units[i]) unit->mod_data = save.soldiers[i];
 }
 
 size_t mod_bytes(const ModSave& save, std::string_view mod) {
@@ -154,9 +153,11 @@ void write_mod_section(std::string& text, const PlatoonFile& p) {
     for (const auto& [mod, version] : p.mod_data.versions) line(mod, "v " + std::to_string(version));
     values(p.mod_data.campaign, "c");
     values(p.mod_data.platoon, "p");
-    for (size_t i = 0; i < p.units.size(); ++i)
+    for (size_t i = 0; i < p.units.size(); ++i) {
         // The same condition as for the Unit line: without one the reader has no soldier for the values.
-        if (p.units[i] && !p.units[i]->name.empty()) values(p.units[i]->mod_data, "u" + std::to_string(i));
+        const auto& unit = p.units[i];
+        if (unit && !unit->name.empty()) values(unit->mod_data, "u" + std::to_string(i));
+    }
     if (lines.empty()) return;
     text += "[" + std::string(kSection) + "]\n" + lines;
 }
