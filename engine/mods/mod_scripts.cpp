@@ -74,8 +74,12 @@ LuaValue change_health(ApiContext& c, const Args& a, float sign) {
 
 LuaValue order(ApiContext& c, const Args& a, mission::Command cmd) {
     Unit* u = unit_arg(c, a);
-    if (!u || !u->alive() || u->side != game::units::Side::Human || u->has(game::units::UnitScripted))
-        return of_bool(false);
+    if (!u || !u->alive() || u->has(game::units::UnitScripted)) return of_bool(false);
+    // Bugs take move, attack and stop (not attack_move), whatever their side; everything else only the player's units.
+    const bool bug = u->kind == game::units::UnitKind::Bug;
+    // A flying or leaping bug takes none: its flight does not follow orders.
+    if (bug ? cmd.attack_move || u->airborne : u->side != game::units::Side::Human) return of_bool(false);
+    if (bug) cmd.from_player = false, cmd.from_mod = true;
     cmd.units = {u->id};
     c.mission.commands.issue(cmd);
     return of_bool(true);

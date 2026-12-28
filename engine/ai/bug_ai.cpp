@@ -198,6 +198,7 @@ void BugAi::order(game::EventQueue& events, Unit& u, BugBrain& b, const OrderReq
     const vec3 point = request.point;
     const UnitId target = request.target;
     const game::units::UnitOrder& cur = u.order;
+    if (cur.from_mod && cur.kind != OrderKind::None) return;  // also against the brain that drafts this bug
     if (cur.kind == kind && cur.target == target) {
         if (kind != OrderKind::Move) return;
         if (game::units::distance_xy(cur.point, point) < params_.repath_distance) return;
@@ -217,36 +218,68 @@ void BugAi::order(game::EventQueue& events, Unit& u, BugBrain& b, const OrderReq
     events.push(game::EventKind::OrderIssued, u.id, target, static_cast<int32_t>(kind), static_cast<int32_t>(o.serial));
 }
 
-void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
+const game::BugRules* BugAi::rules_of(TypeId type) const {
+    const auto it = world_.rules.find(type);
+    return it == world_.rules.end() ? nullptr : &it->second;
+}
+
+std::optional<UnitId> BugAi::search(const UnitList& units, const Unit& u, const BugBrain& b, float* out_dist_sq) const {
     // Haltezeit wie +0x84: positiv hält das bisherige Ziel (target_find_nearest_423260, Modus 3 gibt es bei Bugs hier
     // nicht).
+    TargetQuery query{sight_of(u), b.target, b.retain > 0.0f, &los_};
+    const game::BugRules* r = rules_of(u.type);
+    if (r && r->attackers) {
+        const LineOfSight not_full = [&](const Unit& from, const Unit& to) {
+            const auto it = attackers_.find(to.id);
+            const int others = (it == attackers_.end() ? 0 : it->second) - (b.target == to.id ? 1 : 0);
+            return others < *r->attackers && (!los_ || los_(from, to));
+        };
+        query.los = &not_full;
+        if (const auto t = find_target(units, u, query, out_dist_sq)) return t;
+        query.los = &los_;  // all full: a preference, no bug stands idle beside an enemy
+    }
+    return find_target(units, u, query, out_dist_sq);
+}
+
+void BugAi::retarget(BugBrain& b, UnitId target) {
+    if (b.target != kNoUnit) --attackers_[b.target];
+    if (target != kNoUnit) ++attackers_[target];
+    b.target = target;
+}
+
+void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     const bool keep = b.retain > 0.0f;
     float d2 = kNoTargetDistSq;
-    std::optional<UnitId> t = find_target(units, u, {sight_of(u), b.target, keep, &los_}, &d2);
-    // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer.
-    if (!t && b.alarm != kNoUnit) {
-        const Unit* a = units.find(b.alarm);
+    std::optional<UnitId> t = search(units, u, b, &d2);
+    // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer. With a mod's "pursuit" also at the target it
+    // already has.
+    const game::BugRules* r = rules_of(u.type);
+    const bool pursue = r && r->pursuit;
+    const UnitId chased = pursue && b.target != kNoUnit ? b.target : b.alarm;
+    if (!t && chased != kNoUnit) {
+        const Unit* a = units.find(chased);
         // The royal warrior keeps a target up to RANGE of its type (within_range_43d730), it leaps at far ones.
-        const float keep_range =
+        float keep_range =
             u.type == game::kRoyalWarriorType && world_.attr_range ? world_.attr_range(u) : params_.alarm_range;
+        if (pursue) keep_range = *r->pursuit;
         if (a && can_be_target(*a) && game::units::hostile(u, *a) &&
             dist_sq(u.position, a->position) < seen_range_sq(keep_range, *a)) {
             t = a->id;
             d2 = dist_sq(u.position, a->position);
-        } else {
+        } else if (chased == b.alarm) {
             b.alarm = kNoUnit;
         }
     }
     if (t) {
         if (*t != b.target) {
-            b.target = *t;
+            retarget(b, *t);
             b.state = BugAiState::Choose;
             b.min_dist_sq = kNoTargetDistSq;
         }
         if (!keep) b.retain = params_.retain_seconds;
         b.target_dist = std::sqrt(d2);
     } else {
-        b.target = kNoUnit;
+        retarget(b, kNoUnit);
         b.retain = -1.0f;
         b.target_dist = -1.0f;
     }
@@ -391,6 +424,15 @@ void BugAi::tick_unit(UnitList& units, game::EventQueue& events, Unit& u, BugBra
         pounce_step(units, u, b, tick_);
         return;
     }
+    // An order of a mod runs to its end; then the AI starts afresh.
+    if (u.order.from_mod && u.order.kind != OrderKind::None && !u.airborne) {
+        b.state = BugAiState::Idle;
+        b.alarm = kNoUnit;
+        b.retain = -1.0f;
+        retarget(b, u.order.kind == OrderKind::Attack ? u.order.target : kNoUnit);
+        u.target = b.target;
+        return;
+    }
     retaliate(units, u, b);
     if (hopper(units, u, b, tick_)) return;
     if (b.going_home) {
@@ -407,10 +449,13 @@ void BugAi::tick_unit(UnitList& units, game::EventQueue& events, Unit& u, BugBra
 }
 
 float BugAi::sight_of(const Unit& u) const {
-    if (is_brain_type(u.type)) return params_.brain_sight;
+    const float modify = u.factors.of(game::units::UnitStat::Sight);  // unit.modify of a mod
+    if (const game::BugRules* r = rules_of(u.type); r && r->detection) return *r->detection * modify;
+    if (is_brain_type(u.type)) return params_.brain_sight * modify;
     // The tanker init puts RANGE of its type into +0x88 (0x44dd00, message 1); the others keep 15 m.
+    // attr_range already holds the factor.
     if (u.type == game::kTankerBugType && world_.attr_range) return world_.attr_range(u);
-    return params_.sight_range;
+    return params_.sight_range * modify;
 }
 
 bool BugAi::emerging(Unit& u, uint64_t tick) const {
@@ -468,6 +513,11 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
     }
     last_total_ms_ = time.total_ms;
     elapsed_s_ = static_cast<float>(time.seconds);
+
+    attackers_.clear();
+    if (std::any_of(world_.rules.begin(), world_.rules.end(), [](const auto& r) { return r.second.attackers; }))
+        for (const auto& [id, b] : brains_)
+            if (b.target != kNoUnit) ++attackers_[b.target];
 
     units.for_each([&](Unit& u) {
         if (u.kind != UnitKind::Bug) return;

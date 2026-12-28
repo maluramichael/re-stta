@@ -54,6 +54,7 @@ void add_route(Fnv& h, const game::units::Unit& u) {
 // What the original has not: only when set, so a run without mods and attack-move keeps its hash.
 void add_extras(Fnv& h, const game::units::Unit& u) {
     if (u.order.attack_move) h.u32(1);
+    if (u.order.from_mod) h.u32(2);
     for (const game::units::StatFactor& f : u.factors.by_stat) {
         if (f.ticks == 0) continue;
         h.f32(f.factor);

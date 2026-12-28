@@ -50,6 +50,7 @@ struct Command {
     int weapon = -1;           // CommandKind::Weapon: Waffenplatz 0 oder 1 (seit der Integration von Welle 9)
     std::vector<vec3> route;   // CommandKind::SetRoute
     bool attack_move = false;  // CommandKind::Move, see UnitOrder::attack_move
+    bool from_mod = false;     // see UnitOrder::from_mod
 };
 
 class CommandSink {
@@ -217,6 +218,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         o.facing = cmd.facing;
         o.serial = serial;
         o.attack_move = cmd.attack_move && o.kind == OrderKind::Move;
+        o.from_mod = cmd.from_mod;
         u->order = o;
         if (events)
             events->push(game::EventKind::OrderIssued, id, cmd.target, static_cast<int32_t>(o.kind),

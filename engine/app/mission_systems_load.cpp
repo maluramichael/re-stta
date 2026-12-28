@@ -185,6 +185,7 @@ void MissionSystems::make_combat() {
             return weapons_ ? weapons_->clip_length(u, clip, 0.0f) : 0.0f;
         }};
     wire_hives(world);
+    if (services_.mods) world.rules = services_.mods->bugs;
     bug_ai_->set_world(std::move(world));
 }
 

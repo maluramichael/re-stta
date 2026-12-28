@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "core/text.h"
+#include "mods/mod_bugs.h"
 #include "mods/mod_combat.h"
 #include "re/mod_manifest.h"
 
@@ -233,6 +234,8 @@ void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const
     if (auto t = read_in(dir, "tables/support.csv")) merge_support(m, mod, *t);
     if (auto t = read_in(dir, kCombatTablePath))
         merge_combat(m.set, mod.name, *t, [&](const std::string& what) { return m.claim(what, mod.name); });
+    if (auto t = read_in(dir, kBugTablePath))
+        merge_bugs(m.set, mod.name, *t, [&](const std::string& what) { return m.claim(what, mod.name); });
 }
 
 bool blank(char c) {

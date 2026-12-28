@@ -46,6 +46,7 @@
 #include "core/frame_clock.h"
 #include "core/math.h"
 #include "core/random.h"
+#include "game/bug_rules.h"
 #include "game/events.h"
 #include "game/units/unit.h"
 
@@ -84,6 +85,7 @@ struct BugWorld {
     std::function<game::units::UnitId(vec3 from)> nearest_hole;  // unit of the nearest bug hole, open or not
     std::function<void(int effect, vec3 at)> sound;
     std::function<void(game::units::UnitId)> remove;  // a bug that has gone into a hole
+    game::BugRuleMap rules = {};                      // of the mods (tables/bugs.ini)
 };
 
 // Zustände wie target_state_step_4361e0 (Wählen 1, Annähern 2, Warten 3, Angreifen 4) und ohne Ziel.
@@ -226,6 +228,11 @@ private:
     // One living or falling bug of a tick.
     void tick_unit(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     float sight_of(const game::units::Unit& u) const;
+    const game::BugRules* rules_of(game::units::TypeId type) const;
+    // find_target in sight; with a mod's "attackers" first among the targets that are not full.
+    std::optional<game::units::UnitId> search(const game::units::UnitList& units, const game::units::Unit& u,
+                                              const BugBrain& b, float* out_dist_sq) const;
+    void retarget(BugBrain& b, game::units::UnitId target);  // keeps the count of attackers right
     // Think timer (+0xc4); true when the target search is due.
     bool countdown_think(BugBrain& b) const;
     // Brain bug: stands, strikes what is in reach and opens its holes at the first sighting.
@@ -278,6 +285,7 @@ private:
     BugAiParams params_;
     BugWorld world_;
     std::map<game::units::UnitId, BugBrain> brains_;
+    std::map<game::units::UnitId, int> attackers_;  // bugs per target, only counted when a mod limits them
     std::map<game::units::UnitId, Possession> possessed_;
     const game::units::UnitList* last_units_ = nullptr;
     uint64_t last_total_ms_ = 0;

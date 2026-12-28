@@ -100,6 +100,7 @@ struct UnitOrder {
     int tech_slot = -1;        // UseTech: 0 or 1
     bool route = false;        // Move: a leg of the unit's Route (game/route.h)
     bool attack_move = false;  // Move: stop to fight every enemy in reach, then walk on (not in the original)
+    bool from_mod = false;     // given to a bug by a Lua mod: ai::BugAi leaves it alone until the order is done
 };
 
 // Values a Lua mod can raise or lower for a while (unit.modify, docs/modding.md). The original has no such thing.

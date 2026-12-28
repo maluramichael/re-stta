@@ -22,6 +22,7 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       tables/st_db_attr.csv     single table cells
       tables/support.csv        air strikes and medevacs per mission
       tables/combat.ini         combat values and single damage factors
+      tables/bugs.ini           detection, pursuit and attackers per target of bug types
 ```
 
 ### load_order.txt
@@ -54,6 +55,7 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | `tables/st_db_attr.csv` | single cells of `units/st_db_attr.txt` |
 | `tables/support.csv` | how many air strikes and medevacs a mission gives (0.5) |
 | `tables/combat.ini` | combat values the original has in its code, and single damage factors, see [Combat values](#combat-values) (0.5) |
+| `tables/bugs.ini` | how bugs of a type notice, chase and share targets, see [Bug values](#bug-values) (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
 
@@ -126,6 +128,25 @@ reach = 4.5                ; metres beyond the SIZE of the dump
 
 Two mods that set the same section and key are a conflict: the upper mod wins and the launcher lists it. A key that is unknown or out of bounds is left out, with file, line and reason in `restta.log` and in the launcher.
 
+### Bug values
+
+`tables/bugs.ini` has one section per bug type, `[bug.<unit type number>]` (the number `unit.type` returns: 19 hopper, 23 royal warrior, 25 tanker ...). `;` and `#` start a comment. Every key is optional; without it the bug behaves as in the game.
+
+| Key | Meaning | In the game | Bounds |
+|---|---|---|---|
+| `detection` | metres in which the type notices an enemy. A stealthed soldier still counts half | 15, the brain 30, the tanker its `RANGE` | 0 to 500 |
+| `pursuit` | metres it follows a target it has, also one that shot it from outside its sight. Less than `detection` changes nothing for targets in sight | only an attacker is followed, 50 (royal warrior: its `RANGE`) | 0 to 500 |
+| `attackers` | the type takes a target that fewer bugs than this are after; when all in sight are full it takes the nearest | no limit | 1 to 1000 |
+
+```ini
+[bug.23]           ; royal warrior
+detection = 30     ; twice as far
+pursuit = 100
+attackers = 6
+```
+
+`attackers` counts the bugs of all types and is a preference for bugs that look for a target on the ground; a bug that was just shot, or whose group was, goes for the attacker anyway. Two mods that set the same section and key are a conflict: the upper mod wins and the launcher lists it.
+
 ### Lua mods
 
 A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission. What has to last goes into the save with `store` (below).
@@ -160,7 +181,7 @@ Unit ids start at 1. A function given an id that does not exist returns `nil` (o
 | `unit.x(id)`, `unit.y(id)`, `unit.z(id)` | position in metres, z up |
 | `unit.screen_x(id)`, `unit.screen_y(id)` | pixel above the unit, `nil` off screen |
 | `unit.heal(id, points)`, `unit.hurt(id, points)` | change health, return the points applied; hurt leaves at least 1 and skips invulnerable units |
-| `unit.move(id, x, y)`, `unit.attack(id, target)`, `unit.stop(id)` | give an order as the player would (own, unscripted units only), return `true` or `false` |
+| `unit.move(id, x, y)`, `unit.attack(id, target)`, `unit.stop(id)` | give an order as the player would, to own units and to bugs of either side (unscripted only, no flying or leaping bug), return `true` or `false`. A bug's own AI waits until the order is done: arrived, target dead or `stop` (bugs since 0.5) |
 | `unit.attack_move(id, x, y)` | like `unit.move`, but a soldier stops for every enemy in reach and walks on when it is gone (0.5) |
 | `unit.modify(id, stat, factor, seconds)` | multiply a value of a unit for a while, see below; `false` for a dead or unknown unit (0.5) |
 | `unit.modifier(id, stat)` | factor in force now, 1 without one (0.5) |

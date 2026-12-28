@@ -181,10 +181,15 @@ void BugAi::run_hives(UnitList& units, game::EventQueue& events) {
 
 void BugAi::listen(const UnitList& units, const Unit& brain, Hive& h) const {
     // send_362_to_targets_43e230: the brain and the bugs that serve it pass every enemy they see on.
-    std::vector<std::pair<const Unit*, float>> ears{{&brain, params_.brain_sight}};
+    std::vector<std::pair<const Unit*, float>> ears{{&brain, sight_of(brain)}};
     for (const auto* ids : {&h.escorts, &h.swarm})
         for (const UnitId id : *ids)
-            if (const Unit* u = units.find(id)) ears.emplace_back(u, params_.sight_range);
+            if (const Unit* u = units.find(id)) {
+                // Not sight_of: a served bug hears with 15 m, a tanker too.
+                const game::BugRules* r = rules_of(u->type);
+                const float range = r && r->detection ? *r->detection : params_.sight_range;
+                ears.emplace_back(u, range * u->factors.of(game::units::UnitStat::Sight));
+            }
     units.for_each([&](const Unit& o) {
         if (!o.alive() || !is_enemy(brain, o)) return;
         const bool heard = std::any_of(ears.begin(), ears.end(), [&](const auto& ear) {
@@ -310,7 +315,7 @@ void BugAi::run_hive(UnitList& units, game::EventQueue& events, UnitId brain_id,
 // The hit goes to the brain's current target (+0xe4, else +0xdc), and its target rules keep one only within its own
 // sight (dc_target_validate_43d6b0, acquire_target_436d80). assumption: the "stand" rule does not get past them.
 bool BugAi::in_reach(const Unit& brain, const Unit& o) const {
-    return dist(brain.position, o.position) <= params_.brain_sight * game::WeaponSystem::sight_factor(o);
+    return dist(brain.position, o.position) <= sight_of(brain) * game::WeaponSystem::sight_factor(o);
 }
 
 void BugAi::start_possession(UnitList& units, Unit& brain, Hive& h) {

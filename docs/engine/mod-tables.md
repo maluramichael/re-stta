@@ -12,6 +12,7 @@ One INI file per topic under `tables/`, read like `mod.ini` (sections, `key = va
 | `tables/medals.ini` | `[medal.<id>]` | 6522 |
 | `tables/equipment.ini` | `[device.<id>]` | 6523 |
 | `tables/research.ini` | `[research.<id>]` | 6524 |
+| `tables/bugs.ini` | `[bug.<unit type number>]`, implemented, see [modding.md](../modding.md#bug-values) | 6530 |
 | `tables/limits.ini` | `[limits]`, `[mission.<folder>]` | 6525, 6531 |
 
 Rules that hold for all five:
