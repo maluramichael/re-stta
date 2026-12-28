@@ -11,6 +11,7 @@
 #include "game/units/type_catalog.h"
 #include "game_data/mission_interface.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "ui/frontend/frontend_table.h"
 
 #include <algorithm>
@@ -92,8 +93,8 @@ void give_everything(units::PlatoonSoldiers& soldiers, game_data::PlatoonFile& p
 }
 
 bool has_strike_team(const units::PlatoonSoldiers& soldiers) {
-    return std::any_of(soldiers.begin() + game::kStrikeTeamFirstSlot, soldiers.end(),
-                       [](const auto& s) { return s.has_value(); });
+    return std::any_of(game_data::kStrikeSlots.begin(), game_data::kStrikeSlots.end(),
+                       [&](int slot) { return soldiers[static_cast<size_t>(slot)].has_value(); });
 }
 
 // AutoSelect of the Platoon Setup: fills the strike team up to the limits of the level, with what it demands.
@@ -106,8 +107,8 @@ void fill_strike_team(units::PlatoonSoldiers& soldiers, const game_data::Platoon
     const units::PlatoonUpgrades upgrades = game::platoon_upgrades(platoon, t.types);
     const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit(level.name);
     game::auto_select(soldiers,
-                      {loadout, it, upgrades, lim ? lim->max_units : game::kStrikeRankSlots,
-                       lim ? lim->leader_94 : game::kStrikeLeaderSlots},
+                      {loadout, it, upgrades, lim ? lim->max_units : game_data::kTrooperSlotCount,
+                       lim ? lim->leader_94 : game_data::kSpecialistSlotCount},
                       diag);
 }
 

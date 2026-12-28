@@ -3,6 +3,7 @@
 #include "core/files.h"
 #include "game/units/loadout.h"
 #include "game/units/rank_table.h"
+#include "game_data/platoon_layout.h"
 
 #include <algorithm>
 #include <string>
@@ -248,7 +249,7 @@ std::optional<game_data::SavedUnit> save_slot(Soldier& s, SaveSlot at, const gam
     // fn_4afa00: Platz leer, wenn kein Satz, Bit 2 in +0x44 oder Name leer; dann "Unit%d=" (0x56d968).
     if ((s.flags & kSoldierNotSaved) != 0 || s.name.empty()) return std::nullopt;
     s.flags &= game_data::kSavedFlagsMask;  // u+0x44 &= 0x21a, bleibt am Soldaten
-    if (slot >= kReserveFirstSlot && slot <= kReserveLastSlot && s.base == kNoType)
+    if (game_data::is_specialist_slot(slot) && s.base == kNoType)
         s.base = static_cast<TypeId>(kReserveBaseType + (at.sex == Sex::Female ? 1 : 0));  // 0x4aeab0(u) + 0x74
     Diagnostics own;
     game_data::SavedUnit u = to_saved(s, types, diag ? &own : nullptr);
@@ -281,7 +282,7 @@ void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out,
         slot.reset();
         if (!s) continue;
         // Gesicht nur fragen, wenn save_slot es braucht (Plätze 54..56 ohne Grundtyp).
-        const bool needs_female = i >= kReserveFirstSlot && i <= kReserveLastSlot && s->base == kNoType;
+        const bool needs_female = game_data::is_specialist_slot(i) && s->base == kNoType;
         const bool female = needs_female && w.face_female && w.face_female(s->face);
         slot = save_slot(*s, {i, sex_from(female)}, w.types, w.diag);
     }

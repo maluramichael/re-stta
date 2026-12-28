@@ -45,8 +45,6 @@ static_assert(kSoldierNotSaved == game_data::kFlagNotSaved);
 inline constexpr TypeId kDefaultSoldierType = 122;     // 0x7a, Grundtyp in unit_new_4aef70 (Katalog: MI, männlich)
 inline constexpr TypeId kDefaultSoldierTypeFem = 123;  // 0x7b, Grundtyp weiblich (unit_slot_assign_4aeec0)
 inline constexpr TypeId kReserveBaseType = 116;        // 0x74, Grundtyp der Plätze 54..56 ohne Grundtyp (fn_4afa00)
-inline constexpr int kReserveFirstSlot = 54;           // 0x36, fn_4afa00
-inline constexpr int kReserveLastSlot = 56;            // 0x38
 inline constexpr int kDefaultFace = 22;                // 0x16, unit_new_4aef70
 inline constexpr int kSoldierNameMax = 63;             // Puffer +0x00 mit 64 Byte (strncpy64_4aef50)
 inline constexpr std::string_view kDefaultSoldierName = "Name";  // 0x56afd4, unit_new_4aef70

@@ -11,6 +11,7 @@
 #include "core/files.h"
 #include "core/math.h"
 #include "game/units/unit.h"
+#include "game_data/platoon_layout.h"
 #include "mission/level_table.h"
 #include "mission/start_positions.h"
 #include "mission/units.h"
@@ -43,7 +44,7 @@ units::UnitList strike_team(int n) {
         u.side = units::Side::Human;
         u.flags = units::UnitStrikeTeam | units::UnitCameraGroup;
         if (i == 0) u.flags |= units::UnitLeader;
-        u.platoon_slot = kStrikeTeamFirstSlot + i;
+        u.platoon_slot = restta::game_data::strike_slot(i);
         u.place({0.0f, 0.0f, 0.0f}, 0.0f);
         list.add(u);
     }

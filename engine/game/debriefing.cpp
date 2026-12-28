@@ -7,6 +7,7 @@
 #include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
 #include "game/units/rank_table.h"
+#include "game_data/platoon_layout.h"
 
 #include <algorithm>
 #include <string>
@@ -57,7 +58,7 @@ int count_rank(const u::PlatoonSoldiers& soldiers, int rank, const u::CareerRule
 // 0x4b0210: belegte Plätze 0..35.
 int count_reserve(const u::PlatoonSoldiers& soldiers) {
     int n = 0;
-    for (int i = 0; i < kReserveSlotCount; ++i) n += soldiers[idx(i)] ? 1 : 0;
+    for (const int slot : game_data::kReserveSlots) n += soldiers[idx(slot)] ? 1 : 0;
     return n;
 }
 
@@ -160,8 +161,8 @@ u::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_
 
 void mark_dead(u::PlatoonSoldiers& soldiers, const CampaignResult& r) {
     constexpr size_t kWounded = 7;  // award +0xb4
-    for (int i = 0; i < kStrikeTeamSlots; ++i) {
-        auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)];
+    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
+        auto& s = soldiers[idx(game_data::strike_slot(i))];
         if (!s || !r.dead[idx(i)]) continue;
         s->flags |= u::kSoldierDead;
         if (!r.evacuated[idx(i)]) continue;
@@ -180,13 +181,13 @@ void grant_platoon_medals(u::PlatoonSoldiers& soldiers, uint32_t mask) {
 
 int count_strike_rank_slots(const u::PlatoonSoldiers& soldiers) {
     int n = 0;
-    for (int i = 0; i < kStrikeRankSlots; ++i) n += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
+    for (const int slot : game_data::kTrooperSlots) n += soldiers[idx(slot)] ? 1 : 0;
     return n;
 }
 
 int first_free_reserve(const u::PlatoonSoldiers& soldiers) {
-    for (int i = 0; i < kReserveSlotCount; ++i)
-        if (!soldiers[idx(i)]) return i;
+    for (const int slot : game_data::kReserveSlots)
+        if (!soldiers[idx(slot)]) return slot;
     return -1;
 }
 
@@ -214,8 +215,8 @@ ScoreRating score_rating(const u::PlatoonSoldiers& before, const u::PlatoonSoldi
             {0, std::string(kCampaignDiagNoStart), "keine Soldaten auf den Plätzen 36..53 vor dem Einsatz"});
     }
     int kills = 0, bugholes = 0;
-    for (int i = 0; i < kStrikeTeamSlots; ++i) {
-        if (!after[idx(kStrikeTeamFirstSlot + i)]) continue;
+    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
+        if (!after[idx(game_data::strike_slot(i))]) continue;
         kills += stats[idx(i)].kills;
         bugholes += stats[idx(i)].bugholes;
     }
@@ -223,8 +224,8 @@ ScoreRating score_rating(const u::PlatoonSoldiers& before, const u::PlatoonSoldi
 }
 
 void apply_mission(u::PlatoonSoldiers& soldiers, StrikeStats& stats, const MissionAward& award) {
-    for (int i = 0; i < kStrikeTeamSlots; ++i) {
-        auto& slot = soldiers[idx(kStrikeTeamFirstSlot + i)];
+    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
+        auto& slot = soldiers[idx(game_data::strike_slot(i))];
         if (!slot || (slot->flags & u::kSoldierDead)) continue;
         u::Soldier& s = *slot;
         SlotStats& st = stats[idx(i)];
@@ -289,10 +290,9 @@ const u::Soldier& lesser_soldier(const u::Soldier& a, const u::Soldier& b) {
 }
 // NOLINTEND(bugprone-return-const-ref-from-parameter)
 
-int best_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
-    const int end = count < 0 ? game_data::kPlatoonUnitSlots : first + count;
+int best_slot(const u::PlatoonSoldiers& soldiers, std::span<const int> slots) {
     int best = -1;
-    for (int i = first; i < end && i < game_data::kPlatoonUnitSlots; ++i) {
+    for (const int i : slots) {
         const auto& s = soldiers[idx(i)];
         if (!s) continue;
         // Neuer Bester, wenn noch keiner gewählt ist oder der bisherige der schlechtere ist (0x4b07ad).
@@ -302,14 +302,16 @@ int best_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
 }
 
 void swap_best(u::PlatoonSoldiers& soldiers) {
-    auto front = [&](int first) {  // 0x4b07e0 mit Schalter 1
-        const int best = best_slot(soldiers, first, 6);
-        if (best >= 0) std::swap(soldiers[idx(first)], soldiers[idx(best)]);
+    constexpr size_t kGroup = 6;
+    auto front = [&](std::span<const int> group) {  // 0x4b07e0 mit Schalter 1
+        const int best = best_slot(soldiers, group);
+        if (best >= 0) std::swap(soldiers[idx(group.front())], soldiers[idx(best)]);
     };
-    for (int g = 0; g < kReserveSlotCount; g += 6) front(g);
+    const std::span<const int> reserve = game_data::kReserveSlots;
+    for (size_t g = 0; g < reserve.size(); g += kGroup) front(reserve.subspan(g, kGroup));
     // ORIGINAL: i = 0 übergibt (36, Schalter 0), nur 42 und 48 werden sortiert.
-    front(42);
-    front(48);
+    front(game_data::kTrooperSlots.subspan(kGroup, kGroup));
+    front(game_data::kTrooperSlots.subspan(2 * kGroup, kGroup));
 }
 
 Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const CampaignResult& result,
@@ -361,7 +363,7 @@ int career_rank(const game_data::SavedUnit& u, const u::CareerRules* career) {
 
 std::vector<Promotion> promotions(const Debriefing& d, const u::CareerRules* career) {
     std::vector<Promotion> out;
-    for (int slot = kStrikeTeamFirstSlot; slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++slot) {
+    for (const int slot : game_data::kStrikeSlots) {
         const auto& before = d.before.units[idx(slot)];
         const auto& after = d.after.units[idx(slot)];
         if (!before || !after) continue;

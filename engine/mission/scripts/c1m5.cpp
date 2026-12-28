@@ -27,6 +27,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game_data/platoon_layout.h"
 #include "mission/scripts/c1m26_events.h"
 #include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
@@ -40,7 +41,6 @@ namespace restta::mission::scripts {
 namespace {
 
 // Erster Platz des Strike-Teams im Zug (misscont_create_units_4f00e0: Einträge 0x24 bis 0x38; mission/units.h).
-constexpr int kPlatoonStrikeTeamFirst = 36;
 
 std::string dialogue_name(int number) {
     char buf[32];
@@ -236,12 +236,11 @@ void C1m5Script::on_terran_killed(ScriptHost& host, UnitId unit) {
     if (bits_ & kC1m5BitHopperCaptured) return;
     // Hat noch ein anderer lebender der sechs Plätze ab +0x1f4 ein Fanggerät (Zugeintrag +0x88/+0x8c, Typ 0xba oder
     // 0xbb)? Die Engine trägt die Ausrüstung +0x88/+0x8c als Unit::weapons[0] und [1] ein (mission/units.cpp) und
-    // zählt platoon_slot als Platz im Zug 36 bis 56 (mission/units.h kStrikeTeamFirstSlot); game/units/unit.h nennt
+    // zählt platoon_slot als Platz im Zug 36 bis 56 (game_data::kStrikeSlots); game/units/unit.h nennt
     // 0 bis 20. Beide Zählungen werden hier auf den Platz im Strike-Team abgebildet.
     bool capture = false;
     host.units().for_each([&](const Unit& u) {
-        const int slot =
-            u.platoon_slot >= kPlatoonStrikeTeamFirst ? u.platoon_slot - kPlatoonStrikeTeamFirst : u.platoon_slot;
+        const int slot = game_data::unit_strike_place(u.platoon_slot);
         if (capture || !u.has(game::units::UnitStrikeTeam) || slot < 0 || slot >= v.capture_slots || u.id == unit ||
             !u.alive())
             return;

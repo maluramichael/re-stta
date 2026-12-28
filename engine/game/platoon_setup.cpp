@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "game/units/preset_table.h"
 #include "game/units/rank_table.h"
+#include "game_data/platoon_layout.h"
 
 #include <algorithm>
 #include <string>
@@ -27,7 +28,6 @@ namespace {
 
 constexpr uint32_t kAttrItemMask = 0x28;  // count_slots_or_matching_529280: Gegenstand (Waffe 8 oder 0x20)
 constexpr uint32_t kAttrFemale = 0x2;     // count_slots_of_type_4b05d0: weiblicher Typ, Gegenstück e - 1
-constexpr int kStrikeEquipSlots = 18;     // count_matching_88_all_5220a0: 0x12 Plätze ab +0x1f4
 
 // count_matching_88_522050: Stück von t (oder beiden Fassungen seiner Aufrüstung) in den vier Plätzen.
 int count_in(const u::Soldier& s, u::TypeId t) {
@@ -59,8 +59,8 @@ uint32_t attr_flags(const u::AttrTable& attr, u::TypeId t) {
 
 int count_equipped(const u::PlatoonSoldiers& soldiers, u::TypeId t) {
     int n = 0;
-    for (int i = 0; i < kStrikeEquipSlots; ++i)
-        if (const auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)]) n += count_in(*s, t);
+    for (const int slot : game_data::kTrooperSlots)  // count_matching_88_all_5220a0: 0x12 Plätze ab +0x1f4
+        if (const auto& s = soldiers[idx(slot)]) n += count_in(*s, t);
     return n;
 }
 
@@ -88,7 +88,7 @@ std::vector<u::TypeId> limited_types(const game_data::InterfaceTable& it, const 
 
 bool TechContext::full(int slot, u::TypeId t) const {
     const int limit = strike_limit(it, equipment, t);
-    return limit >= 0 && slot >= kStrikeTeamFirstSlot && count_equipped(soldiers, t) >= limit;
+    return limit >= 0 && game_data::is_strike_slot(slot) && count_equipped(soldiers, t) >= limit;
 }
 
 int count_for_launch(const u::PlatoonSoldiers& soldiers, u::TypeId e, const u::AttrTable& attr) {
@@ -97,8 +97,8 @@ int count_for_launch(const u::PlatoonSoldiers& soldiers, u::TypeId e, const u::A
     // count_slots_of_type_4b05d0(Zug, e, 1): wirksamer Typ e oder sein Gegenstück.
     const u::TypeId other = tid((f & kAttrFemale) ? e - 1 : e + 1);
     int n = 0;
-    for (int i = 0; i < kStrikeTeamSlots; ++i)
-        if (const auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)]) {
+    for (const int slot : game_data::kStrikeSlots)
+        if (const auto& s = soldiers[idx(slot)]) {
             const u::TypeId t = s->effective_type();
             n += (t == e || t == other) ? 1 : 0;
         }
@@ -119,8 +119,7 @@ LaunchCheck check_launch(const u::PlatoonSoldiers& soldiers, const game_data::In
     for (const u::TypeId t : limited_types(it, limits.equipment))
         if (count_equipped(soldiers, t) > strike_limit(it, limits.equipment, t)) c.too_many.push_back(t);
     c.strike = count_strike_rank_slots(soldiers);
-    for (int i = kStrikeRankSlots; i < kStrikeTeamSlots; ++i)
-        c.leaders += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
+    for (const int slot : game_data::kSpecialistSlots) c.leaders += soldiers[idx(slot)] ? 1 : 0;
     c.ok = c.missing.empty() && c.too_many.empty() && c.strike <= limits.max_units && c.leaders <= limits.max_leaders;
     return c;
 }
@@ -278,16 +277,9 @@ enum class Pass { Again, Stop };
 
 using KeptCount = std::array<int, u::kTypeCount>;  // counter_inc_limited_5219c0 je Typ
 
-bool is_leader_slot(int slot) {
-    return slot >= kStrikeLeaderFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots;
-}
-bool is_strike_slot(int slot) {
-    return slot >= kStrikeTeamFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots;
-}
-
 int count_leader_slots(const u::PlatoonSoldiers& soldiers) {  // count_used_table23c_4b05b0
     int n = 0;
-    for (int i = 0; i < kStrikeLeaderSlots; ++i) n += soldiers[idx(kStrikeLeaderFirstSlot + i)] ? 1 : 0;
+    for (const int slot : game_data::kSpecialistSlots) n += soldiers[idx(slot)] ? 1 : 0;
     return n;
 }
 
@@ -346,16 +338,19 @@ void auto_select_note(Diagnostics* diag, const std::string& text) {
 // Schritt 1: genau max_units Soldaten auf 36..53, soweit die Reserve reicht.
 void auto_fill(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
     while (count_strike_rank_slots(soldiers) > ctx.max_units) {
-        const int worst = worst_slot(soldiers, kStrikeTeamFirstSlot, kStrikeRankSlots);
+        const int worst = worst_slot(soldiers, game_data::kTrooperSlots);
         const int free = first_free_reserve(soldiers);
         if (worst < 0 || free < 0) break;
         std::swap(soldiers[idx(worst)], soldiers[idx(free)]);
     }
     while (count_strike_rank_slots(soldiers) < ctx.max_units) {
         int free = -1;  // find_free_slot_36_4b0050(Zug, 1)
-        for (int i = 0; i < kStrikeRankSlots && free < 0; ++i)
-            if (!soldiers[idx(kStrikeTeamFirstSlot + i)]) free = kStrikeTeamFirstSlot + i;
-        const int best = best_slot(soldiers, 0, kReserveSlotCount);
+        for (const int slot : game_data::kTrooperSlots)
+            if (!soldiers[idx(slot)]) {
+                free = slot;
+                break;
+            }
+        const int best = best_slot(soldiers, game_data::kReserveSlots);
         if (free < 0 || best < 0) break;
         std::swap(soldiers[idx(free)], soldiers[idx(best)]);
     }
@@ -363,8 +358,8 @@ void auto_fill(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
 
 // Erstes Stück von type in den Plätzen 36..53 ablegen (Kampfgeschirr: dazu die Vorgabewaffen); false ohne Stück.
 bool remove_tech(u::PlatoonSoldiers& soldiers, u::TypeId type, const TeamContext& ctx) {
-    for (int k = 0; k < kStrikeRankSlots; ++k) {
-        auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+    for (const int slot : game_data::kTrooperSlots) {
+        auto& s = soldiers[idx(slot)];
         if (!s) continue;
         for (int e = 0; e < u::kPlaceCount; ++e) {
             if (s->item(e) != type) continue;
@@ -395,8 +390,10 @@ void auto_trim_tech(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
 
 // first_free_slot_23c_4b01e0(Zug, max_leaders): erster freier Führerplatz unter max_leaders, -1 ohne.
 int free_leader_slot(const u::PlatoonSoldiers& soldiers, int max_leaders) {
-    for (int k = 0; k < max_leaders && k < kStrikeLeaderSlots; ++k)
-        if (!soldiers[idx(kStrikeLeaderFirstSlot + k)]) return kStrikeLeaderFirstSlot + k;
+    for (int k = 0; k < max_leaders && k < game_data::kSpecialistSlotCount; ++k) {
+        const int slot = game_data::kSpecialistSlots[static_cast<size_t>(k)];
+        if (!soldiers[idx(slot)]) return slot;
+    }
     return -1;
 }
 
@@ -417,14 +414,14 @@ bool keeps_training(u::Soldier& s, const TeamContext& ctx, KeptCount& kept) {
 Pass place_specialist(const AutoRun& r, int i, KeptCount& kept) {
     int slot = free_leader_slot(r.soldiers, r.ctx.max_leaders);
     if (slot >= 0) {
-        const int best = best_slot(r.soldiers, 0, kReserveSlotCount);
+        const int best = best_slot(r.soldiers, game_data::kReserveSlots);
         if (best < 0) {
             auto_select_note(r.diag, "kein Reservist für den Spezialisten " + std::to_string(i));
             return Pass::Stop;
         }
         std::swap(r.soldiers[idx(slot)], r.soldiers[idx(best)]);
     } else {
-        slot = best_slot(r.soldiers, kStrikeLeaderFirstSlot, kStrikeLeaderSlots);
+        slot = best_slot(r.soldiers, game_data::kSpecialistSlots);
         if (slot < 0) return Pass::Stop;
         if (keeps_training(*r.soldiers[idx(slot)], r.ctx, kept)) return Pass::Again;
     }
@@ -450,8 +447,8 @@ void auto_specialists(const AutoRun& r) {
 
 // slot_index_with_unset_90_94_4b00a0: erster Soldat auf 36..53 mit freiem Technikplatz, nullptr ohne.
 u::Soldier* open_tech_soldier(u::PlatoonSoldiers& soldiers) {
-    for (int k = 0; k < kStrikeRankSlots; ++k) {
-        auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+    for (const int slot : game_data::kTrooperSlots) {
+        auto& s = soldiers[idx(slot)];
         if (s && (s->equipment[2] == u::kNoType || s->equipment[3] == u::kNoType)) return &*s;
     }
     return nullptr;
@@ -474,7 +471,7 @@ Pass place_tech(const AutoRun& r, int i, u::TypeId v) {
         open->equipment[open->equipment[2] == u::kNoType ? 2 : 3] = v;
         return Pass::Again;
     }
-    const int best = best_slot(r.soldiers, kStrikeTeamFirstSlot, kStrikeRankSlots);
+    const int best = best_slot(r.soldiers, game_data::kTrooperSlots);
     // best_slot liefert nur belegte Plätze.
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
     if (best < 0 || (r.soldiers[idx(best)]->flags & u::kSoldierDead)) {
@@ -503,8 +500,8 @@ void auto_mandatory_tech(const AutoRun& r) {
 // slot_try_assign_row_4b00e0: erster Soldat auf 36..53 ohne Merker, der v tragen kann und dessen zweiter Waffenplatz
 // frei ist (pass 1: auch belegt). Rückgabe: sein Platz oder -1.
 int try_assign_weapon(u::PlatoonSoldiers& soldiers, u::TypeId v, int pass, const TeamContext& ctx) {
-    for (int k = 0; k < kStrikeRankSlots; ++k) {
-        auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+    for (const int slot : game_data::kTrooperSlots) {
+        auto& s = soldiers[idx(slot)];
         if (!s || (s->flags & u::kSoldierDead)) continue;
         if (u::check_item(*s, v, ctx.loadout) != u::EquipCheck::Ok) continue;
         if (s->equipment[1] != u::kNoType && pass != 1) continue;
@@ -514,11 +511,11 @@ int try_assign_weapon(u::PlatoonSoldiers& soldiers, u::TypeId v, int pass, const
             if (s->equipment[idx(e)] == u::kHarnessType) harness = e;
         if (harness == 1) {
             u::equip_item(*s, {v, 1}, ctx.loadout);
-            return kStrikeTeamFirstSlot + k;
+            return slot;
         }
         if (pass == 1) {
             u::equip_item(*s, {v, 0}, ctx.loadout);
-            return kStrikeTeamFirstSlot + k;
+            return slot;
         }
     }
     return -1;
@@ -526,8 +523,8 @@ int try_assign_weapon(u::PlatoonSoldiers& soldiers, u::TypeId v, int pass, const
 
 // slot_with_4c_set_50_unset_4b19a0: erster Anzugträger ohne Spezialisten auf 36..53, nullptr ohne.
 u::Soldier* suited_soldier(u::PlatoonSoldiers& soldiers) {
-    for (int k = 0; k < kStrikeRankSlots; ++k) {
-        auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+    for (const int slot : game_data::kTrooperSlots) {
+        auto& s = soldiers[idx(slot)];
         if (s && s->specialist == u::kNoType && s->suit != u::kNoType) return &*s;
     }
     return nullptr;
@@ -609,10 +606,9 @@ bool enter_leader_slot(const u::PlatoonSoldiers& soldiers, u::Soldier& a, u::Sol
 
 }  // namespace
 
-int worst_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
-    const int end = count < 0 ? game_data::kPlatoonUnitSlots : first + count;
+int worst_slot(const u::PlatoonSoldiers& soldiers, std::span<const int> slots) {
     int worst = -1;
-    for (int i = first; i < end && i < game_data::kPlatoonUnitSlots; ++i) {
+    for (const int i : slots) {
         const auto& s = soldiers[idx(i)];
         if (!s) continue;
         // Neu, wenn noch keiner gewählt ist oder der neue der schlechtere ist (0x4b06f0).
@@ -654,13 +650,13 @@ bool move_soldier(u::PlatoonSoldiers& soldiers, int from, int to, const TeamCont
     auto& b = soldiers[idx(to)];
     if (!a) return false;
     u::Soldier* const target = b ? &*b : nullptr;
-    if (!is_strike_slot(to)) {
-        if (is_leader_slot(from)) reset_specialist(*a, ctx);  // 0x2c
-    } else if (is_leader_slot(from)) {
-        if (!is_leader_slot(to) && !leave_leader_slot(soldiers, *a, target, ctx)) return false;
-    } else if (is_leader_slot(to)) {
+    if (!game_data::is_strike_slot(to)) {
+        if (game_data::is_specialist_slot(from)) reset_specialist(*a, ctx);  // 0x2c
+    } else if (game_data::is_specialist_slot(from)) {
+        if (!game_data::is_specialist_slot(to) && !leave_leader_slot(soldiers, *a, target, ctx)) return false;
+    } else if (game_data::is_specialist_slot(to)) {
         if (!enter_leader_slot(soldiers, *a, target, ctx)) return false;
-    } else if (from < kReserveSlotCount && !b && count_strike_rank_slots(soldiers) >= ctx.max_units) {
+    } else if (game_data::is_reserve_slot(from) && !b && count_strike_rank_slots(soldiers) >= ctx.max_units) {
         return false;
     }
     std::swap(a, b);

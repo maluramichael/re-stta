@@ -1,5 +1,6 @@
 // Kampagne: Seiten der Nachbesprechung, Zählung und Aufrüstungen (Belege im Kopf von campaign.h).
 #include "game/campaign.h"
+#include "game_data/platoon_layout.h"
 
 #include <string>
 
@@ -30,8 +31,8 @@ void DebriefTally::start(const Debriefing& d, std::string_view level, int retrie
     started_ = true;
     medals_ = u::medal_count(career);
     upgrades_ = upgrades_allowed(level, retries);
-    for (int i = 0; i < kStrikeTeamSlots; ++i) {
-        const size_t slot = idx(kStrikeTeamFirstSlot + i);
+    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
+        const size_t slot = idx(game_data::strike_slot(i));
         Entry& e = entries_[idx(i)];
         const auto& b = d.before.units[slot];
         const auto& a = d.after.units[slot];
@@ -48,7 +49,7 @@ void DebriefTally::start(const Debriefing& d, std::string_view level, int retrie
 }
 
 int DebriefTally::advance(std::vector<int>* effects) {
-    for (int i = slot_ + 1; i < kStrikeTeamSlots; ++i) {
+    for (int i = slot_ + 1; i < game_data::kStrikeTeamSlots; ++i) {
         const Entry& e = entries_[idx(i)];
         if (!e.present) continue;
         slot_ = i;
@@ -180,7 +181,7 @@ int DebriefTally::counted(int value) const {
 }
 
 bool DebriefTally::fallen(int slot) const {
-    return slot >= 0 && slot < kStrikeTeamSlots && (entries_[idx(slot)].flags & u::kSoldierDead) != 0;
+    return slot >= 0 && slot < game_data::kStrikeTeamSlots && (entries_[idx(slot)].flags & u::kSoldierDead) != 0;
 }
 
 int DebriefTally::fallen_overlay() const {

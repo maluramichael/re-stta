@@ -117,11 +117,8 @@ struct TeamContext {
     const units::EquipmentRules* equipment = nullptr;  // of the mods
 };
 
-inline constexpr int kStrikeLeaderFirstSlot = kStrikeTeamFirstSlot + kStrikeRankSlots;  // 54 (0x36)
-inline constexpr int kStrikeLeaderSlots = kStrikeTeamSlots - kStrikeRankSlots;          // 3
-
-// best_slot_range_4b06f0: Platz des schlechtesten Soldaten in first..first+count-1, -1 ohne.
-int worst_slot(const units::PlatoonSoldiers& soldiers, int first, int count);
+// best_slot_range_4b06f0: Platz des schlechtesten Soldaten auf den Plätzen slots, -1 ohne.
+int worst_slot(const units::PlatoonSoldiers& soldiers, std::span<const int> slots);
 
 // Nächster Spezialistentyp für den Soldaten wie find_entry_side_up_accepted_4b0df0 (step 1, ab specialist + 1) bzw.
 // find_entry_side_down_accepted_4b0ec0 (step -1, ab specialist - 1, nie unter 0): Typen mit (Flags & 0x11) == 0x11 und

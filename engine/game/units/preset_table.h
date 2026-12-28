@@ -11,6 +11,7 @@
 #pragma once
 
 #include "game/units/unit_types.h"
+#include "game_data/platoon_layout.h"
 
 #include <array>
 #include <cstdint>
@@ -38,7 +39,7 @@ struct PresetUnit {
     bool used() const { return !name.empty(); }
 };
 
-inline constexpr int kPresetSlots = 57;  // 0x39, Schleife in 0x4af160 und 0x4af050, gleich kPlatoonUnitSlots
+inline constexpr int kPresetSlots = game_data::kPlatoonUnitSlots;  // 0x39, Schleife in 0x4af160 und 0x4af050
 using PresetUnits = std::array<PresetUnit, kPresetSlots>;
 
 inline constexpr int kPresetCount = 4;  // which 0..3, Sprungtabelle 0x4af398
@@ -60,7 +61,7 @@ std::span<const PlatoonPreset> platoon_presets();
 // kTemplateLeaderSlot (Eintrag 0x592f60) bekommt Name und Gesicht aus dem Zugblock, nur der Rang kommt von hier.
 const PresetUnits& template_units();
 inline constexpr uint32_t kTemplateUnitsAddress = 0x592db0;
-inline constexpr int kTemplateLeaderSlot = 36;  // (0x592f60 - 0x592db0) / 12
+inline constexpr int kTemplateLeaderSlot = game_data::kLieutenantSlot;  // (0x592f60 - 0x592db0) / 12
 
 // Text des Zugnamens, den 0x4af160 nach +0x90 kopiert ("OCS Team", nicht in LocaleData).
 inline constexpr PresetText kPresetPlatoonName{0x56d4c0, -1};

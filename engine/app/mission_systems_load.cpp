@@ -5,6 +5,7 @@
 #include "game/campaign.h"
 #include "game/units/platoon_presets.h"
 #include "game_data/mission_interface.h"
+#include "game_data/platoon_layout.h"
 #include "nav/nav_file.h"
 #include "render/scene_state.h"
 #include "ui/frontend/frontend_table.h"
@@ -608,8 +609,8 @@ void MissionSystems::equip_mandatory(const game_data::PlatoonFile& platoon, Diag
     const units::LoadoutContext loadout{*attr_, items, {}};
     const units::PlatoonUpgrades upgrades = game::platoon_upgrades(platoon, catalog_);
     const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit(scene_.map_name());
-    const game::TeamContext team{loadout, it, upgrades, lim ? lim->max_units : game::kStrikeRankSlots,
-                                 lim ? lim->leader_94 : game::kStrikeLeaderSlots};
+    const game::TeamContext team{loadout, it, upgrades, lim ? lim->max_units : game_data::kTrooperSlotCount,
+                                 lim ? lim->leader_94 : game_data::kSpecialistSlotCount};
     if (game::complete_mandatory(soldiers_, team, diag))
         log::info("Pflichtausrüstung %s: ohne Platoon Setup nach den Regeln von AutoSelect ergänzt",
                   scene_.map_name().c_str());

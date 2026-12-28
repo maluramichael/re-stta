@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "data/scan.h"
 #include "game/units/model_names.h"
+#include "game_data/platoon_layout.h"
 #include "mission/move.h"
 #include "mission/team_places.h"
 #include "nav/nav_mesh.h"
@@ -410,7 +411,7 @@ int spawn_nav_objects(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
 
 int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* report) {
     int n = 0;
-    for (int slot = kStrikeTeamFirstSlot; slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++slot) {
+    for (const int slot : game_data::kStrikeSlots) {
         if (static_cast<size_t>(slot) >= ctx.platoon.size() || !ctx.platoon[static_cast<size_t>(slot)]) continue;
         const game::units::Soldier& s = *ctx.platoon[static_cast<size_t>(slot)];
         char line[160];
@@ -440,7 +441,7 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         for (size_t k = 0; k < u.weapons.size(); ++k)
             u.weapons[k].type = game::units::item_in_use(s, game::units::kWeaponPlaceOrder[k], ctx.equipment);
         u.flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;
-        if (slot == kLieutenantSlot) u.flags |= game::units::UnitLeader;
+        if (slot == game_data::kLieutenantSlot) u.flags |= game::units::UnitLeader;
         u.platoon_slot = slot;
         const UnitId id = add_unit(units, std::move(u), report);
         if (report) report->names.emplace_back(id, s.name);

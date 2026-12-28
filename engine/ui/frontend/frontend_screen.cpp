@@ -8,6 +8,7 @@
 #include "game/units/preset_table.h"
 #include "game/units/promote_table.h"
 #include "game/units/type_catalog.h"
+#include "game_data/platoon_layout.h"
 #include "ui/frontend/campaign.h"
 
 #include <string>
@@ -157,10 +158,10 @@ void FrontEndContext::slot_lines(debug::Output& out) const {
     const auto& p = campaign_.platoon;
     int used = 0;
     if (p)
-        for (int i = 0; i < game::kStrikeTeamSlots; ++i)
-            used += p->units[static_cast<size_t>(game::kStrikeTeamFirstSlot + i)] ? 1 : 0;
+        for (const int slot : game_data::kStrikeSlots) used += p->units[static_cast<size_t>(slot)] ? 1 : 0;
     const LevelTeamLimit* lim = level_team_limit(campaign_.level);
-    out.print("plaetze: %d belegt, %d frei, Grenze %d", used, game::kStrikeTeamSlots - used, lim ? lim->max_units : 0);
+    out.print("plaetze: %d belegt, %d frei, Grenze %d", used, game_data::kStrikeTeamSlots - used,
+              lim ? lim->max_units : 0);
 }
 
 void FrontEndContext::campaign_lines(debug::Output& out) const {

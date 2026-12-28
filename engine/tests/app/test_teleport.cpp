@@ -6,6 +6,7 @@
 #include "game/platoon_setup.h"
 #include "game_data/locale.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "mission/level_table.h"
 
 #include <algorithm>
@@ -17,8 +18,8 @@ namespace {
 
 int strike_team(const restta::game_data::PlatoonFile& p) {
     int n = 0;
-    for (int i = 0; i < restta::game::kStrikeTeamSlots; ++i)
-        if (p.units[static_cast<size_t>(restta::game::kStrikeTeamFirstSlot + i)].has_value()) ++n;
+    for (const int slot : restta::game_data::kStrikeSlots)
+        if (p.units[static_cast<size_t>(slot)].has_value()) ++n;
     return n;
 }
 

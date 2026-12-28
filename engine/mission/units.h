@@ -84,15 +84,11 @@ namespace restta::mission {
 // Bodenhöhe an (x, y), leer außerhalb der Karte (world::World::ground_height in der Engine).
 using GroundFn = std::function<std::optional<float>(float x, float y)>;
 
-// Plätze des Strike-Teams im Zug (misscont_create_units_4f00e0: ebx von 0x24 bis 0x38).
-inline constexpr int kStrikeTeamFirstSlot = 36;
-inline constexpr int kStrikeTeamSlots = 21;
-// Platz des Leutnants: Vorlage des Kampagnenzugs setzt LtName und Gesicht auf Platz 36
+// Platz des Leutnants (game_data::kLieutenantSlot): Vorlage des Kampagnenzugs setzt LtName und Gesicht auf diesen Platz
 // (platoon_new_from_template_4af050, game::units::kTemplateLeaderSlot), training.plt hat dort "Unit36" mit dem Namen
 // aus LtName, und der Führer der vier Trainingsvorlagen (best_slot_le6_4affd0, game::units::preset_leader_slot) ist in
 // allen vier Platz 36 (Datentest). Dass das Spiel den Leutnant an diesem Platz erkennt, ist vermutet (Ausgang "Leutnant
 // tot" liest w6-missionsskript).
-inline constexpr int kLieutenantSlot = 36;
 
 // Typen der Kartenobjekte (mission_object_callbacks_register_4f0df0) und der Wanzenlöcher (0x4f1330).
 inline constexpr game::units::TypeId kTypeBughole = 0x22;      // ST_UNIT_TYPE_PE_BUGHOLE

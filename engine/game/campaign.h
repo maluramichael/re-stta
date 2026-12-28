@@ -7,6 +7,7 @@
 #include "game/platoon_setup.h"
 #include "game/research.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "game_data/unit_type_lookup.h"
 #include "render/types.h"
 
@@ -107,7 +108,7 @@ private:
     void finish();                                          // obj_mode_init_51fd40
     void update(float seconds, std::vector<int>* effects);  // obj_mode_update_51f6e0
 
-    std::array<Entry, kStrikeTeamSlots> entries_{};
+    std::array<Entry, game_data::kStrikeTeamSlots> entries_{};
     bool started_ = false;
     bool upgrades_ = false;
     int medals_ = kTallyMedals;  // with those of mods

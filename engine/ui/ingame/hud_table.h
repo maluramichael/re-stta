@@ -9,6 +9,7 @@
 //   0x56c81c) und die Knöpfe form_1..8 (L_4a882b, "Form%d pressed: %s Formation" 0x56c6e8) wählen daraus.
 #pragma once
 
+#include "game_data/platoon_layout.h"
 #include "ui/screen.h"
 
 #include <cstdint>
@@ -102,7 +103,7 @@ enum HudFrame : int {
 
 // Plätze der Strike-Team-Leiste (ui/ingame/strike_slots.h): drei Reihen zu sechs, ab Platz 18 die drei rechten.
 inline constexpr int kSlotRowSize = 6;
-inline constexpr int kSpecialistPlaceFirst = 18;
+inline constexpr int kSpecialistPlaceFirst = game_data::kTrooperSlotCount;
 // Typen, die unit_slot_assign_4f1fa0 auf die rechten Plätze setzt: Byte 0 der Tabelle 0x4f2054 zum Typ - 0x74 (Bits
 // 0x10f33). In units/st_db_attr.txt sind es die Terraner mit dem Spezialistenflag 0x10 (dazu Typ 132), nach dem auch
 // fn_4f2740 entscheidet.

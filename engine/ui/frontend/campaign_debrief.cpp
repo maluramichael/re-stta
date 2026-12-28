@@ -3,6 +3,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "game/units/preset_table.h"
+#include "game_data/platoon_layout.h"
 #include "ui/button.h"
 #include "ui/frame_widget.h"
 #include "ui/frontend/campaign.h"
@@ -36,8 +37,8 @@ game::CampaignResult CampaignScreen::campaign_result(const mission::MissionResul
     for (const mission::SoldierResult& s : r.soldiers) {
         // Befund: game/units/unit.h nennt platoon_slot 0..20, mission/units.cpp setzt den Zugplatz 36..56 (Kopf von
         // mission/units.h); beides wird angenommen.
-        const int i = s.platoon_slot >= kStrikeFirstSlot ? s.platoon_slot - kStrikeFirstSlot : s.platoon_slot;
-        if (i < 0 || i >= kStrikeSlots) continue;
+        const int i = game_data::unit_strike_place(s.platoon_slot);
+        if (i < 0 || i >= game_data::kStrikeTeamSlots) continue;
         c.dead[static_cast<size_t>(i)] = !s.alive;
         c.evacuated[static_cast<size_t>(i)] = s.evacuated;
         game::SlotStats& stats = c.stats[static_cast<size_t>(i)];
@@ -166,7 +167,7 @@ const game_data::SavedUnit* CampaignScreen::result_unit() const {
     const int shown = result_slot();
     if (!debrief_ || shown < 0) return nullptr;
     // unit_stats_screen_draw_51f080: a = Soldat im alten Zug, b = im neuen; Gefallene zeigen a (mit Faktor 0).
-    const size_t slot = static_cast<size_t>(kStrikeFirstSlot + shown);
+    const size_t slot = static_cast<size_t>(game_data::strike_slot(shown));
     const auto& after = debrief_->after.units[slot];
     const auto& before = debrief_->before.units[slot];
     if (!tally_.fallen(shown) && after) return &*after;
@@ -232,7 +233,7 @@ void CampaignScreen::draw_results(Canvas& canvas) const {
 void CampaignScreen::draw_result_marks(Canvas& canvas) const {
     if (!debrief_) return;  // draw_results prüft das schon (result_unit)
     const RectF o = frame_rect(results_frame_);
-    const size_t slot = static_cast<size_t>(kStrikeFirstSlot + result_slot());
+    const size_t slot = static_cast<size_t>(game_data::strike_slot(result_slot()));
     const auto& after = debrief_->after.units[slot];
     const auto& before = debrief_->before.units[slot];
     auto at = [&](int id) { return BitmapPlace{ctx().bitmap(kFrameMissionResults, id), {o.x0, o.y0}}; };
@@ -305,19 +306,19 @@ void CampaignScreen::debug_debrief_lines(debug::Output& out) const {
     out.print("zaehlung: Zustand %d, Schritt %d, Faktor %.2f, Medaille %d, UP angezeigt %d", tally_.state(),
               tally_.step(), tally_.factor(), tally_.medal(), static_cast<int>(tally_.points_shown()));
     out.print("aufruestungen: %s", tally_.upgrades() ? "erlaubt" : "aus (c1m2, c3m7 oder Neustarts)");
-    out.print("soldat: %d", result_slot() < 0 ? -1 : kStrikeFirstSlot + result_slot());
+    out.print("soldat: %d", result_slot() < 0 ? -1 : game_data::strike_slot(result_slot()));
     if (const game_data::SavedUnit* shown = result_unit()) {
         const Portrait p = portrait(*shown);
         out.print("gesicht: %s", ctx().face_info(p).c_str());
     }
-    for (int i = 0; i < kStrikeSlots; ++i) debug_result_line(out, d, i);
+    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) debug_result_line(out, d, i);
     out.print("knoepfe: %s", tally_.state() == game::DebriefTally::kUpgrades
                                  ? (tally_.upgrades() ? "ExitDebrief, UG0..UG13" : "ExitDebrief")
                                  : "key Space oder Escape (überspringen)");
 }
 
 void CampaignScreen::debug_result_line(debug::Output& out, const game::Debriefing& d, int i) const {
-    const int slot = kStrikeFirstSlot + i;
+    const int slot = game_data::strike_slot(i);
     const auto& before = d.before.units[static_cast<size_t>(slot)];
     if (!before) return;
     const auto& after = d.after.units[static_cast<size_t>(slot)];

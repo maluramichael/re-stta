@@ -47,7 +47,7 @@ struct Unit {
     uint32_t flags = 0;
     std::string label;  // Name für Skripte (Label, F-Zeile der Platzierung, Notiz); leer ohne
     std::string model;  // Modellpfad für gfx::ModelLibrary; leer = aus dem Typkatalog
-    // Platz in der .plt-Datei (Strike-Team 36..56 ab mission::kStrikeTeamFirstSlot, misscont_create_units_4f00e0),
+    // Platz in der .plt-Datei (game_data::kStrikeSlots, misscont_create_units_4f00e0),
     // -1 sonst. Platz im Strike-Team 0..20 über mission::strike_team_place (Entscheidung 13.24, bestätigt in der
     // Vorbereitung von Welle 8 als einzige Regel; früher stand hier 0..20).
     int32_t platoon_slot = -1;

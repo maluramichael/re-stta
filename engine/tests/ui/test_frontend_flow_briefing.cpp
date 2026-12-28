@@ -16,6 +16,7 @@
 #include "game/units/type_catalog.h"
 #include "game_data/locale.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "input/input_frame.h"
 #include "mission/level_table.h"
 #include "mission/mission_result.h"
@@ -132,8 +133,8 @@ void check_map_quads(const ui::RecordingCanvas& c, fe::CampaignScreen* camp, boo
 // Plätze 36 bis 56 des Zugs p gegen die Knöpfe des Strike Teams st; gibt die Zahl der belegten Plätze zurück.
 int check_strike_slots(fe::CampaignScreen* camp, const ui::FrameRefs& st, const game_data::PlatoonFile& p) {
     int used = 0;
-    for (int i = 0; i < fe::CampaignScreen::kStrikeSlots; ++i) {
-        const auto& u = p.units[static_cast<size_t>(fe::CampaignScreen::kStrikeFirstSlot + i)];
+    for (int i = 0; i < restta::game_data::kStrikeTeamSlots; ++i) {
+        const auto& u = p.units[static_cast<size_t>(restta::game_data::strike_slot(i))];
         const fe::CampaignScreen::StrikeSlot& s = camp->strike_slots()[static_cast<size_t>(i)];
         CHECK_EQ(s.used, u.has_value());
         if (!u) continue;

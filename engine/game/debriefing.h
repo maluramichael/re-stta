@@ -40,6 +40,7 @@
 #include "game/units/promote_table.h"
 #include "game/units/soldier.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "game_data/unit_type_lookup.h"
 
 #include <array>
@@ -52,10 +53,6 @@
 
 namespace restta::game {
 
-inline constexpr int kStrikeTeamFirstSlot = 36;  // 0x24: Plätze 36..56 (+0x1f4 = +0x164 + 36 * 4)
-inline constexpr int kStrikeTeamSlots = 21;      // 0x15
-inline constexpr int kStrikeRankSlots = 18;      // 0x12: Plätze 36..53 ohne Truppführer (count_slots_4b0590)
-inline constexpr int kReserveSlotCount = 36;     // Plätze 0..35 (0x4b0190, 0x4b0210)
 inline constexpr int kRecruitReserveLimit = 24;  // 0x18: Nachschub endet, wenn mehr Plätze belegt sind (0x4b036b)
 inline constexpr int kRecruitsPerMission = 6;    // push 6 bei 0x51faa7
 inline constexpr int kMissionExperience = 100;   // 0x64: Erfahrung je Einsatz (0x51fb20)
@@ -73,16 +70,16 @@ struct SlotStats {
     int32_t unknown_18 = 0;
     int32_t unknown_1c = 0;
 };
-using StrikeStats = std::array<SlotStats, kStrikeTeamSlots>;
+using StrikeStats = std::array<SlotStats, game_data::kStrikeTeamSlots>;
 
 // Stand des Einsatzes für die Kampagne (Original: Block 0x5b7bd8 und Flag 2 an den gefallenen Soldaten).
 struct CampaignResult {
-    std::string level;                          // gespielter Level (Zug +0xd8 vor dem Fortschreiben)
-    bool won = false;                           // Ergebnis 1; nur dann legt die Wurzel Modus 1 an
-    int retries = 0;                            // 0x5cee08: Neustarts; ungleich 0 gibt keine Punkte
-    std::array<bool, kStrikeTeamSlots> dead{};  // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
+    std::string level;                                     // gespielter Level (Zug +0xd8 vor dem Fortschreiben)
+    bool won = false;                                      // Ergebnis 1; nur dann legt die Wurzel Modus 1 an
+    int retries = 0;                                       // 0x5cee08: Neustarts; ungleich 0 gibt keine Punkte
+    std::array<bool, game_data::kStrikeTeamSlots> dead{};  // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
     // Fallen, but fetched by the medevac boat (flag 8 and +0xb4 = 2, 0x4a98f0): stays in the platoon.
-    std::array<bool, kStrikeTeamSlots> evacuated{};
+    std::array<bool, game_data::kStrikeTeamSlots> evacuated{};
     uint32_t platoon_medals = 0;  // awards 5 and 6 set by the mission script (mission::MissionStatus)
     StrikeStats stats{};          // Werteblöcke je Platz 36 + i
 };
@@ -213,8 +210,8 @@ int add_recruits(units::PlatoonSoldiers& soldiers, int n, const units::PlatoonUp
 // slots_less_4b0660: der schlechtere von a und b. Tot (Flag 2) ist schlechter (a zuerst geprüft), dann Flag 4, dann
 // kleinerer Rang, kleinere Erfahrung, weniger Tötungen, weniger HP; bei Gleichstand a.
 const units::Soldier& lesser_soldier(const units::Soldier& a, const units::Soldier& b);
-// slots_find_best_4b0760: Platz des besten Soldaten in first..first+count-1 (bei Gleichstand der erste), -1 ohne.
-int best_slot(const units::PlatoonSoldiers& soldiers, int first, int count);
+// slots_find_best_4b0760: Platz des besten Soldaten auf den Plätzen slots (bei Gleichstand der erste), -1 ohne.
+int best_slot(const units::PlatoonSoldiers& soldiers, std::span<const int> slots);
 // slots_swap_best_count6_all_4b0850: in den Gruppen 0, 6, ..., 30 und 42, 48 den besten Soldaten an den Anfang.
 // ORIGINAL: Die Gruppe 36 (erste Reihe des Strike Teams) ruft 0x4b0830 mit Schalter 0 auf und bleibt unverändert.
 void swap_best(units::PlatoonSoldiers& soldiers);

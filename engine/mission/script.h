@@ -20,6 +20,7 @@
 #include "core/random.h"
 #include "game/events.h"
 #include "game/units/unit.h"
+#include "game_data/platoon_layout.h"
 #include "mission/level_table.h"
 #include "mission/mission_task.h"
 
@@ -52,10 +53,9 @@ struct DialogueDef {
 
 // Platz einer Einheit im Strike-Team 0..20 (Zugplatz +0x1f4 + 4 · Platz, misscont_create_units_4f00e0), -1 ohne.
 // Ergänzung der Integration Welle 7 (additiv): mission/units.cpp setzt Unit::platoon_slot auf den Platz in der
-// .plt-Datei (36..56, kStrikeTeamFirstSlot), game/units/unit.h nennt 0..20; die Skripte zählen die Plätze ab 0.
+// .plt-Datei (game_data::kStrikeSlots), game/units/unit.h nennt 0..20; die Skripte zählen die Plätze ab 0.
 inline int strike_team_place(const game::units::Unit& u) {
-    if (u.platoon_slot < 0) return -1;
-    return u.platoon_slot >= 36 ? u.platoon_slot - 36 : u.platoon_slot;
+    return game_data::unit_strike_place(u.platoon_slot);
 }
 
 // Marken in GameEvent::text für EventKind::ScriptSignal (Ergänzung w6-missionsskript, additiv). Für Nachrichten des

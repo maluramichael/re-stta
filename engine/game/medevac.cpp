@@ -2,6 +2,7 @@
 #include "game/medevac.h"
 
 #include "core/log.h"
+#include "game_data/platoon_layout.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -13,10 +14,6 @@ using units::UnitId;
 
 namespace {
 
-// Places 54..56 of the platoon (0x36..0x38 in 0x496f30), the last three of the strike team.
-constexpr int32_t kMedicFirstSlot = 54;
-constexpr int32_t kMedicLastSlot = 56;
-
 bool of_platoon(const Unit& u) {
     return u.side == units::Side::Human && u.platoon_slot >= 0;
 }
@@ -24,8 +21,8 @@ bool of_platoon(const Unit& u) {
 bool medic_there(const units::UnitList& units) {
     bool found = false;
     units.for_each([&](const Unit& u) {
-        found = found || (of_platoon(u) && u.alive() && calls_medevac(u.type) && u.platoon_slot >= kMedicFirstSlot &&
-                          u.platoon_slot <= kMedicLastSlot);
+        found = found ||
+                (of_platoon(u) && u.alive() && calls_medevac(u.type) && game_data::is_specialist_slot(u.platoon_slot));
     });
     return found;
 }

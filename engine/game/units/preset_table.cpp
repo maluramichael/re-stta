@@ -48,33 +48,36 @@ constexpr PresetUnit unit(PresetText name, int32_t rank, int32_t face) {
     return PresetUnit{name, rank, face};
 }
 
+// Erster Truppplatz; die Vorlagen belegen ab hier.
+constexpr int kSquad = game_data::kLieutenantSlot;
+
 // Die zwölf Plätze 36..47 der Vorlagen 1 und 3 (Tabellen 0x593310 und 0x593870 sind ab Platz 36 gleich).
-constexpr void fill_squad_36(PresetUnits& t) {
-    t[36] = unit(kJohnny, 4, 2);
-    t[37] = unit(exe_text(0x593c44), 0, 84);
-    t[38] = unit(exe_text(0x593c30), 0, 85);
-    t[39] = unit(exe_text(0x593c20), 0, 23);
-    t[40] = unit(exe_text(0x593c10), 0, 24);
-    t[41] = unit(exe_text(0x593c00), 0, 25);
-    t[42] = unit(exe_text(0x593b1c), 3, 30);
-    t[43] = unit(exe_text(0x593bdc), 0, 26);
-    t[44] = unit(exe_text(0x593bd0), 0, 27);
-    t[45] = unit(exe_text(0x593bc0), 0, 28);
-    t[46] = unit(exe_text(0x593bac), 0, 29);
-    t[47] = unit(exe_text(0x593b9c), 0, 87);
+constexpr void fill_squad(PresetUnits& t) {
+    t[kSquad] = unit(kJohnny, 4, 2);
+    t[kSquad + 1] = unit(exe_text(0x593c44), 0, 84);
+    t[kSquad + 2] = unit(exe_text(0x593c30), 0, 85);
+    t[kSquad + 3] = unit(exe_text(0x593c20), 0, 23);
+    t[kSquad + 4] = unit(exe_text(0x593c10), 0, 24);
+    t[kSquad + 5] = unit(exe_text(0x593c00), 0, 25);
+    t[kSquad + 6] = unit(exe_text(0x593b1c), 3, 30);
+    t[kSquad + 7] = unit(exe_text(0x593bdc), 0, 26);
+    t[kSquad + 8] = unit(exe_text(0x593bd0), 0, 27);
+    t[kSquad + 9] = unit(exe_text(0x593bc0), 0, 28);
+    t[kSquad + 10] = unit(exe_text(0x593bac), 0, 29);
+    t[kSquad + 11] = unit(exe_text(0x593b9c), 0, 87);
 }
 
 // Vorlage 0, 0x593060 (C1M1A).
 constexpr PresetUnits make_preset_0() {
     PresetUnits t{};
-    t[36] = unit(kJohnny, 4, 2);  // 0x593210
+    t[kSquad] = unit(kJohnny, 4, 2);  // 0x593210
     return t;
 }
 
 // Vorlage 1, 0x593310 (C1M1B): Einträge 0x5934c0 bis 0x593544.
 constexpr PresetUnits make_preset_1() {
     PresetUnits t{};
-    fill_squad_36(t);
+    fill_squad(t);
     return t;
 }
 
@@ -92,39 +95,39 @@ constexpr PresetUnits make_preset_2() {
     t[9] = unit(exe_text(0x593bc0), 0, 28);   // 0x59362c
     t[10] = unit(exe_text(0x593bac), 0, 29);  // 0x593638
     t[11] = unit(exe_text(0x593b9c), 0, 87);  // 0x593644
-    t[36] = unit(kJohnny, 4, 2);              // 0x593770
+    t[kSquad] = unit(kJohnny, 4, 2);          // 0x593770
     return t;
 }
 
 // Vorlage 3, 0x593870 (C1M1D): Einträge 0x593a20 bis 0x593aa4.
 constexpr PresetUnits make_preset_3() {
     PresetUnits t{};
-    fill_squad_36(t);
+    fill_squad(t);
     return t;
 }
 
 // Vorlage des neuen Kampagnenzugs, 0x592db0.
 constexpr PresetUnits make_template() {
     PresetUnits t{};
-    t[0] = unit(exe_text(0x593c54), 2, 22);   // 0x592db0
-    t[1] = unit(exe_text(0x593c44), 0, 84);   // 0x592dbc
-    t[2] = unit(exe_text(0x593c30), 0, 85);   // 0x592dc8
-    t[3] = unit(exe_text(0x593c20), 0, 23);   // 0x592dd4
-    t[4] = unit(exe_text(0x593c10), 0, 24);   // 0x592de0
-    t[5] = unit(exe_text(0x593c00), 0, 25);   // 0x592dec
-    t[6] = unit(exe_text(0x593bec), 1, 86);   // 0x592df8
-    t[7] = unit(exe_text(0x593bdc), 0, 26);   // 0x592e04
-    t[8] = unit(exe_text(0x593bd0), 0, 27);   // 0x592e10
-    t[9] = unit(exe_text(0x593bc0), 0, 28);   // 0x592e1c
-    t[10] = unit(exe_text(0x593bac), 0, 29);  // 0x592e28
-    t[11] = unit(exe_text(0x593b9c), 0, 87);  // 0x592e34
-    t[12] = unit(exe_text(0x593b8c), 0, 17);  // 0x592e40
-    t[13] = unit(exe_text(0x593b80), 0, 30);  // 0x592e4c
-    t[14] = unit(exe_text(0x593b70), 0, 31);  // 0x592e58
-    t[15] = unit(exe_text(0x593b60), 0, 32);  // 0x592e64
-    t[16] = unit(exe_text(0x593b50), 0, 33);  // 0x592e70
-    t[17] = unit(exe_text(0x593b40), 0, 34);  // 0x592e7c
-    t[36] = unit(exe_text(0x593b2c), 4, 2);   // 0x592f60, Name und Gesicht ersetzt 0x4af050 aus dem Zugblock
+    t[0] = unit(exe_text(0x593c54), 2, 22);      // 0x592db0
+    t[1] = unit(exe_text(0x593c44), 0, 84);      // 0x592dbc
+    t[2] = unit(exe_text(0x593c30), 0, 85);      // 0x592dc8
+    t[3] = unit(exe_text(0x593c20), 0, 23);      // 0x592dd4
+    t[4] = unit(exe_text(0x593c10), 0, 24);      // 0x592de0
+    t[5] = unit(exe_text(0x593c00), 0, 25);      // 0x592dec
+    t[6] = unit(exe_text(0x593bec), 1, 86);      // 0x592df8
+    t[7] = unit(exe_text(0x593bdc), 0, 26);      // 0x592e04
+    t[8] = unit(exe_text(0x593bd0), 0, 27);      // 0x592e10
+    t[9] = unit(exe_text(0x593bc0), 0, 28);      // 0x592e1c
+    t[10] = unit(exe_text(0x593bac), 0, 29);     // 0x592e28
+    t[11] = unit(exe_text(0x593b9c), 0, 87);     // 0x592e34
+    t[12] = unit(exe_text(0x593b8c), 0, 17);     // 0x592e40
+    t[13] = unit(exe_text(0x593b80), 0, 30);     // 0x592e4c
+    t[14] = unit(exe_text(0x593b70), 0, 31);     // 0x592e58
+    t[15] = unit(exe_text(0x593b60), 0, 32);     // 0x592e64
+    t[16] = unit(exe_text(0x593b50), 0, 33);     // 0x592e70
+    t[17] = unit(exe_text(0x593b40), 0, 34);     // 0x592e7c
+    t[kSquad] = unit(exe_text(0x593b2c), 4, 2);  // 0x592f60, Name und Gesicht ersetzt 0x4af050 aus dem Zugblock
     return t;
 }
 
@@ -140,8 +143,8 @@ constexpr PresetUnits kTemplate = make_template();
 // 0x4af2a2 (which 1 oder 3) bis 0x4af38a: Zeile a = 0x73c8 (Typ 190) für die Plätze 36..40, c = 0x6798 (170) für 41 und
 // 47, b = 0x65c4 (167) für 42..46; Reihenfolge der Aufrufe wie hier.
 constexpr PresetWeapon kExtraWeapons[] = {
-    {36, 190}, {37, 190}, {38, 190}, {39, 190}, {40, 190}, {41, 170},
-    {42, 167}, {43, 167}, {44, 167}, {45, 167}, {46, 167}, {47, 170},
+    {kSquad + 0, 190}, {kSquad + 1, 190}, {kSquad + 2, 190}, {kSquad + 3, 190}, {kSquad + 4, 190},  {kSquad + 5, 170},
+    {kSquad + 6, 167}, {kSquad + 7, 167}, {kSquad + 8, 167}, {kSquad + 9, 167}, {kSquad + 10, 167}, {kSquad + 11, 170},
 };
 
 // Gesichtertabelle 0x592488: index, female, icon, icon_lit, voice_group.

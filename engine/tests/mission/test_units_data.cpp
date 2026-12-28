@@ -1,6 +1,7 @@
 // Einheiten des Einsatzes anlegen (mission/units.h) mit den Daten der Installation (RESTTA_DATA): C1M1A mit
 // Strike-Team, Klappzielen, Absetzen und Kamera, Major Reid in C1M1D, alle 25 Einsätze mit Zahl je Typ, Bug-Daten der
 // Platzierung in C2M2. Ohne Spieldaten: test_units.cpp.
+#include "game_data/platoon_layout.h"
 #include "test.h"
 #include "test_units_support.h"
 
@@ -76,8 +77,7 @@ Mission load_mission(const files::FileSystem& fs, const LevelEntry& level, Diagn
 // Belegte Plätze des Strike-Teams (36..56).
 int strike_team_size(const units::PlatoonSoldiers& soldiers) {
     int n = 0;
-    for (int s = kStrikeTeamFirstSlot; s < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++s)
-        n += soldiers[static_cast<size_t>(s)] ? 1 : 0;
+    for (const int s : restta::game_data::kStrikeSlots) n += soldiers[static_cast<size_t>(s)] ? 1 : 0;
     return n;
 }
 
@@ -164,7 +164,8 @@ void check_preset_team(const files::FileSystem& fs, const units::AttrTable& attr
         MsvcRand r2(1);
         auto p = units::new_platoon_from_preset(w, {pctx, r2}, now);
         REQUIRE(p.ok());
-        CHECK_EQ(units::preset_leader_slot(units::soldiers_from_platoon(*p, catalog())), kLieutenantSlot);
+        CHECK_EQ(units::preset_leader_slot(units::soldiers_from_platoon(*p, catalog())),
+                 restta::game_data::kLieutenantSlot);
     }
 }
 
@@ -181,7 +182,7 @@ std::map<int, int> expected_types(const Mission& m, const units::PlatoonSoldiers
         if (m.net->node(i).flags & 0x1000000u) ++expect[kTypeBughole];
         return true;
     });
-    for (int s = kStrikeTeamFirstSlot; s < kStrikeTeamFirstSlot + kStrikeTeamSlots; ++s)
+    for (const int s : restta::game_data::kStrikeSlots)
         if (soldiers[static_cast<size_t>(s)]) ++expect[soldiers[static_cast<size_t>(s)]->effective_type()];
     return expect;
 }

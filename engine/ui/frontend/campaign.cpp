@@ -7,6 +7,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "game/units/preset_table.h"
+#include "game_data/platoon_layout.h"
 #include "platform/platform.h"
 #include "ui/button.h"
 #include "ui/frame_widget.h"
@@ -112,10 +113,11 @@ void CampaignScreen::debug_page_lines(debug::Output& out) const {
     out.print("marken: %zu", markers_.size());
     out.print("strike: %d/%d", strike_count(), strike_limit());
     out.print("symbolart: %d", icon_mode_);
-    for (int i = 0; i < kStrikeSlots; ++i) {
+    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
         const StrikeSlot& s = slots_[static_cast<size_t>(i)];
         if (s.used)
-            out.print("platz %d: %s, Rang %d", kStrikeFirstSlot + i, s.icon.empty() ? "-" : s.icon.c_str(), s.rank);
+            out.print("platz %d: %s, Rang %d", game_data::strike_slot(i), s.icon.empty() ? "-" : s.icon.c_str(),
+                      s.rank);
     }
     if (page_ != kPageBriefing) return;
     out.print("grenze: %d", strike_limit());
@@ -145,7 +147,7 @@ void CampaignScreen::debug_team_lines(debug::Output& out, TypeNames& type_name) 
         const Portrait p = portrait(*platoon->units[static_cast<size_t>(selected_slot_)]);
         out.print("gesicht: %s", ctx().face_info(p).c_str());
     }
-    out.print("reserve: %d/%d", roster_count(), kRosterSlots);
+    out.print("reserve: %d/%d", roster_count(), game_data::kReserveSlotCount);
     out.line(
         "knoepfe: LaunchTeam, AutoSelect, MissionBriefing, UnitDescription, UnitEquip, ExitCampaign, "
         "s1..s21, s19up..s21down");
@@ -160,7 +162,7 @@ void CampaignScreen::debug_soldier_lines(debug::Output& out) const {
     const bool roster_page = page_ == kPagePlatoon || page_ == kPageEquip;
     for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
         const auto& u = platoon->units[static_cast<size_t>(i)];
-        if (!u || (i < kStrikeFirstSlot && !roster_page)) continue;
+        if (!u || (game_data::is_reserve_slot(i) && !roster_page)) continue;
         out.print("soldat %d: %s, Rang %d, Typ %s%s, Waffen %s / %s, Technik %s / %s", i, u->name.c_str(), u->ints_a[0],
                   u->type_names[0].c_str(),
                   u->type_names[2] != game_data::kNoTypeName ? (" " + u->type_names[2]).c_str() : "",
@@ -486,7 +488,7 @@ void CampaignScreen::on_click(int id) {
 
 bool CampaignScreen::slot_click(int id) {
     if (id >= kStrikeSlot1 && id <= kStrikeSlot21) {  // 0x2b: Platz wählen (Nachricht 0x15)
-        select_slot(kStrikeFirstSlot + (id - kStrikeSlot1));
+        select_slot(game_data::strike_slot(id - kStrikeSlot1));
         if (page_ == kPageEquip) refresh_equipment();
         return true;
     }

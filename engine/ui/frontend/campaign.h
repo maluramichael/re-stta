@@ -16,6 +16,7 @@
 #include "game/campaign.h"
 #include "game/units/equipment_rules.h"
 #include "game_data/mission_text.h"
+#include "game_data/platoon_layout.h"
 #include "mission/mission_result.h"
 #include "mods/menu_scripts.h"
 #include "ui/editbox.h"
@@ -316,8 +317,6 @@ class CampaignScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x28;
     enum Page : int { kPageNone = 0, kPageBriefing = 1, kPageDebriefing = 2, kPagePlatoon = 3, kPageEquip = 4 };
-    static constexpr int kStrikeSlots = 21;      // 0x15
-    static constexpr int kStrikeFirstSlot = 36;  // 0x24
     static constexpr int kLineBriefingTitle = 0x423;
     static constexpr int kLineMapTitle = 0x434;
     static constexpr int kLineAutoSelect = 0x41f;
@@ -327,7 +326,6 @@ public:
     static constexpr Argb kTextColour = kUiTextColour;
     static constexpr float kTitleAngle = 1.57079637f;  // 0x3fc90fdb
 
-    static constexpr int kRosterSlots = 36;           // Reserve, Zugplätze 0..35
     static constexpr int kLineShortRankBase = 0x1b1;  // locale_text_1b1 (0x4aecf0)
     static constexpr int kLineLevelFormat = 0x1bb;    // "%d" = Stufe (0x524e90)
     static constexpr int kLineStatBase = 0x40d;       // 0x40d..0x413: die sieben Werte
@@ -385,10 +383,10 @@ public:
     int xeno_type() const { return xeno_type_; }  // +0xb3c: bug on the Xenograph, -1 none
     // Lage der Karte (Bild 0 von tacmap_<Level>) in logischen Pixeln; leer ohne Karte.
     RectF map_rect() const { return map_rect_; }
-    const std::array<StrikeSlot, kStrikeSlots>& strike_slots() const { return slots_; }
+    const std::array<StrikeSlot, game_data::kStrikeTeamSlots>& strike_slots() const { return slots_; }
     int strike_count() const;
     int strike_limit() const;
-    const std::array<StrikeSlot, kRosterSlots>& roster_slots() const { return roster_slots_; }
+    const std::array<StrikeSlot, game_data::kReserveSlotCount>& roster_slots() const { return roster_slots_; }
     int roster_count() const;
     const FrameRefs& roster() const { return roster_; }
     int icon_mode() const { return icon_mode_; }
@@ -609,7 +607,7 @@ private:
     };
     std::vector<Marker> markers_;
     int icon_mode_ = 0;  // Block +0x1814 des Front Ends
-    std::array<StrikeSlot, kStrikeSlots> slots_{};
+    std::array<StrikeSlot, game_data::kStrikeTeamSlots> slots_{};
     // Nachbesprechung
     std::optional<game::Debriefing> debrief_;
     game::DebriefTally tally_;
@@ -646,7 +644,7 @@ private:
     // Platoon Setup (seit Welle 9)
     FrameRefs roster_;
     FrameRefs insignia_icons_;
-    std::array<StrikeSlot, kRosterSlots> roster_slots_{};
+    std::array<StrikeSlot, game_data::kReserveSlotCount> roster_slots_{};
     int drag_from_ = -1;                                   // Zugplatz, von dem gerade gezogen wird
     int medal_scroll_ = 0;                                 // +0x20 des Soldatenblatts
     std::optional<game_data::PlatoonFile> entry_platoon_;  // Zug beim Anlegen (ExitCampaign)
