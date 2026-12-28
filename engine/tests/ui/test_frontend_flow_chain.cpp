@@ -386,6 +386,42 @@ TEST("ui: frontend Soldatenblatt zeigt das Gesicht an Bild 401, mit Anzug hervor
     CHECK(debug_has(reg, "frontend", "gesicht: 23 Common/ProfileIcons/Male/PIM_1_H.ppm (Textur)"));
 }
 
+TEST("ui: frontend the value sheet counts the passive devices of mods (data)") {
+    bool data = false;
+    const std::string root = game_root("frontend_sheet_device", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (Rahmen UnitDescription)");
+    const std::string saves = test::temp_dir("frontend_sheet_device_saves");
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, campaign_platoon("C1M2")));
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    game::units::EquipmentRules rules;
+    rules.device_places = 4;
+    game::units::ModDevice plate;
+    plate.id = game::units::mod_item_id("test:plate");
+    plate.percent[3] = 100.0f;  // HP
+    rules.devices = {plate};
+    r.host.equipment = &rules;
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kContinueGame));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    REQUIRE(r.click(fe::kUnitDescription));
+    REQUIRE(r.click(fe::kStrikeSlot1));  // Platz 36
+    const ui::RectF o = camp->page_frame().root->screen_rect();
+    const ui::RectF at = bitmap_at(r, fe::kFrameUnitDescription, 323);
+    const auto hp = [&] {
+        r.draw();
+        for (const DrawnText& d : r.host.text_renderer.drawn)
+            if (d.x == o.x0 + at.x0 && d.y == o.y0 + at.y0) return std::stoi(d.text);
+        return -1;
+    };
+    const int plain = hp();
+    REQUIRE(plain > 0);
+    REQUIRE(camp->mod_equip(36, 4, plate.id));
+    CHECK(hp() >= 2 * plain);
+}
+
 TEST("ui: frontend Nachbesprechung zeigt das Gesicht des gezählten Soldaten an Bild 20 (0x51f080)") {
     debug::Registry reg;
     const ActiveRegistry active(reg);

@@ -422,9 +422,10 @@ void CampaignScreen::draw_sheet_rows(Canvas& canvas, const u::Soldier& s) const 
 
 void CampaignScreen::draw_sheet_stats(Canvas& canvas, const u::Soldier& s, const u::AttrTable& attr) const {
     // Werte (0x40d bis 0x413 an 300..306, Zahlen an 320..326): wirksam, dahinter der Anteil von Anzug oder
-    // Spezialist grün bzw. rot. Formate 0x5610d4, 0x58b660 (ACC mit %), 0x58b654 (RANGE mit m), 0x58b668.
+    // Spezialist (mit Mods auch von Rang, Medaillen und Geräten) grün bzw. rot. Formate 0x5610d4,
+    // 0x58b660 (ACC mit %), 0x58b654 (RANGE mit m), 0x58b668.
     const RectF o = frame_rect(page_frame_);
-    const u::SoldierStats total = u::effective_stats(s, attr, ctx().career());
+    const u::SoldierStats total = u::effective_stats(s, attr, ctx().career(), {equipment_rules()});
     for (int i = 0; i < u::kSoldierStatCount; ++i) {
         const size_t k = static_cast<size_t>(i);
         const char* unit_text = i == 1 ? "%" : i == 2 ? "m" : "";
