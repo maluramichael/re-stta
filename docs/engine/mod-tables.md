@@ -75,7 +75,7 @@ A mod device is **passive**: it changes stats, it has no own action. Active beha
 name = Command link
 cost = 3                 ; upgrade points, the game's own currency (save key UP=)
 requires = base_11       ; comma separated, no cycles
-unlocks = type:195       ; type:<unit type number>; device:<id> comes with the devices of 6523
+unlocks = type:195       ; type:<unit type number> or device:<id> (own mod, or <mod folder>:<id>)
 191.HP = -12             ; attribute cells in force in missions once researched
 ```
 

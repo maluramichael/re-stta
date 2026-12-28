@@ -238,10 +238,16 @@ void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const
     const auto claim = [&](const std::string& what) { return m.claim(what, mod.name); };
     if (auto t = read_in(dir, kCombatTablePath)) merge_combat(m.set, mod.name, *t, claim);
     if (auto t = read_in(dir, kBugTablePath)) merge_bugs(m.set, mod.name, *t, claim);
-    if (auto t = read_in(dir, kResearchTablePath)) merge_research(m.set, mod, *t, claim);
     if (auto t = read_in(dir, kRanksTablePath)) merge_ranks(m.set, mod, *t, claim);
     if (auto t = read_in(dir, kMedalsTablePath)) merge_medals(m.set, mod, *t, claim);
     if (auto t = read_in(dir, kEquipmentTablePath)) merge_equipment(m.set, mod, *t, claim);
+}
+
+// After merge_mod of all mods: a research may unlock a device of a mod below.
+void merge_mod_research(Merger& m, const std::string& mods_dir, const ModInfo& mod) {
+    const auto claim = [&](const std::string& what) { return m.claim(what, mod.name); };
+    const files::FileSystem dir(mods_dir + "/" + mod.folder);
+    if (auto t = read_in(dir, kResearchTablePath)) merge_research(m.set, mod, *t, claim);
 }
 
 bool blank(char c) {
@@ -370,6 +376,7 @@ ModSet build_mods(const std::string& mods_dir, const std::vector<LoadLine>& line
         merge_mod(merger, mods_dir, info, language_ext);
         set.mods.push_back(std::move(info));
     }
+    for (const ModInfo& mod : set.mods) merge_mod_research(merger, mods_dir, mod);
     finish_career(merger.set);
     game::order_research(set.research, set.skipped);  // needs may point into a mod below
     return set;

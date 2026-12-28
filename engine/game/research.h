@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,7 +37,7 @@ struct ResearchEntry {
     std::string name;  // cp1252 or "@line<n>"; empty: an upgrade of the original shows the name of its type
     int32_t cost = 0;
     std::vector<std::string> needs;         // ids that have to be researched first
-    std::vector<units::TypeId> unlocks;     // the equipment screen offers these types only once researched
+    std::vector<units::TypeId> unlocks;     // types and mod devices, offered for equipment only once researched
     std::map<AttrCell, std::string> cells;  // attribute cells in force in missions once researched
     int depth = 0;                          // longest chain of needs below it (order_research)
 };
@@ -59,9 +60,9 @@ bool researched(const Research& research, int row, const game_data::PlatoonFile&
 // Rows that row needs and p has not researched.
 std::vector<int> missing_needs(const Research& research, int row, const game_data::PlatoonFile& p,
                                const game_data::UnitTypeLookup& types);
-// Types some entry unlocks and no researched one does.
-std::array<bool, units::kTypeCount> locked_types(const Research& research, const game_data::PlatoonFile& p,
-                                                 const game_data::UnitTypeLookup& types);
+// Types and mod devices some entry unlocks and no researched one does.
+std::set<units::TypeId> locked_types(const Research& research, const game_data::PlatoonFile& p,
+                                     const game_data::UnitTypeLookup& types);
 // Cells of all researched entries; an entry wins over what it needs.
 std::map<AttrCell, std::string> research_cells(const Research& research, const game_data::PlatoonFile& p,
                                                const game_data::UnitTypeLookup& types);

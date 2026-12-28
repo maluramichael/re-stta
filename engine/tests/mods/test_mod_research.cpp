@@ -1,6 +1,8 @@
 // tables/research.ini of the mods (mods/mod_research.h) and the research tree it builds (game/research.h).
 #include "../test.h"
 
+#include "game/debriefing.h"
+#include "game/platoon_setup.h"
 #include "game/research.h"
 #include "game/units/loadout_table.h"
 #include "game/units/type_catalog.h"
@@ -97,11 +99,11 @@ TEST("mods: an added research is locked until what it needs is bought, paid for 
     REQUIRE(toggle(r, p, "base_11"));  // costs 38
     CHECK(state(r, before, p, "tree:rounds") == game::UpgradeRow::Affordable);
     CHECK(state(r, before, p, "tree:rounds_2") == game::UpgradeRow::Locked);
-    CHECK(game::locked_types(r, p, types())[178]);
+    CHECK(game::locked_types(r, p, types()).contains(178));
     REQUIRE(toggle(r, p, "tree:rounds"));
     CHECK_EQ(p.upgrade_points, 100 - 38 - 20);
     CHECK(state(r, before, p, "tree:rounds") == game::UpgradeRow::Bought);
-    CHECK(!game::locked_types(r, p, types())[178]);
+    CHECK(!game::locked_types(r, p, types()).contains(178));
     // Rounds II needs Rounds and costs 30 of the 42 left; then Rounds cannot be given back before it.
     REQUIRE(toggle(r, p, "tree:rounds_2"));
     CHECK(!toggle(r, p, "tree:rounds"));
@@ -124,6 +126,52 @@ TEST("mods: an added research is locked until what it needs is bought, paid for 
     REQUIRE(toggle(r, p, "tree:rounds"));
     CHECK_EQ(p.upgrade_points, 100 - 38);
     CHECK(p.mod_data.platoon.empty());
+}
+
+namespace {
+
+bool offers_device(const mods::ModSet& set, const game_data::PlatoonFile& p, u::TypeId device) {
+    u::PlatoonSoldiers team;
+    team[36].emplace();
+    const u::PlatoonUpgrades up = game::platoon_upgrades(p, types(), &set.research);
+    const game_data::InterfaceTable it{};
+    const u::AttrTable attr;
+    const auto choices = game::tech_choices(*team[36], 36, {team, up, it, attr, &set.equipment});
+    return std::any_of(choices.begin(), choices.end(), [&](const game::EquipChoice& c) { return c.type == device; });
+}
+
+}  // namespace
+
+TEST("mods: a research holds a device back until it is bought, also after save and load") {
+    const std::string mods_dir = test::temp_dir("mods_research_device");
+    // The device of the upper mod is its own; "gear:scope" is defined by the mod below, which is merged later.
+    put(mods_dir, "labs/tables/research.ini",
+        "[research.radio]\n"
+        "cost = 5\n"
+        "unlocks = device:comm, device:gear:scope\n");
+    put(mods_dir, "labs/tables/equipment.ini",
+        "[device.comm]\n"
+        "icon = textures/comm.ppm\n");
+    put(mods_dir, "gear/tables/equipment.ini",
+        "[device.scope]\n"
+        "icon = textures/scope.ppm\n");
+    put(mods_dir, "gear/tables/research.ini",
+        "[research.bad]\n"
+        "cost = 1\n"
+        "unlocks = device:nothing\n");
+    put(mods_dir, "load_order.txt", "labs\ngear\n");
+    const mods::ModSet set = mods::load_mods(mods_dir, "eng");
+    CHECK(has(set.skipped, "gear: tables/research.ini line 3 [research.bad] unlocks: unknown device: device:nothing"));
+    const u::TypeId comm = u::mod_item_id("labs:comm"), scope = u::mod_item_id("gear:scope");
+
+    game_data::PlatoonFile p = platoon_with(10);
+    CHECK(!offers_device(set, p, comm));
+    CHECK(!offers_device(set, p, scope));
+    REQUIRE(toggle(set.research, p, "labs:radio"));
+    const auto back = game_data::parse_platoon(game_data::write_platoon(p, "Mon Jan 01 00:00:00 2001\n"));
+    REQUIRE(back.ok());
+    CHECK(offers_device(set, *back, comm));
+    CHECK(offers_device(set, *back, scope));
 }
 
 TEST("mods: tables/research.ini keys, references, circles and conflicts") {
@@ -173,7 +221,7 @@ TEST("mods: tables/research.ini keys, references, circles and conflicts") {
     CHECK(has(set.skipped, "top:a: requires itself over other entries"));
     CHECK(has(set.skipped, "999.HP: unknown key"));
     CHECK(has(set.skipped, "13.HP: not a number: much"));
-    CHECK(has(set.skipped, "unlocks: not type:<unit type number>: 13"));
+    CHECK(has(set.skipped, "unlocks: not type:<unit type number> or device:<id>: 13"));
     CHECK(has(set.skipped, "top:free: no cost, left out"));
     CHECK(has(set.skipped, "the game has base_1 to base_14"));
     CHECK(has(set.skipped, "an id is 1 to 32 characters"));

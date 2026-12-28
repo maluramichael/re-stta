@@ -101,14 +101,29 @@ struct Table {
         if (take("requires")) entry().needs = std::move(ids);
     }
 
+    // "comm" (of this mod) or "other:comm"; kNoType if no mod that is on defines it.
+    units::TypeId device(std::string_view id) const {
+        const std::string key =
+            id.find(':') == std::string_view::npos ? mod.folder + ":" + std::string(id) : std::string(id);
+        for (const units::ModDevice& d : set().equipment.devices)
+            if (units::mod_item_key(d.id) == key) return d.id;
+        return units::kNoType;
+    }
+
     void unlocks(std::string_view v) {
         std::vector<units::TypeId> types;
         for (const std::string_view part : text::split(v, ',')) {
             const std::string_view word = text::trim(part);
             int32_t n = -1;
             if (word.empty()) continue;
+            if (word.starts_with("device:")) {
+                const units::TypeId d = device(word.substr(7));
+                if (d == units::kNoType) return reject("unknown device: " + std::string(word));
+                types.push_back(d);
+                continue;
+            }
             if (!word.starts_with("type:") || !text::parse_int(word.substr(5), n) || !units::valid_type(n))
-                return reject("unlocks: not type:<unit type number>: " + std::string(word));
+                return reject("not type:<unit type number> or device:<id>: " + std::string(word));
             types.push_back(static_cast<units::TypeId>(n));
         }
         if (take("unlocks")) entry().unlocks = std::move(types);

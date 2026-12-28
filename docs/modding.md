@@ -170,10 +170,15 @@ requires = base_11           ; comma separated, all of them have to be researche
 name = Nerve gas training
 cost = 15
 unlocks = type:195           ; the equipment screen offers this type only once researched
+
+[research.field_radio]
+name = Field radio
+cost = 8
+unlocks = device:comm        ; a device of your equipment.ini, or <mod folder>:<id> of another mod
 ```
 
 - **Ids** are 1 to 32 characters of `a-z0-9_`. The game's upgrades are `base_1` to `base_14` in the order of the screen; a section for one of them takes `name`, `cost`, `requires`, `unlocks` and cells, and the upgrade itself stays as it is. Your own entries are known as `<mod folder>:<id>`; in your own `requires` the folder may be left out.
-- **Effects:** `<type>.<column>` is one cell of the attribute table with the column names of `tables/st_db_attr.csv`. It applies to what a mission creates from the table (weapons, ammunition, projectiles, bugs, structures), not to the own stats of the soldiers in your platoon. When an entry and one it requires set the same cell, the later one in the chain wins. `unlocks` takes `type:<unit type number>` of weapons and devices; a type a level demands is offered anyway, and soldiers keep what they already carry.
+- **Effects:** `<type>.<column>` is one cell of the attribute table with the column names of `tables/st_db_attr.csv`. It applies to what a mission creates from the table (weapons, ammunition, projectiles, bugs, structures), not to the own stats of the soldiers in your platoon. When an entry and one it requires set the same cell, the later one in the chain wins. `unlocks` takes `type:<unit type number>` of the game's weapons and devices and `device:<id>` of a [mod device](#equipment), comma separated; a type a level demands is offered anyway, and soldiers keep what they already carry. A device that no mod that is switched on defines is refused.
 - **Screen:** the 14 rows of the original are the first page; the mods' entries follow on further pages, listed behind what they need. Turn pages with the pager below the rows, the mouse wheel or PageUp and PageDown. A gray row waits for another research: the tooltip names it.
 - **Rules** are those of the game's upgrades: buy and give back on this screen, as long as nothing else that is researched needs the entry. At most 64 entries, the 14 included.
 - **Save:** what is bought stays in the save game next to the mod's [saved data](#saved-data) (`store.platoon("research.<id>")` reads `true`). With the mod switched off it stays there and returns with the mod; the original game drops it when it saves.

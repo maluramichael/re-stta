@@ -159,17 +159,16 @@ std::vector<int> missing_needs(const Research& research, int row, const game_dat
     return out;
 }
 
-std::array<bool, u::kTypeCount> locked_types(const Research& research, const game_data::PlatoonFile& p,
-                                             const game_data::UnitTypeLookup& types) {
-    std::array<bool, u::kTypeCount> gated{}, open{};
+std::set<u::TypeId> locked_types(const Research& research, const game_data::PlatoonFile& p,
+                                 const game_data::UnitTypeLookup& types) {
+    std::set<u::TypeId> gated, open;
     for (size_t row = 0; row < research.entries.size(); ++row) {
         const std::vector<u::TypeId>& unlocks = research.entries[row].unlocks;
         if (unlocks.empty()) continue;
         const bool have = researched(research, static_cast<int>(row), p, types);
-        for (const u::TypeId t : unlocks)
-            if (u::valid_type(t)) (have ? open : gated)[idx(t)] = true;
+        (have ? open : gated).insert(unlocks.begin(), unlocks.end());
     }
-    for (size_t t = 0; t < gated.size(); ++t) gated[t] = gated[t] && !open[t];
+    for (const u::TypeId t : open) gated.erase(t);
     return gated;
 }
 

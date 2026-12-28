@@ -139,7 +139,7 @@ bool offered_variant(const u::PlatoonUpgrades& up, u::TypeId t) {
 
 // A research of a mod keeps a type back, except one the level demands.
 bool held_back(const u::PlatoonUpgrades& up, const game_data::InterfaceTable& it, u::TypeId t) {
-    return up.locked[idx(t)] && !it[idx(t)].mandatory;
+    return up.locked.contains(t) && !it[idx(t)].mandatory;
 }
 
 }  // namespace
@@ -175,7 +175,7 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const TechC
     }
     if (!ctx.equipment) return out;
     for (const u::ModDevice& d : ctx.equipment->devices)  // one of each per soldier
-        if (s.rank >= d.rank_min && s.rank <= d.rank_max)
+        if (s.rank >= d.rank_min && s.rank <= d.rank_max && !ctx.upgrades.locked.contains(d.id))
             out.push_back({d.id, ctx.full(slot, d.id) || count_in(s, d.id) > 0});
     return out;
 }
