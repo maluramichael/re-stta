@@ -1,5 +1,6 @@
 // Kampagne: Zug nach einem gewonnenen Einsatz fortschreiben (Belege im Kopf von debriefing.h).
 #include "game/debriefing.h"
+#include "game/research.h"
 
 #include "core/files.h"
 #include "core/log.h"
@@ -141,12 +142,14 @@ int kill_bonus(int32_t kills) {
     return 0;
 }
 
-u::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types) {
+u::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
+                                    const Research* research) {
     u::PlatoonUpgrades up;
     up.points = p.upgrade_points;
     for (const std::string& name : p.upgrades)
         if (const auto t = types.index_of(name); t && u::valid_type(static_cast<u::TypeId>(*t)))
             up.unlocked[static_cast<size_t>(*t)] = true;
+    if (research) up.locked = locked_types(*research, p, types);
     return up;
 }
 

@@ -75,13 +75,18 @@ struct UpgradePage {
     const game_data::PlatoonFile& after;
     bool allowed = false;
 };
+// What a purchase follows: the tree (of the mods, else the game's upgrades) and the switches of the loadout rules.
+struct ResearchRules {
+    const Research& research = base_research();
+    units::LoadoutRules loadout{};
+};
 // A row with unmet needs is Locked too.
 UpgradeRow upgrade_row(const UpgradePage& page, int row, const game_data::UnitTypeLookup& types,
-                       const units::LoadoutRules& rules = {}, const Research& research = base_research());
+                       const ResearchRules& rules = {});
 // Kauf oder Rückgabe; true, wenn sich der Zug geändert hat. [UPGRADES] bleibt bei einer Änderung nach Typnummer
 // geordnet (fn_4afa00 schreibt die Merker in Typreihenfolge). An entry that another researched one needs is not given
 // back.
 bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
-                    const units::LoadoutRules& rules = {}, const Research& research = base_research());
+                    const ResearchRules& rules = {});
 
 }  // namespace restta::game

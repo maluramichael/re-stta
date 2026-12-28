@@ -24,6 +24,15 @@ int name_bitmap(int i) {
     return i < 11 ? 10 + 2 * i : 50 + 2 * (i - 11);
 }
 
+// -1, 0 or 1 from the pager (at: the mouse in the frame), the wheel and PageUp and PageDown.
+int page_step(const input::InputFrame& in, PointF at) {
+    if (in.pressed(input::Key::PageDown)) return 1;
+    if (in.pressed(input::Key::PageUp)) return -1;
+    if (in.mouse().wheel != 0) return in.mouse().wheel > 0 ? -1 : 1;
+    if (!(in.mouse().pressed & platform::MouseLeft) || !kPager.contains(at.x, at.y)) return 0;
+    return at.x < (kPager.x0 + kPager.x1) / 2 ? -1 : 1;
+}
+
 }  // namespace
 
 const game::Research& CampaignScreen::research() const {
@@ -62,7 +71,7 @@ void CampaignScreen::update_upgrade_buttons() {
     const game::CampaignTables t = ctx().campaign_tables();
     for (int i = 0; i < kRows; ++i) {
         const game::UpgradeRow r = game::upgrade_row({debrief_->before, debrief_->after, tally_.upgrades()},
-                                                     upgrade_page_ * kRows + i, t.types, {}, research());
+                                                     upgrade_page_ * kRows + i, t.types, {research()});
         if (Button* b = upgrades_frame_.button(kUpgrade0 + i))
             b->set_visible(r == game::UpgradeRow::Bought || r == game::UpgradeRow::Affordable);
     }
@@ -76,7 +85,7 @@ void CampaignScreen::toggle_research(int row) {
     // 0x51eb9a: UG0 bis UG13 kaufen bzw. geben zurück, nur im Zustand 2.
     if (page_ != kPageDebriefing || !debrief_ || tally_.state() != game::DebriefTally::kUpgrades) return;
     const game::CampaignTables t = ctx().campaign_tables();
-    if (game::toggle_upgrade(debrief_->after, row, t.types, {}, research())) {
+    if (game::toggle_upgrade(debrief_->after, row, t.types, {research()})) {
         tally_.set_points_target(debrief_->after.upgrade_points);
         log::info("Front End: Nachbesprechung: Aufrüstung %d, UP %d", row, debrief_->after.upgrade_points);
     }
@@ -94,15 +103,7 @@ void CampaignScreen::tick_research(const input::InputFrame& in) {
     if (!debrief_ || !upgrades_frame_) return;
     const RectF o = frame_rect(upgrades_frame_);
     const float x = static_cast<float>(in.mouse().x) - o.x0, y = static_cast<float>(in.mouse().y) - o.y0;
-    if (research_pages() > 1) {
-        int step = 0;
-        if ((in.mouse().pressed & platform::MouseLeft) && kPager.contains(x, y))
-            step = x < (kPager.x0 + kPager.x1) / 2 ? -1 : 1;
-        if (in.mouse().wheel != 0) step = in.mouse().wheel > 0 ? -1 : 1;
-        if (in.pressed(input::Key::PageUp)) step = -1;
-        if (in.pressed(input::Key::PageDown)) step = 1;
-        if (step != 0) turn_research_page(step);
-    }
+    if (const int step = research_pages() > 1 ? page_step(in, {x, y}) : 0; step != 0) turn_research_page(step);
     int hovered = -1;
     for (int i = 0; i < kRows && x >= kRowLeft && x < kRowRight; ++i) {
         const assets::B2dBitmap* bm = ctx().bitmap(kFrameUpgrades, name_bitmap(i));
@@ -145,7 +146,7 @@ void CampaignScreen::draw_upgrades(Canvas& canvas) const {
     for (int i = 0; i < kRows && upgrade_page_ * kRows + i < count; ++i) {
         const int row = upgrade_page_ * kRows + i;
         const game::UpgradeRow r =
-            game::upgrade_row({debrief_->before, debrief_->after, tally_.upgrades()}, row, t.types, {}, research());
+            game::upgrade_row({debrief_->before, debrief_->after, tally_.upgrades()}, row, t.types, {research()});
         const Argb colour = game::kUpgradeRowColours[static_cast<int>(r)];
         text(name_bitmap(i), research_name(row), {.colour = colour});
         text(name_bitmap(i) + 1, std::to_string(research().entries[static_cast<size_t>(row)].cost),

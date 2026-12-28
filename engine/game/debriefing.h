@@ -138,7 +138,8 @@ struct CampaignRun {
 // Bausteine (je eine Funktion des Originals)
 
 // Merker [UPGRADES] und UP des Zugs als PlatoonUpgrades (Zug +0x248, +0x158).
-units::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types);
+units::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
+                                        const Research* research = nullptr);  // of the mods: fills locked
 
 // Flag 2 an den gefallenen Soldaten (0x4ef46b), Plätze 36 + i mit r.dead[i]; mit r.evacuated[i] dazu Flag 8 und
 // Auszeichnung 7 von 0 auf 2 (fieldb4_default2_4b16b0).

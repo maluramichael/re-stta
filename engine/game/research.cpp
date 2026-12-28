@@ -189,18 +189,20 @@ std::map<AttrCell, std::string> research_cells(const Research& research, const g
 }
 
 UpgradeRow upgrade_row(const UpgradePage& page, int row, const game_data::UnitTypeLookup& types,
-                       const u::LoadoutRules& rules, const Research& research) {
+                       const ResearchRules& rules) {
+    const Research& research = rules.research;
     if (!in_range(research, row) || researched(research, row, page.before, types) || !page.allowed)
         return UpgradeRow::Locked;
     if (researched(research, row, page.after, types)) return UpgradeRow::Bought;
     if (!missing_needs(research, row, page.after, types).empty()) return UpgradeRow::Locked;
-    if (rules.switch_3 == 1 || research.entries[idx(row)].cost <= page.after.upgrade_points)
+    if (rules.loadout.switch_3 == 1 || research.entries[idx(row)].cost <= page.after.upgrade_points)
         return UpgradeRow::Affordable;
     return UpgradeRow::TooExpensive;
 }
 
 bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
-                    const u::LoadoutRules& rules, const Research& research) {
+                    const ResearchRules& rules) {
+    const Research& research = rules.research;
     if (!in_range(research, row)) return false;
     const ResearchEntry& e = research.entries[idx(row)];
     const bool bought = researched(research, row, after, types);
@@ -210,7 +212,7 @@ bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::Uni
                 researched(research, static_cast<int>(other), after, types))
                 return false;
     } else if (!missing_needs(research, row, after, types).empty() ||
-               (rules.switch_3 != 1 && e.cost > after.upgrade_points)) {
+               (rules.loadout.switch_3 != 1 && e.cost > after.upgrade_points)) {
         return false;
     }
     if (base_row(row)) {

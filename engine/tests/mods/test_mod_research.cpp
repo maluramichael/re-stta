@@ -60,11 +60,11 @@ const u::TypeCatalog& types() {
 
 game::UpgradeRow state(const game::Research& r, const game_data::PlatoonFile& before,
                        const game_data::PlatoonFile& after, const char* id) {
-    return game::upgrade_row({before, after, true}, r.row_of(id), types(), {}, r);
+    return game::upgrade_row({before, after, true}, r.row_of(id), types(), {r});
 }
 
 bool toggle(const game::Research& r, game_data::PlatoonFile& p, const char* id) {
-    return game::toggle_upgrade(p, r.row_of(id), types(), {}, r);
+    return game::toggle_upgrade(p, r.row_of(id), types(), {r});
 }
 
 }  // namespace
