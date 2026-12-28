@@ -484,12 +484,10 @@ void MovementSystem::finish_unit(Unit& u, UnitMove& m, game::EventQueue& events,
     }
 }
 
-void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time,
-                          uint64_t tick) {
-    const prof::Scope zone(prof::Zone::Movement);
-    units_ = &units;
-    take_orders(units, tick);
+void MovementSystem::collect_bodies(game::units::UnitList& units) {
     bodies_.clear();
+    body_of_.assign(units.id_limit(), -1);
+    drift_ = 0.0f;
     units.for_each([&](Unit& u) {
         if (!movable(u)) return;
         const auto it = moves_.find(u.id);
@@ -498,9 +496,19 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
         // Vom Skript oder einer Sequenz versetzt: kein Rückweg an den alten Platz.
         if (m.home && game::units::distance_xy(u.position, m.left_at) > 0.01f) m.home.reset();
         const bool there = tangible(u);
+        body_of_[u.id] = static_cast<int32_t>(bodies_.size());
         bodies_.push_back(Body{&u, &m, there && m.params.pushes && !u.has(game::units::UnitPassable),
                                there && m.params.avoids && !u.has(game::units::UnitScripted)});
     });
+    index_.build(units, [](const Unit& u) { return u.radius; });
+}
+
+void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time,
+                          uint64_t tick) {
+    const prof::Scope zone(prof::Zone::Movement);
+    units_ = &units;
+    take_orders(units, tick);
+    collect_bodies(units);
     for (const Body& b : bodies_) {
         Unit& u = *b.unit;
         UnitMove& m = *b.move;
@@ -521,6 +529,7 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
         finish_unit(u, m, events, tick);
         store_draw(u, tick, old_pos, old_yaw);
         m.left_at = u.position;
+        drift_ = std::max(drift_, game::units::distance_xy(u.position, old_pos));
     }
     bodies_.clear();
     for (auto it = moves_.begin(); it != moves_.end();) {

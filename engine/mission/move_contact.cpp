@@ -33,17 +33,17 @@ bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue&
     const float remaining = game::units::distance_xy(u.position, m.target);
     const Body* occupant = nullptr;  // steht am Ziel und an der Einheit
     const Body* queue = nullptr;     // steht zwischen Einheit und nahem Ziel
-    for (const Body& o : bodies_) {
-        if (o.unit == &u || !o.pushes || (o.move->active && !o.move->blocked)) continue;
+    near_bodies(u.position, u.radius + kContactSlack, [&](const Body& o) {
+        if (o.unit == &u || !o.pushes || (o.move->active && !o.move->blocked)) return;
         const float rr = u.radius + o.unit->radius;
-        if (game::units::distance_xy(u.position, o.unit->position) > rr + kContactSlack) continue;
+        if (game::units::distance_xy(u.position, o.unit->position) > rr + kContactSlack) return;
         const float to_target = game::units::distance_xy(o.unit->position, m.target);
         // Näher als so kommt die Einheit dem Ziel nie, solange o dort steht.
         if (to_target <= rr - m.params.follow.arrive_radius)
             occupant = &o;
         else if (to_target < remaining && remaining <= 4.0f * rr)
             queue = &o;
-    }
+    });
     if (remaining < m.best_distance - 0.1f) {
         m.best_distance = remaining;
         m.stall = 0;
@@ -134,15 +134,15 @@ MovementSystem::Push MovementSystem::neighbour_push(const Body& self) const {
     const Unit& u = *self.unit;
     const UnitMove& m = *self.move;
     Push push;
-    for (const Body& o : bodies_) {
-        if (o.unit == &u || !o.pushes) continue;
+    near_bodies(u.position, u.radius, [&](const Body& o) {
+        if (o.unit == &u || !o.pushes) return;
         const vec3 d = separation_push({u.position, u.radius}, {o.unit->position, o.unit->radius}, u.id);
-        if (d.x == 0.0f && d.y == 0.0f) continue;
-        if (!yields_to(u, m.params.mass, *o.unit, o.move->params.mass)) continue;
+        if (d.x == 0.0f && d.y == 0.0f) return;
+        if (!yields_to(u, m.params.mass, *o.unit, o.move->params.mass)) return;
         push.sum = push.sum + d;
         push.pushed = true;
         push.by_passer = push.by_passer || (o.move->active && !o.move->blocked);
-    }
+    });
     return push;
 }
 
@@ -175,9 +175,12 @@ void MovementSystem::return_home(Unit& u, UnitMove& m) {
         return;
     }
     // ABWEICHUNG: Erst, wenn der Platz frei ist; das Original läuft sofort los und drängt gegen den, der dort steht.
-    for (const Body& o : bodies_)
-        if (o.unit != &u && o.pushes && game::units::distance_xy(home, o.unit->position) < u.radius + o.unit->radius)
-            return;
+    bool taken = false;
+    near_bodies(home, u.radius, [&](const Body& o) {
+        taken = taken || (o.unit != &u && o.pushes &&
+                          game::units::distance_xy(home, o.unit->position) < u.radius + o.unit->radius);
+    });
+    if (taken) return;
     start_move(u, m, home, vec3{});
     m.returning = m.active;
 }

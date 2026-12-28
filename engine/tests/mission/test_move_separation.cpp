@@ -489,3 +489,17 @@ TEST("mission: a charging unit runs 4 times as fast, also within a running order
     sim.step(ms);
     CHECK_NEAR(sim.units.find(id)->velocity.x, 3.0, 1e-4);
 }
+
+TEST("mission: a body wider than the unit index grid still pushes a neighbour far from its position") {
+    MovementSystem ms(nullptr, {});
+    ms.set_params_source([](const Unit&) { return fixed_params(); });
+    Sim sim;
+    Unit wide = soldier({0, 0, 0});
+    wide.radius = 20.0f;
+    sim.units.add(wide);
+    Unit neighbour = soldier({15, 0, 0});  // far outside the box a grid body is searched in
+    neighbour.radius = 1.0f;
+    const UnitId id = sim.units.add(neighbour);
+    sim.step(ms);
+    CHECK(sim.units.find(id)->position.x > 15.0f);
+}

@@ -1,6 +1,6 @@
 # How many units the engine can carry, and the core that carries more (RST-6520)
 
-Status: **proposal, waiting for approval.** Nothing of the decision is on `master`; only the benchmark is. Mod tables, limits and Lua: [mod-tables.md](mod-tables.md).
+Status: **steps 1 to 3 of the decision are built** ([Steps](#steps)). The sections before them describe the engine as measured before. Mod tables, limits and Lua: [mod-tables.md](mod-tables.md).
 
 ## Decision
 
@@ -124,6 +124,18 @@ About 250 changed lines in 8 files. No new dependency, no save change, no change
 Step 1 is built (RST-6670): same nine state hashes as before at 100, 500 and 1000 units; fight with 1000 units 66 → 31 to 35 ms median per tick, sight check 46 → 10 ms (same machine, before and after in one session; the tables above are the older measurement).
 
 Step 2 is built (RST-6671, `game/units/unit_index.h`): same twelve state hashes (idle, march, fight at 100 to 2000). Target search with 2000 units marching 24 to 8 ms per tick, at 1000 units 5.7 to 2.5 ms; fight unchanged within the noise of a busy machine. The index lives for the units' turns of one system (weapons, bug AI); outside of it (turrets) sight checks walk the whole list.
+
+Step 3 is built (RST-6672): the neighbour loops of movement ([move_contact.cpp](../../engine/mission/move_contact.cpp)) take their candidates from a `UnitIndex` built at the start of the tick. The search box grows by the longest way a body has moved since then. Same state hash in all 15 cells (idle, march, fight at 100 to 5000; the 5000 cells compared after 100 ticks, `--ticks 100`, because the old code runs into the time budget). Fight with 1000 units, run alternately with the build before it: median 27 to 37 ms before and 16 to 17 ms after, p95 37 to 134 ms before and 20 to 33 ms after, separation 13 to 22 ms before and 2 ms after.
+
+All cells after step 3, milliseconds per tick (median / 95th percentile / slowest), on the same CPU, with other builds loading it fully:
+
+| units | idle | march | fight |
+|---|---|---|---|
+| 100 | 1.0 / 2.0 / 29 | 1.1 / 1.6 / 1.9 | 1.4 / 1.9 / 5.3 |
+| 500 | 5.6 / 9.9 / 27 | 5.2 / 7.8 / 8.2 | 7.7 / 10 / 11 |
+| 1000 | 12 / 20 / 101 | 11 / 16 / 20 | 17 / 29 / 52 |
+| 2000 | 16 / 23 / 30 | 29 / 41 / 46 | 59 / 92 / 158 |
+| 5000 | 47 / 65 / 91 | 129 / 184 / 375 | 356 / 620 / 832 |
 
 ## What this means for the dependent cards
 

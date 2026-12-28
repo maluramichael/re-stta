@@ -25,6 +25,7 @@
 #include "game/specialists.h"
 #include "game/units/attr_table.h"
 #include "game/units/unit.h"
+#include "game/units/unit_index.h"
 #include "mission/move_steer.h"
 #include "nav/nav_mesh.h"
 #include "nav/path.h"
@@ -154,6 +155,17 @@ private:
         bool by_passer = false;  // einer davon fährt
     };
 
+    // Bodies and the position index of this tick, in id order.
+    void collect_bodies(game::units::UnitList& units);
+    // fn(const Body&) in id order for every body within reach of at, or whose radius is above the index's wide limit.
+    template <typename Fn>
+    void near_bodies(vec3 at, float reach, Fn&& fn) const {
+        // A body wider than the grid limit comes anyway; drift_: how far a body moved since the index was built.
+        const float r = reach + game::units::UnitIndex::kWideRadius + drift_;
+        index_.each_in(*units_, game::units::IndexBox::around(at, r), std::nullopt, [&](const game::units::Unit& o) {
+            if (o.id < body_of_.size() && body_of_[o.id] >= 0) fn(bodies_[static_cast<size_t>(body_of_[o.id])]);
+        });
+    }
     MoveParams params_for(const game::units::Unit& u) const;  // params_base mit set_max_cost_class
     MoveParams params_base(const game::units::Unit& u) const;
     void take_orders(game::units::UnitList& units, uint64_t tick);
@@ -232,6 +244,9 @@ private:
     std::unordered_map<game::units::UnitId, UnitMove> moves_;
     std::vector<std::vector<game::units::Unit*>> groups_;  // new Move orders, only filled during take_orders
     std::vector<Body> bodies_;                             // nur während tick gefüllt
+    std::vector<int32_t> body_of_;                         // unit id -> entry of bodies_, -1: none
+    game::units::UnitIndex index_;                         // where the units stood at the start of the tick
+    float drift_ = 0.0f;                                   // farthest a body moved since then
     const game::units::UnitList* units_ = nullptr;
     debug::Registration reg_orders_;
     debug::Registration reg_path_;
