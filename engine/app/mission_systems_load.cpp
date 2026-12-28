@@ -620,10 +620,9 @@ namespace {
 // Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
 void set_weapon_names(ui::ingame::Hud::SlotPortrait& p, const units::Soldier& s, const units::EquipmentRules* equipment,
                       const units::TypeCatalog& catalog) {
-    for (size_t k = 0; k < p.weapons.size(); ++k) {
-        const units::TypeId w = units::item_in_use(s, units::kWeaponPlaceOrder[k], equipment);
-        if (units::valid_type(w)) p.weapons[k] = std::string(catalog.name_of(w));
-    }
+    const auto carried = units::carried_weapons(s, equipment);
+    for (size_t k = 0; k < p.weapons.size(); ++k)
+        if (units::valid_type(carried[k])) p.weapons[k] = std::string(catalog.name_of(carried[k]));
 }
 
 }  // namespace

@@ -651,10 +651,7 @@ void MissionSystems::equip(units::Unit& u) {
         bool harness = false;
         for (int place = 0; place < units::kPlaceCount; ++place)
             harness = harness || units::item_in_use(s, place, rules) == units::TypeId{203};
-        std::array<units::TypeId, units::kMaxWeaponPlaces> carried{};
-        for (size_t k = 0; k < carried.size(); ++k)
-            carried[k] = units::item_in_use(s, units::kWeaponPlaceOrder[k], rules);
-        if (weapons_->equip(u, std::span<const units::TypeId>(carried), harness) > 0) return;
+        if (weapons_->equip(u, units::carried_weapons(s, rules), harness) > 0) return;
     }
     (void)weapons_->equip(u);
 }

@@ -101,6 +101,16 @@ inline TypeId item_in_use(const Soldier& s, int place, const EquipmentRules* equ
     return open ? s.item(place) : kNoType;
 }
 
+// The weapons a soldier carries, packed like the weapon slots of a unit: an empty place leaves no gap.
+inline std::array<TypeId, kMaxWeaponPlaces> carried_weapons(const Soldier& s, const EquipmentRules* equipment) {
+    std::array<TypeId, kMaxWeaponPlaces> carried{};
+    carried.fill(kNoType);
+    size_t n = 0;
+    for (const int place : kWeaponPlaceOrder)
+        if (const TypeId t = item_in_use(s, place, equipment); valid_type(t)) carried[n++] = t;
+    return carried;
+}
+
 // Die sieben Werte einer Attributzeile in Soldatenreihenfolge (copy_fields_38_to_block_4b1430):
 // STR = +0x54, ACC = +0x38, RANGE = +0x48, HP = +0x44, SPD = +0x50, PSI = +0x4c, ARM = +0x40.
 SoldierStats attr_block(const AttrRecord& r);

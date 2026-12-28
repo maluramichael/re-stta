@@ -212,3 +212,16 @@ TEST("mods: the unit of a soldier carries the devices of the open places") {
         });
     }
 }
+
+TEST("mods: the weapons of a soldier fill the unit's slots without a gap") {
+    u::EquipmentRules rules;
+    rules.weapon_places = 4;
+    u::Soldier s;
+    s.equipment = {190, u::kNoType, u::kNoType, u::kNoType};
+    s.item(6) = 191;
+    const auto carried = u::carried_weapons(s, &rules);
+    CHECK_EQ(carried[0], 190);
+    CHECK_EQ(carried[1], 191);
+    CHECK_EQ(carried[2], u::kNoType);
+    CHECK_EQ(u::carried_weapons(s, nullptr)[1], u::kNoType);
+}
