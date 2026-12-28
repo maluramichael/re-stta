@@ -202,11 +202,11 @@ TEST("mods: Lua-Ereignisse, Spielzustand, Befehle und Zeichnen") {
     CHECK(has(scripts.output(), "killed\t2\t1\t16"));
     CHECK(has(scripts.output(), "heal\t50.0\thurt\t99.0\t1.0"));  // Schaden tötet nie
     CHECK(has(scripts.output(), "move\ttrue"));
-    CHECK(has(scripts.output(), "foreign move\tfalse\tnil\tnil"));
+    CHECK(has(scripts.output(), "foreign move\ttrue\tnil\tnil"));  // bugs take orders of either side
     CHECK(has(scripts.output(), "key F5"));
     CHECK(has(scripts.output(), "end won"));
     CHECK(rig.units.find(rig.own)->order.kind == game::units::OrderKind::Move);
-    CHECK(rig.units.find(rig.bug)->order.kind == game::units::OrderKind::None);
+    CHECK(rig.units.find(rig.bug)->order.kind == game::units::OrderKind::Move);
     REQUIRE(scripts.draws().size() == 2);
     CHECK_EQ(scripts.draws()[0].text, std::string("hp soldier"));
     CHECK_NEAR(scripts.draws()[1].fraction, 1.0, 1e-6);

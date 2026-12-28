@@ -135,6 +135,10 @@ TEST("mods: Lua orders a bug, the AI takes over again when the order is done") {
     Field f;
     const UnitId bug = f.add(UnitKind::Bug, {0, 0, 0});
     const UnitId soldier = f.add(UnitKind::Soldier, {10, 0, 0});
+    Unit turret;
+    turret.kind = UnitKind::Structure;
+    turret.side = game::units::Side::Computer;
+    f.units.add(turret);  // id 3: neither a bug nor the player's
     mission::DirectCommandSink commands{f.units, &f.events};
     mods::ModSet set;
     mods::ModInfo info;
@@ -144,7 +148,7 @@ TEST("mods: Lua orders a bug, the AI takes over again when the order is done") {
     info.source = R"lua(
         engine.register_handler("on_tick", function(tick)
             if tick == 1 then
-                engine.log(unit.attack_move(1, 0, 40), unit.move(1, 0, 40))
+                engine.log(unit.attack_move(1, 0, 40), unit.move(1, 0, 40), unit.move(3, 0, 40))
             elseif tick == 2 then
                 engine.log(unit.attack(1, 2))
             end
@@ -170,5 +174,5 @@ TEST("mods: Lua orders a bug, the AI takes over again when the order is done") {
     CHECK_EQ(f.target(bug), soldier);
     CHECK(scripts.messages().empty());
     CHECK_EQ(scripts.output().size(), static_cast<size_t>(2));
-    CHECK(scripts.output()[0].find("false\ttrue") != std::string::npos);
+    CHECK(scripts.output()[0].find("false\ttrue\tfalse") != std::string::npos);
 }
