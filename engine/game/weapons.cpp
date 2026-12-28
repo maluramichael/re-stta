@@ -513,7 +513,11 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
     // fn_4a6340: trifft der Strahl im Kugelbaum (Maske 0x5ad720 = alle) zuerst ein Objekt, das nicht das Ziel ist, ist
     // die Sicht versperrt; Einheiten mit den Dreiecken ihres Modells (fn_548fb0).
     bool blocked = false;
-    units.for_each([&](const Unit& u) {
+    // A body in the grid reaches at most kWideRadius beyond its position.
+    constexpr float kPad = UnitIndex::kWideRadius;
+    const IndexBox box{std::min(from.x, to.x) - kPad, std::min(from.y, to.y) - kPad, std::max(from.x, to.x) + kPad,
+                       std::max(from.y, to.y) + kPad};
+    index_.each_in(units, box, std::nullopt, [&](const Unit& u) {
         if (blocked || u.id == shooter || u.id == target || !u.alive() || u.has(UnitHidden)) return;
         if (u.kind == UnitKind::Object) return;
         if (is_pop_target(u) && !target_raised(u.id)) return;
@@ -612,7 +616,9 @@ WeaponSystem::TargetScan WeaponSystem::scan_targets(const UnitList& units, const
     TargetScan scan;
     float best_d2 = 1e17f;  // ohne Ziel 1e17 (target_find_nearest_423260)
     bool kept = false;
-    units.for_each([&](const Unit& c) {
+    // Only hostile units count: leave the own side out already in the index, except for arena fighters.
+    const std::optional<Side> own = u.targets_consorts ? std::nullopt : std::optional<Side>(allegiance(u));
+    index_.each_in(units, IndexBox::around(u.position, sight), own, [&](const Unit& c) {
         if (kept || !valid_target(u, c, TargetChoice::Free)) return;
         const vec3 d = c.position - u.position;
         const float d2 = dot(d, d);
@@ -692,7 +698,9 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units);
     const Step step{units, events, dt, tick};
+    index_.build(units, [this](const Unit& u) { return bodies_ ? bodies_->reach(u) : units::body_cylinder(u).radius; });
     units.for_each([&](Unit& u) { tick_unit(step, u); });
+    index_.clear();  // the turrets test sight after the units have moved on
 }
 
 void WeaponSystem::tick_unit(const Step& step, Unit& u) {

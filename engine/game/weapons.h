@@ -47,6 +47,7 @@
 #include "game/units/hit_volume.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
+#include "game/units/unit_index.h"
 #include "game/units/weapon_mods.h"
 #include "game/weapon_runtime.h"
 #include "game/weapon_table.h"
@@ -122,7 +123,6 @@ public:
     // Ein Platz: Reichweite (RANGE der Waffe), Mindestabstand (Klasse), Munition, Takt.
     units::WeaponState make_weapon(units::TypeId weapon, bool harness = false) const;
 
-    // Je Tick (Phase C).
     void tick(units::UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick);
 
     // Klappziele (Klasse 0xf7, 0x473b10): Nachricht 0x23b an alle Computer-Einheiten des Typs
@@ -221,7 +221,6 @@ private:
     WeaponRuntime make_runtime(units::TypeId weapon, bool harness = false) const;
     void load_clips(WeaponRuntime& rt, const units::AttrRecord& r, bool harness) const;  // Magazine (Flag 0x40)
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
-    // Tote Cherrybomber, deren Explosion fällig ist (kCherrybomberType).
     void tick_bursts(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Nachschub an allen Munitionsdepots (unit_refill_in_range_46d0d0); Rückgabe: Zahl der nachgefüllten Magazine.
     int tick_ammo_dumps(units::UnitList& units);
@@ -242,7 +241,7 @@ private:
     void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
     // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
     void update_halt(const units::UnitList& units, units::Unit& u, UnitSlots& s, const units::Unit* target);
-    // A flying hopper hits once per pass (message 0x21b, ai/bug_flight.cpp): the claw, without reach or interval.
+    // A flying hopper's claw hits once per pass (0x21b, ai/bug_flight.cpp), without reach or interval.
     void strike_from_air(const Step& step, units::Unit& u);
     void update_head(const units::Unit& u, UnitSlots& s, const units::Unit* target, float dt);  // Tanker
     // Vorgemerkte Treffer (Nachricht 0x219) in Niederschlag und Zucken umsetzen.
@@ -277,6 +276,7 @@ private:
     RayTest ray_;
     OwnRayTest own_ray_;
     std::shared_ptr<units::UnitBodies> bodies_;
+    units::UnitIndex index_;  // built for the units' turns of tick()
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;
     struct Burst {

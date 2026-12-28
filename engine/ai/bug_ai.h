@@ -49,6 +49,7 @@
 #include "game/bug_rules.h"
 #include "game/events.h"
 #include "game/units/unit.h"
+#include "game/units/unit_index.h"
 
 #include <cstdint>
 #include <functional>
@@ -167,17 +168,16 @@ constexpr bool is_brain_type(game::units::TypeId type) {
 
 using LineOfSight = std::function<bool(const game::units::Unit& from, const game::units::Unit& to)>;
 
-// Suche von find_target. keep_current: current bleibt, sobald es als Kandidat in Reichweite vorkommt. los (nullptr
-// oder leer: immer frei) prüft die Sichtlinie.
+// Suche von find_target. keep_current: current bleibt, wenn erfasst. los (leer: immer frei) prüft die Sichtlinie.
 struct TargetQuery {
     float range = 0.0f;
     game::units::UnitId current = game::units::kNoUnit;
     bool keep_current = false;
     const LineOfSight* los = nullptr;
+    const game::units::UnitIndex* index = nullptr;  // without it the whole list is walked
 };
 
-// candidate_valid_43e5d0 and dc_target_validate_43d6b0: a cloaked soldier has the sight factor 0, so no range reaches
-// him.
+// candidate_valid_43e5d0, dc_target_validate_43d6b0: a cloaked soldier has sight factor 0, no range reaches him.
 bool can_be_target(const game::units::Unit& u);
 
 // Zielwahl wie target_find_nearest_423260 für self: nächste lebende, sichtbare gegnerische Einheit (hostile) mit
@@ -187,8 +187,7 @@ std::optional<game::units::UnitId> find_target(const game::units::UnitList& unit
 
 class BugAi {
 public:
-    // rand: Zufall des Einsatzes (eine Instanz je Einsatz, Entscheidung 13.12). nav: Wegnetz für Wanderziele (nur
-    // Punkte in einer Region), nullptr ohne Prüfung. los: Sichtlinie, leer = immer frei.
+    // rand: eine Instanz je Einsatz (13.12). nav: Wanderziele nur in Regionen (nullptr: ohne Prüfung). los leer: frei.
     explicit BugAi(MsvcRand& rand, const nav::NavMesh* nav = nullptr, LineOfSight los = {}, BugAiParams params = {});
     ~BugAi() = default;
     BugAi(const BugAi&) = delete;
@@ -282,6 +281,7 @@ private:
     MsvcRand& rand_;
     const nav::NavMesh* nav_ = nullptr;
     LineOfSight los_;
+    game::units::UnitIndex index_;  // built for the bugs' turns of tick()
     BugAiParams params_;
     BugWorld world_;
     std::map<game::units::UnitId, BugBrain> brains_;

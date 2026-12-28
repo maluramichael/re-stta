@@ -115,7 +115,9 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, const
     // ABWEICHUNG: Das Original nimmt die Kandidaten aus der Sichtliste der Einheit (+0xf0, gefüllt von einem anderen
     // System) und fragt je Kandidat den Faktor über Nachricht 0x250. Hier sind es alle Einheiten der UnitList, die
     // Sichtlinie prüft los.
-    units.for_each([&](const Unit& o) {
+    const std::optional<game::units::Side> own =
+        self.targets_consorts ? std::nullopt : std::optional(game::units::allegiance(self));
+    const auto visit = [&](const Unit& o) {
         if (kept) return;
         if (!can_be_target(o)) return;
         // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123), für Kämpfer der Arena dazu die Consorts.
@@ -135,7 +137,11 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, const
             best = o.id;
             best_d = d2;
         }
-    });
+    };
+    if (query.index)
+        query.index->each_in(units, game::units::IndexBox::around(self.position, query.range), own, visit);
+    else
+        units.for_each(visit);
     if (out_dist_sq) *out_dist_sq = best ? best_d : kNoTargetDistSq;
     return best;
 }
@@ -236,7 +242,7 @@ const game::BugRules* BugAi::rules_of(TypeId type) const {
 std::optional<UnitId> BugAi::search(const UnitList& units, const Unit& u, const BugBrain& b, float* out_dist_sq) const {
     // Haltezeit wie +0x84: positiv hält das bisherige Ziel (target_find_nearest_423260, Modus 3 gibt es bei Bugs hier
     // nicht).
-    TargetQuery query{sight_of(u), b.target, b.retain > 0.0f, &los_};
+    TargetQuery query{sight_of(u), b.target, b.retain > 0.0f, &los_, &index_};
     const game::BugRules* r = rules_of(u.type);
     if (r && r->attackers) {
         const LineOfSight not_full = [&](const Unit& from, const Unit& to) {
@@ -523,6 +529,7 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
     }
     last_total_ms_ = time.total_ms;
     elapsed_s_ = static_cast<float>(time.seconds);
+    index_.build(units, [](const Unit&) { return 0.0f; });  // target search only, no sight candidates
 
     attackers_ = count_attackers(brains_, world_.rules);
     units.for_each([&](Unit& u) {
@@ -548,6 +555,7 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
         }
         tick_unit(units, events, u, brain_for(u));
     });
+    index_.clear();
     run_hives(units, events);
     tick_possessions(units);
     // Zustand verschwundener und toter Bugs verwerfen (ein toter Flieger erst, wenn er unten ist).

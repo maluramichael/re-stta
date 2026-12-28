@@ -123,6 +123,8 @@ About 250 changed lines in 8 files. No new dependency, no save change, no change
 
 Step 1 is built (RST-6670): same nine state hashes as before at 100, 500 and 1000 units; fight with 1000 units 66 → 31 to 35 ms median per tick, sight check 46 → 10 ms (same machine, before and after in one session; the tables above are the older measurement).
 
+Step 2 is built (RST-6671, `game/units/unit_index.h`): same twelve state hashes (idle, march, fight at 100 to 2000). Target search with 2000 units marching 24 to 8 ms per tick, at 1000 units 5.7 to 2.5 ms; fight unchanged within the noise of a busy machine. The index lives for the units' turns of one system (weapons, bug AI); outside of it (turrets) sight checks walk the whole list.
+
 ## What this means for the dependent cards
 
 | card | effect |

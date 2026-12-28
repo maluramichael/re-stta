@@ -75,7 +75,7 @@ void BugAi::steer_flight(UnitList& units, Unit& u, BugBrain& b) {
         set_flight_mode(s, FlightMode::Fall);
         return;
     }
-    if (find_target(units, u, {.range = sight_of(u), .los = &los_}))
+    if (find_target(units, u, {.range = sight_of(u), .los = &los_, .index = &index_}))
         b.chase_left = kAirMemory;
     else
         b.chase_left = std::max(b.chase_left - elapsed_s_, 0.0f);
@@ -84,7 +84,7 @@ void BugAi::steer_flight(UnitList& units, Unit& u, BugBrain& b) {
         if (!t || !can_be_target(*t)) {
             // pick_target_435180: in flight the search reaches RANGE of the type.
             const float range = world_.attr_range ? world_.attr_range(u) : params_.sight_range;
-            const auto found = find_target(units, u, {.range = range, .los = &los_});
+            const auto found = find_target(units, u, {.range = range, .los = &los_, .index = &index_});
             b.target = found.value_or(kNoUnit);
             t = found ? units.find(*found) : nullptr;
         }
