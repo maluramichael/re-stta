@@ -153,7 +153,8 @@ public:
         std::fprintf(f, "| %s | %d | %d | %zu | %.2f | %.2f | %.2f | %.0f |", scene_name_.c_str(), count_, placed_,
                      tick_ms_.size(), percentile(tick_ms_, 0.5), percentile(tick_ms_, 0.95), percentile(tick_ms_, 1.0),
                      memory_after_ - memory_before_);
-        for (size_t z = 0; z < prof::kZones; ++z) std::fprintf(f, " %.2f |", totals_.ns[z] / n / 1e6);
+        for (size_t z = 0; z < prof::kZones; ++z)
+            std::fprintf(f, " %.2f |", static_cast<double>(totals_.ns[z]) / n / 1e6);
         std::fprintf(f, " %016llx |", static_cast<unsigned long long>(report.sim_hash));
         if (gl_)
             std::fprintf(f, " %.2f | %.0f | %.0f | %.0f |", mean(draw_ms_), mean(draw_batches_), mean(draw_polygons_),
@@ -167,7 +168,8 @@ public:
         const double n = static_cast<double>(std::max<size_t>(1, tick_ms_.size()));
         std::fprintf(f, "<!-- calls per tick %s %d:", scene_name_.c_str(), count_);
         for (size_t z = 0; z < prof::kZones; ++z)
-            if (totals_.calls[z]) std::fprintf(f, " %s=%.1f", prof::kZoneNames[z], totals_.calls[z] / n);
+            if (totals_.calls[z])
+                std::fprintf(f, " %s=%.1f", prof::kZoneNames[z], static_cast<double>(totals_.calls[z]) / n);
         std::fprintf(f, " -->\n");
     }
 
