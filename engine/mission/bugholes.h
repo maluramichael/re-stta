@@ -30,6 +30,7 @@
 #include "core/random.h"
 #include "core/result.h"
 #include "game/events.h"
+#include "game/swarm_rules.h"
 #include "game/units/unit.h"
 #include "mission/bughole_messages.h"
 #include "mission/bughole_state.h"
@@ -66,8 +67,12 @@ inline void configure_bug(ai::BugAi& ai, game::units::Unit& u, const BugData& d)
 
 inline constexpr game::units::TypeId kBugholeUnitType = 0x22;  // misscont_spawn_uber_bugholes_4f1330
 inline constexpr int kBugholeMaxChildren = 0x28;               // Liste +0x148, Zähler +0x144
-inline constexpr uint32_t kNodeBughole = 0x1000000;            // Knotenbit 24: Wanzenloch anlegen
-inline constexpr uint32_t kNodeUberBughole = 0x4000000;        // Knotenbit 26: Uber-Wanzenloch
+// With nest rules of a mod (game/swarm_rules.h): insects of one nest, and living units of the mission above which
+// the nests wait (docs/engine/scale.md).
+inline constexpr int kModMaxChildren = 120;
+inline constexpr int kModLivingUnitCap = 1000;
+inline constexpr uint32_t kNodeBughole = 0x1000000;      // Knotenbit 24: Wanzenloch anlegen
+inline constexpr uint32_t kNodeUberBughole = 0x4000000;  // Knotenbit 26: Uber-Wanzenloch
 
 // Wunsch an den Erzeuger (Integration: mission/units). Rückgabe der neuen Einheit, kNoUnit bei Fehlschlag.
 struct BugSpawnRequest {
@@ -102,6 +107,8 @@ struct BugholeParams {
     bool shield_closed = false;
     // fn_43c3a0: Ein Tanker-Loch bringt beim ersten Ausbruch einen Tanker-Bug (Typ 0x19) mit.
     bool tanker_bug = true;
+    // Mods: limits of this mission; they win over the level and the nest files.
+    game::SwarmRules swarm;
 };
 
 // is_feature aus der Karte des Einsatzes: Feature-Loch, wenn unter den F-Objekten eine Instanz der Klasse "Bug Hole"
@@ -213,6 +220,9 @@ private:
     BugholeSite site_at(const nav::NavMesh& nav, nav::NodeIndex ni, vec3 position) const;
     void apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) const;
     void apply_designator(Bughole& h, const BugholeDesignator& d, Diagnostics* diag) const;
+    void apply_swarm(Bughole& h) const;
+    int bug_limit_of(const LevelEntry& level) const;
+    bool too_many_units(const game::units::UnitList& units) const;
 
     // Ablauf je Tick (bugholes.cpp).
     uint32_t elapsed_ms(const FrameTime& time);

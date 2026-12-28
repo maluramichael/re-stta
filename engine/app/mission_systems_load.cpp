@@ -6,6 +6,7 @@
 #include "game/units/platoon_presets.h"
 #include "game_data/mission_interface.h"
 #include "game_data/platoon_layout.h"
+#include "mods/mod_limits.h"
 #include "nav/nav_file.h"
 #include "render/scene_state.h"
 #include "ui/frontend/frontend_table.h"
@@ -359,6 +360,7 @@ void MissionSystems::make_bugholes(Diagnostics* diag) {
         if (const world::CameraView* v = s->last_view()) return v->eye;
         return std::nullopt;
     };
+    if (services_.mods) bp.swarm = mods::swarm_for(*services_.mods, scene_.map_name());
     bugholes_ = std::make_unique<mission::Bugholes>(
         rt_.rng(),
         [this](const mission::BugSpawnRequest& r) {

@@ -137,6 +137,18 @@ All cells after step 3, milliseconds per tick (median / 95th percentile / slowes
 | 2000 | 16 / 23 / 30 | 29 / 41 / 46 | 59 / 92 / 158 |
 | 5000 | 47 / 65 / 91 | 129 / 184 / 375 | 356 / 620 / 832 |
 
+## Swarms of 800 bugs
+
+Nest rules of mods (RST-6531, [modding.md](../modding.md#swarms)) raise the bugs of a mission up to 800; the nests wait while 1000 units live. Measured after step 3 on the CPU above (milliseconds, median / 95th percentile / slowest):
+
+| run | tick | frame with drawing |
+|---|---|---|
+| `tools/simbench.ps1 -Draw -Scenes idle -Units 800`: 800 bugs alone | 5.8 / 8.0 / 8.9 | 21 |
+| `tools/simbench.ps1 -Draw -Scenes fight -Units 1000`: 800 bugs, 200 soldiers | 24 / 29 / 80 | 54 |
+| C3M4 with [`examples/swarm`](../examples/swarm), 800 bugs from the nests, ticks 3000 to 4500 headless | 7.4 on average | not measured |
+
+The tick fits into 33 ms. Drawing does not keep up in the fight: 1000 units on screen give about 19 frames per second.
+
 ## What this means for the dependent cards
 
 | card | effect |

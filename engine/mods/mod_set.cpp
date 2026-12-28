@@ -427,6 +427,7 @@ void log_mods(const ModSet& set) {
     if (l != game_data::PlatoonLayout{} || !set.platoon.levels.empty())
         log::info("Mod limits: reserve %d, troopers %d, specialists %d, squads %d, %zu level(s) with own limits",
                   l.reserve, l.troopers, l.specialists, l.squads, set.platoon.levels.size());
+    if (!set.swarm.empty()) log::info("Mod limits: bug nests of %zu level(s)", set.swarm.size());
 }
 
 std::vector<ModInfo> scan_mods(const std::string& mods_dir) {

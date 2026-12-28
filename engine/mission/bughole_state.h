@@ -82,6 +82,7 @@ struct Bughole {
     bool zone_alert = false;                                 // Bit 0 in +0x20 der Zone
     float zone_quiet = 0.0f;                                 // Zeit der Zone seit dem letzten Alarm (+0x38)
     std::vector<BugholeChild> children;                      // +0x148
+    int32_t max_children = 0x28;                             // 40; more only through a mod's nest counts
     int32_t spawned = 0;                                     // erzeugte Bugs (Debug)
     game::units::UnitId tanker = game::units::kNoUnit;       // +0x1f8: Antwort auf 0x35e
     bool tanker_due = false;                                 // Ausbruch eines Tanker-Lochs, Tanker folgt im Tick

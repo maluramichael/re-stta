@@ -27,6 +27,7 @@ A mod can replace game data (data mod) and run Lua code that reacts to a mission
       tables/ranks.ini          ranks, XP thresholds, limits per platoon, bonuses
       tables/medals.ini         new medals and bonuses of the awards
       tables/equipment.ini      equipment places, new devices, limits
+      tables/limits.ini         platoon size and the bug nests of a mission
 ```
 
 ### load_order.txt
@@ -63,6 +64,7 @@ All keys are optional. A `min_engine` or `api` newer than this engine skips the 
 | `tables/research.ini` | adds to the upgrades after a mission, see [Research](#research) (0.5) |
 | `tables/ranks.ini`, `tables/medals.ini` | ranks, XP thresholds, limits per platoon, medals and their bonuses, see [Careers](#careers) (0.5) |
 | `tables/equipment.ini` | equipment places of a soldier, new passive devices, pieces per strike team, see [Equipment](#equipment) (0.5) |
+| `tables/limits.ini` | platoon size and level limits, see [Platoon size](#platoon-size); bug nests of a mission, see [Swarms](#swarms) (0.5) |
 
 The table file has a header such as `type,HP,SPD` and one row per unit type number (the first column of `units/st_db_attr.txt`, the number `unit.type` returns). Empty cells change nothing. Strike team soldiers bring their own stats from the platoon, so a cell changes what the mission creates from the table (bugs, structures, objects), not the soldiers already in your platoon. Columns: `Operator`, `RANK`, `Grade`, `Experience`, `NumClips`, `NumHarnessClips`, `ContextSensitiveValue`, `Class`, `ACC`, `MOR`, `ARM`, `HP`, `RANGE`, `PSI`, `SPD`, `STR`, `AMMO`, `MASS`, `FORCE`, `SIZE`, `RU`, `NHR`, `NHL`, `INT`, `GNT`, `ABILITY`, `ARRIVAL`.
 
@@ -273,6 +275,43 @@ specialists = 4            ; specialists this level lets deploy
 - **In the mission** every soldier of the strike team is created and lands. The first 22 take the places of the game's formation `[Launch_V]`, the others stand in further rows behind it, or near the leader where the rows leave the walkable ground.
 - **Not on screen yet:** the screens and the HUD still show the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save, in the rules and in the mission, but they are in no squad.
 - **Save game:** soldiers on added places are the unit lines `Unit57` and up, written only when occupied. Without the mod the engine does not use them and writes them back, with their [saved data](#saved-data), so the save gets them back with the mod. The original game skips these lines.
+
+### Swarms
+
+A `[mission.<folder>]` section of `tables/limits.ini` also sets how many bugs the nests of a mission bring (0.5). `[mission.*]` holds for every mission, a key of the mission's own section wins over it. Every key is optional.
+
+| Key | Meaning | In the game | Bounds |
+|---|---|---|---|
+| `bugs_total` | living bugs of all nests together | 0 to 100 by level | 0 to 800 |
+| `nest_passive` | bugs a quiet nest keeps alive | 0, or the nest file | 0 to 120 |
+| `nest_alert` | the same for an alarmed nest (an enemy within 25 m) | 1 to 12 by level, or the nest file | 0 to 120 |
+| `nest_total` | bugs a nest produces in all, then only workers; -1 without end | 5 to 15 or -1 by level, or the nest file | -1 to 100000 |
+| `passive_seconds`, `alert_seconds` | time between two bugs of one nest, 0 none | 20, and 1 to 10 by level | 0 to 600 |
+| `wake_radius` | metres around a closed nest in which enemies make it break open | 60 | 0 to 500 |
+
+- The keys win over the level and over the nest files. A mission script that changes a nest later still wins.
+- A nest holds 40 bugs in the game. With `nest_passive` or `nest_alert` it holds what they ask for, up to 120.
+- While 1000 units live on the map, the nests wait.
+- As in the game, a nest far from your soldiers and the camera only sends out workers, and a nest that sleeps until the mission wakes it stays asleep.
+- [`examples/swarm`](examples/swarm) brings up to 800 bugs into C3M4. Cost per tick: [scale.md](engine/scale.md#swarms-of-800-bugs).
+
+### Nest files
+
+Each nest reads `missions/<folder>/bh_<name>.txt` of the game folder (`<name>` is the note of its node in the mission's path net). A mod replaces such a file like any other [data file](#data-mods). One value per line, spaces around `=`:
+
+| Line | Meaning |
+|---|---|
+| `passive = 3 20000` | quiet nest: bugs it keeps alive, then milliseconds between two (0 keeps the level's) |
+| `alert = 5 8000`, `special = 0 0` | the same for an alarmed nest and for the mode mission scripts use |
+| `bug_type = warrior 75` | share of a type: `warrior`, `hopper`, `royalwarrior`, `spitbug`, `plasma`, `tanker`, `rhino`, `cherrybomber`, `chameleon`, `chariot`, `consorts`, `holland`, `larval`, `brain_level_0`, `psycho_worker`. The first such line replaces the default of 100 % warriors |
+| `totalbugs = 10` | bugs the nest produces in all, -1 without end |
+| `centrebugs = 2`, `num_workers = 15` | guards at the nest, workers |
+| `startmode = 1`, `id = 3` | mode at the start (0 quiet, 1 alarmed, 2 special), the number mission scripts find the nest by |
+| `threshold = 1.5` | how much alarm a closed nest needs to break open |
+| `activated = false`, `dormant` | the nest produces nothing, does not wake on its own |
+| `tanker_hole`, `spawning_point`, `erupted`, `egg_cluster`, `cage`, `hopper_cage`, `training_cage`, `queen`, `wall` | kind of nest; some need a nest with or without objects on the map, `restta.log` says so |
+
+Do not leave blank lines: as in the game, the line after a blank one is not read. `//` starts a comment.
 
 ### Lua mods
 

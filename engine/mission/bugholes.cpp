@@ -354,7 +354,7 @@ void Bugholes::near_check(Bughole& h, const UnitList& units, double seconds_avg)
 bool Bugholes::spawn_bug(Bughole& h, TypeId type_arg, UnitList& units, game::EventQueue& events) {
     // fn_4395c0
     if (!(alive_bugs_ < bug_limit_)) return false;  // global_5b851c_below_limit
-    if (static_cast<int>(h.children.size()) >= kBugholeMaxChildren) return false;
+    if (static_cast<int>(h.children.size()) >= h.max_children || too_many_units(units)) return false;
     const size_t mode = static_cast<size_t>(h.mode);
     TypeId type = type_arg;
     if (type == kNoType) {
@@ -384,6 +384,13 @@ bool Bugholes::spawn_bug(Bughole& h, TypeId type_arg, UnitList& units, game::Eve
     return true;
 }
 
+bool Bugholes::too_many_units(const UnitList& units) const {
+    if (params_.swarm == game::SwarmRules{}) return false;  // the original has no such limit
+    int living = 0;
+    units.for_each([&](const Unit& u) { living += u.alive() ? 1 : 0; });
+    return living >= kModLivingUnitCap;
+}
+
 UnitId Bugholes::make_bug(const BugSpawnRequest& r, UnitList& units, game::EventQueue& events) {
     UnitId id = kNoUnit;
     if (spawner_) {
@@ -407,7 +414,7 @@ void Bugholes::register_child(Bughole& h, UnitId id, TypeId type) {
     // Bug ohne Eintrag (ORIGINAL: fn_4395c0 meldet trotzdem Erfolg).
     const size_t mode = static_cast<size_t>(h.mode);
     bool registered = false;
-    if (static_cast<int>(h.children.size()) < kBugholeMaxChildren) {
+    if (static_cast<int>(h.children.size()) < h.max_children) {
         if (type == ai::kWorkerBugType) {
             if (h.workers_alive < h.num_workers) {
                 ++h.workers_alive;

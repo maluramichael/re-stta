@@ -5,6 +5,7 @@
 #include "core/files.h"
 #include "core/log.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -249,7 +250,7 @@ int Bugholes::create(const nav::NavMesh& nav, std::span<const MissionBughole> bh
     nav_ = &nav;
     // fn_4edb00 direkt vor misscont_spawn_uber_bugholes_4f1330: Zähler 0x5b851c = 0, Grenze 0x5b8520 = Level +0xc4.
     alive_bugs_ = 0;
-    bug_limit_ = level.unknown_c4;
+    bug_limit_ = bug_limit_of(level);
     view_distance_ = level.view_distance;
     CreateRun run{nav, bh_files, level, world.units, world.events, world.diag, {}, 0};
     const auto& nodes = nav.nodes();
@@ -321,7 +322,7 @@ BugholeSite Bugholes::site_at(const nav::NavMesh& nav, nav::NodeIndex ni, vec3 p
 Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFile* file, const BugholeRules& rules) {
     const LevelEntry& level = rules.level;
     Diagnostics* diag = rules.diag;
-    bug_limit_ = level.unknown_c4;
+    bug_limit_ = bug_limit_of(level);
     view_distance_ = level.view_distance;
     Bughole h;
     h.unit = hole_unit.id;
@@ -340,9 +341,10 @@ Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFi
     apply_level(h, level);
     // send_300_mission_text_43cf10: Datei bh_<Notiz>.txt
     if (file) apply_file(h, *file, diag);
-    start_spawn_timer(h, diag);
     // spawn_marker_43ae40 und tree_sum_9c_43f780: Platz der Mitte aus der Zone (vermutet: nur dieses Loch).
     h.centre_room = h.centre_bugs;
+    apply_swarm(h);
+    start_spawn_timer(h, diag);
     // Ein Erzeugungspunkt hat kein Modell; ohne das Einheit-Bit 0x400000 findet ihn keine Zielwahl.
     if (h.kind == HoleKind::SpawningPoint) hole_unit.flags |= UnitHidden | UnitNoSelect;
     sync_shield(h, hole_unit);
@@ -389,6 +391,26 @@ void Bugholes::apply_designator(Bughole& h, const BugholeDesignator& d, Diagnost
             break;
         default:
             break;
+    }
+}
+
+int Bugholes::bug_limit_of(const LevelEntry& level) const {
+    return params_.swarm.bugs_total.value_or(level.unknown_c4);
+}
+
+void Bugholes::apply_swarm(Bughole& h) const {
+    const game::SwarmRules& s = params_.swarm;
+    const auto ms = [](float seconds) { return static_cast<int32_t>(std::lround(seconds * 1000.0f)); };
+    constexpr auto passive = static_cast<size_t>(HoleMode::Passive), alert = static_cast<size_t>(HoleMode::Alert);
+    if (s.nest_passive) h.mode_count[passive] = *s.nest_passive;
+    if (s.nest_alert) h.mode_count[alert] = *s.nest_alert;
+    if (s.passive_seconds) h.mode_time_ms[passive] = ms(*s.passive_seconds);
+    if (s.alert_seconds) h.mode_time_ms[alert] = ms(*s.alert_seconds);
+    if (s.nest_total) h.total_left = *s.nest_total;
+    if (s.wake_radius && h.kind == HoleKind::Dynamic) h.radius = *s.wake_radius;
+    if (s.nest_passive || s.nest_alert) {  // the nest holds what the mod asks for, not only the original's 40
+        const int wanted = h.centre_room + h.num_workers + std::max(h.mode_count[passive], h.mode_count[alert]);
+        h.max_children = std::clamp(wanted, kBugholeMaxChildren, kModMaxChildren);
     }
 }
 

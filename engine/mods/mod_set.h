@@ -24,6 +24,7 @@
 #include "game/combat_rules.h"
 #include "game/platoon_rules.h"
 #include "game/research.h"
+#include "game/swarm_rules.h"
 #include "game/units/career.h"
 #include "game/units/equipment_rules.h"
 
@@ -92,13 +93,14 @@ struct ModSet {
     std::map<std::string, std::string> files;  // files::overlay_key -> native Datei
     std::map<int, std::string> texts;          // Locale-Zeile -> Text
     std::map<CellKey, std::string> cells;
-    std::map<std::string, SupportCounts> support;  // level name in upper case, or kAllLevels
-    game::CombatRules combat;                      // tables/combat.ini (mods/mod_combat.h)
-    game::BugRuleMap bugs;                         // tables/bugs.ini (mods/mod_bugs.h)
-    game::Research research;                       // tables/research.ini (mods/mod_research.h)
-    game::units::CareerRules career;               // tables/ranks.ini, medals.ini (mods/mod_career.h)
-    game::units::EquipmentRules equipment;         // tables/equipment.ini (mods/mod_equipment.h)
-    game::PlatoonRules platoon;                    // tables/limits.ini (mods/mod_limits.h)
+    std::map<std::string, SupportCounts> support;   // level name in upper case, or kAllLevels
+    game::CombatRules combat;                       // tables/combat.ini (mods/mod_combat.h)
+    game::BugRuleMap bugs;                          // tables/bugs.ini (mods/mod_bugs.h)
+    game::Research research;                        // tables/research.ini (mods/mod_research.h)
+    game::units::CareerRules career;                // tables/ranks.ini, medals.ini (mods/mod_career.h)
+    game::units::EquipmentRules equipment;          // tables/equipment.ini (mods/mod_equipment.h)
+    game::PlatoonRules platoon;                     // tables/limits.ini (mods/mod_limits.h)
+    std::map<std::string, game::SwarmRules> swarm;  // nests of tables/limits.ini, by level or kAllLevels
     std::map<std::pair<std::string, std::string>, LimitValue> limit_values;  // {section, key}, before finish_limits
 };
 

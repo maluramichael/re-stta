@@ -175,7 +175,7 @@ void Bugholes::single_hole_message(const game::GameEvent& e, UnitList& units, ga
     } else if (e.a == kHoleMsgSpawn) {
         // repeat_341: b-mal 0x341 mit dem Typ value an ein Loch, das noch lebt.
         const TypeId type = static_cast<TypeId>(static_cast<int32_t>(e.value));
-        for (int32_t i = 0; i < e.b && i < kBugholeMaxChildren; ++i)
+        for (int32_t i = 0; i < e.b && i < h->max_children; ++i)
             if (!spawn_bug(*h, type, units, events)) break;
     } else if (e.a == kHoleMsgActivate) {
         apply_message(*h, {kHoleMsgActivate, 0.0f, e.pos}, units, events);

@@ -11,6 +11,7 @@
 #include "game/units/type_catalog.h"
 #include "game_data/platoon_file.h"
 #include "game_data/platoon_layout.h"
+#include "mods/mod_limits.h"
 #include "mods/mod_set.h"
 
 #include <algorithm>
@@ -114,6 +115,32 @@ TEST("mods: tables/limits.ini rejects bad values with file, line and reason") {
     CHECK(has(set.skipped, "line 6 [limits] reserve: unknown key"));
     CHECK(has(set.skipped, "line 8 [mission.c1m2] troopers: more than the platoon has places for (18): 30"));
     CHECK(has(set.skipped, "line 10 [other] platoon: unknown key"));
+}
+
+TEST("mods: tables/limits.ini, bug nests of a mission, the level wins over *") {
+    const mods::ModSet set = load(
+        "[mission.*]\nnest_alert = 60\nwake_radius = 90\ntroopers = 18\n"
+        "[mission.c1m2]\nbugs_total = 800\nnest_alert = 96\nnest_total = -1\nalert_seconds = 0.5\n"
+        "nest_passive = 121\nbugs_total = 1.5\n");
+    const game::SwarmRules own = mods::swarm_for(set, "c1m2");
+    CHECK(own.bugs_total == 800);
+    CHECK(own.nest_alert == 96);
+    CHECK(own.nest_total == -1);
+    CHECK(own.alert_seconds == 0.5f);
+    CHECK(own.wake_radius == 90.0f);
+    CHECK(!own.nest_passive && !own.passive_seconds);
+    CHECK(mods::swarm_for(set, "C1M3").nest_alert == 60);
+    CHECK_EQ(set.skipped.size(), static_cast<size_t>(3));
+    CHECK(has(set.skipped, "[mission.*] troopers: unknown key"));
+    CHECK(has(set.skipped, "nest_passive: not a number from 0 to 120: 121"));
+    CHECK(has(set.skipped, "bugs_total: not a whole number: 1.5"));
+}
+
+TEST("mods: the example swarm raises the nests of C3M4 and nothing else") {
+    const mods::ModSet set = mods::build_mods(test::repo_dir() + "/docs/examples", {{"swarm", true}}, "eng");
+    CHECK(set.skipped.empty());
+    CHECK(mods::swarm_for(set, "C3M4").bugs_total == 800);
+    CHECK(mods::swarm_for(set, "C1M3") == game::SwarmRules{});
 }
 
 TEST("mods: tables/limits.ini values that do not fit together") {

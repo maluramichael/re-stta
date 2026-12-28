@@ -28,12 +28,53 @@ constexpr Key kMissionKeys[] = {
     {"specialists", 0, kMaxSpecialists},
 };
 
+template <class T>
+struct SwarmKey {
+    std::string_view name;
+    int min, max;
+    std::optional<T> game::SwarmRules::* member;
+};
+
+constexpr SwarmKey<int32_t> kSwarmCounts[] = {
+    {"bugs_total", 0, 800, &game::SwarmRules::bugs_total},
+    {"nest_passive", 0, 120, &game::SwarmRules::nest_passive},
+    {"nest_alert", 0, 120, &game::SwarmRules::nest_alert},
+    {"nest_total", -1, 100000, &game::SwarmRules::nest_total},
+};
+constexpr SwarmKey<float> kSwarmValues[] = {
+    {"passive_seconds", 0, 600, &game::SwarmRules::passive_seconds},
+    {"alert_seconds", 0, 600, &game::SwarmRules::alert_seconds},
+    {"wake_radius", 0, 500, &game::SwarmRules::wake_radius},
+};
+
+// True if the key is one of the nests; section is "mission.<LEVEL>" or "mission.*".
+bool swarm_entry(const ModTable& t, const TableEntry& e) {
+    const std::string level(e.section.substr(kMission.size()));
+    double v = 0;
+    for (const SwarmKey<int32_t>& k : kSwarmCounts) {
+        if (k.name != e.key) continue;
+        int32_t n = 0;
+        if (!text::parse_int(e.value, n))
+            t.reject(e, "not a whole number: " + std::string(e.value));
+        else if (t.take(e, k.min, k.max, v))
+            t.set.swarm[level].*k.member = n;
+        return true;
+    }
+    for (const SwarmKey<float>& k : kSwarmValues) {
+        if (k.name != e.key) continue;
+        if (t.take(e, k.min, k.max, v)) t.set.swarm[level].*k.member = static_cast<float>(v);
+        return true;
+    }
+    return false;
+}
+
 void limits_entry(const ModTable& t, const TableEntry& e) {
     std::string section(e.section);
     std::span<const Key> keys = kPlatoonKeys;
     if (section.starts_with(kMission) && section.size() > kMission.size()) {
         section = std::string(kMission) + text::upper(section.substr(kMission.size()));
-        keys = kMissionKeys;
+        if (swarm_entry(t, {section, e.key, e.value})) return;
+        keys = section.ends_with('*') ? std::span<const Key>() : std::span<const Key>(kMissionKeys);
     } else if (section != kLimits) {
         return t.reject(e, "unknown key");
     }
@@ -111,6 +152,20 @@ void finish_limits(ModSet& set) {
         game::SquadSize& level = set.platoon.levels[section.substr(kMission.size())];
         (troopers ? level.troopers : level.specialists) = value.value;
     }
+}
+
+game::SwarmRules swarm_for(const ModSet& set, std::string_view level) {
+    game::SwarmRules out;
+    for (const std::string& name : {std::string(kAllLevels), text::upper(level)}) {
+        const auto it = set.swarm.find(name);
+        if (it == set.swarm.end()) continue;
+        const auto take = [&](const auto& key) {
+            if (it->second.*key.member) out.*key.member = it->second.*key.member;
+        };
+        for (const auto& k : kSwarmCounts) take(k);
+        for (const auto& k : kSwarmValues) take(k);
+    }
+    return out;
 }
 
 }  // namespace restta::mods
