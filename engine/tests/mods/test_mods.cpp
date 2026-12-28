@@ -321,6 +321,8 @@ TEST("mods: Schnittstelle steht in docs/modding.md") {
             test::fail(__FILE__, __LINE__, std::string("fehlt: ") + event);
     for (const char* key : {"name", "version", "author", "description", "min_engine", "script", "api"})
         CHECK(doc->find("\n" + std::string(key) + " = ") != std::string::npos);
+    for (const char* key : {"platoon", "strike_team", "specialists", "squads", "troopers"})
+        CHECK(doc->find("\n" + std::string(key) + " = ") != std::string::npos);
     CHECK(doc->find("Lua API version: " + std::string(mods::kLuaApiVersion)) != std::string::npos);
     CHECK(doc->find("Engine mod version: " + std::string(mods::kEngineVersion)) != std::string::npos);
 }

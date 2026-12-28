@@ -331,7 +331,7 @@ Status read_fields(const data::Ini& ini, std::string_view text, PlatoonFile& p, 
 // ABWEICHUNG: Das Original liest Name und Typnamen ohne Breitenangabe in Puffer zu 0x40 Byte (Überlauf bei
 // längeren Texten); hier ohne Grenze.
 Status read_units(const data::Ini& ini, PlatoonFile& p, Diagnostics* diag) {
-    for (int i = 0; i < kPlatoonUnitSlots; ++i) {
+    for (int i = 0; i < kPlatoonFileSlots; ++i) {
         const std::string key = "Unit" + int_text(i);
         const std::string line = ini.get_string("Platoon", key, "", kLineBuffer);
         if (line.empty()) continue;
@@ -362,6 +362,20 @@ void read_upgrades(const data::Ini& ini, PlatoonFile& p, Diagnostics* diag) {
         !ini.get_string("UPGRADES", "unit" + int_text(kPlatoonMaxUpgrades), "", kLineBuffer).empty()) {
         note(diag, kPltDiagUpgrades, "[UPGRADES] mehr als 214 Einträge, Rest übergangen");
     }
+}
+
+// The value of a Unit line, format 0x56d974.
+void append_unit(std::string& t, const SavedUnit& u, int slot, Diagnostics* diag) {
+    t += "\"" + u.name + "\" " + int_text(static_cast<int32_t>(u.flags));
+    for (const float f : u.values) {
+        if (!std::isfinite(f)) note(diag, kPltDiagNotFinite, "Unit" + int_text(slot) + ": Wert nicht endlich");
+        t += " " + format_crt_f6(f);
+    }
+    for (const int32_t x : u.ints_a) t += " " + int_text(x);
+    // ABWEICHUNG: Ein leerer Typname würde mit %s nichts schreiben und die Zeile unlesbar machen; er wird wie "kein
+    // Typ" als NULL geschrieben.
+    for (const std::string& n : u.type_names) t += " " + (n.empty() ? std::string(kNoTypeName) : n);
+    for (const int32_t x : u.ints_b) t += " " + int_text(x);
 }
 
 }  // namespace
@@ -409,7 +423,7 @@ Result<PlatoonFile> load_platoon(const files::FileSystem& fs, int slot, Diagnost
 Status check_platoon_types(const PlatoonFile& p, const UnitTypeLookup& types, Diagnostics* diag) {
     // unit_type_index_by_name_49b890 liefert -1 für unbekannte Namen und für "NULL" (kein Typ dieses Namens).
     auto known = [&](const std::string& name) { return types.index_of(name).has_value(); };
-    for (int i = 0; i < kPlatoonUnitSlots; ++i) {
+    for (int i = 0; i < kPlatoonFileSlots; ++i) {
         const auto& u = p.units[static_cast<size_t>(i)];
         if (!u) continue;
         const bool base = known(u->type_names[0]);
@@ -443,22 +457,14 @@ std::vector<uint8_t> write_platoon(const PlatoonFile& p, std::string_view ctime_
     t += "Insignia=" + int_text(p.insignia) + "\n";
     t += "CurrentLevel=\"" + p.current_level + "\"\n";
     t += "UP=" + int_text(p.upgrade_points) + "\n";
-    for (int i = 0; i < kPlatoonUnitSlots; ++i) {
+    for (int i = 0; i < kPlatoonFileSlots; ++i) {
         const auto& u = p.units[static_cast<size_t>(i)];
-        t += "Unit" + int_text(i) + "=";
         // Leerer Name ergibt "Unit%d=" wie im Original (sonst läse "%[^\"]" nichts und der Zug wäre unlesbar).
-        if (u && !u->name.empty()) {
-            t += "\"" + u->name + "\" " + int_text(static_cast<int32_t>(u->flags));
-            for (const float f : u->values) {
-                if (!std::isfinite(f)) note(diag, kPltDiagNotFinite, "Unit" + int_text(i) + ": Wert nicht endlich");
-                t += " " + format_crt_f6(f);
-            }
-            for (const int32_t x : u->ints_a) t += " " + int_text(x);
-            // ABWEICHUNG: Ein leerer Typname würde mit %s nichts schreiben und die Zeile unlesbar machen; er wird
-            // wie "kein Typ" als NULL geschrieben.
-            for (const std::string& n : u->type_names) t += " " + (n.empty() ? std::string(kNoTypeName) : n);
-            for (const int32_t x : u->ints_b) t += " " + int_text(x);
-        }
+        const bool named = u && !u->name.empty();
+        // A slot of the original has its line even when empty, one of a bigger platoon only with a soldier.
+        if (i >= kPlatoonUnitSlots && !named) continue;
+        t += "Unit" + int_text(i) + "=";
+        if (named) append_unit(t, *u, i, diag);
         t += "\n";
     }
     t += "[UPGRADES]\n";

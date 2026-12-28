@@ -1,6 +1,8 @@
-// Roles of the platoon slots, the unit lines of a .plt save: reserve 0..35, troopers 36..53, specialists 54..56.
-// A later layout adds slots to troopers and specialists, so a role need not stay one range: loop over the slot lists
-// and convert with strike_slot and strike_place instead of adding offsets.
+// Roles of the platoon slots, the unit lines of a .plt save. Original: reserve 0..35, troopers 36..53, specialists
+// 54..56. Mods may ask for more (tables/limits.ini); the added slots start at 57 and each keeps its role whatever a mod
+// asks for, so a save stays valid when the numbers change: 57 the fourth specialist, 58..84 troopers, 85..123 reserve.
+// A role is not one range: loop over the slot lists and convert with strike_slot and strike_place instead of adding
+// offsets. PlatoonLayout says which of the added slots the loaded mods use.
 #pragma once
 
 #include "game_data/platoon_file.h"
@@ -9,14 +11,33 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <vector>
 
 namespace restta::game_data {
 
+// The original.
 inline constexpr int kReserveSlotCount = 36;    // 0x4b0190, 0x4b0210
 inline constexpr int kTrooperSlotCount = 18;    // 0x12 (count_slots_4b0590)
 inline constexpr int kSpecialistSlotCount = 3;  // 0x36..0x38 in fn_4afa00 and 0x496f30
 inline constexpr int kStrikeTeamSlots = kTrooperSlotCount + kSpecialistSlotCount;  // 0x15
 static_assert(kReserveSlotCount + kStrikeTeamSlots == kPlatoonUnitSlots);
+
+// The most a mod can ask for.
+inline constexpr int kMaxPlatoon = 96;
+inline constexpr int kMaxStrikeTeam = 48;  // specialists included
+inline constexpr int kMaxSpecialists = 4;
+inline constexpr int kMaxSquads = 4;
+
+inline constexpr int kFourthSpecialistSlot = kPlatoonUnitSlots;
+inline constexpr int kFirstAddedTrooperSlot = kFourthSpecialistSlot + 1;
+inline constexpr int kMaxAddedTroopers = kMaxStrikeTeam - kStrikeTeamSlots;
+inline constexpr int kFirstAddedReserveSlot = kFirstAddedTrooperSlot + kMaxAddedTroopers;
+inline constexpr int kMaxAddedReserve = kMaxPlatoon - kStrikeTeamSlots - kReserveSlotCount;
+// Size of everything that holds a soldier per slot.
+inline constexpr int kPlatoonSlotCapacity = kFirstAddedReserveSlot + kMaxAddedReserve;
+static_assert(kPlatoonSlotCapacity == kPlatoonFileSlots);
+// Places in the strike team: the original's 21, then the fourth specialist, then the added troopers.
+inline constexpr int kMaxStrikePlaces = kStrikeTeamSlots + 1 + kMaxAddedTroopers;
 
 namespace detail {
 
@@ -29,6 +50,27 @@ constexpr std::array<int, N> slot_run(int first) {
 
 }  // namespace detail
 
+namespace detail {
+
+// `count` slots from `first`, then the added ones from `added`.
+template <size_t N>
+constexpr std::array<int, N> role_run(int first, int count, int added) {
+    std::array<int, N> out{};
+    for (int i = 0; i < static_cast<int>(N); ++i)
+        out[static_cast<size_t>(i)] = i < count ? first + i : added + i - count;
+    return out;
+}
+
+inline constexpr auto kReserveRun =
+    role_run<kReserveSlotCount + kMaxAddedReserve>(0, kReserveSlotCount, kFirstAddedReserveSlot);
+inline constexpr auto kTrooperRun =
+    role_run<kTrooperSlotCount + kMaxAddedTroopers>(kReserveSlotCount, kTrooperSlotCount, kFirstAddedTrooperSlot);
+inline constexpr auto kSpecialistRun =
+    role_run<kMaxSpecialists>(kReserveSlotCount + kTrooperSlotCount, kSpecialistSlotCount, kFourthSpecialistSlot);
+
+}  // namespace detail
+
+// The places of the original, as its screens show them.
 inline constexpr auto kReserveSlots = detail::slot_run<kReserveSlotCount>(0);
 // Strike team by place 0..20, troopers first. 0x24: +0x1f4 = +0x164 + 36 * 4.
 inline constexpr auto kStrikeSlots = detail::slot_run<kStrikeTeamSlots>(kReserveSlotCount);
@@ -39,13 +81,17 @@ inline constexpr std::span<const int> kSpecialistSlots = std::span(kStrikeSlots)
 inline constexpr int kLieutenantSlot = kStrikeSlots[0];
 
 constexpr int strike_slot(int place) {
-    return kStrikeSlots[static_cast<size_t>(place)];
+    if (place < kStrikeTeamSlots) return kStrikeSlots[static_cast<size_t>(place)];
+    if (place == kStrikeTeamSlots) return kFourthSpecialistSlot;
+    return kFirstAddedTrooperSlot + place - kStrikeTeamSlots - 1;
 }
 
-// Place 0..20 of a platoon slot in the strike team, -1 outside of it.
+// Place of a platoon slot in the strike team, -1 outside of it.
 constexpr int strike_place(int slot) {
-    const auto it = std::find(kStrikeSlots.begin(), kStrikeSlots.end(), slot);
-    return it == kStrikeSlots.end() ? -1 : static_cast<int>(it - kStrikeSlots.begin());
+    if (slot >= kReserveSlotCount && slot < kPlatoonUnitSlots) return slot - kReserveSlotCount;
+    if (slot >= kFourthSpecialistSlot && slot < kFirstAddedReserveSlot)
+        return kStrikeTeamSlots + slot - kFourthSpecialistSlot;
+    return -1;
 }
 
 // Place of a unit's platoon_slot, which holds a platoon slot (mission/units.cpp) or already a place (unit.h).
@@ -56,19 +102,54 @@ constexpr int unit_strike_place(int platoon_slot) {
 }
 
 constexpr bool is_reserve_slot(int slot) {
-    return std::find(kReserveSlots.begin(), kReserveSlots.end(), slot) != kReserveSlots.end();
+    return (slot >= 0 && slot < kReserveSlotCount) || (slot >= kFirstAddedReserveSlot && slot < kPlatoonSlotCapacity);
 }
 
 constexpr bool is_specialist_slot(int slot) {
-    return std::find(kSpecialistSlots.begin(), kSpecialistSlots.end(), slot) != kSpecialistSlots.end();
+    return (slot >= kReserveSlotCount + kTrooperSlotCount && slot < kPlatoonUnitSlots) || slot == kFourthSpecialistSlot;
 }
 
 constexpr bool is_strike_slot(int slot) {
     return strike_place(slot) >= 0;
 }
 
-static_assert(strike_place(strike_slot(kStrikeTeamSlots - 1)) == kStrikeTeamSlots - 1);
+// The slots the platoon has with the loaded mods; default: the original. The limits come checked (mods/mod_limits.cpp).
+struct PlatoonLayout {
+    int reserve = kReserveSlotCount;         // ..kMaxPlatoon - kStrikeTeamSlots
+    int troopers = kTrooperSlotCount;        // ..kMaxStrikeTeam - specialists
+    int specialists = kSpecialistSlotCount;  // ..kMaxSpecialists
+    int squads = 3;
+
+    constexpr std::span<const int> reserve_slots() const {
+        return std::span(detail::kReserveRun).first(static_cast<size_t>(reserve));
+    }
+    constexpr std::span<const int> trooper_slots() const {
+        return std::span(detail::kTrooperRun).first(static_cast<size_t>(troopers));
+    }
+    constexpr std::span<const int> specialist_slots() const {
+        return std::span(detail::kSpecialistRun).first(static_cast<size_t>(specialists));
+    }
+    constexpr bool has(int slot) const {
+        const auto in = [slot](std::span<const int> slots) {
+            return std::find(slots.begin(), slots.end(), slot) != slots.end();
+        };
+        return in(reserve_slots()) || in(trooper_slots()) || in(specialist_slots());
+    }
+    // Troopers and specialists by place, so the original's 36..56 come first.
+    std::vector<int> strike_slots() const {
+        std::vector<int> out;
+        for (int place = 0; place < kMaxStrikePlaces; ++place)
+            if (has(strike_slot(place))) out.push_back(strike_slot(place));
+        return out;
+    }
+
+    bool operator==(const PlatoonLayout&) const = default;
+};
+
+static_assert(strike_place(strike_slot(kMaxStrikePlaces - 1)) == kMaxStrikePlaces - 1);
 static_assert(strike_place(kReserveSlotCount - 1) == -1 && unit_strike_place(kReserveSlotCount - 1) == 35);
 static_assert(unit_strike_place(kLieutenantSlot) == 0 && unit_strike_place(-1) == -1);
+static_assert(PlatoonLayout{}.has(56) && !PlatoonLayout{}.has(kFourthSpecialistSlot));
+static_assert(is_reserve_slot(kPlatoonSlotCapacity - 1) && !is_strike_slot(kPlatoonSlotCapacity - 1));
 
 }  // namespace restta::game_data

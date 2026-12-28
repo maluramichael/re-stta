@@ -14,6 +14,7 @@
 #include "game/units/promote_table.h"
 #include "game/units/unit_types.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "game_data/unit_type_lookup.h"
 
 #include <array>
@@ -229,15 +230,24 @@ std::optional<game_data::SavedUnit> save_slot(Soldier& s, SaveSlot at, const gam
                                               Diagnostics* diag = nullptr);
 
 // Die 57 Plätze des Zugs (+0x164, 0x39 Zeiger); leer = kein Soldat.
-using PlatoonSoldiers = std::array<std::optional<Soldier>, game_data::kPlatoonUnitSlots>;
+// The soldiers by slot. Only the slots of the layout are used; what a file holds beyond them stays in the file.
+struct PlatoonSoldiers : std::array<std::optional<Soldier>, game_data::kPlatoonSlotCapacity> {
+    game_data::PlatoonLayout layout{};
+};
 
 // Ob ein Gesicht weiblich ist (Feld +4 der Gesichtertabelle 0x592488, table_592488_field4_of_84_4aeab0).
 using FaceIsFemale = std::function<bool(int face)>;
 
-// Alle belegten Plätze von p.units über soldier_from_saved (Schleife Unit0..Unit56 in fn_4af440). Die Texte der
+// What the mods change about reading a platoon; default: the original.
+struct PlatoonRead {
+    const CareerRules* career = nullptr;
+    game_data::PlatoonLayout layout{};
+};
+
+// Alle belegten Plätze des Layouts über soldier_from_saved (Schleife Unit0..Unit56 in fn_4af440). Die Texte der
 // Diagnostics beginnen mit "Unit<n>: ".
 PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
-                                      Diagnostics* diag = nullptr, const CareerRules* career = nullptr);
+                                      Diagnostics* diag = nullptr, const PlatoonRead& read = {});
 
 // Alle Plätze über save_slot nach out.units (Schleife in fn_4afa00); die übrigen Felder von out bleiben. Ändert die
 // Soldaten wie das Original. face_female wird nur für die Plätze 54..56 ohne Grundtyp gefragt; leer gilt als

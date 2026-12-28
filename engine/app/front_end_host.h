@@ -94,6 +94,8 @@ public:
         // Rank and medal tables of mods. Empty: none.
         std::function<const game::units::CareerRules*()> career_rules;
         std::function<const game::units::EquipmentRules*()> equipment_rules;
+        // Platoon size and level limits of mods (tables/limits.ini). Empty: the original's.
+        std::function<const game::PlatoonRules*()> platoon_rules;
         // Single images as textures, the soldier portraits (engine: gfx::TextureRegistry::get_id). Empty: no portraits.
         std::function<ui::TextureId(std::string_view)> image;
         // Options page 0x36 (engine: app/engine_options.cpp). Empty: defaults, nothing stored.
@@ -154,6 +156,9 @@ public:
     }
     const game::units::EquipmentRules* equipment_rules() const override {
         return links_.equipment_rules ? links_.equipment_rules() : nullptr;
+    }
+    const game::PlatoonRules* platoon_rules() const override {
+        return links_.platoon_rules ? links_.platoon_rules() : nullptr;
     }
     std::optional<uint32_t> random_seed() const override {
         return links_.random_seed ? links_.random_seed() : std::nullopt;

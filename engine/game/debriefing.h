@@ -70,18 +70,18 @@ struct SlotStats {
     int32_t unknown_18 = 0;
     int32_t unknown_1c = 0;
 };
-using StrikeStats = std::array<SlotStats, game_data::kStrikeTeamSlots>;
+using StrikeStats = std::array<SlotStats, game_data::kMaxStrikePlaces>;
 
 // Stand des Einsatzes für die Kampagne (Original: Block 0x5b7bd8 und Flag 2 an den gefallenen Soldaten).
 struct CampaignResult {
     std::string level;                                     // gespielter Level (Zug +0xd8 vor dem Fortschreiben)
     bool won = false;                                      // Ergebnis 1; nur dann legt die Wurzel Modus 1 an
     int retries = 0;                                       // 0x5cee08: Neustarts; ungleich 0 gibt keine Punkte
-    std::array<bool, game_data::kStrikeTeamSlots> dead{};  // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
+    std::array<bool, game_data::kMaxStrikePlaces> dead{};  // Soldat auf Platz i gefallen (Flag 2, 0x4ef46b)
     // Fallen, but fetched by the medevac boat (flag 8 and +0xb4 = 2, 0x4a98f0): stays in the platoon.
-    std::array<bool, game_data::kStrikeTeamSlots> evacuated{};
+    std::array<bool, game_data::kMaxStrikePlaces> evacuated{};
     uint32_t platoon_medals = 0;  // awards 5 and 6 set by the mission script (mission::MissionStatus)
-    StrikeStats stats{};          // Werteblöcke je Platz 36 + i
+    StrikeStats stats{};          // Werteblöcke je Platz i
 };
 
 // Punkte nach Tötungen (Tabelle 0x56d3c0, 8 Paare int32: Höchstzahl, Punkte; score_rating_4b18f0 nimmt das erste
@@ -125,6 +125,7 @@ struct CampaignTables {
     const Research* research = nullptr;          // of the mods (game/research.h); nullptr: the upgrades of the original
     const units::CareerRules* career = nullptr;  // tables of mods (mods/mod_career.h)
     const units::EquipmentRules* equipment = nullptr;  // of the mods (tables/equipment.ini)
+    game_data::PlatoonLayout layout{};                 // of the mods (tables/limits.ini)
 };
 
 // Was ein Fortschreiben außer dem Zug liest und verändert: Tabellen, Zufall (ein rand() je Zug wie das Original) und
@@ -220,14 +221,15 @@ void swap_best(units::PlatoonSoldiers& soldiers);
 
 // Ergebnis von debriefing_score_platoon_51f9b0.
 struct Debriefing {
-    game_data::PlatoonFile before;  // Zug am Ende des Einsatzes (Flag 2 an den Gefallenen), Block +0x18
-    game_data::PlatoonFile after;   // neuer Zug (+0x304) vor dem Abschluss
-    StrikeStats stats{};            // Werteblöcke nach 0x51fad0 (Erfahrung mit den 100 je Einsatz)
-    int score = 0;                  // 0x4b18f0
-    int kills_total = 0;            // Summe der Tötungen (Kopie +0x15c)
-    bool points_awarded = false;    // ohne Wiederholung
-    int recruits = 0;               // neue Soldaten aus 0x4b0350
-    int fallen = 0;                 // freigegebene Plätze (Gefallene ohne Flag 8)
+    game_data::PlatoonFile before;      // Zug am Ende des Einsatzes (Flag 2 an den Gefallenen), Block +0x18
+    game_data::PlatoonFile after;       // neuer Zug (+0x304) vor dem Abschluss
+    StrikeStats stats{};                // Werteblöcke nach 0x51fad0 (Erfahrung mit den 100 je Einsatz)
+    int score = 0;                      // 0x4b18f0
+    int kills_total = 0;                // Summe der Tötungen (Kopie +0x15c)
+    bool points_awarded = false;        // ohne Wiederholung
+    int recruits = 0;                   // neue Soldaten aus 0x4b0350
+    int fallen = 0;                     // freigegebene Plätze (Gefallene ohne Flag 8)
+    game_data::PlatoonLayout layout{};  // before and after may hold soldiers beyond it, they take no part
 };
 
 // Nachbesprechung beginnen wie debriefing_score_platoon_51f9b0. platoon: Zug vor dem Einsatz (inplay.plt), result:

@@ -55,7 +55,7 @@ void Engine::teleport(const mission::LevelEntry& level, TeleportKit kit) {
         return;
     }
     Diagnostics diag;
-    const TeleportRequest req{level, kit, mission_seed(command_line_, std::time(nullptr)).seed};
+    const TeleportRequest req{level, kit, mission_seed(command_line_, std::time(nullptr)).seed, &mods_.platoon};
     auto platoon = teleport_platoon(files_, locale_, req, &diag);
     for (const Diagnostic& d : diag) log::debug("Teleporter: %s (%s)", d.text.c_str(), d.code.c_str());
     if (!platoon) {

@@ -120,6 +120,7 @@ void Engine::link_front_end() {
     fe.research = [this] { return &mods_.research; };
     fe.career_rules = [this] { return &mods_.career; };
     fe.equipment_rules = [this] { return &mods_.equipment; };
+    fe.platoon_rules = [this] { return &mods_.platoon; };
     wire_options_page(fe);
 }
 

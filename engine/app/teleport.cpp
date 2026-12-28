@@ -46,11 +46,12 @@ struct Jump {
     const files::FileSystem& fs;
     const Tables& t;
     const mission::LevelEntry& level;
+    const game::PlatoonRules* rules;
     Diagnostics* diag;
 };
 
 Result<game_data::PlatoonFile> new_platoon(const Jump& jump, const game_data::LocaleTable& locale, uint32_t seed) {
-    const auto& [fs, t, level, diag] = jump;
+    const auto& [fs, t, level, rules, diag] = jump;
     const units::NameFile names = units::NameFile::load(fs);
     const units::PresetContext ctx{t.attr, t.promote, t.catalog, t.types,
                                    units::installation_name_source(names, locale)};
@@ -93,23 +94,22 @@ void give_everything(units::PlatoonSoldiers& soldiers, game_data::PlatoonFile& p
 }
 
 bool has_strike_team(const units::PlatoonSoldiers& soldiers) {
-    return std::any_of(game_data::kStrikeSlots.begin(), game_data::kStrikeSlots.end(),
+    const std::vector<int> slots = soldiers.layout.strike_slots();
+    return std::any_of(slots.begin(), slots.end(),
                        [&](int slot) { return soldiers[static_cast<size_t>(slot)].has_value(); });
 }
 
 // AutoSelect of the Platoon Setup: fills the strike team up to the limits of the level, with what it demands.
 void fill_strike_team(units::PlatoonSoldiers& soldiers, const game_data::PlatoonFile& platoon, const Jump& jump) {
-    const auto& [fs, t, level, diag] = jump;
+    const auto& [fs, t, level, rules, diag] = jump;
     const auto mi = game_data::load_mission_interface(fs, level.name);
     const game_data::InterfaceTable it =
         mi ? game_data::resolve_mission_interface(*mi, t.types) : game_data::InterfaceTable{};
     const units::LoadoutContext loadout{t.attr, t.catalog, {}};
     const units::PlatoonUpgrades upgrades = game::platoon_upgrades(platoon, t.types);
-    const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit(level.name);
-    game::auto_select(soldiers,
-                      {loadout, it, upgrades, lim ? lim->max_units : game_data::kTrooperSlotCount,
-                       lim ? lim->leader_94 : game_data::kSpecialistSlotCount},
-                      diag);
+    const game::SquadSize squad =
+        ui::frontend::squad_size(level.name, rules, {game_data::kTrooperSlotCount, game_data::kSpecialistSlotCount});
+    game::auto_select(soldiers, {loadout, it, upgrades, squad.troopers, squad.specialists}, diag);
 }
 
 }  // namespace
@@ -138,7 +138,7 @@ Result<MissionPlatoon> teleport_platoon(const files::FileSystem& fs, const game_
     if (!promote) return Error{promote.error()};
     const Tables t{attr.take(), promote.take()};
 
-    const Jump jump{fs, t, req.level, diag};
+    const Jump jump{fs, t, req.level, req.rules, diag};
     const bool training = training_button(req.level.name) >= 0;
     const int slot = training ? game_data::kSlotTraining : game_data::kSlotInPlay;
     MissionPlatoon out;
@@ -161,7 +161,8 @@ Result<MissionPlatoon> teleport_platoon(const files::FileSystem& fs, const game_
     }
     out.file.current_level = std::string(req.level.name);
 
-    units::PlatoonSoldiers soldiers = units::soldiers_from_platoon(out.file, t.types, diag);
+    const units::PlatoonRead read{nullptr, req.rules ? req.rules->layout : game_data::PlatoonLayout{}};
+    units::PlatoonSoldiers soldiers = units::soldiers_from_platoon(out.file, t.types, diag, read);
     if (req.kit == TeleportKit::Everything) give_everything(soldiers, out.file, t, req.level);
     // A training platoon comes with its team; a new campaign platoon has only the lieutenant until AutoSelect.
     if (!training && (!carried || !has_strike_team(soldiers))) fill_strike_team(soldiers, out.file, jump);

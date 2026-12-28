@@ -280,19 +280,21 @@ std::optional<game_data::SavedUnit> save_slot(Soldier& s, SaveSlot at, const gam
 }
 
 PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
-                                      Diagnostics* diag, const CareerRules* career) {
+                                      Diagnostics* diag, const PlatoonRead& read) {
     PlatoonSoldiers out;
-    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+    out.layout = read.layout;
+    for (int i = 0; i < game_data::kPlatoonSlotCapacity; ++i) {
         const auto& u = p.units[static_cast<size_t>(i)];
-        if (!u) continue;
+        if (!u || !read.layout.has(i)) continue;
         Soldier& s = out[static_cast<size_t>(i)].emplace(soldier_from_saved(*u, i, types, diag));
-        s.level = level_of(s.experience, career);
+        s.level = level_of(s.experience, read.career);
     }
     return out;
 }
 
 void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const PlatoonWrite& w) {
-    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+    for (int i = 0; i < game_data::kPlatoonSlotCapacity; ++i) {
+        if (!soldiers.layout.has(i)) continue;
         auto& s = soldiers[static_cast<size_t>(i)];
         auto& slot = out.units[static_cast<size_t>(i)];
         slot.reset();

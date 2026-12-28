@@ -38,7 +38,7 @@ game::CampaignResult CampaignScreen::campaign_result(const mission::MissionResul
         // Befund: game/units/unit.h nennt platoon_slot 0..20, mission/units.cpp setzt den Zugplatz 36..56 (Kopf von
         // mission/units.h); beides wird angenommen.
         const int i = game_data::unit_strike_place(s.platoon_slot);
-        if (i < 0 || i >= game_data::kStrikeTeamSlots) continue;
+        if (i < 0 || i >= game_data::kMaxStrikePlaces) continue;
         c.dead[static_cast<size_t>(i)] = !s.alive;
         c.evacuated[static_cast<size_t>(i)] = s.evacuated;
         game::SlotStats& stats = c.stats[static_cast<size_t>(i)];

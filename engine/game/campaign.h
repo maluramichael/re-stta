@@ -108,7 +108,7 @@ private:
     void finish();                                          // obj_mode_init_51fd40
     void update(float seconds, std::vector<int>* effects);  // obj_mode_update_51f6e0
 
-    std::array<Entry, game_data::kStrikeTeamSlots> entries_{};
+    std::array<Entry, game_data::kMaxStrikePlaces> entries_{};
     bool started_ = false;
     bool upgrades_ = false;
     int medals_ = kTallyMedals;  // with those of mods

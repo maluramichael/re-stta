@@ -6,6 +6,7 @@
 #include "app/mission_host.h"
 #include "core/files.h"
 #include "core/result.h"
+#include "game/platoon_rules.h"
 #include "game_data/locale.h"
 #include "mission/level_table.h"
 
@@ -31,6 +32,7 @@ struct TeleportRequest {
     const mission::LevelEntry& level;
     TeleportKit kit = TeleportKit::Carried;
     uint32_t seed = 0;
+    const game::PlatoonRules* rules = nullptr;  // of the mods
 };
 Result<MissionPlatoon> teleport_platoon(const files::FileSystem& fs, const game_data::LocaleTable& locale,
                                         const TeleportRequest& req, Diagnostics* diag = nullptr);

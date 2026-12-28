@@ -14,7 +14,7 @@ namespace restta::game_data {
 // The soldiers by their slot in the file (Unit<slot>).
 struct ModSave {
     ModData data;
-    std::array<ModValues, kPlatoonUnitSlots> soldiers;
+    std::array<ModValues, kPlatoonFileSlots> soldiers;
 
     bool operator==(const ModSave&) const = default;
 };

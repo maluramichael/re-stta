@@ -159,9 +159,8 @@ void FrontEndContext::slot_lines(debug::Output& out) const {
     int used = 0;
     if (p)
         for (const int slot : game_data::kStrikeSlots) used += p->units[static_cast<size_t>(slot)] ? 1 : 0;
-    const LevelTeamLimit* lim = level_team_limit(campaign_.level);
     out.print("plaetze: %d belegt, %d frei, Grenze %d", used, game_data::kStrikeTeamSlots - used,
-              lim ? lim->max_units : 0);
+              squad_size(campaign_.level, host_.platoon_rules()).troopers);
 }
 
 void FrontEndContext::campaign_lines(debug::Output& out) const {
@@ -184,8 +183,16 @@ void FrontEndContext::campaign_lines(debug::Output& out) const {
 
 game::CampaignTables FrontEndContext::campaign_tables() {
     const UnitData& u = unit_data();
-    return game::CampaignTables{u.attr,         u.promote,        u.catalog, u.types,
-                                recruit_names_, host_.research(), career(),  host_.equipment_rules()};
+    const game::PlatoonRules* platoon = host_.platoon_rules();
+    return game::CampaignTables{u.attr,
+                                u.promote,
+                                u.catalog,
+                                u.types,
+                                recruit_names_,
+                                host_.research(),
+                                career(),
+                                host_.equipment_rules(),
+                                platoon ? platoon->layout : game_data::PlatoonLayout{}};
 }
 
 CareerArt FrontEndContext::career_art() const {

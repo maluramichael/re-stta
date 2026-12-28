@@ -1,6 +1,6 @@
 # Mod tables, limits and Lua outside missions (concept, RST-6520)
 
-Status: **proposal**; of the tables `tables/combat.ini` (RST-6529) `tables/research.ini` (RST-6524), `ranks.ini` and `medals.ini` (RST-6522) and `tables/equipment.ini` (RST-6523) exist, see [docs/modding.md](../modding.md). `equipment.ini` as built differs from the proposal below: `[slots]` opens up to four weapon and four device places, `[limits]` and `limit` cap the pieces in the strike team; `slot = weapon`, `leader_only`, `requires`, `squad_radius` and `@line<n>` names are not built. It fixes the formats and rules for the cards of epic RST-6519 (6521 to 6526, 6529 to 6531). The interface that exists today is [docs/modding.md](../modding.md); everything below only adds to it, the Lua API stays version 1. Without a mod the campaign behaves and saves as today. The unit limits behind the bounds are measured in [scale.md](scale.md).
+Status: **proposal**; of the tables `tables/combat.ini` (RST-6529) `tables/research.ini` (RST-6524), `ranks.ini` and `medals.ini` (RST-6522), `tables/equipment.ini` (RST-6523) and `tables/limits.ini` for the platoon size (RST-6839) exist, see [docs/modding.md](../modding.md). `equipment.ini` as built differs from the proposal below: `[slots]` opens up to four weapon and four device places, `[limits]` and `limit` cap the pieces in the strike team; `slot = weapon`, `leader_only`, `requires`, `squad_radius` and `@line<n>` names are not built. It fixes the formats and rules for the cards of epic RST-6519 (6521 to 6526, 6529 to 6531). The interface that exists today is [docs/modding.md](../modding.md); everything below only adds to it, the Lua API stays version 1. Without a mod the campaign behaves and saves as today. The unit limits behind the bounds are measured in [scale.md](scale.md).
 
 ## Format
 
@@ -83,12 +83,9 @@ The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compi
 
 ### limits.ini
 
-```ini
-[limits]
-platoon = 64             ; soldiers in a platoon (today 57)
-strike_team = 36         ; soldiers deployed (today 21)
-squads = 4               ; today 3
+Platoon size and level limits are built (RST-6839), see [docs/modding.md](../modding.md#platoon-size): `[limits]` with `platoon`, `strike_team`, `specialists`, `squads` and `[mission.<folder>]` with `troopers`, `specialists`. Parser `engine/mods/mod_limits.cpp`, rules `engine/game/platoon_rules.h`, slots `engine/game_data/platoon_layout.h`: each added slot keeps its role whatever a mod asks for (57 fourth specialist, 58..84 troopers, 85..123 reserve). Screens, HUD and landing follow with RST-6840 to 6842. Still a proposal are the keys of 6531:
 
+```ini
 [mission.c3m7]
 bugs_total = 800         ; automatic production of the whole mission
 nest_passive = 34        ; insects of a quiet nest

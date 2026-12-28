@@ -12,6 +12,7 @@
 //   tables/bugs.ini          detection, pursuit and attackers per target of bug types (mods/mod_bugs.h)
 //   tables/research.ini      research entries with cost, needs and effects (mods/mod_research.h)
 //   tables/ranks.ini, tables/medals.ini   ranks, XP, limits, medals and their bonuses (mods/mod_career.h)
+//   tables/limits.ini        platoon size, strike team, specialists, squads and level limits (mods/mod_limits.h)
 //   tables/equipment.ini     more places for weapons and devices, new passive devices, limits (mods/mod_equipment.h)
 //   alles andere             ersetzt die Datei gleichen Pfads im Spielordner (außer platoons/, *.lua und readme*)
 // Der Spielordner wird nie verändert. mods/load_order.txt: eine Zeile je Ordner, die oberste gewinnt,
@@ -21,6 +22,7 @@
 #include "core/files.h"
 #include "game/bug_rules.h"
 #include "game/combat_rules.h"
+#include "game/platoon_rules.h"
 #include "game/research.h"
 #include "game/units/career.h"
 #include "game/units/equipment_rules.h"
@@ -76,6 +78,12 @@ struct SupportCounts {
 inline constexpr int kMaxSupportCount = 99;
 inline constexpr const char* kAllLevels = "*";
 
+// One key of tables/limits.ini that won, and where it stands.
+struct LimitValue {
+    int value = 0;
+    std::string where;
+};
+
 // Die geladene Auswahl, der wichtigste Mod zuerst.
 struct ModSet {
     std::vector<ModInfo> mods;
@@ -90,6 +98,8 @@ struct ModSet {
     game::Research research;                       // tables/research.ini (mods/mod_research.h)
     game::units::CareerRules career;               // tables/ranks.ini, medals.ini (mods/mod_career.h)
     game::units::EquipmentRules equipment;         // tables/equipment.ini (mods/mod_equipment.h)
+    game::PlatoonRules platoon;                    // tables/limits.ini (mods/mod_limits.h)
+    std::map<std::pair<std::string, std::string>, LimitValue> limit_values;  // {section, key}, before finish_limits
 };
 
 // The row of the level wins over the row for all levels, per column.

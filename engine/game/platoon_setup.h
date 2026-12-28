@@ -104,8 +104,8 @@ void default_tech(units::Soldier& s, const units::PlatoonUpgrades& up, const uni
 
 // Zusammenstellen des Strike Teams (seit Welle 9)
 // Platoon Setup: Ziehen zwischen Reserve (Plätze 0..35, 0x2c) und Strike Team (36..56, 0x2b), die Pfeile der
-// Truppführerplätze und AutoSelect (Knopf 0x33). Alle drei ändern nur die 57 Plätze; danach sortiert die Kampagne die
-// Gruppen (Nachricht 0x14 mit 0 ruft slots_swap_best_count6_all_4b0850, also swap_best).
+// Truppführerplätze und AutoSelect (Knopf 0x33). Alle drei ändern nur die Plätze des Zugs (57, mit Mods mehr); danach
+// sortiert die Kampagne die Gruppen (Nachricht 0x14 mit 0 ruft slots_swap_best_count6_all_4b0850, also swap_best).
 
 // Was die Regeln lesen. limits sind Level +0x90 und +0x94 (Leveltabelle 0x596478).
 struct TeamContext {

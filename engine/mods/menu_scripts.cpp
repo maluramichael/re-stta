@@ -149,7 +149,8 @@ std::vector<std::string> menu_api_names() {
 
 struct MenuScripts::Impl {
     CampaignContext context;
-    game_data::ModSave save;  // the copy store.* works on during one call
+    game_data::PlatoonLayout layout;  // of the mods (tables/limits.ini)
+    game_data::ModSave save;          // the copy store.* works on during one call
     ModUi ui;
     std::vector<std::unique_ptr<UiContext>> ui_contexts;  // one per machine
     std::unique_ptr<ScriptSet> scripts;
@@ -180,7 +181,7 @@ struct MenuScripts::Impl {
                 [this] {
                     if (context.campaign.set_mod_save) context.campaign.set_mod_save(save);
                 },
-                [](int slot) { return slot - 1; }};
+                [this](int slot) { return layout.has(slot - 1) ? slot - 1 : -1; }};
     }
 
     void emit(const char* event, const Args& args = {}) const { scripts->emit(event, args); }
@@ -202,6 +203,7 @@ struct MenuScripts::Impl {
 
 MenuScripts::MenuScripts(const ModSet& set) : impl_(std::make_unique<Impl>()) {
     impl_->context.career = &set.career;
+    impl_->layout = set.platoon.layout;
     // A fixed seed: menus have no mission seed, and runs must stay repeatable.
     impl_->scripts = std::make_unique<ScriptSet>(set, 1u, [this](ScriptSet::Script& s) { impl_->add_api(s); });
     impl_->scripts->warn_slow_calls(kSlowCallMs);

@@ -160,7 +160,7 @@ void CampaignScreen::debug_soldier_lines(debug::Output& out) const {
     const auto& platoon = ctx().campaign().platoon;
     if (!platoon) return;
     const bool roster_page = page_ == kPagePlatoon || page_ == kPageEquip;
-    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+    for (int i = 0; i < game_data::kPlatoonSlotCapacity; ++i) {
         const auto& u = platoon->units[static_cast<size_t>(i)];
         if (!u || (game_data::is_reserve_slot(i) && !roster_page)) continue;
         out.print("soldat %d: %s, Rang %d, Typ %s%s, Waffen %s / %s, Technik %s / %s", i, u->name.c_str(), u->ints_a[0],

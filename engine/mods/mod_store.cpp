@@ -1,5 +1,7 @@
 #include "mods/mod_store.h"
 
+#include "game_data/platoon_layout.h"
+
 #include "re/lua_host.h"
 
 #include <cmath>
@@ -83,7 +85,7 @@ ModValues* values_of(const Call& c, Scope scope) {
     if (scope == Scope::Platoon) return &save->data.platoon;
     const int id = int_arg(c.args, 0);
     const int slot = c.access.soldier_slot ? c.access.soldier_slot(id) : -1;
-    if (slot < 0 || slot >= game_data::kPlatoonUnitSlots) return nullptr;
+    if (slot < 0 || slot >= game_data::kPlatoonSlotCapacity) return nullptr;
     return &save->soldiers[static_cast<size_t>(slot)];
 }
 

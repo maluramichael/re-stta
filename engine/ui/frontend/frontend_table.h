@@ -11,6 +11,8 @@
 // tests/ui/test_frontend_table.cpp.
 #pragma once
 
+#include "game/platoon_rules.h"
+
 #include "ui/screen.h"
 
 #include <array>
@@ -66,6 +68,9 @@ inline constexpr int kLevelTeamLimitCount = 25;
 std::span<const LevelTeamLimit> level_team_limits();
 // Eintrag zum Levelnamen (ohne Groß-/Kleinschreibung wie index_by_name_59647c_4f0380), nullptr ohne Treffer.
 const LevelTeamLimit* level_team_limit(std::string_view level);
+// Troopers and specialists the level lets deploy: the table's values, raised by the mods (rules may be nullptr).
+// unknown: for a level the table does not have.
+game::SquadSize squad_size(std::string_view level, const game::PlatoonRules* rules, game::SquadSize unknown = {});
 
 // Eintrag der Rahmenliste 0x58b948 (12 Byte: +0 Name, +4 a, +8 b). a und b schreibt names_lists_create_403610 in
 // jeden Knoten des Rahmens (list_set_obj_14_4057a0, list_set_obj_18_4057d0); Bedeutung offen (oberflaeche.md 7

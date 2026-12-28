@@ -68,7 +68,10 @@ inline constexpr std::string_view kPltDiagModData = "plt.mod_data";      // [MOD
 // Kennung am Anfang eines Fehlertexts ("plt.unit: ..." -> "plt.unit"), leer ohne Kennung.
 std::string_view platoon_error_code(std::string_view error_text);
 
-inline constexpr int kPlatoonUnitSlots = 57;     // Plätze +0x164, Schleifen bis 0x39 in fn_4af440/fn_4afa00
+inline constexpr int kPlatoonUnitSlots = 57;  // Plätze +0x164, Schleifen bis 0x39 in fn_4af440/fn_4afa00
+// Unit lines the engine reads and writes: 57 and up hold the soldiers of bigger platoons of mods (platoon_layout.h),
+// written only when occupied. The original reads Unit0 to Unit56 and skips the rest.
+inline constexpr int kPlatoonFileSlots = 124;
 inline constexpr int kPlatoonMaxUpgrades = 214;  // 0xd6, wie game_data::kUnitTypeCount
 inline constexpr int kSaveSlotCount = 11;        // sg0 bis sg10 (Tabelle 0x58b66c)
 
@@ -111,7 +114,7 @@ struct PlatoonFile {
     int32_t insignia = 0;        // Insignia (+0xd0)
     std::string current_level;   // CurrentLevel, Missionsname wie "C1M1A" (+0xd8)
     int32_t upgrade_points = 0;  // UP (+0x158)
-    std::array<std::optional<SavedUnit>, kPlatoonUnitSlots> units;
+    std::array<std::optional<SavedUnit>, kPlatoonFileSlots> units;
     std::vector<std::string> upgrades;  // [UPGRADES] Typnamen in Dateireihenfolge
     ModData mod_data;                   // [MODDATA], the engine's own section
 

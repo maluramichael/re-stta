@@ -14,6 +14,7 @@
 
 #include "core/files.h"
 #include "core/tasks.h"
+#include "game/platoon_rules.h"
 #include "game_data/locale.h"
 #include "input/input_frame.h"
 #include "mission/level_table.h"
@@ -149,6 +150,8 @@ public:
     virtual const game::units::CareerRules* career_rules() const { return nullptr; }
     // Equipment of the mods (tables/equipment.ini). nullptr: no mods.
     virtual const game::units::EquipmentRules* equipment_rules() const { return nullptr; }
+    // Platoon size and level limits of the mods (tables/limits.ini). nullptr: the original's.
+    virtual const game::PlatoonRules* platoon_rules() const { return nullptr; }
 
     // Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

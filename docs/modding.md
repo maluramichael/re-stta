@@ -251,6 +251,28 @@ The extra places show on the equipment screen between the two inventory groups a
 
 The save keeps the four places of the original as before. A new device and the extra places go into the engine's own section of the `.plt` as `<mod folder>:<id>`, so a save keeps them while the mod is off and the hook rebuild ignores them.
 
+### Platoon size
+
+`tables/limits.ini` gives the platoon more places (0.5), in the same format as `combat.ini`. Every key is optional.
+
+```ini
+[limits]
+platoon = 64               ; soldiers in the platoon, 57 (the game's) to 96
+strike_team = 28           ; places in the strike team, specialists included, 21 to 48
+specialists = 4            ; of them specialists, 3 to 4
+squads = 4                 ; squads of the strike team, 3 to 4
+
+[mission.c3m7]             ; folder of one level under missions/
+troopers = 24              ; troopers this level lets deploy
+specialists = 4            ; specialists this level lets deploy
+```
+
+- **The reserve** is `platoon - strike_team` and has at least 36 places, the strike team keeps at least 18 troopers beside its specialists. A key no mod sets follows from the others: `specialists = 4` alone gives a strike team of 22 and a platoon of 58. A value that does not fit is left out with file, line and reason.
+- **Levels keep their own limits.** `[limits]` makes places, a `[mission.<folder>]` section raises what one level lets deploy. It never lowers it.
+- Platoon setup, AutoSelect, the debriefing, recruits and the rank limits count the whole platoon.
+- **Not on screen yet:** the screens, the HUD and the landing still show and place the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save and in the rules.
+- **Save game:** soldiers on added places are the unit lines `Unit57` and up, written only when occupied. Without the mod the engine does not use them and writes them back, with their [saved data](#saved-data), so the save gets them back with the mod. The original game skips these lines.
+
 ### Lua mods
 
 A mod with `script` and `api` gets its own Lua 5.4 machine per mission (the shared host of [anvil](https://github.com/maluramichael/anvil)). No `io`, `os`, `debug`, `package` or `require`; `math.random` is gone, use `engine.random`, which is seeded from the mission seed. Each call may run 2 million instructions and the machine may use 48 MB. A mod that errors or exceeds a limit is stopped with one line in `restta.log`; the game and the other mods go on. Lua variables of the mission machine live only for one mission. What has to last goes into the save with `store` (below).

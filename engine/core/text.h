@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,8 @@ std::string_view trim(std::string_view s);
 std::string_view trim_ini(std::string_view s);
 // Umschließende Anführungszeichen entfernen ("abc" -> abc), sonst unverändert.
 std::string_view unquote(std::string_view s);
+// ASCII letters in upper case, every other byte as it is.
+std::string upper(std::string_view s);
 
 std::vector<std::string_view> split_ws(std::string_view s);
 std::vector<std::string_view> split(std::string_view s, char sep);  // leere Felder bleiben erhalten

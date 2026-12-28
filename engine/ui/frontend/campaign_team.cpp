@@ -50,9 +50,9 @@ std::string format_number(std::string_view fmt, int value) {
 
 std::unique_ptr<CampaignScreen::Team> CampaignScreen::make_team() const {
     if (!ctx().campaign().platoon || !interface_) return nullptr;
-    const LevelTeamLimit* lim = level_team_limit(ctx().campaign().level);
-    return std::make_unique<Team>(ctx().campaign_tables(), *ctx().campaign().platoon, *interface_,
-                                  lim ? lim->max_units : 0, lim ? lim->leader_94 : 0);
+    const game::SquadSize squad = squad_size(ctx().campaign().level, ctx().host().platoon_rules());
+    return std::make_unique<Team>(ctx().campaign_tables(), *ctx().campaign().platoon, *interface_, squad.troopers,
+                                  squad.specialists);
 }
 
 void CampaignScreen::commit_team(Team& team) {
@@ -61,7 +61,7 @@ void CampaignScreen::commit_team(Team& team) {
     const int selected = selected_slot_;
     game::swap_best(team.soldiers);
     selected_slot_ = -1;
-    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+    for (int i = 0; i < game_data::kPlatoonSlotCapacity; ++i) {
         const auto& s = team.soldiers[static_cast<size_t>(i)];
         if (s && s->slot == selected) selected_slot_ = i;
     }
@@ -178,8 +178,8 @@ void CampaignScreen::update_leader_arrows() {
 void CampaignScreen::limit_leader_slots() {
     // s19 bis s21 an, dann 3 - Level +0x94 mal den höchsten freien Führerplatz aus (Schleife am Ende von 0x5215c0).
     for (int k = 0; k < game_data::kSpecialistSlotCount; ++k) enable(strike_team_, kStrikeSlot19 + k);
-    const LevelTeamLimit* lim = level_team_limit(ctx().campaign().level);
-    int left = game_data::kSpecialistSlotCount - (lim ? lim->leader_94 : 0);
+    const game::SquadSize squad = squad_size(ctx().campaign().level, ctx().host().platoon_rules());
+    int left = game_data::kSpecialistSlotCount - squad.specialists;
     int s = game_data::kSpecialistSlotCount;
     while (left > 0) {
         if (--s != 0) {
@@ -220,8 +220,7 @@ int CampaignScreen::roster_count() const {
 }
 
 int CampaignScreen::strike_limit() const {
-    const LevelTeamLimit* l = level_team_limit(ctx().campaign().level);
-    return l ? l->max_units : 0;
+    return squad_size(ctx().campaign().level, ctx().host().platoon_rules()).troopers;
 }
 
 void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, SlotRange range,
@@ -326,7 +325,7 @@ void CampaignScreen::specialist_click(int id) {
 
 void CampaignScreen::select_slot(int platoon_slot) {
     const auto& platoon = ctx().campaign().platoon;
-    if (!platoon || platoon_slot < 0 || platoon_slot >= game_data::kPlatoonUnitSlots) return;
+    if (!platoon || platoon_slot < 0 || platoon_slot >= game_data::kPlatoonSlotCapacity) return;
     if (!platoon->units[static_cast<size_t>(platoon_slot)]) return;
     if (selected_slot_ != platoon_slot) medal_scroll_ = 0;
     selected_slot_ = platoon_slot;

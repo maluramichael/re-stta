@@ -47,7 +47,7 @@ float& stat(u::Soldier& s, u::SoldierStat k) {
     return s.stats[static_cast<size_t>(k)];
 }
 
-// 0x4ae620: Soldaten mit diesem Rang in allen 57 Plätzen.
+// 0x4ae620: Soldaten mit diesem Rang im ganzen Zug.
 int count_rank(const u::PlatoonSoldiers& soldiers, int rank, const u::CareerRules* career) {
     int n = 0;
     for (const auto& s : soldiers)
@@ -58,7 +58,7 @@ int count_rank(const u::PlatoonSoldiers& soldiers, int rank, const u::CareerRule
 // 0x4b0210: belegte Plätze 0..35.
 int count_reserve(const u::PlatoonSoldiers& soldiers) {
     int n = 0;
-    for (const int slot : game_data::kReserveSlots) n += soldiers[idx(slot)] ? 1 : 0;
+    for (const int slot : soldiers.layout.reserve_slots()) n += soldiers[idx(slot)] ? 1 : 0;
     return n;
 }
 
@@ -161,8 +161,9 @@ u::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_
 
 void mark_dead(u::PlatoonSoldiers& soldiers, const CampaignResult& r) {
     constexpr size_t kWounded = 7;  // award +0xb4
-    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
-        auto& s = soldiers[idx(game_data::strike_slot(i))];
+    for (const int slot : soldiers.layout.strike_slots()) {
+        const int i = game_data::strike_place(slot);
+        auto& s = soldiers[idx(slot)];
         if (!s || !r.dead[idx(i)]) continue;
         s->flags |= u::kSoldierDead;
         if (!r.evacuated[idx(i)]) continue;
@@ -181,12 +182,12 @@ void grant_platoon_medals(u::PlatoonSoldiers& soldiers, uint32_t mask) {
 
 int count_strike_rank_slots(const u::PlatoonSoldiers& soldiers) {
     int n = 0;
-    for (const int slot : game_data::kTrooperSlots) n += soldiers[idx(slot)] ? 1 : 0;
+    for (const int slot : soldiers.layout.trooper_slots()) n += soldiers[idx(slot)] ? 1 : 0;
     return n;
 }
 
 int first_free_reserve(const u::PlatoonSoldiers& soldiers) {
-    for (const int slot : game_data::kReserveSlots)
+    for (const int slot : soldiers.layout.reserve_slots())
         if (!soldiers[idx(slot)]) return slot;
     return -1;
 }
@@ -215,8 +216,9 @@ ScoreRating score_rating(const u::PlatoonSoldiers& before, const u::PlatoonSoldi
             {0, std::string(kCampaignDiagNoStart), "keine Soldaten auf den Plätzen 36..53 vor dem Einsatz"});
     }
     int kills = 0, bugholes = 0;
-    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
-        if (!after[idx(game_data::strike_slot(i))]) continue;
+    for (const int slot : after.layout.strike_slots()) {
+        const int i = game_data::strike_place(slot);
+        if (!after[idx(slot)]) continue;
         kills += stats[idx(i)].kills;
         bugholes += stats[idx(i)].bugholes;
     }
@@ -224,8 +226,9 @@ ScoreRating score_rating(const u::PlatoonSoldiers& before, const u::PlatoonSoldi
 }
 
 void apply_mission(u::PlatoonSoldiers& soldiers, StrikeStats& stats, const MissionAward& award) {
-    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
-        auto& slot = soldiers[idx(game_data::strike_slot(i))];
+    for (const int place_slot : soldiers.layout.strike_slots()) {
+        const int i = game_data::strike_place(place_slot);
+        auto& slot = soldiers[idx(place_slot)];
         if (!slot || (slot->flags & u::kSoldierDead)) continue;
         u::Soldier& s = *slot;
         SlotStats& st = stats[idx(i)];
@@ -303,28 +306,30 @@ int best_slot(const u::PlatoonSoldiers& soldiers, std::span<const int> slots) {
 
 void swap_best(u::PlatoonSoldiers& soldiers) {
     constexpr size_t kGroup = 6;
-    auto front = [&](std::span<const int> group) {  // 0x4b07e0 mit Schalter 1
+    auto front = [&](std::span<const int> slots, size_t from) {  // 0x4b07e0 mit Schalter 1
+        const std::span<const int> group = slots.subspan(from, std::min(kGroup, slots.size() - from));
         const int best = best_slot(soldiers, group);
         if (best >= 0) std::swap(soldiers[idx(group.front())], soldiers[idx(best)]);
     };
-    const std::span<const int> reserve = game_data::kReserveSlots;
-    for (size_t g = 0; g < reserve.size(); g += kGroup) front(reserve.subspan(g, kGroup));
+    const std::span<const int> reserve = soldiers.layout.reserve_slots();
+    for (size_t g = 0; g < reserve.size(); g += kGroup) front(reserve, g);
     // ORIGINAL: i = 0 übergibt (36, Schalter 0), nur 42 und 48 werden sortiert.
-    front(game_data::kTrooperSlots.subspan(kGroup, kGroup));
-    front(game_data::kTrooperSlots.subspan(2 * kGroup, kGroup));
+    const std::span<const int> troopers = soldiers.layout.trooper_slots();
+    for (size_t g = kGroup; g < troopers.size(); g += kGroup) front(troopers, g);
 }
 
 Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const CampaignResult& result,
                             const CampaignRun& run) {
     const CampaignTables& t = run.tables;
     Debriefing d;
+    d.layout = t.layout;
     const u::LoadoutContext ctx{t.attr, t.catalog, {}};
     // Zug, wie ihn der Einsatz mit den Gefallenen schreibt (fn_4afa00 in fn_4edb00) und das Front End liest.
-    u::PlatoonSoldiers ended = u::soldiers_from_platoon(platoon, t.types, run.diag, t.career);
+    u::PlatoonSoldiers ended = u::soldiers_from_platoon(platoon, t.types, run.diag, {t.career, t.layout});
     mark_dead(ended, result);
     grant_platoon_medals(ended, result.platoon_medals);
     d.before = with_soldiers(platoon, ended, t, run.diag);
-    const u::PlatoonSoldiers before = u::soldiers_from_platoon(d.before, t.types, nullptr, t.career);
+    const u::PlatoonSoldiers before = u::soldiers_from_platoon(d.before, t.types, nullptr, {t.career, t.layout});
     // 1. Kopie: unit_new_4aef70 je belegtem Platz zieht ein rand() (danach überschrieben).
     u::PlatoonSoldiers after = before;
     for (const auto& s : after)
@@ -363,7 +368,7 @@ int career_rank(const game_data::SavedUnit& u, const u::CareerRules* career) {
 
 std::vector<Promotion> promotions(const Debriefing& d, const u::CareerRules* career) {
     std::vector<Promotion> out;
-    for (const int slot : game_data::kStrikeSlots) {
+    for (const int slot : d.layout.strike_slots()) {
         const auto& before = d.before.units[idx(slot)];
         const auto& after = d.after.units[idx(slot)];
         if (!before || !after) continue;
@@ -376,7 +381,7 @@ std::vector<Promotion> promotions(const Debriefing& d, const u::CareerRules* car
 game_data::PlatoonFile finish_debriefing(const game_data::PlatoonFile& after, std::string_view next_level,
                                          const CampaignTables& t, Diagnostics* diag) {
     const u::LoadoutContext ctx{t.attr, t.catalog, {}};
-    u::PlatoonSoldiers soldiers = u::soldiers_from_platoon(after, t.types, diag, t.career);
+    u::PlatoonSoldiers soldiers = u::soldiers_from_platoon(after, t.types, diag, {t.career, t.layout});
     swap_best(soldiers);
     game_data::PlatoonFile out = after;
     if (!next_level.empty()) out.current_level = std::string(next_level);  // copy_next_name_d8_4b1700

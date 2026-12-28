@@ -24,13 +24,15 @@ CampaignScreen* campaign_screen(const ScreenHost& screens) {
     return dynamic_cast<CampaignScreen*>(screens.top());
 }
 
-bool in_platoon(int slot) {
-    return slot >= 0 && slot < game_data::kPlatoonUnitSlots;
+// A slot of the platoon as the loaded mods make it.
+bool in_platoon(const FrontEndContext& ctx, int slot) {
+    const game::PlatoonRules* rules = ctx.host().platoon_rules();
+    return (rules ? rules->layout : game_data::PlatoonLayout{}).has(slot);
 }
 
 std::optional<u::Soldier> soldier_at(FrontEndContext& ctx, int slot) {
     const auto& platoon = ctx.campaign().platoon;
-    if (!platoon || !in_platoon(slot) || !platoon->units[static_cast<size_t>(slot)]) return std::nullopt;
+    if (!platoon || !in_platoon(ctx, slot) || !platoon->units[static_cast<size_t>(slot)]) return std::nullopt;
     u::Soldier s = u::soldier_from_saved(*platoon->units[static_cast<size_t>(slot)], slot, ctx.campaign_tables().types);
     s.level = u::level_of(s.experience, ctx.career());
     return s;
@@ -137,7 +139,7 @@ mods::MenuCampaign menu_campaign(FrontEndContext& ctx, const ScreenHost& screens
 // CampaignScreen: the writes of the mods
 
 bool CampaignScreen::mod_move(int from, int to) {
-    if (page_ == kPageDebriefing || !in_platoon(from) || !in_platoon(to) || from == to) return false;
+    if (page_ == kPageDebriefing || !in_platoon(ctx(), from) || !in_platoon(ctx(), to) || from == to) return false;
     const std::unique_ptr<Team> team = make_team();
     if (!team || !game::move_soldier(team->soldiers, from, to, team->ctx)) return false;
     log::info("Front End: Mod: Platz %d nach %d", from, to);
@@ -147,7 +149,7 @@ bool CampaignScreen::mod_move(int from, int to) {
 
 bool CampaignScreen::mod_equip(int slot, int place, int type) {
     // As on the equipment page: only there for levels that have it, and only items its lists offer.
-    if (page_ == kPageDebriefing || restricted_level(ctx().campaign().level) || !in_platoon(slot)) return false;
+    if (page_ == kPageDebriefing || restricted_level(ctx().campaign().level) || !in_platoon(ctx(), slot)) return false;
     const std::unique_ptr<Team> team = make_team();
     if (!team || !team->soldiers[static_cast<size_t>(slot)]) return false;
     u::Soldier& s = *team->soldiers[static_cast<size_t>(slot)];

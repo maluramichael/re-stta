@@ -23,7 +23,7 @@ struct CampaignScreen::Team {
         : tables(std::move(t)),
           loadout{tables.attr, tables.catalog, {}},
           upgrades(game::platoon_upgrades(platoon, tables.types, tables.research)),
-          soldiers(game::units::soldiers_from_platoon(platoon, tables.types, nullptr, tables.career)),
+          soldiers(game::units::soldiers_from_platoon(platoon, tables.types, nullptr, {tables.career, tables.layout})),
           ctx{loadout, it, upgrades, max_units, max_leaders, tables.equipment} {}
     // ctx und loadout zeigen in das eigene Objekt: weder kopieren noch verschieben.
     ~Team() = default;

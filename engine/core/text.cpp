@@ -34,6 +34,13 @@ std::string_view unquote(std::string_view s) {
     return s;
 }
 
+std::string upper(std::string_view s) {
+    std::string out(s);
+    for (char& ch : out)
+        if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+    return out;
+}
+
 std::vector<std::string_view> split_ws(std::string_view s) {
     std::vector<std::string_view> out;
     TokenReader r(s);

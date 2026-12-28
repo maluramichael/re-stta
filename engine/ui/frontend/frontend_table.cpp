@@ -312,6 +312,12 @@ const LevelTeamLimit* level_team_limit(std::string_view level) {
     return nullptr;
 }
 
+game::SquadSize squad_size(std::string_view level, const game::PlatoonRules* rules, game::SquadSize unknown) {
+    const LevelTeamLimit* lim = level_team_limit(level);
+    const game::SquadSize own = lim ? game::SquadSize{lim->max_units, lim->leader_94} : unknown;
+    return rules ? rules->raised(level, own) : own;
+}
+
 std::span<const NameId> button_names() {
     return kButtonNames;
 }

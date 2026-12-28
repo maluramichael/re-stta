@@ -6,6 +6,7 @@
 #include "mods/mod_career.h"
 #include "mods/mod_combat.h"
 #include "mods/mod_equipment.h"
+#include "mods/mod_limits.h"
 #include "mods/mod_research.h"
 #include "re/mod_manifest.h"
 
@@ -180,13 +181,6 @@ void merge_cells(Merger& m, const ModInfo& mod, const std::string& content) {
     }
 }
 
-std::string upper(std::string_view s) {
-    std::string out(s);
-    for (char& ch : out)
-        if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
-    return out;
-}
-
 struct SupportCell {
     std::string level, column;
     std::string_view value;
@@ -214,11 +208,11 @@ void merge_support(Merger& m, const ModInfo& mod, const std::string& content) {
         if (line.empty() || line[0] == '#' || line[0] == ';') continue;
         const std::vector<std::string_view> f = text::split(line, ',');
         if (header.empty()) {
-            for (const std::string_view name : f) header.push_back(upper(text::trim(name)));
+            for (const std::string_view name : f) header.push_back(text::upper(text::trim(name)));
             continue;
         }
         for (size_t i = 1; i < f.size() && i < header.size(); ++i)
-            merge_support_cell(m, mod.name, {upper(text::trim(f[0])), header[i], text::trim(f[i])});
+            merge_support_cell(m, mod.name, {text::upper(text::trim(f[0])), header[i], text::trim(f[i])});
     }
 }
 
@@ -237,6 +231,7 @@ void merge_mod(Merger& m, const std::string& mods_dir, const ModInfo& mod, const
     if (auto t = read_in(dir, "tables/support.csv")) merge_support(m, mod, *t);
     const auto claim = [&](const std::string& what) { return m.claim(what, mod.name); };
     if (auto t = read_in(dir, kCombatTablePath)) merge_combat(m.set, mod.name, *t, claim);
+    if (auto t = read_in(dir, kLimitsTablePath)) merge_limits(m.set, mod.name, *t, claim);
     if (auto t = read_in(dir, kBugTablePath)) merge_bugs(m.set, mod.name, *t, claim);
     if (auto t = read_in(dir, kRanksTablePath)) merge_ranks(m.set, mod, *t, claim);
     if (auto t = read_in(dir, kMedalsTablePath)) merge_medals(m.set, mod, *t, claim);
@@ -378,6 +373,7 @@ ModSet build_mods(const std::string& mods_dir, const std::vector<LoadLine>& line
     }
     for (const ModInfo& mod : set.mods) merge_mod_research(merger, mods_dir, mod);
     finish_career(merger.set);
+    finish_limits(merger.set);
     game::order_research(set.research, set.skipped);  // needs may point into a mod below
     return set;
 }
@@ -406,7 +402,7 @@ void apply_mods(ModSet& set, files::FileSystem& fs) {
 
 SupportCounts support_for(const ModSet& set, std::string_view level) {
     SupportCounts out;
-    for (const std::string& key : {upper(level), std::string(kAllLevels)}) {
+    for (const std::string& key : {text::upper(level), std::string(kAllLevels)}) {
         const auto it = set.support.find(key);
         if (it == set.support.end()) continue;
         if (!out.air_strikes) out.air_strikes = it->second.air_strikes;
@@ -427,6 +423,10 @@ void log_mods(const ModSet& set) {
     for (const ModConflict& c : set.conflicts)
         log::warn("Mod-Konflikt: %s: \"%s\" gewinnt vor \"%s\"", c.what.c_str(), c.winner.c_str(), c.loser.c_str());
     for (const std::string& s : set.skipped) log::warn("Mod übersprungen: %s", s.c_str());
+    const game_data::PlatoonLayout& l = set.platoon.layout;
+    if (l != game_data::PlatoonLayout{} || !set.platoon.levels.empty())
+        log::info("Mod limits: reserve %d, troopers %d, specialists %d, squads %d, %zu level(s) with own limits",
+                  l.reserve, l.troopers, l.specialists, l.squads, set.platoon.levels.size());
 }
 
 std::vector<ModInfo> scan_mods(const std::string& mods_dir) {

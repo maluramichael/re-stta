@@ -81,7 +81,7 @@ ModValues* values_of(PlatoonFile& p, std::string_view scope) {
     if (scope == "p") return &p.mod_data.platoon;
     if (scope.empty() || scope.front() != 'u') return nullptr;
     const auto slot = number<int>(scope.substr(1));
-    if (!slot || *slot < 0 || *slot >= kPlatoonUnitSlots) return nullptr;
+    if (!slot || *slot < 0 || *slot >= kPlatoonFileSlots) return nullptr;
     auto& unit = p.units[static_cast<size_t>(*slot)];
     return unit ? &unit->mod_data : nullptr;
 }

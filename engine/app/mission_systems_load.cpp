@@ -391,7 +391,9 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     // misscont_create_units_4f00e0 (Schritt 8): Strike-Team aus dem Zug, dann Waffen für alle Einheiten.
     mission::SpawnContext& ctx = *spawn_ctx_;
     if (const auto& p = scene_.platoon()) {
-        soldiers_ = units::soldiers_from_platoon(p->file, catalog_, diag, spawn_ctx_ ? spawn_ctx_->career : nullptr);
+        const units::PlatoonRead read{spawn_ctx_ ? spawn_ctx_->career : nullptr,
+                                      services_.mods ? services_.mods->platoon.layout : game_data::PlatoonLayout{}};
+        soldiers_ = units::soldiers_from_platoon(p->file, catalog_, diag, read);
         equip_mandatory(p->file, diag);
         ctx.platoon = soldiers_;
     }
@@ -608,9 +610,10 @@ void MissionSystems::equip_mandatory(const game_data::PlatoonFile& platoon, Diag
     const units::LoadoutCatalog items = units::loadout_catalog(units::type_table());
     const units::LoadoutContext loadout{*attr_, items, {}};
     const units::PlatoonUpgrades upgrades = game::platoon_upgrades(platoon, catalog_);
-    const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit(scene_.map_name());
-    const game::TeamContext team{loadout, it, upgrades, lim ? lim->max_units : game_data::kTrooperSlotCount,
-                                 lim ? lim->leader_94 : game_data::kSpecialistSlotCount};
+    const game::SquadSize squad =
+        ui::frontend::squad_size(scene_.map_name(), services_.mods ? &services_.mods->platoon : nullptr,
+                                 {game_data::kTrooperSlotCount, game_data::kSpecialistSlotCount});
+    const game::TeamContext team{loadout, it, upgrades, squad.troopers, squad.specialists};
     if (game::complete_mandatory(soldiers_, team, diag))
         log::info("Pflichtausrüstung %s: ohne Platoon Setup nach den Regeln von AutoSelect ergänzt",
                   scene_.map_name().c_str());
