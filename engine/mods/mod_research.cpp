@@ -43,7 +43,7 @@ struct Table {
 
     ModSet& set() const { return table.set; }
     void reject(const std::string& why) const { table.reject(at, why); }
-    ResearchEntry& entry() { return set().research.entries[static_cast<size_t>(row)]; }
+    ResearchEntry& entry() const { return set().research.entries[static_cast<size_t>(row)]; }
 
     // "base_3" and "other:id" as written, a plain id is an entry of this mod.
     std::string full_id(std::string_view id) const {
