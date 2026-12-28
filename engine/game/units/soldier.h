@@ -98,7 +98,7 @@ void copy_scaled_stats(Soldier& s, const AttrTable& attr, float scale);
 
 // Rang hochzählen bis target (promote_apply_levels_4ae720): je Rang die Zeile von st_promote.txt auf die sieben Werte
 // addieren; danach level aus der Erfahrung.
-void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote);
+void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote, const CareerRules* career = nullptr);
 // Stufe zurücksetzen (table_level_reset_4ae7b0): Erfahrung = Schwelle der ersten Stufe des aktuellen Rangs, Rang 0,
 // dann Ränge bis zum Rang dieser Stufe wieder aufbauen (promote_to_table_level_4ae680). Wirkt also wie "Werte für den
 // Rang neu addieren".
@@ -196,7 +196,7 @@ using FaceIsFemale = std::function<bool(int face)>;
 // Alle belegten Plätze von p.units über soldier_from_saved (Schleife Unit0..Unit56 in fn_4af440). Die Texte der
 // Diagnostics beginnen mit "Unit<n>: ".
 PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
-                                      Diagnostics* diag = nullptr);
+                                      Diagnostics* diag = nullptr, const CareerRules* career = nullptr);
 
 // Alle Plätze über save_slot nach out.units (Schleife in fn_4afa00); die übrigen Felder von out bleiben. Ändert die
 // Soldaten wie das Original. face_female wird nur für die Plätze 54..56 ohne Grundtyp gefragt; leer gilt als

@@ -342,7 +342,8 @@ void CampaignScreen::draw_description(Canvas& canvas) const {
     const auto& unit = platoon->units[static_cast<size_t>(selected_slot_)];
     if (!unit) return;
     const game::CampaignTables t = ctx().campaign_tables();
-    const u::Soldier s = u::soldier_from_saved(*unit, selected_slot_, t.types);
+    u::Soldier s = u::soldier_from_saved(*unit, selected_slot_, t.types);
+    s.level = u::level_of(s.experience, t.career);
     // Bild 400: "Rang, Name" (0x58b3ec; im Original ein Eingabefeld zum Umbenennen).
     const int rank = u::career_rank(s.rank, s.mod_data, ctx().career());
     sheet_text(canvas, 400, rank_title(ctx().host().locale(), {kLineRankBase}, rank, ctx().career()) + ", " + s.name,

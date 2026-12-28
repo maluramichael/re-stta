@@ -94,22 +94,22 @@ void copy_scaled_stats(Soldier& s, const AttrTable& attr, float scale) {
     for (int i = 0; i < kSoldierStatCount; ++i) s.stats[static_cast<size_t>(i)] = scale * block[static_cast<size_t>(i)];
 }
 
-void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote) {
+void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote, const CareerRules* career) {
     while (s.rank < target_rank) {
         ++s.rank;
         const auto& gain = promote.gain(s.rank);
         for (int k = 0; k < kSoldierStatCount; ++k)
             s.stats[static_cast<size_t>(k)] = gain[static_cast<size_t>(k)] + s.stats[static_cast<size_t>(k)];
     }
-    s.level = level_for_experience(s.experience).level;
+    s.level = level_of(s.experience, career);
 }
 
 void reset_level(Soldier& s, const PromoteTable& promote, const CareerRules* career) {
     s.experience = rank_xp(s.rank, career);
-    s.level = level_for_experience(s.experience).level;
+    s.level = level_of(s.experience, career);
     s.rank = 0;
     const int rank = std::min(rank_for_experience(s.experience, career), kRankCount - 1);
-    apply_ranks(s, rank, promote);  // promote_to_table_level_4ae680
+    apply_ranks(s, rank, promote, career);  // promote_to_table_level_4ae680
 }
 
 Soldier new_soldier(const SoldierTables& t, MsvcRand& rng) {
@@ -217,11 +217,13 @@ std::optional<game_data::SavedUnit> save_slot(Soldier& s, SaveSlot at, const gam
 }
 
 PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
-                                      Diagnostics* diag) {
+                                      Diagnostics* diag, const CareerRules* career) {
     PlatoonSoldiers out;
     for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
         const auto& u = p.units[static_cast<size_t>(i)];
-        if (u) out[static_cast<size_t>(i)] = soldier_from_saved(*u, i, types, diag);
+        if (!u) continue;
+        Soldier& s = out[static_cast<size_t>(i)].emplace(soldier_from_saved(*u, i, types, diag));
+        s.level = level_of(s.experience, career);
     }
     return out;
 }

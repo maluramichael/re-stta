@@ -163,6 +163,37 @@ TEST("mods: career tables reject what breaks the ladder") {
     CHECK(has(set.skipped, "[medal.a] needs:"));
 }
 
+TEST("mods: career level thresholds move the Grade and the ranks that hang on it") {
+    const std::string dir = test::temp_dir("mods_career_levels");
+    // Level 7 is the first of rank 1 (800 XP in the game); level 3 below level 2 is rejected.
+    put(dir, "lv/tables/ranks.ini",
+        "[level.2]\nxp = 50\n[level.3]\nxp = 40\n[level.7]\nxp = 600\n[level.51]\nxp = 1\n");
+    put(dir, "load_order.txt", "lv\n");
+    const mods::ModSet set = mods::load_mods(dir, "eng");
+    CHECK(has(set.skipped, "[level.3] xp: must grow"));
+    CHECK(has(set.skipped, "[level.51] xp: not a section"));
+    CHECK_EQ(u::level_of(60, &set.career), 2);
+    CHECK_EQ(u::level_of(60, nullptr), 1);
+    CHECK_EQ(u::rank_xp(1, &set.career), 600);
+
+    const Tables t;
+    const u::PlatoonUpgrades upgrades{};
+    const auto after = [&](const u::CareerRules* career) {
+        u::PlatoonSoldiers soldiers;
+        soldiers[kSlot] = veteran("D", 0, 500);  // 600 XP after the mission
+        game::StrikeStats stats{};
+        game::apply_mission(soldiers, stats, {"c1m2", upgrades, t.view(career)});
+        return *soldiers[kSlot];
+    };
+    const u::Soldier with = after(&set.career);
+    const u::Soldier without = after(nullptr);
+    CHECK_EQ(with.level, 7);
+    CHECK_EQ(with.rank, 1);
+    CHECK_EQ(without.rank, 0);
+    const auto hp = static_cast<size_t>(u::SoldierStat::Hp);
+    CHECK_NEAR(with.stats[hp], without.stats[hp] + 2.0f, 0.001f);  // one level more
+}
+
 TEST("mods: table texts come out in the code page of the fonts") {
     const game_data::LocaleTable locale;
     CHECK_EQ(ui::table_text(locale, "G\xC3\xB6tz"), std::string("G\xF6tz"));

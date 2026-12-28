@@ -201,6 +201,7 @@ theatre = c1m2, c1m3     ; the levels that count for theatre_wins
 hp = 15
 ```
 
+- **Grades:** `[level.<n>]` with `xp`, n from 1 to 50, moves the XP at which a soldier reaches a Grade (equipment asks for Grades, and each new one gives 2 HP). The XP must grow from Grade to Grade. A rank without own `xp` follows its first Grade (ranks 1 to 8: Grades 7, 10, 15, 20, 27, 33, 39, 45).
 - **XP of the game's ranks 0 to 8:** 0, 800, 1800, 3500, 6000, 9500, 12500, 15500, 47000. A new rank 9 therefore needs rank 8 to be lowered too.
 - **New ranks** need `xp`, without gaps in the numbers. `per_platoon` is not limited if left out. The game allows **no** soldier of rank 7 and 8, so a longer ladder sets `per_platoon` for them.
 - **Promotion** is in the debriefing as before: the highest rank the XP reaches that has a free place. The values of `units/st_promote.txt` are added up to rank 8, new ranks give their bonus only.

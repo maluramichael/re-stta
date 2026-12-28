@@ -35,6 +35,8 @@ acc = 10                 ; percent: str acc range hp spd psi arm
 armour_points = 18       ; flat
 ```
 
+`[level.<n>]` with `xp` (n 1 to 50) sets the threshold of a Grade the same way.
+
 Bounds: at most 32 ranks, `xp` up to 2,000,000,000, percent -90 to 500.
 
 ### medals.ini

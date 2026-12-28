@@ -70,11 +70,11 @@ game_data::PlatoonFile with_soldiers(const game_data::PlatoonFile& base, u::Plat
 }
 
 // apply_mission 1., 2.: Erfahrung und HP nach dem Stufensprung.
-void add_experience(u::Soldier& s, SlotStats& st) {
-    const int level_before = u::level_for_experience(s.experience).level;
+void add_experience(u::Soldier& s, SlotStats& st, const u::CareerRules* career) {
+    const int level_before = u::level_of(s.experience, career);
     st.experience += kMissionExperience;
     s.experience += st.experience;
-    const int level_after = u::level_for_experience(s.experience).level;
+    const int level_after = u::level_of(s.experience, career);
     stat(s, u::SoldierStat::Hp) += static_cast<float>((level_after - level_before) * 2);
 }
 
@@ -86,7 +86,7 @@ void promote(u::Soldier& s, const u::PlatoonSoldiers& soldiers, const MissionAwa
     while (target > u::career_rank(s.rank, s.mod_data, career)) {
         if (count_rank(soldiers, target, career) < u::rank_capacity(target, career)) {
             // Ranks above 8 have no line in st_promote.txt: their gain is the bonus of the table.
-            u::apply_ranks(s, std::min(target, u::kRankCount - 1), award.tables.promote);
+            u::apply_ranks(s, std::min(target, u::kRankCount - 1), award.tables.promote, career);
             u::set_career_rank(s.mod_data, target);
             s.suit = u::kNoType;  // unit_reset_field4c_notify_4b1390
             u::assign_type(s, {s.effective_type(), u::sex_of_face(s.face), &award.upgrades}, ctx);
@@ -228,7 +228,7 @@ void apply_mission(u::PlatoonSoldiers& soldiers, StrikeStats& stats, const Missi
         if (!slot || (slot->flags & u::kSoldierDead)) continue;
         u::Soldier& s = *slot;
         SlotStats& st = stats[idx(i)];
-        add_experience(s, st);
+        add_experience(s, st, award.tables.career);
         promote(s, soldiers, award);
         // 4.: Tötungen und Einsätze.
         s.kills += st.kills;
@@ -318,11 +318,11 @@ Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const Campaig
     Debriefing d;
     const u::LoadoutContext ctx{t.attr, t.catalog, {}};
     // Zug, wie ihn der Einsatz mit den Gefallenen schreibt (fn_4afa00 in fn_4edb00) und das Front End liest.
-    u::PlatoonSoldiers ended = u::soldiers_from_platoon(platoon, t.types, run.diag);
+    u::PlatoonSoldiers ended = u::soldiers_from_platoon(platoon, t.types, run.diag, t.career);
     mark_dead(ended, result);
     grant_platoon_medals(ended, result.platoon_medals);
     d.before = with_soldiers(platoon, ended, t, run.diag);
-    const u::PlatoonSoldiers before = u::soldiers_from_platoon(d.before, t.types);
+    const u::PlatoonSoldiers before = u::soldiers_from_platoon(d.before, t.types, nullptr, t.career);
     // 1. Kopie: unit_new_4aef70 je belegtem Platz zieht ein rand() (danach überschrieben).
     u::PlatoonSoldiers after = before;
     for (const auto& s : after)
@@ -374,7 +374,7 @@ std::vector<Promotion> promotions(const Debriefing& d, const u::CareerRules* car
 game_data::PlatoonFile finish_debriefing(const game_data::PlatoonFile& after, std::string_view next_level,
                                          const CampaignTables& t, Diagnostics* diag) {
     const u::LoadoutContext ctx{t.attr, t.catalog, {}};
-    u::PlatoonSoldiers soldiers = u::soldiers_from_platoon(after, t.types, diag);
+    u::PlatoonSoldiers soldiers = u::soldiers_from_platoon(after, t.types, diag, t.career);
     swap_best(soldiers);
     game_data::PlatoonFile out = after;
     if (!next_level.empty()) out.current_level = std::string(next_level);  // copy_next_name_d8_4b1700

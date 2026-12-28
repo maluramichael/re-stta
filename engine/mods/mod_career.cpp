@@ -68,10 +68,21 @@ void rank_text(Table& t, const TableEntry& e, int n) {
     if (e.key == "icon") rank.icon = s;
 }
 
+// [level.<n>] of ranks.ini: the XP from which a soldier has the Grade n.
+void level_entry(Table& t, const TableEntry& e) {
+    int32_t n = 0;
+    if (!text::parse_int(e.section.substr(6), n) || n < 1 || n > u::kLevelCount)
+        return t.reject(e, "not a section [level.1] to [level.50]");
+    if (e.key != "xp") return t.reject(e, "unknown key");
+    double v = 0;
+    if (t.number(e, 0, kMaxXp, v) && t.claim(t.where(e))) t.set.career.levels[n] = static_cast<int32_t>(v);
+}
+
 void rank_entry(Table& t, const TableEntry& e) {
+    if (e.section.starts_with("level.")) return level_entry(t, e);
     int32_t n = -1;
     if (!e.section.starts_with("rank.") || !text::parse_int(e.section.substr(5), n) || n < 0 || n >= u::kMaxRanks)
-        return t.reject(e, "not a section [rank.0] to [rank.31]");
+        return t.reject(e, "not a section [rank.0] to [rank.31] or [level.1] to [level.50]");
     if (e.key == "name" || e.key == "short" || e.key == "icon") return rank_text(t, e, n);
     // Built aside first: a rejected value must not claim the key or create the rank.
     u::RankRule given;
@@ -167,6 +178,19 @@ int first_wrong_xp(const u::CareerRules& c) {
     return 0;
 }
 
+// Drops level keys until the XP grows from level to level. Every round drops one, so this ends.
+void order_levels(ModSet& set) {
+    auto& levels = set.career.levels;
+    for (int n = 2; n <= u::kLevelCount; ++n) {
+        if (u::level_xp(n, &set.career) > u::level_xp(n - 1, &set.career)) continue;
+        const int drop = levels.contains(n) ? n : n - 1;
+        set.skipped.push_back(std::string(kRanksTablePath) + " [level." + std::to_string(drop) +
+                              "] xp: must grow from level to level");
+        levels.erase(drop);
+        n = 1;  // from the start again
+    }
+}
+
 // Drops rank n and all above it.
 void cut_ranks(ModSet& set, int n, const std::string& why) {
     set.skipped.push_back(std::string(kRanksTablePath) + " [rank." + std::to_string(n) + "] and above: " + why);
@@ -188,6 +212,7 @@ void merge_medals(ModSet& set, const ModInfo& mod, std::string_view content,
 }
 
 void finish_career(ModSet& set) {
+    order_levels(set);
     auto& ranks = set.career.ranks;
     for (int n = u::kRankCount; n < u::rank_count(&set.career); ++n) {
         const auto it = ranks.find(n);

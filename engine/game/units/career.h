@@ -56,11 +56,14 @@ struct MedalRule {
 
 struct CareerRules {
     std::map<int, RankRule> ranks;  // beyond rank 8 without gaps
+    std::map<int, int32_t> levels;  // XP of a level (Grade) 1 to 50
     std::array<CareerBonus, kBaseMedals> award_bonus{};
     std::vector<MedalRule> medals;
 };
 
 // The functions below take nullptr for "no mod".
+int32_t level_xp(int level, const CareerRules* rules);  // level 1 to 50
+int level_of(int32_t xp, const CareerRules* rules);
 int rank_count(const CareerRules* rules);  // 9, more with a mod
 int32_t rank_xp(int rank, const CareerRules* rules);
 int rank_capacity(int rank, const CareerRules* rules);  // soldiers of the rank in a platoon

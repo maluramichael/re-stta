@@ -31,7 +31,9 @@ bool in_platoon(int slot) {
 std::optional<u::Soldier> soldier_at(FrontEndContext& ctx, int slot) {
     const auto& platoon = ctx.campaign().platoon;
     if (!platoon || !in_platoon(slot) || !platoon->units[static_cast<size_t>(slot)]) return std::nullopt;
-    return u::soldier_from_saved(*platoon->units[static_cast<size_t>(slot)], slot, ctx.campaign_tables().types);
+    u::Soldier s = u::soldier_from_saved(*platoon->units[static_cast<size_t>(slot)], slot, ctx.campaign_tables().types);
+    s.level = u::level_of(s.experience, ctx.career());
+    return s;
 }
 
 // The platoon store.* reads and writes: in the debriefing the one it is about to save.

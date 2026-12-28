@@ -389,7 +389,7 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     // misscont_create_units_4f00e0 (Schritt 8): Strike-Team aus dem Zug, dann Waffen für alle Einheiten.
     mission::SpawnContext& ctx = *spawn_ctx_;
     if (const auto& p = scene_.platoon()) {
-        soldiers_ = units::soldiers_from_platoon(p->file, catalog_, diag);
+        soldiers_ = units::soldiers_from_platoon(p->file, catalog_, diag, spawn_ctx_ ? spawn_ctx_->career : nullptr);
         equip_mandatory(p->file, diag);
         ctx.platoon = soldiers_;
     }

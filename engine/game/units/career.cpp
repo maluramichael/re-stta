@@ -68,9 +68,24 @@ const RankRule* rank_rule(int rank, const CareerRules* rules) {
     return it == rules->ranks.end() ? nullptr : &it->second;
 }
 
+int32_t level_xp(int level, const CareerRules* rules) {
+    if (rules) {
+        const auto it = rules->levels.find(level);
+        if (it != rules->levels.end()) return it->second;
+    }
+    return level_table()[static_cast<size_t>(level - 1)].xp_threshold;
+}
+
+int level_of(int32_t xp, const CareerRules* rules) {
+    if (!rules || rules->levels.empty()) return level_for_experience(xp).level;
+    for (int level = kLevelCount; level > 1; --level)
+        if (xp >= level_xp(level, rules)) return level;
+    return 1;
+}
+
 int32_t rank_xp(int rank, const CareerRules* rules) {
     const RankRule* r = rank_rule(rank, rules);
-    return r && r->xp ? *r->xp : first_level_of_rank(rank).xp_threshold;
+    return r && r->xp ? *r->xp : level_xp(first_level_of_rank(rank).level, rules);
 }
 
 int rank_capacity(int rank, const CareerRules* rules) {
@@ -79,7 +94,7 @@ int rank_capacity(int rank, const CareerRules* rules) {
 }
 
 int rank_for_experience(int32_t xp, const CareerRules* rules) {
-    if (!rules || rules->ranks.empty()) return level_for_experience(xp).rank;
+    if (!rules || (rules->ranks.empty() && rules->levels.empty())) return level_for_experience(xp).rank;
     for (int rank = rank_count(rules) - 1; rank > 0; --rank)
         if (xp >= rank_xp(rank, rules)) return rank;
     return 0;
