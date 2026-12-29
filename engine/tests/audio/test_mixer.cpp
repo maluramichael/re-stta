@@ -4,9 +4,11 @@
 
 #include "audio/mixer.h"
 
-#include <chrono>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -18,6 +20,32 @@ using namespace restta;
 using namespace restta::audio;
 
 namespace {
+
+// CPU time of the calling thread: unlike wall time it does not grow while other processes have the cores.
+// Limit of the mixer timing test: 2.5 times the best of 5 runs measured on a Ryzen 5 5600X, so that a mixer three
+// times slower fails. The CPU time depends on the build: each kind has its own measurement.
+#if defined(__SANITIZE_ADDRESS__)
+constexpr double kMixerLimitMs = 2.5 * 2984.0;  // RelWithDebInfo with AddressSanitizer
+#elif !defined(NDEBUG)
+constexpr double kMixerLimitMs = 2.5 * 2078.0;  // Debug (the leak check)
+#else
+constexpr double kMixerLimitMs = 2.5 * 312.0;  // Release
+#endif
+
+double thread_cpu_ms() {
+#ifdef _WIN32
+    FILETIME created{}, exited{}, kernel{}, user{};
+    GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user);
+    const auto ticks = [](const FILETIME& t) {
+        return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+    };
+    return static_cast<double>(ticks(kernel) + ticks(user)) / 10000.0;  // 100 ns units, updated every 15.6 ms
+#else
+    timespec t{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return static_cast<double>(t.tv_sec) * 1000.0 + static_cast<double>(t.tv_nsec) / 1e6;
+#endif
+}
 
 std::shared_ptr<const PcmBuffer> make_pcm(int rate, int channels, std::vector<int16_t> samples) {
     auto p = std::make_shared<PcmBuffer>();
@@ -450,7 +478,7 @@ TEST("audio: Ringpuffer ein Schreiber ein Leser") {
 }
 
 TEST("audio: Mischer Rechenzeit 56 Stimmen bei 44,1 kHz") {
-    // Messung für T5: 56 Stimmen (gemischte Raten, die Hälfte positioniert mit Doppler), 10 s Ton in Blöcken zu
+    // Messung für T5: 56 Stimmen (gemischte Raten, die Hälfte positioniert mit Doppler), 30 s Ton in Blöcken zu
     // 1024 Frames wie das Gerät. Ergebnis steht im Testlog.
     Mixer m;
     VoiceStart s;
@@ -465,20 +493,22 @@ TEST("audio: Mischer Rechenzeit 56 Stimmen bei 44,1 kHz") {
         s.min_distance = 10.0f;
         REQUIRE(m.start(s) >= 0);
     }
-    const int total = 441000;
+    const int total = 3 * 441000;  // 30 s: long against the 15.6 ms steps of GetThreadTimes
     std::vector<int16_t> buf(1024 * 2);
     long long sum = 0;
-    const auto t0 = std::chrono::steady_clock::now();
-    for (int done = 0; done < total; done += 1024) {
-        const int n = total - done < 1024 ? total - done : 1024;
-        m.render(buf.data(), n);
-        sum += buf[0];
+    double ms = std::numeric_limits<double>::max();
+    for (int run = 0; run < 5; ++run) {
+        const double t0 = thread_cpu_ms();
+        for (int done = 0; done < total; done += 1024) {
+            const int n = total - done < 1024 ? total - done : 1024;
+            m.render(buf.data(), n);
+            sum += buf[0];
+        }
+        ms = std::min(ms, thread_cpu_ms() - t0);
     }
-    const auto t1 = std::chrono::steady_clock::now();
-    const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
     std::printf(
-        "    audio: 56 Stimmen, 10 s Ton bei 44100 Hz stereo: %.1f ms Rechenzeit (%.2f %% Echtzeit, Prüfwert %lld)\n",
-        ms, ms / 100.0, sum);
-    CHECK(ms < 10000.0);  // grobe Schranke: schneller als Echtzeit
+        "    audio: 56 Stimmen, 30 s Ton bei 44100 Hz stereo: %.1f ms Rechenzeit (%.2f %% Echtzeit, Prüfwert %lld)\n",
+        ms, ms / 300.0, sum);
+    CHECK(ms < kMixerLimitMs);
     CHECK_EQ(m.active_voices(), kVoices);
 }
