@@ -147,7 +147,24 @@ Nest rules of mods (RST-6531, [modding.md](../modding.md#swarms)) raise the bugs
 | `tools/simbench.ps1 -Draw -Scenes fight -Units 1000`: 800 bugs, 200 soldiers | 24 / 29 / 80 | 54 |
 | C3M4 with [`examples/swarm`](../examples/swarm), 800 bugs from the nests, ticks 3000 to 4500 headless | 7.4 on average | not measured |
 
-The tick fits into 33 ms. Drawing does not keep up in the fight: 1000 units on screen give about 19 frames per second.
+The tick fits into 33 ms. Drawing does not keep up in the fight: see below.
+
+### Where the frame of the fight goes (RST-6958)
+
+`tools/simbench.ps1 -Draw -Scenes fight -Units 1000`, 79 000 triangles, temporary zones around the drawing calls (milliseconds per frame, three runs at the same load, tick 19 ms):
+
+| part of the frame | before | after |
+|---|---|---|
+| units and effects: geometry on the CPU, one thread | 29.5 | 30 |
+| handing the batches to OpenGL | 3 | 2 |
+| waiting for the card and its driver | 11.5 | 5 |
+| terrain and world | 0.2 | 0.2 |
+| **frame** | **44** | **37** |
+
+* **Draw calls:** 2804 per frame, about 2250 of them one triangle each (the sorted pass of translucent polygons, far to near, as the original draws them). Neighbours in that order with the same texture now go out in one call (`render::join_fans`): 922 calls, the order of the triangles is unchanged, the pictures of the 31 drawn frames are byte-identical.
+* **Geometry:** a sampling profile shows no single hot spot. Each triangle is lit, transformed, clipped, projected and queued on its own (`render/mesh_draw.cpp`, `gl_renderer.cpp`, `draw_queue.cpp`), plus the animation pose per unit.
+* **Without effect, therefore not in the code:** link-time optimisation, lighting a face only when a corner needs it, one transform per vertex and node, remembering the last texture of the queue.
+* **The goal of 33 ms is not reached** on a machine that does other work: 36 to 40 ms after, 38 to 58 ms before, both following the load (the 54 ms above belong to a loaded run). What is left is the CPU geometry; getting it down needs worker threads or the geometry on the card.
 
 ## What this means for the dependent cards
 

@@ -414,3 +414,26 @@ TEST("render: Warteschlange lehnt Ungültiges ab") {
     CHECK(out.batches.empty());
     CHECK(out.vertices.empty());
 }
+
+TEST("render: neighbouring fans of one texture become one triangle list in the same order") {
+    DrawQueue q;
+    const SortParams params{0.0f, 1.0f / 100.0f};
+    // Far to near: two of texture 1, one of texture 2, one of texture 1.
+    REQUIRE(q.submit_sorted(1, poly(3), zs(3, -40.0f), params));
+    REQUIRE(q.submit_sorted(1, poly(4), zs(4, -30.0f), params));
+    REQUIRE(q.submit_sorted(2, poly(3), zs(3, -20.0f), params));
+    REQUIRE(q.submit_sorted(1, poly(3), zs(3, -10.0f), params));
+    DrawList out;
+    q.flush(FlushKind::Alpha, out);
+    REQUIRE(out.batches.size() == 4u);
+    std::vector<uint16_t> indices;
+    const FanRun first = join_fans(out, 0, indices);
+    CHECK_EQ(first.end, 2u);
+    CHECK_EQ(first.vertex_count, 7u);
+    const std::vector<uint16_t> expect{0, 1, 2, 3, 4, 5, 3, 5, 6};
+    REQUIRE(indices.size() == expect.size());
+    for (size_t i = 0; i < expect.size(); ++i) CHECK_EQ(indices[i], expect[i]);
+    CHECK_EQ(join_fans(out, 2, indices).end, 3u);
+    CHECK_EQ(join_fans(out, 3, indices).end, 4u);
+    CHECK_EQ(indices.size(), 3u);
+}

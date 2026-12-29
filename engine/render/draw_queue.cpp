@@ -57,6 +57,27 @@ int sort_bin(float s) {
     return static_cast<int>(rounded);
 }
 
+FanRun join_fans(const DrawList& list, size_t first, std::vector<uint16_t>& indices) {
+    indices.clear();
+    const DrawBatch& head = list.batches[first];
+    FanRun run{first, 0};
+    for (; run.end < list.batches.size(); ++run.end) {
+        const DrawBatch& b = list.batches[run.end];
+        if (b.primitive != Primitive::Fan || b.texture != head.texture || b.blend != head.blend ||
+            b.multiply != head.multiply || b.cull != head.cull ||
+            b.first_vertex != head.first_vertex + run.vertex_count ||
+            run.vertex_count + b.vertex_count > kMaxBatchVertices)
+            break;
+        for (uint32_t i = 1; i + 1 < b.vertex_count; ++i) {
+            indices.push_back(static_cast<uint16_t>(run.vertex_count));
+            indices.push_back(static_cast<uint16_t>(run.vertex_count + i));
+            indices.push_back(static_cast<uint16_t>(run.vertex_count + i + 1));
+        }
+        run.vertex_count += b.vertex_count;
+    }
+    return run;
+}
+
 DrawQueue::DrawQueue() {
     sorted_heads_.fill(-1);
 }

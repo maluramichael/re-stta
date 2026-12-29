@@ -88,6 +88,15 @@ struct DrawList {
     }
 };
 
+// The fan batches from list.batches[first] on that share texture and state, as one triangle list: indices counts from
+// the run's first vertex and keeps the order of the fans, so one call gives the picture of one call per fan. A fight
+// has thousands of one-triangle fans (sorted pass), and a draw call each was what the frame time went into.
+struct FanRun {
+    size_t end;             // first batch behind the run
+    uint32_t vertex_count;  // vertices of the run, from first_vertex of its first batch on
+};
+FanRun join_fans(const DrawList& list, size_t first, std::vector<uint16_t>& indices);
+
 class DrawQueue {
 public:
     DrawQueue();

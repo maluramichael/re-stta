@@ -4,6 +4,7 @@
 #include "render/renderer.h"
 
 #include "core/log.h"
+
 #include "platform/platform.h"
 #include "render/draw_queue.h"
 #include "render/gl_api.h"
@@ -113,24 +114,24 @@ struct Renderer::Impl {
         backend.set_wireframe(view.wireframe());
         const std::span<const ScreenVertex> all_v(list.vertices);
         const std::span<const uint16_t> all_i(list.indices);
-        for (const DrawBatch& b : list.batches) {
+        for (size_t i = 0; i < list.batches.size();) {
+            const DrawBatch& b = list.batches[i];
             backend.set_state(blend_state(b.blend, b.multiply), b.cull);
             bind(b.texture);
-            const auto verts = all_v.subspan(b.first_vertex, b.vertex_count);
+            uint32_t count = b.vertex_count;
             if (b.primitive == Primitive::Triangles) {
-                backend.draw_triangles(verts, all_i.subspan(b.first_index, b.index_count));
+                backend.draw_triangles(all_v.subspan(b.first_vertex, count),
+                                       all_i.subspan(b.first_index, b.index_count));
+                ++i;
             } else {
-                // Fächer (DrawPrimitive TRIANGLEFAN) als Dreiecke (0, i, i + 1); höchstens 0x10000 Ecken.
-                fan.clear();
-                for (uint32_t i = 1; i + 1 < b.vertex_count; ++i) {
-                    fan.push_back(0);
-                    fan.push_back(static_cast<uint16_t>(i));
-                    fan.push_back(static_cast<uint16_t>(i + 1));
-                }
-                backend.draw_triangles(verts, fan);
+                // Fächer (DrawPrimitive TRIANGLEFAN) als Dreiecke (0, i, i + 1); gleiche Nachbarn in einem Aufruf.
+                const FanRun run = join_fans(list, i, fan);
+                count = run.vertex_count;
+                backend.draw_triangles(all_v.subspan(b.first_vertex, count), fan);
+                i = run.end;
             }
             ++stats.batches;
-            stats.vertices += b.vertex_count;
+            stats.vertices += count;
         }
         if (view.wireframe()) backend.set_wireframe(false);
     }
