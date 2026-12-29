@@ -4,6 +4,7 @@
 #include "game/turrets.h"
 
 #include "game/units/model_names.h"
+#include "game/units/unit_draw_state.h"
 #include "render/clip.h"
 #include "render/scene_sink.h"
 #include "render/scene_state.h"
@@ -50,16 +51,6 @@ bool dying(const Unit& u) {
     return !u.alive() || u.anim == UnitAnim::Die || u.anim == UnitAnim::Dead;
 }
 
-void count_type(std::vector<UnitTypeCount>& list, TypeId type, std::optional<NoModelReason> reason) {
-    for (UnitTypeCount& c : list) {
-        if (c.type == type) {
-            ++c.count;
-            return;
-        }
-    }
-    list.push_back(UnitTypeCount{type, 1, reason});
-}
-
 }  // namespace
 
 // freie Funktionen
@@ -83,61 +74,6 @@ uint32_t unit_lod_level(float distance_sq, size_t levels) {
     }
     return level < max_level ? level : max_level;
 }
-
-// Zustand je Einheit
-
-struct UnitDrawer::Entry {
-    UnitId id = kNoUnit;
-    TypeId type = kNoType;
-    std::string label;
-    std::string path;
-    float scale = 1.0f;
-    gfx::ModelId model = gfx::kNoModel;
-    const gfx::LoadedModel* loaded = nullptr;
-    AnimClass cls = AnimClass::Object;
-    const BugAnimTable* bug = nullptr;
-    int group = 0;
-    anim::AnimationPlayer player;
-    bool chosen = false;
-    UnitAnim anim = UnitAnim::Idle;
-    uint64_t since = 0;
-    AnimChoice choice;
-
-    struct Weapon {
-        gfx::ModelId model = gfx::kNoModel;
-        const gfx::LoadedModel* loaded = nullptr;
-        std::string point;  // Anhängepunkt am Träger
-        int parent_node = -1;
-        mat4 child_inv;  // Kehrmatrix des Punkts H1..H4 in der Ruhelage der Waffe
-        std::vector<mat4> rest;
-    };
-    bool load_failed = false;  // Laden gescheitert; erst ein neuer Pfad versucht es wieder
-    bool weapons_built = false;
-    TypeId weapon_type = kNoType;
-    std::vector<Weapon> weapons;
-
-    // Strukturen (Welle 7).
-    StructureAnims rule = StructureAnims::None;
-    bool damaged = false;
-    float lift = 0.0f;
-    StructureRotation rotation = StructureRotation::UnitYaw;
-    std::optional<BugholeDraw> bughole;
-    std::optional<NoModelReason> reason;
-    struct Part {
-        gfx::ModelId model = gfx::kNoModel;
-        const gfx::LoadedModel* loaded = nullptr;
-        std::vector<mat4> rest;
-    };
-    std::vector<Part> parts;
-
-    // Licht der Karte: Grundfarbe RGB (object_sample_rgb_4970c0 nach +0x138) bzw. Farbe der Welt für Objekte.
-    bool lit = false;
-    bool world_colour = false;
-    vec3 colour;
-
-    uint32_t level = 0;
-    bool drawn = false;
-};
 
 UnitDrawer::UnitDrawer(gfx::ModelLibrary& models, std::span<const TypeEntry> types, bool debug_commands)
     : models_(models), types_(types) {
@@ -573,183 +509,6 @@ void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tic
     units.for_each([&](const Unit& u) {
         if (Entry* e = entry(u.id)) tick_unit(*e, u, time, tick);
     });
-}
-
-namespace {
-// Colour of a target after the box of the sniper scope has closed (obj_track_update_46a700).
-constexpr vec4 kScopeGlow{200.0f, 255.0f, 200.0f, 255.0f};
-}  // namespace
-
-// Zustand eines Durchgangs von draw (params bleiben über die Einheiten hinweg bestehen wie im Original).
-struct UnitDrawer::DrawPass {
-    render::SceneSink& sink;
-    const world::CameraView& view;
-    const DrawTime& time;
-    render::MeshDrawParams params;
-    uint32_t full_mask = 0;
-    std::vector<render::Light> unit_lights;  // lights_ plus the lamps that reach the unit
-    UnitDrawStats st;
-};
-
-void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const world::CameraView& view,
-                      const DrawTime& time) {
-    DrawPass pass{sink, view, time, {}, 0, {}, {}};
-    missing_.clear();
-    without_.clear();
-    render::MeshDrawParams& params = pass.params;
-    params.world_to_view = view.world_to_view;
-    params.terms = render::derive_terms(view.view);
-    params.lighting = lighting_;
-    params.texture_alpha = texture_alpha_;
-    pass.full_mask = view.frustum.full_mask();
-    if (const LevelSceneLight* l = map_light_.scene) {
-        // Sonne der Welt für jedes Modell (Kopf "Seit Welle 10"): Richtung zur Sonne im Sichtraum.
-        params.lighting.back_direction = transform_dir(view.world_to_view, normalize(l->sun_position));
-        params.lighting.back_colour = l->sun_colour;
-    }
-
-    units.for_each([&](const Unit& u) { draw_unit(pass, u); });
-    const auto by_type = [](const UnitTypeCount& a, const UnitTypeCount& b) { return a.type < b.type; };
-    std::sort(missing_.begin(), missing_.end(), by_type);
-    std::sort(without_.begin(), without_.end(), by_type);
-    game::draw_flares(sink, view.world_to_view, lamps_);
-    last_stats_ = pass.st;
-}
-
-mat4 UnitDrawer::world_of(const Unit& u, StructureRotation rotation, const vec3& pos, float yaw) const {
-    // The Twin50 model faces +x and pitches as a whole (0x1c1c).
-    if (u.type == kTwin50Type)
-        return mat4::translate(pos) * mat4::rotate_z(yaw) * mat4::rotate_y(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
-    return rotation == StructureRotation::None ? mat4::translate(pos) : unit_model_to_world(pos, yaw);
-}
-
-void UnitDrawer::draw_unit(DrawPass& pass, const Unit& u) {
-    UnitDrawStats& st = pass.st;
-    ++st.units;
-    Entry* e = entry(u.id);
-    if (e) e->drawn = false;
-    if (u.has(UnitHidden) || u.id == eye_unit_) {
-        ++st.hidden;
-        return;
-    }
-    if (!e || !e->loaded || e->loaded->model.levels.empty()) {
-        const std::optional<NoModelReason> reason = e ? e->reason : std::nullopt;
-        if (reason) {
-            ++st.no_own_model;
-            count_type(without_, u.type, reason);
-        } else {
-            ++st.no_model;
-            count_type(missing_, u.type, std::nullopt);
-        }
-        return;
-    }
-    const assets::PdoModel& model = e->loaded->model;
-    const vec3 pos = u.draw_position.at(pass.time) + vec3{0.0f, 0.0f, e->lift};
-    const float yaw = u.draw_yaw.at(pass.time).rad;
-    const mat4 to_world = world_of(u, e->rotation, pos, yaw);
-
-    // Sichtprüfung über die Hüllkugel des Modells (Kopf +0x38 Mitte, +0x34 Radius).
-    uint32_t mask = pass.full_mask;
-    const world::Sphere sphere{transform_point(to_world, model.extent), model.radius};
-    if (!pass.view.frustum.test_sphere(sphere, mask)) {
-        ++st.culled;
-        return;
-    }
-
-    const vec3 d = pass.view.eye - pos;
-    e->level = unit_lod_level(dot(d, d), model.levels.size());
-    const assets::PdoLevel& level = model.levels[e->level];
-    e->player.pose_at(pass.time, models_.key_pools(), e->level, pose_);
-
-    render::MeshDrawParams& params = pass.params;
-    params.model_to_world = to_world;
-    params.clip_mask = mask;
-    params.opacity = u.opacity;
-    pass.unit_lights.assign(lights_.begin(), lights_.end());
-    game::add_lamp_lights(pass.unit_lights, lamps_, pass.view.world_to_view, sphere);
-    params.lighting.lights = pass.unit_lights;
-    params.lighting.ambient = lighting_.ambient;
-    if (map_light_.ground && e->lit)
-        params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
-    if (u.id == glow_unit_) params.lighting.ambient = kScopeGlow;
-    const render::MeshDrawStats ms =
-        render::draw_mesh(pass.sink, level, {pose_.nodes, e->loaded->material_textures}, params);
-    st.polygons += ms.submitted;
-    st.rejected += ms.rejected;
-    st.nodes_hidden += ms.nodes_hidden;
-    st.nodes_faded += ms.nodes_faded;
-    ++st.drawn;
-    e->drawn = true;
-
-    draw_extras(pass, u, *e, to_world);
-    if (markers_ && u.selected()) draw_marker(pass, u);
-}
-
-void UnitDrawer::draw_extras(DrawPass& pass, const Unit& u, const Entry& e, const mat4& to_world) {
-    UnitDrawStats& st = pass.st;
-    const vec3 d = pass.view.eye - (u.draw_position.at(pass.time) + vec3{0.0f, 0.0f, e.lift});
-    const float distance_sq = dot(d, d);
-    // Weitere Teile an derselben Lage, Ruhelage, Detailstufe nach demselben Abstand. The guns of the Twin80 hang at
-    // the canopy nodes "PL" and "PR" (left gun first) and pitch there (0x1c22).
-    for (size_t part = 0; part < e.parts.size(); ++part) {
-        const Entry::Part& p = e.parts[part];
-        const assets::PdoModel& pm = p.loaded->model;
-        const uint32_t pl = unit_lod_level(distance_sq, pm.levels.size());
-        render::MeshDrawParams pp = pass.params;
-        pp.clip_mask = pass.full_mask;
-        if (u.type == kTwin80Type) {
-            const vec3 mount{part == 0 ? kTwin80GunSide : -kTwin80GunSide, -kTwin80GunForward, -kTwin80GunDown};
-            pp.model_to_world =
-                to_world * mat4::translate(mount) * mat4::rotate_x(turret_pitch_ ? -turret_pitch_(u.id) : 0.0f);
-        }
-        const render::MeshDrawStats ps =
-            render::draw_mesh(pass.sink, pm.levels[pl], {p.rest, p.loaded->material_textures}, pp);
-        st.polygons += ps.submitted;
-        st.rejected += ps.rejected;
-        ++st.parts;
-    }
-
-    // Waffen: Punkt H1..H4 der Waffe auf den Anhängepunkt des Trägers (Grundfarbe des Trägers).
-    for (const Entry::Weapon& w : e.weapons) {
-        // The order to man a gun puts the weapon away (0x247 through 0x423ca0).
-        if (u.order.kind == OrderKind::Man) break;
-        if (w.parent_node < 0 || static_cast<size_t>(w.parent_node) >= pose_.nodes.size()) continue;
-        const mat4 w_world = to_world * pose_.nodes[static_cast<size_t>(w.parent_node)] * w.child_inv;
-        render::MeshDrawParams wp = pass.params;
-        wp.model_to_world = w_world;
-        wp.clip_mask = pass.full_mask;
-        // ABWEICHUNG: Die Waffe zeichnet ihre Ruhelage; ihre eigene Animation (eine je Modell) läuft nicht.
-        const render::MeshDrawStats ws =
-            render::draw_mesh(pass.sink, w.loaded->model.levels[0], {w.rest, w.loaded->material_textures}, wp);
-        st.polygons += ws.submitted;
-        st.rejected += ws.rejected;
-        ++st.weapons;
-    }
-}
-
-// Auswahlmarkierung (ABWEICHUNG, siehe kSelectionColour).
-void UnitDrawer::draw_marker(DrawPass& pass, const Unit& u) {
-    const vec3 base = u.draw_position.at(pass.time);
-    const float r0 = std::max(u.radius, 0.3f);
-    const float r1 = r0 + kSelectionWidth;
-    const vec3 c = base + vec3{0.0f, 0.0f, kSelectionLift};
-    for (int k = 0; k < kSelectionSegments; ++k) {
-        const float a0 = 2.0f * kPi * static_cast<float>(k) / kSelectionSegments;
-        const float a1 = 2.0f * kPi * static_cast<float>(k + 1) / kSelectionSegments;
-        const vec3 pts[4] = {
-            c + vec3{std::cos(a0) * r0, std::sin(a0) * r0, 0.0f}, c + vec3{std::cos(a0) * r1, std::sin(a0) * r1, 0.0f},
-            c + vec3{std::cos(a1) * r1, std::sin(a1) * r1, 0.0f}, c + vec3{std::cos(a1) * r0, std::sin(a1) * r0, 0.0f}};
-        render::PolyVertex v[4];
-        for (int i = 0; i < 4; ++i) {
-            v[i].pos = transform_point(pass.view.world_to_view, pts[i]);
-            v[i].colour = kSelectionColour;
-        }
-        if (pass.sink.submit_polygon(render::PolyKind::WorldNoFog, v, render::kNoTexture, pass.full_mask))
-            ++pass.st.polygons;
-        else
-            ++pass.st.rejected;
-    }
-    ++pass.st.markers;
 }
 
 std::optional<UnitDrawInfo> UnitDrawer::info(UnitId id) const {

@@ -59,7 +59,7 @@ Memory is not a limit: a `Unit` is 464 bytes and the process grew by at most 12 
 
 ## Drawing (separate pipeline, only its limits)
 
-Fight scene, hidden window, camera over the middle of the area, one frame in ten ticks:
+Fight scene, hidden window, camera over the middle of the area, one frame in ten ticks (measured before RST-6985, with the camera of [that time](#geometry-on-several-threads-rst-6985)):
 
 | units | ms per frame | draw calls | polygons |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Nest rules of mods (RST-6531, [modding.md](../modding.md#swarms)) raise the bugs
 | `tools/simbench.ps1 -Draw -Scenes fight -Units 1000`: 800 bugs, 200 soldiers | 24 / 29 / 80 | 54 |
 | C3M4 with [`examples/swarm`](../examples/swarm), 800 bugs from the nests, ticks 3000 to 4500 headless | 7.4 on average | not measured |
 
-The tick fits into 33 ms. Drawing does not keep up in the fight: see below.
+The tick fits into 33 ms. The frame of the fight does too since the geometry runs on several threads (below).
 
 ### Where the frame of the fight goes (RST-6958)
 
@@ -164,7 +164,22 @@ The tick fits into 33 ms. Drawing does not keep up in the fight: see below.
 * **Draw calls:** 2804 per frame, about 2250 of them one triangle each (the sorted pass of translucent polygons, far to near, as the original draws them). Neighbours in that order with the same texture now go out in one call (`render::join_fans`): 922 calls, the order of the triangles is unchanged, the pictures of the 31 drawn frames are byte-identical.
 * **Geometry:** a sampling profile shows no single hot spot. Each triangle is lit, transformed, clipped, projected and queued on its own (`render/mesh_draw.cpp`, `gl_renderer.cpp`, `draw_queue.cpp`), plus the animation pose per unit.
 * **Without effect, therefore not in the code:** link-time optimisation, lighting a face only when a corner needs it, one transform per vertex and node, remembering the last texture of the queue.
-* **The goal of 33 ms is not reached** on a machine that does other work: 36 to 40 ms after, 38 to 58 ms before, both following the load (the 54 ms above belong to a loaded run). What is left is the CPU geometry; getting it down needs worker threads or the geometry on the card.
+* The goal of 33 ms was not reached by this: 36 to 40 ms after, 38 to 58 ms before, both following the load (the 54 ms above belong to a loaded run). What was left was the CPU geometry on one thread.
+
+### Geometry on several threads (RST-6985)
+
+The units are drawn in runs of 16 over the cores (at most 8, `core/parallel.h`): pose, light, transform, clipping and projection go into a buffer per run (`Renderer::prepare_polygon`), then the game thread queues the buffers in the order of the units. The draw queue, OpenGL and the simulation stay on the game thread.
+
+| `-Draw -Scenes fight -Units 1000`, ms per frame | one thread | all threads |
+|---|---|---|
+| view of the bench today, 57 700 triangles | 25 to 31 | 12 to 19 |
+| view of the bench until RST-6985, 79 400 triangles | 34 to 49 | 19 to 22 |
+
+* The frames are byte-identical to those of one thread (31 frames, `--dump`), the sim hash is the same, and one thread costs what it cost before (six alternating pairs).
+* By thread count, one run each: 1: 46, 2: 34, 4: 27, 8: 23 ms (a loaded run). What does not scale is queueing and drawing on the game thread.
+* The helper threads are started once per frame. No cost showed with 40 and 100 units.
+* **The bench camera was wrong until then:** it moved the pose of the mission over the units, but C1M2 is still in its intro flight at that time, with the eye below the target: the picture looked up from under the ground and saw all 1000 units. It now sets the view of the game from furthest out.
+* Effects, shots and map objects still run on the game thread.
 
 ## What this means for the dependent cards
 

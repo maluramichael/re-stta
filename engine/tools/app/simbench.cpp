@@ -7,12 +7,18 @@
 //
 //   restta_simbench --data DIR --out FILE [--scenes idle,march,fight] [--units 100,500,1000,2000,5000]
 //                   [--level C1M2] [--ticks 300] [--warmup 60] [--budget 90] [--draw]
+//                   [--threads N] [--dump DIR]
+//
+// --threads: threads that build the geometry (0: as the game). --dump: every drawn frame as a PNG, to compare two
+// runs picture by picture.
 
 #include "app/mission_harness.h"
 #include "app/mission_scene.h"
 #include "app/mission_systems.h"
+#include "app/screenshot.h"
 #include "core/files.h"
 #include "core/zones.h"
+#include "input/camera_control.h"
 #include "nav/nav_mesh.h"
 #include "platform/platform.h"
 #include "render/terrain_renderer.h"
@@ -59,6 +65,8 @@ struct Options {
     int warmup = 60;
     int budget = 90;  // seconds of measuring per run, fewer ticks when slower
     bool draw = false;
+    int threads = 0;
+    std::string dump;
 };
 
 double ms_between(Clock::time_point a, Clock::time_point b) {
@@ -224,13 +232,17 @@ private:
 
     void draw(app::EngineMissionScene& scene, uint64_t tick) {
         if (!aimed_) {
-            // The camera of the mission, moved over the middle of the placed units.
+            // The view of the game from furthest out, over the middle of the placed units. A pose of its own: the
+            // pose of the mission still flies through its intro, partly below the ground.
             aimed_ = true;
             const vec3 centre = centre_;
             scene.set_picture_pose([centre](input::CameraPose& pose) {
-                const vec3 shift = centre - pose.target;
-                pose.target = pose.target + shift;
-                pose.eye = pose.eye + shift;
+                pose = input::CameraPose{};  // yaw pi, pitch 0.5: looking north and down
+                pose.distance = input::CameraControl::kMaxDistance;
+                pose.target = centre;
+                pose.eye = centre + vec3{0.0f, -std::cos(pose.pitch), std::sin(pose.pitch)} * pose.distance;
+                pose.look_pitch = kPi * 0.5f - pose.pitch;
+                pose.look_yaw = pose.yaw + kPi;
             });
         }
         gl_->window.pump();
@@ -244,6 +256,13 @@ private:
         r.end_frame();
         (void)r.read_logical_pixel(0, 0);  // waits until the card has drawn
         draw_ms_.push_back(ms_between(t0, Clock::now()));
+        if (!opt_.dump.empty()) {
+            const std::string path =
+                opt_.dump + "/" + scene_name_ + "_" + std::to_string(count_) + "_" + std::to_string(tick) + ".png";
+            const std::vector<uint8_t> rgb = r.read_logical_rgb();
+            if (!app::write_png_file(path, r.display().logical_width(), r.display().logical_height(), rgb))
+                std::fprintf(stderr, "cannot write %s\n", path.c_str());
+        }
         draw_batches_.push_back(r.stats().batches);
         draw_polygons_.push_back(r.stats().polygons);
         draw_vertices_.push_back(r.stats().vertices);
@@ -280,7 +299,7 @@ bool parse(int argc, char** argv, Options& o) {
         std::string list;
         if (args.value("--data", o.data) || args.value("--out", o.out) || args.value("--level", o.level) ||
             args.value("--ticks", o.ticks) || args.value("--warmup", o.warmup) || args.value("--budget", o.budget) ||
-            args.flag("--draw", o.draw))
+            args.value("--threads", o.threads) || args.value("--dump", o.dump) || args.flag("--draw", o.draw))
             continue;
         if (args.value("--scenes", list)) {
             o.scenes = split(list);
@@ -319,6 +338,7 @@ int restta_main(int argc, char** argv) {
     if (opt.draw) {
         gl = std::make_unique<tools::ToolGl>();
         if (!gl->open(fs, {"restta_simbench", 640, 480, true})) return 1;
+        gl->renderer.set_threads(static_cast<unsigned>(std::max(0, opt.threads)));
         terrain = std::make_unique<render::TerrainRenderer>(gl->renderer);
         terrain->set_texture_resolver(tools::registry_resolver(*gl->registry));
     }

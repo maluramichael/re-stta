@@ -50,6 +50,19 @@ bool Renderer::submit_polygon(PolyKind, std::span<const PolyVertex>, TextureId, 
     return false;
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::Renderer
+bool Renderer::prepare_polygon(const PolygonCall&, PreparedPolygons&) const {
+    return false;
+}
+
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::Renderer
+void Renderer::submit_prepared(const PreparedPolygons&) {}
+
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::Renderer
+unsigned Renderer::threads() const {
+    return 1;
+}
+
 void Renderer::flush(bool) {}
 void Renderer::flush_alpha() {}
 

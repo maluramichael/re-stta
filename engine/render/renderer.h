@@ -80,6 +80,41 @@ struct BorderStats {
     double average_ms = 0.0;  // mittlere Zeit je Neuberechnung
 };
 
+// The arguments of Renderer::submit_polygon, for the calls that take them as one.
+struct PolygonCall {
+    PolyKind kind = PolyKind::World;
+    std::span<const PolyVertex> vertices;
+    TextureId texture = kNoTexture;
+    uint32_t clip_mask = kAllClipPlanes;
+};
+
+// Polygons clipped and projected, waiting for the queue: what lets threads do the geometry and one thread hand the
+// results in, in the order of the calls (SceneSink::prepare_polygon).
+struct PreparedPolygons {
+    struct Polygon {
+        TextureId texture = kNoTexture;
+        uint32_t first = 0;  // in screen and view_z (renderer) or view (recording sink)
+        uint32_t count = 0;
+        uint32_t clip_mask = kAllClipPlanes;
+        PolyKind kind = PolyKind::World;
+        bool sorted = false;  // into the depth sorted pass
+    };
+    std::vector<Polygon> polygons;
+    std::vector<ScreenVertex> screen;  // projected corners
+    std::vector<float> view_z;         // their view depth, for the sorted pass
+    std::vector<PolyVertex> view;      // the corners as handed in (recording sink)
+    PolygonClipper clipper;
+    uint32_t culled = 0, rejected = 0;
+
+    void clear() {
+        polygons.clear();
+        screen.clear();
+        view_z.clear();
+        view.clear();
+        culled = rejected = 0;
+    }
+};
+
 class Renderer {
 public:
     Renderer();
@@ -139,6 +174,13 @@ public:
     // (außerhalb eines Bildes, weniger als 3 Ecken, ganz weggeschnitten).
     bool submit_polygon(PolyKind kind, std::span<const PolyVertex> vertices, TextureId texture,
                         uint32_t clip_mask = kAllClipPlanes);
+    // submit_polygon in two steps. prepare_polygon clips and projects into out; several threads may call it at once,
+    // each with its own out, while nothing else uses the renderer. submit_prepared queues what out holds.
+    bool prepare_polygon(const PolygonCall& polygon, PreparedPolygons& out) const;
+    void submit_prepared(const PreparedPolygons& prepared);
+    // Threads that draw the geometry of the units (0: one per core, at most 8).
+    void set_threads(unsigned threads);
+    unsigned threads() const;
     // SPPD_RenderFVFPolygonLayer: in einen unsortierten Durchgang nach Wahl, ohne Nebel, Tiefe mit der Vorspannung
     // seiner Mischart (render_polygon_biased_1000aa00).
     bool submit_polygon_layer(Pass pass, std::span<const PolyVertex> vertices, TextureId texture,

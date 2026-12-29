@@ -88,6 +88,22 @@ void check_world_light_debug(debug::Registry& reg, UnitDrawer& drawer, const Uni
     CHECK(debug::contains_nocase(all, "farbe=164,171,160(welt)"));
 }
 
+// Everything a sink got, as text.
+std::string polygon_dump(const render::RecordingSceneSink& s) {
+    std::string out;
+    for (const auto& p : s.polygons) {
+        out += std::to_string(static_cast<int>(p.kind)) + " " + std::to_string(p.texture) + " " +
+               std::to_string(p.clip_mask);
+        for (const render::PolyVertex& v : p.vertices) {
+            char line[128];
+            std::snprintf(line, sizeof line, " %a %a %a %08x %a %a", v.pos.x, v.pos.y, v.pos.z, v.colour, v.u, v.v);
+            out += line;
+        }
+        out += "\n";
+    }
+    return out;
+}
+
 }  // namespace
 
 // Zeichnen
@@ -492,4 +508,37 @@ TEST("game: unit_draw Felsen der Trümmer als Objekt mit dem Maßstab der Klasse
     CHECK_NEAR(drawer.model_scale(rock), 1.4f, 1e-6);
     rock.model = "Export/Pows/Dropship.pow";
     CHECK_EQ(drawer.model_scale(rock), 1.0f);
+}
+
+TEST("game: unit_draw with several threads hands in the polygons of one thread, in its order") {
+    Scene sc("unit_draw_threads");
+    UnitList units;
+    for (int i = 0; i < 100; ++i) {
+        // Rows in front of the camera, some of them outside the view.
+        const int column = i % 10, row = i / 10;
+        const vec3 at{static_cast<float>(column) * 3.0f - 14.0f, static_cast<float>(row) * 4.0f - 8.0f, 0.0f};
+        Unit u = make_unit(UnitKind::Soldier, kTypeMi0, at, "Soldat");
+        if (i % 7 == 0) u.flags |= UnitSelected;
+        if (i % 13 == 0) u.flags |= UnitHidden;
+        units.add(u);
+    }
+    UnitDrawer drawer(sc.lib, type_table());
+    drawer.prepare(units);
+    drawer.tick(units, tick_time(1), 1);
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    const auto draw = [&](unsigned threads) {
+        render::RecordingSceneSink sink;
+        sink.takes_threads = threads;
+        drawer.draw(units, sink, view, DrawTime{1, 1.0f, 1, 0.0});
+        return polygon_dump(sink);
+    };
+    const std::string one = draw(1);
+    const UnitDrawStats st = drawer.last_stats();
+    CHECK(st.drawn > 32u);
+    CHECK(st.culled > 0u);
+    CHECK_EQ(draw(4), one);
+    CHECK_EQ(drawer.last_stats().drawn, st.drawn);
+    CHECK_EQ(drawer.last_stats().culled, st.culled);
+    CHECK_EQ(drawer.last_stats().polygons, st.polygons);
+    CHECK_EQ(drawer.last_stats().markers, st.markers);
 }

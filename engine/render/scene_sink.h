@@ -41,6 +41,12 @@ public:
     virtual void flush(bool include_hud) = 0;  // Renderer::flush
     virtual void flush_alpha() = 0;            // Renderer::flush_alpha
 
+    // Geometry on several threads, for sinks that take more than one: prepare_polygon does the work of submit_polygon
+    // into out (any thread, one out per thread, while nothing else uses the sink), submit_prepared hands out in.
+    virtual unsigned threads() const { return 1; }
+    virtual bool prepare_polygon(const PolygonCall& /*polygon*/, PreparedPolygons& /*out*/) const { return false; }
+    virtual void submit_prepared(const PreparedPolygons& /*prepared*/) {}
+
 protected:
     SceneSink() = default;
     SceneSink(const SceneSink&) = default;
@@ -68,10 +74,35 @@ public:
     }
     void flush(bool include_hud) override { renderer_.flush(include_hud); }
     void flush_alpha() override { renderer_.flush_alpha(); }
+    unsigned threads() const override { return renderer_.threads(); }
+    bool prepare_polygon(const PolygonCall& polygon, PreparedPolygons& out) const override {
+        return renderer_.prepare_polygon(polygon, out);
+    }
+    void submit_prepared(const PreparedPolygons& prepared) override { renderer_.submit_prepared(prepared); }
 
 private:
     Renderer& renderer_;
     TerrainRenderer* terrain_ = nullptr;
+};
+
+// What a helper thread draws into: polygons go into out and reach target with submit_prepared, nothing else is drawn.
+class PreparingSink final : public SceneSink {
+public:
+    PreparingSink(const SceneSink& target, PreparedPolygons& out) : target_(target), out_(out) {}
+
+    void set_view(const ViewParams& /*view*/) override {}
+    const ViewParams& view() const override { return target_.view(); }
+    bool submit_polygon(PolyKind kind, std::span<const PolyVertex> vertices, TextureId texture,
+                        uint32_t clip_mask = kAllClipPlanes) override {
+        return target_.prepare_polygon({kind, vertices, texture, clip_mask}, out_);
+    }
+    void draw_terrain(std::span<const uint32_t> /*tiles*/) override {}
+    void flush(bool /*include_hud*/) override {}
+    void flush_alpha() override {}
+
+private:
+    const SceneSink& target_;
+    PreparedPolygons& out_;
 };
 
 // In Tests: merkt sich alle Aufrufe in Reihenfolge.
@@ -90,7 +121,8 @@ public:
     std::vector<Polygon> polygons;               // je submit_polygon
     std::vector<std::vector<uint32_t>> terrain;  // je draw_terrain die Kacheln
     int flushes = 0, flushes_with_hud = 0, alpha_flushes = 0;
-    bool accept = true;       // Rückgabe von submit_polygon
+    bool accept = true;  // Rückgabe von submit_polygon
+    unsigned takes_threads = 1;
     ViewParams current_view;  // zuletzt gesetzte Ansicht, Rückgabe von view()
 
     void set_view(const ViewParams& view) override {
@@ -118,6 +150,18 @@ public:
     void flush_alpha() override {
         ++alpha_flushes;
         calls.push_back(Call::FlushAlpha);
+    }
+    unsigned threads() const override { return takes_threads; }
+    bool prepare_polygon(const PolygonCall& p, PreparedPolygons& out) const override {
+        out.polygons.push_back({p.texture, static_cast<uint32_t>(out.view.size()),
+                                static_cast<uint32_t>(p.vertices.size()), p.clip_mask, p.kind, false});
+        out.view.insert(out.view.end(), p.vertices.begin(), p.vertices.end());
+        return accept;
+    }
+    void submit_prepared(const PreparedPolygons& prepared) override {
+        const std::span<const PolyVertex> all(prepared.view);
+        for (const PreparedPolygons::Polygon& p : prepared.polygons)
+            submit_polygon(p.kind, all.subspan(p.first, p.count), p.texture, p.clip_mask);
     }
 };
 

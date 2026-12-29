@@ -74,6 +74,7 @@
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
 #include "game/units/unit_anim_table.h"
+#include "game/units/unit_draw_report.h"
 #include "gfx/model_library.h"
 #include "render/lighting.h"
 #include "render/mesh_draw.h"
@@ -106,30 +107,6 @@ inline constexpr int kSelectionSegments = 16;
 inline constexpr render::Argb kSelectionColour = 0xff40ff40u;
 inline constexpr float kSelectionWidth = 0.12f;  // m
 inline constexpr float kSelectionLift = 0.05f;   // m über der Lage der Einheit
-
-struct UnitDrawStats {
-    uint32_t units = 0;         // Einheiten in der Liste
-    uint32_t drawn = 0;         // gezeichnet
-    uint32_t culled = 0;        // von der Sichtpyramide verworfen
-    uint32_t hidden = 0;        // UnitHidden
-    uint32_t no_model = 0;      // ohne geladenes Modell (nicht vorbereitet oder Datei fehlt)
-    uint32_t polygons = 0;      // vom Sink angenommen (Modelle, Waffen, Markierungen)
-    uint32_t rejected = 0;      // vom Sink abgelehnt
-    uint32_t weapons = 0;       // gezeichnete Waffenmodelle
-    uint32_t markers = 0;       // Auswahlmarkierungen
-    uint32_t nodes_hidden = 0;  // Knoten nah an der Kamera (render::MeshDrawStats)
-    uint32_t nodes_faded = 0;
-    // Seit Welle 7: ohne eigenes Modell, weil das Original keins zeichnet (NoModelReason); nicht in no_model.
-    uint32_t no_own_model = 0;
-    uint32_t parts = 0;  // weitere Teile von Strukturen (Twin80)
-};
-
-// Zählung je Typ (Debug, Tests).
-struct UnitTypeCount {
-    TypeId type = kNoType;
-    uint32_t count = 0;
-    std::optional<NoModelReason> reason;  // gesetzt bei ohne eigenes Modell
-};
 
 // Zustand eines Wanzenlochs (Typ 0x22) für das Zeichnen; leer: kein Modell.
 using BugholeStateFn = std::function<std::optional<BugholeDraw>(const Unit& unit)>;
@@ -247,6 +224,7 @@ public:
 private:
     struct Entry;
     struct DrawPass;
+    struct DrawPart;
     // Farbe aus dem Licht der Karte: neu abtasten oder schrittweise angleichen.
     enum class ColourMode : uint8_t { Sample, Approach };
     Entry* entry(UnitId id);
@@ -279,7 +257,8 @@ private:
     const AttrTable* attrs_ = nullptr;
     std::vector<render::Light> lights_;
     render::MeshLighting lighting_;
-    anim::Pose pose_;  // Zwischenspeicher je Einheit in draw
+    std::vector<const Unit*> draw_list_;  // of the running draw
+    std::vector<DrawPart> parts_;         // one per run of units a thread draws, kept for their memory
     std::function<bool(render::TextureId)> texture_alpha_;
     bool markers_ = true;
     UnitId eye_unit_ = kNoUnit, glow_unit_ = kNoUnit;

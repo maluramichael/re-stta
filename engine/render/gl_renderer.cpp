@@ -4,6 +4,7 @@
 #include "render/renderer.h"
 
 #include "core/log.h"
+#include "core/parallel.h"
 
 #include "platform/platform.h"
 #include "render/draw_queue.h"
@@ -66,6 +67,7 @@ struct Renderer::Impl {
     std::vector<ScreenVertex> screen;
     std::vector<float> view_z;
     std::vector<uint16_t> fan;
+    unsigned threads = hardware_threads();
 
     bool warned_outside = false;
     bool warned_layer = false;
@@ -89,6 +91,23 @@ struct Renderer::Impl {
     SortParams sort_params() const {
         // Faktor k: Feld +0x18 des Objekts hinter Kamera +8, vermutet 1 / (far - near) (renderer.md 7 Frage 6).
         return SortParams{view.near_z, 1.0f / (view.far_z - view.near_z)};
+    }
+
+    // Into the depth sorted pass? render_fvf_polygon_1000ad80: Textur mit Flag 0x10 (P7) geht ganz an
+    // SPPD_RenderFVFPolygonAlpha, Bit 31 (ohne Nebel) bleibt dabei erhalten.
+    bool goes_sorted(PolyKind kind, TextureId texture) const {
+        if (kind == PolyKind::Alpha || kind == PolyKind::AlphaNoFog) return true;
+        return (kind == PolyKind::World || kind == PolyKind::WorldNoFog) && texture != kNoTexture && alpha_query &&
+               alpha_query(texture);
+    }
+
+    // Screen corners of a clipped polygon, out as long as poly.
+    void project(PolyKind kind, std::span<const PolyVertex> poly, std::span<ScreenVertex> out) const {
+        const bool fog = kind == PolyKind::World || kind == PolyKind::Alpha;
+        for (size_t i = 0; i < poly.size(); ++i) {
+            out[i] = kind == PolyKind::Additive ? additive_vertex(derived.terms, poly[i])
+                                                : polygon_vertex(derived.terms, poly[i], fog);
+        }
     }
 
     bool submit_sorted(TextureId texture, std::span<const PolyVertex> poly) {
@@ -344,24 +363,14 @@ bool Renderer::submit_polygon(PolyKind kind, std::span<const PolyVertex> vertice
         ++m.stats.rejected;
         return false;
     }
-    const bool fog = kind == PolyKind::World || kind == PolyKind::Alpha;
-    bool sorted = kind == PolyKind::Alpha || kind == PolyKind::AlphaNoFog;
-    // render_fvf_polygon_1000ad80: Textur mit Flag 0x10 (P7) geht ganz an SPPD_RenderFVFPolygonAlpha, Bit 31
-    // (ohne Nebel) bleibt dabei erhalten.
-    if ((kind == PolyKind::World || kind == PolyKind::WorldNoFog) && texture != kNoTexture && m.alpha_query &&
-        m.alpha_query(texture)) {
-        sorted = true;
-    }
+    const bool sorted = m.goes_sorted(kind, texture);
     const std::span<const PolyVertex> poly = m.clip(vertices, clip_mask);
     if (poly.size() < 3) {
         ++m.stats.culled;
         return false;
     }
     m.screen.resize(poly.size());
-    for (size_t i = 0; i < poly.size(); ++i) {
-        m.screen[i] = kind == PolyKind::Additive ? additive_vertex(m.derived.terms, poly[i])
-                                                 : polygon_vertex(m.derived.terms, poly[i], fog);
-    }
+    m.project(kind, poly, m.screen);
     const bool ok = sorted
                         ? m.submit_sorted(texture, poly)
                         : m.queue.submit(kind == PolyKind::Additive ? Pass::Additive : Pass::World, texture, m.screen);
@@ -370,6 +379,58 @@ bool Renderer::submit_polygon(PolyKind kind, std::span<const PolyVertex> vertice
     else
         ++m.stats.rejected;
     return ok;
+}
+
+void Renderer::set_threads(unsigned threads) {
+    impl_->threads = threads ? threads : hardware_threads();
+}
+
+unsigned Renderer::threads() const {
+    return impl_->threads;
+}
+
+bool Renderer::prepare_polygon(const PolygonCall& polygon, PreparedPolygons& out) const {
+    const Impl& m = *impl_;
+    const auto [kind, vertices, texture, clip_mask] = polygon;
+    if (!m.in_frame) return false;
+    if (vertices.size() < 3) {
+        ++out.rejected;
+        return false;
+    }
+    const bool sorted = m.goes_sorted(kind, texture);
+    // As Impl::clip, with the clipper of out.
+    const std::span<const PolyVertex> poly =
+        clip_mask == 0 ? vertices : out.clipper.clip(vertices, m.derived.clip_planes(), clip_mask);
+    if (poly.size() < 3) {
+        ++out.culled;
+        return false;
+    }
+    const auto first = static_cast<uint32_t>(out.screen.size());
+    out.screen.resize(first + poly.size());
+    out.view_z.resize(first + poly.size());
+    m.project(kind, poly, std::span(out.screen).subspan(first));
+    for (size_t i = 0; i < poly.size(); ++i) out.view_z[first + i] = poly[i].pos.z;
+    out.polygons.push_back({texture, first, static_cast<uint32_t>(poly.size()), clip_mask, kind, sorted});
+    return true;
+}
+
+void Renderer::submit_prepared(const PreparedPolygons& prepared) {
+    Impl& m = *impl_;
+    if (!m.accept()) return;
+    m.stats.culled += prepared.culled;
+    m.stats.rejected += prepared.rejected;
+    const std::span<const ScreenVertex> screen(prepared.screen);
+    const std::span<const float> view_z(prepared.view_z);
+    for (const PreparedPolygons::Polygon& p : prepared.polygons) {
+        const std::span<const ScreenVertex> corners = screen.subspan(p.first, p.count);
+        const bool ok =
+            p.sorted ? m.queue.submit_sorted(p.texture, corners, view_z.subspan(p.first, p.count), m.sort_params())
+                     : m.queue.submit(p.kind == PolyKind::Additive ? Pass::Additive : Pass::World, p.texture, corners);
+        if (ok)
+            ++m.stats.polygons;
+        else
+            ++m.stats.rejected;
+    }
 }
 
 bool Renderer::submit_polygon_layer(Pass pass, std::span<const PolyVertex> vertices, TextureId texture,
