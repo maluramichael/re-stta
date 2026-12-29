@@ -275,6 +275,18 @@ ui::RectF bitmap_at(Rig& r, int frame, int id) {
     return fe::parts::bitmap_rect(b);
 }
 
+// From the main menu to the campaign screen with the value sheet (UnitDescription) open.
+fe::CampaignScreen* open_value_sheet(Rig& r) {
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kContinueGame));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    REQUIRE(r.click(fe::kUnitDescription));
+    return camp;
+}
+
 // Erfundene Namensdatei: alle Vorlagennamen "V<Adresse>", Rekruten "R<i> N<j>" bzw. "W<i> N<j>".
 std::string fake_name_file() {
     std::string out = "[preset]\n";
@@ -369,13 +381,7 @@ TEST("ui: frontend Soldatenblatt zeigt das Gesicht an Bild 401, mit Anzug hervor
     p.units[0]->type_names[1] = "ST_UNIT_TYPE_SUIT_MARAUDER_0";  // Anzug
     REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
     Rig r(root, data, saves);
-    r.host.level_span = mission::level_table();
-    r.start(game::kFrontEndMainMenu);
-    REQUIRE(r.click(fe::kContinueGame));
-    REQUIRE(r.click(fe::kOverviewLaunch));
-    fe::CampaignScreen* camp = campaign_top(r);
-    REQUIRE(camp != nullptr);
-    REQUIRE(r.click(fe::kUnitDescription));
+    fe::CampaignScreen* camp = open_value_sheet(r);
     const ui::RectF o = camp->page_frame().root->screen_rect();
     const ui::RectF at = bitmap_at(r, fe::kFrameUnitDescription, 401);
     REQUIRE(r.click(fe::kStrikeSlot1));  // Platz 36
@@ -393,7 +399,6 @@ TEST("ui: frontend the value sheet counts the passive devices of mods (data)") {
     const std::string saves = test::temp_dir("frontend_sheet_device_saves");
     REQUIRE(put_platoon(saves, game_data::kSlotInPlay, campaign_platoon("C1M2")));
     Rig r(root, data, saves);
-    r.host.level_span = mission::level_table();
     game::units::EquipmentRules rules;
     rules.device_places = 4;
     game::units::ModDevice plate;
@@ -401,12 +406,7 @@ TEST("ui: frontend the value sheet counts the passive devices of mods (data)") {
     plate.percent[3] = 100.0f;  // HP
     rules.devices = {plate};
     r.host.equipment = &rules;
-    r.start(game::kFrontEndMainMenu);
-    REQUIRE(r.click(fe::kContinueGame));
-    REQUIRE(r.click(fe::kOverviewLaunch));
-    fe::CampaignScreen* camp = campaign_top(r);
-    REQUIRE(camp != nullptr);
-    REQUIRE(r.click(fe::kUnitDescription));
+    fe::CampaignScreen* camp = open_value_sheet(r);
     REQUIRE(r.click(fe::kStrikeSlot1));  // Platz 36
     const ui::RectF o = camp->page_frame().root->screen_rect();
     const ui::RectF at = bitmap_at(r, fe::kFrameUnitDescription, 323);
@@ -437,13 +437,7 @@ TEST("ui: frontend the value sheet counts targeting systems and binoculars (data
     }
     REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
     Rig r(root, data, saves);
-    r.host.level_span = mission::level_table();
-    r.start(game::kFrontEndMainMenu);
-    REQUIRE(r.click(fe::kContinueGame));
-    REQUIRE(r.click(fe::kOverviewLaunch));
-    fe::CampaignScreen* camp = campaign_top(r);
-    REQUIRE(camp != nullptr);
-    REQUIRE(r.click(fe::kUnitDescription));
+    fe::CampaignScreen* camp = open_value_sheet(r);
     const ui::RectF o = camp->page_frame().root->screen_rect();
     // ACC (picture 321) and RANGE (322), the number without the green or red part behind it.
     const auto value = [&](int picture) {
