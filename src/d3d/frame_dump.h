@@ -1,7 +1,7 @@
 // Testbilder aus dem Spiel selbst (re-playbook Abschnitt 24, #3581): Mit STTA_RE_SHOTS=10,20 (Sekunden ab dem ersten
 // Bild) und STTA_RE_SHOT_PATH=Ordner/Name schreibt das Spiel seinen Rückpuffer vor dem Zeigen als <Pfad>-<s>s.bmp.
 // Nie vom Bildschirm und nie über das Fenster: So kann nichts Fremdes ins Bild geraten, auch wenn andere Fenster davor
-// liegen. Ohne die Variablen passiert nichts. tools/run.ps1 setzt sie.
+// liegen. Ohne die Variablen passiert nichts. tools/run.py setzt sie.
 #pragma once
 
 #include <windows.h>

@@ -474,7 +474,7 @@ static void header_paint(HWND dlg, const wchar_t* title, const wchar_t* sub) {
     EndPaint(dlg, &ps);
 }
 
-/* Eigenes Icon (#3310, Ressource 1 aus tools/make-icon.ps1) für Kopfzeile und Fenster: Man sieht sofort, dass re-stta
+/* Eigenes Icon (#3310, Ressource 1 aus tools/make_icon.py) für Kopfzeile und Fenster: Man sieht sofort, dass re-stta
    läuft. Vorher kam das Spiel-Icon aus StarshipTroopers.orig.exe. */
 static void use_own_icon(HWND dlg) {
     HINSTANCE self = GetModuleHandleW(NULL);

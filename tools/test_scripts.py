@@ -16,7 +16,7 @@ def frame_waits(text):
 
 
 def pins_seed(text):
-    """The switches of a script as tools/simtests.ps1 reads them: the line "# simtests:", else the whole header.
+    """The switches of a script as tools/simtests.py reads them: the line "# simtests:", else the whole header.
     A script that checks a recording (--replay) takes the seed from it."""
     header = []
     for line in text.splitlines():

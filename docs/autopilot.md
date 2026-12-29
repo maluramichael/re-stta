@@ -17,17 +17,17 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 
 | Lauf | Ergebnis |
 |---|---|
-| `tools/autopilot.ps1 -Seeds 1..13 -To 04` (Routen, nach RST-5640) | 13 von 13 Saaten bis zur Übersicht vor C1M5, 1 Hilfe (feste Saat) |
+| `tools/autopilot.py --seeds 1..13 --to 04` (Routen, nach RST-5640) | 13 von 13 Saaten bis zur Übersicht vor C1M5, 1 Hilfe (feste Saat) |
 | `tools/autopilot.py --seeds 1-26` (all routes, macOS, after RST-5641 on top of RST-4084) | 26 of 26 seeds (1 to 26) up to the overview before C1M7, end at the `gap` line of `22_ende.route`, 1 help (fixed seed) |
 | `tools/autopilot.py --seeds 1-8` (all routes, Windows, RST-5642) | **seed 1 wins C1M7** and ends before C2M1 (1 of 8); seeds 2, 3, 4, 7, 8 lose C1M7, seeds 5 and 6 stop in C1M4; 5 helps |
 | all routes, seeds 1 to 8, one run each (Windows, RST-5644) | **seed 1 wins C2M1** and ends before C2M2 (1 of 8); seeds 2, 3, 4, 7, 8 lose C1M7, seeds 5 and 6 stop in C1M4; 5 helps |
 | all routes, seed 1 (Windows, RST-5645) | **seed 1 wins C2M2** and ends before C2M3; 5 helps |
-| `tools/autopilot.ps1 -Seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
+| `tools/autopilot.py --seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
 | `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084; nach dessen Sichtfix Saaten 1 bis 8 nachgemessen: 8 von 8 gewinnen C1M2 bis C1M6, 0 C1M7) |
 | `kampagne-c1-sieg.txt`, seeds 1 to 8 (Windows, RST-5913) | **seed 4 wins C1M7** and the whole chapter; seeds 1, 2, 3, 6 and 8 lose before C1M7, seeds 5 and 7 reach it and fail there |
-| `tools/simtests.ps1` (RST-6082, Windows) | all default scripts green; pinned seeds: `c1m5-sieg` 4 (4 to 8 win), `kampagne-c1-sieg` 4 (only seed of 1 to 8). Never won, marked `# entwurf:` and skipped: `c1m7-sieg` and `gefecht-spucker` (seeds 1 to 24), `c2m1-sieg`, `c2m2-sieg`, `c2m3-sieg` |
+| `tools/simtests.py` (RST-6082, Windows) | all default scripts green; pinned seeds: `c1m5-sieg` 4 (4 to 8 win), `kampagne-c1-sieg` 4 (only seed of 1 to 8). Never won, marked `# entwurf:` and skipped: `c1m7-sieg` and `gefecht-spucker` (seeds 1 to 24), `c2m1-sieg`, `c2m2-sieg`, `c2m3-sieg` |
 
-Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.ps1` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
+Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.py` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
 
 ## Recorded wins (RST-5862)
 
@@ -80,4 +80,4 @@ uv run --no-project python -I tools/video.py --data <game folder> --out <video f
 
 ## Gezielt anspielen (#3753)
 
-`pwsh -File tools/try.ps1 <stelle>` startet die Engine direkt an einer Stelle (Einsatz per `--mission`, Kampagnenskript), ohne Argument kommt die Liste. Mit `-Shot N` läuft sie im Hintergrund ohne Fokus und legt das Bild nach N Bildern unter `work/try/<stelle>.png` ab, `alle` geht jede Stelle durch, `-Seed` setzt die Saat. Pro neuem Merkmal eine Zeile in der Tabelle am Anfang des Skripts.
+`uv run --no-project python -I tools/try.py <stelle>` startet die Engine direkt an einer Stelle (Einsatz per `--mission`, Kampagnenskript), ohne Argument kommt die Liste. Mit `--shot N` läuft sie im Hintergrund ohne Fokus und legt das Bild nach N Bildern unter `work/try/<stelle>.png` ab, `alle` geht jede Stelle durch, `--seed` setzt die Saat. Pro neuem Merkmal eine Zeile in der Tabelle am Anfang des Skripts.

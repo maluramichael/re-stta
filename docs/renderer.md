@@ -91,7 +91,7 @@ Stand 28.11.2026: Das CMake-Ziel `d3d` baut eine `D3D.dll` mit allen 74 Exporten
 - `tools/gen_d3d_def.py` erzeugt `d3d.def` und `forward.cpp` aus der Exporttabelle des Originals und den `// EXPORT`-Markern. Gründe für die Bauweise:
   - Echte DEF-Weiterleitungen (`name=D3D_orig.name`) löst der x86-Linker für undekorierte Namen nicht auf (LNK2001, auch im Minimalbeispiel).
   - Ein Alias auf gemangelte Namen wird in DEF-Datei und `/EXPORT` am `@` abgeschnitten. Die sechs `SPPD_RenderNode*`-Thunks haben deshalb ihre echte C++-Signatur (`void __cdecl f(tag_spw_dobjnode*, float*[, unsigned long])`).
-- Einrichtung: `pwsh tools/setup_d3d.ps1` prüft die Original-DLL im Testordner (SHA256), sichert sie als `D3D.dll.original` und legt sie als `D3D_orig.dll` ab. Die CMake-Installation bricht ab, wenn `D3D_orig.dll` fehlt.
+- Einrichtung: `uv run --no-project python -I tools/setup_d3d.py` prüft die Original-DLL im Testordner (SHA256), sichert sie als `D3D.dll.original` und legt sie als `D3D_orig.dll` ab. Die CMake-Installation bricht ab, wenn `D3D_orig.dll` fehlt.
 
 ### Nachbauten in der Original-DLL (D3D_HOOK)
 

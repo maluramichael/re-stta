@@ -55,7 +55,7 @@ Ein Fehler in der Build-Zeile: Das Original übergibt die Adresse von `0x4042c0`
 - `game_shutdown` `0x402100`: Log, `0x402d10`, Fenster verstecken, Objekt `0x5b18a4` über `0x534d20` freigeben (Feld `+0x70` danach an `0x4014d0`), `0x402190`, `0x53f5c0`, `locale_free`, `0x534020/60/a0(nullptr)`, Log.
 - `engine_shutdown` `0x533aa0`: `0x53f5c0`, `0x5335e0`, `0x53f5c0`, `heap_pools_free` `0x532b70`, `0x531da0`, `CoUninitialize`.
 
-Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.ps1 -Close`), sauberes Ende mit "Game Deinitialisation successfull", Log gleich zum Original. Die Logmenge schwankt auch im Original (94 bis 1358 Zeilen), je nachdem, ob das Fenster den Eingabefokus hat ("failed to acquire" in jedem Frame).
+Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.py --close`), sauberes Ende mit "Game Deinitialisation successfull", Log gleich zum Original. Die Logmenge schwankt auch im Original (94 bis 1358 Zeilen), je nachdem, ob das Fenster den Eingabefokus hat ("failed to acquire" in jedem Frame).
 
 ## Fenster (nachgebaut, `src/re/game/window.cpp`)
 

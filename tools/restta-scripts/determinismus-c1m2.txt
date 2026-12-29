@@ -1,7 +1,7 @@
 # Determinismus (Entscheidung 13.43, Paket w9-zeitraffer): gleiche Saat und gleiche Eingabe je Tick ergeben denselben
-# Zustand, egal ob nach der Uhr mit Bildern oder kopflos so schnell wie möglich. tools/simtests.ps1 führt dieses Skript
+# Zustand, egal ob nach der Uhr mit Bildern oder kopflos so schnell wie möglich. tools/simtests.py führt dieses Skript
 # einmal je Zeile "vergleich:" aus und verlangt dieselbe Folge der Zeilen "simhash" und "tick".
-# Aufruf: pwsh -File tools/simtests.ps1 -Exe <restta.exe> -Data <Spielordner> -Only determinismus
+# Aufruf: uv run --no-project python -I tools/simtests.py --exe <restta.exe> --data <Spielordner> --only determinismus
 # simtests: --mission C1M2 --seed 1
 # vergleich: --speed 2
 # vergleich: --headless --speed 0

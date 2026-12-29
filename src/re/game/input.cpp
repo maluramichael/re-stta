@@ -161,7 +161,7 @@ void* create_device(const void* guid, int type, int size, const void* format, DW
 }
 
 // Testschalter STTA_RE_CLICK="x,y,frame": Spielcursor fest auf x,y (relativ zum Cursorbereich), im Frame
-// "frame" linke Taste drücken, im nächsten loslassen. Für automatische Tests ohne echte Maus (tools/run.ps1).
+// "frame" linke Taste drücken, im nächsten loslassen. Für automatische Tests ohne echte Maus (tools/run.py).
 // Felder: 0x9f gedrückte Tasten, 0xa0 neu gedrückt, 0xa1 losgelassen (Bit 0 = links).
 // STTA_RE_CLICK=x,y,frame[;x,y,frame...]: Der Cursor steht auf dem nächsten noch ausstehenden Klick (nach dem
 // letzten bleibt er dort), Drücken im Frame, Loslassen im Frame danach. Optionales viertes Feld: Tastenmaske wie in
@@ -314,7 +314,7 @@ struct MouseState {  // DIMOUSESTATE
     BYTE buttons[4];
 };
 
-// Testschalter STTA_RE_MOUSE=dx,dy,frame,frames[,tasten] (tools/run.ps1 -Mouse, #3316): ab dem frame-ten Lesen der Maus
+// Testschalter STTA_RE_MOUSE=dx,dy,frame,frames[,tasten] (tools/run.py --mouse, #3316): ab dem frame-ten Lesen der Maus
 // frames Lesevorgänge lang dx/dy Zählimpulse Rohbewegung dazu und die Tasten (Maske wie 0x27c, 2 = rechts) gehalten.
 // Wie STTA_RE_KEYS auch im Hintergrund-Modus, wo Acquire scheitert (dann ohne Gerät nur der Testzustand). Am Ende
 // steht im Log, wie viel Rohbewegung eingespeist wurde und wie viel davon beim Spiel ankam (nach mouse_scale.h).
@@ -412,7 +412,7 @@ void read_mouse(uint8_t* dev, void* di) {
 }
 
 // Testschalter STTA_RE_KEYS=dik,frame[,frames][;...]: Taste dik (hex mit 0x oder dezimal) ab dem frame-ten Lesen der
-// Tastatur für frames Lesevorgänge (Standard 3) gedrückt, für Tests im Hintergrund ohne echte Tastatur (tools/run.ps1
+// Tastatur für frames Lesevorgänge (Standard 3) gedrückt, für Tests im Hintergrund ohne echte Tastatur (tools/run.py
 // -Keys). Beispiel Alt+Tab: 0x38,4300,12;0x0f,4304,4. Im Hintergrund-Modus liefert GetDeviceState keinen Stand (Gerät
 // nur im Vordergrund), dann (read == false) zählt nur der Testzustand. true, wenn Testtasten gesetzt sind.
 bool apply_test_keys(uint8_t* cur, bool read) {

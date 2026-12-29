@@ -19,8 +19,8 @@ With this, a tick of a fight with 1000 units falls from 124 ms to 21 ms, with th
 ## How it was measured
 
 ```
-pwsh -File tools/simbench.ps1                                   all scenes and sizes
-pwsh -File tools/simbench.ps1 -Draw -Scenes fight -Units 1000   plus the time of a drawn frame
+uv run --no-project python -I tools/simbench.py                                   all scenes and sizes
+uv run --no-project python -I tools/simbench.py --draw --scenes fight --units 1000   plus the time of a drawn frame
 ```
 
 `restta_simbench` runs mission C1M2 without a window, seed 1, 60 ticks warm-up and up to 300 measured ticks (fewer where the time budget ends a run; the column `ticks` says it). Units are placed 2 m apart on the widest open area and cannot die. **idle:** bugs only. **march:** soldiers only, walking back and forth. **fight:** one soldier in five, the rest warrior bugs. Release build, 32 bit, AMD Ryzen 9 5950X. Other work ran on the machine: repeated runs differed by up to about 15 %. A tick has 33.3 ms.
@@ -111,7 +111,7 @@ Prototypes on the local branch `karte/6520-prototypes`, never merged (patch atta
 
 ## Steps
 
-Each step is playable, can be pushed alone and keeps the state hash. Proof for each: `tools/simbench.ps1` (hash and time), `tools/simtests.ps1`, the autopilot.
+Each step is playable, can be pushed alone and keeps the state hash. Proof for each: `tools/simbench.py` (hash and time), `tools/simtests.py`, the autopilot.
 
 | step | what | files | gain at 1000 fighting | risk |
 |---|---|---|---|---|
@@ -143,15 +143,15 @@ Nest rules of mods (RST-6531, [modding.md](../modding.md#swarms)) raise the bugs
 
 | run | tick | frame with drawing |
 |---|---|---|
-| `tools/simbench.ps1 -Draw -Scenes idle -Units 800`: 800 bugs alone | 5.8 / 8.0 / 8.9 | 21 |
-| `tools/simbench.ps1 -Draw -Scenes fight -Units 1000`: 800 bugs, 200 soldiers | 24 / 29 / 80 | 54 |
+| `tools/simbench.py --draw --scenes idle --units 800`: 800 bugs alone | 5.8 / 8.0 / 8.9 | 21 |
+| `tools/simbench.py --draw --scenes fight --units 1000`: 800 bugs, 200 soldiers | 24 / 29 / 80 | 54 |
 | C3M4 with [`examples/swarm`](../examples/swarm), 800 bugs from the nests, ticks 3000 to 4500 headless | 7.4 on average | not measured |
 
 The tick fits into 33 ms. The frame of the fight does too since the geometry runs on several threads (below).
 
 ### Where the frame of the fight goes (RST-6958)
 
-`tools/simbench.ps1 -Draw -Scenes fight -Units 1000`, 79 000 triangles, temporary zones around the drawing calls (milliseconds per frame, three runs at the same load, tick 19 ms):
+`tools/simbench.py --draw --scenes fight --units 1000`, 79 000 triangles, temporary zones around the drawing calls (milliseconds per frame, three runs at the same load, tick 19 ms):
 
 | part of the frame | before | after |
 |---|---|---|

@@ -25,8 +25,8 @@ add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>")
 # für per LoadLibrary geladene DLLs nicht ein (stta-re.dll; D3D.dll im Image-Betrieb).
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/Zc:threadSafeInit->")
 add_compile_definitions(NOMINMAX)
-# Prüf-Builds für tools/check.ps1 (RE_CHECK=asan|leak, Handbuch 26): nach den eigenen Einstellungen, vor allen Zielen.
-# Der Wächter oben (32 Bit) lässt sie durch, check.ps1 baut mit vcvarsall x86.
+# Prüf-Builds für tools/check.py (RE_CHECK=asan|leak, Handbuch 26): nach den eigenen Einstellungen, vor allen Zielen.
+# Der Wächter oben (32 Bit) lässt sie durch, check.py baut mit vcvarsall x86.
 include(cmake/ReCheck.cmake)
 # Before the first target, anvil's too.
 include(cmake/ReCache.cmake)
@@ -106,7 +106,7 @@ if(STTA_GAME_DIR)
 endif()
 
 # Eigene D3D.dll: nachgebaute Exporte in src/d3d, alle übrigen leitet d3d.def an D3D_orig.dll weiter
-# (tools/gen_d3d_def.py). Vor der Installation muss tools/setup_d3d.ps1 die Original-DLL als D3D_orig.dll sichern.
+# (tools/gen_d3d_def.py). Vor der Installation muss tools/setup_d3d.py die Original-DLL als D3D_orig.dll sichern.
 file(GLOB D3D_SOURCES CONFIGURE_DEPENDS src/d3d/*.cpp src/d3d/game/*.cpp)
 add_library(d3d SHARED ${D3D_SOURCES} src/d3d/d3d.def)
 set_target_properties(d3d PROPERTIES OUTPUT_NAME D3D)
@@ -114,7 +114,7 @@ target_link_libraries(d3d PRIVATE xp_thunks)
 target_link_options(d3d PRIVATE /SUBSYSTEM:WINDOWS,5.01)
 if(STTA_GAME_DIR)
   install(CODE "if(NOT EXISTS \"${STTA_GAME_DIR}/D3D_orig.dll\")
-    message(FATAL_ERROR \"D3D_orig.dll fehlt in ${STTA_GAME_DIR}: erst pwsh tools/setup_d3d.ps1\")
+    message(FATAL_ERROR \"D3D_orig.dll fehlt in ${STTA_GAME_DIR}: erst uv run --no-project python -I tools/setup_d3d.py\")
   endif()")
   install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")
 endif()

@@ -1,7 +1,7 @@
 // Gefechte mit echten Systemen (app::run_fight, Paket w10-gefecht-test, Entscheidung 13.77). Alle mit RESTTA_DATA:
 //   (a) C1M2 mit Saat 1 über 900 Ticks, Strike-Team abgesetzt
 //   (b) Abbau mitten in der Sequenz DropShip, die die Kamera führt (Audit nach Welle 9, Use-after-free in
-//       ~MissionSystems; scharf wird der Test erst unter ASan, tools/check.ps1 -Full)
+//       ~MissionSystems; scharf wird der Test erst unter ASan, tools/check.py --full)
 //   (c) Gefecht am Loch 2 von C1M2 mit den Befehlen aus tools/restta-scripts/c1m2-sieg.txt über die Saaten 1 bis 13
 //   (d) auf Wunsch ganze Einsätze über 13 Saaten: RESTTA_FIGHT_SERIES="C1M2,C1M3" (Tabelle für die Abnahme, 13.78),
 //       mit RESTTA_FIGHT_PLATOON=<Datei.plt> mit dem Zug dieser Datei statt dem des Spielordners

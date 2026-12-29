@@ -6,7 +6,7 @@ Teil von [docs/autopilot.md](../autopilot.md). Format und Verben: Abschnitt 9 in
 
 `tests/playthrough/03_c1m3.route` und `04_c1m4.route` führen die Strecke bis zur Übersicht vor C1M5. Sie zählen keine Hilfe, der Lauf zählt nur die feste Saat.
 
-Gemessen am 22.12.2026 mit `pwsh -File tools/autopilot.ps1 -Seeds 1-13 -To 04` (Release, kopflos): **13 von 13 Saaten** bis zur Übersicht vor C1M5, je Lauf 35 bis 62 s Wanduhr. Darunter 9 und 12, mit denen das Debug-Skript `kampagne-c1-sieg.txt` C1M4 verlor.
+Gemessen am 22.12.2026 mit `uv run --no-project python -I tools/autopilot.py --seeds 1-13 --to 04` (Release, kopflos): **13 von 13 Saaten** bis zur Übersicht vor C1M5, je Lauf 35 bis 62 s Wanduhr. Darunter 9 und 12, mit denen das Debug-Skript `kampagne-c1-sieg.txt` C1M4 verlor.
 
 ### C1M3 "Bughouse II"
 
@@ -34,7 +34,7 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 
 ### Pre-Push
 
-`.githooks/pre-push` baut `restta` und fährt `tools/autopilot.ps1 -Seeds 1` über alle Routen, wenn ein Spielordner da ist (`RESTTA_DATA`, sonst die Vorgabe von `tools/check.ps1`). Ein grüner Lauf wird in `.local/autopilot-passed.txt` gemerkt, spätere reine Doku-Änderungen laufen nicht neu.
+`.githooks/pre-push` baut `restta` und fährt `tools/autopilot.py --seeds 1` über alle Routen, wenn ein Spielordner da ist (`RESTTA_DATA`, sonst die Vorgabe von `tools/check.py`). Ein grüner Lauf wird in `.local/autopilot-passed.txt` gemerkt, spätere reine Doku-Änderungen laufen nicht neu.
 
 ## 17. C1M5 without information helps (RST-5641)
 

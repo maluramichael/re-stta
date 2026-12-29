@@ -57,12 +57,12 @@ Handbuch 30: die Routen waren in anderen Projekten unbemerkt an einen Startwert 
 
 **Hilfenzähler, Entscheidung offen:** `help_counter.h` zählt einen festen Startwert als Hilfe. `-autopilot-seed` bleibt deshalb ein `FixedSeed` mit eigenem Text ("-autopilot-seed 5"), jeder Lauf zählt also mindestens eine Hilfe. Silver und sacred zählen den Startwert nicht (dort ist er Teil des Autopiloten, deterministisch), "Ziel null" ist so nicht erreichbar; die Umstellung ist eine Zeile in `HelpCounter::add_from_command_line` (kein Eintrag, wenn `autopilot_seed` gesetzt ist) und ein Testfall. Das entscheidet der Projektinhaber.
 
-**Messwerkzeug:** `tools/autopilot.ps1` ruft `tools/autopilot.py` (nur Standardbibliothek). Je Saat ein Lauf, nacheinander (`restta.log` liegt neben der Exe), kopflos, im Hintergrund, mit eigener `restta.ini` und eigenem Benutzerordner unter `work/autopilot/saat-N/` (dort Log, `debug_out.txt`, Spielstände).
+**Messwerkzeug:** `tools/autopilot.py` (nur Standardbibliothek). Je Saat ein Lauf, nacheinander (`restta.log` liegt neben der Exe), kopflos, im Hintergrund, mit eigener `restta.ini` und eigenem Benutzerordner unter `work/autopilot/saat-N/` (dort Log, `debug_out.txt`, Spielstände).
 
 ```sh
-pwsh -File tools/autopilot.ps1 -Data <Spielordner> -Seeds 1..8                    # Standardlauf: Saaten 1 bis 8
-pwsh -File tools/autopilot.ps1 -Seeds 1,2,5 -From 02 -To 03 -Ticks 200000          # Teilstrecke (-autopilot-from/-to)
-pwsh -File tools/autopilot.ps1 -Seeds 1..3 -DryRun                                # nur die Kommandozeilen zeigen
+uv run --no-project python -I tools/autopilot.py --data <Spielordner> --seeds 1..8                    # Standardlauf: Saaten 1 bis 8
+uv run --no-project python -I tools/autopilot.py --seeds 1,2,5 --from 02 --to 03 --ticks 200000          # Teilstrecke (-autopilot-from/-to)
+uv run --no-project python -I tools/autopilot.py --seeds 1..3 --dry-run                                # nur die Kommandozeilen zeigen
 uv run --no-project python -I tools/autopilot.py --exe build/Release/restta.exe --data <Spielordner> --seeds 1-8
 ```
 
@@ -116,14 +116,14 @@ Reihenfolge 2, 5, 3, 4, 1 und die Halteplätze stammen aus der Welle 10 (`c1m2-s
 **Aufruf:**
 
 ```sh
-pwsh -File tools/autopilot.ps1 -Data <Spielordner> -Seeds 1..30   # Tabelle; 80 von 80 mit dem Stand dieses Abschnitts
+uv run --no-project python -I tools/autopilot.py --data <Spielordner> --seeds 1..30   # Tabelle; 80 von 80 mit dem Stand dieses Abschnitts
 ```
 
 ## 12. Kette vom Programmstart (Aufgabe 5)
 
 Handbuch 30: der Lauf beginnt am Programmstart. Die Kette ist jetzt in einem Lauf belegt: **Launcher `-play` -> Engine -> Hauptmenü -> neue Kampagne -> Zug anlegen (Platoon Setup) -> Übersicht -> Besprechung -> Ausrüstung -> Start -> C1M2 bis zum Sieg -> Übersicht vor C1M3**.
 
-**Programmstart über den Launcher.** `tools/autopilot.py --via-launcher` (`tools/autopilot.ps1 -ViaLauncher`) ruft statt `restta.exe` den `restta-launcher.exe` neben ihr: `restta-launcher.exe nomovies --data D --settings I --background --nosound --headless --speed 0 -autopilot-seed N --ticks T --script S -background -play -quit`. Die Schalter der Engine belegen die Bedienelemente des Launchers vor (alle stehen in `switch_table`), `-play` löst dieselbe Funktion aus wie der Knopf Play (`Launcher::play` in anvil: Einstellungen speichern, `restta.exe` aus dem Ordner des Launchers anlegen, im Hintergrundmodus auf sie warten und ihren Exit-Code übernehmen). Gemessen, Saat 1 und 2: beide durch (Exit 0, Tabelle des Werkzeugs), `restta-launcher.log` nennt "Start: ...restta.exe nomovies ..." und "Engine beendet, Exit-Code 0". **Fund:** ohne `-quit` bleibt der Launcher nach dem Lauf mit seinem Fenster stehen (Prozess lief über die Wache hinaus); mit `-quit` schließt er es. Test der Kommandozeile: `tools/test_autopilot.py` (`test_launcher_command_starts_the_engine_like_a_player`). **Nicht gefahren:** ein Klick auf das Launcher-Fenster selbst (der Knopf ruft dieselbe Funktion), die Intro-Filme (`nomovies`; die Engine hat keinen Dekoder).
+**Programmstart über den Launcher.** `tools/autopilot.py --via-launcher` ruft statt `restta.exe` den `restta-launcher.exe` neben ihr: `restta-launcher.exe nomovies --data D --settings I --background --nosound --headless --speed 0 -autopilot-seed N --ticks T --script S -background -play -quit`. Die Schalter der Engine belegen die Bedienelemente des Launchers vor (alle stehen in `switch_table`), `-play` löst dieselbe Funktion aus wie der Knopf Play (`Launcher::play` in anvil: Einstellungen speichern, `restta.exe` aus dem Ordner des Launchers anlegen, im Hintergrundmodus auf sie warten und ihren Exit-Code übernehmen). Gemessen, Saat 1 und 2: beide durch (Exit 0, Tabelle des Werkzeugs), `restta-launcher.log` nennt "Start: ...restta.exe nomovies ..." und "Engine beendet, Exit-Code 0". **Fund:** ohne `-quit` bleibt der Launcher nach dem Lauf mit seinem Fenster stehen (Prozess lief über die Wache hinaus); mit `-quit` schließt er es. Test der Kommandozeile: `tools/test_autopilot.py` (`test_launcher_command_starts_the_engine_like_a_player`). **Nicht gefahren:** ein Klick auf das Launcher-Fenster selbst (der Knopf ruft dieselbe Funktion), die Intro-Filme (`nomovies`; die Engine hat keinen Dekoder).
 
 **Eingabefeld des Namens.** `click 0x19` (Kennung des Programms, zählte als Hilfe) ist ersetzt durch `click field:2`: neues Klickziel `field:N` (Engine: `Engine::register_debug_commands`, `engine/app/debug_engine.cpp`; Leser: `engine/app/route_verbs.cpp`, `Target::Field`) für das N-te sichtbare, aktive Eingabefeld auf der Ebene mit Eingabe, in der Reihenfolge des Widget-Baums (auf dem Bildschirm "Neuer Zug": 1 = Zugname unter "Enter Platoon Name", 2 = Leutnant unter "Enter Lieutenant Name", Ausgabe von `ui`). Die Mitte muss das Feld selbst treffen (sonst "das Eingabefeld ist verdeckt"). `waitfor ui field:N` wartet auf das Feld. Danach `type "rico"` und `waitfor text "Lieutenant rico"`: die Begrüßung oben und der Text im Feld sind für einen Spieler sichtbar, erst dann gibt `NP_OK` frei (`NewPlatoonScreen::update_ok`). Tests: `engine/tests/app/test_route.cpp` ("field:N klickt das N-te Eingabefeld ..."). Der Name des Zugs bleibt die Vorgabe zum Abzeichen.
 

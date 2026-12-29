@@ -24,8 +24,8 @@ Nur im Spiel:
 
 Vergleich gegen das Original:
 
-- Gegenprobe mit dem Nachbau über `tools/run.ps1` im Haupt-Checkout: `STTA_RE_CLICK` setzt Klicks (auch rechts und Mitte über das vierte Feld), `STTA_RE_TRACE=mouse` protokolliert Cursor. Gleiche Klickfolge in `restta.exe` über einen eigenen Testschalter (Vorschlag: `--click x,y,takt[,maske]` mit derselben Syntax) und Screenshots vergleichen.
-- Tasten: für den Vergleich fehlt im Nachbau ein Tastenschalter. Vorschlag für einen späteren Auftrag im Haupt-Checkout: `STTA_RE_KEY=dik,frame` analog zu `STTA_RE_CLICK` (setzt das Byte im Tastaturpuffer). Damit Kamera-Voreinstellungen, Zoomstufen und Leertaste per Screenshot im Trainingseinsatz (`tools/run.ps1 -Mission`) vergleichen.
+- Gegenprobe mit dem Nachbau über `tools/run.py` im Haupt-Checkout: `STTA_RE_CLICK` setzt Klicks (auch rechts und Mitte über das vierte Feld), `STTA_RE_TRACE=mouse` protokolliert Cursor. Gleiche Klickfolge in `restta.exe` über einen eigenen Testschalter (Vorschlag: `--click x,y,takt[,maske]` mit derselben Syntax) und Screenshots vergleichen.
+- Tasten: für den Vergleich fehlt im Nachbau ein Tastenschalter. Vorschlag für einen späteren Auftrag im Haupt-Checkout: `STTA_RE_KEY=dik,frame` analog zu `STTA_RE_CLICK` (setzt das Byte im Tastaturpuffer). Damit Kamera-Voreinstellungen, Zoomstufen und Leertaste per Screenshot im Trainingseinsatz (`tools/run.py --mission`) vergleichen.
 - Kamerazahlen: Trace der Kameraverwaltung (Abstand `+0x38`, Schalter `+0x00`) und der Kamera (`+0x1c`, `+0x20`) im Nachbau gegen `CameraPose` bei gleicher Eingabefolge.
 
 ## 6. Arbeitspakete

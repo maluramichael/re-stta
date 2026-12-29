@@ -15,7 +15,7 @@ build/Release/restta.exe --data <game folder>
 ```
 
 - `build/Release/restta-launcher.exe` is the launcher of the engine.
-- `pwsh -File tools/build-setup.ps1` (PowerShell 7, desktop C++ with MASM) builds `restta-setup.exe`, see [installer.md](installer.md) (German).
+- `uv run --no-project python -I tools/build_setup.py` (desktop C++ with MASM) builds `restta-setup.exe`, see [installer.md](installer.md) (German).
 - Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 
 ## Compile cache
@@ -33,7 +33,7 @@ build/Release/restta_tests.exe          # arguments filter by name, tests/<folde
 
 The cases that need game data are skipped without it. Point `RESTTA_DATA` to your installation, or write a line `RESTTA_DATA=<folder>` into `.local/paths.env` (ignored by git).
 
-`pwsh -File tools/check.ps1` checks format, lint and the tests under AddressSanitizer, with `-Full` also for memory leaks. `tools/autopilot.py` plays missions with the inputs of a player ([autopilot.md](autopilot.md)). `check.ps1` builds Linux in WSL too when platform code changed (`engine/platform`, CMake files), else `-Only linux` asks for it.
+`uv run --no-project python -I tools/check.py` checks format, lint and the tests under AddressSanitizer, with `--full` also for memory leaks. `tools/autopilot.py` plays missions with the inputs of a player ([autopilot.md](autopilot.md)). `check.py` builds Linux in WSL too when platform code changed (`engine/platform`, CMake files), else `--only linux` asks for it.
 
 On GitHub, `build.yml` runs format and lint, the AddressSanitizer tests and the release build with the setup as parallel jobs, `platforms.yml` builds Linux. The leak check runs every night and before a release. A branch `ci/<name>` runs both workflows, to try a change to the builds.
 

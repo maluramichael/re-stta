@@ -1,2 +1,2 @@
-// Icon of restta-launcher.exe: our own (tools/make-icon.ps1), the same as the setup.
+// Icon of restta-launcher.exe: our own (tools/make_icon.py), the same as the setup.
 1 ICON "../../src/setup/restta.ico"

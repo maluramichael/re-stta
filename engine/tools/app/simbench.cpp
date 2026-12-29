@@ -1,4 +1,4 @@
-// restta_simbench: how long a tick takes with many units (docs/engine/scale.md). One command: tools/simbench.ps1.
+// restta_simbench: how long a tick takes with many units (docs/engine/scale.md). One command: tools/simbench.py.
 //
 // A real mission runs without a window through app::run_fight (all systems, fixed seed). The probe places N units on
 // the walkable mesh in the widest open area of the map, makes them unable to die so that the load stays, and times

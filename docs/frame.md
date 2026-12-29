@@ -101,7 +101,7 @@ Gefunden mit `tools/progress.py --blaetter` (alle Callees schon nachgebaut).
 | `0x534bc0` | `system_set_phase_name(system, i, name)` | `strncpy(system + 0x108 + i * 0xe0, name, 0x20)`; `engine_init` setzt so FSyncs, Anim, PDisplays, DORender |
 | `0x537560` | `timer_delete` | 0 ohne Zeitgeber; sonst gehaltene Daten `+0xc` loslassen (Zähler `+0`, Puffer `+8`), dann `list_delete` |
 
-Geprüft am 28.11.2026: `tools/run.ps1 -Mission` mit 160 von 160 und mit `-Off` der zehn, gleiche Szene bei 95 s.
+Geprüft am 28.11.2026: `tools/run.py --mission` mit 160 von 160 und mit `--off` der zehn, gleiche Szene bei 95 s.
 
 
 ## Zweite Welle Blattfunktionen (nachgebaut, #3167)
@@ -128,7 +128,7 @@ Wieder aus `tools/progress.py --blaetter`, Beleg je Adresse: `ghidra/dump.py <ad
 
 Welche Lautstärkegruppe Effekte, Musik oder Sprache ist, ist nicht verifiziert (Vermutung nach den Standardwerten: `+0x2c` Effekte, `+0x30` Musik, `+0x34` Sprache). Nicht genommen: `crt_srand`, `0x54e29a` und `0x54d710` (`strstr`) gehören zur CRT der Exe.
 
-Geprüft am 28.11.2026: `tools/run.ps1 -Mission` mit 179 Ersetzungen und mit `-Off` der 18 (161), gleiche Szene bei 95 s; `tools/check_hooks.py` passt.
+Geprüft am 28.11.2026: `tools/run.py --mission` mit 179 Ersetzungen und mit `--off` der 18 (161), gleiche Szene bei 95 s; `tools/check_hooks.py` passt.
 
 ## Triviale Zugriffsfunktionen (nachgebaut, `src/re/game/accessors.cpp`, #3167)
 
@@ -136,7 +136,7 @@ Die Blattliste besteht ohne nachgebaute Aufrufer zu einem großen Teil aus Einze
 
 Dazu von Hand `global_5b1b24_release` `0x402d10` (aus `game_shutdown`): ist `0x5b1b24` gesetzt, `input_dispatch(0x5b1b24, 2, 0, 0)` und Zeiger nullen. Art 2 stellt `message_deliver` als einzige auch gesperrten Empfängern zu (vermutlich Zerstören, nicht verifiziert).
 
-Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 231 Ersetzungen, gleiche Szene bei 95 s.
+Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.py --mission` mit 231 Ersetzungen, gleiche Szene bei 95 s.
 
 ## Kleine Funktionen ohne nachgebaute Aufrufer (nachgebaut, `src/re/game/small.cpp`, #3168)
 
@@ -153,11 +153,11 @@ Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` m
 
 Ausgelassen: CRT (`0x54d000` aufwärts), `0x54cc50` (springt aus der Funktion heraus nach `0x54cc59`).
 
-Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 314 Ersetzungen und mit `-Off` der 83 (231). Bei 95 s gleiche Lage und Kamera; im ersten Lauf mit allen stand der Trooper in einer Leerlauf-Pose, im zweiten Lauf wie in der Gegenprobe (Leerlauf-Animationen laufen nicht in jedem Lauf gleich).
+Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.py --mission` mit 314 Ersetzungen und mit `--off` der 83 (231). Bei 95 s gleiche Lage und Kamera; im ersten Lauf mit allen stand der Trooper in einer Leerlauf-Pose, im zweiten Lauf wie in der Gegenprobe (Leerlauf-Animationen laufen nicht in jedem Lauf gleich).
 
 Zweite Runde (17 bis 23 Byte, ebenfalls `small.cpp`, #3168): 45 Funktionen derselben Art, dazu `locale_text_1b1/1a7/1bc/1c6` (`locale_get_string_offset` mit fester Basis), `driver_unload` `0x531b50` (`FreeLibrary`, 1), `sound_buffer_get` `0x4f4f20` (`0x5ba06c` nur bei Ton an), `sound_set_window` `0x4f57f0` (`FSOUND_SetHWND` mit dem Hauptfenster), `sound_memory_stats` `0x4f5880` (`FSOUND_Memory_GetStats`), `main_window_has_capture` `0x533b40`, `highest_bit` `0x49b7b0` (Index des höchsten Bits, -1 für 0), `vec4_negate` `0x53cf90`, `receiver_block_1`/`receiver_unblock_1` (`0x538350`, `0x5383a0`, immer 1), `global_5b851c_prev` `0x4f1580` und `global_5b851c_below_limit` `0x4f15a0` (Gegenstück zu `global_5b851c_next`, Grenze `0x5b8520`).
 
-Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 359 Ersetzungen und mit `-Off` der 45 (314), gleiche Szene bei 95 s.
+Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.py --mission` mit 359 Ersetzungen und mit `--off` der 45 (314), gleiche Szene bei 95 s.
 
 Dritte Runde (24 bis 27 Byte, `small.cpp`, #3168): 63 Funktionen.
 
@@ -169,13 +169,13 @@ Dritte Runde (24 bis 27 Byte, `small.cpp`, #3168): 63 Funktionen.
 | Objekt in `0x5b7f08` | `obj_5b7f08_field30` `0x4a7250`, `obj_5b7f08_set3058`, `_set305c`, `_clear1d14` | `(g->2c)->8`, nur wenn das Objekt existiert |
 | Sonstiges | `frame_seconds_capped` `0x47bd30`, `renderer_call_104` `0x5284e0`, `dlg_set_text_433`/`dlg_get_text_433`, `strlen_or_0` `0x5454d0`, `bit_mask_53c5c0` | `frame_seconds_avg` nach oben begrenzt auf `0x55c77c`; Renderer-Eintrag `+0x104` mit `display_get`; Dialogfeld `0x433` mit `p+0x44` |
 
-Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 421 Ersetzungen und mit `-Off` der 63 (358), gleiche Szene bei 95 s.
+Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.py --mission` mit 421 Ersetzungen und mit `--off` der 63 (358), gleiche Szene bei 95 s.
 
 ## Blätter in Wellen (nachgebaut, `src/re/game/text_XX.cpp`, #3168, #3170)
 
 Ab der vierten Runde liegen die Nachbauten nach Adressbereich: `text_XX.cpp` enthält die Funktionen aus `0xXX0000` bis `0xXXffff`. Die Übersetzungseinheiten des Originals liegen im `.text` zusammenhängend, ein 64-KB-Block fasst also benachbarte Quelldateien zusammen; Subsystemdateien (`renderer.cpp`, `objects.cpp` ...) bleiben für Funktionen, deren Zweck belegt ist. Namen tragen die Adresse als Suffix, solange die Bedeutung nur aus Aufrufern und Konstanten erschlossen ist (`send_b14_via_5b7f00_4f5980`, `c1m1d_halt_mission_4ecbd0`).
 
-Vorgehen je Welle: Kandidaten aus `tools/progress.py --blaetter 1000` nach Größe, ein `ghidra/dump.py`-Lauf, Aufteilung nach Block auf mehrere Schreiber (`work/split_dump.py`, nicht eingecheckt), dann zentral Build, `re_tests`, `tools/check_hooks.py`, `tools/run.ps1 -Mission` und Gegenprobe mit `-Off` der ganzen Welle.
+Vorgehen je Welle: Kandidaten aus `tools/progress.py --blaetter 1000` nach Größe, ein `ghidra/dump.py`-Lauf, Aufteilung nach Block auf mehrere Schreiber (`work/split_dump.py`, nicht eingecheckt), dann zentral Build, `re_tests`, `tools/check_hooks.py`, `tools/run.py --mission` und Gegenprobe mit `--off` der ganzen Welle.
 
 Regeln, die beim Nachbau aus der Disassembly gelten: Rückgabe ist, was beim `RET` in EAX bzw. ST0 steht, auch wo Ghidra `void` zeigt (Ergebnis des letzten Calls, durchgereichter Parameter). Rechnungen auf dem x87-Stapel mit Zwischenergebnis in erweiterter Genauigkeit (Skalarprodukte, `FSQRT`, `__ftol`) als naked-Funktionen mit denselben Befehlen. NaN-Verhalten folgt dem `TEST AH,...`-Muster des Originals. Weiterreichungen, bei denen ein Parameter als zusätzliches Stapelargument liegen bleibt (`set_flag1000_4ea8e0` gibt `param_3` an `send_1713_530c70` weiter), sind so übernommen.
 
@@ -204,7 +204,7 @@ Ab Welle 18 sind große, x87-lastige Funktionen naked asm 1:1 aus dem Listing: p
 
 Die CRT-Nachbauten liegen in `crt_54.cpp` (ab 0x54d000), `crt_55a.cpp`, `crt_55b.cpp` und `crt_55c.cpp`, geschrieben nur aus der Disassembly (kein CRT-Quelltext übernommen).
 
-Spieltest bei gesperrtem Bildschirm: Ist die Arbeitsstation gesperrt (`LogonUI` läuft, `OpenInputDesktop` scheitert), legt das Spiel sein Fenster an, kann es aber nie sichtbar machen; `run.ps1` meldet "kein Spielfenster", auch mit `-Original`. Das ist kein Fehler im Nachbau.
+Spieltest bei gesperrtem Bildschirm: Ist die Arbeitsstation gesperrt (`LogonUI` läuft, `OpenInputDesktop` scheitert), legt das Spiel sein Fenster an, kann es aber nie sichtbar machen; `run.py` meldet "kein Spielfenster", auch mit `--original`. Das ist kein Fehler im Nachbau.
 
 Ab Welle 7 tauchen neue Blätter auf, deren Aufgerufene erst in den Wellen davor nachgebaut wurden (Aufrufer wie `0x51aa30`, die 28 bis 40 gleichartige Registrierfunktionen rufen). Größter Block: 0x50 (64 Kandidaten), darum zweigeteilt in `text_50.cpp` (0x500000 bis 0x507fff) und `text_50b.cpp` (0x508000 bis 0x50ffff).
 
@@ -305,7 +305,7 @@ Die Code-Lücken außerhalb der Ghidra-Rümpfe:
 - 0x554458 (`VC20XC00`) und ab 0x55996c: Daten.
 - Toter CRT-Code ohne jeden Verweis (rel32 aus ganz `.text` per `work/relrefs.py`, Datenzeiger per `work/reach.py`, Nachbau per `work/srcrefs.py`): 0x54e1d4, 0x54e290, 0x54e3a4, 0x551f93, 0x551fab bis 0x551fdc, 0x552063, 0x5520d0, 0x552115, 0x5521a5, 0x5524b0 bis 0x552cb5 (FDIV-/FPREM-Hilfen mit Tabelle 0x5adc5e), 0x552f6e bis 0x55323a, 0x554412, 0x55bb6c. Sie sind seit Welle 26b eigene Funktionen mit Nachbau (unten).
 
-Neu ist der Prüfmodus `STTA_RE_POISON=<datei>` (`tools/run.ps1 -Poison work/bodies.txt`): Nach dem Setzen der Hooks füllt `re::poison_bodies` (`src/re/hook.cpp`) jeden Rumpf einer ersetzten Funktion mit 0xCC, außer dem JMP am Eingang. Führt das Spiel danach noch Originalcode aus, hält es an genau dieser Adresse an. Die Bytetabellen, die der Nachbau liest, liegen alle außerhalb der Rümpfe (geprüft). Missionslauf damit: 3946 Bereiche, 1 341 292 Byte vergiftet, Trainingseinsatz bei 95 s erreicht wie ohne. Grenze: Das belegt nur die Wege, die der Lauf nimmt; Ausnahme- und Fehlerpfade belegen die statischen Prüfungen oben.
+Neu ist der Prüfmodus `STTA_RE_POISON=<datei>` (`tools/run.py --poison work/bodies.txt`): Nach dem Setzen der Hooks füllt `re::poison_bodies` (`src/re/hook.cpp`) jeden Rumpf einer ersetzten Funktion mit 0xCC, außer dem JMP am Eingang. Führt das Spiel danach noch Originalcode aus, hält es an genau dieser Adresse an. Die Bytetabellen, die der Nachbau liest, liegen alle außerhalb der Rümpfe (geprüft). Missionslauf damit: 3946 Bereiche, 1 341 292 Byte vergiftet, Trainingseinsatz bei 95 s erreicht wie ohne. Grenze: Das belegt nur die Wege, die der Lauf nimmt; Ausnahme- und Fehlerpfade belegen die statischen Prüfungen oben.
 
 ### Welle 26b: der tote CRT-Code als eigene Funktionen
 

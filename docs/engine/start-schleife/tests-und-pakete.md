@@ -30,7 +30,7 @@ Teil von [docs/engine/start-schleife.md](../start-schleife.md).
 
 ### Vergleich mit dem Original
 
-- Original mit `debuglog` starten (über den vorhandenen Testaufbau `tools/run.ps1 -Name <n> -Off all` im Haupt-Checkout, nicht in diesem Arbeitsschritt) und die Reihenfolge der Logmarken (3.2) und der `STMAIN:`/`WinMain:`-Zeilen mit `restta.log` vergleichen.
+- Original mit `debuglog` starten (über den vorhandenen Testaufbau `tools/run.py --name <n> --off all` im Haupt-Checkout, nicht in diesem Arbeitsschritt) und die Reihenfolge der Logmarken (3.2) und der `STMAIN:`/`WinMain:`-Zeilen mit `restta.log` vergleichen.
 - Dauer der Blenden und Übergänge per Bildschirmfotos zu festen Zeiten (`-Shots`), Original und Neubau nebeneinander.
 - Optional später: im Nachbau eine Trace-Ausgabe der Nachrichten an die Wurzel (`0x4025f0`: Art, a, b) als "goldene" Folge, gegen die der Neubau seine Folge vergleicht. Das ändert `src/re` und gehört nicht in den Branch `engine`.
 

@@ -8,12 +8,12 @@ says which unit test folders, sim scripts and autopilot sections it selects, a f
   uv run --no-project python -I tools/affected.py              show what the changes since origin/master select
   uv run --no-project python -I tools/affected.py --run        run it (--base REF: compare with another commit)
   uv run --no-project python -I tools/affected.py --full       run everything: before a release and at night
-  uv run --no-project python -I tools/affected.py --released   exit 1 unless --full passed for this code (release.ps1)
+  uv run --no-project python -I tools/affected.py --released   exit 1 unless --full passed for this code (release.py)
   ... --pre-push                                               the hook: ref lines of git on stdin, then run
 
 Running needs the game folder (RESTTA_DATA or .local/paths.env). Without it nothing runs and the exit code is 0,
 except for --full.
-Sim scripts and routes run at the same time, RESTTA_JOBS games at most (default 3, tools/simtests.ps1).
+Sim scripts and routes run at the same time, RESTTA_JOBS games at most (default 3, tools/simtests.py).
 """
 
 from __future__ import annotations
@@ -31,13 +31,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the folder out
 from autopilot import default_jobs  # noqa: E402
+from machine import local_path  # noqa: E402
+from simtests import SIM_SET  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ALL = "*"
 SEED = "1"
 
-# The full set of tools/simtests.ps1 (tools/test_affected.py keeps the two patterns equal).
-SIM_SET = r"^(determinismus.*|gefecht-.*|kampagne-.*-sieg|c\dm\d[a-z]?.*-sieg)\.txt$"
 # For a change of the simulation: a determinism comparison, a fight, a march and the specialists.
 SMOKE = ("determinismus-c1m3-ohne-bild", "gefecht-krieger", "c1m4-sieg", "c1m5-sieg")
 # The one comparison that also draws frames.
@@ -143,8 +143,8 @@ RULES = (
      "script of the ending"),
     (r"engine/mission/scripts/", EVERYTHING, "shared by the mission scripts"),
     (r"tools/restta-scripts/(.+)\.txt$", lambda root, m: one_script(root, m[1]), "sim script"),
-    (r"tools/simtests\.ps1$", Selection(sims=frozenset((ALL,))), "runner of the sim scripts"),
-    (r"tools/autopilot\.(py|ps1)$", Selection(routes=frozenset((ALL,))), "runner of the routes"),
+    (r"tools/simtests\.py$", Selection(sims=frozenset((ALL,))), "runner of the sim scripts"),
+    (r"tools/autopilot\.py$", Selection(routes=frozenset((ALL,))), "runner of the routes"),
     (r"tests/playthrough/training/", Selection(routes=frozenset((TRAINING,))), "training route"),
     (r"tests/playthrough/(.+)\.route$", lambda root, m: from_section(root, m[1]), "route section and those after it"),
     (r"(tools|\.githooks)/|tests/(test_script_marks\.py|script_marks_unread\.txt)$",
@@ -261,9 +261,7 @@ def write(path: Path, text: str) -> None:
 
 
 def game_data() -> str:
-    done = subprocess.run(["pwsh", "-NoProfile", "-File", str(ROOT / "tools" / "local-path.ps1"), "RESTTA_DATA"],
-                          capture_output=True, text=True, check=False)
-    data = done.stdout.strip()
+    data = local_path("RESTTA_DATA", ROOT)
     return data if data and (Path(data) / "missions").is_dir() else ""
 
 
@@ -311,8 +309,8 @@ def run_units(selection: Selection, data: str) -> None:
 def run_sims(selection: Selection, data: str, jobs: int) -> None:
     if not selection.sims:
         return
-    names = [] if ALL in selection.sims else ["-Names", ",".join(sorted(selection.sims))]
-    run(["pwsh", "-NoProfile", "-File", "tools/simtests.ps1", "-Data", data, "-Jobs", str(jobs), *names],
+    names = [] if ALL in selection.sims else ["--names", ",".join(sorted(selection.sims))]
+    run([sys.executable, "-I", "tools/simtests.py", "--data", data, "--jobs", str(jobs), *names],
         "sim scripts " + (", ".join(sorted(selection.sims)) if names else "(all)"), timeout=7200)
 
 

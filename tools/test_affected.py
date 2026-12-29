@@ -61,10 +61,6 @@ class Affected(unittest.TestCase):
             self.assertIn(name, affected.sections(affected.ROOT))
         self.assertTrue((affected.ROOT / "tests" / "playthrough" / affected.TRAINING).is_dir())
 
-    def test_full_set_is_the_one_of_simtests(self):
-        runner = (affected.ROOT / "tools" / "simtests.ps1").read_text(encoding="utf-8-sig")
-        self.assertIn(f"'{affected.SIM_SET}'", runner)
-
 
 if __name__ == "__main__":
     unittest.main()

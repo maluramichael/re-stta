@@ -17,9 +17,11 @@ from __future__ import annotations
 import argparse
 import re
 import struct
-import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves it out
+from machine import local_path  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 WORK = Path(__file__).resolve().parents[2] / "stta-community-patch/work"
@@ -80,11 +82,10 @@ def main() -> int:
     if args.map:
         return build_map(args.map)
     if not args.out:
-        reader = [REPO / "tools/local-path.ps1", "STTA_GAME_DIR"]
-        folder = subprocess.run(["pwsh", "-NoProfile", "-File", *reader], capture_output=True, text=True, check=True)
-        if not folder.stdout.strip():
+        folder = local_path("STTA_GAME_DIR")
+        if not folder:
             ap.error("no game folder: pass --out, or set STTA_GAME_DIR or .local/paths.env")
-        args.out = Path(folder.stdout.strip()) / "stta-re-locale.txt"
+        args.out = Path(folder) / "stta-re-locale.txt"
     pes = {k: Pe(p) for k, p in EXES.items()}
     texts: dict[str, str] = {}
     for raw in MAP.read_text(encoding="utf-8").split("\n"):

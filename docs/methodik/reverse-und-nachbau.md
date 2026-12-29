@@ -132,7 +132,7 @@ Die erste Fassung ersetzte 11 Funktionen (Commit `e476b6f`; erste Zeile in `prog
 1. Auswahl: Blätter zuerst, also Funktionen ohne noch nicht nachgebaute Aufrufe. `tools/progress.py --blaetter N` listet sie (Commit `ab5ad57`).
 2. Lesen mit `ghidra/dump.py`.
 3. Schreiben in `src/re/game/<subsystem>.cpp`: Marker `// FUNCTION: STTA 0xADRESSE` über der Funktion (reccmp-Syntax), dieselbe Aufrufkonvention wie das Original, darunter `RE_HOOK(0xADRESSE, name, "erste Bytes")`.
-4. Prüfen: Build, Unit-Tests (`tests/`), Spiellauf über ein Testskript (`tools/run.ps1`: Start im Hintergrund ohne Fokus, Screenshots, Logs), Log zeigt "ersetzt", Gegenprobe mit ausgeschaltetem Nachbau. Reine Rechenlogik liegt in Headern und wird einzeln getestet.
+4. Prüfen: Build, Unit-Tests (`tests/`), Spiellauf über ein Testskript (`tools/run.py`: Start im Hintergrund ohne Fokus, Screenshots, Logs), Log zeigt "ersetzt", Gegenprobe mit ausgeschaltetem Nachbau. Reine Rechenlogik liegt in Headern und wird einzeln getestet.
 5. Abschließen: `tools/progress.py`, Namen zurück nach Ghidra (`ghidra/import_binary.py --symbols-only`), Subsystem-Doku ergänzen, Commit.
 
 Regeln dafür (`docs/architektur.md`, "Regeln für Nachbauten"): Aufrufkonvention aus der Disassembly ablesen (`ret` gegen `ret N`, `ecx` als `this`); Speicher und Dateien, die das Original freigibt, über die Allokatoren und die Laufzeit der Exe holen, solange gemischt wird; Strukturen mit `static_assert` auf die Größe; bewusste Abweichungen als `ABWEICHUNG` markieren. `tools/progress.py --check` prüft Marker und Hook gegeneinander, `tools/check_hooks.py` die erwarteten Bytes jedes Hooks gegen die Exe, ohne das Spiel zu starten.

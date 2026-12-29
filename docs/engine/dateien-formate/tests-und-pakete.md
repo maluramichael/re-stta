@@ -32,7 +32,7 @@ Teil von [docs/engine/dateien-formate.md](../dateien-formate.md).
 
 - Differenztest INI (nur Windows): jede INI-Datei der Installation und eine Sammlung von Randfällen; für jeden Abschnitt und Schlüssel `Ini::get_string` gegen `GetPrivateProfileStringA` vergleichen.
 - Differenztest Zahlen (nur Windows): `scan_*` gegen `sscanf` der MSVC-CRT, besonders Überlauf bei `%d`.
-- Spielstand: Mit dem Nachbau (`stta.exe`, `tools/run.ps1`) einen Zug speichern; dieselbe Datei mit dem Neubau lesen und wieder schreiben, byte-gleich bis auf den Zeitstempel. Umgekehrt einen vom Neubau geschriebenen Zug im Nachbau laden (Spielstandliste zeigt ihn, keine Meldung "checksum invalid").
+- Spielstand: Mit dem Nachbau (`stta.exe`, `tools/run.py`) einen Zug speichern; dieselbe Datei mit dem Neubau lesen und wieder schreiben, byte-gleich bis auf den Zeitstempel. Umgekehrt einen vom Neubau geschriebenen Zug im Nachbau laden (Spielstandliste zeigt ihn, keine Meldung "checksum invalid").
 - Optionen: Registry-Wert `Options` aus dem VirtualStore lesen und mit `GameOptions::from_blob` deuten, gegen das Optionsmenü des Nachbaus (Screenshot) prüfen.
 - Locale: Texte, die der Nachbau im Hauptmenü zeigt, gegen `LocaleTable::line` an den Zeilen aus `docs/locale.md`.
 

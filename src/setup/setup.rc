@@ -4,7 +4,7 @@
 #include "setup_ids.h"
 
 1 RT_MANIFEST "setup.manifest"
-// Eigenes Icon (#3310, tools/make-icon.ps1): Setup und Deinstallation
+// Eigenes Icon (#3310, tools/make_icon.py): Setup und Deinstallation
 1 ICON "restta.ico"
 
 IDD_SETUP DIALOGEX 0, 0, 300, 206

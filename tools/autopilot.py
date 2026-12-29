@@ -11,6 +11,7 @@ ein einzelner Lauf belegt keine Ursache.
 
   uv run --no-project python -I tools/autopilot.py --exe build/Release/restta.exe --data <Spielordner> --seeds 1-8
   uv run --no-project python -I tools/autopilot.py ... --seeds 1,2,5 --from 02 --to 03 --ticks 200000
+  uv run --no-project python -I tools/autopilot.py --seed 5                   one seed (like --seeds 5)
   uv run --no-project python -I tools/autopilot.py --dry-run --seeds 1-3     nur die Kommandozeilen zeigen
   uv run --no-project python -I tools/autopilot.py ... --via-launcher         Start über restta-launcher.exe -play (Kette ab Programmstart)
   uv run --no-project python -I tools/autopilot.py ... --record               gewonnene Einsätze nach progress/engine-wins.json
@@ -82,10 +83,10 @@ class RunInfo:
 
 
 def parse_seeds(text: str) -> list[int]:
-    """'1-8', '1,3,5', '5' und Mischungen wie '1-3,7' in eine aufsteigende Liste ohne Doppelte."""
+    """'1-8', '1..8', '1,3,5', '5' und Mischungen wie '1-3,7' in eine aufsteigende Liste ohne Doppelte."""
     seeds: set[int] = set()
     for part in text.split(","):
-        part = part.strip()
+        part = part.strip().replace("..", "-")
         if not part:
             continue
         match = re.fullmatch(r"(\d+)(?:-(\d+))?", part)
@@ -379,6 +380,7 @@ def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
     ap.add_argument("--data", default=os.environ.get("RESTTA_DATA", ""), help="Spielordner (Vorgabe: RESTTA_DATA)")
     ap.add_argument("--script", default=str(ROOT / "tests" / "playthrough"), help="Route: Datei .route oder Ordner")
     ap.add_argument("--seeds", default="1-8", help="Saaten, z.B. 1-8 oder 1,2,5 (Vorgabe 1-8)")
+    ap.add_argument("--seed", type=int, default=0, help="one seed, instead of --seeds")
     ap.add_argument("--ticks", type=int, default=DEFAULT_TICKS, help="Grenze je Lauf in Logikticks")
     ap.add_argument("--timeout-s", type=int, default=DEFAULT_TIMEOUT_S, help="Wache je Lauf in Sekunden (nur gegen Hänger)")
     ap.add_argument("--from", dest="from_", default="", help="-autopilot-from: ab diesem Abschnitt, mit dem Stand des letzten grünen Laufs derselben Saat unter --out")
@@ -395,7 +397,7 @@ def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
     if args.record and (args.from_ or args.to or args.probe_gaps or args.via_launcher):
         ap.error("--record nur für die ganze Strecke ohne --from, --to, --probe-gaps und --via-launcher")
     try:
-        seeds = parse_seeds(args.seeds)
+        seeds = parse_seeds(str(args.seed) if args.seed > 0 else args.seeds)
     except ValueError as error:
         ap.error(str(error))
     return args, seeds

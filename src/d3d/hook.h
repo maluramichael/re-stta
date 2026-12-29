@@ -33,7 +33,7 @@ int register_hook(uint32_t va, void* fn, const char* name, const char* expect);
 // Für Zellen mit Adresse + delta, die naked-Nachbauten ohne C++-Hülle brauchen: D3D_INIT(fill_cells);
 int register_init(void (*fn)());
 void log(const char* fmt, ...);
-// Testmodus STTA_RE_BACKGROUND=1 (tools/run.ps1, wie re::background_mode in stta-re.dll): kein Vollbild, keine
+// Testmodus STTA_RE_BACKGROUND=1 (tools/run.py, wie re::background_mode in stta-re.dll): kein Vollbild, keine
 // Einstellungen in die Registry, Fenster nie aktivieren. Nur für Testläufe, damit der Auftraggeber nebenher arbeiten
 // kann.
 inline bool background_mode() {

@@ -20,7 +20,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sauber  # noqa: E402
 
-CHECK_PS1 = '$Arch = "x64"\n$Folders = "engine|tests"\n$Extensions = "c|cpp|h"\n$TidySkip = "^tests/crowd/"\n'
+CHECK_PY = 'ARCH = "x64"\nFOLDERS = "engine|tests"\nEXTENSIONS = "c|cpp|h"\nTIDY_SKIP = "^tests/crowd/"\n'
 
 CLEAN = """\
 #pragma once
@@ -65,7 +65,7 @@ class SauberTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name)
-        self.write("tools/check.ps1", CHECK_PS1)
+        self.write("tools/check.py", CHECK_PY)
         self.write("engine/game/door.h", CLEAN)
         self.write("engine/game/dirty.h", DIRTY)
         self.write("engine/core/other.cpp", OTHER)
@@ -126,7 +126,7 @@ class SauberTest(unittest.TestCase):
         self.assertEqual(1, self.run_sauber("--update"))  # Basis darf nicht steigen
         self.assertEqual(0, self.run_sauber("--update", "--force"))
 
-    def test_tidy_leaves_out_what_check_ps1_leaves_out(self) -> None:
+    def test_tidy_leaves_out_what_check_py_leaves_out(self) -> None:
         self.write("tests/crowd/fake.cpp", "int g_fake = 0;\n")
         git(self.repo, "add", ".")
         with patch.object(sauber, "tidy_checks", return_value=[]) as tidy, contextlib.redirect_stdout(io.StringIO()):

@@ -18,7 +18,7 @@ cd ~/Games/stta && ./restta
 
 ## Working on the engine from a Mac session (RST-5734, 2026-12-22)
 
-Needs `cmake`, `sdl2`, the Xcode command line tools and `uv`. `pwsh` is not needed; `clang-format` and `clang-tidy` come through `uvx` in pinned versions.
+Needs `cmake`, `sdl2`, the Xcode command line tools and `uv`. `clang-format` and `clang-tidy` come through `uvx` in pinned versions.
 
 ```sh
 cmake -S . -B build-mac -DCMAKE_BUILD_TYPE=Release
@@ -42,7 +42,7 @@ What the pre-push hook checks:
 | Check | Windows | Mac | CI (Windows) |
 |---|---|---|---|
 | History, progress, mod interface, script marks | yes | yes | progress |
-| Format, engine tests with AddressSanitizer | `check.ps1` | `check.sh` (64 bit) | `check.ps1` |
+| Format, engine tests with AddressSanitizer | `check.py` | `check.sh` (64 bit) | `check.py` |
 | `sauber.py --gate` with clang-tidy | yes | yes, engine only | no |
 | Lint of `.clang-tidy`, changed files | yes | yes, engine only, without the checks that give false alarms on a Mac (`TIDY_OFF` in `check.sh`) | yes |
 | Duplicate type names, gallery | yes | no | yes |

@@ -27,7 +27,7 @@ Teil von [docs/engine/oberflaeche.md](../oberflaeche.md).
 
 ### 5.3 Nur im Spiel und Vergleich mit dem Original
 
-- Gegenüberstellung per Screenshot bei gleichen Klicks: Original über den Haupt-Checkout (`tools/run.ps1` mit `STTA_RE_CLICK`, `docs/eingabe.md`; dort laufen lassen ist Sache des Integrators, nicht der Bau-Agents), Neubau mit einer eigenen Klickfolge-Option (`--click x,y,frame`, wie `--frames`). Prüfpunkte: Hauptmenü (12 s), Optionsmenü nach Klick 554,445, Trainingsauswahl nach 380,445, Einsatzladen nach Haken `112,318`.
+- Gegenüberstellung per Screenshot bei gleichen Klicks: Original über den Haupt-Checkout (`tools/run.py` mit `STTA_RE_CLICK`, `docs/eingabe.md`; dort laufen lassen ist Sache des Integrators, nicht der Bau-Agents), Neubau mit einer eigenen Klickfolge-Option (`--click x,y,frame`, wie `--frames`). Prüfpunkte: Hauptmenü (12 s), Optionsmenü nach Klick 554,445, Trainingsauswahl nach 380,445, Einsatzladen nach Haken `112,318`.
 - Lage der Rahmen: Pixelvergleich der Knopfkanten im Hauptmenü (bestätigt `SelectOption` bei 187,389).
 - Zustandsbilder 100/101/102: Screenshot bei Zeiger über einem Knopf und bei gedrückter Taste.
 - Blende: Bildfolge im Abstand von 1/30 s nach einem Klick (Dauer der Ausblende zählen).

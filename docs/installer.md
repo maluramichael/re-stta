@@ -44,7 +44,7 @@ Setup, Engine und Launcher sind gegen die Exporte von XP SP3 geprüft (`tools/xp
 
 ## Bauen
 
-`pwsh -File tools/build-setup.ps1 [-Version x.y.z]`, Ergebnis `build/src/setup/Release/restta-setup.exe`. `src/setup/CMakeLists.txt` legt die Payload als Ressourcen in die Exe.
+`uv run --no-project python -I tools/build_setup.py [--version x.y.z]`, Ergebnis `build/src/setup/Release/restta-setup.exe`. `src/setup/CMakeLists.txt` legt die Payload als Ressourcen in die Exe.
 
 ## Tests
 

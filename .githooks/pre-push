@@ -2,9 +2,9 @@
 # 0. .githooks/re-history (Handbuch 33): keine Merge-Commits, nichts Privates in Texten und Dateien. Liest die
 #    Refs von stdin, prüft sie und startet den Hook mit denselben Refs neu, damit die folgenden Schritte sie lesen können.
 if [ -z "$RE_HISTORY_DONE" ]; then
-# On Windows check.ps1 runs only format and the lint of the changed files here. The builds and the tests with
-# AddressSanitizer run on GitHub after the push (build.yml: check.ps1 -Full), a release is built only after them.
-# The whole check by hand: pwsh -File tools/check.ps1
+# On Windows check.py runs only format and the lint of the changed files here. The builds and the tests with
+# AddressSanitizer run on GitHub after the push (build.yml: check.py), a release is built only after them.
+# The whole check by hand: uv run --no-project python -I tools/check.py
   rules="$(cd "$(dirname "$0")" && pwd)/re-history"
   if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
   refs=$(cat)
@@ -15,33 +15,32 @@ fi
 # Jeder Push trägt den aktuellen Fortschritt von Nachbau und Engine, eine passende Galerie und geprüften Code
 # (HANDBUCH.md Abschnitte 16, 21 und 26). Einschalten je Klon: git config core.hooksPath .githooks
 #
-# 1. tools/check-names.ps1: keine doppelten Typnamen.
+# 1. tools/check_names.py: keine doppelten Typnamen.
 # 2. Nachbau: tools/progress.py schreibt README-Block, docs/fortschritt.*, Verlauf und Symbole neu.
 # 3. Engine: gibt es einen vollen Testlauf, der neuer als das Testprogramm ist (build/Release/test-results.json),
 #    übernimmt tools/engine_progress.py --record ihn (ein Lauf ohne Spieldaten wird abgelehnt); dann schreibt es
 #    README-Block, docs/engine-progress.* neu und --check bestätigt den Stand.
 #    Hat sich bei 2 oder 3 etwas geändert, hält der Hook den Push an: committen und erneut pushen.
 # 4. tools/shots.py --check: the gallery of the README fits docs/images/shots.txt and all pictures are there. Taking
-#    them again (needs game data) belongs to the end of every change that can be seen. Step 1 runs on Windows only,
-#    the CI checks it for pushes from a Mac.
-# 5. tools/check.ps1 (tools/check.sh on macOS and Linux): Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
+#    them again (needs game data) belongs to the end of every change that can be seen.
+# 5. tools/check.py (tools/check.sh on macOS and Linux): Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
-# 6. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
+# 6. tools/sauber.py --gate nach check.py (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
 #    .sauber-basis.json, neue Dateien sauber. RE_CHECK_SKIP=1 überspringt auch das, die CI holt es nicht nach.
 # 7. tools/affected.py, where a game folder is there (Handbuch 30): builds and runs only what the pushed files can break,
 #    the map is in the tool. GitHub has no game data, so only this hook and the full run (affected.py --full, required by
-#    tools/release.ps1) keep sim scripts and routes green. RE_CHECK_SKIP=1 überspringt auch das.
+#    tools/release.py) keep sim scripts and routes green. RE_CHECK_SKIP=1 überspringt auch das.
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 1
-# check.ps1 and check-names.ps1 need pwsh and Visual Studio. Elsewhere (macOS, Linux) tools/check.sh takes
-# the place of check.ps1 (format, lint of the changed engine files, engine tests with AddressSanitizer), sauber.py --gate runs in full, and
-# the CI does the rest: leak check, type names, 32-bit build (PLY-5689, RST-5734).
+# check.py needs Visual Studio. Elsewhere (macOS, Linux) tools/check.sh takes the place of check.py (format, lint of
+# the changed engine files, engine tests with AddressSanitizer), sauber.py --gate runs in full, and the CI does the
+# rest: leak check, 32-bit build (PLY-5689, RST-5734).
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
-[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks type names, no autopilot" >&2
+[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.py, no autopilot" >&2
 # In einem verlinkten Worktree setzt git dem Hook GIT_DIR. Kind-Prozesse mit eigenem Repo (FetchContent von anvil in
-# check.ps1) arbeiten dann in diesem Repo, verstellen HEAD und brechen ab.
+# check.py) arbeiten dann in diesem Repo, verstellen HEAD und brechen ab.
 unset $(git rev-parse --local-env-vars)
 
 fail() {
@@ -67,9 +66,7 @@ attributed=$(printf '%s\n' "$refs" | while read -r _ sha _; do
 done)
 [ -z "$attributed" ] || fail "Commits mit Claude-Attribution, erst die Meldungen bereinigen: $attributed"
 
-if [ $windows = 1 ] && [ -f tools/check-names.ps1 ]; then
-  pwsh -NoProfile -File tools/check-names.ps1 > /dev/null || fail "pwsh tools/check-names.ps1 meldet doppelte Typnamen"
-fi
+uv run --no-project python -I tools/check_names.py > /dev/null || fail "tools/check_names.py meldet doppelte Typnamen"
 
 uv run --no-project python -I tools/progress.py > /dev/null
 unchanged README.md docs/fortschritt.md docs/fortschritt.svg progress/verlauf.csv symbols/nvidia-StarshipTroopers-code.txt
@@ -86,7 +83,7 @@ fi
 uv run --no-project python -I tools/shots.py --check < /dev/null >&2 || fail "gallery out of date (tools/shots.py)"
 
 # Autopilot-Werkzeug und Liste der Lücken (docs/release-gaps.md): Rechenlogik von --record und --check
-for t in tools/test_autopilot.py tools/test_engine_progress.py tools/test_shots.py tools/test_check_files.py tools/test_affected.py tools/test_scripts.py; do
+for t in tools/test_autopilot.py tools/test_engine_progress.py tools/test_shots.py tools/test_check_files.py tools/test_affected.py tools/test_scripts.py tools/test_tools.py; do
   if [ -f "$t" ]; then uv run --no-project python -I "$t" >&2 < /dev/null || fail "$t fehlgeschlagen"; fi
 done
 
@@ -94,7 +91,7 @@ if [ -f tests/test_script_marks.py ]; then
   uv run --no-project python -I tests/test_script_marks.py >&2 < /dev/null || fail "Skriptmarke ohne Leser (tests/script_marks_unread.txt)"
 fi
 
-if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+if [ -f tools/check.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum läuft nicht zweimal. Inhalt
   # vergleichen, nicht den Status (siehe oben). Mit uncommitteten Änderungen wird geprüft und nichts gemerkt.
   tree=""
@@ -103,7 +100,7 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
     if [ $windows = 1 ]; then
-      pwsh -NoProfile -File tools/check.ps1 -Only format,tidy >&2 < /dev/null || fail "tools/check.ps1 fehlgeschlagen"
+      uv run --no-project python -I tools/check.py --only format,tidy >&2 < /dev/null || fail "tools/check.py fehlgeschlagen"
     else
       sh tools/check.sh >&2 < /dev/null || fail "tools/check.sh failed"
     fi

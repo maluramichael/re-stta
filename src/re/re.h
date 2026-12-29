@@ -74,7 +74,7 @@ void set_resource_module(void* module);
 // Im Hintergrund-Modus SetFocus und SetWindowPos in der Importtabelle der Exe bei base umbiegen (dllmain.cpp).
 void background_imports(uint8_t* base);
 
-// Testmodus STTA_RE_BACKGROUND=1 (tools/run.ps1 setzt ihn): Fenster ohne Aktivierung öffnen und das Spiel immer als
+// Testmodus STTA_RE_BACKGROUND=1 (tools/run.py setzt ihn): Fenster ohne Aktivierung öffnen und das Spiel immer als
 // aktiv behandeln, damit Testläufe dem Benutzer nicht den Fokus nehmen und trotzdem weiterzeichnen.
 inline bool background_mode() {
     static const bool on = [] {
