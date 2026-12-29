@@ -13,8 +13,11 @@ namespace {
 // Rows of the frames, in points of the art: the third row of StrikeTeam (with its digit "3") and the second of the two
 // end pieces (a plain bar) are repeated, the rows are 39 apart.
 constexpr float kRowPitch = 39.0f;
-constexpr float kBandTop = 91.0f, kBandEnd = 130.0f;
-constexpr float kEndBandTop = 52.0f, kEndBandEnd = 91.0f;
+struct Band {
+    float top, end;
+    bool has_digit;  // a copy gets the plain patch in place of the digit
+};
+constexpr Band kPanelBand{91.0f, 130.0f, true}, kEndBand{52.0f, 91.0f, false};
 // The digit in the third row, and a plain patch of the same width below it that covers its place in a copy.
 constexpr RectF kDigitHole{41.0f, 103.0f, 53.0f, 116.0f};
 constexpr float kDigitPatchTop = 116.0f;
@@ -39,34 +42,31 @@ void cut(std::vector<FrameBox>& out, const std::vector<FrameBox>& boxes, const R
     }
 }
 
-// The frame with `extra` copies of the band [top, end) after it; the boxes without a picture (health bars) stay.
-std::vector<FrameBox> with_rows(const std::vector<FrameBox>& boxes, float top, float end, int extra, bool digit) {
-    std::vector<FrameBox> out;
-    for (const FrameBox& b : boxes)
-        if (!b.drawn()) out.push_back(b);
-    cut(out, boxes, {0.0f, 0.0f, kAll, end}, 0.0f);
-    for (int k = 1; k <= extra; ++k) {
-        const float dy = kRowPitch * static_cast<float>(k);
-        if (!digit) {
-            cut(out, boxes, {0.0f, top, kAll, end}, dy);
-            continue;
-        }
-        cut(out, boxes, {0.0f, top, kDigitHole.x0, end}, dy);
-        cut(out, boxes, {kDigitHole.x1, top, kAll, end}, dy);
-        cut(out, boxes, {kDigitHole.x0, top, kDigitHole.x1, kDigitHole.y0}, dy);
-        cut(out, boxes, {kDigitHole.x0, kDigitHole.y1, kDigitHole.x1, end}, dy);
-        cut(out, boxes, {kDigitHole.x0, kDigitPatchTop, kDigitHole.x1, kDigitPatchTop + kDigitHole.height()},
-            dy - (kDigitPatchTop - kDigitHole.y0));
+// One copy of the band, moved down by dy, without the painted digit.
+void cut_row(std::vector<FrameBox>& out, const std::vector<FrameBox>& boxes, const Band& band, float dy) {
+    if (!band.has_digit) {
+        cut(out, boxes, {0.0f, band.top, kAll, band.end}, dy);
+        return;
     }
-    cut(out, boxes, {0.0f, end, kAll, kAll}, kRowPitch * static_cast<float>(extra));
-    return out;
+    cut(out, boxes, {0.0f, band.top, kDigitHole.x0, band.end}, dy);
+    cut(out, boxes, {kDigitHole.x1, band.top, kAll, band.end}, dy);
+    cut(out, boxes, {kDigitHole.x0, band.top, kDigitHole.x1, kDigitHole.y0}, dy);
+    cut(out, boxes, {kDigitHole.x0, kDigitHole.y1, kDigitHole.x1, band.end}, dy);
+    cut(out, boxes, {kDigitHole.x0, kDigitPatchTop, kDigitHole.x1, kDigitPatchTop + kDigitHole.height()},
+        dy - (kDigitPatchTop - kDigitHole.y0));
 }
 
-void grow(FrameWidget* frame, float top, float end, int extra, bool digit) {
+// `extra` copies of the band after it, the frame that much higher; the boxes without a picture (health bars) stay.
+void grow(FrameWidget* frame, const Band& band, int extra) {
     if (!frame) return;
     const float added = kRowPitch * static_cast<float>(extra);
-    frame->set_boxes(with_rows(frame->boxes(), top, end, extra, digit), frame->frame_width(),
-                     frame->frame_height() + added);
+    std::vector<FrameBox> out;
+    for (const FrameBox& b : frame->boxes())
+        if (!b.drawn()) out.push_back(b);
+    cut(out, frame->boxes(), {0.0f, 0.0f, kAll, band.end}, 0.0f);
+    for (int k = 1; k <= extra; ++k) cut_row(out, frame->boxes(), band, kRowPitch * static_cast<float>(k));
+    cut(out, frame->boxes(), {0.0f, band.end, kAll, kAll}, added);
+    frame->set_boxes(std::move(out), frame->frame_width(), frame->frame_height() + added);
     frame->rect.y1 += added;
 }
 
@@ -95,9 +95,9 @@ void Hud::add_platoon_places() {
     const int extra = rows() - 3;
     platoon_height_ = kRowPitch * static_cast<float>(extra);
     if (extra == 0) return;
-    grow(strike_.frame, kBandTop, kBandEnd, extra, true);
-    grow(strike_end_, kEndBandTop, kEndBandEnd, extra, false);
-    grow(strike_end2_, kEndBandTop, kEndBandEnd, extra, false);
+    grow(strike_.frame, kPanelBand, extra);
+    grow(strike_end_, kEndBand, extra);
+    grow(strike_end2_, kEndBand, extra);
     frame_h_[kFrameStrikeTeam] += platoon_height_;
     if (Button* f = buttons_[kFormationIconButton]) f->rect = f->rect.offset(0.0f, platoon_height_);
 
