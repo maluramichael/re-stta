@@ -95,8 +95,10 @@ std::string hud_detail::id_list(const std::vector<units::UnitId>& ids) {
 }
 
 std::array<int, 7> hud_detail::group_slots(int g) {
-    const int r = kSlotRowSize * g;
-    return {r, r + 1, r + 2, r + 3, r + 4, r + 5, kSpecialistPlaceFirst + g};
+    std::array<int, 7> out{};
+    for (int k = 0; k < kSlotRowSize; ++k) out[static_cast<size_t>(k)] = game_data::trooper_place(kSlotRowSize * g + k);
+    out.back() = kSpecialistPlaceFirst + g;
+    return out;
 }
 
 // Hud
@@ -123,6 +125,7 @@ bool Hud::build(const Documents& docs, const TextureLookup& textures, int width,
     command_ = build_panel(doc, kFrameCommand, textures);
     info_ = build_panel(doc, kFrameUnitInfo, textures);
     if (!strike_.frame || !formation_panel_widget_.frame || !command_.frame || !info_.frame) return false;
+    add_platoon_places();
     init_button_images();
     add_extra_buttons();
     // Lage aller Widgets in der HUD-Fläche, wie gebaut; layout streckt sie auf logische Pixel.
@@ -191,8 +194,8 @@ void Hud::clear_built(const TextureLookup& textures) {
     strike_end_ = strike_end2_ = nullptr;
     buttons_.fill(nullptr);
     design_rects_.clear();
-    strike_slots_ = StrikeSlots{};  // Plätze gehören zum Einsatz
-    map_ = TacticalMap{};           // its frames were destroyed above
+    strike_slots_ = StrikeSlots{layout_};  // Plätze gehören zum Einsatz
+    map_ = TacticalMap{};                  // its frames were destroyed above
     slot_type_icon_.fill(nullptr);
     current_type_icon_ = nullptr;
     greyout_tex_ = textures ? textures(kGreyoutSpritePath) : kNoTexture;
@@ -325,7 +328,8 @@ void Hud::layout(int width, int height) {
     place(strike_.frame, sx, sy);
     place(strike_end_, sx, sy);
     place(strike_end2_, sx, sy);
-    place(formation_panel_widget_.frame, sx - (frame_w_[kFrameFormationPanel] - kFormationPanelInset), sy);
+    place(formation_panel_widget_.frame, sx - (frame_w_[kFrameFormationPanel] - kFormationPanelInset),
+          sy + platoon_height_);  // stays at the bottom
     place(command_.frame, 0, h - frame_h_[kFrameCommand]);
     place(info_.frame, 0, 0);
     map_.layout(scale_);
@@ -338,11 +342,11 @@ void Hud::set_scale_options(bool integer_scale, float max_scale) {
 }
 
 Button* Hud::button(int id) const {
-    return id >= 0 && id < kHudAllButtons ? buttons_[static_cast<size_t>(id)] : nullptr;
+    return id >= 0 && id < kHudButtonIds ? buttons_[static_cast<size_t>(id)] : nullptr;
 }
 
 units::UnitId Hud::slot_unit(int slot) const {
-    return slot >= 0 && slot < kSlotCount ? slots_[static_cast<size_t>(slot)] : units::kNoUnit;
+    return slot >= 0 && slot < kSlotPlaces ? slots_[static_cast<size_t>(slot)] : units::kNoUnit;
 }
 
 const FrameBox* Hud::box(int frame, int id) const {
@@ -409,9 +413,9 @@ void Hud::update_slots(const units::UnitList& list) {
         return StrikeSlots::Standing{p.rank, p.experience, p.kills, p.hp};
     });
     slot_health_.fill(0.0f);
-    for (int i = 0; i < kSlotCount; ++i) slots_[static_cast<size_t>(i)] = strike_slots_.present(i);
+    for (int i = 0; i < kSlotPlaces; ++i) slots_[static_cast<size_t>(i)] = strike_slots_.present(i);
     selected_slots_.fill(false);
-    for (int i = 0; i < kSlotCount; ++i)
+    for (int i = 0; i < kSlotPlaces; ++i)
         if (const units::Unit* u = list.find(slots_[static_cast<size_t>(i)])) {
             slot_health_[static_cast<size_t>(i)] =
                 u->max_health > 0 ? std::clamp(u->health / u->max_health, 0.0f, 1.0f) : 0.0f;
@@ -421,19 +425,20 @@ void Hud::update_slots(const units::UnitList& list) {
 }
 
 const units::Unit* Hud::pick_current(const units::UnitList& list) {
-    // Aktuelle Einheit (+0x30): bleibt, solange gewählt; sonst ein gewählter Platz, Vorrang 0, 6, 12 (0x4a9820), dann
-    // der erste gewählte Platz, dann irgendeine gewählte eigene Einheit.
+    // Aktuelle Einheit (+0x30): bleibt, solange gewählt; sonst ein gewählter Platz, Vorrang 0, 6, 12 (0x4a9820, die
+    // Reihenanfänge), dann der erste gewählte Platz, dann irgendeine gewählte eigene Einheit.
     const units::Unit* cur = list.find(current_);
     if (cur && cur->selected() && cur->alive()) return cur;
     current_ = units::kNoUnit;
-    for (const int s : {0, 6, 12}) {
+    for (int g = 0; g < game_data::kMaxSquads; ++g) {
+        const int s = game_data::trooper_place(kSlotRowSize * g);
         const units::Unit* u = list.find(slots_[static_cast<size_t>(s)]);
         if (u && u->selected()) {
             current_ = u->id;
             break;
         }
     }
-    for (int s = 0; s < kSlotCount && current_ == units::kNoUnit; ++s) {
+    for (int s = 0; s < kSlotPlaces && current_ == units::kNoUnit; ++s) {
         const units::Unit* u = list.find(slots_[static_cast<size_t>(s)]);
         if (u && u->selected()) current_ = u->id;
     }
@@ -449,7 +454,7 @@ void Hud::update_portraits(const units::UnitList& list, const units::Unit* cur) 
     const auto symbol_of = [this](const units::Unit* u, TextureId face) -> const FrameBox* {
         return u && face == kNoTexture ? type_icon(type_name_of(u->type)) : nullptr;
     };
-    for (int i = 0; i < kSlotCount; ++i) {
+    for (int i = 0; i < kSlotPlaces; ++i) {
         const units::UnitId id =
             slots_[static_cast<size_t>(i)] != units::kNoUnit ? slots_[static_cast<size_t>(i)] : strike_slots_.fallen(i);
         const units::Unit* u = list.find(id);
@@ -492,11 +497,11 @@ void Hud::update_letterbox() {
 }
 
 void Hud::update_selection_buttons() {
-    for (int i = 0; i < kSlotCount; ++i)
-        if (Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)])
+    for (int i = 0; i < kSlotPlaces; ++i)
+        if (Button* b = buttons_[static_cast<size_t>(slot_button(i))])
             b->enabled = (enabled_ & kHudSelection) && slots_[static_cast<size_t>(i)] != units::kNoUnit;
-    for (int g = 0; g < kGroupCount; ++g)
-        if (Button* b = buttons_[static_cast<size_t>(kGroupButtonFirst + g)]) {
+    for (int g = 0; g < game_data::kMaxSquads; ++g)
+        if (Button* b = buttons_[static_cast<size_t>(group_button(g))]) {
             bool any = false;
             for (const int s : group_slots(g)) any = any || slots_[static_cast<size_t>(s)] != units::kNoUnit;
             b->enabled = (enabled_ & kHudSelection) && any;

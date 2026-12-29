@@ -25,7 +25,6 @@ constexpr Argb kOccupiedColour = 0x40c8c8ff;
 constexpr Argb kCurrentColour = 0xffffff00;
 constexpr Argb kCountColour = 0xffffff00;    // numbers on the command buttons (fn_4a90f0)
 constexpr float kCompassMinWidth = 1024.0f;  // 0x55c810: darunter Kompass halb groß
-constexpr int kHealthBoxFirst = 1000;        // Boxen 1000 + i im Rahmen StrikeTeam (panel_build_4ad2a0)
 
 // Porträt oder Typsymbol quadratisch in einen Platz: oben bündig, waagerecht mittig.
 RectF square_in(const RectF& slot) {
@@ -107,6 +106,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     map_.draw(canvas, text);
     canvas.set_layer(kLayerOverlay);
     draw_slots(canvas);
+    draw_squad_digit(canvas, text);
     draw_commands(canvas);
     draw_counts(canvas, text);
     draw_unit_face(canvas);
@@ -167,8 +167,8 @@ void Hud::draw_slots(Canvas& canvas) const {
 void Hud::draw_slot_health(Canvas& canvas, const FrameBox* white) const {
     const RectF sr = hud_rect(*strike_.frame);
     const FrameBox* bar = first_box(frame_boxes_[kFrameHealthSmall]);
-    for (int i = 0; i < kSlotCount; ++i) {
-        const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
+    for (int i = 0; i < kSlotPlaces; ++i) {
+        const Button* b = buttons_[static_cast<size_t>(slot_button(i))];
         if (!b || slots_[static_cast<size_t>(i)] == units::kNoUnit) continue;
         const RectF br = hud_rect(*b);
         if (white && slot_face_tex_[static_cast<size_t>(i)] == kNoTexture && !slot_type_icon_[static_cast<size_t>(i)])
@@ -183,8 +183,8 @@ void Hud::draw_slot_health(Canvas& canvas, const FrameBox* white) const {
 }
 
 void Hud::draw_slot_marks(Canvas& canvas, const FrameBox& white) const {
-    for (int i = 0; i < kSlotCount; ++i) {
-        const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
+    for (int i = 0; i < kSlotPlaces; ++i) {
+        const Button* b = buttons_[static_cast<size_t>(slot_button(i))];
         const units::UnitId id = slots_[static_cast<size_t>(i)];
         if (!b || id == units::kNoUnit) continue;
         const RectF br = hud_rect(*b);
@@ -201,8 +201,8 @@ void Hud::draw_slot_marks(Canvas& canvas, const FrameBox& white) const {
 void Hud::draw_portraits(Canvas& canvas) const {
     // Gesicht und Rangsymbol je belegtem Platz (vor den Markierungen der Auswahl), Gefallene grau.
     const RectF full{0.0f, 0.0f, 1.0f, 1.0f};
-    for (int i = 0; i < kSlotCount; ++i) {
-        const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
+    for (int i = 0; i < kSlotPlaces; ++i) {
+        const Button* b = buttons_[static_cast<size_t>(slot_button(i))];
         const bool fallen = strike_slots_.fallen(i) != units::kNoUnit;
         if (!b || (slots_[static_cast<size_t>(i)] == units::kNoUnit && !fallen)) continue;
         const RectF br = hud_rect(*b);

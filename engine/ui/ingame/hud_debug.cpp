@@ -70,7 +70,7 @@ std::vector<std::string> Hud::debug_lines() const {
 
 void Hud::debug_slot_lines(std::vector<std::string>& out) const {
     int taken = 0, fallen = 0, joined = 0;
-    for (int i = 0; i < kSlotCount; ++i) {
+    for (int i = 0; i < kSlotPlaces; ++i) {
         const units::UnitId present = slots_[static_cast<size_t>(i)];
         const units::UnitId u = present != units::kNoUnit ? present : strike_slots_.fallen(i);
         if (u == units::kNoUnit) continue;
@@ -125,11 +125,12 @@ void Hud::debug_unit_lines(std::vector<std::string>& out) const {
 }
 
 std::string Hud::button_meaning(int id) const {
-    if (id < kGroupButtonFirst) {
-        const units::UnitId u = slots_[static_cast<size_t>(id)];
-        return u ? format("platz %d einheit %u", id + 1, static_cast<unsigned>(u)) : format("platz %d leer", id + 1);
+    if (const int place = slot_of_button(id); place >= 0) {
+        const units::UnitId u = slots_[static_cast<size_t>(place)];
+        return u ? format("platz %d einheit %u", place + 1, static_cast<unsigned>(u))
+                 : format("platz %d leer", place + 1);
     }
-    if (id < kFormationIconButton) return format("gruppe %d", id - kGroupButtonFirst + 1);
+    if (const int group = group_of_button(id); group >= 0) return format("gruppe %d", group + 1);
     if (id == kFormationIconButton) return "formationsleiste";
     if (id >= kHudButtonCount)
         return id < tech_button(2) ? format("waffe %d", id - weapon_button(2) + 3)
@@ -147,7 +148,7 @@ std::string Hud::button_meaning(int id) const {
 }
 
 void Hud::debug_button_lines(std::vector<std::string>& out) const {
-    for (int id = 0; id < kHudAllButtons; ++id) {
+    for (int id = 0; id < kHudButtonIds; ++id) {
         const Button* b = buttons_[static_cast<size_t>(id)];
         if (!b) continue;
         const std::string meaning = button_meaning(id);

@@ -1,0 +1,120 @@
+# The HUD of a mod platoon (RST-6841): 24 troopers and 4 specialists, every place clickable, each of the four squad
+# buttons selects its seven soldiers, the fourth squad stored on a key. Not part of the sim set: it needs a platoon made
+# from your own save first.
+#   uv run --no-project python -I tools/fill_platoon.py <game folder>/platoons/inplay.plt <folder>/team.plt
+#   restta.exe --data <game folder> --mods <repo>/tools/testmods/platoon --platoon <folder>/team.plt \
+#              --mission C1M2 --seed 1 --background --nosound --script <repo>/tools/restta-scripts/mod-platoon-hud.txt
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 6000
+waitticks 30
+waitcmd "hud" "plaetze: 28 belegt, 0 gefallen, 0 angeschlossen, 0 ohne platz"
+shot mod-platoon-hud.png
+
+# Every place takes a click.
+click slot_1
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_1 platz 1 einheit"
+click slot_2
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_2 platz 2 einheit"
+click slot_3
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_3 platz 3 einheit"
+click slot_4
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_4 platz 4 einheit"
+click slot_5
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_5 platz 5 einheit"
+click slot_6
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_6 platz 6 einheit"
+click slot_7
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_7 platz 7 einheit"
+click slot_8
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_8 platz 8 einheit"
+click slot_9
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_9 platz 9 einheit"
+click slot_10
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_10 platz 10 einheit"
+click slot_11
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_11 platz 11 einheit"
+click slot_12
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_12 platz 12 einheit"
+click slot_13
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_13 platz 13 einheit"
+click slot_14
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_14 platz 14 einheit"
+click slot_15
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_15 platz 15 einheit"
+click slot_16
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_16 platz 16 einheit"
+click slot_17
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_17 platz 17 einheit"
+click slot_18
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_18 platz 18 einheit"
+click slot_19
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_19 platz 19 einheit"
+click slot_20
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_20 platz 20 einheit"
+click slot_21
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_21 platz 21 einheit"
+click slot_22
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_22 platz 22 einheit"
+click slot_23
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_23 platz 23 einheit"
+click slot_24
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_24 platz 24 einheit"
+click slot_25
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_25 platz 25 einheit"
+click slot_26
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_26 platz 26 einheit"
+click slot_27
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_27 platz 27 einheit"
+click slot_28
+waitcmd "state" "gewählt: 1 ("
+waitcmd "hud" "knopf: slot_28 platz 28 einheit"
+
+# Each squad button selects six troopers and one specialist.
+click group_1
+waitcmd "state" "gewählt: 7 ("
+shot mod-platoon-squad-1.png
+click group_2
+waitcmd "state" "gewählt: 7 ("
+shot mod-platoon-squad-2.png
+click group_3
+waitcmd "state" "gewählt: 7 ("
+shot mod-platoon-squad-3.png
+click group_4
+waitcmd "state" "gewählt: 7 ("
+shot mod-platoon-squad-4.png
+
+# The fourth squad on a key, like any squad of the player, and an order for it.
+key Alt+4
+click slot_1
+waitcmd "state" "gewählt: 1 ("
+key 4
+waitcmd "state" "gewählt: 7 ("
+quit

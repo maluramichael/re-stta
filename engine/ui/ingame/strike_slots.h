@@ -38,6 +38,9 @@ public:
     };
     using StandingSource = std::function<Standing(const game::units::Unit& unit)>;
 
+    // layout: the places of the platoon, the original's 21 unless a mod has more.
+    explicit StrikeSlots(const game_data::PlatoonLayout& layout = {}) : layout_(layout) {}
+
     // Ein Tick: neue Mitglieder bekommen einen Platz, wer einen hat, behält ihn.
     void update(const game::units::UnitList& list, const StandingSource& standing = {});
 
@@ -47,7 +50,7 @@ public:
     game::units::UnitId fallen(int place) const { return at(fallen_, place); }
     // Inhaber des Platzes, auch wenn er gerade nicht gezeigt wird (an Bord, abgegeben).
     game::units::UnitId holder(int place) const { return at(holder_, place); }
-    // Platz 0..20 einer Einheit, -1 ohne.
+    // Platz einer Einheit (kSlotPlaces), -1 ohne.
     int place_of(game::units::UnitId unit) const;
     // true: der Inhaber kam nicht aus dem Zug.
     bool joined(int place) const;
@@ -55,9 +58,9 @@ public:
     int homeless() const { return static_cast<int>(homeless_.size()); }
 
 private:
-    using Places = std::array<game::units::UnitId, kSlotCount>;
+    using Places = std::array<game::units::UnitId, kSlotPlaces>;
     static game::units::UnitId at(const Places& p, int place) {
-        return place >= 0 && place < kSlotCount ? p[static_cast<size_t>(place)] : game::units::kNoUnit;
+        return place >= 0 && place < kSlotPlaces ? p[static_cast<size_t>(place)] : game::units::kNoUnit;
     }
     int free_place(const game::units::Unit& u, bool with_row_heads) const;
     void sort_rows(const game::units::UnitList& list, const StandingSource& standing);
@@ -67,8 +70,9 @@ private:
     void place_homeless(const game::units::UnitList& list, const StandingSource& standing);
     void refresh_presence(const game::units::UnitList& list);
 
+    game_data::PlatoonLayout layout_;
     Places holder_{}, present_{}, fallen_{};
-    std::array<bool, kSlotCount> joined_{};
+    std::array<bool, kSlotPlaces> joined_{};
     std::vector<game::units::UnitId> homeless_;
     std::vector<bool> seen_outside_;  // Index = Kennung: schon einmal ohne UnitStrikeTeam gesehen
 };

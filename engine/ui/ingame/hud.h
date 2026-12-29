@@ -151,6 +151,8 @@ public:
     void set_locale(LocaleText text) { locale_ = std::move(text); }
     // Devices of mods, for their icons and the buttons of the extra places; before load() or build().
     void set_equipment(const game::units::EquipmentRules* equipment) { equipment_ = equipment; }
+    // Places and squads of a mod platoon (hud_platoon.cpp); before load() or build().
+    void set_layout(const game_data::PlatoonLayout& layout);
     // The compass turns by the look direction of the camera, clockwise on screen: up is north, looking east it points
     // left. hud_draw_cb_4a90f0 reads camera +0x3c (message 0x639), which camera_update_47bfa0 copies from +0x4c
     // (look yaw, orbit yaw + pi), not the orbit yaw +0x1c. Set every tick.
@@ -310,6 +312,11 @@ private:
     Panel build_panel(const assets::B2dDocument& doc, int index, const TextureLookup& textures);
     void init_button_images();
     void remember_design_rects(const Widget& parent);
+    // More rows of places and group_4 for a mod platoon (hud_platoon.cpp)
+    int rows() const;
+    void add_platoon_places();
+    Button& add_strike_button(const Button& like, const RectF& rect, int id, const std::string& name);
+    void draw_squad_digit(Canvas& canvas, const TextRenderer& text) const;
     // Stand (hud.cpp)
     void update_objective(const mission::MissionStatus& status);
     void update_slots(const game::units::UnitList& list);
@@ -391,9 +398,11 @@ private:
     HudScale scale_;
     ScopePainter scope_painter_;
     std::vector<std::pair<Widget*, RectF>> design_rects_;
+    game_data::PlatoonLayout layout_;
+    float platoon_height_ = 0.0f;  // the added rows of the strike team panel, HUD points
     StrikeSlots strike_slots_;
-    std::array<const FrameBox*, kSlotCount> slot_type_icon_{};
-    std::array<bool, kSlotCount> slot_on_turret_{};
+    std::array<const FrameBox*, kSlotPlaces> slot_type_icon_{};
+    std::array<bool, kSlotPlaces> slot_on_turret_{};
     const FrameBox* current_type_icon_ = nullptr;
     TextureId greyout_tex_ = kNoTexture;  // sprites/effects/greyout.ppm über Gefallenen
     Panel strike_, command_, info_, formation_panel_widget_;
@@ -408,8 +417,8 @@ private:
     std::vector<std::pair<std::string, FrameBox>> type_icons_;  // UnitTypeIcons: Bildname (Typname) und Box mit Textur
     TextureLookup textures_;
     SlotPortraitSource slot_portraits_;
-    std::array<SlotPortrait, kSlotCount> slot_portrait_{};
-    std::array<TextureId, kSlotCount> slot_face_tex_{};
+    std::array<SlotPortrait, kSlotPlaces> slot_portrait_{};
+    std::array<TextureId, kSlotPlaces> slot_face_tex_{};
     SlotPortrait current_portrait_;
     TextureId current_face_tex_ = kNoTexture;
     float current_health_ = 0.0f, current_max_health_ = 0.0f;  // aktuelle Einheit, für den Lebensring
@@ -418,7 +427,7 @@ private:
     float letterbox_ = 0.0f, letterbox_target_ = 0.0f;
     mission::EndView end_view_;  // Endsequenz (ENDGAME, ui/ingame/end_view.h); mit hud_hidden zeichnet draw nur sie
     void add_extra_buttons();    // weapon_3/4 and tech_3/4 of the places of mods, hidden until the unit uses one
-    std::array<Button*, kHudAllButtons> buttons_{};
+    std::array<Button*, kHudButtonIds> buttons_{};
     const game::units::EquipmentRules* equipment_ = nullptr;
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
     SpecialCommandSource special_locked_source_;
@@ -445,9 +454,9 @@ private:
     std::array<int32_t, game::units::kWeaponSlots> weapon_ammo_{-1, -1, -1, -1}, weapon_max_{-1, -1, -1, -1};
 
     // Stand
-    std::array<game::units::UnitId, kSlotCount> slots_{};  // wählbare Mitglieder (strike_slots_.present)
-    std::array<float, kSlotCount> slot_health_{};
-    std::array<bool, kSlotCount> selected_slots_{};
+    std::array<game::units::UnitId, kSlotPlaces> slots_{};  // wählbare Mitglieder (strike_slots_.present)
+    std::array<float, kSlotPlaces> slot_health_{};
+    std::array<bool, kSlotPlaces> selected_slots_{};
     std::vector<game::units::UnitId> selected_;  // alle gewählten Einheiten nach dem letzten update
     game::units::UnitId current_ = game::units::kNoUnit;
     uint32_t enabled_ = 0xffffffffu;

@@ -286,7 +286,7 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
 
 void MissionSystems::load_lamps() {
     gfx::TextureRegistry* reg = services_.textures;
-    lamps_.start(scene_.level().lamps);
+    lamps_.start(scene_.level().lamps, services_.mods ? services_.mods->platoon.layout.squads : 3);
     drawer_->lamps().beam = reg->get_id("sprites/effects/light.ppm");
     drawer_->lamps().glow = reg->get_id("sprites/effects/fx_01.ppm");
     scene_.set_lamp_source(
@@ -456,6 +456,7 @@ void MissionSystems::make_hud() {
     gfx::TextureRegistry* reg = services_.textures;
     if (services_.mods) hud_->set_career({&services_.mods->career, services_.mod_image});
     if (services_.mods) hud_->set_equipment(&services_.mods->equipment);
+    if (services_.mods) hud_->set_layout(services_.mods->platoon.layout);
     if (const Status st = hud_->load(
             *services_.files, [reg](std::string_view p) { return reg->get_id(p); }, w, h);
         !st) {

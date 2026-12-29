@@ -139,6 +139,7 @@ void merge_limits(ModSet& set, const std::string& mod, std::string_view content,
 
 void finish_limits(ModSet& set) {
     set.platoon.layout = layout_of(set);
+    set.equipment.squads = set.platoon.layout.squads;
     for (const auto& [name, value] : set.limit_values) {
         const auto& [section, key] = name;
         if (section == kLimits) continue;

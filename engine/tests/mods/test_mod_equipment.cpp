@@ -12,6 +12,7 @@
 #include "game/units/type_catalog.h"
 #include "game_data/mod_save.h"
 #include "game_data/platoon_file.h"
+#include "game_data/platoon_layout.h"
 #include "mission/units.h"
 #include "mods/mod_set.h"
 
@@ -305,4 +306,35 @@ TEST("mods: squad_radius shares acc and range with the living squad mates within
 
     units.find(carrier)->flags |= u::UnitDead;
     CHECK(shared(close_by).empty());
+}
+
+TEST("mods: the fourth squad of a 28 soldier platoon leads from place 22 and shares only with itself") {
+    mods::ModSet set = load(
+        "[device.link]\n"
+        "icon = textures/link.ppm\n"
+        "squad_radius = 100\n"
+        "acc = 50\n");
+    set.equipment.squads = 4;  // tables/limits.ini
+    const u::TypeId link = set.equipment.devices.at(0).id;
+
+    CHECK(u::is_squad_leader(game_data::strike_slot(22), 4));
+    u::ModDevice flag;
+    flag.leader_only = true;
+    CHECK(flag.fits(0, game_data::strike_slot(22), 4));
+    CHECK(!flag.fits(0, game_data::strike_slot(22), 3));
+    u::PlatoonSoldiers team;
+    u::UnitList units;
+    std::vector<u::UnitId> ids;  // by strike team place
+    for (int place = 0; place < 28; ++place) {
+        const int slot = game_data::strike_slot(place);
+        team[static_cast<size_t>(slot)] = soldier(slot);
+        u::Unit unit;
+        unit.platoon_slot = slot;
+        ids.push_back(units.add(unit));
+    }
+    team[static_cast<size_t>(game_data::strike_slot(22))]->item(2) = link;
+    for (int place = 0; place < 28; ++place)
+        CHECK_EQ(
+            u::devices_from_squad(units, *units.find(ids[static_cast<size_t>(place)]), team, &set.equipment).size(),
+            place > 22 ? 1u : 0u);
 }

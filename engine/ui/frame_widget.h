@@ -80,6 +80,13 @@ public:
 
     void draw(Canvas& canvas, const RectF& screen) const override;
 
+    // Another picture and size of the frame (engine only: rows added to the HUD's strike team panel).
+    void set_boxes(std::vector<FrameBox> boxes, float frame_width, float frame_height) {
+        boxes_ = std::move(boxes);
+        frame_width_ = frame_width;
+        frame_height_ = frame_height;
+    }
+
 private:
     std::vector<FrameBox> boxes_;
     float frame_width_ = 0, frame_height_ = 0;

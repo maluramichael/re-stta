@@ -8,6 +8,7 @@
 #include "assets/b2d.h"
 #include "core/files.h"
 #include "game/events.h"
+#include "game/units/equipment_rules.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
 #include "mission/commands.h"
@@ -265,6 +266,55 @@ TEST("ui: ingame Plätze: ohne freien Platz bleibt die Einheit ohne Platz (kein 
     slots.update(list);
     CHECK_EQ(slots.place_of(extra), -1);
     CHECK_EQ(slots.homeless(), 1);
+}
+
+TEST("ui: ingame HUD Leiste eines Mod-Zugs: 24 Soldaten und 4 Spezialisten haben Plätze, group_4 den vierten Trupp") {
+    game_data::PlatoonLayout layout;
+    layout.troopers = 24;
+    layout.specialists = 4;
+    layout.squads = 4;
+    units::UnitList list;
+    std::vector<units::UnitId> ids;
+    for (const int slot : layout.strike_slots())
+        ids.push_back(
+            list.add(soldier(game_data::is_specialist_slot(slot) ? kMedic : kTrooper, units::UnitStrikeTeam, slot)));
+    REQUIRE(ids.size() == 28);
+
+    constexpr std::string_view kRows =
+        "PB3=\"slot_19\" \"my_button\" 0 280 12 32 32\r\n"
+        "PB4=\"slot_21\" \"my_button\" 0 280 91 32 32\r\n"
+        "PB5=\"group_3\" \"group_button\" 0 87 100 9 18\r\n"
+        "[F1]";
+    std::string b2d(kHudB2d);
+    b2d.replace(b2d.find("[F1]"), 4, kRows);
+    auto doc = assets::parse_b2d(b2d);
+    REQUIRE(doc.ok());
+    doc->path = "hud/hud.b2d";
+    ingame::Hud hud;
+    hud.set_layout(layout);
+    REQUIRE(hud.build({*doc}, textures(), 640, 480));
+    hud.update(list, mission::MissionStatus{});
+
+    CHECK_EQ(hud.strike_slots().homeless(), 0);
+    for (int place = 0; place < 28; ++place) CHECK(hud.slot_unit(place) != units::kNoUnit);
+    CHECK_EQ(hud.slot_unit(28), units::kNoUnit);
+    // The fourth row lies one row (39) below the third, under the first row's columns.
+    const ui::Button* first = hud.button(ingame::slot_button(0));
+    const ui::Button* third = hud.button(ingame::slot_button(12));
+    const ui::Button* fourth = hud.button(ingame::slot_button(22));
+    REQUIRE(first && third && fourth);
+    CHECK_EQ(fourth->control_name(), "slot_23");
+    CHECK_EQ(fourth->screen_rect().x0, first->screen_rect().x0);
+    CHECK_EQ(fourth->screen_rect().y0, third->screen_rect().y0 + 39.0f);
+    CHECK_EQ(third->screen_rect().y0, 480.0f - 177.0f + 92.0f);  // 138 + 39 high, at the bottom
+    REQUIRE(hud.button(ingame::group_button(3)) != nullptr);
+    CHECK(hud.button(ingame::group_button(3))->enabled);
+
+    // Squad four: the added troopers 19 to 24 and the fourth specialist, led by place 22.
+    CHECK_EQ(units::squad_of(game_data::strike_slot(22), 4), 3);
+    CHECK_EQ(units::squad_of(game_data::strike_slot(22), 3), -1);
+    CHECK(units::is_squad_leader(game_data::strike_slot(22), 4));
+    CHECK_EQ(units::squad_of(game_data::strike_slot(21), 4), -1);
 }
 
 TEST("ui: ingame HUD Leiste: Geweckter mit Typsymbol wählbar, Gefallener grau, Debug hud nennt die Plätze") {

@@ -102,6 +102,8 @@ enum HudFrame : int {
 };
 
 // Plätze der Strike-Team-Leiste (ui/ingame/strike_slots.h): drei Reihen zu sechs, ab Platz 18 die drei rechten.
+// Mods with a bigger platoon add the fourth specialist (place 21) and more rows of troopers (22..), numbered like
+// game_data's strike places.
 inline constexpr int kSlotRowSize = 6;
 inline constexpr int kSpecialistPlaceFirst = game_data::kTrooperSlotCount;
 // Typen, die unit_slot_assign_4f1fa0 auf die rechten Plätze setzt: Byte 0 der Tabelle 0x4f2054 zum Typ - 0x74 (Bits
@@ -119,6 +121,8 @@ inline constexpr int kSlotButtonFirst = 0;  // slot_1 .. slot_21
 inline constexpr int kSlotCount = 21;
 inline constexpr int kGroupButtonFirst = 21;  // group_1 .. group_3
 inline constexpr int kGroupCount = 3;
+inline constexpr int kSlotPlaces = game_data::kMaxStrikePlaces;
+inline constexpr int kHealthBoxFirst = 1000;     // Boxen 1000 + i im Rahmen StrikeTeam (panel_build_4ad2a0)
 inline constexpr int kFormationIconButton = 24;  // f (Formationsleiste ein/aus, L_4a816d)
 inline constexpr int kCommandButtonFirst = 25;   // command_1 .. command_17
 inline constexpr int kCommandButtonCount = 17;
@@ -141,6 +145,25 @@ constexpr int weapon_button(int k) {
 }
 constexpr int tech_button(int k) {
     return k < 2 ? kTechButtonFirst + k : kHudButtonCount + k;
+}
+
+// Engine only, for the places and the fourth squad of mods: group_4 and the slot buttons from slot_22 on.
+inline constexpr int kExtraGroupButton = kHudAllButtons;
+inline constexpr int kExtraSlotFirst = kExtraGroupButton + 1;
+inline constexpr int kHudButtonIds = kExtraSlotFirst + kSlotPlaces - kSlotCount;
+constexpr int slot_button(int place) {
+    return place < kSlotCount ? kSlotButtonFirst + place : kExtraSlotFirst + place - kSlotCount;
+}
+constexpr int slot_of_button(int id) {  // -1: no slot button
+    if (id >= kSlotButtonFirst && id < kSlotButtonFirst + kSlotCount) return id - kSlotButtonFirst;
+    return id >= kExtraSlotFirst && id < kHudButtonIds ? id - kExtraSlotFirst + kSlotCount : -1;
+}
+constexpr int group_button(int group) {
+    return group < kGroupCount ? kGroupButtonFirst + group : kExtraGroupButton;
+}
+constexpr int group_of_button(int id) {  // -1: no group button
+    if (id >= kGroupButtonFirst && id < kGroupButtonFirst + kGroupCount) return id - kGroupButtonFirst;
+    return id == kExtraGroupButton ? kGroupCount : -1;
 }
 
 // Rahmenliste 0x56bd58, 22 Einträge.

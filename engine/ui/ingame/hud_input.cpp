@@ -83,10 +83,10 @@ bool Hud::button_usable(int id) const {
 }
 
 void Hud::press(int id, HudContext& ctx) {
-    if (id >= kSlotButtonFirst && id < kSlotButtonFirst + kSlotCount) {
-        select_slot(id - kSlotButtonFirst, ctrl_, ctx);
-    } else if (id >= kGroupButtonFirst && id < kGroupButtonFirst + kGroupCount) {
-        select_group(id - kGroupButtonFirst, ctx);
+    if (const int place = slot_of_button(id); place >= 0) {
+        select_slot(place, ctrl_, ctx);
+    } else if (const int group = group_of_button(id); group >= 0) {
+        select_group(group, ctx);
     } else if (id == kFormationIconButton) {
         formation_panel_ = !formation_panel_;  // L_4a816d: +0x1c Bit 8 umschalten
         apply_visibility();
@@ -439,7 +439,7 @@ void Hud::select_slot(int slot, bool add, HudContext& ctx) const {
 }
 
 void Hud::select_group(int group, HudContext& ctx) const {
-    if (group < 0 || group >= kGroupCount) return;
+    if (group < 0 || group >= layout_.squads) return;
     if (!ctrl_) ctx.units.clear_selection();
     for (const int s : hud_detail::group_slots(group))
         if (const units::UnitId id = slot_unit(s); id != units::kNoUnit) ctx.units.select(id);

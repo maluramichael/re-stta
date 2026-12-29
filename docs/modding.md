@@ -245,7 +245,7 @@ hp = 5
 
 A new device is **passive**: it changes the stats of the soldier who carries it, as long as the mod is on. It has no button function; anything active is Lua on a device of the game. The percentages of several devices add up. At most 32 new devices over all mods.
 
-- **Squads** are the strike team slots in sixes: 37 to 42, 43 to 48, 49 to 54. The first of each (37, 43, 49) is the squad leader. Slots 55 to 57, the specialists' places, are in no squad.
+- **Squads** are the strike team slots in sixes: 37 to 42, 43 to 48, 49 to 54, and with `squads = 4` ([platoon size](#platoon-size)) 59 to 64. The first of each (37, 43, 49, 59) is the squad leader. Slots 55 to 58, the specialists' places, are in no squad.
 - **`leader_only`:** the equipment screen offers the device to a squad leader only. Moved to another slot, the soldier keeps it without effect.
 - **`squad_radius`:** acc and range also reach the living soldiers of the carrier's squad within that many metres, in the mission and as long as they stay close. str, hp, spd, psi and arm are fixed when the soldier appears and stay with the carrier. A device a soldier gets twice, carried or shared, counts once.
 
@@ -273,7 +273,8 @@ specialists = 4            ; specialists this level lets deploy
 - **Levels keep their own limits.** `[limits]` makes places, a `[mission.<folder>]` section raises what one level lets deploy. It never lowers it.
 - Platoon setup, AutoSelect, the debriefing, recruits and the rank limits count the whole platoon.
 - **In the mission** every soldier of the strike team is created and lands. The first 22 take the places of the game's formation `[Launch_V]`, the others stand in further rows behind it, or near the leader where the rows leave the walkable ground.
-- **Not on screen yet:** the screens and the HUD still show the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save, in the rules and in the mission, but they are in no squad.
+- **HUD:** the strike team panel gets one more row per six troopers beyond 18 (or for the fourth specialist), built from the game's own panel art; every soldier has a place to click. With `squads = 4` there is a fourth squad and its button: the next six troopers, led by the first of them, plus the fourth specialist in the button's selection. Troopers beyond four squads have places but no squad. The keys 1 to 9 stay the squads you store yourself with Alt.
+- **Not on screen yet:** the screens between missions still show the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save, in the rules and in the mission.
 - **Save game:** soldiers on added places are the unit lines `Unit57` and up, written only when occupied. Without the mod the engine does not use them and writes them back, with their [saved data](#saved-data), so the save gets them back with the mod. The original game skips these lines.
 
 ### Swarms

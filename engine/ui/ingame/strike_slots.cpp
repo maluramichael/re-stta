@@ -21,7 +21,7 @@ bool member(const units::Unit& u) {
 
 int StrikeSlots::place_of(units::UnitId unit) const {
     if (unit == units::kNoUnit) return -1;
-    for (int i = 0; i < kSlotCount; ++i)
+    for (int i = 0; i < kSlotPlaces; ++i)
         if (holder_[static_cast<size_t>(i)] == unit) return i;
     return -1;
 }
@@ -32,11 +32,11 @@ bool StrikeSlots::joined(int place) const {
 
 int StrikeSlots::free_place(const units::Unit& u, bool with_row_heads) const {
     const bool specialist = is_specialist_slot_type(u.type);
-    const int first = specialist ? kSpecialistPlaceFirst : 0;
-    const int end = specialist ? kSlotCount : kSpecialistPlaceFirst;
-    for (int i = first; i < end; ++i) {
+    const int count = specialist ? layout_.specialists : layout_.troopers;
+    for (int k = 0; k < count; ++k) {
         // fn_4f2740 ruft find_free_slot_36_4b0050 mit 0: die Reihenanfänge bleiben frei.
-        if (!specialist && !with_row_heads && i % kSlotRowSize == 0) continue;
+        if (!specialist && !with_row_heads && k % kSlotRowSize == 0) continue;
+        const int i = specialist ? kSpecialistPlaceFirst + k : game_data::trooper_place(k);
         if (holder_[static_cast<size_t>(i)] == units::kNoUnit) return i;
     }
     return -1;
@@ -47,10 +47,11 @@ int StrikeSlots::free_place(const units::Unit& u, bool with_row_heads) const {
 void StrikeSlots::sort_rows(const units::UnitList& list, const StandingSource& standing) {
     // lebt, aus dem Zug, Rang, Erfahrung, Abschüsse, Gesundheitswert
     using Key = std::tuple<bool, bool, int, int, int, float>;
-    for (int row = kSlotRowSize; row < kSpecialistPlaceFirst; row += kSlotRowSize) {
+    for (int row = kSlotRowSize; row < layout_.troopers; row += kSlotRowSize) {
         int best = -1;
         Key best_key{};
-        for (int i = row; i < row + kSlotRowSize; ++i) {
+        for (int k = row; k < std::min(row + kSlotRowSize, layout_.troopers); ++k) {
+            const int i = game_data::trooper_place(k);
             const units::Unit* u = list.find(holder_[static_cast<size_t>(i)]);
             if (!u) continue;
             const bool platoon = u->alive() && !joined_[static_cast<size_t>(i)];
@@ -61,9 +62,10 @@ void StrikeSlots::sort_rows(const units::UnitList& list, const StandingSource& s
                 best_key = key;
             }
         }
-        if (best < 0 || best == row) continue;
-        std::swap(holder_[static_cast<size_t>(row)], holder_[static_cast<size_t>(best)]);
-        std::swap(joined_[static_cast<size_t>(row)], joined_[static_cast<size_t>(best)]);
+        const int head = game_data::trooper_place(row);
+        if (best < 0 || best == head) continue;
+        std::swap(holder_[static_cast<size_t>(head)], holder_[static_cast<size_t>(best)]);
+        std::swap(joined_[static_cast<size_t>(head)], joined_[static_cast<size_t>(best)]);
     }
 }
 
@@ -85,7 +87,7 @@ void StrikeSlots::place_squad(const units::UnitList& list) {
     // Zuerst der Zug auf seine Plätze; wer dort zu früh saß, sucht sich unten einen neuen.
     list.for_each([&](const units::Unit& u) {
         const int place = mission::strike_team_place(u);
-        if (!member(u) || !u.alive() || place < 0 || place >= kSlotCount || place_of(u.id) >= 0) return;
+        if (!member(u) || !u.alive() || place < 0 || place >= kSlotPlaces || place_of(u.id) >= 0) return;
         const auto i = static_cast<size_t>(place);
         if (holder_[i] != units::kNoUnit && !joined_[i]) return;  // doppelter Platz: wie ein Angeschlossener
         holder_[i] = u.id;

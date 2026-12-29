@@ -53,15 +53,19 @@ std::string_view mod_item_key(TypeId id);
 // (HUD slots 36, 42, 48). The specialists behind them are in no squad.
 inline constexpr int kSquadSize = 6;
 static_assert(game_data::kTrooperSlotCount % kSquadSize == 0);
-constexpr bool is_squad_leader_place(int place) {  // strike team place, game_data::strike_place
-    return place >= 0 && place < game_data::kTrooperSlotCount && place % kSquadSize == 0;
+// squads: how many the loaded mods have (PlatoonLayout::squads), the original has three.
+constexpr int squad_of_place(int place, int squads = 3) {  // strike team place; -1: no squad
+    const int trooper = game_data::trooper_index(place);
+    return trooper >= 0 && trooper < squads * kSquadSize ? trooper / kSquadSize : -1;
 }
-constexpr bool is_squad_leader(int platoon_slot) {
-    return is_squad_leader_place(game_data::strike_place(platoon_slot));
+constexpr bool is_squad_leader_place(int place, int squads = 3) {
+    return squad_of_place(place, squads) >= 0 && game_data::trooper_index(place) % kSquadSize == 0;
 }
-constexpr int squad_of(int platoon_slot) {  // -1: no squad
-    const int place = game_data::strike_place(platoon_slot);
-    return place >= 0 && place < game_data::kTrooperSlotCount ? place / kSquadSize : -1;
+constexpr bool is_squad_leader(int platoon_slot, int squads = 3) {
+    return is_squad_leader_place(game_data::strike_place(platoon_slot), squads);
+}
+constexpr int squad_of(int platoon_slot, int squads = 3) {
+    return squad_of_place(game_data::strike_place(platoon_slot), squads);
 }
 
 struct ModDevice {
@@ -76,14 +80,15 @@ struct ModDevice {
     std::array<float, 7> percent{};
     int limit = -1;  // pieces in the strike team, -1: any number
 
-    bool fits(int rank, int platoon_slot) const {
-        return rank >= rank_min && rank <= rank_max && (!leader_only || is_squad_leader(platoon_slot));
+    bool fits(int rank, int platoon_slot, int squads = 3) const {
+        return rank >= rank_min && rank <= rank_max && (!leader_only || is_squad_leader(platoon_slot, squads));
     }
 };
 
 struct EquipmentRules {
     int weapon_places = 2;
     int device_places = 2;
+    int squads = 3;                  // of the platoon (tables/limits.ini)
     std::vector<ModDevice> devices;  // the strongest mod first
     std::map<TypeId, int> limits;    // pieces of a unit type in the strike team
 

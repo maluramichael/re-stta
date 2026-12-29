@@ -28,6 +28,6 @@ std::string format(const char* fmt, ...) RESTTA_PRINTF(1, 2);
 std::string id_list(const std::vector<game::units::UnitId>& ids);
 // Platz eines Knopfs der Gruppe g (0..2): sechs Plätze der Reihe und der rechte Platz (slots_dispatch_6_plus_1_4ace30;
 // Lage der PB-Zeilen in hud.b2d: slot_1..6 und slot_19 in Reihe 1).
-std::array<int, 7> group_slots(int g);
+std::array<int, 7> group_slots(int g);  // places of squad g: six troopers and a specialist
 
 }  // namespace restta::ui::ingame::hud_detail

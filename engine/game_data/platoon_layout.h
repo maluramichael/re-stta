@@ -94,6 +94,16 @@ constexpr int strike_place(int slot) {
     return -1;
 }
 
+// Strike team place of the n-th trooper (the fourth specialist sits between the original 18 and the added ones), and
+// back: -1 for a specialist's place. A squad is six troopers in a row.
+constexpr int trooper_place(int index) {
+    return index < kTrooperSlotCount ? index : index + kStrikeTeamSlots + 1 - kTrooperSlotCount;
+}
+constexpr int trooper_index(int place) {
+    if (place >= 0 && place < kTrooperSlotCount) return place;
+    return place > kStrikeTeamSlots ? place - kStrikeTeamSlots - 1 + kTrooperSlotCount : -1;
+}
+
 // Place of a unit's platoon_slot, which holds a platoon slot (mission/units.cpp) or already a place (unit.h).
 constexpr int unit_strike_place(int platoon_slot) {
     if (platoon_slot < 0) return -1;
@@ -148,6 +158,8 @@ struct PlatoonLayout {
 
 static_assert(strike_place(strike_slot(kMaxStrikePlaces - 1)) == kMaxStrikePlaces - 1);
 static_assert(strike_place(kReserveSlotCount - 1) == -1 && unit_strike_place(kReserveSlotCount - 1) == 35);
+static_assert(strike_place(kFirstAddedTrooperSlot) == trooper_place(kTrooperSlotCount));
+static_assert(trooper_index(trooper_place(20)) == 20 && trooper_index(kStrikeTeamSlots) == -1);
 static_assert(unit_strike_place(kLieutenantSlot) == 0 && unit_strike_place(-1) == -1);
 static_assert(PlatoonLayout{}.has(56) && !PlatoonLayout{}.has(kFourthSpecialistSlot));
 static_assert(is_reserve_slot(kPlatoonSlotCapacity - 1) && !is_strike_slot(kPlatoonSlotCapacity - 1));

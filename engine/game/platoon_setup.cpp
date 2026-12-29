@@ -175,7 +175,7 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const TechC
     }
     if (!ctx.equipment) return out;
     for (const u::ModDevice& d : ctx.equipment->devices)  // one of each per soldier
-        if (d.fits(s.rank, slot) && !ctx.upgrades.locked.contains(d.id))
+        if (d.fits(s.rank, slot, ctx.equipment->squads) && !ctx.upgrades.locked.contains(d.id))
             out.push_back({d.id, ctx.full(slot, d.id) || count_in(s, d.id) > 0});
     return out;
 }

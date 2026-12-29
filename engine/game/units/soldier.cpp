@@ -70,7 +70,8 @@ std::vector<const ModDevice*> acting_devices(const Soldier& s, const EquipmentRu
     std::vector<const ModDevice*> out;
     for (int place = 0; place < kPlaceCount; ++place) {
         if (!rules.open(place)) continue;
-        if (const ModDevice* d = rules.device(s.item(place)); d && (!d->leader_only || is_squad_leader(s.slot)))
+        if (const ModDevice* d = rules.device(s.item(place));
+            d && (!d->leader_only || is_squad_leader(s.slot, rules.squads)))
             out.push_back(d);
     }
     return out;
