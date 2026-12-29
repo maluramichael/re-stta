@@ -115,10 +115,7 @@ waitcmd "state" "gewählt: 7 ("
 shot mod-platoon-squad-4.png
 
 # The fourth squad on a key, like any squad of the player, and an order for it.
-# A key sent right after the large screenshot of a widescreen run arrives without its Alt.
-waitticks 10
 key Alt+4
-waitticks 10
 click slot_1
 waitcmd "state" "gewählt: 1 ("
 key 4

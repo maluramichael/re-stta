@@ -32,6 +32,7 @@
 // Ohne Schalter legt die Engine kein DebugConsole an: kein Beobachter an der Schrift, keine Logsenke, kein Register.
 #pragma once
 
+#include "app/loop.h"
 #include "core/debug_commands.h"
 #include "core/math.h"
 #include "platform/platform.h"
@@ -165,6 +166,11 @@ public:
     // dann Ticks); after_frame liest dann die Texte des Bildes und führt aus, was auf das Bild gewartet hat. Der erste
     // Aufruf schaltet um; after_tick(0) vor dem ersten Tick tut sonst nichts.
     void after_tick(uint64_t tick);
+    // Outside speed mode: scripted inputs that are due go out after each tick. after_frame alone is too late when a
+    // slow frame (a large screenshot) runs several ticks at once: a key and its modifier are then released together.
+    void deliver_between_ticks(LoopConfig& config) {
+        config.after_tick = [this](uint64_t) { deliver_scheduled(); };
+    }
     // Der laufende Befehl braucht ein gezeichnetes Bild (shot, texts, ui, waitfor text): die Schleife zeichnet im
     // Speed-Modus nach diesem Tick eines (LoopConfig::draw_wanted).
     bool wants_draw() const { return wants_draw_; }

@@ -3,9 +3,12 @@
 // Faktorwechsel, Ende, Schlusszeile und die Regeln, welcher Befehl ein Bild braucht.
 #include "test.h"
 
+#include "app/debug_console.h"
+#include "app/key_combo.h"
 #include "app/speed.h"
 #include "app/tick_runner.h"
 #include "core/interp.h"
+#include "input/input_frame.h"
 
 #include <string>
 #include <vector>
@@ -370,4 +373,40 @@ TEST("app: speed Anmeldung an der Zeitquelle meldet sich beim Zerstören ab, Gru
     CHECK(restta::app::jump_reason_name(restta::JumpReason::SceneChange) == "Szenenwechsel");
     // "time" liest nur Logik und braucht kein Bild.
     CHECK(restta::app::picture_need("time", restta::debug::Args{}) == PictureNeed::None);
+}
+
+TEST("app: a slow frame does not release the modifier of a scripted key together with the key (RST-6977)") {
+    Rig rig;
+    restta::input::InputSampler sampler;
+    std::vector<int> mods_at_release;
+    restta::app::DebugConsole::Hooks h;
+    h.ticks = [&rig] { return rig.runner.ticks(); };
+    h.inject = [&sampler](const restta::platform::Event& e) { sampler.on_event(e); };
+    restta::app::DebugConsole console({}, std::move(h));
+    rig.runner.add_phase(Phase::Input, [&](const FrameTime&) {
+        const restta::input::InputFrame f = sampler.end_tick(kStep);
+        if (f.released(restta::platform::Key::D4)) mods_at_release.push_back(f.mods());
+    });
+    LoopConfig c;
+    console.deliver_between_ticks(c);
+    rig.begin(c);
+    rig.runner.run_due_ticks(rig.now);
+
+    // As the command "key Alt+4" does it.
+    const auto combo = restta::app::key_combo_from_name("Alt+4");
+    REQUIRE(combo);
+    for (const restta::app::TimedKeyEvent& e : restta::app::key_combo_events(*combo, 1)) {
+        if (e.after_ticks == 0)
+            console.inject(e.event);
+        else
+            console.schedule(e.event, rig.runner.ticks() + e.after_ticks);
+    }
+    rig.now += 4.0 * kStep + 1e-9;  // the slow frame
+    CHECK(rig.runner.run_due_ticks(rig.now) > 2);
+    console.after_frame(1);
+    rig.now += kStep;
+    rig.runner.run_due_ticks(rig.now);
+
+    REQUIRE(mods_at_release.size() == 1);
+    CHECK_EQ(mods_at_release[0], static_cast<int>(restta::input::ModAlt));
 }

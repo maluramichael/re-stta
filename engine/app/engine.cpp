@@ -290,6 +290,8 @@ LoopConfig Engine::loop_config() const {
         c.after_tick = [this](uint64_t tick) {
             if (debug_) debug_->after_tick(tick);
         };
+    } else if (debug_) {
+        debug_->deliver_between_ticks(c);
     }
     if (command_line_.speed_mode()) c.vsync = false;
     return c;
