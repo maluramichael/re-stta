@@ -26,6 +26,8 @@ namespace restta::game {
 //      ORIGINAL: verlangt wird die Zahl am Eintrag des Grundtyps, auch wenn [mandatory] die aufgerüstete Fassung nennt.
 //   2. jeder Typ mit [tech] (Eintrag +4): höchstens Eintrag+8 Stück in den Plätzen 36..53.
 //   3. belegte Plätze 36..53 (0x4b0590) <= Level +0x90, Führerplätze 54..56 (0x4b05b0) <= Level +0x94.
+//      ABWEICHUNG: not with a full reserve. Only mods carry a team into a mission that allows fewer, and then it
+//      could never start.
 struct LaunchCheck {
     bool ok = true;
     std::vector<units::TypeId> missing;   // Pflicht nicht erreicht (Typ aus [mandatory])

@@ -270,7 +270,7 @@ specialists = 4            ; specialists this level lets deploy
 ```
 
 - **The reserve** is `platoon - strike_team` and has at least 36 places, the strike team keeps at least 18 troopers beside its specialists. A key no mod sets follows from the others: `specialists = 4` alone gives a strike team of 22 and a platoon of 58. A value that does not fit is left out with file, line and reason.
-- **Levels keep their own limits.** `[limits]` makes places, a `[mission.<folder>]` section raises what one level lets deploy. It never lowers it.
+- **Levels keep their own limits.** `[limits]` makes places, a `[mission.<folder>]` section raises what one level lets deploy. It never lowers it. A strike team carried over into a level that allows fewer gives the rest to the reserve (AutoSelect); when the reserve is full, it launches as it is.
 - Platoon setup, AutoSelect, the debriefing, recruits and the rank limits count the whole platoon.
 - **In the mission** every soldier of the strike team is created and lands. The first 22 take the places of the game's formation `[Launch_V]`, the others stand in further rows behind it, or near the leader where the rows leave the walkable ground.
 - **HUD:** the strike team panel gets one more row per six troopers beyond 18 (or for the fourth specialist), built from the game's own panel art; every soldier has a place to click. With `squads = 4` there is a fourth squad and its button: the next six troopers, led by the first of them, plus the fourth specialist in the button's selection. Troopers beyond four squads have places but no squad. The keys 1 to 9 stay the squads you store yourself with Alt.

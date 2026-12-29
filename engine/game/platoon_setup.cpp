@@ -120,7 +120,9 @@ LaunchCheck check_launch(const u::PlatoonSoldiers& soldiers, const game_data::In
         if (count_equipped(soldiers, t) > strike_limit(it, limits.equipment, t)) c.too_many.push_back(t);
     c.strike = count_strike_rank_slots(soldiers);
     for (const int slot : soldiers.layout.specialist_slots()) c.leaders += soldiers[idx(slot)] ? 1 : 0;
-    c.ok = c.missing.empty() && c.too_many.empty() && c.strike <= limits.max_units && c.leaders <= limits.max_leaders;
+    // With a full reserve nobody can leave the team, not by AutoSelect and not by hand: it launches as it is.
+    const bool fits = c.strike <= limits.max_units && c.leaders <= limits.max_leaders;
+    c.ok = c.missing.empty() && c.too_many.empty() && (fits || first_free_reserve(soldiers) < 0);
     return c;
 }
 

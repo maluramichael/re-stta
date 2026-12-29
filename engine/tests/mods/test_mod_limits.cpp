@@ -205,6 +205,15 @@ TEST("mods: a save without added soldiers has only the 57 unit lines of the orig
     CHECK(text.find("\r\nUnit57=") == std::string::npos);
 }
 
+TEST("mods: a team too big for the mission launches when the reserve has no place for the rest") {
+    u::PlatoonSoldiers team = full_platoon(kFederation);
+    const game_data::InterfaceTable it{};
+    const u::AttrTable attr{};
+    CHECK(game::check_launch(team, it, attr, {12, 0}).ok);
+    team[0].reset();  // one can leave: AutoSelect has to move somebody first
+    CHECK(!game::check_launch(team, it, attr, {12, 0}).ok);
+}
+
 TEST("mods: the rules between the missions use every slot of a bigger platoon") {
     u::PlatoonSoldiers team = full_platoon(kFederation);
     CHECK_EQ(game::count_strike_rank_slots(team), 24);
