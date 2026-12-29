@@ -1,5 +1,6 @@
 // OpenGL-Funktionen über 1.1 laden, Version prüfen, Shader übersetzen (gl_api.h).
 #include "render/gl_api.h"
+#include "render/opengl_message.h"
 
 #include "core/log.h"
 #include "platform/platform.h"
@@ -98,7 +99,7 @@ Status read_version(GlApi& gl) {
     if (!ok_version) {
         log::error("OpenGL %d.%d mit GLSL %d.%02d reicht nicht: verlangt 2.1 oder 2.0 mit GLSL 1.20", gl.version.major,
                    gl.version.minor, gl.glsl.major, gl.glsl.minor);
-        return Error{"OpenGL 2.1 fehlt"};
+        return Error{std::string(kOldOpenGlError)};
     }
     return Ok{};
 }

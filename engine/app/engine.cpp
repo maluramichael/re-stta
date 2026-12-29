@@ -10,6 +10,7 @@
 #include "input/input_task.h"
 #include "input/keyboard_layout.h"
 #include "mission/level_table.h"
+#include "render/opengl_message.h"
 #include "render/scene_state.h"
 #include "ui/cursor_table.h"
 #include "ui/screen_manager.h"
@@ -578,6 +579,12 @@ bool Engine::open_window() {
     log::info("OpenGL 2.0 (glCreateShader): %s", platform::gl_proc("glCreateShader") ? "da" : "fehlt");
     if (const Status st = renderer_.init(window_); !st) {
         log::error("Renderer: %s", st.error().c_str());  // ohne OpenGL 2.1 geht nichts (architektur.md 9)
+        if (st.error() == render::kOldOpenGlError) {
+            const std::string text = render::old_opengl_message(gl.renderer, gl.version);
+            log::error("%s", text.c_str());
+            window_.close();  // a fullscreen window would hide the box
+            if (!background_) platform::show_error("re-stta", text.c_str());
+        }
         return false;
     }
     // Anzeige für die Wurzel (Front End bzw. Benutzerauflösung über SPPD_Modify), erst mit laufendem Renderer.
