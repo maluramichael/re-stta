@@ -89,7 +89,7 @@ def redirect_shots(text: str, home: str, folder: Path) -> str:
             if homes:
                 line = re.sub(rf"{homes}(?=[/\\])", "~", line, flags=re.I)
             if match := re.match(r'\s*shot\s+"?~[/\\](.+?)"?\s*$', line, re.I):
-                (folder / match[1]).parent.mkdir(parents=True, exist_ok=True)
+                (folder / match[1].replace("\\", "/")).parent.mkdir(parents=True, exist_ok=True)  # "\" on POSIX too
         lines.append(line)
     return "".join(f"{line}\n" for line in lines)
 
