@@ -84,6 +84,13 @@ inline platform::WindowMode start_window_mode(const config::DisplaySettings& d, 
     return window_mode_of(effective_display(d, cl).mode);
 }
 
+// Vsync of this run. Never in speed mode, and never for a window nobody sees: with the display of a Mac switched off
+// the buffer swap does not come back and the run stands still (RST-6673; assumed: SDL waits there for the display
+// link).
+inline bool start_vsync(const config::DisplaySettings& d, const CommandLine& cl, bool background) {
+    return d.vsync && !background && !cl.no_vsync && !cl.speed_mode();
+}
+
 // Fenster dieses Laufs: Größe aus Width und Height bzw. --res, im Hintergrundmodus ohne Aktivierung, kopflos
 // unsichtbar. Den Modus stellt DisplayControl::apply_start ein, darum nie fullscreen. Im Schaufenster steht es ohne
 // Aktivierung (Alt+Enter und Vollbild sind damit aus, Window::set_window_mode) genau auf der Kachel aus

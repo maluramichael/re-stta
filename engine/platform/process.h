@@ -24,7 +24,10 @@ public:
     bool start(const std::vector<std::string>& args, const std::string& log_path);
     bool write(const uint8_t* data, size_t size);
     // Eingabe schließen, auf das Ende warten, Exit-Code (-1 ohne laufendes Kind).
-    int finish();
+    int finish() { return finish(-1); }
+    // The same with a time limit (below 0: none). A child that has not ended after it is ended: kTimedOut.
+    static constexpr int kTimedOut = -2;
+    int finish(int limit_ms);
 
 private:
     struct Impl;

@@ -126,6 +126,25 @@ TEST("app: Fenstermodus beim Start: --mode vor --fullscreen vor Mode, im Hinterg
     CHECK(app::start_window_mode(d, cl, kBackground) == WindowMode::Windowed);
 }
 
+TEST("app: no vsync in a background run") {
+    config::DisplaySettings d;
+    d.vsync = true;
+    app::CommandLine cl;
+    CHECK(app::start_vsync(d, cl, kVisible));
+    CHECK(!app::start_vsync(d, cl, kBackground));
+    d.vsync = false;
+    CHECK(!app::start_vsync(d, cl, kVisible));
+    d.vsync = true;
+    cl.no_vsync = true;
+    CHECK(!app::start_vsync(d, cl, kVisible));
+    cl.no_vsync = false;
+    cl.speed = 4;
+    CHECK(!app::start_vsync(d, cl, kVisible));
+    cl.speed = std::nullopt;
+    cl.headless = true;
+    CHECK(!app::start_vsync(d, cl, kVisible));
+}
+
 TEST("app: Fenster eines Laufs: Größe, Hintergrund ohne Aktivierung, kopflos unsichtbar") {
     config::DisplaySettings d;
     d.mode = ScreenMode::Fullscreen;

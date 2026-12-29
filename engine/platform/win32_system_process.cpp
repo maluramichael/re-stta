@@ -74,16 +74,21 @@ bool ChildPipe::write(const uint8_t* data, size_t size) {
     return true;
 }
 
-int ChildPipe::finish() {
+int ChildPipe::finish(int limit_ms) {
     if (!impl_->process) return -1;
     CloseHandle(impl_->input);
-    WaitForSingleObject(impl_->process, INFINITE);
+    const DWORD limit = limit_ms < 0 ? INFINITE : static_cast<DWORD>(limit_ms);
+    const bool late = WaitForSingleObject(impl_->process, limit) == WAIT_TIMEOUT;
+    if (late) {
+        TerminateProcess(impl_->process, 1);
+        WaitForSingleObject(impl_->process, INFINITE);  // ending takes a moment, then the log file is free
+    }
     DWORD code = 1;
     GetExitCodeProcess(impl_->process, &code);
     CloseHandle(impl_->process);
     impl_->process = nullptr;
     impl_->input = nullptr;
-    return static_cast<int>(code);
+    return late ? kTimedOut : static_cast<int>(code);
 }
 
 }  // namespace restta::platform

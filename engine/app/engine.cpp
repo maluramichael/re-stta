@@ -275,7 +275,7 @@ bool Engine::start() {
 
 LoopConfig Engine::loop_config() const {
     LoopConfig c;
-    c.vsync = settings_.display.vsync && !command_line_.no_vsync;
+    c.vsync = start_vsync(settings_.display, command_line_, background_);
     c.max_fps = settings_.display.max_fps;
     c.max_frames = command_line_.frames;
     c.max_ticks = command_line_.ticks;
@@ -295,7 +295,6 @@ LoopConfig Engine::loop_config() const {
     } else if (debug_) {
         debug_->deliver_between_ticks(c);
     }
-    if (command_line_.speed_mode()) c.vsync = false;
     return c;
 }
 

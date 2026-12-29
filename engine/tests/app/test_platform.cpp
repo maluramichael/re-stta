@@ -1,6 +1,7 @@
 // Platform proof (#5471): the built restta opens its window (invisible, silent) and reaches mission C1M1A. One case per
 // operating system, so progress/features.txt counts each on its own (results from the other systems come in through
 // tools/engine_progress.py --record --platform). Linux needs a display, without one the case skips (xvfb-run works).
+#include "game_child.h"
 #include "platform/platform.h"
 #include "platform/process.h"
 #include "test.h"
@@ -98,7 +99,7 @@ void reach_mission() {
 #ifdef __APPLE__
     check_no_dock_icon(pid_file, shot);
 #endif
-    CHECK_EQ(child.finish(), 0);
+    CHECK_EQ(finish_game(child), 0);
     CHECK(restta::platform::file_exists(shot));
 }
 
@@ -135,7 +136,7 @@ void show_portraits() {
     REQUIRE(child.start({exe, "--background", "-skipintro", "--data", data, "--settings", dir + "restta.ini", "--seed",
                          "1", "--script", dir + "run.txt"},
                         dir + "out.txt"));
-    CHECK_EQ(child.finish(), 0);
+    CHECK_EQ(finish_game(child), 0);
     std::ifstream file(restta::platform::exe_dir() + "restta.log", std::ios::binary);
     const std::string log((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     for (const char* face : {"Male/PIML_0.ppm (Textur)", "Male/PIML_1.ppm (Textur)", "Female/PIFL_4.ppm (Textur)"})
@@ -169,7 +170,7 @@ void keep_options() {
                              "click OP_OK\nwait 30\nquit 0\n");
     restta::platform::ChildPipe first;
     REQUIRE(first.start(args, dir + "out.txt"));
-    CHECK_EQ(first.finish(), 0);
+    CHECK_EQ(finish_game(first), 0);
     std::ifstream ini(dir + "restta.ini", std::ios::binary);
     const std::string stored((std::istreambuf_iterator<char>(ini)), std::istreambuf_iterator<char>());
     CHECK(stored.find("detail_10=1") != std::string::npos);
@@ -178,7 +179,7 @@ void keep_options() {
     put(dir + "run.txt", open + "frontend\nquit 0\n");
     restta::platform::ChildPipe second;
     REQUIRE(second.start(args, dir + "out.txt"));
-    CHECK_EQ(second.finish(), 0);
+    CHECK_EQ(finish_game(second), 0);
     std::ifstream file(restta::platform::exe_dir() + "restta.log", std::ios::binary);
     const std::string log((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     CHECK(log.find("textur 1 terrain") != std::string::npos);
@@ -194,13 +195,36 @@ void refuse_empty_folder() {
     REQUIRE(restta::platform::make_dir(dir + "units"));
     restta::platform::ChildPipe child;
     REQUIRE(child.start({exe, "--background", "--data", dir, "--frames", "60"}, dir + "out.txt"));
-    CHECK_EQ(child.finish(), 1);
+    CHECK_EQ(finish_game(child), 1);
     std::ifstream file(restta::platform::exe_dir() + "restta.log", std::ios::binary);
     const std::string log((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     CHECK(log.find("Missing: Locale, missions") != std::string::npos);
 }
 
+void end_at_the_time_limit() {
+    const std::string dir = test::temp_dir("child-limit");
+#ifdef _WIN32
+    const std::vector<std::string> endless{"ping", "-n", "30", "127.0.0.1"};
+    const std::vector<std::string> failing{"where", "restta-no-such-program"};  // exit code 1
+#else
+    const std::vector<std::string> endless{"sleep", "30"};
+    const std::vector<std::string> failing{"sh", "-c", "exit 1"};
+#endif
+    restta::platform::ChildPipe child;
+    REQUIRE(child.start(endless, dir + "out.txt"));
+    const auto from = std::chrono::steady_clock::now();
+    CHECK_EQ(child.finish(500), -2);
+    CHECK(std::chrono::steady_clock::now() - from < std::chrono::seconds(5));
+    CHECK_EQ(child.finish(), -1);  // nothing runs any more
+    REQUIRE(child.start(failing, dir + "out.txt"));
+    CHECK_EQ(child.finish(5000), 1);
+}
+
 }  // namespace
+
+TEST("platform: a child that does not end is ended at the time limit") {
+    end_at_the_time_limit();
+}
 
 TEST("platform: the built restta refuses a folder without the game") {
     refuse_empty_folder();

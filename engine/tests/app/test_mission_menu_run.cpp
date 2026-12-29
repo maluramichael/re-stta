@@ -2,6 +2,7 @@
 // on the buttons of the frame. Needs the game data; the window stays invisible and silent.
 #include "test.h"
 
+#include "game_child.h"
 #include "platform/platform.h"
 #include "platform/process.h"
 
@@ -68,7 +69,7 @@ std::string play(const std::string& name, const std::string& script) {
     REQUIRE(child.start({exe, "--background", "--data", data, "--settings", dir + "restta.ini", "--mission", "C1M1A",
                          "--seed", "1", "--script", dir + "run.txt"},
                         dir + "out.txt"));
-    CHECK_EQ(child.finish(), 0);
+    CHECK_EQ(finish_game(child), 0);
     return read_file(restta::platform::exe_dir() + "restta.log");
 }
 
