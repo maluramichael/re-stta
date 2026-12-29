@@ -15,11 +15,12 @@ team
 select team
 order formation 5
 order move 340,725
-waitticks 600
+# Nachzügler abwarten: wer beim Klick noch unterwegs ist, bleibt auf Insel 1 und verzieht den Schwerpunkt.
+waitcmd "team" "in_bewegung: 0" 3000
 team
 order use label:ic3m5IsleStat08
-waitcmd "team" "schwerpunkt: 503" 200
+waitcmd "team" "schwerpunkt: 50" 200
 # Die Mitte: Stein 1 (ic3m5IsleStat09) führt nach TP5 auf Insel 2.
 order use label:ic3m5IsleStat09
-waitcmd "team" "schwerpunkt: 804" 200
+waitcmd "team" "schwerpunkt: 80" 200
 quit 0
