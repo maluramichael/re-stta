@@ -6,6 +6,7 @@ uv run --no-project python -I tools/test_engine_progress.py
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,6 +57,24 @@ class WinsTest(unittest.TestCase):
         for area, name, tests in ep.parse_features(ep.read_text(ep.FEATURES)):
             if name.endswith(" winnable") or " winnable " in name:
                 self.assertEqual(tests, [ep.WIN_CASE + name.split()[0]], name)
+
+
+class ChartTest(unittest.TestCase):
+    def test_any_length_of_history_draws_without_a_percentage(self):
+        day = lambda d, done: {"zeit": f"2026-12-{d:02}T12:00+01:00", "funktionen": done, "funktionen_gesamt": 9}
+        for rows in ([], [day(1, 3)], [day(1, 3), day(1, 4)], [day(1, 3), day(2, 4), day(5, 9)]):
+            for color in (ep.LIGHT, ep.DARK):
+                chart = ep.svg(rows, 4, 9, color)
+                ET.fromstring(chart)
+                self.assertNotRegex(chart, r"\bnan\b|\binf\b|%")
+                self.assertIn("4 of 9 known features tested", chart)
+
+    def test_the_picture_block_does_not_move(self):
+        block = ep.picture("docs/", "x")
+        readme = "# Game\n\n## Status\n\n<!-- status:start -->\n![P](docs/p.svg)\n<!-- status:end -->\n"
+        once = ep.place_status(readme, block)
+        self.assertIn(block, once)
+        self.assertEqual(ep.place_status(once, block), once)
 
 
 class WriteIfChangedTest(unittest.TestCase):

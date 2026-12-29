@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="330" viewBox="0 0 820 330" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="820" height="330" rx="10" fill="#0d1117" stroke="#30363d"/>
+<text x="28.0" y="36.0" font-size="17" fill="#e6edf3" text-anchor="start" font-weight="600">Starship Troopers: Terran Ascendancy</text>
+<text x="792.0" y="36.0" font-size="14" fill="#9198a1" text-anchor="end" font-weight="400">174 of 194 known features tested</text>
+<rect x="28" y="54" width="764" height="16" rx="8" fill="#30363d"/>
+<rect x="28" y="54" width="685.2" height="16" rx="8" fill="#4493f8"/>
+<text x="28.0" y="112.0" font-size="13" fill="#e6edf3" text-anchor="start" font-weight="600">Features over time</text>
+<text x="168.0" y="112.0" font-size="12" fill="#4493f8" text-anchor="start" font-weight="600">tested</text>
+<text x="218.0" y="112.0" font-size="12" fill="#9198a1" text-anchor="start" font-weight="400">known</text>
+<line x1="62" x2="792" y1="286.0" y2="286.0" stroke="#30363d"/>
+<text x="54.0" y="290.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">0</text>
+<line x1="62" x2="792" y1="248.5" y2="248.5" stroke="#30363d"/>
+<text x="54.0" y="252.5" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">50</text>
+<line x1="62" x2="792" y1="211.0" y2="211.0" stroke="#30363d"/>
+<text x="54.0" y="215.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">100</text>
+<line x1="62" x2="792" y1="173.5" y2="173.5" stroke="#30363d"/>
+<text x="54.0" y="177.5" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">150</text>
+<line x1="62" x2="792" y1="136.0" y2="136.0" stroke="#30363d"/>
+<text x="54.0" y="140.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">200</text>
+<path d="M62.0,271.0C79.4,267.5 96.8,266.8 114.1,260.5C122.8,257.3 131.5,217.8 140.2,211.8C148.9,205.7 157.6,200.5 166.3,200.5C183.7,200.5 201.0,200.5 218.4,200.5C227.1,200.5 235.8,179.7 244.5,179.5C374.9,177.0 505.2,178.1 635.6,175.8C644.3,175.6 653.0,172.0 661.6,170.5C670.3,169.0 679.0,168.3 687.7,166.8C696.4,165.2 705.1,161.8 713.8,160.8C722.5,159.7 731.2,159.1 739.9,158.5C757.2,157.3 774.6,156.5 792.0,155.5L792.0,286L62.0,286Z" fill="#4493f8" opacity=".14"/>
+<path d="M62.0,148.8C79.4,148.8 96.8,148.8 114.1,148.8C122.8,148.8 131.5,148.8 140.2,148.8C148.9,148.8 157.6,148.8 166.3,148.8C183.7,148.8 201.0,148.8 218.4,148.8C227.1,148.8 235.8,148.8 244.5,148.8C374.9,148.8 505.2,146.5 635.6,146.5C644.3,146.5 653.0,146.5 661.6,146.5C670.3,146.5 679.0,145.0 687.7,145.0C696.4,145.0 705.1,145.0 713.8,145.0C722.5,145.0 731.2,143.2 739.9,142.8C757.2,141.8 774.6,141.2 792.0,140.5" fill="none" stroke="#9198a1" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M62.0,271.0C79.4,267.5 96.8,266.8 114.1,260.5C122.8,257.3 131.5,217.8 140.2,211.8C148.9,205.7 157.6,200.5 166.3,200.5C183.7,200.5 201.0,200.5 218.4,200.5C227.1,200.5 235.8,179.7 244.5,179.5C374.9,177.0 505.2,178.1 635.6,175.8C644.3,175.6 653.0,172.0 661.6,170.5C670.3,169.0 679.0,168.3 687.7,166.8C696.4,165.2 705.1,161.8 713.8,160.8C722.5,159.7 731.2,159.1 739.9,158.5C757.2,157.3 774.6,156.5 792.0,155.5" fill="none" stroke="#4493f8" stroke-width="2.5" stroke-linecap="round"/>
+<text x="792.0" y="308.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">28 Dec 2026</text>
+<text x="62.0" y="308.0" font-size="11" fill="#9198a1" text-anchor="start" font-weight="400">30 Nov 2026</text>
+</svg>

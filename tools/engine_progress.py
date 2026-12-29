@@ -14,7 +14,8 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
   - docs/release-gaps.md         every open feature in a player's words; --check fails when it differs from the open ones
   - progress/engine-verlauf.csv  eine Zeile je aufgezeichnetem geänderten Stand
   Ausgaben (eingecheckt, nur von diesem Skript geschrieben):
-  - docs/engine-progress.svg     Kurve über die Zeit
+  - docs/engine-progress.svg     chart: a bar with the state of today, below it tested and known features, one point a day
+  - docs/engine-progress-dark.svg  the same for the dark mode of GitHub
   - docs/engine-progress.md      Tabelle je Bereich
   - README.md                    Block zwischen <!-- engine-status:start --> und <!-- engine-status:end -->, direkt
                                  vor dem Block des Nachbaus, beide oben vor den Bildern und jeder Überschrift
@@ -40,16 +41,18 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import io
 import json
 import os
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 # Projekt
+GAME = "Starship Troopers: Terran Ascendancy"  # title of the chart
 TEST_EXE = "restta_tests.exe"
 BACKGROUND_ENV = "RESTTA_BACKGROUND"  # Hintergrundmodus für --run (Handbuch 18)
 DATA_ENV = "RESTTA_DATA"
@@ -61,6 +64,7 @@ FEATURES = REPO / "progress" / "features.txt"
 RESULTS = REPO / "progress" / "engine-results.json"
 HISTORY = REPO / "progress" / "engine-verlauf.csv"
 SVG = REPO / "docs" / "engine-progress.svg"
+SVG_DARK = REPO / "docs" / "engine-progress-dark.svg"
 MD = REPO / "docs" / "engine-progress.md"
 README = REPO / "README.md"
 WINS = REPO / "progress" / "engine-wins.json"
@@ -187,44 +191,101 @@ def gap_problems(features: Features, results: dict, text: str) -> list[str]:
             + [f"docs/release-gaps.md names no open feature: {n}" for n in listed if n not in open_])
 
 
-def pct(a: int, b: int) -> str:
-    return f"{100 * a / b:.0f} %" if b else "-"
+LIGHT = {"bg": "#ffffff", "ink": "#1f2328", "mute": "#59636e", "grid": "#d1d9e0", "tested": "#0969da"}
+DARK = {"bg": "#0d1117", "ink": "#e6edf3", "mute": "#9198a1", "grid": "#30363d", "tested": "#4493f8"}
 
 
-def stamp(row: dict) -> str:
-    return row["zeit"][:16].replace("T", " ")
+def day_text(day: str) -> str:
+    """2026-12-05 as "5 Dec 2026", the same on every system and in every language."""
+    d = date.fromisoformat(day)
+    return f"{d.day} {'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[d.month - 1]} {d.year}"
 
 
-def svg(rows: list[dict]) -> str:
-    """Anteil erledigter Funktionen über die Zeit, y-Achse 0 bis 100 %."""
-    w, h, l, r, t, u = 720, 260, 44, 16, 16, 30
-    py = lambda p: t + (100 - p) / 100 * (h - t - u)
-    grid = "".join(
-        f'<line x1="{l}" x2="{w - r}" y1="{py(p)}" y2="{py(p)}" stroke="#ddd"/>'
-        f'<text x="{l - 6}" y="{py(p) + 4}" text-anchor="end">{p} %</text>'
-        for p in (0, 25, 50, 75, 100))
-    head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" font-family="sans-serif" '
-            f'font-size="11" fill="#555"><rect width="{w}" height="{h}" fill="#fff"/>{grid}')
-    if not rows:
-        return head + f'<text x="{l + 10}" y="{h / 2}">no recorded test run yet</text></svg>\n'
-    ts = [datetime.fromisoformat(x["zeit"]).timestamp() for x in rows]
-    t0, t1 = ts[0], max(ts[-1], ts[0] + 1)
-    px = lambda s: l + (s - t0) / (t1 - t0) * (w - l - r)
-    val = lambda x: 100 * int(x["funktionen"]) / max(1, int(x["funktionen_gesamt"]))
-    points = " ".join(f"{px(s):.1f},{py(val(x)):.1f}" for s, x in zip(ts, rows))
-    dots = "".join(f'<circle cx="{px(s):.1f}" cy="{py(val(x)):.1f}" r="2.5" fill="#2a6fdb"/>' for s, x in zip(ts, rows))
-    return (f'{head}<polyline fill="none" stroke="#2a6fdb" stroke-width="2" points="{points}"/>{dots}'
-            f'<text x="{l}" y="{h - 9}">{stamp(rows[0])}</text>'
-            f'<text x="{w - r}" y="{h - 9}" text-anchor="end">{stamp(rows[-1])}</text>'
-            f'<text x="{l + 170}" y="{h - 9}" fill="#2a6fdb">engine features with a passing test</text></svg>\n')
+def smooth_path(xs: list[float], ys: list[float]) -> str:
+    """A curve through all points that never overshoots them (monotone cubic), so it shows no number that never was."""
+    path = f"M{xs[0]:.1f},{ys[0]:.1f}"
+    if len(xs) < 2:
+        return path
+    slope = [(ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) for i in range(len(xs) - 1)]
+    inner = [0 if a * b <= 0 else 2 * a * b / (a + b) for a, b in zip(slope, slope[1:])]
+    tangent = [slope[0], *inner, slope[-1]]
+    for i in range(len(xs) - 1):
+        h = (xs[i + 1] - xs[i]) / 3
+        path += (f"C{xs[i] + h:.1f},{ys[i] + tangent[i] * h:.1f} "
+                 f"{xs[i + 1] - h:.1f},{ys[i + 1] - tangent[i + 1] * h:.1f} {xs[i + 1]:.1f},{ys[i + 1]:.1f}")
+    return path
+
+
+def svg(rows: list[dict], done: int, total: int, color: dict[str, str]) -> str:
+    """The bar shows done of total, the curve the history (sorted by time) with the last state of each day."""
+    width, height, margin = 820, 330, 28
+    full = width - 2 * margin
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+           'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">',
+           f'<rect width="{width}" height="{height}" rx="10" fill="{color["bg"]}" stroke="{color["grid"]}"/>']
+
+    def text(x: float, y: float, s: str, size: int, fill: str = "ink", anchor: str = "start", weight: int = 400) -> None:
+        out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color[fill]}" text-anchor="{anchor}" '
+                   f'font-weight="{weight}">{html.escape(s)}</text>')
+
+    text(margin, 36, GAME, 17, weight=600)
+    text(width - margin, 36, f"{done} of {total} known features tested", 14, "mute", "end")
+    out.append(f'<rect x="{margin}" y="54" width="{full}" height="16" rx="8" fill="{color["grid"]}"/>')
+    if done:
+        out.append(f'<rect x="{margin}" y="54" width="{max(16, full * done / total):.1f}" height="16" rx="8" '
+                   f'fill="{color["tested"]}"/>')
+    text(margin, 112, "Features over time", 13, weight=600)
+    text(margin + 140, 112, "tested", 12, "tested", weight=600)
+    text(margin + 190, 112, "known", 12, "mute")
+
+    days = {r["zeit"][:10]: (int(r["funktionen"]), int(r["funktionen_gesamt"])) for r in rows}
+    left, right, top, bottom = margin + 34, width - margin, 136, 286
+    most = max([n for state in days.values() for n in state] or [total])
+    step = 20 if most <= 60 else 50 * -(-most // 300)  # at most six steps
+    y_max = max(1, -(-most // step)) * step
+
+    def y(value: int) -> float:
+        return bottom - (bottom - top) * value / y_max
+
+    for value in range(0, y_max + 1, step):
+        out.append(f'<line x1="{left}" x2="{right}" y1="{y(value):.1f}" y2="{y(value):.1f}" stroke="{color["grid"]}"/>')
+        text(left - 8, y(value) + 4, str(value), 11, "mute", "end")
+    if not days:
+        text((left + right) / 2, (top + bottom) / 2 - 8, "no recorded test run yet", 13, "mute", "middle")
+        return "\n".join([*out, "</svg>"]) + "\n"
+
+    # Whole days, not timestamps: those would depend on the time zone of the machine.
+    first, last = min(days), max(days)
+    start = date.fromisoformat(first).toordinal()
+    span = max(1, date.fromisoformat(last).toordinal() - start)
+    xs = [left + (date.fromisoformat(d).toordinal() - start) / span * (right - left) for d in days]
+    tested, known = ([y(state[i]) for state in days.values()] for i in (0, 1))
+    if len(days) == 1:  # one point is no curve
+        out.append(f'<circle cx="{xs[0]:.1f}" cy="{known[0]:.1f}" r="4" fill="none" stroke="{color["mute"]}" stroke-width="1.5"/>')
+        out.append(f'<circle cx="{xs[0]:.1f}" cy="{tested[0]:.1f}" r="4" fill="{color["tested"]}"/>')
+    else:
+        curve = smooth_path(xs, tested)
+        out.append(f'<path d="{curve}L{xs[-1]:.1f},{bottom}L{xs[0]:.1f},{bottom}Z" fill="{color["tested"]}" opacity=".14"/>')
+        out.append(f'<path d="{smooth_path(xs, known)}" fill="none" stroke="{color["mute"]}" stroke-width="1.5" '
+                   'stroke-dasharray="4 4"/>')
+        out.append(f'<path d="{curve}" fill="none" stroke="{color["tested"]}" stroke-width="2.5" stroke-linecap="round"/>')
+        text(right, bottom + 22, day_text(last), 11, "mute", "end")
+    text(left, bottom + 22, day_text(first), 11, "mute")
+    return "\n".join([*out, "</svg>"]) + "\n"
+
+
+def picture(folder: str, alt: str) -> str:
+    """The chart over the full width, light or dark as the reader has set GitHub."""
+    return (f'<p align="center">\n<picture>\n<source media="(prefers-color-scheme: dark)" srcset="{folder}{SVG_DARK.name}">\n'
+            f'<img src="{folder}{SVG.name}" alt="{alt}" width="100%">\n</picture>\n</p>')
 
 
 NATIVE_BLOCK = r"<!-- status:start -->.*?<!-- status:end -->"  # Nachbau, geschrieben von tools/progress.py
 ENGINE_BLOCK = r"<!-- engine-status:start -->.*?<!-- engine-status:end -->"
 # Was nicht vor den Statusblöcken stehen darf: Galerie, Bilder (außer Badges und dem Kopfbild docs/images/banner.*) und
-# andere Überschriften (außer "Testers wanted" und "What you get").
+# andere Überschriften (außer "What you get").
 BELOW_STATUS = re.compile(
-    r"^(?:<!-- gallery:start -->|## (?!Status$|What you get$|Testers wanted$)|(?!\[!\[|[^\n]*(?:/assets/badge/|docs/images/banner\.))[^\n]*(?:!\[|<img\b))", re.M)
+    r"^(?:<!-- gallery:start -->|## (?!Status$|What you get$)|(?!\[!\[|[^\n]*(?:/assets/badge/|docs/images/banner\.))[^\n]*(?:!\[|<img\b))", re.M)
 
 
 def place_status(text: str, block: str) -> str:
@@ -246,26 +307,26 @@ def place_status(text: str, block: str) -> str:
 
 def render(features: Features, results: dict, rows: list[dict]) -> dict[Path, str]:
     """Alle Ausgaben als Text, nur aus den Eingaben (keine Uhr, kein Testlauf)."""
+    rows = by_time(rows)
     areas = measure(features, results)
     done, total = count(areas)
-    as_of = stamp(rows[-1]) if rows else "no recorded run"
-    headline = f"{done} of {total} game features with a passing test ({pct(done, total)})"
+    summary = f"{done} of {total} known features tested"
+    as_of = f"As of {day_text(rows[-1]['zeit'][:10])}" if rows else "No recorded test run yet"
     md = ["# Engine progress", "",
-          "Generated by `tools/engine_progress.py` from the last recorded full test run with game data. A feature counts "
-          "only when all of its test cases pass (list: `progress/features.txt`, results: "
-          "`progress/engine-results.json`, history: `progress/engine-verlauf.csv`). The progress of the hook rebuild is "
-          "measured separately in `docs/fortschritt.md`.", "",
-          f"**{headline}.**", "", "![Engine progress](engine-progress.svg)", "",
-          "| Area | Done | Features |", "|---|---|---|"]
+          "Generated by `tools/engine_progress.py` from the last recorded full test run with game data. \"Known\" is our "
+          "own list of what the game can do (`progress/features.txt`). A feature counts as tested only when all of its "
+          "test cases pass (results: `progress/engine-results.json`, history: `progress/engine-verlauf.csv`). The "
+          "progress of the hook rebuild is measured separately in `docs/fortschritt.md`.", "",
+          f"**{summary}.** {as_of}.", "", picture("", summary), "", "| Area | Tested | Features |", "|---|---|---|"]
     for area, items in areas.items():
         names = ", ".join(f"**{n}**" if ok else n for n, ok in items)
         md.append(f"| {area} | {sum(d for _, d in items)} of {len(items)} | {names} |")
-    md += ["", "Bold: done, with a passing test. Plain: open."]
+    md += ["", "Bold: tested. Plain: open."]
 
-    by_area = ", ".join(f"{a} {sum(d for _, d in v)}/{len(v)}" for a, v in areas.items())
-    block = (f"**Engine rewrite (`restta`): {headline}.** {by_area}. As of {as_of}, details in "
-             "[docs/engine-progress.md](docs/engine-progress.md).\n\n![Engine progress](docs/engine-progress.svg)")
-    return {SVG: svg(rows), MD: "\n".join(md) + "\n", README: place_status(read_text(README), block)}
+    block = (f"**{summary}.** {as_of}, details in [docs/engine-progress.md](docs/engine-progress.md).\n\n"
+             + picture("docs/", summary))
+    return {SVG: svg(rows, done, total, LIGHT), SVG_DARK: svg(rows, done, total, DARK), MD: "\n".join(md) + "\n",
+            README: place_status(read_text(README), block)}
 
 
 def record(features: Features, rows: list[dict], source: Path) -> tuple[dict, list[dict]] | None:

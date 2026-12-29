@@ -77,7 +77,7 @@ if [ -f tools/engine_progress.py ]; then
   fi
   uv run --no-project python -I tools/engine_progress.py > /dev/null || fail "tools/engine_progress.py fehlgeschlagen"
   uv run --no-project python -I tools/engine_progress.py --check >&2 || fail "Fortschritt der Engine passt nicht"
-  unchanged README.md docs/engine-progress.md docs/engine-progress.svg progress/engine-results.json progress/engine-verlauf.csv
+  unchanged README.md docs/engine-progress.md docs/engine-progress.svg docs/engine-progress-dark.svg progress/engine-results.json progress/engine-verlauf.csv
 fi
 
 uv run --no-project python -I tools/shots.py --check < /dev/null >&2 || fail "gallery out of date (tools/shots.py)"
