@@ -287,7 +287,8 @@ public:
         for (int row = 1; row <= kRows; ++row) {
             for (const float x : row % 2 ? kOddRow : kEvenRow) {
                 if (row % 2 && x == 0.0f) continue;
-                candidates_.push_back(site.position + rot.apply(back * (depth + 2.0f * row) + side * x));
+                candidates_.push_back(site.position +
+                                      rot.apply(back * (depth + 2.0f * static_cast<float>(row)) + side * x));
             }
         }
         for (int ring = 1; ring <= kRings; ++ring) {
