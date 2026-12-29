@@ -1,3 +1,10 @@
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** All 25 missions load, but we only know that six of them can be won. If you get stuck in one of the others, that is exactly the report we want.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](https://github.com/maluramichael/re-stta/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
+
 Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (version 1.0, patch 1.1 or the Nvidia patch). Running it over an existing re-stta install updates it. Uninstalling restores your original files, your saves stay.
 
 ## 0.4.1
@@ -22,6 +29,6 @@ The engine is the one introduced in [0.4.0](https://github.com/maluramichael/re-
 
 ## Platforms
 
-The setup is for Windows. Linux and macOS build from source, see the [README](https://github.com/maluramichael/re-stta#requirements).
+The setup is for Windows. Linux and macOS build from source, see [Platforms](https://github.com/maluramichael/re-stta/blob/master/docs/platforms.md).
 
 The setup is built by GitHub Actions from the tagged commit and contains only our own code, no game files.
