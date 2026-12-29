@@ -95,11 +95,18 @@ void describe_testing(Control& c, const std::string& key) {
         c.in_group("Testing").with_help("In the game F10 opens a menu that takes you into every mission.");
 }
 
+// Rows without a control of their own here: Height is part of the resolution, and the performance display has the
+// same two controls in all our games, with their help text and German texts (anvil).
+bool covered_elsewhere(rl::Model& model, const config::SettingKey& k) {
+    if (k.key == re::perf::kLevelKey) rl::add_performance_display(model, page_of(k), kIni, std::string(k.section));
+    return k.key == "Height" || k.key == re::perf::kLevelKey || k.key == re::perf::kCornerKey;
+}
+
 // One control per row of the settings table.
 void declare_settings(rl::Model& model) {
     for (const config::SettingKey& k : config::setting_keys()) {
         const std::string section(k.section), key(k.key), id = section + "/" + key;
-        if (key == "Height") continue;  // part of the resolution
+        if (covered_elsewhere(model, k)) continue;
         if (key == "Width") {
             Control& c = model.add("picture", Kind::Choice, "resolution", "Window size");
             c.editable = true;
@@ -117,10 +124,6 @@ void declare_settings(rl::Model& model) {
                 });
             continue;
         }
-
-        // The same two controls in all our games, with their help text and German texts (anvil).
-        if (key == re::perf::kLevelKey) rl::add_performance_display(model, page_of(k), kIni, section);
-        if (key == re::perf::kLevelKey || key == re::perf::kCornerKey) continue;
 
         const std::string label(k.label);
         Control* c = nullptr;

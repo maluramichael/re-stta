@@ -14,6 +14,9 @@ using restta::platform::Key;
 
 namespace {
 
+constexpr bool kHidden = true, kShown = false;
+constexpr bool kAllowed = true, kTestRun = false;
+
 Event key(Key k, EventType type = EventType::KeyDown) {
     Event e;
     e.type = type;
@@ -24,12 +27,12 @@ Event key(Key k, EventType type = EventType::KeyDown) {
 }  // namespace
 
 TEST("app: the performance display is not allowed in runs that make pictures or run unattended") {
-    CHECK(performance_allowed(CommandLine{}, false));
-    CHECK(!performance_allowed(CommandLine{}, true));
+    CHECK(performance_allowed(CommandLine{}, kShown));
+    CHECK(!performance_allowed(CommandLine{}, kHidden));
     const auto refused = [](void (*set)(CommandLine&)) {
         CommandLine cl;
         set(cl);
-        return !performance_allowed(cl, false);
+        return !performance_allowed(cl, kShown);
     };
     CHECK(refused([](CommandLine& c) { c.headless = true; }));
     CHECK(refused([](CommandLine& c) { c.showcase = true; }));
@@ -45,7 +48,7 @@ TEST("app: the performance display is not allowed in runs that make pictures or 
 
 TEST("app: Ctrl+F11 goes through the levels and the game never sees that F11") {
     PerformanceDisplay p;
-    p.apply({}, true);
+    p.apply({}, kAllowed);
     CHECK(!p.on_event(key(Key::F11)));  // F11 alone belongs to the game
     CHECK(!p.on_event(key(Key::F11, EventType::KeyUp)));
     CHECK(!p.on_event(key(Key::RightCtrl)));  // Ctrl itself goes on to the game
@@ -63,7 +66,7 @@ TEST("app: Ctrl+F11 goes through the levels and the game never sees that F11") {
     CHECK(p.on_event(key(Key::F11)));
     CHECK(p.display().level() == Level::Off);
 
-    p.apply({}, false);  // a test run: the key does nothing and stays with the game
+    p.apply({}, kTestRun);  // the key does nothing and stays with the game
     CHECK(p.on_event(key(Key::F11, EventType::KeyUp)));
     CHECK(!p.on_event(key(Key::F11)));
     CHECK(p.display().level() == Level::Off);

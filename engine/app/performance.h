@@ -12,7 +12,7 @@
 namespace restta::app {
 
 // false in every run that produces pictures or runs unattended (tests, autopilot, recordings, comparisons).
-bool performance_allowed(const CommandLine& command_line, bool background);
+bool performance_allowed(const CommandLine& cl, bool background);
 
 class PerformanceDisplay {
 public:
