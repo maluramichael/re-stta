@@ -283,7 +283,7 @@ def run(command: list[str], what: str, env: dict[str, str] | None = None, timeou
 def build(selection: Selection) -> None:
     targets = ["restta"] if selection.sims or selection.routes else []
     if selection.units:
-        targets = ["restta", "restta_tests"]  # some tests start the game beside them
+        targets = ["restta", "restta-launcher", "restta_tests"]  # some tests start the programs beside them
     if selection.rebuild:
         targets.append("re_tests")
     if not (ROOT / "build" / "CMakeCache.txt").is_file():

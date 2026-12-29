@@ -18,14 +18,14 @@ The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Communi
 |---|---|---|
 | Windows 10 and 11 | the game, a graphics card with OpenGL 2.1. No wrapper such as dgVoodoo | tested on Windows 11 |
 | Windows XP SP3 to 8.1 | the same | the programs pass an import check against XP SP3, nobody has run them on XP to 8.1 |
-| Linux | build from source (SDL2, OpenGL 2.1), no package yet: [platforms.md](platforms.md) | automated runs reach a mission under WSL, not tested on real hardware or with sound |
+| Linux | build game and launcher from source (SDL2, OpenGL 2.1), no package yet: [platforms.md](platforms.md) | automated runs reach a mission under WSL and on Arch Linux with an AMD GPU without a display; not played on a desktop, sound not tried |
 | macOS | build from source (SDL2), no package yet: [macos.md](macos.md) | automated runs reach a mission, not played with sound |
 
 ## Launcher
 
 ![The launcher of re-stta](images/launcher.jpg)
 
-`restta-launcher.exe` finds the game folder and has a control for every setting of `restta.ini`, the list of mods and, on its Workshop page, every start switch. "Start mission directly" there takes a mission code such as `C1M5`.
+`restta-launcher` (`restta-launcher.exe` on Windows) finds the game folder and has a control for every setting of `restta.ini`, the list of mods and, on its Workshop page, every start switch. "Start mission directly" there takes a mission code such as `C1M5`.
 
 ## Playing
 

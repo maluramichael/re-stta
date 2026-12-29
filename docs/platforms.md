@@ -1,25 +1,27 @@
 # Platforms of the engine
 
-State 2026-12-22 (#5471). `restta` is one code base: Win32 (`engine/platform/win32*.cpp`) on Windows, SDL2
+State 2026-12-29 (#5471, RST-7159). `restta` is one code base: Win32 (`engine/platform/win32*.cpp`) on Windows, SDL2
 (`engine/platform/sdl2.cpp`, `posix*.cpp`) on Linux and macOS, OpenGL 2.1 everywhere.
 
 | Platform | State | Proof |
 |---|---|---|
 | Windows 11, no `DDraw.dll` needed | proven | `platform: Windows window reaches mission C1M1A`; `restta_platformtest --background` (window, borderless, full screen, Alt+Enter, mouse capture, never takes focus) |
-| Linux (Ubuntu 24.04 under WSL, Mesa llvmpipe, Xvfb) | proven, not on real hardware, not heard | `platform: Linux window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background` |
+| Linux (Ubuntu 24.04 under WSL, Mesa llvmpipe, Xvfb) | proven, not heard | `platform: Linux window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background`, a mouse click on Play in the launcher starts the mission |
+| Linux (Arch, AMD Radeon with Mesa 26.3, GCC 16.2) | builds, launcher and engine run without a display (`SDL_VIDEODRIVER=offscreen`); not played on a desktop, not heard | `app: the built launcher ...` and `app: Play in the built launcher ...`, training C1M1A rendered on the GPU after Play |
 | macOS 26.6 (Apple M5 Max) | proven invisible, not heard, visible window not judged | `platform: macOS window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background` ([macos.md](macos.md)) |
 | Windows XP | open (card RST-3948) | `tools/xp_check.py` only shows that the engine, the launcher and the setup can load under XP SP3; no run on XP hardware |
 
 ## Linux: build and run
 
 ```sh
-sudo apt install cmake ninja-build g++ libsdl2-dev libgl-dev xvfb
+sudo apt install cmake ninja-build g++ libsdl2-dev libgl-dev xvfb     # Arch: pacman -S cmake ninja gcc sdl2-compat libglvnd
 cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-linux
 RESTTA_DATA=<game folder> xvfb-run -a build-linux/restta_tests      # without xvfb-run the window case needs a display
 build-linux/restta --data <game folder>
 ```
 
+- SDL needs a video device even with `--headless`: without a display set `SDL_VIDEODRIVER=offscreen` or use `xvfb-run`.
 - Xvfb has no vsync. Scripts count frames in `waitfor`, so set `MaxFps=60` under `[Display]` in the settings file of
   a script run, else long walks time out.
 - Warnings are errors with MSVC, GCC and Clang on Windows, Linux and macOS (`engine/CMakeLists.txt`, RST-5803), so a newer
@@ -28,6 +30,17 @@ build-linux/restta --data <game folder>
   unchanged from a template shared by our rebuilds. That covers shadowed names, conversions that lose precision or bits, signed
   against unsigned, a lambda that reads a local `constexpr` without a capture, and in the programs and tests variables named
   `near` or `far`, which `windows.h` defines.
+
+## Linux: the launcher
+
+The build makes `build-linux/restta-launcher` beside `restta`, the launcher of Windows with the same pages and the same
+`restta.ini`. Copy both into the folder of your installed game (the whole folder, `units` and `Export` included) and
+start `restta-launcher`: it takes the game data beside itself, and Play starts `restta` with the chosen settings. From
+another folder, choose the game folder with Browse (needs `zenity` or `kdialog`) or type it. Upper and lower case of the
+game's files does not matter.
+
+Not tried: a visible window on a real Linux desktop (X11 or Wayland), mouse and keyboard by hand there, sound, the
+folder dialog. There is no package and no menu entry.
 
 ## Same seed, same fight (RST-6051)
 
