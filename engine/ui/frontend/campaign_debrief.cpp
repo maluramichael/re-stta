@@ -311,7 +311,7 @@ void CampaignScreen::debug_debrief_lines(debug::Output& out) const {
         const Portrait p = portrait(*shown);
         out.print("gesicht: %s", ctx().face_info(p).c_str());
     }
-    for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) debug_result_line(out, d, i);
+    for (const int slot : d.layout.strike_slots()) debug_result_line(out, d, game_data::strike_place(slot));
     out.print("knoepfe: %s", tally_.state() == game::DebriefTally::kUpgrades
                                  ? (tally_.upgrades() ? "ExitDebrief, UG0..UG13" : "ExitDebrief")
                                  : "key Space oder Escape (überspringen)");

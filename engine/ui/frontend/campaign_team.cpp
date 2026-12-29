@@ -33,13 +33,6 @@ std::string_view last_base_type(const game_data::SavedUnit& unit) {
     return {};
 }
 
-// Platoon-Slot zur Knopfkennung: s1..s21 -> 36..56, p1..p36 -> 0..35, sonst -1.
-int slot_of_button(int id) {
-    if (id >= kStrikeSlot1 && id <= kStrikeSlot21) return game_data::strike_slot(id - kStrikeSlot1);
-    if (id >= kRosterSlot1 && id <= kRosterSlot36) return id - kRosterSlot1;
-    return -1;
-}
-
 // "%d" im Locale-Text durch value ersetzen (va_format wie bei Zeile 0x1bb der Stufe); ohne "%d" bleibt der Text.
 std::string format_number(std::string_view fmt, int value) {
     std::string out(fmt);
@@ -48,6 +41,12 @@ std::string format_number(std::string_view fmt, int value) {
 }
 
 }  // namespace
+
+int CampaignScreen::slot_of_button(int id) const {
+    if (id >= kStrikeSlot1 && id <= kStrikeSlot21) return places_.strike_slot(id - kStrikeSlot1);
+    if (id >= kRosterSlot1 && id <= kRosterSlot36) return places_.roster_slot(id - kRosterSlot1);
+    return -1;
+}
 
 std::unique_ptr<CampaignScreen::Team> CampaignScreen::make_team() const {
     if (!ctx().campaign().platoon || !interface_) return nullptr;
@@ -148,9 +147,10 @@ void CampaignScreen::apply_strike_team() {
     slots_ = {};
     const auto& platoon = ctx().campaign().platoon;
     for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
-        const int slot = game_data::strike_slot(i);
+        const int slot = places_.strike_slot(i);
         const game_data::SavedUnit* unit = nullptr;
-        if (platoon && platoon->units[static_cast<size_t>(slot)]) unit = &*platoon->units[static_cast<size_t>(slot)];
+        if (platoon && slot >= 0 && platoon->units[static_cast<size_t>(slot)])
+            unit = &*platoon->units[static_cast<size_t>(slot)];
         // Die Führerplätze 54 bis 56 zeigen immer das Typsymbol.
         slots_[static_cast<size_t>(i)] =
             apply_slot(strike_team_.button(kStrikeSlot1 + i), unit,
@@ -166,7 +166,7 @@ void CampaignScreen::update_leader_arrows() {
     const std::unique_ptr<Team> team = make_team();
     for (int k = 0; k < game_data::kSpecialistSlotCount; ++k) {
         const u::Soldier* s = nullptr;
-        const auto slot = static_cast<size_t>(game_data::kSpecialistSlots[static_cast<size_t>(k)]);
+        const auto slot = static_cast<size_t>(places_.strike_slot(game_data::kTrooperSlotCount + k));
         if (team && team->soldiers[slot]) s = &*team->soldiers[slot];
         const bool none = s && s->specialist == u::kNoType;
         set_enabled(strike_team_, kStrikeUp19 + k,
@@ -178,20 +178,26 @@ void CampaignScreen::update_leader_arrows() {
 
 void CampaignScreen::limit_leader_slots() {
     // s19 bis s21 an, dann 3 - Level +0x94 mal den höchsten freien Führerplatz aus (Schleife am Ende von 0x5215c0).
-    for (int k = 0; k < game_data::kSpecialistSlotCount; ++k) enable(strike_team_, kStrikeSlot19 + k);
+    // With a fourth specialist of a mod the same over four places, of which the view shows three.
+    const std::span<const int> slots = places_.layout.specialist_slots();
+    const auto& platoon = ctx().campaign().platoon;
+    const auto used = [&](int k) {
+        return platoon && platoon->units[static_cast<size_t>(slots[static_cast<size_t>(k)])].has_value();
+    };
+    std::array<bool, game_data::kMaxSpecialists> off{};
     const game::SquadSize squad = squad_size(ctx().campaign().level, ctx().host().platoon_rules());
-    int left = game_data::kSpecialistSlotCount - squad.specialists;
-    int s = game_data::kSpecialistSlotCount;
-    while (left > 0) {
-        if (--s != 0) {
-            while (slots_[static_cast<size_t>(game_data::kTrooperSlotCount + s)].used) {
+    int s = static_cast<int>(slots.size());
+    for (int left = s - squad.specialists; left > 0; --left) {
+        if (--s > 0) {
+            while (used(s)) {
                 --s;
                 if (s == 0) break;
             }
         }
-        if (s >= 0) disable(strike_team_, kStrikeSlot19 + s);
-        --left;
+        if (s >= 0) off[static_cast<size_t>(s)] = true;
     }
+    for (int k = 0; k < game_data::kSpecialistSlotCount; ++k)
+        set_enabled(strike_team_, kStrikeSlot19 + k, !off[static_cast<size_t>(places_.first_specialist() + k)]);
 }
 
 void CampaignScreen::apply_roster() {
@@ -200,15 +206,18 @@ void CampaignScreen::apply_roster() {
     if (!roster_) return;
     const auto& platoon = ctx().campaign().platoon;
     for (int i = 0; i < game_data::kReserveSlotCount; ++i) {
+        const int slot = places_.roster_slot(i);
         const game_data::SavedUnit* unit = nullptr;
-        if (platoon && platoon->units[static_cast<size_t>(i)]) unit = &*platoon->units[static_cast<size_t>(i)];
+        if (platoon && slot >= 0 && platoon->units[static_cast<size_t>(slot)])
+            unit = &*platoon->units[static_cast<size_t>(slot)];
         roster_slots_[static_cast<size_t>(i)] = apply_slot(roster_.button(kRosterSlot1 + i), unit, SlotSymbol::ByMode);
     }
 }
 
 int CampaignScreen::strike_count() const {
     int n = 0;
-    for (const StrikeSlot& s : slots_) n += s.used ? 1 : 0;
+    if (const auto& platoon = ctx().campaign().platoon)
+        for (const int slot : places_.layout.strike_slots()) n += platoon->units[static_cast<size_t>(slot)] ? 1 : 0;
     return n;
 }
 
@@ -216,7 +225,7 @@ int CampaignScreen::roster_count() const {
     int n = 0;
     const auto& platoon = ctx().campaign().platoon;
     if (platoon)
-        for (int i = 0; i < game_data::kReserveSlotCount; ++i) n += platoon->units[static_cast<size_t>(i)] ? 1 : 0;
+        for (const int slot : places_.layout.reserve_slots()) n += platoon->units[static_cast<size_t>(slot)] ? 1 : 0;
     return n;
 }
 
@@ -224,7 +233,7 @@ int CampaignScreen::strike_limit() const {
     return squad_size(ctx().campaign().level, ctx().host().platoon_rules()).troopers;
 }
 
-void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, SlotRange range,
+void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, int first_button,
                                      std::span<const StrikeSlot> slots) const {
     // draw_slot_icons_521840 bzw. _520a00: Rangsymbol rechts oben im Platz, beim gewählten Soldaten dazu MiscIcons 0
     // an der Ecke des Platzes in 0x46ff0000 (table_entry_4aeb70(icons, 0)).
@@ -232,7 +241,7 @@ void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, Slo
     const FrameWidget* misc = frame_widget(misc_icons_);
     for (size_t i = 0; i < slots.size(); ++i) {
         const StrikeSlot& s = slots[i];
-        const Button* b = frame.button(range.first_button + static_cast<int>(i));
+        const Button* b = frame.button(first_button + static_cast<int>(i));
         if (!s.used || !b) continue;
         const RectF sr = b->screen_rect();
         const std::optional<FrameBox> r =
@@ -241,7 +250,7 @@ void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, Slo
             canvas.quad(r->texture,
                         RectF::xywh(sr.x1 - r->rect.width() - 2.0f, sr.y0 + 2.0f, r->rect.width(), r->rect.height()),
                         r->uv, 0xffffffff);
-        if (range.first_slot + static_cast<int>(i) != selected_slot_) continue;
+        if (slot_of_button(first_button + static_cast<int>(i)) != selected_slot_) continue;
         const FrameBox* mark = misc ? misc->find_box(0) : nullptr;
         if (mark && mark->drawn())
             canvas.quad(mark->texture, RectF::xywh(sr.x0, sr.y0, mark->rect.width(), mark->rect.height()), mark->uv,
@@ -252,7 +261,9 @@ void CampaignScreen::draw_slot_marks(Canvas& canvas, const FrameRefs& frame, Slo
 void CampaignScreen::draw_strike_team(Canvas& canvas) const {
     if (!strike_team_ || !strike_team_.root->visible()) return;
     const RectF o = frame_rect(strike_team_);
-    draw_slot_marks(canvas, strike_team_, {kStrikeSlot1, game_data::strike_slot(0)}, slots_);
+    draw_slot_marks(canvas, strike_team_, kStrikeSlot1, slots_);
+    draw_squad_numbers(canvas);
+    draw_scroll_arrows(canvas, strike_team_, kSquadsUp);
     // 0x5213a0: Texte.
     const assets::B2dFrame* f = ctx().interface_frame(kFrameStrikeTeam);
     if (!f) return;
@@ -274,7 +285,8 @@ void CampaignScreen::draw_roster(Canvas& canvas) const {
     if (const auto& platoon = ctx().campaign().platoon)
         draw_centered(canvas, platoon->platoon_name, {ctx().bitmap(kFramePlatoonSetup, 1000), {o.x0, o.y0}},
                       kTitleStyle);
-    draw_slot_marks(canvas, roster_, {kRosterSlot1, 0}, roster_slots_);
+    draw_slot_marks(canvas, roster_, kRosterSlot1, roster_slots_);
+    draw_scroll_arrows(canvas, roster_, kReserveUp);
 }
 
 // Bedienung
@@ -317,7 +329,7 @@ void CampaignScreen::run_auto_select() {
 void CampaignScreen::specialist_click(int id) {
     // 0x34..0x36 (s19up bis s21up) rufen entry_apply_side_down_521970, 0x37..0x39 die Gegenrichtung (0x520f50).
     const bool up = id >= kStrikeDown19;
-    const int slot = game_data::kSpecialistSlots[static_cast<size_t>(id - (up ? kStrikeDown19 : kStrikeUp19))];
+    const int slot = places_.strike_slot(game_data::kTrooperSlotCount + id - (up ? kStrikeDown19 : kStrikeUp19));
     const std::unique_ptr<Team> team = make_team();
     if (!team || !team->soldiers[static_cast<size_t>(slot)]) return;
     u::Soldier& s = *team->soldiers[static_cast<size_t>(slot)];

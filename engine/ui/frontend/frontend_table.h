@@ -180,8 +180,12 @@ enum ButtonId : int {
     kEquipTech1 = 0x8b,         // eqt1 bis eqt3: 0x8b bis 0x8d
     kEquipSlot1 = 0x8e,         // eqi1 bis eqi4: 0x8e bis 0x91 = Ausrüstungsplätze +0x88 bis +0x94 (0x523175)
     kEquipExtraPlace1 = 0x300,  // eqi5 bis eqi8 of the engine: places 4..7 of the mods
-    kTrainingCancel = 0x92,     // TR_CANCEL
-    kTraining1 = 0x93,          // TR_1 bis TR_4: 0x93 bis 0x96
+    kSquadsUp = 0x308,          // engine: scroll a mod platoon (campaign_places.cpp)
+    kSquadsDown = 0x309,
+    kReserveUp = 0x30a,
+    kReserveDown = 0x30b,
+    kTrainingCancel = 0x92,  // TR_CANCEL
+    kTraining1 = 0x93,       // TR_1 bis TR_4: 0x93 bis 0x96
     kTraining4 = 0x96,
     kLoadSlot0 = 0x99,  // LS_0 bis LS_10: 0x99 bis 0xa3
     kLoadSlot10 = 0xa3,

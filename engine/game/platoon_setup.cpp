@@ -354,6 +354,11 @@ void auto_fill(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
         if (free < 0 || best < 0) break;
         std::swap(soldiers[idx(free)], soldiers[idx(best)]);
     }
+    // A mission can allow fewer specialists than the team carries over (mods): the last places go to the reserve.
+    int leaders = 0;
+    for (const int slot : soldiers.layout.specialist_slots())
+        if (soldiers[idx(slot)] && ++leaders > ctx.max_leaders)
+            move_soldier(soldiers, slot, first_free_reserve(soldiers), ctx);
 }
 
 // Erstes Stück von type in den Plätzen 36..53 ablegen (Kampfgeschirr: dazu die Vorgabewaffen); false ohne Stück.

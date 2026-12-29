@@ -83,7 +83,7 @@ The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compi
 
 ### limits.ini
 
-Platoon size and level limits are built (RST-6839), see [docs/modding.md](../modding.md#platoon-size): `[limits]` with `platoon`, `strike_team`, `specialists`, `squads` and `[mission.<folder>]` with `troopers`, `specialists`. Parser `engine/mods/mod_limits.cpp`, rules `engine/game/platoon_rules.h`, slots `engine/game_data/platoon_layout.h`: each added slot keeps its role whatever a mod asks for (57 fourth specialist, 58..84 troopers, 85..123 reserve). Screens, HUD and landing follow with RST-6840 to 6842.
+Platoon size and level limits are built (RST-6839), see [docs/modding.md](../modding.md#platoon-size): `[limits]` with `platoon`, `strike_team`, `specialists`, `squads` and `[mission.<folder>]` with `troopers`, `specialists`. Parser `engine/mods/mod_limits.cpp`, rules `engine/game/platoon_rules.h`, slots `engine/game_data/platoon_layout.h`: each added slot keeps its role whatever a mod asks for (57 fourth specialist, 58..84 troopers, 85..123 reserve). Landing, HUD and the screens between missions are built too (RST-6840 to 6842).
 
 The bug nests of a mission are built (RST-6531), see [docs/modding.md](../modding.md#swarms): `[mission.<folder>]` or `[mission.*]` with `bugs_total`, `nest_passive`, `nest_alert`, `nest_total`, `passive_seconds`, `alert_seconds`, `wake_radius`. Rules `engine/game/swarm_rules.h`, applied in `engine/mission/bughole_create.cpp`.
 

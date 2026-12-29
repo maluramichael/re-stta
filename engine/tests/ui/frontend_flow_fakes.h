@@ -144,6 +144,8 @@ public:
     void load_effects(uint32_t mask) override { effect_groups.push_back({true, mask}); }
     void free_effects(uint32_t mask) override { effect_groups.push_back({false, mask}); }
     void set_tooltip(std::string_view text) override { tooltips.push_back(std::string(text)); }
+    const game::PlatoonRules* platoon_rules() const override { return platoon; }
+    const game::PlatoonRules* platoon = nullptr;  // of a test mod
     const game::Research* research() const override { return research_tree; }
     const game::Research* research_tree = nullptr;  // of a test mod
     const game::units::EquipmentRules* equipment_rules() const override { return equipment; }

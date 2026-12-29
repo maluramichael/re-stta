@@ -21,6 +21,7 @@
 #include "mods/menu_scripts.h"
 #include "ui/editbox.h"
 #include "ui/frontend/frontend_screen.h"
+#include "ui/frontend/place_view.h"
 
 #include <array>
 #include <memory>
@@ -454,12 +455,6 @@ private:
     class TypeNames;  // Typnamen für die Debug-Zeilen (campaign.cpp)
     // Symbol eines Platzes: nach der Symbolart des Strike Teams oder immer das Typsymbol (Führerplätze).
     enum class SlotSymbol : uint8_t { ByMode, Base };
-    // Erste Knopfkennung und erster Zugplatz einer Platzreihe (Strike Team s1.., Reserve p1..).
-    struct SlotRange {
-        int first_button = 0;
-        int first_slot = 0;
-    };
-
     void on_click(int id) override;
     void on_press(int id) override;
     // Tooltips naming items and soldiers (campaign_tooltips.cpp).
@@ -513,8 +508,16 @@ private:
     void finish_drag();
     void run_auto_select();
     void specialist_click(int id);
-    void draw_slot_marks(Canvas& canvas, const FrameRefs& frame, SlotRange range,
+    void draw_slot_marks(Canvas& canvas, const FrameRefs& frame, int first_button,
                          std::span<const StrikeSlot> slots) const;
+    int slot_of_button(int id) const;  // platoon slot behind s1..s21 and p1..p36, -1 for every other button
+    // Scrolling of a mod platoon (campaign_places.cpp).
+    void add_scroll_arrows(FrameRefs& refs, bool reserve);
+    void update_scroll_arrows();
+    void scroll_places(int strike_by, int reserve_by);
+    void wheel_places(int notches);
+    void draw_squad_numbers(Canvas& canvas) const;
+    void draw_scroll_arrows(Canvas& canvas, const FrameRefs& refs, int up_id) const;
     void draw_roster(Canvas& canvas) const;
     void draw_description(Canvas& canvas) const;
     // Soldatenblatt: Text bzw. Symbol an Bild id von UnitDescription (rechtsbündig an x + w).
@@ -607,7 +610,8 @@ private:
     };
     std::vector<Marker> markers_;
     int icon_mode_ = 0;  // Block +0x1814 des Front Ends
-    std::array<StrikeSlot, game_data::kStrikeTeamSlots> slots_{};
+    PlaceView places_;
+    std::array<StrikeSlot, game_data::kStrikeTeamSlots> slots_{};  // as the buttons s1..s21 show them
     // Nachbesprechung
     std::optional<game::Debriefing> debrief_;
     game::DebriefTally tally_;

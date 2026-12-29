@@ -95,6 +95,8 @@ constexpr std::string_view kFakeInterface =
     "B2=\"title\" -1 1000 60 15 135 9 0 0 0 0 0 0\n"
     "PB0=\"s1\" \"slot\" 0 60 49 32 32\n"
     "PB1=\"s2\" \"slot\" 0 105 49 32 32\n"
+    "PB9=\"s13\" \"slot\" 0 60 128 32 32\n"
+    "PB10=\"s14\" \"slot\" 0 105 128 32 32\n"
     "PB2=\"s19\" \"slot\" 0 309 49 32 32\n"
     "PB3=\"s20\" \"slot\" 0 309 88 32 32\n"
     "PB4=\"s21\" \"slot\" 0 309 128 32 32\n"
@@ -110,6 +112,10 @@ constexpr std::string_view kFakeInterface =
     "B3=\"vert\" -1 1000 312 87 9 206 0 0 0 0 0 0\n"
     "PB0=\"BriefDown\" \"scrolldn\" 0 261 303 18 19\n"
     "PB1=\"BriefUp\" \"scrollup\" 0 261 284 18 18\n"
+    "[F20]\n"
+    "D=\"PlatoonSetup\" 313 301\n"
+    "PB0=\"p1\" \"slot\" 0 52 24 32 32\n"
+    "PB1=\"p31\" \"slot\" 0 52 223 32 32\n"
     "[F14]\n"
     "D=\"MissionMap\" 313 300\n"
     "B0=\"map\" -1 1 36 12 256 256 0 0 0 0 0 0\n"
@@ -522,6 +528,23 @@ ui::frontend::CampaignScreen* continue_to_briefing(Rig& r) {
         r.top_kind() != ui::frontend::CampaignScreen::kKind)
         return nullptr;
     return static_cast<ui::frontend::CampaignScreen*>(r.top());
+}
+
+// Ziehen mit der linken Taste von der Mitte des Widgets from zur Mitte des Widgets to (Platoon Setup, 0x824..0x826).
+bool drag(Rig& r, int from, int to) {
+    const ui::Widget* a = r.widget(from);
+    const ui::Widget* b = r.widget(to);
+    if (!a || !b) return false;
+    const ui::RectF ra = a->screen_rect(), rb = b->screen_rect();
+    r.move(static_cast<int>((ra.x0 + ra.x1) / 2), static_cast<int>((ra.y0 + ra.y1) / 2));
+    r.button(true);
+    r.tick();
+    r.move(static_cast<int>((rb.x0 + rb.x1) / 2), static_cast<int>((rb.y0 + rb.y1) / 2));
+    r.tick();
+    r.button(false);
+    r.tick();
+    r.tick();
+    return true;
 }
 
 std::string fake_root(const char* name) {

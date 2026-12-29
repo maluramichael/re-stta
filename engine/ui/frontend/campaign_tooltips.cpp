@@ -2,7 +2,6 @@
 // (campaign_equipment_message_522140, message 0x82e) and the soldiers in the slots of the strike team and the
 // reserve (0x520b60, 0x5201d0), and the rows of a further research page. Every other button keeps the line of the
 // locale for its id.
-#include "game_data/platoon_layout.h"
 #include "ui/career_view.h"
 #include "ui/frontend/campaign.h"
 
@@ -53,9 +52,9 @@ std::optional<std::string> CampaignScreen::slot_tooltip(int button) const {
         const int row = upgrade_page_ * (kUpgrade13 - kUpgrade0 + 1) + (button - kUpgrade0);
         if (row < static_cast<int>(research().entries.size())) return research_name(row);
     }
-    int slot = -1;
-    if (button >= kStrikeSlot1 && button <= kStrikeSlot21) slot = game_data::strike_slot(button - kStrikeSlot1);
-    if (button >= kRosterSlot1 && button <= kRosterSlot36) slot = button - kRosterSlot1;
+    // The scroll arrows of a mod platoon have no line in the locale.
+    if (button >= kSquadsUp && button <= kReserveDown) return std::string();
+    const int slot = slot_of_button(button);
     const auto& platoon = ctx().campaign().platoon;
     if (slot < 0 || !platoon) return std::nullopt;
     const auto& unit = platoon->units[static_cast<size_t>(slot)];

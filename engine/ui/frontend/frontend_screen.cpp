@@ -156,11 +156,13 @@ void FrontEndContext::platoon_lines(debug::Output& out) const {
 
 void FrontEndContext::slot_lines(debug::Output& out) const {
     const auto& p = campaign_.platoon;
+    const game::PlatoonRules* rules = host_.platoon_rules();
+    const std::vector<int> places = (rules ? rules->layout : game_data::PlatoonLayout{}).strike_slots();
     int used = 0;
     if (p)
-        for (const int slot : game_data::kStrikeSlots) used += p->units[static_cast<size_t>(slot)] ? 1 : 0;
-    out.print("plaetze: %d belegt, %d frei, Grenze %d", used, game_data::kStrikeTeamSlots - used,
-              squad_size(campaign_.level, host_.platoon_rules()).troopers);
+        for (const int slot : places) used += p->units[static_cast<size_t>(slot)] ? 1 : 0;
+    out.print("plaetze: %d belegt, %d frei, Grenze %d", used, static_cast<int>(places.size()) - used,
+              squad_size(campaign_.level, rules).troopers);
 }
 
 void FrontEndContext::campaign_lines(debug::Output& out) const {

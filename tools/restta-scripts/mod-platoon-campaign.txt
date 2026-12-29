@@ -1,0 +1,117 @@
+# The campaign with a mod platoon (RST-6842), tools/testmods/platoon (24 troopers, 4 specialists, platoon 64) through
+# one mission: Platoon Setup with its scrolled places, landing, an order per squad, the win of C1M2, the debriefing,
+# save and load. tools/compose_kampagne.py puts the commands of c1m2-sieg.txt at the mark below and writes
+# mod-platoon-campaign-run.txt; tools/mod_platoon_campaign.py makes the platoon and runs that file. --seed 1.
+waitfor ui ContinueGame 900
+waitfor state "bildschirmblende: aus" 300
+click ContinueGame
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+
+step Platoon setup of the mod platoon
+click AutoSelect
+waitticks 5
+click UnitDescription
+waitfor ui squaddown 300
+waitcmd "frontend" "strike: 28/24"
+waitcmd "frontend" "ansicht: gruppe 1, spezialist 1"
+shot ~/.claude/screenshots/re-stta/6842/mod-platoon-setup-1.png
+click squaddown
+waitcmd "frontend" "ansicht: gruppe 2, spezialist 2"
+waitcmd "frontend" "platz 57:"
+shot ~/.claude/screenshots/re-stta/6842/mod-platoon-setup-2.png
+# Out of the strike team and back: the first trooper of the fourth squad (s13) onto an empty reserve place (p31).
+drag 350,445 395,239
+waitticks 10
+waitcmd "frontend" "strike: 27/24"
+# The squad closed up (the best soldier moves to the front of it), AutoSelect fills the free place again.
+click AutoSelect
+waitticks 10
+waitcmd "frontend" "strike: 28/24"
+click squadup
+waitcmd "frontend" "ansicht: gruppe 1, spezialist 1"
+
+step Launch and landing
+waitfor ui LaunchTeam 60
+click LaunchTeam
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 6000
+waitcmd "hud" "plaetze: 28 belegt, 0 gefallen, 0 angeschlossen, 0 ohne platz" 9000
+waitcmd "hud" "knopf: group_4 gruppe 4 frei" 9000
+waitfor state "eingabe_frei: ja" 9000
+shot ~/.claude/screenshots/re-stta/6842/mod-platoon-landing.png
+
+step An order per squad
+click group_1
+waitcmd "state" "gewählt: 7 ("
+order formation 7
+click group_2
+waitcmd "state" "gewählt: 7 ("
+order behaviour aggressive
+click group_3
+waitcmd "state" "gewählt: 7 ("
+order formation 5
+click group_4
+waitcmd "state" "gewählt: 7 ("
+order move 576,456
+waitcmd "team" "in_bewegung: 7" 600
+
+# >>> hier läuft c1m2-sieg.txt <<<
+
+step Debriefing
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+waitticks 60
+key Space
+waitfor ui ExitDebrief 600
+waitticks 30
+# Every deployed soldier has a line, the added places too.
+waitcmd "frontend" "soldat 36:"
+waitcmd "frontend" "soldat 57:"
+waitcmd "frontend" "soldat 63:"
+frontend
+shot ~/.claude/screenshots/re-stta/6842/mod-platoon-debriefing.png
+click ExitDebrief
+waitfor ui c4 600
+waitfor state "bildschirmblende: aus" 300
+
+step Save and load
+click c4
+waitfor ui LS_1 300
+waitfor state "bildschirmblende: aus" 300
+click LS_1
+waitfor ui LS_SAVE_OK 120
+key M
+waitfor ui LS_SAVE_OK 120
+click LS_SAVE_OK
+waitfor ui c6 600
+waitfor state "bildschirmblende: aus" 300
+click c6
+waitfor ui LoadGame 600
+waitfor state "bildschirmblende: aus" 300
+click LoadGame
+waitfor ui LS_1 300
+waitfor state "bildschirmblende: aus" 300
+click LS_1
+waitfor ui LS_LOAD_OK 120
+click LS_LOAD_OK
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+# C1M3 locks Platoon Setup (as in the original); the strike team stands on the briefing too.
+waitfor ui squaddown 300
+waitcmd "frontend" "strike: 28/"
+click squaddown
+waitcmd "frontend" "platz 63:"
+shot ~/.claude/screenshots/re-stta/6842/mod-platoon-loaded.png
+# C1M3 keeps the original limit of 12 troopers: the carried over cannot launch, AutoSelect drops the rest.
+waitcmd "frontend" "start: gesperrt"
+click AutoSelect
+waitcmd "frontend" "start: frei"
+quit 0

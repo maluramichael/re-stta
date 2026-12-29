@@ -14,6 +14,7 @@
 #include "mods/mod_set.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -119,4 +120,55 @@ TEST("app: 28 Soldaten eines Mods landen jeder auf einem eigenen Platz im Wegnet
         ++levels;
     }
     CHECK(levels > 0);
+}
+
+TEST("app: the largest strike team (48) lands without stutter, tick times printed") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test_app::QuietLog quiet;
+    const files::FileSystem fs(dir);
+
+    const std::string mod_dir = test::temp_dir("app_platoon_mod_max");
+    mod_test::put(mod_dir, "fed/tables/limits.ini",
+                  "[limits]\nplatoon = 96\nstrike_team = 48\nspecialists = 4\nsquads = 4\n");
+    const mods::ModSet mods = mods::build_mods(mod_dir, mods::parse_load_order("fed\n"), "eng");
+    const size_t team = mods.platoon.layout.strike_slots().size();
+    REQUIRE(team == 48);
+    const auto levels = app::teleport_levels(fs);
+    const auto level = std::ranges::find_if(levels, [](const mission::LevelEntry* l) { return l->name == "C1M2"; });
+    REQUIRE(level != levels.end());
+    files::FileSystem temp(mod_dir);
+    const std::vector<uint8_t> bytes =
+        game_data::write_platoon(full_strike_team(fs, **level, mods.platoon), "Mon Jan 01 00:00:00 2001\n");
+    REQUIRE(temp.write_text("team.plt", std::string(bytes.begin(), bytes.end())));
+
+    using Clock = std::chrono::steady_clock;
+    std::vector<double> ms;
+    Clock::time_point last;
+    size_t deployed = 0;
+    app::FightSetup setup;
+    setup.level = "C1M2";
+    setup.ticks = 2400;
+    setup.platoon = mod_dir + "/team.plt";
+    setup.mods = &mods;
+    setup.probe = [&](app::EngineMissionScene& scene, uint64_t tick) {
+        const Clock::time_point now = Clock::now();
+        if (tick > 0) ms.push_back(std::chrono::duration<double, std::milli>(now - last).count());
+        deployed = 0;
+        scene.runtime().units().for_each([&](game::units::Unit& u) {
+            if (!u.has(game::units::UnitStrikeTeam) || u.platoon_slot < 0) return;
+            u.flags |= game::units::UnitInvulnerable;
+            ++deployed;
+        });
+        last = Clock::now();
+        return true;
+    };
+    REQUIRE(app::run_fight(fs, setup).ok());
+    CHECK_EQ(deployed, team);
+    REQUIRE(!ms.empty());
+    std::ranges::sort(ms);
+    const double p50 = ms[ms.size() / 2], p99 = ms[ms.size() * 99 / 100], max = ms.back();
+    std::printf("  48 soldiers, %zu ticks: median %.2f ms, p99 %.2f ms, max %.2f ms (a tick has 33.3 ms)\n", ms.size(),
+                p50, p99, max);
+    CHECK(p99 < 33.3);
 }

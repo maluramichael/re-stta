@@ -116,9 +116,11 @@ void CampaignScreen::debug_page_lines(debug::Output& out) const {
     for (int i = 0; i < game_data::kStrikeTeamSlots; ++i) {
         const StrikeSlot& s = slots_[static_cast<size_t>(i)];
         if (s.used)
-            out.print("platz %d: %s, Rang %d", game_data::strike_slot(i), s.icon.empty() ? "-" : s.icon.c_str(),
-                      s.rank);
+            out.print("platz %d: %s, Rang %d", places_.strike_slot(i), s.icon.empty() ? "-" : s.icon.c_str(), s.rank);
     }
+    if (places_.strike_steps() > 0 || places_.reserve_steps() > 0)
+        out.print("ansicht: gruppe %d, spezialist %d, reserve_reihe %d", places_.first_squad() + 1,
+                  places_.first_specialist() + 1, places_.reserve_step() + 1);
     if (page_ != kPageBriefing) return;
     out.print("grenze: %d", strike_limit());
     if (text_) {
@@ -147,12 +149,14 @@ void CampaignScreen::debug_team_lines(debug::Output& out, TypeNames& type_name) 
         const Portrait p = portrait(*platoon->units[static_cast<size_t>(selected_slot_)]);
         out.print("gesicht: %s", ctx().face_info(p).c_str());
     }
-    out.print("reserve: %d/%d", roster_count(), game_data::kReserveSlotCount);
+    out.print("reserve: %d/%d", roster_count(), places_.layout.reserve);
     out.line(
         "knoepfe: LaunchTeam, AutoSelect, MissionBriefing, UnitDescription, UnitEquip, ExitCampaign, "
         "s1..s21, s19up..s21down");
     if (page_ == kPagePlatoon || page_ == kPageEquip)
         out.line("knoepfe_reserve: p1..p36; Umsetzen mit drag X1,Y1 X2,Y2 (Mitten aus ui)");
+    if (places_.strike_steps() > 0 || places_.reserve_steps() > 0)
+        out.line("knoepfe_rollen: squadup, squaddown, reserveup, reservedown (auch Mausrad)");
     debug_soldier_lines(out);
 }
 
@@ -242,6 +246,8 @@ void CampaignScreen::on_open() {
     // Team mit 1.5 (list_set_obj_48_405670 in 0x520b60), es liegt also davor (Überlappung bei MissionBrief).
     pages_layer_ = &ui().emplace<Group>(RectF::xywh(0, 0, 640, 480));
     strike_team_ = add_frame(kFrameStrikeTeam, Anchor::BottomRight);  // 0x2b
+    if (const game::PlatoonRules* rules = ctx().host().platoon_rules()) places_.layout = rules->layout;
+    add_scroll_arrows(strike_team_, false);
     panel_ = add_frame(kFrameControlPanel, Anchor::BottomLeft);
     debrief_panel_ = add_frame(kFrameControlPanelDebrief, Anchor::BottomLeft);
     if (debrief_panel_) debrief_panel_.root->set_visible(false);
@@ -329,11 +335,13 @@ void CampaignScreen::set_page(int page) {
         case kPagePlatoon:  // 0x2c und 0x2d: Soldatenblatt links, Reserve rechts oben
             page_frame_ = add_frame(kFrameUnitDescription, Anchor::TopLeft, page_root_);
             roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
+            add_scroll_arrows(roster_, true);
             apply_roster();
             break;
         case kPageEquip:  // 0x2c und 0x2e: UnitEquip links (rect_update_all mit (0, 0) in 0x522140)
             page_frame_ = add_frame(kFrameUnitEquip, Anchor::TopLeft, page_root_);
             roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
+            add_scroll_arrows(roster_, true);
             apply_roster();
             open_equipment();
             break;
@@ -407,6 +415,7 @@ void CampaignScreen::add_map_markers(const assets::B2dFrame& tf) {
 void CampaignScreen::tick(const input::InputFrame& in, double tick_seconds) {
     FrontEndScreen::tick(in, tick_seconds);
     if (drag_from_ >= 0 && (in.mouse().released & platform::MouseLeft)) finish_drag();
+    if (page_ != kPageDebriefing) wheel_places(in.mouse().wheel);
     if (page_ == kPagePlatoon) update_medal_buttons();
     map_time_ += tick_seconds;  // Art 8 von 0x29: +0x10 += frame_seconds_get
     if (page_ == kPageBriefing) tick_xenograph(tick_seconds);
@@ -487,14 +496,19 @@ void CampaignScreen::on_click(int id) {
 }
 
 bool CampaignScreen::slot_click(int id) {
-    if (id >= kStrikeSlot1 && id <= kStrikeSlot21) {  // 0x2b: Platz wählen (Nachricht 0x15)
-        select_slot(game_data::strike_slot(id - kStrikeSlot1));
+    // 0x2b und 0x2c: Platz wählen (Nachricht 0x15)
+    if ((id >= kStrikeSlot1 && id <= kStrikeSlot21) || (id >= kRosterSlot1 && id <= kRosterSlot36)) {
+        select_slot(slot_of_button(id));
         if (page_ == kPageEquip) refresh_equipment();
         return true;
     }
-    if (id >= kRosterSlot1 && id <= kRosterSlot36) {  // 0x2c
-        select_slot(id - kRosterSlot1);
-        if (page_ == kPageEquip) refresh_equipment();
+    if (id >= kSquadsUp && id <= kReserveDown) {
+        scroll_places(id == kSquadsUp     ? -1
+                      : id == kSquadsDown ? 1
+                                          : 0,
+                      id == kReserveUp     ? -1
+                      : id == kReserveDown ? 1
+                                           : 0);
         return true;
     }
     if (id >= kStrikeUp19 && id <= kStrikeDown19 + 2) {

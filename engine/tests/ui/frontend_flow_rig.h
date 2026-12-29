@@ -124,6 +124,9 @@ game_data::PlatoonFile campaign_platoon(std::string_view level);
 
 bool put_platoon(const std::string& root, int slot, const game_data::PlatoonFile& p);
 
+// Ziehen mit der linken Taste von der Mitte des Widgets from zur Mitte des Widgets to (Platoon Setup, 0x824..0x826).
+bool drag(Rig& r, int from, int to);
+
 // Ergebnis eines Sieges: alle Soldaten des Strike Teams leben, je zwei Tötungen; dead_slot fällt (-1 keiner).
 mission::MissionResult won_result(const game_data::PlatoonFile& p, std::string_view level, int dead_slot);
 

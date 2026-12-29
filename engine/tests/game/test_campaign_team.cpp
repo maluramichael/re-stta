@@ -161,6 +161,18 @@ TEST("game: Team AutoSelect füllt das Strike Team bis zur Grenze mit den Besten
     CHECK_EQ(total, 9);
 }
 
+TEST("game: Team AutoSelect drops the specialists a mission no longer allows") {
+    const Fake f;
+    u::PlatoonSoldiers p{};
+    put(p, 54, named("A"));
+    put(p, 55, named("B"));
+    game::auto_select(p, f.ctx(0, 1));
+    CHECK(p[54].has_value());
+    CHECK(!p[55].has_value());
+    REQUIRE(p[0].has_value());
+    CHECK_EQ(at(p, 0).name, std::string("B"));
+}
+
 TEST("game: Team AutoSelect besetzt Führerplätze mit Pflicht-Spezialisten (Schritt 3)") {
     Fake f;
     u::PlatoonSoldiers p{};

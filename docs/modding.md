@@ -274,7 +274,7 @@ specialists = 4            ; specialists this level lets deploy
 - Platoon setup, AutoSelect, the debriefing, recruits and the rank limits count the whole platoon.
 - **In the mission** every soldier of the strike team is created and lands. The first 22 take the places of the game's formation `[Launch_V]`, the others stand in further rows behind it, or near the leader where the rows leave the walkable ground.
 - **HUD:** the strike team panel gets one more row per six troopers beyond 18 (or for the fourth specialist), built from the game's own panel art; every soldier has a place to click. With `squads = 4` there is a fourth squad and its button: the next six troopers, led by the first of them, plus the fourth specialist in the button's selection. Troopers beyond four squads have places but no squad. The keys 1 to 9 stay the squads you store yourself with Alt.
-- **Not on screen yet:** the screens between missions still show the game's 36 reserve and 21 strike team places. Soldiers on added places are in the save, in the rules and in the mission.
+- **Between missions:** Platoon Setup, the equipment page and the debriefing work on every place. The frames keep the game's three squad rows, three specialist places and 36 reserve places and scroll: two arrows in the right border, or the mouse wheel over the frame (also while you drag a soldier). The specialist places scroll along with the squads. The debriefing counts every deployed soldier.
 - **Save game:** soldiers on added places are the unit lines `Unit57` and up, written only when occupied. Without the mod the engine does not use them and writes them back, with their [saved data](#saved-data), so the save gets them back with the mod. The original game skips these lines.
 
 ### Swarms

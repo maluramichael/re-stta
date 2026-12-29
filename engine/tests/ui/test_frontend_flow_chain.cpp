@@ -48,23 +48,6 @@ namespace fe = restta::ui::frontend;
 
 namespace {
 
-// Ziehen mit der linken Taste von der Mitte des Widgets from zur Mitte des Widgets to (Platoon Setup, 0x824..0x826).
-bool drag(Rig& r, int from, int to) {
-    const ui::Widget* a = r.widget(from);
-    const ui::Widget* b = r.widget(to);
-    if (!a || !b) return false;
-    const ui::RectF ra = a->screen_rect(), rb = b->screen_rect();
-    r.move(static_cast<int>((ra.x0 + ra.x1) / 2), static_cast<int>((ra.y0 + ra.y1) / 2));
-    r.button(true);
-    r.tick();
-    r.move(static_cast<int>((rb.x0 + rb.x1) / 2), static_cast<int>((rb.y0 + rb.y1) / 2));
-    r.tick();
-    r.button(false);
-    r.tick();
-    r.tick();
-    return true;
-}
-
 fe::CampaignScreen* campaign_top(Rig& r) {
     return r.top_kind() == fe::CampaignScreen::kKind ? static_cast<fe::CampaignScreen*>(r.top()) : nullptr;
 }
