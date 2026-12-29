@@ -6,5 +6,6 @@ Kennzeichnung: **belegt** = aus Code oder Datei nachgewiesen, **vermutet** = Sch
 
 ## Teile
 
-- [Zweck, Formate, Verhalten (1 bis 3)](welt-terrain/original.md): 1. Zweck und Grenzen; 2. Dateien der Installation und Formate; 3. Verhalten des Originals
+- [Zweck und Formate (1, 2)](welt-terrain/original.md): 1. Zweck und Grenzen; 2. Dateien der Installation und Formate
+- [Verhalten des Originals (3)](welt-terrain/verhalten.md)
 - [Umsetzung, Tests, Pakete (4 bis 7)](welt-terrain/umsetzung-und-tests.md): 4. Vorschlag für die saubere Umsetzung; 5. Testideen; 6. Arbeitspakete; 7. Offene Fragen

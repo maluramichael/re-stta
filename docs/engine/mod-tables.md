@@ -12,7 +12,7 @@ One INI file per topic under `tables/`, read like `mod.ini` (sections, `key = va
 | `tables/medals.ini` | `[medal.<id>]` | 6522 |
 | `tables/equipment.ini` | `[device.<id>]` | 6523 |
 | `tables/research.ini` | `[research.<id>]` | 6524 |
-| `tables/bugs.ini` | `[bug.<unit type number>]`, implemented, see [modding.md](../modding.md#bug-values) | 6530 |
+| `tables/bugs.ini` | `[bug.<unit type number>]`, implemented, see [modding.md](../modding/data.md#bug-values) | 6530 |
 | `tables/limits.ini` | `[limits]`, `[mission.<folder>]` | 6525, 6531 |
 
 Rules that hold for all five:
@@ -79,7 +79,7 @@ unlocks = type:195       ; type:<unit type number> or device:<id> (own mod, or <
 191.HP = -12             ; attribute cells in force in missions once researched
 ```
 
-The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compiled today. At most 64 entries. As built: [docs/modding.md](../modding.md#research). Bought entries of mods are stored as the mod's platoon value `research.<id>`.
+The 14 base upgrades have the ids `base_<n>` with their cost and unlock as compiled today. At most 64 entries. As built: [docs/modding.md](../modding/data.md#research). Bought entries of mods are stored as the mod's platoon value `research.<id>`.
 
 ### limits.ini
 

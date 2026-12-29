@@ -2,7 +2,7 @@
 
 Archiv: beschreibt die Setups bis 0.3.4, die den Hook-Nachbau installieren. Heute: `docs/installer.md`.
 
-**Stand 18.12.2026 (#4031):** Das Setup enthält keine Spieldaten, keine Deltas und keine Spieltexte. Es setzt nur auf dem Nvidia-Stand (29.10.2001) des Spielers auf; 1.0 und 1.1 lehnt es ab (seit 0.3.3). Die Testtabellen unten vom 30.11. und 3.12.2026 stammen von den Setups 0.1.0 und 0.2.0, die 1.0 und 1.1 noch annahmen. Belege: `docs/setup-inhalt.md`.
+**Stand 18.12.2026 (#4031):** Das Setup enthält keine Spieldaten, keine Deltas und keine Spieltexte. Es setzt nur auf dem Nvidia-Stand (29.10.2001) des Spielers auf; 1.0 und 1.1 lehnt es ab (seit 0.3.3). Die Testtabellen unten vom 30.11. und 3.12.2026 stammen von den Setups 0.1.0 und 0.2.0, die 1.0 und 1.1 noch annahmen. Belege: [setup-inhalt.md](setup-inhalt.md).
 
 Ziel (#3243): Der Spieler installiert das Spiel normal von CD, legt mit unserem Setup re-stta darüber, die Original-Exe wird gesichert, an ihrer Stelle steht unsere Exe. Gespielt wird über einen Launcher mit Einstellungen. Deinstallieren holt alle Originaldateien zurück.
 

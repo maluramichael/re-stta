@@ -8,5 +8,6 @@ Kennzeichnung: **Belegt** heißt, die Aussage steht so im Nachbau oder in den By
 
 - [Kurzfassung, Zweck, Formate (0 bis 2)](renderer/zweck-und-dateien.md): 0. Kurzfassung; 1. Zweck und Grenzen im Original; 2. Dateien der Installation und Formate
 - [Verhalten des Originals (3)](renderer/verhalten.md): 3. Verhalten des Originals
+- [Texturen, Anzeige, Terrain, Video, Stubs (3.9 bis 3.13)](renderer/texturen-anzeige.md)
 - [Umsetzung auf OpenGL 2.1 (4)](renderer/umsetzung.md): 4. Vorschlag für die saubere Umsetzung
 - [Tests, Arbeitspakete, offene Fragen (5 bis 7)](renderer/tests-und-pakete.md): 5. Testideen; 6. Arbeitspakete; 7. Offene Fragen

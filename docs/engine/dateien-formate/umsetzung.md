@@ -288,21 +288,4 @@ LegacyValues read_legacy_registry();   // Implementierung in platform/ (win32: R
 
 Plattformteil: `platform/platform.h` bekommt eine Funktion `bool registry_read(Hive, std::string_view key, std::string_view value, std::vector<uint8_t>& out)` (Win32 über `RegOpenKeyExW` nur lesend, POSIX liefert immer false). Lesend reicht: Der Neubau schreibt seine Einstellungen nicht mehr in die Registry, damit er unter XP ohne Adminrechte und unter Linux/macOS gleich arbeitet (Entscheidung offen, siehe 7.).
 
-### 4.3 Datenfluss
-
-```
-Start: CommandLine::parse -> Settings::load (Datei, sonst LegacyValues, sonst Standard)
-     -> FileSystem: Wurzel exe_dir (Spielordner), optional CD-Wurzel nur für sound/, fmv/, Texturen
-     -> LocaleTable::load(Sprache) + apply_overlay(stta-re-locale.txt) -> Oberfläche, Spiel
-     -> load_unit_tables -> Einheiten-Subsystem (Typregister liefert UnitTypeLookup zurück)
-Menü Spielstände: für 0..10 parse_platoon(read_all(save_slot_path(i))) -> Liste
-Missionsstart: load_mission_text, parse_mission_interface, TextCache (bh_*, *_data) -> Missionen, Briefing
-Missionsende: write_platoon -> write_all(kInPlayPath | kTrainingPath)
-Optionsmenü: Settings::save
-```
-
-### 4.4 Abhängigkeiten
-
-- Braucht: `core/files.h`, `core/text.h`, `core/binary.h`, `platform/` (Registry lesen), Log (`platform::log`).
-- Wird gebraucht von: Oberfläche (Locale, Schrift-Pfade, `.b2d` über `Ini`), Ton (Optionen, `sounddef.txt` über `Ini`, CD-Pfade), Video (`no_movies`, Pfade), Welt (`PowFile`, `sized_payload`, `pdo_path_for`), Spiel (Einheitentabellen, Spielstand, Missionstexte, `interface.txt`, `TextCache`), Renderer (Anzeige-Einstellungen).
-- OpenGL: keine Berührung. XP: nur Win32-APIs, die XP hat (`RegOpenKeyExW`, `FindFirstFileW` in `platform/`), kein `std::filesystem`.
+Weiter in [Datenfluss und Abhängigkeiten (4.3, 4.4)](datenfluss.md).

@@ -10,6 +10,7 @@ Hinweis zum Namen `input_dispatch` (`0x5381c0`): Das ist nicht Eingabe-spezifisc
 
 ## Teile
 
-- [Zweck, Formate, Verhalten (1 bis 3)](eingabe/dateien-und-verhalten.md): 1. Zweck und Grenzen im Original; 2. Dateien der Installation und Formate; 3. Verhalten des Originals
+- [Zweck und Formate (1, 2)](eingabe/dateien-und-verhalten.md): 1. Zweck und Grenzen im Original; 2. Dateien der Installation und Formate
+- [Verhalten des Originals (3)](eingabe/verhalten.md)
 - [Umsetzung (4)](eingabe/umsetzung.md): 4. Vorschlag für die saubere Umsetzung
 - [Tests, Arbeitspakete, offene Fragen (5 bis 7)](eingabe/tests-und-pakete.md): 5. Testideen; 6. Arbeitspakete; 7. Offene Fragen

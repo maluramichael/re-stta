@@ -11,4 +11,5 @@ Schon vorhanden in der Engine (Grundlage-Agent, gelesen, nicht geändert): `engi
 - [Zweck und Dateiformate (1, 2.1 bis 2.8)](dateien-formate/dateien.md): 1. Zweck und Grenzen; 2. Dateien der Installation und ihre Formate
 - [Container, Konfiguration, Verhalten (2.9 bis 3.6)](dateien-formate/container-und-verhalten.md): 3. Verhalten des Originals
 - [Umsetzung (4)](dateien-formate/umsetzung.md): 4. Vorschlag für die saubere Umsetzung
+- [Datenfluss und Abhängigkeiten (4.3, 4.4)](dateien-formate/datenfluss.md)
 - [Tests, Arbeitspakete, offene Fragen (5 bis 7)](dateien-formate/tests-und-pakete.md): 5. Testideen; 6. Arbeitspakete für parallele Bau-Agents; 7. Offene Fragen

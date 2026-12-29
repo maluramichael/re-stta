@@ -9,4 +9,5 @@ Kennzeichnung: **belegt** heißt mit Adresse, String oder Messung an der Install
 - [Zweck und Formate (1, 2)](grafik-assets/dateien.md): 1. Zweck und Grenzen; 2. Dateien der Installation
 - [Verhalten des Originals (3)](grafik-assets/verhalten.md): 3. Verhalten des Originals
 - [Umsetzung (4)](grafik-assets/umsetzung.md): 4. Vorschlag für die saubere Umsetzung
+- [Kernschnittstellen (4.2)](grafik-assets/schnittstellen.md)
 - [Tests, Arbeitspakete, offene Fragen (5 bis 7)](grafik-assets/tests-und-pakete.md): 5. Testideen; 6. Arbeitspakete; 7. Offene Fragen
