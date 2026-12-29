@@ -69,7 +69,8 @@ class Machine(unittest.TestCase):
                 pass
             holders[0].kill()
             holders[0].wait()
-            with machine.mutex(names, 0, "busy"):
+            # Some seconds: in a virtual environment python.exe is a launcher, the interpreter dies a moment after it.
+            with machine.mutex(names, 10, "busy"):
                 pass
         finally:
             for holder in holders:
