@@ -4,12 +4,15 @@
 
 #include "assets/b2d.h"
 #include "game/events.h"
+#include "game/turrets.h"
 #include "game/units/unit.h"
 #include "input/input_frame.h"
 #include "input_feed.h"
 #include "mission/commands.h"
 #include "mission/script.h"
+#include "ui/cursor.h"
 #include "ui/ingame/gestures.h"
+#include "ui/ingame/hover_cursor.h"
 #include "ui/ingame/hud.h"
 #include "ui/ingame/hud_table.h"
 
@@ -249,6 +252,51 @@ TEST("ui: ingame Gesten Linksklick auf ein bedienbares Tor bedient es, ein versc
     s.click(f, 400, 100);
     REQUIRE(s.sink.issued.size() == 3);
     CHECK_EQ(s.count(game::EventKind::UnitUsed), 2);
+}
+
+TEST("ui: cursor promises what the left click does") {
+    Scene s;
+    Feed f;
+    units::Unit t;
+    t.type = game::kTwin50Type;
+    t.kind = units::UnitKind::Object;
+    t.side = units::Side::Human;
+    t.flags = units::UnitNoSelect | units::UnitUsable;
+    const units::UnitId gun = s.list.add(t);
+    s.picker.spots[gun] = {400, 100};
+    const auto shape = [&](int x, int y) {
+        return ingame::hover_cursor_shape(ingame::hover_target(s.list, s.picker, x, y));
+    };
+    const auto clicked = [&](int x, int y) {
+        const size_t before = s.sink.issued.size();
+        s.click(f, x, y);
+        return s.sink.issued.size() > before ? std::optional(s.sink.issued.back().kind) : std::nullopt;
+    };
+    // Nothing selected: only the gun answers with a command.
+    CHECK_EQ(shape(400, 100), ui::kCursorHand);
+    CHECK(clicked(400, 100) == mission::CommandKind::Use);
+    CHECK_EQ(shape(300, 300), ui::kCursorDefault);
+    CHECK(!clicked(300, 300));
+    CHECK_EQ(shape(500, 400), ui::kCursorDefault);
+    CHECK(!clicked(500, 400));
+    CHECK_EQ(shape(200, 100), ui::kCursorSelectBlocked);
+    CHECK(!clicked(200, 100));
+    CHECK_EQ(shape(100, 100), ui::kCursorSelect);
+    CHECK(!clicked(100, 100));
+    REQUIRE(s.list.selected() == std::vector<units::UnitId>{s.a});
+    // With a selection.
+    CHECK_EQ(shape(400, 100), ui::kCursorHand);
+    CHECK(clicked(400, 100) == mission::CommandKind::Use);
+    CHECK_EQ(shape(300, 300), ui::kCursorAttack);
+    CHECK(clicked(300, 300) == mission::CommandKind::Attack);
+    CHECK_EQ(shape(500, 400), ui::kCursorMove);
+    CHECK(clicked(500, 400) == mission::CommandKind::Move);
+    CHECK_EQ(shape(200, 100), ui::kCursorMove);
+    CHECK(clicked(200, 100) == mission::CommandKind::Move);
+    // A gun that is taken (game/turrets.cpp clears the flag) is no longer offered.
+    s.list.find(gun)->flags &= ~static_cast<uint32_t>(units::UnitUsable);
+    CHECK_EQ(shape(400, 100), ui::kCursorMove);
+    CHECK(clicked(400, 100) == mission::CommandKind::Move);
 }
 
 TEST("ui: ingame Gesten Drehen meldet CameraRotated und gibt keinen Befehl") {

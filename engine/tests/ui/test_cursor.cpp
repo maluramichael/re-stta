@@ -10,6 +10,7 @@
 #include "ui/canvas.h"
 #include "ui/cursor.h"
 #include "ui/cursor_table.h"
+#include "ui/ingame/hover_cursor.h"
 #include "ui/text.h"
 
 #include <cstdint>
@@ -449,4 +450,23 @@ TEST("ui: cursor Tooltip-Rahmen aus common/common.b2d der Installation") {
         CHECK((q[static_cast<size_t>(i)].uv == ui::RectF{b->u, b->v, b->u + b->du, b->v + b->dv}));
         x += w;
     }
+}
+
+// One row per line of the normal mode (docs/engine/eingabe/dateien-und-verhalten.md 2.2).
+TEST("ui: cursor normal mode shape per target, with and without a selection") {
+    using ui::ingame::HoverTarget;
+    using Unit = HoverTarget::Unit;
+    struct Row {
+        HoverTarget target;
+        int shape = 0;
+    };
+    const Row rows[] = {
+        {{Unit::Usable, false, false}, ui::kCursorHand},       {{Unit::Usable, true, false}, ui::kCursorHand},
+        {{Unit::Selectable, false, false}, ui::kCursorSelect}, {{Unit::Selectable, true, false}, ui::kCursorSelect},
+        {{Unit::Own, false, false}, ui::kCursorSelectBlocked}, {{Unit::Own, true, true}, ui::kCursorMove},
+        {{Unit::Own, true, false}, ui::kCursorMoveBlocked},    {{Unit::Enemy, true, false}, ui::kCursorAttack},
+        {{Unit::Enemy, false, false}, ui::kCursorDefault},     {{Unit::None, true, true}, ui::kCursorMove},
+        {{Unit::None, true, false}, ui::kCursorMoveBlocked},   {{Unit::None, false, false}, ui::kCursorDefault},
+    };
+    for (const Row& r : rows) CHECK_EQ(ui::ingame::hover_cursor_shape(r.target), r.shape);
 }

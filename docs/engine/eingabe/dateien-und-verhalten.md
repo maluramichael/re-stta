@@ -78,7 +78,49 @@ Geladen von `load_cursor_sprites_47a190` (Renderer-Eintrag `+0x7c`, Ziel `0x5b1c
 | `+0x1c` | float | 0.0, 0.25 oder 0.5 | Höhe eines Bildes in v (vermutet) |
 | `+0x20` | float | 0.1 oder 0.05 | Zeit je Animationsbild in Sekunden (vermutet) |
 
-Einträge (Index: Datei): 0 select2, 1 hand, 2 und 3 move2, 4 attack2, 5 attack_cant, 6 und 7 select_active, 8 heal, 9 healno, 10 repair, 11 repair_cant, 12 retrieve, 13 retrieve_cant, 14 airstrike, 15 airstrike_cant, 16 attack2, 17 artillery_cant, 18 attack2, 19 microrockets_cant, 20 guard, 21 guard_cant, 22 medivac, 23 medivac_cant, 24 mind_control, 25 mind_control_cant, 26 lay_mine, 27 lay_mine_cant, 28 assignwaypoint, 29 assignwaypoint_cant, 30 attackground. Welcher Index wann gilt, entscheidet `mode_select_47e220` (Tabellen `0x566810` erlaubt, `0x566898` nicht erlaubt, je Kommando `+0x68`); das ist Spiellogik (Nachbar HUD und Befehle).
+Einträge (Index: Datei): 0 select2, 1 hand, 2 und 3 move2, 4 attack2, 5 attack_cant, 6 und 7 select_active, 8 heal, 9 healno, 10 repair, 11 repair_cant, 12 retrieve, 13 retrieve_cant, 14 airstrike, 15 airstrike_cant, 16 attack2, 17 artillery_cant, 18 attack2, 19 microrockets_cant, 20 guard, 21 guard_cant, 22 medivac, 23 medivac_cant, 24 mind_control, 25 mind_control_cant, 26 lay_mine, 27 lay_mine_cant, 28 assignwaypoint, 29 assignwaypoint_cant, 30 attackground. Bei 3 und 7 ist es die untere Bildhälfte: dasselbe Zeichen durchgestrichen.
+
+**Welcher Index wann gilt** (Nvidia-Stand, gelesen für RST-6274). `input_update_47ed40` bestimmt je Bild das Ziel (`hover_target_update_47dce0`: Ziel `+0xf4`, Seite `+0x104` mit 1 = eigene Liste und 2 = fremde, Antwort auf `0x24f` in `+0x10c`, Boden begehbar `+0x108` = 1, sonst 2) und fragt dann der Reihe nach, die erste Antwort gilt:
+
+1. `state_select_47e0f0`, in jedem Modus: Antwort 4, 5, 6 oder 7 gibt die Hand (1), 8 nur mit Bit `0x100` in `+0x5c` (Lkw), 2 und 3 geben 7. Bei 5 (Transportstein) geht dazu `0x22e` an das Ziel. Auch begehbarer Boden, dessen Abstandsquadrat zur aktiven Position (`active_pos_copy_4ae4a0`) unter 100 liegt (`0x55c318`, also 10 m), gibt die Hand.
+2. Ist etwas gewählt (Nachricht `0x132` an die Auswahl): `mode_select_47e220`.
+3. Ohne Auswahl: `mode_set_47e8a0`. Eigene Seite mit Antwort 1: 6, mit 0: 7, alles andere der Pfeil (0).
+
+Die Antworten auf `0x24f`: Soldat 1 (`terran_trooper_message_413930`), Twin50 und Twin80 immer 7 (`twin50_message_4759f0`), Transportstein 5 (`0x4748f0`), Tor 4, 1 oder 9 (`door_message_46f6c0`, [einsaetze.md](../spielmechanik/einsaetze.md)).
+
+**Normaler Modus** (kein Kommando, `+0x50` = 0), Original und Engine (`ui/ingame/hover_cursor.h`):
+
+| Unter dem Zeiger | Original | Engine |
+|---|---|---|
+| HUD, Kartenansicht | 0 | 0 |
+| freies Geschütz, bedienbares Tor, Transportstein | 1 | 1 (`UnitUsable`) |
+| eigene Einheit, wählbar (Antwort 1) | 6 | 6 |
+| eigene Einheit, nicht wählbar (Antwort 0) | 7 | 7; mit Auswahl wie der Boden, weil der Klick der Engine dorthin schickt |
+| fremde Einheit, mit Auswahl | 4, bei Antwort 9 (Tortypen 3, 5, 6) 3 | 4, auch bei diesen Toren (der Klick greift an, im Original ebenso) |
+| fremde Einheit, ohne Auswahl | 0 | 0 |
+| Boden, mit Auswahl | 2 begehbar, 3 nicht | 2, wenn der Strahl Boden trifft, sonst 3 (danach richtet sich der Klick) |
+| Boden, ohne Auswahl | 0 | 0 |
+| Boden unter 10 m an der aktiven Position | 1 | wie Boden: der Klick der Engine kennt diesen Fall nicht |
+
+Ein besetztes Geschütz zeigt im Original weiter die Hand. Die Engine nimmt ihm `UnitUsable`, ein Klick bemannt es nicht, also keine Hand.
+
+**Modi mit Kommando:** Bild nach den Tabellen `0x566810` (erlaubt) und `0x566898` (nicht erlaubt), Index `+0x68`. Die Engine zeigt dort außer beim Setzen der Wegpunkte den Pfeil. Zuordnung der Kommandos: `command_buttons_update_4a98f0`. In den mit * markierten Zeilen gilt immer das zweite Bild, wenn der Zeiger oben rechts über der Fläche des Objekts aus `global_5b7f00` liegt (`in_view_range_4f5900`; welches Bedienfeld das ist: offen).
+
+- open: alle Modi: über einem bedienbaren Ziel die Hand (1), auch beim Setzen der Wegpunkte (`state_select_47e0f0` läuft zuerst).
+- open: Move (1): 2 auf begehbarem Boden, sonst 3.
+- open: Attack (5)*: 4 über einer fremden Einheit, sonst 5, auch über Boden.
+- open: Guard (8): 20 über einer eigenen Einheit, sonst 21; über dem HUD entscheidet `owner_flags28_bit0_4ae480`.
+- open: Heal (9): 8 über einer eigenen Einheit, sonst 9; HUD wie Guard.
+- open: Repair (0xa): 10 über einer eigenen Einheit, sonst 11; HUD wie Guard.
+- open: Control mind (0xc)*: 24 über einer fremden Einheit, sonst 25.
+- open: Lay mines (0x10): 26 auf begehbarem Boden, sonst 27.
+- open: Medevac (0x11): 22 über einem Gefallenen des Zugs (`0x21c` ungleich 0, Bit `0x20` in `+0x44` seines Platzes aus), sonst 23; über dem HUD entscheidet `owner_flags28_bit4_4ae450`.
+- open: Airstrike (0x1c): 14 auf begehbarem Boden oder über einer fremden Einheit, sonst 15.
+- open: Pick up bug (0x1d)*: 12 über einer fremden Einheit, deren Typ `entry_flag20000_check_4f2160` nicht ausschließt, sonst 13.
+- open: Micro Rocket (0x1f)*: 18 über einer fremden Einheit, 30 auf begehbarem Boden, sonst 19.
+- open: Artillery (0x20)*: 16 über einer fremden Einheit, 30 auf begehbarem Boden, sonst 17.
+- open: Technik auf eine Einheit (6)*: 4 über einer fremden Einheit, sonst 5.
+- open: Technik auf den Boden (0x21): 4 auf begehbarem Boden, sonst 5.
 
 ### 2.3 Zeichentabellen in der Exe (je 256 Byte, Index = Scancode)
 

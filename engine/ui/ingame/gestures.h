@@ -68,6 +68,9 @@ public:
     virtual std::optional<vec3> ground_at(int x, int y) const = 0;
 };
 
+// Can the player select it with a click?
+bool selectable(const game::units::Unit& u);
+
 class MissionGestures {
 public:
     static constexpr float kClickArea = 16.0f;  // 0x55c568: Rahmenfläche (HUD-Punkte) bis hier gilt als Klick

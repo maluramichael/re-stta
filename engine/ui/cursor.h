@@ -26,6 +26,13 @@ namespace restta::ui {
 inline constexpr int kCursorCount = 31;  // Einträge der Tabelle 0x565e98
 // Index 0 ist der normale Zeiger (select2.ppm, oberflaeche.md 2.5).
 inline constexpr int kCursorDefault = 0;
+// The normal mode (ui/ingame/hover_cursor.h).
+inline constexpr int kCursorHand = 1;              // hand.ppm
+inline constexpr int kCursorMove = 2;              // move2.ppm
+inline constexpr int kCursorMoveBlocked = 3;       // move2.ppm, lower half: crossed out
+inline constexpr int kCursorAttack = 4;            // attack2.ppm
+inline constexpr int kCursorSelect = 6;            // select_active.ppm
+inline constexpr int kCursorSelectBlocked = 7;     // select_active.ppm, lower half: crossed out
 inline constexpr int kCursorWaypoint = 28;         // assignwaypoint.ppm (mode_select_47e220 case 0x18)
 inline constexpr int kCursorWaypointBlocked = 29;  // assignwaypoint_cant.ppm
 

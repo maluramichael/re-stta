@@ -15,10 +15,6 @@ namespace units = game::units;
 
 namespace {
 
-bool selectable(const units::Unit& u) {
-    return u.alive() && u.side == units::Side::Human && !u.has(units::UnitHidden | units::UnitNoSelect);
-}
-
 RectF normalized(int x0, int y0, int x1, int y1) {
     return RectF{static_cast<float>(std::min(x0, x1)), static_cast<float>(std::min(y0, y1)),
                  static_cast<float>(std::max(x0, x1)), static_cast<float>(std::max(y0, y1))};
@@ -30,6 +26,10 @@ void selection_changed(units::UnitList& list, game::EventQueue& events) {
 }
 
 }  // namespace
+
+bool selectable(const units::Unit& u) {
+    return u.alive() && u.side == units::Side::Human && !u.has(units::UnitHidden | units::UnitNoSelect);
+}
 
 void MissionGestures::reset() {
     left_down_ = false;
