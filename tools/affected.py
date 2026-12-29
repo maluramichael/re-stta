@@ -5,7 +5,7 @@
 """Runs only what the changed files can break (RST-6695). The map is RULES below: the first rule that matches a file
 says which unit test folders, sim scripts and autopilot sections it selects, a file no rule matches selects everything.
 
-  uv run --no-project python -I tools/affected.py              show what the changes since the last push select
+  uv run --no-project python -I tools/affected.py              show what the changes since origin/master select
   uv run --no-project python -I tools/affected.py --run        run it (--base REF: compare with another commit)
   uv run --no-project python -I tools/affected.py --full       run everything: before a release and at night
   uv run --no-project python -I tools/affected.py --released   exit 1 unless --full passed for this code (release.ps1)
@@ -231,7 +231,7 @@ def pushed_files(ref_lines: list[str]) -> list[str] | None:
 
 
 def local_files(base: str) -> list[str] | None:
-    found = next((m for ref in ([base] if base else ["@{push}", "origin/master"]) if (m := merge_base("HEAD", ref))),
+    found = next((m for ref in ([base] if base else ["origin/master", "@{push}"]) if (m := merge_base("HEAD", ref))),
                  None)
     return sorted(set(changed_since(found, "HEAD")) | set(dirty_files())) if found else None
 
@@ -449,7 +449,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = ap.add_mutually_exclusive_group()
     for name in ("--run", "--full", "--released", "--pre-push"):
         mode.add_argument(name, action="store_true")
-    ap.add_argument("--base", default="", help="compare with this commit instead of the last push")
+    ap.add_argument("--base", default="", help="compare with this commit instead of origin/master")
     args = ap.parse_args(argv)
     try:
         if args.full:

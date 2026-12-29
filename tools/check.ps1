@@ -185,10 +185,10 @@ timeout 1800 cmake --build "$root/build" --parallel 4 -- -k 0 > "$root/build.log
 	if ($built -ne 0) { throw "Linux build (clang in WSL) fehlgeschlagen" }
 }
 
-# Files changed since the last push (or -Base), with the uncommitted ones; $null without a commit to compare with.
+# Files changed since origin/master (or -Base), with the uncommitted ones; $null without a commit to compare with.
 function Get-ChangedFiles {
 	$from = $null
-	foreach ($ref in $(if ($Base) { $Base } else { "@{push}", "origin/master" })) {
+	foreach ($ref in $(if ($Base) { $Base } else { "origin/master", "@{push}" })) {
 		$from = git merge-base HEAD $ref 2>$null
 		if ($from) { break }
 	}
