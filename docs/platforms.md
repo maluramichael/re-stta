@@ -50,28 +50,28 @@ folder dialog. There is no package and no menu entry.
   and the others as the rounded result of the double function, glibc rounds some last bits differently.
   `engine/platform/posix_math.cpp` replaces them (test `math: float functions round like the double ones`).
 - macOS uses the same replacements and is built with `-ffp-contract=off`, since arm64 would fuse multiply and add.
-  The fights there have not been compared with Windows yet.
+  The 13 C1M2 fights below end with the same state hash as on Windows. The other fights have not been compared there.
 
 ### C1M2 fight hashes (RST-6315)
 
 Test `app: Gefecht C1M2 am Loch 2 über die Saaten 1 bis 13`, state hash at the end of each seed.
-Windows measured on 2026-12-29 at 556617a, macOS not yet.
+Measured on 2026-12-29 at 556617a on Windows (x86) and macOS (arm64): all 13 hashes are equal on both systems.
 
 | Seed | Windows | macOS |
 |---|---|---|
-| 1 | `ef1030a1d4059b0e` | |
-| 2 | `56cfce054fbe68d8` | |
-| 3 | `5f42cf33d0c36baa` | |
-| 4 | `d29c1d2d69ad8a02` | |
-| 5 | `0b61653d5ba6cd80` | |
-| 6 | `1930af71e946071a` | |
-| 7 | `6f6505150480881e` | |
-| 8 | `d9de4b2c0f17681a` | |
-| 9 | `b58fad76f61e3a0e` | |
-| 10 | `97677be2419a8e42` | |
-| 11 | `ff517adda370a612` | |
-| 12 | `4436cff09bc0cfff` | |
-| 13 | `cde59af8c6f584e4` | |
+| 1 | `ef1030a1d4059b0e` | `ef1030a1d4059b0e` |
+| 2 | `56cfce054fbe68d8` | `56cfce054fbe68d8` |
+| 3 | `5f42cf33d0c36baa` | `5f42cf33d0c36baa` |
+| 4 | `d29c1d2d69ad8a02` | `d29c1d2d69ad8a02` |
+| 5 | `0b61653d5ba6cd80` | `0b61653d5ba6cd80` |
+| 6 | `1930af71e946071a` | `1930af71e946071a` |
+| 7 | `6f6505150480881e` | `6f6505150480881e` |
+| 8 | `d9de4b2c0f17681a` | `d9de4b2c0f17681a` |
+| 9 | `b58fad76f61e3a0e` | `b58fad76f61e3a0e` |
+| 10 | `97677be2419a8e42` | `97677be2419a8e42` |
+| 11 | `ff517adda370a612` | `ff517adda370a612` |
+| 12 | `4436cff09bc0cfff` | `4436cff09bc0cfff` |
+| 13 | `cde59af8c6f584e4` | `cde59af8c6f584e4` |
 
 ## Recording a platform
 
