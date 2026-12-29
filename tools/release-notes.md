@@ -3,7 +3,9 @@
 >
 > **How far can you play?** All 25 missions load, but we only know that six of them can be won. If you get stuck in one of the others, that is exactly the report we want.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](https://github.com/maluramichael/re-stta/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
+> **Testers and helpers wanted.** Do you remember how this game played? Play a mission next to the original and tell us what is off: how the squad moves, speeds, health and damage, the bugs, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-stta/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
+
+All the classics we are rebuilding: [games.devnetik.de](https://games.devnetik.de).
 
 Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (version 1.0, patch 1.1 or the Nvidia patch). Running it over an existing re-stta install updates it. Uninstalling restores your original files, your saves stay.
 

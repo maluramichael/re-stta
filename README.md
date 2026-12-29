@@ -18,7 +18,7 @@
 You lead a strike team against the bugs.<br>
 Bring your own copy of the game, the engine does the rest.
 
-**[Download](https://github.com/maluramichael/re-stta/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/engine-progress.md) · [Discord](https://malura.de/go/discord?ref=re-stta)
+**[Download](https://github.com/maluramichael/re-stta/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/engine-progress.md) · [Discord](https://malura.de/go/discord?ref=re-stta) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -27,11 +27,7 @@ Bring your own copy of the game, the engine does the rest.
 >
 > **How far can you play?** All 25 missions load, but we only know that six of them can be won. If you get stuck in one of the others, that is exactly the report we want.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
-
-## Testers wanted
-
-Do you remember how this game played? Play a mission next to the original and tell us what is off: how the squad moves, speeds, health and damage, the bugs, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
+> **Testers and helpers wanted.** Do you remember how this game played? Play a mission next to the original and tell us what is off: how the squad moves, speeds, health and damage, the bugs, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
 
 ## What you get
 
@@ -45,9 +41,14 @@ Do you remember how this game played? Play a mission next to the original and te
 ## Status
 
 <!-- engine-status:start -->
-**Engine rewrite (`restta`): 174 of 194 game features with a passing test (90 %).** Files 12/12, Front end 13/14, Campaign 6/6, Missions 59/76, World 5/5, Graphics 5/5, Units 9/9, Weapons 11/11, AI 7/7, Sequences 3/3, Retrieval 2/2, HUD 9/9, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 2/2, Mods 6/6, Platforms 1/2. As of 2026-12-28 22:39, details in [docs/engine-progress.md](docs/engine-progress.md).
+**174 of 194 known features tested.** As of 28 Dec 2026, details in [docs/engine-progress.md](docs/engine-progress.md).
 
-![Engine progress](docs/engine-progress.svg)
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/engine-progress-dark.svg">
+<img src="docs/engine-progress.svg" alt="174 of 194 known features tested" width="100%">
+</picture>
+</p>
 <!-- engine-status:end -->
 
 <!-- status:start -->
@@ -56,7 +57,22 @@ Do you remember how this game played? Play a mission next to the original and te
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->
 
-The first block counts the engine, the second the older rebuild of the original program, which is its reference. The engine numbers count features with a passing test, not how close the game feels to the original. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play). The intro films are not shown yet.
+Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
+
+The second block counts the older rebuild of the original program, which is the reference for the engine. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).
+
+Still missing: automated winning runs for the training missions, the second chapter from its third mission on and the whole third chapter and the final level ([every gap](docs/release-gaps.md)), the three intro films, and a run on a real Windows XP machine.
+
+## Your ideas wanted
+
+This is our own engine, so we can build whatever we want. Tell us what you would love to see, on [Discord](https://malura.de/go/discord?ref=re-stta) or as an [issue](https://github.com/maluramichael/re-stta/issues/new/choose). No idea is too weird.
+
+The goal: as close to the original as we can get, with cool extras you can switch on if you like, and everything open to extend. What we are aiming for:
+
+- **Mods**: change and extend the game without touching the engine.
+- **Modern systems**: today's screens, controls and hardware.
+- **Quality of life**: the small things you always missed back then.
+- **Runs everywhere**: from Windows XP up to current Windows, plus Linux and macOS.
 
 ## Screenshots
 
@@ -115,6 +131,10 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 </table>
 
 The crash fixes for large numbers of soldiers and bugs follow findings and patches by [Dottorpelli](https://github.com/Dottorpelli/federation-war).
+
+## More games
+
+Starship Troopers: Terran Ascendancy is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). If you want to play the original program on a current Windows today, there is our [community patch](https://github.com/maluramichael/stta-community-patch).
 
 ## Legal
 
