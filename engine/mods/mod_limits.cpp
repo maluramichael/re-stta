@@ -31,8 +31,8 @@ constexpr Key kMissionKeys[] = {
 template <class T>
 struct SwarmKey {
     std::string_view name;
-    int min, max;
-    std::optional<T> game::SwarmRules::* member;
+    int min = 0, max = 0;
+    std::optional<T> game::SwarmRules::* member = nullptr;
 };
 
 constexpr SwarmKey<int32_t> kSwarmCounts[] = {
@@ -41,7 +41,7 @@ constexpr SwarmKey<int32_t> kSwarmCounts[] = {
     {"nest_alert", 0, 120, &game::SwarmRules::nest_alert},
     {"nest_total", -1, 100000, &game::SwarmRules::nest_total},
 };
-constexpr SwarmKey<float> kSwarmValues[] = {
+constexpr SwarmKey<double> kSwarmValues[] = {
     {"passive_seconds", 0, 600, &game::SwarmRules::passive_seconds},
     {"alert_seconds", 0, 600, &game::SwarmRules::alert_seconds},
     {"wake_radius", 0, 500, &game::SwarmRules::wake_radius},
@@ -60,9 +60,9 @@ bool swarm_entry(const ModTable& t, const TableEntry& e) {
             t.set.swarm[level].*k.member = n;
         return true;
     }
-    for (const SwarmKey<float>& k : kSwarmValues) {
+    for (const SwarmKey<double>& k : kSwarmValues) {
         if (k.name != e.key) continue;
-        if (t.take(e, k.min, k.max, v)) t.set.swarm[level].*k.member = static_cast<float>(v);
+        if (t.take(e, k.min, k.max, v)) t.set.swarm[level].*k.member = v;
         return true;
     }
     return false;

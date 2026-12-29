@@ -12,9 +12,9 @@ restta::mission::BugholeParams swarm_of_800() {
     params.swarm.bugs_total = 800;
     params.swarm.nest_passive = 96;
     params.swarm.nest_alert = 96;
-    params.swarm.passive_seconds = 0.05f;
+    params.swarm.passive_seconds = 0.05;
     params.swarm.nest_total = -1;
-    params.swarm.wake_radius = 90.0f;
+    params.swarm.wake_radius = 90.0;
     return params;
 }
 

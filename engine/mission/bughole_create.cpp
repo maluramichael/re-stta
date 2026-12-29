@@ -400,16 +400,16 @@ int Bugholes::bug_limit_of(const LevelEntry& level) const {
 
 void Bugholes::apply_swarm(Bughole& h) const {
     const game::SwarmRules& s = params_.swarm;
-    const auto ms = [](float seconds) { return static_cast<int32_t>(std::lround(seconds * 1000.0f)); };
-    constexpr auto passive = static_cast<size_t>(HoleMode::Passive), alert = static_cast<size_t>(HoleMode::Alert);
-    if (s.nest_passive) h.mode_count[passive] = *s.nest_passive;
-    if (s.nest_alert) h.mode_count[alert] = *s.nest_alert;
-    if (s.passive_seconds) h.mode_time_ms[passive] = ms(*s.passive_seconds);
-    if (s.alert_seconds) h.mode_time_ms[alert] = ms(*s.alert_seconds);
+    const auto ms = [](double seconds) { return static_cast<int32_t>(std::lround(seconds * 1000.0)); };
+    constexpr auto kPassive = static_cast<size_t>(HoleMode::Passive), kAlert = static_cast<size_t>(HoleMode::Alert);
+    if (s.nest_passive) h.mode_count[kPassive] = *s.nest_passive;
+    if (s.nest_alert) h.mode_count[kAlert] = *s.nest_alert;
+    if (s.passive_seconds) h.mode_time_ms[kPassive] = ms(*s.passive_seconds);
+    if (s.alert_seconds) h.mode_time_ms[kAlert] = ms(*s.alert_seconds);
     if (s.nest_total) h.total_left = *s.nest_total;
-    if (s.wake_radius && h.kind == HoleKind::Dynamic) h.radius = *s.wake_radius;
+    if (s.wake_radius && h.kind == HoleKind::Dynamic) h.radius = static_cast<float>(*s.wake_radius);
     if (s.nest_passive || s.nest_alert) {  // the nest holds what the mod asks for, not only the original's 40
-        const int wanted = h.centre_room + h.num_workers + std::max(h.mode_count[passive], h.mode_count[alert]);
+        const int wanted = h.centre_room + h.num_workers + std::max(h.mode_count[kPassive], h.mode_count[kAlert]);
         h.max_children = std::clamp(wanted, kBugholeMaxChildren, kModMaxChildren);
     }
 }

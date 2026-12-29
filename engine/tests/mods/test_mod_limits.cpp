@@ -126,8 +126,8 @@ TEST("mods: tables/limits.ini, bug nests of a mission, the level wins over *") {
     CHECK(own.bugs_total == 800);
     CHECK(own.nest_alert == 96);
     CHECK(own.nest_total == -1);
-    CHECK(own.alert_seconds == 0.5f);
-    CHECK(own.wake_radius == 90.0f);
+    CHECK(own.alert_seconds == 0.5);
+    CHECK(own.wake_radius == 90.0);
     CHECK(!own.nest_passive && !own.passive_seconds);
     CHECK(mods::swarm_for(set, "C1M3").nest_alert == 60);
     CHECK_EQ(set.skipped.size(), static_cast<size_t>(3));
