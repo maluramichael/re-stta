@@ -164,8 +164,10 @@ TEST("mods: ein Fehler im Menü stoppt den Mod") {
 }
 
 TEST("mods: ein langsamer Menü-Aufruf wird einmal gemeldet") {
+    // Much work in few instructions: an empty loop below the instruction limit takes less than 2 ms on a fast computer.
     mods::MenuScripts menus(one_mod(R"lua(
-        engine.register_handler("on_menu_tick", function() for i = 1, 600000 do end end)
+        local text = string.rep("x", 100000)
+        engine.register_handler("on_menu_tick", function() for i = 1, 500 do text:upper() end end)
     )lua"));
     for (int i = 0; i < 4; ++i) menus.tick("main_menu");
     CHECK_EQ(menus.running(), static_cast<size_t>(1));

@@ -34,7 +34,8 @@ uv run --no-project python -I tools/sauber.py --gate      # after check.sh, whic
 ```
 
 - The autopilot plays `01_menue` and `02_c1m2` in 2 s per seed. Runs, logs and `debug_out.txt` are in `work/autopilot/saat-N/`. Two autopilots at once need two copies of the exe: `restta.log` lies next to it.
-- **Tests known to fail on the Mac: none.** With game data 1910 pass and 86 are skipped (they need the original exe or files that are not in the folder), without data 1716 pass and 280 are skipped.
+- **Tests known to fail on the Mac: none.** With game data 2203 pass and 86 are skipped (2026-12-29; they need the original exe or files that are not in the folder).
+- The launcher builds as `build-mac/restta-launcher`. `build-mac/restta_tests launcher` opens it invisibly, takes a picture and starts the built `restta` through Play (RST-7159). Not tried: the visible window, mouse and keyboard by hand.
 - `core.hooksPath` is an absolute path to the main checkout, so a worktree pushes with the hook of the main checkout. To try a changed hook: `git -c core.hooksPath="$PWD/.githooks" push`.
 
 What the pre-push hook checks:
@@ -51,9 +52,9 @@ What the pre-push hook checks:
 
 `.tidy-basis-posix.txt` lists the 85 old findings of that lint per file and rule, one more stops the push. Nearly all are `*optional` behind a check that clang-tidy does not follow; the CI passes the same files. Do not raise a number for new code: check the optional, or keep it in a variable. After removing old ones `sh tools/check.sh --basis` writes the list again (about 13 minutes).
 
-After a push to `master` from a Mac look at the CI run (`gh run list -L 3`): `src/`, the setup and the launcher are only compiled there.
+After a push to `master` from a Mac look at the CI run (`gh run list -L 3`): `src/` and the setup are only compiled there.
 
-Still needs Windows: setup and installer, the launcher, the rebuild in `src/` (`stta.exe`, `stta-re.dll`, `D3D.dll`), comparison with the original exe, new gallery images (`tools/shots.py` needs the Windows paths), anything about XP or the rebuild's runs with dgVoodoo.
+Still needs Windows: setup and installer, the rebuild in `src/` (`stta.exe`, `stta-re.dll`, `D3D.dll`), comparison with the original exe, new gallery images (`tools/shots.py` needs the Windows paths), anything about XP or the rebuild's runs with dgVoodoo.
 
 ## Plattformschicht
 
