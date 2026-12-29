@@ -22,13 +22,20 @@ Bring your own copy of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** All 25 missions load, but we only know that six of them can be won. If you get stuck in one of the others, that is exactly the report we want.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
+
 ## Testers wanted
 
 Do you remember how this game played? Play a mission next to the original and tell us what is off: how the squad moves, speeds, health and damage, the bugs, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
 
 ## What you get
 
-- **All 25 missions load and run**, with the mission scripts of the three chapters. Automated runs with a player's inputs win eight campaign missions so far.
+- **All 25 missions load and run**, with the mission scripts of the three chapters.
 - **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface.
 - **Saves** in the original format.
 - **A launcher** with a control for every setting.
@@ -49,7 +56,7 @@ Do you remember how this game played? Play a mission next to the original and te
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->
 
-These figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play). Still missing: most missions have not been won by playing, and the intro films are not shown. The first block counts the engine, the second the older rebuild of the original program, which is its reference.
+The first block counts the engine, the second the older rebuild of the original program, which is its reference. The engine numbers count features with a passing test, not how close the game feels to the original. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play). The intro films are not shown yet.
 
 ## Screenshots
 
