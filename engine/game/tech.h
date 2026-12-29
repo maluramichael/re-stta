@@ -1,5 +1,5 @@
 // Tech items in the slots +0x90/+0x94 of a soldier (message 0x240, one item object per slot). Read on the Nvidia build,
-// docs/engine/spielmechanik.md, section Tech items:
+// docs/engine/tech-items.md:
 //   HUD      0x4a73d0, buttons tech_1/tech_2 (0x2c, 0x2d): a used slot does nothing. Booster 208/209: used at once.
 //            Nerve gas 195 and nova bomb 196 arm the pointer, the next click gives the target (command_buttons_update_
 //            4a98f0 cases 6 and 0x21 send 0x27a). Pressing again cancels. 204 to 207: no effect.

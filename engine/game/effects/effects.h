@@ -5,7 +5,7 @@
 //
 // Original: particles of 0x60 bytes in the list +0xd0 of the world (list_d0_add_entry_538f00 0x538f00), drawn as
 // camera facing quads by view_nodes_draw_539b50 and animated by sprite_anim_step 0x536900. The spawn values stand at
-// the places of effect_spawns.cpp. docs/engine/spielmechanik.md, section Effects.
+// the places of effect_spawns.cpp. Details: docs/engine/effects.md.
 #pragma once
 
 #include "core/interp.h"
