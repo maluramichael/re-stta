@@ -316,7 +316,7 @@ private:
     int rows() const;
     void add_platoon_places();
     Button& add_strike_button(const Button& like, const RectF& rect, int id, const std::string& name);
-    void draw_squad_digit(Canvas& canvas, const TextRenderer& text) const;
+    void draw_squad_digit(Canvas& canvas) const;
     // Stand (hud.cpp)
     void update_objective(const mission::MissionStatus& status);
     void update_slots(const game::units::UnitList& list);

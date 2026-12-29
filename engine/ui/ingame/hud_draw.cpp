@@ -106,7 +106,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     map_.draw(canvas, text);
     canvas.set_layer(kLayerOverlay);
     draw_slots(canvas);
-    draw_squad_digit(canvas, text);
+    draw_squad_digit(canvas);
     draw_commands(canvas);
     draw_counts(canvas, text);
     draw_unit_face(canvas);

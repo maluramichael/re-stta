@@ -18,8 +18,10 @@ constexpr float kEndBandTop = 52.0f, kEndBandEnd = 91.0f;
 // The digit in the third row, and a plain patch of the same width below it that covers its place in a copy.
 constexpr RectF kDigitHole{41.0f, 103.0f, 53.0f, 116.0f};
 constexpr float kDigitPatchTop = 116.0f;
-constexpr float kDigitX = 43.0f, kDigitY = 105.0f;
-constexpr Argb kDigitColour = 0xff5068ff;
+// The "4" in the shape, size (8 x 7) and colour of the painted digits, at the place of the "3" in the third row.
+constexpr float kDigitX = 43.0f, kDigitY = 106.0f;
+constexpr Argb kDigitColour = 0xff2d78cd;
+constexpr RectF kDigitFour[] = {{4, 0, 6, 7}, {3, 1, 4, 2}, {2, 2, 3, 3}, {1, 3, 2, 4}, {0, 4, 8, 5}};
 constexpr float kAll = 4096.0f;
 
 // The part of the drawn boxes inside area, moved down by dy.
@@ -122,16 +124,12 @@ void Hud::add_platoon_places() {
         add_strike_button(*third, third->rect.offset(0.0f, kRowPitch), group_button(3), "group_4");
 }
 
-// The art has the digits 1 to 3; the fourth squad gets its own in the game's font.
-void Hud::draw_squad_digit(Canvas& canvas, const TextRenderer& text) const {
+// The art has the digits 1 to 3; the fourth squad gets its own.
+void Hud::draw_squad_digit(Canvas& canvas) const {
     if (layout_.squads <= 3 || !strike_.frame || !strike_.frame->visible()) return;
     const RectF sr = hud_rect(*strike_.frame);
-    TextStyle style;
-    style.font = FontId::TextBlocks;
-    style.colour = kDigitColour;
-    canvas.set_layer(kLayerText);
-    text.draw(canvas, "4", sr.x0 + kDigitX, sr.y0 + kDigitY + kRowPitch, style);
-    canvas.set_layer(kLayerOverlay);
+    for (const RectF& r : kDigitFour)
+        canvas.quad(kNoTexture, r.offset(sr.x0 + kDigitX, sr.y0 + kDigitY + kRowPitch), RectF{}, kDigitColour);
 }
 
 }  // namespace restta::ui::ingame

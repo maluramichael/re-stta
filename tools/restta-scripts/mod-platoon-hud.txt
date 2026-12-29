@@ -8,7 +8,10 @@ waitfor state "einsatz: C1M2 läuft" 6000
 waitfor state "wurzelblende: aus" 6000
 waitfor state "eingabe_frei: ja" 6000
 waitticks 30
-waitcmd "hud" "plaetze: 28 belegt, 0 gefallen, 0 angeschlossen, 0 ohne platz"
+waitcmd "hud" "plaetze: 28 belegt, 0 gefallen, 0 angeschlossen, 0 ohne platz" 9000
+# The buttons stay locked until the squad has landed.
+waitcmd "hud" "knopf: group_4 gruppe 4 frei" 9000
+waitfor state "eingabe_frei: ja" 9000
 shot mod-platoon-hud.png
 
 # Every place takes a click.
@@ -112,9 +115,15 @@ waitcmd "state" "gewählt: 7 ("
 shot mod-platoon-squad-4.png
 
 # The fourth squad on a key, like any squad of the player, and an order for it.
+# A key sent right after the large screenshot of a widescreen run arrives without its Alt.
+waitticks 10
 key Alt+4
+waitticks 10
 click slot_1
 waitcmd "state" "gewählt: 1 ("
 key 4
 waitcmd "state" "gewählt: 7 ("
+waitcmd "team" "in_bewegung: 0" 3000
+order move 576,456
+waitcmd "team" "in_bewegung: 7" 300
 quit
