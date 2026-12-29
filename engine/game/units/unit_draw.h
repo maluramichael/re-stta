@@ -232,10 +232,13 @@ private:
     const TypeEntry* type_entry(TypeId t) const;
     std::optional<float> modelless_scale(const Unit& u) const;
     float attr_scale(const Unit& u) const;
+    // model_path, or the model a dead bug turns into. Only the picture changes: the hit volumes ask model_path.
+    std::string shown_path(const Unit& u) const;
     void load_model(Entry& e, const Unit& u, Diagnostics* diag);
     void build_weapons(Entry& e, const Unit& u, Diagnostics* diag);
     void build_parts(Entry& e, const Unit& u, Diagnostics* diag);
     void refresh(Entry& e, const Unit& u, Diagnostics* diag);
+    static bool shows_dead_model(const Entry& e);
     static AnimChoice anim_choice(const Entry& e, const Unit& u);
     static void choose(Entry& e, const Unit& u, uint64_t tick);
     bool bughole_restart(Entry& e, const Unit& u, bool restart) const;

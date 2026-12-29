@@ -236,6 +236,9 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
         return true;
     });
     std::erase_if(chunks_, [&](Chunk& c) { return !tumble(c, dt); });
+    FrameTime step;
+    step.seconds = step.seconds_avg = dt;
+    std::erase_if(gibs_, [&](Gibs& g) { return g.player.tick(step, tick) > 0; });
     std::erase_if(shakes_, [&](Shake& s) {
         s.age += dt;
         if (s.age > s.seconds) s.strength -= dt;
@@ -301,6 +304,7 @@ void EffectSystem::draw_ring(render::SceneSink& sink, const mat4& view, const Ri
 
 void EffectSystem::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
     for (const Chunk& c : chunks_) draw_chunk(sink, view.world_to_view, c, time.alpha);
+    for (const Gibs& g : gibs_) draw_gibs(sink, view, g, time);
     for (const Splat& s : splats_) draw_splat(sink, view.world_to_view, s);
     for (const Trail& t : trails_) draw_trail(sink, view.world_to_view, t);
     for (const Ring& r : rings_)
@@ -316,6 +320,7 @@ void EffectSystem::clear() {
     rings_.clear();
     emitters_.clear();
     chunks_.clear();
+    gibs_.clear();
     trails_.clear();
     bursts_.clear();
 }

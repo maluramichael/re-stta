@@ -2,6 +2,7 @@
 #include "game/units/hit_volume.h"
 
 #include "game/anim/animation.h"
+#include "game/units/unit_anim_table.h"
 #include "gfx/model_library.h"
 
 #include <algorithm>
@@ -62,6 +63,22 @@ bool segment_box(vec3 from, vec3 d, vec3 lo, vec3 hi) {
         if (t0 > t1) return false;
     }
     return true;
+}
+
+// BugAnimTable::hit_scale of the unit.
+float hit_scale(const Unit& u) {
+    if (u.kind != UnitKind::Bug) return 1.0f;
+    const auto types = type_table();
+    if (u.type < 0 || static_cast<size_t>(u.type) >= types.size()) return 1.0f;
+    const BugAnimTable* b = bug_anim_table(types[static_cast<size_t>(u.type)].class_id);
+    return b ? b->hit_scale : 1.0f;
+}
+
+void scale_mesh(HitMesh& mesh, float factor) {
+    for (HitTriangle& t : mesh.triangles)
+        for (vec3* p : {&t.a, &t.b, &t.c}) *p = *p * factor;
+    mesh.lo = mesh.lo * factor;
+    mesh.hi = mesh.hi * factor;
 }
 
 }  // namespace
@@ -187,6 +204,7 @@ const HitMesh* ModelBodies::mesh(const Unit& u) {
         const gfx::LoadedModel* m = models_.get(id);
         if (!m) return nullptr;
         it = meshes_.emplace(id, build_hit_mesh(m->model, models_.key_pools())).first;
+        if (const float factor = hit_scale(u); factor != 1.0f) scale_mesh(it->second, factor);
     }
     return it->second.triangles.empty() ? nullptr : &it->second;
 }

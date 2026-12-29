@@ -109,6 +109,7 @@ TEST("game: unit_anim Namenslisten und Modelle der Bug-Klassen gleich der Exe") 
     }
     // Faktor 0.4 der Klasse 0x8c (0x55c34c).
     CHECK_EQ(exe.f32(0x55c34c), bug_anim_table(140)->model_scale);
+    CHECK_EQ(exe.f32(0x55c32c), bug_anim_table(151)->model_scale);  // tanker
 }
 
 TEST("game: unit_anim Konstanten des Tempos gleich der Exe") {

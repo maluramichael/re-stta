@@ -1,6 +1,8 @@
 // MissionSystems and the effect system: its models, what the mission scripts show and the trails of the fighters.
 #include "app/mission_systems.h"
 #include "core/log.h"
+#include "game/units/unit_anim_table.h"
+#include "game/weapon_table.h"
 
 #include <array>
 #include <utility>
@@ -27,9 +29,21 @@ std::vector<game::effects::RingCorner> corners_of(const gfx::LoadedModel& loaded
     return corners;
 }
 
+// tankergibs.pow as large as the tanker itself (UnitDrawer::attr_scale), size is its SIZE; no model: no pieces.
+game::effects::GibsModel tanker_gibs(gfx::ModelLibrary& models, float size) {
+    constexpr int32_t kTankerClass = 151;
+    constexpr const char* kPath = "Export/Pows/tankergibs.pow";
+    if (const auto* tanker = game::units::bug_anim_table(kTankerClass)) size *= tanker->model_scale;
+    const auto id = models.load(kPath, size > 0.0f ? size : 1.0f);
+    if (!id) log::warn("effects: model %s: %s", kPath, id.error().c_str());
+    const gfx::LoadedModel* m = id ? models.get(*id) : nullptr;
+    if (!m || m->model.levels.empty()) return {};
+    return {&m->model, m->material_textures, &models.key_pools(), {}, {}};
+}
+
 }  // namespace
 
-void MissionSystems::load_effect_models() {
+void MissionSystems::load_effect_models(const render::MeshLighting& lighting) {
     using game::effects::Mesh;
     constexpr std::array<std::pair<Mesh, const char*>, 6> kModels = {{
         {Mesh::SmokeWave, "Export/Pows/smokewave.pow"},
@@ -52,6 +66,10 @@ void MissionSystems::load_effect_models() {
         std::vector<game::effects::RingCorner> corners = corners_of(*loaded, texture);
         effects_->set_mesh(mesh, std::move(corners), texture);
     }
+    game::effects::GibsModel gibs = tanker_gibs(*models_, (*attr_)[game::kTankerBugType].stats.size);
+    gibs.lighting = lighting;
+    gibs.texture_alpha = [t = services_.textures](render::TextureId id) { return t->is_alpha(id); };
+    effects_->set_tanker_gibs(std::move(gibs));
 }
 
 void MissionSystems::show(const mission::ScriptVisual& v) {

@@ -427,7 +427,62 @@ TEST("game: effects, a dying tanker breaks into pieces and blood") {
         CHECK(c.scale >= 0.4f);
         CHECK(c.scale <= 1.6f);
     }
-    CHECK_EQ(count(f.fx, 2), 30);  // the colour of the tanker's blood
+    // Blood in the colour of the tanker: 50 bursts of 0 to 3 drops.
+    CHECK(count(f.fx, 2) > 40);
+    CHECK(count(f.fx, 2) < 110);
+}
+
+TEST("game: effects, a dying tanker plays the model of its pieces once") {
+    // One triangle on a node that the clip lifts by 4 m in a second.
+    assets::KeyPools pools;
+    pools.pos = {{vec3{0, 0, 1}}, {vec3{0, 0, 5}}};
+    pools.rot = {{vec4{0, 0, 0, 1}, 0.0f, 1.0f / 4800.0f}, {vec4{0, 0, 0, 1}, 4800.0f, 0.0f}};
+    assets::PdoNode root, piece;
+    piece.parent = 0;
+    piece.vertices.resize(3);
+    piece.vertices[1].pos = {0, 0, 1};
+    piece.vertices[2].pos = {1, 0, 0};
+    piece.triangles.resize(1);
+    piece.triangles[0].normal = {0, -1, 0};
+    piece.triangles[0].v = {0, 1, 2};
+    assets::PdoModel model;
+    model.node_count = 2;
+    model.levels.push_back({2, 0, 0, {root, piece}});
+    model.animations.push_back({"explode", 30, 4800, {{}, {{assets::pack_key(0, 0), assets::pack_key(1, 1)}}}});
+
+    Fixture f;
+    GibsModel look;
+    look.model = &model;
+    look.pools = &pools;
+    f.fx.set_tanker_gibs(look);
+    GameEvent e;
+    e.kind = EventKind::UnitKilled;
+    e.unit = f.bug(kTanker);
+    e.a = kTanker;
+    f.events.push(std::move(e));
+    f.step();
+    REQUIRE(f.fx.gibs().size() == 1u);
+    // The clip moves the piece, and the model goes at its end.
+    const auto height = [&] {
+        world::CameraView view;
+        view.world_to_view = mat4::look_at({30, 0, 2}, {10, 0, 2}, {0, 0, 1});
+        view.view.near_z = 1.0f;
+        view.view.far_z = 200.0f;
+        render::RecordingSceneSink sink;
+        f.fx.draw(sink, view, DrawTime{f.tick, 1.0f, 1, 0.0});
+        float top = -1.0f;
+        for (const auto& p : sink.polygons)
+            if (p.kind == render::PolyKind::World || p.kind == render::PolyKind::WorldNoFog)
+                top = std::max(top, transform_point(inverse(view.world_to_view), p.vertices[0].pos).z);
+        return top;
+    };
+    f.step(5);
+    const float early = height();
+    f.step(15);
+    CHECK(early > 1.0f);
+    CHECK(height() > early + 1.0f);
+    f.step(15);
+    CHECK(f.fx.gibs().empty());
 }
 
 TEST("game: effects, the emitters of the mission scripts") {

@@ -158,7 +158,7 @@ void EffectSystem::blood(const GameEvent& e, const units::Unit& victim, const un
 void EffectSystem::on_killed(const GameEvent& e, const units::UnitList& units) {
     const units::Unit* victim = units.find(e.unit);
     const vec3 at = victim ? victim->position : e.pos;
-    if (e.a == kTankerBugType) tanker_destroyed(at);
+    if (e.a == kTankerBugType) tanker_destroyed(at, victim ? victim->yaw : 0.0f);
     // b = 1: closed by nerve gas, without explosion.
     if (e.a == units::kBugholeType && e.b == 0) bughole_destroyed(at);
 }

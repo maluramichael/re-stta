@@ -163,6 +163,15 @@ std::string UnitDrawer::model_path(const Unit& u) const {
     return {};
 }
 
+std::string UnitDrawer::shown_path(const Unit& u) const {
+    if (u.kind == UnitKind::Bug && u.model.empty() && dying(u)) {
+        const TypeEntry* t = type_entry(u.type);
+        const BugAnimTable* b = t ? bug_anim_table(t->class_id) : nullptr;
+        if (b && !b->model_dead.empty()) return std::string(b->model_dead);
+    }
+    return model_path(u);
+}
+
 float UnitDrawer::model_scale(const Unit& u) const {
     if (u.type == kNoType && !u.model.empty()) {
         // Felsen als reines Objekt (Trümmer): Maßstab der Klasse 0xbc (1.4), nicht 1.
@@ -224,7 +233,7 @@ gfx::ModelId UnitDrawer::load(std::string_view path, float scale, Diagnostics* d
 }
 
 void UnitDrawer::load_model(Entry& e, const Unit& u, Diagnostics* diag) {
-    e.path = model_path(u);
+    e.path = shown_path(u);
     e.scale = model_scale(u);
     e.model = gfx::kNoModel;
     e.loaded = nullptr;
@@ -366,7 +375,7 @@ void UnitDrawer::refresh(Entry& e, const Unit& u, Diagnostics* diag) {
         if (const TypeEntry* t = type_entry(u.type)) e.bug = bug_anim_table(t->class_id);
     }
     // Modell neu, wenn sich der Pfad geändert hat oder der Eintrag der Bibliothek nicht mehr gilt.
-    const std::string path = model_path(u);
+    const std::string path = shown_path(u);
     if (path != e.path || (e.model != gfx::kNoModel && models_.get(e.model) != e.loaded) ||
         (!e.loaded && !path.empty() && !e.load_failed)) {
         load_model(e, u, diag);
@@ -420,6 +429,10 @@ size_t UnitDrawer::players() const {
     return n;
 }
 
+bool UnitDrawer::shows_dead_model(const Entry& e) {
+    return e.bug && !e.bug->model_dead.empty() && e.path == e.bug->model_dead;
+}
+
 AnimChoice UnitDrawer::anim_choice(const Entry& e, const Unit& u) {
     const float speed = length(u.velocity);
     const assets::PdoModel& model = e.loaded->model;
@@ -433,6 +446,13 @@ AnimChoice UnitDrawer::anim_choice(const Entry& e, const Unit& u) {
                 return false;
             });
         case AnimClass::Bug:
+            if (shows_dead_model(e)) {
+                AnimChoice c;
+                c.name = "die";
+                c.mode = anim::EndMode::Hold;
+                c.start_at_end = u.anim == UnitAnim::Dead;
+                return c;
+            }
             return e.bug ? bug_anim(*e.bug, u.anim, speed) : object_anim(u.anim);
         case AnimClass::Object:
             return object_anim(u.anim);
@@ -442,6 +462,12 @@ AnimChoice UnitDrawer::anim_choice(const Entry& e, const Unit& u) {
 
 void UnitDrawer::choose(Entry& e, const Unit& u, uint64_t tick) {
     AnimChoice c = anim_choice(e, u);
+    if (e.chosen && shows_dead_model(e)) {
+        // The clip is longer than the time until Dead: it runs on to its end.
+        e.anim = u.anim;
+        e.since = u.anim_since_tick;
+        return;
+    }
     const assets::PdoModel& model = e.loaded->model;
     if (c.model_index >= 0) {
         const size_t n = model.animations.size();

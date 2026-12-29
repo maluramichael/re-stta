@@ -6,6 +6,7 @@
 #include "assets/pdo.h"
 #include "core/files.h"
 #include "game/units/hit_volume.h"
+#include "game/units/unit_anim_table.h"
 #include "gfx/model_library.h"
 
 #include <cmath>
@@ -154,6 +155,28 @@ TEST("game: Sicht Rumpf der Modelle") {
     CHECK_EQ(bodies.reach(u), body_cylinder(u).radius);
     u.model.clear();
     CHECK(bodies.mesh(u) == nullptr);
+}
+
+TEST("game: the hit volume of the tanker keeps the full SIZE while the picture has a fifth of it") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    constexpr const char* kPath = "export/pows/tanker.pdo";
+    gfx::ModelLibrary drawn(fs, [](std::string_view) { return gfx::kNoTexture; });
+    gfx::ModelLibrary full(fs, [](std::string_view) { return gfx::kNoTexture; });
+    REQUIRE(drawn.load(kPath, 10.0f * bug_anim_table(151)->model_scale).ok());
+    const Result<gfx::ModelId> id = full.load(kPath, 10.0f);
+    REQUIRE(id.ok());
+    const HitMesh want = build_hit_mesh(full.get(id.value())->model, full.key_pools());
+    ModelBodies bodies(drawn, [](const Unit& u) { return u.model; }, [](const Unit&) { return uint64_t{0}; });
+    Unit u;
+    u.kind = UnitKind::Bug;
+    u.type = 25;
+    u.model = kPath;
+    const HitMesh* mesh = bodies.mesh(u);
+    REQUIRE(mesh != nullptr);
+    CHECK_NEAR(mesh->hi.z, want.hi.z, 1e-3f);
+    CHECK_NEAR(mesh->lo.x, want.lo.x, 1e-3f);
 }
 
 TEST("game: hit mesh knows the parts of the head by the name of the node") {

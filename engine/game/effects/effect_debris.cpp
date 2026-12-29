@@ -1,6 +1,6 @@
 // Explosions that throw things: the bombs of the air strike (airstrike_message_459ea0), the rocks of a closing bug
-// hole (spawn_random_debris_4722c0) and the pieces of a dying tanker (0x44ef90). The flight is the one of class 188
-// (0x472440), as in mission/sequence_collapse.cpp for the rocks of a wall.
+// hole (spawn_random_debris_4722c0) and the big pieces of a dying tanker (effect_tanker.cpp). The flight is the one of
+// class 188 (0x472440), as in mission/sequence_collapse.cpp for the rocks of a wall.
 #include "game/effects/effects.h"
 
 #include <algorithm>
@@ -63,22 +63,6 @@ void EffectSystem::throw_chunks(vec3 at, int count, const Debris& debris) {
         c.axis = normalize(vec3{random(-1.0f, 1.0f), random(-1.0f, 1.0f), random(-1.0f, 1.0f)});
         c.spin = random(0.0f, 1.0f) + kSpinBase;
         chunks_.push_back(c);
-    }
-}
-
-void EffectSystem::tanker_destroyed(vec3 at) {
-    // Five chunks with a size of 20 to 79 percent of twice the model, and ten bursts of blood. The exploding model of
-    // the original (tankerexplode.pow) is not shown.
-    for (int i = 0; i < 5; ++i)
-        throw_chunks(
-            at, 1,
-            {Mesh::TankerChunk, 1, random(4666.0f, 6999.0f), static_cast<float>(rand_.next() % 60 + 20) * 0.02f});
-    for (int i = 0; i < 30; ++i) {
-        Particle* p = spawn({2, random(0.3f, 0.8f), 0.0f, 9.0f, Blend::Alpha}, at + vec3{0.0f, 0.0f, 2.0f});
-        if (!p) return;
-        p->motion = Motion::Drop;
-        p->velocity = vec3{random(-6.0f, 6.0f), random(-6.0f, 6.0f), random(0.0f, 6.0f)};
-        p->splat = i % 3 == 0;
     }
 }
 

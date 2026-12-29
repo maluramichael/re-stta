@@ -120,7 +120,10 @@ struct BugAnimTable {
     std::string_view model_alt;  // zweites Modell (nur Klasse 0x8c: Typ alt_type), sonst leer
     uint32_t model_alt_address = 0;
     TypeId alt_type = kNoType;
-    float model_scale = 1.0f;  // Faktor auf SIZE beim Laden (0x8c: 0.4, 0x55c34c), sonst 1
+    float model_scale = 1.0f;  // Factor on SIZE when loading; open: most classes have one in the original
+    // Model that takes the place of the living one at death and plays its clip "die" once (tanker_explode_44ef90).
+    std::string_view model_dead;
+    float hit_scale = 1.0f;  // hit volume over picture; DEVIATION, see the row of the tanker
 };
 
 // Die 14 Bug-Klassen in Reihenfolge der Klassenkennung.

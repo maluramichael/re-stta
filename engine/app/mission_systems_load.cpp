@@ -248,7 +248,6 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
             *models_, [this](const units::Unit& u) { return drawer_->model_path(u); },
             [this](const units::Unit& u) { return drawer_->model_key(u); }));
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
-    load_effect_models();
     load_lamps();
     render::MeshLighting lighting;
     if (const units::LevelLight* ll = units::level_light(scene_.map_name())) {
@@ -271,6 +270,7 @@ void MissionSystems::make_unit_drawer(Diagnostics* diag) {
         lighting.lights = std::span<const render::Light>(&light_, 1);
         drawer_->set_lighting(lighting);
     }
+    load_effect_models(lighting);
     airstrike_drawer_ = std::make_unique<game::AirstrikeDrawer>(
         *models_, lighting, [reg](render::TextureId id) { return reg->is_alpha(id); });
     mine_drawer_ = std::make_unique<game::MineDrawer>(

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/math.h"
+#include "game/anim/animation.h"
 #include "game/units/unit.h"
 #include "render/scene_sink.h"
 
@@ -132,6 +133,13 @@ struct Chunk {
     float angle = 0.0f;
     float spin = 0.0f;  // rad/s
     bool rest = false;
+};
+
+// The pieces of one tanker, gone at the end of their clip (0x44dcd0).
+struct Gibs {
+    vec3 position;
+    float yaw = 0.0f;
+    anim::AnimationPlayer player;
 };
 
 // Something that draws a smoke trail this tick: a rocket or one engine of a fighter (message 0x1313, class 0xf2).

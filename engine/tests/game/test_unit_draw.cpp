@@ -277,6 +277,39 @@ TEST("game: unit_draw Animation wechselt nach set_anim, Die hält das letzte Bil
     check_dead_starts_at_end(drawer, units, view, ++tick);
 }
 
+TEST("game: unit_draw, a dying tanker turns into its exploding model and plays it to the end") {
+    Scene sc("unit_draw_tanker");
+    REQUIRE(sc.fs.write_all("export/pows/tanker.pdo", build_pdo("tanker", {"stationary", "death"}, probe_nodes)));
+    REQUIRE(sc.fs.write_all("export/pows/tankerexplode.pdo", build_pdo("tankerexplode", {"die"}, probe_nodes)));
+    constexpr TypeId kTanker = 25;
+    UnitList units;
+    Unit u = make_unit(UnitKind::Bug, kTanker, {0, 0, 0}, "Tanker");
+    u.model.clear();
+    const UnitId id = units.add(u);
+    UnitDrawer drawer(sc.lib, type_table());
+    uint64_t tick = 0;
+    const auto step = [&](uint32_t n) {
+        for (uint32_t i = 0; i < n; ++i) {
+            drawer.prepare(units);
+            drawer.tick(units, tick_time(1), ++tick);
+        }
+    };
+    step(1);
+    CHECK_EQ(drawer.info(id)->animation, std::string("stationary"));
+    units.find(id)->set_anim(UnitAnim::Die, 2);
+    step(3);
+    CHECK_EQ(drawer.info(id)->animation, std::string("die"));
+    CHECK_NEAR(drawer.info(id)->time, 480.0f, 1e-2);
+    // Dead does not jump to the end of the running clip.
+    units.find(id)->set_anim(UnitAnim::Dead, 5);
+    step(1);
+    CHECK_NEAR(drawer.info(id)->time, 640.0f, 1e-2);
+    step(100);
+    CHECK_EQ(drawer.info(id)->time, static_cast<float>(kAnimLength));
+    // The hit volumes keep the model of the living tanker: the simulation must not see the change.
+    CHECK_EQ(drawer.model_path(*units.find(id)), std::string("Export/Pows/tanker.pow"));
+}
+
 TEST("game: unit_draw Auswahlmarkierung nur für gewählte Einheiten") {
     Scene sc("unit_draw_auswahl");
     UnitList units;

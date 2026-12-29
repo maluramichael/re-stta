@@ -297,7 +297,10 @@ constexpr BugAnimTable kBugTables[] = {
     {148, 0x44a700, 0x564e90, kRhino, "Export/Pows/crhim.pow", 0x564ec4, {}, 0, kNoType, 1.0f},      // 0x44a76e
     {149, 0x44b840, 0x564edc, kRoyalWarrior, "Export/Pows/crwarm.pow", 0x564f64, {}, 0, kNoType, 1.0f},  // 0x44c143
     {150, 0x44cdc0, 0x564f7c, kSpitbug, "Export/Pows/CspitM.pow", 0x564fac, {}, 0, kNoType, 1.0f},   // 0x44ce31
-    {151, 0x44dd00, 0x564fc4, kTanker, "Export/Pows/tanker.pow", 0x56503c, {}, 0, kNoType, 1.0f},    // 0x44e566
+    // Drawn in the size of the original, but it still stops shots with the body of the full SIZE the recorded routes
+    // were made with.
+    {151, 0x44dd00, 0x564fc4, kTanker, "Export/Pows/tanker.pow", 0x56503c, {}, 0, kNoType, 0.2f,     // 0x44e566, 0.2 = 0x55c32c
+     "Export/Pows/tankerexplode.pow", 5.0f},
     {152, 0x448e60, 0x564e08, kPlasma, "Export/Pows/plasma.pow", 0x564e34, {}, 0, kNoType, 1.0f},    // 0x448ec5
     {153, 0x448230, 0x564db4, kLarval, "Export/Pows/clarvm.pow", 0x564df0, {}, 0, kNoType, 1.0f},    // 0x44829a
 };

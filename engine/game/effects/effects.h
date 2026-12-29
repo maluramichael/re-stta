@@ -11,12 +11,14 @@
 #include "core/interp.h"
 #include "core/math.h"
 #include "core/random.h"
+#include "game/anim/animation.h"
 #include "game/effects/effect_types.h"
 #include "game/effects/sprite_defs.h"
 #include "game/events.h"
 #include "game/projectiles.h"
 #include "game/units/attr_table.h"
 #include "game/units/unit.h"
+#include "render/mesh_draw.h"
 #include "render/scene_sink.h"
 #include "world/camera.h"
 
@@ -40,6 +42,16 @@ struct EffectInput {
     std::span<const TrailSource> jets;  // engines of the air strike fighters
 };
 
+// The pieces that fly off a bursting tanker (tankergibs.pow), a model with the clip "explode". Model, textures and
+// keys belong to the model library of the mission.
+struct GibsModel {
+    const assets::PdoModel* model = nullptr;
+    std::span<const render::TextureId> textures;
+    const assets::KeyPools* pools = nullptr;
+    render::MeshLighting lighting;
+    std::function<bool(render::TextureId)> texture_alpha;
+};
+
 // White at 1, black and see-through at 0.
 inline render::Argb grey(float level) {
     const auto k = static_cast<uint32_t>((level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level) * 255.0f);
@@ -58,6 +70,7 @@ public:
     void set_mesh(Mesh mesh, std::vector<RingCorner> corners, render::TextureId texture) {
         meshes_[static_cast<size_t>(mesh)] = {std::move(corners), texture};
     }
+    void set_tanker_gibs(GibsModel gibs) { gibs_model_ = std::move(gibs); }
     void set_trail_texture(render::TextureId texture) { trail_texture_ = texture; }
 
     void tick(const EffectInput& in, float dt, uint64_t tick);
@@ -80,6 +93,7 @@ public:
     std::span<const Emitter> emitters() const { return emitters_; }
     std::span<const Chunk> chunks() const { return chunks_; }
     std::span<const Trail> trails() const { return trails_; }
+    std::span<const Gibs> gibs() const { return gibs_; }
 
 private:
     // Values of one new particle; spawn() fills in the rest.
@@ -128,9 +142,12 @@ private:
     void air_bomb(vec3 at, float size);
     void burst(vec3 at, float size);
     void throw_chunks(vec3 at, int count, const Debris& debris);
-    void tanker_destroyed(vec3 at);
     bool tumble(Chunk& c, float dt);
     void draw_chunk(render::SceneSink& sink, const mat4& view, const Chunk& c, float alpha) const;
+    // effect_tanker.cpp
+    void tanker_destroyed(vec3 at, float yaw);
+    void tanker_blood(vec3 at);
+    void draw_gibs(render::SceneSink& sink, const world::CameraView& view, const Gibs& g, const DrawTime& time) const;
 
     bool advance(Particle& p, float dt);
     bool drift(Particle& p, float dt);          // hit puff
@@ -151,6 +168,8 @@ private:
     std::vector<Chunk> chunks_;
     std::vector<Trail> trails_;
     std::vector<Burst> bursts_;
+    std::vector<Gibs> gibs_;
+    GibsModel gibs_model_;
     struct MeshData {
         std::vector<RingCorner> corners;
         render::TextureId texture = render::kNoTexture;

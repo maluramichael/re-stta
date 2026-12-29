@@ -36,7 +36,7 @@ The engine system is display only: it reads shot pictures and events, has its ow
 | Burning ground | one flame in five at its end: `0x10`, half size 1 to 3, 10 s, at most 10 per shooter | `0x4537c0` |
 | Burning unit (weapon and victim share flag `0x800`) | fuel rises by frame time times the victim's `SIZE`, falls by 0.5 per second, rate 36 (fuel times 6 below 6) | `0x42eb90`, `0x42f2b0` |
 | Closing bug hole | 7 rocks (`rock01` to `03`, scale 1.4) with force 7000 | `0x4722c0` |
-| Dying tanker | 5 pieces (`tankerchunk.pow`), blood | `0x44dd00`, `0x44ef90` |
+| Dying tanker | exploding body, model of flying pieces, 5 chunks, 50 bursts of blood, see [The death of the tanker](#the-death-of-the-tanker-rst-6332) | `0x44dd00`, `0x44ef90` |
 | Destroyed bug hole | `10` (10), `0x21` (10 and 14), shake 0.7 for 1.2 s, radius 70 m, smoke emitter | `0x43b540` |
 
 ## Mission scripts
@@ -57,7 +57,21 @@ Checked against a longplay of the original: the white burst of a rocket followed
 
 Draw time of the whole picture in the fight of C1M2 (ticks 4000 to 4865, 1280x720, two runs each): 5.5 and 4.2 ms before, 3.6 and 4.4 ms with the effects. The difference is inside the noise of the machine.
 
-In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. A longplay of the original's mission "Black Ice" shows tanker flames, a small flamer jet and a dying tanker. The flames match in colour and brightness (other level and camera, so sizes are not measured). The dying tanker differs: the original also plays `tankerexplode.pow` and `tankergibs.pow` (`0x44ef90`) and shows a white flash, a flat ring and many more pieces (assumption: these come from the two models), while the engine only throws the chunks and the blood. No footage of an air strike was found, so it is not compared with the original.
+In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. A longplay of the original's mission "Black Ice" shows tanker flames, a small flamer jet and a dying tanker. The flames match in colour and brightness (other level and camera, so sizes are not measured). The dying tanker is compared in its own section. No footage of an air strike was found, so it is not compared with the original.
+
+## The death of the tanker (RST-6332)
+
+**The original** (Nvidia build). The class function `0x44dd00` calls `tanker_explode_44ef90` once in state 0xb and plays sound 0x25a:
+
+- **Body:** the living model is freed. `tankerexplode.pow` takes its place, rotation and size (SIZE times 0.2, `0x55c32c`), plays its clip `die` once (5.93 s) and holds the last picture. The callback `0x44dca0` at the end of the clip sets the state to 12, dead.
+- **Pieces:** `tankergibs.pow` at the same place in the colour of the ground plays `explode` once (2.27 s). The callback `0x44dcd0` then has the model freed.
+- **Chunks:** five times `0x44f270` throws a `tankerchunk.pow` of 20 to 79 percent of twice the model from one of the points `g` of the body.
+- **Blood:** ten bursts with every chunk, each 0 to 3 drops in any direction with 19 to 20 m/s (`0x42e540`, `0x42e970`). The first drop leaves a splat one time in three.
+- **No flash:** `0x449d70` would add the sprite `0x1f` at a point `e`, but `tankerexplode.pdo` has only five `g` and one `w`.
+
+**The engine:** `units::UnitDrawer` swaps the model of the dead unit (`BugAnimTable::model_dead`), `effects/effect_tanker.cpp` makes the rest. Only the picture changes: the hit volumes keep the living model. The chunks start at the position of the tanker, not at the points `g`, and the pieces have the light of the map without the colour of the ground.
+
+**Compared with footage** ([14:45](https://www.youtube.com/watch?v=UuJrVXvkW0I&t=885s), mission "Black Ice"): the dark body that rears up and sinks, the orange pieces around it and their end about 2.3 s after the burst agree. The footage also has a white flash and a flat grey ring in the first half second. Assumption: they belong to the rocket that kills the tanker, since no call of `0x44ef90` makes them.
 
 ## Ground edge of the sprites (RST-6833, RST-6873)
 
@@ -85,6 +99,8 @@ In-game pictures against the engine before RST-6137 (C1M2, same seed): flame str
 - Flames: the second flamer type grows twice as fast in the original; the shot picture does not say which type fired, so every flamer uses the first.
 - Burning ground is a picture only. The original's also hurts (`0x453d90`); adding that changes the simulation.
 - Debris bounces as if the ground were level, and the pieces are drawn in one grey tone.
-- The exploding model of the tanker (`tankerexplode.pow` with `tankergibs.pow`) is not shown.
+- The tanker is drawn with the factor 0.2 of the original, but its hit volume keeps the full SIZE (`BugAnimTable::hit_scale`): the smaller one changes the course of C1M6, so it needs a card of its own.
+- The other bug classes have a factor on SIZE too when their model is loaded (for example plasma bug 0.1, hopper 1.2, rhino 0.525). The engine only has those of the brain bug and the tanker.
+- The plasma bug bursts like the tanker (`0x4496f0`, `plasmaexplode.pow`, 15 pieces, `plasmaxpldngabdmn.pow`), which is not shown.
 - A loaded game does not bring the smoke of bug holes destroyed earlier back.
 - The fireballs of C2M6 and their shake are not built, nor the emitters of C2M4 and other scripts not listed above.
