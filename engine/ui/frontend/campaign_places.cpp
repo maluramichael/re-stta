@@ -34,7 +34,14 @@ constexpr Argb kDigitColour = 0xffb4d8ff;
 
 }  // namespace
 
-void CampaignScreen::add_scroll_arrows(FrameRefs& refs, bool reserve) {
+int CampaignScreen::slot_of_button(int id) const {
+    if (id >= kStrikeSlot1 && id <= kStrikeSlot21) return places_.strike_slot(id - kStrikeSlot1);
+    if (id >= kRosterSlot1 && id <= kRosterSlot36) return places_.roster_slot(id - kRosterSlot1);
+    return -1;
+}
+
+void CampaignScreen::add_scroll_arrows(FrameRefs& refs, Places places) {
+    const bool reserve = places == Places::Reserve;
     if (!refs || (reserve ? places_.reserve_steps() : places_.strike_steps()) == 0) return;
     for (const Arrow& a : reserve ? kReserveArrows : kStrikeArrows) {
         Button& b = refs.root->emplace<Button>(RectF::xywh(a.x, a.y, kArrowW, kArrowH), a.id);
@@ -45,7 +52,7 @@ void CampaignScreen::add_scroll_arrows(FrameRefs& refs, bool reserve) {
 }
 
 // The arrow buttons have no picture: a triangle in rows of one point, grey where there is nowhere to scroll.
-void CampaignScreen::draw_scroll_arrows(Canvas& canvas, const FrameRefs& refs, int up_id) const {
+void CampaignScreen::draw_scroll_arrows(Canvas& canvas, const FrameRefs& refs, int up_id) {
     for (const int id : {up_id, up_id + 1}) {
         const Button* b = refs.button(id);
         if (!b) continue;

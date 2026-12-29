@@ -512,12 +512,13 @@ private:
                          std::span<const StrikeSlot> slots) const;
     int slot_of_button(int id) const;  // platoon slot behind s1..s21 and p1..p36, -1 for every other button
     // Scrolling of a mod platoon (campaign_places.cpp).
-    void add_scroll_arrows(FrameRefs& refs, bool reserve);
+    enum class Places { Strike, Reserve };
+    void add_scroll_arrows(FrameRefs& refs, Places places);
     void update_scroll_arrows();
     void scroll_places(int strike_by, int reserve_by);
     void wheel_places(int notches);
     void draw_squad_numbers(Canvas& canvas) const;
-    void draw_scroll_arrows(Canvas& canvas, const FrameRefs& refs, int up_id) const;
+    static void draw_scroll_arrows(Canvas& canvas, const FrameRefs& refs, int up_id);
     void draw_roster(Canvas& canvas) const;
     void draw_description(Canvas& canvas) const;
     // Soldatenblatt: Text bzw. Symbol an Bild id von UnitDescription (rechtsbündig an x + w).

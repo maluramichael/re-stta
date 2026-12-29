@@ -149,7 +149,7 @@ void CampaignScreen::debug_team_lines(debug::Output& out, TypeNames& type_name) 
         const Portrait p = portrait(*platoon->units[static_cast<size_t>(selected_slot_)]);
         out.print("gesicht: %s", ctx().face_info(p).c_str());
     }
-    out.print("reserve: %d/%d", roster_count(), places_.layout.reserve);
+    out.print("reserve: %d/%d", roster_count(), places_.layout().reserve);
     out.line(
         "knoepfe: LaunchTeam, AutoSelect, MissionBriefing, UnitDescription, UnitEquip, ExitCampaign, "
         "s1..s21, s19up..s21down");
@@ -246,8 +246,8 @@ void CampaignScreen::on_open() {
     // Team mit 1.5 (list_set_obj_48_405670 in 0x520b60), es liegt also davor (Überlappung bei MissionBrief).
     pages_layer_ = &ui().emplace<Group>(RectF::xywh(0, 0, 640, 480));
     strike_team_ = add_frame(kFrameStrikeTeam, Anchor::BottomRight);  // 0x2b
-    if (const game::PlatoonRules* rules = ctx().host().platoon_rules()) places_.layout = rules->layout;
-    add_scroll_arrows(strike_team_, false);
+    if (const game::PlatoonRules* rules = ctx().host().platoon_rules()) places_.set_layout(rules->layout);
+    add_scroll_arrows(strike_team_, Places::Strike);
     panel_ = add_frame(kFrameControlPanel, Anchor::BottomLeft);
     debrief_panel_ = add_frame(kFrameControlPanelDebrief, Anchor::BottomLeft);
     if (debrief_panel_) debrief_panel_.root->set_visible(false);
@@ -335,13 +335,13 @@ void CampaignScreen::set_page(int page) {
         case kPagePlatoon:  // 0x2c und 0x2d: Soldatenblatt links, Reserve rechts oben
             page_frame_ = add_frame(kFrameUnitDescription, Anchor::TopLeft, page_root_);
             roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
-            add_scroll_arrows(roster_, true);
+            add_scroll_arrows(roster_, Places::Reserve);
             apply_roster();
             break;
         case kPageEquip:  // 0x2c und 0x2e: UnitEquip links (rect_update_all mit (0, 0) in 0x522140)
             page_frame_ = add_frame(kFrameUnitEquip, Anchor::TopLeft, page_root_);
             roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
-            add_scroll_arrows(roster_, true);
+            add_scroll_arrows(roster_, Places::Reserve);
             apply_roster();
             open_equipment();
             break;

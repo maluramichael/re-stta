@@ -42,12 +42,6 @@ std::string format_number(std::string_view fmt, int value) {
 
 }  // namespace
 
-int CampaignScreen::slot_of_button(int id) const {
-    if (id >= kStrikeSlot1 && id <= kStrikeSlot21) return places_.strike_slot(id - kStrikeSlot1);
-    if (id >= kRosterSlot1 && id <= kRosterSlot36) return places_.roster_slot(id - kRosterSlot1);
-    return -1;
-}
-
 std::unique_ptr<CampaignScreen::Team> CampaignScreen::make_team() const {
     if (!ctx().campaign().platoon || !interface_) return nullptr;
     const game::SquadSize squad = squad_size(ctx().campaign().level, ctx().host().platoon_rules());
@@ -179,7 +173,7 @@ void CampaignScreen::update_leader_arrows() {
 void CampaignScreen::limit_leader_slots() {
     // s19 bis s21 an, dann 3 - Level +0x94 mal den höchsten freien Führerplatz aus (Schleife am Ende von 0x5215c0).
     // With a fourth specialist of a mod the same over four places, of which the view shows three.
-    const std::span<const int> slots = places_.layout.specialist_slots();
+    const std::span<const int> slots = places_.layout().specialist_slots();
     const auto& platoon = ctx().campaign().platoon;
     const auto used = [&](int k) {
         return platoon && platoon->units[static_cast<size_t>(slots[static_cast<size_t>(k)])].has_value();
@@ -217,7 +211,7 @@ void CampaignScreen::apply_roster() {
 int CampaignScreen::strike_count() const {
     int n = 0;
     if (const auto& platoon = ctx().campaign().platoon)
-        for (const int slot : places_.layout.strike_slots()) n += platoon->units[static_cast<size_t>(slot)] ? 1 : 0;
+        for (const int slot : places_.layout().strike_slots()) n += platoon->units[static_cast<size_t>(slot)] ? 1 : 0;
     return n;
 }
 
@@ -225,7 +219,7 @@ int CampaignScreen::roster_count() const {
     int n = 0;
     const auto& platoon = ctx().campaign().platoon;
     if (platoon)
-        for (const int slot : places_.layout.reserve_slots()) n += platoon->units[static_cast<size_t>(slot)] ? 1 : 0;
+        for (const int slot : places_.layout().reserve_slots()) n += platoon->units[static_cast<size_t>(slot)] ? 1 : 0;
     return n;
 }
 

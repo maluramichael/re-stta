@@ -15,10 +15,11 @@ public:
     static constexpr int kSquadRows = 3;    // s1..s18
     static constexpr int kReserveRows = 6;  // p1..p36
 
-    game_data::PlatoonLayout layout{};
+    const game_data::PlatoonLayout& layout() const { return layout_; }
+    void set_layout(const game_data::PlatoonLayout& layout) { layout_ = layout; }
 
     int strike_steps() const { return std::max(squad_steps(), specialist_steps()); }
-    int reserve_steps() const { return rows(layout.reserve) - kReserveRows; }
+    int reserve_steps() const { return rows(layout_.reserve) - kReserveRows; }
     int strike_step() const { return strike_; }
     int reserve_step() const { return reserve_; }
     void scroll_strike(int by) { strike_ = std::clamp(strike_ + by, 0, strike_steps()); }
@@ -32,20 +33,21 @@ public:
     int strike_slot(int button) const {
         constexpr int kTroopers = kSquadRows * kRowPlaces;
         if (button >= kTroopers)
-            return layout.specialist_slots()[static_cast<size_t>(first_specialist() + button - kTroopers)];
+            return layout_.specialist_slots()[static_cast<size_t>(first_specialist() + button - kTroopers)];
         const int i = first_squad() * kRowPlaces + button;
-        return i < layout.troopers ? layout.trooper_slots()[static_cast<size_t>(i)] : -1;
+        return i < layout_.troopers ? layout_.trooper_slots()[static_cast<size_t>(i)] : -1;
     }
     int roster_slot(int button) const {
         const int i = reserve_ * kRowPlaces + button;
-        return i < layout.reserve ? layout.reserve_slots()[static_cast<size_t>(i)] : -1;
+        return i < layout_.reserve ? layout_.reserve_slots()[static_cast<size_t>(i)] : -1;
     }
 
 private:
     static int rows(int places) { return (places + kRowPlaces - 1) / kRowPlaces; }
-    int squad_steps() const { return rows(layout.troopers) - kSquadRows; }
-    int specialist_steps() const { return layout.specialists - game_data::kSpecialistSlotCount; }
+    int squad_steps() const { return rows(layout_.troopers) - kSquadRows; }
+    int specialist_steps() const { return layout_.specialists - game_data::kSpecialistSlotCount; }
 
+    game_data::PlatoonLayout layout_{};
     int strike_ = 0;
     int reserve_ = 0;
 };

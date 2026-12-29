@@ -26,7 +26,7 @@ TEST("ui: platoon places of the original stay put, those of a mod scroll by rows
         CHECK_EQ(view.strike_slot(i), gd::kStrikeSlots[static_cast<size_t>(i)]);
     for (int i = 0; i < gd::kReserveSlotCount; ++i) CHECK_EQ(view.roster_slot(i), i);
 
-    view.layout = kBig;
+    view.set_layout(kBig);
     CHECK_EQ(view.strike_steps(), 1);
     CHECK_EQ(view.reserve_steps(), 1);
     view.scroll_strike(5);  // clamped
@@ -36,14 +36,15 @@ TEST("ui: platoon places of the original stay put, those of a mod scroll by rows
     CHECK_EQ(view.strike_slot(18), 55);
     CHECK_EQ(view.strike_slot(20), gd::kFourthSpecialistSlot);
 
-    view.layout = {.reserve = 44, .troopers = 44, .specialists = 4, .squads = 4};  // the most: 8 rows, the last of two
+    view.set_layout(
+        {.reserve = 44, .troopers = 44, .specialists = 4, .squads = 4});  // the most: 8 rows, the last of two
     view.scroll_strike(99);
     CHECK_EQ(view.first_squad(), 5);
     CHECK_EQ(view.first_specialist(), 1);
-    CHECK_EQ(view.strike_slot(13), view.layout.trooper_slots()[43]);
+    CHECK_EQ(view.strike_slot(13), view.layout().trooper_slots()[43]);
     CHECK_EQ(view.strike_slot(14), -1);
     view.scroll_reserve(99);
-    CHECK_EQ(view.roster_slot(31), view.layout.reserve_slots()[43]);
+    CHECK_EQ(view.roster_slot(31), view.layout().reserve_slots()[43]);
     CHECK_EQ(view.roster_slot(32), -1);
 }
 
