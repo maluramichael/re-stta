@@ -57,6 +57,8 @@ Bring your own copy of the game, the engine does the rest.
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->
 
+The drop on 24 December is on purpose: we removed assembly copied from the original program from the repository.
+
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
 The second block counts the older rebuild of the original program, which is the reference for the engine. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).

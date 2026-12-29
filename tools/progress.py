@@ -190,6 +190,8 @@ Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.s
 
 Namen aus dem Code (Adresse, Name, Art): `symbols/{args.stand}-StarshipTroopers-code.txt`. Wo eine Funktion nachgebaut ist,
 zeigt ihr Marker `STTA 0x...` in `src/re/game`.
+
+The drop on 24 December is on purpose: we removed assembly copied from the original program from the repository.
 """
     write_if_changed(REPO / "docs" / "fortschritt.md", doc)
     write_status(len(done), total_n, done_b, total_b, len(d3d_own), d3d_exports)

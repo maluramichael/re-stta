@@ -14,3 +14,5 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 
 Namen aus dem Code (Adresse, Name, Art): `symbols/nvidia-StarshipTroopers-code.txt`. Wo eine Funktion nachgebaut ist,
 zeigt ihr Marker `STTA 0x...` in `src/re/game`.
+
+The drop on 24 December is on purpose: we removed assembly copied from the original program from the repository.
