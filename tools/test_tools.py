@@ -56,6 +56,26 @@ class Machine(unittest.TestCase):
             os.environ["RE_TEST_DIR"] = "E:/environment"
             self.assertEqual(machine.local_path("RE_TEST_DIR", tree), "E:/environment")
 
+    @unittest.skipUnless(machine.WINDOWS, "named mutexes exist only on Windows")
+    def test_a_killed_build_gives_its_slot_back(self):
+        names = tuple(f"re-test-slot-{os.getpid()}-{n}" for n in (1, 2))
+        hold = (f"import sys, time; sys.path.insert(0, {str(TOOLS)!r}); import machine\n"
+                f"with machine.mutex({names!r}, 10, 'busy'):\n    print('held')\n    time.sleep(60)")
+        holders = [subprocess.Popen([sys.executable, "-I", "-c", hold], stdout=subprocess.PIPE, text=True) for _ in names]
+        try:
+            for holder in holders:
+                self.assertEqual(holder.stdout.readline().strip(), "held")
+            with self.assertRaisesRegex(SystemExit, "busy"), machine.mutex(names, 0, "busy"):
+                pass
+            holders[0].kill()
+            holders[0].wait()
+            with machine.mutex(names, 0, "busy"):
+                pass
+        finally:
+            for holder in holders:
+                holder.kill()
+                holder.communicate()
+
 
 class Check(unittest.TestCase):
     def test_steps(self):
