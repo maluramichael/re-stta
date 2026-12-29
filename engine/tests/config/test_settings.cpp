@@ -283,8 +283,9 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     const DiagCounts c = count_broken_ini_diag(diag);
     CHECK_EQ(c.bad, 8);
     // Fehlend: MenuKey, Cheats, AttackMove, CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync,
-    // MouseCapture, unknown_14, flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
-    CHECK_EQ(c.missing, 17);
+    // MouseCapture, performance_display, performance_corner, unknown_14, flag_1c, sound_quality, hardware_sound,
+    // value_28, volume_effects.
+    CHECK_EQ(c.missing, 19);
     CHECK_EQ(c.unknown, 1);
     CHECK(has_text(diag, "[Game] Colour"));
     CHECK(has_text(diag, "[Display] Width"));

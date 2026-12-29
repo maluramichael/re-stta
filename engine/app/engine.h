@@ -88,6 +88,7 @@
 #include "app/mission_scene.h"
 #include "app/mission_systems.h"
 #include "app/movie_output.h"
+#include "app/performance.h"
 #include "app/recorder.h"
 #include "app/replay.h"
 #include "app/route_states.h"
@@ -256,6 +257,9 @@ private:
     void draw_fade();
     void draw_cursor();
     void draw_internal_menu();
+    void draw_performance();  // present hook of the main loop
+    // Ctrl+F11: true when the event is used up; the new level goes into restta.ini.
+    bool performance_event(const platform::Event& e);
     void make_internal_menu();
     bool menu_allowed() const;
     bool swallow_closing_key(const platform::Event& e);
@@ -369,6 +373,7 @@ private:
     // Internes Menü (Handbuch 37, app/internal_menu.h): Taste MenuKey (F10), nur in einem Lauf mit Fenster und ohne
     // Automatik.
     std::unique_ptr<InternalMenu> menu_;
+    PerformanceDisplay performance_;
     std::optional<std::pair<const mission::LevelEntry*, TeleportKit>>
         jump_;                                            // chosen in the menu, done after it closed
     std::optional<MissionPlatoon> teleport_platoon_;      // squad of the jump, also for a restart

@@ -31,6 +31,8 @@
 #include "core/files.h"
 #include "core/result.h"
 
+#include <re/perf.h>
+
 #include <functional>
 #include <optional>
 #include <string>
@@ -62,6 +64,9 @@ struct DisplaySettings {
     BorderStyle borders = BorderStyle::Blur;              // Borders (Handbuch 6)
     bool mouse_capture = true;                            // MouseCapture = 0|1 (Handbuch 8, nur im laufenden Einsatz)
     float max_scale = 0.0f;                               // MaxScale: Obergrenze des Faktors der Oberfläche, 0 = keine
+    // performance_display, performance_corner (anvil re/perf.h, same names and values in all our games)
+    re::perf::Level performance = re::perf::kDefaultLevel;
+    re::perf::Corner performance_corner = re::perf::kDefaultCorner;
 };
 
 // Grenzen für Anzeige-Werte. Unter 640x480 passt das Front End nicht (src/setup/setup.c bietet ebenfalls nur Modi ab

@@ -83,10 +83,16 @@ struct MainLoop::Impl {
     platform::Window& window;
     TickRunner runner;
     std::function<void(const platform::Event&)> sink;
+    std::function<void()> overlay;
     bool window_closed = false;
     bool vsync = true;  // LoopConfig::vsync; im Speed-Modus immer aus
 
     void apply_vsync() { window.set_vsync(vsync && !runner.speed_mode()); }
+
+    void present() {
+        if (overlay) overlay();
+        window.swap();
+    }
 
     // Ein Durchlauf: Nachrichten, fällige Ticks, ein Bild, warten. Rückgabe: Grund des Endes, nullptr = weiter.
     const char* iterate(const LoopConfig& config, FramePacer& pacer) {
@@ -107,7 +113,7 @@ struct MainLoop::Impl {
         const double drawn_at = platform::now_seconds();
         if (runner.frame_due(drawn_at)) {
             runner.draw(drawn_at);
-            window.swap();
+            present();
         }
         if (runner.speed_mode())
             wait_for_speed(runner);
@@ -134,6 +140,10 @@ void MainLoop::remove_phase(uint32_t handle) {
 }
 void MainLoop::set_event_sink(std::function<void(const platform::Event&)> sink) {
     impl_->sink = std::move(sink);
+}
+
+void MainLoop::set_overlay(std::function<void()> draw) {
+    impl_->overlay = std::move(draw);
 }
 
 void MainLoop::set_world_paused(bool paused) {
@@ -171,7 +181,7 @@ int MainLoop::run(const LoopConfig& config) {
     TickRunner& r = m.runner;
     r.configure(config);
     r.set_clock(platform::now_seconds);
-    r.set_present([&m] { m.window.swap(); });
+    r.set_present([&m] { m.present(); });
     m.vsync = config.vsync;
     m.apply_vsync();
     if (r.speed_mode()) log::info("Speed-Modus: Faktor %d%s", r.speed(), r.headless() ? ", kopflos" : "");
@@ -199,7 +209,7 @@ bool MainLoop::loading_frame() {
     // Rückmeldung"); die Ereignisse bleiben gepuffert und gehen im nächsten Durchlauf von run an den Empfänger.
     if (!m.window_closed && !m.window.pump()) m.window_closed = true;
     if (m.window_closed) return false;
-    if (m.runner.loading_step(platform::now_seconds())) m.window.swap();
+    if (m.runner.loading_step(platform::now_seconds())) m.present();
     return !m.runner.quit_requested();
 }
 

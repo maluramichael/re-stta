@@ -151,7 +151,7 @@ RULES = (
      NOTHING, "tool, its own tests run in the hook"),
     (r"engine/(core/debug_|app/route|app/debug_)", EVERYTHING, "drives every script and route"),
     (r"engine/app/(settings_model|showcase|recorder|movie_output|screenshot|display_control|internal_menu|key_|"
-     r"loading_layer|director_camera)", units("app"), "application outside the simulation"),
+     r"loading_layer|director_camera|performance)", units("app"), "application outside the simulation"),
     (r"engine/(game|ai|mission|world|nav|core|data|game_data|assets|app|platform)/", SIMULATION, "simulation core"),
     (r"engine/(ui|input)/", Selection(units=frozenset(("ui", "input", "app")), routes=frozenset((MENU,))),
      "user interface"),

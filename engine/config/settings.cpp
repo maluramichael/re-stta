@@ -190,6 +190,14 @@ Unknown unknown_lines(std::string_view existing) {
 constexpr std::array<const char*, 3> kScreenModes = {"window", "borderless", "fullscreen"};  // Reihenfolge ScreenMode
 constexpr std::array<const char*, 2> kBorderStyles = {"blur", "black"};                      // Reihenfolge BorderStyle
 
+// The value whose name is v (names in the order of the enum), nullopt for an unknown one.
+template <class E, size_t N>
+std::optional<E> named(const char* const (&names)[N], std::string_view v) {
+    for (size_t i = 0; i < N; ++i)
+        if (files::iequals(v, names[i])) return static_cast<E>(i);
+    return std::nullopt;
+}
+
 }  // namespace
 
 std::optional<ScreenMode> parse_screen_mode(std::string_view v) {
@@ -282,6 +290,10 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     r.flag(kDisplay, "VSync", d.vsync);
     r.i32(kDisplay, "MaxFps", d.max_fps, {0, kMaxFps});
     r.flag(kDisplay, "MouseCapture", d.mouse_capture);
+    r.choice(kDisplay, re::perf::kLevelKey, d.performance,
+             [](std::string_view v) { return named<re::perf::Level>(re::perf::kLevelNames, v); });
+    r.choice(kDisplay, re::perf::kCornerKey, d.performance_corner,
+             [](std::string_view v) { return named<re::perf::Corner>(re::perf::kCornerNames, v); });
     r.unknown_keys(kDisplay);
 
     // Optionsfelder unter den Namen aus config/options.h; Werte ungeprüft wie im Original (es liest das Blob ohne
@@ -362,6 +374,10 @@ void format_display(Lines& out, const DisplaySettings& d) {
     out.kv("MaxFps", number_text(d.max_fps));
     out.line("; MouseCapture: 1 = hold the mouse inside the window during missions");
     out.kv("MouseCapture", flag_text(d.mouse_capture));
+    out.line("; performance_display: off, small or detailed (Ctrl+F11 in the game)");
+    out.kv(re::perf::kLevelKey, re::perf::kLevelNames[static_cast<size_t>(d.performance)]);
+    out.line("; performance_corner: top_left, top_right, bottom_left or bottom_right");
+    out.kv(re::perf::kCornerKey, re::perf::kCornerNames[static_cast<size_t>(d.performance_corner)]);
 }
 
 void format_options(Lines& out, const GameOptions& o) {

@@ -13,7 +13,7 @@ using K = SettingKind;
 using T = LauncherTab;
 
 // Vorgaben wie config/settings.h (Settings, DisplaySettings, GameOptions).
-constexpr std::array<SettingKey, 28> kKeys = {{
+constexpr std::array<SettingKey, 30> kKeys = {{
     {"Game", "Language", K::Choice, "eng", 0, 0, "eng|ger|fre|spa", T::Game, "Language"},
     {"Game", "SkipIntro", K::Bool, "1", 0, 1, {}, T::Game, "Skip intro movies"},
     {"Game", "MenuKey", K::Choice, "F10", 0, 0, "F10|F9|F11|F12|F8|F7|F6|Insert|Home|Pause", T::Controls,
@@ -33,6 +33,10 @@ constexpr std::array<SettingKey, 28> kKeys = {{
     {"Display", "VSync", K::Bool, "1", 0, 1, {}, T::Graphics, "VSync"},
     {"Display", "MaxFps", K::Int, "250", 0, 10000, {}, T::Graphics, "Frame limit without VSync (0 = none)"},
     {"Display", "MouseCapture", K::Bool, "1", 0, 1, {}, T::Controls, "Hold mouse in the window during missions"},
+    {"Display", "performance_display", K::Choice, "off", 0, 0, "off|small|detailed", T::Graphics,
+     "Performance display"},
+    {"Display", "performance_corner", K::Choice, "top_right", 0, 0, "top_left|top_right|bottom_left|bottom_right",
+     T::Graphics, "Corner of the display"},
     {"Options", "detail_10", K::Int, "2", -2147483648.0, 2147483647.0, {}, T::Graphics, "Detail level"},
     {"Options", "unknown_14", K::Int, "1", -2147483648.0, 2147483647.0, {}, T::Game, "Terrain quality (0, 1, 2)"},
     {"Options", "level_18", K::Int, "2", -2147483648.0, 2147483647.0, {}, T::Graphics, "Particle quality (0, 1, 2)"},

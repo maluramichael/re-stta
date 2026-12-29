@@ -85,6 +85,8 @@ public:
     void remove_phase(uint32_t handle);
     // Plattform-Ereignisse gehen vor Schritt 1 an diesen Empfänger (die Eingabe sammelt sie für den nächsten Tick).
     void set_event_sink(std::function<void(const platform::Event&)> sink);
+    // Draws over the finished picture, before every swap (also loading screens and speed mode).
+    void set_overlay(std::function<void()> draw);
 
     void set_world_paused(bool paused);  // Global 0x5b18a8: Objektphasen und Zeitfaktor aus
     bool world_paused() const;

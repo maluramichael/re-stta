@@ -111,6 +111,14 @@ double Engine::record_tempo() const {
     return active_scene_->extension() && active_scene_->extension()->speaking() ? 1.0 : tempo;
 }
 
+void Engine::draw_performance() {
+    if (!renderer_.ready()) return;
+    re::perf::Display& perf = performance_.display();
+    perf.frame();
+    const render::Display& d = renderer_.display();
+    if (const re::perf::Image* image = perf.image(d.window_width(), d.window_height())) renderer_.draw_overlay(*image);
+}
+
 void Engine::draw_internal_menu() {
     if (!menu_ || !menu_->is_open() || !renderer_.ready() || !fonts_.loaded()) return;
     const render::Display& d = renderer_.display();

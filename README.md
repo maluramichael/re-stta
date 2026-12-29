@@ -33,6 +33,7 @@ Bring your own copy of the game, the engine does the rest.
 
 - **All 25 missions load and run**, with the mission scripts of the three chapters.
 - **Your screen, not 640x480:** free resolution and widescreen in missions, window, borderless or full screen with Alt+Enter, a scaled interface.
+- **Frame rate on screen:** Ctrl+F11 shows frames per second and frame time, off by default, also a setting in the launcher and the F10 menu.
 - **Saves** in the original format.
 - **A launcher** with a control for every setting.
 - **Mods:** replace textures, sounds, texts and table values, add research to the upgrade screen, or add Lua scripts.

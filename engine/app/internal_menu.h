@@ -74,6 +74,9 @@ public:
     // Zeichnet auf der w x h großen Fläche; nichts, solange es zu ist.
     void draw(ui::Canvas& canvas, const ui::TextRenderer& text, int width, int height) const;
 
+    // The settings changed outside the menu (Alt+Enter, Ctrl+F11): show them, do not write old values back.
+    void reload(const config::Settings& current);
+
     // Neue Einstellungen, wenn das Menü seit dem letzten Aufruf etwas geändert hat (sonst nullopt).
     std::optional<config::Settings> take_changes(const config::Settings& base);
 

@@ -11,6 +11,8 @@
 #include "mods/mod_set.h"
 #include "platform/platform.h"
 
+#include <re/launcher/performance.h>
+
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -115,6 +117,10 @@ void declare_settings(rl::Model& model) {
                 });
             continue;
         }
+
+        // The same two controls in all our games, with their help text and German texts (anvil).
+        if (key == re::perf::kLevelKey) rl::add_performance_display(model, page_of(k), kIni, section);
+        if (key == re::perf::kLevelKey || key == re::perf::kCornerKey) continue;
 
         const std::string label(k.label);
         Control* c = nullptr;

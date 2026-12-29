@@ -30,6 +30,10 @@
 #include <span>
 #include <vector>
 
+namespace re::perf {
+struct Image;
+}
+
 namespace restta::platform {
 class Window;
 }
@@ -155,6 +159,8 @@ public:
     // danach die unscharfen Ränder (Display-Option borders).
     // Kein swap (macht die Hauptschleife, architektur.md 3 Schritt 8).
     void end_frame();
+    // A small picture over the whole window after end_frame, before the swap (performance display).
+    void draw_overlay(const re::perf::Image& image);
     bool in_frame() const;
     // SPPD_ClearScreen: innerhalb der logischen Fläche Farbe und/oder Tiefe 1.0 löschen.
     void clear(bool colour, bool depth, Argb colour_value);

@@ -73,8 +73,6 @@ std::optional<platform::Key> menu_key_from_name(std::string_view name) {
 
 InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves, TeleportMenu teleport)
     : saves_(std::move(saves)), teleport_(std::move(teleport)) {
-    model_.load(current);
-    key_ = menu_key_from_name(current.menu_key).value_or(platform::Key::F10);
     build_entries();
     build_saves();
     build_teleporter();
@@ -84,6 +82,12 @@ InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveL
     menu_ = std::make_unique<re::menu::Menu>(entries_, std::move(hooks));
     menu_->set_allowed(mode.allowed);
     menu_->set_developer(mode.developer);
+    reload(current);
+}
+
+void InternalMenu::reload(const config::Settings& current) {
+    model_.load(current);
+    key_ = menu_key_from_name(current.menu_key).value_or(platform::Key::F10);
     menu_->load(re::menu::Store{
         [this](const char* section, const char* key) -> std::optional<std::string> {
             const SettingControl* c = model_.find(std::string(section) + "/" + key);
@@ -193,6 +197,13 @@ std::string InternalMenu::label(std::string_view id) const {
     if (it != labels_.end()) return it->second;
     if (id == "on") return "On";
     if (id == "off") return "Off";
+    // Choices of the performance display
+    if (id == "small") return "Small";
+    if (id == "detailed") return "Detailed";
+    if (id == "top_left") return "Top left";
+    if (id == "top_right") return "Top right";
+    if (id == "bottom_left") return "Bottom left";
+    if (id == "bottom_right") return "Bottom right";
     return std::string(id);
 }
 

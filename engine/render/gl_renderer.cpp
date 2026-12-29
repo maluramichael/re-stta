@@ -10,6 +10,7 @@
 #include "render/draw_queue.h"
 #include "render/gl_api.h"
 #include "render/gl_backend.h"
+#include "render/gl_overlay.h"
 #include "render/passes.h"
 #include "render/projection.h"
 
@@ -47,6 +48,7 @@ struct Renderer::Impl {
     GlApi gl;
     GlBackend backend;
     GlBorderBlur border;
+    GlOverlay overlay;
     BorderStats border_stats;
     bool ready = false;
 
@@ -224,6 +226,7 @@ void Renderer::shutdown() {
         m.own_textures.clear();
     }
     m.border.shutdown();
+    m.overlay.shutdown();
     m.backend.shutdown();
     m.queue.clear();
     m.in_frame = false;
@@ -324,6 +327,11 @@ void Renderer::end_frame() {
         m.border_stats = {m.border.stats().updates, m.border.stats().average_ms()};
     }
     m.in_frame = false;
+}
+
+void Renderer::draw_overlay(const re::perf::Image& image) {
+    Impl& m = *impl_;
+    if (m.ready && !m.in_frame) m.overlay.draw(m.backend, image);
 }
 
 bool Renderer::in_frame() const {

@@ -117,6 +117,7 @@ Engine::Engine(const CommandLine& command_line)
 
     // Hauptschleife
     loop_.set_event_sink([this](const platform::Event& e) { on_window_event(e); });
+    loop_.set_overlay([this] { draw_performance(); });
     loop_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });
     link_draw_layers();
 
@@ -553,12 +554,14 @@ bool Engine::open_window() {
         dl.save = [this](const config::DisplaySettings& d) {
             settings_.display.mode = d.mode;
             settings_.display.fullscreen = d.fullscreen;
+            if (menu_) menu_->reload(settings_);
             save_settings_file();
         };
     }
     display_ = std::make_unique<DisplayControl>(std::move(dl));
     // Internes Menü (Handbuch 37): nie im Hintergrund, mit Skript, Aufzeichnung oder Wiederholung (Handbuch 18, 30).
     make_internal_menu();
+    performance_.apply(settings_.display, performance_allowed(command_line_, background_));
     display_->apply_start(settings_.display, command_line_);
     display_->attach_display(renderer_.display());  // Skalierung und Ränder dieses Laufs
     // "display shot PFAD": das Fenster samt Rändern (shot liest nur die logische Fläche).
@@ -610,12 +613,25 @@ void Engine::on_event(const platform::Event& e) {
     log_event("Ereignis ", e);
     // Anzeige zuerst (Vorbereitung Welle 9): Alt+Enter verbraucht sie, Klicks schärfen den Mausfang.
     if (display_ && display_->on_event(e)) return;
+    if (performance_event(e)) return;
     if (menu_event(e)) return;
     input_.on_event(e);
     // Esc beendet nur, solange kein Empfänger die Eingabe bekommt (ohne Front End); sonst gehört Esc den Menüs.
     if (e.type == platform::EventType::KeyDown && e.key == platform::Key::Escape && !input_receiver_ &&
         front_end_.input_count() == 0)
         loop_.request_quit();
+}
+
+bool Engine::performance_event(const platform::Event& e) {
+    const re::perf::Level before = performance_.display().level();
+    const bool used = performance_.on_event(e);
+    const re::perf::Level now = performance_.display().level();
+    if (now != before) {
+        settings_.display.performance = now;
+        if (menu_) menu_->reload(settings_);
+        save_settings_file();
+    }
+    return used;
 }
 
 // Die Menütaste (MenuKey, Vorgabe F10) öffnet und schließt das interne Menü; solange es offen ist, steht der Einsatz
@@ -647,6 +663,7 @@ bool Engine::menu_event(const platform::Event& e) {
     }
     if (const auto next = menu_->take_changes(settings_)) {
         settings_ = *next;
+        performance_.apply(settings_.display, performance_allowed(command_line_, background_));
         save_settings_file();
     }
     // After the pause of the menu is undone: the jump ends a mission or the front end.
