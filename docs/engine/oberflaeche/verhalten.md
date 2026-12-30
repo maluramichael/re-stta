@@ -32,7 +32,7 @@ Registriert in `tables_register_all_403110` und darüber `register_entries_all_5
 | `0xc4` | `entry_c4_message_407060` | 0x344 | `GUI_EDITBOX` (`0x560970`) | belegt |
 | `0xc5` | `fn_4a73d0` | 0x307c | HUD (Strike-Team-Leiste, Befehle, Info) | belegt (`hud/hud.b2d`) |
 | `0xc6`, `0xc7` | `entry_c6_message_4f7c90`, `entry_c7_message_4f5a10` | 0x14d0, 0x14f0 | kleine und große Taktikkarte | belegt |
-| `0xd6` | `entry_d6_message_4966e0` | 0x90 | Symbole über Einheiten (Rang, Gesundheit, Treibstoff) | belegt (`hud/uniticon.b2d`) |
+| `0xd6` | `entry_d6_message_4966e0` | 0x90 | Symbole über Einheiten (Rang, Panzerung oder Gesundheit, Munition, Energie; 3.9) | belegt (`hud/uniticon.b2d`) |
 | `0xd1`, `0xd2` | `0x480d40`, `0x481da0` | 0x140, 4 | `st_UserInput` (Spielsteuerung) bzw. Editor ("Edit(Green)") | Nachbar Eingabe/Spiel, nicht Oberfläche |
 
 ### 3.2 Bildschirmfluss im Front End
@@ -156,8 +156,84 @@ Belegt aus `text_53.cpp`:
 - HUD (Klasse `0xc5`, `hud.b2d`): 22 Rahmen (`StrikeTeam` 321x138, `Command` 89x332, `UnitInfo`, `InfoBar`, Gesundheits- und Munitionsbalken, `commands_std`, `commands_unique`, `formation`, `agression_icon`, `compass`, `psi_bar`, `GreyOutFrame` ...), 21 Platzknöpfe, 3 Gruppen, 17 Befehle, Waffe/Technik, 4 Aggressionsstufen, 8 Formationen. `panel_build_4ad2a0` baut 21 Objekte mit je drei Strukturkopien, `command_buttons_update_4a98f0` schaltet Befehlsknöpfe nach Auswahl und laufendem Befehl (Tabellen `0x4aafb4`, `0x4ab070`, `0x4aaff8`), `greyout.ppm` graut gesperrte Knöpfe aus.
 - Kompass: `hud_draw_cb_4a90f0` `0x4a90f0` zeichnet ihn mit `draw_rotated_quad_4adbc0` `0x4adbc0` um die Mitte (W - Rahmenbreite · s, H - Höhe StrikeTeam - Höhe Kompass), s = 0.5 unter 1024 Pixel Breite. Der Winkel ist Kamera `+0x3c` (Nachricht `0x639` an die Verwaltung, weiter als `0x621` an die aktuelle Kamera), das `camera_update_47bfa0` `0x47bfa0` aus `+0x4c` kopiert: das Blickgieren (Orbit-Gieren + pi), im Uhrzeigersinn gedreht. Blick nach Norden: Pfeil oben, nach Osten: Pfeil links (`Hud::set_compass`).
 - Taktikkarten (`0xc6` klein, `0xc7` groß): Hintergrund aus `Interface/FrontEndTacMaps.b2d`, Rahmen `tacmap_<einsatz>` (mit zweitem Teil `_b`), Zeiger, Radar, Knöpfe für Größe und Sichtbarkeit.
-- Einheitensymbole (`0xd6`, `uniticon.b2d`): Rang (`unit_icons`, 17 Boxen), Gesundheit 23x3, Treibstoff, Leutnantrahmen, Bug-Symbol.
+- Einheitensymbole (`0xd6`, `uniticon.b2d`): Rang (`unit_icons`, 17 Boxen), Balken 23x3, Energiepunkt, Leutnantrahmen; Regel im Abschnitt "Marken über lebenden Einheiten" unten.
 - Fehlersuche-Anzeigen (`debug_overlay_draw_403e30`, `snooper_hud_draw_41eed0`, `panel_draw_46a9c0`) sind Entwicklerwerkzeuge und gehören nicht in den Neubau.
+
+#### Marken über lebenden Einheiten (RST-7936)
+
+Gelesen in `StarshipTroopers.exe`, Build `nvidia`. Ohne Zusatz belegt aus dem Code, Schlüsse sind als **gefolgert** oder **vermutet** gekennzeichnet; am laufenden Original nicht verglichen. Die Marken der Gefallenen stehen in [spielmechanik.md](../spielmechanik.md).
+
+**1. Welche Einheit bekommt eine Marke?**
+
+| Regel | Adresse |
+|---|---|
+| Beim Anlegen einer Einheit entsteht ein Eintrag, wenn ihre Seite (`+0x14`) die des Spielers ist. Ausgenommen sind die Typen 110 bis 115, 140, 141 und 142 (Zivilisten, Wissenschaftler, Kind). Bugs haben keine. | `unit_ai_init_4299a0`, `id_in_set_41fb40`, `icon_add_496d70` |
+| Gezeichnet wird nur, wer einen Platz im Zug hat. Ohne Platz ist der Statuscode -1, dann erscheint nichts. | `status_code_by_key_496be0`, `object_overlay_draw_495ea0` |
+| Ausgewählt heißt Bit `0x800000` in `+0x18` der Einheit. Nur Ausgewählte haben den vollen Satz Balken. | `0x495fb8` |
+| Nicht ausgewählt: Kästchen nur beim Leutnant und bei den Codes 9 bis 13 (Spezialisten, Besessene). Ein gewöhnlicher Soldat trägt dann nichts. | `0x4965b0` |
+| Der Soldat, den das HUD zeigt, hat sein Kästchen immer: unter den Ausgewählten der erste auf den Zugplätzen 36, 42 oder 48, sonst der mit dem höchsten Rang. Das HUD meldet ihn je Bild mit `0xd13`. | `slots_scan_best_4a9820`, `hud_draw_cb_4a90f0`, `0x4964e2` |
+| Der Eintrag verschwindet mit der Einheit (`0x419`). C3M4 blendet einzelne Einheiten aus (Eintrag `+0xc` Bit 0), Chengs Einheit kommt mit "Enable DropShip" zurück. | `unit_message_427ad0`, `c3m4_find_special_units_cb_4de2b0`, `c3m4_enable_dropship_4df3e0` |
+
+**2. Welches Bild?** Der Statuscode ist die Kennung der Box in `unit_icons`. Die erste passende Zeile gilt (`status_code_by_key_496be0`, Rangtabelle `0x496d44`):
+
+| Zustand | Code, Box |
+|---|---|
+| Gefallen: Boot gerufen, Frist läuft, verloren | 14 `Medevac`, 15 `Death`, 16 `Dogtag` |
+| Platz-Flag `+0x44` Bit 0 (Bedeutung offen) | -1, nichts |
+| Vom Brain Bug besessen (`0x415`: Soldatenzustand `0xf`, siehe [bug-flight.md](../bug-flight.md)) | 13 `Brain` |
+| Typ 116, 117 (Pionier) | 12 `Eng` |
+| Typ 120, 121 (Sanitäter) | 10 `Medic` |
+| Typ 124, 125 (MISt) | 11 `Mist` |
+| Typ 126, 127, 132 (Psychiker, Cheng) | 9 `PSI` |
+| Rang 0 | 8 `PFC` |
+| Rang 1 | 7 `LtCorp` |
+| Rang 2 und 3 | 6 `Corp` |
+| Rang 4, 5, 6 | 4 `ThirdLt`, 3 `SecondLt`, 2 `FirstLt` |
+| Rang 7, 8 | 1 `Major`, 0 `Kernel` |
+
+Die Box 5 `Sgt` kommt nie vor, weil Rang 2 und 3 beide `Corp` ergeben.
+
+| Teil | Wann und wie | Adresse |
+|---|---|---|
+| Leutnantrahmen `LT_FRAME` | nur der Soldat auf Platz 36 (Zug `+0x1f4`), immer, ausgewählt oder nicht; das Kästchen liegt darüber | `0x496492` |
+| Oberer Balken | nur ausgewählt. Panzerung (`+0x80`) über 0,01: Panzerung durch Höchstwert, gelb `0xffffff00`. Sonst Gesundheit (`+0x84`) durch Höchstwert, rot `0xffd40000`. Es gibt also nie beide zugleich. Höchstwerte aus `add_slot_block_4b1470` (ARM, HP), Anteil höchstens 1 | `0x4961d8` |
+| Unterer Balken | ausgewählt: **Munition** der Waffe in der Hand, hellblau `0xff79bafd` (Antwort auf `0x247`: `+0x08`, bei Bit 0 von `+0x24` die andere Waffe `+0x0c`, bei Bit 1 leer: erster Gegenstand ist der Revolver, Typ 185; nicht auf 1 begrenzt) | `0x4962da`, `entry_state_collect_42dc10`, `list_e0_ratio_42dab0` |
+| Unterer Balken blinkt | 3 s nach jeder Lieferung des Munitionsdepots, im Wechsel 0,25 s an und aus, der schwarze Grund bleibt. In dieser Zeit erscheint er auch bei nicht Ausgewählten, dann ohne den oberen | `list_entry_set_flag8_496fb0`, `unit_refill_in_range_46d0d0`, `0x49635c` |
+| Punkt rechts `Fuel` | nur ausgewählt, kein Treibstoff: Schildenergie des Kommandoanzugs (Typ 92 bis 95, Steuerblock `+0x1a8`) oder Ladung des Reparaturgeräts beim Pionier (116, 117; lädt in 4 s). Farbe rot 255, grün 255 - 100 * Anteil, blau 0: voll orange, leer gelb | `0x496011`, `lightning_message_45ee40` (`0x1c15`) |
+| Punkt links `Fuel` | nur ausgewählt, Typ 126, 127 oder 132 mit Bit `0x10` in den Flags der Typzeile (`units/st_db_attr.txt`: 126 und 127 haben es, Cheng 132 nicht): Psi-Energie `+0x8c` durch Höchstwert, nur über 0. Farbe rot 74 + 94 * Anteil, grün 0, blau 112 + 142 * Anteil | `0x4960c9` |
+| `bugicon` | nie: wird geladen (Instanz `+0x5c`), aber in Klasse `0xd6` liest es niemand | `0x4966e0`, `0x495ea0` |
+
+Unter jedem Balken liegt `black_bar` in voller Breite. Der farbige Balken wird nach dem Anteil in der Breite gekürzt (Bild und Textur) und beginnt links. Fehler des Originals: im Fall "nicht ausgewählt, Lieferung" ist die Höhe des farbigen Balkens nicht gesetzt (Rest vom Stapel, `0x496392`); für den Nachbau 1 nehmen.
+
+**3. Lage und Größe** (`object_overlay_draw_495ea0`)
+
+Bezugspunkt P ist der Ort der Einheit (`+0x20`), 4 m höher (`0x55c3b0`), auf den Schirm gerechnet und auf ganze Pixel abgeschnitten. Hinter der nahen Ebene entfällt die Marke (`0x495f16`).
+
+| Teil | Linke obere Ecke ab P (x rechts, y unten) | Größe |
+|---|---|---|
+| Kästchen | -11, -25 (`0x55c728`, `0x55c43c`) | 22x22 |
+| Leutnantrahmen | -16, -28 (`0x55c568`, `0x55c7a0`) | 32x40 |
+| Oberer Balken | -11, -1 (um P zentriert, halbe Größe ganzzahlig, `0x53b3e0`) | 23x3 |
+| Unterer Balken | -11, +2 (3 tiefer, `0x55c340`) | 23x3 |
+| Punkt rechts | +12, -1 (`0x55c3f0`) | 6x6 |
+| Punkt links | -19, -1 (`0x55c434`) | 6x6 |
+
+- Alles sind feste Pixel. Weder Entfernung noch Zoom ändern die Größe (`sprite_quad_clipped_53bc60`), auch nicht die Auflösung.
+- Reihenfolge je Einheit: Punkte, oberer Balken, unterer Balken, Rahmen, Kästchen. Die Einheiten folgen der Reihenfolge ihres Anlegens (`list_push_back` in `icon_add_496d70`), nicht der Entfernung.
+- Einen Sichttest gegen Gelände oder Wände gibt es im Code nicht. **Gefolgert:** die Marken liegen vor der Welt, denn die Tiefe ist fest 2.0.
+
+**4. In welchen Ansichten?** Die Marken gehören zur Weltansicht `0x5b7e94` (Schlüssel `0x208`, `refblock_draw_list_492170`) und liegen damit unter HUD und Karten (Ebene 100 gegen 300, Abschnitt 3.6). Ein Schalter blendet alle aus: `0xd14` mit 0 setzt Bit 0 in Instanz `+0x60`, mit 1 löscht er es.
+
+| Ansicht | Marken | Adresse |
+|---|---|---|
+| Normale Ansicht | ja | `0x4966e0`, Nachricht `0x10` |
+| Zielfernrohr | nein, aus beim Öffnen und an beim Schließen | `command_buttons_update_4a98f0` (Fall 8, `0x4aa5d7`), `reset_state_9_47df50` |
+| Gesperrte Sicht: Sequenz mit Kinobalken, Kamerafahrt des Skripts, Ergebnisbild | nein | `set_input_locked_52cfe0`, `cinema_bars_message_52ca80`, `camera_control_flag1_set_4f19e0` |
+| Abspann (ENDGAME) | nein | `endgame_message_4ecc50`, `set_flags_clear_unit_bits_4ed860` |
+| Spionkamera | **gefolgert:** ja, mit deren Kamera gerechnet. Sie schaltet HUD und Zeiger ab, schickt aber kein `0xd14` | `scout_cam_message_41e420` |
+| Taktikkarten | nicht auf der Karte: sie zeichnen eigene Zeichen. Die Marken der Welt laufen darunter weiter | `big_tactmap_message_4f5a10`, `small_tactmap_message_4f7c90` |
+
+**5. Taste oder Option?** Keine gefunden. `0xd14` senden nur die Stellen aus Punkt 4, und die Instanz `0x5b7ed8` erreichen nur sieben Funktionen, keine davon Eingabe oder Optionen (`global_5b7ed8_get` `0x4eff50`). `0xd15` (`dispatch_d15_496f10`) sperrt nur den Medevac und damit die Frist der Gefallenen. `0xd16` und `0xd17` behandelt `0x4966e0`, ein Absender mit festem Wert fehlt in der Exe, und die gesetzten Bits liest die Klasse nicht.
 
 ### 3.10 Zeitverhalten (Zusammenfassung)
 

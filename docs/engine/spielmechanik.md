@@ -232,7 +232,7 @@ Autopilot: `order sense`, `order control ZIEL`, `order shadow`. Route: `sense`, 
 
 - The voice group (level table +0x18) is 6 in all entries; assumption: nothing changes it at runtime.
 - The body disappears when the door closes, it does not hang on the boat before that.
-- The other marks of `uniticon.b2d` (rank, health, fuel over the living) are not built.
+- The other marks of `uniticon.b2d` (rank, armour or health, ammunition, energy over the living) are not built. The rule of the original: [oberflaeche/verhalten.md](oberflaeche/verhalten.md), section 3.9, "Marken über lebenden Einheiten".
 - No footage of a medevac was found to compare with; places, times and colours are the values read above.
 
 The HUD shows the boats left in yellow on the medevac button, placed like the mine count (`0x4a90f0`: button +0x2e20, panel bit 0x400, value `dispatch_f15_493a60`, message 0xf15). Without a boat `panel_slot_buttons_update_4ab6f0` case 7 sets no bit, so no number is drawn.
