@@ -18,7 +18,7 @@ from record_c1m7 import Lost, point  # noqa: E402
 
 c2.LEADER, c2.BISHOP, c2.MEDICS = 69, -1, (82,)
 c2.c1.QUERIES.add("airstrikes")
-ENGINEER = 81
+ENGINEER = 81  # these two change places from campaign to campaign, find_specialists reads who is who
 SQUAD = "key 1"  # everybody but the lieutenant
 # The holes left after the derricks, in order; the last point of a part is the hole, the ones before are the way there.
 # "!" is an air strike (two in this mission): the far eastern hole and one beside the brain bug.
@@ -88,6 +88,13 @@ class Player(c2.Player):
             print(f"[{st.get('zeit')} s] {self.alive - len(st['soldiers'])} dead, centre {point(*self.centre)}", flush=True)
         self.alive = len(st["soldiers"])
         return st
+
+    def find_specialists(self):
+        global ENGINEER
+        pair = (ENGINEER, *c2.MEDICS)
+        ENGINEER, medic = sorted(pair, key=lambda uid: "COMBATENG" not in self.q(f"unit {uid}"))
+        c2.MEDICS = (medic,)
+        print(f"engineer {ENGINEER}, medic {medic}", flush=True)
 
     def move(self, goal):
         self.do(SQUAD, f"order move {goal}{self.formation}")
@@ -196,6 +203,7 @@ class Player(c2.Player):
                 self.heal(uid, 45)
 
     def stage_rep1(self):
+        self.find_specialists()
         self.park_lieutenant()
         self.do(SQUAD, "order behaviour aggressive")
         self.march("180,700", radius=20, limit=300)
