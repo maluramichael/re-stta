@@ -312,6 +312,15 @@ struct WeaponSystem::Firing {
     }
 };
 
+bool claw_blocked_by_slope(const Unit& bug, const Unit& target) {
+    const int slot = WeaponSystem::active_slot(bug);
+    if (slot < 0 || !is_claw_weapon(bug.weapons[static_cast<size_t>(slot)].type)) return false;
+    if (bug.type == kRhinoType || target.type == 0x41) return false;
+    const vec3 d = target.position - bug.position;
+    const float level = std::sqrt(d.x * d.x + d.y * d.y);
+    return level < weapon_class(0xa6).cone_cos * length(d);
+}
+
 void WeaponSystem::fire(const Step& step, Unit& u, int slot, Unit& target) {
     WeaponState& w = u.weapons[static_cast<size_t>(slot)];
     WeaponRuntime& rt = units_[u.id].slots[static_cast<size_t>(slot)];

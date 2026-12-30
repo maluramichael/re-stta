@@ -9,6 +9,7 @@
 #include "ai/formation_file.h"
 #include "core/files.h"
 #include "game/units/attr_table.h"
+#include "game/weapons.h"
 
 #include <algorithm>
 #include <cmath>
@@ -190,6 +191,37 @@ TEST("mission: zwölf Soldaten und drei Krieger auf engem Raum trennen sich binn
     sim.units.for_each([&](const Unit& u) { moved = std::max(moved, game::units::distance_xy(u.position, at[k++])); });
     CHECK(moved < 0.2f);
     CHECK(worst_overlap(sim.units) <= kOverlapTolerance);
+}
+
+TEST("mission: a warrior on a steep slope pushes a halted soldier to level ground (RST-6191)") {
+    const Types t;
+    // 14 degrees up to x = 14, level behind it.
+    MovementSystem ms(nullptr, [](float x, float) { return std::optional<float>(std::min(x, 14.0f) * 0.25f); });
+    ms.set_attr_table(&t.table);
+    ms.set_hold_source([](const Unit& u) { return u.kind == game::units::UnitKind::Soldier; });  // halted to fight
+    Sim sim;
+    sim.time = FrameTime{};
+    const UnitId victim = sim.units.add(t.trooper({10, 0, 2.5f}));
+    const UnitId bug = sim.units.add(t.warrior({7.5f, 0, 1.875f}));
+    sim.units.find(bug)->weapons[0].type = game::kWarriorClawType;
+    sim.move({victim}, {60, 0, 3.5f});
+    CHECK(game::claw_blocked_by_slope(*sim.units.find(bug), *sim.units.find(victim)));
+    int ticks = 0;
+    for (; ticks < 300; ++ticks) {
+        const Unit* v = sim.units.find(victim);
+        if (!game::claw_blocked_by_slope(*sim.units.find(bug), *v)) break;
+        Unit* b = sim.units.find(bug);  // like the AI: on to the victim
+        if (b->order.kind != OrderKind::Move || game::units::distance_xy(b->order.point, v->position) > 2.0f) {
+            b->order.kind = OrderKind::Move;
+            b->order.point = v->position;
+            ++b->order.serial;
+        }
+        sim.step(ms);
+    }
+    std::printf("             pushed to x = %.1f m in %d ticks\n",
+                static_cast<double>(sim.units.find(victim)->position.x), ticks);
+    CHECK(ticks < 300);
+    CHECK(sim.units.find(victim)->position.x > 11.0f);
 }
 
 TEST("mission: ein angreifender Krieger steht neben seinem Opfer, nicht auf ihm") {

@@ -416,7 +416,8 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
                 return;
             case BugAiState::Attack:
                 // Zustand 4 wie approach_target_435c10: in Reichweite (Nachricht 0x23f) angreifen, sonst Weg zum Ziel.
-                if (d <= reach(u, *t))
+                // On a slope too steep for the claw the bug walks on and pushes its victim until the ground is flatter.
+                if (d <= reach(u, *t) && !game::claw_blocked_by_slope(u, *t))
                     order(events, u, b, {OrderKind::Attack, t->position, t->id});
                 else
                     order(events, u, b, {OrderKind::Move, t->position, kNoUnit});

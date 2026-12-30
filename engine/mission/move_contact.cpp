@@ -1,6 +1,7 @@
 // Trennen der Einheiten, Anlehnen am besetzten Ziel und Hinderniskugeln (mission/move.h; Belege im Kopf von
 // move.cpp, Abschnitte "Trennen der Einheiten" und "Hinderniskugeln").
 #include "core/zones.h"
+#include "game/weapons.h"
 #include "mission/move.h"
 #include "mission/move_detail.h"
 #include "nav/obstacles.h"
@@ -21,6 +22,11 @@ namespace {
 
 // Spielraum, in dem eine Einheit vor einer Kugel über dem Ziel als so nah wie möglich gilt (eigene Zahl).
 constexpr float kObstacleReach = 0.5f;
+
+// Too steep to bite: the bug pushes on like in the original, else both would stand here for good (RST-6191).
+bool pushes_victim(const Unit& bug, const Unit& victim) {
+    return victim.side != bug.side && game::claw_blocked_by_slope(bug, victim);
+}
 
 }  // namespace
 
@@ -52,6 +58,7 @@ bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue&
     }
     const Body* by = occupant ? occupant : (m.stall >= kStallTicks ? queue : nullptr);
     if (!by) return false;
+    if (pushes_victim(u, *by->unit)) return false;
     // ABWEICHUNG: Das Original läuft weiter gegen die Einheit am Ziel an und schiebt sie vor sich her (Bugs hält dort
     // die KI an, sobald die Klaue reicht). Hier bleibt die Einheit angelehnt stehen: ein Krieger steht neben seinem
     // Opfer, und ein Befehl auf einen belegten Platz endet.

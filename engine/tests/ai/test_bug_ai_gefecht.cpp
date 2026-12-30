@@ -95,3 +95,19 @@ TEST("ai: Gefecht Krieger hält an, sobald die Klaue reicht, und steht nicht auf
     CHECK(units.find(bug)->order.kind == OrderKind::Attack);
     CHECK_EQ(units.find(bug)->order.target, s);
 }
+
+TEST("ai: Gefecht a bug on a steep slope walks on instead of striking at nothing (RST-6191)") {
+    UnitList units;
+    MsvcRand rand(1);
+    BugAi ai(rand, nullptr, {}, still());
+    // The pair of C1M5, seed 1: 2.46 m apart, the bug 0.49 m higher (11 degrees). It never struck and never moved.
+    const UnitId bug = add(units, UnitKind::Bug, {242.88f, 409.33f, 24.39f});
+    const UnitId soldier = add(units, UnitKind::Soldier, {241.22f, 411.14f, 23.90f});
+    Runner r;
+    r.run(ai, units, 60);
+    CHECK_EQ(units.find(bug)->target, soldier);
+    CHECK(units.find(bug)->order.kind == OrderKind::Move);
+    units.find(soldier)->position.z = 24.39f;  // pushed to level ground: now it strikes
+    r.run(ai, units, 60);
+    CHECK(units.find(bug)->order.kind == OrderKind::Attack);
+}

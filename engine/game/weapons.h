@@ -289,4 +289,9 @@ private:
     debug::Registration reg_;
 };
 
+// ORIGINAL: the claw compares the direction to its target in 3D with the facing of the bug (0x45b800, cosine 0x55c690),
+// and that facing is always level (object_set_heading_49c470). On a slope of more than 10 degrees it never strikes,
+// however the bug turns. approach_target_435c10 then walks on, which pushes the victim to other ground.
+bool claw_blocked_by_slope(const units::Unit& bug, const units::Unit& target);
+
 }  // namespace restta::game
