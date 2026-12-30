@@ -48,6 +48,8 @@ click world:294.1,780.6,19
 waitticks 100
 click world:294.1,780.6,19
 waitticks 100
+click world:294.1,780.6,19
+waitticks 100
 drag 413,190 220,240 right 10
 select team
 move 235,721

@@ -94,7 +94,9 @@ waitfor ui BriefDown 300
 waitfor ui LaunchTeam 60
 click LaunchTeam
 step C2M2 mission
-waitticks 1100
+# Count from the start of the mission, not from the click: the first fade after the program start is 13 ticks longer.
+waitfor ui is 600
+waitticks 1087
 # >>> mission, recorded by tools/record_c2m2.py
 drag 320,240 541,240 right 10
 waitticks 1

@@ -10,8 +10,8 @@ briefing of the route:
 
     uv run --no-project python -I tools/record_c1m7.py --exe <restta> --data <game folder>
 
-It plays the route from the main menu, not from the save before C1M7: how the fights go depends on the tick the mission
-starts at, so only a recording made that way wins in the full run.
+It plays the route from the main menu. `--state <06_c1m6.plt>` (autopilot/seed-N/ of a green tools/autopilot.py run with the
+same build) enters at the section instead, that is the same run and saves a minute.
 
 The route is rewritten only when the run wins. `--near` is the knob to try when it does not (16 to 30; 17, 18 and 19 won on 2026-12-26).
 """
@@ -56,8 +56,7 @@ class Game:
     """One engine run that takes its script from a file while it runs."""
 
     def __init__(self, args, work, route_file=ROUTE_FILE, mission="C1M7", state=None):
-        """state: a kept save before the section (autopilot/seed-N/*.plt), then the run enters there (-autopilot-from).
-        Only for trying things: a route recorded that way does not win in the full run."""
+        """state: a kept save before the section (autopilot/seed-N/*.plt), then the run enters there (-autopilot-from)."""
         self.mission = mission
         section = route_file[:2]
         shutil.rmtree(work, ignore_errors=True)
@@ -376,7 +375,7 @@ def route_lines(record):
     out = []
     for line in map(verb, record):
         if line.startswith("waitticks ") and out and out[-1].startswith("waitticks "):
-            out[-1] = f"waitticks {int(out[-1][5:]) + int(line[5:])}"
+            out[-1] = f"waitticks {int(out[-1].split()[1]) + int(line.split()[1])}"
         else:
             out.append(line)
     return out
@@ -389,10 +388,11 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--near", type=int, default=20)
     ap.add_argument("--limit-s", type=int, default=1500, help="the engine is ended after this many seconds")
+    ap.add_argument("--state", type=pathlib.Path, help="enter at the section with this kept save")
     args = ap.parse_args()
     args.exe, args.data = args.exe.resolve(), args.data.resolve()
     work = ROOT / "work" / f"record-{args.seed}-{args.near}"
-    game = Game(args, work)
+    game = Game(args, work, state=args.state.resolve() if args.state else None)
     try:
         Player(game, args.near).play()
     except Lost as e:

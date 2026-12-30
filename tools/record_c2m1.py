@@ -6,8 +6,8 @@ thrower, open the middle door, Bishop to the main gate, hold 180 s, Bishop back,
 
     uv run --no-project python -I tools/record_c2m1.py --exe <restta> --data <game folder>
 
-It plays the route from the main menu (the fights depend on the tick the mission starts at). `--state <07_c1m7.plt>`
-enters at the section instead, to try things; such a recording is not written. `--stop <stage>` ends after a stage.
+It plays the route from the main menu. `--state <07_c1m7.plt>` enters at the section instead, that is the same run.
+`--stop <stage>` ends after a stage and writes nothing.
 """
 import argparse
 import math
@@ -323,7 +323,7 @@ def main(cls=Player, route_file=ROUTE_FILE, mission="C2M1", doc=__doc__):
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--near", type=int, default=25)
     ap.add_argument("--limit-s", type=int, default=1500, help="the engine is ended after this many seconds")
-    ap.add_argument("--state", type=pathlib.Path, help="enter at the section with this kept save (trying only)")
+    ap.add_argument("--state", type=pathlib.Path, help="enter at the section with this kept save")
     ap.add_argument("--stop", default="", help="end after this stage (trying only)")
     ap.add_argument("--work", default="", help="work folder name under work/")
     args = ap.parse_args()
@@ -339,7 +339,7 @@ def main(cls=Player, route_file=ROUTE_FILE, mission="C2M1", doc=__doc__):
     finally:
         (work / "record.txt").write_text("\n".join(game.record), encoding="utf-8")
         game.close()
-    if args.state or args.stop:
+    if args.stop:
         return 0
     target = c1.PLAYTHROUGH / route_file
     begin = f"# >>> mission, recorded by tools/record_{mission.lower()}.py"

@@ -12,7 +12,9 @@ waitfor ui LaunchTeam 60
 click LaunchTeam
 step C1M6 march north
 # The landing holds the input for about 840 ticks and shows no text at its end.
-waitticks 1100
+# Count from the start of the mission, not from the click: the first fade after the program start is 13 ticks longer.
+waitfor ui is 600
+waitticks 1087
 select team
 behaviour aggressive
 move 231.7,1116.5

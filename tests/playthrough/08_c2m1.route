@@ -10,7 +10,9 @@ waitfor ui LaunchTeam 60
 waitticks 5
 click LaunchTeam
 step C2M1 mission
-waitticks 1100
+# Count from the start of the mission, not from the click: the first fade after the program start is 13 ticks longer.
+waitfor ui is 600
+waitticks 1087
 # >>> mission, recorded by tools/record_c2m1.py
 select team
 behaviour aggressive
