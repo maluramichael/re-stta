@@ -105,7 +105,7 @@
 //   -showcase-speed n          Zeitraffer 1 bis 128 oder max (ungebremst); --speed geht vor
 //   -showcase-sound            Ton an (sonst läuft der Lauf ohne Ton wie --headless)
 //   -showcase-hold             Fenster am Ende offen lassen (sonst beendet sich das Spiel 10 s nach "fertig")
-//   -showcase-record DATEI     unsichtbarer Lauf als MP4 in 1920x1080 mit Ton (app/recorder.h), ffmpeg im PATH
+//   -showcase-record DATEI     unsichtbarer Lauf als MP4 in 1920x1080 mit Ton (app/recorder.h, anvil), ffmpeg im PATH
 #pragma once
 
 #include "app/key_names.h"

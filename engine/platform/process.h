@@ -1,5 +1,5 @@
-// Kindprozess ohne Konsolenfenster und ohne Fokus, dessen Standardeingabe die Engine beschreibt (Aufnahme über ffmpeg,
-// app/recorder.h). Umsetzung: win32_system_process.cpp bzw. posix_process.cpp.
+// Kindprozess ohne Konsolenfenster und ohne Fokus mit beschreibbarer Standardeingabe (Tests, die das Programm
+// starten). Umsetzung: win32_system_process.cpp bzw. posix_process.cpp.
 #pragma once
 
 #include <cstddef>

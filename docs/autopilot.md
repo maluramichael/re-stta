@@ -66,7 +66,7 @@ Measured on 2026-12-22 (macOS, release build, headless): seeds 1 to 13 are green
 
 ## Video (#3890)
 
-`restta.exe -showcase-record DATEI.mp4` (auch im Launcher unter Developer) nimmt den Lauf auf: unsichtbar wie `--headless`, ohne Tongerät, ein Bild je Logiktick (30 Bilder/s, ohne `--res` 1920x1080), 48 kHz Ton aus dem Software-Mischer, Kodierung durch `ffmpeg` aus dem PATH (`engine/app/recorder.h`, `engine/platform/process.h`). Das Video läuft in Spielgeschwindigkeit, egal wie schnell gerechnet wird.
+`restta.exe -showcase-record DATEI.mp4` (auch im Launcher unter Developer) nimmt den Lauf auf: unsichtbar wie `--headless`, ohne Tongerät, ein Bild je Logiktick (30 Bilder/s, ohne `--res` 1920x1080), 48 kHz Ton aus dem Software-Mischer, Kodierung durch `ffmpeg` aus dem PATH (`engine/app/recorder.h`, das Bild und Ton an `re::VideoRecorder` aus anvil gibt). Das Video läuft in Spielgeschwindigkeit, egal wie schnell gerechnet wird.
 
 For YouTube (handbook 42): `-showcase-nomusic` keeps the music bus and the two sequence music effects silent and skips the movies (effects and speech stay). `-showcase-tempo N` shortens a long run: missions write one video frame per N ticks, a spoken dialogue and the menus stay at one. The logic ticks are the same either way.
 
