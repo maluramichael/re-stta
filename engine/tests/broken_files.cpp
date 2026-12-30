@@ -290,7 +290,8 @@ void game_files(const Format& format, std::initializer_list<std::string_view> su
 // The test program's own operator new, so that one call of a reader has a limit (AllocationCap). Under
 // AddressSanitizer its max_allocation_size_mb is the limit (CI job sanitizers), and it brings its own operators.
 #if !defined(__SANITIZE_ADDRESS__)
-// NOLINTBEGIN(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory,misc-new-delete-overloads)
+// The analyzer does not see that these operators belong together and reports a use after free (Windows lint).
+// NOLINTBEGIN(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory,misc-new-delete-overloads,clang-analyzer-cplusplus.NewDelete)
 void* operator new(std::size_t size) {
     const std::size_t cap = test::broken::cap_now();
     if (cap != 0 && size > cap) throw std::bad_alloc();
@@ -303,5 +304,5 @@ void operator delete(void* p) noexcept {
 void operator delete(void* p, std::size_t /*size*/) noexcept {
     std::free(p);
 }
-// NOLINTEND(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory,misc-new-delete-overloads)
+// NOLINTEND(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory,misc-new-delete-overloads,clang-analyzer-cplusplus.NewDelete)
 #endif
