@@ -14,7 +14,7 @@ The code you bring is your own. How you find out what the original does is up to
 
 - **Small fix:** just open a pull request.
 - **Anything larger:** open an issue first and say what you plan. That saves you from building something that is already in progress.
-- **Looking for something?** See the [open issues](https://github.com/maluramichael/re-stta/issues), the list of what works and what is missing in [docs/engine-progress.md](docs/engine-progress.md) and [docs/release-gaps.md](docs/release-gaps.md) (German).
+- **Looking for something?** See the [open issues](https://github.com/maluramichael/re-stta/issues), the list of what works and what is missing in [docs/engine-progress.md](docs/engine-progress.md) and [docs/release-gaps.md](docs/release-gaps.md).
 
 ## What matters to us
 
@@ -24,7 +24,7 @@ The code you bring is your own. How you find out what the original does is up to
 
 ## How to build and test
 
-[docs/building.md](docs/building.md) for Windows, [docs/platforms.md](docs/platforms.md) (German) for Linux, [docs/macos.md](docs/macos.md) for the Mac. Tests that need the game files skip themselves when you have none, and GitHub runs the others for you. We run the tests with game data before merging.
+[docs/building.md](docs/building.md) for Windows, [docs/platforms.md](docs/platforms.md) for Linux, [docs/macos.md](docs/macos.md) for the Mac. Tests that need the game files skip themselves when you have none, and GitHub runs the others for you. We run the tests with game data before merging.
 
 A bug fix or a new behaviour comes with a test when it can be tested. Code follows `.clang-format`, code comments and commit messages are in English.
 

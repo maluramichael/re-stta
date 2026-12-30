@@ -43,7 +43,7 @@ What the pre-push hook checks:
 | Check | Windows | Mac | CI (Windows) |
 |---|---|---|---|
 | History, progress, mod interface, script marks | yes | yes | progress |
-| Format, engine tests with AddressSanitizer | `check.py` | `check.sh` (64 bit) | `check.py` |
+| Format, engine tests with AddressSanitizer | format only, the AddressSanitizer tests run in CI | `check.sh` (64 bit) | `check.py` |
 | `sauber.py --gate` with clang-tidy | yes | yes, engine only | no |
 | Lint of `.clang-tidy`, changed files | yes | yes, engine only, without the checks that give false alarms on a Mac (`TIDY_OFF` in `check.sh`) | yes |
 | Duplicate type names, gallery | yes | no | yes |

@@ -1,4 +1,4 @@
-# Eigene STTA-Engine (Branch `engine`, #3251): Grundlage: Module, Plattformschicht, Bauen und testen
+# Eigene STTA-Engine (#3251): Grundlage: Module, Plattformschicht, Bauen und testen
 
 Teil von [docs/engine.md](../engine.md).
 
@@ -33,7 +33,7 @@ Belege für die Formate, auf die die Leser zugeschnitten sind: `docs/formate.md`
 - Ton: `AudioDevice::open(AudioSpec, AudioCallback)`: int16 verschränkt, Rückruf im Ton-Thread. Win32 über `waveOut` (winmm, vier Puffer, eigener Thread mit `CALLBACK_EVENT`), SDL2 über `SDL_OpenAudioDevice` (Rate und Kanäle erzwungen, nur die Puffergröße darf abweichen). Kein Gerät ist kein Fehler: Warnung im Log, das Spiel läuft ohne Ton.
 - Einstieg: Das Backend definiert `WinMain` bzw. `main` und ruft `restta_main(argc, argv)`.
 
-Backends: `win32_system.cpp` (Zeit, Dateien) bzw. `posix.cpp` gehören zu `restta_core`; `win32.cpp` und `win32_audio.cpp` bzw. `sdl2.cpp` (nur außerhalb von Windows) gehören nur zu `restta`. `input_state.cpp` ist für alle gleich. Win32 nutzt nur Funktionen, die es unter XP SP3 gibt, Ton über winmm statt DirectSound, weil `tools/check_xp.py` winmm gegen die DLL vom XP-Testrechner prüfen kann.
+Backends: `win32_system.cpp` (Zeit, Dateien) bzw. `posix.cpp` gehören zu `restta_core`; `win32.cpp` und `win32_audio.cpp` bzw. `sdl2.cpp` (nur außerhalb von Windows) gehören nur zu `restta`. `input_state.cpp` ist für alle gleich. Win32 nutzt nur Funktionen, die es unter XP SP3 gibt, Ton über winmm statt DirectSound, weil `tools/xp_check.py` winmm gegen die DLL vom XP-Testrechner prüfen kann.
 
 ### Bauen und testen
 
@@ -59,7 +59,7 @@ Befund beim Testen: `units/st_db_attr.txt` enthält Werte wie `2684420160`, die 
 
 ### Stand der Prüfung (30.11.)
 
-- Windows: `restta` und `restta_tests` bauen ohne Warnung (`/W4`). `restta_tests`: 28 ok mit `RESTTA_DATA`, ohne 23 ok und 5 übersprungen. `check_xp.py`: beide "XP ok". Lauf in `<game folder>` mit `--frames 60 --background`: Exit 0, Log mit Spielordner, OpenGL 4.6 (RTX 3090), `glCreateShader` vorhanden, `waveOut` 22050 Hz offen, 60 Bilder.
+- Windows: `restta` und `restta_tests` bauen ohne Warnung (`/W4`). `restta_tests`: 28 ok mit `RESTTA_DATA`, ohne 23 ok und 5 übersprungen. `xp_check.py`: beide "XP ok". Lauf in `<game folder>` mit `--frames 60 --background`: Exit 0, Log mit Spielordner, OpenGL 4.6 (RTX 3090), `glCreateShader` vorhanden, `waveOut` 22050 Hz offen, 60 Bilder.
 - Linux (WSL Ubuntu-24.04, g++ 13.3, CMake 3.28): `restta_core` und `restta_tests` bauen ohne Warnung (`-Wall -Wextra`), 28 ok mit `RESTTA_DATA=<game folder>`. Die Suche ohne Groß-/Kleinschreibung prüft der Test im Temp-Ordner (`/tmp`, ext4); `/mnt/d` ist DrvFs und taugt dafür nicht.
 - `restta` unter Linux: SDL2 fehlt in WSL, CMake baut dann nur Kern und Tests und warnt mit den Paketnamen. Einmalig nötig: `sudo apt install libsdl2-dev libgl-dev` (OpenGL-Kopf und `libGL.so` sind schon da). Geprüft ohne Installation: `sdl2.cpp` und `main.cpp` mit den Köpfen aus dem heruntergeladenen und nur entpackten Paket `libsdl2-dev` 2.30.0 übersetzt (ohne Warnung) und gegen `restta_core` gelinkt; offen bleiben dabei nur SDL- und GL-Symbole. Gelaufen ist `restta` unter Linux noch nicht.
 - macOS: gebaut und gelaufen seit 15.12.2026, siehe [../macos.md](../macos.md). `posix.cpp` hat den macOS-Zweig (`_NSGetExecutablePath`), Gleitkomma liest `text` per `strtod`, weil ältere libc++ kein `from_chars` für `float` kennen. Paket: `brew install sdl2`.

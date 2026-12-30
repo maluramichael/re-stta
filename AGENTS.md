@@ -57,7 +57,7 @@ uv run --no-project python -I tools/run.py --name <name>-orig --off all         
 
 - Setup for players: `build/src/setup/Release/restta-setup.exe` (built along, installs the engine; payload and tests in [docs/installer.md](docs/installer.md)). Test it only on copies of a game folder.
 - `stta-re.log` in the game folder says which functions were replaced. Without the mouse fix of the community patch the game cursor is unusable in a window; for screenshots that is enough.
-- The rebuild starts without the CD (CD check `0x4012b0`); the counter-checks (`-Off`, `-Original`) need it.
+- The rebuild starts without the CD (CD check `0x4012b0`); the counter-checks (`--off`, `--original`) need it.
 - Public parts: `src/launcher` (stta.exe), `src/re` (stta-re.dll, rebuilt functions in `src/re/game`), `tests/`, `tools/`. About 80 % of the functions are rebuilt as C++, the rest runs from the player's exe.
 - Function list and state: `progress/<build>-<module>-functions.csv` (`tools/inventory.py`), [docs/fortschritt.md](docs/fortschritt.md). Notes per subsystem in `docs/`.
 - Ghidra 12.1.4 refuses project paths with an element that starts with `.` ("Path element starting with '.' is not permitted").

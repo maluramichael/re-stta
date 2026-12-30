@@ -1,4 +1,4 @@
-# Eigene STTA-Engine (Branch `engine`, #3251): Abspann, C2M1, Ausrüstung, Gutschrift, Heilen, C3M4
+# Eigene STTA-Engine (#3251): Abspann, C2M1, Ausrüstung, Gutschrift, Heilen, C3M4
 
 Teil von [docs/engine.md](../engine.md).
 

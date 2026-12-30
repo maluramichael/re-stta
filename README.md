@@ -25,7 +25,7 @@ Bring your own copy of the game, the engine does the rest.
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** All 25 missions load, but we only know that six of them can be won. If you get stuck in one of the others, that is exactly the report we want.
+> **How far can you play?** All 25 missions load, but we only know that eight of them can be won. If you get stuck in one of the others, that is exactly the report we want.
 >
 > **Testers and helpers wanted.** Do you remember how this game played? Play a mission next to the original and tell us what is off: how the squad moves, speeds, health and damage, the bugs, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-stta).
 

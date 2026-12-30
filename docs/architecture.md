@@ -10,8 +10,9 @@ This page is the overview. The binding details (shared headers, ownership, decis
 specifications) are in [engine/architektur.md](engine/architektur.md) and the subsystem specifications next to it, the
 history and the debug interface in [engine.md](engine.md). Both are German. All documents: [index](README.md).
 
-Targets: Windows XP SP3 to 11 (Win32, static runtime), tested on Windows only. An SDL2 backend for Linux and macOS is
-part of the source but not currently verified.
+Targets: Windows XP SP3 to 11 (Win32, static runtime), Linux and macOS (SDL2, OpenGL 2.1). Windows 11, Linux and macOS are
+proven with a window that reaches a mission; Windows XP is only checked by its import list (`tools/xp_check.py`). See
+[platforms.md](platforms.md).
 
 ## Layers
 
@@ -60,11 +61,11 @@ Folder name equals namespace (`restta::<module>`; `core` types are directly in `
 | `config` | game options, `restta.ini`, list of all settings, one time import of the original registry values | `core`, `data`, `platform` |
 | `world` | terrain file, height field, map objects, sphere tree, frustum, camera, terrain meshes, sequence files `.sse` | `core`, `data`, `assets`, `gfx`, `render`, `input` (camera pose) |
 | `game` | root flow and fades, `game/units` (types, soldiers, runtime unit, drawing), animation, weapons, projectiles, events, campaign rules | `core`, `data`, `assets`, `game_data`, `video`, `world` (queries), `gfx` and `render` (drawing of units and shots) |
-| `nav` | path mesh file, navigation mesh, path search | `core`, `world` |
-| `ai` | bug AI, formations | `core`, `nav`, `game`, `world` |
-| `mission` | level table, mission task, mission files, movement, bug holes, commands, sequences, retrieval, controller, mission scripts, autopilot, state hash | `core`, `input`, `game_data`, `game`, `nav`, `ai`, `world` |
-| `mods` | mod folders, load order, overlay of files, texts and table cells, the Lua API of mods (on `re/lua_host.h` of anvil) | `core`, `game`, `mission` (commands) |
-| `ui` | widgets, screens, front end (`ui/frontend`), HUD and gestures (`ui/ingame`), cursor, loading and movie screens | `core`, `assets`, `input`, `render/types.h`, `game_data`, `game`, `mission`, `video` |
+| `nav` | path mesh file, navigation mesh, path search | `core`, `data`, `world` |
+| `ai` | bug AI, formations | `core`, `data`, `nav`, `game`, `world` |
+| `mission` | level table, mission task, mission files, movement, bug holes, commands, sequences, retrieval, controller, mission scripts, autopilot, state hash | `core`, `data`, `input`, `game_data`, `game`, `nav`, `ai`, `world`, `render` |
+| `mods` | mod folders, load order, overlay of files, texts and table cells, the Lua API of mods (on `re/lua_host.h` of anvil) | `core`, `game`, `game_data`, `mission` (commands) |
+| `ui` | widgets, screens, front end (`ui/frontend`), HUD and gestures (`ui/ingame`), cursor, loading and movie screens | `core`, `assets`, `input`, `render/types.h`, `game_data`, `game`, `mission`, `mods`, `platform`, `video` |
 | `app` | command line, startup, main loop, wiring of all services, debug console, speed mode, replay, display control, internal menu (F10, `app/internal_menu.*` on `re/menu.h` from anvil: one row per setting of `config::setting_keys()`, never open in background, script, record or replay runs) | everything |
 
 Programs and CMake targets (`engine/CMakeLists.txt`):
@@ -115,7 +116,7 @@ transition). Inside a state there are no message numbers, only typed C++ calls.
 
 ## Rules
 
-- Only `engine/platform` includes `windows.h` or SDL (exceptions: the launcher, which is its own Windows program, and
+- Only `engine/platform` includes `windows.h` or SDL (exceptions: the launcher, which is its own program on Windows, Linux and macOS, and
   tests under `#ifdef _WIN32`). `platform` creates the GL context; every other OpenGL call of the game is in
   `engine/render/gl_*.cpp`.
 - No game rules below `game`.

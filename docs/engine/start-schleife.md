@@ -1,6 +1,6 @@
 # Neubau: Start, Hauptschleife, Spielzustände, Zeit
 
-Spezifikation für die eigene Engine (`docs/engine.md`, Branch `engine`). Grundlage: `docs/start-und-schleife.md`, `docs/frame.md`, `docs/grundbibliothek.md`, `docs/eingabe.md`, `docs/objekte.md` und der 1:1-Nachbau in `src/re/game/*.cpp` (Nvidia-Stand, Exe-Basis `0x400000`). Adressen sind virtuelle Adressen der Nvidia-Exe, Namen wie in `symbols/nvidia-StarshipTroopers-code.txt`.
+Spezifikation für die eigene Engine (`docs/engine.md`). Grundlage: `docs/start-und-schleife.md`, `docs/frame.md`, `docs/grundbibliothek.md`, `docs/eingabe.md`, `docs/objekte.md` und der 1:1-Nachbau in `src/re/game/*.cpp` (Nvidia-Stand, Exe-Basis `0x400000`). Adressen sind virtuelle Adressen der Nvidia-Exe, Namen wie in `symbols/nvidia-StarshipTroopers-code.txt`.
 
 Kennzeichnung: **belegt** heißt Adresse oder Datei als Beleg, aus dem Maschinencode bzw. dem nachgebauten Code gelesen. *Vermutet* heißt Deutung ohne Beleg im Code (Name, Zusammenhang, Laufzeitbild). Deutungen stehen immer als "vermutet" da, auch wenn sie naheliegen.
 
