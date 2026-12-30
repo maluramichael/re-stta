@@ -167,10 +167,20 @@ private:
 
 // Aufbau
 
-namespace {}  // namespace
-
 MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices services)
-    : scene_(scene), services_(std::move(services)), rt_(scene.runtime()), catalog_(units::type_table()) {
+    : scene_(scene),
+      services_(std::move(services)),
+      rt_(scene.runtime()),
+      catalog_(units::type_table()),
+      menu_flow_({rt_, services_, soldiers_, controller_, audio_,
+                  [this] {
+                      if (scope_open()) {
+                          sniper_->close(rt_.units());
+                          present_scope();
+                      }
+                      close_spycam();
+                  },
+                  [this](int shape) { set_cursor(shape); }}) {
     // Licht im Sichtraum wie restta_unitshot und restta_modelshot (Grundfarbe 60, ein Licht von vorn links oben).
     // ABWEICHUNG: Das Original rechnet die Weltlichter der Karte je Bild in den Sichtraum um (Bericht w6-einheit).
     light_ = render::Light{restta::normalize(vec3{0.5f, -0.35f, -0.8f}), 1.0f, {195.0f, 195.0f, 195.0f}};
@@ -185,10 +195,10 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 
     // Phase Input: HUD-Knöpfe, dann Gesten (architektur.md 14 Verbindungen 2); die Belegung (Tasten) über das HUD.
     scene_.add_input_hook([this](const input::InputFrame& in, const FrameTime& t) { tick_input(in, t); });
-    scene_.set_modal([this](const input::InputFrame& in) { return menu_tick(in); });
+    scene_.set_modal([this](const input::InputFrame& in) { return menu_flow_.menu_tick(in); });
     scene_.set_action_sink([this](const input::ActionEvent& e) {
         if (!hud_ || scope_action(e) || spycam_action(e)) return;
-        if (e.action == input::Action::GameMenu) return open_pause_menu();
+        if (e.action == input::Action::GameMenu) return menu_flow_.open_pause_menu();
         ui::ingame::HudContext ctx{rt_.units(), rt_.commands(), rt_.events()};
         if (!hud_->on_action(e, ctx)) log::debug("Einsatz: Aktion %u ohne Empfänger", static_cast<unsigned>(e.action));
     });
@@ -230,7 +240,7 @@ MissionSystems::~MissionSystems() {
         static_cast<unsigned long long>(rt_.tick()));
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
-    if (menu_.is_open()) close_menu();
+    if (menu_flow_.is_open()) menu_flow_.close_menu();
     if ((scope_shown_ || spycam_shown_) && services_.capture_mouse) services_.capture_mouse(false);
     set_cursor(ui::kCursorDefault);
     if (mod_scripts_) {
@@ -288,8 +298,8 @@ void MissionSystems::stage_d(const FrameTime& t) {
     if (controller_) {
         controller_->tick(t.seconds);
         rt_.status() = controller_->status_view();
-        if (holds_failure()) {
-            if (menu_.kind() != ui::ingame::MenuKind::GameOver) show_result_screen();
+        if (menu_flow_.holds_failure()) {
+            if (menu_flow_.kind() != ui::ingame::MenuKind::GameOver) menu_flow_.show_result_screen();
             rt_.status().outcome = mission::MissionOutcome::Running;
         }
     }
@@ -502,113 +512,6 @@ bool MissionSystems::scope_action(const input::ActionEvent& e) {
     return true;
 }
 
-// Pause menu and result screen
-
-namespace {
-
-constexpr int kMissionRetries = 2;    // global_5b7e90_set77c(2) when the mission is created
-constexpr int kResultMusicTrack = 2;  // sound_stream_play_4f5260(2) in 0x530d80
-
-}  // namespace
-
-void MissionSystems::open_pause_menu() {
-    if (!menu_.loaded() || menu_.is_open() || rt_.outcome() != mission::MissionOutcome::Running) return;
-    menu_.open_pause(services_.volumes ? services_.volumes() : ui::ingame::MenuVolumes{});
-    set_world_paused(true);
-    set_cursor(ui::kCursorDefault);
-    log::info("Pause menu: open");
-}
-
-bool MissionSystems::menu_tick(const input::InputFrame& in) {
-    if (!menu_.is_open()) return false;
-    const std::optional<ui::ingame::MenuButton> choice = menu_.tick(in);
-    if (services_.set_tooltip) services_.set_tooltip(menu_.tooltip());
-    if (choice) menu_choice(*choice);
-    return true;
-}
-
-void MissionSystems::menu_choice(ui::ingame::MenuButton choice) {
-    using B = ui::ingame::MenuButton;
-    if (choice >= B::SfxLess && choice <= B::SpeechMore) return change_volume(choice);
-    log::info("Mission menu: button %d", static_cast<int>(choice));
-    close_menu();
-    switch (choice) {
-        case B::Exit:
-            rt_.request_end(mission::MissionOutcome::Aborted);
-            break;
-        case B::Restart:
-        case B::OverRestart:
-            rt_.request_end(mission::MissionOutcome::Restart);
-            break;
-        case B::OverExit:
-            rt_.request_end(failed_);
-            break;
-        case B::OverRetry:
-            if (!controller_) break;
-            controller_->resume_mission();
-            rt_.status() = controller_->status_view();
-            if (audio_) (void)audio_->play_music(music_before_result_);
-            break;
-        default:
-            break;  // Resume
-    }
-}
-
-void MissionSystems::change_volume(ui::ingame::MenuButton arrow) {
-    ui::ingame::MenuVolumes v = services_.volumes ? services_.volumes() : ui::ingame::MenuVolumes{};
-    const int i = static_cast<int>(arrow) - static_cast<int>(ui::ingame::MenuButton::SfxLess);
-    float& target = i / 2 == 0 ? v.effects : i / 2 == 1 ? v.music : v.speech;
-    target = ui::ingame::volume_step(target, i % 2 == 0 ? -1 : 1);
-    if (services_.set_volumes) services_.set_volumes(v);
-    menu_.set_volumes(v);
-}
-
-void MissionSystems::close_menu() {
-    menu_.close();
-    if (services_.set_tooltip) services_.set_tooltip({});
-    set_world_paused(false);
-}
-
-bool MissionSystems::holds_failure() const {
-    return services_.result_screen && menu_.loaded() && !rt_.end_requested() &&
-           (rt_.status().outcome == mission::MissionOutcome::Lost ||
-            rt_.status().outcome == mission::MissionOutcome::LieutenantDead);
-}
-
-void MissionSystems::show_result_screen() {
-    failed_ = rt_.status().outcome;
-    if (scope_open()) {
-        sniper_->close(rt_.units());
-        present_scope();
-    }
-    close_spycam();
-    ui::ingame::GameOverView v;
-    v.lieutenant_dead = failed_ == mission::MissionOutcome::LieutenantDead;
-    if (services_.locale && rt_.status().result_line >= 0)
-        v.result_line = std::string(services_.locale->line(rt_.status().result_line));
-    v.retries_left = std::max(0, kMissionRetries - rt_.status().retries);
-    v.portrait = leader_portrait();
-    menu_.open_game_over(std::move(v));
-    set_world_paused(true);
-    if (audio_) {
-        music_before_result_ = audio_->music_track();
-        (void)audio_->play_music(kResultMusicTrack);
-    }
-}
-
-ui::TextureId MissionSystems::leader_portrait() {
-    ui::TextureId id = ui::kNoTexture;
-    rt_.units().for_each([&](const units::Unit& u) {
-        if (!u.has(units::UnitLeader) || u.platoon_slot < 0 || static_cast<size_t>(u.platoon_slot) >= soldiers_.size())
-            return;
-        const auto& s = soldiers_[static_cast<size_t>(u.platoon_slot)];
-        const auto faces = units::face_table();
-        if (s && s->face >= 0 && s->face < static_cast<int>(faces.size()) && services_.textures)
-            id = services_.textures->get_id(faces[static_cast<size_t>(s->face)].icon);
-    });
-    return id;
-}
-
 std::optional<EngineMissionScene::EyeView> MissionSystems::scope_view() const {
     const std::optional<game::SniperSystem::Eye> eye = sniper_ ? sniper_->eye(rt_.units()) : std::nullopt;
     if (!eye) return std::nullopt;
@@ -710,17 +613,15 @@ void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& te
         draw_fallen_marks(canvas, text);
         hud_->draw(canvas, text);
     }
-    if (gestures_ && !scope_open() && !menu_.is_open() && !scene_.follow().on) gestures_->draw(canvas);
+    if (gestures_ && !scope_open() && !menu_flow_.is_open() && !scene_.follow().on) gestures_->draw(canvas);
     if (mod_scripts_) ui::draw_mod_ui(canvas, text, mod_scripts_->ui(), services_.mod_image);
-    queue_mod_previews(mod_scripts_.get(), services_, menu_.is_open() ? nullptr : &soldiers_);
-    menu_.draw(canvas, text);
+    queue_mod_previews(mod_scripts_.get(), services_, menu_flow_.is_open() ? nullptr : &soldiers_);
+    menu_flow_.draw(canvas, text);
 }
 
 void MissionSystems::debug_layers(std::vector<ui::DebugLayer>& out) const {
     if (hud_) hud_->debug_layers(out);
-    if (!menu_.is_open()) return;
-    for (ui::DebugLayer& l : out) l.input = false;
-    menu_.debug_layers(out);
+    menu_flow_.debug_layers(out);
 }
 
 void MissionSystems::register_nodes_command() {

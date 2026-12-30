@@ -2,7 +2,7 @@
 // options_sound_draw_52bf70) and the result screen of a failed mission (class 0x35, mission_result_message_530d80,
 // draw widget_draw_531220). Frames "Pause" and "GameOver" of Game/Game.b2d (names_lists_create_403610 in the mission
 // controller, frame table 0x584bf8, button names 0x584c20). Only layout, input and drawing here; what a button does
-// is decided by the mission (app/mission_systems.cpp).
+// is decided by the mission (app/mission_menu_flow.cpp).
 //
 // Units are HUD units (ui/ingame/ui_scale.h): the original draws both frames pixel for pixel in the middle of the
 // screen, the engine stretches them with the HUD.

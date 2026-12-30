@@ -30,6 +30,7 @@
 #include "ai/bug_ai.h"
 #include "ai/formation_file.h"
 #include "app/mission_audio.h"
+#include "app/mission_menu_flow.h"
 #include "app/mission_scene.h"
 #include "app/mission_services.h"
 #include "app/mission_systems_tech.h"
@@ -76,7 +77,6 @@
 #include "ui/ingame/fallen_view.h"
 #include "ui/ingame/gestures.h"
 #include "ui/ingame/hud.h"
-#include "ui/ingame/mission_menu.h"
 #include "ui/ingame/scope_view.h"
 #include "ui/ingame/spycam_view.h"
 
@@ -152,19 +152,6 @@ private:
     bool scope_open() const { return sniper_ && sniper_->scope().has_value(); }
     void steer_scope(const input::InputFrame& in, uint64_t tick);
     bool scope_action(const input::ActionEvent& e);
-    // Pause menu (class 0x34) and result screen (class 0x35): while one is open the world stands and the mission
-    // gets no input.
-    void open_pause_menu();
-    bool menu_tick(const input::InputFrame& in);
-    void menu_choice(ui::ingame::MenuButton choice);
-    void change_volume(ui::ingame::MenuButton arrow);
-    void close_menu();
-    bool holds_failure() const;  // the outcome waits for the player's answer on the result screen
-    void show_result_screen();
-    ui::TextureId leader_portrait();
-    void set_world_paused(bool paused) const {
-        if (services_.set_world_paused) services_.set_world_paused(paused);
-    }
     std::optional<EngineMissionScene::EyeView> scope_view() const;
     void present_scope();  // HUD, cursor and drawer follow the state of the scope
 
@@ -272,9 +259,7 @@ private:
     std::unique_ptr<MissionAudio> audio_;
     std::unique_ptr<mission::UnitDebug> unit_debug_;
     std::unique_ptr<ui::ingame::Hud> hud_;
-    ui::ingame::MissionMenu menu_;
-    mission::MissionOutcome failed_ = mission::MissionOutcome::Running;  // outcome behind the result screen
-    int music_before_result_ = -1;
+    MissionMenuFlow menu_flow_;
     std::unique_ptr<Picker> picker_;
     std::unique_ptr<ui::ingame::MissionGestures> gestures_;
     std::unique_ptr<mission::Autopilot> autopilot_;  // Vorbereitung Welle 9 (w9-autopilot)
