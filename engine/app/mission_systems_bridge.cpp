@@ -29,7 +29,7 @@ namespace units = game::units;
 // Nicht umgesetzt (nur Debug-Log): poptarget_242 (Kennwert), camera_yaw (0x629), mouse_look, event_icon.
 void MissionSystems::bridge_signals(uint64_t tick) {
     rt_.events().read(bridge_cursor_, [&](const game::GameEvent& e) {
-        // Vorbereitung Welle 10 (13.73): eigene Arten statt der Marken c1m7_unit_msg, c1m4_truck_mode, c3m3_truck_mode.
+        // Kinds of their own for script effects outside the script (13.73).
         if (e.kind == game::EventKind::UnitControl) {
             apply_unit_control(e.unit, e.a, e.b);
             return;
@@ -64,13 +64,6 @@ void MissionSystems::script_signal(const game::GameEvent& e, uint64_t tick) {
     } else if (e.text == sc::kSignalCageOpen || e.text == sc::kSignalCageClose) {
         if (units::Unit* u = rt_.units().find(e.unit))
             u->set_anim(e.text == sc::kSignalCageOpen ? units::UnitAnim::Special : units::UnitAnim::Idle, tick);
-    } else if (e.text == sc::kSignalC1m4TruckMode) {
-        // Integration Welle 9 (w9-c1m4), alte Marke bis Ende Welle 10 (13.73): HUD-Sondermodus 0x1000
-        // (owner_set_mode_f70_4ade10), jetzt über set_special_mode wie EventKind::HudSpecialMode.
-        set_special_mode(static_cast<int32_t>(ui::ingame::SpecialCommand::Truck), units::kNoUnit, e.a != 0);
-    } else if (e.text == sc::kSignalC1m7UnitMessage) {
-        // Integration Welle 9 (Befund w9-c1m6), alte Marke bis Ende Welle 10 (13.73): wie EventKind::UnitControl.
-        apply_unit_control(e.unit, e.a, e.b);
     } else {
         log::debug("Skriptmarke %s (a=%d b=%d) ohne Umsetzung", e.text.c_str(), e.a, e.b);
     }

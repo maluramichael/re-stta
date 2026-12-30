@@ -229,7 +229,7 @@ void C1m5Script::on_terran_killed(ScriptHost& host, UnitId unit) {
     for (size_t i = 0; i < engineers_.size(); ++i) {
         if (engineers_[i] != unit || unit == kNoUnit) continue;
         // Eintrag Eng0i der Sequenz ss2 lösen (+0x90 = 0, Bits +0x40 = 4).
-        send_sequence_binding(host.events(), BindingKind::Detach, kSignalC1m5SseDetach,
+        send_sequence_binding(host.events(), BindingKind::Detach,
                               {static_cast<int32_t>(C1m5Sequence::Ss2), static_cast<int32_t>(i), unit});
         break;
     }
@@ -459,8 +459,7 @@ void C1m5Script::show_actors(ScriptHost& host, C1m5Sequence s, int count) {
         Unit* u = host.units().find(id);
         if (!u || !u->alive()) continue;
         u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden);
-        send_sequence_binding(host.events(), BindingKind::Attach, kSignalC1m5SseAttach,
-                              {static_cast<int32_t>(s), i, id});
+        send_sequence_binding(host.events(), BindingKind::Attach, {static_cast<int32_t>(s), i, id});
     }
 }
 

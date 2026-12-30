@@ -163,7 +163,7 @@ inline constexpr std::string_view kC1m4CmdPickupTrucksGone = "PickupTrucksGone";
 // c1m4_toggle_truck_flag_4ae500 schickt 0x92b mit dem neuen Bit): 1 fahren, 0 halten.
 inline constexpr int32_t kC1m4SpecialTruck = 1;
 
-// Marken für ScriptSignal (Text). Seit Welle 10 (13.73) mit eigener Art: SequenceAttach/SequenceDetach (c1m26_events.h)
+// Ereignisse mit eigener Art (13.73): SequenceAttach/SequenceDetach (c1m26_events.h)
 // und HudSpecialMode (a = kC1m4SpecialTruck, b = 1 an, 0 aus, unit = kNoUnit; HUD-Sondermodus 0x1000 mit dem Knopf
 // "move/stop the truck", owner_set_mode_f70_4ade10, beim Einschalten löscht das Original den Umschalter des HUD, Bit 0
 // von +0x3054, und schickt 0x92b(0)). Transporter an einen benannten Eintrag der Sequenz hängen
@@ -171,11 +171,7 @@ inline constexpr int32_t kC1m4SpecialTruck = 1;
 // lösen (mitransport_reset_4b6620: +0x90 = 0): a = C1m4Sequence (Transports), b = Index in c1m4_transports() (Name des
 // Eintrags dort), unit = Transporter. Kein SequenceStart mit Darstellern: das Original bindet drei Einheiten an
 // Einträge nach Namen, nachdem die Sequenz läuft, und löst einzelne wieder; SequenceStart kennt zwei Darsteller beim
-// Start, SequenceStop bricht die ganze Sequenz ab. Die alten Marken (entfallen mit der Integration von Welle 10;
-// app/mission_systems.cpp nennt kSignalC1m4TruckMode noch, gesendet wird sie nicht mehr):
-inline constexpr std::string_view kSignalC1m4SseAttach = "c1m4_sse_attach";
-inline constexpr std::string_view kSignalC1m4SseDetach = "c1m4_sse_detach";
-inline constexpr std::string_view kSignalC1m4TruckMode = "c1m4_truck_mode";
+// Start, SequenceStop bricht die ganze Sequenz ab.
 
 // Ausgehend, ohne eigene Art (13.27 d):
 // Symbol am Knoten SS1 (world_icon_add_4948e0, Liste list_entry_add_4f9b40): a = Platz (0 SS1, 1 Marke T2DOOR),

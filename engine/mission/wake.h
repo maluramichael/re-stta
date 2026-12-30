@@ -49,8 +49,7 @@
 // Strike-Team nimmt, Ton und Symbol setzt, bleibt beim Missionsskript.
 //
 // DormantActivity: Unit hat kein Feld dafür. Das System liest EventKind::UnitControl mit a =
-// kUnitControlDormantActivity und b = Wert (Nachricht 0x226) aus der Warteschlange, bis zum Ende von Welle 10 auch die
-// alte Marke "c1m7_unit_msg" (13.73); ohne Meldung gilt 0.
+// kUnitControlDormantActivity und b = Wert (Nachricht 0x226) aus der Warteschlange; ohne Meldung gilt 0.
 //
 // ABWEICHUNG: UnitHidden, UnitInvulnerable und UnitScripted halten einen Schläfer fest. Die Engine drückt damit aus,
 //   dass ein Skript die Einheit führt (verborgen, an Bord, geschützt), wo das Original DormantActivity 1 setzt.

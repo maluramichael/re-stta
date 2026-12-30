@@ -6,14 +6,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 
 namespace restta::mission {
-
-// Nachricht 0x353 eines Missionsskripts an alle Löcher mit einer Datei-id (computer_state3_send_353_4b2d30, C1M2 an
-// Knoten SS2): ScriptSignal mit diesem Text, a = Datei-id (+0x04), b = HoleMode. Bugholes::tick wertet sie aus; eine
-// Marke für alle Level statt einer je Level (Entscheidung 13.27 a).
-inline constexpr std::string_view kSignalBugholeMode = "bughole_mode";
 
 // Nachrichten an die Löcher einer Datei-id als BugholeControl::b (neben den Modi 0 bis 2 für 0x353), Nummern wie in
 // entry_b5_message_439d20.

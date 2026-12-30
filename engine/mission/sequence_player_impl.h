@@ -30,9 +30,6 @@ inline constexpr size_t kNoComponent = static_cast<size_t>(-1);
 // Zähler der Befehle (Auftrag +serial), die der Abspieler selbst erteilt: eigener Bereich, damit sie sich nicht mit
 // denen der Engine (ab 1) decken.
 inline constexpr uint32_t kSequenceOrderSerial = 0x80000000u;
-// Marken der Skripte zum Binden an eine laufende Sequenz (c1m4.h, c1m5.h: "c1m4_sse_attach" ...).
-inline constexpr std::string_view kAttachSuffix = "_sse_attach";
-inline constexpr std::string_view kDetachSuffix = "_sse_detach";
 
 struct Quat {
     float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
@@ -190,7 +187,6 @@ struct SequencePlayer::Impl {
     void resume(const game::GameEvent& e);
     void bind_by_script(Seq& s, size_t ci, game::units::UnitId unit, bool on);
     void attach_event(const game::GameEvent& e);
-    void attach_mark(const game::GameEvent& e);
 
     // Eingang, Anlegen und Ende (sequence_player.cpp)
     std::vector<game::GameEvent> read_input();

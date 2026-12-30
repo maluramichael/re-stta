@@ -67,7 +67,7 @@
 // SequenceStart (mission::start_sequence, a = Index in c1m2_sequences()), RetrievalZone (mission::retrieval_zone) und
 // den Zieltext über ScriptHost::show_objective_text. Was im Original an andere Objekte geht und keine eigene Art hat
 // (Kartenobjekte zeigen und verbergen ohne Welt, Überflüge, Explosionen und Leuchtkörper), bleibt ausgehende
-// ScriptSignal mit Präfix "c1m2_" (13.27 d); den Modus der Wanzenlöcher liest mission/bugholes (kSignalBugholeMode).
+// ScriptSignal mit Präfix "c1m2_" (13.27 d); der Modus der Wanzenlöcher geht als BugholeControl (13.73).
 #pragma once
 
 #include "core/math.h"

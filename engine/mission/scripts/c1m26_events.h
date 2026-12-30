@@ -11,7 +11,6 @@
 #include "mission/script.h"
 
 #include <cstdint>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -41,20 +40,14 @@ struct SequenceBinding {
     game::units::UnitId unit = game::units::kNoUnit;
 };
 
-// how: SequenceAttach oder SequenceDetach. Dazu die alte Marke old_mark mit denselben Feldern: Der Abspieler liest bis
-// zur Integration nur sie (die zweite Meldung entfällt mit der Integration von Welle 10).
-inline void send_sequence_binding(game::EventQueue& events, BindingKind how, std::string_view old_mark,
-                                  const SequenceBinding& binding) {
+// how: SequenceAttach or SequenceDetach.
+inline void send_sequence_binding(game::EventQueue& events, BindingKind how, const SequenceBinding& binding) {
     game::GameEvent e;
     e.kind = how == BindingKind::Attach ? game::EventKind::SequenceAttach : game::EventKind::SequenceDetach;
     e.a = binding.sequence;
     e.b = binding.actor;
     e.unit = binding.unit;
-    game::GameEvent mark = e;
-    mark.kind = game::EventKind::ScriptSignal;
-    mark.text = std::string(old_mark);
     events.push(std::move(e));
-    events.push(std::move(mark));
 }
 
 // BugholeControl an die Löcher der Datei-id: message.what = Modus 0 bis 2 (Nachricht 0x353) oder die Nummer der

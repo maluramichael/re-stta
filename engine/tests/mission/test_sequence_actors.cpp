@@ -310,7 +310,7 @@ TEST("mission: Sequenz bindet für das Skript (C1M4 Transporter): fahren, Blick 
     const units::UnitId truck = s.units.add(t);
     (void)start_sequence(s.q, 2, "t.sse");
     s.rate(2, 0.0f);
-    s.signal("c1m4_sse_attach", 2, 1, truck);  // Index 1: MITransport13
+    s.bind(EventKind::SequenceAttach, 1, truck, 2);  // Index 1: MITransport13
     s.step();
     const units::Unit* u = s.units.find(truck);
     CHECK_NEAR(u->position.x, 10.0, 1e-4);
@@ -323,14 +323,13 @@ TEST("mission: Sequenz bindet für das Skript (C1M4 Transporter): fahren, Blick 
     s.steps(15);
     const float y = s.units.find(truck)->position.y;
     CHECK(y > 25.0f);
-    s.signal("c1m4_sse_detach", 2, 1, truck);
+    s.bind(EventKind::SequenceDetach, 1, truck, 2);
     s.step();
     s.steps(5);
     CHECK_NEAR(s.units.find(truck)->position.y, y, 1e-4);
     CHECK(!s.units.find(truck)->has(units::UnitScripted));
-    // Unbekannte Marke und falscher Index: ohne Wirkung.
-    s.signal("c9m9_sse_attach", 2, 0, truck);
-    s.signal("c1m4_sse_attach", 2, 7, truck);
+    // Falscher Index: ohne Wirkung.
+    s.bind(EventKind::SequenceAttach, 7, truck, 2);
     s.step();
     CHECK(!s.units.find(truck)->has(units::UnitScripted));
 }
@@ -347,7 +346,7 @@ void attach_by_c1m5_list(Stage& s, units::UnitId eng) {
     CHECK_NEAR(s.units.find(eng)->position.x, 7.0, 1e-4);
 }
 
-// C3M3 bindet den Lastwagen mit Index 0 an "Truck" (ohne alte Marke).
+// C3M3 binds the lorry with index 0 to "Truck".
 void attach_c3m3_lorry(Stage& s) {
     s.texts["l.sse"] =
         def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Truck", 4800, 300, 400, 300, 400});
@@ -363,7 +362,7 @@ void attach_c3m3_lorry(Stage& s) {
 
 }  // namespace
 
-TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zusammen mit der alten Marke") {
+TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73)") {
     Stage s;
     s.texts["t.sse"] = def(9600, 3) + "[C0]\nName=Scene Root\n" +
                        line_component({1, "MITransport13", 9600, 1000, 2000, 1000, 32000}) +
@@ -379,7 +378,6 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     };
     // Index 1 der Namensliste, die zur Sequenz passt: MITransport13 (C1M4); Index 1 von C1M5 ist "Eng02".
     attach(1, truck);
-    s.signal("c1m4_sse_attach", 4, 1, truck);  // alte Marke dazu wie c1m45_attach.h: ändert nichts mehr
     s.step();
     CHECK(s.units.find(truck)->has(units::UnitScripted));
     CHECK_NEAR(s.units.find(truck)->position.x, 10.0, 1e-4);
@@ -392,7 +390,6 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     s.step();
     CHECK(s.units.find(truck)->has(units::UnitScripted));
     detach(1, truck);
-    s.signal("c1m4_sse_detach", 4, 1, truck);
     s.step();
     CHECK(!s.units.find(truck)->has(units::UnitScripted));
     const float y = s.units.find(truck)->position.y;
@@ -412,8 +409,8 @@ TEST("mission: Sequenz Anhalten, Türen, Kapsel und Entfernen (C1M5)") {
                          line_component({2, "Civilian01", 960, 0, 100, 900, 100});
     const units::UnitId eng = s.actor("Pionier"), civ = s.actor("Zivilistin");
     (void)start_sequence(s.q, 3, "ss4.sse");
-    s.signal("c1m5_sse_attach", 3, 0, eng);
-    s.signal("c1m5_sse_attach", 3, 3, civ);
+    s.bind(EventKind::SequenceAttach, 0, eng, 3);
+    s.bind(EventKind::SequenceAttach, 3, civ, 3);
     s.step();
     s.steps(20);
     REQUIRE(s.player->running().size() == 1u);

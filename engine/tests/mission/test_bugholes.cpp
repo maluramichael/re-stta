@@ -406,7 +406,7 @@ TEST("mission: Wanzenloch Moduswechsel passiv, alarmiert, speziell") {
     CHECK(h.mode == HoleMode::Special);
 }
 
-TEST("mission: Wanzenloch Skriptmarke 0x353 setzt den Modus der Löcher mit der Datei-id") {
+TEST("mission: Wanzenloch Nachricht 0x353 setzt den Modus der Löcher mit der Datei-id") {
     UnitList units;
     MsvcRand rand(1);
     Bugholes holes(rand, {});
@@ -421,12 +421,7 @@ TEST("mission: Wanzenloch Skriptmarke 0x353 setzt den Modus der Löcher mit der 
     CHECK_EQ(holes.find(a)->spawn_left_ms, 20000u);
     Runner r;
     r.run(holes, units, 3);
-    restta::game::GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(restta::mission::kSignalBugholeMode);
-    e.a = 3;
-    e.b = static_cast<int32_t>(HoleMode::Alert);
-    r.events.push(e);
+    r.events.push(control_event(3, static_cast<int32_t>(HoleMode::Alert)));
     r.run(holes, units, 1);
     // Ohne Gegner in der Zone fällt "alarmiert" im selben Tick auf passiv zurück (timer_slot_sync_43b400): Das Loch ist
     // nicht mehr speziell, der Zeitgeber läuft mit der Zeit des passiven Modus; das andere Loch bleibt unberührt.

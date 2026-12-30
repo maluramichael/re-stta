@@ -18,7 +18,7 @@
 //     C             Waffen
 //     D             Missionssteuerung und Skript, Brücke der Skriptmarken (Landung launch_v, Klappziele, Käfig),
 //                   seit der Vorbereitung von Welle 8 Abspieler der Skriptsequenzen und Rückholung (Ereignisse aus
-//                   game/events.h, 13.27) samt Übergangsbrücke der alten Marken je Level, Stand nach
+//                   game/events.h, 13.27), Stand nach
 //                   MissionRuntime::status, HUD aus dem Stand
 //     E             Hörer und Ton, Modelle und Animation der Einheiten
 //   Zeichnen        Einheiten und Geschosse in der Welt, HUD und Auswahlrahmen in der Ebene Oberfläche

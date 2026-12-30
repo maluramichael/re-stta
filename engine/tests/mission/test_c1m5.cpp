@@ -555,8 +555,6 @@ TEST("mission: C1M5 Pioniere und Familie erscheinen mit ihren Sequenzen und hän
     const std::array<UnitId, kC1m5ActorCount> ids = {r.script.engineer(0), r.script.engineer(1), r.script.engineer(2),
                                                      r.script.civilian(), r.script.child()};
     // ss2: nur die drei Pioniere (Index 0 bis 2); die Familie bleibt verborgen.
-    // Eigene Art (13.73), dazu bis zur Integration von Welle 10 die alte Marke mit denselben Feldern.
-    CHECK_EQ(r.count_signal(kSignalC1m5SseAttach, static_cast<int32_t>(C1m5Sequence::Ss2)), 3);
     CHECK_EQ(r.bound(EventKind::SequenceAttach, C1m5Sequence::Ss2).size(), 3u);
     for (int i = 0; i < kC1m5ActorCount; ++i)
         CHECK_EQ(r.host.units().find(ids[static_cast<size_t>(i)])->has(game::units::UnitHidden),
@@ -566,7 +564,6 @@ TEST("mission: C1M5 Pioniere und Familie erscheinen mit ihren Sequenzen und hän
     r.node("SS4", r.lt);
     r.step();
     REQUIRE(r.script.family_found());
-    CHECK_EQ(r.count_signal(kSignalC1m5SseAttach, static_cast<int32_t>(C1m5Sequence::Ss4)), kC1m5ActorCount);
     const std::vector<GameEvent> ss4 = r.bound(EventKind::SequenceAttach, C1m5Sequence::Ss4);
     REQUIRE(ss4.size() == static_cast<size_t>(kC1m5ActorCount));
     for (const GameEvent& e : ss4) {
@@ -634,7 +631,6 @@ TEST("mission: C1M5 ohne Fanggerät endet der Tod eines Terraners sofort verlore
     CHECK((r.script.bits() & kC1m5BitNoCapture) != 0);
     CHECK(r.script.debug_state().find("c1m5_grund: 688") != std::string::npos);  // 0x2b0
     CHECK_EQ(r.host.status().result_line, 0x2b0);
-    CHECK_EQ(r.count_signal(kSignalC1m5SseDetach, static_cast<int32_t>(C1m5Sequence::Ss2)), 1);
     CHECK_EQ(r.bound(EventKind::SequenceDetach, C1m5Sequence::Ss2).size(), 1u);
 }
 

@@ -242,8 +242,7 @@ void alert_at_ss2(Run& r) {
     r.tick();
     CHECK(r.logged("Unit entering SS2!"));
     CHECK_EQ(r.script.state(), 2);
-    CHECK_EQ(r.count(kSignalBugholeMode, 3), 1);
-    // Dazu die eigene Art (13.73): Modus an die Datei-id 3.
+    // Modus an die Datei-id 3 (13.73).
     int controls = 0;
     for (const GameEvent& e : r.seen)
         controls += e.kind == EventKind::BugholeControl && e.a == c1m2_values().alert_bughole_id &&

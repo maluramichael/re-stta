@@ -51,8 +51,6 @@ namespace restta::mission {
 namespace units = game::units;
 using game::EventKind;
 using game::GameEvent;
-using sequence_detail::kAttachSuffix;
-using sequence_detail::kDetachSuffix;
 using sequence_detail::kNoComponent;
 using sequence_detail::Quat;
 
@@ -132,8 +130,7 @@ bool for_player(const GameEvent& e) {
     return e.kind == EventKind::SequenceStart || e.kind == EventKind::SequenceStop ||
            e.kind == EventKind::SequenceRate || e.kind == EventKind::SequenceAttach ||
            e.kind == EventKind::SequenceDetach ||
-           (e.kind == EventKind::ScriptSignal &&
-            (e.text.ends_with(kAttachSuffix) || e.text.ends_with(kDetachSuffix) || e.text == kSequenceResumeSignal));
+           (e.kind == EventKind::ScriptSignal && e.text == kSequenceResumeSignal);
 }
 
 }  // namespace
@@ -199,11 +196,8 @@ void SequencePlayer::Impl::handle(const GameEvent& e, double seconds) {
         case EventKind::SequenceRate:
             set_rate(e);
             break;
-        case EventKind::ScriptSignal:
-            if (e.text == kSequenceResumeSignal)
-                resume(e);
-            else
-                attach_mark(e);
+        case EventKind::ScriptSignal:  // for_player lets only kSequenceResumeSignal through
+            resume(e);
             break;
         case EventKind::SequenceAttach:
         case EventKind::SequenceDetach:

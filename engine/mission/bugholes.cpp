@@ -511,12 +511,7 @@ void Bugholes::on_event(const game::GameEvent& e, UnitList& units, game::EventQu
         return;
     }
     if (e.kind == game::EventKind::ScriptSignal) {
-        if (e.text == kSignalBugholeMode) {
-            if (e.b >= 0 && e.b <= static_cast<int32_t>(HoleMode::Special))
-                control(e.a, {e.b, e.value, e.pos}, units, events);
-        } else {
-            read_level_mark(e, units, events);
-        }
+        read_level_mark(e, units, events);
         return;
     }
     if (e.kind != game::EventKind::UnitDamaged) return;

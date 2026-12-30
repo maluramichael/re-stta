@@ -6,7 +6,6 @@
 
 #include "core/files.h"
 #include "mission/mission_files.h"
-#include "mission/scripts/c1m7.h"
 #include "mission/wake.h"
 
 #include <map>
@@ -196,17 +195,11 @@ TEST("mission: Wecken beachtet DormantActivity aus UnitControl 0x226") {
     CHECK(!f.asleep(sleeper));
 }
 
-TEST("mission: Wecken lässt DeSilva wie in C1M7 liegen, auch mit der alten Marke") {
+TEST("mission: Wecken lässt DeSilva wie in C1M7 liegen") {
     Field f;
     const UnitId desilva = f.sleeper({0.0f, 0.0f, 0.0f});
     f.trooper({2.0f, 0.0f, 0.0f});
-    game::GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(mission::scripts::kSignalC1m7UnitMessage);
-    e.unit = desilva;
-    e.a = mission::kUnitControlDormantActivity;
-    e.b = 1;
-    f.events.push(e);
+    f.activity(desilva, 1);
     CHECK_EQ(f.run(3), 0);
     CHECK(f.asleep(desilva));
 }

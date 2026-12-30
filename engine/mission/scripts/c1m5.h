@@ -171,13 +171,10 @@ inline constexpr uint32_t kC1m5ZoneFlag80 = 0x80;
 
 // Seit Welle 10 (13.73) mit eigener Art SequenceAttach/SequenceDetach (c1m26_events.h): Einheit an einen benannten
 // Eintrag einer laufenden Sequenz hängen (a = C1m5Sequence, b = Darsteller wie bei kC1m5ActorCount, unit) bzw. lösen
-// (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; b = Pionier; kein SequenceStop, die Sequenz läuft weiter). Die
-// alten Marken _sse_attach/_sse_detach entfallen mit der Integration von Welle 10.
+// (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; b = Pionier; kein SequenceStop, die Sequenz läuft weiter).
 // Wanzenlöcher: seit Welle 10 als BugholeControl (c1m26_events.h) an die Datei-id, die 0x34e meldet.
 // Ausgehend, ohne eigene Art (13.27 d): Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie; b = 1 zeigen, 0
 // entfernen; pos): Integration.
-inline constexpr std::string_view kSignalC1m5SseAttach = "c1m5_sse_attach";
-inline constexpr std::string_view kSignalC1m5SseDetach = "c1m5_sse_detach";
 inline constexpr std::string_view kSignalC1m5Icon = "c1m5_icon";
 
 // Bits +0x94.

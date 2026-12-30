@@ -70,9 +70,6 @@ inline constexpr std::string_view kSignalC1m7Launch = "launch_v";
 // UnitHidden; 0x423 (L_4294a3: b = 1 setzt Bit 0x10000 in +0x2c; vermutet: schützen) = UnitInvulnerable; 0x266
 // (KI-Zustand 0x415314: Auftrag Art 3 mit Zielpunkt, vermutet laufen) = Befehl Move; 0x317 an Bugs (vermutet: zum
 // Knoten angreifen) = Befehl Move; 0x114 an UNIMAN (löschen) = ScriptHost::remove.
-// Alte Marke derselben Nachrichten, seit Welle 10 nicht mehr gesendet. Sie bleibt, solange app/mission_systems.cpp und
-// mission/wake.cpp sie noch lesen (13.73), und entfällt dann.
-inline constexpr std::string_view kSignalC1m7UnitMessage = "c1m7_unit_msg";
 // Flags der Einheit direkt geändert (clear_unit_flags_ee7fffff_4d1bb0: +0x18 &= 0xee7fffff an Zim und Sigma 5): unit,
 // a = UND-Maske. Bit 0x1000000 (schlafen, siehe 0x225) setzt das Skript selbst als UnitAsleep zurück; die Marke trägt
 // die übrigen Bits 0x10000000 und 0x800000 (Bedeutung offen).

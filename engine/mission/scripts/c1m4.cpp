@@ -469,7 +469,7 @@ void C1m4Script::activate_trucks(ScriptHost& host) {
     // Transporter an die Einträge der Sequenz hängen (Bit 0x400000 an, Eintrag +0x90, Bits +0x40 = 4, 0x1c14(0, 1)).
     for (size_t i = 0; i < trucks_.size(); ++i) {
         set_truck_parked(host, trucks_[i], Parking::Driving);  // Bit 0x400000 an
-        send_sequence_binding(host.events(), BindingKind::Attach, kSignalC1m4SseAttach,
+        send_sequence_binding(host.events(), BindingKind::Attach,
                               {static_cast<int32_t>(C1m4Sequence::Transports), static_cast<int32_t>(i), trucks_[i]});
     }
     show_objective(host, objective_);
@@ -511,7 +511,7 @@ void C1m4Script::check_player_units(ScriptHost& host) {
 
 // mitransport_reset_4b6620
 void C1m4Script::detach_truck(ScriptHost& host, int index) {
-    send_sequence_binding(host.events(), BindingKind::Detach, kSignalC1m4SseDetach,
+    send_sequence_binding(host.events(), BindingKind::Detach,
                           {static_cast<int32_t>(C1m4Sequence::Transports), index, trucks_[static_cast<size_t>(index)]});
 }
 

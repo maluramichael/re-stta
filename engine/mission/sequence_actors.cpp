@@ -12,8 +12,6 @@ namespace restta::mission {
 namespace units = game::units;
 using game::EventKind;
 using game::GameEvent;
-using sequence_detail::kAttachSuffix;
-using sequence_detail::kDetachSuffix;
 using sequence_detail::kNoComponent;
 
 // Einheit an eine Komponente hängen (Eintrag +0x90, Bit 4): sie folgt ihr, solange die Sequenz läuft.
@@ -131,8 +129,8 @@ void SequencePlayer::Impl::resume(const GameEvent& e) {
             }
 }
 
-// Einheit an den Eintrag binden und gleich dorthin setzen bzw. lösen. Doppelte Meldungen (neue Art und alte
-// Marke bis zur Integration von Welle 10) ändern beim zweiten Mal nichts.
+// Einheit an den Eintrag binden und gleich dorthin setzen bzw. lösen. Doppelte Meldungen ändern beim zweiten Mal
+// nichts.
 void SequencePlayer::Impl::bind_by_script(Seq& s, size_t ci, units::UnitId unit, bool on) {
     const Comp& c = s.comps[ci];
     if (!on) {
@@ -161,24 +159,6 @@ void SequencePlayer::Impl::attach_event(const GameEvent& e) {
     if (!found)
         once("attach:" + std::to_string(e.a) + ":" + std::to_string(e.b),
              "Sequenz: Bindung ohne Ziel (Kennung " + std::to_string(e.a) + ", Index " + std::to_string(e.b) + ")");
-}
-
-// Alte Marken "<level>_sse_attach"/"_sse_detach" (entfallen mit der Integration von Welle 10).
-void SequencePlayer::Impl::attach_mark(const GameEvent& e) {
-    const std::string_view text = e.text;
-    const bool on = text.ends_with(kAttachSuffix);
-    const std::string_view prefix = text.substr(0, text.size() - (on ? kAttachSuffix : kDetachSuffix).size());
-    for (const SequenceAttachEntry& a : sequence_attach_entries()) {
-        if (a.prefix != prefix || e.b < 0 || static_cast<size_t>(e.b) >= a.components.size()) continue;
-        const std::string_view name = a.components[static_cast<size_t>(e.b)];
-        for (auto& s : seqs) {
-            if (s->id != e.a || s->dead) continue;
-            const size_t ci = component(*s, name);
-            if (ci != kNoComponent) bind_by_script(*s, ci, e.unit, on);
-        }
-        return;
-    }
-    once("attach:" + e.text, "Sequenz: Bindung " + e.text + " " + std::to_string(e.b) + " unbekannt");
 }
 
 }  // namespace restta::mission

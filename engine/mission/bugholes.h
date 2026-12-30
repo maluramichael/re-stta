@@ -8,11 +8,8 @@
 // - a = Datei-id: der Schlüssel "id" der bh-Datei, ohne Zeile 0. Das Loch antwortet damit auf 0x34e (L_43a801 in
 //   entry_b5_message_439d20, Feld +0x04); alle Skripte suchen ihre Löcher so (computer_state3_send_353_4b2d30,
 //   computer_state2_send_35b_4b8030, collect_type_22_by_34e_4e3430, Schleife von C1M4 vor 0x358).
-// - b = Modus 0 bis 2 (Nachricht 0x353, wie kSignalBugholeMode) oder die Nummer der Nachricht (kHoleMsg...), value =
+// - b = Modus 0 bis 2 (Nachricht 0x353) oder die Nummer der Nachricht (kHoleMsg...), value =
 //   Wert der Nachricht, pos = Ziel (nur kHoleMsgTankerTo).
-// - Bis zur Integration von Welle 10 liest Bugholes auch die Marken je Level (c1m4_bugholes, c1m5_bugholes,
-//   c1m6_bugholes, c2m1_bughole, c2m3_bughole, c2m4_bughole, c2m7_bughole, c3m1_bugholes, c3m2_bugholes) und
-//   übersetzt sie in dieselben Nachrichten (13.73: Leser verstehen beide).
 // - Dauerhaft als Marke, weil BugholeControl kein einzelnes Loch ansprechen kann: c3m3_hole (unit = Loch; a = 0 neue
 //   Datei-id b, a = 0x341 b Bugs vom Typ value, a = 0x342 aktivieren und wecken) und c3m4_consort_spawn (ein
 //   zufälliges der Löcher mit Datei-id 5 erzeugt einen Consort).

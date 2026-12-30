@@ -6,8 +6,6 @@
 namespace restta::mission::scripts {
 
 // Ausgehend (das Skript sendet; ohne eigene Art in game/events.h):
-// Den Modus der Wanzenlöcher (computer_state3_send_353_4b2d30) schickt das Skript mit mission::kSignalBugholeMode
-// (mission/bugholes.h, a = Datei-id 3, b = Modus 1 alarmiert).
 // Dinge der Umgebung in Zustand 4 (nur Darstellung): a = Art (Instanz 0xef Überflug, 0x7b Leuchtkörper, Effekt 0x23
 // oder 0x24 Explosion), pos = Ort, value = Größe (nur Explosion).
 inline constexpr std::string_view kSignalC1m2Ambient = "c1m2_ambient";

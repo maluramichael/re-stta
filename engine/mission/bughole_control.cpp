@@ -1,5 +1,5 @@
-// Nachrichten der Missionsskripte an die Wanzenlöcher: BugholeControl, die Marken je Level und die Nachrichten 0x341
-// bis 0x35e (entry_b5_message_439d20). Belege im Kopf von bugholes.cpp und bugholes.h.
+// Nachrichten der Missionsskripte an die Wanzenlöcher: BugholeControl, die Marken an ein einzelnes Loch und die
+// Nachrichten 0x341 bis 0x35e (entry_b5_message_439d20). Belege im Kopf von bugholes.cpp und bugholes.h.
 #include "mission/bugholes.h"
 
 #include "core/log.h"
@@ -130,34 +130,10 @@ int Bugholes::control(int32_t id, const HoleMessage& message, UnitList& units, g
 }
 
 bool Bugholes::read_level_mark(const game::GameEvent& e, UnitList& units, game::EventQueue& events) {
-    // Marken je Level aus Welle 7 bis 9, Felder je Skript (Köpfe von mission/scripts/c*.h). Sie entfallen mit der
-    // Integration von Welle 10 (13.73); bis dahin versteht Bugholes beide Wege.
-    const std::string_view t = e.text;
-    const auto send = [&](int32_t id, int32_t what) { control(id, {what, e.value, e.pos}, units, events); };
-    if (t == "c1m4_bugholes" || t == "c1m5_bugholes") {
-        send(e.b, e.a);  // a = Nachricht, b = Datei-id
-    } else if (t == "c3m1_bugholes") {
-        send(e.b, e.a | kHoleOnlyFirst);
-    } else if (t == "c1m6_bugholes") {
-        if (e.b == 1) {  // 0x93a bis 0x93c: a = Datei-id 2, 3 oder 4
-            send(e.a, kHoleMsgWake);
-            send(e.a, kHoleMsgActivate);
-            if (e.a == 4) control(e.a, {kHoleMsgUnitAtHole, kTankerBugType, e.pos}, units, events);
-        } else if (e.b == 2) {  // 0x93b: Löcher mit der Datei-id 0 oder 1
-            send(0, kHoleMsgRetreat);
-            send(1, kHoleMsgRetreat);
-        }
-    } else if (t == "c2m1_bughole") {
-        send(e.a, e.b | kHoleOnlyLast);  // a = Datei-id, b = Nachricht; ein Loch je Datei-id
-    } else if (t == "c2m3_bughole" || t == "c2m4_bughole") {
-        send(e.a, e.b);  // a = Datei-id, b = Nachricht; alle Löcher (handles_notify_49b700)
-    } else if (t == "c2m7_bughole") {
-        send(2, e.a);  // alle Löcher mit der Datei-id 2
-    } else if (t == "c3m2_bugholes") {
-        send(0, e.a);  // das eine Loch von C3M2 hat keine Zeile "id"
-    } else if (t == "c3m3_hole") {
+    // Marks to a single hole, which BugholeControl cannot address (fields: mission/scripts/c3m3.h and c3m4.h).
+    if (e.text == "c3m3_hole") {
         single_hole_message(e, units, events);
-    } else if (t == "c3m4_consort_spawn") {
+    } else if (e.text == "c3m4_consort_spawn") {
         spawn_consort(units, events);
     } else {
         return false;

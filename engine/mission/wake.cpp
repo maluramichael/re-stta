@@ -2,7 +2,6 @@
 #include "mission/wake.h"
 
 #include "core/log.h"
-#include "mission/scripts/c1m7.h"
 
 namespace restta::mission {
 
@@ -17,11 +16,9 @@ bool can_be_woken(const Unit& u) {
            !u.has(game::units::UnitHidden | game::units::UnitInvulnerable | game::units::UnitScripted);
 }
 
-// Nachricht 0x226 an eine Einheit: UnitControl, bis zum Ende von Welle 10 auch die alte Marke, mit der C1M7 DeSilva
-// festhält (13.73: Leser verstehen beide; die Marke und diese Zeile entfallen dann).
+// Message 0x226 to a unit (13.73): with it C1M7 holds DeSilva back.
 bool sets_dormant_activity(const game::GameEvent& e) {
-    const bool old_mark = e.kind == game::EventKind::ScriptSignal && e.text == scripts::kSignalC1m7UnitMessage;
-    return (e.kind == game::EventKind::UnitControl || old_mark) && e.a == kUnitControlDormantActivity;
+    return e.kind == game::EventKind::UnitControl && e.a == kUnitControlDormantActivity;
 }
 
 }  // namespace

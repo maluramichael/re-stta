@@ -604,7 +604,6 @@ TEST("mission: C1M7 Bergen: Ausblende am Ausgang, Gehirn folgt Sigma 5 und schic
     for (const GameEvent& e : r.controls(0x421))
         if (e.unit == r.zim) fade = std::abs(e.value - 10.0f / 15.0f) < 1e-4f;
     CHECK(fade);
-    CHECK(r.signals(kSignalC1m7UnitMessage).empty());  // alte Marke nicht mehr gesendet
     CHECK(!r.has_flag(r.zim, game::units::UnitHidden));
     CHECK(!r.logged("C1M7: Camera shot for hauling sequence finished"));
     // Sigma-5-Soldat 2 trägt das Gehirn 65 m nach Norden: Gehirn 12,5 m vor y 1258, Zim läuft zum Ausgang.

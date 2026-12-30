@@ -726,9 +726,9 @@ constexpr std::array<uint32_t, 5> kC1m5ActorAddresses = {{0x56ee70, 0x56ee68, 0x
 constexpr std::array<std::string_view, 1> kC3m3Truck = {{"Truck"}};
 constexpr std::array<uint32_t, 1> kC3m3TruckAddresses = {{0x578000}};
 constexpr std::array<SequenceAttachEntry, 3> kAttach = {{
-    {"c1m4", kC1m4Trucks, kC1m4TruckAddresses},
-    {"c1m5", kC1m5Actors, kC1m5ActorAddresses},
-    {"c3m3", kC3m3Truck, kC3m3TruckAddresses},
+    {kC1m4Trucks, kC1m4TruckAddresses},  // C1M4
+    {kC1m5Actors, kC1m5ActorAddresses},  // C1M5
+    {kC3m3Truck, kC3m3TruckAddresses},   // C3M3
 }};
 
 }  // namespace

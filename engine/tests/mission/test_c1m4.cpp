@@ -124,16 +124,12 @@ void land_and_start_trucks(Run& r, const C1m4Values& v) {
     CHECK_EQ(r.count("C1M4: SS1 trucks activated"), 1);
     CHECK_EQ(r.script.objective(), 1);
     REQUIRE(r.running(C1m4Sequence::Transports));
-    // Eigene Art (13.73), dazu bis zur Integration von Welle 10 die alte Marke mit denselben Feldern.
-    CHECK_EQ(r.count_signal(kSignalC1m4SseAttach, static_cast<int32_t>(C1m4Sequence::Transports)), 3);
     for (int i = 0; i < 3; ++i) CHECK_EQ(r.bound(EventKind::SequenceAttach, i), 1);
     // Abfahrt: 0x358 (0) an die Löcher der Datei-id 2, einmal (13.73).
     REQUIRE(r.holes.size() == 1u);
     CHECK_EQ(r.holes[0].a, kC1m4WakeBugholeId);
     CHECK_EQ(r.holes[0].b, kC1HoleDormant);
     CHECK_EQ(r.holes[0].value, 0.0f);
-    // Truck-Knopf als HudSpecialMode, die Marke c1m4_truck_mode wird nicht mehr gesendet (sonst zweimal verarbeitet).
-    CHECK_EQ(r.count_signal(kSignalC1m4TruckMode), 0);
     for (int i = 0; i < 3; ++i) {  // Bit 0x400000 an: Fahrzeuge, verwundbar, weiterhin nicht wählbar
         const Unit* u = r.host.units().find(r.script.truck(i));
         REQUIRE(u != nullptr);
@@ -522,7 +518,6 @@ TEST("mission: C1M4 Roscoe tot führt nach 5 s in die Niederlage, auch vor der A
     CHECK(r.script.debug_state().find("c1m4_grund: 677") != std::string::npos);  // 0x2a5
     CHECK_EQ(r.host.status().result_line, 0x2a5);
     CHECK_EQ(r.host.effects.back(), c1m4_values().truck_lost_effect);
-    CHECK_EQ(r.count_signal(kSignalC1m4SseDetach, static_cast<int32_t>(C1m4Sequence::Transports)), 1);
     CHECK_EQ(r.bound(EventKind::SequenceDetach, 2), 1);
     r.seconds(4.8);
     CHECK(r.host.outcome == MissionOutcome::Running);

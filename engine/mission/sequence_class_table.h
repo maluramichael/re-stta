@@ -151,10 +151,7 @@ struct SequenceClassEntry {
 // Binden an Einträge einer laufenden Sequenz durch das Missionsskript (table_entry_by_name_51bb70 im Skript, in
 // C1M4 und C1M5): game::EventKind::SequenceAttach bzw. SequenceDetach (13.73) mit a = Kennung der Sequenz, b = Index
 // in components, unit. Welcher Eintrag gilt, entscheidet die Sequenz: der erste, dessen Komponente b sie hat.
-// Bis zur Integration von Welle 10 gelten auch die alten Marken ScriptSignal "<prefix>_sse_attach"/"_sse_detach";
-// danach entfallen prefix und die Marken.
 struct SequenceAttachEntry {
-    std::string_view prefix;  // "c1m4"
     std::span<const std::string_view> components;
     std::span<const uint32_t> addresses;  // Zeichenketten in der Exe
 };
