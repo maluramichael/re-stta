@@ -2,17 +2,19 @@
 #include "assets/font.h"
 
 #include <algorithm>
+#include <climits>
+#include <cstdint>
 #include <ranges>
 
 namespace restta::assets {
 
 int Font::text_width(std::string_view s) const {
-    int sum = 0;
+    int64_t sum = 0;  // the widths come from the file
     for (const char c : s) {
         if (c == '\0') break;
         sum += glyphs[static_cast<uint8_t>(c)].w;
     }
-    return sum;
+    return static_cast<int>(std::clamp<int64_t>(sum, INT_MIN, INT_MAX));
 }
 
 Result<Font> build_font(const B2dDocument& doc, std::string_view frame) {

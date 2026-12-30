@@ -216,6 +216,8 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
     m.radius = r.f32();
     m.extent = {r.f32(), r.f32(), r.f32()};
 
+    // The original reads it, but every user takes the first level for granted.
+    if (level_count == 0) return Error{"pdo: model without a level"};
     if (const Status st = read_animations(r, m, anim_count); !st) return Error{st.error()};
     if (const Status st = read_levels(r, m, level_count); !st) return Error{st.error()};
 
