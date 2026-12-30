@@ -1,6 +1,5 @@
-# simtests: --mission C1M5 --seed 6
-# Seeds 6, 9, 12, 15, 16, 18 and 23 of 1 to 24 win (RST-6220, before it 13 and 21 too): the mission counts its time from its own first
-# tick since then, so the same seed fights another fight.
+# simtests: --mission C1M5 --seed 3
+# Seeds 3, 4, 9, 10, 11, 13, 16 and 21 of 1 to 24 win (RST-6191; 7 before it, seed 6 among them).
 # Abnahme C1M5 (w9-c1m4, Integration Welle 9, w10-c1-skripte): Fort, Pioniere, Familie, Fang eines Hoppers mit dem
 # Fanggewehr, Rückholung, Sieg. Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
 # Vor dem Fang stellt sich der Leutnant auf (260, 502): freie Schusslinie zu den Hoppern auf dem Plateau, wohin kein

@@ -12,6 +12,12 @@ Engine: `WeaponSystem::no_sight` (letzte Prüfung trug `FireNoSight`), `MissionS
 
 Beim Anmarsch übernimmt der Beweger die Blickrichtung nicht, die die Waffen setzen (RST-5913): Das Original dreht erst in Reichweite zum Ziel (0x424f70 Fall 1, 0x4241d0). Sonst stand ein Soldat, dessen Weg vom Ziel weg begann, für immer.
 
+## Claw on a slope (RST-6191)
+
+A warrior does not strike a victim that stands more than 10 degrees above or below it. The claw (`0x45b800`, message `0x23f`) compares the 3D direction to the target with the facing of the bug, cosine 0.98481 (`0x55c690`), and that facing is always level (`object_set_heading_49c470`). Then `approach_target_435c10` does not stop: the bug walks on and pushes the lighter soldier to other ground. Engine: `game::claw_blocked_by_slope`, used by `BugAi::step` and `MovementSystem::hold_at_occupied_target`.
+
+Until RST-6191 the bug stood still there. With a soldier out of ammunition both stood for good (C1M5, seed 1, node 721: 16080 ticks). ORIGINAL: an aggressive soldier with a move order halts for a target within 12 m without ammunition too: `cmd_target_step_4241d0` returns 2, `dispatch_by_mode64_429e90` sends `0x17`.
+
 ## Heilen und Reparatur (#3251)
 
 Nvidia-Stand. Belegt:
