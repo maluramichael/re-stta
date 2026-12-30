@@ -7,10 +7,11 @@ Stand 15.12.2026. `restta` (die eigene Engine, `engine/`) läuft nativ auf macOS
 ```sh
 brew install cmake sdl2
 sh tools/install_mac.sh --data <benutzer@rechner:/pfad/zum/Spielordner/> ~/Games/stta
-cd ~/Games/stta && ./restta
+cd ~/Games/stta && ./restta-launcher
 ```
 
-- Außerhalb von Windows bindet die Wurzel-`CMakeLists.txt` nur `engine/` ein. `tools/install_mac.sh` baut `build-mac/` (ignoriert über `build-*/`), kopiert Daten ohne Exes, DLLs und Abbilder und legt `restta` daneben. Die Spieldaten (Nvidia-Stand, rund 550 MB) bleiben außerhalb des Repos.
+- Außerhalb von Windows bindet die Wurzel-`CMakeLists.txt` nur `engine/` ein. `tools/install_mac.sh` baut `build-mac/` (ignoriert über `build-*/`), kopiert Daten ohne Exes, DLLs und Abbilder und legt `restta` und `restta-launcher` daneben. Die Spieldaten (Nvidia-Stand, rund 550 MB) bleiben außerhalb des Repos.
+- Start über den Launcher: `./restta-launcher` findet die Spieldaten in seinem eigenen Ordner, zeigt die Einstellungen aus `restta.ini`, und Play startet das `restta` daneben. `./restta` startet das Spiel direkt.
 - Ohne Signatur: Der Build läuft aus dem Terminal. App-Bundle in `/Applications` und Icons sind ein zweiter Schritt (eigene Karte).
 - Nützliche Schalter (alle: `engine/app/switch_table.cpp`): `-skipintro`, `--mission C1M1A`, `--res 1280x720 --mode window`, `--background` (unsichtbar, ohne Ton, ohne Fokus), `--nosound`, `--script DATEI`, `--shot BILD`, `--speed 0`.
 - Log: `restta.log` neben der Exe.
