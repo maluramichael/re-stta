@@ -25,7 +25,7 @@ PLATOON_HEAD = [
 HEAD = [
     "# ERZEUGT von tools/compose_kampagne.py aus kampagne-c1.txt und c1m2-sieg.txt bis c1m7-sieg.txt; nicht von Hand",
     "# ändern. Aufruf und Ablauf: Kopf von kampagne-c1.txt; im Zeitraffer (--headless) mit einer festen Saat (--seed):",
-    "#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 1 \\",
+    "#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 25 \\",
     "#              --script <Repo>/tools/restta-scripts/kampagne-c1-sieg.txt",
 ]
 

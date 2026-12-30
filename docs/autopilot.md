@@ -25,7 +25,7 @@ Gemessen auf `master` bei `1e22524` (Release-Build, kopflos, `--speed 0`, Spielo
 | `tools/autopilot.py --seeds 1..5` (Routen) | 5 von 5 gewinnen C1M2, Ende an der `gap`-Zeile von `22_ende.route`, 1 Hilfe (feste Saat) |
 | `kampagne-c1-sieg.txt`, Saaten 1 bis 13 | 11 Saaten gewinnen C1M2 bis C1M6, Saaten 9 und 12 verlieren in C1M4; **keine gewinnt C1M7** (RST-4084; nach dessen Sichtfix Saaten 1 bis 8 nachgemessen: 8 von 8 gewinnen C1M2 bis C1M6, 0 C1M7) |
 | `kampagne-c1-sieg.txt`, seeds 1 to 8 (Windows, RST-5913) | **seed 4 wins C1M7** and the whole chapter; seeds 1, 2, 3, 6 and 8 lose before C1M7, seeds 5 and 7 reach it and fail there |
-| `tools/simtests.py` (RST-6082, Windows) | all default scripts green; pinned seeds: `c1m5-sieg` 4 (4 to 8 win), `kampagne-c1-sieg` 4 (only seed of 1 to 8). Never won, marked `# entwurf:` and skipped: `c1m7-sieg` and `gefecht-spucker` (seeds 1 to 24), `c2m1-sieg`, `c2m2-sieg`, `c2m3-sieg` |
+| `tools/simtests.py` (RST-6082, Windows) | all default scripts green; pinned seeds, since RST-6247: `c1m5-sieg` 6 (9 of 1 to 24 win), `kampagne-c1-sieg` 25 (only seed of 1 to 33). Never won, marked `# entwurf:` and skipped: `c1m7-sieg` and `gefecht-spucker` (seeds 1 to 24), `c2m1-sieg`, `c2m2-sieg`, `c2m3-sieg` |
 
 Das Kampagnenskript ist keine Route: es wartet auf Zustand und Log (`waitfor state`, `waitfor log`, `waitcmd`) und zielt über `label:`, `nearest:` und Einheitenkennungen. Der Hilfenzähler sieht das nicht (er zählt dort nur die Saat); Ziel nach Handbuch 30 sind Routen je Einsatz. `simtests.py` wertet ein `-sieg`-Skript seit diesem Stand nur dann als "ok", wenn im Log ein Einsatz gewonnen und keiner verloren wurde (vorher galt `c2m1-sieg` trotz Niederlage als "ok").
 
@@ -60,7 +60,7 @@ uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game fol
 restta --script tests/playthrough -autopilot-seed 1 -autopilot-from 03 -autopilot-to 03                      # the engine directly
 ```
 
-`tools/affected.py` (the pre-push hook) does this by itself and keeps the states of the last run from the start in `.local/route-states` of the main work tree. Measured on 2026-12-28 (Windows, seed 1, each section alone with the state the same code had just written): `02` to `06` and `22_ende` are green, `07_c1m7`, `08_c2m1` and `09_c2m2` stop at a click that lies outside the picture. Something besides the platoon carries over from the sections before; the tool then repeats from the start.
+`tools/affected.py` (the pre-push hook) does this by itself and keeps the states of the last run from the start in `.local/route-states` of the main work tree. Measured on 2026-12-28 (Windows, seed 1, each section alone with the state the same code had just written): `02` to `06` and `22_ende` are green, `07_c1m7`, `08_c2m1` and `09_c2m2` stopped at a click that lies outside the picture. Since RST-6247 (2026-12-30) those three win alone as well and end with the same `Mission end: simhash` as in the full run: a mission counts from its own first tick, a route from the first HUD of the mission ([section 19](autopilot/kapitel-1.md)).
 
 Measured on 2026-12-22 (macOS, release build, headless): seeds 1 to 13 are green up to the gap in `04_c1m4`, and for each seed the entries at 02, 03 and 04 give the same log per section as the full run (camera tick numbers left out). Details: [section 9](autopilot/umsetzung.md).
 
