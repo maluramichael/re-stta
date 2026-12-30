@@ -33,6 +33,7 @@
 #include "game_data/platoon_file.h"
 #include "render/mesh_draw.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
