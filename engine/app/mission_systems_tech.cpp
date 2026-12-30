@@ -107,22 +107,8 @@ void MissionSystems::make_tech() {
         const mission::Bughole* hole = bugholes_ ? bugholes_->find(id) : nullptr;
         return hole && hole->state == mission::HoleState::Open;
     };
-    // 0x343 and 0x34f: the hole is gone for the mission like a destroyed one, without the explosion (b = 1).
     h.close_hole = [this](units::UnitId id, units::UnitId thrower) {
-        units::Unit* u = rt_.units().find(id);
-        if (!u) return;
-        u->flags |= units::UnitDead;
-        u->health = 0.0f;
-        u->state = units::UnitState::Dead;
-        u->killer = thrower;
-        game::GameEvent k;
-        k.kind = game::EventKind::UnitKilled;
-        k.unit = id;
-        k.other = thrower;
-        k.a = u->type;
-        k.b = 1;
-        k.pos = u->position;
-        rt_.events().push(std::move(k));
+        mission::Bugholes::seal(id, thrower, rt_.units(), rt_.events());
     };
     h.damage = damage;
     h.sound = sound;

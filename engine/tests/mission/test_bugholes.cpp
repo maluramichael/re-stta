@@ -572,6 +572,44 @@ TEST("mission: Wanzenloch zerstört erzeugt nicht mehr") {
     CHECK(holes.holes()[2].state == HoleState::Destroyed);
 }
 
+TEST("mission: Wanzenloch nerve gas seals the hole: dead, one UnitKilled with b = 1, no more bugs") {
+    UnitList units;
+    MsvcRand rand(1);
+    Bugholes holes(rand, {}, player_near());
+    const LevelEntry lvl = test_level();
+    const UnitId u = add_hole_unit(units, {0, 0, 0});
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, {lvl});
+    const UnitId thrower = add_soldier(units, {20, 0, 0});
+    Runner r;
+    r.run(holes, units, 30);
+    CHECK_EQ(r.spawned.size(), 1u);
+    CHECK_EQ(holes.open_holes().size(), 1u);
+    CHECK_EQ(holes.nearest_hole({20, 0, 0}), u);
+
+    r.events.begin_tick(++r.tick);
+    Bugholes::seal(u, thrower, units, r.events);
+    const Unit& dead = *units.find(u);
+    CHECK(dead.has(restta::game::units::UnitDead));
+    CHECK_EQ(dead.health, 0.0f);
+    CHECK(dead.state == restta::game::units::UnitState::Dead);
+    CHECK_EQ(dead.killer, thrower);
+    int kills = 0;
+    for (const auto& e : r.events.events()) {
+        if (e.kind != EventKind::UnitKilled) continue;
+        ++kills;
+        CHECK_EQ(e.unit, u);
+        CHECK_EQ(e.other, thrower);
+        CHECK_EQ(e.a, static_cast<int32_t>(restta::mission::kBugholeUnitType));
+        CHECK_EQ(e.b, 1);
+    }
+    CHECK_EQ(kills, 1);
+
+    r.run(holes, units, 120);
+    CHECK_EQ(r.spawned.size(), 1u);
+    CHECK(holes.holes()[0].state == HoleState::Destroyed);
+    CHECK(holes.open_holes().empty());
+}
+
 TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugholes_4f1330)") {
     using restta::mission::parse_uber_note;
     CHECK_EQ(*parse_uber_note("1 3 2"), 3);

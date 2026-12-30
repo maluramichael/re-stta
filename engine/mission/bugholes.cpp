@@ -203,6 +203,24 @@ const Bughole* Bugholes::find(UnitId hole) const {
     return nullptr;
 }
 
+std::vector<vec3> Bugholes::open_holes() const {
+    std::vector<vec3> out;
+    for (const Bughole& h : holes_)
+        if (h.state == HoleState::Open) out.push_back(h.position);
+    return out;
+}
+
+UnitId Bugholes::nearest_hole(vec3 from) const {
+    UnitId best = game::units::kNoUnit;
+    float best_sq = 0.0f;
+    for (const Bughole& h : holes_) {
+        const vec3 d = h.position - from;
+        const float sq = d.x * d.x + d.y * d.y + d.z * d.z;
+        if (best == game::units::kNoUnit || sq < best_sq) best = h.unit, best_sq = sq;
+    }
+    return best;
+}
+
 void Bugholes::switch_mode(Bughole& h, HoleMode m) {
     // timer_restart_slot_43b390 mit timer_restart_43b2c0: Modus merken, Zeitgeber +0x20 mit dessen Zeit neu.
     h.mode = m;

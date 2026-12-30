@@ -206,24 +206,8 @@ void MissionSystems::wire_hives(ai::BugWorld& world) {
         q.position = at;
         return spawn(q);
     };
-    world.open_holes = [this] {
-        std::vector<vec3> out;
-        if (bugholes_)
-            for (const mission::Bughole& h : bugholes_->holes())
-                if (h.state == mission::HoleState::Open) out.push_back(h.position);
-        return out;
-    };
-    world.nearest_hole = [this](vec3 from) {
-        units::UnitId best = units::kNoUnit;
-        float best_sq = 0.0f;
-        if (bugholes_)
-            for (const mission::Bughole& h : bugholes_->holes()) {
-                const vec3 d = h.position - from;
-                const float sq = d.x * d.x + d.y * d.y + d.z * d.z;
-                if (best == units::kNoUnit || sq < best_sq) best = h.unit, best_sq = sq;
-            }
-        return best;
-    };
+    world.open_holes = [this] { return bugholes_ ? bugholes_->open_holes() : std::vector<vec3>{}; };
+    world.nearest_hole = [this](vec3 from) { return bugholes_ ? bugholes_->nearest_hole(from) : units::kNoUnit; };
     world.sound = [this](int effect, vec3 at) {
         if (audio_) (void)audio_->play_effect(effect, at);
     };

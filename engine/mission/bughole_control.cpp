@@ -106,6 +106,23 @@ bool Bugholes::apply_message(Bughole& h, const HoleMessage& message, UnitList& u
     }
 }
 
+void Bugholes::seal(UnitId hole, UnitId thrower, UnitList& units, game::EventQueue& events) {
+    game::units::Unit* u = units.find(hole);
+    if (!u) return;
+    u->flags |= game::units::UnitDead;
+    u->health = 0.0f;
+    u->state = game::units::UnitState::Dead;
+    u->killer = thrower;
+    game::GameEvent k;
+    k.kind = game::EventKind::UnitKilled;
+    k.unit = hole;
+    k.other = thrower;
+    k.a = u->type;
+    k.b = 1;
+    k.pos = u->position;
+    events.push(std::move(k));
+}
+
 int Bugholes::control(int32_t id, const HoleMessage& message, UnitList& units, game::EventQueue& events) {
     const int32_t what = message.what;
     const int32_t number = what & ~(kHoleOnlyFirst | kHoleOnlyLast);

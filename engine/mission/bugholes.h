@@ -186,14 +186,20 @@ public:
     int set_mode_by_id(int32_t id, HoleMode mode);           // 0x353 an alle Löcher mit Datei-id; Zahl der Löcher
     bool set_dormant(game::units::UnitId hole, bool on);     // 0x358
     bool destroy(game::units::UnitId hole);                  // 0x348: Abbau (cleanup_spawn_effects_43b540)
+    // Nerve gas, 0x343 and 0x34f: the hole unit is gone for the mission like a destroyed one, without the explosion
+    // (UnitKilled with b = 1). thrower counts as the killer.
+    static void seal(game::units::UnitId hole, game::units::UnitId thrower, game::units::UnitList& units,
+                     game::EventQueue& events);
     // BugholeControl: message (siehe HoleMessage) an alle nicht zerstörten Löcher mit der Datei-id, in
     // Anlegereihenfolge. Rückgabe: Zahl der Löcher; 0 auch bei unbekannter Nachricht oder Modus.
     int control(int32_t id, const HoleMessage& message, game::units::UnitList& units, game::EventQueue& events);
 
     const std::vector<Bughole>& holes() const { return holes_; }
     const Bughole* find(game::units::UnitId hole) const;
-    int alive_bugs() const { return alive_bugs_; }  // 0x5b851c
-    int bug_limit() const { return bug_limit_; }    // 0x5b8520 = Level +0xc4
+    std::vector<vec3> open_holes() const;               // positions of the holes in state Open
+    game::units::UnitId nearest_hole(vec3 from) const;  // open or not; kNoUnit without holes
+    int alive_bugs() const { return alive_bugs_; }      // 0x5b851c
+    int bug_limit() const { return bug_limit_; }        // 0x5b8520 = Level +0xc4
 
     void debug_lines(debug::Output& out) const;
     // Befehl "bugs": Zeilen der KI (set_ai) und je Loch Modus, Zustand, Zeitgeber, erzeugt und übrig.
