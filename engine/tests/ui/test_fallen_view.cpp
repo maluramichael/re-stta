@@ -1,4 +1,5 @@
 // Tests for the marks over the fallen (ui/ingame/fallen_view.h).
+#include "invented_b2d.h"
 #include "test.h"
 
 #include "assets/b2d.h"
@@ -15,14 +16,7 @@ using namespace restta::ui::ingame;
 
 namespace {
 
-constexpr std::string_view kIcons = R"([Document]
-User=Test
-Company=
-Comment=
-[T0]
-F="icons.ppm"
-UId=0
-[F0]
+constexpr std::string_view kBoxes = R"([F0]
 D="unit_icons" 176 66
 B0="Medevac" 0 14 110 22 22 22 0 0 0.1 0.2 0.1 0.1
 B1="Death" 0 15 132 22 22 22 0 0 0.3 0.2 0.1 0.1
@@ -53,7 +47,7 @@ public:
 }  // namespace
 
 TEST("ui: marks over the fallen: skull with the count, dog tags, boat") {
-    const auto doc = assets::parse_b2d(kIcons);
+    const auto doc = assets::parse_b2d(std::string(kB2dHead) + std::string(kBoxes));
     REQUIRE(doc.ok());
     const FallenIcons icons = load_fallen_icons(*doc, [](std::string_view) { return TextureId{7}; });
     RecordingCanvas canvas;

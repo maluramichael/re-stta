@@ -1,11 +1,13 @@
 // Tests for the marks over living units (ui/ingame/unit_marks.h), the rules of
 // docs/engine/oberflaeche/verhalten.md 3.9.
+#include "invented_b2d.h"
 #include "test.h"
 
 #include "assets/b2d.h"
 #include "ui/canvas.h"
 #include "ui/ingame/unit_marks.h"
 
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,14 +21,7 @@ using restta::game::units::Unit;
 namespace {
 
 // The boxes of hud/uniticon.b2d the marks use; the u of each box tells them apart.
-constexpr std::string_view kIcons = R"([Document]
-User=Test
-Company=
-Comment=
-[T0]
-F="icons.ppm"
-UId=0
-[F0]
+constexpr std::string_view kBoxes = R"([F0]
 D="unit_icons" 176 66
 B0="Kernel" 0 0 0 0 22 22 0 0 0.01 0.1 0.1 0.1
 B1="PFC" 0 8 0 22 22 22 0 0 0.08 0.1 0.1 0.1
@@ -205,13 +200,13 @@ TEST("ui: marks over living units: none in the scope and the locked view, shown 
 }
 
 TEST("ui: marks over living units: places, sizes and order of the parts, the bars cut by their share") {
-    auto doc = assets::parse_b2d(kIcons);
+    auto doc = assets::parse_b2d(std::string(kB2dHead) + std::string(kBoxes));
     REQUIRE(doc.ok());
     doc->path = "hud/uniticon.b2d";  // without a file of its own the textures have no path
     const MarkIcons icons = load_mark_icons(*doc, [](std::string_view) { return TextureId{7}; });
     UnitFacts f = facts();
     f.place = 0;
-    Unit u = selected(kTrooper);
+    const Unit u = selected(kTrooper);
     RecordingCanvas canvas;
     draw_unit_marks(canvas, icons, std::vector<PlacedMark>{{{100.0f, 100.0f}, mark(u, f)}});
     const auto q = canvas.quads();
@@ -234,7 +229,7 @@ TEST("ui: marks over living units: places, sizes and order of the parts, the bar
     CHECK_NEAR(q[6].uv.x0, 0.08f, 1e-5f);  // PFC
 
     canvas.clear();
-    Unit psychic = selected(126);
+    const Unit psychic = selected(126);
     draw_unit_marks(canvas, icons, std::vector<PlacedMark>{{{100.0f, 100.0f}, mark(psychic)}});
     CHECK_NEAR(canvas.quads()[0].dst.x0, 81.0f, 1e-4f);  // left dot
     CHECK_NEAR(canvas.quads()[0].dst.y0, 99.0f, 1e-4f);
