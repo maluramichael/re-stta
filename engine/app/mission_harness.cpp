@@ -427,7 +427,7 @@ void Fight::after_tick(uint64_t tick) {
 }
 
 void Fight::collect(bool aborted) {
-    report_.ticks_run = runner_.ticks();
+    report_.ticks_run = runner_.ticks() - setup_.idle_ticks;
     if (!scene_) return;
     const MissionRuntime& rt = scene_->runtime();
     const mission::MissionOutcome o = rt.outcome();
@@ -475,7 +475,14 @@ Result<FightReport> Fight::run() {
     LoopConfig config;
     config.speed = 0;
     config.headless = true;
-    config.after_tick = [this](uint64_t tick) { after_tick(tick); };
+    config.max_ticks = static_cast<int>(setup_.idle_ticks);
+    runner_.configure(config);
+    while (runner_.ticks() < setup_.idle_ticks) runner_.run_due_ticks(0.0);
+    config.max_ticks = 0;
+    // The ticks of the fight (FightSetup::commands, FightReport) count from the start of the mission.
+    config.after_tick = [this](uint64_t tick) {
+        after_tick(tick > setup_.idle_ticks ? tick - setup_.idle_ticks : 0);
+    };
     runner_.configure(config);
     runner_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });  // vor den Einhängern des Einsatzes
 

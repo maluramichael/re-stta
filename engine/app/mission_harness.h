@@ -59,6 +59,7 @@ struct FightSetup {
     std::string level;     // Name der Leveltabelle ("C1M2")
     uint32_t seed = 1;     // wie --seed
     uint64_t ticks = 900;  // höchstens so viele Ticks (30 je Sekunde Spielzeit)
+    uint64_t idle_ticks = 0;  // ticks the program runs before the mission starts (front end, earlier missions)
     std::string platoon;   // Spielpfad einer .plt wie --platoon (leer: Zug wie --mission)
     // Befehle des Autopiloten, je Zeile "<tick> <befehl>" (z.B. "30 select team", "31 order move world:812,640").
     // Sonderzeile "<tick> abort" bricht den Einsatz ab (Prüfung des Abbaus mitten im Lauf).

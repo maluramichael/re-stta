@@ -252,6 +252,10 @@ private:
     // Shows the eye view of this tick; false without one (then the mission camera is back).
     bool eye_view_tick(const input::InputFrame& in, const FrameTime& t, const input::ActionSink& sink);
     void leave_eye_view();
+    // The time of the program as time of the mission: everything behind this scene counts from its first tick (1), so a
+    // mission plays the same however long the program ran before it.
+    FrameTime mission_time(const FrameTime& t);
+    DrawTime mission_time(const DrawTime& t) const;
     // Ausgang nicht mehr Running: einmal services_.ended (Ergebnis des Einsatzes).
     void report_end();
 
@@ -282,6 +286,7 @@ private:
     world::CameraView last_view_;
     bool has_view_ = false;
     bool started_ = false;
+    std::optional<uint32_t> ticks_before_;  // ticks of the program before the first one of the mission
     uint64_t camera_tick_ = 0;  // Tick, in dem die Kamera zuletzt lief
     bool script_ride_ = false;  // Skriptfahrt der Kamera lief im letzten Tick (Integration Welle 7)
     const mission::LevelEntry* level_ = nullptr;

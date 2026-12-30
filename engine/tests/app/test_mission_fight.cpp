@@ -258,6 +258,28 @@ TEST("app: Gefecht C1M2 am Loch 2 über die Saaten 1 bis 13") {
     std::printf("    C1M2 Loch 2: mit %d von %u Saaten zerstört, %.1f s\n", destroyed, kSeeds, seconds_since(t0));
 }
 
+// The program ran for a while before the mission: menus and earlier missions of a full run (docs/autopilot.md).
+TEST("app: a fight gives the same state hash whatever tick it starts at") {
+    const files::FileSystem fs = game_files();
+    const test_app::QuietLog quiet;
+    app::FightSetup setup;
+    setup.level = "C1M2";
+    setup.ticks = 9000;
+    setup.commands = script_commands("c1m2-sieg.txt", "echo Loch 2");
+    REQUIRE(setup.commands.size() > 10);
+    setup.commands.emplace_back("0 abort");
+    const auto early = app::run_fight(fs, setup);
+    REQUIRE(early);
+    CHECK(early->enemies_dead > 0);
+    // Not a multiple of 3: 1/30 s is no whole number of ms, the rounding of the game clock repeats every 3 ticks.
+    setup.idle_ticks = 130000;
+    const auto late = app::run_fight(fs, setup);
+    REQUIRE(late);
+    CHECK(late->ticks_run == early->ticks_run);
+    CHECK(late->enemies_dead == early->enemies_dead);
+    CHECK(late->sim_hash == early->sim_hash);
+}
+
 TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die Sonderwaffen") {
     const files::FileSystem fs = game_files();
     const test_app::QuietLog quiet;

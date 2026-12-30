@@ -10,6 +10,7 @@
 #include "game/units/type_catalog.h"
 #include "render/scene_sink.h"
 
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <utility>
@@ -218,8 +219,24 @@ void EngineMissionScene::start() {
         map_.c_str(), rule, p.target.x, p.target.y, p.target.z, p.eye.x, p.eye.y, p.eye.z, p.distance, p.yaw, p.pitch);
 }
 
-void EngineMissionScene::input(const input::InputFrame& in, const FrameTime& t) {
+FrameTime EngineMissionScene::mission_time(const FrameTime& t) {
+    if (!ticks_before_) ticks_before_ = t.tick - 1;
+    FrameTime m = t;
+    m.tick = t.tick - *ticks_before_;
+    // Not a difference of two sums: 1/30 s is no whole number of ms, their rounding depends on the tick of the program.
+    m.total_ms = static_cast<uint64_t>(std::llround(m.tick * t.seconds * 1000.0));
+    return m;
+}
+
+DrawTime EngineMissionScene::mission_time(const DrawTime& t) const {
+    DrawTime m = t;
+    m.tick = ticks_before_ ? t.tick - *ticks_before_ : 0;
+    return m;
+}
+
+void EngineMissionScene::input(const input::InputFrame& in, const FrameTime& program_time) {
     if (!started_ || !services_.renderer) return;
+    const FrameTime t = mission_time(program_time);
     // Phase Input (architektur.md 14 Verbindungen 2): Ereignisse des Ticks beginnen, dann HUD und Gesten (Einhänger
     // der Phase Input), dann Kamera.
     runtime_.begin_tick(t.tick);
@@ -315,8 +332,9 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
         log::info("Kamera: Abstand %.1f -> %.1f (Tick %u)", before, control_.pose().distance, t.tick);
 }
 
-void EngineMissionScene::world_phase(int phase, const FrameTime& t) {
+void EngineMissionScene::world_phase(int phase, const FrameTime& program_time) {
     if (!started_ || phase < 0 || phase > 4) return;
+    const FrameTime t = mission_time(program_time);
     // Ist die Eingabe gesperrt (Eingabe-Task Klasse 2), fehlt der Aufruf von input(): Ereignisse trotzdem je Tick.
     runtime_.begin_tick(t.tick);
     runtime_.run(static_cast<MissionStage>(static_cast<int>(MissionStage::A) + phase), t);
@@ -335,8 +353,9 @@ void EngineMissionScene::world_phase(int phase, const FrameTime& t) {
     if (phase == 4) report_end();
 }
 
-void EngineMissionScene::draw(const DrawTime& t) {
+void EngineMissionScene::draw(const DrawTime& program_time) {
     if (!started_ || !services_.renderer || !services_.renderer->ready()) return;
+    const DrawTime t = mission_time(program_time);
     render::Renderer& r = *services_.renderer;
     const render::Display& d = r.display();
     const input::CameraPose pose = pose_.at(t);
