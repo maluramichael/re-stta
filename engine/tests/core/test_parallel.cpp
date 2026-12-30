@@ -3,13 +3,24 @@
 
 #include "core/parallel.h"
 
-#include <atomic>
-#include <chrono>
 #include <cstddef>
+#include <system_error>
 #include <thread>
 #include <vector>
 
 using restta::parallel_for;
+
+namespace {
+
+// The system refuses every start, as it did in a long run: nobody caught it, the game ended without a message.
+struct RefusedThread : std::thread {
+    template <class Work>
+    explicit RefusedThread(const Work&) {
+        throw std::system_error(std::make_error_code(std::errc::resource_unavailable_try_again));
+    }
+};
+
+}  // namespace
 
 TEST("core: parallel_for runs every item once") {
     std::vector<int> done(100);
@@ -17,19 +28,8 @@ TEST("core: parallel_for runs every item once") {
     CHECK(done == std::vector<int>(100, 1));
 }
 
-// In the 32-bit program the stacks of this many threads do not fit, so the system refuses one, as it did in a long run
-// (std::system_error, nobody caught it, the game was gone without a message).
 TEST("core: parallel_for finishes when the system refuses a thread") {
-    if constexpr (sizeof(void*) == 4) {
-        constexpr size_t kItems = 5000;
-        const std::thread::id caller = std::this_thread::get_id();
-        std::atomic<bool> all_started{false};
-        std::vector<int> done(kItems);
-        parallel_for(kItems, kItems, [&](size_t i) {
-            if (std::this_thread::get_id() == caller) all_started = true;
-            while (!all_started) std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            ++done[i];
-        });
-        CHECK(done == std::vector<int>(kItems, 1));
-    }
+    std::vector<int> done(100);
+    parallel_for<RefusedThread>(done.size(), 4, [&](size_t i) { ++done[i]; });
+    CHECK(done == std::vector<int>(100, 1));
 }

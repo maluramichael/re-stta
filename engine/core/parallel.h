@@ -18,14 +18,14 @@ inline unsigned hardware_threads() {
 
 // task(i) for i = 0 .. count - 1 on up to threads threads, the caller's among them; returns when all are done. task
 // must not throw. ponytail: the helpers are started per call; keep them waiting between the calls if that start ever
-// shows up.
-template <class Task>
+// shows up. Thread is another type only in the test.
+template <class Thread = std::thread, class Task>
 void parallel_for(size_t count, unsigned threads, const Task& task) {
     std::atomic<size_t> next{0};
     const auto work = [&] {
         for (size_t i = next++; i < count; i = next++) task(i);
     };
-    std::vector<std::thread> helpers;
+    std::vector<Thread> helpers;
     helpers.reserve(std::min<size_t>(threads, count));
     try {
         for (size_t k = 1; k < std::min<size_t>(threads, count); ++k) helpers.emplace_back(work);
@@ -33,7 +33,7 @@ void parallel_for(size_t count, unsigned threads, const Task& task) {
         // The system refuses a thread now and then: the ones that started and the caller do the work.
     }
     work();
-    for (std::thread& t : helpers) t.join();
+    for (Thread& t : helpers) t.join();
 }
 
 }  // namespace restta
