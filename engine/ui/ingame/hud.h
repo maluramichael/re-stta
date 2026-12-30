@@ -213,6 +213,9 @@ public:
     // yellow in its lower right corner; at 0 it is locked (panel_slot_buttons_update_4ab6f0 case 6).
     using MineSource = std::function<int(const game::units::Unit& unit)>;
     void set_mine_source(MineSource source) { mine_source_ = std::move(source); }
+    // What is left of the shield or cloak store of a unit, 0..1; nothing for a unit without one.
+    using StoreSource = std::function<std::optional<float>(const game::units::Unit& unit)>;
+    void set_store_source(StoreSource source) { store_source_ = std::move(source); }
     // Micro rocket salvos a unit still carries, shown the same way on the button "Micro Rocket".
     void set_rocket_source(MineSource source) { rocket_source_ = std::move(source); }
     // Air strikes and medevac boats left in the mission, the same for every caller. Their buttons show the number like
@@ -373,6 +376,7 @@ private:
     const FrameBox* command_icon(int bit) const;
     void draw_unit_face(Canvas& canvas) const;
     void draw_unit_info_extras(Canvas& canvas) const;
+    void draw_store_bar(Canvas& canvas) const;
     // Rechteck eines Widgets in der HUD-Fläche (zum Zeichnen).
     RectF hud_rect(const Widget& w) const { return scale_.to_hud(w.screen_rect()); }
     void draw_widgets(Canvas& canvas, const Widget& parent) const;
@@ -451,6 +455,9 @@ private:
     std::string objective_status_text_;  // MissionStatus::objective_text beim letzten Wechsel
     std::vector<FrameBox> misc_icons_;   // MiscIcons aus common/common.b2d, Box-Kennung = Schlüssel
     float ammo_bar_ = 0.0f;
+    StoreSource store_source_;
+    std::optional<float> store_bar_;  // of the current unit
+    bool store_cloak_ = false;
     int active_weapon_ = -1;
     bool has_weapon_ = false;
     std::array<bool, game::units::kWeaponSlots> weapon_empty_{};

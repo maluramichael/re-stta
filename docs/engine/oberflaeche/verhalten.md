@@ -275,6 +275,8 @@ Die Antwort auf `0x247` (`entry_state_collect_42dc10`) ist der gesuchte Infobloc
 - Wer: Typ 126, 127 und 132 mit PSI-Höchstwert über 0, ausgewählt oder nicht. Das Bit `0x10` der Typzeile, das der Punkt über der Einheit verlangt, wird hier nicht geprüft.
 - Wie: Anteil `+0x8c` durch Höchstwert, höchstens 1, bei 0 nichts. Der Balken steht unten fest und sinkt von oben (`draw_quad_scaled_flipv_4ac610`). Farbe wie der linke Punkt: rot 74 + 94 * Anteil, grün 0, blau 112 + 142 * Anteil. Einen Grund darunter zeichnet diese Stelle nicht.
 
+**Zugabe der Engine (RST-7938).** Für den Schild (Kommandoanzug und Psychiker) und die Tarnung des MISt zeichnet die Engine im Feld der gewählten Einheit einen Balken rechts neben dem Munitionsbalken, unter `weapon_2`: schwarzer Grund, gefüllt nach dem Vorrat, beim Schild in der Farbe des Punktes aus dem Original, bei der Tarnung hellgrau (`Hud::draw_store_bar`, `engine/ui/ingame/hud_draw.cpp`). Das Original hat diesen Balken nicht.
+
 #### HUD bei gesperrter Sicht (RST-6349)
 
 Gelesen in `StarshipTroopers.exe`, Build `nvidia`. Ohne Zusatz belegt aus dem Code.

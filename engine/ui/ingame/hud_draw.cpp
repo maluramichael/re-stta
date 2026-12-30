@@ -319,8 +319,26 @@ void Hud::draw_unit_face(Canvas& canvas) const {
         }
 }
 
+void Hud::draw_store_bar(Canvas& canvas) const {
+    if (!store_bar_) return;
+    const FrameBox* slot = info_.frame->find_box(kAmmoBarBox);
+    if (!slot) return;
+    const RectF ir = hud_rect(*info_.frame);
+    const RectF ground =
+        RectF::xywh(ir.x0 + slot->rect.x1 + kStoreBarGap, ir.y0 + slot->rect.y0, kStoreBarWidth, slot->rect.height());
+    const float share = std::clamp(*store_bar_, 0.0f, 1.0f);
+    canvas.quad(kNoTexture, ground, {}, kStoreGroundColour);  // white32 of hud.b2d is only an outline
+    if (share <= 0.0f) return;
+    // Shield in the colour of the original's dot over the suit: red 255, green 255 - 100 * share.
+    const Argb colour =
+        store_cloak_ ? kCloakStoreColour : 0xffff0000u | static_cast<uint32_t>(255.0f - 100.0f * share) << 8;
+    canvas.quad(kNoTexture, RectF{ground.x0, ground.y0, ground.x0 + ground.width() * share, ground.y1}, {}, colour);
+}
+
 void Hud::draw_unit_info_extras(Canvas& canvas) const {
-    if (!info_.frame || !info_.frame->visible() || !has_weapon_) return;
+    if (!info_.frame || !info_.frame->visible()) return;
+    draw_store_bar(canvas);
+    if (!has_weapon_) return;
     const RectF ir = hud_rect(*info_.frame);
     // Munitionsbalken (draw_quad_scaled_4ac4b0): Mitte = Box 1000 mit ganzzahliger Halbierung (panel_init_1644_4ad520),
     // linke obere Ecke = Mitte - Bildgröße / 2 (ganzzahlig), Breite und u auf den Anteil gekürzt.

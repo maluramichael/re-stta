@@ -60,6 +60,8 @@ public:
     // Full energy and seconds of cloak won back per second (mods).
     void set_timing(double seconds, double recharge) { full_ = seconds, recharge_ = recharge; }
 
+    double full() const { return full_; }
+
     // Cloak of one living MISt soldier on or off; nothing happens for others or if it already is so.
     void set(units::Unit& u, units::Cloak to);
     // Phase C: takes SpecialCommand events, runs the energy and the opacity.

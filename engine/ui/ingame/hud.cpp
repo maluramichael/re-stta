@@ -3,6 +3,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "game/cloak.h"
 #include "game/units/preset_table.h"
 #include "game/units/type_catalog.h"
 #include "ui/ingame/hud_detail.h"
@@ -371,6 +372,8 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
         current_mask_ |= command_bit(static_cast<int>(StdCommand::Light));
     update_specials(list, cur);  // ergänzt current_mask_ um die Knöpfe der Sonderbefehle
     update_ammo(cur);
+    store_bar_ = cur && cur->alive() && store_source_ ? store_source_(*cur) : std::nullopt;
+    store_cloak_ = cur && game::cloaks(cur->type);
     current_level_ = cur ? level_from_behaviour(cur->behaviour) : 1;
     if (pending_ != PendingCommand::None && !cur) clear_pending();
     update_portraits(list, cur);

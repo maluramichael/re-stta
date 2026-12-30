@@ -52,6 +52,12 @@ inline constexpr int kNoAmmoIcon = 4;
 inline constexpr int kTurretIcon = 6;  // MISC_TURRET: the weapon is put away for a gun (0x4abe30, weapon flag 8)
 inline constexpr int kAmmoBarBox = 1000;
 inline constexpr uint32_t kActiveWeaponColour = 0xffffa800u;
+// Bar of the shield or cloak store right of the ammunition bar, under weapon_2; 36 wide ends before agg_4. An
+// addition: the original has no such bar (docs/engine/oberflaeche/verhalten.md, RST-7937).
+inline constexpr float kStoreBarGap = 1.0f;
+inline constexpr float kStoreBarWidth = 36.0f;
+inline constexpr uint32_t kStoreGroundColour = 0xff000000u;
+inline constexpr uint32_t kCloakStoreColour = 0xffd0d8e0u;
 // Index des Sonderbefehls "call retrieval" (Fall 12 der Tabelle 0x4ab070 in command_buttons_update_4a98f0, L_4aa6c7:
 // Logzeile 0x56c96c, 0x928 an die Mission; Taste Strg+R sendet 0x727 mit a = 0, b = 12, L_47d257) und Bild der Box 12
 // in commands_unique (panel_init_obj_slots_4ad880 kopiert die 17 Boxen nach +0x2aa8, Schlüssel = Index).

@@ -179,6 +179,16 @@ int stock_left(const game::AirstrikeSystem* strikes, const game::MedevacSystem* 
     return boats ? boats->supply() : 0;
 }
 
+// What is left of the shield or cloak store of a unit, 0..1, for the bar in the HUD; nothing for a unit without one.
+std::optional<float> store_left(const game::units::Unit& u, const game::ShieldSystem* shields,
+                                const game::CloakSystem* cloaks) {
+    if (shields && (game::raises_power_shield(u.type) || game::raises_force_shield(u.type)))
+        return static_cast<float>(shields->energy(u) / game::shield_store(u.type).seconds);
+    if (cloaks && game::cloaks(u.type) && cloaks->full() > 0.0)
+        return static_cast<float>(cloaks->energy(u.id) / cloaks->full());
+    return std::nullopt;
+}
+
 }  // namespace
 
 // "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
@@ -204,6 +214,7 @@ void MissionSystems::offer_special_commands() {
     hud_->set_mine_source([this](const units::Unit& u) {
         return mines_ && u.alive() && game::lays_mines(u.type) ? mines_->left(u.id) : 0;
     });
+    hud_->set_store_source([this](const units::Unit& u) { return store_left(u, tech_.shields.get(), cloaks_.get()); });
     hud_->set_rocket_source(
         [this](const units::Unit& u) { return tech_.rockets && u.alive() ? tech_.rockets->left(u) : 0; });
     hud_->set_stock_source(
