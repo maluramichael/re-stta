@@ -407,7 +407,7 @@ TEST("mission: kein Weg (gesperrtes Portal) beendet den Auftrag, Ziel außerhalb
     sim.step(ms);
     CHECK(ms.state(id)->straight);
     CHECK(sim.units.find(id)->position.x < 2.0f);
-    // Attack on a target beside the net: no path (node_list_rebuild_49cef0), the soldier does not walk through the wall.
+    // Attack on a target beside the net: no path (node_list_rebuild_49cef0), the soldier stays out of the wall.
     Unit bug = soldier({-20, 2, 0});
     bug.kind = game::units::UnitKind::Bug;
     bug.side = game::units::Side::Computer;
