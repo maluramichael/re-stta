@@ -345,10 +345,17 @@ bool MoviePlayer::advance(double seconds) {
     Impl& m = *impl_;
     if (seconds > 0.0 && std::isfinite(seconds)) m.time += seconds;
     const int due = m.due_frames();
+    // Frames past the last video chunk (a strh length that does not fit) are counted, not walked: there can be 2^31.
+    const int present =
+        static_cast<int>(std::min<size_t>(m.file.chunk_count(m.video_stream), static_cast<size_t>(due)));
     bool changed = false;
-    while (m.next_frame < due) {
+    while (m.next_frame < present) {
         if (m.decode_frame(m.next_frame)) changed = true;
         ++m.next_frame;
+    }
+    if (due > m.next_frame) {
+        m.decode_errors += due - m.next_frame;
+        m.next_frame = due;
     }
     m.fill_audio();
     return changed;

@@ -71,14 +71,16 @@ struct LocalRay {
     float factor = 1.0f;
 };
 
-LocalRay local_ray(const Instance& inst, const Ray& world) {
+// nullopt if the inverse matrix throws the direction to zero (broken file).
+std::optional<LocalRay> local_ray(const Instance& inst, const Ray& world) {
     Ray local;
     local.origin = affine_point(inst.to_local, world.origin);
     local.dir = affine_dir(inst.to_local, world.dir);
     const float len2 = (local.dir.z * local.dir.z + local.dir.y * local.dir.y) + local.dir.x * local.dir.x;
+    if (!(len2 > 0.0f)) return std::nullopt;
     const float factor = 1.0f / len2;
     local.dir = normalize(local.dir);
-    return {local, factor};
+    return LocalRay{local, factor};
 }
 
 // Treffer in Teil 0 in die Welt der Instanz.
@@ -154,8 +156,9 @@ std::optional<PartHit> raycast_part_brute_force(const ModelPart& part, const Ray
 std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& inst, const Ray& world, float& best) {
     // ORIGINAL: nur Teil 0 (fn_548fb0).
     if (model.parts.empty()) return std::nullopt;
-    const LocalRay l = local_ray(inst, world);
-    const auto h = raycast_part(model.parts[0], l.ray, l.factor, best);
+    const auto l = local_ray(inst, world);
+    if (!l) return std::nullopt;
+    const auto h = raycast_part(model.parts[0], l->ray, l->factor, best);
     if (!h) return std::nullopt;
     return instance_hit(inst, *h);
 }
@@ -163,8 +166,9 @@ std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& 
 std::optional<InstanceHit> raycast_instance_brute_force(const Model& model, const Instance& inst, const Ray& world,
                                                         float& best) {
     if (model.parts.empty()) return std::nullopt;
-    const LocalRay l = local_ray(inst, world);
-    const auto h = raycast_part_brute_force(model.parts[0], l.ray, l.factor, best);
+    const auto l = local_ray(inst, world);
+    if (!l) return std::nullopt;
+    const auto h = raycast_part_brute_force(model.parts[0], l->ray, l->factor, best);
     if (!h) return std::nullopt;
     return instance_hit(inst, *h);
 }

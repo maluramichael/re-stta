@@ -26,7 +26,9 @@
 #include "data/ini.h"
 #include "data/scan.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <string>
 
 namespace restta::world {
@@ -39,6 +41,21 @@ constexpr float kHundredth = 0.01f;     // 0x55c31c, Zentimeter nach Meter
 
 void note(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{line, code, std::move(text)});
+}
+
+// A count written in the file, never more than there are entries it could count.
+int32_t bounded_count(int32_t count, size_t entries, const std::string& what, Diagnostics* diag) {
+    if (count < 0 || static_cast<size_t>(count) <= entries) return count;
+    note(diag, 0, "sse_count", what + " " + std::to_string(count) + " is more than the file can hold");
+    return static_cast<int32_t>(entries);
+}
+
+// Whole time units like 0x51c3f0, also for a time outside int (a broken Length or key).
+int32_t whole_units(double t) {
+    constexpr int32_t kLow = std::numeric_limits<int32_t>::min();
+    constexpr int32_t kHigh = std::numeric_limits<int32_t>::max();
+    if (!(t > static_cast<double>(kLow))) return kLow;
+    return t < static_cast<double>(kHigh) ? static_cast<int32_t>(t) : kHigh;
 }
 
 std::string key_name(const char* fmt, int a, int b = 0) {
@@ -105,7 +122,11 @@ struct SseComponentReader {
 };
 
 void SseComponentReader::read_keys() const {
-    const int32_t npk = ini.get_int(sec, "NPK", 0), nrk = ini.get_int(sec, "NRK", 0), nck = ini.get_int(sec, "NCK", 0);
+    const size_t entries = ini.keys(sec).size();
+    const auto count = [&](const char* key) {
+        return bounded_count(ini.get_int(sec, key, 0), entries, "[" + sec + "] " + key, diag);
+    };
+    const int32_t npk = count("NPK"), nrk = count("NRK"), nck = count("NCK");
     for (int32_t k = 0; k < npk; ++k) read_position(k);
     for (int32_t k = 0; k < nrk; ++k) read_rotation(k);
     for (int32_t k = 0; k < nck; ++k) read_command_key(k);
@@ -212,7 +233,7 @@ const SseComponent* SseFile::find(std::string_view component_name) const {
 vec3 sse_position_at(const SseComponent& c, double t) {
     if (c.positions.empty()) return {};
     if (c.positions.size() == 1) return c.positions.front().position;
-    const int32_t ti = static_cast<int32_t>(t);
+    const int32_t ti = whole_units(t);
     size_t i = 0;
     const size_t n = c.positions.size();
     while (i < n && !(ti < static_cast<int32_t>(c.positions[i].time))) ++i;
@@ -221,8 +242,9 @@ vec3 sse_position_at(const SseComponent& c, double t) {
     const SsePositionKey& k0 = c.positions[i - 1];
     const SsePositionKey& k1 = c.positions[i];
     const int32_t t0 = static_cast<int32_t>(k0.time), t1 = static_cast<int32_t>(k1.time);
-    const float u = static_cast<float>(static_cast<double>(ti - t0) / static_cast<double>(t1 - t0));
-    const float d = static_cast<float>(t1 - t0) * 0.333333343f;  // 0x55c554
+    const int64_t span = int64_t{t1} - t0;
+    const float u = static_cast<float>(static_cast<double>(int64_t{ti} - t0) / static_cast<double>(span));
+    const float d = static_cast<float>(span) * 0.333333343f;  // 0x55c554
     const vec3 c1 = k0.position + k0.tangent_out * d;
     const vec3 c2 = k1.position + k1.tangent_in * d;
     const double s = 1.0 - static_cast<double>(u), uu = static_cast<double>(u);
@@ -250,6 +272,7 @@ Result<SseFile> parse_sse(std::string_view text, Diagnostics* diag) {
         note(diag, ini.line_of(kDef, "NumComponents"), "sse_count", "[Definition] ohne Komponenten (NumComponents)");
         count = 0;
     }
+    count = bounded_count(count, ini.sections().size(), "NumComponents", diag);
 
     for (int32_t i = 0; i < count; ++i) {
         const std::string sec = key_name("C%d", i);

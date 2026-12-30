@@ -204,6 +204,11 @@ RawFobiHeader read_fobi(BinaryReader& r) {
 
 // Hilfen
 
+// Parts per model (at most 8 in the 25 maps) and depth of a part's sphere tree (at most 16), far above both, so that a
+// file from outside fills neither the memory nor the stack of the recursive ray walk.
+constexpr uint32_t kMaxParts = 64;
+constexpr uint32_t kMaxTreeDepth = 256;
+
 // char[n] bis zum ersten Nullbyte (wie strncpy_nullsafe_545400 mit Länge n).
 template <size_t N>
 std::string field_text(const char (&s)[N]) {
@@ -465,6 +470,8 @@ bool read_part_faces(BinaryReader& r, const RawFobjHeader& h, ModelPart& p) {
 bool read_part_nodes(BinaryReader& r, const RawFobjHeader& h, ModelPart& p) {
     p.nodes.resize(h.node_count);
     bool nodes_ok = true;
+    std::vector<uint32_t> depth(p.nodes.size(), 1);
+    std::vector<uint8_t> has_parent(p.nodes.size(), 0);
     for (size_t i = 0; i < p.nodes.size(); ++i) {
         const RawNode rn = read_node(r);
         ModelNode& n = p.nodes[i];
@@ -477,8 +484,17 @@ bool read_part_nodes(BinaryReader& r, const RawFobjHeader& h, ModelPart& p) {
         // Strahllauf (bsp_ray_walk_548dc0) braucht: Fläche -1 oder gültig, Kinder -1 oder vor dem Knoten
         // (garantiert, dass der Lauf endet; Wurzel ist der letzte Knoten).
         if (n.face < -1 || n.face >= static_cast<int64_t>(h.face_count)) nodes_ok = false;
-        for (const int32_t c : n.child)
-            if (c < -1 || c >= static_cast<int64_t>(i)) nodes_ok = false;
+        // Each child has one parent: shared children would make the walk visit every branch 2^n times.
+        for (const int32_t c : n.child) {
+            if (c == -1) continue;
+            if (c < 0 || c >= static_cast<int64_t>(i) || has_parent[static_cast<size_t>(c)]) {
+                nodes_ok = false;
+                continue;
+            }
+            has_parent[static_cast<size_t>(c)] = 1;
+            depth[i] = std::max(depth[i], depth[static_cast<size_t>(c)] + 1);
+        }
+        if (depth[i] > kMaxTreeDepth) nodes_ok = false;
     }
     return nodes_ok;
 }
@@ -517,43 +533,21 @@ bool read_part_data(BinaryReader& r, const RawFobjHeader& h, ModelPart& p, const
     return r.ok();
 }
 
-// Instanzfarben: je Teil nv u32 ab +0xb4 (fn_546480 nach Instanz +0xc4).
-std::vector<std::vector<uint32_t>> read_instance_colours(BinaryReader& r, uint32_t part_count, const Model& m,
-                                                         const EntryNote& at) {
-    uint32_t parts = part_count;
-    if (parts > m.parts.size()) {
-        // ABWEICHUNG: Das Original liest die Eckpunktzahl hinter dem Feld der Modellteile.
-        note(at.diag, kFormat,
-             at.who + ": " + std::to_string(part_count) + " Teile, das Modell hat " + std::to_string(m.parts.size()));
-        parts = static_cast<uint32_t>(m.parts.size());
-    }
-    uint64_t need = 0;
-    for (uint32_t k = 0; k < parts; ++k) need += m.parts[k].vertices.size();
-    if (!has_bytes(r, need * 4)) {
-        // ABWEICHUNG: Das Original kopiert ungeprüft weiter; fehlende Farben sind hier 0.
-        note(at.diag, kFormat, at.who + ": FOBI kürzer als 0xb4 + 4 · Summe der Eckpunkte");
-    } else if (r.remaining() != need * 4) {
-        note(at.diag, kFormat, at.who + ": FOBI länger als 0xb4 + 4 · Summe der Eckpunkte");
-    }
-    std::vector<std::vector<uint32_t>> colours(parts);
-    for (uint32_t k = 0; k < parts; ++k) {
-        auto& c = colours[k];
-        c.resize(m.parts[k].vertices.size());
-        for (uint32_t& v : c) v = r.has(4) ? r.u32() : 0u;
-    }
-    return colours;
-}
-
 // Kartenobjekte aus den FOBF-Blöcken (fn_546480). current: Modell des zuletzt gelesenen FOBJ.
 struct FeatureReader {
     const data::PowFile& pow;
     MapFile& map;
     Diagnostics* diag = nullptr;
+    // Colours that may still be stored, for all instances together the size of the file. Without it every short FOBI
+    // multiplies the vertices of a large model.
+    size_t colour_budget = 0;
     int64_t current = -1;
 
     // false: Modelltabelle voll, das Lesen der Kartenobjekte endet.
     bool fobj_entry(const data::PowEntry& e);
     void fobi_entry(const data::PowEntry& e);
+    std::vector<std::vector<uint32_t>> instance_colours(BinaryReader& r, uint32_t part_count, const Model& m,
+                                                        const EntryNote& at);
     void load_part(Model& model, const RawFobjHeader& h, BinaryReader& r, const std::string& who) const;
 };
 
@@ -571,6 +565,12 @@ bool FeatureReader::fobj_entry(const data::PowEntry& e) {
     int64_t idx = -1;
     for (size_t i = 0; i < map.models.size() && idx < 0; ++i)
         if (map.models[i].name == name && map.models[i].class_name == cls) idx = static_cast<int64_t>(i);
+    if (idx < 0 && h.part_count > kMaxParts) {
+        // The FOBI entries behind it then belong to no model either.
+        note(diag, kFormat, who + ": " + std::to_string(h.part_count) + " parts, model skipped");
+        current = -1;
+        return true;
+    }
     if (idx < 0) {
         if (map.models.size() >= kMaxModels) {
             // fn_546480 bricht bei voller Tabelle das ganze Lesen der Kartenobjekte ab.
@@ -642,14 +642,42 @@ void FeatureReader::fobi_entry(const data::PowEntry& e) {
     inst.scale = (ax.max < 0.0f || ax.max > 0.0f) ? ax.max : 1.0f;
     if (!basis_orthonormal(inst.to_world))
         note(diag, "0x5ad57c", "Feature object matrix not normalise (X-form!!): " + who);
-    inst.colours = read_instance_colours(r, h.part_count, model, {who, diag});
+    inst.colours = instance_colours(r, h.part_count, model, {who, diag});
     map.instances.push_back(std::move(inst));
 }
 
-void read_features(const data::PowFile& pow, MapFile& map, Diagnostics* diag) {
+// Instanzfarben: je Teil nv u32 ab +0xb4 (fn_546480 nach Instanz +0xc4).
+std::vector<std::vector<uint32_t>> FeatureReader::instance_colours(BinaryReader& r, uint32_t part_count, const Model& m,
+                                                                   const EntryNote& at) {
+    uint32_t parts = part_count;
+    if (parts > m.parts.size()) {
+        // ABWEICHUNG: Das Original liest die Eckpunktzahl hinter dem Feld der Modellteile.
+        note(at.diag, kFormat,
+             at.who + ": " + std::to_string(part_count) + " Teile, das Modell hat " + std::to_string(m.parts.size()));
+        parts = static_cast<uint32_t>(m.parts.size());
+    }
+    uint64_t need = 0;
+    for (uint32_t k = 0; k < parts; ++k) need += m.parts[k].vertices.size();
+    if (!has_bytes(r, need * 4)) {
+        // ABWEICHUNG: Das Original kopiert ungeprüft weiter; fehlende Farben sind hier 0.
+        note(at.diag, kFormat, at.who + ": FOBI kürzer als 0xb4 + 4 · Summe der Eckpunkte");
+    } else if (r.remaining() != need * 4) {
+        note(at.diag, kFormat, at.who + ": FOBI länger als 0xb4 + 4 · Summe der Eckpunkte");
+    }
+    std::vector<std::vector<uint32_t>> colours(parts);
+    for (uint32_t k = 0; k < parts; ++k) {
+        auto& c = colours[k];
+        c.resize(std::min(m.parts[k].vertices.size(), colour_budget));
+        colour_budget -= c.size();
+        for (uint32_t& v : c) v = r.has(4) ? r.u32() : 0u;
+    }
+    return colours;
+}
+
+void read_features(const data::PowFile& pow, size_t file_bytes, MapFile& map, Diagnostics* diag) {
     // fn_546480: je FOBF-Block erst alle FOBJ (Modell suchen oder anlegen, Teil laden), dann alle FOBI; eine FOBI
     // gehört zum Modell des zuletzt gelesenen FOBJ.
-    FeatureReader reader{pow, map, diag};
+    FeatureReader reader{pow, map, diag, file_bytes};
     for (const data::PowBlock* block : pow.find("FOBF")) {
         for (const data::PowEntry& e : block->entries)
             if (fourcc_is(e.tag, "FOBJ") && !reader.fobj_entry(e)) return;
@@ -678,7 +706,7 @@ Result<MapFile> parse_terrain_ter(std::span<const uint8_t> bytes, Diagnostics* d
     if (!st) return Error{st.error()};
     read_materials(*pow, map.materials, diag);
     check_surface(map.terrain, map.materials, diag);
-    read_features(*pow, map, diag);
+    read_features(*pow, bytes.size(), map, diag);
     bool tree = false;
     for (const Instance& i : map.instances)
         if (!files::iequals(map.models[i.model].class_name, "Sky")) tree = true;

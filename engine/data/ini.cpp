@@ -17,6 +17,8 @@
 // jeder andere Name gesucht.
 #include "data/ini.h"
 
+#include <algorithm>
+#include <numeric>
 #include <string>
 #include <utility>
 
@@ -57,6 +59,33 @@ bool name_equal(std::string_view a, std::string_view b) {
     return true;
 }
 
+bool name_less(std::string_view a, std::string_view b) {
+    return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
+                                        [](char x, char y) { return ascii_lower(x) < ascii_lower(y); });
+}
+
+// Positions of items sorted by name, equal names in file order. Without it a lookup walks all of a file from outside
+// and reading it key by key takes quadratic time.
+template <typename T>
+std::vector<uint32_t> index_by_name(const std::vector<T>& items, std::string_view T::* name) {
+    std::vector<uint32_t> index(items.size());
+    std::iota(index.begin(), index.end(), 0u);
+    std::stable_sort(index.begin(), index.end(),
+                     [&](uint32_t a, uint32_t b) { return name_less(items[a].*name, items[b].*name); });
+    return index;
+}
+
+// The first match in file order; later items of the same name stay invisible.
+template <typename T>
+const T* find_by_name(const std::vector<T>& items, const std::vector<uint32_t>& index, std::string_view T::* name,
+                      std::string_view wanted) {
+    wanted = trim_query(wanted);
+    const auto it = std::lower_bound(index.begin(), index.end(), wanted,
+                                     [&](uint32_t i, std::string_view w) { return name_less(items[i].*name, w); });
+    if (it == index.end() || !name_equal(items[*it].*name, wanted)) return nullptr;
+    return &items[*it];
+}
+
 std::string_view unquote_ini(std::string_view v) {
     if (v.size() >= 2 && (v.front() == '"' || v.front() == '\'') && v.back() == v.front())
         return v.substr(1, v.size() - 2);
@@ -74,27 +103,20 @@ struct Ini::Impl {
     struct Section {
         std::string_view name;
         std::vector<Entry> entries;
+        std::vector<uint32_t> by_key;  // index_by_name of entries
     };
 
     std::string text;
     std::vector<Section> sections;
+    std::vector<uint32_t> by_name;  // index_by_name of sections
 
     const Section* find_section(std::string_view name) const {
-        name = trim_query(name);
-        for (const auto& s : sections) {
-            if (name_equal(s.name, name)) return &s;  // erster Treffer, spätere gleichnamige bleiben unsichtbar
-        }
-        return nullptr;
+        return find_by_name(sections, by_name, &Section::name, name);
     }
 
     const Entry* find_entry(std::string_view section, std::string_view key) const {
         const Section* s = find_section(section);
-        if (!s) return nullptr;
-        key = trim_query(key);
-        for (const auto& e : s->entries) {
-            if (name_equal(e.key, key)) return &e;
-        }
-        return nullptr;
+        return s ? find_by_name(s->entries, s->by_key, &Entry::key, key) : nullptr;
     }
 
     void parse() {
@@ -114,7 +136,7 @@ struct Ini::Impl {
             if (line.front() == '[') {
                 std::string_view name = line.substr(1);
                 if (const size_t close = name.find(']'); close != std::string_view::npos) name = name.substr(0, close);
-                sections.push_back({trim_ini(name), {}});
+                sections.push_back({trim_ini(name), {}, {}});
                 current = &sections.back();
                 continue;
             }
@@ -123,6 +145,8 @@ struct Ini::Impl {
             current->entries.push_back(
                 {trim_ini(line.substr(0, eq)), unquote_ini(trim_ini(line.substr(eq + 1))), line_no});
         }
+        by_name = index_by_name(sections, &Section::name);
+        for (Section& s : sections) s.by_key = index_by_name(s.entries, &Entry::key);
     }
 };
 

@@ -1,6 +1,6 @@
-// Broken files (broken_files.h) for the readers of engine/assets and engine/game_data; data, world, video, nav and
-// audio have their own file. Per reader: made-up blocks, a small valid input cut and damaged, and the game's own files
-// damaged. The readers, one line each:
+// Broken files (broken_files.h) for the readers of engine/assets and engine/game_data; data, world and nav are in
+// test_broken_files_world.cpp, video and audio in test_broken_files_media.cpp. Per reader: made-up blocks, a small
+// valid input cut and damaged, and the game's own files damaged. The readers, one line each:
 //
 //   parse_pos_keys           assets/anim_keys.cpp           tset.dat
 //   parse_rot_keys           assets/anim_keys.cpp           qtset.dat
