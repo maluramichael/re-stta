@@ -645,7 +645,7 @@ void Hud::apply_visibility() {
     if (formation_panel_widget_.frame) formation_panel_widget_.frame->set_visible(shown_ && formation_panel_);
     if (command_.frame) command_.frame->set_visible(shown_ && unit);
     if (info_.frame) info_.frame->set_visible(shown_ && unit);
-    map_.apply_visibility(shown_ && letterbox_target_ == 0.0f);  // hidden in cinematics (message 0xb2c)
+    map_.apply_visibility(shown_ && !view_locked());  // hidden in cinematics (message 0xb2c)
 }
 
 // Gesichter und Symbole

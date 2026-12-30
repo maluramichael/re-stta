@@ -313,6 +313,52 @@ TEST("ui: ingame Kinobalken laufen in 0,5 s ein und aus und schieben den Sprechk
     CHECK_NEAR(f.hud.letterbox(), 0.0f, 1e-6);
 }
 
+TEST("ui: ingame Kinobalken: a locked view shows only bars and talking head, the HUD returns with the release") {
+    Fixture f;
+    f.list.select(f.a);
+    f.hud.set_locale([](int line) { return line == 611 ? std::string("Ziel") : std::string("Sprecher"); });
+    f.status.objective_line = 611;
+    std::optional<ingame::Hud::TalkingHeadView> view;
+    f.hud.set_talking_head_source([&] { return view; });
+    for (int i = 0; i < 40; ++i) f.hud.update(f.list, f.status);
+    const auto draw = [&](RecordingText& text) {
+        ui::RecordingCanvas c;
+        f.hud.draw(c, text);
+        return c.quads();
+    };
+    RecordingText free_text;
+    const size_t free_quads = draw(free_text).size();
+    CHECK(free_quads > 2);
+    REQUIRE(free_text.drawn.size() == 1);
+    CHECK_EQ(free_text.drawn[0].text, std::string("Ziel"));
+
+    // Locked: gone at once, before the bars have moved in (set_input_locked_52cfe0 sends 0x714).
+    f.hud.set_letterbox(true);
+    RecordingText locked_text;
+    CHECK(draw(locked_text).empty());
+    CHECK(locked_text.drawn.empty());
+    f.hud.update(f.list, f.status);
+    CHECK_EQ(draw(locked_text).size(), size_t{2});  // the two bars
+    CHECK(locked_text.drawn.empty());
+
+    // The talking head stays (widget_draw_530ae0 does not know the lock).
+    view = ingame::Hud::TalkingHeadView{14, 908, 1.0f};
+    f.hud.update(f.list, f.status);
+    CHECK_EQ(draw(locked_text).size(), size_t{4});  // bars, panel, face
+    REQUIRE(locked_text.drawn.size() == 1);
+    CHECK_EQ(locked_text.drawn[0].text, std::string("Sprecher"));
+
+    // Released: back at once, the bars still move out.
+    view.reset();
+    f.hud.set_letterbox(false);
+    f.hud.update(f.list, f.status);
+    CHECK(f.hud.letterbox() > 0.0f);
+    RecordingText back_text;
+    CHECK_EQ(draw(back_text).size(), free_quads + 2);
+    REQUIRE(back_text.drawn.size() == 1);
+    CHECK_EQ(back_text.drawn[0].text, std::string("Ziel"));
+}
+
 TEST("ui: ingame Sprechköpfe von C1M1A mit Gesicht und Beschriftung (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");

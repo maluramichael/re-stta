@@ -91,6 +91,12 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     }
     canvas.set_layer(kLayerFrames);
     draw_letterbox(canvas, letterbox_, scale_);
+    // A locked view hides the whole HUD (set_input_locked_52cfe0 -> owner_flag40000_set_4ae280 sends 0x714, and
+    // hud_draw_cb_4a90f0 then skips info bar, compass and objective line too). The talking head is a class of its own.
+    if (view_locked()) {
+        draw_talking_head(canvas, text);
+        return;
+    }
     if (scope_painter_) {
         scope_painter_(canvas, text, w, h);
         canvas.set_layer(kLayerFrames);
@@ -112,8 +118,7 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     draw_unit_face(canvas);
     // Munitionsbalken, aktive Waffe, Leer-Symbol (slot_entry_draw_4ac7a0, w8-hud).
     draw_unit_info_extras(canvas);
-    // Sprechkopf: TalkingHeadPanel rechtsbündig mit Gesicht und Beschriftung (widget_draw_530ae0).
-    talking_head_.draw(canvas, text, {w, letterbox_ * hud_detail::kLetterboxHeight, kLayerOverlay, kLayerText});
+    draw_talking_head(canvas, text);
     canvas.set_layer(kLayerOverlay);
 
     // Zielzeile bei (1, 1), Schrift 1, blinkt nach einer neuen Zeile (Bit 0x8000000 wechselt je Bild; hier je Tick).
@@ -124,6 +129,12 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
         st.colour = kObjectiveColour;
         text.draw(canvas, objective_text_, 1.0f, 1.0f, st);
     }
+}
+
+void Hud::draw_talking_head(Canvas& canvas, const TextRenderer& text) const {
+    // TalkingHeadPanel rechtsbündig mit Gesicht und Beschriftung (widget_draw_530ae0), unter dem oberen Kinobalken.
+    talking_head_.draw(canvas, text,
+                       {scale_.width, letterbox_ * hud_detail::kLetterboxHeight, kLayerOverlay, kLayerText});
 }
 
 void Hud::draw_compass(Canvas& canvas) const {

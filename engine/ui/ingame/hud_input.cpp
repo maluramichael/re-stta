@@ -475,7 +475,7 @@ void Hud::store_squad(int squad, HudContext& ctx) {
 // Tactical map
 
 void Hud::cycle_map() {
-    if (letterbox_target_ == 0.0f) map_.cycle();  // not during a cinematic (input_dispatch_1718_530d00)
+    if (!view_locked()) map_.cycle();  // not during a cinematic (input_dispatch_1718_530d00)
 }
 
 // A click on the big map (entry_c7_message_4f5a10, messages 7 and 8): attack on the ground while the attack button is

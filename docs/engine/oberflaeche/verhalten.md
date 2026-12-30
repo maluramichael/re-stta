@@ -275,6 +275,29 @@ Die Antwort auf `0x247` (`entry_state_collect_42dc10`) ist der gesuchte Infobloc
 - Wer: Typ 126, 127 und 132 mit PSI-Höchstwert über 0, ausgewählt oder nicht. Das Bit `0x10` der Typzeile, das der Punkt über der Einheit verlangt, wird hier nicht geprüft.
 - Wie: Anteil `+0x8c` durch Höchstwert, höchstens 1, bei 0 nichts. Der Balken steht unten fest und sinkt von oben (`draw_quad_scaled_flipv_4ac610`). Farbe wie der linke Punkt: rot 74 + 94 * Anteil, grün 0, blau 112 + 142 * Anteil. Einen Grund darunter zeichnet diese Stelle nicht.
 
+#### HUD bei gesperrter Sicht (RST-6349)
+
+Gelesen in `StarshipTroopers.exe`, Build `nvidia`. Ohne Zusatz belegt aus dem Code.
+
+**Wer blendet aus?** Jede Sperre der Eingabe, nicht nur der Landeflug: `set_input_locked_52cfe0` mit 0 ruft `owner_flag40000_set_4ae280`, das setzt Bit `0x40000` im HUD-Objekt (`+0x28`) und schickt `0x714`. Freigeben löscht das Bit und schickt `0x713`.
+
+| Auslöser | HUD aus | HUD wieder an |
+|---|---|---|
+| Kamerafahrt des Skripts | sofort, `camera_control_flag1_set_4f19e0` | sofort beim Ende, die Balken laufen noch 0,5 s aus (`camera_control_end_4f1bc0`) |
+| Landeflug mit Ausstieg | wie jede Sequenz | sofort, wenn der letzte Soldat draußen ist (`ssdropship_leave_message_50f730`, Nachricht 2, Bit `0x10`) |
+| Jede Sequenz, die die Kamera bindet (`SSCOMMAND_BINDCAMERA` in `ss_sequence_update_51be70`, `0x926` mit 0 an `0x4edb00`, von dort `0x1213` an `cinema_bars_message_52ca80`) | sofort | beim Lösen der Kamera oder am Ende der Sequenz, aber erst wenn die Balken ganz weg sind (`0x52ca80`, Nachricht 8) |
+| Ergebnisbild `0x530d80`, Abspann `0x4ecc50` | sofort | nicht untersucht |
+
+`0x714` schicken sonst nur das Zielfernrohr (`0x4a98f0`), die Spionkamera (`0x41e420`), die Missionssteuerung nach dem Anlegen des HUD (`0x4edb00`) und die Tab-Taste (`0x715`).
+
+**Was verschwindet?** `0x714` nimmt Leiste, Befehle und Einheitenfeld weg (`hud_draw_cb_4a90f0` endet bei `+0x18` = 0). Kompass, Infoleiste und Zielzeile hängen nur am Bit `0x40000`: Tab lässt sie stehen, die Sperre nicht. Karten und Marken schalten eigene Nachrichten ab (`0xb2c`, `0xd14`).
+
+**Was bleibt?** Die Balken und der Sprechkopf. Er ist eine eigene Klasse, sein Zeichner `widget_draw_530ae0` fragt die Sperre nicht ab und nimmt nur die Balkenhöhe (`0x1215`).
+
+**Aufnahmen des Originals:** [C2M1, 1:48:50 bis 1:49:17](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=6530s) Landeflug ohne HUD, [C1M2, 9:18 bis 9:36](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=558s) Sequenz im Einsatz ohne HUD, [C1M1A, 0:58 bis 1:12](https://www.youtube.com/watch?v=5YZCFLFycWg&t=58s) Kamerafahrt mit Sprechkopf und ohne HUD.
+
+**Engine:** `Hud::view_locked` gilt, solange eine Sequenz oder Skriptfahrt die Sicht hält. Abweichungen: Das HUD kommt immer sofort mit der Eingabe zurück, auch bei `0x926`. Wer es vorher mit Tab ausgeblendet hat, bekommt es danach nicht zurück (das Original schaltet es mit `0x713` ein).
+
 ### 3.10 Zeitverhalten (Zusammenfassung)
 
 | Was | Wert | Status |

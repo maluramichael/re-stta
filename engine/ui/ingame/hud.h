@@ -195,6 +195,8 @@ public:
     // Terrain height for the orders of a click on the big map.
     void set_ground(std::function<std::optional<float>(float, float)> ground) { ground_ = std::move(ground); }
     float letterbox() const { return letterbox_; }
+    // A sequence or script camera holds the view: only bars and talking head are drawn. Ends before the bars are gone.
+    bool view_locked() const { return letterbox_target_ > 0.0f; }
     const TalkingHeadView& talking_head() const { return talking_head_.view(); }
     // Ergänzung der Vorbereitung von Welle 8 (additiv, Umsetzung w8-hud): Quelle der Sonderbefehle je Einheit (Bits
     // special_bit); leer: keine. Debug "hud" zeigt die freien Sonderbefehle der aktuellen Einheit, Klickziel über den
@@ -355,6 +357,7 @@ private:
     static void selection_changed(HudContext& ctx);
     bool button_usable(int id) const;
     // Zeichnen (hud_draw.cpp)
+    void draw_talking_head(Canvas& canvas, const TextRenderer& text) const;
     void draw_compass(Canvas& canvas) const;
     void draw_health_ring(Canvas& canvas) const;
     void draw_slots(Canvas& canvas) const;

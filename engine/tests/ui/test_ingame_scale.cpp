@@ -202,6 +202,7 @@ TEST("ui: ingame HUD zeichnet bei 2560x1440 alles doppelt so groß: Leiste, Spre
     b.hud.set_talking_head_source([] { return std::optional(ingame::Hud::TalkingHeadView{3, -1, 1.0f}); });
     b.hud.set_letterbox(true);
     for (int i = 0; i < 40; ++i) b.hud.update(b.list, b.status);
+    b.hud.set_letterbox(false);  // the view is free again: the HUD is back while the bars still stand
     TextAt text;
     ui::RecordingCanvas canvas;
     b.hud.draw(canvas, text);
