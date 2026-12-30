@@ -79,10 +79,9 @@ const char* page_of(const config::SettingKey& k) {
             return "picture";
         case config::LauncherTab::Controls:
             return "controls";
-        case config::LauncherTab::Developer:
-            return "workshop";
         case config::LauncherTab::Mods:
             return "mods";
+        case config::LauncherTab::Developer:  // a stored setting: anvil reads nothing back on a developer page
         case config::LauncherTab::Game:
             break;
     }
