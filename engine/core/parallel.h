@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <exception>
 #include <thread>
 #include <vector>
 
@@ -25,7 +26,12 @@ void parallel_for(size_t count, unsigned threads, const Task& task) {
         for (size_t i = next++; i < count; i = next++) task(i);
     };
     std::vector<std::thread> helpers;
-    for (size_t k = 1; k < std::min<size_t>(threads, count); ++k) helpers.emplace_back(work);
+    helpers.reserve(std::min<size_t>(threads, count));
+    try {
+        for (size_t k = 1; k < std::min<size_t>(threads, count); ++k) helpers.emplace_back(work);
+    } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch)
+        // The system refuses a thread now and then: the ones that started and the caller do the work.
+    }
     work();
     for (std::thread& t : helpers) t.join();
 }
