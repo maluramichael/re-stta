@@ -24,24 +24,6 @@ namespace restta::app {
 // Phasen eines Ticks im Einsatz (architektur.md 3): Input, dann die Welt-Phasen A bis E (app::Phase::WorldA..E).
 enum class MissionStage : uint8_t { Input, A, B, C, D, E };
 inline constexpr int kMissionStageCount = 6;
-inline const char* mission_stage_name(MissionStage s) {
-    switch (s) {
-        case MissionStage::Input:
-            return "Input";
-        case MissionStage::A:
-            return "A";
-        case MissionStage::B:
-            return "B";
-        case MissionStage::C:
-            return "C";
-        case MissionStage::D:
-            return "D";
-        case MissionStage::E:
-            return "E";
-    }
-    return "?";
-}
-
 // Was die Systeme eines Einsatzes teilen (architektur.md 6: gehört dem Einsatz, endet mit ihm): Einheiten, Ereignisse,
 // Zufall (eine Instanz je Einsatz, Entscheidung 13.12), Zustand der Missionssteuerung und die Befehle an die
 // Einheiten. Dazu je Phase eine Liste von Einhängern in Reihenfolge des Anmeldens (Abmelden auch aus einem laufenden

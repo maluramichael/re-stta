@@ -71,10 +71,6 @@ const CarryRow& carry_row(CarryRowId id) {
     return kCarryRows[static_cast<size_t>(id)];
 }
 
-const std::array<SuitRow, kSuitRankCount>& suit_rows() {
-    return kSuitRows;
-}
-
 const SuitRow& suit_row(int rank) {
     return rank >= 0 && rank < kSuitRankCount ? kSuitRows[static_cast<size_t>(rank)] : kNoSuits;
 }

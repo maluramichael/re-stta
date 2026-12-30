@@ -50,7 +50,7 @@ Jedes Paket arbeitet gegen Puffer (Parser) und braucht nur die vorhandenen `core
 | P6 | Binärcontainer | `data/pow.h/.cpp`, `data/blob.h/.cpp`, `pdo_path_for` | S | alle 25 `terrain.ter` und die drei `.dat` sowie alle 322 `.pdo` (Längenwort) ohne Fehler, Summen der Längen passen zur Dateigröße |
 | P7 | Konfiguration | `config/options.h`, `settings.h`, `command_line.h`; eigene Einstellungsdatei; Standardwerte wie `options_defaults` `0x402f10` | M | Tests: Blob rund, Kennung geprüft, Kommandozeile mit Wortgrenzen; Einstellungen überleben Neustart |
 | P8 | Altwerte aus der Registry | `config/legacy_registry.h` + Win32-Teil in `platform/` (nur lesend, VirtualStore und WOW6432Node beachten) | S | auf dem Build-Rechner liest es `Options`, `CurrentLocale`, Anzeige-Werte wie `bts_read` des Setups; unter POSIX leer, baut |
-| P9 | Missions-Auswahl und Textdatei-Zwischenspeicher | `game_data/mission_interface.h/.cpp`, `data/text_cache.h/.cpp` | S | alle 24 `interface.txt` gelesen; `TextCache` findet `.\MISSIONS\C1M7\Zim_Data.txt` relativ zum Spielordner |
+| P9 | Missions-Auswahl | `game_data/mission_interface.h/.cpp` | S | alle 24 `interface.txt` gelesen; `.\MISSIONS\C1M7\Zim_Data.txt` relativ zum Spielordner gefunden (der Zwischenspeicher `TextCache` ist entfernt, nur sein Test hat ihn benutzt) |
 | P10 | Datenprüfung als Werkzeug | Testprogramm oder `restta --check-data`: läuft P1 bis P9 über eine Installation und meldet fehlende oder fehlerhafte Dateien | S | Lauf auf dem Build-Rechner und XP-Testrechner meldet nur die erwarteten Lücken (leere `localedata.ger/.fre/.spa`) |
 
 ## 7. Offene Fragen

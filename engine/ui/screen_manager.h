@@ -87,9 +87,6 @@ public:
     // B2D-Dokument aus dem Zwischenspeicher (einmal je Pfad geladen, Diagnosen ins Log); nullptr, wenn die Datei fehlt
     // oder unbrauchbar ist (auch das wird gemerkt).
     const assets::B2dDocument* document(std::string_view b2d_path);
-    // Nach GraphicsReload (gfx::TextureRegistry::purge): gemerkte Texturkennungen vergessen. Schon gebaute Rahmen
-    // behalten ihre alten Kennungen; die Bildschirme müssen sie neu bauen (Sache der Integration).
-    void forget_textures();
     // Alle Bildschirme ohne Meldung zerstören (Herunterfahren).
     void clear();
     // Ergänzung (Debug-Schnittstelle, 3.12.): Rückruf im Destruktor, bevor die Bildschirme zerstört werden. Die Engine

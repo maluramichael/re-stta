@@ -77,7 +77,6 @@ public:
     int medal() const { return medal_; }  // +0x2f8
     float points_shown() const { return points_; }
     bool upgrades() const { return upgrades_; }  // +0x300
-    float step_time() const { return step_time_; }
 
     // Werte des gezeigten Soldaten (0x51f080): Gefallene 0, im Schritt 0 +0x2ec * 2/3, sonst 1.
     float factor() const;

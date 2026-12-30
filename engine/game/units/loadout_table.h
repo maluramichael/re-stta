@@ -43,7 +43,6 @@ inline constexpr int kSuitRankCount = 9;
 inline constexpr int kSuitRowLength = 18;
 using SuitRow = std::array<int32_t, kSuitRowLength>;
 
-const std::array<SuitRow, kSuitRankCount>& suit_rows();
 // Zeile des Rangs; Ränge außerhalb 0..8 liefern die leere Zeile (das Original liest dort in die Nachbartabelle).
 const SuitRow& suit_row(int rank);
 

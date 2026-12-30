@@ -44,10 +44,6 @@ std::span<const StartStepInfo> start_steps() {
     return kSteps;
 }
 
-const StartStepInfo& start_step_info(StartStep step) {
-    return kSteps[index_of(step)];
-}
-
 Startup::Startup(Profiler& profiler) : profiler_(profiler) {}
 
 Startup::~Startup() = default;

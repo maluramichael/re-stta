@@ -173,12 +173,6 @@ const C1m7Dialogue* c1m7_dialogue(int number) {
     return nullptr;
 }
 
-const C1m7Dialogue* c1m7_dialogue_tag(std::string_view tag) {
-    for (const C1m7Dialogue& d : kDialogues)
-        if (d.tag == tag) return &d;
-    return nullptr;
-}
-
 std::span<const C1m7Sequence> c1m7_sequences() {
     return kSequences;
 }

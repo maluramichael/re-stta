@@ -12,7 +12,7 @@ Welle 1 war die Grundlage (Stand in `docs/engine.md`). Jede Welle enthält nur P
 |---|---|---|---|
 | `w2-kern` | Uhr, Zeitgeber, Task-Kern | `core/frame_clock.cpp`, `core/tasks.cpp`, `core/timers.cpp` | S Uhr, Zeitgeber, Task-Kern |
 | `w2-ini` | INI, CRT-Leseregeln | `data/ini.cpp`, `data/scan.h/.cpp` | D P1, P2 |
-| `w2-pow` | POW, Textdatei-Zwischenspeicher | `data/pow.cpp`, `data/text_cache.h/.cpp` | D P6 (POW), P9 (Cache), W W1 |
+| `w2-pow` | POW | `data/pow.cpp` | D P6 (POW), W W1 (der Textdatei-Zwischenspeicher `text_cache` ist entfernt, nur sein Test hat ihn benutzt) |
 | `w2-ppm` | PPM P6/P7, Mip-Kette | `assets/image.cpp` | G PPM, R R2 |
 | `w2-modelle` | PDO, Schlüsselpools, Materialliste, Längenwort | `assets/pdo.*`, `assets/anim_keys.*`, `assets/materials.*`, `data/blob.*` | G Schlüsselpools, PDO; D P6 (Längenwort) |
 | `w2-gl` | GL-2.1-Grundlage, Mischarten, Shaderpaar, Testprogramm | `render/gl_api.*`, `render/gl_backend.*`, `tools/render/gltest.cpp` | R R1 |

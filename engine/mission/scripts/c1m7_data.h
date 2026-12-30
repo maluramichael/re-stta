@@ -25,7 +25,6 @@ struct C1m7Dialogue {
 inline constexpr int kC1m7DialogueCount = 8;
 std::span<const C1m7Dialogue> c1m7_dialogues();
 const C1m7Dialogue* c1m7_dialogue(int number);  // nullptr ohne
-const C1m7Dialogue* c1m7_dialogue_tag(std::string_view tag);
 // Eigene Nummern der Dialoge (Platz in c1m7_dialogues() + 1).
 enum C1m7DialogueNumber : int {
     kC1m7Ss1 = 1,

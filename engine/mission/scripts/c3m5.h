@@ -80,8 +80,6 @@ inline constexpr std::string_view kC3m5Lair = "c_1";         // Notiz des Lochs 
 inline constexpr std::string_view kSignalC3m5Stampede = "c3m5_stampede";
 // Bau der Königin: Loch (unit) bekommt 0x342/0x344 und dreimal 0x341 mit Typ b.
 inline constexpr std::string_view kSignalC3m5Lair = "c3m5_lair";
-// Cheng wechselt in den Tarnmodus (0x21e).
-inline constexpr std::string_view kSignalC3m5Stealth = "c3m5_stealth";
 // Flugunterstützung wieder da (HUD 0x737 bis 0x739).
 inline constexpr std::string_view kSignalC3m5Air = "c3m5_air";
 // Nova-Schlag: a = 1 Beginn, 0 Ende.

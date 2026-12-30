@@ -87,7 +87,6 @@ struct StartStepInfo {  // NOLINT(clang-analyzer-optin.performance.Padding): Rei
 
 // Alle Schritte in Reihenfolge.
 std::span<const StartStepInfo> start_steps();
-const StartStepInfo& start_step_info(StartStep step);
 
 // Einhänger eines Startschritts. false bricht den Start ab (Exit-Code ungleich 0).
 using StartFn = std::function<bool()>;

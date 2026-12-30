@@ -298,11 +298,6 @@ TextureId ScreenManager::texture(const std::string& game_path) {
     return id;
 }
 
-void ScreenManager::forget_textures() {
-    texture_ids_.clear();
-    fade_texture_.reset();
-}
-
 FrameRefs ScreenManager::build_frame(Widget& parent, const FrameSpec& spec) {
     const assets::B2dDocument* doc = document(spec.b2d_path);
     if (!doc) {

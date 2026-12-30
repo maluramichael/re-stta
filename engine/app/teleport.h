@@ -20,7 +20,6 @@ namespace restta::app {
 // its own platoons/training.plt), without one as a new game. NewGame: a new platoon as the game makes it. Everything:
 // that with every soldier at the top rank, every upgrade and the best suit the chapter allows.
 enum class TeleportKit : uint8_t { Carried, NewGame, Everything };
-inline constexpr int kTeleportKits = 3;
 
 // The levels of the level table (0x596478) whose folder missions/<name> the installation has, in campaign order.
 std::vector<const mission::LevelEntry*> teleport_levels(const files::FileSystem& fs);

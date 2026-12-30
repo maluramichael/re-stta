@@ -9,7 +9,7 @@ Teil von [docs/engine/dateien-formate.md](../dateien-formate.md).
 ```
 platform/  (Win32 | POSIX)      list_dir, make_dir, exe_dir, Registry nur Windows
 core/      files.h, text.h, binary.h      (vorhanden, Grundlage)
-data/      ini.h, scan.h, pow.h, blob.h, text_cache.h        (neu, formatneutral)
+data/      ini.h, scan.h, pow.h, blob.h        (neu, formatneutral)
 game_data/ locale.h, mission_text.h, mission_interface.h, unit_tables.h, platoon_file.h   (neu, Spielformate)
 config/    options.h, settings.h, command_line.h, legacy_registry.h   (neu)
 ```
@@ -98,22 +98,7 @@ std::string pdo_path_for(std::string_view pow_path);
 }  // namespace restta::data
 ```
 
-`engine/data/text_cache.h`:
-
-```cpp
-namespace restta::data {
-
-// Ganze Dateien nach Spielpfad zwischenspeichern (wie find_or_load_by_name_487470). Schlüssel ist der normalisierte
-// Pfad ohne Groß-/Kleinschreibung (Original: exakter Vergleich; Abweichung bewusst, weil Datendateien die Schreibweise mischen).
-class TextCache {
-public:
-    explicit TextCache(const files::FileSystem& fs);
-    const std::string* get(std::string_view game_path, std::string_view base_dir = {});  // nullptr, wenn sie fehlt
-    void clear();  // Missionswechsel
-};
-
-}  // namespace restta::data
-```
+Der Textdatei-Zwischenspeicher `engine/data/text_cache.h` ist entfernt: Nichts außer seinem Test hat ihn benutzt.
 
 `engine/game_data/locale.h`:
 

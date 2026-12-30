@@ -62,7 +62,6 @@ c3m5_air
 c3m5_lair
 c3m5_nova
 c3m5_stampede
-c3m5_stealth
 c3m6_count
 c3m6_dome
 c3m6_icon
