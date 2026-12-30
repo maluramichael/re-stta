@@ -104,23 +104,34 @@ Die Antworten auf `0x24f`: Soldat 1 (`terran_trooper_message_413930`), Twin50 un
 
 Ein besetztes Geschütz zeigt im Original weiter die Hand. Die Engine nimmt ihm `UnitUsable`, ein Klick bemannt es nicht, also keine Hand.
 
-**Modi mit Kommando:** Bild nach den Tabellen `0x566810` (erlaubt) und `0x566898` (nicht erlaubt), Index `+0x68`. Die Engine zeigt dort außer beim Setzen der Wegpunkte den Pfeil. Zuordnung der Kommandos: `command_buttons_update_4a98f0`. In den mit * markierten Zeilen gilt immer das zweite Bild, wenn der Zeiger oben rechts über der Fläche des Objekts aus `global_5b7f00` liegt (`in_view_range_4f5900`; welches Bedienfeld das ist: offen).
+**Modi mit Kommando:** Bild nach den Tabellen `0x566810` (erlaubt) und `0x566898` (nicht erlaubt), Index `+0x68`. Zuordnung der Kommandos: `command_buttons_update_4a98f0`. In den mit * markierten Zeilen gilt im Original immer das zweite Bild, wenn der Zeiger oben rechts über der Fläche des Objekts aus `global_5b7f00` liegt (`in_view_range_4f5900`; welches Bedienfeld das ist: nicht gelesen).
 
-- open: alle Modi: über einem bedienbaren Ziel die Hand (1), auch beim Setzen der Wegpunkte (`state_select_47e0f0` läuft zuerst).
-- open: Move (1): 2 auf begehbarem Boden, sonst 3.
-- open: Attack (5)*: 4 über einer fremden Einheit, sonst 5, auch über Boden.
-- open: Guard (8): 20 über einer eigenen Einheit, sonst 21; über dem HUD entscheidet `owner_flags28_bit0_4ae480`.
-- open: Heal (9): 8 über einer eigenen Einheit, sonst 9; HUD wie Guard.
-- open: Repair (0xa): 10 über einer eigenen Einheit, sonst 11; HUD wie Guard.
-- open: Control mind (0xc)*: 24 über einer fremden Einheit, sonst 25.
-- open: Lay mines (0x10): 26 auf begehbarem Boden, sonst 27.
-- open: Medevac (0x11): 22 über einem Gefallenen des Zugs (`0x21c` ungleich 0, Bit `0x20` in `+0x44` seines Platzes aus), sonst 23; über dem HUD entscheidet `owner_flags28_bit4_4ae450`.
-- open: Airstrike (0x1c): 14 auf begehbarem Boden oder über einer fremden Einheit, sonst 15.
-- open: Pick up bug (0x1d)*: 12 über einer fremden Einheit, deren Typ `entry_flag20000_check_4f2160` nicht ausschließt, sonst 13.
-- open: Micro Rocket (0x1f)*: 18 über einer fremden Einheit, 30 auf begehbarem Boden, sonst 19.
-- open: Artillery (0x20)*: 16 über einer fremden Einheit, 30 auf begehbarem Boden, sonst 17.
-- open: Technik auf eine Einheit (6)*: 4 über einer fremden Einheit, sonst 5.
-- open: Technik auf den Boden (0x21): 4 auf begehbarem Boden, sonst 5.
+- Alle Modi: über einem bedienbaren Ziel die Hand (1), auch beim Setzen der Wegpunkte (`state_select_47e0f0` läuft zuerst).
+- Move (1): 2 auf begehbarem Boden, sonst 3.
+- Attack (5)*: 4 über einer fremden Einheit, sonst 5, auch über Boden.
+- Guard (8): 20 über einer eigenen Einheit, sonst 21.
+- Heal (9): 8 über einer eigenen Einheit, sonst 9.
+- Repair (0xa): 10 über einer eigenen Einheit, sonst 11.
+- Control mind (0xc)*: 24 über einer fremden Einheit, sonst 25.
+- Lay mines (0x10): 26 auf begehbarem Boden, sonst 27.
+- Medevac (0x11): 22 über einem Gefallenen des Zugs (`0x21c` ungleich 0, Bit `0x20` in `+0x44` seines Platzes aus), sonst 23.
+- Airstrike (0x1c): 14 auf begehbarem Boden oder über einer fremden Einheit, sonst 15.
+- Pick up bug (0x1d)*: 12 über einer fremden Einheit, deren Typ `entry_flag20000_check_4f2160` nicht ausschließt, sonst 13.
+- Micro Rocket (0x1f)*: 18 über einer fremden Einheit, 30 auf begehbarem Boden, sonst 19.
+- Artillery (0x20)*: 16 über einer fremden Einheit, 30 auf begehbarem Boden, sonst 17.
+- Technik auf eine Einheit (6)*: 4 über einer fremden Einheit, sonst 5.
+- Technik auf den Boden (0x21): 4 auf begehbarem Boden, sonst 5.
+
+Über dem HUD zeigt Guard, Heal und Repair das erlaubte Bild über dem Porträt eines lebenden Soldaten (Bit 0 von `+0x28`, `owner_flags28_bit0_4ae480`), Medevac über dem eines Gefallenen (Bit 4, `owner_flags28_bit4_4ae450`; beide Bits setzt der Block ab `0x4a99b3`), sonst das gesperrte. Die anderen Modi zeigen dort den Pfeil.
+
+**Engine** (`ui/ingame/hover_cursor.h`, `hover_cursor_shape` und `hud_cursor_shape`) folgt diesen Zeilen, mit diesen Unterschieden:
+
+- „Begehbar“ heißt wie im normalen Modus: der Strahl trifft Boden.
+- Ein Klick auf ein Porträt wählt nur, er zielt nicht: über dem HUD zeigen Guard, Heal, Repair und Medevac immer das gesperrte Bild.
+- Die Hand folgt dem Original, ein Klick im Modus gibt in der Engine aber den Befehl und bedient nichts.
+- Attack über Boden zeigt 5, ein Klick dort greift in der Engine den Boden an.
+- Pick up bug hat keinen Zeigermodus, der Knopf wirkt sofort. Das Bild 12/13 kommt erst mit dem Modus, dann samt der Typausnahme.
+- Das zweite Bild über der Fläche oben rechts fehlt.
 
 ### 2.3 Zeichentabellen in der Exe (je 256 Byte, Index = Scancode)
 

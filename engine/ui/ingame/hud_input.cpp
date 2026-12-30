@@ -281,6 +281,12 @@ void Hud::press_tech(int slot, HudContext& ctx) {
     log::info("HUD: Technik %d, Ziel per Klick", slot + 1);
 }
 
+bool Hud::tech_wants_unit(const units::UnitList& list) const {
+    const units::Unit* cur = list.find(current_);
+    return pending_ == PendingCommand::Tech && cur &&
+           cur->tech[static_cast<size_t>(pending_tech_)].type == game::kNerveGasType;
+}
+
 bool Hud::give_tech_target(units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx) {
     if (pending_ != PendingCommand::Tech) return false;
     const units::Unit* cur = ctx.units.find(current_);
@@ -292,7 +298,7 @@ bool Hud::give_tech_target(units::UnitId target, const std::optional<vec3>& grou
     cmd.kind = mission::CommandKind::Tech;
     cmd.units = {current_};
     cmd.weapon = pending_tech_;
-    if (cur->tech[static_cast<size_t>(pending_tech_)].type == game::kNerveGasType) {
+    if (tech_wants_unit(ctx.units)) {
         const units::Unit* hole = ctx.units.find(target);
         if (!hole || !hole->alive() || hole->type != units::kBugholeType) return false;  // the gas pointer wants a hole
         cmd.target = target;

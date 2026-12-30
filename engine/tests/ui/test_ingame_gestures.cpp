@@ -265,7 +265,7 @@ TEST("ui: cursor promises what the left click does") {
     const units::UnitId gun = s.list.add(t);
     s.picker.spots[gun] = {400, 100};
     const auto shape = [&](int x, int y) {
-        return ingame::hover_cursor_shape(ingame::hover_target(s.list, s.picker, x, y));
+        return ingame::hover_cursor_shape(ingame::hover_target(s.list, s.picker, {x, y}));
     };
     const auto clicked = [&](int x, int y) {
         const size_t before = s.sink.issued.size();

@@ -27,14 +27,37 @@ inline constexpr int kCursorCount = 31;  // Einträge der Tabelle 0x565e98
 // Index 0 ist der normale Zeiger (select2.ppm, oberflaeche.md 2.5).
 inline constexpr int kCursorDefault = 0;
 // The normal mode (ui/ingame/hover_cursor.h).
-inline constexpr int kCursorHand = 1;              // hand.ppm
-inline constexpr int kCursorMove = 2;              // move2.ppm
-inline constexpr int kCursorMoveBlocked = 3;       // move2.ppm, lower half: crossed out
-inline constexpr int kCursorAttack = 4;            // attack2.ppm
-inline constexpr int kCursorSelect = 6;            // select_active.ppm
-inline constexpr int kCursorSelectBlocked = 7;     // select_active.ppm, lower half: crossed out
+inline constexpr int kCursorHand = 1;           // hand.ppm
+inline constexpr int kCursorMove = 2;           // move2.ppm
+inline constexpr int kCursorMoveBlocked = 3;    // move2.ppm, lower half: crossed out
+inline constexpr int kCursorAttack = 4;         // attack2.ppm
+inline constexpr int kCursorSelect = 6;         // select_active.ppm
+inline constexpr int kCursorSelectBlocked = 7;  // select_active.ppm, lower half: crossed out
+// The modes with a command (mode_select_47e220, tables 0x566810 allowed and 0x566898 not allowed).
+inline constexpr int kCursorAttackBlocked = 5;  // attack_cant.ppm
+inline constexpr int kCursorHeal = 8;           // heal.ppm
+inline constexpr int kCursorHealBlocked = 9;
+inline constexpr int kCursorRepair = 10;  // repair.ppm
+inline constexpr int kCursorRepairBlocked = 11;
+inline constexpr int kCursorPickUpBug = 12;  // retrieve.ppm
+inline constexpr int kCursorPickUpBugBlocked = 13;
+inline constexpr int kCursorAirstrike = 14;  // airstrike.ppm
+inline constexpr int kCursorAirstrikeBlocked = 15;
+inline constexpr int kCursorArtillery = 16;  // attack2.ppm
+inline constexpr int kCursorArtilleryBlocked = 17;
+inline constexpr int kCursorMicroRocket = 18;  // attack2.ppm
+inline constexpr int kCursorMicroRocketBlocked = 19;
+inline constexpr int kCursorGuard = 20;  // guard.ppm
+inline constexpr int kCursorGuardBlocked = 21;
+inline constexpr int kCursorMedevac = 22;  // medivac.ppm
+inline constexpr int kCursorMedevacBlocked = 23;
+inline constexpr int kCursorControlMind = 24;  // mind_control.ppm
+inline constexpr int kCursorControlMindBlocked = 25;
+inline constexpr int kCursorLayMines = 26;  // lay_mine.ppm
+inline constexpr int kCursorLayMinesBlocked = 27;
 inline constexpr int kCursorWaypoint = 28;         // assignwaypoint.ppm (mode_select_47e220 case 0x18)
 inline constexpr int kCursorWaypointBlocked = 29;  // assignwaypoint_cant.ppm
+inline constexpr int kCursorAttackGround = 30;     // attackground.ppm
 
 class MouseCursor {
 public:

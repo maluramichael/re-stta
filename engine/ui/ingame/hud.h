@@ -270,6 +270,8 @@ public:
     bool give_special_target(game::units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx);
     // The click after a tech button (pending() == Tech): the point for the nova bomb, the bug hole for the nerve gas.
     bool give_tech_target(game::units::UnitId target, const std::optional<vec3>& ground, HudContext& ctx);
+    // The tech waiting for its click names a unit (the bug hole of the nerve gas), not a point.
+    bool tech_wants_unit(const game::units::UnitList& list) const;
     // The next click names a fallen soldier (Medevac) instead of a living unit.
     bool wants_fallen() const {
         return pending_ == PendingCommand::Special && pending_special_ == SpecialCommand::Medevac;

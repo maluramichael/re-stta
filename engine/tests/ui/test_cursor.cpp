@@ -17,6 +17,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace restta;
@@ -469,4 +470,143 @@ TEST("ui: cursor normal mode shape per target, with and without a selection") {
         {{Unit::None, true, false}, ui::kCursorMoveBlocked},   {{Unit::None, false, false}, ui::kCursorDefault},
     };
     for (const Row& r : rows) CHECK_EQ(ui::ingame::hover_cursor_shape(r.target), r.shape);
+}
+
+namespace {
+
+using ui::ingame::HoverMode;
+using Under = ui::ingame::HoverTarget::Unit;
+
+constexpr bool kOnGround = true;
+constexpr bool kBesideGround = false;
+constexpr bool kTechOnUnit = true;
+
+// The shape of a mode over a unit (or none), on ground or beside it.
+int mode_shape(HoverMode mode, Under unit, bool ground) {
+    const bool selection = true;
+    return ui::ingame::hover_cursor_shape({unit, selection, ground, mode});
+}
+
+// Allowed over units of one kind only, whatever the ground.
+void check_unit_mode(HoverMode mode, Under wanted, int allowed, int blocked) {
+    for (const Under u : {Under::None, Under::Selectable, Under::Own, Under::Enemy, Under::Fallen}) {
+        const bool fits = u == wanted || (wanted == Under::Own && u == Under::Selectable);
+        CHECK_EQ(mode_shape(mode, u, kOnGround), fits ? allowed : blocked);
+    }
+}
+
+// Allowed on ground, whatever unit stands there.
+void check_ground_mode(HoverMode mode, int allowed, int blocked) {
+    for (const Under u : {Under::None, Under::Selectable, Under::Enemy}) {
+        CHECK_EQ(mode_shape(mode, u, kOnGround), allowed);
+        CHECK_EQ(mode_shape(mode, u, kBesideGround), blocked);
+    }
+}
+
+// A shot: at a foreign unit, else at the ground.
+void check_shot_mode(HoverMode mode, int allowed, int blocked) {
+    CHECK_EQ(mode_shape(mode, Under::Enemy, kBesideGround), allowed);
+    CHECK_EQ(mode_shape(mode, Under::Enemy, kOnGround), allowed);
+    CHECK_EQ(mode_shape(mode, Under::None, kOnGround), ui::kCursorAttackGround);
+    CHECK_EQ(mode_shape(mode, Under::Selectable, kOnGround), ui::kCursorAttackGround);
+    CHECK_EQ(mode_shape(mode, Under::None, kBesideGround), blocked);
+}
+
+}  // namespace
+
+TEST("ui: cursor every mode shows the hand over a thing to use") {
+    for (int m = 0; m <= static_cast<int>(HoverMode::Waypoints); ++m)
+        CHECK_EQ(mode_shape(static_cast<HoverMode>(m), Under::Usable, kOnGround), ui::kCursorHand);
+}
+
+TEST("ui: cursor move mode") {
+    check_ground_mode(HoverMode::Move, ui::kCursorMove, ui::kCursorMoveBlocked);
+}
+
+TEST("ui: cursor attack mode") {
+    check_unit_mode(HoverMode::Attack, Under::Enemy, ui::kCursorAttack, ui::kCursorAttackBlocked);
+}
+
+TEST("ui: cursor guard mode") {
+    check_unit_mode(HoverMode::Guard, Under::Own, ui::kCursorGuard, ui::kCursorGuardBlocked);
+    CHECK_EQ(ui::ingame::hud_cursor_shape(HoverMode::Guard), ui::kCursorGuardBlocked);
+    CHECK_EQ(ui::ingame::hud_cursor_shape(HoverMode::Move), ui::kCursorDefault);
+}
+
+TEST("ui: cursor heal mode") {
+    check_unit_mode(HoverMode::Heal, Under::Own, ui::kCursorHeal, ui::kCursorHealBlocked);
+    CHECK_EQ(ui::ingame::hud_cursor_shape(HoverMode::Heal), ui::kCursorHealBlocked);
+}
+
+TEST("ui: cursor repair mode") {
+    check_unit_mode(HoverMode::Repair, Under::Own, ui::kCursorRepair, ui::kCursorRepairBlocked);
+    CHECK_EQ(ui::ingame::hud_cursor_shape(HoverMode::Repair), ui::kCursorRepairBlocked);
+}
+
+TEST("ui: cursor control mind mode") {
+    check_unit_mode(HoverMode::ControlMind, Under::Enemy, ui::kCursorControlMind, ui::kCursorControlMindBlocked);
+}
+
+TEST("ui: cursor lay mines mode") {
+    check_ground_mode(HoverMode::LayMines, ui::kCursorLayMines, ui::kCursorLayMinesBlocked);
+}
+
+TEST("ui: cursor medevac mode") {
+    check_unit_mode(HoverMode::Medevac, Under::Fallen, ui::kCursorMedevac, ui::kCursorMedevacBlocked);
+    CHECK_EQ(ui::ingame::hud_cursor_shape(HoverMode::Medevac), ui::kCursorMedevacBlocked);
+}
+
+TEST("ui: cursor airstrike mode") {
+    CHECK_EQ(mode_shape(HoverMode::Airstrike, Under::None, kOnGround), ui::kCursorAirstrike);
+    CHECK_EQ(mode_shape(HoverMode::Airstrike, Under::Enemy, kBesideGround), ui::kCursorAirstrike);
+    CHECK_EQ(mode_shape(HoverMode::Airstrike, Under::None, kBesideGround), ui::kCursorAirstrikeBlocked);
+    CHECK_EQ(mode_shape(HoverMode::Airstrike, Under::Selectable, kBesideGround), ui::kCursorAirstrikeBlocked);
+}
+
+TEST("ui: cursor pick up bug mode") {
+    check_unit_mode(HoverMode::PickUpBug, Under::Enemy, ui::kCursorPickUpBug, ui::kCursorPickUpBugBlocked);
+}
+
+TEST("ui: cursor micro rocket mode") {
+    check_shot_mode(HoverMode::MicroRocket, ui::kCursorMicroRocket, ui::kCursorMicroRocketBlocked);
+}
+
+TEST("ui: cursor artillery mode") {
+    check_shot_mode(HoverMode::Artillery, ui::kCursorArtillery, ui::kCursorArtilleryBlocked);
+}
+
+TEST("ui: cursor tech on a unit mode") {
+    check_unit_mode(HoverMode::TechOnUnit, Under::Enemy, ui::kCursorAttack, ui::kCursorAttackBlocked);
+}
+
+TEST("ui: cursor tech on the ground mode") {
+    check_ground_mode(HoverMode::TechOnGround, ui::kCursorAttack, ui::kCursorAttackBlocked);
+}
+
+TEST("ui: cursor mode of the command the next click gives") {
+    using ui::ingame::PendingCommand;
+    using ui::ingame::SpecialCommand;
+    const auto mode = [](PendingCommand p, SpecialCommand s = SpecialCommand::CallRetrieval, bool unit = !kTechOnUnit) {
+        return static_cast<int>(ui::ingame::hover_mode(p, s, unit));
+    };
+    CHECK_EQ(mode(PendingCommand::None), static_cast<int>(HoverMode::Normal));
+    CHECK_EQ(mode(PendingCommand::Move), static_cast<int>(HoverMode::Move));
+    CHECK_EQ(mode(PendingCommand::Attack), static_cast<int>(HoverMode::Attack));
+    CHECK_EQ(mode(PendingCommand::Guard), static_cast<int>(HoverMode::Guard));
+    CHECK_EQ(mode(PendingCommand::Waypoints), static_cast<int>(HoverMode::Waypoints));
+    CHECK_EQ(mode(PendingCommand::Tech), static_cast<int>(HoverMode::TechOnGround));
+    CHECK_EQ(mode(PendingCommand::Tech, SpecialCommand::CallRetrieval, kTechOnUnit),
+             static_cast<int>(HoverMode::TechOnUnit));
+    const std::pair<SpecialCommand, HoverMode> specials[] = {
+        {SpecialCommand::Heal, HoverMode::Heal},
+        {SpecialCommand::Repair, HoverMode::Repair},
+        {SpecialCommand::ControlMind, HoverMode::ControlMind},
+        {SpecialCommand::LayMines, HoverMode::LayMines},
+        {SpecialCommand::Medevac, HoverMode::Medevac},
+        {SpecialCommand::Airstrike, HoverMode::Airstrike},
+        {SpecialCommand::MicroRocket, HoverMode::MicroRocket},
+        {SpecialCommand::Artillery, HoverMode::Artillery},
+    };
+    for (const auto& [command, expected] : specials)
+        CHECK_EQ(mode(PendingCommand::Special, command), static_cast<int>(expected));
 }
