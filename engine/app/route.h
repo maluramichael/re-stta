@@ -50,7 +50,9 @@
 // Kampagnenübersicht einen Spielstand ab (Platz LS_<n>, n aus der Nummer des Abschnitts) und lädt ihn sofort wieder.
 // Jeder Abschnitt endet darum in der Übersicht (Knopf c4 aktiv) und beginnt dort. A green run
 // from the start keeps these saves per section, -autopilot-from <section> loads the one of the section before through
-// the main menu (app/route_states.h; same folder of the saves, same seed).
+// the main menu (app/route_states.h; same folder of the saves, same seed). A mission counts its ticks and milliseconds
+// from its own first tick, so it plays the same from there, as long as the route counts its waits from the mission too:
+// the first `waitfor` after `click LaunchTeam`, never the click (tools/test_scripts.py checks that).
 //
 // Nur Rechnung, ohne Fenster und ohne Spieldaten: Tests in tests/app/test_route.cpp und test_route_files.cpp.
 #pragma once

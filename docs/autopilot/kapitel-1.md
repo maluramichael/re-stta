@@ -43,7 +43,7 @@ Rückweg: ab dem letzten Plasma-Bug laufen 210 s. Die Route setzt `behaviour ber
 - **Equipment:** `AutoSelect` hands out the capture gun and gives it to the lieutenant. It is his only weapon, no weapon switch is needed.
 - **Rallying points:** without waits on the way the lieutenant runs ahead and reaches the fort alone. The route stops at (640,180), (410,164) and (232,178).
 - **Detour:** the straight way from the engineers to the family passes the tanker hole at (332,795) and costs half the platoon. The way over (235,721), (281,684) and (378,690) costs nobody.
-- **Tanker (since RST-5861):** it sees 151 m like in the original, leaves its hole and follows. After the family scene the rocket launchers shoot it (RST-6187): the camera is turned and tilted east and it is clicked at (294.1, 780.6, 19), no help. That is where it stands with seed 1; a pick through its legs takes a bug hole far behind it, so check the `Ziel` of the `HUD: Befehl` line in the log when the point changes (seed 1: unit 91). Measured on 2026-12-28 (Windows), seeds 1 to 8 run green to the end of C1M5, with other seeds the shots hit only partly or not at all. The seed counts above are from before.
+- **Tanker (since RST-5861):** it sees 151 m like in the original, leaves its hole and follows. After the family scene the rocket launchers shoot it (RST-6187): the camera is turned and tilted east and it is clicked at (294.1, 780.6, 19), no help. That is where it stands with seed 1; a pick through its legs takes a bug hole far behind it, so check the `Ziel` of the `HUD: Befehl` line in the log when the point changes (seed 1: unit 91). Since RST-6247 the route clicks five times instead of four: with seed 1 only one of the launchers is still alive there. Measured on 2026-12-28 (Windows) with four clicks, seeds 1 to 8 run green to the end of C1M5, with other seeds the shots hit only partly or not at all. The seed counts above are from before.
 - **Locked input:** after "Rescue family" (about 2600 ticks) and "Capture Hopper" (about 260 ticks) a scene holds the input and orders are lost. No visible sign shows the end, hence fixed waits.
 - **Way out of the family scene (RST-5921):** the route marches straight back through the engineers and the family. In the original they stand in nobody's way: the creation code `0x4b7dc0` clears type flag `0x400000` (found by others) in unit `+0x18` of all five, and neither the script (`0x4b6d20`) nor the scene classes (`0x502480`, `0x5028d0`) set it again. The engine does the same with `UnitPassable`; before, soldiers wedged at about (495,752).
 
@@ -84,10 +84,17 @@ The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of
 **How it is recorded.** The tool plays the route from the main menu and takes over after the equipment screen (`RESTTA_FOLLOW`, `engine/app/debug_console.h`: the engine reads further script lines from a file and stands still until they are there). It decides from what the program knows (`nearest`, `team`, `objectives`) and keeps only the inputs. It starts the engine with the line of `tools/autopilot.py`, so the recorded run is the run of the hook.
 
 ```sh
-uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.exe --data <game folder>
+uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.exe --data <game folder> --near 20
 ```
 
-**What the recording is tied to.** The fights depend on the tick the mission starts at (about 136800 in the full run, 483 with `-autopilot-from 07`) and on the window size. So `--from 07` does not test this route, and any change that moves the ticks of an earlier mission can break it. Then record again; `--near` (at which distance a bug stops the march, 16 to 30) gives other runs.
+`--state <06_c1m6.plt>` (kept by a green `tools/autopilot.py` run, `autopilot/seed-1/` below its `--out`) enters at the section instead of the main menu and records the same run in about 90 seconds. `--near` is the distance at which a bug stops the march (16 to 30); try several when a recording is lost.
+
+**What the recording is tied to.** The seed, the window size and the platoon that the sections before leave behind. The start tick no longer matters (RST-6247): `--from 07` plays the same mission as the full run, `Mission end: simhash f1f39f8e182bae63` at mission tick 37138 both ways (start at program tick 484 and at 138080, seed 1, 2026-12-30). Two things had made it matter:
+
+- **The mission got the clock of the program.** 1/30 s is no whole number of milliseconds, so the steps of the bug AI and the bug holes came as 33, 33, 34 ms in another phase for every start tick. Now `EngineMissionScene` counts ticks and milliseconds from its own first tick. Test: `app: a fight gives the same state hash whatever tick it starts at`.
+- **The routes counted from the click on `LaunchTeam`.** The first transition after the program start fades for 0.4 s, later ones do not: the first mission begins 28 ticks after the click, every later one 15. Routes 06 to 09 now wait for the HUD (`waitfor ui is`) and count from there, `tools/test_scripts.py` refuses a `waitticks` in between.
+
+**How the original counts** (`nvidia`): it has no tick counter at all. The game logic steps by the length of the frame, averaged over three (`frame_seconds_avg` `0x533f10`). `time_update` `0x537790` adds up differences of `timeGetTime`, and only `timers_ms_update` `0x5377d0` reads the sum, to take the time since its last pass off the remaining time of each timer. So a mission does not depend on how long the program has been running, and the engine now keeps to that.
 
 **The way that wins:**
 
@@ -98,4 +105,4 @@ uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.ex
 - **Sigma 5:** no path leads up to the two zones. From (900,1085) the launchers see the bugs that stay there.
 - **Retrieval:** the squad walks to the pickup zone first, then DeSilva follows alone in stealth over the cleared way.
 
-**Measured** (2026-12-24, Windows, full run from the main menu, seeds 1 to 8): **seed 1 wins C1M7** and ends at the `gap` line of `22_ende.route` with the overview before C2M1; a run with one extra section opened the C2M1 briefing from there. Seeds 2, 3, 4, 7 and 8 reach C1M7 and lose it (a recording fits one seed), seeds 5 and 6 already stop in C1M4 (RST-6250). The only help counted is the fixed seed.
+**Measured** (2026-12-24, with an older recording, Windows, full run from the main menu, seeds 1 to 8): **seed 1 wins C1M7** and ends at the `gap` line of `22_ende.route` with the overview before C2M1; a run with one extra section opened the C2M1 briefing from there. Seeds 2, 3, 4, 7 and 8 reach C1M7 and lose it (a recording fits one seed), seeds 5 and 6 already stop in C1M4 (RST-6250). The only help counted is the fixed seed.
