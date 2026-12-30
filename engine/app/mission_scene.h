@@ -287,8 +287,8 @@ private:
     bool has_view_ = false;
     bool started_ = false;
     std::optional<uint32_t> ticks_before_;  // ticks of the program before the first one of the mission
-    uint64_t camera_tick_ = 0;  // Tick, in dem die Kamera zuletzt lief
-    bool script_ride_ = false;  // Skriptfahrt der Kamera lief im letzten Tick (Integration Welle 7)
+    uint64_t camera_tick_ = 0;              // Tick, in dem die Kamera zuletzt lief
+    bool script_ride_ = false;              // Skriptfahrt der Kamera lief im letzten Tick (Integration Welle 7)
     const mission::LevelEntry* level_ = nullptr;
     std::vector<InputHook> input_hooks_;
     input::ActionSink action_sink_;

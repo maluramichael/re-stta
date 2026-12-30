@@ -480,9 +480,7 @@ Result<FightReport> Fight::run() {
     while (runner_.ticks() < setup_.idle_ticks) runner_.run_due_ticks(0.0);
     config.max_ticks = 0;
     // The ticks of the fight (FightSetup::commands, FightReport) count from the start of the mission.
-    config.after_tick = [this](uint64_t tick) {
-        after_tick(tick > setup_.idle_ticks ? tick - setup_.idle_ticks : 0);
-    };
+    config.after_tick = [this](uint64_t tick) { after_tick(tick > setup_.idle_ticks ? tick - setup_.idle_ticks : 0); };
     runner_.configure(config);
     runner_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });  // vor den Einhängern des Einsatzes
 
