@@ -41,6 +41,7 @@ struct Format {
 void mend_size_word(Bytes& bytes);
 
 Bytes bytes_of(std::string_view text);
+std::string_view text_of(std::span<const uint8_t> bytes);
 
 // (a) Blocks made up from a fixed seed: noise, small numbers and the words of the format.
 void made_up(const Format& format);

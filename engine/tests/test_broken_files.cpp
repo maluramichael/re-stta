@@ -43,12 +43,9 @@ using test::broken::answer;
 using test::broken::Bytes;
 using test::broken::bytes_of;
 using test::broken::Format;
+using test::broken::text_of;
 
 namespace {
-
-std::string_view text_of(std::span<const uint8_t> bytes) {
-    return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
-}
 
 // A file of records behind the length word (data/blob.h).
 Bytes sized(size_t payload) {

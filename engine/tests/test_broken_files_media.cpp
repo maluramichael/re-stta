@@ -26,7 +26,6 @@
 
 using namespace restta;
 using test::broken::Answer;
-using test::broken::answer;
 using test::broken::Bytes;
 using test::broken::bytes_of;
 using test::broken::Format;
@@ -70,7 +69,8 @@ Answer read_music(std::span<const uint8_t> bytes) {
     Diagnostics diag;
     const auto music = audio::parse_music(bytes, &diag);
     if (!music) return Answer{music.error()};
-    audio::MusicStream stream(*music, true);
+    constexpr bool kLoop = true;
+    audio::MusicStream stream(*music, kLoop);
     std::vector<int16_t> out(4096 * static_cast<size_t>(stream.channels()));
     for (int i = 0; i < 4; ++i) (void)stream.read(out.data(), 4096);
     return {};
@@ -111,7 +111,7 @@ Bytes valid_adpcm_wav(int channels) {
     }
     std::vector<uint8_t> fact;
     test::wav::put32(fact, 100);
-    std::vector<uint8_t> blocks(2 * kAlign, 0);
+    const std::vector<uint8_t> blocks(2 * kAlign, 0);
     return test::wav::riff(fmt, &fact, blocks);
 }
 

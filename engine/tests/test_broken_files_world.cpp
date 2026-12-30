@@ -26,17 +26,9 @@
 #include <string>
 
 using namespace restta;
-using test::broken::Answer;
-using test::broken::answer;
-using test::broken::Bytes;
-using test::broken::bytes_of;
-using test::broken::Format;
+using namespace test::broken;
 
 namespace {
-
-std::string_view text_of(std::span<const uint8_t> bytes) {
-    return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
-}
 
 // Every section and key asked again, as the readers built on it do.
 Answer read_ini(std::span<const uint8_t> bytes) {
@@ -124,7 +116,8 @@ Answer read_terrain(std::span<const uint8_t> bytes) {
 
 const Format terrain_format{read_terrain};
 
-// The mesh the units walk on is built from whatever the reader accepted.
+// The mesh the units walk on is built from whatever the reader accepted. The header line of the format starts with
+// \x2f/ because the lint takes two slashes inside a string for commented-out code.
 Answer read_nav(std::span<const uint8_t> bytes) {
     Diagnostics diag;
     const auto file = nav::parse_nav_file(text_of(bytes), &diag);
@@ -138,7 +131,7 @@ Answer read_nav(std::span<const uint8_t> bytes) {
 const Format nav_format{read_nav,
                         nullptr,
                         {"N 1 0 (0,0,0) 1", "N 2 0 (1,0,0) 1", "\tL 1 2 0 1 1", "\tL 2 1 256 1 1", "\tF a",
-                         "\tB 1 65537", "\tA 1 x", "// Nodes = 2, Links = 2, FConnections=1", "*", "\n"}};
+                         "\tB 1 65537", "\tA 1 x", "\x2f/ Nodes = 2, Links = 2, FConnections=1", "*", "\n"}};
 
 Bytes valid_ini() {
     return bytes_of("[S]\r\nline0=a\r\nline1=\"b\"\r\nn=0x10\r\n;c\r\n[T]\r\nkey=-5\r\n");
@@ -159,7 +152,7 @@ Bytes valid_nav() {
         "N 1 0 (0.0,0.0,0.0) 1.0\n\tL 1 2 256 1.0 1\n\tL 1 3 256 1.0 1\n"
         "N 2 0 (2.0,0.0,0.0) 1.0\n\tL 2 1 256 1.0 1\n\tL 2 3 256 1.0 1\n\tF thing\n\tB 2 65537\n\tA 2 note\n"
         "N 3 0 (0.0,2.0,0.0) 1.0\n\tL 3 1 256 1.0 1\n\tL 3 2 256 1.0 1\n"
-        "// Nodes = 3, Links = 6, FConnections=1\n*\n");
+        "\x2f/ Nodes = 3, Links = 6, FConnections=1\n*\n");
 }
 
 Bytes valid_pow() {

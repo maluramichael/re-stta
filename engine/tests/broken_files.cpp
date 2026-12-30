@@ -234,6 +234,10 @@ Bytes bytes_of(std::string_view text) {
     return {text.begin(), text.end()};
 }
 
+std::string_view text_of(std::span<const uint8_t> bytes) {
+    return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+}
+
 void made_up(const Format& format) {
     Judge judge;
     Rng rng(0x5ba7u);
