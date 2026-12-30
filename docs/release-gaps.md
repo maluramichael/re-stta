@@ -33,6 +33,13 @@ to be unwinnable.
   is optional and not part of the campaign. C1M1A is won by a developer script, no route wins any of them. Card
   RST-6188.
 
+## Units
+
+- **Bounce of the power suits**: in the original the command, marauder and scout suits jump to a clicked point, up to
+  250 m or 150 m (depends on the suit model) with a full store that refills in 6 or 12 seconds. The button exists here
+  and only writes a log line. How the original does it: `docs/engine/oberflaeche/verhalten.md`, section on the stores
+  (RST-7937). No card: whether it gets built is not decided.
+
 ## Front end and video
 
 - **Intro movies**: the three intro films (publisher logo, studio logo, the Starship Troopers trailer) do not play,

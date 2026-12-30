@@ -235,6 +235,46 @@ Bezugspunkt P ist der Ort der Einheit (`+0x20`), 4 m höher (`0x55c3b0`), auf de
 
 **5. Taste oder Option?** Keine gefunden. `0xd14` senden nur die Stellen aus Punkt 4, und die Instanz `0x5b7ed8` erreichen nur sieben Funktionen, keine davon Eingabe oder Optionen (`global_5b7ed8_get` `0x4eff50`). `0xd15` (`dispatch_d15_496f10`) sperrt nur den Medevac und damit die Frist der Gefallenen. `0xd16` und `0xd17` behandelt `0x4966e0`, ein Absender mit festem Wert fehlt in der Exe, und die gesetzten Bits liest die Klasse nicht.
 
+#### Vorräte: Schild, Tarnung, Bounce und Psi (RST-7937)
+
+Gelesen in `StarshipTroopers.exe`, Build `nvidia`. Ohne Zusatz belegt aus dem Code, Schlüsse sind als **gefolgert** gekennzeichnet; am laufenden Original nicht verglichen.
+
+| Vorrat | Einheiten | Anzeige im HUD | Anzeige über der Einheit |
+|---|---|---|---|
+| Schild des Kommandoanzugs, Steuerblock `+0x1a8` | 92 bis 95 | keine | Punkt rechts, nur ausgewählt |
+| Psi-Energie `+0x8c`, daraus auch der Schild des Psychikers | 126, 127, 132 | `psi_bar` am Spezialistenplatz | Punkt links, nur ausgewählt (nicht 132) |
+| Tarnung des MISt, Steuerblock `+0x27c` | 124, 125 | keine | keine |
+| Bounce, Steuerblock `+0x1a4` | 92 bis 95, 98 bis 101, 104 bis 107 | keine | keine, nur die Flugbahn beim Zielen |
+
+Die Antwort auf `0x247` (`entry_state_collect_42dc10`) ist der gesuchte Infoblock: Bounce `+0x10`, Schild `+0x14`, Reparaturgerät `+0x18`, Minen `+0x1c`, Mikroraketen `+0x20`; -1 heißt bei den ersten drei "hat die Einheit nicht". Alle acht Stellen, die eine Einheit fragen, sind gelesen (`0x495ffc`, `0x4963a3`, `0x4a84dd`, `0x4a9a65`, `0x4ab374`, `0x4abb8b`, `0x4ac044`, `0x4ac7fc`). `+0x14` liest nur `object_overlay_draw_495ea0`, `+0x10` liest keine.
+
+**1. Schild.** Der Punkt `Fuel` rechts über der Einheit ist die einzige Anzeige (`0x496011`), für jeden ausgewählten Kommandoanzug. Er wird nicht kürzer, nur seine Farbe wechselt: voll orange, leer gelb. Lage und Farbe stehen oben bei den Marken. `slot_entry_draw_4ac7a0` (Feld der gewählten Einheit) und `panel_draw_slot_icons_4abe30` (Plätze) zeichnen aus dem Block nur Munition, Leer- und Geschützsymbol.
+
+**2. Tarnung.** Das Original zeigt den Vorrat nirgends: `+0x27c` des MISt lesen und schreiben nur Stellen in `terran_mist_message_416810` (Verbrauch und Laden ab `0x416fb4`), und der Block aus `0x247` hat kein Feld dafür. Ein Balken in der Engine ist also eine Zugabe.
+
+**3. Bounce** ist ein echter Sprung zu einem Punkt.
+
+| Punkt | Verhalten | Adresse |
+|---|---|---|
+| Wer | Kommandoanzug, Marauder, Scout. Der Knopf wirkt nur, wenn alle Ausgewählten einen solchen Anzug tragen. Pioniere (116, 117) bekommen den Vorrat gesetzt, können aber nicht springen | `slot_flags_collect_4acf70`, `command_buttons_update_4a98f0` (Knopf `0x23`), `id_node_not_flagged_41fbd0` |
+| Vorrat | in Metern, am Anfang voll: 250 (Typen 92, 93, 98, 99, 104, 105) oder 150 (94, 95, 100, 101, 106, 107) | `unit_ai_init_4299a0` |
+| Laden | 41,67 je Sekunde (leer bis voll 6 s) bzw. 12,5 je Sekunde (12 s), nicht während des Sprungs | `ramp_clamp_42b290`, `field3c_in_10_14` |
+| Verbrauch | 30 je Sekunde im Flug, nie unter 0. Bei 0 bricht der Flug nicht ab | `float_decay_42b310`, `unit_command_update_424f70` (`0x42649c`) |
+| Zielen | Der Knopf setzt den Zeigermodus 4 mit Befehl 2. Solange der Zeiger auf begehbarem Boden steht, zeigt jede Einheit ihre Bahn: rot und blau, wenn der Vorrat reicht, sonst grau und blassblau | `mode_select_47e220`, `group_align_48dcb0`, `effect_spawn_pair_vec_42bc90` |
+| Prüfung | Nachricht `0x280` mit der Entfernung (3D): 0 geht, 1 kann nicht springen, 2 Vorrat zu klein. Scheitert einer der Gruppe, springt keiner | `0x428eb9`, `group_align_48dcb0` |
+| Befehl | Loslassen der Maustaste schickt jeder Einheit `0x26e` mit ihrem Punkt, danach endet der Modus. Tote, schon Springende, Besessene und Einheiten unter einer Kuppel nehmen ihn nicht an; auch Zielflächen mit gesetztem Bit 31 in `+0xc` sind gesperrt | `state_flag1_clear_dispatch_47dec0`, `suit_command_message_40e1c0`, ebenso `0x410cf0` und `0x41b920` |
+| Ablauf | Zustand 10 Absprung (0,5 s), 11 Flug, 12 Landung | `unit_command_update_424f70` (Fall `0xc`) |
+| Bahn | Parabel, waagerecht 30 m/s, Flugzeit T = Entfernung / 30. Beschleunigung nach unten 39,2 m/s² bis T = 2 s, darüber 24,5 / T | `jump_arc_setup_424d90`, `motion_update_427010` |
+| Bahn versperrt | **gefolgert:** die Einheit springt ab und landet auf der Stelle, weil die Flugzeit auf -1 gesetzt wird | `arc_path_blocked_426e80`, `jump_arc_setup_424d90` |
+
+**Gefolgert:** 30 je Sekunde bei 30 m/s heißt, ein Meter Sprung kostet einen Meter Vorrat. Der Anteil `+0x10` im Block (Vorrat durch 250 oder 150, `scale_by_mode_42b370`) sieht nach einem geplanten Balken aus, den nie jemand gezeichnet hat. Die Engine springt nicht, siehe [release-gaps.md](../../release-gaps.md).
+
+**4. `psi_bar`** zeigt die Psi-Energie und wird gezeichnet (`panel_draw_slot_icons_4abe30`, `0x4ac0af` bis `0x4ac1a0`; HUD `+0xf60` aus Rahmen 17, `panel_build_4ad2a0`).
+
+- Wo: nur an den drei Spezialistenplätzen 18 bis 20, mittig auf den Boxen 2000, 2001 und 2002 des Rahmens `StrikeTeam` (276, 13 / 53 / 93; je 2x30).
+- Wer: Typ 126, 127 und 132 mit PSI-Höchstwert über 0, ausgewählt oder nicht. Das Bit `0x10` der Typzeile, das der Punkt über der Einheit verlangt, wird hier nicht geprüft.
+- Wie: Anteil `+0x8c` durch Höchstwert, höchstens 1, bei 0 nichts. Der Balken steht unten fest und sinkt von oben (`draw_quad_scaled_flipv_4ac610`). Farbe wie der linke Punkt: rot 74 + 94 * Anteil, grün 0, blau 112 + 142 * Anteil. Einen Grund darunter zeichnet diese Stelle nicht.
+
 ### 3.10 Zeitverhalten (Zusammenfassung)
 
 | Was | Wert | Status |

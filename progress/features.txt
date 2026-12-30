@@ -148,6 +148,7 @@ Units | Formations | mission: Formation verteilt, mission: Strike-Team absetzen
 Units | Units push each other apart | mission: Abstoßung, mission: zwölf Soldaten und drei Krieger
 Units | Orders: move, attack, stop, hold and behaviour modes | mission: apply_command, game: Waffen Verhaltensmodi, game: Waffen Auftrag Attack, mission: Angriff führt, mission: Befehl Waffe wechseln
 # The player drives vehicles only through the truck button (C1M4, C3M3): drive and halt, the sequence does the steering.
+Units | Bounce of the power suits | -
 Units | Special units: trucks and transports the player starts and halts | ui: ingame HUD Truck, mission: Sequenz bindet für das Skript (C1M4 Transporter), mission: C1M4 Ablauf von SS1, mission: C3M3 Niederlagen, mission: C3M3 Sieg
 
 Weapons | Rifles with rate of fire, range and ammunition | game: Waffen Schuss, game: Waffen außer Reichweite, game: Waffen ohne Munition, weapons: Munitionsdepot
