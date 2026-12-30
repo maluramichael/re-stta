@@ -1,4 +1,4 @@
-# Does the code build on Linux, and does the launcher pass its tests there? No artifacts. Windows XP is in build.yml.
+# Does the code build on Linux, and do the tests without game data pass there, plain and under the sanitizers? No artifacts. Windows XP is in build.yml.
 # No macOS job: GitHub has too few runners for it, tools/check.sh and the pre-push hook build on a Mac.
 # Template: re-playbook/templates/.github/workflows/platforms.yml.
 name: platforms
@@ -27,8 +27,36 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
       - run: cmake --build .local/build-linux --parallel "$(nproc)" -- -k
-      # The model of the launcher and the built program, without a display. Play needs game data and is skipped.
-      - run: .local/build-linux/restta_tests launcher
+      # Without a display. The cases that need game data are skipped.
+      - run: .local/build-linux/restta_tests
         env:
           RESTTA_BACKGROUND: 1
           SDL_AUDIODRIVER: dummy
+
+  # The address, leak and undefined behaviour checks of clang over the same tests. Windows has no check for undefined
+  # behaviour (MSVC), and none for leaks together with the address check.
+  sanitizers:
+    concurrency:
+      group: platforms-sanitizers-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # __SANITIZE_ADDRESS__: what gcc and MSVC define themselves, tests ask for it (as in tools/check.sh).
+      FLAGS: >-
+        -fsanitize=address,undefined,float-divide-by-zero
+        -fno-sanitize-recover=undefined,float-divide-by-zero
+        -fsanitize-ignorelist=${{ github.workspace }}/engine/tests/ubsan.ignore
+        -fno-omit-frame-pointer -g1 -O1 -D__SANITIZE_ADDRESS__=1
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
+      - run: cmake -S . -B .local/build-san -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_CXX_FLAGS=$FLAGS"
+      - run: cmake --build .local/build-san --parallel "$(nproc)" -- -k
+      - run: .local/build-san/restta_tests
+        env:
+          RESTTA_BACKGROUND: 1
+          SDL_AUDIODRIVER: dummy
+          # Without the limit 64 bit Linux grants a size of several GB that a broken file claims.
+          ASAN_OPTIONS: max_allocation_size_mb=1024
+          UBSAN_OPTIONS: print_stacktrace=1

@@ -1,0 +1,7 @@
+# Float divisions by zero that are meant, for -fsanitize-ignorelist (job "sanitizers" in platforms.yml). IEEE 754
+# defines the result; every other division by zero still ends the job.
+[float-divide-by-zero]
+# Lua: 1/0 is inf by the definition of the language.
+src:*/third_party/lua/*
+# The original compares 0/0 = NaN and 1/0 = infinity here (low_health_notify_42c760).
+fun:*low_health*

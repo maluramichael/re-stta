@@ -35,7 +35,7 @@ The cases that need game data are skipped without it. Point `RESTTA_DATA` to you
 
 `uv run --no-project python -I tools/check.py` checks format, lint and the tests under AddressSanitizer, with `--full` also for memory leaks. `tools/autopilot.py` plays missions with the inputs of a player ([autopilot.md](autopilot.md)). `check.py` builds Linux in WSL too when platform code changed (`engine/platform`, CMake files), else `--only linux` asks for it.
 
-On GitHub, `build.yml` runs format and lint, the AddressSanitizer tests and the release build with the setup as parallel jobs, `platforms.yml` builds Linux. The leak check runs every night and before a release. A branch `ci/<name>` runs both workflows, to try a change to the builds.
+On GitHub, `build.yml` runs format and lint, the AddressSanitizer tests and the release build with the setup as parallel jobs, `platforms.yml` builds Linux and runs the tests without game data there, once plain and once under clang's address, leak and undefined behaviour checks (divisions by zero that are meant: `engine/tests/ubsan.ignore`). The leak check runs every night and before a release. A branch `ci/<name>` runs both workflows, to try a change to the builds.
 
 Enable the hook once per clone: `git config core.hooksPath .githooks`. It keeps the progress figures and the gallery in step with the code.
 
