@@ -22,8 +22,9 @@ ENGINEER = 81  # these two change places from campaign to campaign, find_special
 SQUAD = "key 1"  # everybody but the lieutenant
 # The holes left after the derricks, in order; the last point of a part is the hole, the ones before are the way there.
 # "!" is an air strike (two in this mission): the far eastern hole and one beside the brain bug.
-HOLES = ("130,240;200,170;350,170;480,300;DEPOT;466,556|DEPOT;400,420;293,325|150,560;169,501|!727,220|!781,548|"
-         "DEPOT;600,550;672,620|700,480;800,450;795,651")
+# "@" is an ammo depot: its stock is limited, the middle one alone does not last to the end.
+HOLES = ("130,240;200,170;350,170;480,300;@480,479;466,556|@480,479;400,420;293,325|150,560;@232,709;169,501|"
+         "!727,220|!781,548|@480,479;600,550;672,620|680,700;700,850;795,651")
 
 
 class Player(c2.Player):
@@ -236,6 +237,8 @@ class Player(c2.Player):
         self.patch_up()
 
     def stage_rep3(self):
+        self.march("480,479", radius=5, limit=400)  # full rifles for the rhinos west of the derrick
+        self.q("waitticks 600")
         for w in ("350,170", "200,170", "130,240"):  # from the north, past the western rhinos
             self.march(w, radius=15, limit=400)
         self.repair("157.5,276.2")
@@ -251,8 +254,8 @@ class Player(c2.Player):
             if not self.target("bughole", 15, spot):
                 continue
             for w in way:
-                if w == "DEPOT":  # it only fills who stands next to it
-                    self.march("480,479", radius=5, limit=400)
+                if w.startswith("@"):  # it only fills who stands next to it
+                    self.march(w[1:], radius=5, limit=400)
                     self.q("waitticks 600")
                 else:
                     self.march(w, radius=15, limit=400)

@@ -37,19 +37,34 @@ step C1M5 family
 waitticks 2600
 # The tanker sees 151 m like in the original and follows: the rocket launchers shoot it first. It stands east of the
 # squad, too far for the normal view: turn and tilt the camera, click it once per rocket, turn back. The point
-# hits it with seeds 1, 2 and 4 to 8 (RST-6250). With seed 3 the launcher dies on the way and the lieutenant, alone,
-# is killed by the tanker.
+# hits it with seeds 1 to 8 (RST-6250). After each shot the lieutenant steps back: with seed 3 the launchers are dead by
+# now, and a lieutenant who stays to shoot alone is killed.
 drag 220,240 413,190 right 10
 select special
 click world:291,778,18
+select leader
+move 250,800
+select special
 waitticks 100
 click world:291,778,18
+select leader
+move 250,800
+select special
 waitticks 100
 click world:291,778,18
+select leader
+move 250,800
+select special
 waitticks 100
 click world:291,778,18
+select leader
+move 250,800
+select special
 waitticks 100
 click world:291,778,18
+select leader
+move 250,800
+select special
 waitticks 100
 drag 413,190 220,240 right 10
 select team

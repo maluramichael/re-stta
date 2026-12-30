@@ -188,9 +188,11 @@ class Player(c1.Player):
                 if not self.fight():
                     continue
                 if n % 6 == 0:
-                    self.click_on("select leader", pos, 2.0)
+                    self.click_on("select leader", pos, (2.0, 1.0, 3.0, 0.5)[n // 6 % 4])  # something may cover one spot
                 self.q("waitticks 45")
             self.note(f"mound {uid}: {self.unit(uid)[0]:.0f}")
+            if self.unit(uid)[0] > 0:
+                raise Lost(f"mound {uid} still stands")
 
     def stage_door(self):
         self.march("351,890", radius=12, limit=300)
@@ -232,6 +234,8 @@ class Player(c1.Player):
                 self.bishop_to("205.7,1065")
             if self.fight():
                 self.q("waitticks 90")
+        else:
+            raise Lost("Bishop did not get inside")
         self.note("Bishop inside")
 
     def stage_defend(self):

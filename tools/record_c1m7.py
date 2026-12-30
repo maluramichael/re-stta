@@ -13,7 +13,7 @@ briefing of the route:
 It plays the route from the main menu. `--state <06_c1m6.plt>` (autopilot/seed-N/ of a green tools/autopilot.py run with the
 same build) enters at the section instead, that is the same run and saves a minute.
 
-The route is rewritten only when the run wins. `--near` is the knob to try when it does not (16 to 30; 17, 18 and 19 won on 2026-12-26).
+The route is rewritten only when the run wins. `--near` is the knob to try when it does not (16 to 30; 19 won on 2026-12-30).
 """
 import argparse
 import math

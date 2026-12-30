@@ -10,7 +10,7 @@ Part of [docs/autopilot.md](../autopilot.md).
 uv run --no-project python -I tools/record_c2m1.py --exe build/Release/restta.exe --data <game folder>
 ```
 
-The recording is tied to the seed, the window size and the platoon like the one of C1M7, not to the start tick. `--state <07_c1m7.plt>` enters at the section and records the same run in about 80 seconds. The committed route: `--near 22` (2026-12-30, 23 gives the same).
+The recording is tied to the seed, the window size and the platoon like the one of C1M7, not to the start tick. `--state <07_c1m7.plt>` enters at the section and records the same run in about 80 seconds. The committed route: `--near 27` (2026-12-30). The usual ways to lose: a soldier stands behind a wall for good (RST-6220), or Bishop does not get inside.
 
 Measured on 2026-12-24 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M1** (8 of the team and Bishop aboard), seeds 2 to 8 do not reach the mission (they lose in C1M4 or C1M7).
 
@@ -36,14 +36,14 @@ uv run --no-project python -I tools/record_c2m2.py --exe build/Release/restta.ex
 
 `--near` is the distance at which the squad stops to shoot (the committed route: 23); try several when a recording is lost. `--state <08_c2m1.plt>` enters at the section and records the same run. Engineer and medic change places with the platoon that C2M1 leaves behind, so the recorder reads their types.
 
-Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. The squad is used up on the way, only the lieutenant boards. It is a narrow win: of 30 recording attempts from the menu, with the recorder still being changed, one won. Recorded again for RST-6177 (the brain bug got its chariot escorts and mind control): one of twelve attempts won.
+Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. Recorded again on 2026-12-30 (RST-6250) with the order of depots and holes below: the lieutenant and nine others board. Before, the rifles were empty at the last holes and only the lieutenant came home.
 
 **The way that wins:**
 
 - **Equipment:** by hand in the route: troopers alternate missile launcher and smart rifle, the lieutenant takes the command suit 2.
 - **Lieutenant:** their death loses the mission and no objective needs them, so they wait alone and aggressive south of the landing zone (110,875). The whole team is stored as squad 1 (`key Alt+1`) and the lieutenant then leaves it for squad 2: a soldier is in one squad only, and a drag box would depend on where the dropship set the team down.
-- **Derricks:** REP1, REP2 (with the bug hole at (566,811) on the way), REP4, REP5 (after the hole at (478,280)), REP3 from the north. The squad holds beside the node, the engineer alone walks onto it.
-- **Bug holes:** hole by hole with ammo from the depot (480,479) in between. Two air strikes (Ctrl+A) take the far eastern hole (727,220) and one beside the brain bug (781,548).
+- **Derricks:** REP1, REP2 (with the bug hole at (566,811) on the way), REP4, REP5 (after the hole at (478,280)), ammo at the depot (480,479), REP3 from the north. The squad holds beside the node, the engineer alone walks onto it.
+- **Bug holes:** hole by hole with ammo from the depots in between. Their stock is limited: (480,479) alone is empty before the last holes, so the squad fills up at (232,709) before the hole at (169,501). Two air strikes (Ctrl+A) take the far eastern hole (727,220) and one beside the brain bug (781,548). The last hole, (795,651), is taken from the south over (680,700) and (700,850), out of the way of the brain bug: from (800,450) it cost the whole squad.
 - **Retrieval:** the lieutenant walks to (390,135), calls with `command_14` from within 40 m and boards with whoever is left.
 
 **Engine fix on the way:** a knocked-down soldier without a weapon (engineer, medic) never got up again (`WeaponSystem::tick_unit`, test "game: a knocked down soldier without a weapon gets up again").
