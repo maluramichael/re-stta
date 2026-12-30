@@ -3994,103 +3994,7 @@ squad select 1
 move 1149,808
 waitticks 15
 squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
-move 1149,808
-waitticks 15
-squad select 1
 move 1210,827
-squad select 1
-move 1210,827
-waitticks 15
 squad select 1
 move 1210,827
 waitticks 15
@@ -4335,6 +4239,9 @@ waitticks 120
 squad select 2
 move 1271,849
 waitticks 120
+squad select 2
+move 1271,849
+waitticks 30
 select team
 move 1271,849
 waitticks 240

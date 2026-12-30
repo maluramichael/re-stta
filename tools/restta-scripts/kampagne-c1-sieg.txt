@@ -1089,9 +1089,9 @@ if cmd "nearest type:25 140" "innerhalb: ja"
 end
 step Capture a live bug
 # Fang (Ziel 4): Jeder getötete Hopper bringt einen neuen (0x91c, dispatch_113_computer_4b80b0). Zuerst am Depot 1
-# (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: der Angriff
-# führt ihn in Reichweite (80 m), je Befehl ein Netz; ein Angriff auf den gefangenen Bug ruft das Fangschiff. Vorher
-# geht er allein nach (285, 485): dort liegt ein Hopper näher als die Arbeiter im Osten.
+# (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: je
+# Befehl ein Netz (Reichweite 80 m); ein Angriff auf den gefangenen Bug ruft das Fangschiff. Vorher geht er allein
+# nach (260, 502): dort liegt ein Hopper näher als die Arbeiter im Osten, und er trifft ihn, ohne weiterzugehen.
 waitfor state "eingabe_frei: ja" 9000
 select team
 waitfor state "eingabe_frei: ja" 9000
@@ -1114,7 +1114,7 @@ select leader
 waitfor state "eingabe_frei: ja" 9000
 order weapon 2
 waitfor state "eingabe_frei: ja" 9000
-order move 285,485
+order move 260,502
 repeat 60
   if not cmd "team" "in_bewegung: 0"
     waitticks 15

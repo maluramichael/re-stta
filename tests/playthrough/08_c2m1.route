@@ -217,22 +217,7 @@ move 377,494
 waitticks 120
 select team
 move 377,494
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 90
+waitticks 120
 select team
 move 377,494
 waitticks 120
@@ -241,30 +226,6 @@ move 377,494
 waitticks 120
 select team
 move 377,494
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
-waitticks 30
-select team
-stop
 waitticks 120
 select team
 move 377,494
@@ -368,8 +329,8 @@ move 280,838
 waitticks 120
 select team
 move 280,838
-waitticks 30
-drag 320,240 369,278 right 10
+waitticks 60
+drag 320,240 370,278 right 10
 select leader
 click world:285.5,851.2,28.7
 waitticks 270
@@ -379,7 +340,7 @@ waitticks 90
 select leader
 click world:299.5,869.7,27.4
 waitticks 270
-drag 320,240 280,240 right 10
+drag 320,240 279,240 right 10
 select leader
 click world:299.5,869.7,26.4
 waitticks 225
@@ -389,7 +350,7 @@ click world:266.2,862.4,29.3
 waitticks 270
 select leader
 click world:266.2,862.4,28.3
-waitticks 135
+waitticks 180
 select team
 move 351,890
 select team
@@ -469,7 +430,7 @@ move 351,890
 waitticks 120
 select team
 move 351,890
-waitticks 60
+waitticks 30
 drag 320,240 353,202 right 10
 select team
 click world:219.4,974.6,26.5
@@ -530,19 +491,19 @@ waitticks 120
 select team
 move 205.7,1040
 waitticks 60
-drag 320,240 410,278 right 10
+drag 320,240 408,278 right 10
 waitticks 1
 click world:199.6,1080.0,25.0
 move 205.7,1065
 waitticks 360
-drag 320,240 285,240 right 10
+drag 320,240 289,240 right 10
 waitticks 1
 click world:199.6,1080.0,25.0
 move 205.7,1065
 waitticks 180
 select team
 move 230,1020
-waitticks 6660
+waitticks 6630
 select team
 move 657,990 0
 select team
@@ -589,158 +550,149 @@ move 657,990 0
 waitticks 120
 select team
 move 657,990 0
-waitticks 90
-drag 320,240 50,202 right 10
-select special
-click world:651.8,858.4,21.6
-waitticks 90
-select special
-click world:648.7,852.4,21.6
-waitticks 90
-select special
-click world:652.8,855.5,21.9
-waitticks 90
-select special
-click world:652.8,857.0,21.8
-waitticks 90
-select special
-click world:648.4,849.7,21.9
-waitticks 90
-select special
-click world:660.0,857.0,22.8
-waitticks 90
-select special
-click world:653.9,842.5,23.9
-waitticks 90
-select special
-click world:654.5,840.9,23.6
 waitticks 90
 select team
 move 394,372 0
-select team
-move 394,372 0
-waitticks 120
-select team
-move 394,372 0
-waitticks 120
-select team
-move 394,372 0
-waitticks 120
-select team
-move 394,372 0
-waitticks 120
-select team
-move 394,372 0
-waitticks 120
-select team
-move 394,372 0
-waitticks 120
 select team
 move 394,372 0
 waitticks 60
 select leader
-move 556.7,787.0
-waitticks 60
-select team
-move 394,372 0
-waitticks 30
-select leader
-move 547.4,763.1
-waitticks 90
-select leader
-move 538.1,739.1
-select team
-move 394,372 0
-waitticks 90
-select leader
-move 528.8,715.2
-waitticks 30
-select team
-move 394,372 0
-waitticks 60
-select leader
-move 519.5,691.2
-waitticks 60
-select team
-move 394,372 0
-waitticks 30
-select leader
-move 510.2,667.3
-waitticks 90
-select leader
-move 500.9,643.3
-select team
-move 394,372 0
-waitticks 90
-select leader
-move 491.6,619.4
-waitticks 30
-select team
-move 394,372 0
-waitticks 60
-select leader
-move 482.2,595.5
-waitticks 60
-select team
-move 394,372 0
-waitticks 30
-select leader
-move 472.9,571.5
-waitticks 90
-select leader
-move 463.6,547.6
-select team
-move 394,372 0
-waitticks 90
-select leader
-move 454.2,523.6
-waitticks 30
-select team
-move 394,372 0
-waitticks 60
-select leader
-move 444.9,499.7
-waitticks 60
-select team
-move 394,372 0
-waitticks 30
-select leader
-move 435.6,475.8
-waitticks 60
-drag 320,240 353,240 right 10
-select special
-click world:395.9,353.5,40.5
 stop
 waitticks 60
-select leader
-move 422.1,441.5
-select special
-click world:402.1,387.2,9.4
-waitticks 60
-select special
-click world:403.3,397.1,9.4
-waitticks 60
-select special
-click world:403.3,397.1,9.4
 select team
-move 423.7,444.1 0
-waitticks 60
+move 394,372 0
+waitticks 30
 select leader
-move 420.1,432.8
+move 635.4,960.6
+waitticks 90
+select leader
+move 625.6,936.9
+select team
+move 394,372 0
+waitticks 90
+select leader
+move 615.9,913.2
 waitticks 30
 select team
 move 394,372 0
 waitticks 60
 select leader
-move 417.6,426.5
+move 606.1,889.5
 waitticks 60
 select team
 move 394,372 0
 waitticks 30
 select leader
-move 407.8,402.7
+move 596.3,865.8
+waitticks 90
+select leader
+move 586.6,842.1
+select team
+move 394,372 0
+waitticks 90
+select leader
+move 576.9,818.3
+waitticks 30
+select team
+move 394,372 0
+waitticks 60
+select leader
+move 567.1,794.6
 waitticks 60
 select team
+move 394,372 0
+waitticks 30
+select leader
+move 557.4,770.9
+waitticks 90
+select leader
+move 547.6,747.1
+select team
+move 394,372 0
+waitticks 90
+select leader
+move 537.9,723.4
+waitticks 30
+select team
+move 394,372 0
+waitticks 60
+select leader
+move 528.2,699.6
+waitticks 60
+select team
+move 394,372 0
+waitticks 30
+select leader
+move 518.4,675.9
+waitticks 90
+select leader
+move 508.7,652.1
+select team
+move 394,372 0
+waitticks 90
+select leader
+move 498.9,628.4
+waitticks 30
+select team
+move 394,372 0
+waitticks 60
+select leader
+move 489.2,604.7
+waitticks 60
+select team
+move 394,372 0
+waitticks 30
+select leader
+move 479.4,580.9
+waitticks 90
+select leader
+move 469.7,557.2
+select team
+move 394,372 0
+waitticks 90
+select leader
+move 459.9,533.4
+waitticks 30
+select team
+move 394,372 0
+waitticks 60
+select leader
+move 450.2,509.7
+waitticks 60
+select team
+move 394,372 0
+waitticks 30
+select leader
+move 440.4,486.0
+waitticks 90
+select leader
+move 430.7,462.2
+drag 320,240 85,202 right 10
+select special
+click world:401.6,336.6,55.3
+waitticks 60
+select special
+click world:404.7,360.4,10.4
+waitticks 60
+select special
+click world:405.8,372.6,9.4
+waitticks 60
+select leader
+move 415.7,425.4
+waitticks 30
+select team
+move 394,372 0
+waitticks 60
+select leader
+move 408.3,405.9
+waitticks 60
+select team
+move 394,372 0
+waitticks 30
+select leader
+move 402.3,390.4
+waitticks 30
+select team
 move 470,285 0
 select team
 move 470,285 0
@@ -775,67 +727,70 @@ waitticks 120
 select team
 move 470,285 0
 waitticks 120
-drag 320,240 213,240 right 10
+select team
+move 470,285 0
+waitticks 30
+drag 320,240 211,240 right 10
 select special
-click world:499.8,219.8,27.2
+click world:499.9,219.4,27.1
 waitticks 90
 select special
-click world:507.0,214.4,27.2
+click world:510.6,215.0,26.5
 waitticks 90
 select special
-click world:513.3,219.8,26.1
+click world:514.4,207.2,26.7
+waitticks 90
+drag 320,240 361,240 right 10
+select special
+click world:493.1,202.2,25.8
 waitticks 90
 select special
-click world:499.4,222.4,27.0
+click world:502.8,208.5,27.0
 waitticks 90
 select special
-click world:508.8,211.0,27.2
-waitticks 90
-drag 320,240 350,240 right 10
-select special
-click world:509.7,196.0,22.9
+click world:522.1,202.1,25.3
 waitticks 90
 select special
-click world:520.5,208.0,26.2
+click world:490.7,198.8,24.9
 waitticks 90
 select special
-click world:491.1,196.6,24.6
+click world:486.8,200.0,26.3
 waitticks 90
 select special
-click world:491.9,202.7,26.1
+click world:503.0,190.5,21.9
 waitticks 90
 select special
-click world:509.5,188.9,21.3
+click world:511.9,196.8,23.0
 waitticks 90
 select special
-click world:500.3,194.8,23.3
+click world:504.1,193.5,22.7
 waitticks 90
 select special
-click world:500.3,194.8,23.3
+click world:505.7,204.3,26.4
 waitticks 90
 select special
-click world:503.5,206.0,26.8
+click world:505.7,204.3,26.4
 waitticks 90
 select special
-click world:503.5,206.0,26.8
+click world:506.5,203.4,25.8
 waitticks 90
 select special
-click world:503.5,206.0,26.8
+click world:492.3,200.1,25.3
 waitticks 90
 select special
-click world:503.5,206.0,26.8
+click world:492.5,200.2,25.3
 waitticks 90
 select special
-click world:507.3,199.8,23.9
+click world:488.5,201.2,26.0
 waitticks 90
 select special
-click world:510.7,192.9,22.2
+click world:487.8,204.6,27.6
 waitticks 90
 select special
-click world:500.3,189.1,21.5
+click world:488.8,204.0,27.2
 waitticks 90
 select special
-click world:500.3,189.1,21.5
+click world:490.4,196.4,24.7
 waitticks 90
 select team
 move 332,128 0
