@@ -195,6 +195,9 @@ class Player(c1.Player):
                 raise Lost(f"mound {uid} still stands")
 
     def stage_door(self):
+        # The launchers are empty by now, and the tankers on the way out need rockets (RST-6191).
+        self.march("377,494", limit=300)
+        self.note("ammo dump 1 again")
         self.march("351,890", radius=12, limit=300)
         self.note("middle door")
         for _ in range(5):

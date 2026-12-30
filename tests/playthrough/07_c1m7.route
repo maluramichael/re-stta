@@ -195,6 +195,9 @@ waitticks 15
 select team
 move 484.0,120.5
 waitticks 15
+select team
+move 484.0,120.5
+waitticks 15
 select special
 click world:490.7,154.7,15.7
 waitticks 120
@@ -262,9 +265,6 @@ select team
 move 484.0,120.5
 waitticks 15
 select team
-move 484.0,120.5
-waitticks 15
-select team
 move 492.0,139.0
 select team
 move 492.0,139.0
@@ -393,9 +393,6 @@ move 497.0,155.0
 waitticks 15
 select team
 move 506.5,170.0
-select team
-move 506.5,170.0
-waitticks 15
 select team
 move 506.5,170.0
 waitticks 15
@@ -669,13 +666,10 @@ select team
 move 245.0,146.0
 waitticks 15
 select team
-move 227.5,125.5
-select team
-move 227.5,125.5
+move 245.0,146.0
 waitticks 15
 select team
 move 227.5,125.5
-waitticks 15
 select team
 move 227.5,125.5
 waitticks 15
@@ -686,6 +680,12 @@ select team
 move 227.5,125.5
 waitticks 15
 select team
+move 227.5,125.5
+waitticks 15
+select team
+move 227.5,125.5
+waitticks 15
+select team
 move 210.0,105.0
 select team
 move 210.0,105.0
@@ -700,133 +700,22 @@ select team
 move 210.0,105.0
 waitticks 15
 select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 206.1,111.5
+move 210.2,114.5
 waitticks 20
 select team
-move 206.1,111.5
+move 210.8,115.0
 waitticks 20
 select team
-move 206.1,111.5
+move 210.8,115.0
 waitticks 20
 select team
-move 206.1,111.5
+move 210.8,115.0
 waitticks 20
 select team
-move 206.1,111.5
+move 210.8,115.0
 waitticks 20
 select team
-move 206.1,111.5
-waitticks 20
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
-move 210.0,105.0
-waitticks 15
-select team
 move 194.0,107.5
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
-select team
-move 194.0,107.5
-waitticks 15
 select team
 move 194.0,107.5
 waitticks 15
@@ -977,14 +866,70 @@ waitticks 15
 select team
 move 147.0,130.0
 waitticks 15
-drag 320,240 206,240 right 10
+select team
+move 147.0,130.0
+waitticks 15
+drag 320,240 210,240 right 10
 select special
-click world:94.8,148.1,10.4
+click world:94.8,150.9,10.3
 waitticks 120
 select team
 stop
 waitticks 60
-drag 320,240 375,240 right 10
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 147.0,130.0
+waitticks 15
+select team
+move 135.0,146.5
+select team
+move 135.0,146.5
+waitticks 15
+drag 320,240 373,240 right 10
 select special
 click world:113.0,170.9,11.2
 waitticks 120
@@ -992,62 +937,6 @@ select team
 stop
 waitticks 60
 select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 147.0,130.0
-waitticks 15
-select team
-move 135.0,146.5
-select team
-move 135.0,146.5
-waitticks 15
-select team
 move 135.0,146.5
 waitticks 15
 select team
@@ -1526,6 +1415,51 @@ move 145.0,269.0
 waitticks 15
 select team
 move 158.0,287.0
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
+select team
+move 158.0,287.0
+waitticks 15
 select team
 move 158.0,287.0
 waitticks 15
@@ -1549,6 +1483,54 @@ move 158.0,287.0
 waitticks 15
 select team
 move 168.0,311.5
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
+select team
+move 168.0,311.5
+waitticks 15
 select team
 move 168.0,311.5
 waitticks 15
@@ -1584,542 +1566,330 @@ waitticks 15
 select team
 move 178.0,336.0
 waitticks 15
-drag 320,240 392,240 right 10
+select team
+move 178.0,336.0
+waitticks 15
+drag 320,240 389,240 right 10
 select special
-click world:172.2,377.8,9.1
+click world:173.6,373.2,8.1
+waitticks 120
+select team
+stop
+waitticks 60
+drag 320,240 385,240 right 10
+select special
+click world:202.8,369.1,9.7
 waitticks 120
 select team
 stop
 waitticks 60
 select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
+move 178.0,336.0
+waitticks 15
+select team
 move 190.0,354.0
-drag 320,240 374,240 right 10
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 190.0,354.0
+waitticks 15
+select team
+move 202.0,372.0
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 202.0,372.0
+waitticks 15
+select team
+move 212.5,392.0
+select team
+move 212.5,392.0
+waitticks 15
+select team
+move 212.5,392.0
+waitticks 15
+select team
+move 212.5,392.0
+waitticks 15
+select team
+move 212.5,392.0
+waitticks 15
+select team
+move 212.5,392.0
+waitticks 15
+select team
+move 212.5,392.0
+waitticks 15
+select team
+move 223.0,412.0
+select team
+move 223.0,412.0
+waitticks 15
+select team
+move 223.0,412.0
+waitticks 15
+select team
+move 223.0,412.0
+waitticks 15
+select team
+move 223.0,412.0
+waitticks 15
+select team
+move 223.0,412.0
+waitticks 15
+select team
+move 223.0,412.0
+waitticks 15
+select team
+move 223.0,428.5
+select team
+move 223.0,428.5
+waitticks 15
+select team
+move 223.0,428.5
+waitticks 15
+select team
+move 223.0,428.5
+waitticks 15
+select team
+move 223.0,428.5
+waitticks 15
+select team
+move 236.0,457.0
+select team
+move 236.0,457.0
+waitticks 15
+select team
+move 236.0,457.0
+waitticks 15
+drag 320,240 200,240 right 10
 select special
-click world:199.8,372.5,9.9
+click world:205.9,476.6,8.1
 waitticks 120
 select team
 stop
 waitticks 60
 select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 190.0,354.0
-waitticks 15
-select team
-move 202.0,372.0
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 202.0,372.0
-waitticks 15
-select team
-move 212.5,392.0
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 212.5,392.0
-waitticks 15
-select team
-move 223.0,412.0
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,412.0
-waitticks 15
-select team
-move 223.0,428.5
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
-select team
-move 223.0,428.5
-waitticks 15
+move 244.0,479.0
 select team
-move 223.0,428.5
+move 244.0,479.0
 waitticks 15
 select team
-move 223.0,428.5
+move 244.0,479.0
 waitticks 15
 select team
-move 223.0,428.5
+move 244.0,479.0
 waitticks 15
 select team
-move 223.0,428.5
+move 244.0,479.0
 waitticks 15
 select team
-move 223.0,428.5
+move 244.0,479.0
 waitticks 15
 select team
-move 236.0,457.0
+move 255.0,505.0
 select team
-move 236.0,457.0
+move 255.0,505.0
 waitticks 15
 select team
-move 236.0,457.0
+move 255.0,505.0
 waitticks 15
 select team
-move 236.0,457.0
+move 255.0,505.0
 waitticks 15
-drag 320,240 198,240 right 10
+drag 320,240 278,240 right 10
 select special
-click world:204.9,481.7,8.8
-stop
+click world:219.4,506.1,8.1
 waitticks 120
 select team
 stop
 waitticks 60
 select team
-move 236.0,457.0
-waitticks 15
+move 270.4,532.0
+waitticks 20
 select team
-move 236.0,457.0
-waitticks 15
+move 270.4,532.0
+waitticks 20
 select team
-move 236.0,457.0
-waitticks 15
+move 270.4,532.0
+waitticks 20
 select team
-move 236.0,457.0
-waitticks 15
+move 266.8,540.6
+waitticks 20
 select team
-move 236.0,457.0
-waitticks 15
+move 266.8,540.6
+waitticks 20
 select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 236.0,457.0
-waitticks 15
-select team
-move 244.0,479.0
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 244.0,479.0
-waitticks 15
-select team
-move 255.0,505.0
-select team
-move 255.0,505.0
-waitticks 15
-select team
-move 255.0,505.0
-waitticks 15
-select team
-move 255.0,505.0
-waitticks 15
-select team
-move 255.0,505.0
-waitticks 15
-select team
-move 255.0,505.0
-waitticks 15
-drag 320,240 256,240 right 10
-select special
-click world:216.6,509.9,8.0
-waitticks 120
+move 266.8,540.6
+waitticks 20
 select team
 stop
-waitticks 60
+waitticks 20
+select team
+stop
+waitticks 20
+select team
+stop
+waitticks 20
+select team
+move 255.0,505.0
+waitticks 15
+select team
+move 255.0,505.0
+waitticks 15
+select team
+move 255.0,505.0
+waitticks 15
+select team
+move 255.0,505.0
+waitticks 15
+select team
+move 255.0,505.0
+waitticks 15
+select team
+move 255.0,505.0
+waitticks 15
+select team
+move 255.0,505.0
+waitticks 15
 select team
 move 263.0,520.5
-drag 320,240 453,240 right 10
-select special
-click world:263.9,542.9,18.0
-waitticks 120
-select team
-stop
-waitticks 60
 select team
 move 271.0,536.0
+select team
+move 271.0,536.0
+waitticks 15
+select team
+move 271.0,536.0
+waitticks 15
 select team
 move 271.0,536.0
 waitticks 15
@@ -2131,9 +1901,6 @@ move 271.0,536.0
 waitticks 15
 select team
 move 290.5,550.5
-select team
-move 290.5,550.5
-waitticks 15
 select team
 move 290.5,550.5
 waitticks 15
@@ -2151,6 +1918,9 @@ move 290.5,550.5
 waitticks 15
 select team
 move 310.0,565.0
+select team
+move 310.0,565.0
+waitticks 15
 select team
 move 310.0,565.0
 waitticks 15
@@ -2185,6 +1955,9 @@ move 331.0,564.0
 waitticks 15
 select team
 move 352.0,563.0
+select team
+move 352.0,563.0
+waitticks 15
 select team
 move 352.0,563.0
 waitticks 15
@@ -2199,6 +1972,9 @@ move 352.0,563.0
 waitticks 15
 select team
 move 375.0,549.5
+select team
+move 375.0,549.5
+waitticks 15
 select team
 move 375.0,549.5
 waitticks 15
@@ -2242,6 +2018,9 @@ move 398.0,536.0
 waitticks 15
 select team
 move 414.5,526.0
+select team
+move 414.5,526.0
+waitticks 15
 select team
 move 414.5,526.0
 waitticks 15
@@ -2276,6 +2055,9 @@ move 431.0,516.0
 waitticks 15
 select team
 move 452.0,506.0
+select team
+move 452.0,506.0
+waitticks 15
 select team
 move 452.0,506.0
 waitticks 15
@@ -2293,6 +2075,69 @@ move 452.0,506.0
 waitticks 15
 select team
 move 469.0,481.0
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 494.0,495.6
+waitticks 20
+select team
+move 488.1,496.6
+waitticks 20
+select team
+stop
+waitticks 20
+select team
+stop
+waitticks 20
+select team
+stop
+waitticks 20
+select team
+stop
+waitticks 20
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
+select team
+move 469.0,481.0
+waitticks 15
 select team
 move 469.0,481.0
 waitticks 15
@@ -2327,21 +2172,26 @@ select team
 stop
 select special
 move 505.5,501.0
-waitticks 200
+waitticks 190
 select special
 move 452.0,506.0
-drag 320,240 466,202 right 10
+drag 320,240 565,202 right 10
 select special
-click world:560.4,485.6,9.1
+click world:558.0,485.2,9.2
 waitticks 10
 select special
-click world:549.7,488.4,9.7
+click world:547.1,487.5,10.0
 waitticks 10
+drag 320,240 320,278 right 10
 select special
-click world:544.3,489.8,10.2
+click world:541.7,488.7,10.5
+stop
 waitticks 10
 select team
 move 565,542
+select team
+move 565,542
+waitticks 15
 select team
 move 565,542
 waitticks 15
@@ -2395,6 +2245,9 @@ move 565,542
 waitticks 15
 select team
 move 592,473
+select team
+move 592,473
+waitticks 15
 select team
 move 592,473
 waitticks 15
@@ -2545,8 +2398,8 @@ waitticks 270
 select team
 move 727,392
 waitticks 15
-drag 320,240 583,278 right 10
-click world:720.0,385.9,3.5
+drag 320,240 580,240 right 10
+click world:721.3,384.9,3.5
 squad store 2
 squad select 1
 move 929,258
@@ -2559,16 +2412,9 @@ waitticks 15
 squad select 1
 move 929,258
 waitticks 15
-drag 320,240 206,240 right 10
+drag 320,240 212,240 right 10
 select special
-click world:732.8,329.0,7.1
-waitticks 120
-squad select 1
-stop
-waitticks 60
-drag 320,240 370,240 right 10
-select special
-click world:723.6,313.4,5.9
+click world:735.4,321.1,6.3
 waitticks 120
 squad select 1
 stop
@@ -2576,21 +2422,22 @@ waitticks 60
 squad select 1
 move 929,258
 waitticks 15
-squad select 1
-move 929,258
-waitticks 15
-squad select 1
-move 929,258
-waitticks 15
-squad select 1
-move 929,258
-waitticks 15
+drag 320,240 381,240 right 10
 select special
-click world:715.7,305.5,7.5
+click world:714.6,304.7,7.8
 waitticks 120
 squad select 1
 stop
 waitticks 60
+squad select 1
+move 929,258
+waitticks 15
+squad select 1
+move 929,258
+waitticks 15
+squad select 1
+move 929,258
+waitticks 15
 squad select 1
 move 929,258
 waitticks 15
@@ -2820,6 +2667,12 @@ waitticks 15
 squad select 1
 move 1029,375
 waitticks 15
+squad select 1
+move 1029,375
+waitticks 15
+squad select 1
+move 1029,375
+waitticks 15
 drag 320,240 565,240 right 10
 select special
 waitticks 121
@@ -2827,34 +2680,43 @@ squad select 1
 stop
 waitticks 60
 squad select 1
-move 1029,375
-waitticks 15
-squad select 1
-move 1029,375
-waitticks 15
-squad select 1
-move 1029,375
-waitticks 15
-squad select 1
-move 1043.9,373.0
+move 1042.3,373.8
 waitticks 20
 squad select 1
-move 1029,375
-waitticks 15
-squad select 1
-move 1043.2,376.7
+move 1042.3,373.8
 waitticks 20
 squad select 1
-move 1043.2,376.7
+move 1042.3,373.8
 waitticks 20
 squad select 1
-move 1043.2,376.7
+move 1042.3,373.8
 waitticks 20
 squad select 1
-move 1043.2,376.7
+move 1042.3,373.8
 waitticks 20
 squad select 1
-move 1064.7,381.2
+move 1042.3,373.8
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+move 1042.3,373.8
+waitticks 20
+squad select 1
+move 1042.3,373.8
+waitticks 20
+squad select 1
+move 1044.1,393.0
+waitticks 20
+squad select 1
+move 1044.1,393.0
 waitticks 20
 squad select 1
 stop
@@ -2872,52 +2734,10 @@ squad select 1
 stop
 waitticks 20
 squad select 1
-stop
+move 1036.6,377.9
 waitticks 20
 squad select 1
-stop
-waitticks 20
-squad select 1
-stop
-waitticks 20
-squad select 1
-stop
-waitticks 20
-squad select 1
-stop
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1029,375
-waitticks 15
-squad select 1
-move 1029,375
-waitticks 15
-squad select 1
-move 1054.4,389.8
-waitticks 20
-squad select 1
-move 1054.4,389.8
+move 1036.6,377.9
 waitticks 20
 squad select 1
 move 1029,375
@@ -2998,13 +2818,19 @@ squad select 1
 move 1029,375
 waitticks 15
 squad select 1
-move 1014,521
+move 1029,375
+waitticks 15
 squad select 1
-move 1014,521
+move 1029,375
+waitticks 15
+squad select 1
+move 1029,375
+waitticks 15
+squad select 1
+move 1029,375
 waitticks 15
 squad select 1
 move 1014,521
-waitticks 15
 squad select 1
 move 1014,521
 waitticks 15
@@ -3249,23 +3075,15 @@ waitticks 15
 squad select 1
 move 887,800
 waitticks 15
-drag 320,240 249,202 right 10
+drag 320,240 243,202 right 10
 select special
-click world:868.2,764.0,10.2
+click world:877.7,767.8,8.8
 waitticks 120
 squad select 1
 stop
 waitticks 60
-drag 320,240 320,278 right 10
 select special
-click world:874.9,774.9,8.4
-waitticks 120
-squad select 1
-stop
-waitticks 60
-drag 320,240 389,202 right 10
-select special
-click world:895.3,804.0,5.9
+click world:867.8,772.9,9.4
 waitticks 120
 squad select 1
 stop
@@ -3276,159 +3094,213 @@ waitticks 15
 squad select 1
 move 887,800
 waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 887,800
-waitticks 15
-squad select 1
-move 883,958
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
-squad select 1
-move 883,958
-waitticks 15
+drag 320,240 374,240 right 10
 select special
-click world:876.5,990.6,12.6
+click world:892.6,802.7,5.9
 waitticks 120
 squad select 1
 stop
 waitticks 60
 squad select 1
 stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+move 921.6,763.8
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+stop
+waitticks 20
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 887,800
+waitticks 15
+squad select 1
+move 883,958
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
+squad select 1
+move 883,958
+waitticks 15
 select special
-click world:883.3,1041.7,11.2
+click world:882.1,996.4,12.0
+waitticks 120
+squad select 1
+stop
+waitticks 60
+squad select 1
+stop
+drag 320,240 351,240 right 10
+select special
+click world:884.1,1046.9,10.7
 waitticks 90
 select special
-click world:842.1,1067.0,18.1
+click world:898.4,1040.2,12.3
 waitticks 90
 select special
-click world:842.7,1072.0,19.3
-waitticks 1170
+click world:898.4,1040.2,12.3
+waitticks 90
+drag 320,240 286,240 right 10
+select special
+click world:843.6,1072.8,19.3
+waitticks 1080
 squad select 1
 move 875,1053
-squad select 1
-move 875,1053
-waitticks 30
-squad select 1
-move 875,1053
-waitticks 30
-squad select 1
-move 875,1053
-waitticks 30
 squad select 1
 move 875,1053
 waitticks 30
@@ -3439,21 +3311,74 @@ select special
 move 900,1085
 waitticks 900
 select special
-click world:822.7,1220.8,16.4
+click world:822.1,1223.8,16.4
 waitticks 240
 select special
-click world:830.7,1204.6,16.6
+click world:818.5,1218.3,16.4
 waitticks 240
 select special
-click world:831.9,1206.3,16.6
+click world:818.5,1216.9,16.4
 waitticks 240
 select special
-click world:808.6,1207.4,16.6
+click world:824.9,1219.9,16.4
 waitticks 240
-drag 320,240 357,240 right 10
 select special
-click world:912.5,1225.7,13.2
-waitticks 1170
+click world:828.6,1216.2,16.5
+waitticks 240
+select special
+click world:819.9,1218.2,16.4
+waitticks 240
+select special
+click world:822.4,1218.8,16.4
+waitticks 240
+select special
+click world:828.4,1219.1,16.4
+waitticks 240
+select special
+click world:822.1,1211.5,16.4
+waitticks 240
+select special
+click world:823.2,1227.6,16.4
+waitticks 240
+select special
+click world:828.1,1202.0,16.5
+waitticks 240
+select special
+click world:812.4,1202.0,16.5
+waitticks 240
+select special
+click world:864.8,1218.7,15.6
+waitticks 240
+select special
+click world:865.0,1218.6,15.6
+waitticks 240
+select special
+click world:865.1,1218.6,15.6
+waitticks 240
+select special
+click world:865.3,1218.5,15.5
+waitticks 240
+select special
+click world:865.4,1218.5,15.4
+waitticks 240
+select special
+click world:865.4,1218.5,15.4
+waitticks 240
+select special
+click world:865.6,1218.5,15.4
+waitticks 240
+select special
+click world:865.6,1218.5,15.3
+waitticks 240
+select special
+click world:865.8,1218.4,15.3
+waitticks 240
+select special
+click world:865.9,1218.4,15.3
+waitticks 240
+select special
+click world:866.0,1218.4,15.2
+waitticks 1110
 squad select 1
 move 883,958
 squad select 1
@@ -3930,6 +3855,99 @@ move 1076,863
 waitticks 15
 squad select 1
 move 1149,808
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
+squad select 1
+move 1149,808
+waitticks 15
 squad select 1
 move 1149,808
 waitticks 15
@@ -3995,6 +4013,120 @@ move 1149,808
 waitticks 15
 squad select 1
 move 1210,827
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
+squad select 1
+move 1210,827
+waitticks 15
 squad select 1
 move 1210,827
 waitticks 15
@@ -4039,6 +4171,18 @@ move 1210,827
 waitticks 15
 squad select 1
 move 1271,849
+squad select 1
+move 1271,849
+waitticks 15
+squad select 1
+move 1271,849
+waitticks 15
+squad select 1
+move 1271,849
+waitticks 15
+squad select 1
+move 1271,849
+waitticks 15
 squad select 1
 move 1271,849
 waitticks 15
@@ -4239,9 +4383,6 @@ waitticks 120
 squad select 2
 move 1271,849
 waitticks 120
-squad select 2
-move 1271,849
-waitticks 30
 select team
 move 1271,849
 waitticks 240
