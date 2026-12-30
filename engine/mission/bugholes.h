@@ -234,7 +234,7 @@ private:
     static void switch_mode(Bughole& h, HoleMode m);
     void erupt(Bughole& h, EruptStart start) const;
     void finish_erupt(Bughole& h, game::units::UnitList& units, game::EventQueue& events);
-    void near_check(Bughole& h, const game::units::UnitList& units, double seconds_avg);
+    void near_check(Bughole& h, const game::units::UnitList& units, double seconds_avg) const;
     bool enemy_in_zone(const Bughole& h, const game::units::UnitList& units) const;
     void update_zone(Bughole& h, const game::units::UnitList& units, double seconds);
     static float influence_sum(const Bughole& h, const game::units::UnitList& units);

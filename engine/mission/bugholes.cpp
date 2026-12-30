@@ -318,7 +318,7 @@ float Bugholes::influence_sum(const Bughole& h, const UnitList& units) {
     return acc;
 }
 
-void Bugholes::near_check(Bughole& h, const UnitList& units, double seconds_avg) {
+void Bugholes::near_check(Bughole& h, const UnitList& units, double seconds_avg) const {
     // near_check_toggle_43ac00: nah, solange der Spieler nah ist nur alle 10 s prüfen, fern in jedem Tick.
     if (!(h.flags & kHoleFar)) {
         h.near_time += seconds_avg;
