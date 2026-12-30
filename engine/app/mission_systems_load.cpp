@@ -49,17 +49,6 @@ units::BugholeDraw bughole_draw(const mission::Bughole& h) {
     return d;
 }
 
-// Soldat des Zugs auf dem Platz der Einheit (Soldat +0x84, +0x54), nullptr ohne.
-const units::Soldier* soldier_in(const units::PlatoonSoldiers& soldiers, const units::Unit& u) {
-    if (u.platoon_slot < 0 || static_cast<size_t>(u.platoon_slot) >= soldiers.size()) return nullptr;
-    return soldiers[u.platoon_slot] ? &*soldiers[u.platoon_slot] : nullptr;
-}
-
-// The rank on the HUD, the ranks of mods included.
-int shown_rank(const units::Soldier& s, const mods::ModSet* mods) {
-    return units::career_rank(s.rank, s.mod_data, mods ? &mods->career : nullptr);
-}
-
 }  // namespace
 
 Status MissionSystems::load_nav(Diagnostics* diag) {

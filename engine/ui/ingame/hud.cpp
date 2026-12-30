@@ -17,8 +17,10 @@
 namespace restta::ui::ingame {
 
 namespace units = game::units;
+using hud_detail::ammo_share;
 using hud_detail::find_in;
 using hud_detail::group_slots;
+using hud_detail::hand_slot;
 
 namespace {
 
@@ -36,24 +38,6 @@ constexpr std::array<std::pair<int, const char*>, 4> kExtraButtons{{
 constexpr float kLetterboxSeconds = 0.5f;
 constexpr float kFormationPanelInset = 18.0f;  // 0x55c758
 
-// Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte, -1 ohne. Dieselbe Regel wie
-// game::WeaponSystem::active_slot (im Original Bit 0 von +0x24 der Antwort auf 0x247, entry_flag1_or_minus1_4ab320).
-int hand_slot(const units::Unit& u) {
-    const auto armed = [&u](int i) { return u.weapons[static_cast<size_t>(i)].type != units::kNoType; };
-    if (u.active_weapon >= 0 && u.active_weapon < units::kWeaponSlots && armed(u.active_weapon)) return u.active_weapon;
-    for (int i = 0; i < units::kWeaponSlots; ++i)
-        if (armed(i)) return i;
-    return -1;
-}
-
-// Anteil des Vorrats: Munition durch den Höchstvorrat beim Ausrüsten; unbegrenzt oder ohne Höchstwert voll.
-float ammo_share(const units::WeaponState& w) {
-    if (w.type == units::kNoType) return 0.0f;
-    if (w.ammo < 0) return 1.0f;
-    if (w.max_ammo <= 0) return w.ammo > 0 ? 1.0f : 0.0f;
-    return std::clamp(static_cast<float>(w.ammo) / static_cast<float>(w.max_ammo), 0.0f, 1.0f);
-}
-
 // Typname aus dem Katalog, leer für kNoType und unbekannte Nummern.
 std::string_view type_name_of(units::TypeId type) {
     if (units::is_mod_item(type)) return units::mod_item_key(type);
@@ -65,6 +49,21 @@ std::string_view type_name_of(units::TypeId type) {
 }  // namespace
 
 // Gemeinsame Helfer (ui/ingame/hud_detail.h)
+
+int hud_detail::hand_slot(const units::Unit& u) {
+    const auto armed = [&u](int i) { return u.weapons[static_cast<size_t>(i)].type != units::kNoType; };
+    if (u.active_weapon >= 0 && u.active_weapon < units::kWeaponSlots && armed(u.active_weapon)) return u.active_weapon;
+    for (int i = 0; i < units::kWeaponSlots; ++i)
+        if (armed(i)) return i;
+    return -1;
+}
+
+float hud_detail::ammo_share(const units::WeaponState& w) {
+    if (w.type == units::kNoType) return 0.0f;
+    if (w.ammo < 0) return 1.0f;
+    if (w.max_ammo <= 0) return w.ammo > 0 ? 1.0f : 0.0f;
+    return std::clamp(static_cast<float>(w.ammo) / static_cast<float>(w.max_ammo), 0.0f, 1.0f);
+}
 
 const FrameBox* hud_detail::find_in(const std::vector<FrameBox>& boxes, int id) {
     for (const FrameBox& b : boxes)

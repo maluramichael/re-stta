@@ -96,6 +96,14 @@ uint32_t mission_sound_group(std::string_view level);
 // The pose of a view from eye along a normalised direction (sniper scope, spy cam).
 EngineMissionScene::EyeView look_from(vec3 eye, vec3 direction);
 
+// Shared by the parts of MissionSystems (app/mission_systems_marks.cpp).
+// Screen point (logical pixels) of a world point, empty behind the near plane; depth: distance along the view.
+std::optional<vec2> screen_of(const world::CameraView& cv, vec3 p, float* depth = nullptr);
+// Soldier of the platoon on the slot of the unit, nullptr without.
+const game::units::Soldier* soldier_in(const game::units::PlatoonSoldiers& soldiers, const game::units::Unit& u);
+// The rank on the HUD, the ranks of mods included.
+int shown_rank(const game::units::Soldier& s, const mods::ModSet* mods);
+
 class MissionSystems final : public SceneExtension {
 public:
     MissionSystems(EngineMissionScene& scene, MissionSystemsServices services);

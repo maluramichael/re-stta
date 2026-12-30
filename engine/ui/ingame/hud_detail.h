@@ -29,5 +29,10 @@ std::string id_list(const std::vector<game::units::UnitId>& ids);
 // Platz eines Knopfs der Gruppe g (0..2): sechs Plätze der Reihe und der rechte Platz (slots_dispatch_6_plus_1_4ace30;
 // Lage der PB-Zeilen in hud.b2d: slot_1..6 und slot_19 in Reihe 1).
 std::array<int, 7> group_slots(int g);  // places of squad g: six troopers and a specialist
+// Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte, -1 ohne. Dieselbe Regel wie
+// game::WeaponSystem::active_slot (im Original Bit 0 von +0x24 der Antwort auf 0x247, entry_flag1_or_minus1_4ab320).
+int hand_slot(const game::units::Unit& u);
+// Munition durch den Höchstvorrat beim Ausrüsten; unbegrenzt oder ohne Höchstwert 1, 0 ohne Waffe.
+float ammo_share(const game::units::WeaponState& w);
 
 }  // namespace restta::ui::ingame::hud_detail

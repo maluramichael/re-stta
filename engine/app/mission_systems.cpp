@@ -47,16 +47,6 @@ void log_diag(const char* what, const Diagnostics& diag) {
     }
 }
 
-// Bildschirmpunkt (logische Pixel) eines Weltpunkts, leer hinter der nahen Ebene (wie world_to_screen, ohne Grenzen).
-std::optional<vec2> screen_of(const world::CameraView& cv, vec3 p, float* depth = nullptr) {
-    const vec3 v = transform_point(cv.world_to_view, p);
-    if (!(v.z < -cv.view.near_z)) return std::nullopt;
-    const render::ScreenVertex s = render::project(render::derive_terms(cv.view), v);
-    if (!std::isfinite(s.x) || !std::isfinite(s.y)) return std::nullopt;
-    if (depth) *depth = -v.z;
-    return vec2{s.x, s.y};
-}
-
 }  // namespace
 
 uint32_t mission_sound_group(std::string_view level) {
@@ -461,21 +451,6 @@ void MissionSystems::make_medevac() {
     if (!doc) return log::warn("medevac: %s", doc.error().c_str());
     fallen_icons_ =
         ui::ingame::load_fallen_icons(*doc, [t = services_.textures](std::string_view p) { return t->get_id(p); });
-}
-
-void MissionSystems::draw_fallen_marks(ui::Canvas& canvas, const ui::TextRenderer& text) const {
-    const world::CameraView* view = scene_.follow().view_or(scene_.last_view());
-    if (!medevac_ || !view || scope_open() || spycam_open() || view_lock_.held()) return;
-    const ui::ingame::HudScale& scale = hud_->scale();
-    std::vector<ui::ingame::FallenMark> marks;
-    for (const auto& [id, f] : medevac_->fallen()) {
-        const units::Unit* u = rt_.units().find(id);
-        if (!u || u->has(units::UnitHidden)) continue;
-        if (const auto s = screen_of(*view, u->position + vec3{0.0f, 0.0f, ui::ingame::kFallenMarkHeight}))
-            marks.push_back({{s->x / scale.factor, s->y / scale.factor}, f.fate, f.left});
-    }
-    ui::ingame::ScaledCanvas hud(canvas, scale);
-    ui::ingame::draw_fallen(hud, text, fallen_icons_, marks);
 }
 
 // The sniper scope of the MISt (phase C after the weapons).
