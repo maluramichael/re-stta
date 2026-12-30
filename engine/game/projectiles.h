@@ -212,10 +212,10 @@ public:
     void set_texture_lookup(std::function<render::TextureId(std::string_view path)> fn) { textures_ = std::move(fn); }
     void set_invulnerability(const units::Invulnerability& inv) { invulnerable_ = inv; }
 
-    // Werte der Einheit (CombatValuesFn oder Attributzeile des Typs).
-    CombatValues values_of(const units::Unit& u) const;
+    CombatValues values_of(const units::Unit& u) const;  // CombatValuesFn oder Attributzeile des Typs
     // Panzerung und Gesundheit (Panzerung aus der eigenen Tabelle, beim ersten Zugriff aus values_of).
     units::Vitals vitals(const units::Unit& u) const;
+    units::Vitals peek_vitals(const units::Unit& u) const;  // for drawing: keeps no armour, the simulation decides
     // Panzerung setzen (Reparatur, game/specialists.h), höchstens der Wert beim Anlegen.
     void set_armor(const units::Unit& u, float armor);
 

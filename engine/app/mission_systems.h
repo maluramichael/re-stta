@@ -79,6 +79,7 @@
 #include "ui/ingame/hud.h"
 #include "ui/ingame/scope_view.h"
 #include "ui/ingame/spycam_view.h"
+#include "ui/ingame/unit_marks.h"
 
 #include <functional>
 #include <memory>
@@ -157,6 +158,9 @@ private:
     void make_cloaks();
     void make_medevac();
     void draw_fallen_marks(ui::Canvas& canvas, const ui::TextRenderer& text) const;
+    void draw_living_marks(ui::Canvas& canvas) const;
+    ui::ingame::UnitFacts unit_facts(const game::units::Unit& u) const;
+    ui::ingame::MarkView mark_view() const;
     bool scope_open() const { return sniper_ && sniper_->scope().has_value(); }
     void steer_scope(const input::InputFrame& in, uint64_t tick);
     bool scope_action(const input::ActionEvent& e);
@@ -249,6 +253,8 @@ private:
     std::vector<render::Lamp> lamp_list_;  // of the frame, filled before the terrain is drawn
     std::unique_ptr<game::MedevacSystem> medevac_;
     ui::ingame::FallenIcons fallen_icons_;
+    ui::ingame::MarkIcons mark_icons_;
+    DrawTime draw_time_;  // of the last drawn world, for marks that move with their unit
     std::unique_ptr<game::SniperSystem> sniper_;
     game::ScopeInput scope_input_;  // keypad and cancel, until the next steer_scope
     ui::ingame::ScopeTextures scope_textures_;

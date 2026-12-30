@@ -339,6 +339,7 @@ void MissionSystems::prepare_drawer() {
 }
 
 void MissionSystems::draw_world(render::SceneSink& sink, const world::CameraView& view, const DrawTime& t) {
+    draw_time_ = t;
     if (drawer_) drawer_->lamps().lamps.assign(lamp_list_.begin(), lamp_list_.end());
     if (drawer_) drawer_->draw(rt_.units(), sink, view, t);
     if (projectiles_) projectiles_->draw(sink, view, t);
@@ -440,7 +441,7 @@ void MissionSystems::make_cloaks() {
     teleporters_.set_cloak_hook([this](units::Unit& u, units::Cloak to) { cloaks_->set(u, to); });
 }
 
-// The medevac of the medic (phase C) and the marks over the fallen.
+// The medevac of the medic (phase C) and the marks over the units.
 void MissionSystems::make_medevac() {
     const mission::LevelEntry* level = mission::level_by_name(mission::level_table(), scene_.map_name());
     medevac_ = std::make_unique<game::MedevacSystem>(mod_support().medevacs.value_or(level ? level->medevacs : 0));
@@ -451,6 +452,8 @@ void MissionSystems::make_medevac() {
     if (!doc) return log::warn("medevac: %s", doc.error().c_str());
     fallen_icons_ =
         ui::ingame::load_fallen_icons(*doc, [t = services_.textures](std::string_view p) { return t->get_id(p); });
+    mark_icons_ =
+        ui::ingame::load_mark_icons(*doc, [t = services_.textures](std::string_view p) { return t->get_id(p); });
 }
 
 // The sniper scope of the MISt (phase C after the weapons).
@@ -585,6 +588,7 @@ bool MissionSystems::remove(units::UnitId id) {
 
 void MissionSystems::draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) {
     if (hud_ && hud_->built()) {
+        draw_living_marks(canvas);
         draw_fallen_marks(canvas, text);
         hud_->draw(canvas, text);
     }

@@ -164,3 +164,18 @@ TEST("weapons: a mod sets how far an ammo dump reaches") {
     d.step();
     CHECK_EQ(d.units.find(far_id)->weapons[0].ammo, 750);
 }
+
+TEST("weapons: a delivery of an ammo dump is remembered for 3 s, for the blinking bar over the unit") {
+    Depot d;
+    d.dump({0.0f, 0.0f, 0.0f});
+    const UnitId s = d.soldier({3.0f, 0.0f, 0.0f});
+    d.step();
+    CHECK_EQ(d.weapons.delivery_left(s), 0.0f);  // full: nothing delivered
+    d.load(s, 0.0f);
+    d.step();
+    CHECK_NEAR(d.weapons.delivery_left(s), 3.0f, 1e-5f);
+    d.step(30);
+    CHECK_NEAR(d.weapons.delivery_left(s), 2.0f, 1e-3f);
+    d.step(61);
+    CHECK_EQ(d.weapons.delivery_left(s), 0.0f);
+}

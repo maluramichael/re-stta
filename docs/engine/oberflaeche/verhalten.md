@@ -170,7 +170,7 @@ Gelesen in `StarshipTroopers.exe`, Build `nvidia`. Ohne Zusatz belegt aus dem Co
 | Beim Anlegen einer Einheit entsteht ein Eintrag, wenn ihre Seite (`+0x14`) die des Spielers ist. Ausgenommen sind die Typen 110 bis 115, 140, 141 und 142 (Zivilisten, Wissenschaftler, Kind). Bugs haben keine. | `unit_ai_init_4299a0`, `id_in_set_41fb40`, `icon_add_496d70` |
 | Gezeichnet wird nur, wer einen Platz im Zug hat. Ohne Platz ist der Statuscode -1, dann erscheint nichts. | `status_code_by_key_496be0`, `object_overlay_draw_495ea0` |
 | Ausgewählt heißt Bit `0x800000` in `+0x18` der Einheit. Nur Ausgewählte haben den vollen Satz Balken. | `0x495fb8` |
-| Nicht ausgewählt: Kästchen nur beim Leutnant und bei den Codes 9 bis 13 (Spezialisten, Besessene). Ein gewöhnlicher Soldat trägt dann nichts. | `0x4965b0` |
+| Kästchen nur beim Leutnant, beim Soldaten, den das HUD zeigt, und bei den Codes 9 bis 13 (Spezialisten, Besessene), ob ausgewählt oder nicht. Ein gewöhnlicher Soldat trägt keines: ausgewählt nur Balken, sonst nichts. Am Longplay (YouTube UuJrVXvkW0I, 8:00 und 14:45) so zu sehen. | `0x4965b0` |
 | Der Soldat, den das HUD zeigt, hat sein Kästchen immer: unter den Ausgewählten der erste auf den Zugplätzen 36, 42 oder 48, sonst der mit dem höchsten Rang. Das HUD meldet ihn je Bild mit `0xd13`. | `slots_scan_best_4a9820`, `hud_draw_cb_4a90f0`, `0x4964e2` |
 | Der Eintrag verschwindet mit der Einheit (`0x419`). C3M4 blendet einzelne Einheiten aus (Eintrag `+0xc` Bit 0), Chengs Einheit kommt mit "Enable DropShip" zurück. | `unit_message_427ad0`, `c3m4_find_special_units_cb_4de2b0`, `c3m4_enable_dropship_4df3e0` |
 
@@ -234,6 +234,8 @@ Bezugspunkt P ist der Ort der Einheit (`+0x20`), 4 m höher (`0x55c3b0`), auf de
 | Taktikkarten | nicht auf der Karte: sie zeichnen eigene Zeichen. Die Marken der Welt laufen darunter weiter | `big_tactmap_message_4f5a10`, `small_tactmap_message_4f7c90` |
 
 **5. Taste oder Option?** Keine gefunden. `0xd14` senden nur die Stellen aus Punkt 4, und die Instanz `0x5b7ed8` erreichen nur sieben Funktionen, keine davon Eingabe oder Optionen (`global_5b7ed8_get` `0x4eff50`). `0xd15` (`dispatch_d15_496f10`) sperrt nur den Medevac und damit die Frist der Gefallenen. `0xd16` und `0xd17` behandelt `0x4966e0`, ein Absender mit festem Wert fehlt in der Exe, und die gesetzten Bits liest die Klasse nicht.
+
+**Engine (RST-7995).** Regel und Bild stehen in `engine/ui/ingame/unit_marks.*`, die Werte sammelt `engine/app/mission_systems_marks.cpp`. Abweichungen und Annahmen: Das Reparaturgerät der Engine entlädt sich nicht, der Punkt des Pioniers ist darum immer voll. Ein Angeschlossener ohne Zugeintrag hat keinen bekannten Rang und darum kein Rangkästchen. Der "erste Gegenstand" (Revolver) ist der erste Waffenplatz (**vermutet**). Die Marken skalieren mit dem HUD wie die der Gefallenen und folgen der Zwischenbild-Lage der Einheit.
 
 #### Vorräte: Schild, Tarnung, Bounce und Psi (RST-7937)
 

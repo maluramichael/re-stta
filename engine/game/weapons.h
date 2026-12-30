@@ -125,6 +125,8 @@ public:
 
     // Ammo dump (unit_refill_in_range_46d0d0): rest of its stock, empty for no dump. Extra supply: the mines.
     std::optional<float> dump_stock(units::UnitId id) const;
+    // Seconds the ammunition bar of the unit still blinks after a dump filled it up, 0 without.
+    float delivery_left(units::UnitId id) const;
     void set_extra_supply(std::function<int(units::UnitId, float&)> f) { extra_supply_ = std::move(f); }
 
     // Length of a clip of the unit model; fallback without models.
@@ -212,7 +214,7 @@ private:
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     void tick_bursts(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
     // Nachschub an allen Munitionsdepots (unit_refill_in_range_46d0d0); Rückgabe: Zahl der nachgefüllten Magazine.
-    int tick_ammo_dumps(units::UnitList& units);
+    int tick_ammo_dumps(units::UnitList& units, float dt);
     int refill_from_dump(const units::Unit& dump, float& stock, units::Unit& u);
     void on_sequence_message(units::UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick);
     static void hold_captured(units::Unit& u, uint64_t tick);
@@ -276,6 +278,7 @@ private:
     RhinoCharge charge_;
     std::unordered_map<units::UnitId, float> dumps_;          // Munitionsdepot -> Rest des Vorrats (+0x36c)
     std::function<int(units::UnitId, float&)> extra_supply_;  // magazines taken, paid from the stock
+    std::unordered_map<units::UnitId, float> delivered_;      // s left of the blink, see delivery_left
     std::unordered_map<int32_t, units::UnitId> pending_;      // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;
     Counters counters_;

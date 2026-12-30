@@ -62,7 +62,7 @@ float hud_detail::ammo_share(const units::WeaponState& w) {
     if (w.type == units::kNoType) return 0.0f;
     if (w.ammo < 0) return 1.0f;
     if (w.max_ammo <= 0) return w.ammo > 0 ? 1.0f : 0.0f;
-    return std::clamp(static_cast<float>(w.ammo) / static_cast<float>(w.max_ammo), 0.0f, 1.0f);
+    return std::max(static_cast<float>(w.ammo) / static_cast<float>(w.max_ammo), 0.0f);
 }
 
 const FrameBox* hud_detail::find_in(const std::vector<FrameBox>& boxes, int id) {
@@ -627,7 +627,7 @@ void Hud::update_ammo(const units::Unit* cur) {
     const int hand = hand_slot(*cur);
     if (hand < 0) return;
     has_weapon_ = true;
-    ammo_bar_ = ammo_share(cur->weapons[static_cast<size_t>(hand)]);
+    ammo_bar_ = std::min(ammo_share(cur->weapons[static_cast<size_t>(hand)]), 1.0f);
     active_weapon_ = hand;
     for (size_t k = 0; k < weapon_ammo_.size(); ++k) {
         const units::WeaponState& w = cur->weapons[k];

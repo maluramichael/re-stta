@@ -216,18 +216,20 @@ CombatValues ProjectileSystem::values_of(const Unit& u) const {
     return v;
 }
 
-Vitals ProjectileSystem::vitals(const Unit& u) const {
-    auto it = armor_.find(u.id);
-    if (it == armor_.end()) {
-        const float a = values_of(u).armor;
-        it = armor_.emplace(u.id, a).first;
-        armor_max_[u.id] = a;
-    }
+Vitals ProjectileSystem::peek_vitals(const Unit& u) const {
+    const auto it = armor_.find(u.id);
     Vitals v;
-    v.armor = it->second;
-    v.armor_max = armor_max_[u.id];
+    v.armor = it != armor_.end() ? it->second : values_of(u).armor;
+    v.armor_max = it != armor_.end() ? armor_max_.at(u.id) : v.armor;
     v.health = u.health;
     v.health_max = u.max_health;
+    return v;
+}
+
+Vitals ProjectileSystem::vitals(const Unit& u) const {
+    const Vitals v = peek_vitals(u);
+    armor_.try_emplace(u.id, v.armor);
+    armor_max_.try_emplace(u.id, v.armor_max);
     return v;
 }
 

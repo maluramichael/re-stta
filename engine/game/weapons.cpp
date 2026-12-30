@@ -696,7 +696,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     pounce_strikes({units, events, attr_, catalog_, projectiles_, dt, tick});
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
-    tick_ammo_dumps(units);
+    tick_ammo_dumps(units, dt);
     const Step step{units, events, dt, tick};
     index_.build(units, [this](const Unit& u) { return bodies_ ? bodies_->reach(u) : units::body_cylinder(u).radius; });
     units.for_each([&](Unit& u) { tick_unit(step, u); });
@@ -761,6 +761,7 @@ void WeaponSystem::forget(UnitId id) {
     pops_.erase(id);
     std::erase_if(bursts_, [id](const Burst& b) { return b.bomber == id; });
     dumps_.erase(id);
+    delivered_.erase(id);
     projectiles_.forget(id);
     for (auto it = pending_.begin(); it != pending_.end();) it = it->second == id ? pending_.erase(it) : std::next(it);
 }
