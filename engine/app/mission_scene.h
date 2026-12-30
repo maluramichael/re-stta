@@ -1,5 +1,4 @@
-// Szene des Einsatzes (Integration Welle 5, architektur.md 14 Verbindungen 2; seit Welle 6 vorbereitet von
-// w6-zusammenbau für die Verbindungen 1 bis 4 der Welle 6): setzt mission::MissionScene aus Welt (world::World),
+// Szene des Einsatzes (architektur.md 14 Verbindungen 2): setzt mission::MissionScene aus Welt (world::World),
 // Terrainnetz (world::build_terrain_batch, render::TerrainRenderer), Kamera (world::GameCamera, input::CameraControl),
 // Einsatz-Eingabe (input::MissionInput) und dem Laufzeitzustand MissionRuntime zusammen. Erzeugt über den Einhänger
 // make_scene von EngineMissionHost (app/engine.cpp).
@@ -28,9 +27,8 @@
 // die Szene einmal MissionSceneServices::ended (Ergebnis des Einsatzes für die Nachbesprechung). Je Bild (Zeichenebene
 // Welt): make_camera_view aus der interpolierten Pose, set_view, Terrainkacheln, Kartenobjekte und Himmel, dann die
 // Zeichen-Einhänger (Einheiten über game/units/unit_draw, Geschosse), flush(false), flush_alpha. Die Ansicht der Pose
-// des letzten Kameratakts (last_view, seit Integration Welle 9 nicht mehr das gezeichnete Zwischenbild) ist die Quelle
-// der Treffertests, der Klickziele unit: und world: (Debug-Schnittstelle) und des Kamerapunkts der Wanzenlöcher;
-// kopflos und mit Fenster gleich.
+// des letzten Kameratakts (last_view, nicht das gezeichnete Zwischenbild) ist die Quelle der Treffertests, der
+// Klickziele unit: und world: und des Kamerapunkts der Wanzenlöcher; kopflos und mit Fenster gleich.
 //
 // Nutzt Renderer und TerrainRenderer (GL-Teil): Die Klasse EngineMissionScene darf kein Test brauchen
 // (architektur.md 10). MissionRuntime und strike_team_centre stehen darum vollständig in app/mission_runtime.h
@@ -38,6 +36,7 @@
 #pragma once
 
 #include "app/director_camera.h"
+#include "app/mission_clock.h"
 #include "app/mission_host.h"
 #include "app/mission_runtime.h"
 #include "core/files.h"
@@ -176,9 +175,9 @@ public:
     std::string_view load_step_name(int step) const override;
     Status load_step(int step, Diagnostics* diag) override;
     void start() override;
-    void input(const input::InputFrame& in, const FrameTime& t) override;
-    void world_phase(int phase, const FrameTime& t) override;
-    void draw(const DrawTime& t) override;
+    void input(const input::InputFrame& in, const FrameTime& program_time) override;
+    void world_phase(int phase, const FrameTime& program_time) override;
+    void draw(const DrawTime& program_time) override;
     mission::MissionOutcome outcome() const override { return runtime_.outcome(); }
 
     // Einhängestellen der Integration
@@ -252,10 +251,6 @@ private:
     // Shows the eye view of this tick; false without one (then the mission camera is back).
     bool eye_view_tick(const input::InputFrame& in, const FrameTime& t, const input::ActionSink& sink);
     void leave_eye_view();
-    // The time of the program as time of the mission: everything behind this scene counts from its first tick (1), so a
-    // mission plays the same however long the program ran before it.
-    FrameTime mission_time(const FrameTime& t);
-    DrawTime mission_time(const DrawTime& t) const;
     // Ausgang nicht mehr Running: einmal services_.ended (Ergebnis des Einsatzes).
     void report_end();
 
@@ -286,9 +281,9 @@ private:
     world::CameraView last_view_;
     bool has_view_ = false;
     bool started_ = false;
-    std::optional<uint32_t> ticks_before_;  // ticks of the program before the first one of the mission
-    uint64_t camera_tick_ = 0;              // Tick, in dem die Kamera zuletzt lief
-    bool script_ride_ = false;              // Skriptfahrt der Kamera lief im letzten Tick (Integration Welle 7)
+    MissionClock clock_;
+    uint64_t camera_tick_ = 0;  // Tick, in dem die Kamera zuletzt lief
+    bool script_ride_ = false;  // Skriptfahrt der Kamera lief im letzten Tick (Integration Welle 7)
     const mission::LevelEntry* level_ = nullptr;
     std::vector<InputHook> input_hooks_;
     input::ActionSink action_sink_;
