@@ -1,7 +1,9 @@
+import sys
 import unittest
 from pathlib import Path
 
-import video
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the folder out
+import video  # noqa: E402
 
 
 class VideoTest(unittest.TestCase):
