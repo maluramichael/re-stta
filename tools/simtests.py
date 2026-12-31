@@ -210,6 +210,20 @@ def table(rows: list[list[str]]) -> str:
     return "\n".join("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in rows)
 
 
+def run_side_by_side(runs: list[dict], exe: Path, data: str, jobs: int, limit: int) -> None:
+    queue = deque(sorted(runs, key=lambda r: SLOWEST.index(r["script"].stem) if r["script"].stem in SLOWEST
+                         else len(SLOWEST)))
+    active: list[dict] = []
+    while queue or active:
+        while queue and len(active) < jobs:
+            active.append(queue.popleft())
+            start(active[-1], exe, data)
+        time.sleep(0.1)
+        for run in [r for r in active if r["process"].poll() is not None or time.monotonic() - r["started"] > limit]:
+            complete(run, limit)
+            active.remove(run)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--exe", default=str(ROOT / "build" / "Release" / "restta.exe"))
@@ -231,19 +245,7 @@ def main(argv: list[str] | None = None) -> int:
 
     clock = time.monotonic()
     rows, runs = plan(choose(SCRIPTS, o.only, o.names), o.only, out)
-    queue = deque(sorted(runs, key=lambda r: SLOWEST.index(r["script"].stem) if r["script"].stem in SLOWEST
-                         else len(SLOWEST)))
-    active: list[dict] = []
-    while queue or active:
-        while queue and len(active) < jobs:
-            active.append(queue.popleft())
-            start(active[-1], exe, o.data)
-        time.sleep(0.1)
-        for run in [r for r in active
-                    if r["process"].poll() is not None or time.monotonic() - r["started"] > o.timeout_sec]:
-            complete(run, o.timeout_sec)
-            active.remove(run)
-
+    run_side_by_side(runs, exe, o.data, jobs, o.timeout_sec)
     reference: dict = {}
     for run in runs:
         run["row"][2:] = [str(run["exit"]), str(run["seconds"]), run["speed"], judge(run, reference)]
