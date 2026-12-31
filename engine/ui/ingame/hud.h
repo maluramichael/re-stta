@@ -329,6 +329,7 @@ private:
     void update_slots(const game::units::UnitList& list);
     const game::units::Unit* pick_current(const game::units::UnitList& list);
     void update_portraits(const game::units::UnitList& list, const game::units::Unit* cur);
+    void update_item_icons(const game::units::Unit* cur);  // weapons and tech items of the current unit
     void update_letterbox();
     void update_selection_buttons();
     void update_equipment_buttons(const game::units::Unit* cur);  // weapon_N and tech_N

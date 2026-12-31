@@ -472,6 +472,10 @@ void Hud::update_portraits(const units::UnitList& list, const units::Unit* cur) 
     current_type_icon_ = symbol_of(cur, current_face_tex_);
     current_health_ = cur ? cur->health : 0.0f;
     current_max_health_ = cur ? cur->max_health : 0.0f;
+    update_item_icons(cur);
+}
+
+void Hud::update_item_icons(const units::Unit* cur) {
     for (size_t k = 0; k < current_weapon_icons_.size(); ++k) {
         current_weapon_icons_[k] = nullptr;
         std::string& type = current_portrait_.weapons[k];
