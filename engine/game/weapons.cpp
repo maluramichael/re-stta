@@ -72,9 +72,10 @@ bool type_selectable(TypeId t) {
     return u < 0x1d || (u > 0x1e && u != 0x2d);
 }
 
+// Antwort auf 0x248
 bool loaded(const WeaponRuntime& rt) {
     return rt.ammo < 0.0f || rt.ammo > 0.0f;
-}  // Antwort auf 0x248
+}
 
 // Takt der Waffe nach der Regel ihrer Klasse (CooldownRule).
 float cooldown_interval(CooldownRule rule, TypeId weapon, const AttrRecord& r) {
