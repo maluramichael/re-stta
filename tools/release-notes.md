@@ -31,6 +31,10 @@ The engine is the one introduced in [0.4.0](https://github.com/maluramichael/re-
 
 ## Platforms
 
-The setup is for Windows. Linux and macOS build from source, see [Platforms](https://github.com/maluramichael/re-stta/blob/master/docs/platforms.md).
+The setup is for Windows.
 
-The setup is built by GitHub Actions from the tagged commit and contains only our own code, no game files.
+Linux (x86_64, glibc 2.28 or newer) has a download of its own, `re-stta-linux-x86_64.tar.gz`: unpack it with `tar xzf`, start `re-stta/restta-launcher`, choose the folder of your installed game and press Play (or `./restta --data <game folder>`). It is new and has not been played on a Linux desktop, and sound has not been tried there.
+
+macOS builds from source, see [Platforms](https://github.com/maluramichael/re-stta/blob/master/docs/platforms.md).
+
+Setup and Linux archive are built by GitHub Actions from the tagged commit and contain only our own code, no game files.

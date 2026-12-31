@@ -104,7 +104,7 @@ The pictures are from the engine itself and show data of the original game.
 2. Point it to your installed game (CD version 1.0, patch 1.1 or the Nvidia patch) and click Install.
 3. Start the launcher from the desktop shortcut and press Play.
 
-On Linux there is no download yet: you [build game and launcher from source](docs/platforms.md#linux-build-and-run). It has not been played on a Linux desktop, and sound has not been tried there.
+On Linux, releases after 0.4.1 carry a [download](docs/platforms.md#linux-the-download); for 0.4.1 you [build from source](docs/platforms.md#linux-build-and-run). It has not been played on a Linux desktop, and sound has not been tried there.
 
 The setup backs up the one file it replaces, and uninstalling brings it back. It is developed and tested on Windows 11; Windows XP to 8.1 have not been tried. The file is not signed, so Windows SmartScreen may warn: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 

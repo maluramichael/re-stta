@@ -11,6 +11,34 @@ State 2026-12-29 (#5471, RST-7159). `restta` is one code base: Win32 (`engine/pl
 | macOS 26.6 (Apple M5 Max) | proven invisible, not heard, visible window not judged | `platform: macOS window reaches mission C1M1A`, training C1M1A to victory with `tools/restta-scripts/c1m1a-sieg.txt`, `restta_platformtest --background` ([macos.md](macos.md)) |
 | Windows XP | open (card RST-3948) | `tools/xp_check.py` only shows that the engine, the launcher and the setup can load under XP SP3; no run on XP hardware |
 
+## Linux: the download
+
+Releases after 0.4.1 carry `re-stta-linux-x86_64.tar.gz`: one folder `re-stta` with `restta`, `restta-launcher`, a README
+for players and the licences, no game files. An archive and no AppImage, because the launcher keeps its settings and logs
+beside the program.
+
+```sh
+tar xzf re-stta-linux-x86_64.tar.gz -C ~/Games
+~/Games/re-stta/restta-launcher                    # choose the folder of your installed game, press Play
+~/Games/re-stta/restta --data <game folder>        # without the launcher
+```
+
+Needed: glibc 2.28 or newer (Debian 10, Ubuntu 20.04, Fedora 29, SteamOS 3 or later), X11 or Wayland, OpenGL 2.1. SDL2
+and the C++ library are built into the programs.
+
+```sh
+uv run --no-project python -I tools/linux_package.py build                        # needs Docker, output in .local/bin
+uv run --no-project python -I tools/linux_package.py try --image debian:12
+```
+
+- `build` compiles in AlmaLinux 8 (`tools/linux/Dockerfile`), whose glibc 2.28 is the oldest the programs then start on,
+  and runs `restta_tests` there without game data. It stops if a program needs SDL or the C++ library from the system, or
+  a newer glibc.
+- `try` unpacks the archive on another distribution: the launcher has to draw its window on a virtual screen, the engine
+  started without a display and without game data has to end with the message about the missing game folder.
+- GitHub does both steps on every push (job `linux` in `.github/workflows/build.yml`) and keeps the archive as an artifact
+  of the run. Tried with a virtual screen only: no real desktop, no sound, no folder dialog, no gamepad.
+
 ## Linux: build and run
 
 ```sh
@@ -40,7 +68,7 @@ another folder, choose the game folder with Browse (needs `zenity` or `kdialog`)
 game's files does not matter.
 
 Not tried: a visible window on a real Linux desktop (X11 or Wayland), mouse and keyboard by hand there, sound, the
-folder dialog. There is no package and no menu entry.
+folder dialog. There is no menu entry.
 
 ## Same seed, same fight (RST-6051)
 

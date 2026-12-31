@@ -22,6 +22,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import check  # noqa: E402
 import check_names  # noqa: E402
+import linux_package  # noqa: E402
 import machine  # noqa: E402
 import run  # noqa: E402
 import setup_d3d  # noqa: E402
@@ -187,6 +188,25 @@ class SimTests(unittest.TestCase):
         self.assertIn("differs (line 1", simtests.judge({**base, "hashes": [two]}, reference))
         self.assertIn("no simhash", simtests.judge({**base, "hashes": []}, reference))
         self.assertIn("exit 3", simtests.judge({**base, "exit": 3, "hashes": [one]}, reference))
+
+
+class LinuxPackage(unittest.TestCase):
+    def test_needs_reads_libraries_and_the_newest_glibc(self):
+        dump = "NEEDED libGL.so.1\n NEEDED libc.so.6\n 0x1 GLIBC_2.2.5\n 0x2 GLIBC_2.28 GLIBC_PRIVATE\n"
+        self.assertEqual(linux_package.needs(dump), (["libGL.so.1", "libc.so.6"], (2, 28)))
+
+    def test_a_start_passes_only_with_a_picture_and_the_message_about_the_game_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = Path(folder)
+            (run / "re-stta").mkdir()
+            self.assertEqual(len(linux_package.try_problems(run)), 2)
+            (run / "launcher.exit").write_text("0\n")
+            (run / "launcher.png").write_bytes(b"png")
+            (run / "game.exit").write_text("1\n")
+            (run / "re-stta/restta.log").write_text("Not a Starship Troopers: ... Missing: Locale, units\n")
+            self.assertEqual(linux_package.try_problems(run), [])
+            (run / "game.exit").write_text("127\n")  # loader error
+            self.assertEqual(len(linux_package.try_problems(run)), 1)
 
 
 @unittest.skipUnless(make_icon, "needs pillow")
