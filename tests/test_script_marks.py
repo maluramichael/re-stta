@@ -28,8 +28,12 @@ def unread_marks():
     for name, value in marks.items():
         word = re.compile(rf"\b{name}\b|\"{re.escape(value)}\"")
         sent = re.compile(rf"\bsignal\(\s*(?:host,\s*)?(?:{name}\b|\"{re.escape(value)}\")")
+        # Only lines that contain the name or the quoted value can match `word`: the substring test skips the regexes
+        # for all others (6 s to well under 1 s per push).
+        quoted = f'"{value}"'
+        mentions = [line for line in lines if name in line or quoted in line]
         # Gelesen: eine Erwähnung, die weder die Definition noch das Senden ist.
-        if not any(word.search(sent.sub("", line)) and not DEFINITION.search(line) for line in lines):
+        if not any(word.search(sent.sub("", line)) and not DEFINITION.search(line) for line in mentions):
             unread.append(value)
     return sorted(set(unread)), len(marks)
 
