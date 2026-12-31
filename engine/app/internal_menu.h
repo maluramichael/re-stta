@@ -35,9 +35,6 @@
 
 namespace restta::app {
 
-// Taste zum Namen aus der Auswahl von MenuKey (config::normalize_menu_key), nullopt bei Unbekanntem.
-std::optional<platform::Key> menu_key_from_name(std::string_view name);
-
 // Spielstände für den Reiter Saves: ihre Dateinamen (ohne Ordner) und das Löschen einer Datei (false: nicht gelöscht).
 struct SaveList {
     std::vector<std::string> names;
@@ -85,7 +82,7 @@ public:
     std::size_t entry_count() const { return entries_.size(); }
 
 private:
-    void build_entries();
+    void build_entries(const std::string& menu_key);
     std::string label(std::string_view id) const;
     void write_back();
     void build_saves();

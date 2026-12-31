@@ -162,9 +162,26 @@ TEST("app: internes Menü öffnet mit der eingestellten Taste, nicht mehr mit F1
     CHECK(m.on_key(Key::F9));
     CHECK(!m.is_open());
     // Unbekannter Name in der Datei fällt schon beim Lesen auf die Vorgabe zurück; hier gilt dann F10.
-    CHECK(!restta::config::normalize_menu_key("F1").has_value());
+    CHECK(!restta::config::normalize_menu_key("F13").has_value());
     CHECK_EQ(*restta::config::normalize_menu_key("insert"), "Insert");
-    CHECK(restta::app::menu_key_from_name("Pause") == Key::Pause);
+    CHECK(restta::config::menu_key_from_name("Pause") == Key::Pause);
+}
+
+TEST("app: the menu keeps and shows a menu key outside its own choices") {
+    Settings s;
+    s.menu_key = "K";
+    InternalMenu m(s, kUser);
+    CHECK(m.key() == Key::K);
+    m.on_key(Key::K);
+    REQUIRE(go_to_tab(m, "Controls"));
+    REQUIRE(go_to_row_here(m, menu::Kind::Choice));
+    CHECK_EQ(m.menu().shown(*m.menu().rows()[static_cast<size_t>(m.menu().row())]), std::string("K"));
+    // Changing another row leaves the key as it is.
+    REQUIRE(go_to_tab(m, "Language"));
+    m.on_key(Key::Right);
+    const auto next = m.take_changes(s);
+    REQUIRE(next.has_value());
+    CHECK_EQ(next->menu_key, "K");
 }
 
 TEST("app: internes Menü ändert die Taste im Reiter Controls, sofort und als Einstellung") {
@@ -242,5 +259,5 @@ TEST("app: the tab Teleporter only with levels, Jump reports level and equipment
     // The rows of the teleporter are no settings, and cheats are switched on in the launcher only.
     CHECK(!m.take_changes(s).has_value());
     for (std::size_t t = 0; t < without.menu().tabs().size(); ++t, without.on_key(Key::Tab))
-        for (const menu::Entry* e : without.menu().rows()) CHECK(std::string_view(e->id) != "Game/Cheats");
+        for (const menu::Entry* e : without.menu().rows()) CHECK(std::string_view(e->id) != "Game/cheats");
 }

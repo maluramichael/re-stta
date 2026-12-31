@@ -49,7 +49,7 @@ void check_no_dock_icon(const std::string& pid_file, const std::string& shot) {
 }
 #endif
 
-constexpr const char* kSettings = "[Display]\nWidth=640\nHeight=480\nMaxFps=60\n";  // waitfor counts frames
+constexpr const char* kSettings = "[Display]\nwidth=640\nheight=480\nmax_fps=60\n";  // waitfor counts frames
 
 std::string built_restta() {
 #ifdef _WIN32
@@ -173,8 +173,8 @@ void keep_options() {
     CHECK_EQ(finish_game(first), 0);
     std::ifstream ini(dir + "restta.ini", std::ios::binary);
     const std::string stored((std::istreambuf_iterator<char>(ini)), std::istreambuf_iterator<char>());
-    CHECK(stored.find("detail_10=1") != std::string::npos);
-    CHECK(stored.find("volume_effects=0.9") != std::string::npos);
+    CHECK(stored.find("detail=1") != std::string::npos);
+    CHECK(stored.find("sfx_volume=90") != std::string::npos);
 
     put(dir + "run.txt", open + "frontend\nquit 0\n");
     restta::platform::ChildPipe second;

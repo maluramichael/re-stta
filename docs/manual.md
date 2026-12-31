@@ -25,7 +25,7 @@ The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Communi
 
 ![The launcher of re-stta](images/launcher.jpg)
 
-`restta-launcher` (`restta-launcher.exe` on Windows) finds the game folder and has a control for the settings of `restta.ini` and the list of mods. "Cheats" on the Game page is for testing: it adds a teleporter into every mission to the menu in the game. Start switches for developers have no page. Given on the command line of the launcher (for example `restta-launcher --mission C1M5`), they reach the game when you press Play.
+`restta-launcher` (`restta-launcher.exe` on Windows) finds the game folder and has a control for the settings of `restta.ini` and the list of mods. "Cheats" on the Game page is for testing: it adds a teleporter into every mission to the menu in the game. The setting names in `restta.ini` are the same as in our other games (`window`, `skip_intro`, `music_volume` from 0 to 100 and so on); a file written by release 0.4.1 or earlier keeps its values, the old names are read and replaced when the game starts. Start switches for developers have no page. Given on the command line of the launcher (for example `restta-launcher --mission C1M5`), they reach the game when you press Play.
 
 ## Playing
 

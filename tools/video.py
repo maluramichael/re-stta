@@ -91,7 +91,7 @@ def main() -> int:
     work.mkdir(parents=True, exist_ok=True)
     video = a.out / f"{stem}.mp4"
     # the 640x480 view fills the height of the 1920x1080 picture instead of stopping at the whole factor 2
-    (work / "restta.ini").write_text("[Display]\nIntegerScale=0\n", encoding="utf-8")
+    (work / "restta.ini").write_text("[Display]\ninteger_scale=0\n", encoding="utf-8")
     env = dict(os.environ, RESTTA_BACKGROUND="1", USERPROFILE=str(work))  # saves of the run stay in work
     cmd = command(a.exe, a.data, work / "restta.ini", video, a.seed, a.tempo)
     code = subprocess.run(cmd, env=env, timeout=a.timeout_s, check=False).returncode

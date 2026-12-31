@@ -3,7 +3,7 @@
 # Aufruf im Spielordner:
 #   restta.exe --background --settings <Temp>/restta.ini --script <Repo>/tools/restta-scripts/c1m1a.txt
 # Bilder unter ~/.claude/screenshots/re-stta/3251/ ("~/" = Benutzerordner). Exit-Code 0, wenn alles durchläuft.
-# waitfor counts frames, not time: every budget is 100000 so that an uncapped frame rate (MaxFps=0) cannot use it up
+# waitfor counts frames, not time: every budget is 100000 so that an uncapped frame rate (max_fps=0) cannot use it up
 # before a fade or the camera rides (about 17 s) are over.
 
 # Hauptmenü 0x23: warten, bis der Knopf Training anklickbar ist, dann die Einblende der Bildschirmverwaltung abwarten

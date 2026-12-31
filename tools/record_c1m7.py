@@ -72,7 +72,7 @@ class Game:
         self.out = work / "home" / "debug_out.txt"
         # The very start line of tools/autopilot.py: another window size already gives another run.
         ini = work / "home" / "restta.ini"
-        ini.write_text("[Display]\nWidth=640\nHeight=480\n", encoding="utf-8")
+        ini.write_text("[Display]\nwidth=640\nheight=480\n", encoding="utf-8")
         options = autopilot.Options(str(exe), str(args.data), str(work / "routes"), work, to=section)
         if state:
             saves = work / "home" / "autopilot" / f"seed-{args.seed}"

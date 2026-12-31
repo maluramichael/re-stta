@@ -116,7 +116,7 @@ def start(run: dict, exe: Path, data: str) -> None:
     copy = redirect_shots(read(script), os.environ.get("USERPROFILE", ""), folder)
     (folder / script.name).write_text(copy, encoding="utf-8")
     width, height = run["header"]["size"]
-    (folder / "restta.ini").write_text(f"[Display]\nWidth={width}\nHeight={height}\n", encoding="utf-8")
+    (folder / "restta.ini").write_text(f"[Display]\nwidth={width}\nheight={height}\n", encoding="utf-8")
     run["started"] = time.monotonic()
     # below normal: whoever uses the machine comes first
     run["process"] = subprocess.Popen(command(exe, data, folder, script, run["mode"], run["header"]["args"]),

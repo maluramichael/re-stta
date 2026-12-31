@@ -13,6 +13,7 @@
 
 #include <re/launcher/performance.h>
 #include <re/launcher/standard.h>
+#include <re/settings_keys.h>
 
 #include <algorithm>
 #include <array>
@@ -28,6 +29,7 @@ using re::launcher::Control;
 using re::launcher::IniFile;
 using re::launcher::Kind;
 namespace rl = re::launcher;
+namespace rs = re::settings;
 namespace ui = re::launcher::ui;
 
 namespace {
@@ -82,8 +84,7 @@ void hide(Control& c) {
 // old key Fullscreen that the engine only reads.
 const char* page_of(const config::SettingKey& k) {
     if (one_of(k.key, {"value_28", "unknown_38", "Fullscreen"})) return "";
-    if (one_of(k.key, {"sound_quality", "hardware_sound", "volume_effects", "volume_music", "volume_speech"}))
-        return "sound";
+    if (one_of(k.key, {"sound_quality", "hardware_sound"})) return "sound";
     switch (k.tab) {
         case config::LauncherTab::Graphics:
             return "picture";
@@ -100,9 +101,9 @@ const char* page_of(const config::SettingKey& k) {
 
 // The one switch for testers. Its help names the key that opens the menu in the game, as chosen on Controls.
 void describe_cheats(rl::Model& model) {
-    model.find("Game/Cheats")
+    model.find(rs::kCheatsKey)
         ->in_group("Testing")
-        .with_help("For testing: the menu in the game (key " + model.value("Game/MenuKey") +
+        .with_help("For testing: the menu in the game (key " + model.value(rs::kMenuKeyKey) +
                    ") gets a teleporter into every mission.");
 }
 
@@ -110,56 +111,87 @@ void describe_cheats(rl::Model& model) {
 // same two controls in all our games, with their help text and German texts (anvil).
 bool covered_elsewhere(rl::Model& model, const config::SettingKey& k) {
     if (k.key == re::perf::kLevelKey) rl::add_performance_display(model, page_of(k), kIni, std::string(k.section));
-    return k.key == "Height" || k.key == re::perf::kLevelKey || k.key == re::perf::kCornerKey;
+    return k.key == rs::kHeightKey || k.key == re::perf::kLevelKey || k.key == re::perf::kCornerKey;
+}
+
+// The window size: the sizes the game offers, at least the front end of the original.
+Control& add_resolution(rl::Model& model, const config::SettingKey& k) {
+    const config::DisplaySettings defaults;
+    const std::string section(k.section);
+    Control& c = rl::add_window_size(model, kIni, section, defaults.width, defaults.height);
+    c.choices.clear();
+    for (const char* size : {"640x480", "800x600", "1024x768", "1280x720", "1280x960", "1600x900", "1600x1200",
+                             "1920x1080", "2560x1440", "3840x2160"})
+        c.choices.push_back({size, size, {}});
+    const std::string height(config::find_setting_key(k.section, rs::kHeightKey)->formerly);
+    return c.formerly_pair(section, std::string(k.formerly), height)
+        .with_help("restta.ini [" + section + "] width and height, at least 640x480.")
+        .with_check([](const rl::Model&, const std::string& v) {
+            int w = 0, h = 0;
+            return rl::parse_size(v, &w, &h) && w >= config::kMinWidth && h >= config::kMinHeight
+                       ? std::string()
+                       : "Window size: at least 640x480.";
+        });
+}
+
+// The settings every game has come from anvil, so key, values and label are the same everywhere. nullptr for one of
+// this game only.
+Control* add_shared(rl::Model& model, const config::SettingKey& k) {
+    const std::string section(k.section), initial(k.def), former(k.formerly);
+    const bool on = initial == "1";
+    Control* c = nullptr;
+    if (k.key == rs::kWidthKey) return &add_resolution(model, k);
+    constexpr bool kExclusiveFullscreen = true;
+    if (k.key == rs::kWindowKey)
+        return &rl::add_window_mode(model, kIni, section, kExclusiveFullscreen, initial)
+                    .formerly(section, former, {{"window", rs::kWindowValues[0]}});
+    for (const rs::Volume channel : {rs::Volume::Music, rs::Volume::Sfx, rs::Volume::Voice})
+        if (k.key == rs::kVolumeKeys[static_cast<int>(channel)])
+            return &rl::add_volume(model, kIni, section, channel, std::stoi(initial))
+                        .formerly_scaled(section, former, 1.0);
+    if (k.key == rs::kIntegerScaleKey) c = &rl::add_integer_scale(model, kIni, section, on);
+    if (k.key == rs::kBordersKey) c = &rl::add_borders(model, kIni, section, initial);
+    if (k.key == rs::kVsyncKey) c = &rl::add_vsync(model, kIni, section, on);
+    if (k.key == rs::kSkipIntroKey) c = &rl::add_skip_intro(model, kIni, section, on);
+    if (k.key == rs::kCheatsKey) c = &rl::add_cheats(model, kIni, section, on);
+    if (k.key == rs::kMenuKeyKey) {
+        c = &rl::add_menu_key(model, kIni, section, initial);
+        c->key_names = config::menu_key_names();
+    }
+    return c ? &c->formerly(section, former) : nullptr;
+}
+
+// A setting of this game only.
+Control& add_own(rl::Model& model, const config::SettingKey& k) {
+    const std::string section(k.section), key(k.key), id = section + "/" + key, label(k.label);
+    Control* c = nullptr;
+    if (key == "sound_quality") {
+        c = &model.add(page_of(k), Kind::Choice, id, "Sound quality");
+        c->with_choices({{"0", "22 kHz", {}}, {"1", "44.1 kHz", {}}, {"2", "48 kHz", {}}});
+    } else if (key == "hardware_sound" || k.kind == config::SettingKind::Bool) {
+        c = &model.add(page_of(k), Kind::Check, id, label);
+    } else if (k.kind == config::SettingKind::Choice) {
+        c = &model.add(page_of(k), Kind::Choice, id, label);
+        c->with_choices(choices_of(k.choices));
+    } else if (k.kind == config::SettingKind::Text) {
+        c = &model.add(page_of(k), Kind::Path, id, label);
+    } else {
+        c = &model.add(page_of(k), Kind::Number, id, label);
+        c->with_range(k.min, k.max);
+        c->whole = k.kind == config::SettingKind::Int;
+    }
+    c->with_default(std::string(k.def)).stored(kIni, section, key).with_help("restta.ini [" + section + "] " + key);
+    if (!k.formerly.empty()) c->formerly(section, std::string(k.formerly));
+    if (key == "Fullscreen") c->read_only = true;
+    if (c->page.empty()) hide(*c);
+    return *c;
 }
 
 // One control per row of the settings table.
 void declare_settings(rl::Model& model) {
     for (const config::SettingKey& k : config::setting_keys()) {
-        const std::string section(k.section), key(k.key), id = section + "/" + key;
         if (covered_elsewhere(model, k)) continue;
-        if (key == "Width") {
-            Control& c = model.add("picture", Kind::Choice, "resolution", "Window size");
-            c.editable = true;
-            for (const char* size : {"640x480", "800x600", "1024x768", "1280x720", "1280x960", "1600x900", "1600x1200",
-                                     "1920x1080", "2560x1440", "3840x2160"})
-                c.choices.push_back({size, size, {}});
-            c.stored_size(kIni, section, "Width", "Height")
-                .with_default("640x480")
-                .with_help("restta.ini [Display] Width and Height, at least 640x480.")
-                .with_check([](const rl::Model&, const std::string& v) {
-                    int w = 0, h = 0;
-                    return rl::parse_size(v, &w, &h) && w >= config::kMinWidth && h >= config::kMinHeight
-                               ? std::string()
-                               : "Window size: at least 640x480.";
-                });
-            continue;
-        }
-
-        const std::string label(k.label);
-        Control* c = nullptr;
-        if (key == "sound_quality") {
-            c = &model.add(page_of(k), Kind::Choice, id, "Sound quality");
-            c->with_choices({{"0", "22 kHz", {}}, {"1", "44.1 kHz", {}}, {"2", "48 kHz", {}}});
-        } else if (key == "hardware_sound" || k.kind == config::SettingKind::Bool) {
-            c = &model.add(page_of(k), Kind::Check, id, label);
-        } else if (key.starts_with("volume_")) {
-            c = &model.add(page_of(k), Kind::Slider, id, label);
-            c->with_range(k.min, k.max, 0.05);
-        } else if (k.kind == config::SettingKind::Choice) {
-            c = &model.add(page_of(k), Kind::Choice, id, label);
-            c->with_choices(choices_of(k.choices));
-        } else if (k.kind == config::SettingKind::Text) {
-            c = &model.add(page_of(k), Kind::Path, id, label);
-        } else {
-            c = &model.add(page_of(k), Kind::Number, id, label);
-            c->with_range(k.min, k.max);
-            c->whole = k.kind == config::SettingKind::Int;
-        }
-        c->with_default(std::string(k.def)).stored(kIni, section, key);
-        c->with_help("restta.ini [" + section + "] " + key);
-        if (key == "Fullscreen") c->read_only = true;
-        if (c->page.empty()) hide(*c);
+        if (!add_shared(model, k)) add_own(model, k);
     }
 }
 
@@ -328,7 +360,7 @@ void Launcher::loaded() {
 
 void Launcher::changed(const std::string& id) {
     if (id == "--settings") reload();
-    if (id == "Game/MenuKey") describe_cheats(model);
+    if (id == rs::kMenuKeyKey) describe_cheats(model);
     // The engine counts a relative --mods from the working folder, the core from the program folder.
     if (id == "mods_dir" && !model.value(id).empty()) {
         std::error_code error;
@@ -361,7 +393,7 @@ std::vector<rl::ModConflict> Launcher::mod_conflicts() {
     // The engine also finds two mods that change the same text line or table cell.
     std::vector<mods::LoadLine> lines;
     for (const rl::Mod& m : mods.list()) lines.push_back({ansi(m.folder), m.enabled});
-    const mods::ModSet set = mods::build_mods(ansi(mods.dir()), lines, model.value("Game/Language"));
+    const mods::ModSet set = mods::build_mods(ansi(mods.dir()), lines, model.value("Game/language"));
     std::vector<rl::ModConflict> out;
     out.reserve(set.conflicts.size() + set.mods.size());
     for (const mods::ModConflict& c : set.conflicts) out.push_back({rl::from_ansi(c.what), c.winner, c.loser});

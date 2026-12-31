@@ -34,7 +34,8 @@ TEST("config: setting_keys eindeutig, format_settings schreibt jeden Schlüssel 
             CHECK_EQ(value, std::string(k.def));
         }
     }
-    CHECK(restta::config::find_setting_key("display", "mode") != nullptr);
+    CHECK(restta::config::find_setting_key("display", "WINDOW") != nullptr);
+    CHECK(restta::config::find_setting_key("Display", "Mode") == restta::config::find_setting_key("Display", "window"));
     CHECK(restta::config::find_setting_key("Display", "Gibtsnicht") == nullptr);
 }
 

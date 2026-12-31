@@ -131,12 +131,8 @@ void parse_flag(CommandLine& cl, std::string_view name, std::string_view value, 
 }
 
 void parse_mode(CommandLine& cl, std::string_view name, std::string_view value) {
-    if (files::iequals(value, "window"))
-        cl.mode = config::ScreenMode::Window;
-    else if (files::iequals(value, "borderless"))
-        cl.mode = config::ScreenMode::Borderless;
-    else if (files::iequals(value, "fullscreen"))
-        cl.mode = config::ScreenMode::Fullscreen;
+    if (const auto mode = config::parse_screen_mode(value))
+        cl.mode = mode;
     else
         bad_value(cl, name, value, "window, borderless oder fullscreen");
 }

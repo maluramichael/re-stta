@@ -60,7 +60,7 @@ std::string play(const std::string& name, const std::string& script) {
     REQUIRE(restta::platform::make_dir(dir));
     {
         std::ofstream ini(dir + "restta.ini", std::ios::binary);
-        ini << "[Display]\nWidth=640\nHeight=480\nMaxFps=60\n";  // waitfor counts frames
+        ini << "[Display]\nwidth=640\nheight=480\nmax_fps=60\n";  // waitfor counts frames
         std::ofstream run(dir + "run.txt", std::ios::binary);
         run << script;
         REQUIRE(run.good());
@@ -123,6 +123,5 @@ TEST("app: pause menu in a mission run: pause, volume, resume, restart, exit (RE
     CHECK(first != std::string::npos && log.find("] C1M1A: Dropship landed", first + 1) != std::string::npos);
     CHECK(!block(log, "again").empty());
     CHECK_EQ(std::ranges::count(block(log, "again"), '\n'), std::ranges::count(paused, '\n'));
-    CHECK(read_file(restta::platform::exe_dir() + "menu-run/restta.ini").find("volume_effects=0.9") !=
-          std::string::npos);
+    CHECK(read_file(restta::platform::exe_dir() + "menu-run/restta.ini").find("sfx_volume=90") != std::string::npos);
 }

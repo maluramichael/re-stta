@@ -2,6 +2,8 @@
 
 #include "core/text.h"
 
+#include <re/settings_keys.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -55,25 +57,9 @@ std::optional<Nav> nav_for(platform::Key key) {
 
 }  // namespace
 
-std::optional<platform::Key> menu_key_from_name(std::string_view name) {
-    struct Named {
-        std::string_view name;
-        platform::Key key;
-    };
-    static constexpr Named kKeys[] = {
-        {"F6", platform::Key::F6},       {"F7", platform::Key::F7},         {"F8", platform::Key::F8},
-        {"F9", platform::Key::F9},       {"F10", platform::Key::F10},       {"F11", platform::Key::F11},
-        {"F12", platform::Key::F12},     {"Insert", platform::Key::Insert}, {"Home", platform::Key::Home},
-        {"Pause", platform::Key::Pause},
-    };
-    for (const Named& n : kKeys)
-        if (files::iequals(name, n.name)) return n.key;
-    return std::nullopt;
-}
-
 InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves, TeleportMenu teleport)
     : saves_(std::move(saves)), teleport_(std::move(teleport)) {
-    build_entries();
+    build_entries(current.menu_key);
     build_saves();
     build_teleporter();
     re::menu::Hooks hooks;
@@ -87,7 +73,7 @@ InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveL
 
 void InternalMenu::reload(const config::Settings& current) {
     model_.load(current);
-    key_ = menu_key_from_name(current.menu_key).value_or(platform::Key::F10);
+    key_ = config::menu_key_from_name(current.menu_key).value_or(platform::Key::F10);
     menu_->load(re::menu::Store{
         [this](const char* section, const char* key) -> std::optional<std::string> {
             const SettingControl* c = model_.find(std::string(section) + "/" + key);
@@ -98,13 +84,14 @@ void InternalMenu::reload(const config::Settings& current) {
     });
 }
 
-void InternalMenu::build_entries() {
+void InternalMenu::build_entries(const std::string& menu_key) {
     const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
     for (const SettingControl& c : model_.controls()) {
         const SettingKey* k = c.setting;
-        if (!k || c.read_only || k->key == "Cheats") continue;  // cheats are switched on in the launcher only
+        if (!k || c.read_only || k->key == re::settings::kCheatsKey)
+            continue;  // cheats are switched on in the launcher only
         // Die Sprache hat einen eigenen Reiter (Handbuch 37), sonst gilt der Reiter der Tabelle.
-        const char* tab = keep(k->key == "Language" ? "Language" : tab_name(k->tab));
+        const char* tab = keep(k->key == "language" ? "Language" : tab_name(k->tab));
         Entry e{keep(c.id()), tab, Kind::Toggle, keep(k->section), keep(k->key)};
         e.developer = k->tab == LauncherTab::Developer;
         switch (k->kind) {
@@ -123,6 +110,10 @@ void InternalMenu::build_entries() {
                 e.kind = Kind::Choice;
                 std::vector<const char*>& names = name_lists_.emplace_back();
                 for (const std::string_view n : text::split(k->choices, '|')) names.push_back(keep(n));
+                // A key from the file or the launcher that the menu does not offer is shown, not replaced.
+                if (k->key == re::settings::kMenuKeyKey &&
+                    std::find(names.begin(), names.end(), std::string_view(menu_key)) == names.end())
+                    names.push_back(keep(menu_key));
                 e.names = names.data();
                 e.max = static_cast<int>(names.size()) - 1;
                 for (int i = 0; i <= e.max; ++i)
@@ -259,7 +250,7 @@ std::optional<config::Settings> InternalMenu::take_changes(const config::Setting
     changed_ = false;
     write_back();
     config::Settings next = model_.apply(base);
-    key_ = menu_key_from_name(next.menu_key).value_or(key_);
+    key_ = config::menu_key_from_name(next.menu_key).value_or(key_);
     if (!settings_differ(next, base)) return std::nullopt;
     return next;
 }

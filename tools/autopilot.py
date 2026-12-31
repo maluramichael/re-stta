@@ -352,7 +352,7 @@ def run_seed(seed: int, options: Options) -> Row:
     folder = (options.out / f"saat-{seed}").resolve()  # der Prozess läuft in diesem Ordner: alle Pfade absolut
     folder.mkdir(parents=True, exist_ok=True)
     ini = folder / "restta.ini"
-    ini.write_text("[Display]\nWidth=640\nHeight=480\n", encoding="utf-8")
+    ini.write_text("[Display]\nwidth=640\nheight=480\n", encoding="utf-8")
     log = folder / "restta.log"
     log.unlink(missing_ok=True)
     cmd = build_command(str(Path(options.exe).resolve()), str(Path(options.data).resolve()), str(Path(options.script).resolve()), seed, str(ini), options)

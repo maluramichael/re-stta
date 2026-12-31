@@ -63,8 +63,18 @@ struct Rig {
     }
 };
 
+// The control that is stored under this key of restta.ini: the shared ones have an id of their own.
+const rl::Control* stored_as(const rl::Model& model, const std::string& section, const std::string& key) {
+    for (const rl::Control& c : model.controls())
+        for (const rl::IniRef& ref : c.ini)
+            if (ref.ini == "restta" && ref.section == section && ref.key == key) return &c;
+    return nullptr;
+}
+
 std::string other_value(const rl::Control& c) {
     if (c.kind == rl::Kind::Check) return c.value == c.on ? c.off : c.on;
+    if (c.kind == rl::Kind::Keys) return "F9";
+    if (c.kind == rl::Kind::Slider) return "25";
     for (const rl::Choice& choice : c.choices)
         if (!choice.value.empty() && choice.value != c.value) return choice.value;
     return c.value;
@@ -87,27 +97,31 @@ TEST("app: the launcher has a control for every setting and every start switch")
     for (const rl::Control& c : rig.launcher.model.controls()) CHECK(!c.label.empty());
     CHECK(rig.launcher.model.find("Display/Fullscreen")->read_only);
     CHECK(rig.launcher.model.find("--dev")->help.find("acceptance") != std::string::npos);
-    CHECK(rig.launcher.model.find("Options/volume_music")->kind == rl::Kind::Slider);
-    CHECK_EQ(rig.launcher.model.find("Options/volume_music")->page, std::string("sound"));
+    CHECK(rig.launcher.model.find("music_volume")->kind == rl::Kind::Slider);
+    CHECK_EQ(rig.launcher.model.find("music_volume")->page, std::string("sound"));
+    // Fullscreen is no shared key here: the engine still writes it from window and reads it only when window is
+    // missing (decision 13.44).
+    for (const std::string& problem : rl::setting_problems(rig.launcher.model, {"Fullscreen"}))
+        test::fail(__FILE__, __LINE__, problem);
     for (const std::string& problem : rl::ui::theme_problems(restta::launcher::theme()))
         test::fail(__FILE__, __LINE__, problem);
 }
 
 TEST("app: the launcher shows what restta.ini says and saves only what was changed") {
     const std::string before =
-        "; mine\r\n[Game]\r\nLanguage=ger\r\nSkipIntro=1\r\n[Display]\r\nWidth=1280\r\nHeight=720\r\n"
+        "; mine\r\n[Game]\r\nlanguage=ger\r\nskip_intro=1\r\n[Display]\r\nwidth=1280\r\nheight=720\r\n"
         "[Mine]\r\nKeep=7\r\n";
     Rig rig("launcher_save", before);
-    CHECK_EQ(rig.value("Game/Language"), std::string("ger"));
-    CHECK_EQ(rig.value("resolution"), std::string("1280x720"));
+    CHECK_EQ(rig.value("Game/language"), std::string("ger"));
+    CHECK_EQ(rig.value("window_size"), std::string("1280x720"));
     CHECK(rig.launcher.save());
     std::string text;
     REQUIRE(rl::read_file(rig.ini, &text));
     CHECK_EQ(text, before);
 
-    CHECK(rig.launcher.set("resolution", "1920x1080"));
-    CHECK(rig.launcher.set("Options/volume_music", "0.5"));
-    CHECK(rig.launcher.set("Game/CdDir", "D:/my CD"));
+    CHECK(rig.launcher.set("window_size", "1920x1080"));
+    CHECK(rig.launcher.set("music_volume", "50"));
+    CHECK(rig.launcher.set("Game/cd_dir", "D:/my CD"));
     CHECK(rig.launcher.save());
     REQUIRE(rl::read_file(rig.ini, &text));
     CHECK(text.find("; mine") != std::string::npos);
@@ -123,9 +137,9 @@ TEST("app: every changed setting reaches the engine, a new restta.ini gets every
     Rig rig("launcher_all", "[Game]\r\n");
     std::set<std::string> changed;
     for (const auto& k : restta::config::setting_keys()) {
-        const std::string id = std::string(k.section) + "/" + std::string(k.key);
-        const rl::Control* c = rig.launcher.model.find(id);
+        const rl::Control* c = stored_as(rig.launcher.model, std::string(k.section), std::string(k.key));
         if (!c || c->read_only) continue;
+        const std::string id = c->id;
         std::string value = other_value(*c);
         if (value == c->value) value = k.kind == restta::config::SettingKind::Text ? "x" : "0.25";
         if (k.kind == restta::config::SettingKind::Int && c->kind == rl::Kind::Number) value = "3";
@@ -161,11 +175,11 @@ TEST("app: the launcher has the standard pages, one check Cheats and no page for
     for (const rl::Page& page : model.pages()) pages.push_back(page.id);
     CHECK(pages == std::vector<std::string>({"game", "picture", "sound", "controls", "mods"}));
 
-    const rl::Control* cheats = model.find("Game/Cheats");
+    const rl::Control* cheats = model.find("cheats");
     REQUIRE(cheats);
     CHECK_EQ(cheats->page, std::string("game"));
     CHECK_EQ(cheats->label, std::string("Cheats"));
-    for (const char* id : {"Options/unknown_14", "Options/level_18", "Options/flag_1c"})
+    for (const char* id : {"Options/terrain_quality", "Options/particle_quality", "Options/surface_quality"})
         CHECK_EQ(model.find(id)->page, std::string("picture"));
     // Kept in the file, not shown: nobody knows what they mean, and the engine only reads the old key.
     // anvil draws what has no page into the main view, so these are hidden too.
@@ -188,13 +202,81 @@ TEST("app: the launcher has the standard pages, one check Cheats and no page for
 }
 
 TEST("app: the launcher names the configured menu key in the help of Cheats") {
-    Rig rig("launcher_menu_key", "[Game]\r\nMenuKey=F9\r\n");
-    const rl::Control* cheats = rig.launcher.model.find("Game/Cheats");
+    Rig rig("launcher_menu_key", "[Game]\r\nmenu_key=F9\r\n");
+    const rl::Control* cheats = rig.launcher.model.find("cheats");
     REQUIRE(cheats);
     CHECK(cheats->help.find("F9") != std::string::npos);
-    CHECK(rig.launcher.set("Game/MenuKey", "Home"));
+    CHECK(rig.launcher.set("menu_key", "Home"));
     CHECK(cheats->help.find("Home") != std::string::npos);
     CHECK(cheats->help.find("F9") == std::string::npos);
+}
+
+// restta.ini as release 0.4.1 wrote it, every value changed from its default.
+constexpr const char* kRelease041 =
+    "[Game]\r\nLanguage=ger\r\nSkipIntro=0\r\nMenuKey=F9\r\nCdDir=\"D:/cd\"\r\n"
+    "[Display]\r\nWidth=1280\r\nHeight=720\r\nMode=window\r\nFullscreenMode=fullscreen\r\nFullscreen=0\r\n"
+    "IntegerScale=0\r\nBorders=black\r\nMaxScale=3\r\nVSync=0\r\nMaxFps=60\r\nMouseCapture=0\r\n"
+    "[Options]\r\ndetail_10=1\r\nunknown_14=0\r\nlevel_18=1\r\nflag_1c=0\r\nsound_quality=2\r\nhardware_sound=0\r\n"
+    "value_28=0.5\r\nvolume_effects=0.7\r\nvolume_music=0.2\r\nvolume_speech=0.5\r\nunknown_38=7\r\n";
+
+TEST("app: the launcher shows a restta.ini of release 0.4.1 and saves it under today's names") {
+    Rig rig("launcher_release041", kRelease041);
+    const std::pair<const char*, const char*> shown[] = {{"Game/language", "ger"},
+                                                         {"skip_intro", "0"},
+                                                         {"menu_key", "F9"},
+                                                         {"Game/cd_dir", "D:/cd"},
+                                                         {"window_size", "1280x720"},
+                                                         {"window", "windowed"},
+                                                         {"Display/fullscreen_mode", "fullscreen"},
+                                                         {"integer_scale", "0"},
+                                                         {"borders", "black"},
+                                                         {"Display/max_scale", "3"},
+                                                         {"vsync", "0"},
+                                                         {"Display/max_fps", "60"},
+                                                         {"Display/mouse_capture", "0"},
+                                                         {"Options/detail", "1"},
+                                                         {"Options/terrain_quality", "0"},
+                                                         {"Options/particle_quality", "1"},
+                                                         {"Options/surface_quality", "0"},
+                                                         {"sfx_volume", "70"},
+                                                         {"music_volume", "20"},
+                                                         {"voice_volume", "50"}};
+    for (const auto& [id, value] : shown) CHECK_EQ(rig.value(id), std::string(value));
+
+    std::string text;
+    REQUIRE(rl::read_file(rig.ini, &text));
+    const auto before = restta::config::parse_settings(text);
+    REQUIRE(static_cast<bool>(before));
+    CHECK(rig.launcher.save());
+    REQUIRE(rl::read_file(rig.ini, &text));
+    for (const char* old : {"Language=", "SkipIntro=", "MenuKey=", "CdDir=", "Width=", "Height=", "Mode=",
+                            "IntegerScale=", "Borders=", "VSync=", "MaxFps=", "detail_10=", "volume_music="})
+        if (text.find(std::string("\n") + old) != std::string::npos)
+            test::fail(__FILE__, __LINE__, std::string("old name left: ") + old);
+    for (const char* line : {"language=ger", "window=windowed", "width=1280", "music_volume=20", "sfx_volume=70"})
+        if (text.find(std::string("\n") + line) == std::string::npos)
+            test::fail(__FILE__, __LINE__, std::string("missing: ") + line);
+    CHECK_EQ(restta::config::format_settings(rig.saved()), restta::config::format_settings(*before));
+}
+
+TEST("app: the launcher offers only menu keys the engine reads") {
+    Rig rig("launcher_menu_keys");
+    const rl::Control* key = rig.launcher.model.find("menu_key");
+    REQUIRE(key);
+    CHECK(key->key_names.size() > 40);
+    for (const std::string& name : key->key_names) {
+        const auto read = restta::config::normalize_menu_key(name);
+        if (!read || *read != name) test::fail(__FILE__, __LINE__, "the engine drops " + name);
+    }
+    for (const char* name : {"F1", "A", "5", "Num+", "Pause", "Space", ";"}) {
+        CHECK(rig.launcher.set("menu_key", name));
+        CHECK(rig.launcher.problems().empty());
+    }
+    for (const char* name : {"F13", "MouseLeft", "\xc3\xb6"}) {
+        CHECK(!restta::config::normalize_menu_key(name));
+        CHECK(rig.launcher.set("menu_key", name));
+        CHECK(!rig.launcher.problems().empty());
+    }
 }
 
 TEST("app: the launcher takes a game folder only if it looks like one") {

@@ -2,7 +2,7 @@
 # (Einheit 10), Kampf bis zur Zerstörung. Erfolg: Loch zerstört (Logzeile "Tod: Einheit 10 (Typ 34)") bei laufendem
 # Einsatz (Leutnant lebt), Exit 0; sonst Zeitüberschreitung (Exit 3). Zustand ändert das Skript nur über click, drag und
 # key (Befehle eines Spielers). Wartezeiten zählen Ticks (kopfloser Lauf, Skript je Tick).
-# Aufruf (restta.ini mit Width=640 und Height=480, damit Bildschirmpunkte passen):
+# Aufruf (restta.ini mit width=640 und height=480, damit Bildschirmpunkte passen):
 #   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --nosound --mission C1M2 --seed 1 \
 #              --script <Repo>/tools/restta-scripts/gefecht-c1m2-loch2.txt
 # Sobald der Autopilot (w9-autopilot) angeschlossen ist, ersetzt er die Kameradrehungen (Entwurf):

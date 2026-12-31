@@ -22,7 +22,7 @@ build-linux/restta --data <game folder>
 ```
 
 - SDL needs a video device even with `--headless`: without a display set `SDL_VIDEODRIVER=offscreen` or use `xvfb-run`.
-- Xvfb has no vsync. Scripts count frames in `waitfor`, so set `MaxFps=60` under `[Display]` in the settings file of
+- Xvfb has no vsync. Scripts count frames in `waitfor`, so set `max_fps=60` under `[Display]` in the settings file of
   a script run, else long walks time out.
 - Warnings are errors with MSVC, GCC and Clang on Windows, Linux and macOS (`engine/CMakeLists.txt`, RST-5803), so a newer
   compiler with new warnings stops the build.

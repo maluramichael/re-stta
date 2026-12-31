@@ -61,12 +61,12 @@ TEST("app: Play in the built launcher starts the built game with the chosen sett
     if (!restta::platform::file_exists(built("restta-launcher")) || !restta::platform::file_exists(built("restta")))
         SKIP("restta-launcher or restta is not built");
     const std::string dir = test::temp_dir("launcher_play");
-    CHECK_EQ(run_launcher({"-ini", dir + "restta.ini", "-data", data, "-set", "Game/Language=ger", "--headless",
+    CHECK_EQ(run_launcher({"-ini", dir + "restta.ini", "-data", data, "-set", "Game/language=ger", "--headless",
                            "--frames", "30", "--mission", "C1M1A", "--log", dir + "restta.log", "-play"}),
              kOk);
     std::string ini, log;
     CHECK(rl::read_file(dir + "restta.ini", &ini));
-    CHECK(ini.find("Language = ger") != std::string::npos);
+    CHECK(ini.find("language = ger") != std::string::npos);
     CHECK(rl::read_file(dir + "restta.log", &log));
     CHECK(log.find("restta.ini (") != std::string::npos);  // the engine read the file the launcher wrote
     CHECK(log.find("C1M1A") != std::string::npos);

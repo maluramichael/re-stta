@@ -1,8 +1,8 @@
-#include "app/key_names.h"
+#include "core/key_names.h"
 
 #include "core/files.h"
 
-namespace restta::app {
+namespace restta {
 
 namespace {
 
@@ -49,4 +49,4 @@ std::string_view key_name(platform::Key key) {
     return {};
 }
 
-}  // namespace restta::app
+}  // namespace restta

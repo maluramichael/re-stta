@@ -108,10 +108,10 @@
 //   -showcase-record DATEI     unsichtbarer Lauf als MP4 in 1920x1080 mit Ton (app/recorder.h, anvil), ffmpeg im PATH
 #pragma once
 
-#include "app/key_names.h"
 #include "app/showcase.h"
 #include "config/setting_keys.h"
 #include "config/settings.h"
+#include "core/key_names.h"
 #include "core/result.h"
 #include "input/input_frame.h"
 #include "mission/level_table.h"

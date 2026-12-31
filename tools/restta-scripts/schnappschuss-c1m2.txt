@@ -1,7 +1,7 @@
 # Aufnahme für den Test von Wiederholung und Schnappschuss (w9-schnappschuss, Entscheidung 13.43): C1M2 mit Klicks,
 # Ziehen und Tasten, Zustand an den Einsatzticks 600 und 900, Schnappschuss bei Tick 600. Nur Befehle eines Spielers.
 #
-# Aufruf (Echtzeit; eigene restta.ini mit fester Auflösung, z.B. [Display] Width=1024 Height=768, die Prüfung braucht
+# Aufruf (Echtzeit; eigene restta.ini mit fester Auflösung, z.B. [Display] width=1024 height=768, die Prüfung braucht
 # dieselbe):
 #   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --background --nosound --mission C1M2 --seed 1
 #              --record <Temp>/c1m2.rinp --script <Repo>/tools/restta-scripts/schnappschuss-c1m2.txt

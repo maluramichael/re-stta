@@ -34,7 +34,7 @@ Wer die Werte liest:
 
 ## Engine
 
-- Alle Zeilen des Rahmens, Werte in `restta.ini` (`[Display] Width, Height`, `[Options]`), also dieselben wie im Launcher und im F10-Menü.
+- Alle Zeilen des Rahmens, Werte in `restta.ini` (`[Display] width, height`, `[Options]`), also dieselben wie im Launcher und im F10-Menü.
 - OK speichert und wendet an, Cancel stellt die Lautstärken zurück und speichert nichts (ABWEICHUNG, siehe oben). Ohne Änderung wird nichts geschrieben.
 - Lautstärken und Texturdetail wirken sofort, die Auflösung ab dem nächsten Einsatz (das Front End bleibt 640x480 wie im Original) und beim nächsten Start als Fenstergröße. Die Tonqualität wirkt ab dem nächsten Start wie im Original.
 - Farb- und Texturtiefe: die Engine zeichnet nur 32 Bit, die Zeilen zeigen "32 Bit" mit grauen Pfeilen (so zeigt das Original eine Karte ohne zweite Tiefe).

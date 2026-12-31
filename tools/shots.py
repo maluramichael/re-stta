@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parent.parent
 # Project
 BIN = REPO / "build/Release"
 FIXED = ["--headless", "--nosound", "--seed", "1", "--res", "1920x1080"]  # for every picture of the engine
-SETTINGS = "[Display]\nWidth=640\nHeight=480\nFullscreen=0\n"  # the area comes from --res, the unseen window stays
+SETTINGS = "[Display]\nwidth=640\nheight=480\nFullscreen=0\n"  # the area comes from --res, the unseen window stays
 LIMIT_S = 300  # per picture
 WIDTH = 1280  # of the JPEG files
 

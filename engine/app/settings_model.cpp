@@ -5,6 +5,8 @@
 #include "core/text.h"
 #include "data/ini.h"
 
+#include <re/settings_keys.h>
+
 #include <cmath>
 #include <optional>
 
@@ -59,6 +61,8 @@ std::string range_text(const SettingKey& k) {
 // Wert einer Einstellung in der Schreibweise für restta.ini, oder nullopt, wenn er nicht gilt.
 std::optional<std::string> checked_setting(const SettingKey& k, std::string_view value) {
     const std::string_view v = text::trim(value);
+    // The menu offers a few keys, the file may name any of config/menu_key.h.
+    if (k.key == re::settings::kMenuKeyKey) return config::normalize_menu_key(v);
     switch (k.kind) {
         case SettingKind::Bool:
             if (v == "0" || v == "1") return std::string(v);

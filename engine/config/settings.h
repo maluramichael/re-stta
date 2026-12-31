@@ -1,14 +1,15 @@
 // Einstellungen der Engine: eigene Datei restta.ini im Spielordner (Entscheidung 13.4, docs/engine/architektur.md 6).
 //
-// Inhalt: Spieloptionen (GameOptions mit Feldnamen), Sprache (CurrentLocale des Originals), Anzeige, SkipIntro,
+// Inhalt: Spieloptionen (GameOptions mit Feldnamen), Sprache (CurrentLocale des Originals), Anzeige, skip_intro,
 // CD-Ersatz-Ordner. Gelesen mit data::Ini, geschrieben als eigenes INI-Format über files::FileSystem::write_all
 // (CRLF, Abschnitte [Game], [Display], [Options], Kommentarkopf mit ';').
 //
 // Ablauf beim Start (load_or_create_settings): Ist restta.ini da, gilt nur sie; fehlende Schlüssel und kaputte Werte
-// bekommen Vorgaben und je eine Diagnose. Fehlt sie, werden einmal die Altwerte des Originals gelesen (LegacySource,
-// in der Engine die Registry, config/legacy_registry.h), mit Vorgaben ergänzt und sofort als restta.ini geschrieben.
-// Danach liest die Engine die Registry nie wieder. Startschalter (app/command_line.h) überschreiben Einstellungen nur
-// für einen Lauf und gehören nicht hierher.
+// bekommen Vorgaben und je eine Diagnose. Steht darin ein Name bis Release 0.4.1 (setting_keys.cpp), wird sie dabei
+// einmal unter den heutigen Namen neu geschrieben. Fehlt sie, werden einmal die Altwerte des Originals gelesen
+// (LegacySource, in der Engine die Registry, config/legacy_registry.h), mit Vorgaben ergänzt und sofort als restta.ini
+// geschrieben. Danach liest die Engine die Registry nie wieder. Startschalter (app/command_line.h) überschreiben
+// Einstellungen nur für einen Lauf und gehören nicht hierher.
 //
 // Ort der Datei (Entscheidung 13.6, vom Orchestrator gesetzt; Umsetzung w4-zusammenbau): choose_settings_location
 // wählt ihn je Lauf, load_or_create_settings_at liest bzw. legt die Datei dort an. Reihenfolge:
@@ -27,6 +28,7 @@
 #pragma once
 
 #include "config/legacy_registry.h"
+#include "config/menu_key.h"
 #include "config/options.h"
 #include "core/files.h"
 #include "core/result.h"
@@ -45,25 +47,25 @@ inline constexpr const char* kSettingsFile = "restta.ini";
 
 // Seit der Vorbereitung von Welle 9 (Handbuch 5 bis 8, Entscheidung 13.44): Werte der Anzeige. Schlüssel in restta.ini
 // [Display] siehe setting_keys() (config/setting_keys.h).
-enum class ScreenMode : uint8_t { Window, Borderless, Fullscreen };  // Mode = window|borderless|fullscreen
-enum class BorderStyle : uint8_t { Blur, Black };                    // Borders = blur|black
+enum class ScreenMode : uint8_t { Window, Borderless, Fullscreen };  // window = windowed|borderless|fullscreen
+enum class BorderStyle : uint8_t { Blur, Black };                    // borders = blur|black
 
 struct DisplaySettings {
     // Vorgaben: Front End des Originals 640x480 im Fenster (game_init 0x401e70, wie platform::WindowConfig);
     // vsync an und höchstens 250 Bilder ohne vsync (Entscheidung 13.2, Vorgaben von app::LoopConfig).
     int width = 640;
     int height = 480;
-    // Alter Schlüssel Fullscreen = 0|1 (bis Welle 8): wird gelesen, wenn Mode fehlt oder ungültig ist (1 ergibt
+    // Alter Schlüssel Fullscreen = 0|1 (bis Welle 8): wird gelesen, wenn window fehlt oder ungültig ist (1 ergibt
     // mode = Fullscreen), und beim Schreiben aus mode gesetzt. Es gilt mode.
     bool fullscreen = false;
     bool vsync = true;
     int max_fps = 250;                     // 0 = frei
-    ScreenMode mode = ScreenMode::Window;  // Mode (Handbuch 7; Vollbild-Vorgabe beim Umschalten: randlos)
-    ScreenMode fullscreen_mode = ScreenMode::Borderless;  // FullscreenMode: Ziel von Alt+Enter (borderless|fullscreen)
-    bool integer_scale = true;                            // IntegerScale = 0|1 (Handbuch 5, re::fit ohne Beschnitt)
-    BorderStyle borders = BorderStyle::Blur;              // Borders (Handbuch 6)
-    bool mouse_capture = true;                            // MouseCapture = 0|1 (Handbuch 8, nur im laufenden Einsatz)
-    float max_scale = 0.0f;                               // MaxScale: Obergrenze des Faktors der Oberfläche, 0 = keine
+    ScreenMode mode = ScreenMode::Window;  // window (Handbuch 7; Vollbild-Vorgabe beim Umschalten: randlos)
+    ScreenMode fullscreen_mode = ScreenMode::Borderless;  // fullscreen_mode: Ziel von Alt+Enter
+    bool integer_scale = true;                            // integer_scale (Handbuch 5, re::fit ohne Beschnitt)
+    BorderStyle borders = BorderStyle::Blur;              // borders (Handbuch 6)
+    bool mouse_capture = true;                            // mouse_capture (Handbuch 8, nur im laufenden Einsatz)
+    float max_scale = 0.0f;                               // max_scale: Obergrenze des Faktors der Oberfläche, 0 = keine
     // performance_display, performance_corner (anvil re/perf.h, same names and values in all our games)
     re::perf::Level performance = re::perf::kDefaultLevel;
     re::perf::Corner performance_corner = re::perf::kDefaultCorner;
@@ -72,10 +74,10 @@ struct DisplaySettings {
 // Grenzen für Anzeige-Werte. Unter 640x480 passt das Front End nicht (src/setup/setup.c bietet ebenfalls nur Modi ab
 // 640x480 an).
 inline constexpr int kMinWidth = 640, kMinHeight = 480, kMaxSide = 16384, kMaxFps = 10000;
-inline constexpr float kMaxScaleLimit = 16.0f;  // MaxScale
+inline constexpr float kMaxScaleLimit = 16.0f;  // max_scale
 
 // Werte wie in restta.ini und bei --mode bzw. --borders (ohne Groß-/Kleinschreibung); nullopt bei Unbekanntem.
-std::optional<ScreenMode> parse_screen_mode(std::string_view v);    // window, borderless, fullscreen
+std::optional<ScreenMode> parse_screen_mode(std::string_view v);    // windowed (or window), borderless, fullscreen
 std::optional<BorderStyle> parse_border_style(std::string_view v);  // blur, black
 const char* screen_mode_name(ScreenMode m);
 const char* border_style_name(BorderStyle b);
@@ -87,7 +89,7 @@ struct Settings {
     // Intro-Filme überspringen (Handbuch 11, 06.12.2026), Vorgabe an. Aus: die Filme der Videotabelle laufen
     // wie im Original, bis ein Bild-Dekoder da ist nur mit Ton (video/movie_player.h).
     bool skip_intro = true;
-    // Taste des internen Menüs (Handbuch 37): ein Name aus der Auswahl von MenuKey in setting_keys(), Vorgabe F10.
+    // Taste des internen Menüs (Handbuch 37): ein Name aus config/menu_key.h, Vorgabe F10.
     std::string menu_key = "F10";
     // Teleporter for testers: the internal menu gets a tab into every level (app/teleport.h). Only the launcher sets
     // it.
@@ -100,9 +102,6 @@ struct Settings {
 // Sprachkennung wie locale_find_by_ext 0x401960 (_strcmpi gegen eng, ger, fre, spa): Treffer in Kleinbuchstaben,
 // sonst nullopt (das Original nimmt dann Index 0 = eng).
 std::optional<std::string> normalize_language(std::string_view ext);
-// Taste des internen Menüs: Treffer aus der Auswahl von MenuKey in der Schreibung der Tabelle (ohne Groß- und
-// Kleinschreibung), sonst nullopt.
-std::optional<std::string> normalize_menu_key(std::string_view name);
 
 Result<Settings> parse_settings(std::string_view text, Diagnostics* diag = nullptr);
 // Ganze Datei als Text mit CRLF.

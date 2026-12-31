@@ -6,6 +6,9 @@
 #include "data/ini.h"
 #include "platform/platform.h"
 
+#include <re/settings_keys.h>
+
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -17,9 +20,14 @@ namespace restta::config {
 
 namespace {
 
+namespace rs = re::settings;
+
 constexpr const char* kGame = "Game";
 constexpr const char* kDisplay = "Display";
 constexpr const char* kOptions = "Options";
+constexpr const char* kMusic = rs::kVolumeKeys[static_cast<int>(rs::Volume::Music)];
+constexpr const char* kSfx = rs::kVolumeKeys[static_cast<int>(rs::Volume::Sfx)];
+constexpr const char* kVoice = rs::kVolumeKeys[static_cast<int>(rs::Volume::Voice)];
 
 // Sprachkennungen in der Reihenfolge der Locale-Tabelle des Originals (Index 0 = eng, locale_find_by_ext 0x401960).
 constexpr std::array<const char*, 4> kLanguages = {"eng", "ger", "fre", "spa"};
@@ -44,13 +52,14 @@ public:
     Reader(const data::Ini& ini, Diagnostics* diag) : ini_(ini), diag_(diag) {}
 
     std::optional<std::string_view> raw(const char* section, const char* key) {
-        const auto v = ini_.get(section, key);
+        const auto v = ini_.get(section, name_in_file(section, key));
         if (!v) add(diag_, "settings.missing", where(section, key) + " fehlt, Vorgabe");
         return v;
     }
     void bad(const char* section, const char* key, std::string_view v) {
-        add(diag_, "settings.bad_value", where(section, key) + " = \"" + std::string(v) + "\" ungültig, Vorgabe",
-            ini_.line_of(section, key));
+        const std::string_view name = name_in_file(section, key);
+        add(diag_, "settings.bad_value", where(section, name) + " = \"" + std::string(v) + "\" ungültig, Vorgabe",
+            ini_.line_of(section, name));
     }
 
     void i32(const char* section, const char* key, int32_t& out, IntRange range = {}) {
@@ -74,16 +83,22 @@ public:
         if (!text::parse_float(*v, x) || !std::isfinite(x)) return bad(section, key, *v);
         out = x;
     }
+    // Every word a shared check box of a launcher may write.
     void flag(const char* section, const char* key, bool& out) {
         const auto v = raw(section, key);
         if (!v) return;
-        if (*v == "1" || files::iequals(*v, "true") || files::iequals(*v, "yes")) {
-            out = true;
-        } else if (*v == "0" || files::iequals(*v, "false") || files::iequals(*v, "no")) {
-            out = false;
-        } else {
+        if (const auto on = rs::parse_switch(*v))
+            out = *on;
+        else
             bad(section, key, *v);
-        }
+    }
+    // 0 to 100 under today's name, 0 to 1 in GameOptions and under the older one.
+    void volume(const char* key, float& out) {
+        const auto v = raw(kOptions, key);
+        if (!v) return;
+        double x = 0;
+        if (!text::parse_double(*v, x) || !std::isfinite(x)) return bad(kOptions, key, *v);
+        out = static_cast<float>(name_in_file(kOptions, key) == key ? x / rs::kVolumeMax : x);
     }
 
     // Wort aus einer festen Liste (parse liefert nullopt für Unbekanntes). true: gelesen.
@@ -109,6 +124,13 @@ public:
     }
 
 private:
+    // The key itself, else the name an older version wrote if only that one is in the file.
+    std::string_view name_in_file(const char* section, const char* key) const {
+        const SettingKey* k = find_setting_key(section, key);
+        if (!k || k->formerly.empty() || ini_.get(section, key) || !ini_.get(section, k->formerly)) return key;
+        return k->formerly;
+    }
+
     const data::Ini& ini_;
     Diagnostics* diag_;
 };
@@ -187,8 +209,8 @@ Unknown unknown_lines(std::string_view existing) {
     return out;
 }
 
-constexpr std::array<const char*, 3> kScreenModes = {"window", "borderless", "fullscreen"};  // Reihenfolge ScreenMode
-constexpr std::array<const char*, 2> kBorderStyles = {"blur", "black"};                      // Reihenfolge BorderStyle
+constexpr auto& kScreenModes = rs::kWindowValues;                        // Reihenfolge ScreenMode
+constexpr std::array<const char*, 2> kBorderStyles = {"blur", "black"};  // Reihenfolge BorderStyle
 
 // The value whose name is v (names in the order of the enum), nullopt for an unknown one.
 template <class E, size_t N>
@@ -201,9 +223,8 @@ std::optional<E> named(const char* const (&names)[N], std::string_view v) {
 }  // namespace
 
 std::optional<ScreenMode> parse_screen_mode(std::string_view v) {
-    for (size_t i = 0; i < kScreenModes.size(); ++i)
-        if (files::iequals(v, kScreenModes[i])) return static_cast<ScreenMode>(i);
-    return std::nullopt;
+    if (files::iequals(v, "window")) return ScreenMode::Window;  // the word up to 0.4.1, and of --mode
+    return named<ScreenMode>(kScreenModes, v);
 }
 
 std::optional<BorderStyle> parse_border_style(std::string_view v) {
@@ -214,7 +235,7 @@ std::optional<BorderStyle> parse_border_style(std::string_view v) {
 
 const char* screen_mode_name(ScreenMode m) {
     const auto i = static_cast<size_t>(m);
-    return i < kScreenModes.size() ? kScreenModes[i] : kScreenModes[0];
+    return i < std::size(kScreenModes) ? kScreenModes[i] : kScreenModes[0];
 }
 
 const char* border_style_name(BorderStyle b) {
@@ -225,14 +246,6 @@ const char* border_style_name(BorderStyle b) {
 std::optional<std::string> normalize_language(std::string_view ext) {
     for (const char* l : kLanguages)
         if (files::iequals(ext, l)) return std::string(l);
-    return std::nullopt;
-}
-
-std::optional<std::string> normalize_menu_key(std::string_view name) {
-    const SettingKey* k = find_setting_key(kGame, "MenuKey");
-    if (!k) return std::nullopt;
-    for (const std::string_view c : text::split(k->choices, '|'))
-        if (files::iequals(name, c)) return std::string(c);
     return std::nullopt;
 }
 
@@ -249,12 +262,12 @@ static void read_word(Reader& r, const char* key, std::string& out,
 }
 
 static void parse_game_section(Reader& r, Settings& s) {
-    read_word(r, "Language", s.language, normalize_language);
-    r.flag(kGame, "SkipIntro", s.skip_intro);
-    read_word(r, "MenuKey", s.menu_key, normalize_menu_key);
-    r.flag(kGame, "Cheats", s.cheats);
-    r.flag(kGame, "AttackMove", s.attack_move);
-    if (const auto v = r.raw(kGame, "CdDir")) s.cd_dir = std::string(*v);
+    read_word(r, "language", s.language, normalize_language);
+    r.flag(kGame, rs::kSkipIntroKey, s.skip_intro);
+    read_word(r, rs::kMenuKeyKey, s.menu_key, normalize_menu_key);
+    r.flag(kGame, rs::kCheatsKey, s.cheats);
+    r.flag(kGame, "attack_move", s.attack_move);
+    if (const auto v = r.raw(kGame, "cd_dir")) s.cd_dir = std::string(*v);
     r.unknown_keys(kGame);
 }
 
@@ -268,28 +281,28 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     parse_game_section(r, s);
 
     DisplaySettings& d = s.display;
-    r.i32(kDisplay, "Width", d.width, {kMinWidth, kMaxSide});
-    r.i32(kDisplay, "Height", d.height, {kMinHeight, kMaxSide});
-    const bool have_mode = r.choice(kDisplay, "Mode", d.mode, parse_screen_mode);
+    r.i32(kDisplay, rs::kWidthKey, d.width, {kMinWidth, kMaxSide});
+    r.i32(kDisplay, rs::kHeightKey, d.height, {kMinHeight, kMaxSide});
+    const bool have_mode = r.choice(kDisplay, rs::kWindowKey, d.mode, parse_screen_mode);
     // Ziel von Alt+Enter ist ein Vollbild: "window" wäre kein Umschalten.
-    r.choice(kDisplay, "FullscreenMode", d.fullscreen_mode, [](std::string_view v) {
+    r.choice(kDisplay, "fullscreen_mode", d.fullscreen_mode, [](std::string_view v) {
         const auto m = parse_screen_mode(v);
         return m == ScreenMode::Window ? std::nullopt : m;
     });
-    // Alter Schlüssel: zählt nur ohne gültiges Mode (Entscheidung 13.44); fehlt er, ist das keine Diagnose.
+    // Alter Schlüssel: zählt nur ohne gültiges window (Entscheidung 13.44); fehlt er, ist das keine Diagnose.
     if (ini.get(kDisplay, "Fullscreen")) r.flag(kDisplay, "Fullscreen", d.fullscreen);
     if (!have_mode && d.fullscreen) d.mode = ScreenMode::Fullscreen;
     d.fullscreen = d.mode == ScreenMode::Fullscreen;
-    r.flag(kDisplay, "IntegerScale", d.integer_scale);
-    r.choice(kDisplay, "Borders", d.borders, parse_border_style);
-    r.f32(kDisplay, "MaxScale", d.max_scale);
+    r.flag(kDisplay, rs::kIntegerScaleKey, d.integer_scale);
+    r.choice(kDisplay, rs::kBordersKey, d.borders, parse_border_style);
+    r.f32(kDisplay, "max_scale", d.max_scale);
     if (d.max_scale < 0.0f || d.max_scale > kMaxScaleLimit) {
-        r.bad(kDisplay, "MaxScale", ini.get(kDisplay, "MaxScale").value_or(""));
+        r.bad(kDisplay, "max_scale", r.raw(kDisplay, "max_scale").value_or(""));
         d.max_scale = 0.0f;
     }
-    r.flag(kDisplay, "VSync", d.vsync);
-    r.i32(kDisplay, "MaxFps", d.max_fps, {0, kMaxFps});
-    r.flag(kDisplay, "MouseCapture", d.mouse_capture);
+    r.flag(kDisplay, rs::kVsyncKey, d.vsync);
+    r.i32(kDisplay, "max_fps", d.max_fps, {0, kMaxFps});
+    r.flag(kDisplay, "mouse_capture", d.mouse_capture);
     r.choice(kDisplay, re::perf::kLevelKey, d.performance,
              [](std::string_view v) { return named<re::perf::Level>(re::perf::kLevelNames, v); });
     r.choice(kDisplay, re::perf::kCornerKey, d.performance_corner,
@@ -299,16 +312,16 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     // Optionsfelder unter den Namen aus config/options.h; Werte ungeprüft wie im Original (es liest das Blob ohne
     // Bereichsprüfung, options_read 0x402f90), nur Zahlen müssen es sein.
     GameOptions& o = s.options;
-    r.i32(kOptions, "detail_10", o.detail_10);
-    r.i32(kOptions, "unknown_14", o.unknown_14);
-    r.i32(kOptions, "level_18", o.level_18);
-    r.i32(kOptions, "flag_1c", o.flag_1c);
+    r.i32(kOptions, "detail", o.detail_10);
+    r.i32(kOptions, "terrain_quality", o.unknown_14);
+    r.i32(kOptions, "particle_quality", o.level_18);
+    r.i32(kOptions, "surface_quality", o.flag_1c);
     r.i32(kOptions, "sound_quality", o.sound_quality);
     r.i32(kOptions, "hardware_sound", o.hardware_sound);
     r.f32(kOptions, "value_28", o.value_28);
-    r.f32(kOptions, "volume_effects", o.volume_effects);
-    r.f32(kOptions, "volume_music", o.volume_music);
-    r.f32(kOptions, "volume_speech", o.volume_speech);
+    r.volume(kSfx, o.volume_effects);
+    r.volume(kMusic, o.volume_music);
+    r.volume(kVoice, o.volume_speech);
     r.u32(kOptions, "unknown_38", o.unknown_38);
     r.unknown_keys(kOptions);
     return s;
@@ -327,6 +340,17 @@ struct Lines {
     std::string text;
 };
 
+// 0 to 100: whole numbers where they give v back, else as many digits as that takes.
+std::string volume_text(float v) {
+    const float whole = std::round(v * rs::kVolumeMax);
+    if (static_cast<float>(static_cast<double>(whole) / rs::kVolumeMax) == v) return format_float(whole);
+    char buf[48];
+    std::snprintf(buf, sizeof buf, "%.9g", static_cast<double>(v) * rs::kVolumeMax);
+    for (char* c = buf; *c; ++c)
+        if (*c == ',') *c = '.';
+    return buf;
+}
+
 std::string flag_text(bool v) {
     return std::string(v ? "1" : "0");
 }
@@ -337,43 +361,43 @@ std::string number_text(int64_t v) {
 
 void format_game(Lines& out, const Settings& s) {
     out.line("[Game]");
-    out.line("; Language: eng, ger, fre or spa (Locale/LocaleData.<language>)");
-    out.kv("Language", s.language);
-    out.line("; SkipIntro: 1 = start in the main menu, 0 = play the intro movies (sound only so far)");
-    out.kv("SkipIntro", flag_text(s.skip_intro));
-    out.line("; MenuKey: key that opens the internal menu (F10, F9, F11, F12, F8, F7, F6, Insert, Home, Pause)");
-    out.kv("MenuKey", s.menu_key);
-    out.line("; Cheats: 1 = the internal menu has a tab Teleporter into every level, for testers");
-    out.kv("Cheats", flag_text(s.cheats));
-    out.line("; AttackMove: 1 = Ctrl + click on the ground moves and fights on the way (not in the original)");
-    out.kv("AttackMove", flag_text(s.attack_move));
-    out.line("; CdDir: folder used in place of the CD, empty = none");
+    out.line("; language: eng, ger, fre or spa (Locale/LocaleData.<language>)");
+    out.kv("language", s.language);
+    out.line("; skip_intro: 1 = start in the main menu, 0 = play the intro movies (sound only so far)");
+    out.kv(rs::kSkipIntroKey, flag_text(s.skip_intro));
+    out.line("; menu_key: key that opens the internal menu, e.g. F10, Insert, Home, Pause");
+    out.kv(rs::kMenuKeyKey, s.menu_key);
+    out.line("; cheats: 1 = the internal menu has a tab Teleporter into every level, for testers");
+    out.kv(rs::kCheatsKey, flag_text(s.cheats));
+    out.line("; attack_move: 1 = Ctrl + click on the ground moves and fights on the way (not in the original)");
+    out.kv("attack_move", flag_text(s.attack_move));
+    out.line("; cd_dir: folder used in place of the CD, empty = none");
     const std::string cd = one_line(s.cd_dir);
-    out.kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand
+    out.kv("cd_dir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand
 }
 
 void format_display(Lines& out, const DisplaySettings& d) {
     out.line("[Display]");
-    out.line("; Width, Height: size of the window (or full screen) and game resolution in missions");
-    out.kv("Width", number_text(d.width));
-    out.kv("Height", number_text(d.height));
-    out.line("; Mode: window, borderless or fullscreen (exclusive)");
-    out.kv("Mode", screen_mode_name(d.mode));
-    out.line("; FullscreenMode: what Alt+Enter switches to, borderless or fullscreen");
-    out.kv("FullscreenMode", screen_mode_name(d.fullscreen_mode));
-    out.line("; Fullscreen: old key, only read when Mode is missing");
+    out.line("; width, height: size of the window (or full screen) and game resolution in missions");
+    out.kv(rs::kWidthKey, number_text(d.width));
+    out.kv(rs::kHeightKey, number_text(d.height));
+    out.line("; window: windowed, borderless or fullscreen (exclusive)");
+    out.kv(rs::kWindowKey, screen_mode_name(d.mode));
+    out.line("; fullscreen_mode: what Alt+Enter switches to, borderless or fullscreen");
+    out.kv("fullscreen_mode", screen_mode_name(d.fullscreen_mode));
+    out.line("; Fullscreen: old key, only read when window is missing");
     out.kv("Fullscreen", flag_text(d.mode == ScreenMode::Fullscreen));
-    out.line("; IntegerScale: 1 = whole scale factors (never crops, never shrinks by more than a quarter)");
-    out.kv("IntegerScale", flag_text(d.integer_scale));
-    out.line("; Borders: blur or black");
-    out.kv("Borders", border_style_name(d.borders));
-    out.line("; MaxScale: upper limit of the scale factor, 0 = none");
-    out.kv("MaxScale", format_float(d.max_scale));
-    out.kv("VSync", flag_text(d.vsync));
-    out.line("; MaxFps: frame limit without VSync, 0 = none");
-    out.kv("MaxFps", number_text(d.max_fps));
-    out.line("; MouseCapture: 1 = hold the mouse inside the window during missions");
-    out.kv("MouseCapture", flag_text(d.mouse_capture));
+    out.line("; integer_scale: 1 = whole scale factors (never crops, never shrinks by more than a quarter)");
+    out.kv(rs::kIntegerScaleKey, flag_text(d.integer_scale));
+    out.line("; borders: blur or black");
+    out.kv(rs::kBordersKey, border_style_name(d.borders));
+    out.line("; max_scale: upper limit of the scale factor, 0 = none");
+    out.kv("max_scale", format_float(d.max_scale));
+    out.kv(rs::kVsyncKey, flag_text(d.vsync));
+    out.line("; max_fps: frame limit without vsync, 0 = none");
+    out.kv("max_fps", number_text(d.max_fps));
+    out.line("; mouse_capture: 1 = hold the mouse inside the window during missions");
+    out.kv("mouse_capture", flag_text(d.mouse_capture));
     out.line("; performance_display: off, small or detailed (Ctrl+F11 in the game)");
     out.kv(re::perf::kLevelKey, re::perf::kLevelNames[static_cast<size_t>(d.performance)]);
     out.line("; performance_corner: top_left, top_right, bottom_left or bottom_right");
@@ -383,17 +407,18 @@ void format_display(Lines& out, const DisplaySettings& d) {
 void format_options(Lines& out, const GameOptions& o) {
     out.line("[Options]");
     out.line("; Game options of the original (registry value Options); names with an offset are not yet understood.");
-    out.kv("detail_10", number_text(o.detail_10));
-    out.kv("unknown_14", number_text(o.unknown_14));
-    out.kv("level_18", number_text(o.level_18));
-    out.kv("flag_1c", number_text(o.flag_1c));
+    out.kv("detail", number_text(o.detail_10));
+    out.kv("terrain_quality", number_text(o.unknown_14));
+    out.kv("particle_quality", number_text(o.level_18));
+    out.kv("surface_quality", number_text(o.flag_1c));
     out.line("; sound_quality: 0 = 22 kHz, 2 = 48 kHz, otherwise 44.1 kHz");
     out.kv("sound_quality", number_text(o.sound_quality));
     out.kv("hardware_sound", number_text(o.hardware_sound));
     out.kv("value_28", format_float(o.value_28));
-    out.kv("volume_effects", format_float(o.volume_effects));
-    out.kv("volume_music", format_float(o.volume_music));
-    out.kv("volume_speech", format_float(o.volume_speech));
+    out.line("; volumes: 0 to 100");
+    out.kv(kSfx, volume_text(o.volume_effects));
+    out.kv(kMusic, volume_text(o.volume_music));
+    out.kv(kVoice, volume_text(o.volume_speech));
     out.kv("unknown_38", number_text(o.unknown_38));
 }
 
@@ -425,6 +450,18 @@ std::string format_settings(const Settings& s, std::string_view existing) {
     return format_file(s, unknown_lines(existing));
 }
 
+namespace {
+
+// A key release 0.4.1 or earlier wrote under another name; one that differs only in case is no other name.
+bool has_old_names(std::string_view text) {
+    const data::Ini ini = data::Ini::parse(text);
+    return std::ranges::any_of(setting_keys(), [&](const SettingKey& k) {
+        return !k.formerly.empty() && !files::iequals(k.formerly, k.key) && ini.get(k.section, k.formerly);
+    });
+}
+
+}  // namespace
+
 Result<Settings> load_settings(const files::FileSystem& fs, Diagnostics* diag) {
     return load_settings(fs, kSettingsFile, diag);
 }
@@ -452,7 +489,14 @@ Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, L
                                  Diagnostics* diag) {
     if (fs.exists(file)) {
         auto r = load_settings(fs, file, diag);
-        if (r) return r.take();
+        if (r) {
+            // Such a file is rewritten under today's names at the start, so it does not wait for a change.
+            const Settings read = r.take();
+            const auto text = fs.read_text(file);
+            if (text && has_old_names(*text) && !save_settings(fs, file, read))
+                add(diag, "settings.write", std::string(file) + " nicht geschrieben");
+            return read;
+        }
         add(diag, "settings.unusable", r.error() + ", Vorgaben (Datei bleibt unverändert)");
         return Settings{};
     }

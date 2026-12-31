@@ -28,18 +28,21 @@ enum class LauncherTab : uint8_t { Game, Graphics, Controls, Developer, Mods };
 
 struct SettingKey {
     std::string_view section;  // Game, Display, Options
-    std::string_view key;      // Schlüssel wie in der Datei (CamelCase in Game und Display, Feldnamen in Options)
+    std::string_view key;      // Schlüssel wie in der Datei (snake_case; gemeinsame aus re/settings_keys.h)
     SettingKind kind = SettingKind::Bool;
     std::string_view def;      // Vorgabe als Text, wie format_settings sie schreibt
     double min = 0, max = 0;   // Int und Float
-    std::string_view choices;  // Choice: "window|borderless|fullscreen"
+    std::string_view choices;  // Choice: "windowed|borderless|fullscreen"
     LauncherTab tab = LauncherTab::Game;
     std::string_view label;  // Beschriftung im Launcher (englisch)
+    // The name releases up to 0.4.1 wrote, "" if the key is new or kept its name. The engine reads it when the file
+    // has none under `key`, the launcher takes it as Control::formerly.
+    std::string_view formerly;
 };
 
 // Alle Schlüssel in der Reihenfolge der Datei.
 std::span<const SettingKey> setting_keys();
-// Eintrag zu Abschnitt und Schlüssel (ohne Groß-/Kleinschreibung), nullptr ohne.
+// Eintrag zu Abschnitt und Schlüssel oder früherem Namen (ohne Groß-/Kleinschreibung), nullptr ohne.
 const SettingKey* find_setting_key(std::string_view section, std::string_view key);
 
 }  // namespace restta::config
