@@ -94,21 +94,27 @@ Look flight_look(ProjectileFlight flight) {
     return {kProjectileSize, kProjectileColour};
 }
 
-// One shot picture; textures: the beam's and the muzzle flash's.
-void draw_visual(render::SceneSink& sink, const ShotVisual& v, const mat4& m, const Look& beam, const Look& flash) {
+// The shot pictures that carry a texture.
+struct ShotLooks {
+    Look beam;
+    Look flash;  // muzzle flash
+};
+
+// One shot picture.
+void draw_visual(render::SceneSink& sink, const ShotVisual& v, const mat4& m, const ShotLooks& looks) {
     const vec3 a = transform_point(m, v.from);
     const vec3 b = transform_point(m, v.to);
     switch (v.kind) {
         case ShotVisualKind::Beam:
             // game/effects draws the flames of the flamer (0xa2) and the tanker.
             if (v.weapon_class == 0xa2 || v.weapon_class == kTankerFlameClass) break;
-            strip(sink, a, b, beam);
+            strip(sink, a, b, looks.beam);
             break;
         case ShotVisualKind::Tracer:
             strip(sink, a, b, {kTracerWidth, kTracerColour, render::kNoTexture});
             break;
         case ShotVisualKind::MuzzleFlash:
-            billboard(sink, a, flash);
+            billboard(sink, a, looks.flash);
             break;
         case ShotVisualKind::Impact:  // game/effects draws these
         case ShotVisualKind::SniperHit:
@@ -715,8 +721,8 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
 void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
     const mat4& m = view.world_to_view;
     const auto tex = [this](std::string_view path) { return textures_ ? textures_(path) : render::kNoTexture; };
-    const Look beam{kBeamWidth, kBeamColour, tex(kBeamTexture)};
-    const Look flash{kFlashSize, kFlashColour, tex(kFlashTexture)};
+    const ShotLooks looks{.beam = {kBeamWidth, kBeamColour, tex(kBeamTexture)},
+                          .flash = {kFlashSize, kFlashColour, tex(kFlashTexture)}};
 
     for (const Projectile& p : projectiles_) {
         vec3 at = p.draw_position.at(time);
@@ -727,7 +733,7 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
 
     for (const ShotVisual& v : visuals_) {
         if (time.tick < v.created_tick || time.tick >= v.created_tick + v.life_ticks) continue;
-        draw_visual(sink, v, m, beam, flash);
+        draw_visual(sink, v, m, looks);
     }
 }
 
