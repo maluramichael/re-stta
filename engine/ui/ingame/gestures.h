@@ -118,6 +118,7 @@ private:
     bool over_hud(int x, int y) const;
     void left_button(const input::MouseFrame& m, bool add, HudContext& ctx);
     void right_button(const input::MouseFrame& m, HudContext& ctx);
+    void middle_button(const input::MouseFrame& m, HudContext& ctx);
     void left_click(int x, int y, bool add, HudContext& ctx);
     void right_click(int x, int y, HudContext& ctx);
     // Befehl des HUD-Zeigermodus für den Klick, leer, wenn das Ziel nicht passt.

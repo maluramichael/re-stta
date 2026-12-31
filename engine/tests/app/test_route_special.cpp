@@ -97,7 +97,7 @@ TEST("app: route, spy cam: key E, then flight and turning, no click on a target"
 }
 
 TEST("app: Route, Nuke: Waffe in die Hand und Angriff; Technik: Knopf tech_N und Klick auf das Ziel") {
-    CHECK(translated("nuke 2 640.5,480\n") == Strings({"order weapon 2", "order attack 640.5,480"}));
+    CHECK(translated("nuke 2 640.5,480\n") == Strings({"order weapon 2", "key F", "click world:640.5,480"}));
     CHECK(translated("tech 1 100,200\n") == Strings({"click tech_1", "click world:100,200"}));
     CHECK(translated("tech 2 unit:Joe\n") == Strings({"click tech_2", "click unit:Joe"}));
     CHECK(translated("tech 2\n") == Strings({"click tech_2"}));
@@ -105,9 +105,7 @@ TEST("app: Route, Nuke: Waffe in die Hand und Angriff; Technik: Knopf tech_N und
     check_rejected("nuke 3 1,2", "weapon");
     check_rejected("nuke 1", "Platz der Waffe");
     check_rejected("tech 1 label:4", "Daten");
-    route::Plan p;
-    translated("nuke 1 nearest:bug\n", &p);
-    CHECK_EQ(p.helps.count(), 1);  // die Hilfe von attack nearest bleibt eine Hilfe, sie geht nicht verloren
+    check_rejected("nuke 1 nearest:bug", "Daten");  // the click of a player has no search for a target
 }
 
 TEST("app: Route, Transportstein: Formation F6, dann Marsch auf den Stein in dieser Formation") {

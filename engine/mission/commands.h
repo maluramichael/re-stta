@@ -11,6 +11,7 @@
 #pragma once
 
 #include "game/events.h"
+#include "game/ground_target.h"
 #include "game/route.h"
 #include "game/turrets.h"
 #include "game/units/unit.h"
@@ -23,7 +24,7 @@ namespace restta::mission {
 
 enum class CommandKind : uint8_t {
     Move,       // Einheiten zum Punkt point (Formation formation), Blick facing
-    Attack,     // auf target; ohne target auf den Boden bei point
+    Attack,     // auf target; ohne target the enemy beside point, on bare ground nothing (docs/engine/attack-ground.md)
     Stop,       // anhalten ("Stop pressed", C1M1A 0x57ad98)
     Hold,       // Stellung halten
     Follow,     // target folgen
@@ -197,6 +198,11 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
     const std::vector<UnitId> ids = cmd.units.empty() ? units.selected() : cmd.units;
     ++serial;
     if (cmd.kind == CommandKind::Use) return use_target(units, cmd.target, ids, events);
+    // ORIGINAL: the attack command onto the ground means the enemy within 5 m; without one the click ends the command
+    // and nobody gets an order (command_buttons_update_4a98f0, 0x4aaab1).
+    const bool on_ground = cmd.kind == CommandKind::Attack && cmd.target == kNoUnit;
+    const UnitId target = on_ground ? restta::game::enemy_near(units, cmd.point) : cmd.target;
+    if (on_ground && target == kNoUnit) return 0;
     int n = 0;
     for (const UnitId id : ids) {
         Unit* u = units.find(id);
@@ -212,8 +218,8 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         if (cmd.kind == CommandKind::Follow) u->route = {};  // guard forgets the waypoints (0x26c, 0x424f10)
         UnitOrder o;
         o.kind = order_kind_of(cmd.kind);
-        o.point = cmd.point;
-        o.target = cmd.target;
+        o.point = on_ground ? units.find(target)->position : cmd.point;
+        o.target = target;
         o.formation = cmd.formation;
         o.facing = cmd.facing;
         o.serial = serial;
@@ -221,7 +227,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         o.from_mod = cmd.from_mod;
         u->order = o;
         if (events)
-            events->push(game::EventKind::OrderIssued, id, cmd.target, static_cast<int32_t>(o.kind),
+            events->push(game::EventKind::OrderIssued, id, target, static_cast<int32_t>(o.kind),
                          static_cast<int32_t>(serial));
         ++n;
     }

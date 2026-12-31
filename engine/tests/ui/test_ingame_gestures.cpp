@@ -377,6 +377,41 @@ TEST("ui: ingame Gesten Klicks auf das HUD gehen an das HUD") {
     CHECK_EQ(s.sink.issued.size(), size_t{1});
 }
 
+TEST("ui: ingame Gesten the middle button arms Artillery, the click gives the point") {
+    Scene s;
+    const std::string doc_text = std::string(kHudB2d).replace(std::string(kHudB2d).find("PB1=\"command_3\""), 0,
+                                                              "PB2=\"command_14\" \"my_button\" 0 12 259 32 32\r\n");
+    auto doc = assets::parse_b2d(doc_text);
+    REQUIRE(doc.ok());
+    doc->path = "hud/hud.b2d";
+    ingame::Hud hud;
+    REQUIRE(hud.build({*doc}, [](std::string_view) { return ui::TextureId{3}; }, 640, 480));
+    uint32_t offered = 0;
+    hud.set_special_commands([&offered](const units::Unit&) { return offered; });
+    s.gestures.set_hud(&hud);
+    const mission::MissionStatus status;
+    Feed f;
+    s.click(f, 100, 100);
+    hud.update(s.list, status);
+    s.click(f, 500, 200, platform::MouseMiddle);  // nobody has a launcher in hand
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+    offered = ingame::special_bit(ingame::SpecialCommand::Artillery);
+    hud.update(s.list, status);
+    s.click(f, 20, 300, platform::MouseMiddle);  // over the HUD (0x47e910 asks for that first)
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+    s.click(f, 500, 200, platform::MouseMiddle);
+    REQUIRE(hud.pending() == ingame::PendingCommand::Special);
+    CHECK(hud.pending_special() == ingame::SpecialCommand::Artillery);
+    s.click(f, 500, 200);
+    CHECK(hud.pending() == ingame::PendingCommand::None);
+    const game::GameEvent& e = s.events.events().back();
+    CHECK(e.kind == game::EventKind::SpecialCommand);
+    CHECK_EQ(e.a, static_cast<int32_t>(ingame::SpecialCommand::Artillery));
+    CHECK_EQ(e.other, units::kNoUnit);
+    CHECK_NEAR(e.pos.x, 500, 1e-6);
+    CHECK(s.sink.issued.empty());
+}
+
 TEST("ui: ingame Gesten Sonderbefehl: der Linksklick nach der Taste gibt das Ziel, der Rechtsklick bricht ab") {
     Scene s;
     const std::string doc_text = std::string(kHudB2d).replace(std::string(kHudB2d).find("PB1=\"command_3\""), 0,

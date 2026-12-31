@@ -75,6 +75,9 @@ int original_mode(units::Behaviour b);
 // dz / t + 4,9 t (0x55c5f4). ORIGINAL: Die Flugbahn fällt mit 9 statt 9,8 m/s², die Spucke kommt also etwas zu hoch an.
 vec3 spit_velocity(vec3 from, vec3 target, vec3 target_velocity);
 
+// The button Artillery for a selection: nobody has a launcher in hand, all of them are empty, or it can be pressed.
+enum class ArtilleryOffer : uint8_t { None, Empty, Ready };
+
 // Was das Waffensystem liest und ändert. catalog: Typkatalog (Klassenkennung +0x04, Vorgabewaffe +0x10).
 // projectiles: Geschosse, Schussbilder, Schaden.
 struct WeaponSystemDeps {
@@ -139,6 +142,10 @@ public:
     // order the original then walks on to the target (cmd_target_step_4241d0 returns 3, case 1 of
     // unit_command_update_424f70 calls dispatch_by_mode64_429e90).
     bool no_sight(const units::Unit& u) const;
+    // Order Artillery (weapons_artillery.cpp): how close in the plane the movement has to bring the soldier to the
+    // point of his order. Almost nothing while the shot is blocked, so that he walks on.
+    float ground_reach(const units::Unit& u) const;
+    ArtilleryOffer artillery_offer(const units::UnitList& units) const;
     // Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte; -1 ohne Waffe.
     static int active_slot(const units::Unit& u);
     // Die Einheit soll stehen bleiben: unterwegs zum Kämpfen angehalten (seit Welle 9), seit Welle 10 auch ein
@@ -249,7 +256,20 @@ private:
     void engage(const Step& step, units::Unit& u, UnitSlots& s);
     void tick_unit(const Step& step, units::Unit& u);  // Fang, Laufzeit, Reaktion, Gefecht, Anzeige
     void advance_runtimes(const units::Unit& u, UnitSlots& s, float dt) const;
-    void fire(const Step& step, units::Unit& u, int slot, units::Unit& target);
+    // What a shot is aimed at: the point at, and the unit there or nullptr for the ground.
+    struct Aim {
+        units::Unit* target = nullptr;
+        vec3 at;
+    };
+    void fire(const Step& step, units::Unit& u, int slot, const Aim& aim);
+    void lower_weapon(units::Unit& u, const UnitSlots& s, uint64_t tick) const;  // end of the animation of a shot
+    // Order Artillery (weapons_artillery.cpp): the event of the HUD for the selection, who takes it (how many), and
+    // the shot. engage_point is false when the soldier is still on his way or has no such order.
+    void take_artillery(units::UnitList& units, const EventQueue& events);
+    int order_artillery(units::UnitList& units, const std::vector<units::UnitId>& actors, vec3 point,
+                        units::UnitId target);
+    bool engage_point(const Step& step, units::Unit& u, UnitSlots& s);
+    bool slot_loaded(const units::Unit& u, int slot) const;
     static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.
@@ -289,6 +309,7 @@ private:
     units::UnitId scope_user_ = units::kNoUnit;  // looks through the sniper scope
     uint64_t last_tick_ = 0;
     uint64_t event_cursor_ = 0;  // Leser der Ereignisse (UnitDamaged an Klappzielen)
+    uint64_t artillery_cursor_ = 0;
     debug::Registration reg_;
 };
 

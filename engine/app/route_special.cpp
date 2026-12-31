@@ -119,11 +119,12 @@ void camera_verb(std::string_view verb, const Args& a, Translation& t) {
     t.script.push_back(std::move(line));
 }
 
-// nuke SLOT X,Y: Waffe des Platzes in die Hand (Knopf weapon_1/2), Angriff auf den Boden bei X,Y.
+// nuke SLOT X,Y: weapon of the slot in hand (button weapon_1/2), then Artillery (key F) and a click at X,Y.
 void launch_verb(std::string_view verb, const Args& a, Translation& t) {
     if (a.size() != 2) return fail(t, std::string(verb) + " 1|2 X,Y: Platz der Waffe, Weltpunkt in m");
     if (!append(t, "weapon", {a[0]})) return;
-    append(t, "attack", {a[1]});
+    t.script.emplace_back("key F");
+    click_target(a[1], Aim::Point, t);
 }
 
 // transport X,Y: Formation F6, Marsch auf den Stein. Der Stein trägt nur, wer in der Formation ankommt (C3M2).

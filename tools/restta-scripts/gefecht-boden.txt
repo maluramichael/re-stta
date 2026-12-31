@@ -1,0 +1,27 @@
+# simtests: --mission C1M2 --seed 1
+# Artillery onto the ground (docs/engine/attack-ground.md): the lieutenant with the grenade launcher and two soldiers
+# with missile launchers (units 14 to 16) fire once each at a bare spot 42 m north of the landing zone. Then the attack
+# button with a click on the same spot: no order, no shot. Only commands of a player, headless with
+# --headless --speed 0. One shot leaves the grenade launcher with 7 of 8 rounds and a missile launcher with 9 of 10.
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "eingabe_frei: ja" 6000
+waitticks 30
+waitfor state "zeile 658)" 3600
+waitfor state "eingabe_frei: ja" 9000
+select unit:14,unit:15,unit:16
+simhash
+order artillery 474,732
+waitticks 26
+shot ~/.claude/screenshots/re-stta/RST-7998/artillery-ground.png
+waitcmd "weapons" "schüsse 1 munition 7" 300
+waitcmd "weapons" "schüsse 1 munition 9" 300
+waitcmd "team" "auftrag=keiner" 60
+order attack 474,732
+waitticks 120
+waitcmd "weapons" "schüsse 1 munition 7" 1
+waitcmd "weapons" "schüsse 1 munition 9" 1
+weapons
+team
+simhash
+quit 0

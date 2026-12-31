@@ -10,7 +10,7 @@ Code: `engine/game/micro_rockets.{h,cpp}` (rules and flight), `micro_rockets_dra
 | Supply | row 197: NumClips 2, NumHarnessClips 2; one salvo takes one pack (ammo 12) | `mode_value_42e260` `0x42e260`, `entry_consume_dispatch_113_42e050` `0x42e050` |
 | Refill | ammo dump, a pass of its own for the four types; price of a pack is ContextSensitiveValue of row 12 (2000) | `unit_refill_in_range_46d0d0` `0x46d0d0` |
 | HUD | yellow number on the button: the most packs a selected unit holds | `hud_draw_cb_4a90f0` `0x4a90f0` |
-| Click | on a unit: `0x27c` with the unit; on the ground: the nearest unit within 5 m, else `0x265` with the point | `command_buttons_update_4a98f0` `0x4a98f0` |
+| Click | on a unit: `0x27c` with the unit; on the ground: the nearest unit within 5 m (scenery such as rocks does not count), else `0x265` with the point | `command_buttons_update_4a98f0` `0x4a98f0` |
 | Order | an attack with flag `0x200`: walk to within the RANGE of row 170 (150 m), turn, one salvo, order done; no line of sight test, no other fire | `unit_command_update_424f70` `0x424f70` |
 | Salvo | 10 rockets from two launchers (98, 99, locators "rR" and "rL"), 6 from one (100, 101, locator "r") | `turn_to_target_send_23b_424590` `0x424590`, `id_in_set_41f960`, `id_in_set_41f9b0` |
 | Flight | cubic Bezier curve per rocket to the target point; 70 m/s of the straight distance (`0x55c604`); the last step jumps to 1.05 | `microrocket_message_454b10` `0x454b10` |

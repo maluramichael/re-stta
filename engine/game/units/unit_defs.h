@@ -42,7 +42,7 @@ enum class Behaviour : uint8_t { Normal, Stealth, Aggressive, Berserk };
 enum class OrderKind : uint8_t {
     None,
     Move,          // zum Punkt point (Formation formation, Blick facing)
-    Attack,        // auf target (oder den Boden bei point, wenn target kNoUnit)
+    Attack,        // auf target
     Stop,          // anhalten, Befehl verwerfen ("Stop pressed", C1M1A)
     Hold,          // stehen bleiben, nur zurückschießen
     Follow,        // target folgen
@@ -52,6 +52,7 @@ enum class OrderKind : uint8_t {
     UseTech,       // use the tech item of slot tech_slot at point or on target (game/tech.h)
     Man,           // man the turret target, seat at point (game/turrets.h)
     MicroRockets,  // fire one salvo at target, or at point without one (Marauder, game/micro_rockets.h)
+    Artillery,     // one shot of the weapon in hand at point (game/weapons_artillery.cpp)
 };
 
 // Befehle, bei denen die Einheit an target herangeht und es behandelt.
@@ -86,13 +87,15 @@ constexpr const char* order_kind_name(OrderKind k) {
             return "Man";
         case OrderKind::MicroRockets:
             return "MicroRockets";
+        case OrderKind::Artillery:
+            return "Artillery";
     }
     return "?";
 }
 
 struct UnitOrder {
     OrderKind kind = OrderKind::None;
-    vec3 point;                // Move, Attack auf den Boden
+    vec3 point;                // Move, Artillery
     UnitId target = kNoUnit;   // Attack, Follow
     int formation = -1;        // 0..3 (V, C, X, Z; input::Action::Formation), -1 ohne
     vec3 facing;               // Blickrichtung am Ziel, Nullvektor = keine

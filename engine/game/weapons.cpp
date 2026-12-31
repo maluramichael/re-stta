@@ -42,6 +42,7 @@
 #include "game/weapons.h"
 
 #include "core/zones.h"
+#include "game/ground_target.h"
 #include "game/pounce.h"
 #include "game/route.h"
 #include "game/units/unit_anim_table.h"
@@ -69,10 +70,6 @@ constexpr uint64_t kFireAnimTicks = 10;
 bool type_selectable(TypeId t) {
     const uint32_t u = static_cast<uint32_t>(t);
     return u < 0x1d || (u > 0x1e && u != 0x2d);
-}
-// is_33_36_or_39_3b_4a5730: Kulissenobjekte 0x33 bis 0x36 und 0x39 bis 0x3b werden ohne Auftrag nicht gewählt.
-bool type_scenery(TypeId t) {
-    return (t >= 0x33 && t <= 0x36) || (t >= 0x39 && t <= 0x3b);
 }
 
 bool loaded(const WeaponRuntime& rt) {
@@ -364,6 +361,8 @@ int WeaponSystem::next_loaded_slot(const Unit& u, const UnitSlots& s, int from) 
 void WeaponSystem::update_weapon_in_hand(Unit& u, UnitSlots& s) {
     if (u.kind != UnitKind::Soldier) return;
     int slot = active_slot(u);
+    // With the order Artillery the original draws the weapon again in every step (0x4259d7, bit 0x100 of +0x2c).
+    const bool at_point = u.order.kind == OrderKind::Artillery;
     // Ein neuer Befehl löscht "getroffen" (Nachricht 0x266 in 0x413930: +0x6c = 0) und damit das Anhalten.
     if (u.order.serial != s.seen_serial) {
         s.seen_serial = u.order.serial;
@@ -374,7 +373,7 @@ void WeaponSystem::update_weapon_in_hand(Unit& u, UnitSlots& s) {
     if (u.last_hit_tick != s.seen_hit_tick) {
         s.seen_hit_tick = u.last_hit_tick;
         s.hit = true;
-        if (s.switched_from < 0 && is_special_weapon(u.weapons[static_cast<size_t>(slot)].type)) {
+        if (!at_point && s.switched_from < 0 && is_special_weapon(u.weapons[static_cast<size_t>(slot)].type)) {
             const int better = best_ordinary_slot(u, s);
             if (better >= 0) {
                 s.switched_from = slot;
@@ -384,7 +383,7 @@ void WeaponSystem::update_weapon_in_hand(Unit& u, UnitSlots& s) {
         }
     }
     // Berserker feuern von selbst keine Sonderwaffe und greifen zur gewöhnlichen (cmd_target_step_4241d0).
-    if (u.behaviour == Behaviour::Berserk && u.order.kind != OrderKind::Attack &&
+    if (u.behaviour == Behaviour::Berserk && u.order.kind != OrderKind::Attack && !at_point &&
         is_special_weapon(u.weapons[static_cast<size_t>(slot)].type)) {
         const int better = best_ordinary_slot(u, s);
         if (better >= 0) {
@@ -466,7 +465,7 @@ bool WeaponSystem::valid_target(const Unit& a, const Unit& b, TargetChoice choic
     // einem Wanzenloch keine Wirkung, ein gefangener Bug ist mit Befehl die Anforderung des Fangschiffs, siehe tick).
     if (!weapon_may_target(active_weapon(a), b.type, projectiles_.captured(b.id))) return false;
     if (choice == TargetChoice::Ordered) return true;
-    if (!type_selectable(b.type) || type_scenery(b.type)) return false;
+    if (!type_selectable(b.type) || is_scenery(b.type)) return false;
     // target_find_nearest_423260: in den Modi 0 und 1 nicht die Typen 0x10 und 0x1b (field1c_not_10_1b).
     if (original_mode(a.behaviour) < 2 && (b.type == 0x10 || b.type == 0x1b)) return false;
     return true;
@@ -541,7 +540,9 @@ std::optional<UnitId> WeaponSystem::fixed_target(UnitList& units, Unit& u) const
     // Heilen und Reparatur ersetzen die Zielsuche (Befehle 0xe und 0xf in unit_command_update_424f70).
     if (game::units::is_treatment(u.order.kind)) return kNoUnit;
     if (u.order.kind == OrderKind::Attack) {
-        if (u.order.target == kNoUnit) return kNoUnit;  // ABWEICHUNG: Angriff auf den Boden ist nicht umgesetzt
+        // ORIGINAL: the attack command has no target on the ground (0x4a98f0, 0x4aaab1; apply_command gives no such
+        // order). The shot at a point is the order Artillery.
+        if (u.order.target == kNoUnit) return kNoUnit;
         Unit* t = units.find(u.order.target);
         if (!t || !t->alive()) {
             // unit_command_update_424f70 Fall 1: Ziel tot (0x21c == 1) oder weg: Befehl beenden
@@ -636,7 +637,6 @@ WeaponSystem::TargetScan WeaponSystem::scan_targets(const UnitList& units, const
 void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     UnitList& units = step.units;
     const uint64_t tick = step.tick;
-    update_weapon_in_hand(u, s);
     const UnitId tid = choose_target(units, u, s, original_mode(u.behaviour));
     // target_find_nearest_423260: neues oder verlorenes Ziel gibt die weggesteckte Sonderwaffe zurück.
     if (s.switched_from >= 0 && (tid == kNoUnit || tid != u.target)) {
@@ -656,7 +656,7 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
                        is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
     if (t) {
         if (!held && !s.swing.active) {
-            fire(step, u, slot, *t);
+            fire(step, u, slot, Aim{t, aim_point(*t)});
             // Ein Befehl mit einer Sonderwaffe gilt für einen Schuss: Nach dem Treffer (Rückgabe 1 von 0x23b)
             // verwirft unit_command_update_424f70 den Befehl (Fall 1 mit Bit 0x1000 in +0x2c).
             const WeaponRuntime& shot = s.slots[static_cast<size_t>(slot)];
@@ -673,8 +673,11 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
         s.engaged = false;
         if (u.state == UnitState::Attacking) u.state = UnitState::Idle;
     }
-    const WeaponRuntime& rt0 = s.slots[static_cast<size_t>(slot)];
-    if (u.anim == UnitAnim::Fire && !s.swing.active && tick > rt0.last_fire_tick + kFireAnimTicks)
+}
+
+void WeaponSystem::lower_weapon(Unit& u, const UnitSlots& s, uint64_t tick) const {
+    const WeaponRuntime& rt = s.slots[static_cast<size_t>(active_slot(u))];
+    if (u.anim == UnitAnim::Fire && !s.swing.active && tick > rt.last_fire_tick + kFireAnimTicks)
         u.set_anim(UnitAnim::Idle, tick);
 }
 
@@ -690,6 +693,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units, dt);
+    take_artillery(units, events);
     const Step step{units, events, dt, tick};
     index_.build(units, [this](const Unit& u) { return bodies_ ? bodies_->reach(u) : units::body_cylinder(u).radius; });
     units.for_each([&](Unit& u) { tick_unit(step, u); });
@@ -728,7 +732,9 @@ void WeaponSystem::tick_unit(const Step& step, Unit& u) {
     if (s.retain > 0.0f) s.retain -= step.dt;  // unit_command_update_424f70: +0x84 -= Bildzeit
     // Liegen und Zucken (Zustand 6/7 bzw. 9/10): kein Ziel, kein Schuss, kein Drehen.
     if (update_reaction(step, u, s) && u.id != scope_user_ && !u.possessed) {
-        engage(step, u, s);
+        update_weapon_in_hand(u, s);
+        if (!engage_point(step, u, s)) engage(step, u, s);
+        lower_weapon(u, s, tick);
         apply_reactions(units, tick);  // Treffer dieser Einheit wirken sofort
     }
     show_slots(u, s, step.dt);

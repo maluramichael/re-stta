@@ -484,8 +484,8 @@ void Hud::cycle_map() {
     if (!view_locked()) map_.cycle();  // not during a cinematic (input_dispatch_1718_530d00)
 }
 
-// A click on the big map (entry_c7_message_4f5a10, messages 7 and 8): attack on the ground while the attack button is
-// armed, a move otherwise. The original moves the camera from neither map.
+// A click on the big map (entry_c7_message_4f5a10, messages 7 and 8): attack while the attack button is armed (only
+// an enemy beside the point gets one, apply_command), a move otherwise. The original moves the camera from neither map.
 void Hud::map_order(const vec3& point, HudContext& ctx) {
     if (ctx.units.selected().empty()) return;
     const float z = ground_ ? ground_(point.x, point.y).value_or(0.0f) : 0.0f;

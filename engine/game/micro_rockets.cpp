@@ -2,6 +2,7 @@
 #include "game/micro_rockets.h"
 
 #include "core/log.h"
+#include "game/ground_target.h"
 
 #include <algorithm>
 #include <cmath>
@@ -32,20 +33,6 @@ vec3 on_curve(const MicroRocketSystem::Rocket& r, vec3 target, float t) {
     const float s = 1.0f - t;
     return r.start * (s * s * s) + r.pull_start * (3.0f * s * s * t) + r.pull_end * (3.0f * s * t * t) +
            target * (t * t * t);
-}
-
-UnitId enemy_at(const UnitList& units, vec3 point) {
-    UnitId best = kNoUnit;
-    float best_distance = kMicroRocketSnap;
-    units.for_each([&](const Unit& u) {
-        if (!u.alive() || units::allegiance(u) != units::Side::Computer || u.has(units::UnitHidden)) return;
-        const float d = length(u.position - point);
-        if (d < best_distance) {
-            best = u.id;
-            best_distance = d;
-        }
-    });
-    return best;
 }
 
 }  // namespace
@@ -94,7 +81,7 @@ void MicroRocketSystem::take_commands(UnitList& units, const EventQueue& events)
         if (e.kind != EventKind::SpecialCommand || e.b == 0 || e.a != kSpecialMicroRockets) return;
         std::vector<UnitId> actors = units.selected();
         if (e.unit != kNoUnit && std::find(actors.begin(), actors.end(), e.unit) == actors.end()) actors = {e.unit};
-        const UnitId target = e.other != kNoUnit ? e.other : enemy_at(units, e.pos);
+        const UnitId target = e.other != kNoUnit ? e.other : enemy_near(units, e.pos);
         const Unit* t = units.find(target);
         const int n = order(units, actors, t ? t->position : e.pos, t ? target : kNoUnit);
         log::info("rockets: %d soldiers ordered to fire at unit %u", n, t ? target : kNoUnit);

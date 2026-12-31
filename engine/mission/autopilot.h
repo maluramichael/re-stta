@@ -16,7 +16,10 @@
 //   order move X,Y [F]         Bewegen der Auswahl zum Weltpunkt (Bodenhöhe aus der Welt; "X,Y,Z" wie bei "nodes"
 //                              geht auch, Z zählt nicht). F = Formation 0..7 wie die HUD-Knöpfe form_1..8; ohne F die
 //                              zuletzt mit "order formation" gesetzte, sonst keine
-//   order attack ZIEL | X,Y    Angriff der Auswahl auf eine Einheit (auch Strukturen wie Wanzenlöcher) bzw. den Boden
+//   order attack ZIEL | X,Y    Angriff der Auswahl auf eine Einheit (auch Strukturen wie Wanzenlöcher); X,Y is the
+//                              attack button with a click on the ground: the enemy within 5 m, else no order
+//   order artillery ZIEL | X,Y one shot of the launcher (or flamer) in hand at the target or at the ground (event
+//                              SpecialCommand like key F and a click)
 //   order follow ZIEL | order stop | order hold | order behaviour normal|stealth|aggressive|berserk
 //   order weapon 1|2           Waffe des Platzes in die Hand wie die HUD-Knöpfe weapon_1/2 (seit Integration Welle 9)
 //   order heal|repair ZIEL     Sanitäter bzw. Combat Engineer der Auswahl behandeln ZIEL (Ereignis SpecialCommand wie
@@ -110,7 +113,7 @@ private:
     debug::Outcome treat(const debug::Args& args, debug::Output& out);
     debug::Outcome airstrike(const debug::Args& args, debug::Output& out);
     debug::Outcome mines(const debug::Args& args, debug::Output& out);
-    debug::Outcome microrockets(const debug::Args& args, debug::Output& out);
+    debug::Outcome launch(const debug::Args& args, debug::Output& out);  // "microrockets" and "artillery"
     debug::Outcome snipe(const debug::Args& args, debug::Output& out);
     debug::Outcome spycam(const debug::Args& args, debug::Output& out);
     debug::Outcome cloak(const debug::Args& args, debug::Output& out);

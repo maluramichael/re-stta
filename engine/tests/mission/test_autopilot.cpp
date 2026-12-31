@@ -5,6 +5,7 @@
 
 #include "core/debug_commands.h"
 #include "core/debug_script.h"
+#include "game/weapon_table.h"
 #include "mission/autopilot.h"
 #include "mission/units.h"
 #include "ui/ingame/hud_table.h"
@@ -227,9 +228,26 @@ TEST("mission: autopilot order attack auf Wanzenloch, nächsten Gegner und Boden
     CHECK_EQ(w.unit(2).order.target, 8u);
     CHECK(w.call("order attack label:ziel1"));
     CHECK_EQ(w.unit(2).order.target, 9u);
-    CHECK(w.call("order attack 5,6"));
-    CHECK_EQ(w.unit(2).order.target, units::kNoUnit);
-    CHECK_NEAR(w.unit(2).order.point.y, 6.0f, 1e-5);
+    // The ground: the attack button gives no order there (docs/engine/attack-ground.md), the running one stays.
+    CHECK(w.call("order attack 5,-6"));
+    CHECK_EQ(w.unit(2).order.target, 9u);
+    CHECK(w.call("order attack 21,1"));  // an enemy within 5 m is the target
+    CHECK_EQ(w.unit(2).order.target, 8u);
+    // Artillery is the shot at a point: the event of the HUD, game::WeaponSystem gives the order.
+    CHECK(w.call("order artillery 5,-6"));
+    CHECK(w.said("einheiten: 0"));  // nobody has a launcher in hand
+    CHECK_EQ(w.count(game::EventKind::SpecialCommand), 0);
+    w.unit(2).weapons[0].type = 160;
+    CHECK(w.call("order artillery 5,-6"));
+    CHECK(w.said("einheiten: 1"));
+    REQUIRE(w.count(game::EventKind::SpecialCommand) == 1);
+    const game::GameEvent& shot = w.events.events().back();
+    CHECK_EQ(shot.a, game::kSpecialArtillery);
+    CHECK_EQ(shot.other, units::kNoUnit);
+    CHECK_NEAR(shot.pos.y, -6.0f, 1e-5);
+    CHECK(w.call("order artillery unit:7"));
+    CHECK_EQ(w.events.events().back().other, 7u);
+    CHECK(!w.call("order artillery"));
 
     // Totes oder verborgenes Ziel: wie ein Klick ins Leere, kein Befehl.
     w.unit(6).flags |= units::UnitDead;

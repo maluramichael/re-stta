@@ -99,7 +99,7 @@ uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.ex
 **The way that wins:**
 
 - **Equipment:** eight missile launchers, the lieutenant keeps a rifle so that "select special" means the launchers only.
-- **Spit bugs:** one salvo at each bug 31 to 60 m away. Attack on the ground does nothing in the engine, so the bug itself is clicked, after the camera is turned and tilted onto it.
+- **Spit bugs:** one salvo at each bug 31 to 60 m away. The attack command does nothing on bare ground, as in the original (`docs/engine/attack-ground.md`), so the bug itself is clicked, after the camera is turned and tilted onto it.
 - **DeSilva:** everybody else is stored as squad 1 before the rescue, DeSilva becomes squad 2 and waits until the zones are clear.
 - **Tanker at SS5:** the launchers step on the trigger, fall back to (452,506) and shoot.
 - **Sigma 5:** no path leads up to the two zones. From (900,1085) the launchers see the bugs that stay there.

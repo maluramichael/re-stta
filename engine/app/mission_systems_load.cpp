@@ -174,6 +174,7 @@ void MissionSystems::make_combat() {
         if (u.order.kind == units::OrderKind::UseTech) return game::tech_reach(u);
         if (u.order.kind == units::OrderKind::Man) return game::kTurretArrive;
         if (!weapons_) return 0.0f;
+        if (u.order.kind == units::OrderKind::Artillery) return weapons_->ground_reach(u);
         return weapons_->no_sight(u) ? 0.1f : weapons_->attack_range(u);
     });
 

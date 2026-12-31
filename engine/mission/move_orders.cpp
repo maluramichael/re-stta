@@ -100,12 +100,14 @@ bool MovementSystem::approaches(const Unit& u) const {
     if (u.order.kind == OrderKind::LayMines) return true;      // to the point of the order
     if (u.order.kind == OrderKind::UseTech) return true;       // nova bomb: the point, nerve gas: the hole
     if (u.order.kind == OrderKind::MicroRockets) return true;  // the unit or the point of the order
+    if (u.order.kind == OrderKind::Artillery) return true;     // the point of the order
     return (u.order.kind == OrderKind::Attack || game::units::is_treatment(u.order.kind)) &&
            u.order.target != game::units::kNoUnit;
 }
 
 void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick) {
     const bool at_point = u.order.kind == OrderKind::LayMines || u.order.kind == OrderKind::Man ||
+                          u.order.kind == OrderKind::Artillery ||
                           ((u.order.kind == OrderKind::UseTech || u.order.kind == OrderKind::MicroRockets) &&
                            u.order.target == game::units::kNoUnit);
     const Unit* t = at_point ? nullptr : units.find(u.order.target);
@@ -241,6 +243,7 @@ void MovementSystem::begin_order(Unit& u, UnitMove& m, const game::units::UnitLi
         case OrderKind::UseTech:
         case OrderKind::Man:
         case OrderKind::MicroRockets:
+        case OrderKind::Artillery:
         case OrderKind::Attack:
             if (approaches(u)) {
                 m.active = false;

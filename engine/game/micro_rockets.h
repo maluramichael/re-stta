@@ -50,7 +50,6 @@ inline constexpr uint32_t kMicroRocketTargetFlags = 0x400000;
 inline constexpr float kMicroRocketSpeed = 70.0f;      // 1 / 0x55c604, m/s of the straight distance
 inline constexpr float kMicroRocketOvershoot = 1.05f;  // 0x3f866666, curve parameter of the last step
 inline constexpr float kMicroRocketAimLift = 2.0f;     // 0x55c358, above the position of a unit hit
-inline constexpr float kMicroRocketSnap = 5.0f;        // ground click: an enemy this close becomes the target
 inline constexpr float kMicroRocketBlastSize = 3.0f;   // effect 0x1c13
 inline constexpr int kMicroRocketLaunchSound = 0x2e3;  // at the soldier, once per salvo
 inline constexpr std::array<int, 3> kMicroRocketBlastSounds = {0x2e4, 0x2e5, 0x2e6};

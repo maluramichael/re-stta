@@ -80,7 +80,8 @@ struct UnitSlots {
     float wound_last = 0.0f;   // Schaden im letzten Fenster (+0x7c)
     float wound_clock = 0.0f;  // s im laufenden Fenster
     TankerHead head = TankerHead::Down;
-    float head_left = 0.0f;  // s, Heben oder Senken läuft
+    float head_left = 0.0f;      // s, Heben oder Senken läuft
+    bool point_blocked = false;  // order Artillery: the last try had no line of sight or was too far, walk on
 };
 
 }  // namespace restta::game

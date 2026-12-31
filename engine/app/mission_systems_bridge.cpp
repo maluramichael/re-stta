@@ -184,6 +184,12 @@ std::optional<float> store_left(const game::units::Unit& u, const game::ShieldSy
 
 }  // namespace
 
+// The button Artillery counts for the whole selection, not for the current soldier alone (0x4a98f0).
+uint32_t MissionSystems::artillery_bit(const units::Unit& u, game::ArtilleryOffer offer) const {
+    if (!weapons_ || !u.selected() || weapons_->artillery_offer(rt_.units()) != offer) return 0;
+    return ui::ingame::special_bit(ui::ingame::SpecialCommand::Artillery);
+}
+
 // "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
 void MissionSystems::offer_special_commands() {
     // Integration Welle 9 (w9-c1m4): Truck am Strike-Team, solange C1M4 den Modus setzt.
@@ -198,11 +204,12 @@ void MissionSystems::offer_special_commands() {
             bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
         if (airstrikes_ && airstrikes_->ready(u))
             bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
-        return bits;
+        return bits | artillery_bit(u, game::ArtilleryOffer::Ready);
     });
     hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
-        if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return 0;
-        return ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
+        const uint32_t bits = artillery_bit(u, game::ArtilleryOffer::Empty);
+        if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return bits;
+        return bits | ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
     });
     hud_->set_mine_source([this](const units::Unit& u) {
         return mines_ && u.alive() && game::lays_mines(u.type) ? mines_->left(u.id) : 0;
@@ -240,6 +247,7 @@ static_assert(game::kSpecialHeal == static_cast<int32_t>(ui::ingame::SpecialComm
 static_assert(game::kSpecialRepair == static_cast<int32_t>(ui::ingame::SpecialCommand::Repair));
 static_assert(game::kSpecialLayMines == static_cast<int32_t>(ui::ingame::SpecialCommand::LayMines));
 static_assert(game::kSpecialMicroRockets == static_cast<int32_t>(ui::ingame::SpecialCommand::MicroRocket));
+static_assert(game::kSpecialArtillery == static_cast<int32_t>(ui::ingame::SpecialCommand::Artillery));
 static_assert(game::kSpecialDetonateMines == static_cast<int32_t>(ui::ingame::SpecialCommand::DetonateMines));
 static_assert(game::kSpecialCloak == static_cast<int32_t>(ui::ingame::SpecialCommand::Cloak));
 static_assert(game::kSpecialSenseBug == static_cast<int32_t>(ui::ingame::SpecialCommand::SenseBug));

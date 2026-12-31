@@ -88,6 +88,38 @@ TEST("mission: Angriff führt den Soldaten in Reichweite und hält ihn dort") {
     CHECK_NEAR(game::units::distance_xy(before, w.units.find(s)->position), 0.0f, 0.05f);
 }
 
+TEST("mission: Artillery leads the soldier into range of the point and holds him there") {
+    World w;
+    const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));
+    w.ms.set_attack_range_source([](const Unit&) { return 28.0f; });
+    Unit& u = *w.units.find(s);
+    u.order.kind = OrderKind::Artillery;
+    u.order.point = {60.0f, 0.0f, 0.0f};
+    u.order.serial = 7;
+    w.step(30 * 12);
+    CHECK(u.position.x >= 31.5f);
+    CHECK(u.position.x < 40.0f);
+    CHECK(u.order.kind == OrderKind::Artillery);  // the weapons fire and end it
+    const vec3 before = u.position;
+    w.step(30);
+    CHECK_NEAR(game::units::distance_xy(before, u.position), 0.0f, 0.05f);
+}
+
+TEST("mission: the attack command onto the ground gives no order, beside an enemy it attacks him") {
+    World w;
+    const UnitId s = w.units.add(make(game::units::UnitKind::Soldier, game::units::Side::Human, {0.0f, 0.0f, 0.0f}));
+    const UnitId b = w.units.add(make(game::units::UnitKind::Bug, game::units::Side::Computer, {60.0f, 0.0f, 0.0f}));
+    w.order(s, CommandKind::Move, game::units::kNoUnit, {40.0f, 0.0f, 0.0f});
+    const uint32_t serial = w.units.find(s)->order.serial;
+    // ORIGINAL: the click ends the command, nobody gets an order and the soldier walks on (0x4a98f0, 0x4aaab1).
+    w.order(s, CommandKind::Attack, game::units::kNoUnit, {60.0f, 6.0f, 0.0f});
+    CHECK(w.units.find(s)->order.kind == OrderKind::Move);
+    CHECK_EQ(w.units.find(s)->order.serial, serial);
+    w.order(s, CommandKind::Attack, game::units::kNoUnit, {60.0f, 4.0f, 0.0f});
+    CHECK(w.units.find(s)->order.kind == OrderKind::Attack);
+    CHECK_EQ(w.units.find(s)->order.target, b);
+}
+
 TEST("mission: a soldier walks to his target while the weapons turn him away from the route") {
     // C1M7: the way to a spitter behind a wall starts away from it. The weapons turn the standing soldier to the target
     // every tick; the mover took that facing over, never got past 90 degrees and the soldier stood for good.

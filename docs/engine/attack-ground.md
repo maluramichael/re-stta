@@ -76,7 +76,21 @@ RANGE comes from `units/st_db_attr.txt`.
 - **Right click:** no order, and the mode stays on. The right button only turns the camera (`input_state_select_47e910` `0x47e910`, `input_flags_dispatch_47ec40` `0x47ec40`).
 - **Esc** cancels the mode ("Cancel command", `st_user_input_47ca70` `0x47ca70`, `state_reset_47ca20` `0x47ca20`).
 
-## For the engine (RST-7998)
+## In the engine (RST-7998)
 
-- `OrderKind::Attack` without a target doing nothing is right for the attack button. It is not right for Artillery, whose order onto a point is missing.
-- Micro Rocket onto a point exists already ([micro-rockets.md](micro-rockets.md)).
+Code: `engine/game/weapons_artillery.cpp` (order, shot, offer of the button), `engine/game/ground_target.{h,cpp}` (enemy beside the point), `engine/mission/move_orders.cpp` (walk into range), `engine/mission/commands.h` (attack button), `engine/ui/ingame/gestures.cpp` (middle button). Tests: `engine/tests/game/test_weapons_artillery.cpp`, `engine/tests/mission/test_move_attack.cpp`, script `tools/restta-scripts/gefecht-boden.txt`. Debug and scripts: `order artillery TARGET|X,Y`, in a route `artillery X,Y`.
+
+- **Artillery** is `OrderKind::Artillery` with a point. The soldier walks until the point 1 m above the ground is nearer than the root of RANGE² - 1, fires once and is free again. Without a line of sight he walks on, closer than the minimum range or while the weapon reloads he stands and waits.
+- Beside an enemy (5 m) Artillery is a normal attack on him. Scenery there leaves it at the point.
+- **The attack command onto bare ground gives no order.** Nothing is built for it, because the original has none. Within 5 m of an enemy it attacks him.
+- Who takes the order onto a point: grenade, missile and nuke launcher and flamers, each with ammunition. The attack beside an enemy goes to the launchers only (flag 4, `0x42b3f0`; flag 8 for points, `0x428b66`).
+- A launcher put away after a hit counts as the one in hand and is drawn again (`0x42b3f0`, `0x4259d7`).
+
+**Different from the original:**
+
+- With the launcher empty the order ends. The original first goes on to the next weapon with ammunition.
+- A flamer burns for one tick and does not halt before it.
+- The soldier turns at once, as for every other shot in the engine.
+- The second shot of a grenade launcher that fires before it has finished turning (a guess above) is not built.
+- With all launchers of the selection empty the button is locked. The original answers a click there with a voice line.
+- The forced shot (flag `0x10`) of the script of C1M2 is not part of the order.

@@ -26,8 +26,8 @@ bool bug_attack(FireKind kind) {
 
 // cmd_target_step_4241d0 dreht die Einheit zum Ziel (turn_toward_point_423eb0). ABWEICHUNG: sofort statt
 // schrittweise (turn_step_vec_4240b0); die Bewegung (mission/move) besitzt yaw sonst allein.
-void face_target(Unit& u, const Unit& target, uint64_t tick) {
-    const vec3 d = target.position - u.position;
+void face_point(Unit& u, vec3 point, uint64_t tick) {
+    const vec3 d = point - u.position;
     if (d.x * d.x + d.y * d.y > 1e-8f) {
         u.yaw = std::atan2(d.y, d.x);
         u.draw_yaw.store(tick, Heading{u.yaw});
@@ -58,7 +58,7 @@ TypeId capture_net(const AttrTable& attr, TypeId weapon) {
 
 struct WeaponSystem::Shot {
     Unit& u;
-    Unit& target;
+    Unit* target;  // nullptr: a point of the ground, only for the launchers and the flamer (shoots_at_ground)
     int slot = 0;
     WeaponState& w;
     WeaponRuntime& rt;
@@ -68,6 +68,8 @@ struct WeaponSystem::Shot {
     vec3 d{};     // to - from
     vec3 dir{};   // d normiert
     float dist = 0.0f;
+
+    UnitId target_id() const { return target ? target->id : kNoUnit; }
 };
 
 struct WeaponSystem::Firing {
@@ -78,15 +80,15 @@ struct WeaponSystem::Firing {
     static uint32_t bug_check_flags(const WeaponSystem& ws, const Shot& s) {
         const WeaponClassEntry& c = s.c;
         const AttrRecord& r = ws.attr_[s.w.type];
-        const vec3 d = s.target.position - s.u.position;
+        const vec3 d = s.target->position - s.u.position;
         const float dist = length(d);
         const vec3 dir = dist > 1e-6f ? d / dist : vec3{};
         const vec3 facing = facing_of(s.u);
         uint32_t flags = 0;
         if (c.kind == FireKind::Melee) {
-            const float reach = r.stats.size + r.stats.range + ws.projectiles_.values_of(s.target).size;
+            const float reach = r.stats.size + r.stats.range + ws.projectiles_.values_of(*s.target).size;
             if (reach * reach < dot(d, d)) flags |= FireOutOfRange;
-            if (s.u.type != 0x16 && s.target.type != 0x41 && dot(dir, facing) < c.cone_cos) flags |= FireNotAimed;
+            if (s.u.type != 0x16 && s.target->type != 0x41 && dot(dir, facing) < c.cone_cos) flags |= FireNotAimed;
         } else if (c.kind == FireKind::Spit || c.kind == FireKind::Phlegm) {
             if (r.stats.range * r.stats.range < dot(d, d)) flags |= FireOutOfRange;
             if (dir.x * facing.x + dir.y * facing.y < c.cone_cos) flags |= FireNotAimed;
@@ -102,7 +104,7 @@ struct WeaponSystem::Firing {
         const uint32_t flags = bug_check_flags(ws, s);
         s.rt.last_check = flags;
         if (flags != 0) return;
-        ws.start_swing(step, s.u, s.slot, s.target);
+        ws.start_swing(step, s.u, s.slot, *s.target);
     }
 
     // attack_check_flags_42d650 in der Reihenfolge des Originals.
@@ -119,7 +121,7 @@ struct WeaponSystem::Firing {
         if (dot(flat, facing_of(s.u)) < c.cone_cos) flags |= FireNotAimed;
         if (s.rt.since_shot < s.rt.interval) flags |= FireCooldown;
         // Die Psychokinese prüft nur den Abstand (0x466ef0 Nachricht 0x23f), sie wirkt durch Wände.
-        if (c.kind != FireKind::Psychic && ws.sight_blocked(units, {s.from, s.to, s.u.id, s.target.id}))
+        if (c.kind != FireKind::Psychic && ws.sight_blocked(units, {s.from, s.to, s.u.id, s.target_id()}))
             flags |= FireNoSight;
         // Wurf in jedem Versuch: rand() % 100 + 1 > trunc(ACC) + 40 heißt verfehlt (ACC: Träger +0x78 oder fest).
         float acc = c.fixed_accuracy >= 0.0f ? c.fixed_accuracy : ws.projectiles_.values_of(s.u).accuracy;
@@ -163,7 +165,7 @@ struct WeaponSystem::Firing {
     }
 
     static void fire_beam(WeaponSystem& ws, const Step& step, const Shot& s) {
-        ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, s.target, 0.0f, s.to, s.dir,
+        ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, *s.target, 0.0f, s.to, s.dir,
                                      step.dt, step.tick);
         // Strahlende zittert (rand() & 3 bei 0x463252): 1 z, 2 y und z, 3 x, y und z um 0.15 (nur Darstellung).
         vec3 end = s.to;
@@ -189,7 +191,7 @@ struct WeaponSystem::Firing {
                 stop = *t * len;
                 met = v.id;
             });
-            return met == s.target.id ? std::nullopt : stop;
+            return s.target && met == s.target_id() ? std::nullopt : stop;
         };
     }
 
@@ -228,19 +230,19 @@ struct WeaponSystem::Firing {
         const float reach = s.w.range - kSparkSegment;
         std::vector<std::pair<float, UnitId>> near;
         step.units.for_each([&](const Unit& v) {
-            if (v.id == s.u.id || v.id == s.target.id || !v.alive() || v.has(UnitHidden)) return;
+            if (v.id == s.u.id || v.id == s.target_id() || !v.alive() || v.has(UnitHidden)) return;
             const float d = length(ws.aim_point(v) - knee);
             if (d <= reach) near.emplace_back(d, v.id);
         });
         std::sort(near.begin(), near.end());
         near.resize(std::min(near.size(), static_cast<size_t>(kSparkForks)));
-        near.insert(near.begin(), {0.0f, s.target.id});
+        near.insert(near.begin(), {0.0f, s.target_id()});
         for (const auto& [gap, id] : near) {
             Unit* v = step.units.find(id);
             const vec3 p = ws.aim_point(*v);
             ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, *v, 0.0f, p, s.dir, step.dt,
                                          step.tick);
-            ws.projectiles_.add_visual({ShotVisualKind::Beam, id == s.target.id ? s.from : knee, p, step.tick, 1});
+            ws.projectiles_.add_visual({ShotVisualKind::Beam, id == s.target_id() ? s.from : knee, p, step.tick, 1});
         }
     }
 
@@ -250,13 +252,13 @@ struct WeaponSystem::Firing {
         const float len = length(push);
         if (len > 1e-6f) push = push / len;
         push.z = 0.3f;
-        ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, s.target, 0.0f, s.to,
+        ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, *s.target, 0.0f, s.to,
                                      push / length(push), step.dt, step.tick);
         ws.projectiles_.add_visual({ShotVisualKind::Impact, s.to, s.to, step.tick, 15});
     }
 
     static void fire_bullet(WeaponSystem& ws, const Step& step, const Shot& s) {
-        ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, s.target, 0.0f, s.to, s.dir,
+        ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, *s.target, 0.0f, s.to, s.dir,
                                      step.dt, step.tick);
         ws.projectiles_.add_visual({ShotVisualKind::Tracer, s.from, s.to, step.tick, 1, s.u.id, s.rt.class_id});
         ws.projectiles_.add_visual({ShotVisualKind::MuzzleFlash, s.from, s.from, step.tick, 1});
@@ -273,7 +275,7 @@ struct WeaponSystem::Firing {
         lp.type = shell;
         lp.weapon = s.w.type;
         lp.owner = s.u.id;
-        lp.target = s.target.id;
+        lp.target = s.target_id();
         lp.from = s.from;
         lp.aim = s.to;
         const TypeEntry* se = ws.catalog_.entry(shell);
@@ -294,7 +296,7 @@ struct WeaponSystem::Firing {
         lp.type = net;
         lp.weapon = s.w.type;
         lp.owner = s.u.id;
-        lp.target = s.target.id;
+        lp.target = s.target_id();
         lp.from = s.from;
         lp.flight = ProjectileFlight::Homing;
         ws.projectiles_.launch(lp, step.tick);
@@ -345,7 +347,7 @@ bool claw_blocked_by_slope(const Unit& bug, const Unit& target) {
     return level < weapon_class(0xa6).cone_cos * length(d);
 }
 
-void WeaponSystem::fire(const Step& step, Unit& u, int slot, Unit& target) {
+void WeaponSystem::fire(const Step& step, Unit& u, int slot, const Aim& aim) {
     WeaponState& w = u.weapons[static_cast<size_t>(slot)];
     WeaponRuntime& rt = units_[u.id].slots[static_cast<size_t>(slot)];
     const WeaponClassEntry& c = weapon_class(rt.class_id);
@@ -354,17 +356,17 @@ void WeaponSystem::fire(const Step& step, Unit& u, int slot, Unit& target) {
 
     // Integration Welle 9: Wer unterwegs zum Kämpfen angehalten hat (dispatch_by_mode64_429e90, update_halt), steht und
     // dreht sich zum Ziel; sonst blieb er mit Auftrag Move abgewandt stehen (Ergebnis 0x20) und fiel ohne Gegenwehr.
-    const bool standing = !moving_order(u) || units_[u.id].halted;
-    if (standing) face_target(u, target, step.tick);
+    const bool standing = !aim.target || !moving_order(u) || units_[u.id].halted;
+    if (standing) face_point(u, aim.at, step.tick);
 
-    Shot shot{u, target, slot, w, rt, c};
+    Shot shot{u, aim.target, slot, w, rt, c};
     if (bug_attack(c.kind)) {
         Firing::fire_bug(*this, step, shot);
         return;
     }
 
     shot.from = muzzle_of(u);
-    shot.to = aim_point(target);
+    shot.to = aim.at;
     shot.d = shot.to - shot.from;
     shot.dist = length(shot.d);
     shot.dir = shot.dist > 1e-6f ? shot.d / shot.dist : vec3{};

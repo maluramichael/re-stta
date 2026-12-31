@@ -72,6 +72,7 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
     ctrl_ = in.ctrl();
     left_button(in.mouse(), add, ctx);
     right_button(in.mouse(), ctx);
+    middle_button(in.mouse(), ctx);
 }
 
 bool MissionGestures::over_hud(int x, int y) const {
@@ -127,6 +128,12 @@ void MissionGestures::right_button(const input::MouseFrame& m, HudContext& ctx) 
     }
 }
 
+// input_state_select_47e910: the middle button off the HUD sends 0x727(0, 0x10) like key F, the command Artillery.
+void MissionGestures::middle_button(const input::MouseFrame& m, HudContext& ctx) {
+    if (!hud_ || !(m.pressed & platform::MouseMiddle) || over_hud(m.x, m.y)) return;
+    hud_->on_action({input::Action::HudCommand, 0, original_special_index(SpecialCommand::Artillery)}, ctx);
+}
+
 void MissionGestures::command(const mission::Command& cmd, HudContext& ctx, const char* how) {
     if (hud_)
         hud_->issue(cmd, ctx, how);
@@ -156,7 +163,7 @@ std::optional<mission::Command> MissionGestures::pending_command(PendingCommand 
         }
         const std::optional<vec3> g = picker_.ground_at(t.x, t.y);
         if (!g) return std::nullopt;
-        cmd.kind = mission::CommandKind::Attack;  // auf den Boden
+        cmd.kind = mission::CommandKind::Attack;  // on the ground: the enemy beside it or nothing (apply_command)
         cmd.point = *g;
         return cmd;
     }

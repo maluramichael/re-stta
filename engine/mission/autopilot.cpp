@@ -153,10 +153,10 @@ std::optional<int> formation_number(const debug::Args& args, size_t i) {
 
 constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
 constexpr const char* kOrderUsage =
-    "order move X,Y [F]|attackmove X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y|follow "
+    "order move X,Y [F]|attackmove X,Y [F]|attack ZIEL (nearest:ART@X,Y am Punkt)|attack X,Y (enemy beside it)|follow "
     "ZIEL|stop|hold|behaviour "
     "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL|heal ZIEL|repair ZIEL|"
-    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|mines "
+    "airstrike ZIEL|airstrike X,Y|microrockets ZIEL|microrockets X,Y|artillery ZIEL|artillery X,Y|mines "
     "X,Y|detonate|snipe|spycam|cloak|shield|sense|control "
     "ZIEL|shadow|medevac "
     "unit:ID";
@@ -384,7 +384,8 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         {"spycam", &Autopilot::spycam},       {"cloak", &Autopilot::cloak},
         {"shield", &Autopilot::shield},       {"sense", &Autopilot::psychic},
         {"control", &Autopilot::psychic},     {"shadow", &Autopilot::psychic},
-        {"medevac", &Autopilot::medevac},     {"microrockets", &Autopilot::microrockets},
+        {"medevac", &Autopilot::medevac},     {"microrockets", &Autopilot::launch},
+        {"artillery", &Autopilot::launch},
     };
     for (const auto& [verb, handler] : kVerbs)
         if (files::iequals(args[0], verb)) return (this->*handler)(args, out);
@@ -435,7 +436,7 @@ debug::Outcome Autopilot::attack(const debug::Args& args, debug::Output& out) {
     cmd.kind = hostile ? CommandKind::Attack : CommandKind::Follow;
     std::string why;  // gesetzt: da ist nichts zum Anklicken
     if (hostile && args[1].find(':') == std::string::npos) {
-        // Angriff auf den Boden (HUD-Befehl "attack" mit Klick ins Gelände).
+        // The attack button and a click on the ground: only an enemy beside the point gets attacked (apply_command).
         const Result<vec3> p = ground_point(args[1]);
         if (!p) return debug::Outcome::failed("order attack: " + p.error());
         cmd.point = *p;
