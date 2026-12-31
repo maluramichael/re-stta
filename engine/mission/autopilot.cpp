@@ -180,6 +180,30 @@ bool carries(const Unit& u, bool special) {
     return game::is_special_weapon(u.weapons[static_cast<size_t>(slot)].type) == special;
 }
 
+constexpr const char* kNearestUsage = "nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]";
+
+// Ein Wort ohne Komma am Ende ist der Radius ("nearest bug 40": steht ein Gegner so nah beim Team?), ein Spieler sieht
+// denselben Abstand auf dem Bildschirm. used: the number of words without it.
+std::optional<float> trailing_radius(const debug::Args& args, size_t& used) {
+    float r = 0.0f;
+    if (used >= 2 && args[used - 1].find(',') == std::string::npos && text::parse_float(args[used - 1], r) &&
+        r > 0.0f) {
+        --used;
+        return r;
+    }
+    return std::nullopt;
+}
+
+void print_nearest(debug::Output& out, const Unit& u, const Nearest& n, std::optional<float> radius) {
+    out.print("kennung: %u", u.id);
+    out.line("lage: " + point_text(u.position));
+    out.print("abstand: %.1f", static_cast<double>(n.distance));
+    out.print("gesundheit: %.1f/%.1f", static_cast<double>(u.health), static_cast<double>(u.max_health));
+    out.print("typ: %d", static_cast<int>(u.type));
+    out.print("anzahl: %d", n.count);
+    if (radius) out.line(n.distance <= *radius ? "innerhalb: ja" : "innerhalb: nein");
+}
+
 }  // namespace
 
 Autopilot::Autopilot(units::UnitList& units, CommandSink& sink, game::EventQueue& events, const nav::NavMesh* mesh,
@@ -693,21 +717,12 @@ debug::Outcome Autopilot::team(const debug::Args& args, debug::Output& out) cons
 }
 
 debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) const {
-    if (args.empty() || args.size() > 3)
-        return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]");
+    if (args.empty() || args.size() > 3) return debug::Outcome::failed(kNearestUsage);
     const std::optional<Enemy> kind = enemy_from(args[0]);
-    if (!kind) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]");
-    // Ein Wort ohne Komma am Ende ist der Radius ("nearest bug 40": steht ein Gegner so nah beim Team?), ein Spieler
-    // sieht denselben Abstand auf dem Bildschirm.
-    std::optional<float> radius;
+    if (!kind) return debug::Outcome::failed(kNearestUsage);
     size_t used = args.size();
-    float r = 0.0f;
-    if (used >= 2 && args[used - 1].find(',') == std::string::npos && text::parse_float(args[used - 1], r) &&
-        r > 0.0f) {
-        radius = r;
-        --used;
-    }
-    if (used > 2) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y|sel] [RADIUS]");
+    const std::optional<float> radius = trailing_radius(args, used);
+    if (used > 2) return debug::Outcome::failed(kNearestUsage);
     std::optional<vec3> centre;
     if (used == 2 && files::iequals(args[1], "sel")) {
         centre = selection_centre(units_);  // as order attack nearest:ART measures
@@ -726,13 +741,7 @@ debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) c
         if (radius) out.line("innerhalb: nein");
         return debug::Outcome::done();
     }
-    out.print("kennung: %u", u->id);
-    out.line("lage: " + point_text(u->position));
-    out.print("abstand: %.1f", static_cast<double>(n.distance));
-    out.print("gesundheit: %.1f/%.1f", static_cast<double>(u->health), static_cast<double>(u->max_health));
-    out.print("typ: %d", static_cast<int>(u->type));
-    out.print("anzahl: %d", n.count);
-    if (radius) out.line(n.distance <= *radius ? "innerhalb: ja" : "innerhalb: nein");
+    print_nearest(out, *u, n, radius);
     return debug::Outcome::done();
 }
 
