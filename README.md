@@ -18,7 +18,7 @@
 You lead a strike team against the bugs.<br>
 Bring your own copy of the game, the engine does the rest.
 
-**[Download](https://github.com/maluramichael/re-stta/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/engine-progress.md) · [Discord](https://malura.de/go/discord?ref=re-stta) · [All our games](https://games.devnetik.de)
+**[Download](https://github.com/maluramichael/re-stta/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/engine-progress.md) · [Discord](https://malura.de/go/discord?ref=re-stta) · [Roadmap](https://github.com/maluramichael/re-games) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -139,7 +139,7 @@ The crash fixes for large numbers of soldiers and bugs follow findings and patch
 
 ## More games
 
-Starship Troopers: Terran Ascendancy is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). If you want to play the original program on a current Windows today, there is our [community patch](https://github.com/maluramichael/stta-community-patch).
+Starship Troopers: Terran Ascendancy is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned. If you want to play the original program on a current Windows today, there is our [community patch](https://github.com/maluramichael/stta-community-patch).
 
 ## Legal
 
