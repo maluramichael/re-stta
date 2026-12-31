@@ -127,9 +127,6 @@
 
 namespace restta::app {
 
-// Spielordner: --data, sonst Ordner der Exe, dann RESTTA_DATA, dann Arbeitsverzeichnis.
-std::string find_game_dir(const std::string& data_dir);
-
 // Die Reihenfolge der Mitglieder ist die Reihenfolge des Aufbaus (architektur.md 6), keine Füllbytes-Ordnung.
 class Engine {  // NOLINT(clang-analyzer-optin.performance.Padding)
 public:

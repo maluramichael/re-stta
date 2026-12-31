@@ -83,14 +83,6 @@ ReplayControl::Links replay_links() {
 
 }  // namespace
 
-std::string find_game_dir(const std::string& data_dir) {
-    if (!data_dir.empty()) return data_dir;
-    std::string exe = platform::exe_dir();
-    if (looks_like_game_dir(exe)) return exe;
-    if (const char* env = std::getenv("RESTTA_DATA"); env && *env && looks_like_game_dir(env)) return env;
-    return platform::current_dir();
-}
-
 Engine::Engine(const CommandLine& command_line)
     : command_line_(command_line),
       background_(command_line.background_requested() || background_mode()),
