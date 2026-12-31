@@ -229,6 +229,8 @@ private:
     void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
     // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
     void update_halt(const units::UnitList& units, units::Unit& u, UnitSlots& s, const units::Unit* target);
+    bool halts_for(const units::UnitList& units, const units::Unit& u, const UnitSlots& s,
+                   const units::Unit& target) const;
     // A flying hopper's claw hits once per pass (0x21b, ai/bug_flight.cpp), without reach or interval.
     void strike_from_air(const Step& step, units::Unit& u);
     void update_head(const units::Unit& u, UnitSlots& s, const units::Unit* target, float dt);  // Tanker

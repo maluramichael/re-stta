@@ -402,23 +402,8 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
     // ABWEICHUNG (Audit nach Welle 9): In jedem Modus nur mit freier Sicht. Das Original verlangt sie nur in
     // Angriffslust (cmd_target_step_4241d0 liefert 3 ohne Sicht); in Tarnung und Normal bliebe ein Soldat hinter einer
     // Wand stehen, ohne zu schießen.
-    bool halt = false;
-    if (target && u.kind == UnitKind::Soldier && u.order.kind == OrderKind::Move &&
-        !is_special_weapon(active_weapon(u))) {
-        const int mode = original_mode(u.behaviour);
-        const vec3 d = target->position - u.position;
-        const float d2 = dot(d, d);
-        const float range = attack_range(u);
-        const bool in_range = d2 < range * range;
-        // On a route the soldier stops for every target close by, in any mode (order 5 of 0x424f70; not bug holes).
-        // Attack-move does the same at any distance in reach: at a bug hole he would stand until his ammo is gone.
-        const bool engage = (u.order.attack_move || (u.order.route && d2 < kRouteEngage * kRouteEngage)) &&
-                            target->type != units::kBugholeType;
-        halt = in_range &&
-               ((mode <= 1 && s.hit) || (mode == 2 && d2 < rules_.aggressive_engage * rules_.aggressive_engage) ||
-                engage) &&
-               !sight_blocked(units, {muzzle_of(u), aim_point(*target), u.id, target->id});
-    }
+    const bool halt = target && u.kind == UnitKind::Soldier && u.order.kind == OrderKind::Move &&
+                      !is_special_weapon(active_weapon(u)) && halts_for(units, u, s, *target);
     if (halt) {
         if (!s.halted) ++counters_.halts;
         if (u.state == UnitState::Idle || u.state == UnitState::Moving) u.state = UnitState::Attacking;
@@ -426,6 +411,22 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
         u.state = UnitState::Moving;
     }
     s.halted = halt;
+}
+
+bool WeaponSystem::halts_for(const UnitList& units, const Unit& u, const UnitSlots& s, const Unit& target) const {
+    const int mode = original_mode(u.behaviour);
+    const vec3 d = target.position - u.position;
+    const float d2 = dot(d, d);
+    const float range = attack_range(u);
+    const bool in_range = d2 < range * range;
+    // On a route the soldier stops for every target close by, in any mode (order 5 of 0x424f70; not bug holes).
+    // Attack-move does the same at any distance in reach: at a bug hole he would stand until his ammo is gone.
+    const bool engage = (u.order.attack_move || (u.order.route && d2 < kRouteEngage * kRouteEngage)) &&
+                        target.type != units::kBugholeType;
+    return in_range &&
+           ((mode <= 1 && s.hit) || (mode == 2 && d2 < rules_.aggressive_engage * rules_.aggressive_engage) ||
+            engage) &&
+           !sight_blocked(units, {muzzle_of(u), aim_point(target), u.id, target.id});
 }
 
 // Die Flamme des Tankers läuft nur mit erhobenem Kopf (+0x194 == 2). Laufen senkt ihn (Nachricht 0x215 in den
