@@ -107,7 +107,7 @@ TEST("report_folder_names") {
 }
 
 TEST("report_start_failure_log") {
-    test_app::LogCapture log;
+    const test_app::LogCapture log;
     Profiler profiler;
     app::Startup startup(profiler);
     startup.set(app::StartStep::Window, [] { return false; });
