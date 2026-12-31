@@ -590,7 +590,11 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
     else if (mode != 3 && s.retain <= 0.0f)
         s.retain = static_cast<float>(rules_.retain_seconds);
     if (best == kNoUnit || !moving_order(u)) return best;
-    // Unterwegs (dispatch_by_mode64_429e90): Tarnung nur in 7.5 m, Angriffslust in 12 m, sonst jeder erfasste Gegner.
+    return target_on_the_way(units, u, best, mode);
+}
+
+// Tarnung nur in 7.5 m, Angriffslust in 12 m, sonst jeder erfasste Gegner.
+UnitId WeaponSystem::target_on_the_way(const UnitList& units, const Unit& u, UnitId best, int mode) const {
     const Unit* t = units.find(best);
     const vec3 d = t->position - u.position;
     const float d2 = dot(d, d);

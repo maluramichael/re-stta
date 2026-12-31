@@ -215,6 +215,9 @@ private:
     static units::TypeId active_weapon(const units::Unit& u);
     units::UnitId choose_target(units::UnitList& units, units::Unit& u, UnitSlots& s, int mode);
     TargetScan scan_targets(const units::UnitList& units, const units::Unit& u, bool keep, bool hidden) const;
+    // The chosen target best, or none, for a unit on its way (dispatch_by_mode64_429e90).
+    units::UnitId target_on_the_way(const units::UnitList& units, const units::Unit& u, units::UnitId best,
+                                    int mode) const;
     // Ziel aus dem Auftrag Attack oder (Bugs) aus der KI; leer: freie Zielwahl.
     std::optional<units::UnitId> fixed_target(units::UnitList& units, units::Unit& u) const;
     void switch_weapon(units::Unit& u, int slot);
