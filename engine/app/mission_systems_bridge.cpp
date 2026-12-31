@@ -192,8 +192,9 @@ static uint32_t artillery_bit(const game::WeaponSystem* weapons, const units::Un
     return ui::ingame::special_bit(ui::ingame::SpecialCommand::Artillery);
 }
 
-// Angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit; C1M4 setzt so den Truck am Strike-Team), "call
-// retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0), Luftschlag und Artillerie.
+// Angebotene Sonderbefehle aus HudSpecialMode (13.73; Strike-Team bzw. Einheit; C1M4 setzt so den Truck am
+// Strike-Team), "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0),
+// Luftschlag und Artillerie.
 uint32_t MissionSystems::offered_special_commands(const units::Unit& u) {
     uint32_t bits = 0;
     if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
