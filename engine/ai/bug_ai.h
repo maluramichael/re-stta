@@ -41,6 +41,7 @@
 #pragma once
 
 #include "ai/bug_hive.h"
+#include "ai/bug_pounce.h"
 #include "ai/hopper_flight.h"
 #include "core/debug_commands.h"
 #include "core/frame_clock.h"
@@ -111,15 +112,6 @@ struct BugAiParams {
     // für alle Bugs, die KI kennt die Attributzeilen nicht).
     float alarm_range = 50.0f;
     float brain_sight = 30.0f;  // object_init_4410d0: +0x88 = 30.0
-};
-
-// The royal warrior's pounce (ai/bug_pounce.cpp).
-struct Pounce {
-    enum class Phase : uint8_t { Windup, Air, Land };
-    Phase phase = Phase::Windup;
-    float left = 0.0f;  // s of the wind-up or of the landing clip
-    float age = 0.0f;   // s since the wind-up began
-    vec3 velocity;
 };
 
 // Zustand der KI je Bug (das Original hält ihn im Block an der Einheit).
