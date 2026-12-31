@@ -2,10 +2,14 @@
 
 #include "core/text.h"
 
+#include <re/key_names.h>
+#include <re/menu_standard.h>
 #include <re/settings_keys.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <limits>
 
 namespace restta::app {
@@ -34,6 +38,39 @@ int to_int(double v) {
     return static_cast<int>(std::clamp(v, kLow, kHigh));
 }
 
+// The tab of a setting's row, nullptr: no row.
+const char* menu_tab(const SettingKey& k) {
+    if (k.key == "value_28" || k.key == "unknown_38" || k.key == re::settings::kCheatsKey) return nullptr;
+    if (k.key == "sound_quality" || k.key == "hardware_sound") return re::menu::kTabSound;
+    switch (k.tab) {
+        case LauncherTab::Game:
+            return re::menu::kTabGame;
+        case LauncherTab::Graphics:
+            return re::menu::kTabPicture;
+        case LauncherTab::Controls:
+            return re::menu::kTabControls;
+        default:
+            return nullptr;
+    }
+}
+
+// The rows every game of the family has, under the sections of restta.ini.
+std::vector<Entry> shared_entries() {
+    constexpr bool kHasExclusiveFullscreen = true;
+    std::vector<Entry> entries = re::menu::window_entries("Display", kHasExclusiveFullscreen);
+    const auto volumes = re::menu::volume_entries("Options", {"music", "sfx", "voice"});
+    entries.insert(entries.end(), volumes.begin(), volumes.end());
+    entries.push_back(re::menu::skip_intro_entry("Game"));
+    entries.push_back(re::menu::menu_key_entry("Game"));
+    return entries;
+}
+
+std::size_t tab_position(const Entry& e) {
+    const auto* tab =
+        std::find(std::begin(re::menu::kStandardTabs), std::end(re::menu::kStandardTabs), std::string_view(e.tab));
+    return static_cast<std::size_t>(tab - std::begin(re::menu::kStandardTabs));
+}
+
 std::optional<Nav> nav_for(platform::Key key) {
     switch (key) {
         case platform::Key::Up:
@@ -59,15 +96,21 @@ std::optional<Nav> nav_for(platform::Key key) {
 
 InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves, TeleportMenu teleport)
     : saves_(std::move(saves)), teleport_(std::move(teleport)) {
-    build_entries(current.menu_key);
+    build_entries();
     build_saves();
-    build_teleporter();
+    if (current.cheats) build_teleporter();
+    std::stable_sort(entries_.begin(), entries_.end(),
+                     [](const Entry& a, const Entry& b) { return tab_position(a) < tab_position(b); });
     re::menu::Hooks hooks;
     hooks.label = [this](std::string_view id) { return label(id); };
     hooks.act = [this](const char* id) { on_action(id); };
+    hooks.key_name = [](int vk) { return std::string(re::key_name(vk)); };
+    hooks.key_code = [](std::string_view name) {
+        const int vk = re::key_from_name(name);
+        return vk ? vk : -1;
+    };
     menu_ = std::make_unique<re::menu::Menu>(entries_, std::move(hooks));
     menu_->set_allowed(mode.allowed);
-    menu_->set_developer(mode.developer);
     reload(current);
 }
 
@@ -78,22 +121,30 @@ void InternalMenu::reload(const config::Settings& current) {
         [this](const char* section, const char* key) -> std::optional<std::string> {
             const SettingControl* c = model_.find(std::string(section) + "/" + key);
             if (!c) return std::nullopt;
+            // The file may hold a volume like 33.5, a number row only whole ones.
+            float number = 0;
+            if (c->setting->kind == SettingKind::Float && text::parse_float(c->value, number))
+                return std::to_string(std::lround(number));
             return c->value;
         },
         [](const char*, const char*, const std::string&) {},
     });
 }
 
-void InternalMenu::build_entries(const std::string& menu_key) {
+void InternalMenu::build_entries() {
     const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
+    for (const Entry& e : shared_entries()) {
+        labels_[e.id] = std::string(config::find_setting_key(e.section, e.key)->label);
+        entries_.push_back(e);
+    }
     for (const SettingControl& c : model_.controls()) {
         const SettingKey* k = c.setting;
-        if (!k || c.read_only || k->key == re::settings::kCheatsKey)
-            continue;  // cheats are switched on in the launcher only
-        // Die Sprache hat einen eigenen Reiter (Handbuch 37), sonst gilt der Reiter der Tabelle.
-        const char* tab = keep(k->key == "language" ? "Language" : tab_name(k->tab));
+        if (!k || c.read_only) continue;
+        const char* tab = menu_tab(*k);
+        const bool shared =
+            std::any_of(entries_.begin(), entries_.end(), [&](const Entry& e) { return e.key && k->key == e.key; });
+        if (!tab || shared) continue;
         Entry e{keep(c.id()), tab, Kind::Toggle, keep(k->section), keep(k->key)};
-        e.developer = k->tab == LauncherTab::Developer;
         switch (k->kind) {
             case SettingKind::Bool:
                 e.kind = Kind::Toggle;
@@ -110,10 +161,6 @@ void InternalMenu::build_entries(const std::string& menu_key) {
                 e.kind = Kind::Choice;
                 std::vector<const char*>& names = name_lists_.emplace_back();
                 for (const std::string_view n : text::split(k->choices, '|')) names.push_back(keep(n));
-                // A key from the file or the launcher that the menu does not offer is shown, not replaced.
-                if (k->key == re::settings::kMenuKeyKey &&
-                    std::find(names.begin(), names.end(), std::string_view(menu_key)) == names.end())
-                    names.push_back(keep(menu_key));
                 e.names = names.data();
                 e.max = static_cast<int>(names.size()) - 1;
                 for (int i = 0; i <= e.max; ++i)
@@ -133,7 +180,7 @@ void InternalMenu::build_saves() {
     for (const std::string& name : saves_.names) {
         const char* id = keep("save:" + name);
         save_names_[id] = name;
-        entries_.push_back(Entry{id, keep("Saves"), Kind::Action});
+        entries_.push_back(Entry{id, re::menu::kTabSaves, Kind::Action});
     }
     // Ohne Stände bleibt der Reiter leer, also gibt es ihn nicht.
 }
@@ -142,7 +189,7 @@ void InternalMenu::build_teleporter() {
     if (teleport_.levels.empty()) return;
     const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
     const auto choice = [&](const char* id, std::vector<const char*>& names) {
-        Entry e{id, "Teleporter", Kind::Choice};
+        Entry e{id, re::menu::kTabCheats, Kind::Choice};
         e.names = names.data();
         e.max = static_cast<int>(names.size()) - 1;
         entries_.push_back(e);
@@ -153,7 +200,7 @@ void InternalMenu::build_teleporter() {
     for (const char* kit : {"as carried", "as in a new game", "everything"}) kits.push_back(kit);
     choice("teleport.level", levels);
     choice("teleport.kit", kits);
-    entries_.push_back(Entry{"teleport.go", "Teleporter", Kind::Action});
+    entries_.push_back(Entry{"teleport.go", re::menu::kTabCheats, Kind::Action});
     labels_["teleport.level"] = "Level";
     labels_["teleport.kit"] = "Equipment";
     labels_["teleport.go"] = "Jump (Enter)";
@@ -199,6 +246,10 @@ std::string InternalMenu::label(std::string_view id) const {
 }
 
 bool InternalMenu::on_key(platform::Key key) {
+    if (menu_->capturing()) {
+        capture_key(key);
+        return true;
+    }
     if (key == key_) {
         menu_->toggle();
         return true;
@@ -210,6 +261,16 @@ bool InternalMenu::on_key(platform::Key key) {
         if (value_change) changed_ = true;
     }
     return true;  // ein offenes Menü verbraucht alle Tasten
+}
+
+// The row of the menu key waits for a key: Esc gives up, the keys that drive the menu cannot open it.
+void InternalMenu::capture_key(platform::Key key) {
+    if (const auto n = nav_for(key)) {
+        if (*n == Nav::Back) menu_->nav(Nav::Back);
+        return;
+    }
+    const int vk = re::key_from_name(config::menu_key_name(key));
+    if (vk && menu_->capture(vk)) changed_ = true;
 }
 
 void InternalMenu::draw(ui::Canvas& canvas, const ui::TextRenderer& text, int width, int height) const {

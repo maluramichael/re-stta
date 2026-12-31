@@ -3,14 +3,17 @@
 #include "test.h"
 
 #include "app/internal_menu.h"
+#include "app/volumes.h"
+#include "audio/sound_system.h"
 #include "config/setting_keys.h"
+
+#include <re/menu_standard.h>
 
 #include <algorithm>
 #include <string>
 
 using restta::app::InternalMenu;
 using restta::app::MenuMode;
-using restta::config::SettingKind;
 using restta::config::Settings;
 using restta::platform::Key;
 namespace menu = re::menu;
@@ -18,9 +21,8 @@ namespace ui = restta::ui;
 
 namespace {
 
-constexpr MenuMode kUser{.developer = false, .allowed = true};
-constexpr MenuMode kDev{.developer = true, .allowed = true};
-constexpr MenuMode kBlocked{.developer = true, .allowed = false};  // Hintergrundmodus, Skript, Aufzeichnung
+constexpr MenuMode kUser{.allowed = true};
+constexpr MenuMode kBlocked{.allowed = false};  // Hintergrundmodus, Skript, Aufzeichnung
 
 class StubText final : public ui::TextRenderer {
 public:
@@ -67,28 +69,23 @@ bool go_to_tab(InternalMenu& m, std::string_view name) {
 
 }  // namespace
 
-TEST("app: internes Menü hat nur bedienbare Einstellungen, Developer nur mit --dev") {
-    const Settings s;
-    InternalMenu plain(s, kUser);
-    InternalMenu dev(s, kDev);
-    std::size_t operable = 0;
-    for (const auto& k : restta::config::setting_keys())
-        if (k.kind != SettingKind::Float && k.kind != SettingKind::Text) ++operable;
-    CHECK(plain.entry_count() > 0);
-    CHECK(plain.entry_count() <= operable);  // Fullscreen (nur Anzeige) fehlt
-    CHECK_EQ(plain.entry_count(), dev.entry_count());
-    plain.on_key(Key::F10);
-    dev.on_key(Key::F10);
-    for (std::size_t t = 0; t < dev.menu().tabs().size(); ++t, dev.on_key(Key::Tab))
-        for (const menu::Entry* e : dev.menu().rows()) CHECK(e->min <= e->max);
-    const auto plain_tabs = plain.menu().tabs();
-    const auto dev_tabs = dev.menu().tabs();
-    CHECK(std::find(plain_tabs.begin(), plain_tabs.end(), "Developer") == plain_tabs.end());
-    // Keine Einstellung gehört heute in den Reiter Developer: auch mit --dev kein Reiter.
-    const bool has_dev_keys =
-        std::any_of(restta::config::setting_keys().begin(), restta::config::setting_keys().end(),
-                    [](const auto& k) { return k.tab == restta::config::LauncherTab::Developer; });
-    CHECK_EQ(std::find(dev_tabs.begin(), dev_tabs.end(), "Developer") != dev_tabs.end(), has_dev_keys);
+TEST("app: the menu follows the family standard and shows only rows it can operate") {
+    restta::app::SaveList saves;
+    saves.names = {"sg1.plt"};
+    Settings s;
+    s.cheats = true;
+    InternalMenu m(s, kUser, saves, {{"C1M2"}, nullptr});
+    const auto& entries = m.entries();
+    for (const std::string& problem : menu::standard_problems(entries.data(), entries.size()))
+        test::fail(__FILE__, __LINE__, problem);
+    m.on_key(Key::F10);
+    CHECK(m.menu().tabs() == std::vector<std::string>({"Game", "Picture", "Sound", "Controls", "Saves", "Cheats"}));
+    for (const menu::Entry& e : entries) {
+        CHECK(e.min <= e.max);
+        CHECK(!e.developer);
+        const std::string_view id = e.id;
+        CHECK(id != "Options/value_28" && id != "Options/unknown_38" && id != "Game/cheats");
+    }
 }
 
 TEST("app: internes Menü F10 öffnet, verbraucht Tasten und schließt mit Esc") {
@@ -174,31 +171,81 @@ TEST("app: the menu keeps and shows a menu key outside its own choices") {
     CHECK(m.key() == Key::K);
     m.on_key(Key::K);
     REQUIRE(go_to_tab(m, "Controls"));
-    REQUIRE(go_to_row_here(m, menu::Kind::Choice));
+    REQUIRE(go_to_row_here(m, menu::Kind::Key));
     CHECK_EQ(m.menu().shown(*m.menu().rows()[static_cast<size_t>(m.menu().row())]), std::string("K"));
     // Changing another row leaves the key as it is.
-    REQUIRE(go_to_tab(m, "Language"));
+    REQUIRE(go_to_tab(m, "Game"));
     m.on_key(Key::Right);
     const auto next = m.take_changes(s);
     REQUIRE(next.has_value());
     CHECK_EQ(next->menu_key, "K");
 }
 
-TEST("app: internes Menü ändert die Taste im Reiter Controls, sofort und als Einstellung") {
+TEST("app: a key taken in the menu row is the menu key at once and after a new start") {
     const Settings base;
     InternalMenu m(base, kUser);
     m.on_key(Key::F10);
-    // Reiter Controls: dort steht die Auswahl der Taste (die erste Auswahl dort).
     REQUIRE(go_to_tab(m, "Controls"));
-    REQUIRE(go_to_row_here(m, menu::Kind::Choice));
-    m.on_key(Key::Right);  // F10 -> F9
+    REQUIRE(go_to_row_here(m, menu::Kind::Key));
+    m.on_key(Key::Enter);  // waits for a key
+    CHECK(m.menu().capturing());
+    m.on_key(Key::Down);  // the keys of the menu itself are no menu key
+    m.on_key(Key::Enter);
+    CHECK(m.menu().capturing());
+    m.on_key(Key::F9);
+    CHECK(!m.menu().capturing());
     const auto next = m.take_changes(base);
     REQUIRE(next.has_value());
     CHECK_EQ(next->menu_key, "F9");
     CHECK(m.key() == Key::F9);
+
+    const auto saved = restta::config::parse_settings(restta::config::format_settings(*next));
+    REQUIRE(saved.ok());
+    InternalMenu again(saved.value(), kUser);
+    CHECK(again.key() == Key::F9);
+    again.on_key(Key::F9);
+    REQUIRE(go_to_tab(again, "Controls"));
+    REQUIRE(go_to_row_here(again, menu::Kind::Key));
+    CHECK_EQ(again.menu().shown(*again.menu().rows()[static_cast<size_t>(again.menu().row())]), std::string("F9"));
+    // Esc gives up the capture and keeps the menu open.
+    again.on_key(Key::Enter);
+    again.on_key(Key::Escape);
+    CHECK(!again.menu().capturing());
+    CHECK(again.is_open());
+    CHECK(!again.take_changes(saved.value()).has_value());
 }
 
-TEST("app: internes Menü hat einen Reiter Language und löscht Stände erst nach dem zweiten Enter") {
+TEST("app: a volume row moves in steps of 5 and reaches the mixer") {
+    const Settings base;  // music 30
+    InternalMenu m(base, kUser);
+    m.on_key(Key::F10);
+    REQUIRE(go_to_tab(m, "Sound"));
+    REQUIRE(go_to_row_here(m, menu::Kind::Number));
+    CHECK_EQ(std::string_view(m.menu().rows()[static_cast<size_t>(m.menu().row())]->id), "music_volume");
+    CHECK_EQ(m.menu().value("music_volume"), 30);
+    m.on_key(Key::Right);
+    CHECK_EQ(m.menu().value("music_volume"), 35);
+    const auto next = m.take_changes(base);
+    REQUIRE(next.has_value());
+    restta::audio::SoundSystem sound;
+    restta::app::set_volumes(sound, restta::app::volumes_of(next->options));
+    CHECK_EQ(sound.set_music(0), 0.35F);
+}
+
+TEST("app: a volume between two whole numbers is shown rounded and kept") {
+    Settings base;
+    base.options.volume_music = 0.335F;
+    InternalMenu m(base, kUser);
+    m.on_key(Key::F10);
+    CHECK_EQ(m.menu().value("music_volume"), 34);
+    REQUIRE(go_to_row(m, menu::Kind::Toggle));
+    m.on_key(Key::Right);
+    const auto next = m.take_changes(base);
+    REQUIRE(next.has_value());
+    CHECK_EQ(next->options.volume_music, 0.335F);
+}
+
+TEST("app: internes Menü löscht Stände erst nach dem zweiten Enter") {
     std::vector<std::string> removed;
     restta::app::SaveList saves;
     saves.names = {"sg1.plt", "sg2.plt"};
@@ -209,7 +256,6 @@ TEST("app: internes Menü hat einen Reiter Language und löscht Stände erst nac
     InternalMenu m(Settings{}, kUser, saves);
     m.on_key(Key::F10);
     const auto tabs = m.menu().tabs();
-    CHECK(std::find(tabs.begin(), tabs.end(), "Language") != tabs.end());
     REQUIRE(std::find(tabs.begin(), tabs.end(), "Saves") != tabs.end());
     REQUIRE(go_to_tab(m, "Saves"));
     REQUIRE(m.menu().rows().size() == 2);
@@ -235,18 +281,20 @@ TEST("app: internes Menü lässt Werte stehen, die es nicht darstellen kann") {
     CHECK_EQ(next->options.unknown_38, 4000000000U);
 }
 
-TEST("app: the tab Teleporter only with levels, Jump reports level and equipment and closes the menu") {
-    const Settings s;
-    InternalMenu without(s, kUser);
-    without.on_key(Key::F10);
-    const auto plain = without.menu().tabs();
-    CHECK(std::find(plain.begin(), plain.end(), "Teleporter") == plain.end());
-
+TEST("app: the tab Cheats only with the setting cheats, Jump reports level and equipment and closes the menu") {
+    Settings s;
     int level = -1;
     auto kit = restta::app::TeleportKit::Carried;
-    InternalMenu m(s, kUser, {}, {{"C1M2", "C1M3"}, [&](int l, restta::app::TeleportKit k) { level = l, kit = k; }});
+    const restta::app::TeleportMenu teleport{{"C1M2", "C1M3"},
+                                             [&](int l, restta::app::TeleportKit k) { level = l, kit = k; }};
+    InternalMenu without(s, kUser, {}, teleport);
+    without.on_key(Key::F10);
+    CHECK(!go_to_tab(without, "Cheats"));
+
+    s.cheats = true;
+    InternalMenu m(s, kUser, {}, teleport);
     m.on_key(Key::F10);
-    REQUIRE(go_to_tab(m, "Teleporter"));
+    REQUIRE(go_to_tab(m, "Cheats"));
     REQUIRE(m.menu().rows().size() == 3);
     m.on_key(Key::Right);  // second level
     m.on_key(Key::Down);
@@ -256,8 +304,6 @@ TEST("app: the tab Teleporter only with levels, Jump reports level and equipment
     CHECK_EQ(level, 1);
     CHECK(kit == restta::app::TeleportKit::NewGame);
     CHECK(!m.is_open());
-    // The rows of the teleporter are no settings, and cheats are switched on in the launcher only.
+    // The rows of the teleporter are no settings.
     CHECK(!m.take_changes(s).has_value());
-    for (std::size_t t = 0; t < without.menu().tabs().size(); ++t, without.on_key(Key::Tab))
-        for (const menu::Entry* e : without.menu().rows()) CHECK(std::string_view(e->id) != "Game/cheats");
 }

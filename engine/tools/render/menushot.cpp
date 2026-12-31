@@ -233,10 +233,13 @@ std::optional<Menu> load_menu(const files::FileSystem& fs, const std::string& la
     return menu;
 }
 
-// Internes Menü (F10, mit Developer), auf den Reiter tab weitergeschaltet.
+// Internes Menü (F10) mit allen Reitern (ein erfundener Stand, Cheats), auf den Reiter tab weitergeschaltet.
 std::unique_ptr<restta::app::InternalMenu> open_internal_menu(const std::string& tab) {
-    auto menu = std::make_unique<restta::app::InternalMenu>(restta::config::Settings{},
-                                                            restta::app::MenuMode{.developer = true});
+    restta::config::Settings settings;
+    settings.cheats = true;
+    auto menu = std::make_unique<restta::app::InternalMenu>(settings, restta::app::MenuMode{},
+                                                            restta::app::SaveList{{"sg1.plt"}, nullptr},
+                                                            restta::app::TeleportMenu{{"C1M2"}, nullptr});
     menu->on_key(pf::Key::F10);
     const size_t tab_count = menu->menu().tabs().size();
     for (size_t i = 0;

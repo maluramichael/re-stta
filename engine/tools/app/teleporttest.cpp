@@ -180,17 +180,17 @@ void tap_until(Script& s, const std::string& what, std::function<int()> key, std
     });
 }
 
-// F10, to the tab Teleporter, choose level and equipment with the arrows, Enter on Jump.
+// F10, to the tab Cheats, choose level and equipment with the arrows, Enter on Jump.
 void jump(Script& s, Engine& e, int level, int kit) {
     s.press(VK_F10);
     s.check("F10 opens the menu", [&e] { return menu_open(e); });
     s.check("the menu stops the game", [&e] { return e.loop().world_paused(); });
     tap_until(
-        s, "the tab Teleporter", [] { return VK_TAB; },
+        s, "the tab Cheats", [] { return VK_TAB; },
         [&e] {
             const auto& m = e.internal_menu()->menu();
             const auto tabs = m.tabs();
-            return !tabs.empty() && tabs[static_cast<size_t>(m.tab())] == "Teleporter";
+            return !tabs.empty() && tabs[static_cast<size_t>(m.tab())] == "Cheats";
         });
     // The menu keeps its row from the last time.
     const auto row = [&s, &e](int want) {

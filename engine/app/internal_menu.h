@@ -1,19 +1,20 @@
 // Internes Menü der Engine (Handbuch 37): die Einstellungen aus config::setting_keys() im laufenden Spiel bearbeiten.
 //
 // Das Gerüst (Reiter, Navigation, Werte, Zeichnen über Rückrufe) ist re/menu.h aus anvil. Hier entstehen nur die
-// Einträge (eine Zeile je bedienbarer Einstellung, dieselbe Tabelle wie im Launcher, Reiter aus der Tabelle), der
-// Speicher (ein SettingsModel, app/settings_model.h) und der Zeichner auf ui::Canvas. Kommazahlen und Text haben keine
-// Zeile im Menü, sie bleiben im Launcher. Der Reiter Developer erscheint nur mit --dev.
+// Einträge (eine Zeile je bedienbarer Einstellung, dieselbe Tabelle wie im Launcher), der Speicher (ein SettingsModel,
+// app/settings_model.h) und der Zeichner auf ui::Canvas. Reiter, Reihenfolge und die gemeinsamen Zeilen (Fenster,
+// Lautstärken, Intro, Menütaste) kommen aus re/menu_standard.h. Text und die übrigen Kommazahlen haben keine Zeile.
 //
-// Taste: MenuKey aus restta.ini (Vorgabe F10), im Launcher und im Reiter Controls einstellbar; die neue Taste gilt
-// sofort. Im Hintergrundmodus und bei Skript, Aufzeichnung und Wiederholung öffnet das Menü nie (Handbuch 18, 30).
-// Änderungen gelten ab dem nächsten Start (wie die Bedienelemente des Launchers); take_changes liefert sie.
+// Taste: menu_key aus restta.ini (Vorgabe F10), im Launcher und im Reiter Controls einstellbar (Enter, dann die neue
+// Taste; Esc bricht ab). Im Hintergrundmodus und bei Skript, Aufzeichnung und Wiederholung öffnet das Menü nie
+// (Handbuch 18, 30). take_changes liefert die Änderungen: Menütaste, Lautstärken und Leistungsanzeige gelten sofort,
+// der Rest ab dem nächsten Start.
 //
-// Tab Teleporter (only with cheats, app/teleport.h): level, equipment and a row that jumps there.
+// Tab Cheats (only with the setting cheats, app/teleport.h): level, equipment and a row that jumps there.
 //
-// Reiter Language (die Auswahl Language) und Saves: eine Zeile je Stand (platoons/*.plt außer inplay.plt und
-// training.plt) mit Löschen nach zweimaligem Enter. Einen Stand laden oder speichern gibt es hier nicht: die Engine
-// hat keine Zwischenstände, Stände entstehen und gelten nur über die Spielmenüs des Front Ends.
+// Reiter Saves: eine Zeile je Stand (platoons/*.plt außer inplay.plt und training.plt) mit Löschen nach zweimaligem
+// Enter. Einen Stand laden oder speichern gibt es hier nicht: die Engine hat keine Zwischenstände, Stände entstehen
+// und gelten nur über die Spielmenüs des Front Ends.
 #pragma once
 
 #include "app/settings_model.h"
@@ -41,15 +42,14 @@ struct SaveList {
     std::function<bool(const std::string&)> remove;
 };
 
-// Levels of the tab Teleporter (menu labels; empty: no tab) and what a jump does with the chosen row.
+// Levels of the teleporter (menu labels; empty: no rows) and what a jump does with the chosen row.
 struct TeleportMenu {
     std::vector<std::string> levels;
     std::function<void(int level, TeleportKit kit)> jump;
 };
 
-// Wie das Menü im Lauf steht: developer = Reiter Developer sichtbar, allowed = false: öffnet nie.
+// Wie das Menü im Lauf steht: allowed = false: öffnet nie.
 struct MenuMode {
-    bool developer = false;
     bool allowed = true;
 };
 
@@ -65,8 +65,7 @@ public:
 
     bool is_open() const { return menu_->is_open(); }
     platform::Key key() const { return key_; }
-    // Taste an das Menü. Die Menütaste öffnet und schließt; solange es offen ist, verbraucht es Pfeile, Enter, Tab, Esc
-    // (true).
+    // Taste an das Menü. Die Menütaste öffnet und schließt; solange es offen ist, verbraucht es alle Tasten (true).
     bool on_key(platform::Key key);
     // Zeichnet auf der w x h großen Fläche; nichts, solange es zu ist.
     void draw(ui::Canvas& canvas, const ui::TextRenderer& text, int width, int height) const;
@@ -79,15 +78,16 @@ public:
 
     // Für Tests.
     const re::menu::Menu& menu() const { return *menu_; }
-    std::size_t entry_count() const { return entries_.size(); }
+    const std::vector<re::menu::Entry>& entries() const { return entries_; }
 
 private:
-    void build_entries(const std::string& menu_key);
+    void build_entries();
     std::string label(std::string_view id) const;
     void write_back();
     void build_saves();
     void build_teleporter();
     void on_action(std::string_view id);
+    void capture_key(platform::Key key);
 
     SettingsModel model_;
     platform::Key key_ = platform::Key::F10;

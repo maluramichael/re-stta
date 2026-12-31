@@ -2,6 +2,7 @@
 // effect at once. Volumes and texture detail apply now, the resolution from the next mission on (the front end stays
 // 640x480 like the original's), sound quality from the next start (sound_init_4f3ab0 reads it once).
 #include "app/engine.h"
+#include "app/volumes.h"
 #include "gfx/texture_registry.h"
 #include "platform/platform.h"
 
@@ -10,10 +11,7 @@
 namespace restta::app {
 
 void Engine::apply_volumes(const ui::ingame::MenuVolumes& v) {
-    if (!sound_live_) return;
-    sound_.set_sfx(v.effects);
-    sound_.set_music(v.music);
-    sound_.set_dialogue(v.speech);
+    if (sound_live_) set_volumes(sound_, v);
 }
 
 void Engine::wire_options_page(EngineFrontEndHost::Links& fe) {

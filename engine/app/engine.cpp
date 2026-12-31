@@ -4,6 +4,7 @@
 #include "app/background.h"
 #include "app/route_host.h"
 #include "app/screenshot.h"
+#include "app/volumes.h"
 #include "assets/b2d.h"
 #include "core/log.h"
 #include "game/fade.h"
@@ -668,7 +669,10 @@ bool Engine::menu_event(const platform::Event& e) {
         if (mouse_captured_) apply_mouse_capture();
     }
     if (const auto next = menu_->take_changes(settings_)) {
+        // Only a changed volume: the options page may be previewing one that is not stored.
+        const bool louder_or_quieter = volumes_of(next->options) != volumes_of(settings_.options);
         settings_ = *next;
+        if (louder_or_quieter) apply_volumes(volumes_of(settings_.options));
         performance_.apply(settings_.display, performance_allowed(command_line_, background_));
         save_settings_file();
     }
@@ -678,8 +682,8 @@ bool Engine::menu_event(const platform::Event& e) {
 }
 
 void Engine::make_internal_menu() {
-    menu_ = std::make_unique<InternalMenu>(
-        settings_, MenuMode{.developer = command_line_.dev, .allowed = menu_allowed()}, save_list(), teleport_menu());
+    menu_ =
+        std::make_unique<InternalMenu>(settings_, MenuMode{.allowed = menu_allowed()}, save_list(), teleport_menu());
 }
 
 void Engine::save_settings_file() {

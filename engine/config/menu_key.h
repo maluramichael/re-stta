@@ -15,6 +15,8 @@ namespace restta::config {
 std::optional<platform::Key> menu_key_from_name(std::string_view name);
 // The name as the engine writes it, nullopt as above.
 std::optional<std::string> normalize_menu_key(std::string_view name);
+// The name of a key, empty for a key that cannot be the menu key.
+std::string menu_key_name(platform::Key key);
 // Every name a menu key can have.
 std::vector<std::string> menu_key_names();
 

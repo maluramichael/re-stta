@@ -43,6 +43,12 @@ std::optional<std::string> normalize_menu_key(std::string_view name) {
     return full;
 }
 
+std::string menu_key_name(Key key) {
+    for (const std::string& name : menu_key_names())
+        if (key_of(name) == key) return name;
+    return {};
+}
+
 std::vector<std::string> menu_key_names() {
     std::vector<std::string> out;
     for (int vk = 1; vk <= 0xFF; ++vk)

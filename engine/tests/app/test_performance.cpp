@@ -74,7 +74,7 @@ TEST("app: Ctrl+F11 goes through the levels and the game never sees that F11") {
 
 TEST("app: a level set by Ctrl+F11 survives the next change in the internal menu") {
     restta::config::Settings s;
-    restta::app::InternalMenu menu(s, {.developer = false, .allowed = true});
+    restta::app::InternalMenu menu(s, {.allowed = true});
     s.display.performance = Level::Small;
     menu.reload(s);
     menu.on_key(Key::F10);

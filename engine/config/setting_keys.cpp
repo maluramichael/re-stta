@@ -23,7 +23,7 @@ constexpr const char* kVoice = rs::kVolumeKeys[static_cast<int>(rs::Volume::Voic
 constexpr std::array<SettingKey, 30> kKeys = {{
     {"Game", "language", K::Choice, "eng", 0, 0, "eng|ger|fre|spa", T::Game, "Language", "Language"},
     {"Game", rs::kSkipIntroKey, K::Bool, "1", 0, 1, {}, T::Game, "Skip intro movies", "SkipIntro"},
-    // choices: what the menu in the game offers; the file takes every name of config/menu_key.h.
+    // choices: common ones only; the file and the menu in the game take every name of config/menu_key.h.
     {"Game", rs::kMenuKeyKey, K::Choice, "F10", 0, 0, "F10|F9|F11|F12|F8|F7|F6|Insert|Home|Pause", T::Controls,
      "Key for the internal menu", "MenuKey"},
     {"Game", rs::kCheatsKey, K::Bool, "0", 0, 1, {}, T::Game, "Cheats", "Cheats"},

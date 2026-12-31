@@ -2,6 +2,7 @@
 // Szene des Einsatzes und den Systemen der Integration. Jeder Partner bekommt Rückrufe auf genau die Dienste, die er
 // braucht.
 #include "app/engine.h"
+#include "app/volumes.h"
 
 #include "core/log.h"
 #include "game/fade.h"
@@ -288,10 +289,7 @@ MissionSystemsServices Engine::mission_systems_services() {
 void Engine::wire_mission_menu(MissionSystemsServices& ms) {
     ms.set_world_paused = [this](bool on) { loop_.set_world_paused(on); };
     ms.set_tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
-    ms.volumes = [this] {
-        const config::GameOptions& o = settings_.options;
-        return ui::ingame::MenuVolumes{o.volume_effects, o.volume_music, o.volume_speech};
-    };
+    ms.volumes = [this] { return volumes_of(settings_.options); };
     ms.set_volumes = [this](const ui::ingame::MenuVolumes& v) {
         config::GameOptions& o = settings_.options;
         o.volume_effects = v.effects;
