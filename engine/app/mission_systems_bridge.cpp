@@ -192,22 +192,22 @@ static uint32_t artillery_bit(const game::WeaponSystem* weapons, const units::Un
     return ui::ingame::special_bit(ui::ingame::SpecialCommand::Artillery);
 }
 
-// "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
+// Angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit; C1M4 setzt so den Truck am Strike-Team), "call
+// retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0), Luftschlag und Artillerie.
+uint32_t MissionSystems::offered_special_commands(const units::Unit& u) {
+    uint32_t bits = 0;
+    if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
+    bits |= special_bits_of_type(u);
+    for (const auto& [id, b] : special_unit_bits_)
+        if (id == u.id) bits |= b;
+    if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
+        bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
+    if (airstrikes_ && airstrikes_->ready(u)) bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
+    return bits | artillery_bit(weapons_.get(), rt_.units(), u, game::ArtilleryOffer::Ready);
+}
+
 void MissionSystems::offer_special_commands() {
-    // Integration Welle 9 (w9-c1m4): Truck am Strike-Team, solange C1M4 den Modus setzt.
-    hud_->set_special_commands([this](const units::Unit& u) -> uint32_t {
-        uint32_t bits = 0;
-        // Vorbereitung Welle 10 (13.73): angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit).
-        if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
-        bits |= special_bits_of_type(u);
-        for (const auto& [id, b] : special_unit_bits_)
-            if (id == u.id) bits |= b;
-        if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
-            bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
-        if (airstrikes_ && airstrikes_->ready(u))
-            bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
-        return bits | artillery_bit(weapons_.get(), rt_.units(), u, game::ArtilleryOffer::Ready);
-    });
+    hud_->set_special_commands([this](const units::Unit& u) { return offered_special_commands(u); });
     hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
         const uint32_t bits = artillery_bit(weapons_.get(), rt_.units(), u, game::ArtilleryOffer::Empty);
         if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return bits;

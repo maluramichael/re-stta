@@ -138,6 +138,7 @@ private:
     // Level ist entfallen (Integration Welle 8).
     void make_sequences_and_retrieval();
     void offer_special_commands();  // HUD: special commands each unit offers
+    uint32_t offered_special_commands(const game::units::Unit& u);
     // Integration Welle 9 (w9-sequenzen, 13.28): Kamera einer Sequenz führen bzw. freigeben (nullopt). Gibt nur frei,
     // was die Sequenz selbst genommen hat: der Abspieler ruft nullopt auch ohne vorherige Pose, das darf keine
     // Skriptfahrt der Mission beenden.
