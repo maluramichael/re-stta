@@ -673,7 +673,22 @@ std::string item_key(std::string_view name) {
     return s;
 }
 
+std::optional<debug::Point> button_centre(const FrameRefs& refs, int id) {
+    const Button* b = refs.button(id);
+    if (!b || !b->visible() || !b->enabled) return std::nullopt;
+    const RectF r = b->screen_rect();
+    return debug::Point{static_cast<int>((r.x0 + r.x1) * 0.5f), static_cast<int>((r.y0 + r.y1) * 0.5f)};
+}
+
 }  // namespace
+
+int CampaignScreen::scroll_into_view(int i, int& scroll) {
+    if (i < scroll || i >= scroll + 3) {
+        scroll = i;
+        refresh_equipment();
+    }
+    return i - scroll;
+}
 
 std::optional<debug::Point> CampaignScreen::item_point(std::string_view name, std::string& error) {
     // Klickziel item:NAME: der Knopf, dessen Symbol den Gegenstand zeigt. Anzüge stehen alle auf den Knöpfen eqs1 bis
@@ -695,32 +710,16 @@ std::optional<debug::Point> CampaignScreen::item_point(std::string_view name, st
         if (!key.empty()) return item_key(key.substr(key.find(':') + 1)) == want;
         return type >= 0 && item_key(team->tables.types.name_of(type)) == want;
     };
-    auto centre = [&](const FrameRefs& refs, int id) -> std::optional<debug::Point> {
-        const Button* b = refs.button(id);
-        if (!b || !b->visible() || !b->enabled) return std::nullopt;
-        const RectF r = b->screen_rect();
-        return debug::Point{static_cast<int>((r.x0 + r.x1) * 0.5f), static_cast<int>((r.y0 + r.y1) * 0.5f)};
-    };
     for (int k = 0; k < 7; ++k)
-        if (matches(suit_shown_[static_cast<size_t>(k)])) return centre(equip_suits_, kEquipSuit1 + k);
+        if (matches(suit_shown_[static_cast<size_t>(k)])) return button_centre(equip_suits_, kEquipSuit1 + k);
     const auto weapons = game::weapon_choices(s, team->upgrades, team->ctx.it, team->loadout);
-    for (size_t i = 0; i < weapons.size(); ++i) {
-        if (!matches(weapons[i].type)) continue;
-        if (static_cast<int>(i) < weapon_scroll_ || static_cast<int>(i) >= weapon_scroll_ + 3) {
-            weapon_scroll_ = static_cast<int>(i);
-            refresh_equipment();
-        }
-        return centre(equip_weapons_, kEquipWeapon1 + static_cast<int>(i) - weapon_scroll_);
-    }
+    for (size_t i = 0; i < weapons.size(); ++i)
+        if (matches(weapons[i].type))
+            return button_centre(equip_weapons_, kEquipWeapon1 + scroll_into_view(static_cast<int>(i), weapon_scroll_));
     const auto tech = game::tech_choices(s, selected_slot_, team->tech());
-    for (size_t i = 0; i < tech.size(); ++i) {
-        if (!matches(tech[i].type) || tech[i].blocked) continue;
-        if (static_cast<int>(i) < tech_scroll_ || static_cast<int>(i) >= tech_scroll_ + 3) {
-            tech_scroll_ = static_cast<int>(i);
-            refresh_equipment();
-        }
-        return centre(equip_tech_, kEquipTech1 + static_cast<int>(i) - tech_scroll_);
-    }
+    for (size_t i = 0; i < tech.size(); ++i)
+        if (matches(tech[i].type) && !tech[i].blocked)
+            return button_centre(equip_tech_, kEquipTech1 + scroll_into_view(static_cast<int>(i), tech_scroll_));
     error = "Gegenstand '" + std::string(name) + "' steht in keiner Liste von Platz " + std::to_string(selected_slot_);
     return std::nullopt;
 }

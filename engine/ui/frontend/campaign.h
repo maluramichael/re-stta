@@ -566,6 +566,8 @@ private:
     void equip_click(int id);
     bool equip_change(int id);  // Vorgaben oder Ablegen; true, wenn sich der Zug geändert hat
     std::optional<debug::Point> item_point(std::string_view name, std::string& error);  // Klickziel item:NAME
+    // Turns a list of three rows like a player until entry i shows; its row then.
+    int scroll_into_view(int i, int& scroll);
     bool equip_suit(int id);  // eqs1 bis eqs7: Anzug anlegen (unit_slot_assign_4aeec0); true, wenn der Zug sich änderte
     int chapter() const;      // Kapitel der Kampagne des Levels (Leveltabelle +0xc), 0 ohne Level
     void draw_equipment(Canvas& canvas) const;
