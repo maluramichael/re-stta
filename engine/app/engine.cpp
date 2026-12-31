@@ -344,32 +344,11 @@ bool Engine::load_settings() {
         log::info("Einstellungen: %s ohne --settings, Vorgaben (keine %s)",
                   showcase_ ? "Schaufenster" : "Hintergrundmodus", config::kSettingsFile);
     } else {
-        settings_location_ = config::choose_settings_location(game_dir_, platform::user_config_dir(),
-                                                              command_line_.settings_path, config::dir_writable);
-        config::RegistrySource legacy;
-        Diagnostics diag;
-        settings_ = config::load_or_create_settings_at(settings_location_, legacy, &diag);
-        log::info("Einstellungen: %s (%s)", settings_location_.path().c_str(),
-                  config::settings_place_name(settings_location_.place));
-        for (const Diagnostic& d : diag) {
-            if (d.line > 0)
-                log::warn("Einstellungen, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
-            else
-                log::warn("Einstellungen: %s (%s)", d.text.c_str(), d.code.c_str());
-        }
+        read_settings_file();
     }
     // Anwenden (options_apply 0x402fe0): Benutzerauflösung für den Wechsel ins Spiel, Detailstufe der Texturen
     // (fn_4edb00 wie gfx::detail_flags). Ton und Lautstärken wendet das Tonsystem der Integration an.
-    // Startfenster ohne eigene Wahl: größtes ganzes Vielfaches von 640x480 (nur dieser Lauf, gespeichert wird nichts).
-    if (!background_ && !command_line_.headless && !command_line_.showcase && !command_line_.res_width &&
-        settings_.display.width == config::kMinWidth && settings_.display.height == config::kMinHeight) {
-        const int scale = platform::fitting_scale(config::kMinWidth, config::kMinHeight);
-        if (const auto size = auto_start_size(settings_.display, command_line_, background_, scale)) {
-            command_line_.res_width = size->first;
-            command_line_.res_height = size->second;
-            log::info("Anzeige: Startfenster ohne eigene Größe, Faktor %d (%dx%d)", scale, size->first, size->second);
-        }
-    }
+    choose_start_size();
     const config::DisplaySettings shown = effective_display(settings_.display, command_line_);  // mit --res
     // -showcase-classicview: the recorded autopilot routes click by screen position, they only hold at 640x480.
     flow_host_.links().game_width = command_line_.classic_view ? config::kMinWidth : shown.width;
@@ -379,6 +358,34 @@ bool Engine::load_settings() {
     set_save_root();
     load_active_mods();
     return true;
+}
+
+void Engine::read_settings_file() {
+    settings_location_ = config::choose_settings_location(game_dir_, platform::user_config_dir(),
+                                                          command_line_.settings_path, config::dir_writable);
+    config::RegistrySource legacy;
+    Diagnostics diag;
+    settings_ = config::load_or_create_settings_at(settings_location_, legacy, &diag);
+    log::info("Einstellungen: %s (%s)", settings_location_.path().c_str(),
+              config::settings_place_name(settings_location_.place));
+    for (const Diagnostic& d : diag) {
+        if (d.line > 0)
+            log::warn("Einstellungen, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
+        else
+            log::warn("Einstellungen: %s (%s)", d.text.c_str(), d.code.c_str());
+    }
+}
+
+void Engine::choose_start_size() {
+    if (background_ || command_line_.headless || command_line_.showcase || command_line_.res_width ||
+        settings_.display.width != config::kMinWidth || settings_.display.height != config::kMinHeight)
+        return;
+    const int scale = platform::fitting_scale(config::kMinWidth, config::kMinHeight);
+    if (const auto size = auto_start_size(settings_.display, command_line_, background_, scale)) {
+        command_line_.res_width = size->first;
+        command_line_.res_height = size->second;
+        log::info("Anzeige: Startfenster ohne eigene Größe, Faktor %d (%dx%d)", scale, size->first, size->second);
+    }
 }
 
 void Engine::set_save_root() {

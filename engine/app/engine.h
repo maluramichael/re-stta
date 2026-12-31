@@ -232,6 +232,9 @@ private:
     bool choose_start_mission();
     void load_surface();
     bool load_settings();
+    void read_settings_file();
+    // Startfenster ohne eigene Wahl: größtes ganzes Vielfaches von 640x480 (nur dieser Lauf, gespeichert wird nichts).
+    void choose_start_size();
     void set_save_root();
     void load_active_mods();  // nach set_save_root, vor der Locale
     SaveList save_list();     // Spielstände für das interne Menü
