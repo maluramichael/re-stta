@@ -217,8 +217,7 @@ private:
     };
     TargetContact contact_at_target(const Body& self, float remaining) const;
     // Stand still against by, turned towards it, and end or keep the order.
-    static void lean_on(game::units::Unit& u, UnitMove& m, const game::units::Unit& by, game::EventQueue& events,
-                        float dt);
+    static void lean_on(const Body& self, const game::units::Unit& by, game::EventQueue& events, float dt);
     void separate(const Body& self, float dt);
     Push neighbour_push(const Body& self) const;
     // Back to the remembered place once nobody touches the unit.

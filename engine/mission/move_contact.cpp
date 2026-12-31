@@ -32,7 +32,7 @@ bool pushes_victim(const Unit& bug, const Unit& victim) {
 
 bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt) {
     const prof::Scope zone(prof::Zone::Separation);
-    Unit& u = *self.unit;
+    const Unit& u = *self.unit;
     UnitMove& m = *self.move;
     m.blocked = false;
     if (u.has(game::units::UnitScripted) || !tangible(u)) return false;  // Skript lenkt: wie ohne Trennen
@@ -46,7 +46,7 @@ bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue&
     }
     const Body* by = contact.occupant ? contact.occupant : (m.stall >= kStallTicks ? contact.queue : nullptr);
     if (!by || pushes_victim(u, *by->unit)) return false;
-    lean_on(u, m, *by->unit, events, dt);
+    lean_on(self, *by->unit, events, dt);
     return true;
 }
 
@@ -71,7 +71,9 @@ MovementSystem::TargetContact MovementSystem::contact_at_target(const Body& self
 // ABWEICHUNG: Das Original läuft weiter gegen die Einheit am Ziel an und schiebt sie vor sich her (Bugs hält dort die
 // KI an, sobald die Klaue reicht). Hier bleibt die Einheit angelehnt stehen: ein Krieger steht neben seinem Opfer, und
 // ein Befehl auf einen belegten Platz endet.
-void MovementSystem::lean_on(Unit& u, UnitMove& m, const Unit& by, game::EventQueue& events, float dt) {
+void MovementSystem::lean_on(const Body& self, const Unit& by, game::EventQueue& events, float dt) {
+    Unit& u = *self.unit;
+    UnitMove& m = *self.move;
     m.mover.velocity = vec3{};
     // Wie beim Weiterlaufen (0x49c720) dreht sie sich dabei zum Ziel; die Klaue trifft nur im Kegel davor.
     const vec3 to = normalize_plane(vec3{by.position.x - u.position.x, by.position.y - u.position.y, 0.0f});
