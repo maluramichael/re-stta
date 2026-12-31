@@ -263,13 +263,7 @@ void BugAi::run_hive(UnitList& units, game::EventQueue& events, UnitId brain_id,
     if (h.think_left > 0.0f) return;
     h.think_left += kThinkSeconds;  // keeps the timers below in step with the clock
 
-    prune(h.escorts, units);
-    prune(h.swarm, units);
-    for (auto& k : h.known) k.second -= kThinkSeconds;
-    std::erase_if(h.known, [&](const auto& k) {
-        const Unit* o = units.find(k.first);
-        return !(k.second > 0.0f) || !o || !o->alive();
-    });
+    forget_lost(units, h);
     listen(units, *brain, h);
     // The node of the zone follows the brain; an enemy in it alerts it (assumption, as at the bug holes).
     units.for_each([&](const Unit& o) {
@@ -281,22 +275,39 @@ void BugAi::run_hive(UnitList& units, game::EventQueue& events, UnitId brain_id,
     start_possession(units, *brain, h);
 
     const std::vector<vec3> holes = world_.open_holes ? world_.open_holes() : std::vector<vec3>{};
-    h.visit_left -= kThinkSeconds;
-    if (!(h.visit_left > 0.0f)) {
-        // random_entry_dispatch_441450: one chariot walks to a bug hole (message 0x33b).
-        h.visit_left = kVisitSeconds;
-        if (!h.escorts.empty() && !holes.empty()) {
-            const UnitId id = h.escorts[static_cast<size_t>(rand_.next()) % h.escorts.size()];
-            const vec3 to = holes[static_cast<size_t>(rand_.next()) % holes.size()];
-            BugBrain& b = brains_.at(id);
-            if (b.target == kNoUnit) order(events, *units.find(id), b, {OrderKind::Move, to, kNoUnit});
-        }
-    }
+    send_visitor(units, events, h, holes);
+    // Spawning comes last: it may move the units in memory.
+    spawn_escorts(units, events, brain_id, h, holes);
+}
 
-    // Spawning comes last: it may move the units in memory. Ten chariots at the start (dispatch_113_loop_441280),
-    // then one per think from the nearest open hole (dispatch_113_337_441e60).
+void BugAi::forget_lost(const UnitList& units, Hive& h) {
+    prune(h.escorts, units);
+    prune(h.swarm, units);
+    for (auto& k : h.known) k.second -= kThinkSeconds;
+    std::erase_if(h.known, [&](const auto& k) {
+        const Unit* o = units.find(k.first);
+        return !(k.second > 0.0f) || !o || !o->alive();
+    });
+}
+
+void BugAi::send_visitor(UnitList& units, game::EventQueue& events, Hive& h, const std::vector<vec3>& holes) {
+    h.visit_left -= kThinkSeconds;
+    if (h.visit_left > 0.0f) return;
+    // random_entry_dispatch_441450: one chariot walks to a bug hole (message 0x33b).
+    h.visit_left = kVisitSeconds;
+    if (h.escorts.empty() || holes.empty()) return;
+    const UnitId id = h.escorts[static_cast<size_t>(rand_.next()) % h.escorts.size()];
+    const vec3 to = holes[static_cast<size_t>(rand_.next()) % holes.size()];
+    BugBrain& b = brains_.at(id);
+    if (b.target == kNoUnit) order(events, *units.find(id), b, {OrderKind::Move, to, kNoUnit});
+}
+
+// Ten chariots at the start (dispatch_113_loop_441280), then one per think from the nearest open hole
+// (dispatch_113_337_441e60).
+void BugAi::spawn_escorts(UnitList& units, game::EventQueue& events, UnitId brain_id, Hive& h,
+                          const std::vector<vec3>& holes) {
     if (!world_.spawn_chariot) return;
-    const vec3 at = brain->position;
+    const vec3 at = units.find(brain_id)->position;
     const std::optional<vec3> hole = h.spawned ? nearest(holes, at) : std::optional<vec3>(at);
     const int missing = h.spawned ? std::min(1, kEscorts - static_cast<int>(h.escorts.size())) : kEscorts;
     h.spawned = true;
