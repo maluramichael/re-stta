@@ -6,13 +6,6 @@ namespace restta::world {
 
 namespace {
 
-Side side_of(float s, float r) {
-    // plane_side_54ad60: zuerst s > r, dann s < -r, sonst schneidend (auch bei NaN).
-    if (s > r) return Side::Inside;
-    if (s < -r) return Side::Outside;
-    return Side::Intersect;
-}
-
 template <typename Shape>
 bool test_mask(const std::array<Plane, Frustum::kMaxPlanes>& planes, int count, const Shape& shape, uint32_t& mask) {
     uint32_t m = mask;
@@ -30,14 +23,14 @@ bool test_mask(const std::array<Plane, Frustum::kMaxPlanes>& planes, int count, 
 }  // namespace
 
 Side classify(const Plane& p, const Sphere& s) {
-    return side_of(p.distance(s.center), s.radius);
+    return re::classify_plane_extent(p.distance(s.center), s.radius);
 }
 
 Side classify(const Plane& p, const Box& b) {
     const vec3 c = (b.min + b.max) * 0.5f;
     const vec3 h = (b.max - b.min) * 0.5f;
-    const float r = std::fabs(p.normal.x) * h.x + std::fabs(p.normal.y) * h.y + std::fabs(p.normal.z) * h.z;
-    return side_of(p.distance(c), r);
+    const float r = re::box_plane_extent({p.normal.x, p.normal.y, p.normal.z}, {h.x, h.y, h.z});
+    return re::classify_plane_extent(p.distance(c), r);
 }
 
 float vertical_fov(float hfov, float height_over_width) {
@@ -80,12 +73,17 @@ Frustum Frustum::from_camera(const FrustumCamera& cam) {
 }
 
 Frustum Frustum::from_matrix(const mat4& m) {
-    // Zeile i der Matrix; innen gilt (Zeile 3 ± Zeile i) · (p, 1) >= 0.
-    auto row = [&](int i) { return vec4{m.at(i, 0), m.at(i, 1), m.at(i, 2), m.at(i, 3)}; };
-    const vec4 r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
-    const vec4 eq[6] = {r3 + r2, r3 - r2, r3 + r0, r3 - r0, r3 + r1, r3 - r1};
+    float matrix[4][4];
+    for (int row = 0; row < 4; ++row)
+        for (int column = 0; column < 4; ++column) matrix[row][column] = m.at(row, column);
+    const re::Frustum shared = re::Frustum::from_column_vectors(matrix, re::ClipDepth::MinusOneToOne);
     Frustum fr;
-    for (const vec4& e : eq) fr.add_plane(e.xyz(), -e.w);
+    // Keep the plane indices used by the renderer and the hierarchical clipping masks.
+    using Index = re::Frustum::PlaneIndex;
+    for (Index index : {Index::Near, Index::Far, Index::Left, Index::Right, Index::Bottom, Index::Top}) {
+        const auto& plane = shared.plane(index);
+        fr.add_plane({plane.normal.x, plane.normal.y, plane.normal.z}, -plane.offset);
+    }
     return fr;
 }
 

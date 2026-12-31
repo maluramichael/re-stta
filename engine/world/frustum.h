@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/math.h"
+#include "re/frustum.h"
 #include "world/units.h"
 
 #include <array>
@@ -22,11 +23,7 @@ struct Plane {
 };
 
 // Werte wie die Rückgabe von plane_side_54ad60.
-enum class Side : int {
-    Outside = 0,
-    Inside = 1,
-    Intersect = -1,
-};
+using Side = re::PlaneSide;
 
 Side classify(const Plane& p, const Sphere& s);
 Side classify(const Plane& p, const Box& b);
