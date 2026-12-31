@@ -52,7 +52,7 @@ EXIT_WATCHDOG = 124
 # Below normal: whoever uses the machine comes first (no such flag outside Windows).
 PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
-DEFAULT_TICKS = 300000  # rund 2,8 Stunden Spielzeit bei 30 Ticks je Sekunde
+DEFAULT_TICKS = 400000  # about 3.7 hours of game time at 30 ticks per second; the route up to C2M2 takes about 300000
 DEFAULT_TIMEOUT_S = 3600
 LAUNCHER_EXE = "restta-launcher.exe"
 WIN_MARK = "Missionssteuerung: Ausgang gewonnen"
