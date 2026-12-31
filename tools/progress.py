@@ -112,6 +112,82 @@ def pct(a: float, b: float) -> str:
     return f"{100 * a / b:.2f} %" if b else "-"
 
 
+@dataclass(frozen=True)
+class ExeCount:
+    functions: int
+    bytes: int
+    done: int
+    done_bytes: int
+    named: int
+    fid: int
+    fid_bytes: int
+
+
+def exe_count(names: list[Name], funcs: dict[int, dict], fid: set[int], done: list[Name]) -> ExeCount:
+    code_named = {n.addr for n in names if n.kind == "f"}
+    ghidra_named = {a for a, r in funcs.items() if r["quelle"] != "DEFAULT"}
+    return ExeCount(
+        functions=len(funcs),
+        bytes=sum(int(r["bytes"]) for r in funcs.values()),
+        done=len(done),
+        done_bytes=sum(int(funcs[n.addr]["bytes"]) for n in done),
+        named=len(code_named | ghidra_named),
+        fid=len(fid),
+        fid_bytes=sum(int(funcs[a]["bytes"]) for a in fid if a in funcs),
+    )
+
+
+@dataclass(frozen=True)
+class D3dCount:
+    functions: int
+    own: list[str]  # exports of the own DLL
+    exports: int
+    hooked: int
+    gap: int  # rebuilt code without a Ghidra function
+
+
+def d3d_count(stand: str) -> D3dCount:
+    with open(REPO / "progress" / f"{stand}-D3D-functions.csv", encoding="utf-8") as f:
+        funcs = {int(r["adresse"], 16) for r in csv.DictReader(f)}
+    own = sorted(
+        n
+        for src in (REPO / "src" / "d3d").glob("*.cpp")
+        for n in re.findall(r"^\s*//\s*EXPORT:\s*([A-Za-z_?][\w@?]*)", src.read_text(encoding="utf-8"), re.M)
+    )
+    hooked = {
+        int(a, 16)
+        for src in (REPO / "src" / "d3d").rglob("*.cpp")
+        for a in re.findall(r"D3D_HOOK\(\s*0x([0-9a-fA-F]+)", src.read_text(encoding="utf-8"))
+    }
+    d3d_def = REPO / "src" / "d3d" / "d3d.def"
+    exports = sum(1 for ln in d3d_def.read_text(encoding="utf-8").splitlines() if "@" in ln) if d3d_def.exists() else 0
+    # Nachbauten von Code ohne Ghidra-Funktion (Lücken, #3175) zählen getrennt, sonst stünde dort mehr als 100 %.
+    return D3dCount(len(funcs), own, exports, len(hooked & funcs), len(hooked - funcs))
+
+
+def fortschritt_doc(stand: str, exe: ExeCount, d3d: D3dCount) -> str:
+    gap_note = f", dazu {d3d.gap} Stücke Code ohne Ghidra-Funktion" if d3d.gap else ""
+    return f"""# Fortschritt (erzeugt von `tools/progress.py`, nicht von Hand ändern)
+
+Stand `{stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{stand}-StarshipTroopers-functions.csv`
+(Funktionen laut Ghidra-Analyse, `tools/inventory.py`) und die Marker in `src/re/game/*.cpp`.
+
+| | Anzahl | Anteil | Byte | Anteil |
+|---|---:|---:|---:|---:|
+| Funktionen gesamt | {exe.functions} | | {exe.bytes} | |
+| nachgebaut (`RE_HOOK`) | {exe.done} | {pct(exe.done, exe.functions)} | {exe.done_bytes} | {pct(exe.done_bytes, exe.bytes)} |
+| benannt (Code oder Ghidra) | {exe.named} | {pct(exe.named, exe.functions)} | | |
+| CRT laut Function ID | {exe.fid} | {pct(exe.fid, exe.functions)} | {exe.fid_bytes} | {pct(exe.fid_bytes, exe.bytes)} |
+
+`D3D.dll` ({d3d.functions} Funktionen laut Ghidra): eigene DLL (`src/d3d`), {len(d3d.own)} von {d3d.exports} Exporten nachgebaut ({", ".join(f"`{n}`" for n in d3d.own)}), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`). Innerhalb der Original-DLL per `D3D_HOOK` ersetzt: {d3d.hooked} von {d3d.functions} Funktionen ({pct(d3d.hooked, d3d.functions)}, `src/d3d/game`, `src/d3d/hook.h`){gap_note}. Ohne Hook bleiben nur unerreichbare oder über Datenzellen ersetzte Funktionen (`docs/architektur.md`).
+
+Namen aus dem Code (Adresse, Name, Art): `symbols/{stand}-StarshipTroopers-code.txt`. Wo eine Funktion nachgebaut ist,
+zeigt ihr Marker `STTA 0x...` in `src/re/game`.
+
+The drop on 24 December is on purpose: we removed assembly copied from the original program from the repository.
+"""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stand", default="nvidia")
@@ -125,27 +201,19 @@ def main() -> int:
     names, problems = scan(REPO / "src" / "re" / "game")
     funcs = load_functions(REPO / "progress" / f"{args.stand}-StarshipTroopers-functions.csv")
     fid = load_fid(REPO / "symbols" / f"{args.stand}-StarshipTroopers-fid.txt")
-    for n in names:
-        if n.kind == "f" and n.addr not in funcs:
-            problems.append(f"{n.file}: {n.name} 0x{n.addr:x} ist in Ghidra kein Funktionsanfang")
-
-    total_n = len(funcs)
-    total_b = sum(int(r["bytes"]) for r in funcs.values())
+    problems += [f"{n.file}: {n.name} 0x{n.addr:x} ist in Ghidra kein Funktionsanfang"
+                 for n in names if n.kind == "f" and n.addr not in funcs]
     done = [n for n in names if n.status == "nachgebaut" and n.addr in funcs]
-    done_b = sum(int(funcs[n.addr]["bytes"]) for n in done)
-    lib_b = sum(int(funcs[a]["bytes"]) for a in fid if a in funcs)
-    code_named = {n.addr for n in names if n.kind == "f"}
-    ghidra_named = {a for a, r in funcs.items() if r["quelle"] != "DEFAULT"}
-    named = code_named | ghidra_named
+    exe = exe_count(names, funcs, fid, done)
 
     for p in problems:
         print("PROBLEM", p)
-    summary = (
-        f"Exe {args.stand}: {total_n} Funktionen, {total_b} Byte. "
-        f"Nachgebaut {len(done)} ({pct(len(done), total_n)}), {done_b} Byte ({pct(done_b, total_b)}). "
-        f"Benannt {len(named)} ({pct(len(named), total_n)}). CRT laut Function ID {len(fid)} ({lib_b} Byte)."
+    print(
+        f"Exe {args.stand}: {exe.functions} Funktionen, {exe.bytes} Byte. "
+        f"Nachgebaut {exe.done} ({pct(exe.done, exe.functions)}), {exe.done_bytes} Byte "
+        f"({pct(exe.done_bytes, exe.bytes)}). Benannt {exe.named} ({pct(exe.named, exe.functions)}). "
+        f"CRT laut Function ID {exe.fid} ({exe.fid_bytes} Byte)."
     )
-    print(summary)
     if args.check:
         return 1 if problems else 0
     if args.blaetter:
@@ -154,47 +222,9 @@ def main() -> int:
 
     sym = REPO / "symbols" / f"{args.stand}-StarshipTroopers-code.txt"
     write_if_changed(sym, "".join(f"{n.name} 0x{n.addr:08x} {n.kind}\n" for n in names))
-
-    with open(REPO / "progress" / f"{args.stand}-D3D-functions.csv", encoding="utf-8") as f:
-        d3d_funcs = {int(r["adresse"], 16) for r in csv.DictReader(f)}
-    d3d_total = len(d3d_funcs)
-    d3d_own = sorted(
-        n
-        for src in (REPO / "src" / "d3d").glob("*.cpp")
-        for n in re.findall(r"^\s*//\s*EXPORT:\s*([A-Za-z_?][\w@?]*)", src.read_text(encoding="utf-8"), re.M)
-    )
-    d3d_hooked = {
-        int(a, 16)
-        for src in (REPO / "src" / "d3d").rglob("*.cpp")
-        for a in re.findall(r"D3D_HOOK\(\s*0x([0-9a-fA-F]+)", src.read_text(encoding="utf-8"))
-    }
-    # Nachbauten von Code ohne Ghidra-Funktion (Lücken, #3175) zählen getrennt, sonst stünde dort mehr als 100 %.
-    d3d_gap = d3d_hooked - d3d_funcs
-    d3d_hooked &= d3d_funcs
-    gap_note = f", dazu {len(d3d_gap)} Stücke Code ohne Ghidra-Funktion" if d3d_gap else ""
-    d3d_def = REPO / "src" / "d3d" / "d3d.def"
-    d3d_exports = sum(1 for ln in d3d_def.read_text(encoding="utf-8").splitlines() if "@" in ln) if d3d_def.exists() else 0
-    doc = f"""# Fortschritt (erzeugt von `tools/progress.py`, nicht von Hand ändern)
-
-Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.stand}-StarshipTroopers-functions.csv`
-(Funktionen laut Ghidra-Analyse, `tools/inventory.py`) und die Marker in `src/re/game/*.cpp`.
-
-| | Anzahl | Anteil | Byte | Anteil |
-|---|---:|---:|---:|---:|
-| Funktionen gesamt | {total_n} | | {total_b} | |
-| nachgebaut (`RE_HOOK`) | {len(done)} | {pct(len(done), total_n)} | {done_b} | {pct(done_b, total_b)} |
-| benannt (Code oder Ghidra) | {len(named)} | {pct(len(named), total_n)} | | |
-| CRT laut Function ID | {len(fid)} | {pct(len(fid), total_n)} | {lib_b} | {pct(lib_b, total_b)} |
-
-`D3D.dll` ({d3d_total} Funktionen laut Ghidra): eigene DLL (`src/d3d`), {len(d3d_own)} von {d3d_exports} Exporten nachgebaut ({", ".join(f"`{n}`" for n in d3d_own)}), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`). Innerhalb der Original-DLL per `D3D_HOOK` ersetzt: {len(d3d_hooked)} von {d3d_total} Funktionen ({pct(len(d3d_hooked), d3d_total)}, `src/d3d/game`, `src/d3d/hook.h`){gap_note}. Ohne Hook bleiben nur unerreichbare oder über Datenzellen ersetzte Funktionen (`docs/architektur.md`).
-
-Namen aus dem Code (Adresse, Name, Art): `symbols/{args.stand}-StarshipTroopers-code.txt`. Wo eine Funktion nachgebaut ist,
-zeigt ihr Marker `STTA 0x...` in `src/re/game`.
-
-The drop on 24 December is on purpose: we removed assembly copied from the original program from the repository.
-"""
-    write_if_changed(REPO / "docs" / "fortschritt.md", doc)
-    write_status(len(done), total_n, done_b, total_b, len(d3d_own), d3d_exports)
+    d3d = d3d_count(args.stand)
+    write_if_changed(REPO / "docs" / "fortschritt.md", fortschritt_doc(args.stand, exe, d3d))
+    write_status(exe.done, exe.functions, exe.done_bytes, exe.bytes, len(d3d.own), d3d.exports)
     print(f"geschrieben: {sym.relative_to(REPO)}, docs/fortschritt.md, progress/verlauf.csv, docs/fortschritt.svg, README.md")
     return 1 if problems else 0
 
