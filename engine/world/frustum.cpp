@@ -80,7 +80,7 @@ Frustum Frustum::from_matrix(const mat4& m) {
     Frustum fr;
     // Keep the plane indices used by the renderer and the hierarchical clipping masks.
     using Index = re::Frustum::PlaneIndex;
-    for (Index index : {Index::Near, Index::Far, Index::Left, Index::Right, Index::Bottom, Index::Top}) {
+    for (const Index index : {Index::Near, Index::Far, Index::Left, Index::Right, Index::Bottom, Index::Top}) {
         const auto& plane = shared.plane(index);
         fr.add_plane({plane.normal.x, plane.normal.y, plane.normal.z}, -plane.offset);
     }
