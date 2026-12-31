@@ -37,8 +37,23 @@ bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue&
     m.blocked = false;
     if (u.has(game::units::UnitScripted) || !tangible(u)) return false;  // Skript lenkt: wie ohne Trennen
     const float remaining = game::units::distance_xy(u.position, m.target);
-    const Body* occupant = nullptr;  // steht am Ziel und an der Einheit
-    const Body* queue = nullptr;     // steht zwischen Einheit und nahem Ziel
+    const TargetContact contact = contact_at_target(self, remaining);
+    if (remaining < m.best_distance - 0.1f) {
+        m.best_distance = remaining;
+        m.stall = 0;
+    } else if (contact.queue) {
+        ++m.stall;
+    }
+    const Body* by = contact.occupant ? contact.occupant : (m.stall >= kStallTicks ? contact.queue : nullptr);
+    if (!by || pushes_victim(u, *by->unit)) return false;
+    lean_on(u, m, *by->unit, events, dt);
+    return true;
+}
+
+MovementSystem::TargetContact MovementSystem::contact_at_target(const Body& self, float remaining) const {
+    const Unit& u = *self.unit;
+    const UnitMove& m = *self.move;
+    TargetContact contact;
     near_bodies(u.position, u.radius + kContactSlack, [&](const Body& o) {
         if (o.unit == &u || !o.pushes || (o.move->active && !o.move->blocked)) return;
         const float rr = u.radius + o.unit->radius;
@@ -46,37 +61,30 @@ bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue&
         const float to_target = game::units::distance_xy(o.unit->position, m.target);
         // Näher als so kommt die Einheit dem Ziel nie, solange o dort steht.
         if (to_target <= rr - m.params.follow.arrive_radius)
-            occupant = &o;
+            contact.occupant = &o;
         else if (to_target < remaining && remaining <= 4.0f * rr)
-            queue = &o;
+            contact.queue = &o;
     });
-    if (remaining < m.best_distance - 0.1f) {
-        m.best_distance = remaining;
-        m.stall = 0;
-    } else if (queue) {
-        ++m.stall;
-    }
-    const Body* by = occupant ? occupant : (m.stall >= kStallTicks ? queue : nullptr);
-    if (!by) return false;
-    if (pushes_victim(u, *by->unit)) return false;
-    // ABWEICHUNG: Das Original läuft weiter gegen die Einheit am Ziel an und schiebt sie vor sich her (Bugs hält dort
-    // die KI an, sobald die Klaue reicht). Hier bleibt die Einheit angelehnt stehen: ein Krieger steht neben seinem
-    // Opfer, und ein Befehl auf einen belegten Platz endet.
+    return contact;
+}
+
+// ABWEICHUNG: Das Original läuft weiter gegen die Einheit am Ziel an und schiebt sie vor sich her (Bugs hält dort die
+// KI an, sobald die Klaue reicht). Hier bleibt die Einheit angelehnt stehen: ein Krieger steht neben seinem Opfer, und
+// ein Befehl auf einen belegten Platz endet.
+void MovementSystem::lean_on(Unit& u, UnitMove& m, const Unit& by, game::EventQueue& events, float dt) {
     m.mover.velocity = vec3{};
     // Wie beim Weiterlaufen (0x49c720) dreht sie sich dabei zum Ziel; die Klaue trifft nur im Kegel davor.
-    const vec3 to =
-        normalize_plane(vec3{by->unit->position.x - u.position.x, by->unit->position.y - u.position.y, 0.0f});
+    const vec3 to = normalize_plane(vec3{by.position.x - u.position.x, by.position.y - u.position.y, 0.0f});
     if (to.x != 0.0f || to.y != 0.0f) m.mover.heading = rotate_toward(m.mover.heading, to, dt * m.params.turn_rate);
     if (m.returning) {
         m.active = false;
         m.returning = false;
         m.route = nav::Route{};
-    } else if (u.order.kind == OrderKind::Move && u.kind != UnitKind::Bug && by->unit->side == u.side) {
+    } else if (u.order.kind == OrderKind::Move && u.kind != UnitKind::Bug && by.side == u.side) {
         finish_route(u, m, events);
     } else {
         m.blocked = true;  // Gegner am Ziel, Folgen oder Bug: Auftrag bleibt
     }
-    return true;
 }
 
 vec3 MovementSystem::avoid_obstacles(const Body& self, float dt) {

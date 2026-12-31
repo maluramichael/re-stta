@@ -210,6 +210,15 @@ private:
     bool inside_obstacle(const game::units::Unit& u, vec3 p) const;
     // Am besetzten Ziel anlehnen statt weiterzuschieben; true, wenn die Einheit in diesem Schritt nicht steuert.
     bool hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt);
+    // Who touches the unit near its target (remaining: its distance from there).
+    struct TargetContact {
+        const Body* occupant = nullptr;  // steht am Ziel und an der Einheit
+        const Body* queue = nullptr;     // steht zwischen Einheit und nahem Ziel
+    };
+    TargetContact contact_at_target(const Body& self, float remaining) const;
+    // Stand still against by, turned towards it, and end or keep the order.
+    static void lean_on(game::units::Unit& u, UnitMove& m, const game::units::Unit& by, game::EventQueue& events,
+                        float dt);
     void separate(const Body& self, float dt);
     Push neighbour_push(const Body& self) const;
     // Back to the remembered place once nobody touches the unit.
