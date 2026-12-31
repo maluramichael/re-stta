@@ -7,7 +7,7 @@
 # kampagne-c1.txt is the template, do not run it: it holds only the way through the menus, so it stops with exit 3 at
 # the first mission. tools/compose_kampagne.py puts the commands of c1m2-sieg.txt to c1m7-sieg.txt in at every mark
 # ">>> hier läuft cXmY-sieg.txt <<<" and writes kampagne-c1-sieg.txt. Run that one (from the repository):
-#   uv run --no-project python -I tools/simtests.py --names kampagne-c1-sieg   (it runs with --seed 13; of 1 to 36 the seeds 13, 16 and 32 win, RST-6191)
+#   uv run --no-project python -I tools/simtests.py --names kampagne-c1-sieg   (it runs with --seed 14; of 1 to 36 the seeds 14, 22, 24, 34 and 36 win, RST-6240)
 
 # ---------------------------------------------------------------- Hauptmenü und neue Kampagne
 step New campaign
