@@ -264,6 +264,7 @@ Reihenfolge der Aufrufe im Rumpf (`src/re/game/text_w24_9.cpp`, Funktion ab Zeil
 - Anlage [B] `bughole_init_43cba0`: Region unter dem Loch suchen, Zeitgeber 2000 ms, Grundwerte aus der Levelkopie (2.9), Vorgabetyp warrior 100 %, Markierung mit Farben. Danach Datei `bh_<Notiz>.txt` (2.6).
 - Aussehen [B] `fn_43c3a0`: nach Bits Käfig, Hopper-Käfig, Trainingsloch, Königinnenloch oder `Export/Pows/dynamicbughole.pow`; Königin und normales Loch tragen sich mit Radius als Netzobjekt `BUG` ein.
 - Erzeugen [B Namen, V Ablauf]: Ereignis `event_bug_spawn_439550` am Animationspunkt, Position `spawn_pos_random_439940`, Typ nach Prozentverteilung. Modi passiv, alarmiert, speziell mit je Anzahl und Zeit (2.6), `startmode` wählt den Anfangsmodus. Wie die drei Modi wechseln (Nähe des Spielers, Schwelle `threshold`) und wie `totalbugs`/`centrebugs` zählen, ist im Nachbau naked asm (`entry_b5_message_439d20`, Klasse `0xb5`) und vor dem Bau zu lesen.
+- Influence that wakes a dynamic hole [B] `influence_sum_434b00`: per enemy in the radius (MASS * 0.001 + 1) * 2 * sight factor (`0x250`: 0 cloaked, 0.5 stealth) * (1 - d²/c²), plus 1 for the first one, even a cloaked one. Only soldiers and bugs count (type flag `0x400000` without `0x10040c8`), nobody out of action (`0x21c`). Engine: `Bugholes::influence_sum`, tests in `test_bugholes.cpp` (RST-6240).
 - Zerstörung: `bughole_explode_create_43c8b0`, `bughole_explosion_create_470160`. [B Namen]
 
 ### 3.4 Einheiten-KI

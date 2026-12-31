@@ -3,6 +3,7 @@
 #include "ai/bug_ai.h"
 
 #include "core/log.h"
+#include "game/units/presence.h"
 #include "game/weapons.h"
 
 #include <algorithm>
@@ -63,8 +64,7 @@ float dist(vec3 a, vec3 b) {
 }
 
 // The best cluster of enemies (cluster_collect_441540, entry_weights_4417d0): the more and the farther, the better;
-// within 20 m of the brain the weight is not positive. ponytail: the mass term (1 + mass * 0.001) of a unit is left
-// out, the engine's units carry no mass.
+// within 20 m of the brain the weight is not positive.
 std::optional<vec3> best_cluster(const UnitList& units, const Unit& brain) {
     struct Cluster {
         vec3 centre;
@@ -78,7 +78,7 @@ std::optional<vec3> best_cluster(const UnitList& units, const Unit& brain) {
             return d.x * d.x + d.y * d.y + d.z * d.z <= kClusterRadiusSq;
         });
         if (it == clusters.end()) it = clusters.insert(clusters.end(), Cluster{o.position});
-        it->weight += 2.0f * game::WeaponSystem::sight_factor(o);
+        it->weight += game::units::presence_weight(o) * game::WeaponSystem::sight_factor(o);
     });
     std::optional<vec3> best;
     float best_weight = 0.0f;

@@ -133,6 +133,7 @@ void apply_soldier_base(Unit& u, const game::units::AttrRecord& a, const SpawnCo
 // Werte aus st_db_attr (Kopf von units.h).
 void apply_attr(Unit& u, const game::units::AttrRecord& a, const SpawnContext& ctx) {
     u.psi = a.stats.psi;
+    u.mass = a.stats.mass;
     // HP +0x44 -> Einheit +0x84 (Kopf von units.h).
     // ABWEICHUNG (offen): Waffentypen als Einheit (Twin50 0xc6, Twin80 0xc7: HP-Spalte ist der Schaden, -30 und
     // -40) und Spezialisten-Zeilen (z.B. 116 TERRAN_COMBATENG: HP 0, nur Zuschlag zum Grundtyp) haben keine

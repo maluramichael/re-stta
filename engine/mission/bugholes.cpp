@@ -34,6 +34,8 @@
 #include "core/log.h"
 #include "core/zones.h"
 #include "data/scan.h"
+#include "game/units/presence.h"
+#include "game/weapons.h"
 #include "mission/float32.h"
 
 #include <cmath>
@@ -312,9 +314,10 @@ void Bugholes::update_zone(Bughole& h, const UnitList& units, double seconds) {
 }
 
 float Bugholes::influence_sum(const Bughole& h, const UnitList& units) {
-    // influence_sum_434b00: je Gegner im Radius c (Einheit +0x88 des Lochs) e * Faktor * (1 - d²/c²), der erste + 1.
-    // ABWEICHUNG: e = (+0x9c * 0,001 + 1) * 2 mit +0x9c = 0 und Faktor (Nachricht 0x250) = 1; beide Werte der
-    // Einheiten sind nicht gelesen.
+    // influence_sum_434b00: per enemy within radius c (+0x88 of the hole) weight * sight factor * (1 - d²/c²).
+    // ORIGINAL: the first unit adds 1 whatever its factor is, so a cloaked unit alone still gives 1.
+    // Type flags: with 0x400000 and without 0x10040c8 are only soldiers and bugs (st_db_attr.txt); a script that clears
+    // 0x400000 sets UnitPassable. Message 0x21c, not zero for a unit out of action, is alive() here.
     const Unit* hu = units.find(h.unit);
     const Side side = hu ? hu->side : Side::Computer;
     const float c = h.radius;
@@ -322,11 +325,13 @@ float Bugholes::influence_sum(const Bughole& h, const UnitList& units) {
     float acc = 0.0f;
     bool first = false;
     units.for_each([&](const Unit& u) {
-        if (u.side == side || !u.alive() || u.has(game::units::UnitHidden) || u.kind == UnitKind::Object) return;
+        if (u.side == side || !u.alive() || u.has(game::units::UnitHidden | game::units::UnitPassable)) return;
+        if (u.kind != UnitKind::Soldier && u.kind != UnitKind::Bug) return;
         const float d2 = dist_sq(h.position, u.position);
         if (static_cast<double>(d2) > static_cast<double>(c2)) return;
-        const float e = 2.0f;
-        double v = static_cast<double>(e) * (1.0 - static_cast<double>(d2) / static_cast<double>(c2));
+        double v = static_cast<double>(game::units::presence_weight(u)) *
+                   static_cast<double>(game::WeaponSystem::sight_factor(u)) *
+                   (1.0 - static_cast<double>(d2) / static_cast<double>(c2));
         if (!first) {
             v += 1.0;
             first = true;

@@ -6,6 +6,8 @@
 
 #include "test_bugholes_support.h"
 
+#include <functional>
+
 namespace {
 
 // Kamera im Ursprung: der Spieler ist nah an Löchern dort.
@@ -13,6 +15,28 @@ restta::mission::BugholeParams player_near() {
     restta::mission::BugholeParams params;
     params.camera_point = [] { return std::optional<vec3>(vec3{0, 0, 0}); };
     return params;
+}
+
+Unit soldier_at(float x, const std::function<void(Unit&)>& change = {}) {
+    Unit u;
+    u.kind = UnitKind::Soldier;
+    u.type = 0x5a;
+    u.side = Side::Human;
+    u.place({x, 0, 0}, 0.0f);
+    if (change) change(u);
+    return u;
+}
+
+// Influence on a dynamic hole at the origin (radius 60) after its first period.
+float influence_of(const std::vector<Unit>& around) {
+    UnitList units;
+    MsvcRand rand(1);
+    Bugholes holes(rand, {});
+    add_hole(holes, units, 0.0f, "passive = 6 1000\n");
+    for (const Unit& u : around) units.add(u);
+    Runner r;
+    r.run(holes, units, 60);
+    return holes.holes()[0].influence;
 }
 
 // Netz: Loch 1 (Typ 9, Bit 24) mit Richtungsknoten 2 (Typ 9 ohne Bit 24); Uber-Knoten 3 (Bits 24 und 26, Notiz
@@ -490,6 +514,32 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     r3.run(holes3, units3, 50);
     CHECK_NEAR(holes3.holes()[0].influence, 5.0, 0.0);
     CHECK(holes3.holes()[0].state == HoleState::Erupting);
+}
+
+TEST("mission: Wanzenloch a cloaked soldier adds nothing to the influence (0x434b00)") {
+    // ORIGINAL: the first unit in the radius still adds its 1, which does not pass the threshold 1.
+    const float alone = influence_of({soldier_at(30.0f, [](Unit& u) { u.cloaked = u.unseen = true; })});
+    CHECK_NEAR(alone, 1.0, 1e-5);
+    const float second =
+        influence_of({soldier_at(30.0f), soldier_at(30.0f, [](Unit& u) { u.cloaked = u.unseen = true; })});
+    CHECK_NEAR(second, 2.5, 1e-5);
+}
+
+TEST("mission: Wanzenloch a soldier in stealth counts half (0x434b00)") {
+    const auto stealth = [](Unit& u) { u.behaviour = restta::game::units::Behaviour::Stealth; };
+    CHECK_NEAR(influence_of({soldier_at(30.0f, stealth)}), 1.75, 1e-5);
+    CHECK_NEAR(influence_of({soldier_at(30.0f), soldier_at(30.0f, stealth)}), 3.25, 1e-5);
+}
+
+TEST("mission: Wanzenloch a normal soldier counts fully, more with his mass (0x434b00)") {
+    CHECK_NEAR(influence_of({soldier_at(30.0f)}), 2.5, 1e-5);
+    CHECK_NEAR(influence_of({soldier_at(30.0f, [](Unit& u) { u.mass = 200.0f; })}), 2.8, 1e-5);
+}
+
+TEST("mission: Wanzenloch turrets and actors out of the grid do not wake it (flags 0x400000, 0x10040c8)") {
+    CHECK_NEAR(influence_of({soldier_at(30.0f, [](Unit& u) { u.kind = UnitKind::Vehicle; })}), 0.0, 0.0);
+    CHECK_NEAR(influence_of({soldier_at(30.0f, [](Unit& u) { u.flags |= restta::game::units::UnitPassable; })}), 0.0,
+               0.0);
 }
 
 TEST("mission: Wanzenloch Alarm hält 40 s und fällt dann mit 0,2 je s") {

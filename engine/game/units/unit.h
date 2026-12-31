@@ -48,8 +48,7 @@ struct Unit {
     std::string label;  // Name für Skripte (Label, F-Zeile der Platzierung, Notiz); leer ohne
     std::string model;  // Modellpfad für gfx::ModelLibrary; leer = aus dem Typkatalog
     // Platz in der .plt-Datei (game_data::kStrikeSlots, misscont_create_units_4f00e0),
-    // -1 sonst. Platz im Strike-Team 0..20 über mission::strike_team_place (Entscheidung 13.24, bestätigt in der
-    // Vorbereitung von Welle 8 als einzige Regel; früher stand hier 0..20).
+    // -1 sonst. Platz im Strike-Team 0..20 über mission::strike_team_place (Entscheidung 13.24).
     int32_t platoon_slot = -1;
     int32_t squad = -1;      // Trupp 0..9 (input::Action::SquadSelect), -1 ohne
     UnitId owner = kNoUnit;  // erzeugt von (Wanzenloch, Fahrzeug), kNoUnit ohne
@@ -74,7 +73,8 @@ struct Unit {
     Behaviour behaviour = Behaviour::Normal;
     float health = 1.0f;
     float max_health = 1.0f;
-    float psi = 0.0f;  // PSI value (attribute column 15, soldiers with their rank): energy of the psychic
+    float mass = 0.0f;  // MASS (attribute column 19, +0x5c), unit +0x9c (copied by 0x497390)
+    float psi = 0.0f;   // PSI value (attribute column 15, soldiers with their rank): energy of the psychic
     UnitOrder order;
     Route route;
     UnitId target = kNoUnit;  // aktuelles Ziel von Waffen bzw. KI

@@ -265,7 +265,7 @@ Tod, Verwundung und Bergung laufen über Nachrichten an die Steuerung (`0x219` u
 ### 3.9 Laufzeiteinheit
 
 - `uniman_create_unit_497420` (naked asm, Struktur belegt): Einheit aus dem freien Pool, nach Beschreibung (Typ, Besitzer, Position, Zielliste) füllen; mit Flag `0x80000` Szenenknoten; Kinder aus der Verweisliste `+0x84` des Typs (Nachricht `0x113`): so bekommt ein Bug seine Klaue, eine Waffe ihre Munition. Leerer Pool: Statistik ins Log, dann Absturz wie im Original.
-- Werte der Laufzeiteinheit (vermutet aus den Lesern, nicht beim Anlegen verfolgt): Flags `+0x18` = Attribut `+0x94`, Typ `+0x1c`, Position `+0x20`, ab `+0x40` die Attributwerte mit Versatz `+0x40` (ARM `+0x80`, HP `+0x84`, RANGE `+0x88`, PSI `+0x8c`, SPD `+0x90`, STR `+0x94`), Steuerung `+0xcc`.
+- Werte der Laufzeiteinheit (belegt in `0x497420`, Kopie in `0x497390`: 0x78 Byte ab Satz `+0x0c` nach Einheit `+0x4c`): Flags `+0x18` = Attribut `+0x94`, Typ `+0x1c`, Position `+0x20`, Attributwerte mit Versatz `+0x40` (ARM `+0x80`, HP `+0x84`, RANGE `+0x88`, PSI `+0x8c`, SPD `+0x90`, STR `+0x94`, MASS `+0x9c`), Steuerung `+0xcc`.
 - Takt `unit_tick_433970` (Struktur): Zustand prüfen, Abklingzeiten fortschreiben, Lebensanzeige über dem Objekt, dann Befehlsfolge (`0x4336d0`, `0x435240`, `0x43d560`, `0x43d7e0`).
 - `spawn_three_troopers_4b2db0` als Beispiel einer Fabrikfunktion: Vorlage Typ 122, Versätze (0, 0), (2.5, 0), (2.5, 2.5), Gesundheit halbiert, Animation `0xac`/`0xb9` per Zufall (belegt).
 
