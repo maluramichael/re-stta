@@ -128,8 +128,8 @@ void C1m3Script::init_markers(ScriptHost& host) {
 // Destroy (Nachricht 2): Töne, Tongruppe, Musik, Sequenzen, Symbole, Zeiger, Lichter und Zeitgeber frei; Verwundete,
 // die nicht ins Strike-Team kamen (+0x04), frei. In der Engine endet mit dem Einsatz alles davon.
 void C1m3Script::destroy(ScriptHost& host) {
-    host.log("C1M3: Destroy");
-}  // 0x56e5f8
+    host.log("C1M3: Destroy");  // 0x56e5f8
+}
 
 void C1m3Script::tick(ScriptHost& host, double seconds) {
     if (!created_) return;
