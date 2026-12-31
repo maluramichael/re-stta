@@ -42,7 +42,7 @@ int restta_main(int argc, char** argv) {
     if (const std::string missing = restta::app::missing_game_folders(dir); !missing.empty()) {
         const std::string text = "Not a Starship Troopers: Terran Ascendancy folder:\n" + dir +
                                  "\n\nMissing: " + missing +
-                                 "\n\nPut restta.exe into the folder of the installed game, choose that folder in "
+                                 "\n\nPut restta into the folder of the installed game, choose that folder in "
                                  "restta-launcher, or start with --data <folder>.";
         rlog::error("%s", text.c_str());
         if (!cmd.background_requested() && !restta::app::background_mode()) pf::show_error("re-stta", text.c_str());
