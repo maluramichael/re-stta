@@ -227,19 +227,136 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> None:
-    o = parse(argv)
-    machine.require_windows("the original game")
+class GameRun:
+    """One start of the game: the processes it found, its clock and what is still due while it waits for a picture."""
+
+    def __init__(self, win: Windows, o: argparse.Namespace, pictures: Path):
+        self.win, self.o, self.pictures = win, o, pictures
+        self.resize_at = int(o.resize.split("=")[0]) if o.resize else 0
+        self.alt_left = [int(s) for s in o.alt_tab.split(",") if s]
+        self.handles: dict[int, int] = {}
+        self.launcher = None
+        self.start = time.time()
+        self.stole = False
+
+    def elapsed(self) -> float:
+        return time.time() - self.start
+
+    def find_game(self) -> tuple[int, int] | None:
+        """(pid, handle) of the game: of the processes started by this run the one with the window, then the .orig."""
+        win = self.win
+        found = []
+        for pid, name in win.processes(GAME_PROCESSES):
+            if pid == self.launcher.pid or not (handle := self.handles.get(pid) or win.open(pid)):
+                continue
+            self.handles[pid] = handle
+            if win.started(handle) >= self.start - 1 and not win.exited(handle):
+                found.append((not win.window(pid), name != GAME_PROCESSES[0], pid, handle))
+        return min(found)[2:] if found else None
+
+    def wait_until(self, second: int) -> None:
+        # Keep the game window in front: without focus the game does not draw on after a screen change (#3159).
+        while self.elapsed() < second:
+            found = self.find_game()
+            self.alt_tab_when_due()
+            if found:
+                self.resize_when_due(found[0])
+                self.watch_focus(found[0])
+            time.sleep(0.25)
+
+    def alt_tab_when_due(self) -> None:
+        if self.alt_left and self.elapsed() >= self.alt_left[0]:
+            print(f"Alt-Tab after {self.alt_left.pop(0)} s: focus away for 3 s")
+            self.win.alt_tab()
+            time.sleep(3)
+
+    def resize_when_due(self, pid: int) -> None:
+        if not self.resize_at or self.elapsed() < self.resize_at:
+            return
+        size = self.o.resize.split("=")[1].split("x")
+        self.win.user.SetWindowPos(self.win.window(pid), None, 0, 0, int(size[0]), int(size[1]),
+                                   NOMOVE_NOZORDER_NOACTIVATE)
+        print(f"window set to {'x'.join(size)} after {self.resize_at} s")
+        self.resize_at = 0
+
+    def watch_focus(self, pid: int) -> None:
+        win = self.win
+        if self.o.focus:
+            win.front(win.window(pid))
+        elif not self.stole and (window := win.window(pid)) and win.user.GetForegroundWindow() == window:
+            self.stole = True
+            print(f"WARNING: the game window got the focus (after {self.elapsed():.0f} s)")
+
+    def save_picture(self, second: int) -> None:
+        # Never from the screen and never from the window: the picture comes from the game itself (section 24).
+        raw = self.pictures / f"{self.o.name}-{second}s.bmp"
+        for _ in range(20):
+            if raw.exists():
+                break
+            time.sleep(0.25)
+        if not (raw.exists() and raw.stat().st_mtime >= self.start):
+            print(f"after {second}s: no picture from the game")
+            return
+        time.sleep(0.2)
+        picture = raw.with_suffix(".png")
+        picture.write_bytes(png(raw.read_bytes()))
+        raw.unlink()  # the same picture lies beside it as a PNG, without loss
+        print(f"screenshot {picture}")
+
+    def close(self, game: tuple[int, int]) -> None:
+        win = self.win
+        win.user.PostMessageW(win.window(game[0]), WM_CLOSE, 0, 0)
+        print(f"ended cleanly, exit code {win.exit_code(game[1])}" if win.exited(game[1], 15000)
+              else "WM_CLOSE: not ended after 15 s")
+
+    def release(self, game: tuple[int, int] | None) -> None:
+        # Only processes this run found by their start time, by their own handle.
+        win = self.win
+        if game and not win.exited(game[1]):
+            win.kernel.TerminateProcess(game[1], 1)
+        for handle in self.handles.values():
+            win.kernel.CloseHandle(handle)
+        if not self.o.focus:
+            win.user.LockSetForegroundWindow(2)
+
+
+def print_window(win: Windows, window: int, outer, second: int) -> None:
+    client, origin = win.w.RECT(), win.w.POINT()
+    win.user.GetClientRect(window, win.c.byref(client))
+    win.user.ClientToScreen(window, win.c.byref(origin))
+    print(f"window {outer.left} {outer.top} {outer.right} {outer.bottom} client {origin.x - outer.left} "
+          f"{origin.y - outer.top} {client.right} {client.bottom} after {second}s")  # relative to the picture
+
+
+def game_folder(o: argparse.Namespace) -> Path:
     folder = o.dir or machine.local_path("STTA_GAME_DIR")
     if not folder:
         sys.exit("no game folder: pass --dir, or set STTA_GAME_DIR or .local/paths.env")
-    folder = Path(folder).resolve()
-    win = Windows()
-    win.user.SetProcessDPIAware()  # else at 150 % only 2/3 of the (DPI aware) game window is measured
+    return Path(folder).resolve()
+
+
+def new_picture_folder(out_dir: str) -> Path:
     # Pictures are evidence: every run writes into a new folder and overwrites nothing.
     now = datetime.datetime.now()
-    pictures = Path(o.out_dir).resolve() / f"lauf-{now:%Y%m%d-%H%M%S}-{now.microsecond // 1000:03}"
+    pictures = Path(out_dir).resolve() / f"lauf-{now:%Y%m%d-%H%M%S}-{now.microsecond // 1000:03}"
     pictures.mkdir(parents=True, exist_ok=True)
+    return pictures
+
+
+def print_logs(folder: Path) -> None:
+    for name in ("stta-re.log", "btlog.log"):
+        if (folder / name).is_file():
+            print(f"--- {name}")
+            print((folder / name).read_text(encoding="utf-8", errors="replace"), end="")
+
+
+def main(argv: list[str] | None = None) -> None:
+    o = parse(argv)
+    machine.require_windows("the original game")
+    folder = game_folder(o)
+    win = Windows()
+    win.user.SetProcessDPIAware()  # else at 150 % only 2/3 of the (DPI aware) game window is measured
+    pictures = new_picture_folder(o.out_dir)
     if (o.original or o.off) and not win.volume_mounted("Troopers"):
         sys.exit('ISO not mounted (drive "Troopers" is missing)')
     env = environment(o, pictures)
@@ -247,59 +364,20 @@ def main(argv: list[str] | None = None) -> None:
         (folder / name).unlink(missing_ok=True)
     exe = folder / ("StarshipTroopers.exe" if o.original else o.launcher)
     seconds = [int(s) for s in o.shots.split(",")]
-    resize_at = int(o.resize.split("=")[0]) if o.resize else 0
-    alt_left = [int(s) for s in o.alt_tab.split(",") if s]
-
-    handles: dict[int, int] = {}
-    launcher = None
-    start = time.time()
-
-    def elapsed() -> float:
-        return time.time() - start
-
-    def find_game() -> tuple[int, int] | None:
-        """(pid, handle) of the game: of the processes started by this run the one with the window, then the .orig."""
-        found = []
-        for pid, name in win.processes(GAME_PROCESSES):
-            if pid == launcher.pid or not (handle := handles.get(pid) or win.open(pid)):
-                continue
-            handles[pid] = handle
-            if win.started(handle) >= start - 1 and not win.exited(handle):
-                found.append((not win.window(pid), name != GAME_PROCESSES[0], pid, handle))
-        return min(found)[2:] if found else None
+    session = GameRun(win, o, pictures)
 
     # Background mode: forbid other processes to take the focus (Windows lifts that itself on Alt or a click).
     if not o.focus:
         win.user.LockSetForegroundWindow(1)
     game = None
-    stole = False
     try:
-        launcher = subprocess.Popen(f'"{exe}" {o.game_args}', cwd=folder, env=env, stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        session.launcher = subprocess.Popen(f'"{exe}" {o.game_args}', cwd=folder, env=env, stdin=subprocess.DEVNULL,
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for second in seconds:
-            # Keep the game window in front: without focus the game does not draw on after a screen change (#3159).
-            while elapsed() < second:
-                found = find_game()
-                if alt_left and elapsed() >= alt_left[0]:
-                    print(f"Alt-Tab after {alt_left.pop(0)} s: focus away for 3 s")
-                    win.alt_tab()
-                    time.sleep(3)
-                if resize_at and found and elapsed() >= resize_at:
-                    size = o.resize.split("=")[1].split("x")
-                    win.user.SetWindowPos(win.window(found[0]), None, 0, 0, int(size[0]), int(size[1]),
-                                          NOMOVE_NOZORDER_NOACTIVATE)
-                    print(f"window set to {'x'.join(size)} after {resize_at} s")
-                    resize_at = 0
-                if found and o.focus:
-                    win.front(win.window(found[0]))
-                if found and not o.focus and not stole and (window := win.window(found[0])) and \
-                        win.user.GetForegroundWindow() == window:
-                    stole = True
-                    print(f"WARNING: the game window got the focus (after {elapsed():.0f} s)")
-                time.sleep(0.25)
-            game = find_game()
+            session.wait_until(second)
+            game = session.find_game()
             if not game:
-                print(f"after {second}s: no game process (launcher exit code: {launcher.poll()})")
+                print(f"after {second}s: no game process (launcher exit code: {session.launcher.poll()})")
                 break
             window = win.window(game[0])
             if not window:
@@ -307,42 +385,14 @@ def main(argv: list[str] | None = None) -> None:
                 continue
             outer = win.w.RECT()
             win.user.GetWindowRect(window, win.c.byref(outer))
-            # Never from the screen and never from the window: the picture comes from the game itself (section 24).
-            raw = pictures / f"{o.name}-{second}s.bmp"
-            for _ in range(20):
-                if raw.exists():
-                    break
-                time.sleep(0.25)
-            if raw.exists() and raw.stat().st_mtime >= start:
-                time.sleep(0.2)
-                picture = raw.with_suffix(".png")
-                picture.write_bytes(png(raw.read_bytes()))
-                raw.unlink()  # the same picture lies beside it as a PNG, without loss
-                print(f"screenshot {picture}")
-            else:
-                print(f"after {second}s: no picture from the game")
-            client, origin = win.w.RECT(), win.w.POINT()
-            win.user.GetClientRect(window, win.c.byref(client))
-            win.user.ClientToScreen(window, win.c.byref(origin))
-            print(f"window {outer.left} {outer.top} {outer.right} {outer.bottom} client {origin.x - outer.left} "
-                  f"{origin.y - outer.top} {client.right} {client.bottom} after {second}s")  # relative to the picture
+            session.save_picture(second)
+            print_window(win, window, outer, second)
         if o.close and game and not win.exited(game[1]):
-            win.user.PostMessageW(win.window(game[0]), WM_CLOSE, 0, 0)
-            print(f"ended cleanly, exit code {win.exit_code(game[1])}" if win.exited(game[1], 15000)
-                  else "WM_CLOSE: not ended after 15 s")
+            session.close(game)
     finally:
-        # Only processes this run found by their start time, by their own handle.
-        if game and not win.exited(game[1]):
-            win.kernel.TerminateProcess(game[1], 1)
-        for handle in handles.values():
-            win.kernel.CloseHandle(handle)
-        if not o.focus:
-            win.user.LockSetForegroundWindow(2)
+        session.release(game)
     time.sleep(0.5)
-    for name in ("stta-re.log", "btlog.log"):
-        if (folder / name).is_file():
-            print(f"--- {name}")
-            print((folder / name).read_text(encoding="utf-8", errors="replace"), end="")
+    print_logs(folder)
 
 
 if __name__ == "__main__":
