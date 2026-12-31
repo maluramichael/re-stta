@@ -86,6 +86,41 @@ void strip(render::SceneSink& sink, vec3 a, vec3 b, const Look& look) {
     sink.submit_polygon(render::PolyKind::Additive, v, look.tex);
 }
 
+// Size and colour of a projectile in flight.
+Look flight_look(ProjectileFlight flight) {
+    if (flight == ProjectileFlight::Homing) return {kNetSize, kNetColour};
+    if (flight == ProjectileFlight::Plasma) return {kPlasmaSize, kPlasmaColour};
+    if (flight == ProjectileFlight::Spit) return {kSpitSize, kSpitColour};
+    return {kProjectileSize, kProjectileColour};
+}
+
+// One shot picture; textures: the beam's and the muzzle flash's.
+void draw_visual(render::SceneSink& sink, const ShotVisual& v, const mat4& m, const Look& beam, const Look& flash) {
+    const vec3 a = transform_point(m, v.from);
+    const vec3 b = transform_point(m, v.to);
+    switch (v.kind) {
+        case ShotVisualKind::Beam:
+            // game/effects draws the flames of the flamer (0xa2) and the tanker.
+            if (v.weapon_class == 0xa2 || v.weapon_class == kTankerFlameClass) break;
+            strip(sink, a, b, beam);
+            break;
+        case ShotVisualKind::Tracer:
+            strip(sink, a, b, {kTracerWidth, kTracerColour, render::kNoTexture});
+            break;
+        case ShotVisualKind::MuzzleFlash:
+            billboard(sink, a, flash);
+            break;
+        case ShotVisualKind::Impact:  // game/effects draws these
+        case ShotVisualKind::SniperHit:
+        case ShotVisualKind::GrenadeLaunch:
+        case ShotVisualKind::GrenadeBlast:
+        case ShotVisualKind::RocketBlast:
+        case ShotVisualKind::Blast:
+        case ShotVisualKind::AirBomb:
+            break;
+    }
+}
+
 vec3 centre_of(const Unit& u) {
     return u.position + vec3{0.0f, 0.0f, u.height * 0.5f};
 }
@@ -680,52 +715,19 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
 void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const {
     const mat4& m = view.world_to_view;
     const auto tex = [this](std::string_view path) { return textures_ ? textures_(path) : render::kNoTexture; };
-    const render::TextureId beam_tex = tex(kBeamTexture);
-    const render::TextureId flash_tex = tex(kFlashTexture);
+    const Look beam{kBeamWidth, kBeamColour, tex(kBeamTexture)};
+    const Look flash{kFlashSize, kFlashColour, tex(kFlashTexture)};
 
     for (const Projectile& p : projectiles_) {
         vec3 at = p.draw_position.at(time);
-        float size = kProjectileSize;
-        render::Argb colour = kProjectileColour;
-        if (p.flight == ProjectileFlight::Homing) {
-            size = kNetSize;
-            colour = kNetColour;
-            if (p.holds != kNoUnit) at.z += 1.0f;  // Netz um den Bug, vermutet etwa auf halber Höhe
-        } else if (p.flight == ProjectileFlight::Plasma) {
-            size = kPlasmaSize;
-            colour = kPlasmaColour;
-        } else if (p.flight == ProjectileFlight::Spit) {
-            size = kSpitSize;
-            colour = kSpitColour;
-        }
-        billboard(sink, transform_point(m, at), {size, colour, render::kNoTexture});
+        // Netz um den Bug, vermutet etwa auf halber Höhe
+        if (p.flight == ProjectileFlight::Homing && p.holds != kNoUnit) at.z += 1.0f;
+        billboard(sink, transform_point(m, at), flight_look(p.flight));
     }
 
     for (const ShotVisual& v : visuals_) {
         if (time.tick < v.created_tick || time.tick >= v.created_tick + v.life_ticks) continue;
-        const vec3 a = transform_point(m, v.from);
-        const vec3 b = transform_point(m, v.to);
-        switch (v.kind) {
-            case ShotVisualKind::Beam:
-                // game/effects draws the flames of the flamer (0xa2) and the tanker.
-                if (v.weapon_class == 0xa2 || v.weapon_class == kTankerFlameClass) break;
-                strip(sink, a, b, {kBeamWidth, kBeamColour, beam_tex});
-                break;
-            case ShotVisualKind::Tracer:
-                strip(sink, a, b, {kTracerWidth, kTracerColour, render::kNoTexture});
-                break;
-            case ShotVisualKind::MuzzleFlash:
-                billboard(sink, a, {kFlashSize, kFlashColour, flash_tex});
-                break;
-            case ShotVisualKind::Impact:  // game/effects draws these
-            case ShotVisualKind::SniperHit:
-            case ShotVisualKind::GrenadeLaunch:
-            case ShotVisualKind::GrenadeBlast:
-            case ShotVisualKind::RocketBlast:
-            case ShotVisualKind::Blast:
-            case ShotVisualKind::AirBomb:
-                break;
-        }
+        draw_visual(sink, v, m, beam, flash);
     }
 }
 
