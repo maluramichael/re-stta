@@ -59,6 +59,27 @@ build-linux/restta --data <game folder>
   against unsigned, a lambda that reads a local `constexpr` without a capture, and in the programs and tests variables named
   `near` or `far`, which `windows.h` defines.
 
+## Sanitizers with game data (RST-7950)
+
+The job `sanitizers` in `.github/workflows/platforms.yml` has no game files. Run once with them on 2026-12-31 at 2e77bd4
+(Ubuntu 24.04 under WSL, clang 18, the flags and options of the job, Xvfb): no report, nothing to fix.
+
+| Run | Result |
+|---|---|
+| `restta_tests` in one process, 402 s | 2427 ok, 0 failed, 2 skipped (`RESTTA_ROUTE_DUMP` and `RESTTA_FIGHT_SERIES` not set) |
+| each case that needs game data in a process of its own | no report |
+| `broken files` with `RESTTA_TEST_BROKEN_ROUNDS=25` | 23 cases ok |
+| `tools/simtests.py`, 15 runs | 15 ok, comparisons of the state hash equal |
+
+To repeat it:
+
+- Build as the job does, inside the checkout (`.local/build-san`), and copy checkout and game folder to the Linux file
+  system first: reading through `/mnt` is slow.
+- Set the variables of the job and `RESTTA_DATA`, start `xvfb-run -a .local/build-san/restta_tests`.
+- The mission scripts need `SDL_VIDEODRIVER=offscreen LD_PRELOAD=libEGL_mesa.so.0`. Without the preload SDL unloads the
+  Mesa driver at the end, and every run fails with about 2.9 KB that LeakSanitizer finds in `<unknown module>`. With the
+  driver kept loaded the report is gone, so it is memory of the driver and not ours.
+
 ## Linux: the launcher
 
 The build makes `build-linux/restta-launcher` beside `restta`, the launcher of Windows with the same pages and the same
