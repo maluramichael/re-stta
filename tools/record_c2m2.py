@@ -193,6 +193,7 @@ class Player(c2.Player):
         self.march(spot, radius=radius, limit=600)
         self.clear("bughole", 15, spot, limit=40)
         self.note(f"hole at {spot} done")
+        self.patch_up()
 
     def patch_up(self):
         """The medic treats whoever is badly hurt; the lieutenant first."""
@@ -200,7 +201,7 @@ class Player(c2.Player):
         self.care()
         st = self.status()
         for uid, (_, _, hp) in sorted(st["soldiers"].items(), key=lambda kv: kv[1][2]):
-            if hp < 25 and uid not in (c2.LEADER, c2.MEDICS[0]):
+            if hp < 45 and uid not in (c2.LEADER, c2.MEDICS[0]):
                 self.heal(uid, 45)
 
     def stage_rep1(self):
