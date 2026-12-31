@@ -229,6 +229,8 @@ private:
     void wake_wounded(ScriptHost& host);                                    // 0x41fce0 für die Verwundeten
     void on_awake(ScriptHost& host, game::units::UnitId unit);              // 0x927
     void on_unit_killed(ScriptHost& host, const game::GameEvent& e);        // 0x918, 0x919, 0x91a, 0x91c
+    void on_trooper_killed(ScriptHost& host, const game::units::Unit& u);   // 0x91a, 0x919
+    void on_plasma_bug_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91c
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
     void on_sequence_end(ScriptHost& host, int index);                      // 0xc13
     static void start_sequence(ScriptHost& host, int index);                // table_instance_new_1f_51ba50

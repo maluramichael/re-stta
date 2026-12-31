@@ -234,25 +234,32 @@ void C1m3Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
         return;
     }
     if (u && u->side == game::units::Side::Human) {
-        logf(host, "C1M3: Terran unit killed UnitID=%u", e.unit);  // 0x56e4e4 (0x91a)
-        const int slot = slot_of(e.unit);
-        if (slot >= 0)
-            logf(host, "C1M3: Wounded trooper <%.*s> killed",
-                 static_cast<int>(c1m3_troopers()[static_cast<size_t>(slot)].name.size()),
-                 c1m3_troopers()[static_cast<size_t>(slot)].name.data());  // 0x56e4c0
-        if (u->has(game::units::UnitLeader)) {
-            host.log("C1M3: Lieutenant killed.");  // 0x56e400 (0x919, vom HUD)
-            halt(host);
-        }
+        on_trooper_killed(host, *u);
         return;
     }
-    if (type != v.plasma_type) return;
     // 0x91c mit Typ 0x15.
-    logf(host, "C1M3: Plasma bug killed ID=%u (%d left)", e.unit, plasma_left_ - 1);  // 0x56e494
+    if (type == v.plasma_type) on_plasma_bug_killed(host, e.unit);
+}
+
+void C1m3Script::on_trooper_killed(ScriptHost& host, const Unit& u) {
+    logf(host, "C1M3: Terran unit killed UnitID=%u", u.id);  // 0x56e4e4 (0x91a)
+    const int slot = slot_of(u.id);
+    if (slot >= 0)
+        logf(host, "C1M3: Wounded trooper <%.*s> killed",
+             static_cast<int>(c1m3_troopers()[static_cast<size_t>(slot)].name.size()),
+             c1m3_troopers()[static_cast<size_t>(slot)].name.data());  // 0x56e4c0
+    if (u.has(game::units::UnitLeader)) {
+        host.log("C1M3: Lieutenant killed.");  // 0x56e400 (0x919, vom HUD)
+        halt(host);
+    }
+}
+
+void C1m3Script::on_plasma_bug_killed(ScriptHost& host, UnitId unit) {
+    logf(host, "C1M3: Plasma bug killed ID=%u (%d left)", unit, plasma_left_ - 1);  // 0x56e494
     for (int i = 0; i < 3; ++i)
-        if (plasma_[static_cast<size_t>(i)] == e.unit) {
-            logf(host, "C1M3: Hide pointer %d for unitID=%u", i, e.unit);  // 0x56e46c (Zeiger als Nummer)
-            signal(host, kSignalC1m3Pointer, {.a = i, .b = 0, .unit = e.unit});
+        if (plasma_[static_cast<size_t>(i)] == unit) {
+            logf(host, "C1M3: Hide pointer %d for unitID=%u", i, unit);  // 0x56e46c (Zeiger als Nummer)
+            signal(host, kSignalC1m3Pointer, {.a = i, .b = 0, .unit = unit});
             break;
         }
     --plasma_left_;
