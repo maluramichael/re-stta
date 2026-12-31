@@ -51,11 +51,12 @@ struct Fixture {
     std::vector<ShotVisual> visuals;
     std::vector<Projectile> projectiles;
     std::vector<TrailSource> jets;
+    std::vector<FirePatch> fires;
     uint64_t tick = 0;
 
     void step(int n = 1) {
         for (int i = 0; i < n; ++i) {
-            fx.tick({&events, &units, visuals, projectiles, {}, jets}, kStep, ++tick);
+            fx.tick({&events, &units, visuals, projectiles, {}, jets, fires}, kStep, ++tick);
         }
     }
     void shot(ShotVisualKind kind, int32_t weapon_class = -1, float size = 0.0f) {
@@ -306,17 +307,24 @@ TEST("game: effects, a flamer sends flames along the shot that grow and leave bu
     CHECK((later.colour & 0xff) < 0xff);  // darker the further it is
     f.step(60);
     CHECK_EQ(count(f.fx, 0x0f), 0);
-    // One flame in five sets the ground on fire, at most ten patches per shooter, each for ten seconds.
-    for (int i = 0; i < 120; ++i) {
-        f.shot(ShotVisualKind::Beam, kFlamerClass);
-        f.step();
-    }
-    f.visuals.clear();
-    f.step(60);
-    CHECK(count(f.fx, 0x10) > 0);
-    CHECK(count(f.fx, 0x10) <= 10);
-    CHECK_EQ(count(f.fx, 0x0f), 0);
-    f.step(300);
+    // The ground burns where and as long as the simulation says (game/burning_ground.h).
+    CHECK_EQ(count(f.fx, 0x10), 0);
+    FirePatch patch;
+    patch.id = 1;
+    patch.centre = {10, 0, 2};
+    patch.radius = 2.0f;
+    f.fires = {patch};
+    f.step(400);
+    REQUIRE(count(f.fx, 0x10) == 1);
+    CHECK(f.fx.particles()[0].motion == Motion::Fire);
+    CHECK_NEAR(f.fx.particles()[0].half, 2.0f, 0.0f);
+    CHECK_NEAR(f.fx.particles()[0].position.z, 2.0f, 0.0f);
+    patch.id = 2;
+    f.fires.push_back(patch);
+    f.step();
+    CHECK_EQ(count(f.fx, 0x10), 2);
+    f.fires.clear();
+    f.step();
     CHECK_EQ(count(f.fx, 0x10), 0);
 }
 

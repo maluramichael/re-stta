@@ -9,12 +9,21 @@
 // Debug-Befehl "simhash" (angemeldet in app/mission_systems.cpp): Zeilen "simhash: <16 Hexziffern>", "tick: N".
 #pragma once
 
+#include "game/burning_ground.h"
 #include "game/units/unit.h"
 
 #include <cstdint>
+#include <span>
 
 namespace restta::mission {
 
-uint64_t sim_hash(const game::units::UnitList& units, uint32_t rng_state, uint64_t events_total);
+// What burns outside the units: game::BurningGround. Counts only when there is some, so other hashes stay.
+struct FireState {
+    std::span<const game::FirePatch> patches;
+    std::span<const game::FirePatch> coming;
+};
+
+uint64_t sim_hash(const game::units::UnitList& units, uint32_t rng_state, uint64_t events_total,
+                  const FireState& fires = {});
 
 }  // namespace restta::mission

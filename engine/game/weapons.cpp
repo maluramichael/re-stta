@@ -501,6 +501,27 @@ bool WeaponSystem::world_blocks(const vec3& from, const vec3& to, const Unit* ai
     return false;
 }
 
+namespace {
+
+// Most units are nowhere near a line: tested before the mesh lookup.
+bool near_line(units::UnitBodies* bodies, const Unit& u, const vec3& from, const vec3& to) {
+    constexpr float kAnyHeight = std::numeric_limits<float>::infinity();
+    return !bodies || segment_cylinder(from, to, {u.position, bodies->reach(u), -kAnyHeight, kAnyHeight});
+}
+
+std::optional<float> meet(const HitMesh* mesh, const Unit& u, const vec3& from, const vec3& to) {
+    if (!mesh) return segment_cylinder(from, to, units::body_cylinder(u));
+    return segment_mesh(*mesh, world_to_unit_model(from, u.position, u.yaw),
+                        world_to_unit_model(to, u.position, u.yaw));
+}
+
+}  // namespace
+
+std::optional<float> WeaponSystem::body_hit(const Unit& u, const vec3& from, const vec3& to) const {
+    if (!near_line(bodies_.get(), u, from, to)) return std::nullopt;
+    return meet(bodies_ ? bodies_->mesh(u) : nullptr, u, from, to);
+}
+
 bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) const {
     const prof::Scope zone(prof::Zone::SightCheck);
     const vec3 from = line.from;
@@ -521,24 +542,17 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
         if (blocked || u.id == shooter || u.id == target || !u.alive() || u.has(UnitHidden)) return;
         if (u.kind == UnitKind::Object) return;
         if (is_pop_target(u) && !target_raised(u.id)) return;
-        // Most units are nowhere near the line: test that before the mesh lookup.
-        constexpr float kAnyHeight = std::numeric_limits<float>::infinity();
-        if (bodies_ && !segment_cylinder(from, to, {u.position, bodies_->reach(u), -kAnyHeight, kAnyHeight})) return;
-        if (const HitMesh* mesh = bodies_ ? bodies_->mesh(u) : nullptr) {
-            blocked = segment_mesh(*mesh, world_to_unit_model(from, u.position, u.yaw),
-                                   world_to_unit_model(to, u.position, u.yaw))
-                          .has_value();
-            return;
-        }
+        if (!near_line(bodies_.get(), u, from, to)) return;
+        const HitMesh* mesh = bodies_ ? bodies_->mesh(u) : nullptr;
         // ABWEICHUNG (nur ohne Modell; 13.40 a): Wer auf der Fläche eines Wanzenlochs steht, versperrt die Sicht auf
         // das Loch nicht. Arbeiter-Bugs stehen genau darauf (Lauf C1M2), und das Loch hat keinen Beweger, der sie
         // wegschiebt.
-        if (aim && aim->kind == UnitKind::Structure) {
+        if (!mesh && aim && aim->kind == UnitKind::Structure) {
             const float ox = aim->position.x - u.position.x, oy = aim->position.y - u.position.y;
             const float r = std::max(u.radius, aim->radius);
             if (ox * ox + oy * oy <= r * r) return;
         }
-        blocked = segment_cylinder(from, to, units::body_cylinder(u)).has_value();
+        blocked = meet(mesh, u, from, to).has_value();
     });
     return blocked;
 }
@@ -694,6 +708,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     tick_bursts(units, events, dt, tick);
     charge_.tick({units, events, attr_, catalog_, projectiles_, dt, tick});
     pounce_strikes({units, events, attr_, catalog_, projectiles_, dt, tick});
+    burning_ground_.tick({units, events, projectiles_, time.seconds_avg, tick});
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units, dt);

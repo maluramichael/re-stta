@@ -11,6 +11,7 @@
 #include <vector>
 
 using restta::vec3;
+using restta::game::FirePatch;
 using restta::mission::sim_hash;
 namespace units = restta::game::units;
 
@@ -134,4 +135,15 @@ TEST("mission: sim_hash Zwischenbilder zählen nicht, Anlegen und Entfernen scho
     // Die verbrauchte Kennung bleibt sichtbar: spätere Einheiten bekämen andere Kennungen.
     CHECK(hash_of(list) != before);
     CHECK(hash_of(list) != added);
+}
+
+TEST("mission: sim_hash counts the burning ground, without any it stays as it was") {
+    const units::UnitList list = sample();
+    CHECK_EQ(sim_hash(list, 0x1234u, 17, {}), hash_of(list));
+    std::vector<FirePatch> fires(1);
+    const uint64_t burning = sim_hash(list, 0x1234u, 17, {fires, {}});
+    CHECK(burning != hash_of(list));
+    CHECK(sim_hash(list, 0x1234u, 17, {{}, fires}) != burning);
+    fires[0].left = 5.0;
+    CHECK(sim_hash(list, 0x1234u, 17, {fires, {}}) != burning);
 }

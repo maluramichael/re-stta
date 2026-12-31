@@ -146,6 +146,10 @@ void MissionSystems::make_combat() {
     weapons_ = std::make_unique<game::WeaponSystem>(
         game::WeaponSystemDeps{catalog_, *attr_, *mods_, rt_.rng(), *projectiles_}, game::ray_test_for(w));
     weapons_->set_own_ray_test(game::own_ray_test_for(w));
+    rt_.set_fire_source([this]() -> mission::FireState {
+        if (!weapons_) return {};
+        return {weapons_->burning_ground().patches(), weapons_->burning_ground().coming()};
+    });
     // Heilen und Reparatur (Phase C nach den Waffen).
     specialists_ = std::make_unique<game::SpecialistSystem>(game::SpecialistSystem::Armor{
         [this](const units::Unit& u) { return projectiles_->vitals(u); },

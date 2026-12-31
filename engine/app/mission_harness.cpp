@@ -27,7 +27,6 @@
 #include "game_data/locale.h"
 #include "input/input_task.h"
 #include "mission/level_table.h"
-#include "mission/sim_hash.h"
 #include "ui/debug_ui.h"
 
 #include <algorithm>
@@ -444,7 +443,7 @@ void Fight::collect(bool aborted) {
     // "kamera=führt": Eine Sequenz hält die Kamera (Zeilen von mission::SequencePlayer).
     if (const auto lines = debug::run_query(registry_, "sequences"))
         report_.sequence_running = debug::any_line_contains(*lines, "kamera=führt");
-    report_.sim_hash = mission::sim_hash(rt.units(), rt.rng().state(), rt.events().next_seq() - 1);
+    report_.sim_hash = rt.sim_hash();
 }
 
 // Abbau wie beim Ende des Programms: der Einsatz-Task zerstört seine Szene (und damit MissionSystems) selbst.

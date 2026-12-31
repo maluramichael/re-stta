@@ -39,6 +39,7 @@
 #include "core/debug_commands.h"
 #include "core/frame_clock.h"
 #include "core/random.h"
+#include "game/burning_ground.h"
 #include "game/combat_rules.h"
 #include "game/events.h"
 #include "game/pop_signals.h"
@@ -168,6 +169,8 @@ public:
     int32_t request_pickup(units::UnitList& units, EventQueue& events, units::UnitId bug);
     bool captured(units::UnitId bug) const { return projectiles_.captured(bug); }
 
+    const BurningGround& burning_ground() const { return burning_ground_; }
+
     struct Counters {
         uint64_t attempts = 0;    // Versuche (Nachricht 0x23b)
         uint64_t shots = 0;       // abgegebene Schüsse (Treffer und Fehlschüsse)
@@ -250,6 +253,8 @@ private:
     void fire(const Step& step, units::Unit& u, int slot, units::Unit& target);
     static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
+    // Where the segment meets the model of u, or its cylinder without one: 0 at from, 1 at to.
+    std::optional<float> body_hit(const units::Unit& u, const vec3& from, const vec3& to) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.
     bool world_blocks(const vec3& from, const vec3& to, const units::Unit* aim, float len) const;
     void debug_weapons(std::vector<std::string>& out, int& armed) const;
@@ -276,6 +281,7 @@ private:
     };
     std::vector<Burst> bursts_;
     RhinoCharge charge_;
+    BurningGround burning_ground_;
     std::unordered_map<units::UnitId, float> dumps_;          // Munitionsdepot -> Rest des Vorrats (+0x36c)
     std::function<int(units::UnitId, float&)> extra_supply_;  // magazines taken, paid from the stock
     std::unordered_map<units::UnitId, float> delivered_;      // s left of the blink, see delivery_left

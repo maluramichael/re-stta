@@ -21,6 +21,7 @@ public:
     }
     void i32(int32_t v) { u32(static_cast<uint32_t>(v)); }
     void f32(float v) { u32(std::bit_cast<uint32_t>(v)); }
+    void f64(double v) { u64(std::bit_cast<uint64_t>(v)); }
     void vec(const vec3& v) {
         f32(v.x);
         f32(v.y);
@@ -122,15 +123,33 @@ void add_unit(Fnv& h, const game::units::Unit& u) {
     h.u64(u.anim_since_tick);
 }
 
+void add_fires(Fnv& h, uint32_t mark, std::span<const game::FirePatch> fires) {
+    if (fires.empty()) return;
+    h.u32(mark);
+    h.u32(static_cast<uint32_t>(fires.size()));
+    for (const game::FirePatch& f : fires) {
+        h.u32(f.id);
+        h.u32(f.owner);
+        h.i32(static_cast<int32_t>(f.weapon));
+        h.vec(f.centre);
+        h.f32(f.radius);
+        h.f64(f.left);
+        h.f64(f.delay);
+    }
+}
+
 }  // namespace
 
-uint64_t sim_hash(const game::units::UnitList& units, uint32_t rng_state, uint64_t events_total) {
+uint64_t sim_hash(const game::units::UnitList& units, uint32_t rng_state, uint64_t events_total,
+                  const FireState& fires) {
     Fnv h;
     h.u32(static_cast<uint32_t>(units.size()));
     h.u32(units.id_limit());
     units.for_each([&](const game::units::Unit& u) { add_unit(h, u); });
     h.u32(rng_state);
     h.u64(events_total);
+    add_fires(h, 1, fires.patches);
+    add_fires(h, 2, fires.coming);
     return h.value();
 }
 

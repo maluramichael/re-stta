@@ -2,7 +2,7 @@
 
 Hit flashes, gun smoke, explosions, smoke and shock waves, bug blood and its splats, flames and burning units, smoke trails, debris, the particle emitters, the end of a bug hole and the camera shake. Addresses: `StarshipTroopers.exe` (Nvidia build, base `0x400000`). Code: `engine/game/effects/`, tests `engine/tests/game/test_effects.cpp`.
 
-The engine system is display only: it reads shot pictures and events, has its own random numbers and writes nothing back. A recorded fight gives the same `sim_hash` with and without it.
+The engine system is display only: it reads shot pictures, events and the burning ground, has its own random numbers and writes nothing back. A recorded fight gives the same `sim_hash` with and without it. The burning ground itself belongs to the simulation, see [Burning ground](#burning-ground-rst-6334).
 
 ## Original
 
@@ -32,8 +32,8 @@ The engine system is display only: it reads shot pictures and events, has its ow
 | Air strike bomb | one of `0x22`, `0x24`, `0x25`, `0x27`, size 7 to 14, a second one of 10 to 69 percent beside it, shock wave ring 25 at 50 per second, again after 0.5 s | `0x459ea0` |
 | Rocket trail | width 0.1 to 0.75, 1 s, fades from half its life, alpha 220 | `0x456ad0` |
 | Fighter trails (two) | width 0.075 to 0.4, 4 s, fade from two thirds; 0.325 and 0.65 m beside the fighter, 0.48 m up | `0x470c10` |
-| Flame of a flamer or tanker | `0x0f` additive, one per firing tick within 3 degrees, 12 m/s to the target, half size 0.5 + d 0.05 (tanker 0.7 + d 0.2), colour divided by the whole metres | `0x48f550`, `0x48fc80` |
-| Burning ground | one flame in five at its end: `0x10`, half size 1 to 3, 10 s, at most 10 per shooter | `0x4537c0` |
+| Flame of a flamer or tanker | `0x0f` additive, one per firing tick, 12 m/s to where the flame of the simulation ends, half size 0.5 + d 0.05 (tanker 0.7 + d 0.2), colour divided by the whole metres | `0x48f550`, `0x48fc80` |
+| Burning ground | `0x10` on every patch of the simulation, half size its radius | `0x4537c0` |
 | Burning unit (weapon and victim share flag `0x800`) | fuel rises by frame time times the victim's `SIZE`, falls by 0.5 per second, rate 36 (fuel times 6 below 6) | `0x42eb90`, `0x42f2b0` |
 | Closing bug hole | 7 rocks (`rock01` to `03`, scale 1.4) with force 7000 | `0x4722c0` |
 | Dying tanker | exploding body, model of flying pieces, 5 chunks, 50 bursts of blood, see [The death of the tanker](#the-death-of-the-tanker-rst-6332) | `0x44dd00`, `0x44ef90` |
@@ -58,6 +58,23 @@ Checked against a longplay of the original: the white burst of a rocket followed
 Draw time of the whole picture in the fight of C1M2 (ticks 4000 to 4865, 1280x720, two runs each): 5.5 and 4.2 ms before, 3.6 and 4.4 ms with the effects. The difference is inside the noise of the machine.
 
 In-game pictures against the engine before RST-6137 (C1M2, same seed): flame stream, burning bug, tanker flame, rocks of a falling bug hole, dying tanker and the shock wave rings of the air strike. For the tanker pictures a tanker was spawned with a temporary local change, since no mission starts with one. A longplay of the original's mission "Black Ice" shows tanker flames, a small flamer jet and a dying tanker. The flames match in colour and brightness (other level and camera, so sizes are not measured). The dying tanker is compared in its own section. No footage of an air strike was found, so it is not compared with the original.
+
+## Burning ground (RST-6334)
+
+**The original** (Nvidia build). Both flamers (types 158, 159) and the tanker (193) set the ground on fire, the gas of the cherrybomber (152) does not:
+
+- **The flame** (`0x48f550`, one per firing tick) flies from the muzzle at 12 m/s for the RANGE of the weapon. That of a flamer leaves up to 3 degrees beside the aim (`0x45f7a0`), that of a tanker flies straight and starts 0 to 2 m ahead.
+- **What stops it** (`0x4a5c00`): the ground, a map object or a unit. If the first thing in its way is its own target, the hit is dropped, but the ground behind was already ruled out by the shorter distance. Such a flame flies on over its whole range and leaves nothing.
+- **The patch** (`0x48fc80`): one flame in five that was stopped leaves one where it ended, radius 1 to 3 m, for 10 s. Its middle lies one radius above that point.
+- **The manager** (type 79, class `0xb3`, `0x4537c0`): one per weapon with ten slots, a patch too many is dropped. It outlives the shooter and goes after 60 s without fire.
+- **Who is hit** (`0x453b10`, `0x453d50`, `0x453d90`): every tick, for every patch, each soldier and bug of either side with health left whose position is within the radius of the middle, in 3D. On level ground that is nobody but who stands on the very spot.
+- **The damage is zero.** `0x453d90` hands `inflict_damage_4a5280` the distance, the amount comes from the row of the source. Row 79 of `units/st_db_attr.txt` has HP 0 and ARM 0. The message that creates the patch carries half of the HP and ARM of the weapon (`0x55c308`) and the manager stores them, but nothing reads them. It looks like a slip of the original.
+- **What a hit still does:** flag `0x800` of the row sets bugs on fire (picture only, `0x42eb90`), message `0x219` alerts a bug and its group (`0x43db70`) and makes a soldier put a special weapon away.
+- **Credit:** none. The source is the manager, and `0x453d90` does not send message `0x235`.
+
+**The engine:** `game::BurningGround` (`engine/game/burning_ground.h`), owned by the weapon system, takes its random numbers from the mission and counts in `sim_hash`. The damage goes through `ProjectileSystem::apply_damage` with type 79 as the source: nobody loses health with the files of the game, a mod that gives the row an HP value makes the ground hurt. `EffectSystem` draws the patches.
+
+**Assumptions:** an alerted bug goes for whoever lit the fire, as after any other hit. The third ray test of the original, against a grid of nodes (`0x489650`), has no counterpart. The damage of the flame itself still counts along the line to the target, not along its real way.
 
 ## The death of the tanker (RST-6332)
 
@@ -97,7 +114,7 @@ In-game pictures against the engine before RST-6137 (C1M2, same seed): flame str
 - Hits of projectiles without their own effect and the psychic hit use `0x16`; the cherrybomber and script explosions use `0x22` with their radius.
 - The two widths of a trail message are read as half widths.
 - Flames: the second flamer type grows twice as fast in the original; the shot picture does not say which type fired, so every flamer uses the first.
-- Burning ground is a picture only. The original's also hurts (`0x453d90`); adding that changes the simulation.
+- The flames the engine draws for a flamer start 0 to 2 m ahead of the muzzle, in the original only those of the tanker do (`0x48f550`, bit 4).
 - Debris bounces as if the ground were level, and the pieces are drawn in one grey tone.
 - The tanker is drawn with the factor 0.2 of the original, but its hit volume keeps the full SIZE (`BugAnimTable::hit_scale`): the smaller one changes the course of C1M6, so it needs a card of its own.
 - The other bug classes have a factor on SIZE too when their model is loaded (for example plasma bug 0.1, hopper 1.2, rhino 0.525). The engine only has those of the brain bug and the tanker.

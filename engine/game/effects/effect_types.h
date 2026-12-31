@@ -22,7 +22,7 @@ enum class Motion : uint8_t {
     Emitted,  // particle of an emitter, moved by its EmitterKind (particle_update_cb_4fd080)
     Gas,      // nerve gas cloud: drifts up and fades
     Flame,    // flame of a flamer or a tanker on its way to the target (0x48fc80)
-    Fire,     // patch of burning ground (class 0xb3, 0x4537c0): loops for ten seconds
+    Fire,     // patch of burning ground (game/burning_ground.h): loops as long as the patch burns
 };
 
 // The emitter templates of message 0x1c13 to class 0x81 that the engine uses (effects.cpp, kEmitters).
@@ -57,6 +57,7 @@ struct Particle {
     vec3 previous;  // position of the tick before, for the picture between two ticks
     vec3 velocity;
     units::UnitId owner = units::kNoUnit;  // shooter of a hit flash or gun smoke
+    uint32_t patch = 0;                    // fire: FirePatch::id
 };
 
 // Blood splat lying on the ground (gib_sprite_spawn_42ef10: a quad laid onto the terrain).

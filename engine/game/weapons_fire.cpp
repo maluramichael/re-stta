@@ -174,11 +174,29 @@ struct WeaponSystem::Firing {
         ws.projectiles_.add_visual({ShotVisualKind::Beam, s.from, end, step.tick, 1, s.u.id, s.rt.class_id});
     }
 
+    // Distance to what ends a flame (0x4a5c00, called at 0x48f789): the ground, a map object or a unit.
+    // ORIGINAL: a flame that meets its own target first flies on over its whole range. The test drops the hit on the
+    // target, but the ground behind it was already ruled out by the shorter distance.
+    static std::optional<float> flame_stop(const WeaponSystem& ws, const UnitList& units, const Shot& s, vec3 from,
+                                           vec3 to) {
+        const float len = length(to - from);
+        std::optional<float> stop = ws.ray_ ? ws.ray_(from, to) : std::nullopt;
+        UnitId met = kNoUnit;
+        units.for_each([&](const Unit& v) {
+            if (v.id == s.u.id || !v.alive() || v.has(UnitHidden) || v.kind == UnitKind::Object) return;
+            const auto t = ws.body_hit(v, from, to);
+            if (!t || (stop && *t * len >= *stop)) return;
+            stop = *t * len;
+            met = v.id;
+        });
+        if (met == s.target.id) return std::nullopt;
+        return stop;
+    }
+
     // Jeder Gegner näher als der Radius am Strahl nimmt je Bild Schaden, die eigene Partei nie
     // (grid_cell_segment_hit_4900f0, SPD 0: HP je Sekunde). ABWEICHUNG: eine gerade Strecke von der Mündung bis
-    // zum Ziel statt der Teilchen. Im Original fliegen sie bis RANGE und enden am ersten getroffenen Objekt
-    // (ray_cast_bounds_4a5c00 bei 0x48f550; vermutlich auch an Einheiten, 0x549500 überspringt dort den Träger
-    // über +0xc8). Gemessen wird zum Zielpunkt der Einheit statt zu ihrer Lage.
+    // zum Ziel statt der Teilchen, die bis flame_stop fliegen. Gemessen wird zum Zielpunkt der Einheit statt zu ihrer
+    // Lage.
     // Die Gaswolke des Cherrybombers (kBugGasClass) ist dieselbe Teilchenart.
     static void fire_flame(WeaponSystem& ws, const Step& step, const Shot& s) {
         const float radius = s.rt.class_id == kTankerFlameClass ? kTankerFlameRadius
@@ -194,7 +212,12 @@ struct WeaponSystem::Firing {
                 ws.projectiles_.apply_damage(step.units, step.events, s.w.type, s.u.id, s.from, v, 0.0f, p, s.dir,
                                              step.dt, step.tick);
         });
-        ws.projectiles_.add_visual({ShotVisualKind::Beam, s.from, s.to, step.tick, 1, s.u.id, s.rt.class_id});
+        vec3 end = s.to;
+        if (s.rt.class_id != kBugGasClass)  // the gas leaves no fire
+            end = ws.burning_ground_.shoot(
+                {s.u.id, s.w.type, s.from, s.dir, ws.attr_[s.w.type].stats.range, s.rt.class_id == kTankerFlameClass},
+                ws.rng_, [&](vec3 a, vec3 b) { return flame_stop(ws, step.units, s, a, b); });
+        ws.projectiles_.add_visual({ShotVisualKind::Beam, s.from, end, step.tick, 1, s.u.id, s.rt.class_id});
     }
 
     // Vereinfacht: das Ziel und bis zu drei weitere Einheiten, die dem ersten Knick des Blitzes am nächsten

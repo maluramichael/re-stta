@@ -1,5 +1,5 @@
-// Fire: the flames of a flamer and of a tanker (0x48f550, 0x48fc80), the burning ground they leave (class 0xb3,
-// 0x4537c0) and units on fire (0x42eb90).
+// Fire: the flames of a flamer and of a tanker (0x48f550, 0x48fc80), the burning ground they leave
+// (game/burning_ground.h) and units on fire (0x42eb90).
 #include "game/effects/effects.h"
 #include "game/weapon_table.h"
 
@@ -10,11 +10,9 @@ namespace restta::game::effects {
 
 namespace {
 
-constexpr uint8_t kFlameDef = 0x0f;   // TankerFlame
-constexpr uint8_t kFireDef = 0x10;    // spotfire_nofade
-constexpr float kFlameSpeed = 12.0f;  // FORCE of the flame weapons
-constexpr int kMaxFiresPerShooter = 10;
-constexpr float kFireRate = 21.0f;  // speed 0.7 of the 30 frames a second
+constexpr uint8_t kFlameDef = 0x0f;  // TankerFlame
+constexpr uint8_t kFireDef = 0x10;   // spotfire_nofade
+constexpr float kFireRate = 21.0f;   // speed 0.7 of the 30 frames a second
 
 // Half size at d metres: base + d * 0.1 * growth. Assumption: the second flamer type grows twice as fast; the shot
 // picture does not say which type fired, so every flamer uses the first.
@@ -25,13 +23,11 @@ float flame_half(bool tanker, float d) {
 }  // namespace
 
 void EffectSystem::flame(const ShotVisual& v) {
+    // The shot ends where the flame of the simulation does (BurningGround::shoot), scatter included.
     const vec3 to = v.to - v.from;
     const float len = length(to);
     if (len < 0.1f) return;
-    // One flame per firing frame, up to 3 degrees beside the line.
-    const float a = (static_cast<float>(rand_.next() % 60) * 0.1f - 3.0f) * 0.01745329f;
-    const vec3 d = to / len;
-    const vec3 dir{d.x * std::cos(a) - d.y * std::sin(a), d.x * std::sin(a) + d.y * std::cos(a), d.z};
+    const vec3 dir = to / len;
     const float start = random(0.0f, 2.0f);
     const bool tanker = v.weapon_class == kTankerFlameClass;
     Particle* p = spawn({kFlameDef, flame_half(tanker, start), 0.0f, kFrameRate, Blend::Additive, 0xffffffff, v.owner},
@@ -47,12 +43,7 @@ void EffectSystem::flame(const ShotVisual& v) {
 
 bool EffectSystem::stream(Particle& p, float dt) {
     p.travel += kFlameSpeed * dt;
-    if (p.travel >= p.reach) {
-        // At the end of its way one flame in five sets the ground on fire.
-        if (rand_.next() % 5 != 0) return false;
-        burning_ground(p);
-        return p.motion == Motion::Fire;
-    }
+    if (p.travel >= p.reach) return false;
     p.position += p.velocity * (kFlameSpeed * dt);
     p.half = flame_half(p.rule != 0, p.travel);
     p.half_h = p.half;
@@ -62,27 +53,21 @@ bool EffectSystem::stream(Particle& p, float dt) {
     return true;
 }
 
-// Turns the flame that arrived into a patch of fire where it is. Display only: the original's patch also hurts
-// (0x453d90), which the engine does not do.
-void EffectSystem::burning_ground(Particle& p) {
-    const auto burning = std::count_if(particles_.begin(), particles_.end(), [&](const Particle& q) {
-        return q.motion == Motion::Fire && q.owner == p.owner;
+void EffectSystem::burning_ground(std::span<const FirePatch> fires) {
+    std::erase_if(particles_, [&](const Particle& p) {
+        return p.motion == Motion::Fire &&
+               std::none_of(fires.begin(), fires.end(), [&](const FirePatch& f) { return f.id == p.patch; });
     });
-    if (burning >= kMaxFiresPerShooter || !ground_) return;
-    const auto z = ground_(p.position.x, p.position.y);
-    if (!z) return;
-    p.motion = Motion::Fire;
-    p.def = kFireDef;
-    p.half = random(1.0f, 3.0f);
-    p.half_h = p.half;
-    p.position.z = *z + p.half;
-    p.previous = p.position;
-    p.age = 0.0f;
-    p.rate = kFireRate;
-    p.frame = random(0.0f, static_cast<float>(kSpriteDefs[kFireDef].frames - 1));
-    p.angle = 0.0f;
-    p.spin = 0.0f;
-    p.colour = 0xffffffff;
+    for (const FirePatch& f : fires) {
+        if (std::any_of(particles_.begin(), particles_.end(),
+                        [&](const Particle& p) { return p.motion == Motion::Fire && p.patch == f.id; }))
+            continue;
+        Particle* p = spawn({kFireDef, f.radius, 0.0f, kFireRate, Blend::Additive, 0xffffffff, f.owner}, f.centre);
+        if (!p) return;
+        p->motion = Motion::Fire;
+        p->patch = f.id;
+        p->frame = random(0.0f, static_cast<float>(kSpriteDefs[kFireDef].frames - 1));
+    }
 }
 
 void EffectSystem::ignite(const units::Unit& victim) {

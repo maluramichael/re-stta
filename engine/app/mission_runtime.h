@@ -9,6 +9,7 @@
 #include "mission/commands.h"
 #include "mission/mission_result.h"
 #include "mission/script.h"
+#include "mission/sim_hash.h"
 
 #include <array>
 #include <cstdint>
@@ -49,6 +50,13 @@ public:
     const mission::MissionStatus& status() const { return status_; }
     mission::DirectCommandSink& commands() { return commands_; }
     const mission::DirectCommandSink& commands() const { return commands_; }
+
+    // The burning ground belongs to the weapons (MissionSystems), the hash of the state counts it.
+    void set_fire_source(std::function<mission::FireState()> source) { fires_ = std::move(source); }
+    uint64_t sim_hash() const {
+        return mission::sim_hash(units_, rng_.state(), events_.next_seq() - 1,
+                                 fires_ ? fires_() : mission::FireState{});
+    }
 
     uint32_t seed() const { return seed_; }
     uint64_t tick() const { return tick_; }
@@ -143,6 +151,7 @@ private:
     uint64_t tick_ = 0;
     bool begun_ = false;
     mission::MissionOutcome requested_ = mission::MissionOutcome::Running;
+    std::function<mission::FireState()> fires_;
     std::shared_ptr<game_data::ModSave> mod_save_;
     std::array<std::vector<Hook>, kMissionStageCount> hooks_;
     uint32_t next_ = 1;

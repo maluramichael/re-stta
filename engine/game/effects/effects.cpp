@@ -19,7 +19,6 @@ constexpr float kSplatFadeFrom = 1.0f;         // gib_fire_part_update_42f0b0
 constexpr float kSplatFadePerSecond = 127.5f;  // 0x55c4b8
 constexpr float kSplatLift = 0.05f;            // above the ground, so it does not fight with the terrain
 constexpr float kRingDrop = 0.4f;              // 0x55c34c, the wave lies this far under the point of the explosion
-constexpr float kFireSeconds = 10.0f;          // burning ground, 0x4537c0
 
 // Template of message 0x1c13 to class 0x81 (emitter_mgr_on_message_4fc750). The wind of a level is always zero (nothing
 // writes 0x5b82a4), so the wind rate of a template is a plain drag.
@@ -212,7 +211,7 @@ bool EffectSystem::advance(Particle& p, float dt) {
     if (p.motion == Motion::Flame) return stream(p, dt);
     if (p.motion == Motion::Fire) {
         p.frame = std::fmod(p.frame, static_cast<float>(kSpriteDefs[p.def].frames));
-        return p.age < kFireSeconds;
+        return true;  // burning_ground() takes it away
     }
     if (p.motion == Motion::Gas) {
         p.position += p.velocity * dt;
@@ -254,6 +253,7 @@ void EffectSystem::tick(const EffectInput& in, float dt, uint64_t tick) {
     }
     for (const ShotVisual& v : in.visuals)
         if (v.created_tick == tick) on_shot(v);
+    burning_ground(in.fires);
     trails(in, dt);
     std::erase_if(emitters_, [&](Emitter& e) { return !emit(e, dt, in.units); });
     if (tick % 3 == 0)

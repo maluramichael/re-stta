@@ -224,10 +224,9 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 }
 
 MissionSystems::~MissionSystems() {
-    log::info(
-        "Mission end: simhash %016llx, tick %llu",
-        static_cast<unsigned long long>(mission::sim_hash(rt_.units(), rt_.rng().state(), rt_.events().next_seq() - 1)),
-        static_cast<unsigned long long>(rt_.tick()));
+    log::info("Mission end: simhash %016llx, tick %llu", static_cast<unsigned long long>(rt_.sim_hash()),
+              static_cast<unsigned long long>(rt_.tick()));
+    rt_.set_fire_source({});
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
     if (menu_flow_.is_open()) menu_flow_.close_menu();
@@ -326,9 +325,10 @@ void MissionSystems::stage_e(const FrameTime& t) {
         drawer_->tick(rt_.units(), t, t.tick);
     }
     if (effects_ && projectiles_)
-        effects_->tick({&rt_.events(), &rt_.units(), projectiles_->visuals(), projectiles_->projectiles(),
-                        tech_.clouds(), jet_sources()},
-                       static_cast<float>(t.seconds), t.tick);
+        effects_->tick(
+            {&rt_.events(), &rt_.units(), projectiles_->visuals(), projectiles_->projectiles(), tech_.clouds(),
+             jet_sources(), weapons_ ? weapons_->burning_ground().patches() : std::span<const game::FirePatch>{}},
+            static_cast<float>(t.seconds), t.tick);
     if (mod_scripts_) mod_scripts_->after_tick(rt_.events(), t.tick);
 }
 
@@ -630,8 +630,7 @@ void MissionSystems::register_nodes_command() {
     reg_simhash_ = debug::Registration(
         *r, r->add("simhash", "simhash: Prüfsumme des Spielzustands (Einheiten, Zufall, Ereignisse) und Tick",
                    [this](const debug::Args&, debug::Output& out) {
-                       const uint64_t h =
-                           mission::sim_hash(rt_.units(), rt_.rng().state(), rt_.events().next_seq() - 1);
+                       const uint64_t h = rt_.sim_hash();
                        out.print("simhash: %016llx", static_cast<unsigned long long>(h));
                        out.print("tick: %llu", static_cast<unsigned long long>(rt_.tick()));
                        return debug::Outcome::done();

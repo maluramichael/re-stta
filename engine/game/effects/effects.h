@@ -12,6 +12,7 @@
 #include "core/math.h"
 #include "core/random.h"
 #include "game/anim/animation.h"
+#include "game/burning_ground.h"
 #include "game/effects/effect_types.h"
 #include "game/effects/sprite_defs.h"
 #include "game/events.h"
@@ -40,6 +41,7 @@ struct EffectInput {
     std::span<const Projectile> projectiles;
     std::span<const vec3> gas_clouds;   // nerve gas of the tech items (game/tech.h)
     std::span<const TrailSource> jets;  // engines of the air strike fighters
+    std::span<const FirePatch> fires;   // burning ground
 };
 
 // The pieces that fly off a bursting tanker (tankergibs.pow), a model with the clip "explode". Model, textures and
@@ -131,8 +133,8 @@ private:
     void draw_particle(render::SceneSink& sink, const DrawCamera& camera, const Particle& p, float alpha) const;
     // effect_flames.cpp
     void flame(const ShotVisual& v);
-    bool stream(Particle& p, float dt);
-    void burning_ground(Particle& p);  // turns it into the fire
+    static bool stream(Particle& p, float dt);
+    void burning_ground(std::span<const FirePatch> fires);
     void ignite(const units::Unit& victim);
     // effect_trails.cpp
     void trails(const EffectInput& in, float dt);
