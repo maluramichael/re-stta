@@ -464,6 +464,7 @@ private:
     int shown_item(int button) const;  // type on an equipment button, -1 none
     bool slot_click(int id);           // s1..s21, p1..p36, s19up..s21down; false bei anderen Kennungen
     bool scroll_click(int id);         // BriefUp/Down, DebriefUp/Down; false bei anderen Kennungen
+    void button_click(int id);         // pages, map modes, launch and exit
     // Upgrades and the research of mods (campaign_research.cpp).
     void upgrade_click(int id);
     void toggle_research(int row);

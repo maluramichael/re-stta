@@ -449,7 +449,10 @@ void CampaignScreen::on_click(int id) {
         update_medal_buttons();
         return;
     }
-    if (scroll_click(id)) return;
+    if (!scroll_click(id)) button_click(id);
+}
+
+void CampaignScreen::button_click(int id) {
     switch (id) {
         case kMissionBriefing:
             set_page(kPageBriefing);
