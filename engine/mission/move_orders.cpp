@@ -105,11 +105,18 @@ bool MovementSystem::approaches(const Unit& u) const {
            u.order.target != game::units::kNoUnit;
 }
 
+namespace {
+
+// Orders that go to a point of the ground, not to a unit.
+bool order_at_point(const game::units::UnitOrder& o) {
+    return o.kind == OrderKind::LayMines || o.kind == OrderKind::Man || o.kind == OrderKind::Artillery ||
+           ((o.kind == OrderKind::UseTech || o.kind == OrderKind::MicroRockets) && o.target == game::units::kNoUnit);
+}
+
+}  // namespace
+
 void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick) {
-    const bool at_point = u.order.kind == OrderKind::LayMines || u.order.kind == OrderKind::Man ||
-                          u.order.kind == OrderKind::Artillery ||
-                          ((u.order.kind == OrderKind::UseTech || u.order.kind == OrderKind::MicroRockets) &&
-                           u.order.target == game::units::kNoUnit);
+    const bool at_point = order_at_point(u.order);
     const Unit* t = at_point ? nullptr : units.find(u.order.target);
     const bool treat = game::units::is_treatment(u.order.kind);
     const float range = treat ? treat_range_ : range_fn_(u);
