@@ -143,6 +143,113 @@ class Run(unittest.TestCase):
             self.assertEqual(env["STTA_RE_CLICK"], run.MISSION_CLICKS)
 
 
+    def test_a_run_takes_pictures_resizes_and_closes_the_game(self):
+        with tempfile.TemporaryDirectory() as folder:
+            game, pictures = Path(folder, "game"), Path(folder, "pictures")
+            game.mkdir()
+            (game / "stta-re.log").write_text("old\n", encoding="utf-8")
+            fake = FakeGame(pictures)
+            out = fake.main(["--name", "n", "--dir", str(game), "--out-dir", str(pictures), "--shots", "2,3",
+                             "--resize", "1=800x600", "--alt-tab", "1", "--close"], log=game / "stta-re.log")
+        self.assertIn("Alt-Tab after 1 s: focus away for 3 s", out)
+        self.assertIn("window set to 800x600 after 1 s", out)
+        self.assertIn("WARNING: the game window got the focus", out)
+        self.assertRegex(out, r"screenshot .*n-2s\.png")
+        self.assertIn("after 3s: no picture from the game", out)
+        self.assertIn("window 10 20 650 500 client 0 0 640 480 after 3s", out)
+        self.assertIn("ended cleanly, exit code 0", out)
+        self.assertIn("--- stta-re.log\nnew\n", out)
+        self.assertEqual(fake.calls, ["lock 1", "alt-tab", "resize 800x600", "close", "lock 2"])
+
+    def test_a_run_without_a_game_stops_at_the_first_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "game").mkdir()
+            fake = FakeGame(Path(folder, "pictures"), running=False)
+            out = fake.main(["--name", "n", "--dir", str(Path(folder, "game")), "--out-dir",
+                             str(Path(folder, "pictures")), "--shots", "1,2", "--focus"])
+        self.assertIn("after 1s: no game process (launcher exit code: 3)", out)
+        self.assertNotIn("after 2s", out)
+        self.assertEqual(fake.calls, [])
+
+
+class FakeGame:
+    """Windows, clock and launcher of tools/run.py: one game process whose window draws a picture at 1.5 s."""
+
+    def __init__(self, pictures: Path, running: bool = True):
+        import ctypes
+        from ctypes import wintypes
+        self.pictures, self.running, self.calls, self.now, self.closed = pictures, running, [], 1e9, False
+        self.c, self.w = ctypes, wintypes
+
+        def rect(_, r):
+            r._obj.left, r._obj.top, r._obj.right, r._obj.bottom = 10, 20, 650, 500
+
+        def client(_, r):
+            r._obj.right, r._obj.bottom = 640, 480
+
+        def origin(_, p):
+            p._obj.x, p._obj.y = 10, 20
+
+        def close(*_):
+            self.calls.append("close")
+            self.closed = True
+
+        self.user = mock.Mock(
+            SetProcessDPIAware=lambda: 1, LockSetForegroundWindow=lambda n: self.calls.append(f"lock {n}"),
+            SetWindowPos=lambda h, a, x, y, w, ht, f: self.calls.append(f"resize {w}x{ht}"),
+            GetForegroundWindow=lambda: 99, GetWindowRect=rect, GetClientRect=client, ClientToScreen=origin,
+            PostMessageW=close)
+        self.kernel = mock.Mock(TerminateProcess=lambda *_: self.calls.append("terminate"), CloseHandle=lambda h: 1)
+
+    def volume_mounted(self, label):
+        return True
+
+    def processes(self, names):
+        return [(42, "stta.exe")] if self.running else []
+
+    def open(self, pid):
+        return 7
+
+    def started(self, handle):
+        return self.now
+
+    def exited(self, handle, milliseconds=0):
+        return self.closed
+
+    def exit_code(self, handle):
+        return 0
+
+    def window(self, pid):
+        return 99
+
+    def front(self, handle):
+        self.calls.append("front")
+
+    def alt_tab(self):
+        self.calls.append("alt-tab")
+
+    def sleep(self, seconds):
+        before, self.now = self.now, self.now + seconds
+        if before < 1e9 + 1.5 <= self.now:
+            head = struct.pack("<2sIHHIIiiHHIIiiII", b"BM", 58, 0, 0, 54, 40, 1, 1, 1, 32, 0, 0, 0, 0, 0, 0)
+            folder = next(self.pictures.glob("lauf-*"))
+            (folder / "n-2s.bmp").write_bytes(head + b"\1\2\3\0")
+            os.utime(folder / "n-2s.bmp", (self.now, self.now))
+
+    def main(self, argv: list[str], log: Path | None = None) -> str:
+        def launch(*_, **__):
+            if log:
+                log.write_text("new\n", encoding="utf-8")
+            return mock.Mock(pid=1, poll=lambda: 3)
+
+        clock = mock.Mock(time=lambda: self.now, sleep=self.sleep)
+        with mock.patch.object(run, "Windows", lambda: self), mock.patch.object(run, "time", clock), \
+                mock.patch.object(run.subprocess, "Popen", launch), \
+                mock.patch.object(run.machine, "require_windows", lambda what: None), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            run.main(argv)
+        return out.getvalue()
+
 class SetupD3d(unittest.TestCase):
     def test_the_original_is_copied_once_and_a_foreign_dll_stops(self):
         with tempfile.TemporaryDirectory() as folder:
