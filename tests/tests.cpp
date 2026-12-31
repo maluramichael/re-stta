@@ -36,7 +36,7 @@ static int g_fail = 0;
         }                                                              \
     } while (0)
 
-// ---- #3361: Anzeige und Steuerung automatisch und unsichtbar (re-playbook HANDBUCH.md Abschnitt 22) ----------------
+// #3361: Anzeige und Steuerung automatisch und unsichtbar (re-playbook HANDBUCH.md Abschnitt 22).
 // Fenster ohne WS_VISIBLE, Eingaben per SendMessage an genau dieses Fenster, nie SendInput, keybd_event, SetCursorPos
 // oder ClipCursor. Geprüft wird derselbe Code wie im Spiel: display_window.h (Fenster, Alt+Enter, Mausfang),
 // letterbox.h (Einpassen, Ränder), border_blur.h (unscharfe Ränder), cursor.h (Maus zurück), keys.h, mouse_scale.h.
