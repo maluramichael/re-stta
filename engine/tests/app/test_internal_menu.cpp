@@ -84,11 +84,10 @@ TEST("app: internes Menü hat nur bedienbare Einstellungen, Developer nur mit --
     const auto plain_tabs = plain.menu().tabs();
     const auto dev_tabs = dev.menu().tabs();
     CHECK(std::find(plain_tabs.begin(), plain_tabs.end(), "Developer") == plain_tabs.end());
-    // Einstellungen im Reiter Developer gibt es heute nur Cheats, und die setzt nur der Launcher: auch mit --dev
-    // kein Reiter.
+    // Keine Einstellung gehört heute in den Reiter Developer: auch mit --dev kein Reiter.
     const bool has_dev_keys =
         std::any_of(restta::config::setting_keys().begin(), restta::config::setting_keys().end(),
-                    [](const auto& k) { return k.tab == restta::config::LauncherTab::Developer && k.key != "Cheats"; });
+                    [](const auto& k) { return k.tab == restta::config::LauncherTab::Developer; });
     CHECK_EQ(std::find(dev_tabs.begin(), dev_tabs.end(), "Developer") != dev_tabs.end(), has_dev_keys);
 }
 

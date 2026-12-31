@@ -25,11 +25,11 @@ The setup also works as an update of re-stta 0.1 to 0.3 and of the [STTA Communi
 
 ![The launcher of re-stta](images/launcher.jpg)
 
-`restta-launcher` (`restta-launcher.exe` on Windows) finds the game folder and has a control for every setting of `restta.ini`, the list of mods and, on its Workshop page, every start switch. "Start mission directly" there takes a mission code such as `C1M5`.
+`restta-launcher` (`restta-launcher.exe` on Windows) finds the game folder and has a control for the settings of `restta.ini` and the list of mods. "Cheats" on the Game page is for testing: it adds a teleporter into every mission to the menu in the game. Start switches for developers have no page. Given on the command line of the launcher (for example `restta-launcher --mission C1M5`), they reach the game when you press Play.
 
 ## Playing
 
-Mouse and keyboard work as in the original. F10 opens the settings in the game (the key can be changed; with "Teleporter for testers" switched on in the launcher it also jumps into any mission, see [testing.md](testing.md#how-it-works)), Alt+Enter switches between window and full screen. Missions use your screen's resolution and widescreen if you like, the menus stay 4:3 with blurred or black borders. The engine reads the interface texts of your copy in English, German, French or Spanish (setting "Language" on the Game page of the launcher).
+Mouse and keyboard work as in the original. F10 opens the settings in the game (the key can be changed; with "Cheats" switched on in the launcher it also jumps into any mission, see [testing.md](testing.md#how-it-works)), Alt+Enter switches between window and full screen. Missions use your screen's resolution and widescreen if you like, the menus stay 4:3 with blurred or black borders. The engine reads the interface texts of your copy in English, German, French or Spanish (setting "Language" on the Game page of the launcher).
 
 Saves use the original format. They are written to the game folder, or to `%APPDATA%\restta\` if Windows does not allow writing there (an installation under `C:\Program Files`).
 

@@ -12,6 +12,7 @@
 #include "platform/platform.h"
 
 #include <re/launcher/performance.h>
+#include <re/launcher/standard.h>
 
 #include <algorithm>
 #include <array>
@@ -71,7 +72,16 @@ std::vector<rl::Choice> choices_of(std::string_view list) {
     return out;
 }
 
+// anvil draws a control without a page into the main view, so it has to be hidden too. It shows up there while its
+// value is wrong: a hidden control is not checked.
+void hide(Control& c) {
+    c.shown_when([&c](const rl::Model& model) { return !model.problem(c).empty(); });
+}
+
+// "": kept in the model and in the file, not shown. Two options of the original whose meaning nobody knows, and the
+// old key Fullscreen that the engine only reads.
 const char* page_of(const config::SettingKey& k) {
+    if (one_of(k.key, {"value_28", "unknown_38", "Fullscreen"})) return "";
     if (one_of(k.key, {"sound_quality", "hardware_sound", "volume_effects", "volume_music", "volume_speech"}))
         return "sound";
     switch (k.tab) {
@@ -81,17 +91,19 @@ const char* page_of(const config::SettingKey& k) {
             return "controls";
         case config::LauncherTab::Mods:
             return "mods";
-        case config::LauncherTab::Developer:  // a stored setting: anvil reads nothing back on a developer page
+        case config::LauncherTab::Developer:  // no setting has it, only switches
         case config::LauncherTab::Game:
             break;
     }
     return "game";
 }
 
-// The switch for testers has its own group and says what it does.
-void describe_testing(Control& c, const std::string& key) {
-    if (key == "Cheats")
-        c.in_group("Testing").with_help("In the game F10 opens a menu that takes you into every mission.");
+// The one switch for testers. Its help names the key that opens the menu in the game, as chosen on Controls.
+void describe_cheats(rl::Model& model) {
+    model.find("Game/Cheats")
+        ->in_group("Testing")
+        .with_help("For testing: the menu in the game (key " + model.value("Game/MenuKey") +
+                   ") gets a teleporter into every mission.");
 }
 
 // Rows without a control of their own here: Height is part of the resolution, and the performance display has the
@@ -146,30 +158,8 @@ void declare_settings(rl::Model& model) {
         }
         c->with_default(std::string(k.def)).stored(kIni, section, key);
         c->with_help("restta.ini [" + section + "] " + key);
-        describe_testing(*c, key);
-        if (one_of(k.key, {"unknown_14", "flag_1c", "value_28", "unknown_38", "level_18"}))
-            c->in_group("Original options of unknown meaning");
-        if (key == "Fullscreen") {
-            c->read_only = true;
-            c->disabled_when([](const rl::Model&) { return std::string("Old key, the engine only reads it."); });
-        }
-    }
-}
-
-// The group of a switch on the Workshop page.
-const char* group_of(const app::SwitchInfo& s) {
-    if (s.tab == config::LauncherTab::Mods) return "For one start";
-    if (s.name.starts_with("-autopilot")) return "Autopilot";
-    if (s.name.starts_with("-showcase")) return "Showcase";
-    switch (s.tab) {
-        case config::LauncherTab::Game:
-            return "Sound and intro";
-        case config::LauncherTab::Graphics:
-            return "Picture for one start";
-        case config::LauncherTab::Controls:
-            return "Input for one start";
-        default:
-            return "Test runs";
+        if (key == "Fullscreen") c->read_only = true;
+        if (c->page.empty()) hide(*c);
     }
 }
 
@@ -186,7 +176,7 @@ std::string help_of(const app::SwitchInfo& s) {
 // The control that takes the value of one switch.
 Control& add_switch(rl::Model& model, const app::SwitchInfo& s) {
     const std::string name(s.name), label(s.label);
-    const char* page = s.tab == config::LauncherTab::Mods ? "mods" : "workshop";
+    const char* page = s.tab == config::LauncherTab::Mods ? "mods" : "";  // "": no control to see
     if (name == "--mods") return model.add(page, Kind::Path, "mods_dir", label).as_switch(name);
     if (one_of(s.name, {"sound", "--integer", "--mousecapture"}))
         return model.add(page, Kind::Choice, name, label)
@@ -215,11 +205,17 @@ Control& add_switch(rl::Model& model, const app::SwitchInfo& s) {
         .as_switch(name, s.arg == app::SwitchArg::List ? rl::Form::Each : rl::Form::Value);
 }
 
-// One control per row of the switch table: for one start only, passed to the engine, never stored.
+// One control per row of the switch table: for one start only, passed to the engine, never stored. Only those for mods
+// are shown, the others are for developers: they stay on the command line of the launcher.
 void declare_switches(rl::Model& model) {
-    for (const app::SwitchInfo& s : app::switch_table())
-        if (s.name != "--data")  // the game folder
-            add_switch(model, s).in_group(group_of(s)).with_help(help_of(s));
+    for (const app::SwitchInfo& s : app::switch_table()) {
+        if (s.name == "--data") continue;  // the game folder
+        Control& c = add_switch(model, s).with_help(help_of(s));
+        if (c.page.empty())
+            hide(c);
+        else
+            c.in_group("For one start");
+    }
 }
 
 // The values of restta.ini that the registry of the original gives on a first start, as the engine would import them.
@@ -278,16 +274,11 @@ void Launcher::declare() {
     add_ini(own);
 
     model.add("", Kind::Path, "game_dir", "Game folder").stored(kOwnIni, "launcher", "folder").as_switch("--data");
-    model.add_page("game", "Game");
-    model.add_page("picture", "Picture");
-    model.add_page("sound", "Sound");
-    model.add_page("controls", "Controls");
-    model.add_page("mods", "Mods");
-    constexpr bool kDeveloperPage = true;
-    model.add_page("workshop", "Workshop", kDeveloperPage);
+    for (const char* page : {"game", "picture", "sound", "controls", "mods"}) rl::add_standard_page(model, page);
     use_mods("mods", mods::kEngineVersion, mods::kLuaApiVersion);
     model.add("mods", Kind::List, "mods", "Mods");
     declare_settings(model);
+    describe_cheats(model);
     declare_switches(model);
     model.add("game", Kind::Message, "settings_file", "Settings file");
 }
@@ -319,6 +310,7 @@ bool Launcher::ini_allowed(size_t index) const {
 }
 
 void Launcher::loaded() {
+    describe_cheats(model);
     Control* note = model.find("settings_file");
     if (!ini_allowed(0)) {
         note->value = tr("Background run: settings are neither read nor written.");
@@ -336,6 +328,7 @@ void Launcher::loaded() {
 
 void Launcher::changed(const std::string& id) {
     if (id == "--settings") reload();
+    if (id == "Game/MenuKey") describe_cheats(model);
     // The engine counts a relative --mods from the working folder, the core from the program folder.
     if (id == "mods_dir" && !model.value(id).empty()) {
         std::error_code error;

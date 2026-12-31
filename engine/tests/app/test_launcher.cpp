@@ -8,6 +8,7 @@
 #include "config/settings.h"
 #include "core/files.h"
 #include "re/launcher/ini.h"
+#include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "restta_launcher.h"
 
@@ -150,6 +151,50 @@ TEST("app: every changed setting reaches the engine, a new restta.ini gets every
     for (const auto& k : restta::config::setting_keys())
         if (!ini.get(std::string(k.section), std::string(k.key)))
             test::fail(__FILE__, __LINE__, "not in the new file: " + std::string(k.key));
+}
+
+TEST("app: the launcher has the standard pages, one check Cheats and no page for testers") {
+    Rig rig("launcher_pages", {}, {"--seed", "7"});
+    const rl::Model& model = rig.launcher.model;
+    for (const std::string& problem : rl::standard_problems(model)) test::fail(__FILE__, __LINE__, problem);
+    std::vector<std::string> pages;
+    for (const rl::Page& page : model.pages()) pages.push_back(page.id);
+    CHECK(pages == std::vector<std::string>({"game", "picture", "sound", "controls", "mods"}));
+
+    const rl::Control* cheats = model.find("Game/Cheats");
+    REQUIRE(cheats);
+    CHECK_EQ(cheats->page, std::string("game"));
+    CHECK_EQ(cheats->label, std::string("Cheats"));
+    for (const char* id : {"Options/unknown_14", "Options/level_18", "Options/flag_1c"})
+        CHECK_EQ(model.find(id)->page, std::string("picture"));
+    // Kept in the file, not shown: nobody knows what they mean, and the engine only reads the old key.
+    // anvil draws what has no page into the main view, so these are hidden too.
+    const auto hidden = [&](const std::string& id) {
+        const rl::Control* c = model.find(id);
+        REQUIRE(c);
+        CHECK_EQ(c->page, std::string());
+        if (model.is_visible(*c)) test::fail(__FILE__, __LINE__, "shown in the main view: " + id);
+    };
+    for (const char* id : {"Options/value_28", "Options/unknown_38", "Display/Fullscreen"}) hidden(id);
+    // Start switches have no page, apart from the two for mods.
+    for (const restta::app::SwitchInfo& s : restta::app::switch_table()) {
+        if (s.tab == restta::config::LauncherTab::Mods || s.name == "--data") continue;
+        hidden(std::string(s.name));
+    }
+
+    const std::vector<std::string> line = rig.launcher.arguments();
+    const auto seed = std::find(line.begin(), line.end(), "--seed");
+    CHECK(seed != line.end() && seed + 1 != line.end() && *(seed + 1) == "7");
+}
+
+TEST("app: the launcher names the configured menu key in the help of Cheats") {
+    Rig rig("launcher_menu_key", "[Game]\r\nMenuKey=F9\r\n");
+    const rl::Control* cheats = rig.launcher.model.find("Game/Cheats");
+    REQUIRE(cheats);
+    CHECK(cheats->help.find("F9") != std::string::npos);
+    CHECK(rig.launcher.set("Game/MenuKey", "Home"));
+    CHECK(cheats->help.find("Home") != std::string::npos);
+    CHECK(cheats->help.find("F9") == std::string::npos);
 }
 
 TEST("app: the launcher takes a game folder only if it looks like one") {
