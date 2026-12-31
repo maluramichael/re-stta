@@ -84,32 +84,30 @@ void append_utf8(std::string& out, uint32_t cp) {
     }
 }
 
+// The value of c as a digit of base 10 or 16, -1 if it is none.
+int digit_value(char c, int base) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (base != 16) return -1;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
 }  // namespace
 
 bool parse_int(std::string_view s, int& out) {
     if (s.empty()) return false;
-    bool neg = false;
-    size_t i = 0;
-    if (s[0] == '+' || s[0] == '-') {
-        neg = s[0] == '-';
-        i = 1;
-    }
+    const bool neg = s[0] == '-';
+    if (neg || s[0] == '+') s.remove_prefix(1);
     int base = 10;
-    if (s.size() > i + 1 && s[i] == '0' && (s[i + 1] == 'x' || s[i + 1] == 'X')) {
+    if (s.size() > 1 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
         base = 16;
-        i += 2;
+        s.remove_prefix(2);
     }
-    if (i >= s.size()) return false;
+    if (s.empty()) return false;
     long long v = 0;
-    for (; i < s.size(); ++i) {
-        const char c = s[i];
-        int d = -1;
-        if (c >= '0' && c <= '9')
-            d = c - '0';
-        else if (base == 16 && c >= 'a' && c <= 'f')
-            d = c - 'a' + 10;
-        else if (base == 16 && c >= 'A' && c <= 'F')
-            d = c - 'A' + 10;
+    for (const char c : s) {
+        const int d = digit_value(c, base);
         if (d < 0) return false;
         v = v * base + d;
         if (v > static_cast<long long>(INT_MAX) + 1) return false;
