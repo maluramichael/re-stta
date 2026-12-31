@@ -233,12 +233,9 @@ private:
     // Escort, swarm and mind control of every brain, after the units.
     void run_hives(game::units::UnitList& units, game::EventQueue& events);
     void run_hive(game::units::UnitList& units, game::EventQueue& events, game::units::UnitId brain, Hive& h);
-    // Escorts and swarm without the dead, soldiers forgotten after their time.
-    static void forget_lost(const game::units::UnitList& units, Hive& h);
     // Every think a chariot may walk to a random open hole.
     void send_visitor(game::units::UnitList& units, game::EventQueue& events, Hive& h, const std::vector<vec3>& holes);
-    void spawn_escorts(game::units::UnitList& units, game::EventQueue& events, game::units::UnitId brain, Hive& h,
-                       const std::vector<vec3>& holes);
+    void spawn_escorts(game::units::UnitList& units, game::EventQueue& events, Hive& h, const EscortOrigin& origin);
     void listen(const game::units::UnitList& units, const game::units::Unit& brain, Hive& h) const;
     void run_swarm(game::units::UnitList& units, game::EventQueue& events, const game::units::Unit& brain, Hive& h);
     void send(game::EventQueue& events, game::units::Unit& u, BugBrain& b, vec3 point);

@@ -107,6 +107,17 @@ void prune(std::vector<UnitId>& ids, const UnitList& units) {
     });
 }
 
+// Escorts and swarm without the dead, soldiers forgotten after their time.
+void forget_lost(const UnitList& units, Hive& h) {
+    prune(h.escorts, units);
+    prune(h.swarm, units);
+    for (auto& k : h.known) k.second -= kThinkSeconds;
+    std::erase_if(h.known, [&](const auto& k) {
+        const Unit* o = units.find(k.first);
+        return !(k.second > 0.0f) || !o || !o->alive();
+    });
+}
+
 }  // namespace
 
 void BugAi::send(game::EventQueue& events, Unit& u, BugBrain& b, vec3 point) {
@@ -277,17 +288,8 @@ void BugAi::run_hive(UnitList& units, game::EventQueue& events, UnitId brain_id,
     const std::vector<vec3> holes = world_.open_holes ? world_.open_holes() : std::vector<vec3>{};
     send_visitor(units, events, h, holes);
     // Spawning comes last: it may move the units in memory.
-    spawn_escorts(units, events, brain_id, h, holes);
-}
-
-void BugAi::forget_lost(const UnitList& units, Hive& h) {
-    prune(h.escorts, units);
-    prune(h.swarm, units);
-    for (auto& k : h.known) k.second -= kThinkSeconds;
-    std::erase_if(h.known, [&](const auto& k) {
-        const Unit* o = units.find(k.first);
-        return !(k.second > 0.0f) || !o || !o->alive();
-    });
+    spawn_escorts(units, events, h,
+                  {.brain = brain_id, .at = brain->position, .hole = nearest(holes, brain->position)});
 }
 
 void BugAi::send_visitor(UnitList& units, game::EventQueue& events, Hive& h, const std::vector<vec3>& holes) {
@@ -304,11 +306,9 @@ void BugAi::send_visitor(UnitList& units, game::EventQueue& events, Hive& h, con
 
 // Ten chariots at the start (dispatch_113_loop_441280), then one per think from the nearest open hole
 // (dispatch_113_337_441e60).
-void BugAi::spawn_escorts(UnitList& units, game::EventQueue& events, UnitId brain_id, Hive& h,
-                          const std::vector<vec3>& holes) {
+void BugAi::spawn_escorts(UnitList& units, game::EventQueue& events, Hive& h, const EscortOrigin& origin) {
     if (!world_.spawn_chariot) return;
-    const vec3 at = units.find(brain_id)->position;
-    const std::optional<vec3> hole = h.spawned ? nearest(holes, at) : std::optional<vec3>(at);
+    const std::optional<vec3> hole = h.spawned ? origin.hole : std::optional<vec3>(origin.at);
     const int missing = h.spawned ? std::min(1, kEscorts - static_cast<int>(h.escorts.size())) : kEscorts;
     h.spawned = true;
     if (!hole) return;
@@ -317,8 +317,8 @@ void BugAi::spawn_escorts(UnitList& units, game::EventQueue& events, UnitId brai
         Unit* u = units.find(id);
         if (!u) break;
         BugBrain& b = brain_for(*u);
-        b.master = brain_id;
-        b.home = at;
+        b.master = origin.brain;
+        b.home = origin.at;
         h.escorts.push_back(id);
     }
 }

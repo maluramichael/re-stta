@@ -1,9 +1,11 @@
 // State of a brain bug's escort, swarm and mind control (ai/bug_hive.cpp, docs/engine/bug-flight.md).
 #pragma once
 
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "core/math.h"
 #include "game/units/unit.h"
 
 namespace restta::ai {
@@ -21,6 +23,13 @@ struct Hive {
     double visit_left = 10.0;  // s until a chariot visits a hole (timer 6)
     double psy_left = 0.0;     // s of the "psyattack" still to play
     game::units::UnitId psy_target = game::units::kNoUnit;
+};
+
+// Where a brain's new chariots come from, taken before a spawn may move the units in memory.
+struct EscortOrigin {
+    game::units::UnitId brain = game::units::kNoUnit;
+    vec3 at;                   // the brain's place: the first ten come out here, and it is home to all of them
+    std::optional<vec3> hole;  // the open hole nearest to the brain: every later one comes out there
 };
 
 // A soldier in the hands of a brain: going under, held, coming out.
