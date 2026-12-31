@@ -160,6 +160,22 @@ TEST("ui: ingame HUD Maßstab: re::fit gegen 1024x768, nie unter 1, nichts abges
     CHECK_NEAR(ingame::hud_scale(0, 0).factor, 1.0f, 1e-6);
 }
 
+TEST("report_wide_screen: 3440x1440 and 5120x1440 scale and map both screen edges") {
+    for (const Size s : {Size{3440, 1440, 2.0f}, Size{5120, 1440, 2.0f}}) {
+        const ingame::HudScale scale = ingame::hud_scale(s.w, s.h);
+        CHECK_NEAR(scale.factor, s.factor, 1e-6);
+        CHECK_NEAR(scale.width * scale.factor, static_cast<float>(s.w), 1e-2);
+        CHECK_NEAR(scale.height * scale.factor, static_cast<float>(s.h), 1e-2);
+        const ui::RectF right_bottom =
+            scale.to_screen(ui::RectF{scale.width - 1, scale.height - 1, scale.width, scale.height});
+        const ui::RectF logical = scale.to_hud(right_bottom);
+        CHECK_NEAR(right_bottom.x1, static_cast<float>(s.w), 1e-3);
+        CHECK_NEAR(right_bottom.y1, static_cast<float>(s.h), 1e-3);
+        CHECK_NEAR(logical.x1, scale.width, 1e-3);
+        CHECK_NEAR(logical.y1, scale.height, 1e-3);
+    }
+}
+
 TEST("ui: ingame HUD Tafeln, Knöpfe und Treffer bei vier Auflösungen an den Rändern") {
     for (const Size s : {Size{640, 480, 1.0f}, Size{1280, 720, 1.0f}, Size{1600, 900, 1.0f}, Size{2560, 1440, 2.0f}}) {
         Built b(s.w, s.h);

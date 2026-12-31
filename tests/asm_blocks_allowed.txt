@@ -1,0 +1,30 @@
+# Files in src/re and src/d3d whose inline assembly implements a compiler-specific bridge or x87 operation.
+src/d3d/forward.cpp  COM vtable forwarding thunks preserve the x86 calling convention.
+src/d3d/game/crt_d3d_1.cpp  CRT floating-point control word bridge for the D3D runtime.
+src/d3d/game/crt_d3d_3.cpp  CRT floating-point and x87 control-word operations.
+src/d3d/game/crt_d3d_entry.cpp  CRT exception entry bridge preserves the original stack frame.
+src/d3d/game/d3d_00.cpp  D3D ABI and floating-point bridges.
+src/d3d/game/d3d_08.cpp  D3D ABI and floating-point bridges.
+src/d3d/game/d3d_0e.cpp  D3D ABI bridges preserve register and stack arguments.
+src/d3d/game/d3d_10.cpp  D3D ABI bridges preserve register and stack arguments.
+src/re/game/crt_55a_w151.cpp  CRT exception and termination bridges.
+src/re/game/crt_55c_w151.cpp  CRT exception and termination bridges.
+src/re/game/crt_w25.cpp  CRT exception filter bridge uses the caller's stack frame.
+src/re/game/frame.cpp  x87 control-word operations and scalar floating-point helpers.
+src/re/game/text_43.cpp  x87 expressions preserve explicitly selected floating-point rounding.
+src/re/game/text_47.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_48.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_48_w161.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_49.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_4b.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_4c.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_4e_w181.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_4f.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_4f_w151.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_50.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_50b.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_51.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_51_w161.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_52.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_53.cpp  x87 expressions preserve the original floating-point evaluation order.
+src/re/game/text_54.cpp  x87 expressions preserve the original floating-point evaluation order.

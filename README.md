@@ -104,9 +104,9 @@ The pictures are from the engine itself and show data of the original game.
 2. Point it to your installed game (CD version 1.0, patch 1.1 or the Nvidia patch) and click Install.
 3. Start the launcher from the desktop shortcut and press Play.
 
-On Linux, releases after 0.4.1 carry a [download](docs/platforms.md#linux-the-download); for 0.4.1 you [build from source](docs/platforms.md#linux-build-and-run). It has not been played on a Linux desktop, and sound has not been tried there.
+64-bit Windows 10 and 11 are supported. Linux releases include a [download](docs/platforms.md#linux-the-download); automated runs have reached a mission under WSL and on Arch Linux, but desktop play and sound have not been tested. macOS builds from source; see the [platform guide](docs/macos.md). Automated runs have reached a mission there, but desktop play and sound have not been tested.
 
-The setup backs up the one file it replaces, and uninstalling brings it back. It is developed and tested on Windows 11; Windows XP to 8.1 have not been tried. The file is not signed, so Windows SmartScreen may warn: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+The setup backs up the one file it replaces, and uninstalling brings it back. Windows 11 is the Windows version tested; Windows XP to 8.1 have not been tried. The file is not signed, so Windows SmartScreen may warn: "More info", then "Run anyway". Use the CD version 1.0, patch 1.1 or Nvidia patch. To report a problem, [open an issue](https://github.com/maluramichael/re-stta/issues) and attach `restta.log` from the game folder, or `%APPDATA%\restta\` when the game folder is not writable. Everything else is in the [manual](docs/manual.md).
 
 ## Documentation
 

@@ -149,6 +149,23 @@ TEST("core: FrameClock Gesamtzeit und Tick-Zähler") {
     CHECK_EQ(d.time().total_ms, uint64_t{100000});
 }
 
+TEST("report_long_uptime: frame time stays stable after 28 days and millisecond wrap") {
+    FrameClock after_uptime;
+    for (uint64_t i = 0; i < 28 * 24 * 60 * 60 * 30ull; ++i) after_uptime.begin_step(1.0 / 30.0);
+    const uint64_t before_sample = after_uptime.time().total_ms;
+    for (int i = 1; i <= 30; ++i) after_uptime.begin_step(1.0 / 30.0);
+    CHECK_EQ(after_uptime.time().total_ms - before_sample, uint64_t{1000});
+    CHECK_NEAR(after_uptime.time().seconds, 1.0 / 30.0, 1e-12);
+    CHECK_NEAR(after_uptime.time().seconds_avg, 1.0 / 30.0, 1e-12);
+
+    constexpr uint64_t kWrapMs = 1ull << 32;
+    FrameClock before_wrap(static_cast<double>(kWrapMs - 500) / 1000.0);
+    before_wrap.begin_tick(static_cast<double>(kWrapMs - 100) / 1000.0);
+    before_wrap.begin_tick(static_cast<double>(kWrapMs + 100) / 1000.0);
+    CHECK_EQ(before_wrap.time().total_ms, uint64_t{600});
+    CHECK_NEAR(before_wrap.time().seconds, 0.2, 1e-9);
+}
+
 TEST("core: FrameClock begin_step: after settle_steps every value repeats, however long the program has run") {
     FrameClock fresh;
     FrameClock old;

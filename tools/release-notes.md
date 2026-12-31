@@ -37,4 +37,6 @@ Linux (x86_64, glibc 2.28 or newer) has a download of its own, `re-stta-linux-x8
 
 macOS builds from source, see [Platforms](https://github.com/maluramichael/re-stta/blob/master/docs/platforms.md).
 
+Windows 10 and 11 are supported; Windows 11 is tested. Linux automated runs reach a mission under WSL and on Arch Linux, but Linux desktop play and sound have not been tested. macOS automated runs reach a mission; desktop play and sound have not been tested. Use the CD version 1.0, patch 1.1 or Nvidia patch. For problems, open an issue and attach `restta.log` from the game folder or `%APPDATA%\restta\`.
+
 Setup and Linux archive are built by GitHub Actions from the tagged commit and contain only our own code, no game files.

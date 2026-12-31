@@ -141,6 +141,28 @@ TEST("ui: Filmbildschirm spielt bis zum Ende und schließt mit seiner Nummer") {
     CHECK_EQ(host.closed.size(), 1u);
 }
 
+TEST("report_movies: every listed film starts, and an unreadable film is skipped") {
+    const auto films = video::intro_movies();
+    REQUIRE(!films.empty());
+    for (size_t i = 0; i < films.size(); ++i) {
+        FakeOutput out;
+        FakeHost host;
+        Screen& screen = host.set_root(std::make_unique<MovieScreen>(&out, static_cast<int>(i)));
+        CHECK(static_cast<MovieScreen&>(screen).playing());
+        CHECK_EQ(out.path, std::string(films[i]));
+        host.update(frame_with({}), kTick);
+        CHECK_EQ(out.ticks, 1);
+    }
+    FakeOutput failed;
+    failed.start_result = false;
+    FakeHost host;
+    host.set_root(std::make_unique<MovieScreen>(&failed, 0));
+    host.update(frame_with({}), kTick);
+    REQUIRE(host.closed.size() == 1u);
+    CHECK_EQ(host.closed[0], int64_t{0});
+    CHECK_EQ(failed.ticks, 0);
+}
+
 TEST("ui: Filmbildschirm bricht mit Escape und Leertaste ab") {
     for (const input::Key k : {input::Key::Escape, input::Key::Space}) {
         FakeOutput out;
