@@ -634,9 +634,32 @@ WeaponSystem::TargetScan WeaponSystem::scan_targets(const UnitList& units, const
     return scan;
 }
 
+namespace {
+
+// Sonderwaffen feuern bei Soldaten nur auf einen Befehl (cmd_target_step_4241d0).
+// Wer ein Geschütz bedient, feuert die eigene Waffe nicht (Fälle 0x2f, 0x35 nur bei +0x1ec < 1).
+// With micro rockets ordered he walks into reach without firing, as the flag 0x200 path of the original does.
+bool holds_fire(const Unit& u, int slot) {
+    return u.order.kind == OrderKind::Man || u.order.kind == OrderKind::MicroRockets ||
+           (u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
+            is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
+}
+
+// Ein Befehl mit einer Sonderwaffe gilt für einen Schuss: Nach dem Treffer (Rückgabe 1 von 0x23b) verwirft
+// unit_command_update_424f70 den Befehl (Fall 1 mit Bit 0x1000 in +0x2c).
+void end_one_shot_order(Unit& u, int slot, const WeaponRuntime& shot, uint64_t tick) {
+    if (u.kind == UnitKind::Soldier && u.order.kind == OrderKind::Attack &&
+        is_special_weapon(u.weapons[static_cast<size_t>(slot)].type) && shot.last_check == 0 &&
+        shot.last_fire_tick == tick) {
+        u.order.kind = OrderKind::None;
+        u.order.target = kNoUnit;
+    }
+}
+
+}  // namespace
+
 void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     UnitList& units = step.units;
-    const uint64_t tick = step.tick;
     const UnitId tid = choose_target(units, u, s, original_mode(u.behaviour));
     // target_find_nearest_423260: neues oder verlorenes Ziel gibt die weggesteckte Sonderwaffe zurück.
     if (s.switched_from >= 0 && (tid == kNoUnit || tid != u.target)) {
@@ -648,24 +671,11 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     Unit* t = tid != kNoUnit ? units.find(tid) : nullptr;
     update_halt(units, u, s, t);
     if (s.slots[static_cast<size_t>(slot)].class_id == kTankerFlameClass) update_head(u, s, t, step.dt);
-    // Sonderwaffen feuern bei Soldaten nur auf einen Befehl (cmd_target_step_4241d0).
-    // Wer ein Geschütz bedient, feuert die eigene Waffe nicht (Fälle 0x2f, 0x35 nur bei +0x1ec < 1).
-    // With micro rockets ordered he walks into reach without firing, as the flag 0x200 path of the original does.
-    const bool held = u.order.kind == OrderKind::Man || u.order.kind == OrderKind::MicroRockets ||
-                      (u.kind == UnitKind::Soldier && u.order.kind != OrderKind::Attack &&
-                       is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
+    const bool held = holds_fire(u, slot);
     if (t) {
         if (!held && !s.swing.active) {
             fire(step, u, slot, ShotAim{t, aim_point(*t)});
-            // Ein Befehl mit einer Sonderwaffe gilt für einen Schuss: Nach dem Treffer (Rückgabe 1 von 0x23b)
-            // verwirft unit_command_update_424f70 den Befehl (Fall 1 mit Bit 0x1000 in +0x2c).
-            const WeaponRuntime& shot = s.slots[static_cast<size_t>(slot)];
-            if (u.kind == UnitKind::Soldier && u.order.kind == OrderKind::Attack &&
-                is_special_weapon(u.weapons[static_cast<size_t>(slot)].type) && shot.last_check == 0 &&
-                shot.last_fire_tick == tick) {
-                u.order.kind = OrderKind::None;
-                u.order.target = kNoUnit;
-            }
+            end_one_shot_order(u, slot, s.slots[static_cast<size_t>(slot)], step.tick);
         }
         s.engaged = true;
         if (!held && !moving_order(u) && u.state == UnitState::Idle) u.state = UnitState::Attacking;
