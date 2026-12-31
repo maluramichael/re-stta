@@ -38,7 +38,7 @@
 #define UNINSTALL_EXE L"restta-uninstall.exe"
 #define ENGINE_EXE L"restta.exe"
 #define SHORTCUT_NAME L"Starship Troopers (re-stta).lnk"
-#define HELP_URL L"https://github.com/maluramichael/re-stta#troubleshooting"
+#define HELP_URL L"https://github.com/maluramichael/re-stta/blob/master/docs/manual.md#trouble"
 #ifndef BCM_SETSHIELD
 #define BCM_SETSHIELD 0x160C
 #endif
