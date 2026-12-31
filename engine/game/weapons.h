@@ -42,6 +42,7 @@
 #include "game/burning_ground.h"
 #include "game/combat_rules.h"
 #include "game/events.h"
+#include "game/ground_target.h"
 #include "game/pop_signals.h"
 #include "game/projectiles.h"
 #include "game/rhino_charge.h"
@@ -74,9 +75,6 @@ int original_mode(units::Behaviour b);
 // an dem sie das mit target_velocity laufende Ziel trifft (ohne Lösung auf die Lage jetzt), senkrecht
 // dz / t + 4,9 t (0x55c5f4). ORIGINAL: Die Flugbahn fällt mit 9 statt 9,8 m/s², die Spucke kommt also etwas zu hoch an.
 vec3 spit_velocity(vec3 from, vec3 target, vec3 target_velocity);
-
-// The button Artillery for a selection: nobody has a launcher in hand, all of them are empty, or it can be pressed.
-enum class ArtilleryOffer : uint8_t { None, Empty, Ready };
 
 // Was das Waffensystem liest und ändert. catalog: Typkatalog (Klassenkennung +0x04, Vorgabewaffe +0x10).
 // projectiles: Geschosse, Schussbilder, Schaden.
@@ -142,8 +140,7 @@ public:
     // order the original then walks on to the target (cmd_target_step_4241d0 returns 3, case 1 of
     // unit_command_update_424f70 calls dispatch_by_mode64_429e90).
     bool no_sight(const units::Unit& u) const;
-    // Order Artillery (weapons_artillery.cpp): how close in the plane the movement has to bring the soldier to the
-    // point of his order. Almost nothing while the shot is blocked, so that he walks on.
+    // Order Artillery: how close in the plane the movement has to bring the soldier to the point of his order.
     float ground_reach(const units::Unit& u) const;
     ArtilleryOffer artillery_offer(const units::UnitList& units) const;
     // Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte; -1 ohne Waffe.
@@ -177,20 +174,7 @@ public:
     bool captured(units::UnitId bug) const { return projectiles_.captured(bug); }
     const BurningGround& burning_ground() const { return burning_ground_; }
 
-    struct Counters {
-        uint64_t attempts = 0;    // Versuche (Nachricht 0x23b)
-        uint64_t shots = 0;       // abgegebene Schüsse (Treffer und Fehlschüsse)
-        uint64_t hits = 0;        // Schüsse mit Ergebnis 0
-        uint64_t misses = 0;      // Ergebnis 0x80
-        uint64_t melee = 0;       // Nahkampftreffer
-        uint64_t nets = 0;        // abgefeuerte Fangnetze (seit Welle 8)
-        uint64_t pickups = 0;     // angeforderte Abholungen
-        uint64_t collected = 0;   // abgeholte Bugs (CaptureCollected)
-        uint64_t switches = 0;    // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
-        uint64_t halts = 0;       // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
-        uint64_t knockdowns = 0;  // Niederschläge von Soldaten, seit Welle 10
-        uint64_t flinches = 0;    // Zucken oder Rückstoß eines Bugs, seit Welle 10
-    };
+    using Counters = WeaponCounters;
     const Counters& counters() const { return counters_; }
 
     // Debug-Befehl "weapons" (nur lesen, Entscheidung 13.13). Im Engine-Lauf meldet der Konstruktor ihn bei
@@ -213,6 +197,7 @@ private:
 
     struct Shot;        // Schuss einer Waffe auf ein Ziel (weapons_fire.cpp)
     struct Firing;      // Prüfung und Wirkung des Schusses je Waffenart (weapons_fire.cpp)
+    struct Artillery;   // order onto a point of the ground (weapons_artillery.cpp)
     struct PopTick;     // Ereignisse und Zeitzähler der Klappziele je Tick (weapons_pop.cpp)
     struct TargetScan;  // nächster erfasster Gegner (weapons.cpp)
 
@@ -256,20 +241,7 @@ private:
     void engage(const Step& step, units::Unit& u, UnitSlots& s);
     void tick_unit(const Step& step, units::Unit& u);  // Fang, Laufzeit, Reaktion, Gefecht, Anzeige
     void advance_runtimes(const units::Unit& u, UnitSlots& s, float dt) const;
-    // What a shot is aimed at: the point at, and the unit there or nullptr for the ground.
-    struct Aim {
-        units::Unit* target = nullptr;
-        vec3 at;
-    };
-    void fire(const Step& step, units::Unit& u, int slot, const Aim& aim);
-    void lower_weapon(units::Unit& u, const UnitSlots& s, uint64_t tick) const;  // end of the animation of a shot
-    // Order Artillery (weapons_artillery.cpp): the event of the HUD for the selection, who takes it (how many), and
-    // the shot. engage_point is false when the soldier is still on his way or has no such order.
-    void take_artillery(units::UnitList& units, const EventQueue& events);
-    int order_artillery(units::UnitList& units, const std::vector<units::UnitId>& actors, vec3 point,
-                        units::UnitId target);
-    bool engage_point(const Step& step, units::Unit& u, UnitSlots& s);
-    bool slot_loaded(const units::Unit& u, int slot) const;
+    void fire(const Step& step, units::Unit& u, int slot, const ShotAim& aim);
     static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.

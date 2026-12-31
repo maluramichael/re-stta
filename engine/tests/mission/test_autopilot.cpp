@@ -5,7 +5,7 @@
 
 #include "core/debug_commands.h"
 #include "core/debug_script.h"
-#include "game/weapon_table.h"
+#include "game/ground_target.h"
 #include "mission/autopilot.h"
 #include "mission/units.h"
 #include "ui/ingame/hud_table.h"

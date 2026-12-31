@@ -189,22 +189,27 @@ inline std::optional<bool> apply_setting(game::units::Unit& u, const Command& cm
     }
 }
 
-// Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
-// oder vom Skript gelenkte Einheiten. serial zählt je Aufruf eins weiter (Wert im Auftrag). events: je Einheit
-// OrderIssued bzw. bei Behaviour ModeChanged (nullptr: keine). Rückgabe: Zahl der Einheiten, die den Befehl bekamen.
-inline int apply_command(game::units::UnitList& units, const Command& cmd, uint32_t& serial,
-                         game::EventQueue* events = nullptr) {
+// ORIGINAL: the attack command onto the ground means the enemy within 5 m; without one the click ends the command and
+// nobody gets an order (command_buttons_update_4a98f0, 0x4aaab1). The command onto this enemy, or nullopt.
+inline std::optional<Command> attack_beside(const game::units::UnitList& units, const Command& cmd) {
+    const game::units::Unit* enemy = units.find(restta::game::enemy_near(units, cmd.point));
+    if (!enemy) return std::nullopt;
+    Command onto = cmd;
+    onto.target = enemy->id;
+    onto.point = enemy->position;
+    return onto;
+}
+
+// The units a command is meant for: those it names, else the selection.
+inline std::vector<game::units::UnitId> addressees(const game::units::UnitList& units, const Command& cmd) {
+    return cmd.units.empty() ? units.selected() : cmd.units;
+}
+
+// apply_command for a command that is settled.
+inline int give_command(game::units::UnitList& units, const Command& cmd, uint32_t serial, game::EventQueue* events) {
     using namespace game::units;
-    const std::vector<UnitId> ids = cmd.units.empty() ? units.selected() : cmd.units;
-    ++serial;
-    if (cmd.kind == CommandKind::Use) return use_target(units, cmd.target, ids, events);
-    // ORIGINAL: the attack command onto the ground means the enemy within 5 m; without one the click ends the command
-    // and nobody gets an order (command_buttons_update_4a98f0, 0x4aaab1).
-    const bool on_ground = cmd.kind == CommandKind::Attack && cmd.target == kNoUnit;
-    const UnitId target = on_ground ? restta::game::enemy_near(units, cmd.point) : cmd.target;
-    if (on_ground && target == kNoUnit) return 0;
     int n = 0;
-    for (const UnitId id : ids) {
+    for (const UnitId id : addressees(units, cmd)) {
         Unit* u = units.find(id);
         if (!u || !takes_command(*u, cmd)) continue;
         if (const std::optional<bool> took = apply_setting(*u, cmd, events)) {
@@ -218,8 +223,8 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         if (cmd.kind == CommandKind::Follow) u->route = {};  // guard forgets the waypoints (0x26c, 0x424f10)
         UnitOrder o;
         o.kind = order_kind_of(cmd.kind);
-        o.point = on_ground ? units.find(target)->position : cmd.point;
-        o.target = target;
+        o.point = cmd.point;
+        o.target = cmd.target;
         o.formation = cmd.formation;
         o.facing = cmd.facing;
         o.serial = serial;
@@ -227,11 +232,24 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         o.from_mod = cmd.from_mod;
         u->order = o;
         if (events)
-            events->push(game::EventKind::OrderIssued, id, target, static_cast<int32_t>(o.kind),
+            events->push(game::EventKind::OrderIssued, id, cmd.target, static_cast<int32_t>(o.kind),
                          static_cast<int32_t>(serial));
         ++n;
     }
     return n;
+}
+
+// Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
+// oder vom Skript gelenkte Einheiten. serial zählt je Aufruf eins weiter (Wert im Auftrag). events: je Einheit
+// OrderIssued bzw. bei Behaviour ModeChanged (nullptr: keine). Rückgabe: Zahl der Einheiten, die den Befehl bekamen.
+inline int apply_command(game::units::UnitList& units, const Command& cmd, uint32_t& serial,
+                         game::EventQueue* events = nullptr) {
+    using namespace game::units;
+    ++serial;
+    if (cmd.kind == CommandKind::Use) return use_target(units, cmd.target, addressees(units, cmd), events);
+    if (cmd.kind != CommandKind::Attack || cmd.target != kNoUnit) return give_command(units, cmd, serial, events);
+    const std::optional<Command> onto = attack_beside(units, cmd);
+    return onto ? give_command(units, *onto, serial, events) : 0;
 }
 
 // CommandSink, der direkt in eine UnitList schreibt (Engine und Tests).

@@ -84,4 +84,20 @@ struct UnitSlots {
     bool point_blocked = false;  // order Artillery: the last try had no line of sight or was too far, walk on
 };
 
+// What the weapons did since the start of the mission, for the debug command "weapons" and the tests.
+struct WeaponCounters {
+    uint64_t attempts = 0;    // Versuche (Nachricht 0x23b)
+    uint64_t shots = 0;       // abgegebene Schüsse (Treffer und Fehlschüsse)
+    uint64_t hits = 0;        // Schüsse mit Ergebnis 0
+    uint64_t misses = 0;      // Ergebnis 0x80
+    uint64_t melee = 0;       // Nahkampftreffer
+    uint64_t nets = 0;        // abgefeuerte Fangnetze (seit Welle 8)
+    uint64_t pickups = 0;     // angeforderte Abholungen
+    uint64_t collected = 0;   // abgeholte Bugs (CaptureCollected)
+    uint64_t switches = 0;    // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
+    uint64_t halts = 0;       // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
+    uint64_t knockdowns = 0;  // Niederschläge von Soldaten, seit Welle 10
+    uint64_t flinches = 0;    // Zucken oder Rückstoß eines Bugs, seit Welle 10
+};
+
 }  // namespace restta::game

@@ -656,7 +656,7 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
                        is_special_weapon(u.weapons[static_cast<size_t>(slot)].type));
     if (t) {
         if (!held && !s.swing.active) {
-            fire(step, u, slot, Aim{t, aim_point(*t)});
+            fire(step, u, slot, ShotAim{t, aim_point(*t)});
             // Ein Befehl mit einer Sonderwaffe gilt für einen Schuss: Nach dem Treffer (Rückgabe 1 von 0x23b)
             // verwirft unit_command_update_424f70 den Befehl (Fall 1 mit Bit 0x1000 in +0x2c).
             const WeaponRuntime& shot = s.slots[static_cast<size_t>(slot)];
@@ -675,12 +675,6 @@ void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
     }
 }
 
-void WeaponSystem::lower_weapon(Unit& u, const UnitSlots& s, uint64_t tick) const {
-    const WeaponRuntime& rt = s.slots[static_cast<size_t>(active_slot(u))];
-    if (u.anim == UnitAnim::Fire && !s.swing.active && tick > rt.last_fire_tick + kFireAnimTicks)
-        u.set_anim(UnitAnim::Idle, tick);
-}
-
 void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick) {
     const prof::Scope zone(prof::Zone::Weapons);
     last_units_ = &units;
@@ -693,7 +687,7 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
     apply_reactions(units, tick);  // Treffer der Geschosse (Phase A)
     tick_pop_targets(units, events, dt, tick);
     tick_ammo_dumps(units, dt);
-    take_artillery(units, events);
+    Artillery::take(*this, units, events);
     const Step step{units, events, dt, tick};
     index_.build(units, [this](const Unit& u) { return bodies_ ? bodies_->reach(u) : units::body_cylinder(u).radius; });
     units.for_each([&](Unit& u) { tick_unit(step, u); });
@@ -733,8 +727,10 @@ void WeaponSystem::tick_unit(const Step& step, Unit& u) {
     // Liegen und Zucken (Zustand 6/7 bzw. 9/10): kein Ziel, kein Schuss, kein Drehen.
     if (update_reaction(step, u, s) && u.id != scope_user_ && !u.possessed) {
         update_weapon_in_hand(u, s);
-        if (!engage_point(step, u, s)) engage(step, u, s);
-        lower_weapon(u, s, tick);
+        if (!Artillery::engage(*this, step, u, s)) engage(step, u, s);
+        const WeaponRuntime& in_hand = s.slots[static_cast<size_t>(active_slot(u))];
+        if (u.anim == UnitAnim::Fire && !s.swing.active && tick > in_hand.last_fire_tick + kFireAnimTicks)
+            u.set_anim(UnitAnim::Idle, tick);
         apply_reactions(units, tick);  // Treffer dieser Einheit wirken sofort
     }
     show_slots(u, s, step.dt);

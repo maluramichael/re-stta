@@ -176,19 +176,6 @@ inline constexpr float kTargetRetainSeconds = std::bit_cast<float>(0x3ecccccdu);
 constexpr bool is_special_weapon(int32_t t) {
     return t == 0xa0 || t == 0xa1 || (t >= 0xaa && t <= 0xad) || t == 0xba || t == 0xbb || t == 0xc0;
 }
-// Special command Artillery (ui::ingame::SpecialCommand), key F or the middle mouse button.
-inline constexpr int32_t kSpecialArtillery = 19;
-// Grenade, missile and nuke launcher: ContextSensitiveValue 1, they bring the button Artillery (0x4a98f0) and are the
-// only ones that take its order onto a unit (dispatch_248_entries_42b3f0 with flag 4).
-constexpr bool is_artillery_weapon(int32_t t) {
-    return t == 0xa0 || t == 0xa1 || (t >= 0xaa && t <= 0xad);
-}
-// What takes the order onto a point (0x42b3f0 with flag 8): the flamers as well.
-constexpr bool shoots_at_ground(int32_t t) {
-    return is_artillery_weapon(t) || t == 0x9e || t == 0x9f;
-}
-// The target of the order onto a point lies this far above the clicked ground (0x425a14, 0x55c30c = 1.0).
-inline constexpr float kGroundAimLift = 1.0f;
 // Ersatzwaffe, die select_best_entry_42b8b0 und list_select_next_423a40 erst zuletzt nehmen (Typ 0xb9).
 inline constexpr int32_t kLastResortWeaponType = 0xb9;
 // Klauen der Bugs (Typen 144 bis 148, Klasse 0xa6).

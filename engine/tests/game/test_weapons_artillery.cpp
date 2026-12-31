@@ -230,16 +230,15 @@ TEST("game: a flamer takes Artillery too and burns for one tick") {
 
 TEST("game: the button Artillery needs a launcher in a hand of the selection, and ammunition") {
     Battery f;
-    const UnitId rifle = f.soldier({0, 0, 0}, {kSmartRifle});
+    f.soldier({0, 0, 0}, {kSmartRifle});
     f.step();
     CHECK(f.weapons.artillery_offer(f.units) == ArtilleryOffer::None);
     const UnitId s = f.soldier({5, 0, 0}, {kLauncher});
     f.step();
     CHECK(f.weapons.artillery_offer(f.units) == ArtilleryOffer::Ready);
-    f.units.select(s, false);
+    f.units.clear_selection();
     CHECK(f.weapons.artillery_offer(f.units) == ArtilleryOffer::None);
     f.units.select(s);
-    f.units.select(rifle, false);
     for (int i = 0; i < 8; ++i) {
         f.click({50, 0, 0});
         f.step(90);

@@ -3,12 +3,12 @@
 #include "mission/autopilot.h"
 
 #include "core/files.h"
+#include "game/ground_target.h"
 #include "game/micro_rockets.h"
 #include "game/mines.h"
 #include "game/psychic.h"
 #include "game/shield.h"
 #include "game/spycam.h"
-#include "game/weapon_table.h"
 #include "game/weapons.h"
 
 #include <string>

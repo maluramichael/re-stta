@@ -6,6 +6,7 @@
 // carry it out.
 #include "game/ground_target.h"
 #include "game/weapons.h"
+#include "game/weapons_internal.h"
 
 #include "core/log.h"
 
@@ -38,37 +39,40 @@ float range_sq(const Unit& u) {
 
 }  // namespace
 
-void WeaponSystem::take_artillery(UnitList& units, const EventQueue& events) {
-    events.read(artillery_cursor_, [&](const GameEvent& e) {
+void WeaponSystem::Artillery::take(WeaponSystem& ws, UnitList& units, const EventQueue& events) {
+    events.read(ws.artillery_cursor_, [&](const GameEvent& e) {
         if (e.kind != EventKind::SpecialCommand || e.b == 0 || e.a != kSpecialArtillery) return;
         std::vector<UnitId> actors = units.selected();
         if (e.unit != kNoUnit && std::find(actors.begin(), actors.end(), e.unit) == actors.end()) actors = {e.unit};
-        const UnitId target = e.other != kNoUnit ? e.other : enemy_near(units, e.pos);
-        const int n = order_artillery(units, actors, e.pos, target);
-        log::info("artillery: %d soldiers ordered to fire at unit %u or %.1f,%.1f", n, target,
+        UnitOrder order;
+        order.point = e.pos;
+        order.target = e.other != kNoUnit ? e.other : enemy_near(units, e.pos);
+        const int n = give(ws, units, actors, order);
+        log::info("artillery: %d soldiers ordered to fire at unit %u or %.1f,%.1f", n, order.target,
                   static_cast<double>(e.pos.x), static_cast<double>(e.pos.y));
     });
 }
 
-int WeaponSystem::order_artillery(UnitList& units, const std::vector<UnitId>& actors, vec3 point, UnitId target) {
-    const Unit* t = units.find(target);
+int WeaponSystem::Artillery::give(WeaponSystem& ws, UnitList& units, const std::vector<UnitId>& actors,
+                                  const UnitOrder& order) {
+    const Unit* t = units.find(order.target);
     int n = 0;
     for (const UnitId id : actors) {
         Unit* u = units.find(id);
-        if (!takes_orders(u) || active_slot(*u) < 0) continue;
-        if (target != kNoUnit && (!t || !units::hostile(*u, *t))) continue;  // a comrade ends the command, no order
-        UnitSlots& s = units_[id];
+        if (!takes_orders(u) || WeaponSystem::active_slot(*u) < 0) continue;
+        // A comrade ends the command, no order.
+        if (order.target != kNoUnit && (!t || !units::hostile(*u, *t))) continue;
+        UnitSlots& s = ws.units_[id];
         // A launcher put away after a hit counts as the one in hand and is drawn again (bit 0x100 of +0x2c, 0x42b3f0).
-        const int slot = s.switched_from >= 0 ? s.switched_from : active_slot(*u);
+        const int slot = s.switched_from >= 0 ? s.switched_from : WeaponSystem::active_slot(*u);
         const TypeId weapon = u->weapons[static_cast<size_t>(slot)].type;
-        if (!(t ? is_artillery_weapon(weapon) : shoots_at_ground(weapon)) || !slot_loaded(*u, slot)) continue;
-        switch_weapon(*u, slot);
+        if (!(t ? is_artillery_weapon(weapon) : shoots_at_ground(weapon)) || !slot_loaded(ws, *u, slot)) continue;
+        ws.switch_weapon(*u, slot);
         s.switched_from = -1;
         s.point_blocked = false;
-        UnitOrder o;
+        UnitOrder o = order;
         o.kind = t ? OrderKind::Attack : OrderKind::Artillery;
-        o.point = t ? t->position : point;
-        o.target = t ? target : kNoUnit;
+        if (t) o.point = t->position;
         o.serial = u->order.serial + 1;
         u->order = o;
         ++n;
@@ -76,18 +80,18 @@ int WeaponSystem::order_artillery(UnitList& units, const std::vector<UnitId>& ac
     return n;
 }
 
-bool WeaponSystem::slot_loaded(const Unit& u, int slot) const {
-    const WeaponRuntime* rt = runtime(u.id, slot);
+bool WeaponSystem::Artillery::slot_loaded(const WeaponSystem& ws, const Unit& u, int slot) {
+    const WeaponRuntime* rt = ws.runtime(u.id, slot);
     if (!rt || rt->class_id < 0) return u.weapons[static_cast<size_t>(slot)].ammo != 0;  // before its first tick
     return rt->ammo != 0.0f;
 }
 
-bool WeaponSystem::engage_point(const Step& step, Unit& u, UnitSlots& s) {
+bool WeaponSystem::Artillery::engage(WeaponSystem& ws, const Step& step, Unit& u, UnitSlots& s) {
     if (u.order.kind != OrderKind::Artillery) return false;
-    const int slot = active_slot(u);
+    const int slot = WeaponSystem::active_slot(u);
     // DEVIATION: with the weapon empty the original goes on with the next one that has ammunition, a rifle too
     // (list_select_next_423a40 in 0x424940). Here the order ends, a rifle has no shot at a point.
-    if (!shoots_at_ground(u.weapons[static_cast<size_t>(slot)].type) || !slot_loaded(u, slot)) {
+    if (!shoots_at_ground(u.weapons[static_cast<size_t>(slot)].type) || !slot_loaded(ws, u, slot)) {
         u.order.kind = OrderKind::None;
         return false;
     }
@@ -97,7 +101,7 @@ bool WeaponSystem::engage_point(const Step& step, Unit& u, UnitSlots& s) {
         s.point_blocked = false;
         return false;  // on the way: a flamer fights, a launcher does not (0x429e90, 0x42cfa0)
     }
-    fire(step, u, slot, Aim{nullptr, aim});
+    ws.fire(step, u, slot, ShotAim{nullptr, aim});
     const WeaponRuntime& shot = s.slots[static_cast<size_t>(slot)];
     s.point_blocked = (shot.last_check & (FireNoSight | FireOutOfRange)) != 0;
     if (s.point_blocked) return false;
@@ -124,7 +128,7 @@ ArtilleryOffer WeaponSystem::artillery_offer(const UnitList& units) const {
     for (const UnitId id : units.selected()) {
         const Unit* u = units.find(id);
         if (!takes_orders(u) || active_slot(*u) < 0 || !is_artillery_weapon(active_weapon(*u))) continue;
-        if (slot_loaded(*u, active_slot(*u))) return ArtilleryOffer::Ready;
+        if (Artillery::slot_loaded(*this, *u, active_slot(*u))) return ArtilleryOffer::Ready;
         offer = ArtilleryOffer::Empty;
     }
     return offer;

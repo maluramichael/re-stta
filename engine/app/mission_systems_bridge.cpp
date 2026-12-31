@@ -184,9 +184,11 @@ std::optional<float> store_left(const game::units::Unit& u, const game::ShieldSy
 
 }  // namespace
 
-// The button Artillery counts for the whole selection, not for the current soldier alone (0x4a98f0).
-uint32_t MissionSystems::artillery_bit(const units::Unit& u, game::ArtilleryOffer offer) const {
-    if (!weapons_ || !u.selected() || weapons_->artillery_offer(rt_.units()) != offer) return 0;
+// Bit of the special command Artillery when the selection of u gets exactly this offer, else 0. The button counts for
+// the whole selection, not for the current soldier alone (0x4a98f0).
+static uint32_t artillery_bit(const game::WeaponSystem* weapons, const units::UnitList& units, const units::Unit& u,
+                              game::ArtilleryOffer offer) {
+    if (!weapons || !u.selected() || weapons->artillery_offer(units) != offer) return 0;
     return ui::ingame::special_bit(ui::ingame::SpecialCommand::Artillery);
 }
 
@@ -204,10 +206,10 @@ void MissionSystems::offer_special_commands() {
             bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
         if (airstrikes_ && airstrikes_->ready(u))
             bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
-        return bits | artillery_bit(u, game::ArtilleryOffer::Ready);
+        return bits | artillery_bit(weapons_.get(), rt_.units(), u, game::ArtilleryOffer::Ready);
     });
     hud_->set_locked_special_commands([this](const units::Unit& u) -> uint32_t {
-        const uint32_t bits = artillery_bit(u, game::ArtilleryOffer::Empty);
+        const uint32_t bits = artillery_bit(weapons_.get(), rt_.units(), u, game::ArtilleryOffer::Empty);
         if (!airstrikes_ || !airstrikes_->offered(u) || airstrikes_->ready(u)) return bits;
         return bits | ui::ingame::special_bit(ui::ingame::SpecialCommand::Airstrike);
     });

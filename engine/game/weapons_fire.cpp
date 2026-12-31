@@ -58,7 +58,7 @@ TypeId capture_net(const AttrTable& attr, TypeId weapon) {
 
 struct WeaponSystem::Shot {
     Unit& u;
-    Unit* target;  // nullptr: a point of the ground, only for the launchers and the flamer (shoots_at_ground)
+    Unit* target = nullptr;  // nullptr: a point of the ground, only for the launchers and the flamer (shoots_at_ground)
     int slot = 0;
     WeaponState& w;
     WeaponRuntime& rt;
@@ -77,18 +77,18 @@ struct WeaponSystem::Firing {
     // Klaue (0x45b800): SIZE der Klaue + RANGE der Klaue + SIZE des Ziels (Abstand der Lagen), Kegel gegen die
     // Richtung des Angreifers (nicht bei Rhino 0x16 und Ziel 0x41). Spucke (0x45d1f0): RANGE der Waffe, Kegel in
     // der Ebene. Plasma (0x448e60 Nachricht 0x31c): 10 < Abstand <= 15.
-    static uint32_t bug_check_flags(const WeaponSystem& ws, const Shot& s) {
+    static uint32_t bug_check_flags(const WeaponSystem& ws, const Shot& s, const Unit& target) {
         const WeaponClassEntry& c = s.c;
         const AttrRecord& r = ws.attr_[s.w.type];
-        const vec3 d = s.target->position - s.u.position;
+        const vec3 d = target.position - s.u.position;
         const float dist = length(d);
         const vec3 dir = dist > 1e-6f ? d / dist : vec3{};
         const vec3 facing = facing_of(s.u);
         uint32_t flags = 0;
         if (c.kind == FireKind::Melee) {
-            const float reach = r.stats.size + r.stats.range + ws.projectiles_.values_of(*s.target).size;
+            const float reach = r.stats.size + r.stats.range + ws.projectiles_.values_of(target).size;
             if (reach * reach < dot(d, d)) flags |= FireOutOfRange;
-            if (s.u.type != 0x16 && s.target->type != 0x41 && dot(dir, facing) < c.cone_cos) flags |= FireNotAimed;
+            if (s.u.type != 0x16 && target.type != 0x41 && dot(dir, facing) < c.cone_cos) flags |= FireNotAimed;
         } else if (c.kind == FireKind::Spit || c.kind == FireKind::Phlegm) {
             if (r.stats.range * r.stats.range < dot(d, d)) flags |= FireOutOfRange;
             if (dir.x * facing.x + dir.y * facing.y < c.cone_cos) flags |= FireNotAimed;
@@ -100,11 +100,11 @@ struct WeaponSystem::Firing {
         return flags;
     }
 
-    static void fire_bug(WeaponSystem& ws, const Step& step, const Shot& s) {
-        const uint32_t flags = bug_check_flags(ws, s);
+    static void fire_bug(WeaponSystem& ws, const Step& step, const Shot& s, Unit& target) {
+        const uint32_t flags = bug_check_flags(ws, s, target);
         s.rt.last_check = flags;
         if (flags != 0) return;
-        ws.start_swing(step, s.u, s.slot, *s.target);
+        ws.start_swing(step, s.u, s.slot, target);
     }
 
     // attack_check_flags_42d650 in der Reihenfolge des Originals.
@@ -347,7 +347,7 @@ bool claw_blocked_by_slope(const Unit& bug, const Unit& target) {
     return level < weapon_class(0xa6).cone_cos * length(d);
 }
 
-void WeaponSystem::fire(const Step& step, Unit& u, int slot, const Aim& aim) {
+void WeaponSystem::fire(const Step& step, Unit& u, int slot, const ShotAim& aim) {
     WeaponState& w = u.weapons[static_cast<size_t>(slot)];
     WeaponRuntime& rt = units_[u.id].slots[static_cast<size_t>(slot)];
     const WeaponClassEntry& c = weapon_class(rt.class_id);
@@ -361,7 +361,7 @@ void WeaponSystem::fire(const Step& step, Unit& u, int slot, const Aim& aim) {
 
     Shot shot{u, aim.target, slot, w, rt, c};
     if (bug_attack(c.kind)) {
-        Firing::fire_bug(*this, step, shot);
+        if (aim.target) Firing::fire_bug(*this, step, shot, *aim.target);
         return;
     }
 
