@@ -10,7 +10,7 @@ Part of [docs/autopilot.md](../autopilot.md).
 uv run --no-project python -I tools/record_c2m1.py --exe build/Release/restta.exe --data <game folder>
 ```
 
-The recording is tied to the seed, the window size and the platoon like the one of C1M7, not to the start tick. `--state <07_c1m7.plt>` enters at the section and records the same run in about 80 seconds. The committed route: `--near 24` (RST-6191, 2026-12-31, recorded on macOS; five of six values tried won). The usual ways to lose: a soldier stands behind a wall for good (RST-6220), or Bishop does not get inside.
+The recording is tied to the seed, the window size and the platoon like the one of C1M7, not to the start tick. `--state <07_c1m7.plt>` enters at the section and records the same run in about 80 seconds. The committed route: `--near 22` (RST-6240, 2026-12-31, recorded on macOS; seven of eight values tried won). The usual ways to lose: a soldier stands behind a wall for good (RST-6220), or Bishop does not get inside.
 
 Measured on 2026-12-24 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M1** (8 of the team and Bishop aboard), seeds 2 to 8 do not reach the mission (they lose in C1M4 or C1M7).
 
@@ -36,7 +36,7 @@ uv run --no-project python -I tools/record_c2m2.py --exe build/Release/restta.ex
 
 `--near` is the distance at which the squad stops to shoot (the committed route: 20); try several when a recording is lost. `--state <08_c2m1.plt>` enters at the section and records the same run. Engineer and medic change places with the platoon that C2M1 leaves behind, so the recorder reads their types.
 
-Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. Recorded again on 2026-12-30 (RST-6250) with the order of depots and holes below: the lieutenant and nine others board (since RST-6191 the lieutenant and twelve others). Before that order, the rifles were empty at the last holes and only the lieutenant came home.
+Measured on 2026-12-25 (Windows, release build, headless), all routes from the program start: **seed 1 wins C2M2**. Recorded again on 2026-12-30 (RST-6250) with the order of depots and holes below: the lieutenant and nine others board (RST-6191: the lieutenant and twelve others; since RST-6240 one soldier only, the best of 15 values tried, `--near 20`). Before that order, the rifles were empty at the last holes and only the lieutenant came home.
 
 **The way that wins:**
 
