@@ -9,6 +9,7 @@
 
 #include "platform/display_mode.h"
 #include "platform/input_events.h"
+#include "re/clock.h"
 
 #include <cstdint>
 #include <functional>
@@ -24,9 +25,13 @@ namespace restta::platform {
 // Zeit
 
 // Monotone Zeit in Sekunden seit einem beliebigen festen Punkt.
-double now_seconds();
-// Schläft mindestens ms Millisekunden (Win32: Zeitgeber auf 1 ms gestellt, solange ein Fenster offen ist).
-void sleep_ms(int ms);
+inline double now_seconds() {
+    return re::now_seconds();
+}
+// Schläft mindestens ms Millisekunden. Nichtpositive Werte schlafen nicht.
+inline void sleep_ms(int ms) {
+    re::sleep_ms(ms > 0 ? static_cast<uint32_t>(ms) : 0U);
+}
 
 // Dateisystem (native Pfade)
 // Spielcode nutzt core/files.h (Spielordner als Wurzel, Suche ohne Groß-/Kleinschreibung), nicht diese Funktionen.

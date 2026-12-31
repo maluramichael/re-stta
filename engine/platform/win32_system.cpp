@@ -7,21 +7,6 @@
 
 namespace restta::platform {
 
-double now_seconds() {
-    static const double freq = [] {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        return static_cast<double>(f.QuadPart);
-    }();
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return static_cast<double>(t.QuadPart) / freq;
-}
-
-void sleep_ms(int ms) {
-    Sleep(ms > 0 ? static_cast<DWORD>(ms) : 0);
-}
-
 PathKind path_kind(const std::string& path) {
     const DWORD a = GetFileAttributesA(path.c_str());
     if (a == INVALID_FILE_ATTRIBUTES) return PathKind::None;

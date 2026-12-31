@@ -51,6 +51,19 @@ void check_no_dock_icon(const std::string& pid_file, const std::string& shot) {
 
 constexpr const char* kSettings = "[Display]\nwidth=640\nheight=480\nmax_fps=60\n";  // waitfor counts frames
 
+TEST("platform: monotonic clock and sleep") {
+    double previous = restta::platform::now_seconds();
+    for (int i = 0; i < 1000; ++i) {
+        const double current = restta::platform::now_seconds();
+        CHECK(current >= previous);
+        previous = current;
+    }
+
+    const double start = restta::platform::now_seconds();
+    restta::platform::sleep_ms(20);
+    CHECK(restta::platform::now_seconds() - start >= 0.020);
+}
+
 std::string built_restta() {
 #ifdef _WIN32
     return restta::platform::exe_dir() + "restta.exe";
