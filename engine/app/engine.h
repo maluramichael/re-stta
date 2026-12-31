@@ -270,6 +270,9 @@ private:
     void store_options(const ui::frontend::OptionsValues& v);
     void apply_volumes(const ui::ingame::MenuVolumes& v);  // heard at once, nothing stored
     bool menu_event(const platform::Event& e);
+    // The menu holds the world while it is open and gives back the pause of before.
+    void follow_menu_pause();
+    void store_menu_changes();
     // Schaufenster (app/showcase.h): Ereignisse des echten Fensters filtern, Ende des Skripts aufschieben, Einblendung.
     void on_window_event(const platform::Event& e);
     void request_end();

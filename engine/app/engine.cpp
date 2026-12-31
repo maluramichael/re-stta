@@ -651,26 +651,32 @@ bool Engine::menu_event(const platform::Event& e) {
     } else if (was_open && e.type == platform::EventType::KeyUp) {
         used = true;
     }
-    if (menu_->is_open() != was_open) {
-        if (menu_->is_open()) {
-            menu_paused_before_ = loop_.world_paused();
-            loop_.set_world_paused(true);
-        } else {
-            loop_.set_world_paused(menu_paused_before_);
-        }
-        if (mouse_captured_) apply_mouse_capture();
-    }
-    if (const auto next = menu_->take_changes(settings_)) {
-        // Only a changed volume: the options page may be previewing one that is not stored.
-        const bool louder_or_quieter = volumes_of(next->options) != volumes_of(settings_.options);
-        settings_ = *next;
-        if (louder_or_quieter) apply_volumes(volumes_of(settings_.options));
-        performance_.apply(settings_.display, performance_allowed(command_line_, background_));
-        save_settings_file();
-    }
+    if (menu_->is_open() != was_open) follow_menu_pause();
+    store_menu_changes();
     // After the pause of the menu is undone: the jump ends a mission or the front end.
     if (const auto jump = std::exchange(jump_, std::nullopt)) teleport(*jump->first, jump->second);
     return used;
+}
+
+void Engine::follow_menu_pause() {
+    if (menu_->is_open()) {
+        menu_paused_before_ = loop_.world_paused();
+        loop_.set_world_paused(true);
+    } else {
+        loop_.set_world_paused(menu_paused_before_);
+    }
+    if (mouse_captured_) apply_mouse_capture();
+}
+
+void Engine::store_menu_changes() {
+    const auto next = menu_->take_changes(settings_);
+    if (!next) return;
+    // Only a changed volume: the options page may be previewing one that is not stored.
+    const bool louder_or_quieter = volumes_of(next->options) != volumes_of(settings_.options);
+    settings_ = *next;
+    if (louder_or_quieter) apply_volumes(volumes_of(settings_.options));
+    performance_.apply(settings_.display, performance_allowed(command_line_, background_));
+    save_settings_file();
 }
 
 void Engine::make_internal_menu() {
