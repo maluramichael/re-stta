@@ -92,6 +92,13 @@ public:
     virtual std::optional<float> clip_seconds(const Unit& u, std::string_view clip) = 0;
 };
 
+// False if the segment passes the unit so far away that it cannot meet it: cheap, test it before UnitBodies::mesh.
+bool near_body(UnitBodies* bodies, const Unit& u, const vec3& from, const vec3& to);
+// Where the segment meets the mesh of the unit, or its cylinder without one: 0 at from, 1 at to.
+std::optional<float> meet_body(const HitMesh* mesh, const Unit& u, const vec3& from, const vec3& to);
+// Both in one, bodies may be missing.
+std::optional<float> body_hit(UnitBodies* bodies, const Unit& u, const vec3& from, const vec3& to);
+
 // Körper aus der Modellbibliothek des Einsatzes. model_path nennt das Modell einer Einheit (Engine:
 // UnitDrawer::model_path). Es wird nur nachgeschlagen, was schon geladen ist: Der Zeichner lädt die Modelle mit dem
 // Maßstab ihrer Klasse; ein eigenes Laden hier legte sie mit Maßstab 1 an.

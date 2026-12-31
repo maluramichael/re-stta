@@ -26,8 +26,9 @@ vec3 scattered(vec3 dir, MsvcRand& rng) {
 }  // namespace
 
 vec3 BurningGround::shoot(const FlameShot& shot, MsvcRand& rng, const RayTest& ray) {
-    const vec3 dir = shot.tanker ? shot.dir : scattered(shot.dir, rng);
-    const float start = shot.tanker ? kMaxStart * unit_random(rng) : 0.0f;
+    const bool tanker = shot.source == FlameSource::Tanker;
+    const vec3 dir = tanker ? shot.dir : scattered(shot.dir, rng);
+    const float start = tanker ? kMaxStart * unit_random(rng) : 0.0f;
     const vec3 full = shot.from + dir * shot.range;
     const auto hit = ray ? ray(shot.from, full) : std::nullopt;
     if (!hit) return full;

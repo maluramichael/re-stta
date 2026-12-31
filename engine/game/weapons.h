@@ -168,7 +168,6 @@ public:
     // selbst kommt mit dem Befehl "CapShipPickUpBug" der Sequenz (SequenceMessage, siehe weapons.cpp).
     int32_t request_pickup(units::UnitList& units, EventQueue& events, units::UnitId bug);
     bool captured(units::UnitId bug) const { return projectiles_.captured(bug); }
-
     const BurningGround& burning_ground() const { return burning_ground_; }
 
     struct Counters {
@@ -253,8 +252,6 @@ private:
     void fire(const Step& step, units::Unit& u, int slot, units::Unit& target);
     static vec3 muzzle_of(const units::Unit& u);
     vec3 aim_point(const units::Unit& u) const;
-    // Where the segment meets the model of u, or its cylinder without one: 0 at from, 1 at to.
-    std::optional<float> body_hit(const units::Unit& u, const vec3& from, const vec3& to) const;
     // Strahl gegen Welt und Kartenobjekte; das eigene Kartenobjekt des Ziels versperrt nicht.
     bool world_blocks(const vec3& from, const vec3& to, const units::Unit* aim, float len) const;
     void debug_weapons(std::vector<std::string>& out, int& armed) const;

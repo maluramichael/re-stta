@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace restta::game::units {
 
@@ -237,6 +238,22 @@ std::optional<float> ModelBodies::clip_seconds(const Unit& u, std::string_view c
     const int i = animation_index(m->model, clip);
     if (i < 0) return std::nullopt;
     return static_cast<float>(m->model.animations[static_cast<size_t>(i)].length_ticks) / anim::kTicksPerSecond;
+}
+
+bool near_body(UnitBodies* bodies, const Unit& u, const vec3& from, const vec3& to) {
+    constexpr float kAnyHeight = std::numeric_limits<float>::infinity();
+    return !bodies || segment_cylinder(from, to, {u.position, bodies->reach(u), -kAnyHeight, kAnyHeight});
+}
+
+std::optional<float> meet_body(const HitMesh* mesh, const Unit& u, const vec3& from, const vec3& to) {
+    if (!mesh) return segment_cylinder(from, to, body_cylinder(u));
+    return segment_mesh(*mesh, world_to_unit_model(from, u.position, u.yaw),
+                        world_to_unit_model(to, u.position, u.yaw));
+}
+
+std::optional<float> body_hit(UnitBodies* bodies, const Unit& u, const vec3& from, const vec3& to) {
+    if (!near_body(bodies, u, from, to)) return std::nullopt;
+    return meet_body(bodies ? bodies->mesh(u) : nullptr, u, from, to);
 }
 
 }  // namespace restta::game::units

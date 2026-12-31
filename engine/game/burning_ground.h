@@ -21,6 +21,9 @@ inline constexpr double kBurningGroundSeconds = 10.0;
 inline constexpr int kMaxPatchesPerWeapon = 10;
 inline constexpr float kFlameSpeed = 12.0f;  // m/s, FORCE of the flame weapons
 
+// The flame of a flamer flies up to 3 degrees beside the aim, that of a tanker starts up to 2 m ahead.
+enum class FlameSource : uint8_t { Flamer, Tanker };
+
 // One flame leaving a weapon.
 struct FlameShot {
     units::UnitId owner = units::kNoUnit;
@@ -28,8 +31,7 @@ struct FlameShot {
     vec3 from;
     vec3 dir;            // unit length
     float range = 0.0f;  // m, RANGE of the weapon
-    // The flame of a flamer flies up to 3 degrees beside dir, that of a tanker starts up to 2 m ahead.
-    bool tanker = false;
+    FlameSource source = FlameSource::Flamer;
 };
 
 struct FirePatch {

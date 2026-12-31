@@ -177,20 +177,20 @@ struct WeaponSystem::Firing {
     // Distance to what ends a flame (0x4a5c00, called at 0x48f789): the ground, a map object or a unit.
     // ORIGINAL: a flame that meets its own target first flies on over its whole range. The test drops the hit on the
     // target, but the ground behind it was already ruled out by the shorter distance.
-    static std::optional<float> flame_stop(const WeaponSystem& ws, const UnitList& units, const Shot& s, vec3 from,
-                                           vec3 to) {
-        const float len = length(to - from);
-        std::optional<float> stop = ws.ray_ ? ws.ray_(from, to) : std::nullopt;
-        UnitId met = kNoUnit;
-        units.for_each([&](const Unit& v) {
-            if (v.id == s.u.id || !v.alive() || v.has(UnitHidden) || v.kind == UnitKind::Object) return;
-            const auto t = ws.body_hit(v, from, to);
-            if (!t || (stop && *t * len >= *stop)) return;
-            stop = *t * len;
-            met = v.id;
-        });
-        if (met == s.target.id) return std::nullopt;
-        return stop;
+    static RayTest flame_stop(const WeaponSystem& ws, const UnitList& units, const Shot& s) {
+        return [&](vec3 from, vec3 to) {
+            const float len = length(to - from);
+            std::optional<float> stop = ws.ray_ ? ws.ray_(from, to) : std::nullopt;
+            UnitId met = kNoUnit;
+            units.for_each([&](const Unit& v) {
+                if (v.id == s.u.id || !v.alive() || v.has(UnitHidden) || v.kind == UnitKind::Object) return;
+                const auto t = units::body_hit(ws.bodies_.get(), v, from, to);
+                if (!t || (stop && *t * len >= *stop)) return;
+                stop = *t * len;
+                met = v.id;
+            });
+            return met == s.target.id ? std::nullopt : stop;
+        };
     }
 
     // Jeder Gegner näher als der Radius am Strahl nimmt je Bild Schaden, die eigene Partei nie
@@ -215,8 +215,9 @@ struct WeaponSystem::Firing {
         vec3 end = s.to;
         if (s.rt.class_id != kBugGasClass)  // the gas leaves no fire
             end = ws.burning_ground_.shoot(
-                {s.u.id, s.w.type, s.from, s.dir, ws.attr_[s.w.type].stats.range, s.rt.class_id == kTankerFlameClass},
-                ws.rng_, [&](vec3 a, vec3 b) { return flame_stop(ws, step.units, s, a, b); });
+                {s.u.id, s.w.type, s.from, s.dir, ws.attr_[s.w.type].stats.range,
+                 s.rt.class_id == kTankerFlameClass ? FlameSource::Tanker : FlameSource::Flamer},
+                ws.rng_, flame_stop(ws, step.units, s));
         ws.projectiles_.add_visual({ShotVisualKind::Beam, s.from, end, step.tick, 1, s.u.id, s.rt.class_id});
     }
 
