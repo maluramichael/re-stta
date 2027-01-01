@@ -1,6 +1,6 @@
 # Training (optional, not part of the campaign): the menu path from the main menu through the training selection, then
-# the trainings C1M1A "Physical Fitness", C1M1B "Weapons Proficiency" and C1M1C "Simulated Combat Exercise", each to
-# the win and back to the training selection. Format and allowed verbs: engine/app/route.h. A route of its own next to
+# the trainings C1M1A "Physical Fitness", C1M1B "Weapons Proficiency", C1M1C "Simulated Combat Exercise" and C1M1D
+# "Formations Drill", each to the win and back to the training selection. Format and allowed verbs: engine/app/route.h. A route of its own next to
 # tests/playthrough: restta.exe --script tests/playthrough/training ... (docs/autopilot.md section 13). Helps: none. One
 # file for the whole training: between two files the run saves in the campaign overview, which the training never shows.
 # The way comes from tools/restta-scripts/training-weg.txt, the rules from docs/loesungsweg/grundlagen-training.md.
@@ -381,4 +381,56 @@ expect log "Missionssteuerung: Ausgang gewonnen" 3000
 
 # Back in the training selection, where the last training waits.
 waitfor ui TR_2 1800
+waitticks 30
+
+# Second training C1M1D "Formations Drill": eight drills, each with 12 s after Major Reid's words (the sixth 30 s), the
+# third miss loses. No enemies. The objective line names the keys.
+step C1M1D briefing
+click TR_2
+waitfor ui c5 900
+waitticks 30
+click c5
+waitfor ui LaunchTeam 900
+waitticks 30
+click LaunchTeam
+
+step C1M1D squads and formations
+waitfor text "Press [1] To Select Squad 1" 3000
+waitticks 30
+key 1
+waitfor text "Press [F4] To Move Squad 1" 3000
+waitticks 30
+key F4
+waitfor text "Press [2] To Select Squad 2" 3000
+waitticks 30
+key 2
+waitfor text "Press [F1] To Move Squad 2" 3000
+waitticks 30
+key F1
+waitfor text "Squad 1: press [1], then [F1]" 3000
+waitticks 30
+key 1
+waitticks 15
+key F1
+waitticks 15
+key 2
+waitticks 15
+key F4
+
+# The sergeant stands on place 7, the missile launchers on 6 and 12. The field lies between the squads and Major Reid.
+step C1M1D squad 7
+waitfor text "Move Sergeant and Missile Launcher Troopers" 3000
+waitticks 30
+pick slot_7 slot_6 slot_12
+move 290,190
+waitfor text "Press [ALT-7]" 3000
+waitticks 30
+squad store 7
+waitfor text "Press [F3] to move Squad 7" 3000
+waitticks 30
+key F3
+expect log "C1M1D: Mission completed" 3000
+
+# All four trainings are won; the run ends in the training selection.
+waitfor ui TR_1 1800
 waitticks 30
