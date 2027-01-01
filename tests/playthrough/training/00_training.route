@@ -1,8 +1,8 @@
 # Training (optional, not part of the campaign): the menu path from the main menu through the training selection, then
-# the trainings C1M1A "Physical Fitness" and C1M1B "Weapons Proficiency", each to the win and back to the training
-# selection. Format and allowed verbs: engine/app/route.h. A route of its own next to tests/playthrough:
-# restta.exe --script tests/playthrough/training ... (docs/autopilot.md section 13). Helps: none. One file for the whole
-# training: between two files the run saves in the campaign overview, which the training never shows.
+# the trainings C1M1A "Physical Fitness", C1M1B "Weapons Proficiency" and C1M1C "Simulated Combat Exercise", each to
+# the win and back to the training selection. Format and allowed verbs: engine/app/route.h. A route of its own next to
+# tests/playthrough: restta.exe --script tests/playthrough/training ... (docs/autopilot.md section 13). Helps: none. One
+# file for the whole training: between two files the run saves in the campaign overview, which the training never shows.
 # The way comes from tools/restta-scripts/training-weg.txt, the rules from docs/loesungsweg/grundlagen-training.md.
 # The menus wait for their buttons, not for their headings: an installation without the patch texts shows the engine's
 # own wording (engine/game_data/locale_own.h).
@@ -198,6 +198,187 @@ waitticks 400
 move 103.9,288.3
 expect log "C1M1B: Mission completed" 3600
 
-# Back in the training selection, where the last two trainings wait.
+# Back in the training selection, where the next training waits.
 waitfor ui TR_4 1800
+waitticks 30
+
+# Fourth training C1M1C "Simulated Combat Exercise": capture one worker bug and have it picked up, kill the 18 workers
+# and destroy the bug hole, then everybody into the retrieval zone. A bug closer than 3 m takes a soldier out, and the
+# whole exercise is lost if it is the lieutenant: he stays at the start until the bugs are dead. "Auto pick" fills the
+# team: the launchers on places 1 and 2, the capture rifle on place 3, nine rifles.
+step C1M1C briefing
+click TR_4
+waitfor ui c5 900
+waitticks 30
+click c5
+waitfor ui AutoSelect 900
+waitticks 30
+click AutoSelect
+waitfor ui LaunchTeam 300
+waitticks 30
+click LaunchTeam
+
+# South-western group of four around 203,87. The rifles wait 45 m away, out of sight of the bugs, and cover the capture
+# rifle behind them (80 m range).
+step C1M1C capture a worker bug
+waitfor text "Capture a Worker Bug specimen" 3000
+waitticks 900
+select rifles
+move 156,97
+waitticks 800
+click slot_3
+move 145,97
+waitticks 600
+# The bugs roam a few metres around their place: three shots. An order onto a bug in the net calls the capture ship.
+attack 203,87
+waitticks 170
+attack 203,87
+waitticks 170
+attack 203,87
+waitticks 170
+# The rifles kill the others; they never shoot at a captured bug. Short marches: whoever walks does not shoot in time.
+select rifles
+move 172,95
+waitticks 400
+move 185,92
+waitticks 400
+click slot_3
+attack 203,87
+waitticks 10
+attack 206,92
+waitticks 10
+attack 199,93
+waitticks 10
+attack 199,86
+waitfor text "Destroy all remaining Bugs" 1500
+
+# Group of four around 330,161, from the south. They run at whoever comes near, so the launcher of place 2 shoots at them
+# from 39 m first, behind the line of the rifles.
+step C1M1C central group
+select rifles
+move 258,95
+waitticks 600
+move 292,106
+waitticks 350
+move 312,116
+waitticks 400
+click slot_2
+move 312,112
+waitticks 1100
+select rifles
+move 325,122
+waitticks 300
+click slot_2
+attack 330,161
+waitticks 110
+attack 327,163
+waitticks 110
+attack 333,164
+waitticks 110
+attack 330,161
+waitticks 110
+attack 327,163
+waitticks 110
+attack 333,164
+waitticks 110
+select rifles
+move 329,136
+waitticks 400
+move 330,150
+waitticks 400
+
+# The hole at 498,171 breeds new workers as soon as somebody comes near. From the bridge, 90 m away, the same launcher
+# destroys it. From then on the touch of a bug no longer counts, and the marches can be long.
+step C1M1C bug hole
+select rifles
+move 338,190
+waitticks 500
+click slot_2
+move 338,186
+waitticks 600
+select rifles
+move 400,190
+waitticks 10
+click slot_2
+move 408,190
+waitticks 600
+attack 498.06,171.24
+waitticks 150
+attack 498.06,171.24
+waitticks 150
+attack 498.06,171.24
+waitticks 150
+attack 498.06,171.24
+waitticks 150
+attack 498.06,171.24
+waitticks 150
+
+step C1M1C eastern group
+select rifles
+move 447,190
+waitticks 400
+move 489,191
+waitticks 500
+move 500,170
+waitticks 400
+move 508,150
+waitticks 400
+
+step C1M1C northern group
+move 371,240
+waitticks 1500
+move 375,283
+waitticks 500
+move 379,300
+waitticks 400
+
+step C1M1C western group
+move 230,248
+waitticks 1700
+move 208,262
+waitticks 500
+
+# Everybody boards in the south-east, the lieutenant too. The zone is smaller than a formation, and a team this far
+# apart keeps its distances on the march, so the rifles walk there together and then each soldier gets his own order.
+step C1M1C retrieval
+select rifles
+move 515,100
+select leader
+move 522,91
+click slot_2
+move 522,91
+click slot_3
+move 522,91
+waitticks 2400
+click slot_4
+move 522,91
+waitticks 40
+click slot_5
+move 522,91
+waitticks 40
+click slot_6
+move 522,91
+waitticks 40
+click slot_7
+move 522,91
+waitticks 40
+click slot_8
+move 522,91
+waitticks 40
+click slot_9
+move 522,91
+waitticks 40
+click slot_10
+move 522,91
+waitticks 40
+click slot_11
+move 522,91
+waitticks 40
+click slot_12
+move 522,91
+waitticks 40
+expect log "Missionssteuerung: Ausgang gewonnen" 3000
+
+# Back in the training selection, where the last training waits.
+waitfor ui TR_2 1800
 waitticks 30
