@@ -4,7 +4,7 @@
 //
 // Backends:
 //   system:  win32_system.cpp (Windows) | posix.cpp (Linux, macOS)       -> in restta_core, auch für die Tests
-//   Fenster, Eingabe, Ton, Einstieg: win32.cpp + win32_audio.cpp (Windows) | sdl2.cpp (Linux, macOS) -> nur restta
+//   Fenster, Eingabe, Ton, Einstieg: win32.cpp (Windows) | sdl2.cpp (Linux, macOS), Ton: audio.cpp -> nur restta
 #pragma once
 
 #include "platform/display_mode.h"
@@ -239,13 +239,14 @@ public:
     AudioDevice(AudioDevice&&) = delete;
     AudioDevice& operator=(AudioDevice&&) = delete;
 
-    // Öffnet das Standardgerät und startet sofort (anfangs Stille, bis der Rückruf etwas liefert).
-    // false, wenn kein Gerät da ist; das Spiel läuft dann ohne Ton weiter.
+    // Opens the default device and starts at once. Without a device and in background mode it is silent and the
+    // callback still runs at the pace of the clock. false: not stereo, no rate or no callback.
     bool open(const AudioSpec& wanted, AudioCallback callback);
     void close();
     bool is_open() const;
-    AudioSpec spec() const;  // tatsächlich geöffnetes Format
-    void set_paused(bool paused);
+    bool has_output() const;     // false: silent, no device
+    uint32_t underruns() const;  // how often the device ran dry (SDL does not tell, always 0)
+    AudioSpec spec() const;      // tatsächlich geöffnetes Format
 
     struct Impl;
 

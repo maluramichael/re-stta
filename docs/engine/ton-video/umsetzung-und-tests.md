@@ -19,9 +19,9 @@ Teil von [docs/engine/ton-video.md](../ton-video.md).
 | `engine/video/avi.h` | AVI-Demuxer (`hdrl`, `strh`, `strf`, `movi`, `idx1`) | ja | ja |
 | `engine/video/indeo5.h` | Dekoder Indeo Video 5 → YUV 4:1:0 | ja | mit `RESTTA_DATA` |
 | `engine/video/movie.h` | Film abspielen: Demux, Bild dekodieren, YUV → RGBA, Ton an den Mischer, Taktung am Tonzeitgeber, Überspringen | ja | teilweise |
-| `engine/platform/win32_audio.cpp` | Backend für `platform::AudioDevice` über WinMM `waveOut` (XP bis 11) | nein | nein |
+| `engine/platform/audio.cpp` | `platform::AudioDevice` über anvil (DirectSound ab XP, sonst SDL2) | nein | nein |
 
-Ausgabegerät: Die Plattformschicht hat `AudioDevice` mit int16-Rückruf schon vorgesehen (`engine/platform/platform.h`, Backend `win32_audio.cpp` geplant). Empfehlung für Windows: `waveOut` mit 4 Puffern, weil es auf XP und Windows 11 gleich funktioniert und keine COM-Abhängigkeit hat; DirectSound wäre die Alternative mit geringerer Latenz. Linux und macOS über das geplante SDL2-Backend.
+Ausgabegerät: Die Plattformschicht hat `AudioDevice` mit int16-Rückruf schon vorgesehen (`engine/platform/platform.h`, Backend geplant). Empfehlung für Windows: `waveOut` mit 4 Puffern, weil es auf XP und Windows 11 gleich funktioniert und keine COM-Abhängigkeit hat; DirectSound wäre die Alternative mit geringerer Latenz. Linux und macOS über das geplante SDL2-Backend.
 
 ### 4.2 Kernschnittstellen (Skizze, keine Implementierung)
 
@@ -258,7 +258,7 @@ Grüne Tests belegen nicht, dass das Spiel selbst Ton abspielt. Prüfung: echte 
 | T4 | Spatial | `engine/audio/spatial.h` + Tests | S | Tests 5.1; Formeln dokumentiert und als Annahme markiert, bis 5.3 gemessen ist |
 | T5 | Mischer | `engine/audio/mixer.h`: 56 Stimmen, Busse, Priorität, Schleife, Resampling, Stromquellen, Befehlswarteschlange | L | deterministische Tests 5.1; 56 Stimmen bei 44,1 kHz unter 5 % CPU auf dem XP-Testrechner (Messung) |
 | T6 | Musikstrom | `engine/audio/music_stream.h`: ADPCM aus Speicher, Schleife, Ende | S | Strom = vollständige Dekodierung (Test); nahtlose Schleife; 18 Musikstücke laufen |
-| T7 | Plattform-Ton Win32 | `engine/platform/win32_audio.cpp` (`waveOut`), falls die Grundlage es nicht liefert | M | Sinus 1 kHz auf dem Build-Rechner und XP-Testrechner hörbar, kein Knacken bei 4 x 1024 Frames; `check_xp.py` passt |
+| T7 | Plattform-Ton Win32 | eigenes `waveOut`-Backend, falls die Grundlage es nicht liefert | M | Sinus 1 kHz auf dem Build-Rechner und XP-Testrechner hörbar, kein Knacken bei 4 x 1024 Frames; `check_xp.py` passt |
 | T8 | SoundSystem | `engine/audio/sound_system.h`: Regeln aus Abschnitt 3 (Laden nach Maske, Höchstzahl, Ende, Dialog, SAY, Absenken, Blende, Musik, Debugzeilen) | L | Regel-Tests mit Attrappen-Mischer; Menümusik im Spiel (Meilenstein 4) |
 | T9 | AVI-Demuxer | `engine/video/avi.h` | M | drei Dateien: Ströme, Formate, Bildzahl wie 2.7 |
 | T10 | Indeo-5-Dekoder | `engine/video/indeo5.h`, eigene Umsetzung nach öffentlicher Beschreibung, nichts kopiert | XL | alle 2575 Bilder dekodiert; PSNR gegen Referenz über Schwelle; 640x480 bei 30 Bildern/s auf dem XP-Testrechner in Echtzeit |

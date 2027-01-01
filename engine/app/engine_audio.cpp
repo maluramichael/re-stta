@@ -65,6 +65,7 @@ void Engine::open_audio() {
     if (command_line_.tone) tone_frames_ = want.rate / 2;
 
     const platform::AudioSpec spec = audio_.spec();
+    log::info("Ton: %d Hz, %d Kanäle%s", spec.rate, spec.channels, audio_.has_output() ? "" : ", stumm ohne Gerät");
     start_sound(spec.rate, spec.channels);
 }
 
@@ -102,6 +103,7 @@ void Engine::close_audio() {
                       static_cast<unsigned long long>(sound_.music_frames(track)));
         }
     }
+    if (audio_.is_open()) log::info("Ton: %u Underruns", audio_.underruns());
     audio_.close();
     sound_live_.store(kSoundDown, std::memory_order_release);
     if (sound_.ready()) sound_.shutdown();

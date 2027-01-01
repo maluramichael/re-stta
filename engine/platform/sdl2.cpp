@@ -8,7 +8,6 @@
 #include "platform/gl.h"
 #include "platform/window_backend.h"
 #include "re/background.h"
-#include "re/sdl/audio_output.h"
 #include "re/sdl/window.h"
 
 #define SDL_MAIN_HANDLED
@@ -534,53 +533,6 @@ void* gl_proc(const char* name) {
 int fitting_scale(int src_w, int src_h) {
     return re::sdl::Window::fitting_scale(src_w, src_h, kBackgroundEnv);
 }
-
-// Ton
-
-// Ausgabe über anvil::sdl (re::sdl::AudioOutput, Handbuch 27): fester Takt ohne SDL-Umwandlung, Stereo. Ohne Gerät und
-// im Hintergrundmodus (RESTTA_BACKGROUND) rendert ein Thread im Takt der Uhr weiter, der Mischer läuft also wie mit
-// Ausgabe.
-struct AudioDevice::Impl {
-    std::unique_ptr<re::sdl::AudioOutput> output;
-    AudioSpec spec;
-};
-
-AudioDevice::AudioDevice() : impl_(std::make_unique<Impl>()) {}
-AudioDevice::~AudioDevice() {
-    close();
-}
-
-bool AudioDevice::open(const AudioSpec& wanted, AudioCallback callback) {
-    close();
-    Impl& a = *impl_;
-    if (wanted.channels != 2) {
-        log::warn("Ton: nur Stereo (verlangt %d Kanäle), weiter ohne Ton", wanted.channels);
-        return false;
-    }
-    if (!callback) return false;
-    // Hören tut nur das Gerät; die Engine stellt den Rückruf im Hintergrundmodus selbst stumm.
-    a.output = std::make_unique<re::sdl::AudioOutput>(
-        static_cast<uint32_t>(wanted.rate),
-        [cb = std::move(callback)](int16_t* out, size_t frames) { cb(out, static_cast<int>(frames)); }, kBackgroundEnv);
-    a.spec.rate = wanted.rate;
-    a.spec.channels = 2;
-    a.spec.buffer_frames = 1024;
-    log::info("Ton: SDL %d Hz, %d Kanäle, %d Frames je Puffer%s", a.spec.rate, a.spec.channels, a.spec.buffer_frames,
-              a.output->has_output() ? "" : " (ohne Gerät, stumm im Takt der Uhr)");
-    return true;
-}
-
-void AudioDevice::close() {
-    impl_->output.reset();
-}
-
-bool AudioDevice::is_open() const {
-    return impl_->output != nullptr;
-}
-AudioSpec AudioDevice::spec() const {
-    return impl_->spec;
-}
-void AudioDevice::set_paused(bool) {}  // ungenutzt; AudioOutput hat keine Pause
 
 void show_error(const char* title, const char* text) {
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, nullptr);

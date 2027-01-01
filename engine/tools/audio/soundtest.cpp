@@ -1,14 +1,16 @@
 // restta_soundtest: spielt Menümusik oder einen Effekt über audio::SoundSystem am Ton-Gerät der Plattform
 // (Paket w4-ton, docs/engine/ton-video.md 4.3). Log: exe_dir() + restta_soundtest.log.
 //
-// Aufruf: restta_soundtest [--music N] [--effect ID] [--seconds S] [--quality Q] [--data DIR] [--background]
+// Aufruf: restta_soundtest [--music N] [--effect ID] [--seconds S] [--quality Q] [--data DIR] [--background] [--pace]
 //   --music N      Stück N der Musiktabelle (Vorgabe 6, "Genric theme": das Hauptmenü entry_23_message_529c00
 //                  0x529c00 spielt es beim Anlegen über sound_stream_play_4f5260); -1 ohne Musik
 //   --effect ID    zusätzlich Effekt ID einmal spielen (z.B. 0x37 oder 55, Klick des Hauptmenüs über 0x52b500)
 //   --seconds S    Laufzeit in Sekunden (Vorgabe 3)
 //   --quality Q    Option +0x20: 0, 1 oder 2 (Mischrate wie sound_init_4f3ab0, Vorgabe 1 = 44100 Hz)
 //   --data DIR     Spielordner (Vorgabe: Arbeitsverzeichnis)
-//   --background   für automatische Läufe; das Werkzeug öffnet ohnehin kein Fenster
+//   --background   for automatic runs (sets RESTTA_BACKGROUND): no window, no sound
+//   --pace         needs no game data: opens the device and checks that the frames asked for match the time passed
+//                  within 10 percent (exit 1 if not)
 //
 // Log: geöffnetes Format des Geräts, je Sekunde die aktiven Stimmen und die vom Musikstrom gelieferten Frames, Ende.
 // Exit 0, wenn Gerät und Tonsystem bereit sind, Musik bzw. Effekt starten und (mit Musik) die Frames des Stroms
@@ -38,6 +40,7 @@ struct Options {
     int quality = 1;
     std::string data;
     bool background = false;
+    bool pace = false;
 };
 
 Options parse_args(int argc, char** argv) {
@@ -57,6 +60,8 @@ Options parse_args(int argc, char** argv) {
             o.data = argv[++i];
         else if (!std::strcmp(a, "--background"))
             o.background = true;
+        else if (!std::strcmp(a, "--pace"))
+            o.pace = true;
         else
             rlog::warn("Unbekanntes Argument: %s", a);
     }
@@ -189,6 +194,25 @@ bool check_run(const RunStats& rs, const Options& opt) {
     return ok;
 }
 
+// The pace of the device alone: the first second is left out, the output fills its queue at the start.
+int check_pace() {
+    std::atomic<uint64_t> frames{0};
+    pf::AudioDevice device;
+    const int rate = audio::sound_rate_for_quality(1);
+    if (!device.open({rate, 2, 1024}, [&frames](int16_t*, int n) { frames.fetch_add(static_cast<uint64_t>(n)); }))
+        return 2;
+    pf::sleep_ms(1000);
+    const double start = pf::now_seconds();
+    const uint64_t first = frames.load();
+    pf::sleep_ms(3000);
+    const double passed = pf::now_seconds() - start;
+    const double played = static_cast<double>(frames.load() - first) / rate;
+    device.close();
+    const bool ok = played > passed * 0.9 && played < passed * 1.1;
+    rlog::info("Pace: %.3f s of frames in %.3f s, %s", played, passed, ok ? "ok" : "FEHLER");
+    return ok ? 0 : 1;
+}
+
 }  // namespace
 
 int restta_main(int argc, char** argv) {
@@ -197,6 +221,12 @@ int restta_main(int argc, char** argv) {
     rlog::info("restta_soundtest: Musik %d, Effekt %d, %.1f s, Qualität %d, Spielordner %s%s", opt.music, opt.effect,
                opt.seconds, opt.quality, opt.data.c_str(), opt.background ? ", Hintergrund" : "");
 
+    if (opt.background && !pf::set_env("RESTTA_BACKGROUND", "1")) rlog::warn("RESTTA_BACKGROUND not set");
+    if (opt.pace) {
+        const int code = check_pace();
+        rlog::close();
+        return code;
+    }
     const restta::files::FileSystem fs(opt.data);
     Playback pb;
     if (const int code = start_playback(pb, fs, opt); code != 0) {
