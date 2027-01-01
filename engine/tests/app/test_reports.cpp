@@ -4,14 +4,20 @@
 #include "app/game_dir.h"
 #include "app/movie_output.h"
 #include "app/startup.h"
+#include "app/startup_log.h"
 #include "config/settings.h"
+#include "core/binary.h"
 #include "core/files.h"
 #include "log_capture.h"
 #include "platform/platform.h"
 #include "ui/text.h"
 
+#include <array>
+#include <cstdint>
+#include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 using namespace restta;
 
@@ -116,6 +122,30 @@ TEST("report_start_failure_log") {
     CHECK(log.has("Start abgebrochen im Schritt Fenster (create_main_window 0x401fe0)"));
 }
 
-TEST("report_start_failure_log_headers_expected_fail_RST-8881") {
-    SKIP("Expected gap: RST-8881 adds version, system, and edition headers to the startup log.");
+TEST("report_start_failure_log_headers") {
+    const std::string dir = test::temp_dir("report_start_failure_log_headers");
+    files::FileSystem fs(dir);
+    const test_app::LogCapture log;
+    app::log_startup_header(dir);
+    REQUIRE(log.lines.size() == 3);
+    CHECK(log.lines[0].starts_with("Version: ") && log.lines[0].size() > std::string_view("Version: ").size());
+    CHECK(log.lines[1].starts_with("System: ") && log.lines[1].size() > std::string_view("System: ").size());
+    CHECK_EQ(log.lines[2], std::string("Edition: Unknown"));
+
+    std::array<uint8_t, 88> pe{};
+    pe[0] = 'M';
+    pe[1] = 'Z';
+    store_le32(pe.data() + 0x3c, 64);
+    pe[64] = 'P';
+    pe[65] = 'E';
+    pe[68] = 0x4c;
+    pe[69] = 0x01;
+    store_le32(pe.data() + 72, 0x3bdd24e3);
+    REQUIRE(fs.write_all("StarshipTroopers.exe", std::span(pe).first(72)));
+    app::log_startup_header(dir);
+    CHECK_EQ(log.lines.back(), std::string("Edition: Unknown"));
+
+    REQUIRE(fs.write_all("sttafix-backup/StarshipTroopers.exe", pe));
+    app::log_startup_header(dir);
+    CHECK_EQ(log.lines.back(), std::string("Edition: Nvidia patch"));
 }

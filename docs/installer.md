@@ -21,7 +21,7 @@ Das Setup fasst außer `StarshipTroopers.exe` keine Datei des Spiels an und lös
 
 ## Welche Fassungen angenommen werden
 
-Kein Hash-Vergleich mehr: Die Engine liest keine Exe und keine DLL, nur die Daten. `core_detect` (`patchcore.h`) verlangt `StarshipTroopers.exe`, `Locale`, `units`, `missions` und `Fonts\font.b2d`.
+`core_detect` (`patchcore.h`) verlangt `StarshipTroopers.exe`, `Locale`, `units`, `missions` und `Fonts\font.b2d`. Die Engine selbst läuft mit den Spieldaten. Für den Eintrag `Edition` in `restta.log` liest sie den PE-Zeitstempel der Original-Exe, wenn sie im Spielordner oder als Sicherung vorliegt. Fehlt ein bekannter Zeitstempel, steht dort `Unknown`.
 
 - Nvidia-Patch und Patch 1.1: angenommen (beide tragen dieselben Daten).
 - 1.0 von CD (auch nur mit der Exe und `D3D.dll` des Nvidia-Patches): angenommen. `Fonts_<sprache>.b2d` bringen erst die Patches, die Engine lädt dann `Fonts/font.b2d` der CD (RST-5625). Sonst unterscheiden sich die Daten von 1.0 und 1.1 nur in `font.ppm` und `verdana.ppm`.

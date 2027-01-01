@@ -1,5 +1,5 @@
 // Nur für Tests: die Original-Exe einer Installation als Quelle zum Gegenprüfen der Exe-Tabellen im Repo
-// (Entscheidung 13.1, docs/engine/architektur.md 15). Das Spiel selbst liest die Exe nie.
+// (Entscheidung 13.1, docs/engine/architektur.md 15). Das Startprotokoll liest nur den PE-Kopf (app/startup_log.cpp).
 //
 // Nutzung in einem Datentest: den Spielordner aus test::data_dir() holen und ohne ihn per SKIP aussteigen, darüber
 // ein test::ExeImage anlegen und ohne Nvidia-Stand (is_nvidia() falsch) ebenfalls per SKIP aussteigen, dann Werte

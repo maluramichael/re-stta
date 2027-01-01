@@ -21,6 +21,7 @@
 #include "app/background.h"
 #include "app/command_line.h"
 #include "app/engine.h"
+#include "app/startup_log.h"
 #include "core/log.h"
 #include "platform/platform.h"
 
@@ -37,8 +38,10 @@ int restta_main(int argc, char** argv) {
     }
     if (cmd.debug) rlog::set_level(rlog::Level::Debug);
 
-    // Without the files of the game there is nothing to show: say so instead of running on a black screen.
     const std::string dir = restta::app::find_game_dir(cmd.data_dir);
+    restta::app::log_startup_header(dir);
+
+    // Without the files of the game there is nothing to show: say so instead of running on a black screen.
     if (const std::string missing = restta::app::missing_game_folders(dir); !missing.empty()) {
         const std::string text = "Not a Starship Troopers: Terran Ascendancy folder:\n" + dir +
                                  "\n\nMissing: " + missing +

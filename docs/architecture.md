@@ -2,9 +2,9 @@
 
 `restta` is a new engine for Starship Troopers: Terran Ascendancy (PC, 2000), written in C++20 on OpenGL 2.1. It lives in
 `engine/`, sits in the folder of an existing installation and plays the game with the files found there. It contains no
-code from the original executable or DLLs, installs no hooks and never reads the original executable: the few tables that
-exist only there are kept as `constexpr` data with their source address. The hook based reconstruction in `src/` is a
-separate program and serves as evidence for behaviour and file formats.
+code from the original executable or DLLs and installs no hooks. The few tables that exist only in the executable are kept
+as `constexpr` data with their source address. Startup can read the original PE header to name the edition in the log.
+The hook based reconstruction in `src/` is a separate program and serves as evidence for behaviour and file formats.
 
 This page is the overview. The binding details (shared headers, ownership, decisions, work plan, corrections to the
 specifications) are in [engine/architektur.md](engine/architektur.md) and the subsystem specifications next to it, the

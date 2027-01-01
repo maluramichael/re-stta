@@ -43,7 +43,7 @@ Nachbarn:
 
 | Pfad | Größe | Rolle für dieses Subsystem | Beleg |
 |---|---:|---|---|
-| `StarshipTroopers.exe` | 1,7 MB | nur Beleg (Strings, Konstanten), wird vom Neubau nicht gelesen | |
+| `StarshipTroopers.exe` | 1,7 MB | Beleg (Strings, Konstanten), optionaler PE-Zeitstempel für die Edition im Startprotokoll | `app/startup_log.cpp` |
 | `btlog.log` | 210 Byte (Kopf ohne `debuglog`) | Log des Originals, Vergleichsquelle | `log_create` `0x532000` |
 | `fmv/bluetongue logo.avi`, `fmv/hasbro logo.avi`, `fmv/starship troopers.avi` | 3,9 MB, 2,4 MB, 24,0 MB (3 Dateien) | Intro-Filme, die das Front End beim Start zeigt, wenn `nomovies` fehlt | Dateien vorhanden; dass genau diese Filme laufen, ist *vermutet* (Abspielen im Video-Nachbarn) |
 | `export/pows/tset.dat`, `qtset.dat`, `materials.dat` | 81,0 KB, 1,0 MB, 103,3 KB | Pfade `EXPORT/Pows/<name>` setzt WinMain vor `game_init` (`0x534020`, `0x534060`, `0x5340a0`); Format beim Welt/Renderer-Nachbarn | `game_winmain` `0x401b10` |
