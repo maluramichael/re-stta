@@ -60,4 +60,4 @@ How the engine is put together: [architecture.md](architecture.md), plan and his
 
 ## The rebuild
 
-The project started as a function by function rebuild of the original executable. It was what the releases up to 0.3.4 installed and is now the reference and test oracle of the engine. Functions that are not rebuilt in C++ run from your own `StarshipTroopers.exe` and `D3D.dll`. How to build and test it: [AGENTS.md](../AGENTS.md#building-and-testing-the-rebuild).
+The project started as a function by function rebuild of the original executable. It was what the releases up to 0.3.4 installed and is now the reference and test oracle of the engine. Functions that are not rebuilt in C++ run from your own `StarshipTroopers.exe` and `D3D.dll`. How to build and test it: [AGENTS.md](../AGENTS.md#building-and-testing-the-reference-build).
