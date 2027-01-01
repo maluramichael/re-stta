@@ -1,6 +1,6 @@
 # For coding agents
 
-re-stta is a complete reverse of Starship Troopers: Terran Ascendancy (PC, English, 2000). **Goal: a working program from our own code that starts the game with the assets of an existing installation, and a fully named analysis of the original.** People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is what you need on top of it.
+re-stta is an unofficial fan-made engine for Starship Troopers: Terran Ascendancy (PC, English, 2000), together with a complete reverse of the original program. **Goal: a working program from our own code that starts the game with the assets of an existing installation, and a fully named analysis of the original.** People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is what you need on top of it.
 
 The product is our own engine (`engine/`, on `master`, there is no branch `engine`; [docs/engine.md](docs/engine.md)). The reference build (`src/re`, `src/d3d`) is the test oracle. The setup installs the engine since 0.4.0, the releases up to 0.3.4 shipped the reference build.
 

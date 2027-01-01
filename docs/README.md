@@ -1,5 +1,7 @@
 # Doku-Index
 
+Dokumentation von re-stta, einer inoffiziellen Fan-Engine für Starship Troopers: Terran Ascendancy.
+
 Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Index-Datei und Teile in einem Unterordner gleichen Namens. Abgeschlossene Protokolle liegen in `archiv/`.
 
 ## Einstieg und Stand
@@ -7,20 +9,20 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [manual.md](manual.md): installation, systems, launcher, saves, trouble (english)
 - [building.md](building.md): build, tests, folders (english)
 - [testing.md](testing.md): what testers can play and what to look at (english)
-- [architektur.md](architektur.md): Weg und Regeln des Nachbaus (DLL mit Hooks, eigenes Image)
+- [architektur.md](architektur.md): Weg und Regeln des Referenz-Builds (DLL mit Hooks, eigenes Image)
 - [architecture.md](architecture.md): Architektur der eigenen Engine, englisch (Schichten, Module, Datenfluss)
-- [methodik.md](methodik.md): vom Reverse Engineering über den Nachbau zur Engine, Lehren, Anleitung
+- [methodik.md](methodik.md): vom Reverse Engineering über den Referenz-Build zur Engine, Lehren, Anleitung
 - [start.md](start.md): Startpunkt des Reverse: was benannt war und was fehlte
 - [ghidra.md](ghidra.md): private Ghidra repository of the original (`re-stta-ghidra`), how to look up and write back (english)
-- [fortschritt.md](fortschritt.md): Stand des Nachbaus in Zahlen (erzeugt von `tools/progress.py`)
+- [fortschritt.md](fortschritt.md): Stand des Referenz-Builds in Zahlen (erzeugt von `tools/progress.py`)
 - [engine-progress.md](engine-progress.md): Stand der Engine je Funktionsbereich (erzeugt)
 - [release-gaps.md](release-gaps.md): jede offene Engine-Funktion in Worten eines Spielers mit Karte (Quelle der Release Notes, `engine_progress.py --check` prüft sie)
 
-## Nachbau der Original-Exe (Subsysteme, Nvidia-Stand)
+## Referenz-Build der Original-Exe (Subsysteme, Nvidia-Stand)
 
 - [start-und-schleife.md](start-und-schleife.md): Start und Hauptschleife
 - [frame.md](frame.md): die Phasen von `game_frame`
-- [kamera-gruppentasten.md](kamera-gruppentasten.md): Kamera-Nachziehen und Gruppentasten 1/2/3, Nachbau gegen Original gemessen (#4023)
+- [kamera-gruppentasten.md](kamera-gruppentasten.md): Kamera-Nachziehen und Gruppentasten 1/2/3, Referenz-Build gegen Original gemessen (#4023)
 - [grundbibliothek.md](grundbibliothek.md): Logger, Pool-Allokator, INI-Leser
 - [eingabe.md](eingabe.md): Eingabe BTINPUT
 - [objekte.md](objekte.md): Objekte
@@ -30,7 +32,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [anzeige.md](anzeige.md): Fenster, randlos, Vollbild
 - [installer.md](installer.md): Setup der Engine für Spieler
 - [archiv/README.md](archiv/README.md): Wellenprotokolle der Engine (abgeschlossen)
-- [archiv/installer-hook-nachbau.md](archiv/installer-hook-nachbau.md): Setup des Hook-Nachbaus (Releases bis 0.3.4) und seine Testläufe
+- [archiv/installer-hook-nachbau.md](archiv/installer-hook-nachbau.md): Setup des Hook-Builds (Releases bis 0.3.4) und seine Testläufe
 - [archiv/setup-inhalt.md](archiv/setup-inhalt.md): was im Setup steckt (Deltas, Texte), Umbau auf nur die Dateien des Spielers (#4031)
 - [modding.md](modding.md): stabile Schnittstellen für Mods (englisch)
 - [absturz-korrekturen.md](absturz-korrekturen.md): Abstürze bei großen Horden (#3989)

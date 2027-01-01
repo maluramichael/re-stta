@@ -8,7 +8,7 @@ Architektur-Schritt vor elf parallelen Paketen. Ziel der Welle ist Meilenstein 6
 
 ### Zielkette von C1M1A (Grundlage für den Umfang)
 
-Gelesen am Nachbau (`src/re/game/text_4e.cpp`: `c1m1a_message_4e6b20`, `c1m1a_update_4e7680`, `fn_4e7bd0`, `c1m1a_begin_mission_4e7ab0`, `c1m1a_next_objective_4e8710`, `c1m1a_player_failed_objective_4e8680`, `c1m1a_player_stopped_4e83f0`, `c1m1a_get_rmb_event_4e8480`) und an den Logzeilen der Exe. Das Training ist eine Kette von Zielen im Feld `+0x48`; fast jeder Schritt wartet auf das Ende eines Sprechkopf-Dialogs (Sequenzen SS1 bis SS14, Logzeilen "C1M1A: Play SSn dialogue" und "C1M1A: End dialog C1M1A_Dialogue_SSn", Definitionen STTH_DEF ab `0x57a728`, je 24 Byte).
+Gelesen am Referenz-Build (`src/re/game/text_4e.cpp`: `c1m1a_message_4e6b20`, `c1m1a_update_4e7680`, `fn_4e7bd0`, `c1m1a_begin_mission_4e7ab0`, `c1m1a_next_objective_4e8710`, `c1m1a_player_failed_objective_4e8680`, `c1m1a_player_stopped_4e83f0`, `c1m1a_get_rmb_event_4e8480`) und an den Logzeilen der Exe. Das Training ist eine Kette von Zielen im Feld `+0x48`; fast jeder Schritt wartet auf das Ende eines Sprechkopf-Dialogs (Sequenzen SS1 bis SS14, Logzeilen "C1M1A: Play SSn dialogue" und "C1M1A: End dialog C1M1A_Dialogue_SSn", Definitionen STTH_DEF ab `0x57a728`, je 24 Byte).
 
 | Ziel `+0x48` | wartet auf | Auslöser | Paket |
 |---|---|---|---|

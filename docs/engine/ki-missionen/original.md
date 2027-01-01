@@ -23,7 +23,7 @@ Im Subsystem: Entscheidung (KI, Skript) und Daten der Mission. Außerhalb, mit S
 |---|---|---|
 | Objekt- und Nachrichtenmodell (Klassentabelle, `input_dispatch` `0x5381c0`) | Im Original sind Einheiten, Wanzenlöcher und Missionsskripte Instanzen von Klassen (`table_entry_init(id, handler, size)`), Kommunikation über numerische Nachrichten. Der Neubau ersetzt das durch Typen und Ereignisse (Abschnitt 4). | `table_entry_init_id07_4e9ab0` |
 | Einheiten und Kampf | Befehlsausführung (`unit_command_update_424f70`, 22 Befehlsarten), Waffen, Treffer, Tod, Einheitenwerte (`units/st_db_attr.txt`). KI erteilt Befehle, führt sie nicht aus. | `0x424f70`, `docs/formate.md` |
-| Welt und Physik | Geländehöhe (`ground_height_objects_488fd0`), Bewegungstest (`trace_point_move_4a0350`), Strahltest mit Abgleiten (`0x49fc60`), Kollision, Steuern auf Ziel (`0x49c720`, `0x49c880`). Diese Funktionen nutzen das Wegnetz als Raumstruktur, gehören aber zur Bewegung. | Kommentare im Nachbau |
+| Welt und Physik | Geländehöhe (`ground_height_objects_488fd0`), Bewegungstest (`trace_point_move_4a0350`), Strahltest mit Abgleiten (`0x49fc60`), Kollision, Steuern auf Ziel (`0x49c720`, `0x49c880`). Diese Funktionen nutzen das Wegnetz als Raumstruktur, gehören aber zur Bewegung. | Kommentare im Referenz-Build |
 | Darstellung, Ton, HUD | Ereignissymbole, Rückholsymbol (`Sprites/Icons/retrieval.ppm`), Dialoge und Sprachausgabe, Formationsknöpfe im HUD, Kamerafahrten | `0x4f2360`, Strings `HUD: Formation ...` |
 | Skriptsequenzen | `scripted_sequence_load_51ad50` (INI mit Komponenten, Positionen, Befehlen), Abwurf- und Rückholsequenzen (SS1, SS2 ...). Missionsskripte starten sie und reagieren auf ihr Ende. | `0x51ad50`, Strings `Scripted Sequence Dying` |
 | Spielstand `.plt` | Format und Prüfsumme (`docs/formate.md`); hier nur `CurrentLevel` und Punkte | `0x4afa00`, `0x4af3b0` |
@@ -55,7 +55,7 @@ Zeilenenden (Zählung 30.11.): 420 Dateien mit CRLF, 6 nur mit LF, 2 ohne jeden 
 
 ### 2.2 Wegnetz `bstarnetwork.txt`
 
-Zeilenweise Text. Zeilenart nach dem ersten Zeichen ohne führende Leerzeichen und Tabs: `/` 1, `N` 2, `L` 3, `F` 4, `B` 5, `A` 6, `*` 7 (Ende), sonst übergangen. [B] `0x48bf90` (Kommentar im Nachbau `text_48.cpp`), Leser `fn_48c240` (`text_48_w151.cpp`). `L`, `F`, `B`, `A` gelten für den zuletzt gelesenen `N`-Knoten; ohne gültigen Knoten werden sie übergangen.
+Zeilenweise Text. Zeilenart nach dem ersten Zeichen ohne führende Leerzeichen und Tabs: `/` 1, `N` 2, `L` 3, `F` 4, `B` 5, `A` 6, `*` 7 (Ende), sonst übergangen. [B] `0x48bf90` (Kommentar im Referenz-Build `text_48.cpp`), Leser `fn_48c240` (`text_48_w151.cpp`). `L`, `F`, `B`, `A` gelten für den zuletzt gelesenen `N`-Knoten; ohne gültigen Knoten werden sie übergangen.
 
 Formatstrings des Schreibers `0x48c5d0` und der Leser:
 
@@ -88,7 +88,7 @@ Häufige Notizen (`A`): Bughole-Kennungen (`1_1`, `2_1`, `B_1`), `RZone`, `RWall
 
 **Kanten**: Feld 3 in den Dateien: 0 (59 818), 256 (17 814), 4 (148). Bit 2 (Wert 4) sperrt die Kante für die Wegsuche (`fn_48b3c0`: `at<uint8_t>(e, 0x14) & 4`, `text_48_w161.cpp`) und wird von Missionsskripten umgeschaltet (`link_set_dir_488240`, `c1m7_wall_links_4d32d0`, `c2m6_bridge_links_4ba1a0`). [B] Bit 8 (256) offen. Feld 5 (Klasse 0..6 in den Dateien, maskiert auf 0..7) wird gegen die Höchstklasse der Suche geprüft. [B]
 
-Speicherlayout des Originals (nur zur Orientierung, nicht nachbauen): Knotensatz `0x54` Byte (Kennung `+0`, Flags `+4`, Position, Radius, `+0x38` Bindung, `+0x3c` Notiz); Kantensatz `0x18` Byte (Gewichte `+0`/`+4`, Klasse `+8`, Knoten `+0xc`/`+0x10`, Flags `+0x14`). [B] `fn_48c240`, `0x48c5d0`.
+Speicherlayout des Originals (nur zur Orientierung, nicht umsetzen): Knotensatz `0x54` Byte (Kennung `+0`, Flags `+4`, Position, Radius, `+0x38` Bindung, `+0x3c` Notiz); Kantensatz `0x18` Byte (Gewichte `+0`/`+4`, Klasse `+8`, Knoten `+0xc`/`+0x10`, Flags `+0x14`). [B] `fn_48c240`, `0x48c5d0`.
 
 ### 2.3 Platzierung `placement.txt`
 
@@ -231,7 +231,7 @@ Die Tabelle wird beim Missionsstart als Kopie nach `0x5b7f28` gelegt (2.1 oben),
 
 ### 2.10 Formationen `formations.txt`
 
-Abschnitte `[ Name ]` (9 Stück: `Launch_V`, `TPL_ArrowHead`, `TPL_SingleFile`, `TPL_ExtendedLine`, `TPL_Spearhead`, `TPL_TwinFile`, `TPL_Circle`, `TPL_SemiCircle`, `TPL_Scatter`), darin `Count = n`, `Offset[i] = ( x, y, z)`, `Orientation[i] = ( x, y, z)`. Die Indizes stehen nicht in Reihenfolge (`Offset[ 4]` vor `Offset[ 3]`), maßgeblich ist die Zahl in der Klammer. [B Datei] Geladen von UNIMAN (`entry_89_message_497f50`, Nachricht `0x12d` mit `formations.txt`), Logzeile `Formation %s loaded` (`0x56b770`). Der genaue Leser ist im Nachbau naked asm; Feldtypen und Grenzen (höchstens 24 Plätze laut `0x492390`) vor dem Bau prüfen. [V für Leserdetails]
+Abschnitte `[ Name ]` (9 Stück: `Launch_V`, `TPL_ArrowHead`, `TPL_SingleFile`, `TPL_ExtendedLine`, `TPL_Spearhead`, `TPL_TwinFile`, `TPL_Circle`, `TPL_SemiCircle`, `TPL_Scatter`), darin `Count = n`, `Offset[i] = ( x, y, z)`, `Orientation[i] = ( x, y, z)`. Die Indizes stehen nicht in Reihenfolge (`Offset[ 4]` vor `Offset[ 3]`), maßgeblich ist die Zahl in der Klammer. [B Datei] Geladen von UNIMAN (`entry_89_message_497f50`, Nachricht `0x12d` mit `formations.txt`), Logzeile `Formation %s loaded` (`0x56b770`). Der genaue Leser ist im Referenz-Build naked asm; Feldtypen und Grenzen (höchstens 24 Plätze laut `0x492390`) vor dem Bau prüfen. [V für Leserdetails]
 
 ## 3. Verhalten des Originals
 
@@ -254,7 +254,7 @@ Reihenfolge der Aufrufe im Rumpf (`src/re/game/text_w24_9.cpp`, Funktion ab Zeil
 - **Aufbau** [B]: Nach dem Lesen bildet `0x48a240` aus den Knoten Polygone (Randverfolgung `edge_loop_trace_48a830`, höchstens `0x28` Ecken, sonst Fehlerzeile `N%x,L(...)` in einen Fehlerpuffer) und sucht gemeinsame Kanten benachbarter Polygone (Kante mit Bit `0x40` als besucht markiert, Nachbarnummer und Kantennummer in Flagwörter gepackt, Fehlerzeile `GEx%d:N%x,...` bei mehr als einem Treffer). Danach zwei Kugelbäume (Regionen und Typ-2-Kugeln), paarweise verschmolzen. Deutung: Navigationsnetz aus konvexen oder einfachen Polygonen mit Portalkanten. [V]
 - **Region unter Punkt** [B]: `0x488dc0` sammelt Kandidaten (Radius 0, bis 500) aus dem Kugelbaum und prüft `point_in_polygon_489230`. Liegt ein Wanzenloch, ein Hinterhalt oder eine Patrouillenzone außerhalb, gibt es Logzeilen (`[BUGHOLE] Bughole created outside BStar net`, `[AMBUSH_ZONE] ... could not find the bstar pathfinding region`, `[PATROLZONES] ... outside bstar net`, `*** WARNING : Unit type [%s] at (%f,%f,%f) OUTSIDE BSTAR network`).
 - **Suche `fn_48b3c0`** [B Ablauf, V Zweck "A*"]: offene Liste nach f sortiert (Einfügen `0x48b250`), g in `+0x18`, h = Manhattan-Abstand zum Ziel (`0x48b320`) in `+0x1c`, f = g + h. Kantenkosten: vom Start aus Abstand Startpunkt → Nachbar, zum Ziel Abstand Zielpunkt → Knoten, sonst Kantengewicht der Richtung. Übersprungen: Kante zum Vorgänger, Kantenklasse über `max_cost` (vorzeichenlos), Kantenbit 2, Knoten mit Typbits, Knoten mit Radius `+0x1c` unter `min_width`. Ziel erreicht: Pfad als Liste (`0x48ae30`), Rückgabe 1; Liste leer: 0. Suchlauf-Zähler (`0x48af10`) sparen das Zurücksetzen der Knoten; bei Überlauf werden alle Marken gelöscht.
-  - Folge [V]: Manhattan überschätzt bei schrägen Wegen die euklidischen Kantenkosten, die Suche ist darum nicht immer kürzest. Für gleiches Verhalten genau so nachbauen.
+  - Folge [V]: Manhattan überschätzt bei schrägen Wegen die euklidischen Kantenkosten, die Suche ist darum nicht immer kürzest. Für gleiches Verhalten genau so umsetzen.
 - **Aufruf** [B]: nur aus `node_list_rebuild_49cef0` (Route einer Einheit neu aufbauen, Ort aus p5 nach `+0xc`, Bit 7 in `+0x7c` löschen).
 - **Route abfahren** [B]: `object_follow_route_49d030` (Kante für Kante; Zielpunkt auf der Portalkante über `0x488a30`/`0x4885b0`, an beiden Enden um den Einheitenradius gekürzt; weiter, wenn näher als `+0x4c`; am Ende Ankunft bei Abstand unter `+0x50`, Nachricht `0x17`, sonst Bremsen mit Bremsweg `+0x48`) und `object_follow_route_ahead_49d180` (bis zu `ahead` Knoten voraus, vom entferntesten rückwärts den ersten direkt erreichbaren per Strahltest `0x49fc60` nehmen). `object_step_to_best_link_49d500` weicht über die nächste erlaubte Kante aus.
 - **Laufzeitänderungen** [B]: Skripte sperren und öffnen Kanten (Bit 2, `link_set_dir_488240`, `wall_links_dir0_4f0540`, `link_open_except_name_4f06f0`), setzen Knotenbit 31 per Notiz (`node_flag31_set_by_name_4cf470`, 26 Aufrufer) und fügen Netzobjekte hinzu (`net_object_add_489930`, z.B. Wanzenloch als Knoten `BUG`).
@@ -263,7 +263,7 @@ Reihenfolge der Aufrufe im Rumpf (`src/re/game/text_w24_9.cpp`, Funktion ab Zeil
 
 - Anlage [B] `bughole_init_43cba0`: Region unter dem Loch suchen, Zeitgeber 2000 ms, Grundwerte aus der Levelkopie (2.9), Vorgabetyp warrior 100 %, Markierung mit Farben. Danach Datei `bh_<Notiz>.txt` (2.6).
 - Aussehen [B] `fn_43c3a0`: nach Bits Käfig, Hopper-Käfig, Trainingsloch, Königinnenloch oder `Export/Pows/dynamicbughole.pow`; Königin und normales Loch tragen sich mit Radius als Netzobjekt `BUG` ein.
-- Erzeugen [B Namen, V Ablauf]: Ereignis `event_bug_spawn_439550` am Animationspunkt, Position `spawn_pos_random_439940`, Typ nach Prozentverteilung. Modi passiv, alarmiert, speziell mit je Anzahl und Zeit (2.6), `startmode` wählt den Anfangsmodus. Wie die drei Modi wechseln (Nähe des Spielers, Schwelle `threshold`) und wie `totalbugs`/`centrebugs` zählen, ist im Nachbau naked asm (`entry_b5_message_439d20`, Klasse `0xb5`) und vor dem Bau zu lesen.
+- Erzeugen [B Namen, V Ablauf]: Ereignis `event_bug_spawn_439550` am Animationspunkt, Position `spawn_pos_random_439940`, Typ nach Prozentverteilung. Modi passiv, alarmiert, speziell mit je Anzahl und Zeit (2.6), `startmode` wählt den Anfangsmodus. Wie die drei Modi wechseln (Nähe des Spielers, Schwelle `threshold`) und wie `totalbugs`/`centrebugs` zählen, ist im Referenz-Build naked asm (`entry_b5_message_439d20`, Klasse `0xb5`) und vor dem Bau zu lesen.
 - Influence that wakes a dynamic hole [B] `influence_sum_434b00`: per enemy in the radius (MASS * 0.001 + 1) * 2 * sight factor (`0x250`: 0 cloaked, 0.5 stealth) * (1 - d²/c²), plus 1 for the first one, even a cloaked one. Only soldiers and bugs count (type flag `0x400000` without `0x10040c8`), nobody out of action (`0x21c`). Engine: `Bugholes::influence_sum`, tests in `test_bugholes.cpp` (RST-6240).
 - Zerstörung: `bughole_explode_create_43c8b0`, `bughole_explosion_create_470160`. [B Namen]
 

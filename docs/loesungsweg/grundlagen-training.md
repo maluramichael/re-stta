@@ -57,13 +57,13 @@ Acht Formationen auf F1 bis F8 (`engine/ui/ingame/hud_table.cpp:58-67`, Daten `f
 | Marauder | ARM 250, ACC 15, RANGE 0, SPD -8, STR 10 | ARM 150, ACC 10, RANGE 0, SPD -5, STR 20 | ARM 50, ACC 5, RANGE 0, SPD -3, STR 30 |
 | Scout | ARM 145, ACC 5, RANGE 40, SPD 0, STR 10 | ARM 120, ACC 0, RANGE 30, SPD 5, STR 15 | ARM 25, ACC 0, RANGE 20, SPD 10, STR 20 |
 
-Dass RANGE beim Soldaten die Sichtweite meint, ist vermutet. **Nicht belegt:** ab wann welche Klasse frei ist und wer sie tragen darf; die Daten der Installation enthalten dazu keine Quelle (Mindeststufe der Anzüge 0), und die Engine hat die Anzugwahl nicht nachgebaut (`engine/ui/frontend/campaign.h:298-300`). Ein Soldat trägt ohne Anzug eine Waffe, mit Combat Harness oder Anzug zwei (`engine/game/units/loadout_table.cpp:21-28`; der Anzug der 1. Klasse trägt die erste Waffe doppelt); der Harness geht nicht mit einem Anzug (`engine/game/campaign.cpp:698`).
+Dass RANGE beim Soldaten die Sichtweite meint, ist vermutet. **Nicht belegt:** ab wann welche Klasse frei ist und wer sie tragen darf; die Daten der Installation enthalten dazu keine Quelle (Mindeststufe der Anzüge 0), und die Engine hat die Anzugwahl nicht umgesetzt (`engine/ui/frontend/campaign.h:298-300`). Ein Soldat trägt ohne Anzug eine Waffe, mit Combat Harness oder Anzug zwei (`engine/game/units/loadout_table.cpp:21-28`; der Anzug der 1. Klasse trägt die erste Waffe doppelt); der Harness geht nicht mit einem Anzug (`engine/game/campaign.cpp:698`).
 
 **Technik.** Je Soldat höchstens zwei Technikplätze, je Art höchstens ein Stück (`engine/game/campaign.cpp:698-699`). Zielsystem: ACC +5 bzw. +10 (Typen 204 und 205), Fernglas: RANGE +5 bzw. +10 (206, 207), Combat Booster: HP +25 bzw. +50 (208, 209) (`units/st_db_attr.txt`). Wie viele Stück ein Einsatz freigibt, steht unter `[tech]` der `interface.txt` (Zielsystem und Fernglas je 3, in C3M7 je 6; Booster 12, in C2M6 14, in C2M7 17, ab C3M1 17 bis 18; Nervengas ab C1M5, 12 bis 18; Harness 3). Wirkung im Einsatz: `docs/engine/tech-items.md` (Booster, Nervengas und Nova-Bombe über die Technikknöpfe neben dem Gesicht).
 
 ### 1.6 Die Sondertasten des Einsatzes
 
-Alle Tasten sind in `engine/input/bindings.cpp:50-150` (Nachbau der Tabelle der Exe) belegt; zu den Spezialistenbefehlen siehe `docs/autopilot.md` Abschnitt 14. Wirkung in der Engine, soweit nicht anders vermerkt, **keine** (Karte #3857), außer dem Ruf des Rückholboots und den Verhaltens-, Formations-, Marsch- und Angriffsbefehlen.
+Alle Tasten sind in `engine/input/bindings.cpp:50-150` (Umsetzung der Tabelle der Exe) belegt; zu den Spezialistenbefehlen siehe `docs/autopilot.md` Abschnitt 14. Wirkung in der Engine, soweit nicht anders vermerkt, **keine** (Karte #3857), außer dem Ruf des Rückholboots und den Verhaltens-, Formations-, Marsch- und Angriffsbefehlen.
 
 | Taste | Befehl |
 |---|---|
@@ -101,7 +101,7 @@ Zur Pflichtausrüstung (#3854): Im Original wählt der Spieler die Gegenstände 
 
 ## 2. Training (optional)
 
-Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe für die Kampagne und das Training, die Trainingsauswahl startet vier Einsätze mit eigenem Zug (`docs/autopilot.md` Abschnitt 13). Die Reihenfolge der Knöpfe ist C1M1A, C1M1D, C1M1B, C1M1C (`engine/mission/level_table.cpp:89-92`). Die Prüfung "Examination" trägt jeweils den Namen in `missions/<name>/missiontext.eng`. Keiner der Einsätze ist Voraussetzung eines späteren. Nicht belegt: ob die Kampagne im Original zum Training auffordert; der Nachbau zeigt keine Aufforderung.
+Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe für die Kampagne und das Training, die Trainingsauswahl startet vier Einsätze mit eigenem Zug (`docs/autopilot.md` Abschnitt 13). Die Reihenfolge der Knöpfe ist C1M1A, C1M1D, C1M1B, C1M1C (`engine/mission/level_table.cpp:89-92`). Die Prüfung "Examination" trägt jeweils den Namen in `missions/<name>/missiontext.eng`. Keiner der Einsätze ist Voraussetzung eines späteren. Nicht belegt: ob die Kampagne im Original zum Training auffordert; die Engine zeigt keine Aufforderung.
 
 ### C1M1A "Physical Fitness"
 

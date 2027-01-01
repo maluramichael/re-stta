@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.jpg" alt="Starship Troopers: Terran Ascendancy, an open-source engine written in C++" width="100%">
+<img src="docs/images/banner.jpg" alt="Starship Troopers: Terran Ascendancy, unofficial fan-made engine written in C++" width="100%">
 
 # re-stta
 
@@ -13,7 +13,9 @@
 <!-- links:end -->
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**An open-source engine for Starship Troopers: Terran Ascendancy (2000), written from scratch in C++.**
+**An unofficial fan-made engine for Starship Troopers: Terran Ascendancy (2000), open source and written from scratch in C++.**
+
+Built by fans of the game, with no connection to the original developers or publishers.
 
 You lead a strike team against the bugs.<br>
 Bring your own copy of the game, the engine does the rest.
@@ -21,6 +23,11 @@ Bring your own copy of the game, the engine does the rest.
 **[Download](https://github.com/maluramichael/re-stta/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/engine-progress.md) · [Discord](https://malura.de/go/discord?ref=re-stta) · [Roadmap](https://github.com/maluramichael/re-games) · [All our games](https://games.devnetik.de)
 
 </div>
+
+> [!NOTE]
+> **This is an unofficial fan project.** It is not affiliated with or endorsed by the original developers or publishers. All game names and trademarks belong to their owners.
+>
+> The engine is new C++ code, written from scratch. This repository contains no game files: the engine reads your own copy of the game.
 
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
@@ -62,7 +69,7 @@ The drop on 24 December is on purpose: we removed assembly copied from the origi
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-The second block counts the older rebuild of the original program, which is the reference for the engine. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).
+The second block counts our older reference build, which replaces the original program function by function. The engine is checked against it. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).
 
 Still missing: automated winning runs for the training missions, the second chapter from its third mission on and the whole third chapter and the final level ([every gap](docs/release-gaps.md)), the three intro films, and a run on a real Windows XP machine.
 
@@ -139,7 +146,7 @@ The crash fixes for large numbers of soldiers and bugs follow findings and patch
 
 ## More games
 
-Starship Troopers: Terran Ascendancy is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned. If you want to play the original program on a current Windows today, there is our [community patch](https://github.com/maluramichael/stta-community-patch).
+Starship Troopers: Terran Ascendancy is one of the classics we write fan engines for. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned. If you want to play the original program on a current Windows today, there is our [community patch](https://github.com/maluramichael/stta-community-patch).
 
 ## Legal
 

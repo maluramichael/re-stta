@@ -1,6 +1,6 @@
 # Subsystem Lokalisierung (Nvidia-Stand)
 
-Nachgebaut in `src/re/game/locale.cpp`, im Spiel geprüft am 28.11.2026 (Hauptmenü mit allen Texten über `stta.exe`). Beleg für jede Zeile: Disassembly per `uv run --no-project python -I ghidra/dump.py 0x401730 ...`.
+Umgesetzt in `src/re/game/locale.cpp`, im Spiel geprüft am 28.11.2026 (Hauptmenü mit allen Texten über `stta.exe`). Beleg für jede Zeile: Disassembly per `uv run --no-project python -I ghidra/dump.py 0x401730 ...`.
 
 ## Daten
 
@@ -30,7 +30,7 @@ Genutzte, noch originale Funktionen: `bt_log` `0x531e00` (schreibt nur, wenn `0x
 ## Befunde
 
 - `locale_load` loggt am Ende die Soll-Zeilenzahl aus der Tabelle, nicht die gelesene (bestätigt stta-community-patch/docs/patches.md).
-- Fehlende Zeilen werden zu leeren Strings, nicht zu `NULL`: Der INI-Leser liefert für fehlende Schlüssel den Standardwert (leerer String), `locale_store_line` speichert ihn (laut stta-community-patch/docs/patches.md, den INI-Leser selbst haben wir noch nicht nachgebaut). Ab Zeile 1002 stehen darum leere Strings (Ursache der fehlenden Menütexte, Fix im Community-Patch).
+- Fehlende Zeilen werden zu leeren Strings, nicht zu `NULL`: Der INI-Leser liefert für fehlende Schlüssel den Standardwert (leerer String), `locale_store_line` speichert ihn (laut stta-community-patch/docs/patches.md, den INI-Leser selbst haben wir noch nicht umgesetzt). Ab Zeile 1002 stehen darum leere Strings (Ursache der fehlenden Menütexte, Fix im Community-Patch).
 - Die Log-Zeile von `locale_set_language` endet ohne Zeilenumbruch und erwähnt eine Tastaturbelegung, die diese Funktion nicht ändert. Vermutung, nicht verifiziert: Der Aufrufer `0x401a70` stellt danach die Tastatur um.
 
 ## Text-Fix (ABWEICHUNG, #3096)
@@ -46,4 +46,4 @@ Die englische CD-Datei endet bei `line1001`, die Nvidia-Exe hat 1104 Zeilen fest
 
 ## Offen
 
-- `ini_read_section` `0x403820` und der Aufrufer `0x401a70`/`0x401700` (Sprachwahl aus der Registry) nachbauen.
+- `ini_read_section` `0x403820` und der Aufrufer `0x401a70`/`0x401700` (Sprachwahl aus der Registry) umsetzen.

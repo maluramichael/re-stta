@@ -1,6 +1,6 @@
-# Anzeige: Fenster, randlos, Vollbild (Nachbau mit Original-Exe)
+# Anzeige: Fenster, randlos, Vollbild (Referenz-Build mit Original-Exe)
 
-Stand 05.12.2026, Karten 3311 (Fenstermodus), 3312 (Menü mit Balken), 3314 (Anzeigemodi). Regeln aus dem re-playbook (`HANDBUCH.md`, Abschnitte 4, 5, 7). Gilt nur für den Nachbau (`stta.exe`, `stta-re.dll`, unsere `D3D.dll`; Releases bis 0.3.4, nicht mehr das Produkt); die eigene Engine (`engine/`) hat ihren eigenen Anzeigeteil (`docs/engine.md`) und braucht keinen Wrapper wie dgVoodoo. Die hier genannte `dgVoodoo.conf` liegt im Tag `v0.3.4` unter `src/setup/`.
+Stand 05.12.2026, Karten 3311 (Fenstermodus), 3312 (Menü mit Balken), 3314 (Anzeigemodi). Regeln aus dem re-playbook (`HANDBUCH.md`, Abschnitte 4, 5, 7). Gilt nur für den Referenz-Build (`stta.exe`, `stta-re.dll`, unsere `D3D.dll`; Releases bis 0.3.4, nicht mehr das Produkt); die eigene Engine (`engine/`) hat ihren eigenen Anzeigeteil (`docs/engine.md`) und braucht keinen Wrapper wie dgVoodoo. Die hier genannte `dgVoodoo.conf` liegt im Tag `v0.3.4` unter `src/setup/`.
 
 ## Wie das Spiel die Größe wechselt (belegt)
 
@@ -8,7 +8,7 @@ Stand 05.12.2026, Karten 3311 (Fenstermodus), 3312 (Menü mit Balken), 3314 (Anz
 - Das Front End läuft fest mit 640x480, der Einsatz mit der Launcher-Auflösung (`Width`/`Height` unter `BTS\SPPD\v1.00.000\Display\{GUID}\Preferences`, beim Spiel ohne Manifest im VirtualStore).
 - Original im Fenstermodus: `driver_create` setzte bei jedem Anlegen die Fenstergröße auf Modus plus `SM_CXFRAME * 2` und `SM_CYFRAME * 2 + SM_CYMENU + SM_CYCAPTION`, auch für das randlose `WS_POPUP`-Fenster aus `create_main_window` (`0x401fe0`). Bei 2560x1440 und 150 % Windows-Skalierung (das Spiel war nicht DPI-bewusst und sah einen Bildschirm von 2560x1440) ragte das Fenster 59 Pixel aus dem Bildschirm, das HUD war unten abgeschnitten (05.12.2026).
 
-## Nachbau (Abweichungen)
+## Referenz-Build (Abweichungen)
 
 | Was | Wo | Wie |
 |---|---|---|

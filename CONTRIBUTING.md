@@ -1,6 +1,6 @@
 # Contributing
 
-You do not have to write code. Playing a mission and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+re-stta is an unofficial fan project, and everyone who likes the game can help. You do not have to write code. Playing a mission and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 
 **Play in your language.** The engine reads English, German, French and Spanish copies of the game, we develop with the English one and cannot judge the others. Wrong or missing speech, cut off texts, broken accents, a clumsy translation: tell us, or fix it in a pull request.
 
@@ -28,7 +28,7 @@ The code you bring is your own. How you find out what the original does is up to
 
 A bug fix or a new behaviour comes with a test when it can be tested. Code follows `.clang-format`, code comments and commit messages are in English.
 
-Code of the engine lives in `engine/`. `src/re` and `src/d3d` are the older rebuild that runs inside the original program; it is the reference for the engine and takes fixes only.
+Code of the engine lives in `engine/`. `src/re` and `src/d3d` are the older reference build that runs inside the original program; it is the reference for the engine and takes fixes only.
 
 ## What we need in a pull request
 

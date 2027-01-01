@@ -16,7 +16,7 @@ Ohne Spiel (`engine/tests/`, mit Spieldateien nur bei gesetztem `RESTTA_DATA`):
 - `apply_hit`: Panzerung 0, Panzerung reicht, Panzerung bricht, dARM = 0, NaN, Klemmen auf 0.
 - `check_item`: alle sechs Tragfähigkeitszeilen, Kampfgeschirr, Spezialist, Rang zu niedrig mit und ohne Schalter.
 - `parse_unit_value`/`format_unit_value`: Rundlauf mit der Beispielzeile aus `inplay.plt` (nur im Test mit `RESTTA_DATA`, nicht eingecheckt); Ausgabe mit `%f`-Formatierung wie `0x56d974`.
-- Zufall: MSVC-LCG mit Startwert 1 gegen die ersten Werte, die `crt_rand_54e0bf` liefert (Formel belegt im Nachbau); Rekrut mit festem Startwert hat Faktor 0.96 bis 1.05.
+- Zufall: MSVC-LCG mit Startwert 1 gegen die ersten Werte, die `crt_rand_54e0bf` liefert (Formel belegt im Referenz-Build); Rekrut mit festem Startwert hat Faktor 0.96 bis 1.05.
 - Animation mit synthetischen Spuren: Umlauf, Klemmen, Ereignisse in (alt, t], Rückwärtslauf, Länge 0 ohne Hänger.
 - Modellnamen: Typ 156 Rang 0 Tragepunkt 4 ergibt `h3_wcc1...` (Zuordnung Bit zu `hN` vermutet, vorher Tabelle `0x49b7d0` auslesen); Trooper männlich/weiblich.
 
@@ -27,9 +27,9 @@ Nur im Spiel:
 
 Vergleich mit dem Original:
 
-- Der Nachbau `src/re` ist funktionsgenau und ersetzt im Vergleich das Original. Im Nachbau Ein- und Ausgaben protokollieren (nur in einem Vergleichszweig, nicht in der Engine): `fn_4a5280` (Quelle, Ziel, Abstand, dHP, dARM), `float_pair_step_4a5660`, `promote_apply_levels_4ae720`, `block_5c_copy_scaled_4b04e0`, `anim_seek`. Die Protokolle werden Testvektoren für die Engine-Tests (mit Toleranz wegen 24-Bit-FPU).
+- Der Referenz-Build `src/re` ist funktionsgenau und ersetzt im Vergleich das Original. Im Referenz-Build Ein- und Ausgaben protokollieren (nur in einem Vergleichszweig, nicht in der Engine): `fn_4a5280` (Quelle, Ziel, Abstand, dHP, dARM), `float_pair_step_4a5660`, `promote_apply_levels_4ae720`, `block_5c_copy_scaled_4b04e0`, `anim_seek`. Die Protokolle werden Testvektoren für die Engine-Tests (mit Toleranz wegen 24-Bit-FPU).
 - Spielstand-Rundlauf: `.plt` aus dem Original laden, in der Engine speichern, Prüfsumme und Zeilen vergleichen.
-- Gleicher `srand`-Startwert in Nachbau und Engine: gleiche Rekruten (Namen, Gesichter, Werte).
+- Gleicher `srand`-Startwert in Referenz-Build und Engine: gleiche Rekruten (Namen, Gesichter, Werte).
 - Szenenvergleich wie in `docs/objekte.md` (Bilder bei festen Zeiten), sobald Welt und Modelle stehen.
 
 ## 6. Arbeitspakete
@@ -42,7 +42,7 @@ Vergleich mit dem Original:
 | E4 | Fortschritt | `progression.h/.cpp`: Stufentabelle, Höchstzahlen, `st_promote`, `apply_ranks`, `debrief` | M | Tests mit festen Zahlen; Abweichungen zum Original im Code markiert |
 | E5 | Soldat und Spielstandzeile | `soldier.h/.cpp`, `core/random.h` falls nötig, `make_soldier`, `effective_stats`, Codec der `Unit%d`-Zeile | M | Rundlauf mit der Zeile aus `inplay.plt`; LCG-Test |
 | E6 | Ausrüstung | `loadout.h/.cpp`: Tragfähigkeit, Prüfung, Eintragen, Vorgaben, Aufrüstungen | M | Tests für alle Tragfähigkeitszeilen und Aufrüstpaare; baut gegen E1/E2-Schnittstellen mit Testdaten |
-| E7 | Schaden | `damage.h/.cpp`: `compute_hit`, `apply_hit`, `low_health` | M | Tests aus Abschnitt 5; Testvektoren aus dem Nachbau, sobald vorhanden |
+| E7 | Schaden | `damage.h/.cpp`: `compute_hit`, `apply_hit`, `low_health` | M | Tests aus Abschnitt 5; Testvektoren aus dem Referenz-Build, sobald vorhanden |
 | E8 | Animationswiedergabe | `anim_player.h/.cpp`, `anim_states.h`: Spuren, Ereignisse, Breakpoints, Sprite-Blätter gegen `TrackSource` | L | Tests mit synthetischen Spuren; später Idle-Animation des Troopers im Training sichtbar |
 | E9 | Modellnamen | `model_names.h/.cpp`: Dateinamen nach 2.6 | S | Tests; jeder erzeugte Name existiert in `export/pows` (mit `RESTTA_DATA`) |
 | E10 | Laufzeiteinheit | `unit.h/.cpp`: Einheit, Fabrik mit Kindern, Takt, Schaden über typisierte Aufrufe, Zustandsautomat der Animation | XL | Trainingseinsatz: Trooper erscheint mit Waffe, läuft animiert, Bug nimmt Schaden und stirbt; Vergleich mit Original-Szene |
@@ -62,4 +62,4 @@ E1 bis E9 sind unabhängig baubar (E6, E7, E10 gegen Schnittstellen mit Testdate
 9. Warum nutzt `low_health_notify_42c760` für Anzüge der Stufen 0 und 1 und für Bugs die Panzerung, für die übrigen Typen die Gesundheit? Bewusst oder Fehler des Originals?
 10. Verhalten bei Fehlern des Originals übernehmen oder beheben: zweite Vorgabewaffe aus `+0x10` statt `+0x14` (3.4), Hänger bei Animationslänge 0 (3.8), Absturz ohne `st_promote.txt`. Vorschlag: Absturz und Hänger beheben, Spielregeln (Vorgabewaffe) wie im Original, beides im Code markiert.
 11. Waffen: Feuerrate, Verbrauch (AMMO), Magazine (NumClips, NumHarnessClips), Nachladen und Geschossflug stehen nur im Klassencode (3.10, naked asm). Lesen oder im Spiel messen?
-12. Rückstoß, Effektnachrichten und `0x219`-Behandlung je Klasse liegen im Klassencode (großteils naked asm); deren Regeln (Tod, Verwundung, Bergung durch Sanitäter) müssen vor E10 aus dem Nachbau gelesen oder im Spiel beobachtet werden.
+12. Rückstoß, Effektnachrichten und `0x219`-Behandlung je Klasse liegen im Klassencode (großteils naked asm); deren Regeln (Tod, Verwundung, Bergung durch Sanitäter) müssen vor E10 aus dem Referenz-Build gelesen oder im Spiel beobachtet werden.

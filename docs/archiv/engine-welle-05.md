@@ -57,7 +57,7 @@ Elf Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Absc
 
 | Paket | Ergebnis |
 |---|---|
-| `w5-einsatz` | Einsatz-Task Klasse 4 (`mission/mission_task.cpp`): Ladeschritte mit Fortschritt über TransitionFlagA/B, Sperre und Pause bis zum Entsperren durch die Wurzel, Einhänger für Eingabe, Welt-Phasen und Zeichnen, Ende mit Ergebnis 0 bis 4 (belegt am Nachbau, `0x924`) |
+| `w5-einsatz` | Einsatz-Task Klasse 4 (`mission/mission_task.cpp`): Ladeschritte mit Fortschritt über TransitionFlagA/B, Sperre und Pause bis zum Entsperren durch die Wurzel, Einhänger für Eingabe, Welt-Phasen und Zeichnen, Ende mit Ergebnis 0 bis 4 (belegt am Referenz-Build, `0x924`) |
 | `w5-einsatz-eingabe` | `input::MissionInput` (Maus vor Tastatur wie `input_poll` `0x533660`, Ziehen, Rad, Bildrand, Ziffernblock), Eingabe-Task Klasse 2 als Verteiler und Zeigerverwalter |
 | `w5-kamera` | `make_camera_view` (Ebenen, Tiefe, senkrechtes Sichtfeld 40 Grad, ferne Ebene aus Level `+0x58`), `GameCamera` (Augpunkt, Grenzen, Boden, Startpose), `MissionViewSettings`, `mission_fog_colour` |
 | `w5-terrainnetz` | `build_terrain_batch` (Kacheln 8 x 8 Zellen, zwei Stapel, Großtextur `tsource/mar%02d%02d128.ppm`, v-Vorzeichen belegt), `visible_tiles`; alle 25 Karten, 1200 Kacheln |

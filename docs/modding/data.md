@@ -175,4 +175,4 @@ A new device is **passive**: it changes the stats of the soldier who carries it,
 
 The extra places show on the equipment screen between the two inventory groups and, in a mission, at the bottom of the unit panel once the soldier carries something there. AutoSelect fills only the game's own places; the launch check counts all of them.
 
-The save keeps the four places of the original as before. A new device and the extra places go into the engine's own section of the `.plt` as `<mod folder>:<id>`, so a save keeps them while the mod is off and the hook rebuild ignores them.
+The save keeps the four places of the original as before. A new device and the extra places go into the engine's own section of the `.plt` as `<mod folder>:<id>`, so a save keeps them while the mod is off and the hook build ignores them.

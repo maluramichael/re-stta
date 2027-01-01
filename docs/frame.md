@@ -1,6 +1,6 @@
 # Subsystem Frame: die Phasen von game_frame (Nvidia-Stand)
 
-`game_frame` `0x402240` (eigener Code, `src/re/game/mainloop.cpp`) ruft pro Frame eine feste Folge von Phasen auf, siehe `docs/start-und-schleife.md`. Nachgebaut in `src/re/game/frame.cpp`. Im Spiel geprüft am 28.11.2026: Start, Hauptmenü, sauberes Ende, 92 von 92 Nachbauten aktiv. Beleg: `ghidra/dump.py <adresse>`.
+`game_frame` `0x402240` (eigener Code, `src/re/game/mainloop.cpp`) ruft pro Frame eine feste Folge von Phasen auf, siehe `docs/start-und-schleife.md`. Umgesetzt in `src/re/game/frame.cpp`. Im Spiel geprüft am 28.11.2026: Start, Hauptmenü, sauberes Ende, 92 von 92 C++-Fassungen aktiv. Beleg: `ghidra/dump.py <adresse>`.
 
 ## Objektphasen
 
@@ -35,20 +35,20 @@ Rund um die Render-Phase `0x5361e0`:
 
 - `system_get(i)` `0x533fe0`: `0x5bc314[i]` (`[0]` System "System", `[1]` "DObject system", angelegt in `engine_init`).
 - `profile_begin(system, slot)` `0x534a80` / `profile_end` `0x534ab0`: Zeitmesser `system + 0x108 + slot * 0xe0` starten (`0x534930`) bzw. stoppen (`0x534960`). `game_frame` misst Slot 1 (Logik) und Slot 2 (Rendern).
-- `profile_checkpoint(format, ...)` `0x534c10` (nachgebaut, `profile.cpp`): Text per `_vsnprintf` (`0x54e45b`, 1 KB Puffer), dann `[BTPROFILE]`-Zeile mit Gesamtzeit seit `0x5bca64` und Zeit seit der letzten Marke `0x5bca6c` (beide in Sekunden) sowie deren Anteil in Prozent; float wie die FPU unter D3D7, ausgegeben als double. Geprüft: Start bis Hauptmenü mit 140 von 140 (die Ausgabe selbst ist im Spiel aus).
-- Zeitmesser (nachgebaut in `src/re/game/profile.cpp`, je 0xe0 Byte, Frame-Messer bei `system+0x28`, Slots ab `system+0x108`, Anzahl `system+0x24`): `+0x24` läuft, `+0x28` Ringposition 0..9, `+0x30` zehn TSC-Startwerte, `+0x80` zehn Stoppwerte, `+0xd0` letzte Dauer, `+0xd4` „Mittel“, `+0xd8` Dauer * 100 / TSC-Rate (`0x5bca68`), `+0xdc` Dauer * 100 / Frame-Dauer.
+- `profile_checkpoint(format, ...)` `0x534c10` (umgesetzt, `profile.cpp`): Text per `_vsnprintf` (`0x54e45b`, 1 KB Puffer), dann `[BTPROFILE]`-Zeile mit Gesamtzeit seit `0x5bca64` und Zeit seit der letzten Marke `0x5bca6c` (beide in Sekunden) sowie deren Anteil in Prozent; float wie die FPU unter D3D7, ausgegeben als double. Geprüft: Start bis Hauptmenü mit 140 von 140 (die Ausgabe selbst ist im Spiel aus).
+- Zeitmesser (umgesetzt in `src/re/game/profile.cpp`, je 0xe0 Byte, Frame-Messer bei `system+0x28`, Slots ab `system+0x108`, Anzahl `system+0x24`): `+0x24` läuft, `+0x28` Ringposition 0..9, `+0x30` zehn TSC-Startwerte, `+0x80` zehn Stoppwerte, `+0xd0` letzte Dauer, `+0xd4` „Mittel“, `+0xd8` Dauer * 100 / TSC-Rate (`0x5bca68`), `+0xdc` Dauer * 100 / Frame-Dauer.
 - `profile_start` `0x534930` / `profile_stop` `0x534960`: `rdtsc` in den Ring, Stopp ruft `profile_measure` `0x5349d0` (Differenz, niedriges Wort) und `profile_average` `0x534a20`. Letztere addiert zehnmal dieselbe letzte Dauer und teilt durch 10, der „Mittelwert“ ist also immer die letzte Messung (Originalfehler, nachgebildet).
 - `profile_frame_begin` `0x534ae0` startet den Frame-Messer, `profile_frame_end` `0x534af0` stoppt laufende Slots und den Frame-Messer und berechnet für alle `+0xd8`/`+0xdc` (float wie die FPU unter D3D7). Geprüft: Hauptmenü im Hintergrund, 132 von 132; die `[BTPROFILE]`-Ausgabe ist im Spiel aus, die Werte selbst sind darum nicht im Log verglichen.
 
-## Nachrichten und Zeitgeber (nachgebaut, `src/re/game/messages.cpp`)
+## Nachrichten und Zeitgeber (umgesetzt, `src/re/game/messages.cpp`)
 
 - `message_queue_flush` `0x537f60` (nach jeder Phase von `game_frame`): Solange die Warteschlange `0x869f20` nicht leer ist (`0x53c1a0`), wird die vorderste Nachricht kopiert, entfernt (`0x53c120`) und mit `message_deliver(ziel, daten, art, a, b)` `0x537db0` zugestellt. Im Original geht `(art, a, b)` als 12-Byte-Struktur per Wert, das ist auf dem Stapel dasselbe wie drei ints. Danach wird der Zähler der Daten (`daten[0]`) verringert, bei 0 werden Puffer (`daten[2]`) und Daten freigegeben. Nachricht: 7 Wörter (2 Listenzeiger, Ziel, Daten, Art, a, b).
 - `timers_update` `0x5376d0` (in Profiler-Slot 1): Jeder Zeitgeber der Liste `0x869f2c` wird in eine lokale Liste umgehängt. Pausiert (Flag `+0x18` Bit 3): nichts. Zähler `+0x14` > 1: herunterzählen. Sonst Zähler = Periode `+0x10`, Ereignis 8 an Ziel `+0x8` mit Daten `+0xc` und `(zeitgeber, 0x533ef0())`, ohne Flag Bit 0 (wiederholen) wird der Zeitgeber gelöscht (`0x537560`). Zum Schluss alle zurück in `0x869f2c` (`0x53c1b0`).
 - `message_deliver(empfänger, daten, art, a, b)` `0x537db0`: ruft den Handler `empfänger + 0x8` mit `(empfänger, daten, art, a, b)` und gibt dessen Ergebnis zurück. Ist `empfänger + 0x28` gesetzt (gesperrt), kommen nur Art 2 und Arten ab `0x13` durch, sonst 0. Danach werden Daten mit Zähler 0 freigegeben (Puffer `daten[2]`, dann die Daten).
 - `timers_ms_update` `0x5377d0` (Phase nach `timers_update`): Zeitgeber in Millisekunden, Liste `0x869f48`, gleicher Aufbau wie oben, `+0x14` ist hier die Restzeit. Vergangene Zeit = niedriges Wort der Gesamtzeit `0x869f4c` minus Stand beim letzten Durchlauf (`0x869f64`, hohes Wort in `0x869f60`). `0x5374a0` liefert die Gesamtzeit mit vertauschten Registern (EAX hoch, EDX niedrig), `0x5374b0` zieht 64 Bit ab; genutzt wird nur das niedrige Wort. Gesperrter Empfänger oder Flag Bit 3: nichts. Restzeit größer als die vergangene Zeit: abziehen. Sonst Ereignis 6 mit `(zeitgeber, gesamtzeit)`; ohne Bit 0 wird der Zeitgeber danach gelöscht, mit Bit 1 wird der Überhang in die nächste Periode mitgenommen (`rest + periode - vergangen`, mindestens 0), sonst Restzeit = Periode.
-- Geprüft: automatischer Klick ins Optionsmenü (Übergang über Nachrichten, Tooltip über Zeitgeber), sauberes Ende, 116 von 116 Nachbauten.
+- Geprüft: automatischer Klick ins Optionsmenü (Übergang über Nachrichten, Tooltip über Zeitgeber), sauberes Ende, 116 von 116 C++-Fassungen.
 
-## Listen (nachgebaut, `src/re/game/list.h`, `list.cpp`)
+## Listen (umgesetzt, `src/re/game/list.h`, `list.cpp`)
 
 Die Engine benutzt für Objekte, Nachrichten und Zeitgeber eine ringförmige, doppelt verkettete Liste. Kopf und Knoten beginnen mit `{next, prev}`, eine leere Liste zeigt auf sich selbst. Die Funktionen vergleichen nur Zeiger und rufen außer `heap_alloc` `0x532310` und `heap_free` `0x532420` nichts auf. Beleg: Disassembly per `ghidra/dump.py`.
 
@@ -69,9 +69,9 @@ Die Engine benutzt für Objekte, Nachrichten und Zeitgeber eine ringförmige, do
 | `0x53c180` / `0x53c1a0` | `list_count` / `list_is_empty` | |
 | `0x53c1b0` | `list_append_all(dst, src)` | alle Knoten von `src` hinten an `dst`, `src` leer, gibt `dst` zurück |
 
-`0x53c1f0` direkt dahinter ist eine Rundungsfunktion für float und gehört nicht dazu. Geprüft am 28.11.2026: Hauptmenü und automatischer Klick ins Optionsmenü, 114 von 114 Nachbauten aktiv, sauberes Ende.
+`0x53c1f0` direkt dahinter ist eine Rundungsfunktion für float und gehört nicht dazu. Geprüft am 28.11.2026: Hauptmenü und automatischer Klick ins Optionsmenü, 114 von 114 C++-Fassungen aktiv, sauberes Ende.
 
-## Rendern der Ansichten (nachgebaut, `views_render` `0x5361e0`)
+## Rendern der Ansichten (umgesetzt, `views_render` `0x5361e0`)
 
 Zwischen `fpu_set_render_mode` und `fpu_restore` läuft `views_render` über die Ansichtenliste `0x869f50`. Je Ansicht:
 
@@ -84,9 +84,9 @@ Zwischen `fpu_set_render_mode` und `fpu_restore` läuft `views_render` über die
 
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.
 
-## Blattfunktionen zu Zeit, Zeitgebern und Start (nachgebaut, `src/re/game/clock.cpp`, #3167)
+## Blattfunktionen zu Zeit, Zeitgebern und Start (umgesetzt, `src/re/game/clock.cpp`, #3167)
 
-Gefunden mit `tools/progress.py --blaetter` (alle Callees schon nachgebaut).
+Gefunden mit `tools/progress.py --blaetter` (alle Callees schon umgesetzt).
 
 | Adresse | Name | Verhalten |
 |---|---|---|
@@ -104,7 +104,7 @@ Gefunden mit `tools/progress.py --blaetter` (alle Callees schon nachgebaut).
 Geprüft am 28.11.2026: `tools/run.py --mission` mit 160 von 160 und mit `--off` der zehn, gleiche Szene bei 95 s.
 
 
-## Zweite Welle Blattfunktionen (nachgebaut, #3167)
+## Zweite Welle Blattfunktionen (umgesetzt, #3167)
 
 Wieder aus `tools/progress.py --blaetter`, Beleg je Adresse: `ghidra/dump.py <adresse>`. Aufrufer-Zeiger in `init.cpp`, `mainloop.cpp` und `options.cpp` tragen jetzt die neuen Namen.
 
@@ -130,15 +130,15 @@ Welche Lautstärkegruppe Effekte, Musik oder Sprache ist, ist nicht verifiziert 
 
 Geprüft am 28.11.2026: `tools/run.py --mission` mit 179 Ersetzungen und mit `--off` der 18 (161), gleiche Szene bei 95 s; `tools/check_hooks.py` passt.
 
-## Triviale Zugriffsfunktionen (nachgebaut, `src/re/game/accessors.cpp`, #3167)
+## Triviale Zugriffsfunktionen (umgesetzt, `src/re/game/accessors.cpp`, #3167)
 
-Die Blattliste besteht ohne nachgebaute Aufrufer zu einem großen Teil aus Einzeilern. 51 davon sind per Bytemuster aus der Funktionsliste erzeugt: 47 Getter (`mov eax, [global]; ret`, 6 Byte), 2 Setter (`mov eax, [esp+4]; mov [global], eax; ret`), eine leere Funktion `0x4c9850` und `return 0` in `0x53f4f0`. Jeder Hook prüft alle Bytes der Funktion. Namen nach dem Global (`<global>_get`, Name aus `symbols/` oder dem Code, sonst `global_<adresse>`). Ausgelassen: `0x558e5d` (`xor eax, eax; ret` ohne Füll-NOPs, der 5-Byte-Sprung würde die Folgefunktion überschreiben) und CRT-Funktionen.
+Die Blattliste besteht ohne umgesetzte Aufrufer zu einem großen Teil aus Einzeilern. 51 davon sind per Bytemuster aus der Funktionsliste erzeugt: 47 Getter (`mov eax, [global]; ret`, 6 Byte), 2 Setter (`mov eax, [esp+4]; mov [global], eax; ret`), eine leere Funktion `0x4c9850` und `return 0` in `0x53f4f0`. Jeder Hook prüft alle Bytes der Funktion. Namen nach dem Global (`<global>_get`, Name aus `symbols/` oder dem Code, sonst `global_<adresse>`). Ausgelassen: `0x558e5d` (`xor eax, eax; ret` ohne Füll-NOPs, der 5-Byte-Sprung würde die Folgefunktion überschreiben) und CRT-Funktionen.
 
 Dazu von Hand `global_5b1b24_release` `0x402d10` (aus `game_shutdown`): ist `0x5b1b24` gesetzt, `input_dispatch(0x5b1b24, 2, 0, 0)` und Zeiger nullen. Art 2 stellt `message_deliver` als einzige auch gesperrten Empfängern zu (vermutlich Zerstören, nicht verifiziert).
 
 Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.py --mission` mit 231 Ersetzungen, gleiche Szene bei 95 s.
 
-## Kleine Funktionen ohne nachgebaute Aufrufer (nachgebaut, `src/re/game/small.cpp`, #3168)
+## Kleine Funktionen ohne umgesetzte Aufrufer (umgesetzt, `src/re/game/small.cpp`, #3168)
 
 83 Funktionen bis 16 Byte aus `tools/progress.py --blaetter`, je Hook mit den ersten Bytes geprüft. Gruppen:
 
@@ -171,13 +171,13 @@ Dritte Runde (24 bis 27 Byte, `small.cpp`, #3168): 63 Funktionen.
 
 Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.py --mission` mit 421 Ersetzungen und mit `--off` der 63 (358), gleiche Szene bei 95 s.
 
-## Blätter in Wellen (nachgebaut, `src/re/game/text_XX.cpp`, #3168, #3170)
+## Blätter in Wellen (umgesetzt, `src/re/game/text_XX.cpp`, #3168, #3170)
 
-Ab der vierten Runde liegen die Nachbauten nach Adressbereich: `text_XX.cpp` enthält die Funktionen aus `0xXX0000` bis `0xXXffff`. Die Übersetzungseinheiten des Originals liegen im `.text` zusammenhängend, ein 64-KB-Block fasst also benachbarte Quelldateien zusammen; Subsystemdateien (`renderer.cpp`, `objects.cpp` ...) bleiben für Funktionen, deren Zweck belegt ist. Namen tragen die Adresse als Suffix, solange die Bedeutung nur aus Aufrufern und Konstanten erschlossen ist (`send_b14_via_5b7f00_4f5980`, `c1m1d_halt_mission_4ecbd0`).
+Ab der vierten Runde liegen die C++-Fassungen nach Adressbereich: `text_XX.cpp` enthält die Funktionen aus `0xXX0000` bis `0xXXffff`. Die Übersetzungseinheiten des Originals liegen im `.text` zusammenhängend, ein 64-KB-Block fasst also benachbarte Quelldateien zusammen; Subsystemdateien (`renderer.cpp`, `objects.cpp` ...) bleiben für Funktionen, deren Zweck belegt ist. Namen tragen die Adresse als Suffix, solange die Bedeutung nur aus Aufrufern und Konstanten erschlossen ist (`send_b14_via_5b7f00_4f5980`, `c1m1d_halt_mission_4ecbd0`).
 
 Vorgehen je Welle: Kandidaten aus `tools/progress.py --blaetter 1000` nach Größe, ein `ghidra/dump.py`-Lauf, Aufteilung nach Block auf mehrere Schreiber (`work/split_dump.py`, nicht eingecheckt), dann zentral Build, `re_tests`, `tools/check_hooks.py`, `tools/run.py --mission` und Gegenprobe mit `--off` der ganzen Welle.
 
-Regeln, die beim Nachbau aus der Disassembly gelten: Rückgabe ist, was beim `RET` in EAX bzw. ST0 steht, auch wo Ghidra `void` zeigt (Ergebnis des letzten Calls, durchgereichter Parameter). Rechnungen auf dem x87-Stapel mit Zwischenergebnis in erweiterter Genauigkeit (Skalarprodukte, `FSQRT`, `__ftol`) als naked-Funktionen mit denselben Befehlen. NaN-Verhalten folgt dem `TEST AH,...`-Muster des Originals. Weiterreichungen, bei denen ein Parameter als zusätzliches Stapelargument liegen bleibt (`set_flag1000_4ea8e0` gibt `param_3` an `send_1713_530c70` weiter), sind so übernommen.
+Regeln, die beim C++-Ersatz aus der Disassembly gelten: Rückgabe ist, was beim `RET` in EAX bzw. ST0 steht, auch wo Ghidra `void` zeigt (Ergebnis des letzten Calls, durchgereichter Parameter). Rechnungen auf dem x87-Stapel mit Zwischenergebnis in erweiterter Genauigkeit (Skalarprodukte, `FSQRT`, `__ftol`) als naked-Funktionen mit denselben Befehlen. NaN-Verhalten folgt dem `TEST AH,...`-Muster des Originals. Weiterreichungen, bei denen ein Parameter als zusätzliches Stapelargument liegen bleibt (`set_flag1000_4ea8e0` gibt `param_3` an `send_1713_530c70` weiter), sind so übernommen.
 
 | Welle | Größe | Funktionen | Geprüft (29.11.2026) |
 |---|---|---|---|
@@ -202,21 +202,21 @@ Ab Welle 15 liegt der zweite Teil eines 64-KB-Blocks, der auf zwei Schreiber fä
 
 Ab Welle 18 sind große, x87-lastige Funktionen naked asm 1:1 aus dem Listing: per Skript übersetzt (Calls als `mov eax, imm; call eax` bzw. über den `re::orig`-Zeiger, Sprungtabellen als `cmp/je`-Kette mit den Zielen aus den Exe-Bytes, Bytetabellen weiter aus der Exe gelesen), dann mit `cl /c` übersetzt und per `dumpbin` Befehl für Befehl gegen die Exe verglichen. Erlaubte Abweichungen: DS-Präfix 0x3E vor absoluten Adressen, Kodierung der Calls, Sprunglängen bei gleichem Ziel. Wo `cl` einen Befehl anders kodiert (`test ebp, eax` als `85 e8` statt `85 c5`), steht `_emit` mit den Originalbytes. Eine Ablaufprüfung je Call stellt sicher, dass danach weder ECX/EDX noch Flags vor dem Schreiben gelesen werden und die x87-Stapeltiefe stimmt. `__ftol` (0x54dd50) wird von solchen Funktionen mit bis zu sechs belegten x87-Registern gerufen und ist darum selbst naked asm mit den Originalbefehlen. Werkzeuge: `work/asm/`, Anleitung `work/brief_asm.md` (nicht eingecheckt).
 
-Die CRT-Nachbauten liegen in `crt_54.cpp` (ab 0x54d000), `crt_55a.cpp`, `crt_55b.cpp` und `crt_55c.cpp`, geschrieben nur aus der Disassembly (kein CRT-Quelltext übernommen).
+Die CRT-Ersatzfunktionen liegen in `crt_54.cpp` (ab 0x54d000), `crt_55a.cpp`, `crt_55b.cpp` und `crt_55c.cpp`, geschrieben nur aus der Disassembly (kein CRT-Quelltext übernommen).
 
-Spieltest bei gesperrtem Bildschirm: Ist die Arbeitsstation gesperrt (`LogonUI` läuft, `OpenInputDesktop` scheitert), legt das Spiel sein Fenster an, kann es aber nie sichtbar machen; `run.py` meldet "kein Spielfenster", auch mit `--original`. Das ist kein Fehler im Nachbau.
+Spieltest bei gesperrtem Bildschirm: Ist die Arbeitsstation gesperrt (`LogonUI` läuft, `OpenInputDesktop` scheitert), legt das Spiel sein Fenster an, kann es aber nie sichtbar machen; `run.py` meldet "kein Spielfenster", auch mit `--original`. Das ist kein Fehler im C++-Ersatz.
 
-Ab Welle 7 tauchen neue Blätter auf, deren Aufgerufene erst in den Wellen davor nachgebaut wurden (Aufrufer wie `0x51aa30`, die 28 bis 40 gleichartige Registrierfunktionen rufen). Größter Block: 0x50 (64 Kandidaten), darum zweigeteilt in `text_50.cpp` (0x500000 bis 0x507fff) und `text_50b.cpp` (0x508000 bis 0x50ffff).
+Ab Welle 7 tauchen neue Blätter auf, deren Aufgerufene erst in den Wellen davor umgesetzt wurden (Aufrufer wie `0x51aa30`, die 28 bis 40 gleichartige Registrierfunktionen rufen). Größter Block: 0x50 (64 Kandidaten), darum zweigeteilt in `text_50.cpp` (0x500000 bis 0x507fff) und `text_50b.cpp` (0x508000 bis 0x50ffff).
 
 Fehler, die erst im Spiel sichtbar wurden, gefunden per Halbierung der `-Off`-Liste (`work/bisect_*.sh`, nicht eingecheckt):
 
-- `tess_link_create_53e5f0` (0x53e5f0): Zugriffsverletzung beim Missionsstart. Das Original überschreibt den Stapelplatz des ersten Arguments mit `p+0x120` (`MOV [ESP+0x1c],EAX` nach zwei Pushes) und liest danach `[ESP+0x1c]` nach dem Abbau als drittes Argument `b` für `node+0xc`. Der erste Nachbau schrieb `p+0x120` nach `node+0xc`.
+- `tess_link_create_53e5f0` (0x53e5f0): Zugriffsverletzung beim Missionsstart. Das Original überschreibt den Stapelplatz des ersten Arguments mit `p+0x120` (`MOV [ESP+0x1c],EAX` nach zwei Pushes) und liest danach `[ESP+0x1c]` nach dem Abbau als drittes Argument `b` für `node+0xc`. Der erste C++-Ersatz schrieb `p+0x120` nach `node+0xc`.
 
-Fehler in früheren Nachbauten, beim Lesen der Disassembly in den Wellen 15 bis 21 gefunden (noch ohne Spieltest):
+Fehler in früheren C++-Fassungen, beim Lesen der Disassembly in den Wellen 15 bis 21 gefunden (noch ohne Spieltest):
 
-- `crt_fn_552158` (0x552158): Die acos/asin-Hüllen 0x54e1c0 und 0x54e390 springen danach in die Kerne 0x54e1dd/0x54e3ad, deren erster Sprung (`JZ` nach `PUSH EDX`, `FSTCW`) das ZF aus dem `CMP EAX,0x7ff00000` in 0x552158 auswertet (gesetzt bei NaN oder Unendlich). Der C++-Nachbau garantierte dieses Flag nicht; jetzt naked asm.
-- `dx_error_string_55a9e0` (0x55a9e0): endet mit `RET 0xC`, der Original-Aufrufer `dierr_string` (0x54ce2f) räumt den Stapel nicht ab. Der nachgebaute `dierr_string` rief die Funktion als `__cdecl` und hätte bei jedem DirectInput-Fehler den Stapel um 12 Byte verschoben; jetzt `__stdcall`.
+- `crt_fn_552158` (0x552158): Die acos/asin-Hüllen 0x54e1c0 und 0x54e390 springen danach in die Kerne 0x54e1dd/0x54e3ad, deren erster Sprung (`JZ` nach `PUSH EDX`, `FSTCW`) das ZF aus dem `CMP EAX,0x7ff00000` in 0x552158 auswertet (gesetzt bei NaN oder Unendlich). Der C++-Ersatz garantierte dieses Flag nicht; jetzt naked asm.
+- `dx_error_string_55a9e0` (0x55a9e0): endet mit `RET 0xC`, der Original-Aufrufer `dierr_string` (0x54ce2f) räumt den Stapel nicht ab. Der umgesetzte `dierr_string` rief die Funktion als `__cdecl` und hätte bei jedem DirectInput-Fehler den Stapel um 12 Byte verschoben; jetzt `__stdcall`.
 
 ## Wellen X und 23 bis 26
 
-Der Rest, der per Hook original blieb, und die letzten Nachbauten: [frame/wellen](frame/wellen.md).
+Der Rest, der per Hook original blieb, und die letzten C++-Fassungen: [frame/wellen](frame/wellen.md).

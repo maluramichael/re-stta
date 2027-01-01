@@ -64,7 +64,7 @@ Reihenfolge der vier Kanäle: beim Textur-Subsystem zu klären (nicht hier unter
 
 ### 2.2 Cursortabelle in der Exe (`0x565e98`, 31 Einträge zu `0x24` Byte)
 
-Geladen von `load_cursor_sprites_47a190` (Renderer-Eintrag `+0x7c`, Ziel `0x5b1c30 + 0x20 + 4 * index`), Ende `0x5662f4`. Die Felder nach `+4` werden in den Nachbau-Funktionen nicht gelesen, die Deutung ist darum vermutet, die Werte sind belegt (Speicherauszug der Exe).
+Geladen von `load_cursor_sprites_47a190` (Renderer-Eintrag `+0x7c`, Ziel `0x5b1c30 + 0x20 + 4 * index`), Ende `0x5662f4`. Die Felder nach `+4` werden in den Referenz-Build-Funktionen nicht gelesen, die Deutung ist darum vermutet, die Werte sind belegt (Speicherauszug der Exe).
 
 | Offset | Typ | Werte | Bedeutung |
 |---|---|---|---|

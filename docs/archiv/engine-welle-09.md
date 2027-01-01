@@ -38,7 +38,7 @@ Schon verbunden in `app/engine.cpp`: `RESTTA_BACKGROUND` beim Start, kopflos ohn
 
 ### Prüfung (Build-Rechner, 6.12.)
 
-- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release, alle Ziele): 0 Warnungen, 0 Fehler. `restta_tests` ohne `RESTTA_DATA` 1276 ok, 0 Fehler, 199 übersprungen; mit `RESTTA_DATA=<game folder>` 1475 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 9, Startschalter, Schlüsseltabelle). `tools/check_xp.py`: XP ok für alle 17 Engine-Exes und `stta.exe` (nicht XP-tauglich wie bisher nur die Prüfprogramme des Nachbaus `re_tests.exe` und `d3d_configure_probe.exe`). `tools/check-names.ps1`: 692 Typen eindeutig. `tools/sync-common.ps1 -Check`: passt.
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release, alle Ziele): 0 Warnungen, 0 Fehler. `restta_tests` ohne `RESTTA_DATA` 1276 ok, 0 Fehler, 199 übersprungen; mit `RESTTA_DATA=<game folder>` 1475 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 9, Startschalter, Schlüsseltabelle). `tools/check_xp.py`: XP ok für alle 17 Engine-Exes und `stta.exe` (nicht XP-tauglich wie bisher nur die Prüfprogramme des Referenz-Builds `re_tests.exe` und `d3d_configure_probe.exe`). `tools/check-names.ps1`: 692 Typen eindeutig. `tools/sync-common.ps1 -Check`: passt.
 - `restta --frames 60 --background --nosound`: Exit 0, keine Fehlerzeile. Kopfloser Lauf siehe Probelauf.
 - Trockenbau aller 16 `RESTTA_ONLY`-Ausdrücke aus `work/welle9.json` (je `build/probe-<paket>`, danach gelöscht): 16 von 16 ohne Warnung, `restta_tests` ohne und mit Daten grün. Dabei ergänzt: `w9-c1m2` baut `ai/bug_ai.cpp` mit (`mission/bugholes` linkt die Bug-KI; Datei gehört `w9-gefecht`, ausdrückliche Ausnahme wie `config/settings.cpp` für `w9-launcher`). Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft außer diesen beiden Ausnahmen eine Datei eines anderen Pakets (auch typische künftige Dateien), jeder trifft eigene Dateien.
 
@@ -128,14 +128,14 @@ Logs der Läufe: `welle9-int2-m7-restta.log`, `welle9-int3-s8-restta.log`, `well
 
 Prüfsystem und Aufräumen, keine neuen Spielfunktionen (Entscheidungen 13.68 bis 13.72).
 
-- `/W4 /WX` für jedes Ziel, auch Nachbau und Setup.
+- `/W4 /WX` für jedes Ziel, auch Referenz-Build und Setup.
 - `tools/check.ps1` grün ohne `RE_CHECK_SKIP`: Testfehler (Registry-Lebenszeit in 18 Fällen, Zugriff hinter ein Feld, Zeiger in eine freigegebene Kopie) und Lint-Funde der geänderten Dateien behoben; ASan und Leckprüfung ohne und mit Spieldaten ohne Fund.
 - Playbook nachgezogen (`common/` auf `62db3ef`, Vorlagen auf `8d632d1`; Prüf-Builds jetzt in `.local/build-check`, Exes in `.local/bin-asan` und `.local/bin-leak`; Lint nur über das, was sich seit dem letzten Push geändert hat), allen eigenen Code formatiert (eigener Commit, in `.git-blame-ignore-revs`).
 - Mutationsprobe von `check.ps1` (`-Only asan,leak`): sauber Exit 0 (`leaks: 0 bytes in 1712 measurements`); ein absichtlicher Testfehler bricht `asan` ab (Exit 1), ein absichtliches Leck bricht `leak` ab (Exit 1, `leaks: 64 bytes in 1713 measurements`), ein Runner ohne `re::leaked_bytes` ebenso (Exit 1, "hat nichts gemessen"); danach wieder Exit 0. Ein Lauf ohne Testfall endet mit Fehler (bisher grün).
 - `re_tests` läuft nicht in `check.ps1` (die Vorlage kennt ein Testprogramm); es misst selbst über `re::leaked_bytes`, von Hand im Debug-Heap geprüft (0 Byte, mit absichtlichem Leck 64 Byte und Exit 1).
 - Skalierung schneidet nichts mehr ab: 640x480 in 1600x900 ergibt 1,875.
 - Galerie ohne Textseite (Feuergefecht statt Besprechung), README mit dem Fortschritt der Engine oben. Das entfernte Briefingbild steht noch in der Geschichte von `origin/engine`; entfernen ginge nur mit neu geschriebener Geschichte und erzwungenem Push (der Auftraggeber entscheidet).
-- Lint über die unveränderten Dateien einmal angesehen (`-All`, ohne die Nachbauten): 62 Funde in 36 Dateien, meist Tests und Werkzeuge. Die drei nach Fehler aussehenden (`parse_uuid`, `screen_manager.cpp` Zeiger, `test_files.cpp` nach `std::move`) sind Fehlalarm bzw. Absicht, die übrigen nicht einzeln geprüft; sie werden Pflicht, sobald die Datei geändert wird.
+- Lint über die unveränderten Dateien einmal angesehen (`-All`, ohne die C++-Fassungen): 62 Funde in 36 Dateien, meist Tests und Werkzeuge. Die drei nach Fehler aussehenden (`parse_uuid`, `screen_manager.cpp` Zeiger, `test_files.cpp` nach `std::move`) sind Fehlalarm bzw. Absicht, die übrigen nicht einzeln geprüft; sie werden Pflicht, sobald die Datei geändert wird.
 
 Abnahme (Build-Rechner, 7.12.): Neubau mit `--clean-first` (VS 2022, Win32, Release, alle Ziele, `/WX`) ohne Warnung; `re_tests` ok; `restta_tests` 1474 ok, 238 übersprungen ohne `RESTTA_DATA`, 1712 ok mit; `check_xp.py` XP ok für 16 Engine-Exes, `stta.exe`, `stta-re.dll`, `D3D.dll`; `check-names` ok; Pre-Push-Hook samt `check.ps1` grün ohne `RE_CHECK_SKIP`; `check.ps1 -Only asan,leak -Full` mit Spieldaten ohne Fund (1712 ok, `leaks: 0 bytes in 1712 measurements`); `c1m2-sieg.txt` kopflos mit Saat 1 gewonnen (Exit 0, 12 Soldaten, 3 tot, 35 Feinde, 597,3 s Spielzeit wie in Welle 9). Logs `wellengrenze9-*` unter `~/.claude/screenshots/re-stta/3251/`.
 

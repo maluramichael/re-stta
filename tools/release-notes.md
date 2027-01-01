@@ -17,7 +17,7 @@ re-stta 0.5.0 is a new engine for Starship Troopers: Terran Ascendancy that uses
 
 ## Not there yet
 
-- The campaign beyond Desert Swarm still needs playthroughs. To play the full campaign with the older rebuild, use [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4) after uninstalling the new engine. The older rebuild requires the Nvidia patch.
+- The campaign beyond Desert Swarm still needs playthroughs. To play the full campaign with the older reference build, use [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4) after uninstalling the new engine. The older reference build requires the Nvidia patch.
 - The scout suit's spy camera and the intro films are still missing.
 
 ## What you need

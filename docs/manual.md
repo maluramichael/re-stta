@@ -1,5 +1,7 @@
 # Manual
 
+re-stta is an unofficial fan-made engine for Starship Troopers: Terran Ascendancy. It brings no game files, you play with your own copy of the game.
+
 ## Install
 
 You need your own copy of the game, installed from the CD (version 1.0, patch 1.1 or the Nvidia patch).
@@ -39,7 +41,7 @@ Saves use the original format. They are written to the game folder, or to `%APPD
 - The intro films are skipped, there is no Indeo 5 picture decoder.
 - Folders whose names use characters outside your Windows code page (for example Cyrillic) need Windows 10 version 1903 or newer.
 
-The release can be behind `master`, see [testing.md](testing.md#what-the-current-release-can-play). To play the campaign through there is the older rebuild of the original program, release [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4): uninstall a newer release first, 0.3.4 needs the Nvidia patch.
+The release can be behind `master`, see [testing.md](testing.md#what-the-current-release-can-play). To play the campaign through there is the older reference build, which runs on top of the original program, release [0.3.4](https://github.com/maluramichael/re-stta/releases/tag/v0.3.4): uninstall a newer release first, 0.3.4 needs the Nvidia patch.
 
 ## Trouble
 
@@ -52,7 +54,7 @@ Bugs, questions, ideas: the [Discord](https://malura.de/go/discord?ref=re-stta) 
 
 The engine replaces data files, single texts and table values, and runs Lua scripts: [modding.md](modding.md).
 
-[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots. It is built for the older rebuild of re-stta 0.3.2 and does not run in the engine. Thanks to Dottorpelli for building on this project.
+[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots. It is built for the older reference build of re-stta 0.3.2 and does not run in the engine. Thanks to Dottorpelli for building on this project.
 
 ## Related
 

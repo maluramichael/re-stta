@@ -4,7 +4,7 @@
 `engine/`, sits in the folder of an existing installation and plays the game with the files found there. It contains no
 code from the original executable or DLLs and installs no hooks. The few tables that exist only in the executable are kept
 as `constexpr` data with their source address. Startup can read the original PE header to name the edition in the log.
-The hook based reconstruction in `src/` is a separate program and serves as evidence for behaviour and file formats.
+The hook based reference build in `src/` is a separate program and serves as evidence for behaviour and file formats.
 
 This page is the overview. The binding details (shared headers, ownership, decisions, work plan, corrections to the
 specifications) are in [engine/architektur.md](engine/architektur.md) and the subsystem specifications next to it, the
@@ -35,7 +35,7 @@ app                          command line, wiring, main loop, game states
                         data INI, containers, the CRT parsing rules of the original
                           core    log, files, math, clocks, tasks, random numbers
                             platform   window, input, time, files, audio device
-                              common   shared headers of all reconstruction projects
+                              common   shared headers of all our engine projects
 ```
 
 One exception to the order: `render/canvas_renderer` includes the abstract `ui/canvas.h`, so the adapter sits next to the
@@ -153,7 +153,7 @@ focus, for test runs on a machine in use.
 
 ## Shared code
 
-The headers shared by all reconstruction projects (integer scaling, background mode, memory limit for tests, menu)
+The headers shared by all our engine projects (integer scaling, background mode, memory limit for tests, menu)
 come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to <tag>`; changes belong into anvil.
 

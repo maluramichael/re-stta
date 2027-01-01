@@ -1,10 +1,10 @@
 # Dateien und Formate (Nvidia-Stand)
 
-Nachgebaut bisher: `src/re/game/files.cpp` (Datei-Helfer, Prüfsumme, Beförderungstabelle). Beispieldateien liegen im Testordner `<game folder>` und werden nicht eingecheckt.
+Umgesetzt bisher: `src/re/game/files.cpp` (Datei-Helfer, Prüfsumme, Beförderungstabelle). Beispieldateien liegen im Testordner `<game folder>` und werden nicht eingecheckt.
 
 ## Dateischicht
 
-Es gibt keine zentrale Dateischicht. Jeder Lader öffnet seine Datei direkt mit `fopen` der statisch gelinkten CRT (`0x54d674`, 22 Aufrufstellen), Pfade sind relativ zum Arbeitsverzeichnis (`set_working_directory`, siehe `docs/start-und-schleife.md`). Von CD lesen Ton, Musik, Video und Texturen über eigene Pfade (Install-Optionen, `docs/start-und-schleife.md`). Alle `FILE*` gehören der CRT der Exe, Nachbauten nutzen darum deren Funktionen (`fopen` `0x54d674`, `fclose` `0x54d5fe`, `ftell` `0x54d975`, `fseek` `0x54d8e9`, `fread` `0x54dbd7`, `fwrite` `0x54dacd`, `fscanf` `0x54e84a`, `fprintf` `0x54e502`, `_chmod` `0x54dcbf`).
+Es gibt keine zentrale Dateischicht. Jeder Lader öffnet seine Datei direkt mit `fopen` der statisch gelinkten CRT (`0x54d674`, 22 Aufrufstellen), Pfade sind relativ zum Arbeitsverzeichnis (`set_working_directory`, siehe `docs/start-und-schleife.md`). Von CD lesen Ton, Musik, Video und Texturen über eigene Pfade (Install-Optionen, `docs/start-und-schleife.md`). Alle `FILE*` gehören der CRT der Exe, C++-Fassungen nutzen darum deren Funktionen (`fopen` `0x54d674`, `fclose` `0x54d5fe`, `ftell` `0x54d975`, `fseek` `0x54d8e9`, `fread` `0x54dbd7`, `fwrite` `0x54dacd`, `fscanf` `0x54e84a`, `fprintf` `0x54e502`, `_chmod` `0x54dcbf`).
 
 | Adresse | Name | Was |
 |---|---|---|
@@ -18,7 +18,7 @@ Es gibt keine zentrale Dateischicht. Jeder Lader öffnet seine Datei direkt mit 
 
 | Adresse | Datei | Art |
 |---|---|---|
-| `0x4aff40` | `units/st_promote.txt` | **nachgebaut** (`promote_table_load`): 8 Zeilen à 7 Zahlen (`%f` x 7) nach `0x5b7a00` (Tabelle 9 x 7 float, Zeile 0 bleibt 0). Bedeutung der Spalten offen. |
+| `0x4aff40` | `units/st_promote.txt` | **umgesetzt** (`promote_table_load`): 8 Zeilen à 7 Zahlen (`%f` x 7) nach `0x5b7a00` (Tabelle 9 x 7 float, Zeile 0 bleibt 0). Bedeutung der Spalten offen. |
 | `0x4b0980` | `units/st_db_attr.txt` | Einheitenwerte, Zeilen `%d %d %d %d %d %d %d %f %d %f %f ...` |
 | `0x495d00`, `0x495990` | `units/ST_WeaponMods.txt` | Waffenmodifikationen |
 | `0x4afa00` | `platoons/*.plt` (Spielstand, z.B. `inplay.plt`) | Schreiber, siehe unten |
@@ -27,8 +27,8 @@ Es gibt keine zentrale Dateischicht. Jeder Lader öffnet seine Datei direkt mit 
 | `0x4efc80` | `Export/Terrain/<name>/terrain.ter`, `dobjsample.dat`, Terrain-POW | Terrain laden ("Loading terrain: [%s]...") |
 | `0x5344a0` | Objektpakete (`SPW_PACKDOBJ_LoadObjectFile`) | Engine, 519 Byte |
 | `0x5346f0`, `0x534780` | Engine-Dateien (vermutlich `EXPORT/Pows/tset.dat`, `qtset.dat`, `materials.dat`, deren Pfade WinMain setzt; nicht verifiziert) | |
-| `0x4017e0` | `Locale/LocaleData.<ext>` | **nachgebaut**, siehe `docs/locale.md` |
-| `0x532000`, `0x532110` | `btlog.log` | **nachgebaut**, siehe `docs/grundbibliothek.md` |
+| `0x4017e0` | `Locale/LocaleData.<ext>` | **umgesetzt**, siehe `docs/locale.md` |
+| `0x532000`, `0x532110` | `btlog.log` | **umgesetzt**, siehe `docs/grundbibliothek.md` |
 
 ## Spielstand `.plt`
 

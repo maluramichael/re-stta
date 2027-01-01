@@ -264,9 +264,9 @@ engine.register_handler("on_mission_end", function(outcome)
 end)
 ```
 
-## Mods for the hook rebuild (re-stta 0.3.x)
+## Mods for the hook build (re-stta 0.3.x)
 
-Up to 0.3.4 re-stta installed the hook rebuild (`stta.exe`, `stta-re.dll`, `D3D.dll`), and mods could replace the two DLLs. **Since 0.4.0 the setup installs the engine, and that interface is gone** (cards RST-5470, RST-5473). The engine has no DLLs to replace, a mod of the hook runtime does not load in it and the other way round.
+Up to 0.3.4 re-stta installed the hook build (`stta.exe`, `stta-re.dll`, `D3D.dll`), and mods could replace the two DLLs. **Since 0.4.0 the setup installs the engine, and that interface is gone** (cards RST-5470, RST-5473). The engine has no DLLs to replace, a mod of the hook runtime does not load in it and the other way round.
 
 - **Federation War** by Dottorpelli, <https://github.com/Dottorpelli/federation-war>, was the first community mod (more soldiers and bugs, extended ranks and medals, HUD scale, four device slots). Its v0.1.14 (public source, read 25.12.2026) builds on re-stta **0.3.2** (its `overlay/apply.py` accepts only commit `4de6dc5`, tag `v0.3.2`) and replaces both DLLs in an installed 0.3.2 folder, next to its own folder `FederationWar/`. Thanks to Dottorpelli for building on this project.
 - The 0.3.x releases do not change any more. The downloads of 0.3.3 and 0.3.4 stay on the releases page; 0.3.0 to 0.3.2 have no setup file there (`docs/archiv/setup-inhalt.md`).

@@ -47,7 +47,7 @@ Spieldateien kommen nie ins Repo; Tests lesen sie über `RESTTA_DATA`.
 
 ### 2.2 `units/st_db_attr.txt`
 
-Lexik (belegt, `0x4b0980` und Nachbau `0x495990`):
+Lexik (belegt, `0x4b0980` und Referenz-Build `0x495990`):
 
 - Datei im Modus `"rb"` (`0x560a74`), Zeilen werden zeichenweise bis `\n` gelesen (Puffer 2048 Byte). Das `\r` bleibt in der Zeile und wird von `sscanf` als Leerraum übergangen.
 - Zeilen, die `//` enthalten (`strstr`, Text bei `0x563db0`), werden übersprungen, egal wo `//` steht. Die Kopfzeile beginnt mit `// Type,Operator,...` und benennt die Spalten.
@@ -129,7 +129,7 @@ Aus den Daten (Installation): 48 Quelltypen haben eine Zeile (u. a. Waffen 156 b
 
 ### 2.4 `units/st_promote.txt`
 
-Belegt aus `promote_table_load` (`src/re/game/files.cpp`): Modus `"rt"`, 8 mal `fscanf("%f %f %f %f %f %f %f")` in die Tabelle `0x5b7a00` (9 x 7 float), Zeile 0 bleibt 0. Fehlt die Datei, stürzt das Original ab (Nachbau: Meldung "Error reading promotion file!" und 0).
+Belegt aus `promote_table_load` (`src/re/game/files.cpp`): Modus `"rt"`, 8 mal `fscanf("%f %f %f %f %f %f %f")` in die Tabelle `0x5b7a00` (9 x 7 float), Zeile 0 bleibt 0. Fehlt die Datei, stürzt das Original ab (Referenz-Build: Meldung "Error reading promotion file!" und 0).
 
 Bedeutung (belegt über `promote_apply_levels_4ae720`): Zeile r = Zuwachs der sieben Soldatenwerte beim Erreichen von Rang r (1 bis 8). Spaltenreihenfolge wie der Soldatenblock `+0x5c`: STR, ACC, RANGE, HP, SPD, PSI, ARM. Beispiel Zeile 1: `10 10 10 10 0 10 0`.
 
@@ -155,7 +155,7 @@ Unit%d="%s" %d %f %f %f %f %f %f %f %d %d %d %d %d %s %s %s %s %s %s %s %d %d %d
 | 18..21 | Typname | `+0x88..+0x94` | Ausrüstung: zwei Waffenplätze, zwei Technikplätze |
 | 22..29 | 8 int | `+0x98..+0xb4` | Auszeichnungen und Merker (siehe 3.5) |
 
-Leere oder ungültige Plätze werden als `Unit%d=` geschrieben (`0x56d968`). Es gibt 57 Plätze (`pl+0x164`, 0x39). Plätze 54 bis 56 ohne Grundtyp bekommen beim Schreiben `116 + weiblich` (Typ 116/117, Kampfingenieur). `[UPGRADES]` listet `unit%d=<Typname>` für jeden Typ, dessen Merker in `pl+0x248` 1 ist. `UP=%d` ist `pl+0x158` (Aufrüstpunkte, siehe 3.4). Der Leser der Zeile ist im Nachbau noch nicht gefunden (offen).
+Leere oder ungültige Plätze werden als `Unit%d=` geschrieben (`0x56d968`). Es gibt 57 Plätze (`pl+0x164`, 0x39). Plätze 54 bis 56 ohne Grundtyp bekommen beim Schreiben `116 + weiblich` (Typ 116/117, Kampfingenieur). `[UPGRADES]` listet `unit%d=<Typname>` für jeden Typ, dessen Merker in `pl+0x248` 1 ist. `UP=%d` ist `pl+0x158` (Aufrüstpunkte, siehe 3.4). Der Leser der Zeile ist im Referenz-Build noch nicht gefunden (offen).
 
 ### 2.6 Dateinamen der Modelle (Nachbar Modelle)
 
@@ -206,7 +206,7 @@ Klassenkennung `+0x04` ist der Index in die Klassentabelle `0x869f3c` (Rückruf 
 
 ### 3.4 Ausrüstung
 
-- Vorgaben (`unit_apply_type_rows_4b0420`, `0x4b0490`): Waffenplätze `+0x88`/`+0x8c` leeren, dann Katalog `+0x10` als Waffe 0 und, wenn Katalog `+0x14` nicht -1 ist, **ebenfalls Katalog `+0x10`** als Waffe 1 (Fehler des Originals, im Nachbau so markiert; ohne Wirkung, weil `+0x14` im Katalog überall -1 ist). Technik `+0x90`/`+0x94` = Katalog `+0x18`/`+0x1c` (belegt).
+- Vorgaben (`unit_apply_type_rows_4b0420`, `0x4b0490`): Waffenplätze `+0x88`/`+0x8c` leeren, dann Katalog `+0x10` als Waffe 0 und, wenn Katalog `+0x14` nicht -1 ist, **ebenfalls Katalog `+0x10`** als Waffe 1 (Fehler des Originals, im Referenz-Build so markiert; ohne Wirkung, weil `+0x14` im Katalog überall -1 ist). Technik `+0x90`/`+0x94` = Katalog `+0x18`/`+0x1c` (belegt).
 - Tragfähigkeitszeile `table_row_for_object_4b0ff0`: Spezialist `0x56d300`; Anzug `0x56d2b8 + Class * 24` (Class aus der Attributzeile des Anzugs); sonst mit Kampfgeschirr (Typ 203 in der Ausrüstung) `0x56d2a0`, ohne `0x56d288` (belegt).
 - Prüfung `row_check_4b1050(soldat, gegenstand)`: -1, wenn `(flags & 9) != 9`, wenn Flag `0x10` ohne Spezialist, wenn die Tragepunktbits von wirksamem Typ und Gegenstand nichts gemeinsam haben (`unit_type_flags_and_49b780`) oder die Zeile für das höchste gemeinsame Bit 0 Plätze hat. 2, wenn die Plätze die Höchstzahl `[0]` übersteigen. Sonst 0, außer der Schalter `table_58cd38_get4(3)` ist aus und die Stufe des Soldaten (`*(+0x58)`) liegt unter Grade Needed: dann 1 (belegt).
 - Eintragen `row_slot_set_4b1180`: nur bei Prüfung 0. Zeilenwert 1: Platz `+0x88 + idx * 4` setzen (vorher beide Plätze leeren, wenn die erste Waffe mehr als einen Platz belegt). Zeilenwert 2: Waffe 0 setzen, Waffe 1 gleich oder -1 je nach Zeile `[5]`. Sonst Meldung "Too many slots" (`0x56dcb8`) (belegt).
@@ -229,7 +229,7 @@ Klassenkennung `+0x04` ist der Index in die Klassentabelle `0x869f3c` (Rückruf 
 
 ### 3.6 Nachschub
 
-`unit_refill_in_range_46d0d0` (belegt, Zusammenfassung des Nachbaus): Einheiten derselben Seite im Umkreis (Abstand² < (Radius `+0xa4` + 4.5)²) mit Flag `0x10000` bekommen je Waffe Munition bis zum Bedarf (Nachricht `0x261`), begrenzt durch das Guthaben `+0x36c` / Preis (Attribut `+0x30` des Munitionstyps). Wechsel in/aus Reichweite spielt Ton `0x321`.
+`unit_refill_in_range_46d0d0` (belegt, Zusammenfassung des Referenz-Builds): Einheiten derselben Seite im Umkreis (Abstand² < (Radius `+0xa4` + 4.5)²) mit Flag `0x10000` bekommen je Waffe Munition bis zum Bedarf (Nachricht `0x261`), begrenzt durch das Guthaben `+0x36c` / Preis (Attribut `+0x30` des Munitionstyps). Wechsel in/aus Reichweite spielt Ton `0x321`.
 
 ### 3.7 Schaden
 
@@ -248,14 +248,14 @@ Wenig Leben `low_health_notify_42c760` (belegt): einmal je Einheit (Merker `+0x2
 
 NaN und 0/0: Das Original vergleicht in der Form `!(x >= 0.2)`, `!(R > 0)`, `!(P > 0)` (x87 `FCOMP`, ungeordnet zählt als wahr). Ein NaN-Verhältnis (z. B. Panzerung 0 bei Maximum 0) meldet darum sofort "wenig Leben", ein NaN-Reichweitenwert ergibt f = 1. Der Neubau behält genau diese Vergleichsformen bei (`compute_hit`, `apply_hit`, `low_health`) und testet sie. Ob Maximum 0 mit den Spieldaten vorkommt, ist offen (Herkunft von `+0x268`/`+0x25c` nicht verfolgt).
 
-Tod, Verwundung und Bergung laufen über Nachrichten an die Steuerung (`0x219` und folgende) im Klassencode; im Nachbau großteils naked asm (`unit_event_cb_4207c0`, `wound_events_init_42bfd0`), Einzelheiten offen.
+Tod, Verwundung und Bergung laufen über Nachrichten an die Steuerung (`0x219` und folgende) im Klassencode; im Referenz-Build großteils naked asm (`unit_event_cb_4207c0`, `wound_events_init_42bfd0`), Einzelheiten offen.
 
 ### 3.8 Animation
 
 - Zustände: 30 Namen (Tabelle in 2.7). `anim_name_index_427990` sucht ohne Groß-/Kleinschreibung (belegt).
 - Zustandsautomat `unit_anim_state_update_4213a0` (naked asm, nur Struktur): Richtung zum Ziel, Zustand `+0x3c` (25 Fälle, Tabelle `0x421de4`) und Folgezustand `+0x38` (29 Fälle, `0x421e48`) wählen die Animationen `+0xa8`/`+0xa4` und das Tempo; Töne über `unit_state_sound_421ec0`.
 - Ereignisse: `events_insert_all_4212e0` trägt für bis zu 210 Spuren je zwei Ereignisse mit Rückruf `unit_anim_event_cb_420a00` ein, bei Spur `0x3a`, `0x80`, `0xc6` eins mit Schlüssel 12.0. Der Rückruf wertet `ereignis % 70` aus (Bytetabelle `0x421264`) und wählt die nächste Animation (naked asm, nur Struktur).
-- Wiedergabe (belegt, nachgebaut und geprüft, Einzelheiten in `docs/objekte.md`):
+- Wiedergabe (belegt, umgesetzt und geprüft, Einzelheiten in `docs/objekte.md`):
   - `anim_update` `0x5366e0`: Zeit t = alt + dt * Tempo, klemmen (Bit 12) oder umlaufen; Ereignisse im Intervall (alt, t] in die Aufschubliste des Ziels. Länge 0 hängt im Original (Neubau: abfangen).
   - `anim_seek` `0x54ce40`: Schlüssel je Kanal vorwärts suchen, Zeiten uint32, exakter Vergleich.
   - `spw_animate_object` `0x5422a0`: Breakpoint-Spuren, Position += `frame_seconds_avg` * 4800 * Tempo; Überblendung über Fortschritt `+0xe8` (Zeitfaktor * Tempo, bis 1.0).
@@ -271,9 +271,9 @@ Tod, Verwundung und Bergung laufen über Nachrichten an die Steuerung (`0x219` u
 
 ### 3.10 Waffen feuern
 
-Das Feuern liegt im Klassencode je Waffenart. Die Rückrufe sind über die Klassenkennung des Katalogs erreichbar und im Nachbau nur als naked asm 1:1 vorhanden; beschrieben ist hier nur, was Kopfkommentare und Registrierungen zeigen:
+Das Feuern liegt im Klassencode je Waffenart. Die Rückrufe sind über die Klassenkennung des Katalogs erreichbar und im Referenz-Build nur als naked asm 1:1 vorhanden; beschrieben ist hier nur, was Kopfkommentare und Registrierungen zeigen:
 
-| Kennung | Typ (Katalog) | Rückruf | Größe Steuerdaten | Hinweise aus dem Nachbau |
+| Kennung | Typ (Katalog) | Rückruf | Größe Steuerdaten | Hinweise aus dem Referenz-Build |
 |---|---|---|---|---|
 | `0xec` | 192 Sniper | `0x469b30` | `0x1b4` | Texte `sprites/effects/sight.ppm`, `sprites/effects/sniper_frame` (Zielfernrohr) |
 | `0xed` | 188/189 Shotgun | `0x468020` | `0x16c` | `draw_beam_quad_467c50`, Mündungsfeuer `sprites/effects/muzzlf03.ppm` |

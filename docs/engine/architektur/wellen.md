@@ -243,4 +243,4 @@ Verbindungen, die erst die Integration von Welle 10 herstellt (die Vorbereitung 
 - Filme: seit 13.26 ohne Bild; ein Dekoder kommt nur mit eigen hergeleiteten oder zur Laufzeit geladenen Tabellen zurück.
 - Keine Sperren mehr: 13.1 und 13.3 sind entschieden.
 - Integration: ein Agent führt zusammen, prüft auf dem Build-Rechner und XP-Testrechner (Meilenstein 6 bis 8).
-- Abschluss: Methodik-Dokument `docs/methodik.md` (Wunsch 30.11., Meilenstein 9): wie das Spiel nachgebaut wurde, vom Reverse Engineering über den Nachbau mit Hooks bis zur eigenen Engine, als Vorlage für andere Spiele. Ein erster Stand entsteht nach Welle 3 (Paket `w4-methodik`) und wird bei der Integration fortgeschrieben.
+- Abschluss: Methodik-Dokument `docs/methodik.md` (Wunsch 30.11., Meilenstein 9): wie das Spiel umgesetzt wurde, vom Reverse Engineering über den Referenz-Build mit Hooks bis zur eigenen Engine, als Vorlage für andere Spiele. Ein erster Stand entsteht nach Welle 3 (Paket `w4-methodik`) und wird bei der Integration fortgeschrieben.

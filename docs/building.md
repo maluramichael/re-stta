@@ -1,5 +1,7 @@
 # Building
 
+How to build re-stta, an unofficial fan-made engine for Starship Troopers: Terran Ascendancy, from source.
+
 ## Requirements
 
 Windows 10 or 11, Visual Studio 2022 (desktop C++), CMake 3.24 or newer, git, [uv](https://docs.astral.sh/uv/). The tests with game data need your own installation of the game. For Linux see [platforms.md](platforms.md), for macOS [macos.md](macos.md).
@@ -16,7 +18,7 @@ build/Release/restta.exe --data <game folder>
 
 - `build/Release/restta-launcher.exe` is the launcher of the engine.
 - `uv run --no-project python -I tools/build_setup.py` (desktop C++ with MASM) builds `restta-setup.exe`, see [installer.md](installer.md) (German).
-- Code shared with other game rebuilds comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
+- Code shared with our other fan engines comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag (`cmake/anvil.cmake`).
 
 ## Compile cache
 
@@ -49,8 +51,8 @@ Enable the hook once per clone: `git config core.hooksPath .githooks`. It keeps 
 |---|---|
 | `engine/` | the engine (`restta`), its launcher and tests |
 | `src/setup` | `restta-setup.exe`, setup and uninstaller for players |
-| `src/launcher`, `src/re`, `src/d3d` | the rebuild of the original program: `stta.exe`, `stta-re.dll` with each rebuilt function marked by its original address, and an own `D3D.dll` |
-| `tests/` | unit tests of the rebuild |
+| `src/launcher`, `src/re`, `src/d3d` | the reference build, our version of the original program: `stta.exe`, `stta-re.dll` with each implemented function marked by its original address, and an own `D3D.dll` |
+| `tests/` | unit tests of the reference build |
 | `tools/` | autopilot, checks, progress and screenshot scripts |
 | `symbols/` | symbol lists (`Name 0xADDRESS f\|l`) per game version and module |
 | `progress/` | function lists, the feature list of the engine and the progress histories |
@@ -58,6 +60,6 @@ Enable the hook once per clone: `git config core.hooksPath .githooks`. It keeps 
 
 How the engine is put together: [architecture.md](architecture.md), plan and history: [engine.md](engine.md) (German).
 
-## The rebuild
+## The reference build
 
-The project started as a function by function rebuild of the original executable. It was what the releases up to 0.3.4 installed and is now the reference and test oracle of the engine. Functions that are not rebuilt in C++ run from your own `StarshipTroopers.exe` and `D3D.dll`. How to build and test it: [AGENTS.md](../AGENTS.md#building-and-testing-the-reference-build).
+The project started as a function by function version of the original executable in C++. It was what the releases up to 0.3.4 installed and is now the reference and test oracle of the engine. Functions that are not implemented in C++ run from your own `StarshipTroopers.exe` and `D3D.dll`. How to build and test it: [AGENTS.md](../AGENTS.md#building-and-testing-the-reference-build).

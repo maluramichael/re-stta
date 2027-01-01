@@ -1,8 +1,8 @@
 # Renderer: SPPD-Schnittstelle der D3D.dll und Abbildung auf OpenGL 2.1
 
-Spezifikation für den Neubau (Plan in `docs/engine.md`). Stand 30.11.2026. Quellen: der 1:1-Nachbau der Renderer-DLL in `src/d3d/game/*.cpp` (Marker `// FUNCTION: D3D 0x...`), die Exe-Seite in `src/re/game/*.cpp` (Marker `// FUNCTION: STTA 0x...`), `docs/renderer.md`, `docs/frame.md`, `docs/objekte.md`, die Nvidia-Binärdateien (`stta-community-patch/work/nvidia/StarshipTroopers.exe`, `D3D.dll`, je nur gelesen) und die Installation `<game folder>`.
+Spezifikation für den Neubau (Plan in `docs/engine.md`). Stand 30.11.2026. Quellen: der Referenz-Build der Renderer-DLL in `src/d3d/game/*.cpp` (Marker `// FUNCTION: D3D 0x...`), die Exe-Seite in `src/re/game/*.cpp` (Marker `// FUNCTION: STTA 0x...`), `docs/renderer.md`, `docs/frame.md`, `docs/objekte.md`, die Nvidia-Binärdateien (`stta-community-patch/work/nvidia/StarshipTroopers.exe`, `D3D.dll`, je nur gelesen) und die Installation `<game folder>`.
 
-Kennzeichnung: **Belegt** heißt, die Aussage steht so im Nachbau oder in den Bytes der Datei (Adresse angegeben). **Vermutet** heißt, sie folgt aus Namen, Gebrauch oder Rechnung, ist aber nicht direkt gezeigt. D3D-Konstanten (Render-States, Texturstufen, Blendfaktoren, FVF) sind gegen `d3dtypes.h` aus dem Windows SDK 10.0.26100 geprüft, nicht geraten.
+Kennzeichnung: **Belegt** heißt, die Aussage steht so im Referenz-Build oder in den Bytes der Datei (Adresse angegeben). **Vermutet** heißt, sie folgt aus Namen, Gebrauch oder Rechnung, ist aber nicht direkt gezeigt. D3D-Konstanten (Render-States, Texturstufen, Blendfaktoren, FVF) sind gegen `d3dtypes.h` aus dem Windows SDK 10.0.26100 geprüft, nicht geraten.
 
 ## Teile
 

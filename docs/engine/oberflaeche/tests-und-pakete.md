@@ -31,7 +31,7 @@ Teil von [docs/engine/oberflaeche.md](../oberflaeche.md).
 - Lage der Rahmen: Pixelvergleich der Knopfkanten im Hauptmenü (bestätigt `SelectOption` bei 187,389).
 - Zustandsbilder 100/101/102: Screenshot bei Zeiger über einem Knopf und bei gedrückter Taste.
 - Blende: Bildfolge im Abstand von 1/30 s nach einem Klick (Dauer der Ausblende zählen).
-- Klickverzögerung: Frames zwischen Mausklick und Bildschirmwechsel zählen (Original per `STTA_RE_TRACE` im Nachbau, Neubau per Log).
+- Klickverzögerung: Frames zwischen Mausklick und Bildschirmwechsel zählen (Original per `STTA_RE_TRACE` im Referenz-Build, Neubau per Log).
 - Tooltips: Verweildauer bis zum Erscheinen.
 
 ## 6. Arbeitspakete für parallele Bau-Agents

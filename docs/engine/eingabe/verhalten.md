@@ -47,10 +47,10 @@ Folge (belegt aus der Puffer-Logik): Ein Drücken und Loslassen innerhalb eines 
 
 ### 3.3 Mausbewegung und Cursor (belegt)
 
-- Rohbewegung aus `DIMOUSESTATE`. Ist `g_mouse_accel` `0x5bc1d8` = 1, wird die Windows-Beschleunigung nachgebildet (`SPI_GETMOUSE` verdoppelt bzw. vervierfacht, `SPI_GETMOUSESPEED` * 0.1). `0x5bc1d8` liegt im nicht initialisierten Datenbereich (Wert 0 beim Laden) und hat im Nachbau keinen Schreiber; vermutet: im Original immer aus.
+- Rohbewegung aus `DIMOUSESTATE`. Ist `g_mouse_accel` `0x5bc1d8` = 1, wird die Windows-Beschleunigung nachgebildet (`SPI_GETMOUSE` verdoppelt bzw. vervierfacht, `SPI_GETMOUSESPEED` * 0.1). `0x5bc1d8` liegt im nicht initialisierten Datenbereich (Wert 0 beim Laden) und hat im Referenz-Build keinen Schreiber; vermutet: im Original immer aus.
 - Cursor = alter Cursor + Rohbewegung, geklemmt auf `[min, min + Größe - 1]`. Der Cursor bewegt sich also in Zählimpulsen der Maus, nicht in Pixeln des Desktops.
 - Cursorbereich: Front End `0, 0, 640, 480` (`docs/eingabe.md`). Die Cursor-Wurzel setzt bei jeder Mausnachricht, wenn `0x5b1cd0` = 1, den Bereich auf `0, 0, Breite, Höhe` der Anzeige (`display_get` `0x402450` `+0x10`/`+0x14`, `set_4_fields_2ac_533820`, Zweig `L_479717`).
-- Abweichung im Nachbau (Mausfix, `cursor.h`): Spielcursor folgt dem Windows-Cursor, abgebildet per `cursor_to_game`, in Engine und Nachbau durch die Mitte des Fensterpixels (+0,5, RST-5601). Die Rohbewegung `+0x294`/`+0x298` kommt weiter aus DirectInput, Kamera und Bildrand rechnen damit.
+- Abweichung im Referenz-Build (Mausfix, `cursor.h`): Spielcursor folgt dem Windows-Cursor, abgebildet per `cursor_to_game`, in Engine und Referenz-Build durch die Mitte des Fensterpixels (+0,5, RST-5601). Die Rohbewegung `+0x294`/`+0x298` kommt weiter aus DirectInput, Kamera und Bildrand rechnen damit.
 
 ### 3.4 Verteilung und Cursor-Wurzel (belegt)
 
@@ -146,7 +146,7 @@ Danach ohne Rückkehr:
 
 Aus `Readme.txt` (Text der Installation, Zeilen 29 bis 52 und 276 bis 284) bestätigt: Leertaste richtet die Kamera auf die beste Gruppe, jeder Druck wählt die nächste; Ziffernblock-Enter schaltet den dynamischen Abstand ein; Umschalt + rechte Maustaste + Bewegung dreht die Kamera ("look around"); linke Maustaste auf Gelände halten zeigt die Formation, Bewegen dreht sie.
 
-Andere Bildschirme (belegt, Kopfkommentare des Nachbaus):
+Andere Bildschirme (belegt, Kopfkommentare des Referenz-Builds):
 
 | Bildschirm | Tasten | Beleg |
 |---|---|---|

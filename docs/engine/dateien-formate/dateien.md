@@ -109,7 +109,7 @@ Verhalten von `GetPrivateProfileStringA`, auf das sich die Dateien verlassen (Wi
 | Inhalt der englischen Fassung | 1002 Schlüssel `line0` bis `line1001`, letzte Zeile 1003 der Datei; `localedata.ger/.fre/.spa` sind leere Rümpfe (9929 B, alle Werte leer) | Datei |
 | Platzhalter | `%s` (3x), `%d` (2x) in `localedata.eng`; Formatierung durch den Aufrufer, z.B. Text `0x42e` mit `obj+0x50`, `obj+0x90`, Zahl in `platoon_files_list_5264f0` | Datei, Code |
 
-Fehlende Zeilen ab 1002 (bis 1103 abgefragt): Text-Fix des Nachbaus, Zeilen aus den Literalen der Exes 1.0/1.1, erzeugt von `tools/gen_locale_extra.py` als `stta-re-locale.txt` (Format `lineN=Text`, 74 Zeilen in der Testinstallation) im Spielordner (`docs/locale.md`, `src/re/game/locale.cpp`).
+Fehlende Zeilen ab 1002 (bis 1103 abgefragt): Text-Fix des Referenz-Builds, Zeilen aus den Literalen der Exes 1.0/1.1, erzeugt von `tools/gen_locale_extra.py` als `stta-re-locale.txt` (Format `lineN=Text`, 74 Zeilen in der Testinstallation) im Spielordner (`docs/locale.md`, `src/re/game/locale.cpp`).
 
 ### 2.5 Missionstexte `missions/<m>/missiontext.<ext>`
 
@@ -169,7 +169,7 @@ Datei: 48 Zeilen mit 51 Feldern, 428 Zeilen mit einem Wert, 3 leere Zeilen (gepr
 
 #### `st_promote.txt` (Lader `promote_table_load` `0x4aff40`)
 
-8 Zeilen zu 7 Zahlen, `fscanf("%f %f %f %f %f %f %f")`, Ziel Tabelle 9 x 7 float `0x5b7a00`, Zeile 0 bleibt 0. Fehlt die Datei, stürzt das Original ab (`fscanf` auf `NULL`, im Nachbau als ABWEICHUNG abgefangen). Bedeutung der Spalten offen (vermutet: Werte je Rang).
+8 Zeilen zu 7 Zahlen, `fscanf("%f %f %f %f %f %f %f")`, Ziel Tabelle 9 x 7 float `0x5b7a00`, Zeile 0 bleibt 0. Fehlt die Datei, stürzt das Original ab (`fscanf` auf `NULL`, im Referenz-Build als ABWEICHUNG abgefangen). Bedeutung der Spalten offen (vermutet: Werte je Rang).
 
 ### 2.7 Spielstand `platoons/*.plt`
 

@@ -30,7 +30,7 @@ Teil von [docs/engine/grafik-assets.md](../grafik-assets.md).
 ### 5.3 Nur im Spiel bzw. gegen das Original
 
 - **B2D-Komposit ohne Spiel**: Werkzeug `b2d_compose` setzt einen Rahmen (z.B. Hauptmenü aus `interface.b2d`) aus Bildern und UV zusammen und schreibt eine PPM/PNG. Vergleich mit vorhandenen Screenshots in `~/.claude/screenshots/re-stta/` (Lage, Spiegelung, Ausschnitt). Kein Spielstart nötig.
-- **Textur-Spur**: im 1:1-Nachbau (`src/d3d/game/d3d_0e.cpp`, `texture_get_id_10011450`) ein Log der Namen und IDs einschalten, ein Menü und den Trainingseinsatz durchlaufen und die Liste (Reihenfolge, IDs, aufgelöste `_l`-Namen) mit `TextureRegistry` gegen dieselben Aufrufe vergleichen. Erst wenn ein Lauf des Nachbaus erlaubt ist (anderer Agent oder Integration).
+- **Textur-Spur**: im Referenz-Build (`src/d3d/game/d3d_0e.cpp`, `texture_get_id_10011450`) ein Log der Namen und IDs einschalten, ein Menü und den Trainingseinsatz durchlaufen und die Liste (Reihenfolge, IDs, aufgelöste `_l`-Namen) mit `TextureRegistry` gegen dieselben Aufrufe vergleichen. Erst wenn ein Lauf des Referenz-Builds erlaubt ist (anderer Agent oder Integration).
 - **Bildvergleich**: Hauptmenü und Schrift in `restta.exe` gegen Screenshots des Originals; Farbstufen können wegen 16-Bit-Texturen im Original abweichen (3.2), Lage und Ausschnitt müssen pixelgleich sein.
 - **Detailstufe**: Option auf 0, 1, 2 setzen und im Log der Textur-Spur prüfen, welche Texturen als `_l` kommen.
 

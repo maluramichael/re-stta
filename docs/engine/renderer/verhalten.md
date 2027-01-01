@@ -6,11 +6,11 @@ Teil von [docs/engine/renderer.md](../renderer.md).
 
 ### 3.1 Treiber und Funktionstabelle
 
-Ablauf (belegt, `docs/renderer.md`, `src/re/game/renderer.cpp`): `driver_enumerate` `STTA 0x401500` findet `d3d.dll` im Arbeitsordner, `driver_open` `STTA 0x4013e0` lädt sie und holt `SPPD_TERRAIN_RenderTerrainData`/`...Setup` direkt, `display_create` `STTA 0x5351e0` (Nachbau `src/re/game/text_53.cpp`) holt 60 weitere Funktionen in eine Tabelle von 0x42 Zeigern, setzt Platz 0 bis 5 auf 0, fragt `SPPD_GetRequirements` (Größe des Treiberblocks, fest `0x3bc`) und `SPPD_GetDefaultMode`, kopiert die Tabelle an den Anfang des Treiberblocks und ruft `SPPD_Create(ansicht, fenster)`. Zugriff überall über `[[obj+0x74]+8]` (`renderer_table` `STTA 0x402460`).
+Ablauf (belegt, `docs/renderer.md`, `src/re/game/renderer.cpp`): `driver_enumerate` `STTA 0x401500` findet `d3d.dll` im Arbeitsordner, `driver_open` `STTA 0x4013e0` lädt sie und holt `SPPD_TERRAIN_RenderTerrainData`/`...Setup` direkt, `display_create` `STTA 0x5351e0` (Referenz-Build `src/re/game/text_53.cpp`) holt 60 weitere Funktionen in eine Tabelle von 0x42 Zeigern, setzt Platz 0 bis 5 auf 0, fragt `SPPD_GetRequirements` (Größe des Treiberblocks, fest `0x3bc`) und `SPPD_GetDefaultMode`, kopiert die Tabelle an den Anfang des Treiberblocks und ruft `SPPD_Create(ansicht, fenster)`. Zugriff überall über `[[obj+0x74]+8]` (`renderer_table` `STTA 0x402460`).
 
 Die Exe nennt genau 64 `SPPD_`-Namen (Zeichenketten in der Exe gezählt): die 60 der Tabelle, `SPPD_Configure`, `SPPD_GUID`, `SPPD_TERRAIN_RenderTerrainData`, `SPPD_TERRAIN_RenderTerrainDataSetup`. **Nie benutzt** werden damit (belegt): `SPPD_MaterialGet`, `SPPD_MaterialDestroy`, `SPPD_MaterialDestroyByName`, `SPPD_D3D_DestroyAllMaterials` und die sechs gemangelten `SPPD_RenderNode*`-Exporte (vier davon ruft `SPPD_RenderNode` intern, die beiden `...NCVB` niemand).
 
-Tabelle (belegt: Slotnummern aus `k_sppd_imports_w177` in `display_create`, Namen über die String-Adressen aus der Exe gelesen). Aufrufer der Exe: "R" = im Exe-Nachbau als Tabellenaufruf belegt; "K" = Kandidat aus einer Bytesuche nach `call [reg+disp32]` bzw. dem Muster `mov r,[r+0x74]; mov r,[r+8]; call [r+disp8]` in `.text` (vermutet, andere Objekte mit gleichem Versatz möglich).
+Tabelle (belegt: Slotnummern aus `k_sppd_imports_w177` in `display_create`, Namen über die String-Adressen aus der Exe gelesen). Aufrufer der Exe: "R" = im Referenz-Build der Exe als Tabellenaufruf belegt; "K" = Kandidat aus einer Bytesuche nach `call [reg+disp32]` bzw. dem Muster `mov r,[r+0x74]; mov r,[r+8]; call [r+disp8]` in `.text` (vermutet, andere Objekte mit gleichem Versatz möglich).
 
 | Slot | Offset | Name | D3D-Adresse | Verhalten (Kurz) | Aufrufer der Exe |
 |---|---|---|---|---|---|
@@ -236,7 +236,7 @@ Vertexformat aller Polygon-Exporte (belegt, `clip_polygon_10001320`, `TlVert` in
 | `+0x08` | 3 x float | Position (Sichtraum; bei `Physical` Bildschirmpixel und Tiefe) |
 | `+0x14` | ntex x (2 x float) | Texturkoordinaten u, v; gezeichnet wird nur das erste Paar |
 
-Signaturen (belegt aus dem Nachbau; `display` = Ansichtsobjekt, `count` Bit 31 = ohne Nebel, `tex` = Textur-ID, `planes` = Bitmaske der Clip-Ebenen):
+Signaturen (belegt aus dem Referenz-Build; `display` = Ansichtsobjekt, `count` Bit 31 = ohne Nebel, `tex` = Textur-ID, `planes` = Bitmaske der Clip-Ebenen):
 
 | Export | Argumente | Durchgang | Besonderheit |
 |---|---|---|---|
@@ -247,7 +247,7 @@ Signaturen (belegt aus dem Nachbau; `display` = Ansichtsobjekt, `count` Bit 31 =
 | `RenderFVFPolygonLayer` | `(display, index, verts, count, ntex, tex, p7, planes)` | `index` 0..12 | Tiefenvorspannung nach Mischart |
 | `RenderFVFPolygonPhysical` | `(display, verts, count, ntex, tex)` | 10 HUD | kein Clipping, kein Nebel |
 
-`p6`/`p7` werden vom Treiber nicht gelesen (belegt: Parameter im Nachbau unbenutzt). Typischer Aufruf: `quad_submit` mit 4 Ecken, `ntex = 1`, `p6 = 0`, `planes = -1`.
+`p6`/`p7` werden vom Treiber nicht gelesen (belegt: Parameter im Referenz-Build unbenutzt). Typischer Aufruf: `quad_submit` mit 4 Ecken, `ntex = 1`, `p6 = 0`, `planes = -1`.
 
 ### 3.7 Linien
 

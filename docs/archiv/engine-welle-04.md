@@ -86,7 +86,7 @@ Zehn Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abs
 
 ### Prüfung der Integration (Build-Rechner, 2.12.)
 
-- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release). Mit `--clean-first` neu gebaut die neun Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler. (Die Warnungen des alten Nachbaus unter `src/re` gehören nicht zur Engine.)
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release). Mit `--clean-first` neu gebaut die neun Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler. (Die Warnungen des alten Referenz-Builds unter `src/re` gehören nicht zur Engine.)
 - `restta_tests` ohne `RESTTA_DATA`: 726 ok, 0 Fehler, 88 übersprungen. Mit `RESTTA_DATA=<game folder>`: 814 ok, 0 Fehler, 0 übersprungen. Neu von der Integration: `tests/app/test_front_end_integration.cpp` (zwei Tests, siehe unten).
 - `tools/check_xp.py work/xp` für alle neun Exes: XP ok.
 - `restta.exe --frames 300 --background --settings <Temp>/restta.ini` im Testordner `<game folder>`: Exit 0, Marken wie nach Welle 3, "Tonsystem: 44100 Hz, 2 Kanäle, 12 Effekte der Ladegruppe 0x8", "Musik 6 gestartet", Schlusszeile 300 Bilder, 281 Ticks, 0 verworfen, 31,9 Bilder/s (vsync des Remote-Display-Adapters), 29,9 Ticks/s, beim Beenden "Musik 6: 410001 Frames geliefert" (9,3 s bei 44100 Hz, also die ganze Laufzeit).

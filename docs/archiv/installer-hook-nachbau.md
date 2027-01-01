@@ -1,6 +1,6 @@
 # Setup und Launcher für Spieler (Stand 3.12.2026, #3243)
 
-Archiv: beschreibt die Setups bis 0.3.4, die den Hook-Nachbau installieren. Heute: `docs/installer.md`.
+Archiv: beschreibt die Setups bis 0.3.4, die den Hook-Build installieren. Heute: `docs/installer.md`.
 
 **Stand 18.12.2026 (#4031):** Das Setup enthält keine Spieldaten, keine Deltas und keine Spieltexte. Es setzt nur auf dem Nvidia-Stand (29.10.2001) des Spielers auf; 1.0 und 1.1 lehnt es ab (seit 0.3.3). Die Testtabellen unten vom 30.11. und 3.12.2026 stammen von den Setups 0.1.0 und 0.2.0, die 1.0 und 1.1 noch annahmen. Belege: [setup-inhalt.md](setup-inhalt.md).
 
@@ -16,7 +16,7 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 | `StarshipTroopers.orig.exe` | die Exe des Nvidia-Stands aus dem Spielordner, unverändert | `N` |
 | `D3D.dll` | eigene D3D.dll (`src/d3d`) | `B` |
 | `D3D_orig.dll` | D3D.dll des Nvidia-Stands, unverändert | `N` |
-| `stta-re.dll` | Nachbau | `N` |
+| `stta-re.dll` | Referenz-Build | `N` |
 | `restta-launcher.exe` | Kopie des Setups, ist im Spielordner der Launcher | `N` |
 | `stta-image.bin` | zum Schluss vom installierten Starter erzeugt (`--make-image`): Nvidia-Exe mit gelöschten Rümpfen, damit läuft das Spiel im eigenen Image (#3175, `docs/architektur.md`) | `N` (vor dem Erzeugen eingetragen) |
 | `stta-d3d-image.bin` | ebenso aus `D3D_orig.dll` (`d3d_make_image` unserer `D3D.dll`), damit lädt das Spiel `D3D_orig.dll` nicht mehr | `N` (vor dem Erzeugen eingetragen) |
@@ -27,7 +27,7 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 - Im Hook-Betrieb startet `stta.exe` `StarshipTroopers.orig.exe`, wenn sie neben ihm liegt, sonst wie bisher `StarshipTroopers.exe` (Entwicklungsordner `<game folder>`). Liegt keine `.orig.exe` daneben und heißt der Starter selbst `StarshipTroopers.exe`, bricht er mit Meldung ab, statt sich selbst zu starten.
 - Das Spiel läuft als `StarshipTroopers.orig.exe` (Test 30.11. 09:02, Kartenkommentar #3243). `tools/run.ps1 -Launcher StarshipTroopers.exe -Dir <ordner>` testet einen installierten Ordner und findet den Spielprozess unter beiden Namen.
 - Icons: Nach dem Schreiben kopiert das Setup `RT_ICON` und `RT_GROUP_ICON` aus `StarshipTroopers.orig.exe` in den Starter (`copy_icon`, `UpdateResourceW`), das Spiel-Icon kommt so aus der Installation des Spielers und nie ins Repo. Kopfzeile, Verknüpfung und Apps-Eintrag nehmen es direkt aus der `.orig.exe`.
-- Keine `dinput.dll`: Mit ihr laufen die drei Fixes des Community-Patches vor den re-stta-Hooks, `input_poll` (`0x533660`), `locale_get_string` und `cpu_measure_tsc_rate` blieben Original (Test 30.11. 08:58, `stta-re.log` meldet drei FEHLER). Maus-, Text- und Zeitfix hat der Nachbau selbst.
+- Keine `dinput.dll`: Mit ihr laufen die drei Fixes des Community-Patches vor den re-stta-Hooks, `input_poll` (`0x533660`), `locale_get_string` und `cpu_measure_tsc_rate` blieben Original (Test 30.11. 08:58, `stta-re.log` meldet drei FEHLER). Maus-, Text- und Zeitfix hat der Referenz-Build selbst.
 
 ## dgVoodoo und unbekannte Fassungen (seit 3.12.2026)
 

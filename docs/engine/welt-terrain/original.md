@@ -10,7 +10,7 @@ Beim Start eines Einsatzes lädt der Missions-Controller (`fn_4edb00` `STTA 0x4e
 
 - **Terrain**: Höhenfeld mit Oberflächentexturen je Zelle, Großtexturen je 8 x 8 Zellen, vorberechneten Eckpunktfarben und Randabblendung.
 - **Kartenobjekte** ("Feature objects", Fehlertext `0x5ad57c` "...(powr: SPW_LoadFeatureObject)"): statische Modelle der Karte (Gebäude, Bäume, Brücken, Bug-Löcher, Wasser, Himmel) mit Instanzen, je Instanz Matrix und eigene Eckpunktfarben.
-- **Kugelbäume**: eine Hierarchie von Hüllkugeln über alle Instanzen (`bounding_sphere_tree_build_54a750` `STTA 0x54a750`) und je Modell ein mitgelieferter Kugelbaum über seine Dreiecke (FOBJ-Knoten, `bsp_ray_walk_548dc0` `STTA 0x548dc0`). Die Namen `bsp_*` im Nachbau sind irreführend: Es gibt keine Teilungsebenen, nur Kugeln und eine Ebenenmaske der Sichtpyramide (Abschnitt 3.6).
+- **Kugelbäume**: eine Hierarchie von Hüllkugeln über alle Instanzen (`bounding_sphere_tree_build_54a750` `STTA 0x54a750`) und je Modell ein mitgelieferter Kugelbaum über seine Dreiecke (FOBJ-Knoten, `bsp_ray_walk_548dc0` `STTA 0x548dc0`). Die Namen `bsp_*` im Referenz-Build sind irreführend: Es gibt keine Teilungsebenen, nur Kugeln und eine Ebenenmaske der Sichtpyramide (Abschnitt 3.6).
 - **Kamera**: Spielkamera (Ziel folgen, Kreisbahn, Grenzen, Bodenabstand), skriptgesteuerte Kamerafahrten, Kreisbahn-Kamera.
 - **Sichtbarkeit**: Kegelstumpf-Test für Kartenobjekte und dynamische Objekte, Detailstufen nach Entfernung, adaptive Terrain-Auflösung in der `D3D.dll`.
 - **Kollision und Abfragen**: Bodenhöhe, Bodennormale, Bodenfarbe, Strahltests gegen Terrain und Kartenobjekte, Objekte in einer Kugel.

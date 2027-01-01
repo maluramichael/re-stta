@@ -203,7 +203,7 @@ Die Box 5 `Sgt` kommt nie vor, weil Rang 2 und 3 beide `Corp` ergeben.
 | Punkt links `Fuel` | nur ausgewählt, Typ 126, 127 oder 132 mit Bit `0x10` in den Flags der Typzeile (`units/st_db_attr.txt`: 126 und 127 haben es, Cheng 132 nicht): Psi-Energie `+0x8c` durch Höchstwert, nur über 0. Farbe rot 74 + 94 * Anteil, grün 0, blau 112 + 142 * Anteil | `0x4960c9` |
 | `bugicon` | nie: wird geladen (Instanz `+0x5c`), aber in Klasse `0xd6` liest es niemand | `0x4966e0`, `0x495ea0` |
 
-Unter jedem Balken liegt `black_bar` in voller Breite. Der farbige Balken wird nach dem Anteil in der Breite gekürzt (Bild und Textur) und beginnt links. Fehler des Originals: im Fall "nicht ausgewählt, Lieferung" ist die Höhe des farbigen Balkens nicht gesetzt (Rest vom Stapel, `0x496392`); für den Nachbau 1 nehmen.
+Unter jedem Balken liegt `black_bar` in voller Breite. Der farbige Balken wird nach dem Anteil in der Breite gekürzt (Bild und Textur) und beginnt links. Fehler des Originals: im Fall "nicht ausgewählt, Lieferung" ist die Höhe des farbigen Balkens nicht gesetzt (Rest vom Stapel, `0x496392`); für den Referenz-Build 1 nehmen.
 
 **3. Lage und Größe** (`object_overlay_draw_495ea0`)
 

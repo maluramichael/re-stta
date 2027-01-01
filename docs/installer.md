@@ -1,6 +1,6 @@
 # Setup der Engine für Spieler (Stand 24.12.2026, #5470, #5473)
 
-`restta-setup.exe` (`src/setup`) installiert die eigene Engine in eine vorhandene Installation, ab Release 0.4.0. Die Setups bis 0.3.4 lieferten den Hook-Nachbau (`docs/archiv/installer-hook-nachbau.md`).
+`restta-setup.exe` (`src/setup`) installiert die eigene Engine in eine vorhandene Installation, ab Release 0.4.0. Die Setups bis 0.3.4 lieferten den Hook-Build (`docs/archiv/installer-hook-nachbau.md`).
 
 Aufruf: `restta-setup.exe` (Fenster), `/install "<Ordner>" [/noshortcut] [/quiet]`, `/uninstall "<Ordner>" [/yes] [/quiet]`.
 
@@ -17,7 +17,7 @@ Aufruf: `restta-setup.exe` (Fenster), `/install "<Ordner>" [/noshortcut] [/quiet
 
 Bis 0.3.4 hieß die Kopie des Setups `restta-launcher.exe`. Den Namen trägt jetzt der Launcher der Engine, der `restta.exe` neben sich startet (`engine/launcher`, Kern und Oberfläche aus anvil); vorhandene Verknüpfungen bleiben damit gültig. Die Icons beider Engine-Exes kommen aus der gesicherten `StarshipTroopers.exe` (nicht unter XP, siehe `setup.c`, `copy_icon`). dgVoodoo, `D3D.dll` und `stta-re.dll` liegen nicht mehr bei: Die Engine zeichnet selbst mit OpenGL.
 
-Das Setup fasst außer `StarshipTroopers.exe` keine Datei des Spiels an und löscht nie eine Datei, die nicht in seinem Manifest steht (Ausnahme: die Protokolle von Engine, Launcher und Hook-Nachbau bei der Deinstallation).
+Das Setup fasst außer `StarshipTroopers.exe` keine Datei des Spiels an und löscht nie eine Datei, die nicht in seinem Manifest steht (Ausnahme: die Protokolle von Engine, Launcher und Hook-Build bei der Deinstallation).
 
 ## Welche Fassungen angenommen werden
 
@@ -28,11 +28,11 @@ Das Setup fasst außer `StarshipTroopers.exe` keine Datei des Spiels an und lös
 
 ## Update einer Installation bis 0.3.4 oder des Community-Patches
 
-Ein Weg für alles (`core_install`): vorhandene Sicherungen und Manifestzeilen bleiben, die Dateien des Hook-Nachbaus und des Community-Patches werden zurückgenommen (`core_retire`), aber nur, wenn sie im Manifest stehen (`is_obsolete`: `StarshipTroopers.orig.exe`, `D3D_orig.dll`, `D3D.dll`, `stta-re.dll`, `stta-image.bin`, `stta-d3d-image.bin`, `stta-re-locale.txt`, `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf`, `dinput.dll`, `sttalauncher.exe`). `N` wird gelöscht, `B` aus der Sicherung zurückgeholt (auch eigene Wrapper-Dateien des Spielers). Schriften, die ein altes Delta-Setup über 1.0 angelegt hat, bleiben: Die Engine nutzt sie.
+Ein Weg für alles (`core_install`): vorhandene Sicherungen und Manifestzeilen bleiben, die Dateien des Hook-Builds und des Community-Patches werden zurückgenommen (`core_retire`), aber nur, wenn sie im Manifest stehen (`is_obsolete`: `StarshipTroopers.orig.exe`, `D3D_orig.dll`, `D3D.dll`, `stta-re.dll`, `stta-image.bin`, `stta-d3d-image.bin`, `stta-re-locale.txt`, `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf`, `dinput.dll`, `sttalauncher.exe`). `N` wird gelöscht, `B` aus der Sicherung zurückgeholt (auch eigene Wrapper-Dateien des Spielers). Schriften, die ein altes Delta-Setup über 1.0 angelegt hat, bleiben: Die Engine nutzt sie.
 
 ## Spielstände
 
-Die Engine speichert in den Spielordner, wenn er beschreibbar ist, sonst nach `%APPDATA%\restta\` (`choose_save_root`). Der Hook-Nachbau lief ohne Manifest: Unter `Program Files` liegen seine Spielstände in `%LOCALAPPDATA%\VirtualStore\...`, das die Engine mit Manifest nicht sieht. Beim ersten Start ohne `platoons/` im Benutzerordner kopiert sie sie dorthin (`take_virtual_store_saves`, `engine/app/front_end_host.cpp`); die Quelle bleibt.
+Die Engine speichert in den Spielordner, wenn er beschreibbar ist, sonst nach `%APPDATA%\restta\` (`choose_save_root`). Der Hook-Build lief ohne Manifest: Unter `Program Files` liegen seine Spielstände in `%LOCALAPPDATA%\VirtualStore\...`, das die Engine mit Manifest nicht sieht. Beim ersten Start ohne `platoons/` im Benutzerordner kopiert sie sie dorthin (`take_virtual_store_saves`, `engine/app/front_end_host.cpp`); die Quelle bleibt.
 
 Deinstallation: Spielstände und `restta.ini` bleiben, alles aus dem Manifest geht, die Sicherung kommt zurück.
 
@@ -48,7 +48,7 @@ Setup, Engine und Launcher sind gegen die Exporte von XP SP3 geprüft (`tools/xp
 
 ## Tests
 
-- `test_patchcore` (ctest) und dieselben Fälle in `restta_tests` ("app: Installer der Engine"): frisch, Update über Hook-Nachbau und Community-Patch, Deinstallation byte-gleich, Annahme von 1.0, Ablehnung ohne Schrift, VirtualStore.
+- `test_patchcore` (ctest) und dieselben Fälle in `restta_tests` ("app: Installer der Engine"): frisch, Update über Hook-Build und Community-Patch, Deinstallation byte-gleich, Annahme von 1.0, Ablehnung ohne Schrift, VirtualStore.
 - 22.12.2026 an Kopien (Windows 11), Vergleich per SHA-256 über alle Dateien und Ordner:
   - Nvidia-Stand: Installation, dann über `restta-launcher.exe` und `StarshipTroopers.exe` vom Hauptmenü über Training in den Einsatz C1M1A. Nach der Deinstallation kam nur der beim Spielen gespeicherte `platoons/training.plt` hinzu.
   - 1.1: Installation und Deinstallation, byte-gleich.

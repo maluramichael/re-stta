@@ -8,7 +8,7 @@ Ohne Spiel (in `engine/tests/`, ohne `RESTTA_DATA`):
 
 - Kanten: Folgen von Ereignissen je Takt (ab, los, ab+los im selben Takt, gehalten über Takte) gegen erwartete `pressed`/`released`/`down`. Fokusverlust lässt alles los.
 - Umschalt/Strg/Alt aus beiden Seiten (`0x2a`/`0x36`, `0x1d`/`0x9d`, `0x38`/`0xb8`).
-- Cursorabbildung: Ecken, Rand, Größen 0 und 1, Letterbox (Testfälle aus `tests/tests.cpp` des Nachbaus für `cursor_to_game` übernehmen, als eigene Fälle neu geschrieben).
+- Cursorabbildung: Ecken, Rand, Größen 0 und 1, Letterbox (Testfälle aus `tests/tests.cpp` des Referenz-Builds für `cursor_to_game` übernehmen, als eigene Fälle neu geschrieben).
 - Y/Z-Tausch nur bei Deutsch und eingeschaltet.
 - Zeichentabellen: jede belegte Taste beider Sprachen mit und ohne Umschalt; Codes ab `0x80` ergeben 0.
 - TextEdit: Wiederholung (erste nach 0.33 s, dann je 0.03 s, höchstens einmal je Takt), Pfeile, Pos1/Ende auch über Ziffernblock, Markierung mit Umschalt, Ersetzen der Markierung, Rücktaste am Anfang, Entf am Ende, Grenze, Strg blockt Zeichen, Enter/Esc-Ergebnis.
@@ -24,9 +24,9 @@ Nur im Spiel:
 
 Vergleich gegen das Original:
 
-- Gegenprobe mit dem Nachbau über `tools/run.py` im Haupt-Checkout: `STTA_RE_CLICK` setzt Klicks (auch rechts und Mitte über das vierte Feld), `STTA_RE_TRACE=mouse` protokolliert Cursor. Gleiche Klickfolge in `restta.exe` über einen eigenen Testschalter (Vorschlag: `--click x,y,takt[,maske]` mit derselben Syntax) und Screenshots vergleichen.
-- Tasten: für den Vergleich fehlt im Nachbau ein Tastenschalter. Vorschlag für einen späteren Auftrag im Haupt-Checkout: `STTA_RE_KEY=dik,frame` analog zu `STTA_RE_CLICK` (setzt das Byte im Tastaturpuffer). Damit Kamera-Voreinstellungen, Zoomstufen und Leertaste per Screenshot im Trainingseinsatz (`tools/run.py --mission`) vergleichen.
-- Kamerazahlen: Trace der Kameraverwaltung (Abstand `+0x38`, Schalter `+0x00`) und der Kamera (`+0x1c`, `+0x20`) im Nachbau gegen `CameraPose` bei gleicher Eingabefolge.
+- Gegenprobe mit dem Referenz-Build über `tools/run.py` im Haupt-Checkout: `STTA_RE_CLICK` setzt Klicks (auch rechts und Mitte über das vierte Feld), `STTA_RE_TRACE=mouse` protokolliert Cursor. Gleiche Klickfolge in `restta.exe` über einen eigenen Testschalter (Vorschlag: `--click x,y,takt[,maske]` mit derselben Syntax) und Screenshots vergleichen.
+- Tasten: für den Vergleich fehlt im Referenz-Build ein Tastenschalter. Vorschlag für einen späteren Auftrag im Haupt-Checkout: `STTA_RE_KEY=dik,frame` analog zu `STTA_RE_CLICK` (setzt das Byte im Tastaturpuffer). Damit Kamera-Voreinstellungen, Zoomstufen und Leertaste per Screenshot im Trainingseinsatz (`tools/run.py --mission`) vergleichen.
+- Kamerazahlen: Trace der Kameraverwaltung (Abstand `+0x38`, Schalter `+0x00`) und der Kamera (`+0x1c`, `+0x20`) im Referenz-Build gegen `CameraPose` bei gleicher Eingabefolge.
 
 ## 6. Arbeitspakete
 
@@ -39,7 +39,7 @@ Vergleich gegen das Original:
 | E5 | Tastenbelegung | `bindings.h/.cpp`: `Action`, Standardtabelle aus 3.8 in Originalreihenfolge, `BindingEvaluator` | M | ein Test je Tabellenzeile, Vorrangtests, Esc-Tabelle mit 32 Einträgen |
 | E6 | Kamerasteuerung | `camera_control.h/.cpp`: Verwaltung (Abstand, Stufen, Schalter, Gruppenwechsel über `CameraWorld`) und Kamera (Orbit, Blick, Voreinstellungen, Schwenk) | L | Kamera-Tests aus Abschnitt 5 grün; Welt-Agent bestätigt die Schnittstelle `CameraWorld`/`CameraPose` |
 | E7 | Einsatz-Eingabe | `mission_input.h/.cpp`: Ablauf aus 3.9 (Sondermodi, HUD-Treffer, Ziehen, Formation, Kamera über Maustasten, Bildrand, Rad) und Aufruf der Belegung | L | Tests mit synthetischen `InputFrame`-Folgen und Attrappen für `MissionSink`/`CameraControl` grün |
-| E8 | Testschalter und Vergleich | `--click` und `--key` in `restta.exe` (gleiche Syntax wie `STTA_RE_CLICK`), Vergleichsanleitung; Vorschlag `STTA_RE_KEY` für den Nachbau als eigenes Ticket | S | Klick auf das Optionssymbol (`554,445,400` im Original) öffnet in `restta.exe` dasselbe Menü, sobald die Oberfläche steht |
+| E8 | Testschalter und Vergleich | `--click` und `--key` in `restta.exe` (gleiche Syntax wie `STTA_RE_CLICK`), Vergleichsanleitung; Vorschlag `STTA_RE_KEY` für den Referenz-Build als eigenes Ticket | S | Klick auf das Optionssymbol (`554,445,400` im Original) öffnet in `restta.exe` dasselbe Menü, sobald die Oberfläche steht |
 
 E2 bis E6 sind unabhängig voneinander baubar (nur Typen aus `platform.h`). E7 braucht die Schnittstellen aus E2, E5, E6 (Header reichen). E1 und E8 berühren Dateien anderer Agenten und brauchen Absprache.
 

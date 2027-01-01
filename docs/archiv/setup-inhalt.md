@@ -34,7 +34,7 @@ Das Delta ist also überwiegend Nullbytes, enthält aber die Bytes, in denen sic
 
 ## Bestand: Repo
 
-Keine Spieldatei und kein Delta im Baum oder in der History (Dateinamen `*.dlt *.exe *.dll *.bin *.ppm *.b2d *.iso *.zip`, `locale.txt`, `LocaleData` über `git log --all --name-only` gesucht, keine Treffer). Deltas und dgVoodoo lädt `tools/build-setup.ps1` beim Bauen aus Releases (SHA256 geprüft). Im Repo stehen außerdem: Symbolnamen und Adressen (`symbols/`), Nachbauten der Funktionen (`src/re/game`), Spielbilder als Belege (`docs/images`, `docs/screenshots`) und kurze Spieltexte als Belege in den Docs.
+Keine Spieldatei und kein Delta im Baum oder in der History (Dateinamen `*.dlt *.exe *.dll *.bin *.ppm *.b2d *.iso *.zip`, `locale.txt`, `LocaleData` über `git log --all --name-only` gesucht, keine Treffer). Deltas und dgVoodoo lädt `tools/build-setup.ps1` beim Bauen aus Releases (SHA256 geprüft). Im Repo stehen außerdem: Symbolnamen und Adressen (`symbols/`), C++-Fassungen der Funktionen (`src/re/game`), Spielbilder als Belege (`docs/images`, `docs/screenshots`) und kurze Spieltexte als Belege in den Docs.
 
 ## Umbau: nur die Dateien des Spielers
 
@@ -58,7 +58,7 @@ Entscheidung des Projektinhabers (15.12.2026): kein Original-Material im Setup, 
 
 ## Folgen
 
-- **Spieler mit 1.0 oder 1.1** müssen den Nvidia-Patch vorher selbst einspielen. Das ist die größte Einbuße. Alle Adressen des Nachbaus gelten nur im Nvidia-Stand, ein Setup für 1.0/1.1 ohne Deltas gibt es nicht.
+- **Spieler mit 1.0 oder 1.1** müssen den Nvidia-Patch vorher selbst einspielen. Das ist die größte Einbuße. Alle Adressen des Referenz-Builds gelten nur im Nvidia-Stand, ein Setup für 1.0/1.1 ohne Deltas gibt es nicht.
 - **Alte Release-Dateien:** An den Releases 0.1.0 bis 0.3.2 hängt kein Setup mehr (geprüft 18.12.2026 über die GitHub-API).
 - **CI-Artefakte:** Die Actions-Läufe vor `d37dee7` haben Setups mit Deltas als Artefakt `re-stta-setup` hochgeladen; GitHub hält sie 90 Tage, angemeldete Nutzer können sie laden.
 - **Federation War:** Mods ersetzen nur `stta-re.dll` und `D3D.dll`; die Dateinamen und Exporte bleiben (`tests/test_mod_interface.py`).

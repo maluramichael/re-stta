@@ -63,7 +63,7 @@ Zeichnen in der `D3D.dll` (belegt): `terrain_fill_patch_dual_1000dc80` `D3D 0x10
 
 ### 3.4 Kamera (belegt, soweit nicht anders gekennzeichnet)
 
-Kameraobjekt: global `0x5b7f18` (`global_5b7f18_get` `STTA 0x4f0090`), Lage `+0x18..+0x20`, Quaternion `+0x24`. Die Spielkamera ist ein Zustand mit eigenem Objekt (Feldnamen nach Nachbau):
+Kameraobjekt: global `0x5b7f18` (`global_5b7f18_get` `STTA 0x4f0090`), Lage `+0x18..+0x20`, Quaternion `+0x24`. Die Spielkamera ist ein Zustand mit eigenem Objekt (Feldnamen nach Referenz-Build):
 
 - `camera_update_47bfa0` `STTA 0x47bfa0`, je Bild: Schwerpunkt und Ausdehnung der Auswahl (`centroid_or_cleanup_47c470`, z plus 2.0), Entfernung = größter Abstand geteilt durch Sichtfeldwerte des Geräts, geklemmt auf [15, 50] (`list_max_dist_47c670`), Neigung aus dem Mittelvektor (`camera_pitch_from_list_47c3f0`). Mit Bit 0 in `+0xc` Winkel dem Ziel nachführen (`camera_angles_to_target_47c230`, `camera_follow_step_47c050`, bis zu fünf Schritte mit Zeitanteil `frame_seconds_avg`), sonst Kreisbahn um das Ziel (`orbit_pos_47c790`, Versatz `orbit_target_offset_47bd50`). Danach Begrenzung (`clamp_xy_camera_points_47c310`), Mindesthöhe 2.0 über dem Boden (`obj_raise_to_ground_47c390`, `0x55c358`), Übernahme ins Kameraobjekt (`camera_apply_view_47be00`).
 - Kartengrenzen für die Kamera (`camera_points_4f02a0` `STTA 0x4f02a0`): min = Terrainversatz, max = (Gitterpunkte x · g, Gitterpunkte y · g, z + 1000) plus Versatz. Das reicht einen Gitterschritt über den letzten Punkt hinaus (c1m1a: 121 · 5 = 605, Terrain endet bei 600); die Engine übernimmt das bewusst oder klemmt auf 600, Entscheidung beim Bildvergleich. `clamp_to_camera_42fd80` klemmt Punkte mit Rand 15.0 (`0x55c4e4`) in diesen Bereich.

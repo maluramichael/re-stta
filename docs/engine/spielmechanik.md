@@ -34,7 +34,7 @@ Nicht gebaut (Minen und Medevac haben eigene Abschnitte): das Heilen aller Verwu
 
 ## Sonderbefehle: Angebot und Auslöser (RST-3857)
 
-Nvidia-Stand, gelesen im Nachbau (`src/re/game/text_4a.cpp`, `text_4a_w201.cpp`, `text_47_w181.cpp`), nicht im Spiel gefahren. Belegt:
+Nvidia-Stand, gelesen im Referenz-Build (`src/re/game/text_4a.cpp`, `text_4a_w201.cpp`, `text_47_w181.cpp`), nicht im Spiel gefahren. Belegt:
 
 **Angebot** (`slot_flags_collect_4acf70`, Maske +0xdc4, Typ aus `engine/game/units/type_catalog_table.cpp`):
 

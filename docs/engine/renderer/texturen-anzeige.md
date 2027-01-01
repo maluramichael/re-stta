@@ -26,7 +26,7 @@ Belegt (`texture_get_id_10011450`, `tex_paths_*`, `texture_slot_*` in `src/d3d/g
 - `SPPD_Modify(display, mode, create_arg, flags)` (belegt, `modify_100033f0`): Standardmodus lesen; Felder von `mode` (Breite, Höhe, Tiefe, Gerät, Vollbild) nach Bits `0x01` bis `0x10` übernehmen; ohne `0x20`: Breite, Höhe und Kehrwerte als float nach Ansicht `+0x10/+0x14/+0x18/+0x1c`, Treiber neu anlegen; mit `0x80` danach den Standardmodus wieder in die Registry. Front End: `game_init` setzt 640 x 480 mit Flags `0x83`.
 - `SPPD_GetDisplayMode(display, i, out, nur_markierte)`: i-ter Modus der sortierten Liste (Tiefe, Breite, Höhe; `display_mode_compare_10006670`); das Optionsmenü baut daraus die Auflösungsliste.
 - `SPPD_DoesSupport32BitTextures`: Prüfung der Texturformate des Geräts.
-- Fenster: Rückpuffer in Spielgröße, `Blt` in den Client-Bereich; Vollbild: Flip-Kette. Eigene Abweichung des Nachbaus (#3248): im Vollbild Menü 4:3 mittig mit schwarzem Rand (`d3d::letterbox_screen`, `src/d3d/letterbox.h`, `docs/renderer.md`).
+- Fenster: Rückpuffer in Spielgröße, `Blt` in den Client-Bereich; Vollbild: Flip-Kette. Eigene Abweichung des Referenz-Builds (#3248): im Vollbild Menü 4:3 mittig mit schwarzem Rand (`d3d::letterbox_screen`, `src/d3d/letterbox.h`, `docs/renderer.md`).
 - `SPPD_ClearScreen(vp, obj)`: Flags aus `vp+0x34` (`0x20` Farbe, `0x10` Z, `0x40` Stencil), Farbe `vp+0x58`, Z = 1.0.
 - `SPPD_VPGet(out, ansicht, rect, offset)` liefert 13 Dwords (`vp_get_10003770`): Breite, Höhe, [2] ungesetzt, x = rect.x0 + offset.x, y = rect.y0 + offset.y, offset (2), rect (4), 1 (Bit 0: zeichnen), Display-Kontext. Das ist genau der Zeichenzustand von `view_draw` (0x34 Byte).
 

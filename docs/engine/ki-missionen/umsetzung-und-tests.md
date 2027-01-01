@@ -221,8 +221,8 @@ OpenGL 2.1 und XP betreffen das Subsystem nur indirekt: keine Threads nötig, ke
 ### 5.3 Vergleich mit dem Original
 
 - Das Original loggt viel nach `btlog.log` (`[BUGHOLE] ...`, `MISSCONT: Creating Unit ...`, `C1M3: Plasma bug killed ID=%d (%d left)`, `Opening mission text file`). Der Neubau schreibt dieselben Ereignisse als eigene Zeilen gleicher Kennung; ein Werkzeug vergleicht beide Logs nach Ereignisart und Reihenfolge, nicht nach Zeitstempel.
-- Saat festsetzen: Im Hook-Nachbau (Haupt-Checkout, `STTA_RE_*`-Schalter) `srand` auf einen festen Wert setzen, im Neubau dieselbe Saat. Ohne das sind Spawnorte und Uber-Löcher nicht vergleichbar.
-- Wegsuche gegen das Original: Im Hook-Nachbau Start, Ziel und Ergebnis von `fn_48b3c0` loggen (nur dort, nicht im Neubau) und dieselben Anfragen offline gegen `find_path` laufen lassen. Unterschiede durch 24-Bit-x87 mit Toleranz bewerten.
+- Saat festsetzen: Im Hook-Build (Haupt-Checkout, `STTA_RE_*`-Schalter) `srand` auf einen festen Wert setzen, im Neubau dieselbe Saat. Ohne das sind Spawnorte und Uber-Löcher nicht vergleichbar.
+- Wegsuche gegen das Original: Im Hook-Build Start, Ziel und Ergebnis von `fn_48b3c0` loggen (nur dort, nicht im Neubau) und dieselben Anfragen offline gegen `find_path` laufen lassen. Unterschiede durch 24-Bit-x87 mit Toleranz bewerten.
 - Grenzen: Millisekunden-Zeitgeber gegen Bildtakt (Zeitpunkte verschieben sich um bis zu ein Bild), x87-Genauigkeit, Saat.
 
 ## 6. Arbeitspakete für parallele Bau-Agents
@@ -232,19 +232,19 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
 | Nr | Titel | Umfang | Größe | Abnahme |
 |---|---|---|---|---|
 | P1 | Wegnetz-Datei | `nav_file.h/.cpp`: Parser und Schreiber, Zeilenarten 2.2, Diagnosen | M | Alle 25 Dateien: Zähler gleich Fußzeile, Summe 30 808 Knoten, Rundlauf ohne Wertunterschied, Tests grün |
-| P2 | Navigationsnetz | `nav_mesh.h/.cpp`: Regionen (Randverfolgung wie `0x48a830`), Portale (`0x48a240`), Kugelbäume, `region_at`, Notizsuche, Kanten sperren, dynamische Objekte. Vorher `0x48a240` und `0x48a830` im Nachbau lesen | L | Für alle 25 Netze: Bau ohne Absturz, Fehlerzeilen gezählt und gemeldet, jeder Typ-0-Knoten liegt in genau einer Region, Testnetze von Hand grün |
+| P2 | Navigationsnetz | `nav_mesh.h/.cpp`: Regionen (Randverfolgung wie `0x48a830`), Portale (`0x48a240`), Kugelbäume, `region_at`, Notizsuche, Kanten sperren, dynamische Objekte. Vorher `0x48a240` und `0x48a830` im Referenz-Build lesen | L | Für alle 25 Netze: Bau ohne Absturz, Fehlerzeilen gezählt und gemeldet, jeder Typ-0-Knoten liegt in genau einer Region, Testnetze von Hand grün |
 | P3 | Wegsuche und Route | `nav_search.h/.cpp`: `find_path` wie `fn_48b3c0` (Kosten, Manhattan-h, Filter, Suchzähler), `RouteFollower` wie `0x49d030`/`0x49d180` | M | Handnetze inkl. Manhattan-Eigenheit, Pfade auf allen 25 Netzen zwischen zufälligen Regionen (feste Saat) ohne Endlosschleife unter 5 ms je Suche auf dem Build-Rechner |
 | P4 | Missionsdateien | `mission_files.h/.cpp`: placement, Einheitendaten (PLParser), Bugdaten, missiontext, interface; Eigenheiten aus 2.4, 2.5, 2.7, 2.8 | M | Alle Dateien der Installation ohne unerwartete Diagnose, Eigenheiten je ein Test, Zählungen aus 2.1/2.3 |
 | P5 | Wanzenloch-Datei und -Logik | `parse_bughole` (2.6) und `Bughole` (3.3); vorher `entry_b5_message_439d20` und `0x43c3a0` lesen und die Modusregeln hier nachtragen | L | 238 Dateien geparst, Eigenheiten getestet; simulierte Spawnfolge mit fester Saat deterministisch; Modusregeln mit Adressen in dieser Doku ergänzt |
-| P6 | Leveltabelle und Kampagne | `level_table.h`, `campaign.h`: 25 Einträge (Felder 2.9), Suche, `next_level`, Debriefing-Punkte (`0x4b18f0`, Schwellen `0x56d3c0`) | M | Tests aus 5.1; Punkteformel gegen 3 handgerechnete Fälle aus dem Nachbau |
+| P6 | Leveltabelle und Kampagne | `level_table.h`, `campaign.h`: 25 Einträge (Felder 2.9), Suche, `next_level`, Debriefing-Punkte (`0x4b18f0`, Schwellen `0x56d3c0`) | M | Tests aus 5.1; Punkteformel gegen 3 handgerechnete Fälle aus dem Referenz-Build |
 | P7 | Formationen | Parser `formations.txt`, `formation_apply` wie `0x492390` (Sortierung, Drehung, 24 Plätze) | S | 9 Formationen geladen, Zielpunkte für 5 Trooper und eine Blickrichtung gleich handgerechnetem Ergebnis |
 | P8 | Missionssteuerung | `controller.h/.cpp`, `script.h`, Registrierung je Klassen-ID, Ereignisse, Zeitgeber, Rückholzonen (RZone/RWall/RDoor, `0x4f29c0`, `0x4f3180`, `0x4f3290`, `0x4f3470`), Uber-Löcher (`0x4f1330`), Strike-Team-Plätze | L | Testskript mit Attrappen-Einheiten: Zone sperren/öffnen, Zählung, Zeitgeber, `finish(Success)`; Uber-Loch-Notizen aller Netze geparst |
-| P9 | Einheiten-KI Grundgerüst | `unit_brain.h`, `pick_target` wie `0x423260`, Bug-Automat (`0x4361e0`, `0x438e40`), Wegpunkte, Patrouille, Hinterhalt; vorher die Automaten im Nachbau lesen | XL | Simulation ohne Grafik: Bug findet Trooper in Reichweite, läuft über `RouteFollower` hin, greift an; Hinterhalt startet spätestens nach 20 s |
+| P9 | Einheiten-KI Grundgerüst | `unit_brain.h`, `pick_target` wie `0x423260`, Bug-Automat (`0x4361e0`, `0x438e40`), Wegpunkte, Patrouille, Hinterhalt; vorher die Automaten im Referenz-Build lesen | XL | Simulation ohne Grafik: Bug findet Trooper in Reichweite, läuft über `RouteFollower` hin, greift an; Hinterhalt startet spätestens nach 20 s |
 | P10 | Skript C1M1A | Training Physical Fitness (Klasse 5): Zielfolge (3.5), Käfig, Worker-Respawn, Fehlversuche; Handler `0x4e6b20` und Hilfen `0x4e7ab0` bis `0x4e8d70` lesen | L | Mit Controller-Attrappe und vorgegebener Ereignisfolge: Zielfolge und Logzeilen gleich einem aufgezeichneten `btlog.log` des Originals (Trainingslauf). Spielbarkeit (Meilenstein 6) erst bei der Integration |
 | P11 | Skript C1M1D | Formations Drill (Klasse 8, Handler `0x4eb210`, `c1m1d_*`) | L | wie P10 mit eigener Aufzeichnung |
 | P12 | Skript C1M1B | Weapon Proficiency (Klasse 6, Handler `0x4e8df0`) | L | wie P10 |
 | P13 | Skript C1M1C | Simulate Combat (Klasse 7, Handler `0x4e9b10`) | L | wie P10 |
-| P14 bis P34 | je ein Skript: C1M2 bis C1M7, C2M1 bis C2M7, C3M1 bis C3M7, ENDGAME (21 Pakete) | je Level: naked asm im Nachbau lesen (`text_w24_*`, `text_4b` bis `text_4e`), Ablauf in `MissionScript` übertragen | L bis XL je Skript | Mit Controller-Attrappe: Sieg- und mindestens ein Niederlagepfad laufen durch, alle `C?M?:`-Logereignisse des Originals für diese Mission werden erzeugt; Spielbarkeit bei der Integration |
+| P14 bis P34 | je ein Skript: C1M2 bis C1M7, C2M1 bis C2M7, C3M1 bis C3M7, ENDGAME (21 Pakete) | je Level: naked asm im Referenz-Build lesen (`text_w24_*`, `text_4b` bis `text_4e`), Ablauf in `MissionScript` übertragen | L bis XL je Skript | Mit Controller-Attrappe: Sieg- und mindestens ein Niederlagepfad laufen durch, alle `C?M?:`-Logereignisse des Originals für diese Mission werden erzeugt; Spielbarkeit bei der Integration |
 
 ### C1M1A-Skriptmarken
 
@@ -273,6 +273,6 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
 5. Bedingung `table_58cd38_entry(...)+4 == 0` vor dem Anlegen des Skripts: Spielmodus oder etwas anderes?
 6. Original-Eigenheiten (`group_dist` → `group`, `larva`, `startmode` ohne `=`): im Spiel bestätigen, dann entscheiden, ob der Neubau sie dauerhaft behält.
 7. `missiontext`: Bedeutung von `^n` und der Zeile `.`; Verhalten ohne `.ger` (ENDGAME im deutschen Spiel).
-8. Saat für Vergleichsläufe: Darf der Hook-Nachbau im Haupt-Checkout einen Schalter für eine feste `srand`-Saat bekommen?
+8. Saat für Vergleichsläufe: Darf der Hook-Build im Haupt-Checkout einen Schalter für eine feste `srand`-Saat bekommen?
 9. `F`-Zeilen der Platzierung nennen Dateien mit anderer Schreibung als auf der Platte; gibt es Verweise auf fehlende Dateien (dann Logzeile `Could not open placed unit`)? Prüfung gehört in P4.
 10. Felder `+0x18` bis `+0xa8` der Leveltabelle gehören zur Welt; welches Subsystem besitzt den `LevelEntry` (hier oder Welt)?

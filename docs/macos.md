@@ -1,6 +1,6 @@
 # macOS (Apple Silicon): nativer Build der Engine (#3329)
 
-Stand 15.12.2026. `restta` (die eigene Engine, `engine/`) läuft nativ auf macOS arm64, ohne Wine oder eine andere Kompatibilitätsschicht. Der Hook-Nachbau (`src/`, `stta.exe`, `stta-re.dll`) ist 32-Bit-x86 mit Windows-Adresslayout und läuft dort nicht, er wird für den Mac nicht gebraucht.
+Stand 15.12.2026. `restta` (die eigene Engine, `engine/`) läuft nativ auf macOS arm64, ohne Wine oder eine andere Kompatibilitätsschicht. Der Hook-Build (`src/`, `stta.exe`, `stta-re.dll`) ist 32-Bit-x86 mit Windows-Adresslayout und läuft dort nicht, er wird für den Mac nicht gebraucht.
 
 ## Bauen, installieren, starten
 
@@ -55,7 +55,7 @@ What the pre-push hook checks:
 
 After a push to `master` from a Mac look at the CI run (`gh run list -L 3`): `src/` and the setup are only compiled there.
 
-Still needs Windows: setup and installer, the rebuild in `src/` (`stta.exe`, `stta-re.dll`, `D3D.dll`), comparison with the original exe, new gallery images (`tools/shots.py` needs the Windows paths), anything about XP or the rebuild's runs with dgVoodoo.
+Still needs Windows: setup and installer, the reference build in `src/` (`stta.exe`, `stta-re.dll`, `D3D.dll`), comparison with the original exe, new gallery images (`tools/shots.py` needs the Windows paths), anything about XP or the reference build's runs with dgVoodoo.
 
 ## Plattformschicht
 

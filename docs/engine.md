@@ -1,10 +1,10 @@
 # Eigene STTA-Engine (`engine/`, #3251)
 
-**Stand 24.12.2026 (#5473):** Die Engine liegt auf `master` in `engine/`, einen Branch `engine` gibt es nicht mehr. Sie ist das Produkt: Das Setup installiert sie (seit 22.12.2026, #5470, `docs/installer.md`), ab Release 0.4.0; der Nachbau (`src/re`, `src/d3d`) bleibt Referenz und Orakel für die Tests, nicht Produkt.
+**Stand 24.12.2026 (#5473):** Die Engine liegt auf `master` in `engine/`, einen Branch `engine` gibt es nicht mehr. Sie ist das Produkt: Das Setup installiert sie (seit 22.12.2026, #5470, `docs/installer.md`), ab Release 0.4.0; der Referenz-Build (`src/re`, `src/d3d`) bleibt Referenz und Orakel für die Tests, nicht Produkt.
 
 Entscheidungen (30.11.2026): Neubau von Grund auf in modernem C++, damals eigener Worktree-Branch `engine`, seit 4.12.2026 auf `master`. Ergebnis: eine saubere Engine und eine einzige Exe, die man in den Ordner einer vorhandenen Installation legt und die das Spiel mit deren Dateien spielt. OpenGL, läuft auch unter Windows XP (XP-Testrechner), kein Image, keine Hooks, kein Code aus Original-Exe oder -DLL, kein Rückfallweg.
 
-Der bisherige Nachbau (`src/re`, `src/d3d`) und die Docs in `docs/` sind die Referenz für Verhalten und Formate. In die Engine wird daraus nichts kopiert, was an Adressen hängt: keine `at<T>(p, offset)`, kein naked asm, kein `re::orig`/`re::global`. Jede Struktur bekommt Namen und `static_assert` auf Größe, wo ein Dateiformat sie vorgibt.
+Der bisherige Referenz-Build (`src/re`, `src/d3d`) und die Docs in `docs/` sind die Referenz für Verhalten und Formate. In die Engine wird daraus nichts kopiert, was an Adressen hängt: keine `at<T>(p, offset)`, kein naked asm, kein `re::orig`/`re::global`. Jede Struktur bekommt Namen und `static_assert` auf Größe, wo ein Dateiformat sie vorgibt.
 
 Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Linux und macOS laufen. Gebaut wird mit vielen parallelen Agents (je Subsystem), am Ende integriert und schleift ein einzelner Agent alles zusammen.
 
@@ -17,8 +17,8 @@ Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Lin
 
 ## Arbeit mit vielen Agents
 
-1. Grundlage (ein Agent, vor allen anderen): Gerüst, Plattformschicht, Dateischicht, Log, Mathematik, Testrahmen, CMake für alle Plattformen, und je Subsystem eine Schnittstelle (Header) mit kurzer Spezifikation aus Docs und Nachbau.
-2. Wellen paralleler Agents: je Subsystem ein Agent in eigenem Worktree, der gegen die Schnittstelle baut und Tests mitliefert. Er liest den Nachbau (`src/re`, `src/d3d`) und die Docs als Beleg, kopiert aber keine adressbasierten Muster.
+1. Grundlage (ein Agent, vor allen anderen): Gerüst, Plattformschicht, Dateischicht, Log, Mathematik, Testrahmen, CMake für alle Plattformen, und je Subsystem eine Schnittstelle (Header) mit kurzer Spezifikation aus Docs und Referenz-Build.
+2. Wellen paralleler Agents: je Subsystem ein Agent in eigenem Worktree, der gegen die Schnittstelle baut und Tests mitliefert. Er liest den Referenz-Build (`src/re`, `src/d3d`) und die Docs als Beleg, kopiert aber keine adressbasierten Muster.
 3. Integration (ein Agent): führt die Zweige zusammen, behebt Brüche, schleift nach, prüft Läufe auf dem Build-Rechner und XP-Testrechner.
 
 ## Regeln
@@ -41,10 +41,10 @@ Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Lin
 | 5 | Welt: Terrain, Objekte, Modelle, Kamera | Trainingskarte sichtbar und begehbar |
 | 6 | Spiel: Einheiten, Befehle, Waffen, Bugs, KI, Missionsskripte | Trainingseinsatz spielbar |
 | 7 | Rest: alle Einsätze, Spielstände, Briefings (Videos seit Entscheidung 13.26 nicht mehr) | Kampagne spielbar |
-| 8 | Merge auf `master` | Exe ersetzt Starter und Nachbau, README aktualisiert |
-| 9 | Methodik-Dokument (Wunsch 30.11.): wie das Spiel nachgebaut wurde, vom Reverse Engineering bis zur eigenen Engine, als Vorlage für andere Spiele | `docs/methodik.md`, deutsch (Regel für `docs/`) und für Außenstehende lesbar |
+| 8 | Merge auf `master` | Exe ersetzt Starter und Referenz-Build, README aktualisiert |
+| 9 | Methodik-Dokument (Wunsch 30.11.): wie das Spiel umgesetzt wurde, vom Reverse Engineering bis zur eigenen Engine, als Vorlage für andere Spiele | `docs/methodik.md`, deutsch (Regel für `docs/`) und für Außenstehende lesbar |
 
-Reihenfolge innerhalb eines Meilensteins: erst Format und Verhalten aus Docs und Nachbau belegen (Adresse, Funktion), dann die saubere Fassung schreiben, dann gegen das laufende Original vergleichen.
+Reihenfolge innerhalb eines Meilensteins: erst Format und Verhalten aus Docs und Referenz-Build belegen (Adresse, Funktion), dann die saubere Fassung schreiben, dann gegen das laufende Original vergleichen.
 
 ## Stand
 

@@ -32,9 +32,9 @@ Teil von [docs/engine/dateien-formate.md](../dateien-formate.md).
 
 - Differenztest INI (nur Windows): jede INI-Datei der Installation und eine Sammlung von Randfällen; für jeden Abschnitt und Schlüssel `Ini::get_string` gegen `GetPrivateProfileStringA` vergleichen.
 - Differenztest Zahlen (nur Windows): `scan_*` gegen `sscanf` der MSVC-CRT, besonders Überlauf bei `%d`.
-- Spielstand: Mit dem Nachbau (`stta.exe`, `tools/run.py`) einen Zug speichern; dieselbe Datei mit dem Neubau lesen und wieder schreiben, byte-gleich bis auf den Zeitstempel. Umgekehrt einen vom Neubau geschriebenen Zug im Nachbau laden (Spielstandliste zeigt ihn, keine Meldung "checksum invalid").
-- Optionen: Registry-Wert `Options` aus dem VirtualStore lesen und mit `GameOptions::from_blob` deuten, gegen das Optionsmenü des Nachbaus (Screenshot) prüfen.
-- Locale: Texte, die der Nachbau im Hauptmenü zeigt, gegen `LocaleTable::line` an den Zeilen aus `docs/locale.md`.
+- Spielstand: Mit dem Referenz-Build (`stta.exe`, `tools/run.py`) einen Zug speichern; dieselbe Datei mit dem Neubau lesen und wieder schreiben, byte-gleich bis auf den Zeitstempel. Umgekehrt einen vom Neubau geschriebenen Zug im Referenz-Build laden (Spielstandliste zeigt ihn, keine Meldung "checksum invalid").
+- Optionen: Registry-Wert `Options` aus dem VirtualStore lesen und mit `GameOptions::from_blob` deuten, gegen das Optionsmenü des Referenz-Builds (Screenshot) prüfen.
+- Locale: Texte, die der Referenz-Build im Hauptmenü zeigt, gegen `LocaleTable::line` an den Zeilen aus `docs/locale.md`.
 
 ## 6. Arbeitspakete für parallele Bau-Agents
 
@@ -46,7 +46,7 @@ Jedes Paket arbeitet gegen Puffer (Parser) und braucht nur die vorhandenen `core
 | P2 | CRT-Leseregeln | `data/scan.h/.cpp` (`scan_i32_wrap`, `scan_float`, `scan_quoted`, `scan_word`, `text_mode`) | S | Tests grün, Differenztest gegen MSVC-`sscanf` für 10000 Zufallseingaben und die Grenzfälle aus 5. gleich |
 | P3 | Locale und Missionstexte | `game_data/locale.h/.cpp`, `mission_text`; Overlay `stta-re-locale.txt` | M | Tests mit `RESTTA_DATA`: 1104 Zeilen, Overlay ergänzt 74, alle 50 Missionstexte gelesen, `split_colon` wie `0x51e040` |
 | P4 | Einheitentabellen | `game_data/unit_tables.h/.cpp` für `st_db_attr`, `st_weaponmods`, `st_promote` | M | Tests mit `RESTTA_DATA`: 214 Attributzeilen, 48 x 51 + 2 x 214 Waffenwerte, 8 x 7 Beförderungswerte; Spaltenzuordnung als Test gegen eine Stichprobe von Hand |
-| P5 | Spielstand | `game_data/platoon_file.h/.cpp`: lesen, schreiben, Prüfsumme, Slot-Pfade, `PlatoonError` | L | `inplay.plt` und `training.plt` rund byte-gleich (mit übernommenem Zeitstempel); alle Fehlerfälle getestet; ein mit dem Nachbau gespeicherter Zug lädt, ein vom Neubau geschriebener lädt im Nachbau |
+| P5 | Spielstand | `game_data/platoon_file.h/.cpp`: lesen, schreiben, Prüfsumme, Slot-Pfade, `PlatoonError` | L | `inplay.plt` und `training.plt` rund byte-gleich (mit übernommenem Zeitstempel); alle Fehlerfälle getestet; ein mit dem Referenz-Build gespeicherter Zug lädt, ein vom Neubau geschriebener lädt im Referenz-Build |
 | P6 | Binärcontainer | `data/pow.h/.cpp`, `data/blob.h/.cpp`, `pdo_path_for` | S | alle 25 `terrain.ter` und die drei `.dat` sowie alle 322 `.pdo` (Längenwort) ohne Fehler, Summen der Längen passen zur Dateigröße |
 | P7 | Konfiguration | `config/options.h`, `settings.h`, `command_line.h`; eigene Einstellungsdatei; Standardwerte wie `options_defaults` `0x402f10` | M | Tests: Blob rund, Kennung geprüft, Kommandozeile mit Wortgrenzen; Einstellungen überleben Neustart |
 | P8 | Altwerte aus der Registry | `config/legacy_registry.h` + Win32-Teil in `platform/` (nur lesend, VirtualStore und WOW6432Node beachten) | S | auf dem Build-Rechner liest es `Options`, `CurrentLocale`, Anzeige-Werte wie `bts_read` des Setups; unter POSIX leer, baut |

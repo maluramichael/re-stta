@@ -127,7 +127,7 @@ Zahlen je Datei (Daten, Größe in Byte, Texturen, Rahmen, `B`, `PB`):
 
 Alle 2856 `B`-Zeilen haben 13 Felder, alle 285 `PB`-Zeilen 7 (Daten).
 
-INI-Eigenheiten, die der Neubau nachbilden muss (Windows-Verhalten von `GetPrivateProfileStringA`, Annahme, nicht im Nachbau geprüft): Abschnitte und Schlüssel ohne Groß-/Kleinschreibung, bei doppelten gilt der erste, Wert ohne Leerraum am Rand, ein Wert, der mit `"` beginnt und endet, verliert beide Anführungszeichen (betrifft `F=`, nicht `B=`), Puffer 0x400 Zeichen (`0x53a030`), Zeilen mit `;` am Anfang sind Kommentar.
+INI-Eigenheiten, die der Neubau nachbilden muss (Windows-Verhalten von `GetPrivateProfileStringA`, Annahme, nicht im Referenz-Build geprüft): Abschnitte und Schlüssel ohne Groß-/Kleinschreibung, bei doppelten gilt der erste, Wert ohne Leerraum am Rand, ein Wert, der mit `"` beginnt und endet, verliert beide Anführungszeichen (betrifft `F=`, nicht `B=`), Puffer 0x400 Zeichen (`0x53a030`), Zeilen mit `;` am Anfang sind Kommentar.
 
 ### 2.6 Schrifttabelle (aus B2D abgeleitet)
 

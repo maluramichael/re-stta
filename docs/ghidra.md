@@ -26,7 +26,7 @@ uv run --no-project python -I tools/inventory.py   # about a minute
 uv run --no-project python -I tools/progress.py
 ```
 
-`tools/inventory.py` reads the local project of `re-stta-ghidra` and writes `progress/nvidia-*-functions.csv`, `src/re/bodies.inc` and `src/d3d/bodies.inc`. Two rules of its own (in the script): entries without a name are no functions and are left out, and `0x552059` and `0x557fc9` count as part of `0x552046` and `0x555b61`, whose rebuilds contain their code.
+`tools/inventory.py` reads the local project of `re-stta-ghidra` and writes `progress/nvidia-*-functions.csv`, `src/re/bodies.inc` and `src/d3d/bodies.inc`. Two rules of its own (in the script): entries without a name are no functions and are left out, and `0x552059` and `0x557fc9` count as part of `0x552046` and `0x555b61`, whose C++ versions contain their code.
 
 | Program | Functions in the Ghidra project | In the inventory | With a hook |
 |---|---:|---:|---:|

@@ -55,7 +55,7 @@ build-linux/restta --data <game folder>
 - Warnings are errors with MSVC, GCC and Clang on Windows, Linux and macOS (`engine/CMakeLists.txt`, RST-5803), so a newer
   compiler with new warnings stops the build.
 - Clang builds also stop at what only MSVC rejects: `cmake/ReWarnings.cmake` and `cmake/lambda_constexpr.py`, both copied
-  unchanged from a template shared by our rebuilds. That covers shadowed names, conversions that lose precision or bits, signed
+  unchanged from a template shared by our engines. That covers shadowed names, conversions that lose precision or bits, signed
   against unsigned, a lambda that reads a local `constexpr` without a capture, and in the programs and tests variables named
   `near` or `far`, which `windows.h` defines.
 

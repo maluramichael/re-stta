@@ -23,7 +23,7 @@ Teil von [docs/engine/renderer.md](../renderer.md).
 
 ### 5.3 Gegen das Original vergleichen
 
-- **Aufzeichnen und Abspielen** (stärkster Weg): Die vorhandene Weiterleitungs-`D3D.dll` (`src/d3d/forward.cpp`, Sprung-Thunks vor jeden Export) kann jeden `SPPD_*`-Aufruf mit Argumenten und den referenzierten Vertexdaten in eine Datei schreiben, während das Original-Spiel läuft. Ein Abspielwerkzeug füttert denselben Strom in den neuen Renderer (Fenster außerhalb des Bildschirms) und speichert Bilder; verglichen wird mit Screenshots desselben Frames aus `tools/run.py`. Damit lassen sich Mischarten, Nebel, Sortierung und Projektion Bild für Bild prüfen, ohne dass das restliche Spiel schon nachgebaut ist.
+- **Aufzeichnen und Abspielen** (stärkster Weg): Die vorhandene Weiterleitungs-`D3D.dll` (`src/d3d/forward.cpp`, Sprung-Thunks vor jeden Export) kann jeden `SPPD_*`-Aufruf mit Argumenten und den referenzierten Vertexdaten in eine Datei schreiben, während das Original-Spiel läuft. Ein Abspielwerkzeug füttert denselben Strom in den neuen Renderer (Fenster außerhalb des Bildschirms) und speichert Bilder; verglichen wird mit Screenshots desselben Frames aus `tools/run.py`. Damit lassen sich Mischarten, Nebel, Sortierung und Projektion Bild für Bild prüfen, ohne dass das restliche Spiel schon umgesetzt ist.
 - Zahlenvergleich: `SPPD_GetSystemRenderState` (0x200 Dwords) im laufenden Original mitschreiben und mit `derive_terms` vergleichen.
 - Gegenprobe wie bisher: Screenshots aus dem Original (`tools/run.py --off all`) und dem Neubau an denselben Stellen; Abweichungen erst bei Halbpixel, Filter und `ZBIAS` suchen.
 

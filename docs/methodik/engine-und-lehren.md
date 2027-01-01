@@ -1,4 +1,4 @@
-# Methodik: vom Reverse Engineering über den 1:1-Nachbau zur eigenen Engine: Eigene Engine, Lehren, Anleitung (5 bis 9)
+# Methodik: vom Reverse Engineering über den Referenz-Build zur eigenen Engine: Eigene Engine, Lehren, Anleitung (5 bis 9)
 
 Teil von [docs/methodik.md](../methodik.md).
 
@@ -8,7 +8,7 @@ Teil von [docs/methodik.md](../methodik.md).
 
 Entscheidungen des Projektinhabers vom 30.11.2026 (`docs/engine.md`, Kopf): Neubau von Grund auf in modernem C++, eigener Branch `engine` (seit 4.12.2026 auf `master`, den Branch gibt es nicht mehr). Eine Exe, die man in den Ordner einer Installation legt. OpenGL, lauffähig auch unter Windows XP, kein Image, keine Hooks, kein Code aus Original-Exe oder -DLL, kein Rückfallweg. Dazu Multiplattform (Linux, macOS) und Bau mit vielen parallelen Agenten.
 
-Aus dem Nachbau wird nichts kopiert, was an Adressen hängt: keine Zugriffe über Offsets, kein naked asm, kein `re::orig` oder `re::global`. Jede Struktur bekommt Namen und, wo ein Dateiformat sie vorgibt, ein `static_assert` auf die Größe (`docs/engine.md`, Kopf).
+Aus dem Referenz-Build wird nichts kopiert, was an Adressen hängt: keine Zugriffe über Offsets, kein naked asm, kein `re::orig` oder `re::global`. Jede Struktur bekommt Namen und, wo ein Dateiformat sie vorgibt, ein `static_assert` auf die Größe (`docs/engine.md`, Kopf).
 
 OpenGL 2.1 mit GLSL 1.20 ist der gemeinsame Nenner: Der XP-Testrechner (GeForce 7800 GTX) meldet 2.1.2, macOS bietet im Legacy-Kontext 2.1 (`docs/engine.md`, "Plattformen und OpenGL").
 
@@ -24,10 +24,10 @@ OpenGL 2.1 mit GLSL 1.20 ist der gemeinsame Nenner: Der XP-Testrechner (GeForce 
 | 5 | Welt: Terrain, Objekte, Modelle, Kamera | Trainingskarte sichtbar und begehbar |
 | 6 | Spiel: Einheiten, Befehle, KI, Missionsskripte | Trainingseinsatz spielbar |
 | 7 | Rest: alle Einsätze, Spielstände, Videos | Kampagne spielbar |
-| 8 | Merge auf `master` | Exe ersetzt Starter und Nachbau |
+| 8 | Merge auf `master` | Exe ersetzt Starter und Referenz-Build |
 | 9 | dieses Dokument | `docs/methodik.md` |
 
-Quelle: `docs/engine.md`, "Meilensteine" (gekürzt). Reihenfolge innerhalb eines Meilensteins: erst Format und Verhalten aus Docs und Nachbau belegen, dann die saubere Fassung schreiben, dann gegen das laufende Original vergleichen.
+Quelle: `docs/engine.md`, "Meilensteine" (gekürzt). Reihenfolge innerhalb eines Meilensteins: erst Format und Verhalten aus Docs und Referenz-Build belegen, dann die saubere Fassung schreiben, dann gegen das laufende Original vergleichen.
 
 ### 5.3 Ablauf in Schritten
 
@@ -42,9 +42,9 @@ Der Bau folgt einem festen Wechsel aus seriellen und parallelen Schritten (`docs
 
 Bisher: Welle 2 mit 16 Paketen (Commit `d292aed`), Welle 3 mit 14 Paketen (Commit `20c5cac`), Welle 4 mit 10 Paketen in Arbeit (Vorbereitung Commits `9ef4b12`, `7de73f7`; `docs/engine.md`).
 
-### 5.4 Spezifikationen aus Docs und Nachbau
+### 5.4 Spezifikationen aus Docs und Referenz-Build
 
-Vor der ersten Welle entstand je Subsystem eine Spezifikation in `docs/engine/`: zehn Dateien (Start und Schleife, Dateien und Formate, Grafik-Assets, Renderer, Oberfläche, Eingabe, Ton und Video, Welt und Terrain, Objekte und Einheiten, KI und Missionen; Tabelle am Kopf von `docs/engine/architektur.md`, Commit `cd82c78`). Jede hat dieselbe Gliederung (zum Beispiel `docs/engine/start-schleife.md`): Zweck und Grenzen, beteiligte Dateien und Formate, Verhalten des Originals mit Adressen, Vorschlag für die saubere Umsetzung, Testideen, Arbeitspakete, offene Fragen. Grundlage sind die Subsystem-Docs aus Phase 1 und 2 und der Nachbau selbst, dessen Code jedes Verhalten genau zeigt.
+Vor der ersten Welle entstand je Subsystem eine Spezifikation in `docs/engine/`: zehn Dateien (Start und Schleife, Dateien und Formate, Grafik-Assets, Renderer, Oberfläche, Eingabe, Ton und Video, Welt und Terrain, Objekte und Einheiten, KI und Missionen; Tabelle am Kopf von `docs/engine/architektur.md`, Commit `cd82c78`). Jede hat dieselbe Gliederung (zum Beispiel `docs/engine/start-schleife.md`): Zweck und Grenzen, beteiligte Dateien und Formate, Verhalten des Originals mit Adressen, Vorschlag für die saubere Umsetzung, Testideen, Arbeitspakete, offene Fragen. Grundlage sind die Subsystem-Docs aus Phase 1 und 2 und der Referenz-Build selbst, dessen Code jedes Verhalten genau zeigt.
 
 Spezifikationen werden während einer Welle nicht geändert, weil mehrere Pakete sich eine Datei teilen. Was ein Paket am Original nachmisst und was der Spezifikation widerspricht, steht in seinem Bericht; der nächste Architektur-Schritt trägt es in `docs/engine/architektur.md` Abschnitt 16 ein, der vor dem Text der Spezifikationen gilt (`docs/engine/architektur.md`, Abschnitt 11). Abschnitt 16 hat nach zwei Wellen 71 Tabellenzeilen solcher Korrekturen (gezählt am 2.12.2026); Beispiele: ein Feld ist 0x104 statt 0x108 Byte groß, eine Bitmaske hat 16 statt 12 Bit, ein vermuteter Überlauf ist ein Bitmuster.
 
@@ -102,7 +102,7 @@ Spieldateien liegen nie im Repo. Datentests lesen aus dem Ordner, den die Umgebu
 - ein Hauptmenü, aus den Spieldateien zusammengesetzt, gegen einen Screenshot des Originals (mittlere Abweichung 0,28 je Kanal);
 - Testwerkzeuge mit Pixelprüfungen für den GL-Teil (`restta_gltest` 274 Prüfungen, `restta_scenetest` 1234, `restta_texview` 2244).
 
-Die Pakete starten das Original-Spiel nicht (`docs/engine.md`, "Offen nach Welle 3": Start des Originals verboten). Verglichen wird mit dem, was Docs und Nachbau belegen, mit den Bibliotheken, die das Original aufruft, und mit Screenshots aus Läufen des Originalcodes: Die Gegenprobe des Nachbaus mit allen Nachbauten aus lässt das Original laufen, und ein solcher Screenshot des Hauptmenüs ist die Vorlage für den Pixelvergleich (`docs/engine.md`, Ergebnis von `w3-b2d` und Abnahme von `w4-canvas`). Das ist mit "gegen das laufende Original vergleichen" in Abschnitt 5.2 gemeint.
+Die Pakete starten das Original-Spiel nicht (`docs/engine.md`, "Offen nach Welle 3": Start des Originals verboten). Verglichen wird mit dem, was Docs und Referenz-Build belegen, mit den Bibliotheken, die das Original aufruft, und mit Screenshots aus Läufen des Originalcodes: Die Gegenprobe des Referenz-Builds mit allen C++-Fassungen aus lässt das Original laufen, und ein solcher Screenshot des Hauptmenüs ist die Vorlage für den Pixelvergleich (`docs/engine.md`, Ergebnis von `w3-b2d` und Abnahme von `w4-canvas`). Das ist mit "gegen das laufende Original vergleichen" in Abschnitt 5.2 gemeint.
 
 ### 5.10 Entscheidungen des Projektinhabers
 
@@ -147,18 +147,18 @@ Die Schritte setzen ein Windows-Spiel aus einer Exe und wenigen DLLs voraus. Bei
 4. Ghidra headless und reproduzierbar: Import, Analyse und Symbolimport per Skript, Projektordner nie einchecken. Ein einfaches Symbolformat je Stand und Modul, getrennt nach belegt, Bibliothekserkennung und Namen aus dem Code.
 5. Ein Startdokument: was benannt ist, was fremde Quellen belegen, was offen ist. Jede Aussage mit Adresse.
 
-### Nachbau
+### Referenz-Build
 
-6. Starter und Hook-DLL bauen: Exe angehalten starten, Nachbau-DLL vor dem ersten Spielcode laden, Funktionen per Sprung ersetzen, aber nur, wenn die Originalbytes stimmen. Zugriff auf noch originale Funktionen und Globals über Adresse.
-7. Von Anfang an: Gegenprobe-Schalter für jeden Nachbau, Testlauf-Skript ohne Fokus mit Screenshots und Log, Prüfung der Hook-Bytes ohne Spielstart, Fortschrittsmessung aus der Funktionsliste gegen Marker im Code.
+6. Starter und Hook-DLL bauen: Exe angehalten starten, Referenz-Build-DLL vor dem ersten Spielcode laden, Funktionen per Sprung ersetzen, aber nur, wenn die Originalbytes stimmen. Zugriff auf noch originale Funktionen und Globals über Adresse.
+7. Von Anfang an: Gegenprobe-Schalter für jeden C++-Ersatz, Testlauf-Skript ohne Fokus mit Screenshots und Log, Prüfung der Hook-Bytes ohne Spielstart, Fortschrittsmessung aus der Funktionsliste gegen Marker im Code.
 8. Blätter zuerst, dann in Wellen nach Größe. Dateien nach Adressblock, damit mehrere Schreiber parallel arbeiten. Nach jeder Welle zentral prüfen: Build, Tests, Spiellauf, Gegenprobe mit der ganzen Welle.
 9. Code mit x87-Gleitkomma, Startcode, SEH und Heap als naked asm 1:1, mit Befehlsvergleich gegen die Exe. Gleitkomma in der Genauigkeit rechnen, die das Original zur Laufzeit hat (messen).
 10. Vollständigkeit unabhängig von der Funktionsliste prüfen: Lücken im Codeabschnitt, Zeiger in Datentabellen, Rückrufe als Direktwerte, SEH-Tabellen. Dann ein Giftlauf, der alle ersetzten Rümpfe unbrauchbar macht.
-11. Optional ein eigenes Image an der Originaladresse, wenn das Spiel ohne Original-Exe laufen soll, solange der Nachbau noch am Adresslayout hängt. Daten dafür aus der Installation erzeugen.
+11. Optional ein eigenes Image an der Originaladresse, wenn das Spiel ohne Original-Exe laufen soll, solange der Referenz-Build noch am Adresslayout hängt. Daten dafür aus der Installation erzeugen.
 
 ### Eigene Engine
 
-12. Je Subsystem eine Spezifikation aus Docs und Nachbau: Dateien und Formate, Verhalten des Originals mit Adressen, Vorschlag, Testideen, Arbeitspakete, offene Fragen; belegt und vermutet gekennzeichnet.
+12. Je Subsystem eine Spezifikation aus Docs und Referenz-Build: Dateien und Formate, Verhalten des Originals mit Adressen, Vorschlag, Testideen, Arbeitspakete, offene Fragen; belegt und vermutet gekennzeichnet.
 13. Grundlage durch einen Agenten: Plattformschicht, Dateischicht, Leser, Log, Mathematik, Testrahmen, Build für alle Zielsysteme.
 14. Architektur-Schritt: Modulkarte mit Abhängigkeitsrichtung, Besitz von Zustand, Fehler- und Namensregeln, Widersprüche der Spezifikationen auflösen, gemeinsame Header schreiben und einfrieren, offene Fragen dem Projektinhaber vorlegen.
 15. Wellen paralleler Agenten: überschneidungsfreie Dateilisten, Filter-Build je Paket, eigener Build-Ordner, vollständiger schriftlicher Auftrag mit Abnahme, Attrappen statt Nachbarpakete, Befunde und Wünsche in den Bericht. Filterausdrücke vor der Welle trocken bauen.

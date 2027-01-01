@@ -160,8 +160,8 @@ Reine Logik mit erfundenen Daten:
 
 ### 5.2 Nur im Spiel und gegen das Original
 
-- Bilder vergleichen: Original über den Nachbau-Starter (`tools/run.py --name ... --shots ...` im Haupt-Checkout, nur vom Auftraggeber oder der Integration freigegeben) und `restta.exe --map c1m1a` mit fest gesetzter Kamera (Lage und Quaternion aus dem Original-Log übernehmen, dafür im Nachbau eine Log-Zeile der Kamera je Sekunde vorsehen). Prüfen: Lage der Objekte, Drehung der Oberflächentexturen, Großtextur, Randabblendung, Himmel.
-- Zahlen vergleichen: Für eine Liste von Punkten je Karte die Bodenhöhe im Original abfragen (Hook auf `grid_tri_height_544540` und `ground_height_max_5061e0` im Nachbau mit Ausgabe ins Log) und gegen `World::ground_height` stellen; Toleranz 1e-3 m.
+- Bilder vergleichen: Original über den Referenz-Build-Starter (`tools/run.py --name ... --shots ...` im Haupt-Checkout, nur vom Auftraggeber oder der Integration freigegeben) und `restta.exe --map c1m1a` mit fest gesetzter Kamera (Lage und Quaternion aus dem Original-Log übernehmen, dafür im Referenz-Build eine Log-Zeile der Kamera je Sekunde vorsehen). Prüfen: Lage der Objekte, Drehung der Oberflächentexturen, Großtextur, Randabblendung, Himmel.
+- Zahlen vergleichen: Für eine Liste von Punkten je Karte die Bodenhöhe im Original abfragen (Hook auf `grid_tri_height_544540` und `ground_height_max_5061e0` im Referenz-Build mit Ausgabe ins Log) und gegen `World::ground_height` stellen; Toleranz 1e-3 m.
 - Strahltests: Sichtlinien-Ergebnisse (Treffer ja/nein, Trefferpunkt) an festen Strahlen gegen das Original.
 - Kamera: Verhalten beim Folgen, Zoomgrenzen und Kartenrand per Screenshot-Reihe gegen das Original.
 - Lauf auf dem XP-Testrechner (XP, 7800 GTX) für Bildrate und GL-2.1-Tauglichkeit der größten Karten (`c1m6`, `c2m3`).

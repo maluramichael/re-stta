@@ -74,7 +74,7 @@ Jeder Schalter wird per `strstr` irgendwo in der Kommandozeile gesucht, Groß-/K
 | `debuglog` | Log der Engine an | `g_log_enabled` `0x5bc1bc` | erst ab hier, Zeilen davor gehen verloren |
 | `cbugeye` | nach `game_init` `0x52b970(4, 1)` | | Bedeutung offen |
 
-`docs/start.md` nennt zusätzlich `ConfigTest` (aus `stta-community-patch/docs/testaufbau.md`); in `game_winmain` des Nvidia-Stands gibt es keinen solchen Vergleich (Nachbau `src/re/game/winmain.cpp`), er sitzt also woanders oder gehört zu einem anderen Stand (offen).
+`docs/start.md` nennt zusätzlich `ConfigTest` (aus `stta-community-patch/docs/testaufbau.md`); in `game_winmain` des Nvidia-Stands gibt es keinen solchen Vergleich (Referenz-Build `src/re/game/winmain.cpp`), er sitzt also woanders oder gehört zu einem anderen Stand (offen).
 
 Neubau: eigene Schalter mit `--` (Gerüst: `--frames N`), die Originalschalter ohne `--` zusätzlich annehmen, aber als ganze Wörter vergleichen (der `sound`-Fehler wird nicht nachgebildet, ABWEICHUNG).
 
@@ -87,7 +87,7 @@ Neubau: eigene Schalter mit `--` (Gerüst: `--frames N`), die Originalschalter o
 | `Software\BTS\Locale` | `CurrentLocale` | Text | Sprache (Locale-Nachbar) | `0x4019a0` |
 | `Software\BTS\SPPD\v1.00.000\Display\...` | Anzeige | | Renderer-Nachbar | `docs/start.md` |
 
-Der Schlüssel wird beim Lesen per `RegCreateKeyExA` angelegt (Zugriff `0x2001f`). Linux und macOS haben keine Registry. Vorschlag: eine Datei `restta.ini` im Spielordner (oder im Benutzerordner, falls der Spielordner schreibgeschützt ist), verwaltet vom Konfigurations-Nachbarn; unter Windows liest der Neubau beim ersten Start die vorhandenen Registry-Werte als Vorgabe (nur lesen). Die CD-Optionen entfallen: Der Neubau liest alles aus dem Spielordner (wie der Nachbau seit #3247 ohne CD).
+Der Schlüssel wird beim Lesen per `RegCreateKeyExA` angelegt (Zugriff `0x2001f`). Linux und macOS haben keine Registry. Vorschlag: eine Datei `restta.ini` im Spielordner (oder im Benutzerordner, falls der Spielordner schreibgeschützt ist), verwaltet vom Konfigurations-Nachbarn; unter Windows liest der Neubau beim ersten Start die vorhandenen Registry-Werte als Vorgabe (nur lesen). Die CD-Optionen entfallen: Der Neubau liest alles aus dem Spielordner (wie der Referenz-Build seit #3247 ohne CD).
 
 ### 2.5 Optionen, 0x3c Byte (belegt, Standardwerte aus `options_defaults` `0x402f10`)
 

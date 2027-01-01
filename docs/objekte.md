@@ -1,6 +1,6 @@
 # Subsystem Objekte (Nvidia-Stand)
 
-Die fünf Objektphasen von `game_frame` (`docs/frame.md`) laufen über die Objektliste `0x869d58` und rufen je Objekt eine der folgenden Funktionen. Nachgebaut in `src/re/game/objects.cpp`, Beleg: `ghidra/dump.py <adresse>`. Die Unterfunktionen sind noch original, ihre Bedeutung ist offen.
+Die fünf Objektphasen von `game_frame` (`docs/frame.md`) laufen über die Objektliste `0x869d58` und rufen je Objekt eine der folgenden Funktionen. Umgesetzt in `src/re/game/objects.cpp`, Beleg: `ghidra/dump.py <adresse>`. Die Unterfunktionen sind noch original, ihre Bedeutung ist offen.
 
 ## Objektfelder (Ausschnitt)
 
@@ -25,9 +25,9 @@ dt = `g_time_scale` `0x869d50` * `+0x64`, als float (FPU unter D3D7 mit 24 Bit, 
 | `0x536a00` | `object_phase_d` | Liste `+0xd0`, Nachfolger vorher merken, Knoten mit Flag `+0x10` Bit 3 an `0x536900` |
 | `0x536b10` | `object_phase_e` | Liste `+0x38` leeren: je Knoten Funktion `+0x18`, Argument `+0x10`, Paar `+0x1c`/`+0x20` sichern, Knoten freigeben, dann `funktion(argument, &paar)` |
 
-Geprüft am 28.11.2026: Hauptmenü im Hintergrund-Modus und Klick ins Optionsmenü (mit Fokus), 125 von 125 Nachbauten, sauberes Ende.
+Geprüft am 28.11.2026: Hauptmenü im Hintergrund-Modus und Klick ins Optionsmenü (mit Fokus), 125 von 125 C++-Fassungen, sauberes Ende.
 
-## Szenenbaum: `view_draw` `0x5363c0` (nachgebaut, `src/re/game/frame.cpp`)
+## Szenenbaum: `view_draw` `0x5363c0` (umgesetzt, `src/re/game/frame.cpp`)
 
 Aufruf aus `views_render` mit der Szenenliste der Ansicht (`ansicht + 0x48`), Rechteck `(0, 0, ansicht+0x10, ansicht+0x14)` und Versatz `(0, 0)`, alles float. Je Knoten der Liste:
 
@@ -37,7 +37,7 @@ Aufruf aus `views_render` mit der Szenenliste der Ansicht (`ansicht + 0x48`), Re
 
 Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` gleich groß (635037 Byte), 126 von 126.
 
-## Animation und Objektbaum (nachgebaut, `src/re/game/objects.cpp`)
+## Animation und Objektbaum (umgesetzt, `src/re/game/objects.cpp`)
 
 - `anim_update(liste, dt)` `0x5366e0` (aus Phase a für `obj+0x20`): je Knoten optional `0x54d190(ziel +0xe4, knoten)` (wenn `+0xa0`). Mit Flag `+0xc` Bit 9 wird der Knoten übersprungen (auch seine Kinder). Zeit t = aktuelle Zeit `+0xd0` + dt * Tempo `+0xcc`, mit Bit 19 bleibt t stehen. Länge = `*(0x869d54) + satz(+0x14) * 180`, dort `+0x38` Zeiger auf Längen je Spur (`+0xd8`), als float. Bit 12: t auf die Länge klemmen, sonst so lange Länge abziehen, bis t kleiner ist (bei Länge 0 hängt das Original). Dann `0x54ce40(knoten, t)` mit vorübergehend gelöschtem Bit 2. Ohne Bit 17 und mit `+0x9c` werden Ereignisse ab `+0xe0` in der Ereignisliste `*(+0xdc) + spur * 8` abgearbeitet: Liegt die Ereigniszeit (`ereignis+0x8`) in (alte Zeit, t], beim Umlauf (t < alte Zeit) nach der alten Zeit oder bis t, wird das Ereignis (0x18 Byte) aus dem Heap `0x869d30` kopiert und an die aufgeschobene Liste des Ziels (`*(knoten+0xe4) + 0x38`, siehe Phase e) gehängt; es geht reihum weiter (`list_next_wrap`), bis ein Ereignis nicht passt oder der Start wieder erreicht ist. Kinder (`+0xa8`) bekommen dt * Tempo.
 - `object_tree_update(liste, dt)` `0x536680` (Phase a für `obj+0x28`): je Knoten `0x5422a0(knoten)`, dann die Kinder `+0xac`; dt wird nur weitergereicht.
@@ -45,11 +45,11 @@ Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` g
 
 - `object_tree_notify(obj, liste)` `0x536fb0` (Phase b): je Knoten ohne Flag `+0xc` Bit 8 `0x54d190(obj, knoten)`, dann dessen Kinder `+0xa8`.
 - `sprite_anim_step(knoten)` `0x536900` (Phase d): Bildnummer `+0x38` (float) um Tempo `+0x3c` weiter, mit Flag `+0x10` Bit 22 zeitabhängig (`frame_seconds_avg` `0x533f10` * Tempo * 30). Je neu erreichtem Bild rückt der Ausschnitt `+0x30`/`+0x34` im Sprite-Blatt (Beschreibung `+0x8`: Start `+0x10`/`+0x14`, Grenzen `+0x18`/`+0x1c`, Schritt `+0x20`/`+0x24`, Bildgröße `+0x28`/`+0x2c`, Bildzahl `+0x30`) zeilenweise weiter. Am Ende mit Bit 6 Schleife (`fmod`, Ausschnitt zurück auf den Start), sonst Stillstand auf der Bildzahl: mit Bit 19 sofort `0x539000(knoten)`, sonst Rückruf `+0x58(knoten, +0x5c)`, bei 0 ebenfalls `0x539000`.
-- `object_item_delete(eintrag)` `0x536bb0` (Phase c): Rückruf `+0x38`, Kinderliste `+0x24` freigeben (Fehlschlag: 0), Daten `+0x30` loslassen, Eintrag aushängen und freigeben; 1 bei Erfolg. Wertet die Rückgabe von `list_free_all` und `list_delete` aus; deren Nachbauten waren bis dahin `void` und sind korrigiert.
+- `object_item_delete(eintrag)` `0x536bb0` (Phase c): Rückruf `+0x38`, Kinderliste `+0x24` freigeben (Fehlschlag: 0), Daten `+0x30` loslassen, Eintrag aushängen und freigeben; 1 bei Erfolg. Wertet die Rückgabe von `list_free_all` und `list_delete` aus; deren C++-Fassungen waren bis dahin `void` und sind korrigiert.
 
-Geprüft: Hauptmenü im Hintergrund mit 139 von 139, Bilder mit und ohne die neuen Nachbauten gleich.
+Geprüft: Hauptmenü im Hintergrund mit 139 von 139, Bilder mit und ohne die neuen C++-Fassungen gleich.
 
-## Bewegung: `motion_update` `0x537080` (nachgebaut)
+## Bewegung: `motion_update` `0x537080` (umgesetzt)
 
 Phase b, Liste mit Kindern `+0xa8`, rekursiv. Je Knoten ohne Flag `+0xc` Bit 8, Schritt = dt * Faktor `+0x94`:
 
@@ -60,14 +60,14 @@ Phase b, Liste mit Kindern `+0xa8`, rekursiv. Je Knoten ohne Flag `+0xc` Bit 8, 
 - Winkel `+0x24..+0x2c` += Schritt * Drehgeschwindigkeit, außerhalb (−π, π] um ganze Umdrehungen verschoben (`trunc(w / 2π) * 2π`, Konstanten `0x55c338`, `0x55c47c`, `0x55c4e8`, `0x55c9e8`).
 - Kinder bekommen dt, nicht den Schritt.
 
-## Nächste Ebene (nachgebaut, #3163)
+## Nächste Ebene (umgesetzt, #3163)
 
 - `motion_clamp_velocity` `0x536d60` und `motion_clamp_spin` `0x536eb0` (aus `motion_update`, Logik in `src/re/game/motion.h`, Test in `tests/tests.cpp`): 0 ohne Knoten oder ohne Eigentümer `+0xe4`, sonst 1. Begrenzt wird nur, wenn der Eigentümer nicht angehalten ist (`+0x68` Bit 2/5) und der Knoten nicht ruht (`+0xc` Bit 8). Geschwindigkeit: `+0x98` Bit 5 kürzt den 3D-Betrag von `+0x34..+0x3c` auf `+0x70` (Faktor `sqrt(1 / betrag²) * max`, Konstante 1.0 bei `0x55c390`, Beschleunigung `+0x40..+0x48` = 0) und endet; sonst kürzt Bit 3 den x/y-Betrag (`+0x40`/`+0x44` = 0) und Bit 4 klemmt z auf ±`+0x74` (`+0x48` = 0). Drehung: Bit 6/7/8 klemmen `+0x58`/`+0x5c`/`+0x60` auf ±`+0x78`/`+0x7c`/`+0x80`, die Drehbeschleunigung der Achse (`+0x64`/`+0x68`/`+0x6c`) wird 0. NaN bleibt unverändert (Sprünge nach `FCOMP` mit `TEST AH,0x41`).
 - `anim_node_place(ziel, knoten)` `0x54d190` (aus `anim_update` und `object_tree_notify`): Weltposition `+0xb0` = Position `+0x18`, mit Elternbezug `+0xa0` über die Matrix aus `0x534cc0(knoten, -1, 0, -1, matrix, 0)` und `0x53c760(matrix, pos, aus)`. Der Zeicheneintrag `+0xc8` wird ausgehängt und an die Liste `ziel+0x18` gehängt, bei Art `+0x14` = `0x2ba` vorn, sonst hinten.
 - `anim_seek(knoten, t)` `0x54ce40` (aus `anim_update`): 0 ohne Knoten, bei `+0xc` Bit 2, bei t gleich der alten Zeit `+0xd0` (oder NaN), bei t nicht kleiner als die Spurlänge oder t < 0 (float 0.0 bei `0x55c324`). Sonst `+0xd0` = t; vorwärts heißt t − alt ≥ 0. Je Kanal (Anzahl Satz `+0x1c`, Kanalsätze à 0x20 Byte ab `knoten+0xe8`, Spur `satz+0x24 + kanal.id * 0x40`): Positionsschlüssel `*(spur+0x34 + spur+0x38[spurindex] * 8 + 4)`, à 0x54 Byte, Zeit `+0x48`, Dauer `+0x50`; Drehschlüssel `spur+0x30 + spur+0x3c[spurindex] * 0x38`, Zeiten `+0x10`, Dauern `+0x0c`. Der Index (Kanal `+0x0c` bzw. `+0x10`, rückwärts ab 0) läuft vor, solange die Schlüsselzeit ≤ t ist. Kanal `+0x14`/`+0x18` = t − Beginn, bei abgelaufener Dauer ab deren Ende; `+0x04`/`+0x08` = Rest der Dauer. Zeiten sind uint32 und werden per `FILD qword` exakt verglichen und abgezogen. Am Ende `+0xe0` = erstes Ereignis der Spur mit Zeit > t (vorwärts ab dem bisherigen, sonst ab dem ersten), gibt es keins, das erste.
 - `list_delete_safe` `0x539000`: `list_delete`, wenn der Knoten nicht null ist, sonst 0 (20 Aufrufer, u. a. `sprite_anim_step`).
 
-Geprüft am 28.11.2026 im ersten Trainingseinsatz (`tools/run.py --mission`, docs/eingabe.md): 146 von 146 Nachbauten, Einsatz läuft, Idle-Animation des Troopers läuft (Pose bei 70, 90, 110 s verschieden). Der Trooper bewegt sich dabei nicht, die Begrenzungen laufen also nur mit Geschwindigkeit 0 durch.
+Geprüft am 28.11.2026 im ersten Trainingseinsatz (`tools/run.py --mission`, docs/eingabe.md): 146 von 146 C++-Fassungen, Einsatz läuft, Idle-Animation des Troopers läuft (Pose bei 70, 90, 110 s verschieden). Der Trooper bewegt sich dabei nicht, die Begrenzungen laufen also nur mit Geschwindigkeit 0 durch.
 
 - `spw_animate_object(knoten)` `0x5422a0` (aus `object_tree_update`; der Logtext bei `0x5ad210` nennt `spsystem:SPW_AnimateObjects`): Breakpoint-Spuren eines Knotens. Ohne `+0xc` Bit 9:
   - Bit 21 (Neustart): Bit 17 und 21 löschen, Fortschritt `+0xe8` = 0, je Knochen der Art (Tabelle `0x869d24`, je Art 0x60 Byte, `+0x28`: Anzahl `+0`, Einträge à 0x7c ab `+0xc`, Knochen-ID `+4`; Knochen à 0x4c ab `knoten+0xe4`) Slot `+4` = Slot `+8`, dann Bit 28 setzen.
@@ -77,9 +77,9 @@ Geprüft am 28.11.2026 im ersten Trainingseinsatz (`tools/run.py --mission`, doc
 
 Geprüft am 28.11.2026: Trainingseinsatz mit 147 von 147 und mit `-Off` der sechs Funktionen dieser Ebene, gleiche Szene, Idle-Animation läuft in beiden.
 
-## Helfer (nachgebaut, #3166)
+## Helfer (umgesetzt, #3166)
 
-- `node_matrix` `0x534cc0`: Stub, `or eax,-1; ret`. Schreibt nichts, auch nicht in die Matrix, die `anim_node_place` übergibt. Im Original rechnet `anim_node_place` mit Elternbezug (`+0xa0`) darum mit Stackresten; der Nachbau setzt die Matrix vorher auf 0 (ABWEICHUNG, im Code markiert). Der Hook überschreibt die 4 Byte und ein Füll-NOP (dahinter 12 NOPs bis `0x534cd0`).
+- `node_matrix` `0x534cc0`: Stub, `or eax,-1; ret`. Schreibt nichts, auch nicht in die Matrix, die `anim_node_place` übergibt. Im Original rechnet `anim_node_place` mit Elternbezug (`+0xa0`) darum mit Stackresten; der Referenz-Build setzt die Matrix vorher auf 0 (ABWEICHUNG, im Code markiert). Der Hook überschreibt die 4 Byte und ein Füll-NOP (dahinter 12 NOPs bis `0x534cd0`).
 - `vec3_transform(m, v, aus)` `0x53c760`: aus = (v.x, v.y, v.z, 1) * m, Matrix zeilenweise, Summe je Spalte `((v.x*m[i] + v.y*m[4+i]) + v.z*m[8+i]) + m[12+i]`. Alle Werte werden gelesen, bevor geschrieben wird, aus darf v sein. Logik in `motion.h`, Test in `tests/tests.cpp`.
 - `spw_set_slot_speed(knoten, slot, tempo)` `0x540300`: 0 ohne Knoten oder bei slot ≥ Slotzahl der Art (`g_spw_types[art] + 0x1c`), sonst Tempo `+0xc` des Slots (`+0xe0 + slot * 0x14`) setzen und 1.
 

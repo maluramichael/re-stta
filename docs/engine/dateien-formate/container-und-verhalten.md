@@ -66,7 +66,7 @@ Aufrufer übergeben `Export/Pows/<name>.pow`; der Lader zerlegt den Pfad (`_spli
 | `BTS\SPPD\v1.00.000\Display\General` | `Driver` | REG_SZ (GUID) | `registry_driver_guid_read_5318b0` | `text_53.cpp`, Strings `0x5ac450`, `0x5ac474`, `0x5ac46c` |
 | `BTS\SPPD\v1.00.000\Display\<Treiber-GUID>\Preferences` | `Full Screen`, `Width`, `Height`, `BPP`, `TBPP`, `Z Depth`, `Palette`, `AutoMipMap` (DWORD), `DirectDraw`, `D3D Driver` (GUID-Text) | | D3D.dll, `src/d3d/game/d3d_04.cpp` (Strings `0x10027c5c` ...) | |
 
-Alle Schlüssel werden mit `RegCreateKeyExA` und Zugriff `0x2001f` (Lesen und Schreiben) geöffnet, also angelegt, falls sie fehlen. Unter Windows ab Vista landen die Werte eines Spielers ohne Adminrechte im VirtualStore (`HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE\[WOW6432Node\]BTS\...`, so liest sie auch `bts_read` in `src/setup/setup.c`). Der Starter des Nachbaus speichert eigene Werte unter `HKCU\Software\re-stta` (`NoMovies`, `docs/archiv/installer-hook-nachbau.md`).
+Alle Schlüssel werden mit `RegCreateKeyExA` und Zugriff `0x2001f` (Lesen und Schreiben) geöffnet, also angelegt, falls sie fehlen. Unter Windows ab Vista landen die Werte eines Spielers ohne Adminrechte im VirtualStore (`HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE\[WOW6432Node\]BTS\...`, so liest sie auch `bts_read` in `src/setup/setup.c`). Der Starter des Referenz-Builds speichert eigene Werte unter `HKCU\Software\re-stta` (`NoMovies`, `docs/archiv/installer-hook-nachbau.md`).
 
 #### Optionsstruktur (0x3c Byte, Global `0x5b18b0`, `options_get` `0x402fd0`)
 
@@ -94,8 +94,8 @@ Prüfung per `strstr` auf der ganzen Kommandozeile, ohne Wortgrenzen: `sound %d`
 ### 3.1 Wurzeln, Arbeitsverzeichnis, CD
 
 - Wurzel ist das Arbeitsverzeichnis beim Start (`engine_init` `0x533910` -> `set_working_directory(getcwd())`). Einige Lader bilden absolute Pfade daraus (`working_dir_copy_533c60`: Arbeitsverzeichnis + `_fullpath`), z.B. der Spielstandleser.
-- `set_working_directory` `0x533b60` nimmt den letzten Pfadteil nur ohne Punkt als Ordner (Originalfehler mit Ordnern wie `STTA v1.1`, im Nachbau behoben, `docs/start-und-schleife.md`).
-- CD: `cd_check` `0x4012b0` sucht ein CD-Laufwerk mit Volume-Label `Troopers`. Sind Install-Optionen gesetzt, bekommen Ton (`sound_set_cd_path` `0x4f4130`), Musik (`0x4f4150`), Video (`0x52d0b0`) und Texturen (`install_option_cdtexture` `0x4010f0`, `SPPD_SetL4Path` des Treibers) die CD-Wurzel als Präfix. Ohne Install-Option kommt alles aus dem Spielordner. Der Nachbau startet seit #3247 ohne CD.
+- `set_working_directory` `0x533b60` nimmt den letzten Pfadteil nur ohne Punkt als Ordner (Originalfehler mit Ordnern wie `STTA v1.1`, im Referenz-Build behoben, `docs/start-und-schleife.md`).
+- CD: `cd_check` `0x4012b0` sucht ein CD-Laufwerk mit Volume-Label `Troopers`. Sind Install-Optionen gesetzt, bekommen Ton (`sound_set_cd_path` `0x4f4130`), Musik (`0x4f4150`), Video (`0x52d0b0`) und Texturen (`install_option_cdtexture` `0x4010f0`, `SPPD_SetL4Path` des Treibers) die CD-Wurzel als Präfix. Ohne Install-Option kommt alles aus dem Spielordner. Der Referenz-Build startet seit #3247 ohne CD.
 
 ### 3.2 Locale
 

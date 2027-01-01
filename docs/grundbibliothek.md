@@ -1,6 +1,6 @@
 # Subsystem Grundbibliothek: Logger, Pool-Allokator, INI-Leser (Nvidia-Stand)
 
-Nachgebaut in `src/re/game/btlog.cpp`, `heap.h`/`heap.cpp`, `ini.cpp`. Im Spiel geprüft am 28.11.2026: 26 von 26 Nachbauten aktiv, Start bis ins Hauptmenü, mit `debuglog` 1358 Logzeilen über unseren Logger. Allokator zusätzlich per Test auf lokalem Puffer (`tests/tests.cpp`). Beleg je Funktion: `uv run --no-project python -I ghidra/dump.py <adresse>`.
+Umgesetzt in `src/re/game/btlog.cpp`, `heap.h`/`heap.cpp`, `ini.cpp`. Im Spiel geprüft am 28.11.2026: 26 von 26 C++-Fassungen aktiv, Start bis ins Hauptmenü, mit `debuglog` 1358 Logzeilen über unseren Logger. Allokator zusätzlich per Test auf lokalem Puffer (`tests/tests.cpp`). Beleg je Funktion: `uv run --no-project python -I ghidra/dump.py <adresse>`.
 
 ## Logger
 
@@ -19,7 +19,7 @@ Nachgebaut in `src/re/game/btlog.cpp`, `heap.h`/`heap.cpp`, `ini.cpp`. Im Spiel 
 | `0x531e60` | `bt_message` | nur bei aktivem Log: MessageBox "Debug Message" am Hauptfenster (`0x533af0` liefert `0x5bc83c`), ins Log |
 | `0x531f30` | `bt_fatal` | nur bei aktivem Log: loggen, Meldung, CRT-`abort` (`0x54ed94`); ohne Log kehrt sie zurück und das Spiel läuft weiter |
 
-Abweichungen im Nachbau:
+Abweichungen im Referenz-Build:
 - Texte gehen als `"%s"` an `fprintf` und an die inneren Aufrufe, das Original reicht den fertigen Text erneut als Format weiter.
 - `GetUserNameA` bekommt die richtige Puffergröße. Im Original ist die Größe nicht initialisiert, darum blieb "User Name:" in `btlog.log` immer leer.
 - Formatierung über die heutige CRT: NaN erscheint als `-nan(ind)` statt `-1.#IND00` (sichtbar in `[BTPROFILE]`-Zeilen).
