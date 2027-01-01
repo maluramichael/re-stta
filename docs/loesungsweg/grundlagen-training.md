@@ -154,4 +154,6 @@ Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe f�
 
 **Verluste.** Eine abgelaufene Prüfzeit wiederholt die Übung; der dritte Fehlversuch insgesamt verliert (`c1m1d.cpp:491-534`).
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c1m1d.cpp:217`, `:299`), kein Lauf; keine Karte.
+**Stand in der Engine.** *Gewonnen im Lauf* mit den Eingaben eines Spielers, nach C1M1C vom Hauptmenü aus: `tests/playthrough/training/00_training.route`, Saaten 1 bis 8, kein Fehlversuch (RST-7991). Die Sonderfiguren sind der Sergeant auf Platz 7 und die Raketenwerfer auf den Plätzen 6 und 12; mit Strg kommt ein Soldat in der Leiste zur Auswahl dazu. Das Zielfeld reicht von (270, 180) bis (310, 200).
+
+**Trupps der Tasten.** Die Tasten 1 bis 6 wählen schon zu Beginn: das Original füllt die Trupps beim Einsatzstart (`progs_assign_units_48f270` `0x48f270`, aufgerufen vom HUD bei Nachricht `0x733`): 1 bis 3 je sechs Soldaten und ein Spezialist, 4 bis 6 je ein Spezialist (`game_data::starting_squads`). Alt+Ziffer legt im Original nur diesen einen Trupp neu an, ein Soldat kann in mehreren sein (`store_prog_direction_48e910` `0x48e910`). Abweichung: in der Engine verlässt er dabei die anderen (`Hud::store_squad`).

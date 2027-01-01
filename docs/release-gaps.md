@@ -17,8 +17,8 @@ player can win it.
 
 ## Missions
 
-Won in the autopilot run with seed 1: C1M2, C1M3, C1M4, C1M5, C1M6, C1M7, C2M1 and C2M2, and the trainings C1M1A, C1M1B
-and C1M1C. All other missions are open, none is known to be unwinnable.
+Won in the autopilot run with seed 1: C1M2, C1M3, C1M4, C1M5, C1M6, C1M7, C2M1 and C2M2, and the four trainings C1M1A to
+C1M1D. All other missions are open, none is known to be unwinnable.
 
 - **C2M3 winnable**: no route. The mission script runs to the victory in a test, nobody has played it through with
   the mouse. Card RST-6280.
@@ -29,8 +29,6 @@ and C1M1C. All other missions are open, none is known to be unwinnable.
 - **ENDGAME winnable (the original has no mission script)**: the final level with the end sequence, the list of names
   and the closing text. It can only be reached after C3M7, and no run gets there yet, so it was never started by
   winning the campaign. Its script and sequence are covered by tests. Card RST-5648 (the full run).
-- **C1M1D winnable**: the last of the four training missions, no route wins it.
-  Training is optional and not part of the campaign. Card RST-7991.
 
 ## Mission effects still missing
 

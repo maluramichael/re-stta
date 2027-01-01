@@ -42,17 +42,22 @@
   },
   "C1M1A": {
    "seed": 1,
-   "commit": "2ea1304",
+   "commit": "9c49ad8",
    "route": "tests/playthrough/training/00_training.route"
   },
   "C1M1B": {
    "seed": 1,
-   "commit": "2ea1304",
+   "commit": "9c49ad8",
    "route": "tests/playthrough/training/00_training.route"
   },
   "C1M1C": {
    "seed": 1,
-   "commit": "2ea1304",
+   "commit": "9c49ad8",
+   "route": "tests/playthrough/training/00_training.route"
+  },
+  "C1M1D": {
+   "seed": 1,
+   "commit": "9c49ad8",
    "route": "tests/playthrough/training/00_training.route"
   }
  }
