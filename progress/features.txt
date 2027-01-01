@@ -10,7 +10,7 @@
 # Jede offene Funktion steht in docs/release-gaps.md, tools/engine_progress.py --check prüft das.
 # Die Liste enthält von Anfang an alle Funktionen des Spiels, damit die Kurve nicht durch wachsende Listen steigt.
 #
-# Nachbau (stta.exe mit Hooks), nicht gezählt: Funktionsabdeckung über tools/progress.py. Anzeige, Eingabe und Setup
+# Nachbau (stta.exe mit Hooks), nicht gezählt. Anzeige, Eingabe und Setup
 # des Nachbaus belegen die Fälle von re_tests (tests/tests.cpp, display_tests()): display_window_modes,
 # display_scale_table, display_alt_enter, display_borders, display_mouse_capture, display_mouse_roundtrip,
 # display_device_lost, display_input_edges, display_camera_speed, display_background

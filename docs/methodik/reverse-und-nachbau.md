@@ -81,7 +81,7 @@ Ergebnisse stehen als Markdown je Subsystem in `docs/` (zum Beispiel `docs/grund
 
 ### Fortschritt messen
 
-`tools/progress.py` liest die Funktionsliste aus Ghidra (`progress/nvidia-StarshipTroopers-functions.csv`) und die Marker im Referenz-Build und schreibt daraus `docs/fortschritt.md`, den Verlauf `progress/verlauf.csv`, die Kurve `docs/fortschritt.svg` und den Statusblock des README. Ein `pre-push`-Hook in `.githooks/` lässt keinen Push mit veraltetem Stand durch (Commit `dbe4298`). So ist der Stand im öffentlichen Repo immer gemessen, nie von Hand eingetragen.
+`tools/progress.py` liest die Funktionsliste aus Ghidra (`progress/nvidia-StarshipTroopers-functions.csv`) und die Marker im Referenz-Build und schreibt daraus die Namensliste in `symbols/`. Bis zum 1.1.2027 schrieb es auch Verlauf, Kurve und einen Statusblock im README, gesichert durch einen `pre-push`-Hook (Commit `dbe4298`). Diese Zählung gibt es nicht mehr; der Verlauf steht in der Git-Historie.
 
 ### Vorbilder und eine bewusste Nicht-Wahl
 
@@ -125,7 +125,7 @@ Die Original-Exe hat keine Relocations und muss bei `0x400000` liegen. Darum lä
 - C++-Fassungen rufen noch nicht umgesetzte Originalfunktionen über `re::orig<Signatur>(adresse)` und lesen Globals über `re::global<Typ>(adresse)`. So lässt sich jede Funktion einzeln ersetzen, in beliebiger Reihenfolge.
 - Gegenprobe: Ein Schalter (`STTA_RE_OFF=all` oder eine Liste von Namen) lässt das Original laufen. Jede Änderung wird im echten Spiel gegen das Original verglichen.
 
-Die erste Fassung ersetzte 11 Funktionen (Commit `e476b6f`; erste Zeile in `progress/verlauf.csv`: 28.11.2026 20:01, 11 von 3438 Funktionen).
+Die erste Fassung ersetzte 11 Funktionen (Commit `e476b6f`; erste Zeile im damaligen Verlauf: 28.11.2026 20:01, 11 von 3438 Funktionen).
 
 ### 4.2 Rezept je Funktion
 
@@ -143,7 +143,7 @@ Ab der vierten Runde wurden Funktionen in Wellen nach Größe umgesetzt, von 28 
 
 Ab Welle 18 sind große Funktionen mit viel x87-Gleitkomma naked asm, Befehl für Befehl aus dem Listing übersetzt und nach dem Übersetzen per `dumpbin` gegen die Exe verglichen. Erlaubt sind nur Abweichungen in der Kodierung (Präfixe, Sprunglängen bei gleichem Ziel); wo der Compiler einen Befehl anders kodiert, stehen die Originalbytes per `_emit` (`docs/frame.md`, "Blätter in Wellen").
 
-Verlauf laut `progress/verlauf.csv` (Funktionen umgesetzt von Funktionen gesamt):
+Verlauf nach der damaligen Zählung (Funktionen umgesetzt von Funktionen gesamt):
 
 | Zeitpunkt | Stand |
 |---|---|
@@ -154,7 +154,7 @@ Verlauf laut `progress/verlauf.csv` (Funktionen umgesetzt von Funktionen gesamt)
 | 30.11.2026 06:07 | 3439 von 3908 (Nenner korrigiert, Abschnitt 4.6) |
 | 30.11.2026 08:39 | 3940 von 3940, 1364327 von 1364327 Byte |
 
-Die D3D.dll folgte demselben Muster in eigenen Wellen (Commits `53c7a02` bis `04c2247`, Wellen D1 bis D5, zuletzt 507 von 575 Funktionen), danach Startcode, Heap und SEH der DLL (Commit `4e019c8`, 573 von 575; `docs/fortschritt.md`).
+Die D3D.dll folgte demselben Muster in eigenen Wellen (Commits `53c7a02` bis `04c2247`, Wellen D1 bis D5, zuletzt 507 von 575 Funktionen), danach Startcode, Heap und SEH der DLL (Commit `4e019c8`, 573 von 575).
 
 ### 4.4 Prüfwerkzeuge
 
@@ -172,7 +172,7 @@ Bis Welle 22 blieben 57 Funktionen bewusst Original: Startcode, SEH, `_chkstk`, 
 
 ### 4.6 Die Lücke in der Funktionsliste
 
-Am 30.11.2026 um 05:13 meldete der Verlauf 3439 von 3439 Funktionen (`progress/verlauf.csv`). Das war falsch: Die 3439 Funktionen deckten nur 818886 von 1420460 Byte des Codeabschnitts ab. Eine Bestandsaufnahme fand 469 weitere Funktionen mit rund 546 KB, die Ghidra nie angelegt hatte, weil sie nur als Direktwert im Code vorkommen: Rückrufe für Tabellen und Listen, Dialogprozeduren, Teile der Laufzeitbibliothek. Sie liefen die ganze Zeit im Original, aufgerufen aus umgesetztem Code (`docs/frame.md`, Nachtrag zu "Welle X"; Commit `fbabb17`). Ihre Anfänge stehen jetzt in `symbols/nvidia-StarshipTroopers-entries.txt`, und `ghidra/CreateFunctions.java` legt sie beim Import an. Danach suchten Welle 25 und 26 gezielt nach Code außerhalb jedes Rumpfs, nach Zeigern mitten in Rümpfe und nach SEH-Tabellen, bis keine Lücke mehr blieb (`docs/frame.md`, "Welle 26").
+Am 30.11.2026 um 05:13 meldete der Verlauf 3439 von 3439 Funktionen. Das war falsch: Die 3439 Funktionen deckten nur 818886 von 1420460 Byte des Codeabschnitts ab. Eine Bestandsaufnahme fand 469 weitere Funktionen mit rund 546 KB, die Ghidra nie angelegt hatte, weil sie nur als Direktwert im Code vorkommen: Rückrufe für Tabellen und Listen, Dialogprozeduren, Teile der Laufzeitbibliothek. Sie liefen die ganze Zeit im Original, aufgerufen aus umgesetztem Code (`docs/frame.md`, Nachtrag zu "Welle X"; Commit `fbabb17`). Ihre Anfänge stehen jetzt in `symbols/nvidia-StarshipTroopers-entries.txt`, und `ghidra/CreateFunctions.java` legt sie beim Import an. Danach suchten Welle 25 und 26 gezielt nach Code außerhalb jedes Rumpfs, nach Zeigern mitten in Rümpfe und nach SEH-Tabellen, bis keine Lücke mehr blieb (`docs/frame.md`, "Welle 26").
 
 ### 4.7 Eigenes Image: das Spiel ohne Original-Exe
 

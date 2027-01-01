@@ -12,7 +12,7 @@
 # 1. Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene Fälle), übernimmt
 #    tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv.
 # 2. tools/progress.py schreibt Chart, docs/progress.md und den README-Block neu (nur aus eingecheckten Dateien).
-#    re-stta: tools/progress.py has no --record and writes the rebuild's docs/fortschritt.*; the engine has its own
+#    re-stta: tools/progress.py has no --record and writes only the names in symbols/; the engine has its own
 #    tools/engine_progress.py: a full run newer than the test program (build/Release/test-results.json) is taken over
 #    with --record (a run without game data is refused), then README block and docs/engine-progress.* and --check.
 # 3. Hat sich dadurch etwas geändert, hält der Hook den Push an: committen und erneut pushen.
@@ -83,9 +83,9 @@ unchanged() {
   fi
 }
 
-# The rebuild's progress (tools/progress.py without --record, so the block below does not run here).
+# Names and markers of the reference build (tools/progress.py without --record, so the block below does not run here).
 uv run --no-project python -I tools/progress.py > /dev/null
-unchanged README.md docs/fortschritt.md docs/fortschritt.svg progress/verlauf.csv symbols/nvidia-StarshipTroopers-code.txt
+unchanged symbols/nvidia-StarshipTroopers-code.txt
 
 if [ -f tools/engine_progress.py ]; then
   if [ build/Release/test-results.json -nt build/Release/restta_tests.exe ]; then

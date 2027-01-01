@@ -47,13 +47,13 @@ jobs:
         with:
           fetch-depth: 0  # check.py vergleicht mit dem Stand vor dem Push
 
-      # Fortschritt (Nachbau und Engine) und Galerie müssen zum eingecheckten Stand passen
+      # Marken des Referenz-Builds, Fortschritt der Engine und Galerie müssen zum eingecheckten Stand passen
       # (pre-push-Hook, HANDBUCH.md Abschnitte 16 und 21). Braucht keine Spieldaten.
       - name: Fortschritt prüfen
         shell: pwsh
         run: |
           python -I tools/progress.py --check
-          if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" }
+          if ($LASTEXITCODE -ne 0) { throw "Marken des Referenz-Builds widersprechen sich" }
           python -I tools/engine_progress.py --check
           if ($LASTEXITCODE -ne 0) { throw "Fortschritt der Engine veraltet" }
 

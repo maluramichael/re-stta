@@ -4,7 +4,7 @@ re-stta is an unofficial fan-made engine for Starship Troopers: Terran Ascendanc
 
 The product is our own engine (`engine/`, on `master`, there is no branch `engine`; [docs/engine.md](docs/engine.md)). The reference build (`src/re`, `src/d3d`) is the test oracle. The setup installs the engine since 0.4.0, the releases up to 0.3.4 shipped the reference build.
 
-Way of working and rules for the reference build: [docs/architektur.md](docs/architektur.md). State: [docs/fortschritt.md](docs/fortschritt.md) (reference build), [docs/engine-progress.md](docs/engine-progress.md) (engine). Platforms, the Linux build (WSL) and how to prove a platform: [docs/platforms.md](docs/platforms.md). What the engine still lacks: [docs/release-gaps.md](docs/release-gaps.md).
+Way of working and rules for the reference build: [docs/architektur.md](docs/architektur.md). State of the engine: [docs/engine-progress.md](docs/engine-progress.md). Platforms, the Linux build (WSL) and how to prove a platform: [docs/platforms.md](docs/platforms.md). What the engine still lacks: [docs/release-gaps.md](docs/release-gaps.md).
 
 ## Hard limits
 
@@ -59,7 +59,7 @@ uv run --no-project python -I tools/run.py --name <name>-orig --off all         
 - `stta-re.log` in the game folder says which functions were replaced. Without the mouse fix of the community patch the game cursor is unusable in a window; for screenshots that is enough.
 - The reference build starts without the CD (CD check `0x4012b0`); the counter-checks (`--off`, `--original`) need it.
 - Public parts: `src/launcher` (stta.exe), `src/re` (stta-re.dll, C++ functions in `src/re/game`), `tests/`, `tools/`. About 80 % of the functions are written in C++, the rest runs from the player's exe.
-- Function list and state: `progress/<build>-<module>-functions.csv` (`tools/inventory.py`), [docs/fortschritt.md](docs/fortschritt.md). Notes per subsystem in `docs/`.
+- Function list: `progress/<build>-<module>-functions.csv` (`tools/inventory.py`). Notes per subsystem in `docs/`.
 - Ghidra 12.1.4 refuses project paths with an element that starts with `.` ("Path element starting with '.' is not permitted").
 
 ## Recipe: write one function in C++
@@ -68,7 +68,7 @@ uv run --no-project python -I tools/run.py --name <name>-orig --off all         
 2. Read it in your own Ghidra project (disassembly, decompile, callers, callees). `ghidra/dump.py <address>` in source comments means that call. Strings in `.data`: disassembly comment or Ghidra.
 3. Write it in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADDRESS`, the function with the identical calling convention, `RE_HOOK(0xADDRESS, name, "first 6 to 12 bytes")`. Original helpers as `auto* const name = re::orig<signature>(0x...)`, globals as `T& g_name = re::global<T>(0x...)`, so that `tools/progress.py` finds the names.
 4. Check: build, `re_tests`, `tools/run.py` (log says "ersetzt", the game reaches the screen in question), counter-check with `--off <name>`. Pure computation goes into a header and is tested in `tests/tests.cpp`.
-5. Finish: `uv run --no-project python -I tools/progress.py` (writes `symbols/...-code.txt`, `docs/fortschritt.md`, history, curve and README status, reports contradictions), add the subsystem notes in `docs/<subsystem>.md`, commit.
+5. Finish: `uv run --no-project python -I tools/progress.py` (writes `symbols/...-code.txt`, reports contradictions), add the subsystem notes in `docs/<subsystem>.md`, commit.
 
 ## Symbol format
 
@@ -100,7 +100,7 @@ The C++ functions (`src/re/game`, `src/d3d`) are the exception: their form follo
 
 - Base branch `master`, straight history without merge commits. The one exception is a contributor's pull request: its commits keep their SHAs, and if `master` moved on, `master` is merged into the pull request's branch. Commit only your own files by path (`git add <paths>`, never `-A` or `.`).
 - Shared code: [anvil](https://github.com/maluramichael/anvil), fetched on a fixed tag in `cmake/anvil.cmake`, never on master and never changed inside this project (changes belong to anvil). Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to <tag> --cmd "uv run --no-project python -I tools/check.py --full"`. Choose the tag on purpose: v0.5.0 is tagged wrong, without the fix of the mouse mapping. After changes of a menu look at F10 with `restta_menushot --internal-menu <tab>`. Against a local checkout: `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`.
-- Progress with every push: `tools/progress.py` writes `progress/verlauf.csv`, `docs/fortschritt.svg` and the status block of the README, `tools/engine_progress.py` the engine's. The hook `.githooks/pre-push` refuses a push with a stale state (enable once per clone: `git config core.hooksPath .githooks`). If it reports stale progress: commit the named files, push again.
+- Progress with every push: `tools/engine_progress.py` writes the status block of the README and `docs/engine-progress.*`, `tools/progress.py` only the names in `symbols/`. The hook `.githooks/pre-push` refuses a push with a stale state (enable once per clone: `git config core.hooksPath .githooks`). If it reports stale progress: commit the named files, push again.
 - Clean code: `uv run --no-project python -I tools/sauber.py` lists findings with their task (layers from `docs/architecture.md`, `src/*/game/` excluded). The pre-push hook calls `--gate`, a ratchet against `.sauber-basis.json`: the numbers may only fall. Renew the baseline with `--update` after reducing, in its own commit. Self-test: `uv run --no-project python -m unittest tools/test_sauber.py`. `RE_CHECK_SKIP=1` skips check.py and the gate, and CI does not make up for the gate.
 - Mods: only those of the engine ([docs/modding.md](docs/modding.md), test `mods: Schnittstelle`). The interface of the reference build ended with 0.4.0. Setup and uninstall never delete files that are not in their own manifest (`FederationWar/`).
 - Language: README, CONTRIBUTING, this file, `docs/modding.md` and new notes are English, the older notes in `docs/` are German and stay so.

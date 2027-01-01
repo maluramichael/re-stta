@@ -59,17 +59,9 @@ Bring your own copy of the game, the engine does the rest.
 </p>
 <!-- engine-status:end -->
 
-<!-- status:start -->
-**Rebuilt: 3171 of 3940 functions (80.48 %), 593517 of 1364327 bytes (43.50 %). D3D.dll: 3 of 74 exports.** As of 2026-12-24 21:57, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
-
-![Progress](docs/fortschritt.svg)
-<!-- status:end -->
-
-The drop on 24 December is on purpose: we removed assembly copied from the original program from the repository.
-
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-The second block counts our older reference build, which replaces the original program function by function. The engine is checked against it. All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).
+All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).
 
 Still missing: automated winning runs for the training missions, the second chapter from its third mission on and the whole third chapter and the final level ([every gap](docs/release-gaps.md)), the three intro films, and a run on a real Windows XP machine.
 

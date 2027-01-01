@@ -71,7 +71,7 @@ class ChartTest(unittest.TestCase):
 
     def test_the_picture_block_does_not_move(self):
         block = ep.picture("docs/", "x")
-        readme = "# Game\n\n## Status\n\n<!-- status:start -->\n![P](docs/p.svg)\n<!-- status:end -->\n"
+        readme = "# Game\n\n## Status\n\n<!-- engine-status:start -->\nold\n<!-- engine-status:end -->\n"
         once = ep.place_status(readme, block)
         self.assertIn(block, once)
         self.assertEqual(ep.place_status(once, block), once)
