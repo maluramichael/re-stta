@@ -132,12 +132,6 @@ struct Run : c1test::TickRun<C1m2Host, C1m2Script> {
         u->health = 0.0f;
         host.events().push(EventKind::UnitKilled, id, soldier, static_cast<int32_t>(u->type));
     }
-    int count(std::string_view mark, int a = -1) const {
-        int n = 0;
-        for (const GameEvent& e : seen)
-            if (e.kind == EventKind::ScriptSignal && e.text == mark && (a < 0 || e.a == a)) ++n;
-        return n;
-    }
     // Ganzer Weg bis zum Sieg wie im Spiel (Reihenfolge der Abnahme tools/restta-scripts/c1m2-sieg.txt).
     void play_to_win() {
         landed();
@@ -212,12 +206,8 @@ TEST("mission: C1M2 Create zählt die Wanzenlöcher, legt Soldaten und RZone an,
     CHECK_EQ(r.starts[0].b, game::kSequenceCamera);
     CHECK_EQ(r.starts[0].unit, kNoUnit);
     CHECK_EQ(r.starts[0].other, kNoUnit);
-    // Ohne Welt: zwei Kartenobjekte verbergen über die eigene Marke (13.27 d).
-    CHECK_EQ(r.count(kSignalC1m2Instance, 0), 1);
-    CHECK_EQ(r.count(kSignalC1m2Instance, 1), 1);
-    // Keine ScriptSignal außer den Marken ohne eigene Art.
-    for (const GameEvent& e : r.seen)
-        if (e.kind == EventKind::ScriptSignal) CHECK_EQ(e.text, std::string(kSignalC1m2Instance));
+    CHECK(std::none_of(r.seen.begin(), r.seen.end(),
+                       [](const GameEvent& e) { return e.kind == EventKind::ScriptSignal; }));
     // Zufall: eine Zahl für die Explosionen, je Soldat eine (rand() % 3): sieben Aufrufe.
     MsvcRand ref(1);
     for (int i = 0; i < 7; ++i) ref.next();
@@ -275,7 +265,6 @@ void sequence_ss2b(Run& r) {
     CHECK(r.script.sequence_busy());
     r.sequence_message(kC1m2MessageShowAsthetic, "ShipExplode");
     r.tick();
-    CHECK_EQ(r.count(kSignalC1m2Instance, 0), 2);  // "Strange Asthetic Th" wieder gezeigt (b = 0)
     REQUIRE(r.end_sequence(kC1m2SequenceSs2b));
     r.tick();
     CHECK(!r.script.sequence_busy());
@@ -331,7 +320,6 @@ void retrieval_to_win(Run& r) {
     r.tick();
     CHECK_EQ(r.script.state(), 5);
     CHECK_EQ(r.host.dialogues.back(), kC1m2DialogueRetrieval);
-    CHECK_EQ(r.count(kSignalC1m2Instance, 1), 2);  // c1m2DamRet2 wieder gezeigt (b = 0)
     const uint64_t start = r.host.events().tick();
     r.seconds(11.9);
     CHECK(r.host.outcome == MissionOutcome::Running);
@@ -404,7 +392,6 @@ TEST("mission: C1M2 liest die Marken je Level aus Welle 7 nicht mehr") {
     CHECK(r.host.dialogues.empty());
     CHECK(r.host.lines.empty());
     CHECK_EQ(r.started(kC1m2SequenceRetIn), 0);
-    CHECK_EQ(r.count(kSignalC1m2Instance, 0), 1);
     // SequenceEnded mit unbekannter Kennung zählt nicht.
     GameEvent e;
     e.kind = EventKind::SequenceEnded;
@@ -591,7 +578,7 @@ TEST("mission: C1M2 Skriptsequenzen liegen in der Installation, Kamera nach der 
     CHECK(std::string(ss2b->begin(), ss2b->end()).find("\"SSC1M2SS2\"") != std::string::npos);
 }
 
-TEST("mission: C1M2 Kartenobjekte in der Karte von c1m2, Create verbirgt sie") {
+TEST("mission: C1M2 hides and reveals map objects through world flags") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
@@ -611,35 +598,31 @@ TEST("mission: C1M2 Kartenobjekte in der Karte von c1m2, Create verbirgt sie") {
     const auto damret = named(kC1m2DamRetName, NameKind::Instance);
     REQUIRE(asthetic.size() == 2u);
     REQUIRE(damret.size() == 1u);
-    const Run r;  // ohne Welt: Marken
+    const auto hidden = [&](uint32_t i) { return (w.instance_flags(i) & world::kInstanceHidden) != 0; };
     C1m2Host host;
     host.world_ptr = &w;
-    host.nodes = r.host.nodes;
     C1m2Script s;
     s.create(host);
-    int hidden_a = 0, hidden_d = 0;
-    for (const uint32_t i : asthetic) hidden_a += (w.instance_flags(i) & world::kInstanceHidden) ? 1 : 0;
-    for (const uint32_t i : damret) hidden_d += (w.instance_flags(i) & world::kInstanceHidden) ? 1 : 0;
-    CHECK_EQ(hidden_a, 1);  // das nächste zum Suchpunkt (303.885, 667.504, 14.616): Instanz c1m2
-    for (const uint32_t i : asthetic)
-        if (w.instance_flags(i) & world::kInstanceHidden) CHECK_EQ(map.instances[i].name, std::string("c1m2"));
-    CHECK_EQ(hidden_d, 1);
-    // 0x93a aus ss2B zeigt "Strange Asthetic Th" wieder, das Ende von ret-in c1m2DamRet2.
+    CHECK_EQ(std::count_if(asthetic.begin(), asthetic.end(), hidden), 1);
+    for (const uint32_t i : asthetic) CHECK_EQ(hidden(i), map.instances[i].name == "c1m2");
+    CHECK(hidden(damret.front()));
+
     GameEvent m;
     m.kind = EventKind::SequenceMessage;
     m.a = kC1m2MessageShowAsthetic;
     host.events().push(m);
+    host.events().begin_tick(1);
+    s.tick(host, kTick);
+    CHECK(std::none_of(asthetic.begin(), asthetic.end(), hidden));
+    CHECK(hidden(damret.front()));
+
     GameEvent e;
     e.kind = EventKind::SequenceEnded;
     e.a = kC1m2SequenceRetIn;
     e.text = std::string(c1m2_sequences()[kC1m2SequenceRetIn].path);
     host.events().push(e);
-    host.events().begin_tick(1);
+    host.events().begin_tick(2);
     s.tick(host, kTick);
-    hidden_a = 0;
-    hidden_d = 0;
-    for (const uint32_t i : asthetic) hidden_a += (w.instance_flags(i) & world::kInstanceHidden) ? 1 : 0;
-    for (const uint32_t i : damret) hidden_d += (w.instance_flags(i) & world::kInstanceHidden) ? 1 : 0;
-    CHECK_EQ(hidden_a, 0);
-    CHECK_EQ(hidden_d, 0);
+    CHECK(std::none_of(asthetic.begin(), asthetic.end(), hidden));
+    CHECK(!hidden(damret.front()));
 }

@@ -39,6 +39,9 @@ to be unwinnable.
 - `event_icon` (C1M1A, `0x4e82f0`, `0x4948e0`): The world marker at SS1 has no engine renderer.
 - `c1m1c_icon` (C1M1C, `0x4ea910`, `0x4948e0`, `0x494b10`): A world marker identifies an eliminated soldier until
   rescue. The engine tracks the rescue but does not draw the marker.
+- `c1m2_ambient` (C1M2, Nvidia handler `0x4b1a30`, message 8, state 4): The original shows aircraft flybys, flares
+  and aerial explosions. The engine sends the visual signals and plays the explosion sounds. The renderer does not
+  consume those signals. Tracked by RST-7969.
 
 ## Units
 

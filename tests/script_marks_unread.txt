@@ -1,7 +1,6 @@
 # Skriptmarken ohne Leser: nur Darstellung oder noch offen (tests/test_script_marks.py).
 c1m1c_icon
 c1m2_ambient
-c1m2_instance
 c1m3_ambient
 c1m3_fire
 c1m3_icon

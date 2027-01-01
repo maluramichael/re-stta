@@ -483,15 +483,12 @@ void C1m2Script::play(ScriptHost& host, int number) {
     if (const C1m2Dialogue* d = c1m2_dialogue(number)) host.play_dialogue(number, d->name, d->def);
 }
 
-// Kartenobjekt verbergen (Bit 4 an der Instanz, world::kInstanceHidden) oder zeigen. Mit Welt direkt, sonst Marke.
+// Set the visibility flag directly on the map instance, as in the Nvidia handler at 0x4b1a30.
 void C1m2Script::set_instance(ScriptHost& host, MapObject which, Visibility visibility) {
+    world::World* w = host.world();
+    if (!w || !w->loaded()) return;
     const C1m2Values& v = c1m2_values();
     const bool hidden = visibility == Visibility::Hidden;
-    world::World* w = host.world();
-    if (!w || !w->loaded()) {
-        signal(host, kSignalC1m2Instance, {.a = static_cast<int32_t>(which), .b = hidden ? 1 : 0});
-        return;
-    }
     const bool asthetic = which == MapObject::Asthetic;
     const std::string_view name = asthetic ? kC1m2AstheticName : kC1m2DamRetName;
     const vec3 point = asthetic ? v.asthetic_point : v.damret_point;

@@ -255,6 +255,15 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
   Gesundheit der Ziele. Sender und Leser verwenden dieselbe Konstante aus `game/pop_signals.h`. Die Tests prüfen
   den Versand für Rot und Blau sowie aktuelle und maximale Gesundheit nach der Verarbeitung.
 
+### C1M2 (RST-8004)
+
+- `c1m2_instance` (Nvidia, `0x4b1a30`, `0x54aa40`, `0x54ad00`): Die Instanzsuche läuft nach Klassen- oder
+  Instanzname. Die Engine setzt und löscht `world::kInstanceHidden` direkt. Die entfernte Marke wurde nur ohne
+  geladene Welt gesendet. `C1M2 hides and reveals map objects through world flags` prüft beide Wechsel.
+- `c1m2_ambient` (Nvidia, `0x4b1a30`, Nachricht 8, Zustand 4): Überflüge, Leuchtkörper und Luftexplosionen gehören
+  zur Darstellung. Das Skript spielt den Explosionston getrennt ab. Die visuellen Signale haben keinen Leser,
+  siehe [offene Missionseffekte](../../release-gaps.md#mission-effects-still-missing).
+
 ## 7. Offene Fragen
 
 1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.

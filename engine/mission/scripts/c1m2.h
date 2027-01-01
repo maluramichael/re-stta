@@ -65,9 +65,9 @@
 // Ereignisse (13.27): liest DropshipLanded, DropshipDone, SequenceEnded, SequenceMessage (a = 0x93a, 0x92c),
 // RetrievalCalled, UnitKilled, ScriptSignal "node:..." (Steuerung) und die Eingangsmarke kSignalFlybyEnd; schreibt
 // SequenceStart (mission::start_sequence, a = Index in c1m2_sequences()), RetrievalZone (mission::retrieval_zone) und
-// den Zieltext über ScriptHost::show_objective_text. Was im Original an andere Objekte geht und keine eigene Art hat
-// (Kartenobjekte zeigen und verbergen ohne Welt, Überflüge, Explosionen und Leuchtkörper), bleibt ausgehende
-// ScriptSignal mit Präfix "c1m2_" (13.27 d); der Modus der Wanzenlöcher geht als BugholeControl (13.73).
+// den Zieltext über ScriptHost::show_objective_text. Kartenobjekte werden direkt in der Welt gezeigt oder verborgen.
+// Überflüge, Explosionen und Leuchtkörper bleiben ausgehende ScriptSignal mit Präfix "c1m2_" (13.27 d); der Modus
+// der Wanzenlöcher geht als BugholeControl (13.73).
 #pragma once
 
 #include "core/math.h"
@@ -220,7 +220,7 @@ public:
     const std::string& objective_text() const { return objective_text_; }
 
 private:
-    enum class MapObject : uint8_t { Asthetic, DamRet };  // kSignalC1m2Instance a: 0 class, 1 instance
+    enum class MapObject : uint8_t { Asthetic, DamRet };
     enum class Visibility : uint8_t { Shown, Hidden };
 
     void on_event(ScriptHost& host, const game::GameEvent& e);
