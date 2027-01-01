@@ -241,6 +241,26 @@ TEST("game: Schaden nach Tabelle mit Panzerung") {
     CHECK(!z.applied);
 }
 
+// Found by a planted defect: without the factors on armour damage all unit tests and the smoke sims stayed green.
+TEST("game: damage taken and dealt factors of mods scale health and armour damage") {
+    Fixture f;
+    f.mods.source_row[kRifle] = 0;
+    f.mods.target_col[kBug] = 0;
+    f.mods.factor[0][0] = 2.0f;
+    const UnitId shooter = f.add(kSoldier, Side::Human, {0, 0, 0});
+    const UnitId bug = f.add(kBug, Side::Computer, {5, 0, 0}, 35.0f);
+    f.at(bug).factors.by_stat[static_cast<size_t>(UnitStat::DamageTaken)].factor = 0.5f;
+    f.at(shooter).factors.by_stat[static_cast<size_t>(UnitStat::DamageDealt)].factor = 0.25f;
+    Unit& b = f.at(bug);
+    const DamageResult r = f.proj.apply_damage(f.units, f.events, kRifle, shooter, {0, 0, 1}, b, 0.0f, b.position,
+                                               {1, 0, 0}, 1.0f / 30.0f, f.tick);
+    CHECK(r.applied);
+    // Without factors -1.2 each (test above), times 0.5 taken and 0.25 dealt.
+    CHECK_NEAR(r.d_health, -1.2f * 0.125f, 1e-6f);
+    CHECK_NEAR(r.d_armor, -1.2f * 0.125f, 1e-6f);
+    CHECK_NEAR(f.proj.vitals(b).armor, 30.0f - 0.15f, 1e-5f);
+}
+
 TEST("game: Tod mit UnitKilled und killer") {
     Fixture f;
     const UnitId shooter = f.add(kSoldier, Side::Human, {0, 0, 0});
