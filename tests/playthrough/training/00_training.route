@@ -1,8 +1,8 @@
 # Training (optional, not part of the campaign): the menu path from the main menu through the training selection, then
-# the first training C1M1A "Physical Fitness" to the win and back to the training selection. Format and allowed verbs:
-# engine/app/route.h. A route of its own next to tests/playthrough: restta.exe --script tests/playthrough/training ...
-# (docs/autopilot.md section 13). Helps: none. One file for the whole training: between two files the run saves in the
-# campaign overview, which the training never shows.
+# the trainings C1M1A "Physical Fitness" and C1M1B "Weapons Proficiency", each to the win and back to the training
+# selection. Format and allowed verbs: engine/app/route.h. A route of its own next to tests/playthrough:
+# restta.exe --script tests/playthrough/training ... (docs/autopilot.md section 13). Helps: none. One file for the whole
+# training: between two files the run saves in the campaign overview, which the training never shows.
 # The way comes from tools/restta-scripts/training-weg.txt, the rules from docs/loesungsweg/grundlagen-training.md.
 # The menus wait for their buttons, not for their headings: an installation without the patch texts shows the engine's
 # own wording (engine/game_data/locale_own.h).
@@ -84,4 +84,120 @@ expect log "Missionssteuerung: Ausgang gewonnen" 3000
 
 # Back in the training selection, where the next training waits.
 waitfor ui TR_3 1800
+waitticks 30
+
+# Third training C1M1B "Weapons Proficiency": 20 pop-up targets in 600 s, then back to the landing place. The platoon
+# comes with its weapons: ten rifles and two MR59 missile launchers (places 6 and 12 of the strike team).
+step C1M1B briefing
+click TR_3
+waitfor ui c5 900
+waitticks 30
+click c5
+waitfor ui LaunchTeam 900
+waitticks 30
+click LaunchTeam
+
+# Red and blue targets rise when a soldier is closer than 30 m, and the rifles shoot them on their own once the team
+# stands with a free view. Each march ends at such a place, each wait covers the way and the shooting.
+step C1M1B western halls
+waitfor text "Destroy all targets within time limit" 3000
+waitticks 330
+# Red target at 142,274.
+select team
+move 143.7,249
+waitticks 600
+# Blue at 126,211: its hall is open to the north only.
+move 108,197
+waitticks 650
+# Blue at 150,132, from the open west side.
+move 127,131.7
+waitticks 690
+# Green at 159,132. Green targets rise at 60 m and want rockets: stand farther away than the 30 m of the rifles, then
+# give the order to both launchers, because they never fire on their own.
+move 212,131
+waitticks 800
+click slot_6
+attack 159.03,131.65
+waitticks 30
+click slot_12
+attack 159.03,131.65
+waitticks 300
+# Blue at 243,159.
+select team
+move 242,138
+waitticks 430
+# Blue at 274,175.
+move 300,167
+waitticks 660
+# Green at 257,199.
+move 305,200.7
+waitticks 450
+click slot_6
+attack 256.96,199.21
+waitticks 30
+click slot_12
+attack 256.96,199.21
+waitticks 300
+
+step C1M1B eastern halls
+# Blue at 350,126.
+select team
+move 349.7,150
+waitticks 680
+# Blue at 374,151.
+move 382,168
+waitticks 460
+# Green at 463,178, seen from the ammo dump.
+move 415,173
+waitticks 450
+click slot_6
+attack 462.85,178.5
+waitticks 30
+click slot_12
+attack 462.85,178.5
+waitticks 300
+# Blue at 460,162.
+select team
+move 437,150
+waitticks 430
+# Blue at 480,132.
+move 456,131.7
+waitticks 400
+# Red at 478,151: the way leads around the hall of the green target.
+move 477,173
+waitticks 1030
+# Red at 448,228.
+move 446.7,205
+waitticks 510
+# Red at 432,228 and green at 380,229, at the two ends of one hall: from its south-east entrance the rifles reach only
+# the red one.
+move 425,248
+waitticks 1040
+click slot_6
+attack 379.61,229.01
+waitticks 30
+click slot_12
+attack 379.61,229.01
+waitticks 300
+
+# The last four lie on the way back to the landing place.
+step C1M1B way back
+# Red at 362,269.
+select team
+move 357.5,250
+waitticks 680
+# Red at 233,274.
+move 255,262
+waitticks 930
+# Red at 184,224, then at 184,170: one hall, open to the east.
+move 190,210
+waitticks 1290
+move 190,188
+waitticks 400
+# Landing place; the win comes with the end of Major Reid's words.
+move 103.9,288.3
+expect log "C1M1B: Mission completed" 3600
+
+# Back in the training selection, where the last two trainings wait.
+waitfor ui TR_4 1800
 waitticks 30
