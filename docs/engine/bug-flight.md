@@ -1,6 +1,6 @@
 # Flying bugs, tanker and brain bug (RST-5861, RST-6177)
 
-Addresses are those of the `nvidia` build. Code: `engine/ai/hopper_flight.cpp` (flight model), `engine/ai/bug_flight.cpp` (hopper), `engine/ai/bug_ai.cpp` (tanker, brain), `engine/ai/bug_hive.cpp` (chariots, mind control). Tests: `engine/tests/ai/test_bug_flight.cpp`, `engine/tests/ai/test_bug_hive.cpp`.
+Addresses refer to `starshiptroopers.exe` from the `nvidia` build. Code: `engine/ai/hopper_flight.cpp` (flight model), `engine/ai/bug_flight.cpp` (hopper), `engine/ai/bug_ai.cpp` (tanker, brain), `engine/ai/bug_hive.cpp` (chariots, mind control). Tests: `engine/tests/ai/test_bug_flight.cpp`, `engine/tests/ai/test_bug_hive.cpp`.
 
 ## How the original decides
 
@@ -40,9 +40,9 @@ Differences in the engine:
 
 ## Brain bug (types 13 BRAIN and 14 HOLLAND, class 0x8c, `brain_message_440190`)
 
-- Its rule list has stand, follow a path and strike (`acquire_target_436d80`), no chase and no wandering. It moves only when a mission script sends it somewhere.
+- Its normal rules pick a nearby target, follow a scripted path or stand and try mind control (`brain_rule_lists_init_43fe40`). They have no chase or wander rule.
 - There is no flee rule in the brain's lists. assumption: "flight from danger" in the manual is scripted movement.
-- Sight 30 m (`object_init_4410d0`).
+- The search radius at object `+0x88` starts at 30 m (`object_init_4410d0`). The ordinary candidate check uses type-table RANGE times the target's sight factor (`within_range_43d730`). These are separate from the mind-control rules below.
 - On its first target it sends message 0x344 (wake) to every bughole whose id equals `brain_bughole_group` of its data file (`send_344_if_match_43e170`).
 - `psi_level`: the init stores `rand() % 6` in +0x54 and adds 5 × level to the energy (+0x1fc). The attack subtracts the PSI column of its weapon, 0 for weapon 182 in `st_db_attr`, so the level has no visible effect (conclusion from the values).
 
@@ -59,32 +59,41 @@ A chariot has 30 HP, sight 15 m and no weapon: it never damages anyone.
 | Every 10 s one of them walks to a random bug hole | `random_entry_dispatch_441450` |
 | The brain and the bugs that serve it report every enemy they see; the brain remembers 25 for 15 s (0x55c4e4) | `send_362_to_targets_43e230`, `slots_expire_434a80` |
 
+Command `0x1a` is a separate, visible exchange between units. When its communication flag is set, condition `0x11` selects the nearest eligible neighbour within 10 m horizontally, excluding the chariot itself and skipping the command if that neighbour was its last partner (`0x433260`, `nearest_entity_43d2b0`). The rule starts at priority 8 or 2 depending on the mode, decays by 1 per second, and yields to the priority-10 run to the brain in mode 1 (`0x443890`).
+
+The chariot walks towards the moving neighbour, stops at their combined collision radii plus 2.5 m (`0x437af0`, `0x55c514`), turns to face it and plays `communicate` (`0x4441d7`, clip name at index 5 of `0x564bf4`). When the animation releases the command, it remembers the partner and drops the task. `0x43ea10` can then exchange target information with the neighbour through `0x315` if this was the initiating unit. The neighbour's shared handler offers its candidate in return and can schedule a reply (`0x431da0`, case `0x315`). The player can see the approach, stop and animation. The target information is internal.
+
 ## Attack of an alerted brain
 
-1. All enemy units are clustered within 20 m. A cluster weighs 2 per unit (times its sight factor and a mass term), times (1 - 20 / distance to the brain): nothing within 20 m counts (`cluster_collect_441540`, `entry_weights_4417d0`).
+1. Eligible enemy units join the nearest cluster whose running centre is less than 20 m away, or start a new one (`cluster_collect_441540`, `position_cluster_add_441660`). A sight factor below 0.2 (message `0x250`, cutoff at `0x55c32c`) excludes a unit. Each member adds `2 × (1 + 0.001 × MASS) × sight factor` to the cluster sum (`0x441660`, mass scale at `0x55c2f0`). The centre is the unweighted mean of member positions. `0x4417d0` multiplies each sum by `1 − 20 / distance from brain to centre` and chooses the greatest positive score. The player can see a different group get the swarm, while the scores remain internal.
 2. A swarm node appears near the brain towards the best cluster; each think one bug of the nearest hole joins, at most six (`entries_update_441b90`, `nearest_entry_assign_441cc0`).
 3. Only with all six places filled and gathered at the node does it move to the best cluster, and they go with it (`entry_update_441bd0`). A new swarm forms when all are dead.
 
-## Mind control (messages 0x21b and 0x277)
+`MASS` is the float at unit object `+0x9c`. The type number selects a row in the table loaded from `units/st_db_attr.txt` (`0x495990`). Column 19 is `MASS` at row `+0x5c`. At creation `0x497626` calls `0x497390` to copy the block from row `+0x0c` into object `+0x4c`, which puts `MASS` at `+0x9c`. The engine already uses this term through `game::units::presence_weight`.
 
-- The brain has one victim at a time (+0x308). It picks a mobile infantry trooper (types 122 and 123) it has heard of: the behaviour first, then the weapon 0xad > 0xac > 0xab > 0xaa > 0x9f > 0x9e (`select_group_member_43e2e0`).
-- The hit goes to the brain's current target, which its target rules keep only within its sight of 30 m (`dc_target_validate_43d6b0`, `acquire_target_436d80`): a trooper a chariot reported from across the map is out of reach.
-- It plays "psyattack"; at the clip's event x = PSI(brain) - 0.04 * sqrt(distance) - PSI(victim) (0x55c580). With x > 0 the victim is held for `ftol(x * 0.5)` seconds (0x55c308), sound 0x298 (`0x44061c`). Brain PSI 60 against trooper PSI 20 gives about 19 s.
-- The victim plays "gotopossessed", "possessed", "outofpossessed" (soldier state 0xf, order 0x11). He stands, takes no order and does not fire; he is not turned against his own side (`terran_trooper_message_413930`, `unit_command_update_424f70`, `unit_anim_state_update_4213a0`).
+## Target priorities and mind control (messages 0x21b and 0x277)
+
+- The normal rule list (`0x43fe40`, list 1) gives a sighting and strike (`0x10`, condition 6) priority **6**, a scripted path (`0x29`, condition `0x18`) **−5**, and the unconditional stand and pick from reports (`0x0f`) **−10**. List 2 is empty. The strike loses 2.5 priority per second without a fresh sighting. Sightings refresh it to 6 (`0x433260`, `0x4391a0`, `0x439370`). `0x439320` selects the greatest active score at or above −10, with the later list entry winning ties.
+- The shared list 0 also supplies commands with priorities 21 (`0x23`, explicit target `+0xe4`), 11 (`0x00` and `0x01`), 10 (`0x25`), and 0 (`0x1d`, retreat to a hole). See `0x43fe40` and `0x435240`. These are separate from the three normal rules.
+- The strike (`0x436d80`, action `0x15` at `0x440985`) searches nearby enemy candidates with the range check in `0x43e5d0`. Of the candidates reporting up to two existing attackers via `0x229`, it prefers the fewest, then the closest (`0x435a30`, message reply in `0x427ad0`).
+- The stand rule (`0x436d50`) can pick a reported MI trooper (types 122 and 123, excluding already possessed state `0x0f`) from the 25 slots at `+0x234`. `0x43e2e0` compares the raw behaviour field `+0x64` first. The ordinary modes rank Berserk > Aggressive > Normal > Stealth (`0x255` and the training checks at `0x4e88e0`). For a tie it prefers the first weapon in the trooper's list in the order `0xad > 0xac > 0xab > 0xaa > 0x9f > 0x9e`, then takes the first remaining slot. `0x43e590` puts that ID in `+0xdc` and requests mind-control action `0x16`.
+- **A reported trooper can be possessed beyond the brain's own sight.** Neither the report selection nor action `0x16` at `0x440a56` checks range. The animation event at `0x440115` sends `0x21b(2)` for mind control. The handler at `0x440593` takes `+0xe4` if set, otherwise `+0xdc`. It resolves the ID and applies the PSI calculation without calling `0x43d6b0`. The player can see which trooper freezes and when. A fresh local strike can take priority over a reported victim, even when mind control is free.
+
+- The brain holds one victim at a time (`+0x308`). For a resolved target, the `psyattack` event computes `x = PSI(brain) − 0.04 × sqrt(distance) − PSI(victim)` (`0x44066d`, scale `0x55c580`). If `x > 0`, it sends `0x277` for `ftol(x × 0.5)` seconds and plays sound `0x298` (`0x4406af`, duration scale `0x55c308`). Brain PSI 60 against trooper PSI 20 gives about 19 s at ordinary encounter distances.
+- The victim plays `gotopossessed`, `possessed` and `outofpossessed` (soldier state `0x0f`, order `0x11`). He stands still, ignores orders and holds fire (`terran_trooper_message_413930`, `unit_command_update_424f70`, `unit_anim_state_update_4213a0`).
 - It ends after its time, when the brain dies, or when a psychic uses control mind on him (`terran_psychic_message_418ed0`, `0x277(-1)`, free of charge).
 
 ## Death of the brain
 
-The chariots and the swarm walk to the nearest open hole and vanish in it (`send_23b_32c_to_targets_441fe0`, `follow_target_30_437e80`, message 0x114). Without an open hole they stay.
+When the brain enters its death animation (`0x440c76`), `0x441fe0` orders its chariots and swarm to the nearest open hole if one exists. On arrival they vanish into it (`follow_target_30_437e80`, message `0x114`). The same death routine sends `0x33f(1, 20)` at `0x44218d` even without an open hole. It walks the brain's side list from `0x123` and selects objects with a message handler, the Arachnid bit `0x20000` and none of `0x4088` at object `+0x18`. The C3M4 script also sends `0x33f(1, 30)` to its victorious consort (`0x4df2f0`, send at `0x4df33e`).
+
+The common bug receiver (`0x432f43` in `0x431da0`) clears the current target, requests action 8 with standing as the next action, and starts the supplied timer in `+0x140`. The shared tick at `0x433bb6` suspends normal AI and stops movement until the timer sends `0x260(0, 0)`, which clears the hold. A direct `0x33f` with its first argument clear also releases it. The player can see affected bugs stop and play their action-8 animation. For example, a chariot plays `communicate` and uses sound `0x29c` for this message (`0x4441d7`), then its normal AI resumes after the pause. The 20 seconds apply to the AI pause, independent of the clip length.
 
 ## Differences and open points
 
 - assumption: a bug is in its hole 3 m from it.
-- Not built: all arachnids get message 0x33f(1, 20) when a brain dies (flags 0x2028, state 8 for 20 s); its effect was not read completely.
-- Not built: a chariot walking to a bug within 10 m to "communicate" with it (command 0x1a).
-- Not built: the mass term of the cluster weight (engine units have no mass).
-- assumption: the "stand" rule, which picks the victim (`state_set_1_then_group_436d50`), does not keep one beyond the brain's sight; the priorities of the brain's rules were not read.
+- The engine still lacks the timed Arachnid pause on brain death and the chariot's exchange with a nearby unit.
+- The engine checks its own sight both when selecting a reported victim and when applying possession. It also tries free mind control before the strike (`engine/ai/bug_hive.cpp`). The original priorities and reach are described above.
 - assumption: the brain thinks every 200 ms; an enemy within 20 m of it alerts its zone as a chariot report does.
 - assumption: the swarm node stands 10 m from the brain.
-- assumption: a free mind control goes before the strike (the original lets the strike's priority decay by 2.5 per second), and it does not strike while "psyattack" plays.
-- assumption: soldier behaviour ranks Stealth < Normal < Aggressive < Berserk (struct +0x64).
+- assumption: the engine needs to block a strike while `psyattack` plays.
