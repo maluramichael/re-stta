@@ -6,19 +6,19 @@ The automated tests know that a mission script can reach victory. They do not kn
 
 ## What the current release can play
 
-Release 0.4.1 loads all 25 missions. That does not mean you can finish all of them:
+Release 0.5.0 loads all 25 missions.
 
-- Automated runs with a player's clicks and keys win six campaign missions: C1M2, C1M3, C1M4, C1M6, C1M7 and C2M1. The `master` branch adds C1M5 and C2M2, which no release has yet.
+- Automated runs with a player's clicks and keys win eight campaign missions, from C1M2 through C2M2.
 - Nobody has played the other missions through. If one of them gets stuck or cannot be won, that is the report we want most.
 - The intro films are not shown.
 
-Newer on `master` and missing in 0.4.1, so no need to report them: the shields, the micro rockets, the psychic powers, the scout's spy camera, waypoints and patrol, the royal warrior's leap, the brain bug's escorts and mind control, flames, smoke and debris, the strike team leaving the dropship one by one, the count on the air strike and medevac buttons, and a compass that points the right way (in 0.4.1 it is off by 180 degrees).
+See [what the engine still lacks](release-gaps.md) for known gaps, including the scout's spy camera.
 
 ## How it works
 
 1. Install the [latest release](https://github.com/maluramichael/re-stta/releases/latest) into your game folder ([manual](manual.md)).
 2. Pick a mission from the tables. To jump to it, open a command prompt in the game folder and run `restta.exe --mission C1M5`, with the code of your mission. You land in the mission without briefing and equipment screens, with a template platoon and the items the mission requires. For the briefing, the equipment screen and your own soldiers, play the campaign from the main menu.
-   In a build from `master` (not in 0.4.1) there is also a teleporter: tick "Cheats" on the Game page of the launcher, start the game and press the menu key (F10 unless you changed it). The tab Cheats has every mission the game folder holds and lets you choose the equipment: as carried (your saved campaign platoon), as in a new game, or everything (top rank, all upgrades, the best suits). It works from the main menu and from inside a mission. A teleported mission does not write your saved games by itself, and winning it leads back to the main menu.
+   You can also tick "Cheats" on the Game page of the launcher, start the game and press the menu key (F10 unless you changed it). The Cheats tab has every mission the game folder holds and lets you choose the equipment: as carried (your saved campaign platoon), as in a new game, or everything (top rank, all upgrades, the best suits). It works from the main menu and from inside a mission. A teleported mission does not write your saved games by itself, and winning it leads back to the main menu.
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-stta/issues/new) and tell us what differs. "Everything felt right" is a useful report too.
 
@@ -26,7 +26,7 @@ You do not have to finish a mission. Ten minutes in one, looked at closely, help
 
 ## Missions
 
-The videos show the original game. "Won by the autopilot" means an automated run with a player's inputs has won the mission in release 0.4.1.
+The videos show the original game. "Won by the autopilot" means an automated run with a player's inputs has won the mission in release 0.5.0.
 
 ### Training
 
@@ -48,11 +48,11 @@ Video by Izarion. Some links start with the debriefing of the mission before.
 | `C1M2` | Bughouse | [0:00](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=0s) | yes |
 | `C1M3` | Bughouse II | [10:20](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=620s) | yes |
 | `C1M4` | Paradise Lost | [24:00](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=1440s) | yes |
-| `C1M5` | Restore Hope | [41:30](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=2490s) | no |
+| `C1M5` | Restore Hope | [41:30](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=2490s) | yes |
 | `C1M6` | Royalty I | [1:04:03](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=3843s) | yes |
 | `C1M7` | Royalty II | [1:25:01](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=5101s) | yes |
 | `C2M1` | Black Ice | [1:44:47](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=6287s) | yes |
-| `C2M2` | Desert Swarm | [2:10:18](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=7818s) | no (on `master` only) |
+| `C2M2` | Desert Swarm | [2:10:18](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=7818s) | yes |
 | `C2M3` | Hydra | [2:31:07](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=9067s) | no |
 | `C2M4` | Young Pioneers | [3:11:08](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=11468s) | no |
 | `C2M5` | Hell's Razor | [3:56:08](https://www.youtube.com/watch?v=9sBTR0uEeWE&t=14168s) | no |
