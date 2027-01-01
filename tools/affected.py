@@ -1,489 +1,857 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = []
-# ///
-"""Runs only what the changed files can break (RST-6695). The map is RULES below: the first rule that matches a file
-says which unit test folders, sim scripts and autopilot sections it selects, a file no rule matches selects everything.
+"""Runs only the tests that a change can break. The same diff on the same commit always gives the same list, and every
+chosen test comes with its reason. No test is left out without one.
 
-  uv run --no-project python -I tools/affected.py              show what the changes since origin/master select
-  uv run --no-project python -I tools/affected.py --run        run it (--base REF: compare with another commit)
-  uv run --no-project python -I tools/affected.py --full       run everything: before a release and at night
-  uv run --no-project python -I tools/affected.py --released   exit 1 unless --full passed for this code (release.py)
-  ... --pre-push                                               the hook: ref lines of git on stdin, then run
+    uv run --no-project python -I tools/affected.py                 what the change selects, one reason per test
+    uv run --no-project python -I tools/affected.py --run           build what is needed and run it
+    uv run --no-project python -I tools/affected.py --full          build and run everything
+    uv run --no-project python -I tools/affected.py --record        --full, and write down what each case ran (nightly)
+    uv run --no-project python -I tools/affected.py --released      exit 1 unless a full run passed for this commit
+    uv run --no-project python -I tools/affected.py --explain TEST  why a test was chosen or not
+    ... --base REF compares with another commit, --json prints the selection for machines,
+    ... --budget S runs of the chosen cases the cheapest first, as many as fit into S seconds, and names the others,
+    ... --pre-push reads the ref lines of git's pre-push hook from stdin and runs what the pushed commits select,
+                   within PUSH_SECONDS of the project. A green --run of the same content counts, before the commit too.
 
-Running needs the game folder (RESTTA_DATA or .local/paths.env). Without it nothing runs and the exit code is 0,
-except for --full.
-Sim scripts and routes run at the same time, RESTTA_JOBS games at most (default 3, tools/simtests.py).
+The change is everything since the merge base with origin/master: commits, staged, unstaged and untracked files, both
+names of a rename, the old state of a deleted file. The selection is the union of four layers:
+  A  what each case ran. --record runs every case under a small debugger that stops once at each function of the test
+     program and the programs it starts (linker map, Windows), and keeps per case the source files whose functions ran,
+     in the git folder, shared by all work trees. A changed .cpp selects the cases that ran it; a changed header the
+     cases that ran a file including it; a .cpp with global data also the cases that ran a file including its header.
+     The changes since the record count too. Without a record, or for a file or case it does not know: the include
+     graph, read with a regex, where a test reaches the code behind every header it reaches (that is nearly all).
+  B  RULES of the project for what no compiler sees: data files, files a test reads as text, tools.
+  C  SMOKE runs with every selection, and a changed test source runs all of its cases.
+  D  everything: a path that neither knows, the build system, the test frame, the selector itself. Documentation
+     selects nothing and says so. A code change that selects nothing is an error.
+--run builds, runs all cases without game data in one process, then the chosen cases with game data, each in a process
+of its own, JOBS at once, with a time limit; the test program limits its memory itself. A failed case runs once more
+alone: it stays red, the second run only says flaky or real. A green state is remembered and never run twice.
+Why the budget: a few cases take most of the time and run nearly all code, so nearly every change selects them. In
+re-freelancer the cheapest 90 s of the selection noticed all 32 faults of its proof, the whole selection took 410 s.
+
+Template: re-playbook/templates/tools/affected.py, copied unchanged; the project's table and settings are in
+tools/affected_rules.py. Standard library only, for Windows, macOS and Linux (the record only on Windows).
 """
-
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the folder out
-from autopilot import default_jobs  # noqa: E402
-from machine import local_path  # noqa: E402
-from simtests import SIM_SET  # noqa: E402
-
 ROOT = Path(__file__).resolve().parent.parent
-ALL = "*"
-SEED = "1"
+sys.path.insert(0, str(ROOT / "tools"))  # python -I leaves the folder of the script out
+import affected_rules as project  # noqa: E402
 
-# For a change of the simulation: a determinism comparison, a fight, a march and the specialists.
-SMOKE = ("determinismus-c1m3-ohne-bild", "gefecht-krieger", "c1m4-sieg", "c1m5-sieg")
-# The one comparison that also draws frames.
-DRAWING = ("determinismus-c1m2",)
-TRAINING = "training"  # tests/playthrough/training, a route of its own
-ENDING = "22_ende"
-MENU = "01_menue"
-
-
-@dataclass(frozen=True)
-class Selection:
-    units: frozenset[str] = frozenset()  # folders below engine/tests
-    sims: frozenset[str] = frozenset()  # names below tools/restta-scripts
-    routes: frozenset[str] = frozenset()  # sections below tests/playthrough, and TRAINING
-    rebuild: bool = False  # re_tests of the rebuild
-
-    def __or__(self, other: Selection) -> Selection:
-        def union(a: frozenset[str], b: frozenset[str]) -> frozenset[str]:
-            return frozenset((ALL,)) if ALL in a | b else a | b
-
-        return Selection(union(self.units, other.units), union(self.sims, other.sims),
-                         union(self.routes, other.routes), self.rebuild or other.rebuild)
-
-    def __bool__(self) -> bool:
-        return bool(self.units or self.sims or self.routes or self.rebuild)
-
-    def describe(self) -> str:
-        def names(values: frozenset[str]) -> str:
-            return "all" if ALL in values else ", ".join(sorted(values))
-
-        parts = [f"{title} {names(values)}" for title, values in
-                 (("unit tests", self.units), ("sim scripts", self.sims), ("routes", self.routes)) if values]
-        if self.rebuild:
-            parts.append("tests of the rebuild")
-        return "; ".join(parts) or "nothing"
+EVERYTHING = "*"  # in a rule: every test
+JOBS = 4  # cases at once
+KEEP = 8  # records in the git folder
+PUSH_SECONDS = 90  # the budget of --pre-push, if the project sets none
+UNKNOWN_SECONDS = 5.0  # what the budget counts for a case without a time in the record
+INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
+COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.S)
+# A definition at the start of a line: the last name before "(" (a function) or before "=", "{" or "[" (a variable).
+DEFINED = re.compile(r"^(?!(?:namespace|using|typedef|return|static_assert|if|for|while|switch|case|else|do|template)\b)"
+                     r"[A-Za-z_][\w:<>,*&~ ]*?\b((?:\w+::)*~?\w+)\s*(?:\(|\[[^\]]*\]\s*=|=|\{)", re.M)
 
 
-NOTHING = Selection()
-EVERYTHING = Selection(frozenset((ALL,)), frozenset((ALL,)), frozenset((ALL,)), rebuild=True)
+def git(*args: str, check: bool = True) -> str:
+    done = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, encoding="utf-8",
+                          errors="replace")
+    if check and done.returncode:
+        raise RuntimeError(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout
 
 
-def units(*folders: str) -> Selection:
-    return Selection(units=frozenset(folders))
+def setting(name: str, default=None):
+    """A setting of the project; a dict keyed by "win32", "darwin" and "linux" is one per platform."""
+    value = getattr(project, name, default)
+    if isinstance(value, dict) and value and set(value) <= {"win32", "darwin", "linux"}:
+        return value.get(sys.platform if sys.platform in value else "linux", default)
+    return value
 
 
-def sim_scripts(root: Path) -> dict[str, str]:
-    """Name -> mission of its header ('' for a campaign script), only scripts of the full set that are no draft."""
-    scripts = {}
-    for path in sorted((root / "tools" / "restta-scripts").glob("*.txt")):
-        if not re.match(SIM_SET, path.name):
-            continue
-        header = []
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if line.strip() and not line.lstrip().startswith("#"):
-                break
-            header.append(line)
-        text = "\n".join(header)
-        if re.search(r"(?m)^#\s*entwurf:", text):
-            continue
-        mission = re.search(r"--mission\s+([A-Za-z0-9_]+)", text)
-        scripts[path.stem] = mission.group(1).lower() if mission else ""
-    return scripts
+def git_folder() -> Path:
+    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip())
 
 
-def sections(root: Path) -> list[str]:
-    return sorted(p.stem for p in (root / "tests" / "playthrough").glob("*.route"))
+# --- The change --------------------------------------------------------------------------------------------------
+
+def merge_base(base: str, head: str = "HEAD") -> str:
+    for ref in [base] if base else ["origin/master", "@{push}"]:
+        found = git("merge-base", head, ref, check=False).strip()
+        if found:
+            return found
+    return ""
 
 
-def mission(root: Path, *codes: str) -> Selection:
-    """Sim scripts and route sections of these missions ('c2m2', 'c1m1a')."""
-    sims = [name for name, of in sim_scripts(root).items() if of in codes]
-    routes = [s for s in sections(root) if s.partition("_")[2] in codes]
-    if any(code.startswith("c1m1") for code in codes):
-        routes.append(TRAINING)
-    return Selection(frozenset(("mission",)), frozenset(sims), frozenset(routes))
+def changed(base: str, head: str | None = None) -> list[str]:
+    """Paths changed from `base` to `head` (None: the work tree with untracked files). A rename gives both names."""
+    files = []
+    for line in git("diff", "--name-status", "-M", "--no-ext-diff", base, *([head] if head else [])).splitlines():
+        files += line.split("\t")[1:]
+    if head is None:
+        files += git("ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted(set(files))
 
 
-def one_script(root: Path, name: str) -> Selection:
-    return Selection(sims=frozenset((name,))) if name in sim_scripts(root) else NOTHING
-
-
-def from_section(root: Path, name: str) -> Selection:
-    """A changed route: its section and all after it, which start from the platoon it leaves."""
-    all_sections = sections(root)
-    if name not in all_sections:
-        return Selection(routes=frozenset((ALL,)))
-    return Selection(routes=frozenset(all_sections[all_sections.index(name):]))
-
-
-SIMULATION = Selection(frozenset((ALL,)), frozenset(SMOKE))
-
-# (pattern, selection or function of (root, match), reason). Patterns match the start of the path.
-RULES = (
-    (r"(docs|progress|symbols|\.github|\.claude)/|.*\.md$|(LICENSE|NOTICE|\.gitignore|\.gitattributes|"
-     r"\.git-blame-ignore-revs|\.recomp\.json|\.sauber-basis\.json|\.clang-format|\.clang-tidy)$",
-     NOTHING, "docs and settings of checks"),
-    (r"engine/mission/scripts/(c\dm\d[a-z]?)(_[a-z_]+)?\.(cpp|h)$",
-     lambda root, m: mission(root, m[1]), "script of one mission"),
-    (r"engine/mission/scripts/c1m45_", lambda root, m: mission(root, "c1m4", "c1m5"), "script of C1M4 and C1M5"),
-    (r"engine/mission/scripts/c2m_", lambda root, m: mission(root, *(f"c2m{n}" for n in range(1, 8))),
-     "helpers of chapter 2"),
-    (r"engine/mission/scripts/endgame", Selection(units=frozenset(("mission",)), routes=frozenset((ENDING,))),
-     "script of the ending"),
-    (r"engine/mission/scripts/", EVERYTHING, "shared by the mission scripts"),
-    (r"tools/restta-scripts/(.+)\.txt$", lambda root, m: one_script(root, m[1]), "sim script"),
-    (r"tools/simtests\.py$", Selection(sims=frozenset((ALL,))), "runner of the sim scripts"),
-    (r"tools/autopilot\.py$", Selection(routes=frozenset((ALL,))), "runner of the routes"),
-    (r"tests/playthrough/training/", Selection(routes=frozenset((TRAINING,))), "training route"),
-    (r"tests/playthrough/(.+)\.route$", lambda root, m: from_section(root, m[1]), "route section and those after it"),
-    (r"(tools|\.githooks)/|tests/(test_script_marks\.py|script_marks_unread\.txt)$",
-     NOTHING, "tool, its own tests run in the hook"),
-    (r"engine/(core/debug_|app/route|app/debug_)", EVERYTHING, "drives every script and route"),
-    (r"engine/app/(settings_model|showcase|recorder|movie_output|screenshot|display_control|internal_menu|key_|"
-     r"loading_layer|director_camera|performance)", units("app"), "application outside the simulation"),
-    (r"engine/(game|ai|mission|world|nav|core|data|game_data|assets|app|platform)/", SIMULATION, "simulation core"),
-    (r"engine/(ui|input)/", Selection(units=frozenset(("ui", "input", "app")), routes=frozenset((MENU,))),
-     "user interface"),
-    (r"engine/(render|gfx)/", Selection(units=frozenset(("render", "gfx", "ui", "app")), sims=frozenset(DRAWING)),
-     "drawing"),
-    (r"engine/(audio|video)/", units("audio", "video"), "sound and video"),
-    (r"engine/mods/", units("mods"), "mods"),
-    (r"engine/config/", units("config", "app"), "settings"),
-    (r"(engine/launcher|src/setup)/", units("app"), "launcher and setup"),
-    (r"engine/tools/", NOTHING, "viewer programs, built by the CI"),
-    (r"engine/tests/(\w+)/", lambda root, m: units(m[1]), "unit tests"),
-    (r"engine/tests/", units(ALL), "frame of the unit tests"),
-    (r"(src/(re|d3d|launcher)|tests/crowd)/|tests/tests\.cpp$", Selection(rebuild=True), "rebuild"),
-)
-
-
-def select_file(path: str, root: Path = ROOT) -> tuple[Selection, str]:
-    for pattern, result, reason in RULES:
-        match = re.match(pattern, path)
-        if match:
-            return (result(root, match) if callable(result) else result), reason
-    return EVERYTHING, "no rule matches"
-
-
-def select(paths: list[str], root: Path = ROOT) -> tuple[Selection, list[str]]:
-    """The union over all files and one line per rule that matched, with its files."""
-    total = NOTHING
-    matched: dict[tuple[str, str], list[str]] = {}
-    for path in paths:
-        selection, reason = select_file(path, root)
-        total |= selection
-        matched.setdefault((reason, selection.describe()), []).append(path)
-    lines = [f"{reason}: {files[0]}{f' and {len(files) - 1} more' if len(files) > 1 else ''} -> {what}"
-             for (reason, what), files in matched.items()]
-    return total, lines
-
-
-def git(*args: str) -> str:
-    done = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, text=True,
-                          encoding="utf-8", check=True)
-    return done.stdout.strip()
-
-
-def merge_base(*refs: str) -> str | None:
-    try:
-        return git("merge-base", *refs)
-    except subprocess.CalledProcessError:
-        return None
-
-
-def dirty_files() -> list[str]:
-    """The build takes the working tree: what is not committed counts too."""
-    return git("diff", "--name-only", "--no-renames", "HEAD").splitlines() + git(
-        "ls-files", "--others", "--exclude-standard").splitlines()
-
-
-def changed_since(base: str, head: str) -> list[str]:
-    return git("diff", "--name-only", "--no-renames", base, head).splitlines()
-
-
-def pushed_files(ref_lines: list[str]) -> list[str] | None:
-    """Files of the pushed commits, from the lines 'local_ref local_sha remote_ref remote_sha' of pre-push.
-    None: no commit to compare with, so everything."""
-    files: set[str] = set()
-    pushes = False
+def pushed(ref_lines: list[str]) -> tuple[str, str] | None:
+    """(base, head) of what a push sends, from the lines of pre-push; None when it sends no commit."""
     for line in ref_lines:
         fields = line.split()
         if len(fields) != 4 or set(fields[1]) == {"0"}:  # nothing, or a deleted branch
             continue
-        base = merge_base(fields[3], fields[1]) if set(fields[3]) != {"0"} else None
-        base = base or merge_base("origin/master", fields[1])
-        if not base:
-            return None
-        pushes = True
-        files.update(changed_since(base, fields[1]))
-    return sorted(files | set(dirty_files())) if pushes else []
+        remote = fields[3] if set(fields[3]) != {"0"} else ""
+        base = (remote and git("merge-base", remote, fields[1], check=False).strip()) or merge_base("", fields[1])
+        return base, fields[1]
+    return None
 
 
-def local_files(base: str) -> list[str] | None:
-    found = next((m for ref in ([base] if base else ["origin/master", "@{push}"]) if (m := merge_base("HEAD", ref))),
-                 None)
-    return sorted(set(changed_since(found, "HEAD")) | set(dirty_files())) if found else None
+# --- The include graph -------------------------------------------------------------------------------------------
 
-
-def code_key() -> str:
-    """Hash over every committed file that selects something: a commit of docs keeps it."""
-    lines = git("ls-tree", "-r", "--full-tree", "HEAD").splitlines()
-    code = [line for line in lines if select_file(line.partition("\t")[2])[0]]
-    return hashlib.sha1("\n".join(code).encode()).hexdigest()
-
-
-def main_tree() -> Path:
-    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
-
-
-def full_stamp() -> Path:
-    return main_tree() / ".local" / "full-passed.txt"
-
-
-def read(path: Path) -> str:
-    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
-
-
-def write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text + "\n", encoding="utf-8")
-
-
-def game_data() -> str:
-    data = local_path("RESTTA_DATA", ROOT)
-    return data if data and (Path(data) / "missions").is_dir() else ""
-
-
-class Failed(Exception):
-    pass
-
-
-def run(command: list[str], what: str, env: dict[str, str] | None = None, timeout: int = 3600) -> None:
-    print(f"affected: {what}", flush=True)
-    try:
-        code = subprocess.run(command, cwd=ROOT, env=env, timeout=timeout, check=False,
-                              stdin=subprocess.DEVNULL).returncode
-    except subprocess.TimeoutExpired:
-        raise Failed(f"{what}: stopped after {timeout} s") from None
-    if code:
-        raise Failed(f"{what}: exit {code}")
-
-
-def build(selection: Selection) -> None:
-    targets = ["restta"] if selection.sims or selection.routes else []
-    if selection.units:
-        targets = ["restta", "restta-launcher", "restta_tests"]  # some tests start the programs beside them
-    if selection.rebuild:
-        targets.append("re_tests")
-    if not (ROOT / "build" / "CMakeCache.txt").is_file():
-        run(["cmake", "-S", ".", "-B", "build", "-G", "Visual Studio 17 2022", "-A", "Win32"], "cmake")
-    # cmake/ReCache.cmake compiles the files side by side.
-    run(["cmake", "--build", "build", "--config", "Release", "--target", *targets], "build " + ", ".join(targets))
-
-
-def test_environment(data: str) -> dict[str, str]:
-    return {**os.environ, "RESTTA_DATA": str(Path(data).resolve()), "RESTTA_BACKGROUND": "1"}
-
-
-# All unit tests take about 5 minutes in one process, half of it in tests/app/ (missions, the built programs). Two
-# processes end when the longer half ends; restta_tests gives each run its own temp folder. Only tests/app/ uses fixed
-# paths beside the programs (restta.log, menu-run/), so it stays in one process. Only an unfiltered run writes
-# test-results.json (engine_progress.py --run), a split run does not.
-UNIT_SHARDS = (["tests/app/"], ["!tests/app/"])
-
-
-def run_unit_shards(program: str, env: dict[str, str]) -> None:
-    failed = []
-
-    def shard(filters: list[str]) -> None:
-        try:
-            run([program, *filters], "unit tests " + " ".join(filters), env, 1800)
-        except Failed as error:
-            failed.append(str(error))
-
-    with ThreadPoolExecutor(len(UNIT_SHARDS)) as pool:
-        list(pool.map(shard, UNIT_SHARDS))
-    if failed:
-        raise Failed("; ".join(failed))
-
-
-def run_units(selection: Selection, data: str) -> None:
-    program = str(ROOT / "build" / "Release" / "restta_tests.exe")
-    env = test_environment(data)
-    if ALL in selection.units:
-        run_unit_shards(program, env)
-    elif selection.units:
-        filters = [f"tests/{folder}/" for folder in sorted(selection.units)]
-        run([program, *filters], "unit tests " + " ".join(filters), env, 1800)
-    if selection.rebuild:
-        run([str(ROOT / "build" / "Release" / "re_tests.exe")], "tests of the rebuild", env, 1800)
-
-
-def run_sims(selection: Selection, data: str, jobs: int) -> None:
-    if not selection.sims:
-        return
-    names = [] if ALL in selection.sims else ["--names", ",".join(sorted(selection.sims))]
-    run([sys.executable, "-I", "tools/simtests.py", "--data", data, "--jobs", str(jobs), *names],
-        "sim scripts " + (", ".join(sorted(selection.sims)) if names else "(all)"), timeout=7200)
-
-
-def ranges(chosen: frozenset[str], all_sections: list[str]) -> list[tuple[int, int]]:
-    """Neighbouring chosen sections as (first, last) index: one autopilot run each."""
-    found: list[tuple[int, int]] = []
-    for i, name in enumerate(all_sections):
-        if name not in chosen:
-            continue
-        if found and found[-1][1] == i - 1:
-            found[-1] = (found[-1][0], i)
-        else:
-            found.append((i, i))
+def texts(commit: str | None) -> dict[str, str]:
+    """Every source of the project, in a commit or (None) in the work tree."""
+    pattern = re.compile(project.SOURCES)
+    if commit is None:
+        names = git("ls-files", "--cached", "--others", "--exclude-standard").splitlines()
+        return {n: (ROOT / n).read_text(encoding="utf-8", errors="replace") for n in names
+                if pattern.match(n) and (ROOT / n).is_file()}
+    names = [n for n in git("ls-tree", "-r", "--name-only", commit).splitlines() if pattern.match(n)]
+    batch = subprocess.run(["git", "cat-file", "--batch"], cwd=ROOT, input="".join(f"{commit}:{n}\n" for n in names).encode(),
+                           capture_output=True, check=True).stdout
+    found, at = {}, 0
+    for name in names:
+        end = batch.index(b"\n", at)
+        size = int(batch[at:end].split()[2])
+        found[name] = batch[end + 1:end + 1 + size].decode("utf-8", "replace")
+        at = end + 2 + size
     return found
 
 
-def autopilot(data: str, what: str, *options: str, script: str = "tests/playthrough", out: str = "autopilot") -> None:
-    exe = str(ROOT / "build" / "Release" / "restta.exe")
-    run([sys.executable, "-I", str(ROOT / "tools" / "autopilot.py"), "--exe", exe, "--data", data, "--seeds", SEED,
-         "--script", str(ROOT / script), "--out", str(ROOT / "work" / out), *options], what, timeout=7200)
+def cases_in(text: str) -> list[str]:
+    """The cases a test source declares. CASE_NAME of the project makes the name from the match where the regex alone
+    cannot (names from several string literals)."""
+    name = getattr(project, "CASE_NAME", None)
+    return [name(m) if name else m[1] for m in re.finditer(project.CASE, text, re.M)]
 
 
-# A run from the start leaves the platoon after every section; a later run enters with the one before its first
-# section. They are kept beside the main work tree, so that all work trees have them. They can be older than the code,
-# so a red partial run is repeated from the start.
-def states() -> tuple[Path, Path]:
-    return (main_tree() / ".local" / "route-states",
-            ROOT / "work" / "autopilot" / f"saat-{SEED}" / "autopilot" / f"seed-{SEED}")
+def other_cases() -> dict[str, tuple[str, bool]]:
+    """Cases of programs of their own (OTHER_CASES of the project): {case: (its file, needs game data)}."""
+    if not hasattr(other_cases, "found"):
+        table = getattr(project, "OTHER_CASES", None)
+        other_cases.found = table(ROOT) if table else {}
+    return other_cases.found
 
 
-def copy_states(source: Path, target: Path) -> None:
-    target.mkdir(parents=True, exist_ok=True)
-    for file in source.glob("*.plt"):
-        shutil.copy2(file, target / file.name)
+def program_call(game: str, case: str | None) -> tuple[list[str], dict[str, str]]:
+    """Arguments and environment of the test program for one case (None: all) with the game data in `game` ('': none).
+    With DATA_ENV the program takes the game folder from that variable and the case through CASE_FILTER."""
+    variable = setting("DATA_ENV")
+    if variable:
+        return ([getattr(project, "CASE_FILTER", str)(case)] if case else []), {variable: game}
+    return [game or str(empty_game()), *([f"={case}"] if case else [])], {}
 
 
-def run_from_start(data: str, last: str) -> None:
-    kept, fresh = states()
-    autopilot(data, "routes up to " + (last or "the end"), *(["--to", last] if last else []))
-    copy_states(fresh, kept)
+def case_command(case: str, game: str, program: Path) -> tuple[list[str], dict[str, str]]:
+    """Command and environment of one case: of the test program `program`, or of a program of its own (OTHER_COMMAND
+    of the project, which gets the folder of `program`)."""
+    if case in other_cases():
+        return project.OTHER_COMMAND(case, game, program.parent), {}
+    args, env = program_call(game, case)
+    return [str(program), *args], env
 
 
-def run_section_range(data: str, first: str, last: str, before: str) -> None:
-    kept, fresh = states()
-    if before and (kept / f"{before}.plt").is_file():
-        copy_states(kept, fresh)
-        try:
-            autopilot(data, f"routes {first} to {last}, entered with the platoon after {before}",
-                      "--from", first, "--to", last)
-            return
-        except Failed:
-            print("affected: red when entered with the kept platoon: again from the start", flush=True)
-    run_from_start(data, last)
+ALONE_LOCK = threading.Lock()
 
 
-def run_routes(selection: Selection, data: str) -> None:
-    all_sections = sections(ROOT)
-    everything = ALL in selection.routes
-    if everything or TRAINING in selection.routes:
-        autopilot(data, "training route", script="tests/playthrough/training", out="autopilot-training")
-    if everything:
-        run_from_start(data, "")
-        return
-    for first, last in ranges(selection.routes, all_sections):
-        run_section_range(data, all_sections[first], all_sections[last], all_sections[first - 1] if first else "")
+def alone(case: str, graph_cases: dict[str, list[str]]):
+    """A lock for the cases of test sources in ALONE of the project (they share files beside the program), else none."""
+    pattern = getattr(project, "ALONE", "")
+    shared = pattern and any(re.match(pattern, s) for s, names in graph_cases.items() if case in names)
+    return ALONE_LOCK if shared else contextlib.nullcontext()
 
 
-def execute(selection: Selection, data: str) -> None:
-    build(selection)
-    run_units(selection, data)
-    jobs = default_jobs()
-    if not (selection.sims and selection.routes) or jobs == 1:
-        run_sims(selection, data, jobs)
-        run_routes(selection, data)
-        return
-    # The routes are one long chain (one platoon carries through): they take one job, the sim scripts the others.
-    with ThreadPoolExecutor(2) as pool:
-        both = [pool.submit(run_routes, selection, data), pool.submit(run_sims, selection, data, jobs - 1)]
-    for one in both:
-        one.result()
+class Graph:
+    """Who includes whom, which .cpp implements which header, and which cases each test source holds. Built over the
+    sources of the work tree and of the base commit, so a deleted or renamed file keeps its old links."""
+
+    def __init__(self, sources: list[dict[str, str]]):
+        self.files: set[str] = set().union(*sources)
+        self.includes: dict[str, set[str]] = {f: set() for f in self.files}
+        self.owners: dict[str, set[str]] = {}  # .cpp -> headers whose code it holds
+        for text_of in sources:
+            for name, text in text_of.items():
+                self.includes[name] |= self.read_includes(name, text)
+                if not name.endswith(".h") and not re.match(project.TESTS, name):  # a test source implements nothing
+                    self.owners.setdefault(name, set()).update(self.read_owners(name, text, text_of))
+        self.uses = {f: set(v) for f, v in self.includes.items()}  # includes, and from a header to its .cpp
+        for cpp, headers in self.owners.items():
+            for header in headers:
+                self.uses[header].add(cpp)
+        self.cases: dict[str, list[str]] = {name: cases_in(text)
+                                            for name, text in sources[0].items() if re.match(project.TESTS, name)}
+        for case, (source, _) in other_cases().items():
+            self.cases.setdefault(source, []).append(case)
+        for pattern, entries in getattr(project, "STARTS", {}).items():  # a test that starts a program needs all of it
+            for test_source in self.cases:
+                if re.match(pattern, test_source):
+                    self.uses.setdefault(test_source, set()).update(set(entries) & self.files)
+        self.reach = {t: self.closure(t, self.uses) for t in self.cases}
+        self.header_closure: dict[str, dict[str, str]] = {}
+
+    def read_includes(self, name: str, text: str) -> set[str]:
+        found = set()
+        folder = name.rpartition("/")[0]
+        for include in INCLUDE.findall(text):
+            for where in (folder, *project.INCLUDE_DIRS):
+                candidate = os.path.normpath(f"{where}/{include}" if where else include).replace(os.sep, "/")
+                if candidate in self.files:
+                    found.add(candidate)
+                    break
+        return found
+
+    def read_owners(self, name: str, text: str, text_of: dict[str, str]) -> set[str]:
+        """The header of the same name, and every included header that names something this file defines
+        (battle_weapons.cpp holds part of battle.h)."""
+        found = {f"{name.rpartition('.')[0]}.h"} & self.files
+        names = {part.lstrip("~") for qualified in DEFINED.findall(COMMENT.sub("", text)) for part in qualified.split("::")}
+        names.discard("main")
+        if names:
+            mention = re.compile(r"\b(" + "|".join(sorted(map(re.escape, names))) + r")\b")
+            for header in self.read_includes(name, text):
+                if header.endswith(".h") and mention.search(COMMENT.sub("", text_of.get(header, ""))):
+                    found.add(header)
+        return found
+
+    @staticmethod
+    def closure(start: str, edges: dict[str, set[str]]) -> dict[str, str]:
+        """Every file `start` reaches, each with the file it was reached from."""
+        parent, todo = {start: ""}, [start]
+        while todo:
+            at = todo.pop()
+            for nxt in sorted(edges.get(at, ())):
+                if nxt not in parent:
+                    parent[nxt] = at
+                    todo.append(nxt)
+        return parent
+
+    def included_by(self, source: str) -> dict[str, str]:
+        """The headers a source file reads when it is compiled."""
+        if source not in self.header_closure:
+            self.header_closure[source] = self.closure(source, self.includes)
+        return self.header_closure[source]
+
+    def chain(self, tree: dict[str, str], target: str) -> str:
+        found, at = [], target
+        while at:
+            found.append(at)
+            at = tree.get(at, "")
+        return " -> ".join(found[::-1])
 
 
-def full() -> int:
-    data = game_data()
-    if not data:
-        print("affected: no game folder (RESTTA_DATA or .local/paths.env), a full run needs it", file=sys.stderr)
-        return 1
-    key = "" if dirty_files() else code_key()
-    execute(EVERYTHING, data)
-    if key:
-        write(full_stamp(), key)
-        print("affected: full run passed and recorded")
+# --- The record: what each case ran (Windows) -------------------------------------------------------------------
+
+def read_map(path: Path) -> tuple[dict[int, str], int | None, set[str]]:
+    """From a linker map of MSVC: {relative address: object} of the functions that belong to their object, the address
+    of main, and the objects with global data. Left out: inline functions (a header's, placed in any object that uses
+    it) and the initialisers of globals (??__E, ??__F), which every process runs before main."""
+    text = path.read_text(encoding="latin-1")
+    base = int(re.search(r"Preferred load address is ([0-9a-fA-F]+)", text)[1], 16)
+    publics = text.split(" Static symbols")[0]
+    functions, main = {}, None
+    for m in re.finditer(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8,16}) f (i )?\s*(\S+)$", text, re.M):
+        if m[1] in ("_main", "main", "_wmain", "wmain", "_WinMain@16", "WinMain", "_wWinMain@16", "wWinMain"):
+            main = int(m[2], 16) - base
+        if not m[3] and not m[1].startswith(("??__E", "??__F")):
+            functions[int(m[2], 16) - base] = m[4]
+    data = set(re.findall(r"^ 000[2-9]:[0-9a-f]{8}\s+\?[^?\s]\S*@@[23]\S*\s+[0-9a-f]{8,16}\s{5}(\S+)$", publics, re.M))
+    return functions, main, data
+
+
+def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int | None, dict[str, set[int]]]:
+    """Runs `command` and the programs it starts under a debugger that sets a breakpoint on every function of `maps`
+    ({exe name: (functions, main, data)}) once main starts and takes it away at the first stop. Gives the exit code
+    (None after `seconds`) and the functions that ran, per exe. Costs a fraction of a second per process."""
+    import ctypes
+    import struct
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    memory = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+    k.ReadProcessMemory.argtypes = k.WriteProcessMemory.argtypes = memory
+    k.WaitForDebugEvent.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    k.ContinueDebugEvent.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.DWORD]
+    k.FlushInstructionCache.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_size_t]
+    k.OpenThread.restype = wintypes.HANDLE
+    k.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    k.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    k.Wow64GetThreadContext.argtypes = k.Wow64SetThreadContext.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    k.GetThreadContext.argtypes = k.SetThreadContext.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    k.IsWow64Process.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+
+    def arm(process, base: int, rvas, saved: dict) -> None:
+        stop, old = ctypes.c_char(b"\xcc"), ctypes.c_char()
+        for rva in rvas:
+            if base + rva not in saved and k.ReadProcessMemory(process, base + rva, ctypes.byref(old), 1, None) and \
+                    k.WriteProcessMemory(process, base + rva, ctypes.byref(stop), 1, None):
+                saved[base + rva] = old.value
+        k.FlushInstructionCache(process, None, 0)
+
+    def resume_at(tid: int, address: int, wow: bool) -> None:
+        thread = k.OpenThread(0x1A, False, tid)  # get and set context, suspend
+        if wow:  # WOW64_CONTEXT: flags at 0, Eip at 184
+            context = ctypes.create_string_buffer(716)
+            struct.pack_into("<I", context, 0, 0x10001)
+            k.Wow64GetThreadContext(thread, context)
+            struct.pack_into("<I", context, 184, address)
+            k.Wow64SetThreadContext(thread, context)
+        else:  # CONTEXT of x64, 16 byte aligned: flags at 48, Rip at 248
+            buffer = ctypes.create_string_buffer(1232 + 16)
+            at = (ctypes.addressof(buffer) + 15) & ~15
+            shift = at - ctypes.addressof(buffer)
+            struct.pack_into("<I", buffer, shift + 48, 0x100001)
+            k.GetThreadContext(thread, at)
+            struct.pack_into("<Q", buffer, shift + 248, address)
+            k.SetThreadContext(thread, at)
+        k.CloseHandle(thread)
+
+    process = subprocess.Popen(command, creationflags=0x1 | 0x4000,  # DEBUG_PROCESS, below normal priority
+                               env={**popen.pop("env", os.environ), "_NO_DEBUG_HEAP": "1"}, **popen)
+    event = ctypes.create_string_buffer(256)
+    running, waiting, ran = {}, {}, {}  # pid -> (handle, base, saved bytes, functions ran, wow64); pid -> functions
+    until, main_ended, code = time.monotonic() + seconds, False, None
+    while not (main_ended and not running):
+        if not k.WaitForDebugEvent(event, 1000):
+            if time.monotonic() > until:
+                subprocess.run(["taskkill", "/t", "/f", "/pid", str(process.pid)], capture_output=True)
+                until, code = float("inf"), -1
+            continue
+        kind, pid, tid = struct.unpack_from("<III", event, 0)
+        answer = 0x10002  # DBG_CONTINUE
+        if kind == 3:  # a process starts
+            file, handle, _, base = struct.unpack_from("<QQQQ", event, 16)
+            path = ctypes.create_unicode_buffer(1024)
+            length = k.GetFinalPathNameByHandleW(file, path, 1024, 0)
+            name = os.path.basename(path.value[:length]).lower()
+            k.CloseHandle(file)
+            wow = wintypes.BOOL()
+            k.IsWow64Process(handle, ctypes.byref(wow))
+            functions, main, _ = maps.get(name, ({}, None, set()))
+            running[pid] = (handle, base, {}, ran.setdefault(name, set()), bool(wow.value))
+            waiting[pid] = functions if main is not None else None
+            arm(handle, base, [main] if main is not None else functions, running[pid][2])
+        elif kind == 1:  # an exception
+            exception, = struct.unpack_from("<I", event, 16)
+            address, = struct.unpack_from("<Q", event, 32)
+            if exception in (0x80000003, 0x4000001F):  # a breakpoint, of x64 or of a 32 bit program
+                if pid in running and address in running[pid][2]:
+                    handle, base, saved, functions, wow = running[pid]
+                    byte = saved[address]
+                    if byte is not None:  # the first thread here; another one may wait at the same place
+                        k.WriteProcessMemory(handle, address, ctypes.byref(ctypes.c_char(byte)), 1, None)
+                        k.FlushInstructionCache(handle, address, 1)
+                        saved[address] = None
+                    resume_at(tid, address, wow)
+                    functions.add(address - base)  # main too: a file with only main ran as well
+                    if waiting.get(pid) is not None:
+                        arm(handle, base, waiting.pop(pid), saved)
+            else:
+                answer = 0x80010001  # DBG_EXCEPTION_NOT_HANDLED: the program's own handlers take it
+        elif kind == 6:  # a DLL loads: close its file
+            k.CloseHandle(struct.unpack_from("<Q", event, 16)[0])
+        elif kind == 5:  # a process ends
+            running.pop(pid, None)
+            main_ended |= pid == process.pid
+        k.ContinueDebugEvent(pid, tid, answer)
+    process.wait()
+    return (process.returncode if code is None else None), ran
+
+
+class Record:
+    """What each case ran at one commit: {case: source files}, the sources linked into the programs, and the sources
+    with global data. None of the sources: a case that failed while recorded."""
+
+    def __init__(self, data: dict):
+        self.commit = data["commit"]
+        self.cases = {case: set(files) for case, files in data["cases"].items() if case not in data["failed"]}
+        self.linked = set(data["linked"])
+        self.data = set(data["data"])
+        self.seconds: dict[str, float] = data.get("seconds", {})  # what each case took
+        self.files = set(git("ls-tree", "-r", "--name-only", self.commit).splitlines())
+
+    def built(self, path: str, graph: Graph) -> bool:
+        """False for a source this platform does not build: it was there at the record, and neither it nor a file that
+        includes it went into a program. A file that is new since the record may be built."""
+        new = [f for f in graph.files if f not in self.files and not f.endswith(".h")]
+        return path not in self.files or any(f == path or path in graph.included_by(f) for f in [*self.linked, *new])
+
+
+def records() -> Path:
+    return git_folder() / "affected"
+
+
+def nearest_record(head: str = "HEAD") -> Record | None:
+    """The record of the nearest commit that `head` contains."""
+    best = None
+    for file in records().glob("record-*.json"):
+        commit = file.stem.removeprefix("record-")
+        if subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], cwd=ROOT).returncode == 0:
+            distance = int(git("rev-list", "--count", f"{commit}..{head}").strip() or 0)
+            if best is None or distance < best[0]:
+                best = (distance, file)
+    return Record(json.loads(best[1].read_text(encoding="utf-8"))) if best else None
+
+
+def sources_of(objects: set[str], build: Path, graph: Graph) -> dict[str, set[str]]:
+    """Object of a map ('freelancer_engine:battle.obj', 'test_x.obj') -> the sources of that name. Objects of foreign
+    libraries (the runtime, fetched dependencies) have none. Two sources of one name both count."""
+    own = {p.stem for p in build.rglob("*.lib") if "_deps" not in p.parts}
+    by_stem: dict[str, set[str]] = {}
+    for source in graph.files:
+        if not source.endswith(".h"):
+            by_stem.setdefault(source.rpartition("/")[2].rpartition(".")[0].lower(), set()).add(source)
+    found = {}
+    for obj in objects:
+        library, _, name = obj.rpartition(":")
+        if library and library not in own:
+            continue
+        stem = name.lower().removesuffix(".obj").removesuffix(".cpp").removesuffix(".mm")
+        found[obj] = by_stem.get(stem, set())
+    return found
+
+
+def make_record(game: str, log: Path) -> bool:
+    """Runs every case under the debugger and stores what each ran. Also a full run: False if a case failed."""
+    build_dir, program = ROOT / project.RECORD_DIR, ROOT / project.RECORD_PROGRAM
+    for command in project.RECORD_BUILD:
+        if subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL).returncode:
+            print("affected: build for the record failed", file=sys.stderr)
+            return False
+    commit = git("rev-parse", "HEAD").strip()
+    clean = not git("status", "--porcelain", "--untracked-files=no").strip()
+    maps = {p.with_suffix(".exe").name.lower(): read_map(p) for p in program.parent.glob("*.map")}
+    graph = Graph([texts(None)])
+    sources = sources_of({o for functions, _, data in maps.values() for o in [*functions.values(), *data]}, build_dir, graph)
+    if setting("LIST", True):
+        names = subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
+    else:  # a program without --list: the cases its sources declare
+        names = sorted({c for source, cases in graph.cases.items() if source not in
+                        {s for s, _ in other_cases().values()} for c in cases})
+    names += sorted(other_cases())
+    env = {**os.environ, **setting("ENV", {})}
+    seconds = setting("CASE_TIMEOUT_S", 3600)
+    cases, failed, times = {}, [], {}
+
+    def one(case: str):
+        command, extra = case_command(case, game, program)
+        with alone(case, graph.cases), open(case_log(log, case), "wb") as out:
+            begin = time.monotonic()
+            code, ran = debug(command, maps, seconds, cwd=ROOT, env={**env, **extra},
+                              stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        files = set()
+        for exe, rvas in ran.items():
+            functions = maps.get(exe, ({},))[0]
+            for obj in {functions[rva] for rva in rvas}:
+                files |= sources.get(obj, set())
+        return case, code, files, time.monotonic() - begin
+
+    last = nearest_record()
+    with ThreadPoolExecutor(JOBS) as pool:
+        for case, code, files, seconds_taken in pool.map(one, longest_first(names, last.seconds if last else {})):
+            cases[case] = sorted(files)
+            times[case] = round(seconds_taken, 1)
+            if code != 0:
+                failed.append(case)
+                print(f"affected: FAIL {case} (exit {code})")
+    with log.open("w", encoding="utf-8") as out:
+        for case in names:
+            part = case_log(log, case)
+            out.write(f"\n==== {case}\n" + part.read_text(encoding="utf-8", errors="replace"))
+            part.unlink()
+    if clean:
+        records().mkdir(exist_ok=True)
+        data = {"commit": commit, "cases": cases, "failed": failed, "seconds": times,
+                "linked": sorted(set().union(*sources.values())),
+                "data": sorted({s for functions, _, objs in maps.values() for o in objs for s in sources.get(o, ())})}
+        (records() / f"record-{commit}.json").write_text(json.dumps(data, indent=0) + "\n", encoding="utf-8")
+        for old in sorted(records().glob("record-*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
+            old.unlink()
+    print(f"affected: recorded {len(cases)} cases, {len(failed)} failed" + ("" if clean else
+          ", not kept: the work tree has changes"))
+    return not failed
+
+
+def case_log(log: Path, case: str) -> Path:
+    """The log of one case beside `log`; a case name may hold characters a file name cannot."""
+    readable = re.sub(r"[^A-Za-z0-9_.-]", "_", case)[:60]
+    return log.parent / f"case-{readable}-{hashlib.sha1(case.encode()).hexdigest()[:8]}.log"
+
+
+def empty_game() -> Path:
+    folder = ROOT / ".local/affected/no-game"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+# --- Selection ---------------------------------------------------------------------------------------------------
+
+class Selection:
+    def __init__(self):
+        self.everything: list[str] = []  # reasons to run everything
+        self.cases: dict[str, str] = {}  # case -> reason
+        self.lines: list[str] = []  # one per changed file
+        self.error = ""
+
+
+def rule_for(path: str):
+    for pattern, tests, reason in project.RULES:
+        match = re.match(pattern, path)
+        if match:
+            return (tests(ROOT, match) if callable(tests) else tests), reason
+    return None
+
+
+def by_record(path: str, graph: Graph, record: Record) -> dict[str, str]:
+    """The cases the record says can see a change of `path`, each with its reason."""
+    if path.endswith(".h"):
+        users = {s: f"ran {s}, which reads {path}" for s in record.linked if path in graph.included_by(s)}
     else:
-        print("affected: full run passed, not recorded: the work tree has changes that are not committed")
-    return 0
+        users = {path: f"ran {path}"}
+        if path in record.data:  # its global data is read where its header is read
+            for header in graph.owners.get(path, ()):
+                users.update({s: f"ran {s}, which reads {header}, the header of data in {path}"
+                              for s in record.linked if header in graph.included_by(s) and s not in users})
+    chosen = {}
+    for case, ran in record.cases.items():
+        hit = next((s for s in sorted(users) if s in ran), None)
+        if hit:
+            chosen[case] = users[hit]
+    return chosen
 
 
-def released() -> int:
-    if read(full_stamp()) == code_key():
-        return 0
-    print("affected: this code has no passed full run: uv run --no-project python -I tools/affected.py --full",
-          file=sys.stderr)
-    return 1
+def select(paths: list[str], graph: Graph | None, record: Record | None = None) -> Selection:
+    s = Selection()
+    silent = []
+    test_of = {case: t for t, names in (graph.cases.items() if graph else ()) for case in names}
+    for path in paths:
+        rule = rule_for(path)
+        chosen: dict[str, str] = {}
+        if graph and path in graph.files and record and not rule and not record.built(path, graph):
+            s.lines.append(f"{path}: nothing (not built on {sys.platform}, the record's programs hold none of it)")
+            continue
+        if graph and path in graph.files:
+            known = record is not None and (path in record.linked or path.endswith(".h") and any(
+                path in graph.included_by(f) for f in record.linked))
+            if known:
+                chosen = by_record(path, graph, record)
+            for test_source, reached in graph.reach.items():  # cases the record does not know, or all without one
+                if path in reached:
+                    for case in graph.cases[test_source]:
+                        if path == test_source:
+                            chosen[case] = "its test source changed"
+                        elif not known or case not in record.cases:
+                            chosen.setdefault(case, f"{graph.chain(reached, path)}" + ("" if record else " (no record)"))
+        if rule:
+            tests, reason = rule
+            if tests == EVERYTHING:
+                s.everything.append(f"{path}: {reason}")
+                s.lines.append(f"{path}: everything ({reason})")
+                continue
+            for pattern in tests:
+                for case, test_source in test_of.items():
+                    if pattern == test_source or re.search(pattern, case):
+                        chosen.setdefault(case, f"{path}: {reason}")
+            if not chosen:
+                s.lines.append(f"{path}: nothing ({reason})")
+                continue
+        elif not (graph and path in graph.files):
+            s.everything.append(f"{path}: no rule knows this path")
+            s.lines.append(f"{path}: everything (no rule knows this path)")
+            continue
+        if not chosen:
+            silent.append(path)
+        for case, why in chosen.items():
+            s.cases.setdefault(case, why)
+        s.lines.append(f"{path}: {len(chosen)} cases")
+    if graph is None and paths and not s.everything:
+        s.everything.append("the include graph could not be read")
+    for pattern in getattr(project, "SMOKE", ()):
+        for case in test_of:
+            if re.search(pattern, case):
+                s.cases.setdefault(case, "smoke test, runs always")
+    if silent:
+        s.error = f"a code change that selects no test: {', '.join(silent)} (add a rule to tools/affected_rules.py)"
+    return s
 
 
-def changes(files: list[str] | None, do_run: bool) -> int:
-    if files is None:
-        selection, lines = EVERYTHING, ["no commit to compare with -> everything"]
-    else:
-        selection, lines = select(files)
-    for line in lines:
+def selection_for(base: str, head: str | None) -> tuple[Selection, Graph | None, list[str]]:
+    """The selection for the change from `base` to `head` (None: the work tree), and the changes it looked at: with a
+    record also those since the commit of the record, which it cannot know."""
+    paths = changed(base, head)
+    record = nearest_record(head or "HEAD")
+    if record:
+        paths = sorted(set(paths) | set(changed(record.commit, head)))
+    try:
+        graph = Graph([texts(head), texts(base)])
+    except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError) as error:
+        print(f"affected: include graph not readable ({error}), everything", file=sys.stderr)
+        graph = None
+    return select(paths, graph, record), graph, paths
+
+
+# --- Running -----------------------------------------------------------------------------------------------------
+
+def game_folder() -> str:
+    """The game data, in this work tree or in the main one (read only, never linked)."""
+    for folder in (ROOT, git_folder().parent):
+        if (folder / project.GAME / project.GAME_FILE).is_file():
+            return str(folder / project.GAME)
+    return ""
+
+
+def content() -> str:
+    """The tree git would commit if every changed and untracked file were added: the same before and after the commit.
+    Works on a copy of the index, the real one stays as it is."""
+    index = Path(git("rev-parse", "--path-format=absolute", "--git-path", "index").strip())
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / "index"
+        if index.is_file():
+            shutil.copyfile(index, copy)
+        env = {**os.environ, "GIT_INDEX_FILE": str(copy)}
+        subprocess.run(["git", "add", "-A"], cwd=ROOT, env=env, capture_output=True, check=True)
+        return subprocess.run(["git", "write-tree"], cwd=ROOT, env=env, capture_output=True, check=True,
+                              encoding="utf-8").stdout.strip()
+
+
+def state_key(selection: list[str]) -> str:
+    """The content a run tests, the chosen cases, the settings and the compiler. An equal key gives an equal result, so
+    a green key never runs again."""
+    parts = [content()]
+    cache = ROOT / setting("CACHE", "")
+    if cache.is_file():
+        parts += re.findall(r"^CMAKE_\w*(?:COMPILER|FLAGS)\w*:\w+=.*$", cache.read_text(encoding="utf-8", errors="replace"),
+                            re.M)
+    parts += [*sorted(selection), game_folder()]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+
+def remembered(key: str, write: bool = False, file: str = "green.txt") -> bool:
+    memory = ROOT / ".local/affected" / file
+    known = memory.read_text(encoding="utf-8").split() if memory.is_file() else []
+    if write and key not in known:
+        memory.parent.mkdir(parents=True, exist_ok=True)
+        memory.write_text("\n".join((known + [key])[-50:]) + "\n", encoding="utf-8")
+    return key in known
+
+
+def run_program(command: list[str], seconds: float, extra: dict[str, str] | None = None) -> tuple[int | None, str]:
+    """Runs a command and gives exit code and output; at the time limit it ends with everything it started and the exit
+    code is None."""
+    env = {**os.environ, **setting("ENV", {}), **(extra or {})}
+    process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                               creationflags=0x4000 if sys.platform == "win32" else 0)  # below normal priority
+    try:
+        output = process.communicate(timeout=seconds)[0]
+        return process.returncode, output.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/t", "/f", "/pid", str(process.pid)], capture_output=True)
+        else:
+            process.kill()
+        return None, process.communicate()[0].decode("utf-8", "replace")
+
+
+def longest_first(cases: list[str], seconds: dict[str, float]) -> list[str]:
+    """The slowest case starts first, else it would start late and alone decide the end. Unknown ones before it."""
+    return sorted(cases, key=lambda c: -seconds.get(c, 1e9))
+
+
+def within(cases: list[str], seconds: dict[str, float], budget: float) -> tuple[list[str], list[str]]:
+    """(the cheapest cases that JOBS processes finish in `budget` seconds by the times of the record, the others)."""
+    left, chosen = budget * JOBS, []
+    order = sorted(cases, key=lambda c: (seconds.get(c, UNKNOWN_SECONDS), c))
+    for case in order:
+        left -= seconds.get(case, UNKNOWN_SECONDS)
+        if left < 0:
+            break
+        chosen.append(case)
+    return chosen, order[len(chosen):]
+
+
+def run(cases: list[str] | None, log: Path, budget: float = 0) -> tuple[bool, list[str]]:
+    """Builds, runs every case without game data in one process (seconds), then the chosen cases with game data (None:
+    all), each in a process of its own, JOBS at once. A failed case runs once more alone, to say flaky or real.
+    Gives whether all were green and the chosen cases that did not run, over the budget or without game data."""
+    begin = time.monotonic()
+    for command in setting("BUILD"):
+        if subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL).returncode:
+            print("affected: build failed", file=sys.stderr)
+            return False, []
+    built = time.monotonic()
+    seconds = setting("CASE_TIMEOUT_S", 3600)
+    program = ROOT / setting("PROGRAM")
+    args, extra = program_call("", None)
+    code, output = run_program([str(program), *args], seconds, extra)
+    log.write_text(output, encoding="utf-8")
+    # the cases it skipped without game data
+    need_data = re.findall(setting("SKIPPED", r"^== (\w+) \("), output, re.M)
+    red = set(re.findall(setting("FAILED", r"^== (\w+)\n(?:(?!== ).*\n)*?FAIL"), output, re.M))
+    if code != 0 and not red:
+        red = {"(the run without game data, exit %s)" % code}
+    game = game_folder()
+    others = other_cases()
+    chosen = [c for c in need_data if cases is None or c in cases]
+    chosen += [c for c in others if not others[c][1] and (cases is None or c in cases)]  # no game data needed
+    need_data += [c for c in others if others[c][1]]
+    chosen += [c for c in others if others[c][1] and (cases is None or c in cases)]
+    graph_cases = Graph([texts(None)]).cases if getattr(project, "ALONE", "") else {}
+    left: list[str] = []
+    record = nearest_record()
+    seconds_of = record.seconds if record else {}
+    if chosen and not game:
+        left = [c for c in chosen if c in need_data]
+        chosen = [c for c in chosen if c not in need_data]
+        print(f"affected: no game data in {project.GAME}: {len(left)} chosen cases with game data did not run")
+    elif budget:
+        chosen, left = within(chosen, seconds_of, budget)
+    if chosen and left:
+        print(f"affected: {len(left)} chosen cases do not fit into {budget:.0f} s and did not run, names in the log "
+              "(--run runs them)")
+    if left:
+        with log.open("a", encoding="utf-8") as out:
+            out.write("\n==== chosen, but not run\n" + "\n".join(left) + "\n")
+
+    def one(case: str) -> tuple[str, int | None, str]:
+        command, env = case_command(case, game if case in need_data else "", program)
+        with alone(case, graph_cases):
+            return (case, *run_program(command, seconds, env))
+
+    with ThreadPoolExecutor(JOBS) as pool:
+        for case, code, text in pool.map(one, longest_first(chosen, seconds_of)):
+            with log.open("a", encoding="utf-8") as out:
+                out.write(f"\n==== {case}: exit {code}\n{text}")
+            if code != 0:
+                print("\n".join(line for line in text.splitlines() if line.startswith("FAIL"))[-2000:])
+                red.add(case)
+    for case in sorted(red):
+        again = case.startswith("(") or one(case)[1] != 0
+        print(f"affected: FAIL {case}" + ("" if again else ", passed when repeated: flaky, still red"))
+    print(f"affected: {len(chosen)} of {len(need_data)} cases with game data and all without, "
+          f"build {built - begin:.0f} s, tests {time.monotonic() - built:.0f} s")
+    return not red, left
+
+
+# --- Command -----------------------------------------------------------------------------------------------------
+
+def show(s: Selection, total: int, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps({"everything": s.everything, "cases": s.cases, "total": total, "error": s.error}, indent=1))
+        return
+    for line in s.lines:
         print(f"affected: {line}")
-    print(f"affected: runs {selection.describe()}", flush=True)
-    if not do_run or not selection:
-        return 0
-    data = game_data()
-    if not data:
-        print("affected: no game folder (set RESTTA_DATA or .local/paths.env), nothing built or run")
-        return 0
-    # git runs the hook once per push address: the same code with the same selection is not run twice.
-    stamp = ROOT / ".local" / "affected-passed.txt"
-    key = "" if dirty_files() else f"{code_key()} {selection.describe()}"
-    if key and read(stamp) == key:
-        print("affected: already passed for this code")
-        return 0
-    execute(selection, data)
-    if key:
-        write(stamp, key)
-    return 0
+    if s.everything:
+        print(f"affected: everything, {total} cases, because {s.everything[0]}")
+    else:
+        width = max(map(len, s.cases), default=0)
+        for case, why in sorted(s.cases.items()):
+            print(f"  {case:<{width}}  {why}")
+        print(f"affected: {len(s.cases)} of {total} cases")
+    if s.error:
+        print(f"affected: error, {s.error}", file=sys.stderr)
+
+
+def explain(test: str, s: Selection, graph: Graph | None, paths: list[str]) -> None:
+    if s.everything:
+        print(f"{test}: chosen, everything runs: {'; '.join(s.everything)}")
+    elif test in s.cases:
+        print(f"{test}: chosen, {s.cases[test]}")
+    else:
+        print(f"{test}: not chosen")
+    record = nearest_record()
+    if record and test in record.cases:
+        print(f"  the record of {record.commit[:10]} says it ran {len(record.cases[test])} files; of the changed: "
+              f"{', '.join(p for p in paths if p in record.cases[test]) or 'none'}")
+    for test_source, names in (graph.cases.items() if graph else ()):
+        if test in names:
+            print(f"  in {test_source}, which reaches {len(graph.reach[test_source])} files through the include graph")
+    print(f"  changed: {', '.join(paths)}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    mode = ap.add_mutually_exclusive_group()
-    for name in ("--run", "--full", "--released", "--pre-push"):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = p.add_mutually_exclusive_group()
+    for name in ("--run", "--full", "--record", "--released", "--pre-push"):
         mode.add_argument(name, action="store_true")
-    ap.add_argument("--base", default="", help="compare with this commit instead of origin/master")
-    args = ap.parse_args(argv)
-    try:
-        if args.full:
-            return full()
-        if args.released:
-            return released()
-        if args.pre_push:
-            return changes(pushed_files(sys.stdin.read().splitlines()), True)
-        return changes(local_files(args.base), args.run)
-    except Failed as error:
-        print(f"affected: red, {error}", file=sys.stderr)
+    mode.add_argument("--explain", metavar="TEST")
+    p.add_argument("--base", default="", metavar="REF", help="compare with this commit instead of origin/master")
+    p.add_argument("--budget", type=float, default=0, metavar="S", help="seconds for the chosen cases with game data")
+    p.add_argument("--json", action="store_true")
+    o = p.parse_args(argv)
+    clean = not git("status", "--porcelain").strip()
+    full_key = git("rev-parse", "HEAD").strip()
+    if o.released:
+        if remembered(full_key, file="full.txt") and clean:
+            return 0
+        print("affected: this commit has no passed full run: tools/affected.py --full", file=sys.stderr)
         return 1
+    log = ROOT / ".local/affected/last.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    if o.full or o.record:
+        if o.record and sys.platform != "win32":
+            sys.exit("affected: the record needs Windows (linker map and debugger)")
+        ok, left = (make_record(game_folder(), log), []) if o.record else run(None, log)
+        if ok and clean and not left:
+            remembered(full_key, write=True, file="full.txt")
+        print(f"affected: full run {'green' if ok else 'red'}, log {log}")
+        return 0 if ok else 1
+    head = None
+    budget = o.budget or (setting("PUSH_SECONDS", PUSH_SECONDS) if o.pre_push else 0)
+    if o.pre_push:
+        found = pushed(sys.stdin.read().splitlines())
+        if found is None:
+            return 0
+        base, head = found
+    else:
+        base = merge_base(o.base)
+    if not base:
+        print("affected: no commit to compare with, everything")
+        return (0 if run(None, log, budget)[0] else 1) if o.run or o.pre_push else 0
+    s, graph, paths = selection_for(base, head)
+    total = sum(map(len, graph.cases.values())) if graph else 0
+    if o.explain:
+        explain(o.explain, s, graph, paths)
+        return 0
+    if not (o.run or o.pre_push) or s.error or s.everything:
+        show(s, total, o.json)
+    else:
+        print(f"affected: {len(s.cases)} of {total} cases" + "".join(f"\naffected: {line}" for line in s.lines))
+    if s.error:
+        return 2
+    if not (o.run or o.pre_push) or not (s.everything or s.cases):
+        return 0
+    cases = None if s.everything else sorted(s.cases)
+    whole = state_key(cases or [EVERYTHING])
+    part = state_key([*(cases or [EVERYTHING]), f"budget {budget}"])
+    if remembered(whole) or budget and remembered(part):
+        print("affected: this state already passed with this selection")
+        return 0
+    ok, left = run(cases, log, budget)
+    if ok and (not left or budget and game_folder()):
+        remembered(part if left else whole, write=True)
+    print(f"affected: {'green' if ok else 'red'}, log {log}")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
