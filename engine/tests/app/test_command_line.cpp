@@ -394,7 +394,8 @@ TEST("app: Bildschirmfoto als PNG (--shot)") {
     REQUIRE(png.has_value());
     re::Pixels shot;
     REQUIRE(re::decode_png({png->data(), png->size()}, &shot));
-    REQUIRE(shot.width == 4 && shot.height == 3);
+    REQUIRE(shot.width == 4);
+    REQUIRE(shot.height == 3);
     CHECK_EQ(shot.argb[0], 0xff000007u);
     CHECK_EQ(shot.argb[2 * 4 + 3], 0xff030207u);
     // write_png_file: dieselben Pixel.
