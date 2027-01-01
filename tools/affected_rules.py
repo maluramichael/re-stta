@@ -114,7 +114,8 @@ REBUILD = "rebuild re_tests"
 
 
 def sim_scripts(root: Path) -> dict[str, str]:
-    """Name -> mission of its header ('' for a campaign script), only scripts of the full set that are no draft."""
+    """Name -> mission of its header ('' for a campaign script), only the scripts of the full set that
+    tools/simtests.py runs: no draft, and a winning script only with --headless in its header."""
     scripts = {}
     for path in sorted((root / "tools" / "restta-scripts").glob("*.txt")):
         if not re.match(SIM_SET, path.name):
@@ -125,7 +126,7 @@ def sim_scripts(root: Path) -> dict[str, str]:
                 break
             header.append(line)
         text = "\n".join(header)
-        if re.search(r"(?m)^#\s*entwurf:", text):
+        if re.search(r"(?m)^#\s*entwurf:", text) or path.stem.endswith("-sieg") and "--headless" not in text.lower():
             continue
         mission = re.search(r"--mission\s+([A-Za-z0-9_]+)", text)
         scripts[path.stem] = mission.group(1).lower() if mission else ""

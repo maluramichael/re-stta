@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import affected  # noqa: E402
 import affected_rules as rules  # noqa: E402
+import simtests  # noqa: E402
 
 ROOT = affected.ROOT
 
@@ -80,6 +81,11 @@ class Rules(unittest.TestCase):
         got = chosen("tools/restta-scripts/c1m2-sieg.txt")
         self.assertEqual(kinds(got, "sim"), {"c1m2-sieg"})
         self.assertIn("engine/tests/app/test_mission_fight.cpp", {SOURCE[c] for c in got})
+
+    def test_a_script_simtests_skips_is_no_case(self):
+        scripts = sorted((ROOT / "tools/restta-scripts").glob("*.txt"))
+        runs = simtests.plan([s for s in scripts if re.match(rules.SIM_SET, s.name)], "", Path("out"))[1]
+        self.assertEqual(set(rules.sim_scripts(ROOT)), {run["script"].stem for run in runs})
 
     def test_every_named_script_and_section_exists(self):
         scripts = rules.sim_scripts(ROOT)
