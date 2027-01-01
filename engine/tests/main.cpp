@@ -280,7 +280,9 @@ int main(int argc, char** argv) {
         std::printf("FEHLER: kein Testfall lief%s%s\n", filters.empty() ? "" : " mit dem Filter", filter_list.c_str());
         ++tally.failed;
     }
-    std::printf("\n%d ok, %d Fehler, %d übersprungen\n", tally.passed, tally.failed, tally.skipped);
+    // The filters name the run when tools/affected.py runs two side by side on one console.
+    std::printf("\n%d ok, %d Fehler, %d übersprungen%s\n", tally.passed, tally.failed, tally.skipped,
+                filter_list.c_str());
     const std::string& temp_root = test::run_state().temp_root;
     if (!temp_root.empty()) test::remove_tree(temp_root);  // nichts im Temp-Ordner zurücklassen
     if (filters.empty()) {
