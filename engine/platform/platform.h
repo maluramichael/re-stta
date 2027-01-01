@@ -10,6 +10,7 @@
 #include "platform/display_mode.h"
 #include "platform/input_events.h"
 #include "re/clock.h"
+#include "re/file.h"
 
 #include <cstdint>
 #include <functional>
@@ -43,18 +44,7 @@ struct DirEntry {
     bool is_dir = false;
 };
 
-PathKind path_kind(const std::string& path);
-bool file_exists(const std::string& path);  // Datei oder Ordner vorhanden
-// Einträge eines Ordners ohne "." und "..", unsortiert. false, wenn der Ordner nicht lesbar ist.
-bool list_dir(const std::string& dir, std::vector<DirEntry>& out);
-bool make_dir(const std::string& path);  // true auch, wenn er schon da ist
-bool remove_file(const std::string& path);
-// Datei umbenennen; ein vorhandenes Ziel wird ersetzt (Win32 MoveFileExA mit MOVEFILE_REPLACE_EXISTING, sonst
-// rename). Seit der Debug-Schnittstelle (3.12.): Antworten des Live-Kanals erscheinen am Stück (app/debug_console.h).
-bool rename_file(const std::string& from, const std::string& to);
-bool remove_dir(const std::string& path);  // nur leere Ordner
-// Ordner der laufenden Exe bzw. das Arbeitsverzeichnis, jeweils mit abschließendem '/' (Windows: '\').
-std::string exe_dir();
+// Arbeitsverzeichnis mit abschließendem '/' (Windows: '\\').
 std::string current_dir();
 // Ordner für Einstellungen des Benutzers, nativer Pfad mit abschließendem Trenner, ohne ihn anzulegen (Entscheidung
 // 13.6, vom Orchestrator gesetzt): Windows %APPDATA%/restta, macOS ~/Library/Application Support/restta, sonst
@@ -73,6 +63,51 @@ constexpr char kPathSep =
 #else
     '/';
 #endif
+
+// The file helpers are anvil's (re/file.h), which takes UTF-8. A path of the engine is in the code page of the process,
+// as fopen takes it: UTF-8 through utf8.manifest, ANSI before Windows 10 1903. Each forward converts at this border.
+inline PathKind path_kind(const std::string& path) {
+    const std::string p = re::from_ansi(path);
+    if (re::dir_exists(p)) return PathKind::Dir;
+    return re::file_exists(p) ? PathKind::File : PathKind::None;
+}
+inline bool file_exists(const std::string& path) {  // Datei oder Ordner vorhanden
+    return path_kind(path) != PathKind::None;
+}
+// Einträge eines Ordners ohne "." und "..", erst Dateien, dann Ordner. false, wenn es den Ordner nicht gibt.
+inline bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
+    const std::string d = dir.empty() ? std::string(".") : re::from_ansi(dir);
+    if (!re::dir_exists(d)) return false;
+    for (const bool folders : {false, true}) {
+        for (const std::string& name : re::list_dir(d, folders)) {
+            std::string native;
+            re::to_ansi(name, &native);  // a character outside the code page becomes '?', as from the ANSI functions
+            out.push_back({native, folders});
+        }
+    }
+    return true;
+}
+inline bool make_dir(const std::string& path) {  // mit allen fehlenden Ordnern; true auch, wenn er schon da ist
+    return re::make_dirs(re::from_ansi(path));
+}
+inline bool remove_file(const std::string& path) {  // true auch, wenn es die Datei nicht gab
+    return re::remove_file(re::from_ansi(path));
+}
+// Datei umbenennen; ein vorhandenes Ziel wird ersetzt.
+inline bool rename_file(const std::string& from, const std::string& to) {
+    return re::replace_file(re::from_ansi(from), re::from_ansi(to));
+}
+inline bool remove_dir(const std::string& path) {  // nur leere Ordner
+    return re::remove_dir(re::from_ansi(path));
+}
+// Ordner der laufenden Exe mit abschließendem '/' (Windows: '\\').
+inline std::string exe_dir() {
+    std::string dir;
+    re::to_ansi(re::executable_dir(), &dir);
+    if (dir.empty()) return current_dir();
+    if (dir.back() != '/' && dir.back() != kPathSep) dir += kPathSep;
+    return dir;
+}
 
 // Eingabe (Tastencodes, Ereignisse, InputState): platform/input_events.h
 

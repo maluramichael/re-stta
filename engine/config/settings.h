@@ -157,7 +157,7 @@ bool dir_writable(const std::string& dir);
 // Name der Probedatei von dir_writable.
 inline constexpr const char* kWriteProbeFile = "restta_write_probe.tmp";
 
-// load_or_create_settings an loc: legt loc.dir an, falls er fehlt (eine Ebene, wie platform::make_dir), und liest
+// load_or_create_settings an loc: legt loc.dir an, falls er fehlt (platform::make_dir), und liest
 // bzw. schreibt loc.file nur dort, nie im Spielordner (außer loc zeigt dorthin).
 Settings load_or_create_settings_at(const SettingsLocation& loc, LegacySource& legacy, Diagnostics* diag = nullptr);
 

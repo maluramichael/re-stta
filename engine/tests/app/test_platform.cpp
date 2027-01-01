@@ -64,6 +64,38 @@ TEST("platform: monotonic clock and sleep") {
     CHECK(restta::platform::now_seconds() - start >= 0.020);
 }
 
+// The file helpers (RST-7953: forwards to anvil), in a folder whose name leaves ASCII.
+TEST("platform: files and folders with a name outside ASCII") {
+    namespace pf = restta::platform;
+    const std::string root = test::temp_dir("files") + "J\u00fcrgen \u00e9/";
+    REQUIRE(pf::make_dir(root));
+    CHECK(pf::make_dir(root));
+    CHECK(pf::path_kind(root) == pf::PathKind::Dir);
+    CHECK(pf::file_exists(root));
+    const std::string from = root + "\u00e4.tmp";
+    const std::string to = root + "\u00f6.txt";
+    std::ofstream(from, std::ios::binary) << "new";
+    std::ofstream(to, std::ios::binary) << "old";
+    CHECK(pf::path_kind(from) == pf::PathKind::File);
+    CHECK(pf::rename_file(from, to));
+    CHECK(!pf::file_exists(from));
+    std::string text;
+    std::ifstream(to, std::ios::binary) >> text;
+    CHECK_EQ(text, std::string("new"));
+    std::vector<pf::DirEntry> entries;
+    REQUIRE(pf::list_dir(root, entries));
+    REQUIRE(entries.size() == 1);
+    CHECK_EQ(entries[0].name, std::string("\u00f6.txt"));
+    CHECK(!entries[0].is_dir);
+    CHECK(!pf::list_dir(root + "missing", entries));
+    CHECK(!pf::remove_dir(root));  // only an empty folder
+    CHECK(pf::remove_file(to));
+    CHECK(pf::path_kind(to) == pf::PathKind::None);
+    CHECK(pf::remove_dir(root));
+    CHECK(!pf::file_exists(root));
+    CHECK(pf::exe_dir().back() == '/' || pf::exe_dir().back() == pf::kPathSep);
+}
+
 std::string built_restta() {
 #ifdef _WIN32
     return restta::platform::exe_dir() + "restta.exe";

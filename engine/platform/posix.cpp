@@ -1,86 +1,12 @@
 // POSIX-Teil der Plattformschicht ohne Fenster (Linux, macOS): Zeit, Dateisystem. Teil von restta_core.
 #include "platform/platform.h"
 
-#include <dirent.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
-#include <cerrno>
 #include <climits>
-#include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
-
 namespace restta::platform {
-
-PathKind path_kind(const std::string& path) {
-    struct stat st;
-    if (stat(path.c_str(), &st) != 0) return PathKind::None;
-    return S_ISDIR(st.st_mode) ? PathKind::Dir : PathKind::File;
-}
-
-bool file_exists(const std::string& path) {
-    return path_kind(path) != PathKind::None;
-}
-
-bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
-    DIR* d = opendir(dir.empty() ? "." : dir.c_str());
-    if (!d) return false;
-    std::string base = dir;
-    if (!base.empty() && base.back() != '/') base += '/';
-    while (dirent* e = readdir(d)) {
-        const char* n = e->d_name;
-        if (n[0] == '.' && (n[1] == 0 || (n[1] == '.' && n[2] == 0))) continue;
-        bool is_dir = false;
-#ifdef DT_DIR
-        if (e->d_type == DT_DIR)
-            is_dir = true;
-        else if (e->d_type == DT_UNKNOWN || e->d_type == DT_LNK)
-            is_dir = path_kind(base + n) == PathKind::Dir;
-#else
-        is_dir = path_kind(base + n) == PathKind::Dir;
-#endif
-        out.push_back({n, is_dir});
-    }
-    closedir(d);
-    return true;
-}
-
-bool make_dir(const std::string& path) {
-    return mkdir(path.c_str(), 0755) == 0 || errno == EEXIST;
-}
-bool remove_file(const std::string& path) {
-    return unlink(path.c_str()) == 0;
-}
-bool rename_file(const std::string& from, const std::string& to) {
-    return std::rename(from.c_str(), to.c_str()) == 0;
-}
-bool remove_dir(const std::string& path) {
-    return rmdir(path.c_str()) == 0;
-}
-
-std::string exe_dir() {
-    std::string path;
-#ifdef __APPLE__
-    uint32_t size = 0;
-    _NSGetExecutablePath(nullptr, &size);
-    path.resize(size);
-    if (_NSGetExecutablePath(path.data(), &size) != 0) path.clear();
-    path = path.c_str();
-    char real[PATH_MAX];
-    if (!path.empty() && realpath(path.c_str(), real)) path = real;
-#else
-    char buf[PATH_MAX];
-    const ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
-    if (n > 0) path.assign(buf, static_cast<size_t>(n));
-#endif
-    const size_t slash = path.find_last_of('/');
-    return slash == std::string::npos ? current_dir() : path.substr(0, slash + 1);
-}
 
 std::string current_dir() {
     char buf[PATH_MAX];

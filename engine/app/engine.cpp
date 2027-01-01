@@ -401,7 +401,6 @@ void Engine::set_save_root() {
     if (!route && !(command_line_.autopilot_from.empty() && command_line_.autopilot_to.empty()))
         log::warn("-autopilot-from und -autopilot-to wirken nur mit einer Route (--script tests/playthrough)");
     if ((showcase_ || route) && settings_dir.empty() && !platform::user_config_dir().empty()) {
-        platform::make_dir(platform::user_config_dir());  // ein Ordner je Aufruf: erst restta, dann showcase
         settings_dir = platform::user_config_dir() + (showcase_ ? "showcase/" : "autopilot/");
         platform::make_dir(settings_dir);
     }
