@@ -296,12 +296,38 @@ def test_environment(data: str) -> dict[str, str]:
     return {**os.environ, "RESTTA_DATA": str(Path(data).resolve()), "RESTTA_BACKGROUND": "1"}
 
 
+# All unit tests take about 5 minutes in one process, half of it in tests/app/ (missions, the built programs). Two
+# processes, each with its own temp folder, end when the longer half ends. Only tests/app/ uses fixed paths beside the
+# programs (restta.log, menu-run/), so it stays in one process.
+UNIT_SHARDS = (["tests/app/"], ["!tests/app/"])
+
+
+def run_unit_shards(program: str, env: dict[str, str]) -> None:
+    failed = []
+
+    def shard(filters: list[str]) -> None:
+        temp = ROOT / ".local" / "unit-temp" / ("rest" if filters[0].startswith("!") else "app")
+        temp.mkdir(parents=True, exist_ok=True)
+        try:
+            run([program, *filters], "unit tests " + " ".join(filters),
+                {**env, "TEMP": str(temp), "TMP": str(temp), "TMPDIR": str(temp)}, 1800)
+        except Failed as error:
+            failed.append(str(error))
+
+    with ThreadPoolExecutor(len(UNIT_SHARDS)) as pool:
+        list(pool.map(shard, UNIT_SHARDS))
+    if failed:
+        raise Failed("; ".join(failed))
+
+
 def run_units(selection: Selection, data: str) -> None:
     program = str(ROOT / "build" / "Release" / "restta_tests.exe")
     env = test_environment(data)
-    if selection.units:
-        filters = [] if ALL in selection.units else [f"tests/{folder}/" for folder in sorted(selection.units)]
-        run([program, *filters], "unit tests " + (" ".join(filters) or "(all)"), env, 1800)
+    if ALL in selection.units:
+        run_unit_shards(program, env)
+    elif selection.units:
+        filters = [f"tests/{folder}/" for folder in sorted(selection.units)]
+        run([program, *filters], "unit tests " + " ".join(filters), env, 1800)
     if selection.rebuild:
         run([str(ROOT / "build" / "Release" / "re_tests.exe")], "tests of the rebuild", env, 1800)
 

@@ -53,6 +53,12 @@ class Affected(unittest.TestCase):
         self.assertEqual(selected("tests/playthrough/08_c2m1.route").routes, {"08_c2m1", "09_c2m2", "22_ende"})
         self.assertEqual(affected.ranges(frozenset(("a", "b", "d")), ["a", "b", "c", "d"]), [(0, 1), (3, 3)])
 
+    def test_the_unit_shards_are_one_folder_and_the_rest(self):
+        # restta_tests: "!<filter>" leaves out what <filter> selects, so the two runs together are one full run.
+        (folder,), (rest,) = affected.UNIT_SHARDS
+        self.assertEqual(rest, "!" + folder)
+        self.assertTrue(folder.endswith("/"))
+
     def test_every_named_script_and_section_exists(self):
         scripts = affected.sim_scripts(affected.ROOT)
         for name in (*affected.SMOKE, *affected.DRAWING):
