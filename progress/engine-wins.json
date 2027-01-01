@@ -42,7 +42,12 @@
   },
   "C1M1A": {
    "seed": 1,
-   "commit": "5b53d87",
+   "commit": "deceefc",
+   "route": "tests/playthrough/training/00_training.route"
+  },
+  "C1M1B": {
+   "seed": 1,
+   "commit": "deceefc",
    "route": "tests/playthrough/training/00_training.route"
   }
  }

@@ -49,12 +49,12 @@ Bring your own copy of the game, the engine does the rest.
 ## Status
 
 <!-- engine-status:start -->
-**175 of 195 known features tested.** As of 28 Dec 2026, details in [docs/engine-progress.md](docs/engine-progress.md).
+**176 of 195 known features tested.** As of 28 Dec 2026, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/engine-progress-dark.svg">
-<img src="docs/engine-progress.svg" alt="175 of 195 known features tested" width="100%">
+<img src="docs/engine-progress.svg" alt="176 of 195 known features tested" width="100%">
 </picture>
 </p>
 <!-- engine-status:end -->
@@ -63,7 +63,7 @@ Take these numbers with a grain of salt. "Known" is our own list of what the gam
 
 All figures are for `master`, the latest release can be behind: [what it can play](docs/testing.md#what-the-current-release-can-play).
 
-Still missing: automated winning runs for the training missions, the second chapter from its third mission on and the whole third chapter and the final level ([every gap](docs/release-gaps.md)), the three intro films, and a run on a real Windows XP machine.
+Still missing: automated winning runs for two of the four training missions, the second chapter from its third mission on and the whole third chapter and the final level ([every gap](docs/release-gaps.md)), the three intro films, and a run on a real Windows XP machine.
 
 ## Your ideas wanted
 

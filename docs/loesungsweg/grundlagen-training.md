@@ -125,7 +125,9 @@ Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe f�
 
 **Verluste.** Die Uhr läuft ab (auch auf dem Rückweg): Niederlage nach der Sequenz SS7 (`c1m1b.cpp:237-245`, `:305-310`). Der Leutnant ist wie überall der Verlustträger (`engine/mission/controller.cpp:143-150`).
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c1m1b.cpp:209`, `:288`), kein Lauf gefahren; der Trainingsweg erreicht nur die Besprechung. #3854 betrifft die Pflicht-Raketen. **Nicht belegt:** wo der Knoten SS13 liegt.
+**Stand in der Engine.** *Gewonnen im Lauf* mit den Eingaben eines Spielers, nach C1M1A vom Hauptmenü aus: `tests/playthrough/training/00_training.route`, Saaten 1 bis 8, alle 20 Ziele, kein Verlust, rund 510 s (RST-7989). Der Zug bringt zehn Gewehre und zwei Raketenwerfer mit (Plätze 6 und 12).
+
+**Standplätze.** Rote und blaue Ziele klappen hoch, wenn ein Soldat näher als 30 m ist, und fallen ohne Befehl, sobald der Zug mit freier Sicht steht. Grüne klappen bei 60 m hoch und brauchen den Befehl "Angriff" an die Raketenwerfer: weiter als 30 m entfernt stehen, sonst schießen die Gewehre zuerst und der Hinweis kommt. Reihenfolge und Punkte stehen in der Route. Der Knoten `SS13` liegt am Munitionslager bei (402,1, 170,0) (`missions/c1m1b/bstarnetwork.txt`, Knoten 351).
 
 ### C1M1C "Simulated Combat Exercise"
 
