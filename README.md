@@ -49,12 +49,12 @@ Bring your own copy of the game, the engine does the rest.
 ## Status
 
 <!-- engine-status:start -->
-**174 of 195 known features tested.** As of 28 Dec 2026, details in [docs/engine-progress.md](docs/engine-progress.md).
+**175 of 195 known features tested.** As of 28 Dec 2026, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/engine-progress-dark.svg">
-<img src="docs/engine-progress.svg" alt="174 of 195 known features tested" width="100%">
+<img src="docs/engine-progress.svg" alt="175 of 195 known features tested" width="100%">
 </picture>
 </p>
 <!-- engine-status:end -->

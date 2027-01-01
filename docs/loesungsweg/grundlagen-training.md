@@ -115,7 +115,7 @@ Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe f�
 
 **Verluste.** Jeder Fehlversuch (zu spät, Modus verlassen) setzt den Abschnitt zurück; der dritte Fehlversuch insgesamt verliert (`c1m1a.cpp:668-693`, `:394-397`).
 
-**Stand in der Engine.** *Gewonnen im Lauf*: `tools/restta-scripts/c1m1a-sieg.txt`, Direktstart, "Mission completed" nach 185,9 s (`docs/engine.md` Abschnitt "Prüfung der Integration"). Keine Karte.
+**Stand in der Engine.** *Gewonnen im Lauf*: `tools/restta-scripts/c1m1a-sieg.txt`, Direktstart, "Mission completed" nach 185,9 s (`docs/engine.md` Abschnitt "Prüfung der Integration"), und mit den Eingaben eines Spielers vom Hauptmenü aus: `tests/playthrough/training/00_training.route`, Saaten 1 bis 8 (RST-7988).
 
 ### C1M1B "Weapons Proficiency"
 

@@ -39,6 +39,11 @@
    "seed": 1,
    "commit": "3133248",
    "route": "tests/playthrough/09_c2m2.route"
+  },
+  "C1M1A": {
+   "seed": 1,
+   "commit": "5b53d87",
+   "route": "tests/playthrough/training/00_training.route"
   }
  }
 }

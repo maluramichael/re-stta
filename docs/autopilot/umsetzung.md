@@ -141,15 +141,17 @@ Handbuch 30: der Lauf beginnt am Programmstart. Die Kette ist jetzt in einem Lau
 
 Das Training ist damit keine Voraussetzung eines späteren Einsatzes. **Nicht belegt:** ob die Kampagne im Original eine Aufforderung zum Training zeigt; die Engine zeigt keine.
 
-**Menüweg als Route:** `tests/playthrough/training/00_training.route` (eigener Ordner, damit der Lauf der Kampagne ihn nicht abspielt): Hauptmenü -> `Training` -> `TR_1` (Sanctuary Officer Training School, "Training Selection") -> `c5` -> Besprechung ("Training Hangar: 457") -> `LaunchTeam` -> erste Zielzeile "Follow Major Reid's orders", Prüfung "C1M1A: Dropship landed". Aus den Zeilen 10 bis 44 von `tools/restta-scripts/training-weg.txt`, die Zustandswartezeiten durch Texte und Widgets ersetzt; **0 Hilfen**.
+**Training route (RST-7988, 2027-01-01):** `tests/playthrough/training/00_training.route` (a folder of its own, so the campaign run does not play it) goes main menu -> `Training` -> `TR_1` -> `c5` -> `LaunchTeam`, wins C1M1A and ends in the training selection (`TR_3` can be clicked). Seeds 1 to 8 win (macOS, about 1 s each), the only help is the fixed seed.
 
 ```sh
-restta.exe nomovies --data <Spielordner> --settings <Temp>/restta.ini --background --nosound --headless --speed 0 -autopilot-seed 1 --ticks 5000 --script tests/playthrough/training
+uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game folder> --script tests/playthrough/training --seeds 1-8
 ```
 
-Gefahren: Exit 0, "Route: 1 Abschnitte, Hilfen: 0", rund eine Sekunde. Der Leser prüft die Datei im Test ohne Spieldaten (`engine/tests/app/test_route_files.cpp`, zweiter Fall).
+- All trainings belong into this one file: between two files the run saves in the campaign overview, which the training never shows.
+- The objective line tells when to press a key (`Press [S] to Freeze`, `Press [V]`, `[X]`, `[Z]`, `cross Finish Line`). `[V]`, `[X]` and `[Z]` appear when Major Reid has finished, `[S]` on arrival at the marker, the finish line when the worker bug is dead. His other words (SS1, SS9, SS10, SS14) end without a visible sign, so the route waits a fixed time there: the markers SS4, SS5 and SS7 do not count while he speaks.
+- The menus wait for buttons, not for headings. The headings (`Training Selection`, `Training Hangar`) come from the patch texts; an installation without `stta-re-locale.txt` shows the engine's own wording (`Choose training`, `engine/game_data/locale_own.h`). The route stopped there on the Mac before.
 
-**Was für den Sieg im Training fehlt** (nicht gebaut, Aufwand M bis L): `c1m1a-sieg.txt` (nur `click`, `drag`, `key`) hat 37 Zeilen mit `waitfor log`, `waitfor state` und `click unit:13` (Kennung statt Name); jedes der neun Ziele wartet auf das Ende eines Sprechkopf-Dialogs (`docs/engine.md`, Zielkette von C1M1A). Als Route bräuchte es sichtbare Wartepunkte für jeden Dialog (Texte der Sprechköpfe, "Major Reid" und die Zielzeile; sie stehen in `texts`) und einen Namen für den Trainingssoldaten. C1M1B bis D (Waffe je Ziel, Formationstasten) haben ihren Sieg nur im Unit-Test (`test_c1m1b.cpp:124`, `test_c1m1c.cpp:306`, `test_c1m1d.cpp:231`).
+C1M1B to C1M1D have their victory in unit tests only (`test_c1m1b.cpp`, `test_c1m1c.cpp`, `test_c1m1d.cpp`).
 
 ## 14. Verben für Spezialaktionen (Aufgabe 6)
 
