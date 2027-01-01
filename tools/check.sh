@@ -175,4 +175,12 @@ if ! env "$background=1" SDL_AUDIODRIVER=dummy nice "$program" ${data:+"$data"} 
   fail "tests failed, whole output in $log"
 fi
 tail -n 2 "$log"
-echo "check: all good (format, tidy, asan)"
+# The cases that the change can break (tools/affected.py), the cheapest 90 s, only where the game data is (RESTTA_DATA,
+# else .local/paths.env of this or the main work tree).
+game=${RESTTA_DATA:-$(sed -n 's/^RESTTA_DATA=//p' .local/paths.env "$(git rev-parse --path-format=absolute \
+  --git-common-dir)/../.local/paths.env" 2>/dev/null | head -n 1)}
+if [ -f tools/affected.py ] && [ -n "$game" ] && [ -n "$(ls -A "$game" 2>/dev/null)" ]; then
+  echo "== check: affected"
+  uv run --no-project python -I tools/affected.py --run --budget 90 < /dev/null || fail "tests of the change failed (tools/affected.py)"
+fi
+echo "check: all good (format, tidy, asan, affected)"

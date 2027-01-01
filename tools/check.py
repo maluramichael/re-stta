@@ -1,7 +1,9 @@
 """Checks our own C++ code: format, lint, tests with AddressSanitizer, leaks, Linux build in WSL (handbook 26).
 
     uv run --no-project python -I tools/check.py             format (all), lint (changed), tests with ASan without game
-                                                             data, linux (only when platform code changed)
+                                                             data, the cases that the change can break
+                                                             (tools/affected.py --run), linux (only when platform code
+                                                             changed)
     uv run --no-project python -I tools/check.py --full      also leaks and the tests with game data, if there is any (CI)
     uv run --no-project python -I tools/check.py --fix       formats all files
     uv run --no-project python -I tools/check.py --only format,tidy [--all]    single steps; --all: lint over all files
@@ -53,7 +55,7 @@ ASAN_OPTIONS = "quarantine_size_mb=32"
 # change their behaviour. /W4 /WX and the comparison in the game stay for them.
 TIDY_SKIP = "^src/(re|d3d)/game/|^tests/crowd/"
 
-STEPS = ("format", "tidy", "asan", "leak", "linux")
+STEPS = ("format", "tidy", "asan", "affected", "leak", "linux")
 JOBS = 4
 DISTRO = "Ubuntu-24.04"
 PLATFORM_CODE = r"^(engine/platform/|cmake/)|CMakeLists\.txt$"  # without --only or --full only this builds Linux
@@ -247,6 +249,14 @@ class Check:
                 sys.exit(f"tests ({mode}) failed, exit {test.returncode}")
             if mode == "leak" and (problem := leak_problem("".join(output))):
                 sys.exit(problem)
+
+    def affected(self) -> None:
+        """The cases with game data that the change can break, chosen by tools/affected.py. --full runs them all."""
+        if self.o.full or not (REPO / "tools/affected.py").is_file():
+            print("--full runs every case" if self.o.full else "no tools/affected.py")
+            return
+        run(sys.executable, "-I", REPO / "tools/affected.py", "--run", *(["--base", self.o.base] if self.o.base else []),
+            failure="tests of the change failed (tools/affected.py)")
 
     def linux(self) -> None:
         """MSVC accepts things that clang on GitHub refuses. Without WSL it only says so."""
