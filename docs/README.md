@@ -45,6 +45,7 @@ Ein Thema je Datei, höchstens etwa 300 Zeilen. Größere Themen haben eine Inde
 - [engine/spielmechanik.md](engine/spielmechanik.md): Abspann, Tore, Schneehügel, Ausrüstung, Heilen, Sonderbefehle, Consorts
 - [engine/micro-rockets.md](engine/micro-rockets.md): micro rockets of the Marauder suits
 - [engine/attack-ground.md](engine/attack-ground.md): attack order onto the ground in the original: Artillery and Micro Rocket only (RST-7997)
+- [engine/chameleon.md](engine/chameleon.md): chameleon camouflage, targeting, tactical map and Sense Bug in the original (RST-7999)
 - [engine/spy-cam.md](engine/spy-cam.md): spy cam of the scout suit
 - [engine/lampen.md](engine/lampen.md): Suchscheinwerfer der Soldaten in den dunklen Einsätzen (RST-5835)
 - [engine/tech-items.md](engine/tech-items.md): nova bomb, nerve gas, booster, targeting system, binoculars (RST-5860)
