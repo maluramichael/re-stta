@@ -11,6 +11,7 @@ red, it plays from the start:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -40,8 +41,15 @@ def CASE_NAME(match: re.Match) -> str:
 # restta_tests has its own runner: no --list, the game folder in RESTTA_DATA, and each argument is a filter, a part of
 # the case name (a '/' at the end names a folder instead, so it is cut off). A filter can match more cases than one,
 # which only runs more.
-LIST = False
 DATA_ENV = "RESTTA_DATA"
+STATUS = r"^(?:ok {11}|übersprungen |FEHLER {7})(.+?)(?:  \(.*\))?\r?$"  # main.cpp: "%-12s name  (reason)"
+
+
+def LIST(program: Path) -> list[str]:
+    """The cases of the program, from a run without game data: the sources also hold cases of other systems."""
+    done = subprocess.run([str(program), "!no/such/folder/"], cwd=ROOT, capture_output=True, encoding="utf-8",
+                          errors="replace", env={**os.environ, **ENV, DATA_ENV: ""}, stdin=subprocess.DEVNULL)
+    return sorted(set(re.findall(STATUS, done.stdout, re.M)))
 
 
 def CASE_FILTER(case: str) -> str:

@@ -443,11 +443,9 @@ def make_record(game: str, log: Path) -> bool:
     maps = {p.with_suffix(".exe").name.lower(): read_map(p) for p in program.parent.glob("*.map")}
     graph = Graph([texts(None)])
     sources = sources_of({o for functions, _, data in maps.values() for o in [*functions.values(), *data]}, build_dir, graph)
-    if setting("LIST", True):
-        names = subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
-    else:  # a program without --list: the cases its sources declare
-        names = sorted({c for source, cases in graph.cases.items() if source not in
-                        {s for s, _ in other_cases().values()} for c in cases})
+    listing = getattr(project, "LIST", None)  # a program without --list: a function of the project lists its cases
+    names = listing(program) if listing else subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True,
+                                                            encoding="utf-8").stdout.split()
     names += sorted(other_cases())
     env = {**os.environ, **setting("ENV", {})}
     seconds = setting("CASE_TIMEOUT_S", 3600)

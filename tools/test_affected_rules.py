@@ -110,6 +110,7 @@ class Cases(unittest.TestCase):
                   "FEHLER       c: three\r\nFEHLER: kein Testfall lief\r\n")
         self.assertEqual(re.findall(rules.SKIPPED, output, re.M), ["b: two"])
         self.assertEqual(re.findall(rules.FAILED, output, re.M), ["c: three"])
+        self.assertEqual(re.findall(rules.STATUS, output, re.M), ["a: one", "b: two", "c: three"])
 
     def test_programs_of_their_own(self):
         others = affected.other_cases()
