@@ -11,6 +11,7 @@ red, it plays from the start:
 from __future__ import annotations
 
 import argparse
+import functools
 import os
 import re
 import shutil
@@ -28,19 +29,21 @@ EVERYTHING = "*"
 SOURCES = r"(engine|src|tests)/.+\.(cpp|h|c)$"  # the C++ read for the include graph
 INCLUDE_DIRS = ("engine", "engine/tests", "src/re", "")  # where an include is looked for after the folder of the file
 TESTS = r"engine/tests/(.+/)?test_[^/]+\.cpp$"  # the test sources, each with its cases
-# TEST("name") or TEST("part " "part"), also with a line break after "(". CASE_NAME joins the literals.
-CASE = r'^\s*TEST\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)\)'
 ESCAPES = {"n": "\n", "r": "\r", "t": "\t"}
 
 
-def CASE_NAME(match: re.Match) -> str:
-    literals = re.findall(r'"((?:[^"\\\n]|\\.)*)"', match[1])
-    return "".join(re.sub(r"\\(.)", lambda e: ESCAPES.get(e[1], e[1]), part) for part in literals)
+def CASE(text: str) -> list[str]:
+    """TEST("name") or TEST("part " "part"), also with a line break after "(": the literals joined."""
+    names = []
+    for literals in re.findall(r'^\s*TEST\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)\)', text, re.M):
+        parts = re.findall(r'"((?:[^"\\\n]|\\.)*)"', literals)
+        names.append("".join(re.sub(r"\\(.)", lambda e: ESCAPES.get(e[1], e[1]), part) for part in parts))
+    return names
 
 
 # restta_tests has its own runner: no --list, the game folder in RESTTA_DATA, and each argument is a filter, a part of
 # the case name (a '/' at the end names a folder instead, so it is cut off). A filter can match more cases than one,
-# which only runs more.
+# which only runs more. COMMAND below calls it.
 DATA_ENV = "RESTTA_DATA"
 STATUS = r"^(?:ok {11}|übersprungen |FEHLER {7})(.+?)(?:  \(.*\))?\r?$"  # main.cpp: "%-12s name  (reason)"
 
@@ -59,7 +62,7 @@ def CASE_FILTER(case: str) -> str:
 SKIPPED = r"^übersprungen (.+?)  \("  # main.cpp prints "%-12s name  (reason)"
 FAILED = r"^FEHLER {7}(.+?)(?:  \(.*\))?\r?$"
 # Cases of these test sources write beside the programs (restta.log, menu-run/, platform-run/): one at a time.
-ALONE = r"engine/tests/app/test_(mission_menu_run|platform|launcher_program)\.cpp$"
+SERIAL = (r"^engine/tests/app/test_(mission_menu_run|platform|launcher_program)\.cpp$",)
 # Tests that start a program beside them, and the scripts and routes, which are runs of restta, need all of it.
 GAME_MAIN = ("engine/main.cpp",)
 STARTS: dict[str, tuple[str, ...]] = {
@@ -141,6 +144,7 @@ def route_file(section: str) -> str:
     return "tests/playthrough/training/" if section == TRAINING else f"tests/playthrough/{section}.route"
 
 
+@functools.cache  # COMMAND asks for every case
 def OTHER_CASES(root: Path) -> dict[str, tuple[str, bool]]:
     """{case: (the file it runs, needs game data)}."""
     cases = {f"sim {name}": (f"tools/restta-scripts/{name}.txt", True) for name in sim_scripts(root)}
@@ -159,6 +163,13 @@ def OTHER_COMMAND(case: str, game: str, folder: Path) -> list[str]:
     if kind == "route":
         return [sys.executable, "-I", "tools/affected_rules.py", "route", name, "--exe", exe, "--data", game]
     return [str(folder / "re_tests.exe")]
+
+
+def COMMAND(program: Path, game: str, case: str) -> tuple[list[str], dict[str, str]]:
+    """Command and variables of one case, "" for all that need no game data; `game` is "" without game data."""
+    if case in OTHER_CASES(ROOT):
+        return OTHER_COMMAND(case, game, program.parent), {}
+    return [str(program), *([CASE_FILTER(case)] if case else [])], {DATA_ENV: game}
 
 
 # --- RULES -------------------------------------------------------------------------------------------------------
