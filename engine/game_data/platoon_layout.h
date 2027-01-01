@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -111,6 +112,17 @@ constexpr int unit_strike_place(int platoon_slot) {
     return place >= 0 ? place : platoon_slot;
 }
 
+// The squads of the keys 1 to 9 a strike team place is in when the mission starts, bit n = squad n
+// (progs_assign_units_48f270): six troopers and one specialist in 1 to 3, each specialist alone in 4 to 6.
+constexpr uint32_t starting_squads(int place) {
+    constexpr int kSquadSize = 6;
+    constexpr int kSquads = kTrooperSlotCount / kSquadSize;
+    if (place < 0 || place >= kStrikeTeamSlots) return 0;
+    if (place < kTrooperSlotCount) return 1u << (place / kSquadSize + 1);
+    const int specialist = place - kTrooperSlotCount;
+    return 1u << (specialist + 1) | 1u << (kSquads + specialist + 1);
+}
+
 constexpr bool is_reserve_slot(int slot) {
     return (slot >= 0 && slot < kReserveSlotCount) || (slot >= kFirstAddedReserveSlot && slot < kPlatoonSlotCapacity);
 }
@@ -161,6 +173,7 @@ static_assert(strike_place(kReserveSlotCount - 1) == -1 && unit_strike_place(kRe
 static_assert(strike_place(kFirstAddedTrooperSlot) == trooper_place(kTrooperSlotCount));
 static_assert(trooper_index(trooper_place(20)) == 20 && trooper_index(kStrikeTeamSlots) == -1);
 static_assert(unit_strike_place(kLieutenantSlot) == 0 && unit_strike_place(-1) == -1);
+static_assert(starting_squads(5) == 1u << 1 && starting_squads(6) == 1u << 2 && starting_squads(20) == (1u << 3 | 1u << 6));
 static_assert(PlatoonLayout{}.has(56) && !PlatoonLayout{}.has(kFourthSpecialistSlot));
 static_assert(is_reserve_slot(kPlatoonSlotCapacity - 1) && !is_strike_slot(kPlatoonSlotCapacity - 1));
 

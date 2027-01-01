@@ -50,7 +50,7 @@ struct Unit {
     // Platz in der .plt-Datei (game_data::kStrikeSlots, misscont_create_units_4f00e0),
     // -1 sonst. Platz im Strike-Team 0..20 über mission::strike_team_place (Entscheidung 13.24).
     int32_t platoon_slot = -1;
-    int32_t squad = -1;      // Trupp 0..9 (input::Action::SquadSelect), -1 ohne
+    uint32_t squads = 0;     // bit n: in squad n, 1..9 (keys 1 to 9); from the start see game_data::starting_squads
     UnitId owner = kNoUnit;  // erzeugt von (Wanzenloch, Fahrzeug), kNoUnit ohne
 
     // Lage nach dem letzten Tick (Logik). Welt in m, z oben (world/units.h).

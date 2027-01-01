@@ -240,7 +240,7 @@ TEST("ui: ingame HUD Belegung übersetzt Aktionen") {
     CHECK(b.hud.pending() == ingame::PendingCommand::None);
     // Trupps: Alt+2 speichert, 2 wählt, Strg+3 fügt hinzu.
     CHECK(act(input::Action::SquadAlt, 2));
-    CHECK_EQ(w.list.find(w.a)->squad, 2);
+    CHECK_EQ(w.list.find(w.a)->squads, 1u << 2);
     w.list.clear_selection();
     w.list.select(w.b);
     CHECK(act(input::Action::SquadAlt, 3));

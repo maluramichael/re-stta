@@ -27,7 +27,7 @@
 //   spycam  fly forward|back|stop [TICKS]  pan DX,DY [TICKS]
 //                                                spy cam: send it out (again: take it back), fly, turn
 //   tech 1|2 [TARGET]  nuke 1|2 X,Y  transport X,Y  beacon X,Y  pickup X,Y  squad store|select N
-//   use unit:NAME|world:X,Y,Z  pick unit:NAME [unit:NAME ...]
+//   use unit:NAME|world:X,Y,Z  pick unit:NAME|slot_N [unit:NAME|slot_N ...]
 //                                                weitere Spielereingaben (app/route_special.h, docs/autopilot.md 14)
 //   waitticks N                                  wait N logic ticks
 //   waitfor text "X" [T] | waitfor ui NAME [T]   auf einen sichtbaren Text bzw. ein klickbares Widget warten

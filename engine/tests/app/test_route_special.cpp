@@ -158,6 +158,8 @@ TEST("app: Route, pick wählt Figuren nach Namen, die weiteren mit gehaltener Um
     CHECK(translated("pick unit:Bishop\n") == Strings({"click unit:Bishop"}));
     CHECK(translated("pick unit:Bishop unit:Joe unit:Ann\n") ==
           Strings({"click unit:Bishop", "click unit:Joe shift", "click unit:Ann shift"}));
+    CHECK(translated("pick slot_7 slot_6 slot_12\n") ==
+          Strings({"click slot_7", "click slot_6 ctrl", "click slot_12 ctrl"}));
     check_rejected("pick", "unit:NAME");
     check_rejected("pick unit:7", "Kennung");  // keine Kennung des Programms
     check_rejected("pick Joe", "unit:NAME");

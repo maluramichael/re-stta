@@ -456,21 +456,23 @@ void Hud::select_squad(int squad, SquadPick pick, HudContext& ctx) {
     if (pick == SquadPick::Replace) ctx.units.clear_selection();
     std::vector<units::UnitId> ids;
     ctx.units.for_each([&](const units::Unit& u) {
-        if (u.squad == squad && u.side == units::Side::Human) ids.push_back(u.id);
+        if ((u.squads & 1u << squad) != 0 && u.side == units::Side::Human) ids.push_back(u.id);
     });
     for (const units::UnitId id : ids) ctx.units.select(id);
     log::info("HUD: Trupp %d gewählt (%zu Einheiten)", squad, ids.size());
     selection_changed(ctx);
 }
 
+// In the original a stored soldier also stays in the other squads (store_prog_direction_48e910).
 void Hud::store_squad(int squad, HudContext& ctx) {
+    const uint32_t bit = 1u << squad;
     int n = 0;
     ctx.units.for_each([&](units::Unit& u) {
         if (u.selected()) {
-            u.squad = squad;
+            u.squads = bit;
             ++n;
-        } else if (u.squad == squad) {
-            u.squad = -1;
+        } else {
+            u.squads &= ~bit;
         }
     });
     log::info("HUD: Trupp %d gespeichert (%d Einheiten)", squad, n);

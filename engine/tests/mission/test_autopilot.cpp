@@ -74,7 +74,7 @@ struct World {
         list.add(soldier(6, 0, units::UnitHidden));
         units::Unit major = make({units::UnitKind::Soldier, units::Side::Human, 1, 5});
         major.label = "Major";
-        major.squad = 2;
+        major.squads = 1u << 2;
         list.add(major);
         const auto hole = [&](float x) {
             return make(

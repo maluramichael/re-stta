@@ -334,7 +334,7 @@ std::optional<std::string> Autopilot::add_selection(std::string_view item, std::
         if (!debug::parse_int(*number, squad) || squad < 0 || squad > 9)
             return std::string("select: squad:N mit N von 0 bis 9");
         // Wie Hud::select_squad.
-        want_if([&](const Unit& u) { return u.squad == squad && u.side == units::Side::Human; });
+        want_if([&](const Unit& u) { return (u.squads >> squad & 1u) != 0 && u.side == units::Side::Human; });
     } else {
         return std::string(kSelectUsage);
     }

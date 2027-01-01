@@ -52,7 +52,7 @@ std::vector<Change> field_changes() {
         {"label", [](units::Unit& u) { u.label = "Owen"; }},
         {"model", [](units::Unit& u) { u.model = "m.pow"; }},
         {"platoon_slot", [](units::Unit& u) { u.platoon_slot = 40; }},
-        {"squad", [](units::Unit& u) { u.squad = 2; }},
+        {"squads", [](units::Unit& u) { u.squads = 1u << 2; }},
         {"owner", [](units::Unit& u) { u.owner = 2; }},
         {"position.x", [](units::Unit& u) { u.position.x += 0.001f; }},
         {"position.y", [](units::Unit& u) { u.position.y += 0.001f; }},

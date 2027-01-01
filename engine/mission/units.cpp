@@ -531,6 +531,7 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         u.flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;
         if (slot == game_data::kLieutenantSlot) u.flags |= game::units::UnitLeader;
         u.platoon_slot = slot;
+        u.squads = game_data::starting_squads(place);
         const UnitId id = add_unit(units, std::move(u), report);
         if (report) report->names.emplace_back(id, s.name);
         ++n;

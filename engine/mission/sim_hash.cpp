@@ -72,7 +72,7 @@ void add_unit(Fnv& h, const game::units::Unit& u) {
     h.text(u.label);
     h.text(u.model);
     h.i32(u.platoon_slot);
-    h.i32(u.squad);
+    h.u32(u.squads);
     h.u32(u.owner);
 
     h.vec(u.position);

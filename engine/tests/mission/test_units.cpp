@@ -307,6 +307,21 @@ TEST("mission: Einheit für das Skript (spawn_unit)") {
     CHECK_EQ(diag[0].code, std::string("mission.spawn_type"));
 }
 
+TEST("mission: the keys 1 to 6 select the squads the strike team starts with (progs_assign_units_48f270)") {
+    const units::AttrTable attr = small_attr();
+    units::PlatoonSoldiers platoon{};
+    for (const int slot : {36, 41, 42, 53, 54, 56})
+        platoon[static_cast<size_t>(slot)] = soldier("A", 122, slot);
+    SpawnContext ctx{catalog(), attr};
+    ctx.platoon = platoon;
+    ctx.log = [](std::string_view) {};
+    units::UnitList list;
+    REQUIRE(spawn_strike_team(list, ctx) == 6);
+    std::vector<uint32_t> squads;
+    list.for_each([&](const units::Unit& u) { squads.push_back(u.squads); });
+    CHECK((squads == std::vector<uint32_t>{1u << 1, 1u << 1, 1u << 2, 1u << 3, 1u << 1 | 1u << 4, 1u << 3 | 1u << 6}));
+}
+
 TEST("mission: Strike-Team absetzen in Formation (formation_apply_492390)") {
     const units::AttrTable attr = small_attr();
     units::PlatoonSoldiers platoon{};

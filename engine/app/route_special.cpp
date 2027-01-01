@@ -163,15 +163,16 @@ void pickup_verb(const Args& a, Translation& t) {
 
 // pick unit:NAME [unit:NAME ...]: die Figuren anklicken, die erste ersetzt die Auswahl, jede weitere kommt mit
 // gehaltener Umschalttaste dazu (Gesten, MissionGestures::left_click). So wählt der Spieler den Freiwilligen in C2M5
-// und die Soldaten eines Trupps.
+// und die Soldaten eines Trupps. slot_N: the soldier's button in the HUD bar, which adds with Ctrl (Hud::select_slot).
 void pick_verb(const Args& a, Translation& t) {
-    if (a.empty() || a.size() > kPickMax) return fail(t, "pick unit:NAME [unit:NAME ...], höchstens 12 Figuren");
+    if (a.empty() || a.size() > kPickMax) return fail(t, "pick unit:NAME|slot_N [unit:NAME|slot_N ...], höchstens 12 Figuren");
     for (size_t i = 0; i < a.size(); ++i) {
-        if (!a[i].starts_with("unit:"))
-            return fail(t, "pick wählt Figuren nach ihrem Namen (unit:NAME), nicht '" + a[i] + "'");
+        const bool slot = a[i].starts_with("slot_");
+        if (!slot && !a[i].starts_with("unit:"))
+            return fail(t, "pick wählt Figuren nach ihrem Namen (unit:NAME) oder Platz (slot_N), nicht '" + a[i] + "'");
         const size_t before = t.script.size();
         if (!append(t, "click", {a[i]})) return;
-        if (i > 0) t.script[before] += " shift";
+        if (i > 0) t.script[before] += slot ? " ctrl" : " shift";
     }
 }
 

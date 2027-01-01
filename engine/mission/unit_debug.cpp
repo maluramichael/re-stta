@@ -287,7 +287,7 @@ debug::Outcome UnitDebug::cmd_unit(const debug::Args& args, debug::Output& out) 
     out.print("partei: %.*s", static_cast<int>(side_name(u->side).size()), side_name(u->side).data());
     out.print("flags: %s", unit_flag_names(u->flags).c_str());
     out.print("zugplatz: %d", u->platoon_slot);
-    out.print("trupp: %d", u->squad);
+    out.print("trupps: 0x%x", u->squads);
     out.print("besitzer: %u", u->owner);
     out.print("lage: %s", vec_text(u->position).c_str());
     out.print("blick: %.3f", u->yaw);
