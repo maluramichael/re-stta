@@ -246,6 +246,15 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
 | P13 | Skript C1M1C | Simulate Combat (Klasse 7, Handler `0x4e9b10`) | L | wie P10 |
 | P14 bis P34 | je ein Skript: C1M2 bis C1M7, C2M1 bis C2M7, C3M1 bis C3M7, ENDGAME (21 Pakete) | je Level: naked asm im Nachbau lesen (`text_w24_*`, `text_4b` bis `text_4e`), Ablauf in `MissionScript` übertragen | L bis XL je Skript | Mit Controller-Attrappe: Sieg- und mindestens ein Niederlagepfad laufen durch, alle `C?M?:`-Logereignisse des Originals für diese Mission werden erzeugt; Spielbarkeit bei der Integration |
 
+### C1M1A-Skriptmarken
+
+- `mouse_look` (Nvidia, `0x481270` und `0x4e8480`): Die Eingabe meldet `CameraRotated`. Das Skript nimmt das Ereignis
+  nur bei aktiver Mausblickprüfung an und löscht diese nach dem Auswerten oder bei `NoLook`. Die zusätzliche
+  Skriptmarke hatte keinen Leser und wurde entfernt. Der Test `C1M1A GetRMBEvent` prüft die Annahme der Ereignisse.
+- `poptarget_242` (Nvidia, `0x4e81b0` und `0x4e8bc0`): Der bestehende Leser `WeaponSystem::PopTick` skaliert die
+  Gesundheit der Ziele. Sender und Leser verwenden dieselbe Konstante aus `game/pop_signals.h`. Die Tests prüfen
+  den Versand für Rot und Blau sowie aktuelle und maximale Gesundheit nach der Verarbeitung.
+
 ## 7. Offene Fragen
 
 1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.

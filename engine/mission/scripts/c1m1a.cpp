@@ -24,6 +24,7 @@
 
 #include "core/files.h"
 #include "game/airstrike.h"
+#include "game/pop_signals.h"
 #include "mission/scripts/script_support.h"
 
 #include <array>
@@ -311,7 +312,7 @@ void C1m1aScript::on_look_node(ScriptHost& host, std::string_view note) {
         show_objective(host, 1);
     } else if (files::iequals(note, "Look")) {           // 0x57aea4
         host.log("C1M1A: Mouse look checking enabled");  // 0x57ae80
-        signal(host, kSignalMouseLook, {.a = 1});        // obj_flag8_set_481270(1)
+        // The script gates CameraRotated itself, covering the role of obj_flag8_set_481270.
         bits_ |= kBitMouseLook;
     }
 }
@@ -648,7 +649,6 @@ void C1m1aScript::get_rmb_event(ScriptHost& host) {
     trigger(host, kBitSs9);
     bits_ &= ~static_cast<uint32_t>(kBitMouseLook);
     rmb_pending_ = false;
-    signal(host, kSignalMouseLook, {.a = 0});  // obj_flag8_set_481270(0)
 }
 
 // fn_4e8920: letztes Ziel +0x50 neu starten.
@@ -723,8 +723,8 @@ void C1m1aScript::find_special_units(ScriptHost& host) {
     logf(host, "C1M1A: No Blue  popup targets %d", popup_blue_);   // 0x57b234
     signal(host, kSignalPopTarget241, {.a = v.poptarget_red});
     signal(host, kSignalPopTarget241, {.a = v.poptarget_blue});
-    signal(host, kSignalPopTarget242, {.a = v.poptarget_red, .value = v.poptarget_red_param});
-    signal(host, kSignalPopTarget242, {.a = v.poptarget_blue, .value = v.poptarget_blue_param});
+    signal(host, game::kSignalPopTarget242, {.a = v.poptarget_red, .value = v.poptarget_red_param});
+    signal(host, game::kSignalPopTarget242, {.a = v.poptarget_blue, .value = v.poptarget_blue_param});
 }
 
 // c1m1a_timer_over (text_4e.cpp): Prüfzeit +0x44 weiterzählen, als float speichern, ungerundet vergleichen.

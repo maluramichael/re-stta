@@ -113,19 +113,16 @@ inline constexpr std::string_view kC1m1aWall7 = "Wall7";                        
 // Marken für ScriptSignal (Text)
 
 // Klappziele: Nachricht des Originals an alle Computer-Einheiten eines Typs (send_23b_to_computer_type_4e8ae0,
-// send_241_to_computer_type_4e8b50, send_242_to_computer_type_4e8bc0). a = Typ (0x2a, 0x2c), b = Wert, value =
-// Gleitwert (nur 0x242). Bedeutung der Nachrichten vermutet: 0x23b aufstellen bzw. aktivieren, 0x241 scharf schalten,
-// 0x242 Kennwert (Trefferfläche oder Takt).
+// send_241_to_computer_type_4e8b50). a = Typ (0x2a, 0x2c), b = Wert. 0x23b klappt das Ziel auf oder ab,
+// 0x241 schaltet das Aufklappen bei Nähe frei oder sperrt es. Die gemeinsame Marke für 0x242 steht in
+// game/pop_signals.h.
 inline constexpr std::string_view kSignalPopTarget23b = "poptarget_23b";
 inline constexpr std::string_view kSignalPopTarget241 = "poptarget_241";
-inline constexpr std::string_view kSignalPopTarget242 = "poptarget_242";
 // Gieren der Kamera setzen (dispatch_629_set_vec3_4e2440: Nachricht 0x629 an die Kamera), value = Bogenmaß.
 inline constexpr std::string_view kSignalCameraYaw = "camera_yaw";
 // Käfig öffnen bzw. schließen (Animationsspur "open"/"close" des Objekts), unit = Käfig.
 inline constexpr std::string_view kSignalCageOpen = "cage_open";
 inline constexpr std::string_view kSignalCageClose = "cage_close";
-// Mausblick prüfen an/aus (obj_flag8_set_481270), a = 1/0.
-inline constexpr std::string_view kSignalMouseLook = "mouse_look";
 // Landung des Strike-Teams (dispatch_133_497b60 mit "launch_v" an UNIMAN), pos = Landepunkt, value = Gieren.
 inline constexpr std::string_view kSignalLaunch = "launch_v";
 // Ereignissymbol am Knoten SS1 (world_icon_add_4948e0 Art 0, c1m1a_init_event_icons_4e82f0), pos = Lage.

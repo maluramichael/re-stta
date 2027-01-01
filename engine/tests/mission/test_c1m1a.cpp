@@ -11,6 +11,7 @@
 
 #include "core/files.h"
 #include "exe_image.h"
+#include "game/pop_signals.h"
 #include "game_data/locale.h"
 #include "mission/controller.h"
 #include "mission/level_table.h"
@@ -215,7 +216,7 @@ TEST("mission: C1M1A Create legt Käfig und Arbeiter-Bug an, findet Reid und zä
     for (const GameEvent& e : r.host.events().events()) {
         if (e.kind != EventKind::ScriptSignal) continue;
         n241 += e.text == kSignalPopTarget241 && e.b == 0 ? 1 : 0;
-        if (e.text == kSignalPopTarget242) {
+        if (e.text == game::kSignalPopTarget242) {
             ++n242;
             CHECK_NEAR(e.value, e.a == 0x2c ? 0.08 : 0.065, 1e-6);
         }
@@ -536,10 +537,13 @@ TEST("mission: C1M1A GetRMBEvent schreibt bei laufendem Dialog in jedem Tick (OR
     r.finish_dialogue(1);
     r.settle();
     r.node("SS2");  // SS2 läuft, Bit 0 gesetzt
-    r.node("Look");
     GameEvent e;
     e.kind = EventKind::CameraRotated;
     e.value = 1.25f;
+    r.host.events().push(e);
+    r.step();
+    CHECK_EQ(r.count("C1M1A: GetRMBEvent TRUE  (Hold=1.250000)"), 0);
+    r.node("Look");
     r.host.events().push(e);
     r.step(5);
     CHECK_EQ(r.count("C1M1A: GetRMBEvent TRUE  (Hold=1.250000)"), 5);
@@ -549,9 +553,14 @@ TEST("mission: C1M1A GetRMBEvent schreibt bei laufendem Dialog in jedem Tick (OR
     CHECK(r.logged("C1M1A: Play SS9 dialogue"));
     CHECK_EQ(r.count("C1M1A: Play SS9 dialogue"), 1);
     // NoLook schaltet die Prüfung ab und zeigt Zieltext 1.
+    r.node("Look");
     r.node("NoLook");
     CHECK(r.logged("C1M1A: Mouse look checking disabled"));
     CHECK_EQ(r.host.objective_lines.back(), 0x261 + 1 + 1);
+    const int held = r.count("C1M1A: GetRMBEvent TRUE  (Hold=1.250000)");
+    r.host.events().push(e);
+    r.step();
+    CHECK_EQ(r.count("C1M1A: GetRMBEvent TRUE  (Hold=1.250000)"), held);
 }
 
 TEST("mission: C1M1A Mauern werden nie geschlossen, SS8 bis Ziel 8 gesperrt (ORIGINAL)") {

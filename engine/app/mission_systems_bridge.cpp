@@ -26,7 +26,7 @@ namespace units = game::units;
 //   poptarget_23b   Klappziele des Typs a auf- (b = 1) bzw. abklappen: WeaponSystem::raise_targets (0x23b).
 //   poptarget_241   Aufklappen bei Nähe erlauben bzw. sperren: WeaponSystem::enable_targets (0x241).
 //   cage_open/close Käfig (Einheit unit): Animation Special bzw. Idle (Spur "open", unit_anim_table.h, vermutet).
-// Nicht umgesetzt (nur Debug-Log): poptarget_242 (Kennwert), camera_yaw (0x629), mouse_look, event_icon.
+// Nur Debug-Log: camera_yaw (0x629), event_icon. Den Gesundheitsfaktor 0x242 liest WeaponSystem::PopTick.
 void MissionSystems::bridge_signals(uint64_t tick) {
     rt_.events().read(bridge_cursor_, [&](const game::GameEvent& e) {
         // Kinds of their own for script effects outside the script (13.73).

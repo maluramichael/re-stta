@@ -33,6 +33,13 @@ to be unwinnable.
   is optional and not part of the campaign. C1M1A is won by a developer script, no route wins any of them. Card
   RST-6188.
 
+## Mission effects still missing
+
+- `camera_yaw` (C1M1A, `0x4e2440`): The scripted camera change after SS1 and on training restarts has no engine reader.
+- `event_icon` (C1M1A, `0x4e82f0`, `0x4948e0`): The world marker at SS1 has no engine renderer.
+- `c1m1c_icon` (C1M1C, `0x4ea910`, `0x4948e0`, `0x494b10`): A world marker identifies an eliminated soldier until
+  rescue. The engine tracks the rescue but does not draw the marker.
+
 ## Units
 
 - **Bounce of the power suits**: in the original the command, marauder and scout suits jump to a clicked point, up to

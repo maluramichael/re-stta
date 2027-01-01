@@ -6,6 +6,7 @@
 
 #include "core/files.h"
 #include "game/events.h"
+#include "game/pop_signals.h"
 #include "game/projectiles.h"
 #include "game/units/attr_table.h"
 #include "game/units/damage.h"
@@ -20,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace restta;
@@ -146,7 +148,7 @@ struct Fight {
 
     explicit Fight(AttrTable a = make_attr(), WeaponMods m = {})
         : attr(std::move(a)),
-          mods(m),
+          mods(std::move(m)),
           proj(attr, mods),
           weapons({catalog, attr, mods, rng, proj}, [this](vec3 from, vec3 to) -> std::optional<float> {
               if (!wall_x || (from.x - *wall_x) * (to.x - *wall_x) > 0.0f) return std::nullopt;
@@ -580,7 +582,7 @@ TEST("game: Original C1M1A verkleinert die Klappziele, an denen der Soldat anhä
     const UnitId t = f.add({42, UnitKind::Structure, Side::Computer, {10, 0, 0}, 40.0f, kBodyRadius});
     GameEvent scale;
     scale.kind = EventKind::ScriptSignal;
-    scale.text = std::string(kSignalPopScale);
+    scale.text = std::string(kSignalPopTarget242);
     scale.a = 42;
     scale.value = 0.065f;
     f.events.begin_tick(f.tick);

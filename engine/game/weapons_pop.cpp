@@ -130,7 +130,7 @@ struct WeaponSystem::PopTick {
     void on_script_signal(const GameEvent& e) const {
         if (e.text == kSignalPopRaise) ws.raise_targets(units, static_cast<TypeId>(e.a), e.b != 0, tick);
         if (e.text == kSignalPopEnable) ws.enable_targets(units, static_cast<TypeId>(e.a), e.b != 0);
-        if (e.text == kSignalPopScale) {
+        if (e.text == kSignalPopTarget242) {
             const int n = ws.scale_targets(units, static_cast<TypeId>(e.a), e.value);
             log::info("Klappziele Typ %d Gesundheit mal %.3f: %d", e.a, static_cast<double>(e.value), n);
         }

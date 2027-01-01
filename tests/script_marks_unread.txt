@@ -70,5 +70,3 @@ c3m7_queen
 c3m7_swarm
 camera_yaw
 event_icon
-mouse_look
-poptarget_242
