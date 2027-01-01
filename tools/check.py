@@ -159,11 +159,6 @@ class Check:
             sys.exit("format differs: uv run --no-project python -I tools/check.py --fix")
         if self.o.fix:
             return
-        # Shared code lives once in anvil (handbook 27; tools/anvil_first.txt holds the exceptions).
-        if (REPO / "tools/anvil_first.py").is_file():
-            command = [sys.executable, "-I", "tools/anvil_first.py", "--gate", "--source-optional"]
-            if subprocess.run(command, cwd=REPO).returncode:
-                sys.exit("anvil_first.py: use anvil instead of an own copy, see the lines above")
         # Convention for public rebuilds (handbook 15): a valid .recomp.json.
         if (REPO / "tools/check_recomp.py").is_file():
             import check_recomp

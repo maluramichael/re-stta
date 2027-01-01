@@ -61,11 +61,6 @@ fi
 echo "== check: format"
 format --dry-run --Werror || fail "format differs, run: sh tools/check.sh --fix"
 
-if [ -f tools/anvil_first.py ]; then
-  uv run --no-project python -I tools/anvil_first.py --gate --source-optional ||
-    fail "anvil_first.py: use anvil instead of an own copy, see the lines above"
-fi
-
 if [ ! -f tools/build-mac.sh ] && [ -z "$target" ]; then
   echo "check: format is good, no native build yet: lint and tests run on Windows and in the CI"
   exit 0

@@ -6,6 +6,3 @@ src/setup/**  Installs the replacement program without a C runtime.
 src/re/**  Rebuilt functions must match the original; this reference and test oracle keeps its own window, ini and sound calls.
 src/d3d/**  Rebuilt functions must match the original; this reference and test oracle keeps its own window, ini and sound calls.
 engine/platform/posix_math.cpp  Replaces libm float symbols for the whole program using double precision rounded as the 32-bit Windows build does; re/sim_math.h has a separate, smaller set of functions and series.
-engine/assets/png.*  Engine and tool screenshot writer only: RGB/RGBA with stored DEFLATE blocks, plus checksum helpers tested by the asset module.
-engine/platform/win32.cpp  Engine-specific Win32 OpenGL window, raw input, capture and display-mode handling; RegisterClassExW is part of this platform integration.
-engine/platform/win32_audio.cpp  Engine AudioDevice adapter using four WinMM buffers and an event-driven callback thread, required for its XP backend.
