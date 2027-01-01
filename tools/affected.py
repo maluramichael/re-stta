@@ -297,8 +297,9 @@ def test_environment(data: str) -> dict[str, str]:
 
 
 # All unit tests take about 5 minutes in one process, half of it in tests/app/ (missions, the built programs). Two
-# processes, each with its own temp folder, end when the longer half ends. Only tests/app/ uses fixed paths beside the
-# programs (restta.log, menu-run/), so it stays in one process.
+# processes end when the longer half ends; restta_tests gives each run its own temp folder. Only tests/app/ uses fixed
+# paths beside the programs (restta.log, menu-run/), so it stays in one process. Only an unfiltered run writes
+# test-results.json (engine_progress.py --run), a split run does not.
 UNIT_SHARDS = (["tests/app/"], ["!tests/app/"])
 
 
@@ -306,11 +307,8 @@ def run_unit_shards(program: str, env: dict[str, str]) -> None:
     failed = []
 
     def shard(filters: list[str]) -> None:
-        temp = ROOT / ".local" / "unit-temp" / ("rest" if filters[0].startswith("!") else "app")
-        temp.mkdir(parents=True, exist_ok=True)
         try:
-            run([program, *filters], "unit tests " + " ".join(filters),
-                {**env, "TEMP": str(temp), "TMP": str(temp), "TMPDIR": str(temp)}, 1800)
+            run([program, *filters], "unit tests " + " ".join(filters), env, 1800)
         except Failed as error:
             failed.append(str(error))
 
