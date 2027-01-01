@@ -175,16 +175,27 @@ void write_results(const std::string& results_path, const Results& results) {
 }
 
 // A filter with a '/' at its end names the folder of a test file, any other one a part of the test name.
+bool matches(const Entry& t, const std::string& file, const std::string& f) {
+    return f.back() == '/' ? file.find(f) != std::string::npos : std::strstr(t.name, f.c_str()) != nullptr;
+}
+
+// A filter with a '!' in front leaves out what it names (tools/affected.py splits the run with "tests/app/" and
+// "!tests/app/"); with nothing but such filters all other cases run.
 bool selected(const Entry& t, const std::vector<std::string>& filters) {
     if (filters.empty()) return true;
     std::string file = t.file;
     for (char& c : file)
         if (c == '\\') c = '/';
+    bool wanted = false, any_wanted = false;
     for (const std::string& f : filters) {
-        if (f.back() == '/' ? file.find(f) != std::string::npos : std::strstr(t.name, f.c_str()) != nullptr)
-            return true;
+        if (f.size() > 1 && f.front() == '!') {
+            if (matches(t, file, f.substr(1))) return false;
+            continue;
+        }
+        any_wanted = true;
+        wanted = wanted || matches(t, file, f);
     }
-    return false;
+    return wanted || !any_wanted;
 }
 
 }  // namespace
