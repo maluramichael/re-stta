@@ -10,6 +10,7 @@
 #include "input/cursor.h"
 #include "input/input_frame.h"
 #include "mission/level_table.h"
+#include "re/png.h"
 #include "render/display.h"
 
 #include <cstdint>
@@ -391,14 +392,19 @@ TEST("app: Bildschirmfoto als PNG (--shot)") {
     const restta::files::FileSystem fs(dir);
     const auto png = fs.read_all("restta_shot_60.png");
     REQUIRE(png.has_value());
-    const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
-    REQUIRE(png->size() > 33);
-    for (int i = 0; i < 8; ++i) CHECK_EQ((*png)[i], sig[i]);
-    // IHDR: Breite 4, Höhe 3, 8 Bit, Farbtyp 2 (RGB).
-    CHECK_EQ((*png)[19], uint8_t{4});
-    CHECK_EQ((*png)[23], uint8_t{3});
-    CHECK_EQ((*png)[24], uint8_t{8});
-    CHECK_EQ((*png)[25], uint8_t{2});
+    re::Pixels shot;
+    REQUIRE(re::decode_png({png->data(), png->size()}, &shot));
+    REQUIRE(shot.width == 4 && shot.height == 3);
+    CHECK_EQ(shot.argb[0], 0xff000007u);
+    CHECK_EQ(shot.argb[2 * 4 + 3], 0xff030207u);
+    // write_png_file: dieselben Pixel.
+    const std::string native = dir + "/native.png";
+    REQUIRE(restta::app::write_png_file(native, 4, 3, rgb));
+    const auto file = fs.read_all("native.png");
+    REQUIRE(file.has_value());
+    re::Pixels again;
+    REQUIRE(re::decode_png({file->data(), file->size()}, &again));
+    CHECK(again.argb == shot.argb);
     // Falsche Größe: nichts geschrieben.
     CHECK(restta::app::write_shot(dir, 61, restta::app::RgbView{5, 3, rgb}).empty());
     CHECK(!fs.exists("restta_shot_61.png"));

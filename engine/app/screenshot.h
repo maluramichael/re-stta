@@ -1,6 +1,6 @@
 // Bildschirmfoto für den Startschalter --shot (app/command_line.h): die logische Spielfläche Pixel für Pixel über
 // einen Leser (in der Engine Renderer::read_logical_pixel, Rückpuffer nach Renderer::end_frame und vor dem swap),
-// gespeichert als PNG über assets/png.h (einziger PNG-Schreiber, architektur.md 7).
+// gespeichert als PNG über assets/png.h (anvil re/png.h).
 //
 // Ohne Renderer und ohne Fenster testbar: der Leser ist eine Funktion, geschrieben wird über die Dateischicht.
 // Gespeichert wird RGB ohne Alpha: Der Alphakanal des Rückpuffers sagt nichts über das Bild (er hängt an den

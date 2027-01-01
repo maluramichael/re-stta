@@ -41,6 +41,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "platform/platform.h"
+#include "re/inflate.h"
 #include "tools/tool_args.h"
 
 #include <algorithm>
@@ -62,13 +63,10 @@ namespace files = restta::files;
 namespace tools = restta::tools;
 using namespace restta::assets;
 
-// PNG schreibt assets/png.h (seit Vorbereitung Welle 4 dort statt hier).
-
 bool self_check() {
     const char* iend = "IEND";
     const char* wiki = "Wikipedia";
-    return png_crc32({reinterpret_cast<const uint8_t*>(iend), 4}) == 0xae426082u &&
-           png_adler32({reinterpret_cast<const uint8_t*>(wiki), 9}) == 0x11e60398u;
+    return re::crc32(iend, 4) == 0xae426082u && re::adler32(wiki, 9) == 0x11e60398u;
 }
 
 // Bild

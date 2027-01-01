@@ -1,25 +1,13 @@
-// PNG schreiben (nur schreiben, kein Spielformat): Bildvergleiche und Bildschirmfotos der Werkzeuge und der Engine
-// (restta_b2d_compose, restta_menushot, restta --shot). Seit der Vorbereitung von Welle 4 aus restta_b2d_compose
-// herausgelöst, damit es nur einen PNG-Schreiber gibt.
-//
-// Format: 8 Bit je Kanal, Farbtyp 2 (RGB) oder 6 (RGBA), ohne Zeilensprung, Filter None, IDAT als zlib-Strom aus
-// unkomprimierten Deflate-Blöcken (BTYPE 00), eigene CRC32 und Adler32. Groß, aber ohne Bibliothek und überall gleich.
+// PNG of the engine and its tools: anvil's writer behind a check of the buffer size.
 #pragma once
-
-#include <cstddef>
-#include <cstdint>
 #include <span>
-#include <vector>
-
+#include "re/png.h"
 namespace restta::assets {
-
-// rgb: Zeilen von oben, w * h * 3 Byte. Leer bei falscher Größe oder w, h unter 1.
-std::vector<uint8_t> encode_png_rgb(int w, int h, std::span<const uint8_t> rgb);
-// rgba: Zeilen von oben, w * h * 4 Byte. Leer bei falscher Größe oder w, h unter 1.
-std::vector<uint8_t> encode_png_rgba(int w, int h, std::span<const uint8_t> rgba);
-
-// Prüfsummen des Formats, für Tests.
-uint32_t png_crc32(std::span<const uint8_t> bytes);
-uint32_t png_adler32(std::span<const uint8_t> bytes);
-
+// Rows from the top. Empty for w or h below 1 or a buffer that is not w * h * 3 (RGBA: 4) bytes.
+inline std::vector<uint8_t> encode_png_rgb(int w, int h, std::span<const uint8_t> px) {
+    return w > 0 && h > 0 && px.size() == 3ull * w * h ? re::encode_png_rgb(px.data(), w, h) : std::vector<uint8_t>{};
+}
+inline std::vector<uint8_t> encode_png_rgba(int w, int h, std::span<const uint8_t> px) {
+    return w > 0 && h > 0 && px.size() == 4ull * w * h ? re::encode_png_rgba(px.data(), w, h) : std::vector<uint8_t>{};
+}
 }  // namespace restta::assets
