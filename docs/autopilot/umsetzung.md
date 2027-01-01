@@ -141,7 +141,7 @@ Handbuch 30: der Lauf beginnt am Programmstart. Die Kette ist jetzt in einem Lau
 
 Das Training ist damit keine Voraussetzung eines späteren Einsatzes. **Nicht belegt:** ob die Kampagne im Original eine Aufforderung zum Training zeigt; die Engine zeigt keine.
 
-**Training route (RST-7988, 2027-01-01):** `tests/playthrough/training/00_training.route` (a folder of its own, so the campaign run does not play it) goes main menu -> `Training` -> `TR_1` -> `c5` -> `LaunchTeam`, wins C1M1A, goes on with `TR_3`, wins C1M1B (RST-7989: all 20 targets, no wrong weapon, about 510 s of the 600 s) and ends in the training selection (`TR_4` can be clicked). Seeds 1 to 8 win (macOS, about 1 s each), the only help is the fixed seed.
+**Training route (RST-7988, 2027-01-01):** `tests/playthrough/training/00_training.route` (a folder of its own, so the campaign run does not play it) goes main menu -> `Training` -> `TR_1` -> `c5` -> `LaunchTeam`, wins C1M1A, goes on with `TR_3`, wins C1M1B (RST-7989: all 20 targets, no wrong weapon, about 510 s of the 600 s), goes on with `TR_4`, wins C1M1C (RST-7990) and ends in the training selection (`TR_2` can be clicked). Seeds 1 to 8 win (macOS, about 3 s each), the only help is the fixed seed.
 
 ```sh
 uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game folder> --script tests/playthrough/training --seeds 1-8
@@ -151,7 +151,10 @@ uv run --no-project python -I tools/autopilot.py --exe <restta> --data <game fol
 - The objective line tells when to press a key (`Press [S] to Freeze`, `Press [V]`, `[X]`, `[Z]`, `cross Finish Line`). `[V]`, `[X]` and `[Z]` appear when Major Reid has finished, `[S]` on arrival at the marker, the finish line when the worker bug is dead. His other words (SS1, SS9, SS10, SS14) end without a visible sign, so the route waits a fixed time there: the markers SS4, SS5 and SS7 do not count while he speaks.
 - The menus wait for buttons, not for headings. The headings (`Training Selection`, `Training Hangar`) come from the patch texts; an installation without `stta-re-locale.txt` shows the engine's own wording (`Choose training`, `engine/game_data/locale_own.h`). The route stopped there on the Mac before.
 
-C1M1C and C1M1D have their victory in unit tests only (`test_c1m1c.cpp`, `test_c1m1d.cpp`).
+- C1M1C: an order "attack" with the capture rifle onto a bug in the net calls the capture ship (`WeaponSystem::tick_unit`). `[ALT-R]`, which the objective line names, does nothing in the engine yet.
+- C1M1C: the zone is smaller than a formation, so each soldier gets his own order into it. An order to the whole team, spread over the map, keeps the distances between the soldiers and sent some of them off the map.
+
+C1M1D has its victory in unit tests only (`test_c1m1d.cpp`).
 
 ## 14. Verben für Spezialaktionen (Aufgabe 6)
 

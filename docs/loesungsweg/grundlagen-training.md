@@ -140,7 +140,11 @@ Das Training gehört nicht zur Kampagne: das Hauptmenü hat getrennte Knöpfe f�
 
 **Verluste.** Berührt ein Bug (näher als 3 m) die Spielfigur: verloren; ebenso, wenn kein Soldat der Zugplätze 0 bis 5 mehr ein Fanggewehr trägt, solange noch nichts abgeholt ist (`c1m1c.cpp:316-326`, `:435-443`). Andere berührte Soldaten scheiden nur aus (`:455-480`).
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c1m1c.cpp:303`, `:477`, `:495`), kein Lauf. #3854 trifft zu (fehlt das Fanggewehr, ergänzt es die Engine). **Nicht belegt:** wer die Rückholung von außen (0x935) auslöst.
+**Stand in der Engine.** *Gewonnen im Lauf* mit den Eingaben eines Spielers, nach C1M1B vom Hauptmenü aus: `tests/playthrough/training/00_training.route`, Saaten 1 bis 8 (RST-7990). "Auto pick" füllt den Zug und die Pflichtausrüstung: Raketenwerfer auf den Plätzen 1 und 2, Fanggewehr auf Platz 3, neun Gewehre.
+
+**Vorgehen.** Den Leutnant am Start lassen, bis alle Bugs tot sind. Die Arbeiter laufen auf jeden zu, der ihnen auf rund 30 m nahe kommt; wer marschiert, schießt zu spät, darum in kurzen Strecken vorrücken. Das Fanggewehr fängt aus 60 m, der Befehl "Angriff" auf den gefangenen Bug ruft das Fangschiff (Netz hält 100 s). Das Wanzenloch bei (498, 171) brütet nach, sobald jemand näher kommt, und fällt durch ein bis zwei Raketen von der Brücke bei (408, 190). Danach schaden Berührungen nicht mehr (`c1m1c.cpp`, `on_frame`). In die kleine `RZone` bei (522, 91) jeden Soldaten einzeln schicken.
+
+**Nicht belegt:** wer die Rückholung von außen (0x935) auslöst; für den Sieg wird sie nicht gebraucht, die Zone öffnet sich nach Abholen, Loch und Arbeitern von selbst.
 
 ### C1M1D "Formations Drill"
 
