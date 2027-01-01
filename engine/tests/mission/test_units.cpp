@@ -310,8 +310,7 @@ TEST("mission: Einheit für das Skript (spawn_unit)") {
 TEST("mission: the keys 1 to 6 select the squads the strike team starts with (progs_assign_units_48f270)") {
     const units::AttrTable attr = small_attr();
     units::PlatoonSoldiers platoon{};
-    for (const int slot : {36, 41, 42, 53, 54, 56})
-        platoon[static_cast<size_t>(slot)] = soldier("A", 122, slot);
+    for (const int slot : {36, 41, 42, 53, 54, 56}) platoon[static_cast<size_t>(slot)] = soldier("A", 122, slot);
     SpawnContext ctx{catalog(), attr};
     ctx.platoon = platoon;
     ctx.log = [](std::string_view) {};

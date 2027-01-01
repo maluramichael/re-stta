@@ -165,7 +165,8 @@ void pickup_verb(const Args& a, Translation& t) {
 // gehaltener Umschalttaste dazu (Gesten, MissionGestures::left_click). So wählt der Spieler den Freiwilligen in C2M5
 // und die Soldaten eines Trupps. slot_N: the soldier's button in the HUD bar, which adds with Ctrl (Hud::select_slot).
 void pick_verb(const Args& a, Translation& t) {
-    if (a.empty() || a.size() > kPickMax) return fail(t, "pick unit:NAME|slot_N [unit:NAME|slot_N ...], höchstens 12 Figuren");
+    if (a.empty() || a.size() > kPickMax)
+        return fail(t, "pick unit:NAME|slot_N [unit:NAME|slot_N ...], höchstens 12 Figuren");
     for (size_t i = 0; i < a.size(); ++i) {
         const bool slot = a[i].starts_with("slot_");
         if (!slot && !a[i].starts_with("unit:"))

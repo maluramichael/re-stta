@@ -173,7 +173,8 @@ static_assert(strike_place(kReserveSlotCount - 1) == -1 && unit_strike_place(kRe
 static_assert(strike_place(kFirstAddedTrooperSlot) == trooper_place(kTrooperSlotCount));
 static_assert(trooper_index(trooper_place(20)) == 20 && trooper_index(kStrikeTeamSlots) == -1);
 static_assert(unit_strike_place(kLieutenantSlot) == 0 && unit_strike_place(-1) == -1);
-static_assert(starting_squads(5) == 1u << 1 && starting_squads(6) == 1u << 2 && starting_squads(20) == (1u << 3 | 1u << 6));
+static_assert(starting_squads(5) == 1u << 1 && starting_squads(6) == 1u << 2 &&
+              starting_squads(20) == (1u << 3 | 1u << 6));
 static_assert(PlatoonLayout{}.has(56) && !PlatoonLayout{}.has(kFourthSpecialistSlot));
 static_assert(is_reserve_slot(kPlatoonSlotCapacity - 1) && !is_strike_slot(kPlatoonSlotCapacity - 1));
 
