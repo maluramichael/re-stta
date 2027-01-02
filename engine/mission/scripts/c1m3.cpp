@@ -83,7 +83,7 @@ void C1m3Script::spawn_wounded(ScriptHost& host) {
         req.position = t.position;
         req.yaw = std::atan2(t.direction.y, t.direction.x);
         req.label = std::string(t.name);
-        req.flags = game::units::UnitAsleep;
+        req.flags = game::units::UnitAsleep | game::units::UnitPassable;
         const UnitId id = host.spawn(req);
         if (id == kNoUnit) continue;
         troopers_[static_cast<size_t>(trooper_count_++)] = id;
@@ -196,7 +196,7 @@ void C1m3Script::on_awake(ScriptHost& host, UnitId unit) {
     if (slot < 0) return;
     woken_ |= 1u << slot;
     if (Unit* u = host.units().find(unit)) {
-        u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
+        u->flags &= ~(game::units::UnitAsleep | game::units::UnitPassable);
         host.play_effect(v.awake_sound, u->position);
         // StrikeSlots::place_homeless assigns the free HUD slot (0x4f1fa0) when UnitStrikeTeam appears.
         u->flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;

@@ -65,6 +65,8 @@ void SequencePlayer::Impl::bind_default_actor(Seq& s, units::UnitId id, std::ini
 }
 
 void SequencePlayer::Impl::release_actors(Seq& s) {
+    if (s.restore_actor_collision)
+        if (units::Unit* u = units.find(s.args[0])) u->flags &= ~units::UnitPassable;  // 0x50395c
     for (const Actor& a : s.actors)
         if (units::Unit* u = units.find(a.id)) {
             if (!a.had_scripted) u->flags &= ~static_cast<uint32_t>(units::UnitScripted);

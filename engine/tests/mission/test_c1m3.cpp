@@ -170,11 +170,13 @@ TEST("mission: C1M3 Verwundete wachen auf, wenn ein Terraner auf 10 m herankommt
     r.host.units().find(r.script.troopers()[1])->place(at + vec3{0.0f, 2.0f, 0.0f}, 0);
     r.tick(5);
     CHECK(r.host.units().find(id)->has(game::units::UnitAsleep));
+    CHECK(r.host.units().find(id)->has(game::units::UnitPassable));
     CHECK_EQ(r.script.troopers_left(), 6);
     // Auf 10 m: genau eine Meldung, der Verwundete kommt ins Strike-Team. Er weckt dann den Schlafenden neben sich.
     r.host.units().find(r.soldier)->place(at + vec3{10.0f, 0.0f, 0.0f}, 0);
     r.tick(2);
     CHECK(!r.host.units().find(id)->has(game::units::UnitAsleep));
+    CHECK(!r.host.units().find(id)->has(game::units::UnitPassable));
     CHECK(r.host.units().find(id)->has(game::units::UnitStrikeTeam));
     r.tick(10);
     CHECK_EQ(r.script.troopers_left(), 4);

@@ -159,13 +159,14 @@ void C1m7Script::make_escorts_non_passive(ScriptHost& host) {
 }
 
 // c1m7_enable_sigma5_4d1c00: Zim und die Soldaten aufwecken (0x225 mit 0), Steuerblock 0x20 mit 4, Laufen (0x266) zu
-// 0x574be8 bzw. 0x574b28 + i, nicht mehr passiv (0x260). Flags +0x18 &= 0xefbfffff | 0x200000: Bedeutung offen.
+// 0x574be8 bzw. 0x574b28 + i, nicht mehr passiv (0x260).
 void C1m7Script::enable_sigma5(ScriptHost& host) {
     host.log("C1M7: Enable Sigma5");  // 0x575768
     const auto enable = [&](UnitId id, vec3 target) {
         Unit* u = host.units().find(id);
         if (!u) return;
         unit_message(host, id, game::kUnitControlCostClass, {.b = 4});
+        u->flags |= game::units::UnitPassable;  // 0x4d1c2f (Zim), 0x4d1cbe (troopers)
         u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
         move(host, id, target);
         unit_message(host, id, 0x260);

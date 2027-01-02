@@ -350,6 +350,8 @@ void haul_brain(Run& r, const C1m7Values& v) {
     CHECK(z->order.kind == OrderKind::Move);
     CHECK_EQ(z->order.point.x, v.zim_target.p.x);
     CHECK(!z->has(game::units::UnitAsleep));
+    CHECK(z->has(game::units::UnitPassable));
+    for (const UnitId id : r.troops) CHECK(r.has_flag(id, game::units::UnitPassable));
     // Bewegung: die Soldaten kommen an und stehen.
     for (int i = 0; i < 4; ++i)
         r.host.units()

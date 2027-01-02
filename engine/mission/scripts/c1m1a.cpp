@@ -538,10 +538,12 @@ void C1m1aScript::begin_mission(ScriptHost& host) {
         });
         if (player_ != kNoUnit) break;
     }
-    // c1m1a_enable_major_reid_4e87f0: Flags +0x18 &= 0xef3fffff der Einheit +0x64. Vermutet: wecken und zeigen.
+    // 0x4e880e clears Reid's grid bit. Waking and showing him are inferred.
     host.log("C1M1A: Enable Major Reid");  // 0x57b410
-    if (Unit* r = host.units().find(reid_))
+    if (Unit* r = host.units().find(reid_)) {
+        r->flags |= game::units::UnitPassable;
         r->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden);
+    }
     set_node_links(host, "SS8", Links::Blocked);  // foreach_others_cb4e8850_0_4e88b0: Kanten um SS8 sperren
     walls(host, kC1m1aWall4, 0);
     walls(host, kC1m1aWall5, 0);

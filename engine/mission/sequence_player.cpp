@@ -528,7 +528,11 @@ void SequencePlayer::Impl::create_object(Seq& s, size_t ci, const std::string& c
     o.cls_name = o.cls ? std::string(o.cls->name) : cls_name;
     o.name = name;
     o.comp = ci;
-    if (const units::Unit* u = units.find(s.args[0])) {
+    if (units::Unit* u = units.find(s.args[0])) {
+        if (o.cls_name == "C2M3Terran") {  // 0x5038e4, even without a BindTerran command
+            u->flags |= units::UnitPassable;
+            s.restore_actor_collision = true;
+        }
         o.has_saved = true;
         o.saved_pos = u->position;
         o.saved_yaw = u->yaw;

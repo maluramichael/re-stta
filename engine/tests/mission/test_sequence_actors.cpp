@@ -284,6 +284,8 @@ TEST("mission: Sequenz C2M3Terran: Statisten anlegen, animieren, verbergen, entf
     CHECK(s.spawned[0].side == units::Side::Human);
     const units::UnitId first = s.spawned_ids[0], second = s.spawned_ids[1];
     CHECK(s.units.find(first)->has(units::UnitNoSelect));
+    CHECK(s.units.find(first)->has(units::UnitPassable));
+    CHECK(s.units.find(civ)->has(units::UnitPassable));
     CHECK(s.units.find(first)->has(units::UnitInvulnerable));  // Statist: keine Verluste durch die Fahrt
     CHECK(s.units.find(civ)->has(units::UnitHidden));
     s.steps(10);
@@ -309,6 +311,7 @@ TEST("mission: Sequenz C2M3Terran: Statisten anlegen, animieren, verbergen, entf
     CHECK_EQ(s.count(EventKind::SequenceEnded), 1);
     CHECK(s.units.find(second) == nullptr);  // am Ende alle Statisten weg
     CHECK(!s.units.find(civ)->has(units::UnitScripted));
+    CHECK(!s.units.find(civ)->has(units::UnitPassable));
     CHECK(s.player->running().empty());
 }
 

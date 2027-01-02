@@ -224,7 +224,8 @@ void ChapterScript::place_by_leader(ScriptHost& host, UnitId unit, float offset)
 void ChapterScript::join_team(ScriptHost& host, UnitId unit) {
     Unit* u = host.units().find(unit);
     if (!u || !u->alive()) return;
-    u->flags &= ~static_cast<uint32_t>(game::units::UnitNoSelect | game::units::UnitScripted | game::units::UnitAsleep);
+    u->flags &=
+        ~(game::units::UnitNoSelect | game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitPassable);
     u->flags |= game::units::UnitStrikeTeam;
 }
 

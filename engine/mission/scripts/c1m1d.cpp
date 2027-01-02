@@ -108,13 +108,13 @@ void C1m1dScript::create(ScriptHost& host) {
     host.log("C1M1D: Play battle music");                           // 0x57c6d8
     host.play_music(10);  // sound_stream_close_then_play_field_74_4f2330: Leveltabelle C1M1D +0x74 = 10
     host.log("C1M1D: Create in game units");  // 0x57c96c (log_create_units, sonst nichts)
-    // c1m1d_find_special_units_4ec3b0 mit c1m1d_special_unit_reid_4ec3e0: Label "Reid" (Flag 0x10000), Flags
-    // &= 0xef1fffff (0x800000 gewählt, vermutet; die übrigen Bits ohne Gegenstück).
+    // 0x4ec420 clears Reid's selection and grid bits.
     host.log("C1M1D: Find Special Units");  // 0x57c98c
     host.units().for_each([&](Unit& u) {
         if (u.side != Side::Human || !files::iequals(u.label, kC1m1aReidLabel)) return;
         host.log("C1M1D: Special unit Reid");  // 0x57c9a8
         reid_ = u.id;
+        u.flags |= game::units::UnitPassable;
         u.flags &= ~static_cast<uint32_t>(game::units::UnitSelected);
     });
     host.log("C1M1D: Initialise Event icons");  // 0x57c9c4 (+0x4c = -1)
@@ -443,9 +443,11 @@ void C1m1dScript::begin_mission(ScriptHost& host) {
     collect_specials(host);
     host.log("C1M1D: Enable Major Reid");  // 0x57ca4c (c1m1d_enable_major_reid_4ecb20: Flags &= 0xef3fffff)
     // Gleiche Maske wie c1m1a_enable_major_reid_4e87f0; vermutet wecken und zeigen, 0x800000 gewählt.
-    if (Unit* r = host.units().find(reid_))
+    if (Unit* r = host.units().find(reid_)) {
+        r->flags |= game::units::UnitPassable;
         r->flags &=
             ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden | game::units::UnitSelected);
+    }
     const vec3 target = camera_target(v.camera_eye, v.camera_rotation);
     host.camera_move(target, v.camera_eye, target, v.camera_eye, v.camera_seconds);
     state_ = 1;

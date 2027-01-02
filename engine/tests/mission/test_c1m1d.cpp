@@ -133,6 +133,8 @@ TEST("mission: C1M1D Create findet Reid, Begin stellt die Trupps auf und wählt 
     CHECK_EQ(r.count("C1M1D: Special unit Reid"), 1);
     CHECK_EQ(r.script.reid(), r.reid);
     CHECK(!r.host.units().find(r.reid)->selected());
+    CHECK(r.host.units().find(r.reid)->has(game::units::UnitPassable));
+    r.host.units().find(r.reid)->flags &= ~game::units::UnitPassable;
     REQUIRE(r.host.music.size() == 1u);
     CHECK_EQ(r.host.music[0], 10);
     r.step();
@@ -141,6 +143,7 @@ TEST("mission: C1M1D Create findet Reid, Begin stellt die Trupps auf und wählt 
     CHECK_EQ(r.count("C1M1D: Deploying squad 1 trooper (  1)"), 1);
     CHECK_EQ(r.count("C1M1D: Deploying squad 2 trooper ( 12)"), 1);
     CHECK_EQ(r.count("C1M1D: Enable Major Reid"), 1);
+    CHECK(r.host.units().find(r.reid)->has(game::units::UnitPassable));
     // Befehle Move mit Blick (0, -1, 0): Trupp 1 ab (305, 220), nach dem ersten y + 2,25 r, je Soldat x - 1,75 r.
     const Unit* s0 = r.host.units().find(r.slots[0]);
     const Unit* s1 = r.host.units().find(r.slots[1]);

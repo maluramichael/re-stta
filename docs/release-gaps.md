@@ -32,6 +32,10 @@ C1M1D. All other missions are open, none is known to be unwinnable.
 
 ## Mission effects still missing
 
+- Bug target search rule (RST-7969). Nvidia `0x435830` requests bit `0x400000` and `0x4a6f5d`
+  rejects units without it. Exclude `UnitPassable` from new bug targets, including the C1M5 engineers
+  and family. `Bugholes::influence_sum` already skips them, but `can_be_target` still allows them.
+
 - `camera_yaw` (C1M1A, `0x4e2440`): The scripted camera change after SS1 and on training restarts has no engine reader.
 - `event_icon` (C1M1A, `0x4e82f0`, `0x4948e0`): The world marker at SS1 has no engine renderer.
 - `c1m1c_icon` (C1M1C, `0x4ea910`, `0x4948e0`, `0x494b10`): A world marker identifies an eliminated soldier until

@@ -1,6 +1,6 @@
 # ERZEUGT von tools/compose_kampagne.py aus kampagne-c1.txt und c1m2-sieg.txt bis c1m7-sieg.txt; nicht von Hand
 # ändern. Aufruf und Ablauf: Kopf von kampagne-c1.txt; im Zeitraffer (--headless) mit einer festen Saat (--seed):
-#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 32 \
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 14 \
 #              --script <Repo>/tools/restta-scripts/kampagne-c1-sieg.txt
 # Stufe 8 "C1 durchspielbar" (Welle 9, w9-kampagne): vom Hauptmenü eine neue Kampagne, C1M2 bis C1M7 in Spielreihenfolge,
 # je Einsatz Nachbesprechung, Übersicht und Besprechung des nächsten Levels, nach C1M3 Speichern auf Platz 1 und Laden,
@@ -11,7 +11,7 @@
 # kampagne-c1.txt is the template, do not run it: it holds only the way through the menus, so it stops with exit 3 at
 # the first mission. tools/compose_kampagne.py puts the commands of c1m2-sieg.txt to c1m7-sieg.txt in at every mark
 # ">>> hier läuft cXmY-sieg.txt <<<" and writes kampagne-c1-sieg.txt. Run that one (from the repository):
-#   uv run --no-project python -I tools/simtests.py --names kampagne-c1-sieg   (--seed 32 wins with the C1M3 camp positions, RST-8005)
+#   uv run --no-project python -I tools/simtests.py --names kampagne-c1-sieg   (--seed 14 wins with passable troopers, RST-8007)
 
 # ---------------------------------------------------------------- Hauptmenü und neue Kampagne
 step New campaign

@@ -163,8 +163,9 @@ TEST("mission: Kapitelskript Wanzenlöcher, Zieltext mit Zahl, Trupp im Feld, Be
     g.killed(g.team[2]);
     CHECK_EQ(g.script.team_in_field(g.host), 1);
     const UnitId extra = g.add(1, {0, 0, 0}, UnitKind::Soldier, Side::Human);
-    g.unit(extra).flags |= game::units::UnitAsleep | game::units::UnitNoSelect;
+    g.unit(extra).flags |= game::units::UnitAsleep | game::units::UnitNoSelect | game::units::UnitPassable;
     Probe::join_team(g.host, extra);
+    CHECK(!g.unit(extra).has(game::units::UnitPassable));
     CHECK_EQ(g.script.team_in_field(g.host), 2);
     CHECK(!g.unit(extra).has(game::units::UnitAsleep));
 

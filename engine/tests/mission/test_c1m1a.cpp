@@ -237,6 +237,7 @@ void won_objectives_0_1(Run& r) {
     CHECK(r.logged(line_of("C1M1A: Landing position  (%f,%f,%f)", 201.768997f, 280.029266f, 9.578007f)));
     CHECK(r.logged("C1M1A: Enable Major Reid"));
     CHECK(!r.host.units().find(r.reid)->has(game::units::UnitAsleep));
+    CHECK(r.host.units().find(r.reid)->has(game::units::UnitPassable));
     CHECK_EQ(r.script.player(), r.cadet);
     CHECK_EQ(r.script.objective(), 1);
     CHECK_EQ(r.host.objective_lines.back(), 0x261 + 1 + 1);

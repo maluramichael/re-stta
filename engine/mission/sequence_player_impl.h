@@ -111,6 +111,7 @@ struct SequencePlayer::Impl {
         std::vector<Comp> comps;
         std::vector<Object> objects;
         std::vector<Actor> actors;
+        bool restore_actor_collision = false;
         std::vector<game::units::UnitId> hidden;  // von dieser Sequenz verborgen, am Ende wieder sichtbar
         bool fresh = true;                        // in diesem Tick angelegt: Zeit läuft ab dem nächsten Tick
         bool dead = false;                        // beendet, wird am Ende des Ticks entfernt

@@ -73,6 +73,7 @@ TEST("mission: C2M1 Create legt Torwände, Bishop, Zone und Sequenzen an") {
     const Unit* b = g.host.units().find(g.script.bishop());
     REQUIRE(b != nullptr);
     CHECK(b->has(game::units::UnitNoSelect));
+    CHECK(b->has(game::units::UnitPassable));
     CHECK(!b->has(game::units::UnitStrikeTeam));
     for (int i = 0; i < 3; ++i) CHECK(g.host.units().find(g.script.wall(i))->has(game::units::UnitHidden));
     CHECK_EQ(g.zone_count(RetrievalAction::Create, "RZone"), 1);
@@ -92,6 +93,7 @@ TEST("mission: C2M1 Bishop tritt 6 s nach der Landung dem Trupp bei") {
     prepare(g);
     g.landed();
     CHECK_EQ(g.host.units().find(g.script.bishop())->order.kind, game::units::OrderKind::Move);
+    CHECK(!g.unit(g.script.bishop()).has(game::units::UnitPassable));
     g.seconds(5.5);
     CHECK(g.host.objectives.empty());
     g.seconds(1.0);
@@ -138,6 +140,9 @@ void win_bishop_inside(Game& g) {
     CHECK(g.script.door(0).state == C2Door::State::Closed);
     g.node("SS3", g.script.bishop());
     CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitScripted));
+    CHECK(g.unit(g.script.bishop()).has(game::units::UnitPassable));
+    CHECK(g.unit(g.script.wall(0)).has(game::units::UnitPassable));
+    CHECK(!g.unit(g.script.wall(1)).has(game::units::UnitPassable));
     const auto cost = [&](int cls) {
         return std::count_if(g.others.begin(), g.others.end(), [&](const GameEvent& e) {
             return e.kind == EventKind::UnitControl && e.unit == g.script.bishop() &&
@@ -174,6 +179,7 @@ void win_defend(Game& g) {
     CHECK(g.script.door(0).state == C2Door::State::Open);
     g.node("SS3", g.script.bishop());
     CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(!g.unit(g.script.bishop()).has(game::units::UnitPassable));
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 5);
 }

@@ -18,7 +18,8 @@ namespace {
 
 using game::units::TypeId;
 
-constexpr uint32_t kBusy = game::units::UnitNoSelect | game::units::UnitScripted;  // Flags &= 0xef1fffff
+constexpr uint32_t kWorkerWaiting = game::units::UnitNoSelect | game::units::UnitPassable;
+constexpr uint32_t kBusy = kWorkerWaiting | game::units::UnitScripted;  // 0x4c4e20, 0x4c460f
 
 }  // namespace
 
@@ -107,7 +108,7 @@ void C2m2Script::workers_found(ScriptHost& host, const Unit& unit) {
         open_fence(host);
     else
         for (const UnitId w : workers_)
-            if (Unit* u = host.units().find(w)) u->flags &= ~static_cast<uint32_t>(game::units::UnitNoSelect);
+            if (Unit* u = host.units().find(w)) u->flags &= ~kWorkerWaiting;
     if (!(bits_ & kC2m2WorkersFound)) {
         bits_ |= kC2m2WorkersFound;
         show(host, 1);
@@ -140,7 +141,7 @@ void C2m2Script::burn(ScriptHost& host, const Unit& unit, std::string_view note)
 // Die Arbeiter werden bedienbar (Flags |= 0x600000), Dialog 6, Laser aus (Kanten um InFEN offen).
 void C2m2Script::open_fence(ScriptHost& host) {
     for (const UnitId w : workers_)
-        if (Unit* u = host.units().find(w)) u->flags &= ~static_cast<uint32_t>(game::units::UnitNoSelect);
+        if (Unit* u = host.units().find(w)) u->flags &= ~kWorkerWaiting;
     play(host, 6);
     bits_ |= kC2m2LaserOff;
     set_node_links(host, "InFEN", Links::Open);

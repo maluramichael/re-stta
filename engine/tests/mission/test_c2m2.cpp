@@ -73,8 +73,10 @@ TEST("mission: C2M2 nur Pioniere reparieren, Brandzonen töten bis zur Reparatur
     CHECK_EQ(s.g.count_signal(kSignalC2m2Burn), 1);
     s.g.node("REP4", s.g.team[1]);
     CHECK(s.g.host.units().find(s.g.team[1])->has(game::units::UnitScripted));
+    CHECK(s.g.unit(s.g.team[1]).has(game::units::UnitPassable));
     s.g.seconds(10.1);
     CHECK(!s.g.host.units().find(s.g.team[1])->has(game::units::UnitScripted));
+    CHECK(!s.g.unit(s.g.team[1]).has(game::units::UnitPassable));
     CHECK_EQ(s.g.script.derricks_left(), 4);
     CHECK_EQ(s.g.host.dialogues.back(), 1);
     s.g.node("FIRE3", s.g.team[0]);  // Turm REP4 liegt auf Platz 2
@@ -117,7 +119,9 @@ TEST("mission: C2M2 Sieg: fünf Türme, Löcher zerstört, Rückholung") {
 TEST("mission: C2M2 Ölarbeiter retten: Zaun, Boot, Rückholung erst danach") {
     Setup s;
     s.g.landed();
+    for (int i = 0; i < 4; ++i) CHECK(s.g.unit(s.g.script.worker(i)).has(game::units::UnitPassable));
     s.g.node("OILW1", s.g.team[0]);
+    for (int i = 0; i < 4; ++i) CHECK(!s.g.unit(s.g.script.worker(i)).has(game::units::UnitPassable));
     CHECK_EQ(s.g.count_signal(kSignalC2m2Laser), 1);
     CHECK_EQ(s.g.host.dialogues.back(), 6);
     CHECK(s.g.objective_shown(0x2df));

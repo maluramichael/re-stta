@@ -164,6 +164,18 @@ std::string count_text(int n) {
 
 }  // namespace
 
+TEST("mission: C1M2 only the alerted troopers start pushing") {
+    Run r;
+    for (const UnitId id : r.script.group_a()) CHECK(r.host.units().find(id)->has(game::units::UnitPassable));
+    r.node("SS2", r.soldier);
+    r.tick();
+    for (const UnitId id : r.script.group_a()) CHECK(!r.host.units().find(id)->has(game::units::UnitPassable));
+    for (const UnitId id : r.script.group_b()) CHECK(r.host.units().find(id)->has(game::units::UnitPassable));
+    r.node("SS2A", r.soldier);
+    r.tick();
+    for (const UnitId id : r.script.group_b()) CHECK(!r.host.units().find(id)->has(game::units::UnitPassable));
+}
+
 TEST("mission: C1M2 Fabrik liefert das Skript") {
     auto s = make_c1m2();
     REQUIRE(s != nullptr);

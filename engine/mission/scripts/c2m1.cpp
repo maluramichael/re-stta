@@ -24,9 +24,9 @@ namespace {
 using game::units::UnitAnim;
 
 constexpr float kHalfPi = 1.5707963f;
-constexpr uint32_t kBishopOutOfTeam = game::units::UnitNoSelect | game::units::UnitScripted;
+constexpr uint32_t kBishopOutOfTeam = game::units::UnitNoSelect | game::units::UnitScripted | game::units::UnitPassable;
 // Flags der Torwand ohne Bit 0x400000 (nicht im Objektraster): für KI und Waffen unsichtbar.
-constexpr uint32_t kWallOff = game::units::UnitHidden | game::units::UnitNoSelect;
+constexpr uint32_t kWallOff = game::units::UnitHidden | game::units::UnitNoSelect | game::units::UnitPassable;
 
 constexpr std::array<std::array<std::string_view, 3>, 3> kDoorNodes = {{
     {"Door1", "D1L", "D1R"},  // 0x574760, 0x57475c, 0x574758
@@ -86,6 +86,8 @@ void C2m1Script::on_destroy(ScriptHost& host) {
 void C2m1Script::on_landed(ScriptHost& host) {
     host.log("Dropship landed!");     // 0x570cc4 (0x915)
     host.log("Disembark finished!");  // 0x57461c (0xc1c)
+    // 0x4cd921 restores collision six seconds before Bishop joins the team.
+    if (Unit* u = host.units().find(bishop_)) u->flags &= ~game::units::UnitPassable;
     move(host, bishop_, c2m1_values().bishop_disembark);
     join_in_ = static_cast<float>(c2m1_values().disembark_seconds);
 }

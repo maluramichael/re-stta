@@ -440,6 +440,7 @@ void C1m2Script::spawn_troopers(ScriptHost& host, vec3 at, std::array<UnitId, 3>
         req.position = vec3{at.x + kOffsets[i][0], at.y + kOffsets[i][1], at.z};
         req.yaw = 1.57079637f;  // Blick (0, 1, 0)
         req.label = std::string(kC1m2TrooperLabel);
+        req.flags = game::units::UnitPassable;
         out[static_cast<size_t>(i)] = host.spawn(req);
         if (Unit* u = host.units().find(out[static_cast<size_t>(i)]))
             u->health = static_cast<float>(static_cast<double>(u->health) * v.trooper_health);
@@ -447,11 +448,10 @@ void C1m2Script::spawn_troopers(ScriptHost& host, vec3 at, std::array<UnitId, 3>
     }
 }
 
-// Knoten SS2 bzw. SS2A: Flags | 0x600000 und 0x246 (0xac, 1) an jeden Soldaten der Gruppe (Bedeutung vermutet:
-// Waffe 0xac in die Hand, wach). In der Engine ohne Gegenstück; die Soldaten bleiben, wie sie sind.
+// SS2 and SS2A restore the group's grid bit (0x4b279f, 0x4b284f). Message 0x246 still has no equivalent.
 void C1m2Script::alert_troopers(ScriptHost& host, const std::array<UnitId, 3>& group) {
-    (void)host;
-    (void)group;
+    for (const UnitId id : group)
+        if (Unit* u = host.units().find(id)) u->flags &= ~game::units::UnitPassable;
 }
 
 // Zustand 2/3 nach 10 s: nur der erste vorhandene Soldat der Gruppe bekommt 0x246 und 0x265 (Ziel = Lage + (dx, 0, 0)).

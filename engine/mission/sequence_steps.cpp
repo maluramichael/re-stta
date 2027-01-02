@@ -41,8 +41,11 @@ units::UnitId SequencePlayer::Impl::spawn(const SpawnRequest& req, vec3 pos, flo
 // Statist: Einheit wie im Original (dispatch_113 für den Spieler), aber nicht wählbar und ohne Schaden, damit die
 // Fahrt keine Verluste erzeugt (ABWEICHUNG).
 void SequencePlayer::Impl::make_extra(units::UnitId id) {
-    if (units::Unit* u = units.find(id))
+    if (units::Unit* u = units.find(id)) {
         u->flags |= units::UnitNoSelect | units::UnitScripted | units::UnitInvulnerable;
+        // 0x503ace and 0x50afc9 clear the grid bit on Terran extras. The bridge rock is just a model.
+        if (u->kind != units::UnitKind::Object) u->flags |= units::UnitPassable;
+    }
 }
 
 void SequencePlayer::Impl::spawn_step(Seq& s, const SequenceStep& st, const StepRun& run) {

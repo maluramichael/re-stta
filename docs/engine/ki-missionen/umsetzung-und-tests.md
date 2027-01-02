@@ -294,6 +294,47 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
 - `c1m7_flare` (`0x4d2330`) still needs a radial light. The model and particles (`0x4d29d0`) already have
   separate paths. See [missing mission effects](../../release-gaps.md#mission-effects-still-missing).
 
+### Scripted units and collision (RST-8007, Nvidia)
+
+The addresses below refer to StarshipTroopers.exe. Clearing bit `0x400000` at unit offset `+0x18`
+sets `UnitPassable` in the engine. A passable unit cannot push a neighbour. Setting the bit
+restores collision independently of selection or script control.
+
+| Place | Address | Original bit | Engine |
+|---|---|---|---|
+| Shared, `ChapterScript::join_team` | `0x4be785`, `0x4bef95`, `0x4bf393`, `0x4ba745`, `0x4ba805` | Set on joining | Clear `UnitPassable` |
+| Shared, `make_extra` | `0x503ace`, `0x50afc9` | Clear for new Terran extras and the temporary Peatree | Set `UnitPassable` until removal |
+| Shared, C2M3Terran first actor | `0x5038e4`, `0x50395c` | Clear on creation, set at sequence end | Make the first actor passable for this class only |
+| C1M1A, enable Reid | `0x4e880e` | Clear | Set `UnitPassable` |
+| C1M1D, find Reid | `0x4ec420` | Clear | Set `UnitPassable` |
+| C1M1D, enable Reid | `0x4ecb3e` | Clear again | Set `UnitPassable` again |
+| C1M2, both trooper groups | `0x4b2f2f` | Clear at spawn | Spawn passable |
+| C1M2, SS2 and SS2A | `0x4b279f`, `0x4b284f` | Set for group A and B respectively | Clear `UnitPassable` for the alerted group |
+| C1M3, six wounded troopers | `0x4b415b`, `0x4b3639` | Clear at spawn, set on wake (0x927) | Passable until rescued |
+| C1M4, parked trucks | `0x4b5761`, `0x4b5dc1` | Clear when parked, set when driving | matches, `set_truck_parked` switches between Object (excluded by `movable`) and Vehicle |
+| C1M4, wreck | `0x4b60a2` | Clear | matches, hidden wrecks cannot push |
+| C1M4, pickup | `0x4b635c` | Clear before removal | matches, trucks removed |
+| C1M5, engineers and family | `0x4b7dc0` | Clear | matches, `kActorFlags` already includes `UnitPassable` |
+| C1M6, fort walls | `0x4e3430`, `0x4e3d70` | Toggle with the gate | matches, `fortwalls` switches `UnitPassable` |
+| C1M7, enable Zim and Sigma 5 | `0x4d1c2f`, `0x4d1cbe` | Clear for Zim and five troopers | Set `UnitPassable` when they start moving |
+| C2M1, Bishop at spawn | `0x4ce925` | Clear | Include `UnitPassable` in `kBishopOutOfTeam` |
+| C2M1, disembark | `0x4cd921` | Set before the move order | Restore collision before the six-second timer |
+| C2M1, join | `0x4ce952` | Set again | Clear `kBishopOutOfTeam` |
+| C2M1, leave at SS3 | `0x4cc606` | Clear | Set `kBishopOutOfTeam` |
+| C2M1, return at SS3 | `0x4cc872` | Set | Clear `kBishopOutOfTeam` |
+| C2M1, door walls | `0x4cdb80`, `0x4cc042`, `0x4cd14d`, `0x4cc6dc`, `0x4cd314` | Clear while inactive, set when targetable | Include `UnitPassable` in `kWallOff` |
+| C2M2, four oil workers | `0x4c4e20` | Clear at spawn | Include `UnitPassable` in `kBusy` |
+| C2M2, OILW1 or FEN | `0x4c3b34`, `0x4c3cae` | Set on either path | Restore collision, keep scripted orders |
+| C2M2, start repair | `0x4c460f` | Clear | Set `kBusy` on the engineer |
+| C2M2, finish repair | `0x4c4437` | Set | Clear `kBusy` |
+| Bug target search | `0x435830`, `0x4a6f5d`, `0x423260` | Yes, the normal search skips units with the bit clear | Hole influence already skips them. Bug target selection still needs the [rule](../../release-gaps.md#mission-effects-still-missing) |
+
+Both grid searches in `0x435830` request this bit (`0x4358c7`, `0x43590f`). The grid rejects a candidate
+without a matching bit at `0x4a6f5d`. The nearest-target search reads the sight list at `+0xf0/+0xf4`.
+For observers with type bit `0x200000`, `0x4975bf` shifts it into the default inclusion mask
+`0x400000` at `+0x38`. The unit manager builds the list with that mask (`0x498101`, `0x497a7e`).
+This establishes how new targets are found, not when an existing attack ends.
+
 ## 7. Offene Fragen
 
 1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.
