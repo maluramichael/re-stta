@@ -181,7 +181,7 @@ void C2m4Script::update_repair(ScriptHost& host) {
     if (!(bits_ & kC2m4Repaired) && (bits_ & kC2m4Repairing) && timer_ > 10.0f) {
         once(host, kC2m4Repaired, "C2M4: Hydro-generator Repairs complete");  // 0x5732d0
         if (Unit* u = host.units().find(engineer_)) {
-            u->flags &= ~kBusy;
+            u->flags &= ~(kBusy | game::units::UnitPassable);  // 0x4c6df5
             host.play_effect(0x192, u->position);
         }
         signal(host, kSignalC2m4Repair, {.a = 0, .b = 0, .unit = engineer_});
@@ -303,7 +303,7 @@ void C2m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         bits_ |= kC2m4Repairing;
         host.log("C2M4: Start Hydro-generator repairs");  // 0x5732a8
         halt(host, unit.id);
-        unit.flags |= kBusy;
+        unit.flags |= kBusy | game::units::UnitPassable;  // 0x4c6e81
         signal(host, kSignalC2m4Repair, {.a = 0, .b = 1, .unit = unit.id});
         signal(host, kSignalC2m4Icon, {.a = 0, .b = 0});
         timer_ = 0.0;

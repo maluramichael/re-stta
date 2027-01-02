@@ -129,6 +129,20 @@ TEST("mission: C2M3 Sieg: Strom, Schild, Bishop in die Basis, Verteidigen, Rück
     CHECK(g.host.outcome == MissionOutcome::Won);
 }
 
+TEST("mission: C2M3 Bishop alone is passable from SS7 until SS7C (flag 0x400000)") {
+    Game g;
+    prepare(g);
+    CHECK(!g.unit(g.script.bishop()).has(game::units::UnitPassable));
+    to_hold(g);
+    CHECK(g.unit(g.script.bishop()).has(game::units::UnitPassable));
+    CHECK(!g.unit(g.team[1]).has(game::units::UnitPassable));  // the soldier at SS4 keeps the flag
+    g.seconds(121.0);
+    g.node("SS7A", g.script.bishop());
+    g.seconds(kC2DoorSeconds);
+    g.node("SS7C", g.script.bishop());
+    CHECK(!g.unit(g.script.bishop()).has(game::units::UnitPassable));
+}
+
 TEST("mission: C2M3 stirbt der Soldat an SS5, geht es zurück nach Zustand 6") {
     Game g;
     prepare(g);

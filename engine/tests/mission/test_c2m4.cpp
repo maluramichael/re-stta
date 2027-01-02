@@ -243,6 +243,28 @@ TEST("mission: C2M4 Sieg: alle Höfe, Freigabe, Abholung eines Hofs, Rückholung
     CHECK(s.g.host.outcome == MissionOutcome::Won);
 }
 
+TEST("mission: C2M4 the repairing engineer and settlers sent to Munroe are passable (flag 0x400000)") {
+    Setup s;
+    s.to_repair();
+    s.g.node("SS3", s.g.team[1]);
+    CHECK(s.unit(s.g.team[1]).has(game::units::UnitPassable));
+    s.g.seconds(10.1);
+    CHECK(!s.unit(s.g.team[1]).has(game::units::UnitPassable));
+
+    Setup farms;
+    farms.to_farms();
+    const auto passable = [&](int farm) {
+        int n = 0;
+        for (int k = 0; k < farms.g.script.farm(farm).count; ++k)
+            if (farms.unit(farms.g.script.farm(farm).settlers[static_cast<size_t>(k)]).has(game::units::UnitPassable))
+                ++n;
+        return n;
+    };
+    CHECK_EQ(passable(2), farms.g.script.farm(2).count);  // walked to Munroe, never set again
+    farms.serve(0);
+    CHECK_EQ(passable(0), 0);  // walked from the pad into the house
+}
+
 TEST("mission: C2M4 ein toter Siedler hält seinen Hof nicht auf") {
     Setup s;
     s.to_farms();

@@ -19,7 +19,8 @@ namespace restta::mission::scripts {
 
 namespace {
 
-constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScripted;  // Flags &= 0xef9fffff
+// Flags &= 0xef9fffff at spawn (0x4bf7d3), 0xef1fffff for whoever goes into the lab (0x4bed5b, 0x4bedfe).
+constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScripted | game::units::UnitPassable;
 
 }  // namespace
 

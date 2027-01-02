@@ -83,6 +83,41 @@ TEST("mission: C2M5 die Gruppe kommt erst, wenn keine Bugs um Bishop sind") {
     for (int i = 0; i < 6; ++i) CHECK(g.host.units().find(g.script.member(i))->has(game::units::UnitStrikeTeam));
 }
 
+TEST("mission: C2M5 who waits or goes into the lab is passable (flag 0x400000)") {
+    Game g;
+    prepare(g);
+    const auto passable = [&](UnitId id) { return g.unit(id).has(game::units::UnitPassable); };
+    UnitId extra = kNoUnit;
+    g.host.units().for_each([&](const Unit& u) {
+        if (u.type == 0x83) extra = u.id;
+    });
+    for (int i = 0; i < 6; ++i) CHECK(passable(g.script.member(i)));
+    CHECK(passable(g.script.schmidt()));
+    CHECK(passable(extra));
+    g.node("SS3", g.lt);
+    g.step();
+    for (int i = 0; i < 6; ++i) CHECK(!passable(g.script.member(i)));
+    g.node("SS4", g.script.bishop());
+    g.step();
+    g.end_sequence(kC2m5SeqSs4);
+    g.node("SS5", g.script.bishop());
+    CHECK(passable(g.script.bishop()));
+    g.end_sequence(kC2m5SeqSs5);
+    g.seconds(15.1);
+    for (int i = 0; i < 4; ++i) g.killed(g.script.warrior(i));
+    g.seconds(10.1);
+    g.seconds(10.1);
+    g.seconds(35.1);
+    g.end_sequence(kC2m5SeqSs6);
+    CHECK(!passable(g.script.bishop()));
+    select(g, {g.script.bishop(), g.team[1]});
+    select(g, {g.team[1]});
+    CHECK(!passable(g.team[1]));
+    g.node("SS5", g.team[1]);
+    CHECK(passable(g.team[1]));
+    CHECK(passable(g.script.schmidt()));
+}
+
 TEST("mission: C2M5 Sieg: Labor, Selbstzerstörung, Freiwilliger, Rückholung") {
     Game g;
     prepare(g);

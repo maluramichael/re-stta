@@ -171,6 +171,7 @@ private:
     struct Walk {
         vec3 to;
         const vec3* from = nullptr;
+        bool passable = false;  // 0x4c8e51, no later step sets the bit again
     };
 
     void begin(ScriptHost& host);                               // c2m4_begin_mission_4c6bd0

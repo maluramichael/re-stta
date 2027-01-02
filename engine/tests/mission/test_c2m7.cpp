@@ -124,6 +124,23 @@ TEST("mission: C2M7 Sieg: Zombies, Forscher, Holland und Gehirn, Rückholung") {
     CHECK(s.g.host.outcome == MissionOutcome::Won);
 }
 
+TEST("mission: C2M7 the scientists are passable while they wait for the boat (flag 0x400000)") {
+    Setup s;
+    const auto passable = [&] {
+        int n = 0;
+        for (int i = 0; i < 5; ++i)
+            if (s.unit(s.g.script.scientist(i)).has(game::units::UnitPassable)) ++n;
+        return n;
+    };
+    s.to_pens();
+    CHECK_EQ(passable(), 0);
+    s.g.node("SCI", s.g.team[1]);
+    s.g.seconds(25.1);
+    CHECK_EQ(passable(), 5);
+    s.g.end_sequence(kC2m7SeqBoatIn);
+    CHECK_EQ(passable(), 0);
+}
+
 TEST("mission: C2M7 ohne Kampf erreicht Holland nach 420 s das Flugfeld") {
     Setup s;
     s.to_fleeing();

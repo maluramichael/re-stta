@@ -140,6 +140,7 @@ void C2m4Script::release(ScriptHost& host, Farm& f, Walk walk, int& counter) {
         --counter;
         u->flags &=
             ~static_cast<uint32_t>(game::units::UnitHidden | game::units::UnitScripted | game::units::UnitInvulnerable);
+        if (walk.passable) u->flags |= game::units::UnitPassable;
         if (walk.from) u->place(*walk.from, u->yaw);
         move(host, u->id, walk.to);
         return;
@@ -187,7 +188,7 @@ void C2m4Script::farm_reception(ScriptHost& host, int i) {
         const float dx = static_cast<float>(host.rng().next() % 5 - 2);
         const float dy = static_cast<float>(host.rng().next() % 5 - 2);
         const vec3 near = m ? vec3{m->position.x + dx, m->position.y + dy, m->position.z} : pad;
-        release(host, f, {near, &pad}, f.pending);
+        release(host, f, {.to = near, .from = &pad, .passable = true}, f.pending);
         f.timer = 0.0;
     }
     if (!(f.flags & kFarmSs8) && f.pending == 0 && f.timer > 2.0f) farm_event(host, i, kFarmSs8);

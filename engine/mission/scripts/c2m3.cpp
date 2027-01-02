@@ -49,7 +49,7 @@ void C2m3Script::hide_icon(ScriptHost& host, int slot) {
     signal(host, kSignalC2m3Icon, {.a = slot, .b = 0});
 }
 
-// Flags &= 0xef9fffff / 0x20 4 (nicht steuerbar) und zurück.
+// The script controls the unit and gives it back. Only Bishop alone also loses the collision bit (bishop_node).
 void C2m3Script::take_over(ScriptHost& host, UnitId unit) {
     Unit* u = host.units().find(unit);
     if (!u) return;
@@ -177,6 +177,7 @@ void C2m3Script::bishop_node(ScriptHost& host, Unit& unit, std::string_view note
         hide_icon(host, 7);
         unit.flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam);
         take_over(host, bishop_);
+        unit.flags |= game::units::UnitPassable;  // 0x4bc04c
         door_command(host, 1, DoorMove::Open);
     } else if (is(note, "SS7B")) {
         if (state_ != 8) return;
@@ -198,6 +199,7 @@ void C2m3Script::bishop_node(ScriptHost& host, Unit& unit, std::string_view note
         door_command(host, 1, DoorMove::Close);
         unit.flags |= game::units::UnitStrikeTeam;  // |= 0x10600000
         hand_back(host, bishop_);
+        unit.flags &= ~game::units::UnitPassable;  // 0x4bc2aa
         halt(host, bishop_);
     }
 }

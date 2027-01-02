@@ -278,7 +278,10 @@ void C2m7Script::boat_in(ScriptHost& host) {
     start(host, kC2m7SeqBoatIn);
     signal(host, kSignalC2m7Boat, {.a = 1, .b = 0, .pos = node(host, "Drop")});
     for (const UnitId id : scientists_)
-        if (Unit* u = host.units().find(id)) u->flags &= ~static_cast<uint32_t>(game::units::UnitScripted);
+        if (Unit* u = host.units().find(id)) {
+            u->flags &= ~static_cast<uint32_t>(game::units::UnitScripted);
+            u->flags |= game::units::UnitPassable;  // 0x4c2b93
+        }
     state_ = 5;
 }
 
@@ -428,6 +431,7 @@ void C2m7Script::on_sequence_end(ScriptHost& host, int id) {
             if (!u) continue;
             move(host, s, node(host, "Drop"));
             u->flags |= kBusy;
+            u->flags &= ~game::units::UnitPassable;  // 0x4c2014
         }
     }
 }

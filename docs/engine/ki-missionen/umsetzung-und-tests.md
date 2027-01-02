@@ -352,6 +352,40 @@ For observers with type bit `0x200000`, `0x4975bf` shifts it into the default in
 `0x400000` at `+0x38`. The unit manager builds the list with that mask (`0x498101`, `0x497a7e`).
 This establishes how new targets are found, not when an existing attack ends.
 
+### Scripted units and collision, C2M3 to C2M7 (RST-8010, Nvidia)
+
+Same bit as above. "matches" means the engine already did what the original does, "changed" names the new
+behaviour. Places without an address leave the bit alone in the original: neither the mission functions nor
+the masks they keep in registers clear it there.
+
+| Place | Address | Original bit | Engine |
+|---|---|---|---|
+| C2M3, Bishop at spawn | `0x4bd76f` | Set | matches, never passable |
+| C2M3, `take_over` of the soldier at SS4 | none | Unchanged | matches, not passable |
+| C2M3, `hand_back` of that soldier after 9 s | `0x4bb828` | Set | matches, never cleared before |
+| C2M3, Bishop alone from SS7 | `0x4bc04c` | Clear | changed: `UnitPassable` |
+| C2M3, Bishop back at SS7C | `0x4bc2aa` | Set | changed: clear `UnitPassable` |
+| C2M4, engineer starts the repair at SS3 (`kBusy`) | `0x4c6e81` | Clear | changed: `UnitPassable` |
+| C2M4, repair complete | `0x4c6df5` | Set | changed: clear `UnitPassable` |
+| C2M4, settlers, Munroe and camera men at spawn (`kWaiting`) | `0x4c8c28` (settlers) | Unchanged | matches |
+| C2M4, settler released towards Munroe | `0x4c8e51` | Clear, never set again | changed: `UnitPassable` |
+| C2M4, settler released between pad and house | `0x4c8df5` | Unchanged | matches |
+| C2M4, settler arrives (`farm_arrivals`) | `0x4c902a` | Unchanged | matches |
+| C2M4, camera crew joins the strike team | `0x4c9db6`, `0x4c9e02` | Set | matches, never cleared before |
+| C2M5, Bishop, Nixon and four troopers at spawn (`kNotYet`) | `0x4bf7d3` | Clear | changed: spawn with `UnitPassable` |
+| C2M5, Schmidt and the volunteer figure at spawn | `0x4bf86b`, `0x4bf8dd` | Clear, never set again | changed: spawn with `UnitPassable` |
+| C2M5, the group joins the team | `0x4be785` | Set | matches, `join_team` clears it |
+| C2M5, Bishop goes into the lab at SS5 | `0x4bed5b` | Clear | changed: `UnitPassable` |
+| C2M5, volunteer goes into the lab | `0x4bedfe` | Clear | changed: `UnitPassable` |
+| C2M5, Bishop back in the team (`bishop_back`) | `0x4bef95`, `0x4bf393`, `0x4bfd9e` | Set | matches, `join_team` clears it |
+| C2M6, Bishop, Chaplin and Kursov at spawn (`kNotYet`) | none | Unchanged | matches, not passable |
+| C2M6, they join the team | `0x4ba745`, `0x4ba7a5`, `0x4ba805` | Set | matches |
+| C2M7, Bishop at spawn (`kBusy`) | none | Unchanged | matches, not passable |
+| C2M7, scientists at spawn (`kBusy`) | `0x4c26c1` | Set | matches |
+| C2M7, pens open | `0x4c0ea4` | Set | matches |
+| C2M7, boat called, scientists wait for it (`boat_in`) | `0x4c2b93` | Clear | changed: `UnitPassable` |
+| C2M7, boat landed, scientists walk to it | `0x4c2014` | Set | changed: clear `UnitPassable` |
+
 ## 7. Offene Fragen
 
 1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.
