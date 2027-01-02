@@ -32,6 +32,14 @@ inline bool open_window(platform::Window& window, const WindowSpec& spec) {
     return false;
 }
 
+// Alle gepufferten Ereignisse des Fensters.
+inline std::vector<platform::Event> drain(platform::Window& window) {
+    std::vector<platform::Event> out;
+    platform::Event e;
+    while (window.poll_event(e)) out.push_back(e);
+    return out;
+}
+
 enum class Opened { Yes, NoWindow, NoRenderer };
 
 // Fenster und Renderer öffnen. Fehler mit Logzeile; scheitert der Renderer, ist das Fenster wieder zu.
