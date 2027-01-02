@@ -320,14 +320,14 @@ void C2m4Script::dome_timers(ScriptHost& host, int i, float dt) {
 bool C2m4Script::settler_killed(ScriptHost& host, UnitId id) {
     for (int i = 0; i < kFarms; ++i) {
         Farm& f = farms_[static_cast<size_t>(i)];
-        const auto it = std::find(f.settlers.begin(), f.settlers.end(), id);
-        if (it == f.settlers.end()) continue;
+        const auto k = std::distance(f.settlers.begin(), std::find(f.settlers.begin(), f.settlers.end(), id));
+        if (k == kSettlers) continue;
         logf(host, "C2M4: Settler killed for farm %d", i + 1);  // 0x573888
-        *it = kNoUnit;
+        f.settlers[static_cast<size_t>(k)] = kNoUnit;
         // ORIGINAL: Nur die Zahl der Siedler sinkt (c2m4_settler_killed_4c91b0), die Zähler nicht; stirbt einer im Haus
         // oder im Schiff, werden die Bedingungen "== Zahl" bzw. "== 0" nie wahr. ABWEICHUNG: ">=" statt "==", und wer
         // noch nicht losgeschickt war, zählt auch in den Zählern nicht mehr.
-        if (static_cast<int>(it - f.settlers.begin()) > f.next) {
+        if (k > f.next) {
             int& waiting = f.state >= 2 ? f.inside : f.pending;
             if (waiting > 0) --waiting;
         }
