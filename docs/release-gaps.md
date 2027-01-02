@@ -39,6 +39,15 @@ C1M1D. All other missions are open, none is known to be unwinnable.
 - `c1m2_ambient` (C1M2, Nvidia handler `0x4b1a30`, message 8, state 4): The original shows aircraft flybys, flares
   and aerial explosions. The engine sends the visual signals and plays the explosion sounds. The renderer does not
   consume those signals. Tracked by RST-7969.
+- `c1m3_ambient` (Nvidia `0x4b4f60`, `0x4b5360`): While plasma bugs live, the original alternates at random between
+  aerial explosions (0x23/0x24) and a flare (0x7b) descending from 120 m. The explosion sounds play. The renderer
+  still needs the aerial effects and the flare trajectory, shared with C1M2 (RST-7969).
+- `c1m3_fire` (Nvidia `0x4b4490`, `0x4b4ae0`, `0x4b4bc0`): Four orange point lights flicker 1 m above the fires.
+  Smoke and sound are separate. The renderer lacks these local lights and their changing range. The first two
+  light positions need the Fire01 and Fire02 entries of the start sequence (RST-7969).
+- `c1m3_icon` (Nvidia `0x4b4270`, `0x4948e0`, `0x4b43c0`): Each wounded soldier has a type 2 world icon until
+  he wakes. The script tracks the six icons. Drawing them above the soldiers needs the same world marker renderer
+  as C1M1A and C1M1C (RST-7969).
 
 ## Units
 

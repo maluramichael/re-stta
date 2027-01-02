@@ -6,7 +6,7 @@ kill whoever steps in while a derrick burns), every open bug hole is destroyed, 
     uv run --no-project python -I tools/record_c2m2.py --exe <restta> --data <game folder>
 
 `--state <08_c2m1.plt>` enters at the section instead, that is the same run.
-The committed route was recorded with `--near 20`.
+The committed route was recorded with `--near 24`.
 """
 import math
 import pathlib
@@ -288,10 +288,10 @@ class Player(c2.Player):
             self.q("waitticks 30")
         self.do("select leader", "click command_14")
         for n in range(200):
-            self.status()
+            # The last wait can reach debriefing, where objectives and team no longer exist.
             if self.g.logged("Missionssteuerung: Ausgang gewonnen"):
-                self.note("won")
                 return
+            self.status()
             if n % 6 == 0:
                 self.do("select team", "order move 375,101.8 0")
             self.q("waitticks 60")

@@ -129,7 +129,7 @@ CameraLook lock_look(vec3 model, vec3 offset, float yaw_add, float pitch_add) {
 bool for_player(const GameEvent& e) {
     return e.kind == EventKind::SequenceStart || e.kind == EventKind::SequenceStop ||
            e.kind == EventKind::SequenceRate || e.kind == EventKind::SequenceAttach ||
-           e.kind == EventKind::SequenceDetach ||
+           e.kind == EventKind::SequenceDetach || e.kind == EventKind::SequencePlace ||
            (e.kind == EventKind::ScriptSignal && e.text == kSequenceResumeSignal);
 }
 
@@ -202,6 +202,16 @@ void SequencePlayer::Impl::handle(const GameEvent& e, double seconds) {
         case EventKind::SequenceAttach:
         case EventKind::SequenceDetach:
             attach_event(e);
+            break;
+        case EventKind::SequencePlace:
+            for (const auto& s : seqs) {
+                if (s->dead || s->id != e.a) continue;
+                const size_t i = component(*s, e.text);
+                if (i == kNoComponent || !s->comps[i].has_pos) continue;
+                // STTA 0x4b4490 takes the rotated Y axis for 0x24b.
+                const vec3 d = rotate(s->comps[i].rot, {0, 1, 0});
+                if (units::Unit* u = units.find(e.unit)) u->place(s->comps[i].pos, std::atan2(d.y, d.x));
+            }
             break;
         default:
             break;

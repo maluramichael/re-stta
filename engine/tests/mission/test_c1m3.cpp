@@ -21,8 +21,11 @@
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m3.h"
 #include "mission/scripts/scripts.h"
+#include "mission/sequence_player.h"
 #include "nav/nav_file.h"
 #include "nav/nav_mesh.h"
+#include "nav/obstacles.h"
+#include "world/sse_file.h"
 
 #include <algorithm>
 #include <cmath>
@@ -197,7 +200,7 @@ TEST("mission: C1M3 weckt nicht mehr selbst, sobald ein System weckt, und zählt
     r.host.events().push(EventKind::UnitAwake, troopers[0], r.soldier);
     r.tick();
     CHECK_EQ(r.script.troopers_left(), 5);
-    CHECK_EQ(r.count(kSignalC1m3Join), 1);
+    CHECK_EQ(r.count(kSignalC1m3Icon, 0, 0), 1);
     CHECK(r.host.units().find(troopers[0])->has(game::units::UnitStrikeTeam));
     CHECK(!r.host.units().find(troopers[0])->has(game::units::UnitAsleep));
     // Ein Soldat neben dem nächsten Verwundeten: Das Skript meldet nichts mehr, das ist jetzt Sache des Systems.
@@ -226,7 +229,7 @@ TEST("mission: C1M3 eigenes Wecken und eine gleichzeitige Meldung ergeben ein We
     r.host.events().push(EventKind::UnitAwake, troopers[0], r.soldier);
     r.tick();
     CHECK_EQ(r.script.troopers_left(), 5);
-    CHECK_EQ(r.count(kSignalC1m3Join), 1);
+    CHECK_EQ(std::count(r.host.effects.begin(), r.host.effects.end(), c1m3_values().awake_sound), 1);
 }
 
 TEST("mission: C1M3 Create legt die Verwundeten an und findet die Plasma-Bugs") {
@@ -287,7 +290,7 @@ void wake_troopers(Run& r) {
         CHECK(u->has(game::units::UnitStrikeTeam));
         CHECK(!u->has(game::units::UnitAsleep));
     }
-    CHECK_EQ(r.count(kSignalC1m3Join), 6);
+    CHECK_EQ(r.count(kSignalC1m3Icon, -1, 0), 6);
     CHECK(r.logged("C1M3: Found all wounded troopers"));
     CHECK_EQ(r.host.dialogues.back(), kC1m3DialogueSs1b);
     CHECK_EQ(r.script.state(), 2);
@@ -386,6 +389,50 @@ void board_and_win(Run& r) {
 
 }  // namespace
 
+TEST("mission: C1M3 ambient bursts stop when the last plasma bug dies") {
+    Run r;
+    r.seconds(21);
+    CHECK_EQ(r.count(kSignalC1m3Ambient), 1);
+    for (const UnitId id : r.plasma) r.kill(id);
+    r.seconds(21);
+    CHECK_EQ(r.count(kSignalC1m3Ambient), 1);
+}
+
+TEST("mission: C1M3 only fires three and four repel walkers") {
+    nav::NavMesh mesh;
+    Run r;
+    r.host.mesh = &mesh;
+    r.tick(2);
+    for (size_t i = 0; i < c1m3_fires().size(); ++i) {
+        const vec3 p = c1m3_fires()[i] + vec3{2, 0, 0};
+        const auto repel = nav::obstacle_repel(mesh, p, 1.0f, nav::Walker::Other);
+        CHECK_EQ(repel.count, i < 2 ? 0 : 1);
+        CHECK_NEAR(repel.push.x, i < 2 ? 0.0f : 1.0f, 1e-5);
+    }
+}
+
+TEST("mission: C1M3 places the team once at the camp sequence entries") {
+    Run r;
+    SequencePlayer player(r.host.units(), r.host.events(), [](std::string_view) {
+        return world::parse_sse(
+            "[Definition]\nName=camp\nLength=4800\nNumComponents=2\n"
+            "[C0]\nName=Trooper02\nNPK=1\nP0=0 0 0 0 0 0 0 700 800 900\n"
+            "[C1]\nName=Trooper01\nNPK=1\nP0=0 0 0 0 0 0 0 400 500 600\n"
+            "NRK=1\nR0=0 0 0 0 1 0 0 0.707107 0.707107\n");
+    });
+    r.tick();
+    player.tick(kTick);
+    Unit* leader = r.host.units().find(r.leader);
+    CHECK_NEAR(leader->position.x, 4.0f, 1e-5);
+    CHECK_NEAR(leader->position.z, 6.0f, 1e-5);
+    CHECK_NEAR(leader->yaw, 0.0f, 1e-5);
+    CHECK_NEAR(r.host.units().find(r.soldier)->position.y, 8.0f, 1e-5);
+    CHECK_NEAR(r.host.units().find(r.soldier)->yaw, 1.5707963f, 1e-5);
+    leader->place({9, 8, 7}, 0);
+    player.tick(kTick);
+    CHECK_EQ(leader->position.x, 9.0f);
+}
+
 TEST("mission: C1M3 Ablauf vom Lagerfeuer bis zum Sieg (Won)") {
     Run r;
     r.tick();
@@ -395,7 +442,6 @@ TEST("mission: C1M3 Ablauf vom Lagerfeuer bis zum Sieg (Won)") {
     CHECK(r.logged("C1M3: Begin camp fire scene"));
     CHECK(r.logged("C1M3: Setting unit position for <Trooper01>"));
     CHECK(r.logged("C1M3: Setting unit position for <Trooper02>"));
-    CHECK_EQ(r.count(kSignalC1m3Place), 2);
     REQUIRE(r.started(kC1m3SequenceInit) == 1);
     CHECK_EQ(r.starts[0].text, std::string("Export/SSE/C1M3/c1m3init.SSE"));
     CHECK_EQ(r.starts[0].b, 0);

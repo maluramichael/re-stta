@@ -116,6 +116,8 @@ enum class EventKind : uint16_t {
     UnitHealed,    // unit = patient, other = medic, value = hit points of one finished treatment
     UnitRepaired,  // unit = patient, other = combat engineer, value = armour points of one finished treatment
     TechUsed,      // unit, a = type of the tech item it used up
+
+    SequencePlace,  // Place unit once at component text of sequence a (0x24b), without binding it.
 };
 
 // Nummern der Steuerblöcke von EventKind::UnitControl (a), seit der Vorbereitung von Welle 10.

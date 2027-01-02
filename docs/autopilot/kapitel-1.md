@@ -84,10 +84,10 @@ The first version of C1M6 won 13 of 13 runs entered at the section and lost 2 of
 **How it is recorded.** The tool plays the route from the main menu and takes over after the equipment screen (`RESTTA_FOLLOW`, `engine/app/debug_console.h`: the engine reads further script lines from a file and stands still until they are there). It decides from what the program knows (`nearest`, `team`, `objectives`) and keeps only the inputs. It starts the engine with the line of `tools/autopilot.py`, so the recorded run is the run of the hook.
 
 ```sh
-uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.exe --data <game folder> --near 19
+uv run --no-project python -I tools/record_c1m7.py --exe build/Release/restta.exe --data <game folder> --near 17
 ```
 
-`--state <06_c1m6.plt>` (kept by a green `tools/autopilot.py` run, `autopilot/seed-1/` below its `--out`) enters at the section instead of the main menu and records the same run in about 90 seconds. `--near` is the distance at which a bug stops the march (16 to 30); try several when a recording is lost (the committed route: 19).
+`--state <06_c1m6.plt>` (kept by a green `tools/autopilot.py` run, `autopilot/seed-1/` below its `--out`) enters at the section instead of the main menu and records the same run in about 90 seconds. `--near` is the distance at which a bug stops the march (16 to 30). With the squad from the C1M3 camp (RST-8005), 17 wins and 19 loses the lieutenant.
 
 **What the recording is tied to.** The seed, the window size and the platoon that the sections before leave behind. The start tick no longer matters (RST-6247): `--from 07` plays the same mission as the full run, the same `Mission end: simhash` both ways (seed 1, 2026-12-30). Two things had made it matter:
 

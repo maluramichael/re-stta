@@ -264,6 +264,21 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
   zur Darstellung. Das Skript spielt den Explosionston getrennt ab. Die visuellen Signale haben keinen Leser,
   siehe [offene Missionseffekte](../../release-gaps.md#mission-effects-still-missing).
 
+### C1M3 (RST-8005, Nvidia)
+
+- `c1m3_place` (`0x4b4490`, Nachricht `0x24b`): Das Skript setzt bis zu 18 Soldaten in Listenreihenfolge auf
+  `Trooper01` bis `Trooper18` der Startsequenz. Der Abspieler liest für `SequencePlace` die Lage und die gedrehte
+  Y-Achse als Blickrichtung. Die Einheit bleibt frei. Der Test `C1M3 places the team once` vertauscht die Einträge
+  in der Datei und bewegt den Leutnant anschließend vom Platz weg.
+- `c1m3_obstacle` (`0x4b4490`, `0x489930`): Nur Feuer 3 und 4 bekommen je eine Hinderniskugel mit 3 m Radius.
+  `C1M3 only fires three and four repel walkers` prüft den Schub an allen vier Stellen über `obstacle_repel`.
+- `c1m3_join` (`0x4b2fe0`, Nachricht `0x927`, `0x4f1fa0`): Beim Aufwachen setzt das Skript `UnitStrikeTeam`.
+  `StrikeSlots::place_homeless` vergibt damit bereits den ersten freien Platz der passenden Gruppe. Die zusätzliche
+  Marke entfällt. Der HUD-Test `ingame Plätze für Geweckte` prüft beide Gruppen.
+- `c1m3_icon` (`0x4b4270`, `0x4b43c0`), `c1m3_fire` (`0x4b4ae0`, `0x4b4bc0`) und `c1m3_ambient` (`0x4b4f60`)
+  bleiben für den Renderer offen. Die [fehlenden Missionseffekte](../../release-gaps.md#mission-effects-still-missing)
+  beschreiben die Weltsymbole, das flackernde Licht und die Effekte am Himmel.
+
 ## 7. Offene Fragen
 
 1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.

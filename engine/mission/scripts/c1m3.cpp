@@ -34,6 +34,7 @@
 #include "mission/scripts/script_support.h"
 #include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
+#include "nav/nav_mesh.h"
 #include "world/world.h"
 
 #include <cmath>
@@ -197,9 +198,9 @@ void C1m3Script::on_awake(ScriptHost& host, UnitId unit) {
     if (Unit* u = host.units().find(unit)) {
         u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
         host.play_effect(v.awake_sound, u->position);
+        // StrikeSlots::place_homeless assigns the free HUD slot (0x4f1fa0) when UnitStrikeTeam appears.
         u->flags |= game::units::UnitStrikeTeam | game::units::UnitCameraGroup;
         joined_ |= 1u << slot;
-        signal(host, kSignalC1m3Join, {.a = slot, .b = 0, .unit = unit});
     }
     // slot_clear_by_key_4b43c0
     for (int i = 0; i < 6; ++i)
@@ -562,23 +563,18 @@ void C1m3Script::camp_fire(ScriptHost& host) {
         logf(host, "C1M3: Smoke created (%12.6f %12.6f %12.6f)", static_cast<double>(f.x), static_cast<double>(f.y),
              static_cast<double>(f.z + 2.0f));
     }
-    signal(host, kSignalC1m3Obstacle, {.a = 2, .b = 0, .pos = fires[2], .value = v.fire_light_radius});
-    signal(host, kSignalC1m3Obstacle, {.a = 3, .b = 0, .pos = fires[3], .value = v.fire_light_radius});
+    if (nav::NavMesh* mesh = host.nav())
+        for (const size_t i : {2u, 3u}) mesh->add_dynamic_object(fires[i], v.fire_light_radius, "");
     host.play_effect(v.fire_sound, fires[0]);
     host.play_effect(v.fire_sound, fires[2]);
     host.play_effect(v.fire_sound, fires[3]);
     int n = 0;
-    host.units().for_each([&](Unit& u) {
-        // Flag 0x10000 (vermutet: Strike-Team), nicht 0x1004000 (an Bord bzw. tot) und nicht 0xc8.
-        if (!u.alive() || !u.has(game::units::UnitStrikeTeam)) return;
+    host.units().for_each([&](const Unit& u) {
+        if (n >= 18 || !u.alive() || !u.has(game::units::UnitStrikeTeam) || u.has(game::units::UnitHidden)) return;
         char entry[24];
-        std::snprintf(entry, sizeof entry, "Trooper%02d", n + 1);
+        std::snprintf(entry, sizeof entry, "Trooper%02d", ++n);
         logf(host, "C1M3: Setting unit position for <%s>", entry);  // 0x56e8d8
-        if (n < 18) {
-            // Die Sequenz c1m3init der Installation hat die Einträge Trooper01 bis Trooper18 (Test).
-            signal(host, kSignalC1m3Place, {.a = n + 1, .b = 0, .unit = u.id});
-            ++n;
-        }
+        host.events().push({.kind = EventKind::SequencePlace, .unit = u.id, .a = kC1m3SequenceInit, .text = entry});
     });
 }
 
@@ -677,7 +673,7 @@ void C1m3Script::show_count(ScriptHost& host, int count) const {
 }
 
 // table_instance_new_1f_51ba50(def, 0, 0): SequenceStart mit a = Index, text = Pfad, b = Schalter der Tabelle, ohne
-// Darsteller (die Plätze "Trooper%02d" setzt das Skript selbst über kSignalC1m3Place, Nachricht 0x24b je Einheit).
+// Darsteller (SequencePlace setzt die Einheiten einmalig auf die Plätze "Trooper%02d", Nachricht 0x24b).
 void C1m3Script::start_sequence(ScriptHost& host, int index) {
     if (index < 0 || index >= kC1m3SequenceCount) return;
     const C1m3Sequence& q = c1m3_sequences()[static_cast<size_t>(index)];

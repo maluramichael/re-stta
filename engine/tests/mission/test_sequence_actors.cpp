@@ -110,6 +110,19 @@ std::string line_component(const Line& l) {
 
 }  // namespace
 
+TEST("mission: SequencePlace ignores missing positions and other sequences") {
+    Stage s;
+    s.texts["camp.sse"] = def(4800, 2) + "[C0]\nName=Root\n" + line_component({1, "Slot", 4800, 0, 0, 100, 100});
+    const auto id = s.actor();
+    s.units.find(id)->place({12, 0, 0}, 0);
+    (void)start_sequence(s.q, 7, "camp.sse");
+    s.q.push({.kind = EventKind::SequencePlace, .unit = id, .a = 7, .text = "Root"});
+    s.q.push({.kind = EventKind::SequencePlace, .unit = id, .a = 7, .text = "Missing"});
+    s.q.push({.kind = EventKind::SequencePlace, .unit = id, .a = 8, .text = "Slot"});
+    s.step();
+    CHECK_EQ(s.units.find(id)->position.x, 12.0f);
+}
+
 TEST("mission: Sequenz C1M6 legt Türen und Colonel Owen an und meldet sie mit 0x93d") {
     if (test::data_dir().empty()) SKIP("RESTTA_DATA fehlt");
     Stage s(true);
