@@ -9,7 +9,7 @@ if(NOT TARGET anvil::core)
   FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.56.0)
   set(ANVIL_BUILD_TESTS OFF)
   if(NOT WIN32)
-    set(ANVIL_SDL ON)  # Tonausgabe der SDL-Plattform (engine/platform/sdl2.cpp)
+    set(ANVIL_SDL ON)  # window (engine/platform/sdl2.cpp) and sound (audio.cpp) of the SDL platform
   endif()
   FetchContent_MakeAvailable(anvil)
 endif()

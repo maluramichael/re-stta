@@ -1,7 +1,7 @@
 # Platforms of the engine
 
 State 2026-12-29 (#5471, RST-7159). `restta` is one code base: Win32 (`engine/platform/win32*.cpp`) on Windows, SDL2
-(`engine/platform/sdl2.cpp`, `posix*.cpp`) on Linux and macOS, OpenGL 2.1 everywhere.
+(`engine/platform/sdl2.cpp` over `re::sdl::Window` of anvil, `posix*.cpp`) on Linux and macOS, OpenGL 2.1 everywhere.
 
 | Platform | State | Proof |
 |---|---|---|

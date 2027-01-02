@@ -23,6 +23,10 @@
 #include "render/renderer.h"
 #include "tools/tool_window.h"
 
+#ifndef _WIN32
+#include <SDL.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -618,6 +622,112 @@ void check_background_window(Probe& p) {
 
 #endif  // _WIN32
 
+#ifndef _WIN32
+
+void push_key(SDL_Scancode scancode, SDL_Keycode sym, Uint32 type, int modifiers = KMOD_NONE) {
+    SDL_Event e = {};
+    e.type = type;
+    e.key.keysym.scancode = scancode;
+    e.key.keysym.sym = sym;
+    e.key.keysym.mod = static_cast<Uint16>(modifiers);
+    SDL_PushEvent(&e);
+}
+
+void push_motion(int dx, int dy) {
+    SDL_Event e = {};
+    e.type = SDL_MOUSEMOTION;
+    e.motion.x = 100;
+    e.motion.y = 50;
+    e.motion.xrel = dx;
+    e.motion.yrel = dy;
+    SDL_PushEvent(&e);
+}
+
+void push_button(Uint32 type) {
+    SDL_Event e = {};
+    e.type = type;
+    e.button.button = SDL_BUTTON_RIGHT;
+    SDL_PushEvent(&e);
+}
+
+void push_wheel(int notches) {
+    SDL_Event e = {};
+    e.type = SDL_MOUSEWHEEL;
+    e.wheel.y = notches;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    e.wheel.preciseY = static_cast<float>(notches);
+#endif
+    SDL_PushEvent(&e);
+}
+
+// What the system sends is what the game gets, in the same order. Keys by position: the key right of L types an
+// umlaut on a German keyboard and stays Semicolon. Without typed text: SDL_PushEvent of sdl2-compat crashes on it.
+void check_event_order(Probe& p, pf::Window& w) {
+    using Type = pf::EventType;
+    push_key(SDL_SCANCODE_SEMICOLON, 0xF6, SDL_KEYDOWN);
+    push_motion(3, -2);
+    push_key(SDL_SCANCODE_RCTRL, SDLK_RCTRL, SDL_KEYDOWN);
+    push_button(SDL_MOUSEBUTTONDOWN);
+    push_key(SDL_SCANCODE_SEMICOLON, 0xF6, SDL_KEYUP);
+    push_button(SDL_MOUSEBUTTONUP);
+    push_wheel(-2);
+    w.pump();
+    const std::vector<pf::Event> e = drain(w);
+    const std::vector<Type> want = {Type::KeyDown,   Type::MouseMove, Type::MouseDelta, Type::KeyDown,
+                                    Type::MouseDown, Type::KeyUp,     Type::MouseUp,    Type::MouseWheel};
+    const bool same = std::equal(e.begin(), e.end(), want.begin(), want.end(),
+                                 [](const pf::Event& got, Type type) { return got.type == type; });
+    p.check(same, "Ereignisse: alle da, in der Reihenfolge des Systems");
+    if (!same) {
+        for (const pf::Event& got : e) rlog::info("  Ereignis %d", static_cast<int>(got.type));
+        return;
+    }
+    p.check(e[0].key == pf::Key::Semicolon && e[3].key == pf::Key::RightCtrl, "Tasten nach ihrer Lage");
+    p.check(e[2].dx == 3 && e[2].dy == -2, "Rohbewegung wie gemeldet");
+    p.check(e[4].button == pf::MouseRight && e[6].button == pf::MouseRight, "rechte Maustaste");
+    p.check(e[7].wheel == -2, "Mausrad: zwei Rasten");
+    p.check(w.input().down(pf::Key::RightCtrl) && !w.input().down(pf::Key::Semicolon), "gehaltene Tasten");
+}
+
+void check_alt_enter(Probe& p, pf::Window& w) {
+    push_key(SDL_SCANCODE_RETURN, SDLK_RETURN, SDL_KEYDOWN, KMOD_LALT);
+    push_key(SDL_SCANCODE_RETURN, SDLK_RETURN, SDL_KEYUP);
+    w.pump();
+    const std::vector<pf::Event> e = drain(w);
+    p.check(e.size() == 1 && e[0].type == pf::EventType::DisplayToggle, "Alt+Enter: genau ein DisplayToggle");
+}
+
+void check_focus_and_quit(Probe& p, pf::Window& w) {
+    SDL_Event lost = {};
+    lost.type = SDL_WINDOWEVENT;
+    lost.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
+    SDL_PushEvent(&lost);
+    w.pump();
+    p.check(!w.input().down(pf::Key::RightCtrl), "Fokus weg: nichts bleibt gehalten");
+    drain(w);
+    SDL_Event quit = {};
+    quit.type = SDL_QUIT;
+    SDL_PushEvent(&quit);
+    const bool open = w.pump();
+    const std::vector<pf::Event> e = drain(w);
+    p.check(!open && e.size() == 1 && e[0].type == pf::EventType::Quit, "Schließen: ein Quit");
+    p.check(!w.pump() && drain(w).empty(), "nach Quit bleibt es dabei");
+}
+
+// RST-7955: the way from SDL through anvil to the events of the engine, in a hidden window.
+void check_events(Probe& p) {
+    pf::Window w;
+    if (!open_hidden(p, w, {800, 600})) return;
+    int width = 0, height = 0;
+    w.size(width, height);
+    p.check(width == 800 && height == 600, "unsichtbares Fenster: genau die verlangten Pixel");
+    check_event_order(p, w);
+    check_alt_enter(p, w);
+    check_focus_and_quit(p, w);
+}
+
+#endif  // !_WIN32
+
 // Synthetisches Bild 640x480: linke Hälfte oben grün, unten blau, rechte Hälfte rot.
 constexpr render::Argb kRed = 0xffc00000u, kGreen = 0xff00c000u, kBlue = 0xff0000c0u;
 
@@ -766,6 +876,8 @@ int restta_main(int argc, char** argv) {
     check_capture_messages(p);
     check_display_control(p);
     if (opt.background) check_background_window(p);
+#else
+    check_events(p);
 #endif
     check_borders_gl(p);
 

@@ -1,7 +1,6 @@
-// SDL2-Backend für Linux und macOS: Fenster, OpenGL-2.1-Kontext, Eingabe-Ereignisse, Rohbewegung, Cursormodus,
-// Fenstermodi, Alt+Enter, Mausfang, Bildschirmmodi, Ton, Einstieg main. Regeln wie win32.cpp (Handbuch 7, 8, 18);
-// geprüft auf macOS (Apple Silicon, arm64, #3329); Linux nur übersetzt.
-// Wird nur außerhalb von Windows gebaut (engine/CMakeLists.txt). Zeit und Dateien kommen aus posix.cpp.
+// SDL2 backend for Linux and macOS: the thin window of the engine over re::sdl::Window of anvil (window, OpenGL 2.1
+// context, modes, mouse), the key table, message box and the entry main. The rules are those of win32.cpp (handbook 7,
+// 8, 18). Not built on Windows (engine/CMakeLists.txt). Time and files come from posix.cpp.
 #include "platform/platform.h"
 
 #include "core/log.h"
@@ -15,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <exception>
 #include <memory>
 #include <utility>
 
@@ -85,7 +85,7 @@ constexpr auto kSingleKeys = std::to_array<std::pair<SDL_Scancode, Key>>({
     {SDL_SCANCODE_RGUI, Key::RightSuper},
 });
 
-// SDL-Scancodes (USB HID) auf die Tastencodes der Engine (PC-Scancodes wie DirectInput, siehe platform.h).
+// SDL scan codes (USB HID) to the key codes of the engine (PC scan codes like DirectInput, see input_events.h).
 Key key_from_scancode(SDL_Scancode sc) {
     if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) {
         static const Key letters[26] = {Key::A, Key::B, Key::C, Key::D, Key::E, Key::F, Key::G, Key::H, Key::I,
@@ -94,7 +94,7 @@ Key key_from_scancode(SDL_Scancode sc) {
         return letters[sc - SDL_SCANCODE_A];
     }
     if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_0) {
-        return static_cast<Key>(static_cast<int>(Key::D1) + (sc - SDL_SCANCODE_1));  // 1..9, 0 liegen hintereinander
+        return static_cast<Key>(static_cast<int>(Key::D1) + (sc - SDL_SCANCODE_1));  // 1..9, 0 in a row
     }
     if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F10) {
         return static_cast<Key>(static_cast<int>(Key::F1) + (sc - SDL_SCANCODE_F1));
@@ -104,218 +104,172 @@ Key key_from_scancode(SDL_Scancode sc) {
     return found != kSingleKeys.end() ? found->second : Key::Unknown;
 }
 
-uint8_t button_bit(Uint8 b) {
-    switch (b) {
-        case SDL_BUTTON_LEFT:
+uint8_t button_bit(int virtual_key) {
+    switch (virtual_key) {
+        case re::kVkLButton:
             return MouseLeft;
-        case SDL_BUTTON_RIGHT:
+        case re::kVkRButton:
             return MouseRight;
-        case SDL_BUTTON_MIDDLE:
+        case re::kVkMButton:
             return MouseMiddle;
         default:
             return 0;
     }
 }
 
-// Nächster Codepoint aus UTF-8; rückt p weiter. Ungültige Bytes werden einzeln übersprungen (Ergebnis 0).
-uint32_t next_utf8(const char*& p) {
-    const auto c = static_cast<unsigned char>(*p++);
-    const int extra = c < 0x80 ? 0 : (c >> 5) == 6 ? 1 : (c >> 4) == 14 ? 2 : (c >> 3) == 30 ? 3 : -1;
-    if (extra < 0) return 0;
-    uint32_t cp = extra == 0 ? c : c & (0x3F >> extra);
-    for (int i = 0; i < extra; ++i) {
-        const auto n = static_cast<unsigned char>(*p);
-        if ((n & 0xC0) != 0x80) return 0;
-        cp = (cp << 6) | (n & 0x3F);
-        ++p;
-    }
-    return cp;
-}
-
 constexpr const char* kBackgroundEnv = "RESTTA_BACKGROUND";
 
-// Starts the video part of SDL once (window and mode list need it). background: macOS registers the process without a
-// Dock icon and never brings it to the front; SDL reads the hint only at the first video init.
-bool init_video(bool background) {
-    if (SDL_WasInit(SDL_INIT_VIDEO)) return true;
-    if (background) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
-        log::error("SDL_Init(VIDEO): %s", SDL_GetError());
-        return false;
+re::WindowMode anvil_mode(WindowMode mode) {
+    switch (mode) {
+        case WindowMode::Windowed:
+            return re::WindowMode::Windowed;
+        case WindowMode::Borderless:
+            return re::WindowMode::Borderless;
+        case WindowMode::Fullscreen:
+            return re::WindowMode::Exclusive;  // borderless on SDL, see re/window_types.h
     }
-    return true;
+    return re::WindowMode::Windowed;
+}
+
+WindowMode engine_mode(re::WindowMode mode) {
+    switch (mode) {
+        case re::WindowMode::Windowed:
+            return WindowMode::Windowed;
+        case re::WindowMode::Borderless:
+            return WindowMode::Borderless;
+        case re::WindowMode::Exclusive:
+            return WindowMode::Fullscreen;
+    }
+    return WindowMode::Windowed;
+}
+
+// OpenGL 2.1 without a profile: macOS gives its legacy context only then. The engine switches vsync on itself.
+re::GlConfig gl_config(bool background) {
+    re::GlConfig gl;
+    gl.major = 2;
+    gl.minor = 1;
+    gl.core = false;
+    gl.vsync = false;
+    gl.background = background;
+    return gl;
 }
 
 }  // namespace
 
 struct Window::Impl : EventQueue {
-    SDL_Window* window = nullptr;
-    SDL_GLContext context = nullptr;
-    bool quit = false;
-    WindowMode mode = WindowMode::Windowed;
-    SDL_Scancode swallowed_enter = SDL_SCANCODE_UNKNOWN;  // Enter von Alt+Enter kommt nicht an
-    bool clipped = false;                                 // set_mouse_clip hat gefangen
+    std::unique_ptr<re::sdl::Window> window;
     WindowConfig config;
     CursorMode cursor_mode = CursorMode::Normal;
-    bool grab = false;  // Ersatz für Captured ohne relative Maus: SDL_SetWindowGrab gesetzt
+    bool quit = false;
+    bool clip_wanted = false;        // set_mouse_clip
+    int motion_x = 0, motion_y = 0;  // of the mouse event anvil handles next
+    int wheel = 0;                   // below one notch, in units of re::kWheelNotch
 
-    void handle(const SDL_Event& ev);
-    void on_key(const SDL_KeyboardEvent& ev);
-    void on_text(const char* utf8);
-    void on_motion(const SDL_MouseMotionEvent& ev);
-    void on_button(const SDL_MouseButtonEvent& ev);
-    void on_wheel(const SDL_MouseWheelEvent& ev);
-    void on_window(const SDL_WindowEvent& ev);
-
-    void release_mouse_clip() {
-        if (!window || !clipped) return;
-#if SDL_VERSION_ATLEAST(2, 0, 18)
-        SDL_SetWindowMouseRect(window, nullptr);
-#else
-        if (!grab) SDL_SetWindowGrab(window, SDL_FALSE);
-#endif
-        clipped = false;
-    }
-
-    // Cursormodus auf SDL abbilden. Captured: relative Maus (Zeiger versteckt und im Fenster gehalten, xrel/yrel
-    // laufen am Rand weiter). Fokuswechsel behandelt SDL selbst: ohne Fokus gibt es die Maus frei, mit Fokus nimmt
-    // es sie wieder (laut SDL-Doku, hier nicht ausprobiert).
-    void apply_cursor_mode() {
-        if (!window) return;
-        const bool captured = cursor_mode == CursorMode::Captured;
-        if (SDL_SetRelativeMouseMode(captured ? SDL_TRUE : SDL_FALSE) != 0 && captured) {
-            // Manche Systeme können keine relative Maus: dann Zeiger nur festhalten; xrel/yrel enden dort am Rand.
-            log::warn("Captured: SDL_SetRelativeMouseMode: %s, Ersatz SDL_SetWindowGrab", SDL_GetError());
-            SDL_SetWindowGrab(window, SDL_TRUE);
-            grab = true;
-        } else if (grab && !captured) {
-            SDL_SetWindowGrab(window, SDL_FALSE);
-            grab = false;
-        }
-        // Hidden: SDL_ShowCursor gilt für alle Fenster des Programms, sichtbar bleibt der Zeiger außerhalb.
-        SDL_ShowCursor(cursor_mode == CursorMode::Normal ? SDL_ENABLE : SDL_DISABLE);
-    }
+    bool on_sdl_event(const SDL_Event& ev);
+    bool on_key(const SDL_KeyboardEvent& ev);
+    void take_input();
+    void take(const re::WindowEvent& ev);
+    void apply_mouse();
 };
 
-void Window::Impl::handle(const SDL_Event& ev) {
-    switch (ev.type) {
-        case SDL_QUIT: {
-            Event e;
-            e.type = EventType::Quit;
-            quit = true;
-            push(e);
-            break;
-        }
-        case SDL_KEYDOWN:
-        case SDL_KEYUP:
-            on_key(ev.key);
-            break;
-        case SDL_TEXTINPUT:
-            on_text(ev.text.text);
-            break;
-        case SDL_MOUSEMOTION:
-            on_motion(ev.motion);
-            break;
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_MOUSEBUTTONUP:
-            on_button(ev.button);
-            break;
-        case SDL_MOUSEWHEEL:
-            on_wheel(ev.wheel);
-            break;
-        case SDL_WINDOWEVENT:
-            on_window(ev.window);
-            break;
-        default:
-            break;
+// Before anvil handles the event. Keys go by their position like in the original, anvil names them by keyboard layout
+// and knows no left and right Shift. true: anvil ignores the event.
+bool Window::Impl::on_sdl_event(const SDL_Event& ev) {
+    take_input();  // everything before this event, so the order stays
+    if (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) return on_key(ev.key);
+    if (ev.type == SDL_MOUSEMOTION) {
+        // Not mouse_delta(): with a confined and hidden pointer that call holds the pointer in place, and the pointer
+        // the game draws in a mission needs its position.
+        motion_x = ev.motion.xrel;
+        motion_y = ev.motion.yrel;
     }
+    return false;
 }
 
-void Window::Impl::on_key(const SDL_KeyboardEvent& ev) {
+bool Window::Impl::on_key(const SDL_KeyboardEvent& ev) {
     const bool down = ev.type == SDL_KEYDOWN;
-    const SDL_Scancode scancode = ev.keysym.scancode;
+    if (down && ev.keysym.sym == SDLK_RETURN && (ev.keysym.mod & KMOD_ALT)) return false;  // take_alt_enter
     Event e;
     e.type = down ? EventType::KeyDown : EventType::KeyUp;
-    e.key = key_from_scancode(scancode);
+    e.key = key_from_scancode(ev.keysym.scancode);
     e.repeat = ev.repeat != 0;
-    // Alt+Enter: einmal je Druck umschalten, das Enter kommt nicht an; im Hintergrund ohne Wirkung.
-    if (down && ev.keysym.sym == SDLK_RETURN && (ev.keysym.mod & KMOD_ALT)) {
-        if (!e.repeat && config.activate) {
-            Event t;
-            t.type = EventType::DisplayToggle;
-            push(t);
-        }
-        swallowed_enter = scancode;
-        return;
-    }
-    if (swallowed_enter != SDL_SCANCODE_UNKNOWN && scancode == swallowed_enter) {
-        if (down && e.repeat) return;
-        swallowed_enter = SDL_SCANCODE_UNKNOWN;
-        if (!down) return;
-    }
+    // The rest of a press the game never saw: the Enter of Alt+Enter.
+    if ((!down || e.repeat) && !input.down(e.key)) return true;
     push(e);
+    return true;
 }
 
-void Window::Impl::on_text(const char* utf8) {
-    while (*utf8) {
-        const uint32_t cp = next_utf8(utf8);
-        if (cp < 0x20 || cp == 0x7F) continue;
-        Event t;
-        t.type = EventType::Text;
-        t.codepoint = cp;
-        push(t);
+void Window::Impl::take_input() {
+    for (const re::WindowEvent& ev : window->take_events()) take(ev);
+    if (motion_x || motion_y) {
+        Event e;
+        e.type = EventType::MouseDelta;
+        e.dx = std::exchange(motion_x, 0);
+        e.dy = std::exchange(motion_y, 0);
+        push(e);
     }
-}
-
-void Window::Impl::on_motion(const SDL_MouseMotionEvent& ev) {
-    Event e;
-    e.type = EventType::MouseMove;
-    e.x = ev.x;
-    e.y = ev.y;
-    push(e);
-    // Rohbewegung: in Captured (relative Maus) ungebremst auch am Rand; sonst die Bewegung des Zeigers in Pixeln, die
-    // am Bildrand stehen bleibt (Unterschied zu Win32 mit Raw Input, siehe Bericht w2-plattform).
-    if (!ev.xrel && !ev.yrel) return;
-    Event d;
-    d.type = EventType::MouseDelta;
-    d.dx = ev.xrel;
-    d.dy = ev.yrel;
-    push(d);
-}
-
-void Window::Impl::on_button(const SDL_MouseButtonEvent& ev) {
-    Event e;
-    e.type = ev.type == SDL_MOUSEBUTTONDOWN ? EventType::MouseDown : EventType::MouseUp;
-    e.x = ev.x;
-    e.y = ev.y;
-    e.button = button_bit(ev.button);
-    if (e.button) push(e);
-}
-
-void Window::Impl::on_wheel(const SDL_MouseWheelEvent& ev) {
-    Event e;
-    e.type = EventType::MouseWheel;
-    e.wheel = ev.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.y : ev.y;
-    e.x = input.mouse_x;
-    e.y = input.mouse_y;
-    if (e.wheel) push(e);
-}
-
-void Window::Impl::on_window(const SDL_WindowEvent& ev) {
-    Event e;
-    if (ev.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
-        e.type = EventType::FocusGained;
-    } else if (ev.event == SDL_WINDOWEVENT_FOCUS_LOST || ev.event == SDL_WINDOWEVENT_MINIMIZED) {
-        release_mouse_clip();
-        swallowed_enter = SDL_SCANCODE_UNKNOWN;
-        e.type = EventType::FocusLost;
-    } else if (ev.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+    while (window->take_alt_enter()) {
+        Event e;
+        e.type = EventType::DisplayToggle;
+        if (config.activate) push(e);
+    }
+    if (window->take_resized()) {
+        Event e;
         e.type = EventType::Resized;
-        SDL_GL_GetDrawableSize(window, &e.x, &e.y);
-    } else {
-        return;
+        e.x = window->width();
+        e.y = window->height();
+        push(e);
+    }
+}
+
+void Window::Impl::take(const re::WindowEvent& ev) {
+    using Type = re::WindowEvent::Type;
+    Event e;
+    e.x = ev.x;
+    e.y = ev.y;
+    switch (ev.type) {
+        case Type::Text:
+            if (ev.value < 0x20 || ev.value == 0x7F) return;
+            e.type = EventType::Text;
+            e.codepoint = static_cast<uint32_t>(ev.value);
+            break;
+        case Type::MouseMove:
+            e.type = EventType::MouseMove;
+            break;
+        case Type::ButtonDown:
+        case Type::ButtonUp:
+            e.type = ev.type == Type::ButtonDown ? EventType::MouseDown : EventType::MouseUp;
+            e.button = button_bit(ev.key);
+            break;
+        case Type::Wheel:
+            wheel += ev.value;
+            e.type = EventType::MouseWheel;
+            e.wheel = wheel / re::kWheelNotch;
+            wheel %= re::kWheelNotch;
+            if (!e.wheel) return;
+            break;
+        case Type::FocusGained:
+            e.type = EventType::FocusGained;
+            break;
+        case Type::FocusLost:
+            e.type = EventType::FocusLost;
+            break;
+        case Type::KeyDown:  // on_key has them
+        case Type::KeyUp:
+        case Type::MouseLeave:
+            return;
     }
     push(e);
+}
+
+// Every frame: anvil holds the mouse only in front, and in a window only after a click.
+void Window::Impl::apply_mouse() {
+    const bool captured = cursor_mode == CursorMode::Captured;
+    window->set_cursor_hidden(cursor_mode != CursorMode::Normal);
+    window->set_mouse_confined(captured || clip_wanted);
+    if (!captured) return;
+    int dx = 0, dy = 0;
+    window->mouse_delta(dx, dy);  // only to hold the pointer, the motion comes from on_sdl_event
 }
 
 Window::Window() : impl_(std::make_unique<Impl>()) {}
@@ -328,50 +282,40 @@ bool Window::open(const WindowConfig& config) {
     Impl& w = *impl_;
     reset_for_open(w, config);
     // Background run: never shown. The showcase (placed) also takes no focus, but is there to be seen.
-    const bool background =
-        re::background_mode(kBackgroundEnv) || !config.visible || (!config.activate && !config.placed);
-    if (!init_video(background)) return false;
-    // OpenGL 2.1 (Kompatibilität); macOS liefert ohne Core-Profil genau den Legacy-Kontext 2.1.
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    const Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (background ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN);
-    w.window = SDL_CreateWindow(config.title ? config.title : "", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                config.width, config.height, flags);
-    if (!w.window) {
-        log::error("SDL_CreateWindow: %s", SDL_GetError());
+    const bool background = re::background_mode(kBackgroundEnv) || (!config.activate && !config.placed);
+    const re::Rect tile = {config.x, config.y, config.x + config.outer_width, config.y + config.outer_height};
+    re::WindowOptions options;
+    options.tile = config.placed ? &tile : nullptr;
+    options.background_env = kBackgroundEnv;
+    options.visible = config.visible;
+    options.alt_enter_switches = false;  // app/display_control.h decides
+    options.events = true;
+    try {
+        w.window = std::make_unique<re::sdl::Window>(config.title ? config.title : "", config.width, config.height,
+                                                     gl_config(background), options);
+    } catch (const std::exception& e) {
+        log::error("Fenster: %s", e.what());
         return false;
     }
-    w.context = SDL_GL_CreateContext(w.window);
-    if (!w.context) {
-        log::error("SDL_GL_CreateContext: %s", SDL_GetError());
-        close();
-        return false;
-    }
+    // Nobody sees the window: exactly the wanted pixels, a picture of the run is then the same on every screen.
+    if (background || !config.visible) w.window->set_client_size(config.width, config.height);
+    w.window->take_resized();
+    w.window->set_escape_closes(false);
+    w.window->set_text_input(true);
+    w.window->set_event_hook([&w](const void* ev) { return w.on_sdl_event(*static_cast<const SDL_Event*>(ev)); });
     if (config.fullscreen) set_window_mode(WindowMode::Fullscreen);
-    if (!background && config.activate) SDL_RaiseWindow(w.window);
-    SDL_StartTextInput();
-    // Rohbewegung braucht unter SDL keine Anmeldung: jedes SDL_MOUSEMOTION trägt xrel/yrel.
+    if (!background && config.visible && config.activate)
+        SDL_RaiseWindow(static_cast<SDL_Window*>(w.window->native_handle()));
     log::info("Rohbewegung: bereit, SDL_MOUSEMOTION xrel/yrel");
-    w.apply_cursor_mode();
+    w.apply_mouse();
     return true;
 }
 
 void Window::close() {
     Impl& w = *impl_;
-    if (w.window && w.cursor_mode != CursorMode::Normal) {
-        SDL_SetRelativeMouseMode(SDL_FALSE);
-        if (w.grab) SDL_SetWindowGrab(w.window, SDL_FALSE);
-        SDL_ShowCursor(SDL_ENABLE);
-    }
-    w.release_mouse_clip();
-    w.grab = false;
-    if (w.context) SDL_GL_DeleteContext(w.context);
-    if (w.window) SDL_DestroyWindow(w.window);
-    w.context = nullptr;
-    w.window = nullptr;
+    if (!w.window) return;
+    w.window.reset();
+    SDL_ShowCursor(SDL_ENABLE);  // holds for the whole program, not for the window
 }
 
 bool Window::is_open() const {
@@ -379,9 +323,16 @@ bool Window::is_open() const {
 }
 
 bool Window::pump() {
-    SDL_Event ev;
-    while (SDL_PollEvent(&ev)) impl_->handle(ev);
-    return !impl_->quit;
+    Impl& w = *impl_;
+    if (!w.window || w.quit) return !w.quit;
+    w.apply_mouse();
+    const bool open = w.window->pump_messages();
+    w.take_input();
+    if (!open) {
+        w.quit = true;
+        w.push(Event{});  // EventType::Quit
+    }
+    return open;
 }
 
 bool Window::poll_event(Event& out) {
@@ -392,10 +343,10 @@ const InputState& Window::input() const {
     return impl_->input;
 }
 void Window::swap() {
-    SDL_GL_SwapWindow(impl_->window);
+    if (impl_->window) impl_->window->swap();
 }
 void Window::set_vsync(bool on) {
-    if (impl_->context) SDL_GL_SetSwapInterval(on ? 1 : 0);
+    if (impl_->window) impl_->window->set_vsync(on);
 }
 
 bool Window::set_fullscreen(bool on) {
@@ -404,85 +355,51 @@ bool Window::set_fullscreen(bool on) {
 }
 
 bool Window::fullscreen() const {
-    return impl_->mode != WindowMode::Windowed;
+    return window_mode() != WindowMode::Windowed;
 }
 
-// Randlos ist SDL_WINDOW_FULLSCREEN_DESKTOP, exklusiv der nächste Modus nach Größe (SDL_GetClosestDisplayMode) mit
-// Rückfall auf randlos. Zurück ins Fenster stellt SDL die vorige Lage und Größe selbst her.
 bool Window::set_window_mode(WindowMode mode) {
     Impl& w = *impl_;
-    if (!w.window || mode == w.mode) return false;
+    if (!w.window || mode == window_mode()) return false;
     if (mode != WindowMode::Windowed && !w.config.activate) {
         log::info("Vollbild: im Hintergrundmodus nie");
         return false;
     }
-    if (w.mode != WindowMode::Windowed && SDL_SetWindowFullscreen(w.window, 0) != 0) {
-        log::warn("Vollbild: %s", SDL_GetError());
-        return false;
-    }
-    w.mode = WindowMode::Windowed;
-    if (mode == WindowMode::Fullscreen) {
-        SDL_DisplayMode wanted = {}, found = {};
-        wanted.w = w.config.width;
-        wanted.h = w.config.height;
-        const int display = std::max(SDL_GetWindowDisplayIndex(w.window), 0);
-        if (SDL_GetClosestDisplayMode(display, &wanted, &found) && SDL_SetWindowDisplayMode(w.window, &found) == 0 &&
-            SDL_SetWindowFullscreen(w.window, SDL_WINDOW_FULLSCREEN) == 0) {
-            w.mode = mode;
-            return true;
-        }
-        log::warn("Vollbild: %s, randlos", SDL_GetError());
-        mode = WindowMode::Borderless;
-    }
-    if (mode == WindowMode::Borderless) {
-        if (SDL_SetWindowFullscreen(w.window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
-            log::warn("Vollbild: %s", SDL_GetError());
-            return false;
-        }
-        w.mode = mode;
-    }
+    w.window->set_mode(anvil_mode(mode));
     return true;
 }
 
 WindowMode Window::window_mode() const {
-    return impl_->mode;
+    return impl_->window ? engine_mode(impl_->window->mode()) : WindowMode::Windowed;
 }
 
-// Nur mit Fokus. Ab SDL 2.0.18 auf das Rechteck, davor nur auf das ganze Fenster.
+// anvil confines to the whole window, not to rect.
 void Window::set_mouse_clip(const int* rect) {
     Impl& w = *impl_;
-    if (!w.window || !rect || !(SDL_GetWindowFlags(w.window) & SDL_WINDOW_INPUT_FOCUS)) {
-        w.release_mouse_clip();
-        return;
-    }
-#if SDL_VERSION_ATLEAST(2, 0, 18)
-    const SDL_Rect r = {rect[0], rect[1], rect[2], rect[3]};
-    SDL_SetWindowMouseRect(w.window, &r);
-#else
-    SDL_SetWindowGrab(w.window, SDL_TRUE);
-#endif
-    w.clipped = true;
+    w.clip_wanted = rect != nullptr;
+    if (w.window) w.apply_mouse();
 }
 
 void Window::size(int& width, int& height) const {
     width = height = 0;
-    if (impl_->window) SDL_GL_GetDrawableSize(impl_->window, &width, &height);
+    if (!impl_->window) return;
+    width = impl_->window->width();
+    height = impl_->window->height();
 }
 
-// main_window_center 0x403a20 über SDL: SDL legt das Fenster mittig auf seinen Bildschirm (ohne Fokuswechsel).
+// main_window_center 0x403a20 over SDL: in the middle of the screen the window is on, without taking the focus.
 bool Window::center() {
     const Impl& w = *impl_;
-    if (!w.window || w.mode != WindowMode::Windowed) return false;
-    SDL_SetWindowPosition(w.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    int x = 0, y = 0, cx = 0, cy = 0;
-    SDL_GetWindowPosition(w.window, &x, &y);
-    SDL_GetWindowSize(w.window, &cx, &cy);
-    log::info("Fenster zentriert: %d,%d (%dx%d)", x, y, cx, cy);
+    if (!w.window || w.config.placed || window_mode() != WindowMode::Windowed) return false;
+    w.window->set_client_size(w.window->width(), w.window->height());  // centers as well
+    int x = 0, y = 0;
+    SDL_GetWindowPosition(static_cast<SDL_Window*>(w.window->native_handle()), &x, &y);
+    log::info("Fenster zentriert: %d,%d (%dx%d)", x, y, w.window->width(), w.window->height());
     return true;
 }
 
 GlInfo Window::gl_info() const {
-    if (!impl_->context) return {};
+    if (!impl_->window) return {};
     auto str = [](GLenum name) {
         const auto* s = reinterpret_cast<const char*>(glGetString(name));
         return std::string(s ? s : "");
@@ -494,40 +411,33 @@ void Window::set_cursor_mode(CursorMode mode) {
     Impl& w = *impl_;
     if (mode == w.cursor_mode) return;
     w.cursor_mode = mode;
-    w.apply_cursor_mode();
+    if (!w.window) return;
+    w.window->set_mouse_confined(false);  // anvil lets go of a held pointer only here
+    w.apply_mouse();
 }
 
 CursorMode Window::cursor_mode() const {
     return impl_->cursor_mode;
 }
 
-// Modi des ersten Bildschirms (Index 0) über SDL_GetNumDisplayModes/SDL_GetDisplayMode, ohne doppelte, sortiert
-// nach Breite, Höhe, Farbtiefe, Hz (platform.h). Farbtiefe: Formate mit 4 Byte je Pixel zählen als 32 Bit wie unter
-// Windows (SDL meldet für XRGB8888 nur 24 belegte Bits).
+// Modes of the first screen in the order of platform.h. anvil names no colour depth: the modes SDL lists have 4 bytes
+// per pixel today, which Windows calls 32 bit.
 std::vector<DisplayMode> display_modes() {
+    // No Dock icon and no focus in a background run. SDL reads the hint only when video starts, which can be here, and
+    // this call of anvil does not know the variable of the game.
+    if (re::background_mode(kBackgroundEnv)) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
     std::vector<DisplayMode> out;
-    if (!init_video(re::background_mode(kBackgroundEnv))) return out;
-    const int n = SDL_GetNumDisplayModes(0);
-    if (n < 0) {
-        log::warn("SDL_GetNumDisplayModes: %s", SDL_GetError());
-        return out;
-    }
-    for (int i = 0; i < n; ++i) {
-        SDL_DisplayMode sm = {};
-        if (SDL_GetDisplayMode(0, i, &sm) != 0) continue;
-        DisplayMode m;
-        m.width = sm.w;
-        m.height = sm.h;
-        m.bits = SDL_BYTESPERPIXEL(sm.format) == 4 ? 32 : static_cast<int>(SDL_BITSPERPIXEL(sm.format));
-        m.hz = sm.refresh_rate > 0 ? sm.refresh_rate : 0;
-        out.push_back(m);
+    try {
+        for (const re::DisplayMode& m : re::sdl::Window::display_modes()) out.push_back({m.width, m.height, 32, m.hz});
+    } catch (const std::exception& e) {
+        log::warn("Bildschirmmodi: %s", e.what());
     }
     sort_display_modes(out);
     return out;
 }
 
 void* gl_proc(const char* name) {
-    return SDL_GL_GetProcAddress(name);
+    return re::sdl::Window::gl_proc(name);
 }
 
 int fitting_scale(int src_w, int src_h) {

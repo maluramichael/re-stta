@@ -126,7 +126,7 @@ struct WindowConfig {
     // Schaufenster (Handbuch 31, app/showcase.h): Fenster genau auf diese Kachel, Außenmaß in Bildschirmpixeln samt
     // Rahmen (x und y auch negativ), nicht auf die Größe des Inhalts. Wird beim Anlegen ohne Aktivierung gezeigt und
     // nicht ganz nach hinten gelegt wie im Hintergrundmodus (activate = false); Window::center() lässt die Lage dann in
-    // Ruhe. Nur Win32; das SDL2-Backend legt das Fenster wie sonst an.
+    // Ruhe. SDL2: Lage und Größe gelten für den Inhalt, in Punkten (re::WindowOptions::tile aus anvil).
     bool placed = false;
     int x = 0, y = 0;
     int outer_width = 0, outer_height = 0;
@@ -180,14 +180,14 @@ public:
     // Seit der Vorbereitung von Welle 9 (Handbuch 7, Umsetzung w9-anzeige): Fenstermodus wechseln. Zurück ins Fenster
     // mit der letzten Fenstergröße und -lage. Exklusiv wählt den nächsten Modus nach Größe (bei Gleichstand die
     // höchste Rate), lehnt der Treiber ab, gilt randlos. false, wenn nichts geändert wurde. set_fullscreen(true)
-    // entspricht set_window_mode(Fullscreen). Bis zur Umsetzung: nur Windowed und Fullscreen über set_fullscreen.
+    // entspricht set_window_mode(Fullscreen). SDL2: exklusiv ist randlos in der Größe des Bildschirms (anvil).
     bool set_window_mode(WindowMode mode);
     WindowMode window_mode() const;
     // Maus auf den Bildbereich einfangen (Handbuch 8): rect in Fensterpixeln (x, y, Breite, Höhe), nullptr gibt frei.
     // Die Entscheidung, wann gefangen wird, trifft die Engine (app/display_control.h, reine Funktion mit Tests); das
     // Fenster fängt nur, wenn es vorne ist und nicht minimiert, prüft je Aufruf mit GetClipCursor nach und gibt bei
-    // Fokusverlust, Minimieren und WM_ENTERSIZEMOVE selbst frei (meldet dann FocusLost). Bis zur Umsetzung ohne
-    // Wirkung.
+    // Fokusverlust, Minimieren und WM_ENTERSIZEMOVE selbst frei (meldet dann FocusLost). SDL2: fängt auf das ganze
+    // Fenster, im Fenstermodus erst nach einem Klick hinein (re::sdl::Window::set_mouse_confined).
     void set_mouse_clip(const int* rect);
     void size(int& width, int& height) const;  // Fensterinhalt in Pixeln
     // Fenster mittig auf den Bildschirm wie main_window_center 0x403a20 (game_init 0x401e70 und Wurzel bei jedem
