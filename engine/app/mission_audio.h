@@ -1,6 +1,4 @@
-// Ton des Einsatzes (Paket w6-ton-einsatz; docs/engine/ton-video.md 3.3 bis 3.7, oberflaeche.md 3.8): Ladegruppen,
-// Musik, Sprechkopf-Dialoge der Missionssteuerung, 3D-Hörer an der Kamera und die Brücke von Ereignissen des Einsatzes
-// (game/events.h) zu Effekten an der Lage.
+// Mission audio (docs/engine/ton-video.md 3.3 to 3.7, oberflaeche.md 3.8).
 //
 // Belegt am Original (Nachbau src/re/game/text_4e.cpp, c1m1a_message_4e6b20 0x4e6b20; ebenso C1M1D 0x4eb210):
 // - Create eines Missionsskripts: sound_init_block_4f4f40 (Hörerzustand zurück), sound_table_597c80_by_mask_4f4550
@@ -16,8 +14,7 @@
 // - Phase Input nach der Kamera: update_listener(CameraView::eye, CameraView::world_to_view).
 // - Phase D (Missionssteuerung): play_dialogue und play_effect als Umsetzung von ScriptHost; DialogueStarted geht
 //   sofort in die Warteschlange.
-// - Phase E: tick() liest die Ereignisse des Ticks (Effekte), schreitet den Sprechkopf fort und legt
-//   DialogueFinished ab; das Skript liest es im nächsten Tick in Phase D.
+// - Phase E: tick() handles effects, beacons and sequence samples, advances speech and queues DialogueFinished.
 // - Ende des Einsatzes: end() (oder der Zerstörer).
 //
 // Zeit (Karte 3472, Entscheidung 13.76): Mit MissionAudioConfig::time zählt allein die Zeitquelle der Schleife; die
@@ -243,7 +240,8 @@ private:
     void restart_dialogue();  // laufender Ablauf von vorn (Kopf und Ton)
     void mute_line();         // Ton der laufenden Zeile ab, der Kopf läuft weiter
     void resume_after_standstill();
-    void stop_effects();  // Dauertöne der Waffen und Rufe der Einheiten
+    void stop_effects();
+    void stop_beacon();
     // Regeln des Originals (mission_audio.cpp).
     int pick(int base, int count);
     audio::Channel cue_effect(Cue c, int effect, std::optional<vec3> pos);
@@ -258,6 +256,7 @@ private:
     FaceFn face_of_;
     std::array<CueCount, static_cast<size_t>(Cue::Count)> cues_{};
     int last_cue_sound_ = -1;
+    audio::Channel beacon_ = audio::kNoChannel;
     struct WeaponSound {
         audio::Channel channel = audio::kNoChannel;  // Smart Rifle +0x168, Leichtgewehr +0x48
         uint64_t last_hit_tick = 0;                  // Leichtgewehr +0x34 (Zeit seit dem letzten Treffer)

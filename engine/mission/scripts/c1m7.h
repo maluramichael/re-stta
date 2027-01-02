@@ -64,16 +64,11 @@ inline constexpr std::string_view kSignalC1m7Launch = "launch_v";
 //          Kostenklasse der Wegsuche: die Kanten der Grube von Sigma 5 haben Klasse 3 (Test "Grube von Sigma 5"), mit
 //          der Vorgabe 1 findet die Bewegung keinen Weg, und "Haul the brain away" kommt nie. Für den Sieg nötig;
 //          app/mission_systems setzt sie um.
-// Direkte Schreibzugriffe des Originals auf die Flags der Einheit (keine Nachricht) als Marke kSignalC1m7UnitFlags.
 // Umgesetzt statt Nachricht: 0x225 SetDormant (L_427bf8: b != 0 setzt Flag 0x1000000 +0x18 und nimmt die Einheit aus
 // dem Zähler der Rückholzone) = UnitAsleep; 0x228 Visible (L_427cfa: b = 0 verbirgt das Modell, Schalter 0x240) =
 // UnitHidden; 0x423 (L_4294a3: b = 1 setzt Bit 0x10000 in +0x2c; vermutet: schützen) = UnitInvulnerable; 0x266
 // (KI-Zustand 0x415314: Auftrag Art 3 mit Zielpunkt, vermutet laufen) = Befehl Move; 0x317 an Bugs (vermutet: zum
 // Knoten angreifen) = Befehl Move; 0x114 an UNIMAN (löschen) = ScriptHost::remove.
-// Flags der Einheit direkt geändert (clear_unit_flags_ee7fffff_4d1bb0: +0x18 &= 0xee7fffff an Zim und Sigma 5): unit,
-// a = UND-Maske. Bit 0x1000000 (schlafen, siehe 0x225) setzt das Skript selbst als UnitAsleep zurück; die Marke trägt
-// die übrigen Bits 0x10000000 und 0x800000 (Bedeutung offen).
-inline constexpr std::string_view kSignalC1m7UnitFlags = "c1m7_unit_flags";
 // Marke auf Karte oder Welt (ausgehend): a = Marke (kC1m7Marker...), b = 1 anlegen, 2 hervorheben, 0 zurücknehmen,
 // -1 entfernen (Destroy); pos = Lage.
 inline constexpr std::string_view kSignalC1m7Marker = "c1m7_marker";
@@ -86,8 +81,6 @@ enum C1m7Marker : int32_t {
 // Leuchtfeuer (fn_4d2330, ausgehend): a = Nummer 0..3, pos = Punkt, value = Lichtradius 60 (0x42700000); Licht,
 // Partikel und Farbe 0xffffc8ff legt die Engine an. Das Modell kommt als eigene Einheit (spawn mit flare.pow).
 inline constexpr std::string_view kSignalC1m7Flare = "c1m7_flare";
-// Ton stoppen (sample_stop_4f4c70, ausgehend): a = Ton. ScriptHost kann Effekte nur starten.
-inline constexpr std::string_view kSignalC1m7StopSound = "c1m7_stop_sound";
 
 // Bits des Datenblocks
 

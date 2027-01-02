@@ -129,8 +129,6 @@ inline constexpr int32_t kC1m6UnitAtHoleId = 4;
 
 // Marken für ScriptSignal (Text, ausgehend)
 
-// Festungsmauern (Typ 0x41, Mensch): a = 1 Flags 0x600000 setzen (flag_list_entries_41_4e3d70), 0 löschen (Create).
-inline constexpr std::string_view kSignalC1m6Fortwalls = "c1m6_fortwalls";
 // Marke auf Karte oder Welt: a = Marke (kC1m6Marker...), b = 1 anlegen, 2 erledigt (Flags 0x20 und 0x200), 0 entfernen;
 // pos = Lage.
 inline constexpr std::string_view kSignalC1m6Marker = "c1m6_marker";
@@ -147,9 +145,6 @@ enum C1m6Marker : int32_t {
 // um.
 inline constexpr int32_t kC1m6OwenMessage = 0x277;
 inline constexpr int32_t kC1m6OwenMessageValue = 0x28;
-// Ton bzw. Sprache ohne Sprechkopf: a = Ton; b = 0 stoppen (sample_stop_4f4c70), 1 Sprache (sound_play_dialogue_4f4c30,
-// nach sound_stream_close_all_4f5230).
-inline constexpr std::string_view kSignalC1m6Sound = "c1m6_sound";
 
 // Bits des Datenblocks (+0x0c)
 

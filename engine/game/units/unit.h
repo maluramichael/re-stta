@@ -1,9 +1,4 @@
-// Laufzeiteinheit des Einsatzes und ihr Behälter (docs/engine/objekte-einheiten.md 3.9, Arbeitspaket O E10;
-// docs/engine/ki-missionen.md 3.4; Vorbereitung Welle 6, architektur.md 7).
-//
-// Eingefroren seit der Vorbereitung von Welle 6. Nur Header: reine Daten und der Behälter UnitList (inline), damit alle
-// Pakete der Welle 6 (Einheiten anlegen und zeichnen, Bewegung, Waffen, Bugs, Missionsskript, HUD) denselben Zustand
-// benutzen und ohne ein Nachbarpaket testen. Die Logik liegt in den Systemen der Pakete, nicht hier:
+// Shared mission state (docs/engine/objekte-einheiten.md 3.9, ki-missionen.md 3.4). Systems own the behaviour.
 //
 //   Feld(er)                      schreibt                         liest
 //   position, yaw, velocity,      Bewegung (mission/move)          alle; Zeichnen über draw_position/draw_yaw
@@ -15,9 +10,7 @@
 //   anim, anim_since_tick         Bewegung, Waffen, KI             Zeichnen (game/units/unit_draw)
 //   flags Selected, squad         HUD (ui/ingame)                  Kamera, Befehle
 //
-// Das Original hält eine Einheit als Objekt mit Nachrichtenfunktion (uniman_create_unit_497420, Daten über 0x400 Byte,
-// Typ +0x1c, Lage +0x20, Flags +0x18, Steuerblock unit_ai_init_4299a0). Feldnamen hier nach Bedeutung; die Offsets
-// des Originals stehen als Kommentar, wo ein Paket sie belegt hat.
+// Original unit (0x497420): flags +0x18, type +0x1c, position +0x20, AI initialised by 0x4299a0.
 //
 // Zwischenbilder (architektur.md 3): Wer Lage oder Richtung im Tick bestimmt, ruft draw_position.store(tick, position)
 // und draw_yaw.store(tick, Heading{yaw}); Sprünge (Anlegen, Teleport) über reset. Gezeichnet wird mit at(DrawTime).
@@ -117,6 +110,12 @@ struct Unit {
     bool alive() const { return (flags & UnitDead) == 0; }
     bool selected() const { return (flags & UnitSelected) != 0; }
     bool has(uint32_t f) const { return (flags & f) != 0; }
+    // Grid queries (0x4a6e40) read the unit's current flags at +0x18, initially copied from its type.
+    uint32_t grid_flags(uint32_t type_flags) const {
+        if (has(UnitPassable)) type_flags &= ~kTypeFlagObstacle;
+        if (has(UnitNoAvoid)) type_flags &= ~kTypeFlagAvoids;
+        return type_flags;
+    }
     bool shielded() const { return shields != 0; }
     bool held() const { return shielded() || possessed; }  // stands and takes no order
     // Animation wechseln (nur bei Änderung, damit anim_since_tick den Beginn behält).

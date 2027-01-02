@@ -504,8 +504,9 @@ void MovementSystem::collect_bodies(game::units::UnitList& units) {
         if (m.home && game::units::distance_xy(u.position, m.left_at) > 0.01f) m.home.reset();
         const bool there = tangible(u);
         body_of_[u.id] = static_cast<int32_t>(bodies_.size());
-        bodies_.push_back(Body{&u, &m, there && m.params.pushes && !u.has(game::units::UnitPassable),
-                               there && m.params.avoids && !u.has(game::units::UnitScripted)});
+        bodies_.push_back(
+            Body{&u, &m, there && m.params.pushes && !u.has(game::units::UnitPassable),
+                 there && m.params.avoids && !u.has(game::units::UnitScripted | game::units::UnitNoAvoid)});
     });
     index_.build(units, [](const Unit& u) { return u.radius; });
 }

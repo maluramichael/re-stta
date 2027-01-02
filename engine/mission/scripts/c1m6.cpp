@@ -10,7 +10,7 @@
 //   4        Zeitgeber 15 s                                  Zeit                               5, Ziel 0x2b7
 //   5        Fang (0x91f Typ 0x10, Bit 4): Dialog 6          CaptureCollected a = 0x10          6, Ziel 0x2b8
 //            Knoten SS2 (Bit 8)                              Spieler                            7
-//            Knoten SS3 (Bit 0x20): Sequenz s3, Sprache 0x9f Spieler                            9
+//            Knoten SS3 (Bit 0x20): Sequenz s3, Musik 0x9f   Spieler                            9
 //            Knoten SS4 (Bit 0x80): Sequenz s4               Spieler                            0xc
 //   6        Knoten SS2                                      Spieler                            7
 //   7        Knoten SS9 (Bit 0x10): Dialog 7, Ziel 0x2b9     Spieler                            8
@@ -76,6 +76,18 @@ namespace restta::mission::scripts {
 
 namespace {
 
+// 0x4e3430 and 0x4e3d70 walk the human list only. The engine's two switches have the inverse polarity.
+void fortwalls(ScriptHost& host, Links state) {
+    host.units().for_each([&](Unit& u) {
+        if (u.side != Side::Human || u.type != c1m6_values().fortwall_type) return;
+        constexpr uint32_t kMask = game::units::UnitPassable | game::units::UnitNoAvoid;
+        if (state == Links::Open)
+            u.flags |= kMask;
+        else
+            u.flags &= ~kMask;
+    });
+}
+
 std::string dialogue_name(int number) {
     char buf[32];
     std::snprintf(buf, sizeof buf, "C1M6_Dialogue_%d", number);
@@ -101,7 +113,7 @@ void C1m6Script::create(ScriptHost& host) {
     // collect_type_22_by_34e_4e3430: Wanzenlöcher nach ihrer Antwort auf 0x34e in drei Listen (Modus 2 höchstens 5,
     // Modus 3 höchstens 15, Modus 4 eines); hier hält sie das Wanzenloch-System (BugholeControl, c1m6.h). Dazu
     // Festungsmauern (Typ 0x41) Flags &= 0xff9fffff.
-    signal(host, kSignalC1m6Fortwalls, {.a = 0});
+    fortwalls(host, Links::Open);
     const auto ss3 = host.node_position("SS3");  // 0x56dd80
     signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerIcon, .b = 1, .pos = ss3.value_or(vec3{})});
     signal(host, kSignalC1m6Marker, {.a = kC1m6MarkerSs3, .b = 1, .pos = ss3.value_or(vec3{})});
@@ -392,8 +404,9 @@ void C1m6Script::update_capture(ScriptHost& host) {
         change_state(host, 7);
     }
     if (bits_ & kC1m6BitSs3) {
-        sequence(host, kC1m6SeqS3, ss3_unit_);                    // +0x38
-        signal(host, kSignalC1m6Sound, {.a = v.speech, .b = 1});  // sound_stream_close_all_4f5230, Sprache 0x9f
+        sequence(host, kC1m6SeqS3, ss3_unit_);  // +0x38
+        // ORIGINAL: only state 5 plays this sample. States 6 to 8 start the same sequence without it.
+        host.events().push({.kind = EventKind::SequenceSample, .a = v.speech});
         change_state(host, 9);
     }
     if (bits_ & kC1m6BitSs4) {
@@ -437,7 +450,7 @@ void C1m6Script::update_beacon(ScriptHost& host) {
             return;
         case 10:
             if (bits_ & kC1m6BitTimer) {
-                host.play_effect(v.beacon_sound, v.beacon_position);  // -> +0x118
+                host.events().push({.kind = EventKind::BeaconSound, .a = v.beacon_sound, .pos = v.beacon_position});
                 beacon_playing_ = true;
                 change_state(host, 0xb);
                 return;
@@ -480,7 +493,7 @@ void C1m6Script::update_owen(ScriptHost& host) {
                 return;
             }
             if (bits_ & kC1m6BitOwenDead) {
-                signal(host, kSignalC1m6Fortwalls, {.a = 1});
+                fortwalls(host, Links::Blocked);
                 say(host, 3);
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
@@ -493,13 +506,13 @@ void C1m6Script::update_owen(ScriptHost& host) {
                 if (host.units().find(roles_[2]))
                     host.events().push(game::EventKind::UnitControl, roles_[2], kNoUnit, kC1m6OwenMessage,
                                        kC1m6OwenMessageValue);
-                signal(host, kSignalC1m6Fortwalls, {.a = 1});
+                fortwalls(host, Links::Blocked);
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
                 return;
             }
             if (bits_ & kC1m6BitOwenDead) {
-                signal(host, kSignalC1m6Fortwalls, {.a = 1});
+                fortwalls(host, Links::Blocked);
                 on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
             }
@@ -561,7 +574,7 @@ void C1m6Script::update_retrieval(ScriptHost& host) {
 
 // Stops sound 0x9e if it plays (sample_stop_4f4c70 on +0x118).
 void C1m6Script::stop_beacon(ScriptHost& host) {
-    if (beacon_playing_) signal(host, kSignalC1m6Sound, {.a = c1m6_values().beacon_sound, .b = 0});
+    if (beacon_playing_) host.events().push({.kind = EventKind::BeaconSound, .a = -1});
     beacon_playing_ = false;
 }
 

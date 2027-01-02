@@ -243,6 +243,15 @@ void MissionAudio::on_event(const std::vector<game::GameEvent>& batch, size_t in
     std::optional<vec3> pos = e.pos;
     Cue cue_kind = Cue::Order;
     switch (e.kind) {
+        case EventKind::SequenceSample:
+            // ORIGINAL: C1M6 SS3 (0x4e35f0) plays the sequence music through the dialogue channel.
+            play_music(-1);
+            sound_.play_dialogue(e.a);
+            return;
+        case EventKind::BeaconSound:
+            stop_beacon();
+            if (e.a >= 0) beacon_ = play_effect(e.a, e.pos);
+            return;
         case EventKind::WeaponFired:
             if (!rules_.weapon_fired) return original_weapon(batch, index);
             rule = &rules_.weapon_fired;
@@ -554,7 +563,13 @@ void MissionAudio::resume_after_standstill() {
         mute_line();
 }
 
+void MissionAudio::stop_beacon() {
+    if (beacon_ != audio::kNoChannel) sound_.stop(beacon_);
+    beacon_ = audio::kNoChannel;
+}
+
 void MissionAudio::stop_effects() {
+    stop_beacon();
     for (const auto& [key, w] : weapon_sounds_)
         if (w.channel != audio::kNoChannel) sound_.stop(w.channel);
     weapon_sounds_.clear();

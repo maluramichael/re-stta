@@ -31,9 +31,9 @@ inline constexpr int kFormationGroupMax = 24;
 // Anteil der Überlappung, um den die bewegte Einheit je Teilschritt weicht (0x55c308, repel_accumulate_49cb30).
 inline constexpr float kSeparationFactor = 0.5f;
 // Typflags (st_db_attr Spalte 29), die über das Trennen entscheiden (uniman_create_unit_497420, 0x49c440).
-inline constexpr uint32_t kTypeFlagMover = 0x80000u;      // hat einen Beweger
-inline constexpr uint32_t kTypeFlagAvoids = 0x200000u;    // sucht Überlappungen und weicht
-inline constexpr uint32_t kTypeFlagObstacle = 0x400000u;  // wird von anderen gefunden
+inline constexpr uint32_t kTypeFlagMover = 0x80000u;  // hat einen Beweger
+using game::units::kTypeFlagAvoids;
+using game::units::kTypeFlagObstacle;
 inline constexpr uint32_t kTypeFlagPushes = 0x40000000u;  // ohne das Flag Beweger +0x7c Bit 0x10: schiebt niemanden
 // Bis zu diesem Spalt gelten zwei Hüllkreise als Berührung (eigene Zahl, für das Anlehnen am besetzten Ziel).
 inline constexpr float kContactSlack = 0.05f;

@@ -364,7 +364,9 @@ void MissionSystems::make_airstrikes() {
     game::AirstrikeSystem::Hooks h;
     h.ground = ground();
     h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
-    h.targetable = [this](const units::Unit& u) { return ((*attr_)[u.type].flags & game::kAirstrikeTargetFlag) != 0; };
+    h.targetable = [this](const units::Unit& u) {
+        return (u.grid_flags((*attr_)[u.type].flags) & game::kAirstrikeTargetFlag) != 0;
+    };
     h.damage = [this](units::UnitList& list, game::EventQueue& events, const game::AirstrikeHit& hit, uint64_t tick) {
         if (units::Unit* u = list.find(hit.target))
             (void)projectiles_->apply_damage(list, events, game::kAirstrikeType, hit.caller, hit.center, *u,
@@ -401,7 +403,9 @@ void MissionSystems::make_mines() {
         });
     game::MineSystem::Hooks h;
     h.below = [w = &scene_.world()](vec3 p) { return w->ground_below(p.x, p.y, p.z); };
-    h.targetable = [this](const units::Unit& u) { return ((*attr_)[u.type].flags & game::kMineTargetFlags) != 0; };
+    h.targetable = [this](const units::Unit& u) {
+        return (u.grid_flags((*attr_)[u.type].flags) & game::kMineTargetFlags) != 0;
+    };
     h.damage = [this](units::UnitList& list, game::EventQueue& events, const game::MineHit& hit, uint64_t tick) {
         if (units::Unit* u = list.find(hit.target))
             (void)projectiles_->apply_damage(list, events, game::kMineType, hit.owner, hit.center, *u, hit.distance,

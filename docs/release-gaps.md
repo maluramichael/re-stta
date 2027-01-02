@@ -48,6 +48,9 @@ C1M1D. All other missions are open, none is known to be unwinnable.
 - `c1m3_icon` (Nvidia `0x4b4270`, `0x4948e0`, `0x4b43c0`): Each wounded soldier has a type 2 world icon until
   he wakes. The script tracks the six icons. Drawing them above the soldiers needs the same world marker renderer
   as C1M1A and C1M1C (RST-7969).
+- `c1m7_flare` (Nvidia `0x4d2330`, `0x4d29d0`): Two flares at Sigma 5 and two at retrieval each cast a
+  radial light of radius 60 and colour `0xffffc8ff`. The engine spawns the models and smoke. The renderer
+  still needs local point lights shared with the C1M3 fires (RST-7969).
 
 ## Units
 

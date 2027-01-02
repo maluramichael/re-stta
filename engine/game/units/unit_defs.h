@@ -186,6 +186,9 @@ inline constexpr int kWeaponSlots = 4;
 // ST_UNIT_TYPE_BUG_CONSORT.
 inline constexpr TypeId kConsortType = 0x12;
 
+inline constexpr uint32_t kTypeFlagAvoids = 0x200000u;    // checks for overlaps
+inline constexpr uint32_t kTypeFlagObstacle = 0x400000u;  // found by grid queries
+
 enum UnitFlag : uint32_t {
     UnitSelected = 0x1,       // vom Spieler gewählt (HUD)
     UnitDead = 0x2,           // tot; bleibt bis remove im Behälter (Leiche, Zählungen)
@@ -199,6 +202,7 @@ enum UnitFlag : uint32_t {
     UnitCameraGroup = 0x200,  // zählt für die Kameragruppen (im Original Flag 23, list_collect_flag23_47a860)
     UnitUsable = 0x400,       // ein Klick bedient es (Tor: 0x24f liefert Modus 4, rect_click_apply_47f4d0 sendet 0x22f)
     UnitPassable = 0x800,     // pushes nobody: a script cleared type flag 0x400000 in the unit's +0x18
+    UnitNoAvoid = 0x1000,     // does not seek overlaps: type flag 0x200000 cleared
 };
 
 // Richtung als eigener Typ, damit Interpolated über den kürzeren Winkel überblendet (core/interp.h).

@@ -27,7 +27,7 @@ std::unique_ptr<game::MicroRocketSystem> make_rockets(const RocketWorld& w, Msvc
     specs.blast = launcher.stats.range;
     h.blocked = [ray = game::ray_test_for(w.world)](vec3 a, vec3 b) { return ray(a, b).has_value(); };
     h.targetable = [&attr = w.attr](const units::Unit& u) {
-        return (attr[u.type].flags & game::kMicroRocketTargetFlags) != 0;
+        return (u.grid_flags(attr[u.type].flags) & game::kMicroRocketTargetFlags) != 0;
     };
     h.explosion = [&projectiles = w.projectiles](vec3 at, float size, uint64_t tick) {
         projectiles.add_visual({game::ShotVisualKind::Blast, at, {size, 0.0f, 0.0f}, tick, game::kBlastTicks});

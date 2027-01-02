@@ -252,6 +252,35 @@ TEST("app: MissionAudio Dialog ohne Datei, zweiter Dialog ersetzt den ersten") {
     CHECK_EQ(audio.voice().interrupted_count(), 1u);
 }
 
+TEST("app: MissionAudio sequence sample replaces music and only the beacon channel stops") {
+    files::FileSystem fs(test::temp_dir("app_maudio_beacon"));
+    write_sounddef(fs, {});
+    REQUIRE(fs.write_all(audio::music_def(10)->path, pcm_wav(44100, 44100, 2)));
+    for (const int id : {0x9e, 0x9f, 0x31f}) REQUIRE(fs.write_all(audio::effect_def(id)->path, pcm_wav(100, 22050)));
+    audio::SoundSystem snd;
+    REQUIRE(snd.init(fs, audio::SoundConfig{}, {44100, 2}).ok());
+    game::EventQueue q;
+    app::MissionAudio mission(snd, q, fs);
+    mission.begin();
+    REQUIRE(mission.play_music(10));
+    run_tick(q, mission, 1, [&] { q.push({.kind = game::EventKind::SequenceSample, .a = 0x9f}); });
+    CHECK(!snd.music_active(10));
+    CHECK_EQ(mission.music_track(), -1);
+    CHECK(!mission.voice().active());
+    CHECK_EQ(snd.active_voices(), 1);
+    uint64_t tick = 1;
+    for (const int id : {0x9e, 0x31f}) {
+        const auto other = snd.play(id);
+        REQUIRE(other != audio::kNoChannel);
+        run_tick(q, mission, ++tick, [&] { q.push({.kind = game::EventKind::BeaconSound, .a = id}); });
+        CHECK_EQ(snd.active_voices(), 3);
+        run_tick(q, mission, ++tick, [&] { q.push({.kind = game::EventKind::BeaconSound, .a = -1}); });
+        CHECK_EQ(snd.active_voices(), 2);
+        CHECK(snd.mixer().playing(other));
+        snd.stop(other);
+    }
+}
+
 TEST("app: MissionAudio Ladegruppen, Musik und Ende") {
     files::FileSystem fs(test::temp_dir("app_maudio_end"));
     write_sounddef(fs, {});

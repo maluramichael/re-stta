@@ -259,7 +259,10 @@ void dialogues_to_beacon(Run& r, const C1m7Values& v) {
     r.finish_dialogue(kC1m7Ss4);
     CHECK(r.logged("C1M7: End dialog C1M7_Dialogue_SS4 (DeSilva distress call)"));
     CHECK(r.logged("C1M7: DeSilva activates beacon"));
-    CHECK(std::find(r.host.effects.begin(), r.host.effects.end(), v.beacon_sound) != r.host.effects.end());
+    const auto beacon = r.events(EventKind::BeaconSound);
+    REQUIRE(beacon.size() == 1u);
+    CHECK_EQ(beacon.front().a, v.beacon_sound);
+    CHECK_EQ(beacon.front().pos.x, r.host.nodes.at("SS6").x);
 }
 
 // Teil 3: SS5 und SS6, DeSilva im Strike-Team.
@@ -283,7 +286,9 @@ void rescue_desilva(Run& r) {
     REQUIRE(seq.size() == 2);
     CHECK_EQ(seq.back().a, static_cast<int32_t>(kC1m7SeqSs6));
     CHECK_EQ(seq.back().unit, r.script.desilva());
-    REQUIRE(!r.signals(kSignalC1m7StopSound).empty());
+    const auto beacon = r.events(EventKind::BeaconSound);
+    REQUIRE(beacon.size() == 2u);
+    CHECK_EQ(beacon.back().a, -1);
     // Ende der Sequenz SS5 wirkt nicht, Ende von SS6: DeSilva frei und im Strike-Team, Ziel 1.
     REQUIRE(r.sequence_ended(kC1m7SeqSs5));
     CHECK(!r.script.desilva_joined());
@@ -713,14 +718,17 @@ TEST("mission: C1M7 Rückholboot vor dem Dialog SS8 und Flags von Sigma 5 bei SS
     Run r;
     r.to_ss6();
     REQUIRE(r.sequence_ended(kC1m7SeqSs6));
+    auto sigma = r.troops;
+    sigma.push_back(r.zim);
+    constexpr uint32_t kCleared = game::units::UnitAsleep | game::units::UnitSelected | game::units::UnitCameraGroup |
+                                  game::units::UnitStrikeTeam;
+    for (const UnitId id : sigma) r.host.units().find(id)->flags |= kCleared;
     r.node("SS7");
-    // clear_unit_flags_ee7fffff_4d1bb0: Zim und Sigma 5 wach, die übrigen Bits als Marke.
-    CHECK(!r.has_flag(r.zim, game::units::UnitAsleep));
-    CHECK(!r.has_flag(r.troops[2], game::units::UnitAsleep));
-    const auto flags = r.signals(kSignalC1m7UnitFlags);
-    REQUIRE(flags.size() == 6u);
-    CHECK_EQ(static_cast<uint32_t>(flags[0].a), 0xee7fffffu);
-    CHECK_EQ(flags[0].unit, r.zim);
+    for (const UnitId id : sigma) {
+        CHECK(!r.has_flag(id, kCleared));
+        CHECK(r.has_flag(id, game::units::UnitInvulnerable));
+    }
+    CHECK(r.has_flag(r.lieutenant, game::units::UnitStrikeTeam));
     // 0x917 von außen (RetrievalBoatLanded) wirkt wie im Original, solange das Boot noch nicht gelandet ist.
     r.push(EventKind::RetrievalBoatLanded);
     CHECK(r.logged("C1M7: Retrieval boat landed"));

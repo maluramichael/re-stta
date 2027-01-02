@@ -181,7 +181,7 @@ void C1m7Script::create(ScriptHost& host) {
 // Destroy (Nachricht 2, 0x57522c): Peilsender-Ton stoppen; Sequenzen, Marken und Leuchtfeuer räumt die Engine.
 void C1m7Script::destroy(ScriptHost& host) {
     host.log("C1M7: Destroy");  // 0x57522c
-    if (beacon_playing_) signal(host, kSignalC1m7StopSound, {.a = c1m7_values().beacon_sound});
+    if (beacon_playing_) host.events().push({.kind = EventKind::BeaconSound, .a = -1});
     for (int m = 0; m < 4; ++m) signal(host, kSignalC1m7Marker, {.a = m, .b = -1});
     camera_end(host);  // ABWEICHUNG: gehaltener Halt frei (Kopf)
 }
@@ -294,8 +294,10 @@ void C1m7Script::after_dialogue(ScriptHost& host, int number) {
             signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerDeSilvaIcon, .b = 2, .pos = ss6.value_or(vec3{})});
             signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerDeSilvaMap, .b = 2, .pos = ss6.value_or(vec3{})});
             // sound_entry_find_play_4b48b0(.., 0x31f, "SS6"): Ton am Knoten SS6, Griff nach +0x80.
-            host.play_effect(v.beacon_sound, ss6);
-            beacon_playing_ = true;
+            if (ss6) {
+                host.events().push({.kind = EventKind::BeaconSound, .a = v.beacon_sound, .pos = *ss6});
+                beacon_playing_ = true;
+            }
             break;
         }
         case kC1m7Ss6:

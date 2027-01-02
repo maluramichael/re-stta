@@ -218,15 +218,13 @@ void C1m7Script::sigma5_begins_hauling(ScriptHost& host) {
     }
 }
 
-// clear_unit_flags_ee7fffff_4d1bb0: Flags +0x18 &= 0xee7fffff an Zim und den Soldaten (direkt, keine Nachricht). Das
-// löscht Bit 0x1000000 (schlafen, gesetzt von 0x225 in unit_message_427ad0) und die Bits 0x10000000 und 0x800000
-// (Bedeutung offen, Marke kSignalC1m7UnitFlags).
+// 0x4d1bb0 clears 0x11800000. Selection and camera membership share bit 23 in the original (0x495fb8, 0x47a860).
 void C1m7Script::clear_sigma5_flags(ScriptHost& host) {
     const auto clear = [&](UnitId id) {
         Unit* u = host.units().find(id);
         if (!u) return;
-        u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
-        signal(host, kSignalC1m7UnitFlags, {.a = static_cast<int32_t>(0xee7fffffu), .unit = id});
+        u->flags &= ~(game::units::UnitAsleep | game::units::UnitStrikeTeam | game::units::UnitSelected |
+                      game::units::UnitCameraGroup);
     };
     clear(zim_);
     for (const UnitId id : troops_) clear(id);

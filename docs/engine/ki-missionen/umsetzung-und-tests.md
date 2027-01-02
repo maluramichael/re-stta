@@ -279,6 +279,21 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
   bleiben für den Renderer offen. Die [fehlenden Missionseffekte](../../release-gaps.md#mission-effects-still-missing)
   beschreiben die Weltsymbole, das flackernde Licht und die Effekte am Himmel.
 
+### C1M6 and C1M7 (RST-8006, Nvidia)
+
+- `c1m6_fortwalls` (`0x4e3430`, `0x4e3d70`) clears both grid bits on human type 0x41 at creation and restores
+  them after Owen dies or his timer expires. The engine uses the inverse switches `UnitNoAvoid` and `UnitPassable`.
+  Walls have no mover. Grid searches (`0x4a6e40`) for mines, airstrikes and micro rockets read the current bits.
+- `c1m6_sound` (`0x4e35f0`) closes the streams at SS3 (`0x4f5230`) and plays sample 0x9f through the dialogue
+  channel (`0x4f4c30`) only from state 5. States 6 to 8 omit this sequence music. The positional sample
+  0x9e starts nine seconds after S3 ends and stops at SS4 (`0x4f4c70`).
+- `c1m7_stop_sound` (`0x4cffb0`, `0x4d1470`) stops DeSilva's beacon at rescue or teardown. Both missions keep
+  one beacon channel in `MissionAudio`. The test `MissionAudio sequence sample` checks the mixer without a device.
+- `c1m7_unit_flags` (`0x4d1bb0`) wakes Zim and the five troopers at SS7, clears strike team membership
+  (0x10000000) and clears selection and camera membership (both bit 23 in the original, `0x495fb8`, `0x47a860`).
+- `c1m7_flare` (`0x4d2330`) still needs a radial light. The model and particles (`0x4d29d0`) already have
+  separate paths. See [missing mission effects](../../release-gaps.md#mission-effects-still-missing).
+
 ## 7. Offene Fragen
 
 1. **Leveltabelle und andere Daten aus der Exe**: Die 25 Leveleinträge (Welt- und Wanzenlochparameter), die Schlüsseltabellen und die Typtabelle stehen nur in der Exe. Schlüsselwörter sind Formatsyntax und gehören in den Code. Die Zahlenwerte der Level sind Spielinhalt: von Hand in eine eigene Datei übertragen (Regel "keine Inhalte des Spiels nachbilden") oder zur Laufzeit aus der vorhandenen Exe lesen (Offsets je Stand verschieden, `nvidia`/`1.1`/`1.0`, Ordner ohne Exe möglich)? Entscheidung.

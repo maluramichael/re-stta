@@ -117,7 +117,7 @@ void C1m7Script::desilva_beacon_off(ScriptHost& host) {
     signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerDeSilvaIcon});
     signal(host, kSignalC1m7Marker, {.a = kC1m7MarkerDeSilvaMap});
     if (beacon_playing_) {
-        signal(host, kSignalC1m7StopSound, {.a = c1m7_values().beacon_sound});  // sample_stop_4f4c70(+0x80), +0x80 = -1
+        host.events().push({.kind = EventKind::BeaconSound, .a = -1});
         beacon_playing_ = false;
     }
 }

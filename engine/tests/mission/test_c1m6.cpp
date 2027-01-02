@@ -63,6 +63,7 @@ constexpr const char* kOldSignals[] = {"c1m6_msg",        "c1m6_sse",       "c1m
 struct Run : c1test::SeenRun<FakeHost, C1m6Script> {
     UnitId lieutenant = kNoUnit, catcher = kNoUnit, rifle = kNoUnit, owen = kNoUnit;
     std::vector<UnitId> chariots, hoppers;
+    UnitId wall = kNoUnit, enemy_wall = kNoUnit;
 
     Run() {
         host.nodes = {{"SS3", {300, 300, 5}}, {"RZone", {600, 1100, 3}}};
@@ -73,6 +74,8 @@ struct Run : c1test::SeenRun<FakeHost, C1m6Script> {
         rifle = add_unit(host, {Side::Human, "", game::units::UnitStrikeTeam, -1, 43});
         for (int i = 0; i < 3; ++i) chariots.push_back(add_unit(host, {Side::Computer, "", 0, 0x10}));
         for (int i = 0; i < 2; ++i) hoppers.push_back(add_unit(host, {Side::Computer, "", 0, 0x13}));
+        wall = add_unit(host, {Side::Human, "", game::units::UnitNoSelect, 0x41});
+        enemy_wall = add_unit(host, {Side::Computer, "", 0, 0x41});
         script.create(host);
         collect();
     }
@@ -247,6 +250,7 @@ void reach_ss3_and_ss4(Run& r) {
     // SS3: Sequenz s3 mit der Einheit an SS3 und Kamera, Zustand 9; Ende von s3: Musik, Zustand 10, Ton nach 9 s.
     r.node("SS3");
     CHECK(r.logged(r.state_line(9)));
+    CHECK(r.events(EventKind::SequenceSample).empty());  // SS3 after capture, state 6
     auto seq = r.events(EventKind::SequenceStart);
     CHECK_EQ(seq.back().a, static_cast<int32_t>(kC1m6SeqS3));
     CHECK_EQ(seq.back().unit, r.lieutenant);
@@ -256,14 +260,17 @@ void reach_ss3_and_ss4(Run& r) {
     CHECK_EQ(r.host.objective_lines.back(), 0x2b1 + 1 + 10);
     r.seconds(9.1);
     CHECK(r.logged(r.state_line(11)));
-    CHECK(std::find(r.host.effects.begin(), r.host.effects.end(), 0x9e) != r.host.effects.end());
+    const auto beacon = r.events(EventKind::BeaconSound);
+    REQUIRE(beacon.size() == 1u);
+    CHECK_EQ(beacon.front().a, 0x9e);
+    CHECK_EQ(beacon.front().pos.x, c1m6_values().beacon_position.x);
     // SS4: Ton aus, Sequenz s4 mit der Einheit an SS4.
     r.node("SS4", r.catcher);
     CHECK(r.logged(r.state_line(12)));
     seq = r.events(EventKind::SequenceStart);
     CHECK_EQ(seq.back().a, static_cast<int32_t>(kC1m6SeqS4));
     CHECK_EQ(seq.back().unit, r.catcher);
-    CHECK_EQ(r.signals(kSignalC1m6Sound).back().b, 0);
+    CHECK_EQ(r.events(EventKind::BeaconSound).back().a, -1);
     // Sequenz s4 legt Owen an, meldet ihn (0x93d, Rolle 2) und endet; 23,3 s später Wanzenlöcher Modus 2.
     r.owen = add_unit(r.host, {Side::Human, "", 0, kC1m6OwenType});
     r.sequence_message(0x93d, 2, r.owen);
@@ -288,6 +295,7 @@ void owen_and_zone(Run& r) {
     r.seconds(45.2);
     CHECK(r.logged(r.state_line(16)));
     CHECK_EQ(r.last_dialogue(), 4);
+    CHECK_EQ(r.host.units().find(r.wall)->flags, game::units::UnitNoSelect);
     CHECK_EQ(r.host.removed.size(), 5u);
     const auto um = r.events(EventKind::UnitControl);  // 0x277 an Owen (13.73)
     REQUIRE(um.size() == 1u);
@@ -452,7 +460,10 @@ TEST("mission: C1M6 Create startet die Sequenzen initialize und sDROP und legt M
     CHECK_EQ(rz[0].b, kC1m6ZoneFlags);
     CHECK_EQ(rz[0].text, std::string("RZone"));
     CHECK_EQ(rz[0].pos.y, 1100.0f);
-    CHECK_EQ(r.signals(kSignalC1m6Fortwalls).size(), 1u);
+    CHECK(r.host.units().find(r.wall)->has(game::units::UnitPassable));
+    CHECK_EQ(r.host.units().find(r.wall)->grid_flags(0x610000u), 0x10000u);
+    CHECK_EQ(r.host.units().find(r.enemy_wall)->flags, 0u);
+    CHECK(!r.host.units().find(r.lieutenant)->has(game::units::UnitPassable));
     CHECK_EQ(r.old_signals(), 0);
     CHECK(r.script.debug_state().find("c1m6_zustand: 2") != std::string::npos);
     CHECK(r.script.debug_state().find("c1m6_zone: RZone -1 0") != std::string::npos);
@@ -466,6 +477,16 @@ TEST("mission: C1M6 ohne Knoten RZone keine Rückholzone") {
     int zones = 0;
     h.events().read(c, [&](const GameEvent& e) { zones += e.kind == EventKind::RetrievalZone ? 1 : 0; });
     CHECK_EQ(zones, 0);
+}
+
+TEST("mission: C1M6 SS3 starts the sequence sample from state 5") {
+    Run r;
+    r.to_state_5();
+    REQUIRE(r.script.state() == 5);
+    r.node("SS3");
+    const auto sample = r.events(EventKind::SequenceSample);
+    REQUIRE(sample.size() == 1u);
+    CHECK_EQ(sample.front().a, 0x9f);
 }
 
 TEST("mission: C1M6 Ablauf mit Fang, Owen und Rückholung bis zum Sieg (Won)") {
@@ -532,7 +553,7 @@ TEST("mission: C1M6 Owen tot: ohne Dialog 4 und ohne Zugwert 0xac zum Sieg") {
     r.kill(r.owen);
     CHECK(r.logged(r.state_line(16)));
     CHECK_EQ(r.last_dialogue(), 3);
-    CHECK_EQ(r.signals(kSignalC1m6Fortwalls).back().a, 1);
+    CHECK_EQ(r.host.units().find(r.wall)->flags, game::units::UnitNoSelect);
     CHECK(r.events(EventKind::UnitControl).empty());
     r.finish_dialogue(3);
     r.seconds(120.1);
@@ -659,7 +680,7 @@ TEST("mission: C1M6 Knoten im Wegnetz und Einheiten der Platzierung von c1m6") {
     int chariots = 0, fortwalls = 0, owen = 0;
     for (const PlacementUnit& u : files->placement->units) {
         chariots += u.type == c1m6_values().capture_type ? 1 : 0;
-        fortwalls += u.type == c1m6_values().fortwall_type ? 1 : 0;
+        if (u.type == c1m6_values().fortwall_type && (u.owner_mask & 1u)) ++fortwalls;
         owen += u.type == kC1m6OwenType ? 1 : 0;
     }
     CHECK(chariots > 0);

@@ -117,7 +117,9 @@ enum class EventKind : uint16_t {
     UnitRepaired,  // unit = patient, other = combat engineer, value = armour points of one finished treatment
     TechUsed,      // unit, a = type of the tech item it used up
 
-    SequencePlace,  // Place unit once at component text of sequence a (0x24b), without binding it.
+    SequencePlace,   // Place unit once at component text of sequence a (0x24b), without binding it.
+    BeaconSound,     // MissionAudio: play sample a at pos, or stop the mission beacon's channel (a = -1).
+    SequenceSample,  // MissionAudio: close music streams and play sample a on the dialogue bus without a talking head.
 };
 
 // Nummern der Steuerblöcke von EventKind::UnitControl (a), seit der Vorbereitung von Welle 10.
