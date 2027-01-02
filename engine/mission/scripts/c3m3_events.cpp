@@ -21,6 +21,7 @@ bool C3m3Script::cheng_event(ScriptHost& host, uint32_t bit) {
             since_ = 0.0;
             return true;
         case kC3m3FoundCheng:
+            if (Unit* u = host.units().find(cheng_)) u->flags &= ~game::units::UnitPassable;  // 0x4db755
             host.log("C3M3: Found Col Cheng (SS1)");
             host.log("C3M3: Play SS1 dialogue");
             talk(host, kC3m3Ss1);

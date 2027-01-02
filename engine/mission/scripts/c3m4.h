@@ -34,8 +34,8 @@
 // "Am Ziel" (Rückruf 0x4df2f0) heißt höchstens 8 m von der Rampe. Cheng entsteht verborgen am Knoten RZone (das
 // Original legt ihn im Landungsschiff an) und wird am Ende seiner Sequenz sichtbar. Wecken tut ihn mission::WakeSystem
 // (13.75); das Skript wartet nur auf UnitAwake.
-// Nicht nachgebildet: Patrouillen, Reparaturen und Sprünge der StrikeBase16 (0x4df690 bis 0x4df9b0), die Werte des
-// Siegers (dreifaches Leben, halbe Sicht, 0x4dee50), 0x92c, 0x939.
+// The repair slots and retry (0x939) only affect collision here. Patrols, repair orders, jumps, the victor's
+// stat changes (0x4dee50), rebuilding dead units and 0x92c are not implemented.
 #pragma once
 
 #include "mission/scripts/chapter_script.h"
@@ -113,6 +113,7 @@ enum C3m4Event : uint32_t {
     kC3m4Respawning = 0x8000,
     kC3m4Ss4Said = 0x10000,
     kC3m4Pan = 0x20000,
+    kC3m4VictorRetry = 0x40000,
     kC3m4Failed = 0x80000,
     kC3m4ZoneLocked = 0x100000,
     kC3m4Complete = 0x2000000,
@@ -121,6 +122,7 @@ enum C3m4Event : uint32_t {
 class C3m4Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M4"; }
+    void resurrect(ScriptHost& host) override;
 
     // Für Tests und Debug (nur lesen).
     int phase() const { return phase_; }
@@ -156,14 +158,25 @@ private:
     void join_battle(ScriptHost& host, game::units::UnitId id, vec3 node);
     void refill_battle(ScriptHost& host, int left);
     void run_battle(ScriptHost& host, double seconds);
+    void update_victor(ScriptHost& host, float dt);
+    void disembark_escort(ScriptHost& host);
+    void assign_repair(UnitId id);
+    void change_repair(ScriptHost& host);
     void fail(ScriptHost& host, int line);
 
-    int phase_ = 0;                                      // +0x84
-    uint32_t events_ = 0;                                // +0x00
-    float since_ = 0.0f;                                 // +0x60
-    double respawn_time_ = 0.0;                          // +0x78
-    double talk_time_ = 0.0;                             // +0x138
-    double resend_time_ = 0.0;                           // +0x80
+    struct RepairSlot {
+        uint32_t node = 0;
+        UnitId engineer = kNoUnit;
+    };
+    std::vector<RepairSlot> repairs_;
+    double repair_time_ = 0.0;   // +0x68
+    int phase_ = 0;              // +0x84
+    uint32_t events_ = 0;        // +0x00
+    float since_ = 0.0f;         // +0x60
+    double respawn_time_ = 0.0;  // +0x78
+    double talk_time_ = 0.0;     // +0x138
+    double resend_time_ = 0.0;
+    double retry_time_ = 0.0;                            // +0x80
     game::units::UnitId cheng_ = game::units::kNoUnit;   // +0x140
     game::units::UnitId victor_ = game::units::kNoUnit;  // +0x1c4
     int plasma_ = 0;                                     // +0x1b4

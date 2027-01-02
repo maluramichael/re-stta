@@ -153,10 +153,57 @@ void C3m4Script::run_battle(ScriptHost& host, double seconds) {
     }
 }
 
-// 0x913: nur Cheng an SS3 in Phase 3.
+void C3m4Script::disembark_escort(ScriptHost& host) {
+    host.log("C3M4: Issue disembark orders");
+    signal(host, kSignalC3m4Escort, {.a = 1});
+    if (const auto* mesh = host.nav())
+        mesh->for_each_by_note("Repair", [&](nav::NodeIndex n) {
+            repairs_.push_back({n, kNoUnit});
+            return repairs_.size() < 8;  // 0x4de8c0
+        });
+    host.units().for_each([&](Unit& u) {
+        if (!escort(u)) return;
+        u.flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
+        if ((u.type == 0x74 || u.type == 0x75) && files::iequals(u.label, "ChengDS")) assign_repair(u.id);
+    });
+}
+
+// 0x4df700 takes the first free slot before 0x4df860 frees the old one.
+void C3m4Script::assign_repair(UnitId id) {
+    for (auto& slot : repairs_) {
+        if (slot.engineer != kNoUnit) continue;
+        slot.engineer = id;
+        return;
+    }
+}
+
+void C3m4Script::change_repair(ScriptHost& host) {
+    if (repairs_.empty()) return;
+    const auto start = static_cast<size_t>(host.rng().next()) % repairs_.size();
+    for (size_t i = 0; i < repairs_.size(); ++i) {
+        auto& slot = repairs_[(start + i) % repairs_.size()];
+        if (slot.engineer == kNoUnit) continue;
+        if (Unit* u = host.units().find(slot.engineer)) {
+            u->flags &= ~game::units::UnitPassable;  // 0x4df9df
+            assign_repair(u->id);
+        }
+        slot.engineer = kNoUnit;
+        return;
+    }
+}
+
+// 0x913: Cheng at SS3 or an engineer at its assigned repair node (0x4dfbe0).
 void C3m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (is(note, kC3m4NodeSs3) && phase_ == 3 && unit.id == cheng_ && !(events_ & kC3m4Ss3Said))
         event(host, kC3m4Ss3Said);
+    if (!is(note, "Repair") || repairs_.empty()) return;
+    const auto* mesh = host.nav();
+    if (!mesh) return;
+    const auto region = mesh->region_at(unit.position);
+    if (!region) return;
+    for (const auto& slot : repairs_)
+        if (slot.engineer == unit.id && slot.node == mesh->region(*region).node)
+            unit.flags |= game::units::UnitPassable;  // 0x4df99f
 }
 
 void C3m4Script::on_sequence_end(ScriptHost& host, int id) {
@@ -178,7 +225,8 @@ void C3m4Script::on_sequence_end(ScriptHost& host, int id) {
 
 void C3m4Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
-        case EventKind::UnitAwake:  // 0x927
+        case EventKind::UnitAwake:                                                            // 0x927
+            if (Unit* u = host.units().find(e.unit)) u->flags &= ~game::units::UnitPassable;  // 0x4dd4f9
             if (e.unit == cheng_ && !(events_ & kC3m4Ss5Said)) event(host, kC3m4Ss5Said);
             break;
         case EventKind::RetrievalState:  // 0x937
@@ -268,6 +316,14 @@ void C3m4Script::on_dialogue_end(ScriptHost& host, int dialogue) {
     talk_time_ = 0.0;
 }
 
+void C3m4Script::resurrect(ScriptHost& host) {
+    if (Unit* u = host.units().find(victor_); u && u->alive()) {
+        u->flags |= game::units::UnitPassable;  // 0x4dffdf
+        events_ |= kC3m4VictorRetry;
+        retry_time_ = 0.0;
+    }
+}
+
 void C3m4Script::on_frame(ScriptHost& host, double seconds) {
     const C3m4Values& v = c3m4_values();
     const float dt = static_cast<float>(seconds);
@@ -280,6 +336,10 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
         }
     }
     update(host);
+    if (elapsed(repair_time_, dt, 15.0f)) {  // 0x4dd242
+        repair_time_ = 0.0;
+        change_repair(host);
+    }
     if ((events_ & kC3m4Battle) && !(events_ & kC3m4Victor)) run_battle(host, seconds);
     if (events_ & kC3m4Respawning) {
         if (consorts(host) < v.consort_max) {
@@ -291,19 +351,25 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
         }
         if ((events_ & kC3m4Ss3Said) && 5 < consorts(host)) events_ &= ~static_cast<uint32_t>(kC3m4Respawning);
     }
-    // Sieger zur Rampe: alle 10 s neu schicken (0x4df050), am Ziel 0x93a.
-    if ((events_ & kC3m4Victor) && !(events_ & kC3m4AtRamp)) {
-        const Unit* u = host.units().find(victor_);
-        if (u && u->alive()) {
-            if (distance_xy(u->position, v.ramp) <= kArrive) {
-                event(host, kC3m4AtRamp);
-            } else if (elapsed(resend_time_, dt, 10.0f)) {
-                resend_time_ = 0.0;
-                move(host, victor_, v.ramp);
-            }
-        }
-    }
+    if (events_ & kC3m4Victor) update_victor(host, dt);
     host.status().objective = phase_;
+}
+
+void C3m4Script::update_victor(ScriptHost& host, float dt) {
+    Unit* u = host.units().find(victor_);
+    // The retry timer keeps ticking even after the victor reaches the ramp (0x4dd359).
+    if ((events_ & kC3m4VictorRetry) && elapsed(retry_time_, dt, 10.0f)) {
+        if (u) u->flags &= ~game::units::UnitPassable;
+        events_ &= ~kC3m4VictorRetry;
+    }
+    if ((events_ & kC3m4AtRamp) || !u || !u->alive()) return;
+    const auto ramp = c3m4_values().ramp;
+    if (distance_xy(u->position, ramp) <= kArrive) {
+        event(host, kC3m4AtRamp);
+    } else if (elapsed(resend_time_, dt, 10.0f)) {
+        resend_time_ = 0.0;
+        move(host, victor_, ramp);
+    }
 }
 
 void C3m4Script::update(ScriptHost& host) {
@@ -369,11 +435,7 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             start(host, kC3m4SeqChengDrop);
             break;
         case kC3m4Orders:
-            host.log("C3M4: Issue disembark orders");
-            signal(host, kSignalC3m4Escort, {.a = 1});
-            host.units().for_each([](Unit& u) {
-                if (escort(u)) u.flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
-            });
+            disembark_escort(host);
             break;
         case kC3m4Ss5Said:
             host.log("C3M4: Play SS5 dialogue");

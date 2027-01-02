@@ -38,8 +38,7 @@ struct Run : chaptertest::Run<C3m4Script> {
             if (unit(c).alive() && unit(c).targets_consorts) ++n;
         return n;
     }
-    // Bis Phase 3: Abwurf, SS1, Plasma-Bugs, SS2, Chengs Schiff, Cheng wecken, SS5.
-    void to_cheng() {
+    void to_orders() {
         end_sequence(kC3m4SeqDropship);
         seconds(5.5);
         dialogue(kC3m4Ss1);
@@ -51,6 +50,10 @@ struct Run : chaptertest::Run<C3m4Script> {
         REQUIRE(running(kC3m4SeqChengDrop));
         end_sequence(kC3m4SeqChengDrop);
         seconds(2);
+        REQUIRE((script.events() & kC3m4Orders) != 0);
+    }
+    void to_cheng() {
+        to_orders();
         // Der Leutnant geht zu Cheng: das Wecken (mission::WakeSystem) meldet UnitAwake. Nähe allein tut im Skript
         // nichts.
         const vec3 at = unit(script.cheng()).position;
@@ -106,9 +109,15 @@ TEST("mission: C3M4 Sieg: Plasma-Bugs, Cheng, Consort-Kampf, Sieger zur Rampe") 
     CHECK_EQ(victor, r.consort.back());
     CHECK_EQ(r.host.objectives.back(), c3m4_values().ramp_line);
     CHECK(r.unit(victor).order.kind == game::units::OrderKind::Move);
+    CHECK(!r.unit(victor).has(game::units::UnitPassable));
+    r.script.resurrect(r.host);
+    r.seconds(9.9);
+    CHECK(r.unit(victor).has(game::units::UnitPassable));
     r.unit(victor).position = c3m4_values().ramp;  // Bewegung der Engine
     r.step();
     CHECK_EQ(r.count_line("C3M4: Consort reached ramp"), 1);
+    r.seconds(0.2);
+    CHECK(!r.unit(victor).has(game::units::UnitPassable));
     r.unit(r.script.cheng()).position = {c3m4_values().ramp.x - 10, c3m4_values().ramp.y, c3m4_values().ramp.z};
     r.step();
     r.dialogue(kC3m4Ss4);
@@ -223,4 +232,24 @@ TEST("mission: C3M4 Sequenzen und Knoten der Installation") {
         return true;
     });
     CHECK_EQ(battle, 4);
+
+    Run r(&mesh);
+    const UnitId engineer = r.add(0x74, {}, UnitKind::Soldier, Side::Human);
+    r.unit(engineer).label = "ChengDS";
+    r.to_orders();
+    const auto repair = mesh.find_by_note("Repair");
+    REQUIRE(repair != nav::kNoIndex);
+    r.unit(engineer).position = mesh.node(repair).pos;
+    const auto region = mesh.region_at(r.unit(engineer).position);
+    REQUIRE(region.has_value());
+    REQUIRE(mesh.region(*region).node == repair);
+    auto expected = r.host.rng();
+    expected.next();  // One random starting slot for the reassignment.
+    r.node("Repair", engineer);
+    CHECK(r.unit(engineer).has(game::units::UnitPassable));
+    r.seconds(0.3);  // Cross the first reassignment at 15 seconds.
+    CHECK(!r.unit(engineer).has(game::units::UnitPassable));
+    CHECK_EQ(r.host.rng().state(), expected.state());
+    r.node("Repair", engineer);
+    CHECK(!r.unit(engineer).has(game::units::UnitPassable));
 }

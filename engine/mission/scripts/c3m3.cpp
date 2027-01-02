@@ -18,8 +18,9 @@ namespace {
 constexpr float kHoleRadius = 10.0f;         // 0x55c318: Abstand² <= 100
 constexpr float kEggImpact = 1.8f * 0.985f;  // 0x576820, 0x55c858
 constexpr float kEggEnd = 6.0f;              // 0x55c4b0
-// Zustand der noch nicht geweckten Zivilisten (0x225 mit 1, Flags &= ~0x10600000).
 constexpr uint32_t kDormant = game::units::UnitAsleep | game::units::UnitInvulnerable;
+constexpr uint32_t kCivilian =
+    kDormant | game::units::UnitScripted | game::units::UnitNoSelect | game::units::UnitPassable;
 
 // Log lines of 0x1717 in the order of C3m3Dialogue.
 constexpr std::array<const char*, kC3m3DialogueCount> kDialogueEndLogs = {
@@ -109,7 +110,7 @@ void C3m3Script::create_units(ScriptHost& host) {
         r.type = static_cast<game::units::TypeId>(v.technician_types[static_cast<size_t>(host.rng().next() % 6)]);
         r.side = Side::Human;
         r.position = v.technician_at[static_cast<size_t>(i)];
-        r.flags = kDormant | game::units::UnitScripted | game::units::UnitNoSelect;
+        r.flags = kCivilian;
         technicians_[static_cast<size_t>(i)] = host.spawn(r);
     }
     technicians_left_ = technicians_idle_ = kC3m3Technicians;
@@ -118,7 +119,7 @@ void C3m3Script::create_units(ScriptHost& host) {
         r.type = static_cast<game::units::TypeId>(v.student_type | (i & 1));
         r.side = Side::Human;
         r.position = v.student_at[static_cast<size_t>(i)];
-        r.flags = kDormant | game::units::UnitScripted | game::units::UnitNoSelect;
+        r.flags = kCivilian;
         students_[static_cast<size_t>(i)] = host.spawn(r);
     }
     students_waiting_ = students_idle_ = kC3m3Students;
@@ -127,10 +128,8 @@ void C3m3Script::create_units(ScriptHost& host) {
     truck.side = Side::Human;
     truck.position = v.truck_at;
     truck.yaw = yaw_of(v.truck_facing);
-    truck.flags = game::units::UnitScripted;
+    truck.flags = game::units::UnitScripted | game::units::UnitInvulnerable | game::units::UnitPassable;
     truck_ = host.spawn(truck);
-    // Flags +0x18 &= ~0x400000 (nicht im Objektraster): kein Ziel, bis der Lastwagen losfährt.
-    if (Unit* u = host.units().find(truck_)) u->flags |= game::units::UnitInvulnerable;
 }
 
 void C3m3Script::on_destroy(ScriptHost& host) {
@@ -152,6 +151,9 @@ void C3m3Script::on_retrieval_called(ScriptHost& host, bool) {
 
 void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
+        case EventKind::UnitAwake:  // 0x4d8309
+            if (Unit* u = host.units().find(e.unit)) u->flags &= ~game::units::UnitPassable;
+            break;
         case EventKind::RetrievalState:  // 0x937 "RZone locked"
             if (e.b != static_cast<int32_t>(RetrievalZoneState::Locked)) break;
             if (files::iequals(e.text, kC3m3DoorStudents) && !(zone_bits_ & kC3m3StudentZoneLocked)) {
@@ -366,8 +368,9 @@ void C3m3Script::dialogue_effect(ScriptHost& host, int dialogue) {
             break;
         case kC3m3Ss7:
             host.log("C3M3: Enable students");  // 0x4dab40
+            // 0x4dab7d clears the grid bit again. Walking to the truck only restores avoidance (0x4dad46).
             for (const UnitId id : students_)
-                if (Unit* u = host.units().find(id)) u->flags &= ~kDormant;
+                if (Unit* u = host.units().find(id)) u->flags = (u->flags & ~kDormant) | game::units::UnitPassable;
             signal(host, kSignalC3m3Icon, {.a = 2, .b = 1});
             signal(host, kSignalC3m3Icon, {.a = 3, .b = 1});
             phase_ = 4;
@@ -413,8 +416,8 @@ void C3m3Script::on_frame(ScriptHost& host, double seconds) {
             logf(host, "C3M3: Enable technician %d", technicians_idle_);
             const auto i = static_cast<size_t>(--technicians_idle_);
             if (Unit* u = host.units().find(technicians_[i])) {
-                u->flags &= ~(kDormant | game::units::UnitScripted);
-                move(host, u->id, c3m3_values().technician_goal[i]);  // 0x266
+                u->flags &= ~(kDormant | game::units::UnitScripted | game::units::UnitPassable);  // 0x4daaa5
+                move(host, u->id, c3m3_values().technician_goal[i]);                              // 0x266
             }
         }
     }

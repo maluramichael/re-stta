@@ -88,12 +88,15 @@ struct Run : chaptertest::Run<C3m3Script> {
     }
     // Akademie, Schüler mit dem Lastwagen, Schülerboot, Lastwagen in der Zone: Phase 7.
     void to_final() {
+        CHECK(unit(script.student(0)).has(game::units::UnitPassable));
+        CHECK(unit(script.truck()).has(game::units::UnitPassable));
         to_academy();
         node("SS8", ch());
         dialogue(kC3m3Ss8);
         REQUIRE(script.phase() == 5);
         seconds(1.5);
         REQUIRE(running(kC3m3SeqTruckA));
+        CHECK(unit(script.truck()).has(game::units::UnitPassable));
         end_sequence(kC3m3SeqTruckA);
         seconds(5.5);
         dialogue(kC3m3Ss9);
@@ -104,11 +107,14 @@ struct Run : chaptertest::Run<C3m3Script> {
         for (int i = 0; i < kC3m3Students; ++i)
             if (game::units::Unit* u = host.units().find(script.student(i))) {
                 CHECK(u->order.kind == game::units::OrderKind::Move);
+                CHECK(u->has(game::units::UnitPassable));
+                CHECK(!u->has(game::units::UnitAsleep));
                 u->position = script.pickup();
             }
         step(3);
         CHECK_EQ(script.students_waiting(), 0);
         REQUIRE(running(kC3m3SeqTruckB));
+        CHECK(!unit(script.truck()).has(game::units::UnitPassable));
         // Der Knopf gilt für das Strike-Team (unit leer), der Lastwagen hängt an der zweiten Truck-Sequenz.
         CHECK_EQ(count_other(EventKind::HudSpecialMode, kTruck, 1), 1);
         CHECK_EQ(count_other(EventKind::SequenceAttach, kC3m3SeqTruckA, kC3m3TruckEntry), 1);
@@ -218,6 +224,7 @@ TEST("mission: C3M3 Niederlagen: Cheng, Lastwagen, alle Schüler") {
 
 TEST("mission: C3M3 Techniker: SS11, einzeln wach, nach 80 s Zone und Boot") {
     Run r;
+    for (int i = 0; i < kC3m3Technicians; ++i) CHECK(r.unit(r.script.technician(i)).has(game::units::UnitPassable));
     r.end_sequence(kC3m3SeqDropship);
     r.node("SS11", r.lt);
     CHECK((r.script.events() & kC3m3Techs) == 0);  // erst nach SS3
@@ -226,7 +233,10 @@ TEST("mission: C3M3 Techniker: SS11, einzeln wach, nach 80 s Zone und Boot") {
     r.node("SS11", r.lt);
     CHECK((r.script.events() & kC3m3Techs) != 0);
     r.dialogue(kC3m3Ss11);
+    CHECK(r.unit(r.script.technician(0)).has(game::units::UnitPassable));
+    CHECK(!r.unit(r.script.technician(kC3m3Technicians - 1)).has(game::units::UnitPassable));
     r.seconds(4);
+    CHECK(!r.unit(r.script.technician(0)).has(game::units::UnitPassable));
     CHECK(r.unit(r.script.technician(0)).order.kind == game::units::OrderKind::Move);
     CHECK(!r.unit(r.script.technician(0)).has(game::units::UnitAsleep));
     r.seconds(75);

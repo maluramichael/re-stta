@@ -59,6 +59,19 @@ void C3m5Script::on_destroy(ScriptHost& host) {
     host.log("C3M5: Destroy");
 }
 
+void C3m5Script::resurrect(ScriptHost& host) {
+    if (Unit* u = host.units().find(consort_); u && u->alive()) {
+        u->flags |= game::units::UnitPassable;  // 0x4e2359
+        events_ |= kC3m5ConsortRetry;
+        retry_time_ = 0.0;
+    }
+}
+
+void C3m5Script::on_event(ScriptHost& host, const GameEvent& e) {
+    if (e.kind == EventKind::UnitAwake)
+        if (Unit* u = host.units().find(e.unit)) u->flags &= ~game::units::UnitPassable;  // 0x4e0bef
+}
+
 // 0x913: nur Cheng an SS5.
 void C3m5Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (is(note, kC3m5NodeSs5) && unit.id == cheng_ && !(events_ & kC3m5Ss5Said))
@@ -159,6 +172,13 @@ void C3m5Script::on_frame(ScriptHost& host, double seconds) {
         }
     }
     update(host);
+    if (events_ & kC3m5ConsortRetry) {
+        retry_time_ = float32(retry_time_ + dt);
+        if (retry_time_ > 10.0) {  // 0x4e0995
+            if (Unit* u = host.units().find(consort_)) u->flags &= ~game::units::UnitPassable;
+            events_ &= ~kC3m5ConsortRetry;
+        }
+    }
     host.status().objective = phase_;
 }
 
@@ -168,7 +188,7 @@ void C3m5Script::update(ScriptHost& host) {
         case 0:
             host.log("C3M5: Begin mission");
             host.log("C3M5: Dropship landed");  // 0x915 an sich selbst: Cheng wacht auf
-            if (Unit* c = host.units().find(cheng_)) c->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
+            if (Unit* c = host.units().find(cheng_)) c->flags &= ~(game::units::UnitAsleep | game::units::UnitPassable);
             start(host, kC3m5SeqIntro);
             host.show_objective(v.objective_base + 1);
             phase_ = 1;

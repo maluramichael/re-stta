@@ -38,8 +38,9 @@ TEST("mission: C3M6 Fabrik und Create legen an, was das Original anlegt") {
     auto made = make_c3m6();
     REQUIRE(made != nullptr);
     CHECK_EQ(made->name(), std::string_view("C3M6"));
-    const Run r;
+    Run r;
     CHECK_EQ(static_cast<int>(r.host.spawns.size()), kC3m6Soldiers + 2);
+    for (int i = 0; i < kC3m6Soldiers; ++i) CHECK(!r.unit(r.script.soldier(i)).has(game::units::UnitPassable));
     CHECK_EQ(r.script.plasma_left(), 3);
     CHECK_EQ(r.script.brains_left(), 2);
     CHECK_EQ(r.script.tankers_left(), 0);

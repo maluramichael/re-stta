@@ -56,9 +56,11 @@ void C3m3Script::truck_mode(ScriptHost& host, TruckControl control) {
     logf(host, "C3M3: Enable Truck (user control %s)", on ? "on" : "off");
     if (on) {
         truck_bits_ |= kC3m3TruckUser;
-        if (Unit* t = host.units().find(truck_)) t->flags &= ~static_cast<uint32_t>(game::units::UnitInvulnerable);
+        if (Unit* t = host.units().find(truck_))
+            t->flags &= ~(game::units::UnitInvulnerable | game::units::UnitPassable);
     } else {
         truck_bits_ &= ~static_cast<uint32_t>(kC3m3TruckUser);
+        if (Unit* t = host.units().find(truck_)) t->flags |= game::units::UnitPassable;
     }
     // owner_set_mode_f70_4ade10: der Knopf gilt für das ganze Strike-Team, nicht für den Lastwagen.
     host.events().push(EventKind::HudSpecialMode, kNoUnit, kNoUnit, kC3m3SpecialTruck, on ? 1 : 0);

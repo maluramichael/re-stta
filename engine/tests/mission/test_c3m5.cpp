@@ -57,10 +57,20 @@ TEST("mission: C3M5 Fabrik und Create legen an, was das Original anlegt") {
     CHECK_EQ(r.script.lair(), r.lair);
     CHECK_EQ(r.script.plasma_left(), 1);
     CHECK(r.unit(r.consort_unit).has(game::units::UnitScripted));
+    CHECK(!r.unit(r.consort_unit).has(game::units::UnitPassable));
     CHECK(!r.unit(r.script.cheng()).has(game::units::UnitAsleep));  // 0x915 im ersten Bild
     CHECK_EQ(r.zone_count(RetrievalAction::Create, "RZone"), 1);
     CHECK_EQ(r.host.objectives.back(), 0x361);
     REQUIRE(r.running(kC3m5SeqIntro));
+}
+
+TEST("mission: C3M5 retry makes the living leader passable for ten seconds") {
+    Run r;
+    r.script.resurrect(r.host);
+    r.seconds(9.9);
+    CHECK(r.unit(r.consort_unit).has(game::units::UnitPassable));
+    r.seconds(0.2);
+    CHECK(!r.unit(r.consort_unit).has(game::units::UnitPassable));
 }
 
 TEST("mission: C3M5 Sieg: Consort zum Bau, Angriff, Consort tot, Rückholung") {
@@ -92,6 +102,7 @@ TEST("mission: C3M5 Sieg: Consort zum Bau, Angriff, Consort tot, Rückholung") {
     r.seconds(3.5);
     CHECK_EQ(r.count_line("C3M5: Consort attack"), 1);
     CHECK(!r.unit(r.consort_unit).has(game::units::UnitScripted));
+    CHECK(!r.unit(r.consort_unit).has(game::units::UnitPassable));
     r.killed(r.consort_unit);
     r.seconds(5.5);
     r.dialogue(kC3m5Ss7);

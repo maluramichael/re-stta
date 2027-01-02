@@ -12,6 +12,10 @@ namespace restta::mission::scripts {
 
 namespace {
 
+// Both zombie placement files clear the grid bit (0x493192). Peatree's sequence restores it at 0x4d4cd8.
+constexpr uint32_t kSleepingZombie =
+    game::units::UnitAsleep | game::units::UnitInvulnerable | game::units::UnitPassable;
+
 bool zombie(const Unit& u) {
     const C3m1Values& v = c3m1_values();
     return static_cast<int>(u.type) >= v.zombie_first && static_cast<int>(u.type) <= v.zombie_last;
@@ -31,10 +35,8 @@ void C3m1Script::on_create(ScriptHost& host) {
     game::push_air_support(host.events(), false);  // dispatch_738_then_723_4ae120(0)
     set_node_links(host, kC3m1NodeHill, Links::Blocked);
     signal(host, kSignalC3m1Object, {.a = 0, .b = 1, .pos = v.gate_point});
-    // Zombies sind bis zum Wecken nicht im Objektraster (Flag 0x400000 kommt erst mit 0x4d4c90): kein Ziel, tun nichts.
-    // ABWEICHUNG: in der Engine als schlafend und unverwundbar (vermutet gleiche Wirkung).
     host.units().for_each([](Unit& u) {
-        if (zombie(u)) u.flags |= game::units::UnitAsleep | game::units::UnitInvulnerable;
+        if (zombie(u)) u.flags |= kSleepingZombie;
     });
     zone(host, RetrievalAction::Create, kC3m1NodeRZone, kRetrievalZoneCall | kRetrievalZoneWalkIn);
     if (const auto p = host.node_position(kC3m1NodeBlast))
@@ -128,7 +130,7 @@ void C3m1Script::on_peatree_end(ScriptHost& host) {
     if (!talked_) sergeant_talks(host);  // ohne Klasse SSC3M1SS2 im Abspieler kommt 0x940 nicht
     host.units().for_each([&](Unit& u) {
         if (!zombie(u) || !u.alive()) return;
-        u.flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitInvulnerable);
+        u.flags &= ~kSleepingZombie;
         signal(host, kSignalC3m1ZombieActive, {.a = 0, .b = 0, .unit = u.id});
         host.log("C3M1: Activating Zombies");  // 0x575d2c
         ++zombies_open_;

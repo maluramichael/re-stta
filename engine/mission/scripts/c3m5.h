@@ -27,7 +27,7 @@
 // unmittelbar zum Loch "c_1" (Datei bh_c_1.txt mit "queen") statt über seinen Wegpfad (consort_1.txt); am Ziel ist er
 // höchstens 10 m davor (Rückruf 0x4e1b30). Cheng entsteht an der Lage der Exe und ist wie dort erst nach der Landung
 // wach. Nicht nachgebildet: Pfade der Stampede (0x4e20a0), Aufstellung "launch_v" beim 0x915 (die Engine setzt das
-// Strike-Team), 0x935, 0x939.
+// Strike-Team), 0x935. Only the collision interval of 0x939 is implemented.
 #pragma once
 
 #include "mission/scripts/chapter_script.h"
@@ -100,6 +100,7 @@ enum C3m5Event : uint32_t {
     kC3m5Ss6Said = 0x4000,
     kC3m5ConsortDown = 0x8000,
     kC3m5ConsortLost = 0x10000,
+    kC3m5ConsortRetry = 0x20000,
     kC3m5Attack = 0x40000,
     kC3m5Ss7Said = 0x80000,
     kC3m5Cleared = 0x100000,
@@ -112,6 +113,7 @@ enum C3m5Event : uint32_t {
 class C3m5Script final : public ChapterScript {
 public:
     std::string_view name() const override { return "C3M5"; }
+    void resurrect(ScriptHost& host) override;
 
     // Für Tests und Debug (nur lesen).
     int phase() const { return phase_; }
@@ -126,6 +128,7 @@ private:
     std::span<const ChapterSequence> sequence_table() const override { return c3m5_sequences(); }
     void on_create(ScriptHost& host) override;
     void on_destroy(ScriptHost& host) override;
+    void on_event(ScriptHost& host, const GameEvent& e) override;
     void on_node(ScriptHost& host, game::units::Unit& unit, std::string_view note) override;
     void on_killed(ScriptHost& host, const game::GameEvent& e, const game::units::Unit* unit) override;
     void on_dialogue_end(ScriptHost& host, int dialogue) override;
@@ -150,6 +153,7 @@ private:
     int phase_ = 0;                                       // +0x54
     uint32_t events_ = 0;                                 // +0x00
     float since_ = 0.0f;                                  // +0x48
+    double retry_time_ = 0.0;                             // +0x4c
     double talk_time_ = 0.0;                              // +0x64
     game::units::UnitId cheng_ = game::units::kNoUnit;    // +0x6c
     game::units::UnitId consort_ = game::units::kNoUnit;  // +0x70

@@ -294,7 +294,7 @@ Jedes Paket baut gegen die Header aus 4.3, liefert Tests mit und braucht keine a
 - `c1m7_flare` (`0x4d2330`) still needs a radial light. The model and particles (`0x4d29d0`) already have
   separate paths. See [missing mission effects](../../release-gaps.md#mission-effects-still-missing).
 
-### Scripted units and collision (RST-8007, Nvidia)
+### Scripted units and collision (RST-8007, RST-7970, Nvidia)
 
 The addresses below refer to StarshipTroopers.exe. Clearing bit `0x400000` at unit offset `+0x18`
 sets `UnitPassable` in the engine. A passable unit cannot push a neighbour. Setting the bit
@@ -327,6 +327,23 @@ restores collision independently of selection or script control.
 | C2M2, OILW1 or FEN | `0x4c3b34`, `0x4c3cae` | Set on either path | Restore collision, keep scripted orders |
 | C2M2, start repair | `0x4c460f` | Clear | Set `kBusy` on the engineer |
 | C2M2, finish repair | `0x4c4437` | Set | Clear `kBusy` |
+| C3M1, sleeping zombies | `0x493192` | Both zombie stats files clear the bit with `AndFlagsC` on placement | Set `UnitPassable` at creation |
+| C3M1, Peatree sequence ends | `0x4d4cd8` | Set for types 135 through 138 | Clear `UnitPassable` when waking survivors |
+| C3M1, temporary Peatree | `0x50afc9` | Clear | matches, shared sequence extra |
+| C3M2, island checks | `0x4d6fda`, `0x4d6ff7` | Read only | matches, no script toggle |
+| C3M3, technicians | `0x4da17c`, `0x4daaa5` | Clear at spawn, set individually before movement | Set `UnitPassable` until each gets an order |
+| C3M3, students | `0x4da288`, `0x4dab7d`, `0x4dad46` | Clear at spawn and SS7, only avoidance returns on the walk to the truck | Keep students passable through boarding |
+| C3M3, student truck | `0x4da32c`, `0x4dc5e6`, `0x4dc5c7` | Clear at spawn and with user control off, set with control on | The truck is a vehicle. Set `UnitPassable` until player control and again when disabled |
+| C3M3, Cheng at SS1 and Terran wake | `0x4db755`, `0x4d8309` | Set | Clear `UnitPassable` on release or wake |
+| C3M4, Cheng aboard and disembarking | `0x4de2b0`, `0x4df3e0` | No direct change | matches, `kAboard` hides Cheng and keeps him out of separation |
+| C3M4, Terran wake and Cheng at SS5 | `0x4dd4f9`, `0x4dfd58` | Set | Clear `UnitPassable` on wake, which triggers SS5 for Cheng |
+| C3M4, repair crew | `0x4dfbe0`, `0x4df99f`, `0x4dd242`, `0x4df9df` | Clear at the assigned repair node, set on reassignment after 15 s | Toggle `UnitPassable` only for the assigned engineer, picking a random starting slot for reassignment |
+| C3M4, victorious consort on retry | `0x4dffdf`, `0x4dd359`, `0x4e0022` | Clear, set again after more than 10 s | Make the surviving victor passable during that interval |
+| C3M5, scripted consort and attack | `0x4e18a0`, `0x4e14e7`, `0x4e23d0` | Neither changes the bit | matches, `UnitScripted` alone leaves collision intact |
+| C3M5, consort on retry | `0x4e2359`, `0x4e0995`, `0x4e239c` | Clear, set again after more than 10 s | Same interval for the surviving leader |
+| C3M5, Cheng on landing and Terran wake | `0x4e2272`, `0x4e0bef` | Set | Clear `UnitPassable` on landing or wake |
+| C3M6, twelve base soldiers | `0x4e4f8f` | Set at spawn | matches, scripted soldiers still push |
+| C3M7, mission and queen | `0x4e5600`, `0x4e63c0`, `0x4e6790` | No script write to this bit | matches, no toggle |
 | Bug target search | `0x435830`, `0x4a6f5d`, `0x423260` | Yes, the normal search skips units with the bit clear | Hole influence already skips them. Bug target selection still needs the [rule](../../release-gaps.md#mission-effects-still-missing) |
 
 Both grid searches in `0x435830` request this bit (`0x4358c7`, `0x43590f`). The grid rejects a candidate

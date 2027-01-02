@@ -97,7 +97,9 @@ TEST("mission: C3M1 Sieg: Gebäude sprengen, Wanzenloch, Sergeant, Marken, Rück
     r.node("SgtPea", r.lt);
     REQUIRE(r.running(kC3m1SeqPeatree));
     CHECK_EQ(r.started(kC3m1SeqPeatree)->unit, r.lt);
+    for (const UnitId z : r.zombies) CHECK(r.unit(z).has(game::units::UnitPassable));
     r.end_sequence(kC3m1SeqPeatree);
+    for (const UnitId z : r.zombies) CHECK(!r.unit(z).has(game::units::UnitPassable));
     CHECK_EQ(r.count_line("C3M1: Activating Zombies"), 3);
     CHECK_EQ(r.script.zombies_open(), 3);
     CHECK_EQ(r.host.dialogues.back(), 1);  // "Talk" ohne SequenceMessage nachgeholt
